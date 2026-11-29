@@ -59,6 +59,23 @@ shot across the portrait canvas and centers optional copy directly above the pic
 The narrow landscape preview may cut off that line. If that surface matters, choose a frame
 that explains itself there or use a focus crop with the hook inside the shared area.
 
+A channel can register its official layouts in `assets/branding/cover-templates.json`:
+
+```json
+{
+  "youtube-long-16x9": "right-headline",
+  "shorts-9x16": "stacked-headline"
+}
+```
+
+`episode_cover read` reports the channel choice. The next `set` saves it in the decision.
+For the 1920×1080 right headline, frame the subject on the left and leave room on the
+right for the white copy and yellow emphasis. For the [1080×1920 stacked headline](references/stacked-headline.html), leave
+space above the subject for a white lead and a larger yellow phrase. Write the lead in
+`copy.text` followed by the phrase in `copy.emphasis`. The lower line uses `copy.caption` or the unnumbered
+`titlePlan.headline`. Check the yellow phrase in the square crop and the full design
+in 9:16. An explicit wide-in-portrait layout keeps its own composition.
+
 ## 2. Write the copy
 
 In the episode language (`STORY.language`); the tool draws it with a bundled font and refuses

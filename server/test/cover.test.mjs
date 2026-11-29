@@ -294,6 +294,36 @@ test('long-form renders the thumbnail and its Test & Compare variants', { skip: 
   await assert.rejects(renderCover(sb), /cover_format_changed/);
 });
 
+test('new decisions inherit the registered format while earlier decisions keep their layout', { skip: !chromePath() && 'no Chrome' }, async t => {
+  const { channel, sb } = episode(t, { inChannel: true });
+  const copy = { text: '첫 무대 오늘 밤', emphasis: '오늘 밤' };
+  const initial = setCover(sb, decision({ copy }));
+  assert.equal(initial.decision.template, undefined);
+  const branding = join(channel, 'assets', 'branding');
+  mkdirSync(branding, { recursive: true });
+  writeFileSync(join(branding, 'cover-templates.json'), JSON.stringify({
+    'shorts-9x16': 'stacked-headline', 'youtube-long-16x9': 'right-headline',
+  }));
+  const before = readCover(sb);
+  assert.equal(before.channelTemplate, 'stacked-headline');
+  assert.equal(before.decision.template, undefined);
+  const scenes = join(sb, 'scenes.js');
+  const original = readFileSync(scenes, 'utf8');
+  const plan = { episodeNumber: 1, type: 'scene', headline: '봄의 노래', thumbnailCue: 'First note on stage' };
+  writeFileSync(scenes, original + '\nwindow.STORY.titlePlan = ' + JSON.stringify(plan) + ';');
+  assert.equal(setCover(sb, decision({ copy })).decision.template, 'stacked-headline');
+  const { render } = await renderCover(sb);
+  assert.equal(render.measurements['9x16'].lines, 3);
+  assert.ok(render.measurements['9x16'].box.y0 < 0.2 && render.measurements['9x16'].box.y1 > 0.74);
+  assert.equal(readCover(sb).status, 'fresh');
+
+  writeFileSync(scenes, original.replace('shorts-9x16', 'youtube-long-16x9'));
+  assert.equal(setCover(sb, decision({ copy })).decision.template, 'right-headline');
+  const long = await renderCover(sb);
+  assert.ok(long.render.measurements['16x9'].box.x0 >= 0.52);
+  assert.equal(readCover(sb).status, 'fresh');
+});
+
 test('a failed re-render changes nothing, and a missing preview reads stale', { skip: !chromePath() && 'no Chrome' }, async t => {
   const { dir, sb } = episode(t);
   setCover(sb, decision());
