@@ -48,6 +48,7 @@ test('set refuses sources it cannot trust', t => {
   assert.throws(() => setCover(sb, decision({ copy: { text: 'ภาษาไทย' }, language: 'th' })), /cover_font_missing/);
   assert.throws(() => setCover(sb, decision({ copy: { text: '찢을까', emphasis: '말까' } })), /cover_emphasis_missing/);
   assert.throws(() => setCover(sb, decision({ variants: [{ copy: null }] })), /cover_variants_longform_only/);
+  assert.throws(() => setCover(sb, decision({ layout: 'wide-in-portrait' })), /cover_layout_mismatch/);
 });
 
 test('set reports, never refuses, long copy, small sources and MSR start images', t => {
@@ -100,6 +101,36 @@ test('a shot cover reaches the library and reports a changed source', { skip: !c
 
 });
 
+test('a wide group shot keeps both edges in a portrait cover and compares copy at grid size', { skip: !chromePath() && 'no Chrome' }, async t => {
+  const { sb } = episode(t, { size: '1280x720' });
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i',
+    'color=red:s=1280x720,drawbox=x=1180:y=0:w=100:h=ih:c=blue:t=fill', '-frames:v', '1', join(sb, 'images', 's0001.png')]);
+  setCover(sb, decision({ layout: 'wide-in-portrait', copy: { text: '다시 만난 날' } }));
+  const { dir, render } = await renderCover(sb);
+  const { crop, box } = render.measurements['9x16'];
+  assert.equal(crop.pictureHeight, 720);
+  assert.ok(box.y1 <= (crop.outH - crop.pictureHeight) / (2 * crop.outH));
+  const file = join(dir, 'previews', '9x16-copy-comparison.png');
+  const pixels = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+  const width = 240, height = 160;
+  assert.equal(pixels.length, width * height * 3);
+  const rgb = (x, y) => pixels.subarray((y * width + x) * 3, (y * width + x + 1) * 3);
+  const row = (y, x) => pixels.subarray((y * width + x) * 3, (y * width + x + 120) * 3);
+  for (const offset of [0, 120]) {
+    assert.ok(rgb(offset + 2, 80)[0] > 220);
+    assert.ok(rgb(offset + 117, 80)[2] > 220);
+  }
+  assert.deepEqual(row(80, 0), row(80, 120));
+  assert.ok(Array.from({ length: 60 }, (_, y) => y).some(y => !row(y, 0).equals(row(y, 120))), 'the right tile adds the headline');
+  const fresh = readCover(sb);
+  assert.equal(fresh.status, 'fresh');
+  assert.ok(fresh.previews.includes(file));
+  assert.equal(fresh.publish.variants, undefined);
+  setCover(sb, decision({ layout: 'wide-in-portrait' }));
+  await renderCover(sb);
+  assert.equal(existsSync(file), false);
+});
+
 test('a template edit during rendering leaves the captured cover stale', { skip: !chromePath() && 'no Chrome' }, async t => {
   const { dir, sb } = episode(t);
   setCover(sb, decision());
@@ -125,6 +156,8 @@ test('a cover carries the board brief and requires a new decision after an edito
   const { sb } = episode(t);
   const file = join(sb, 'scenes.js');
   const original = readFileSync(file, 'utf8');
+  writeFileSync(file, original + '\nwindow.STORY.opening = {title: "The empty chair"};');
+  assert.ok(setCover(sb, decision({ copy: { text: 'empty chair' } })).warnings.some(w => w.code === 'cover_copy_repeats_title'));
   const brief = { episodeNumber: 101, type: 'reason', headline: 'Why this chair?', thumbnailCue: 'Show the empty seat' };
   const writePlan = extra => writeFileSync(file, original + '\nwindow.STORY.titlePlan = ' + JSON.stringify({ ...brief, ...extra }) + ';');
   writePlan({});
@@ -205,13 +238,16 @@ test('a hand-edited decision is reported unreadable, and a page that never finis
 test('long-form renders the thumbnail and its Test & Compare variants', { skip: !chromePath() && 'no Chrome' }, async t => {
   const { dir, sb } = episode(t, { format: 'youtube-long-16x9', size: '1920x1080', shots: [
     { id: 's0001', visual: { frames: { start: 'images/s0001.png' } } }, { id: 's0002', visual: { frames: { start: 'images/s0002.png' } } }] });
-  const r = setCover(sb, decision({ copy: { text: '사장님 이거 진짜예요?', emphasis: '진짜' }, focus: { x: 0.7, y: 0.5 }, variants: [{ copy: { text: '찢은 날' } }] }));
+  const r = setCover(sb, decision({ copy: { text: '사장님 이거 진짜예요?', emphasis: '진짜' }, focus: { x: 0.7, y: 0.5 }, variants: [{ copy: { text: '찢은 날', placement: 'top-center' } }] }));
   const { render } = await renderCover(sb);
   assert.equal(r.decisionSha256, render.decisionSha256);
   assert.deepEqual(render.files.map(f => [f.name, f.width, f.height, f.role]), [['thumbnail-16x9.jpg', 1920, 1080, 'main'], ['thumbnail-16x9-b.jpg', 1920, 1080, 'variant b']]);
   assert.deepEqual(render.copied, ['output/video/cover.jpg', 'output/video/thumbnail.jpg']);
   const box = render.measurements['16x9'].box;
   assert.ok(box.x1 <= 0.5, 'the copy sits on the side away from the subject');
+  const topBox = render.measurements['16x9-b'].box;
+  assert.ok(topBox.y1 <= 0.1 && Math.abs((topBox.x0 + topBox.x1) / 2 - 0.5) < 0.02);
+  assert.ok(render.previews.includes('previews/16x9-copy-comparison.png'));
   assert.equal(render.warnings.some(w => w.code === 'cover_copy_badge'), false);
   const read = readCover(sb);
   assert.equal(read.status, 'fresh');

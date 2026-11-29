@@ -51,6 +51,7 @@ const focusSchema = z.object({ x: z.number().min(0).max(1), y: z.number().min(0)
 const copySchema = z.object({
   text: z.string().trim().min(1).max(80).describe('The cover copy in the episode language, drawn by code (never by an image model)'),
   emphasis: z.string().min(1).optional().describe('One part of text drawn in the accent colour'),
+  placement: z.literal('top-center').optional().describe('Center the copy at the top of the cover'),
 }).strict();
 const sourceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('shot'), shotId: shotIdSchema }).strict(),
@@ -61,6 +62,7 @@ const variantSchema = z.object({ source: sourceSchema.optional(), focus: focusSc
 export const coverDecisionSchema = z.object({
   reason: z.string().trim().min(1),
   source: sourceSchema,
+  layout: z.literal('wide-in-portrait').optional(),
   focus: focusSchema.optional(),
   copy: copySchema.nullable().default(null),
   language: z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/).optional(),
@@ -79,7 +81,7 @@ type Copy = z.infer<typeof copySchema> | null;
 type Look = { source: Source; focus: { x: number; y: number }; copy: Copy };
 const coverBriefSchema = titlePlanSchema.omit({ searchTerm: true });
 type CoverBrief = z.infer<typeof coverBriefSchema>;
-export type CoverDecision = { version: 1; language: string; reason: string; format: string; titleBrief?: CoverBrief } & Look & { variants: Look[] };
+export type CoverDecision = { version: 1; language: string; reason: string; format: string; titleBrief?: CoverBrief; layout?: 'wide-in-portrait' } & Look & { variants: Look[] };
 
 // ── paths ────────────────────────────────────────────────────────────────
 type Episode = { board: ReturnType<typeof readBoard>; storyboard: string; episode: string; format: string; spec: CoverFormat };
@@ -184,7 +186,7 @@ function copyWarnings(ep: Episode, copy: Copy, language: string, label: string):
   if (!copy) return [];
   const { n, unit } = copyLength(copy.text, language);
   const max = unit === 'chars' ? ep.spec.copyMax.chars : ep.spec.copyMax.words;
-  return n > max ? [{ code: 'cover_copy_long', message: `${label}copy runs ${n} ${unit}; this format reads best at ${max} or fewer` }] : [];
+  return n > max ? [{ code: 'cover_copy_long', message: `${label}copy runs ${n} ${unit}; the format guide suggests ${max} or fewer. Check it at tile size` }] : [];
 }
 function coverBrief(ep: Episode): CoverBrief | undefined {
   const plan = (ep.board.win.STORY as { titlePlan?: TitlePlan } | undefined)?.titlePlan;
@@ -195,7 +197,8 @@ function coverBrief(ep: Episode): CoverBrief | undefined {
 
 /** Check against both the storyboard headline and any platform-specific title. */
 function titleWarnings(ep: Episode, decision: { copy: Copy; variants: { copy: Copy }[] }): Warning[] {
-  const titles = [coverBrief(ep)?.headline, youtubeTitle(ep)];
+  const story = ep.board.win.STORY as { opening?: { title?: string } } | undefined;
+  const titles = [coverBrief(ep)?.headline ?? story?.opening?.title, youtubeTitle(ep)];
   const norm = (s: string) => s.normalize('NFC').toLowerCase().replace(/[\s\p{P}]/gu, '');
   return [decision, ...decision.variants].flatMap((look, i) => {
     const copy = look.copy && norm(look.copy.text);
@@ -224,10 +227,11 @@ export function setCover(path: string, input: z.infer<typeof coverDecisionSchema
   for (const [i, look] of [main, ...variants].entries()) {
     if (look.copy) pickFont(look.copy.text, language);
     warnings.push(...copyWarnings(ep, look.copy, language, i ? `variant ${VARIANT_LABELS[i]}: ` : ''));
-    warnings.push(...sizeWarnings(ep, look, i ? `variant ${VARIANT_LABELS[i]}: ` : ''));
+    warnings.push(...sizeWarnings(ep, look, i ? `variant ${VARIANT_LABELS[i]}: ` : '', input.layout));
   }
   const titleBrief = coverBrief(ep);
-  const decision: CoverDecision = { version: 1, language, reason: input.reason, format: ep.format, ...main, variants, ...(titleBrief ? { titleBrief } : {}) };
+  const decision: CoverDecision = { version: 1, language, reason: input.reason, format: ep.format, ...main, variants,
+    ...(input.layout ? { layout: input.layout } : {}), ...(titleBrief ? { titleBrief } : {}) };
   warnings.push(...titleWarnings(ep, decision));
   const file = join(ep.storyboard, 'cover.json');
   atomicWrite(file, JSON.stringify(decision, null, 2) + '\n');
@@ -258,17 +262,24 @@ const storedSourceSchema = z.union([
 ].map(s => s.extend({ path: z.string().min(1), sha256: z.string().regex(/^[a-f0-9]{64}$/) })) as unknown as [z.ZodTypeAny, z.ZodTypeAny, ...z.ZodTypeAny[]]);
 const storedLookSchema = z.object({ source: storedSourceSchema, focus: focusSchema, copy: copySchema.nullable() }).strict();
 const storedDecisionSchema = storedLookSchema.extend({
+  layout: coverDecisionSchema.shape.layout,
   titleBrief: coverBriefSchema.optional(),
   version: z.literal(1), language: z.string().min(1), reason: z.string().min(1), format: z.string().min(1), variants: z.array(storedLookSchema).max(2),
 }).strict();
 
 // ── geometry ─────────────────────────────────────────────────────────────
-type Crop = { x: number; y: number; w: number; h: number; outW: number; outH: number; small: boolean };
+type Crop = { x: number; y: number; w: number; h: number; outW: number; outH: number; small: boolean; pictureHeight?: number };
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
-function cropFor(src: { width: number; height: number }, focus: { x: number; y: number }, canvas: CoverFormat['canvases'][number]): Crop {
+function cropFor(src: { width: number; height: number }, focus: { x: number; y: number }, canvas: CoverFormat['canvases'][number], layout?: CoverDecision['layout']): Crop {
   const ar = canvas.w / canvas.h;
   let w = src.width, h = src.height;
-  if (w / h > ar) w = Math.round(h * ar); else h = Math.round(w / ar);
+  if (layout === 'wide-in-portrait') {
+    if (ar >= 1 || w <= h) throw new Error('cover_layout_mismatch: wide-in-portrait needs a landscape source and a portrait cover');
+  } else if (w / h > ar) {
+    w = Math.round(h * ar);
+  } else {
+    h = Math.round(w / ar);
+  }
   const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v)));
   const x = clamp(focus.x * src.width - w / 2, src.width - w), y = clamp(focus.y * src.height - h / 2, src.height - h);
   // Never upscale past the source; only lift a source smaller than the platform minimum up to it.
@@ -276,11 +287,12 @@ function cropFor(src: { width: number; height: number }, focus: { x: number; y: 
   const small = outW < canvas.min[0];
   if (small) outW = canvas.min[0];
   outW = even(outW);
-  return { x, y, w, h, outW, outH: even(outW * canvas.h / canvas.w), small };
+  return { x, y, w, h, outW, outH: even(outW * canvas.h / canvas.w), small,
+    ...(layout ? { pictureHeight: even(outW * h / w) } : {}) };
 }
-function sizeWarnings(ep: Episode, look: Look, label: string): Warning[] {
+function sizeWarnings(ep: Episode, look: Look, label: string, layout?: CoverDecision['layout']): Warning[] {
   const src = probeSource(ep, look.source);
-  return ep.spec.canvases.filter(c => cropFor(src, look.focus, c).small).map(c => ({ code: 'cover_source_small',
+  return ep.spec.canvases.filter(c => cropFor(src, look.focus, c, layout).small).map(c => ({ code: 'cover_source_small',
     message: `${label}the source gives less than ${c.min[0]}×${c.min[1]} for the ${c.id} canvas and is enlarged to it; a larger source looks sharper` }));
 }
 function probeSource(ep: Episode, source: Source): { width: number; height: number } {
@@ -290,7 +302,8 @@ function probeSource(ep: Episode, source: Source): { width: number; height: numb
 /** The band every vertical crop keeps: the centre 16:9 slice, or the 1:1 band once Shorts' landscape surfaces are known to keep 9:16. */
 const coreBand = (spec: CoverFormat): Band => spec.unverified.shortsLandscapeCrop === '9:16' ? spec.bands!.support : spec.bands!.core;
 /** Where the copy may sit: the half of the safe area away from the subject. */
-function regionFor(spec: CoverFormat, focus: { x: number; y: number }): { x0: number; y0: number; x1: number; y1: number; align: string } {
+function regionFor(spec: CoverFormat, focus: { x: number; y: number }, topCenter: boolean): { x0: number; y0: number; x1: number; y1: number; align: string } {
+  if (topCenter) return { x0: 0.04, x1: 0.96, y0: 0.018, y1: 0.098, align: 'center' };
   if (landscape(spec)) {
     const x = spec.x ?? { x0: 0.04, x1: 0.96 }, y1 = Math.min(spec.badge?.y0 ?? 0.85, spec.bottom ?? 0.95) - 0.05;
     return focus.x >= 0.5 ? { x0: x.x0, x1: 0.48, y0: 0.08, y1, align: 'left' } : { x0: 0.52, x1: x.x1, y0: 0.08, y1, align: 'right' };
@@ -457,20 +470,30 @@ export async function renderCover(path: string): Promise<{ dir: string; render: 
     }
     const src = probe(still);
     for (const canvas of ep.spec.canvases) {
-      const crop = cropFor(src, look.focus, canvas);
+      const crop = cropFor(src, look.focus, canvas, decision.layout);
       if (crop.small) warnings.push({ code: 'cover_source_small', message: `${say}the source gives less than ${canvas.min[0]}×${canvas.min[1]} and is enlarged to it` });
       const bg = join(work, `bg-${canvas.id}${suffix}.png`);
-      ffmpeg(['-i', still, '-vf', `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${crop.outW}:${crop.outH}:flags=lanczos`, '-frames:v', '1', bg]);
+      const pictureH = crop.pictureHeight ?? crop.outH;
+      const scale = `scale=${crop.outW}:${pictureH}:flags=lanczos`;
+      const filter = crop.pictureHeight
+        ? `${scale},pad=${crop.outW}:${crop.outH}:0:(oh-ih)/2:color=0x17191c`
+        : `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},${scale}`;
+      ffmpeg(['-i', still, '-vf', filter, '-frames:v', '1', bg]);
       const focus = { x: (look.focus.x * src.width - crop.x) / crop.w, y: (look.focus.y * src.height - crop.y) / crop.h };
-      const region = regionFor(ep.spec, focus);
+      const pictureTop = (crop.outH - pictureH) / (2 * crop.outH);
+      if (crop.pictureHeight) focus.y = pictureTop + focus.y * pictureH / crop.outH;
+      const topCenter = !crop.pictureHeight && look.copy?.placement === 'top-center';
+      const region = crop.pictureHeight
+        ? { ...ep.spec.bands!.x, y0: Math.max(ep.spec.bands!.outer.y0, pictureTop - 0.11), y1: pictureTop - 0.008, align: 'center' }
+        : regionFor(ep.spec, focus, topCenter);
       const font = look.copy ? pickFont(look.copy.text, decision.language) : undefined;
       if (font) fonts[relative(PLUGIN_ROOT, font.file)] = sha256File(font.file);
       const config = {
         width: crop.outW, height: crop.outH, background: pathToFileURL(bg).href,
         text: look.copy?.text ?? null, emphasis: look.copy?.emphasis ?? null, align: region.align, region,
         font: font ? { url: pathToFileURL(font.file).href, weight: font.weight } : null,
-        maxFont: Math.round((kind === 'landscape' ? 0.2 * crop.outH : 0.14 * crop.outW)),
-        minFont: Math.round((MIN_TILE_FONT_PX * crop.outW) / TILE_WIDTH[kind]),
+        maxFont: Math.round(topCenter ? 0.066 * crop.outH : kind === 'landscape' ? 0.2 * crop.outH : 0.14 * crop.outW),
+        minFont: Math.round(topCenter ? 0.04 * crop.outH : (MIN_TILE_FONT_PX * crop.outW) / TILE_WIDTH[kind]),
       };
       const page = join(work, `page-${canvas.id}${suffix}.html`);
       writeFileSync(page, injectConfig(template, config));
@@ -496,7 +519,7 @@ export async function renderCover(path: string): Promise<{ dir: string; render: 
         const e = encodeJpeg(png, tt, LIMIT.vertical);
         files.push({ name: 'cover-3x4.jpg', width: 1080, height: 1440, bytes: e.bytes, quality: e.quality, sha256: sha256File(tt), role: 'tiktok' });
       }
-      previews.push(...cutPreviews(shot, join(stage, 'previews'), `${canvas.id}${suffix}`, kind, ep.spec));
+      previews.push(...cutPreviews(shot, join(stage, 'previews'), `${canvas.id}${suffix}`, kind, ep.spec, !i && look.copy ? bg : undefined));
       const measure: Record<string, unknown> = { canvas: canvas.id, source: look.source.path, crop, focus };
       const core = kind === 'vertical' ? coreBand(ep.spec) : undefined;
       if (core && (focus.y < core.y0 || focus.y > core.y1))
@@ -566,17 +589,23 @@ function previousOutputs(dir: string): string[] {
   } catch { return []; }
 }
 
-export function cutPreviews(shot: string, dir: string, stem: string, kind: 'vertical' | 'landscape', spec: CoverFormat): string[] {
+export function cutPreviews(shot: string, dir: string, stem: string, kind: 'vertical' | 'landscape', spec: CoverFormat, withoutCopy?: string): string[] {
   const out: string[] = [];
   const cut = (name: string, vf: string) => { const file = join(dir, `${stem}-${name}.png`); ffmpeg(['-i', shot, '-vf', vf, '-frames:v', '1', file]); out.push(relative(dirname(dir), file)); };
+  const band = (y: Band) => `crop=iw:ih*${(y.y1 - y.y0).toFixed(4)}:0:ih*${y.y0.toFixed(4)}`;
+  const tile = kind === 'landscape' ? 'scale=160:90:flags=area' : `${band(spec.bands!.outer)},scale=120:160:flags=area`;
+  if (withoutCopy) {
+    const file = join(dir, `${stem}-copy-comparison.png`);
+    ffmpeg(['-i', withoutCopy, '-i', shot, '-filter_complex', `[0:v]${tile}[plain];[1:v]${tile}[lettered];[plain][lettered]hstack`, '-frames:v', '1', file]);
+    out.push(relative(dirname(dir), file));
+  }
   if (kind === 'landscape') {
-    cut('tile-160x90', 'scale=160:90:flags=area');
+    cut('tile-160x90', tile);
     cut('sheet', 'split=2[a][b];[a]scale=640:360:flags=area,pad=820:360:0:0:black[p];[b]scale=160:90:flags=area[t];[p][t]overlay=650:135');
     return out;
   }
   const b = spec.bands!;
-  const band = (y: Band) => `crop=iw:ih*${(y.y1 - y.y0).toFixed(4)}:0:ih*${y.y0.toFixed(4)}`;
-  cut('grid-3x4', `${band(b.outer)},scale=120:160:flags=area`);
+  cut('grid-3x4', tile);
   cut('feed-1x1', `${band(b.support)},scale=240:240:flags=area`);
   const sheet = `[f]scale=270:480:flags=area[f2];[g]${band(b.outer)},scale=360:480:flags=area[g2];[s]${band(b.support)},scale=480:480:flags=area[s2]`;
   // Once Shorts' landscape surfaces are known to show the whole 9:16 cover there is no landscape crop to preview.
@@ -596,7 +625,7 @@ export function readCover(path: string): Record<string, unknown> {
   const base = { format: ep.format, unverified: ep.spec.unverified, ...(plan ? { plan } : {}) };
   let decision: CoverDecision | undefined;
   try { decision = readDecision(ep); } catch (e) { return { status: 'unreadable', reason: (e as Error).message, ...base, next: 'episode_cover set again' }; }
-  if (!decision) return { status: 'missing', ...base, next: 'episode_cover set: choose the moment, the copy and why' };
+  if (!decision) return { status: 'missing', ...base, next: 'episode_cover set: choose the still and optional hook for the target discovery surface; explain what the title and frame promise and where the episode delivers it' };
   if (canonical(brief) !== canonical(decision.titleBrief))
     return { status: 'stale', changed: ['titlePlan'], ...base, decision, publish: { stale: true }, next: 'episode_cover set with the current title and thumbnail cue, then render' };
   const dir = join(ep.episode, 'output', 'cover'), renderFile = join(dir, 'render.json');

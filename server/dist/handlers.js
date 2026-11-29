@@ -1519,7 +1519,7 @@ export const ROUTES = {
         const { path, action, decision } = parseArgs(episodeCoverSchema, args);
         if (action === 'set') {
             if (!decision)
-                return text('episode_cover set needs a decision: reason, source and optional focus, copy, language, variants', true);
+                return text('episode_cover set needs a decision: reason, source and optional layout, focus, copy, language, variants', true);
             return text(JSON.stringify(setCover(path, decision), null, 2));
         }
         if (action === 'render')
