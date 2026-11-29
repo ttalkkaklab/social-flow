@@ -12,7 +12,7 @@ export function manageProject(args: unknown): Record<string, unknown> {
   return project.manageProject(args);
 }
 
-type ReadyProject = { workspace: string; paths: { episodes: string } };
+type ReadyProject = { config?: {models?: {video?: {engine:string; model?:string; operation?:string; resolution?:string; host?:string}}}; workspace: string; paths: { episodes: string } };
 
 /** Resolve the work's own directory before writing a storyboard or starting production. */
 export function requireReadyProject(target: string, options?: { allowVideoSnapshot: boolean }): ReadyProject {

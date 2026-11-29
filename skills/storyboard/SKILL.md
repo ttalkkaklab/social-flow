@@ -678,14 +678,16 @@ Use these optional fields when timing would otherwise be ambiguous. Unknown acti
 stays unknown and receives a planning note; it does not become zero seconds.
 Read the stored performance and its timing with `storyboard_read`. Verify each action, spoken turn and listener reaction against the scene. Record vocal identity and delivery on the line. The video planner binds native dialogue when the user requests video.
 
+Write each scene in one physical filming location. Record it in `story_scene.place` and in each picture shot’s `place`, or use the same `locationId` on the scene and shots. A reverse angle across the same table stays in the scene. Showing the other end of a phone call at the station starts another scene. A voice heard over the phone can stay on the café shot. Check that the actions and backgrounds in the prose agree with those declarations.
+
 Before finalizing boundaries, set each generated shot's finite estimated `duration` from the
-complete performance and read `storyboard_read.videoTiming`. It resolves the episode snapshot
+complete performance and read `storyboard_read.sceneVideoTiming` for the sum of the shots in each generated scene. Use `videoTiming` for individual shot details. The scene check resolves the episode snapshot
 and scoped model overrides, reports the selected route's `maxSeconds`, frame grid, source
 coverage and the shortest covering request. A maximum is a ceiling, never a target length or
 a reason to pad a short scene. `fits` covers the authored timing only; native speech remains
 an estimate until the generated clip is inspected. Retime from measured speech when available.
 
-Resolve `split_required` before making images. Split the smallest necessary number of times
+While writing a new outline, choose scene boundaries that fit one request before making images. For an existing scene with `split_required`, report its total and maximum. Apply a new boundary when the user requests it. Split the smallest necessary number of times
 at a complete thought, action or motivated reaction; keep continued speech ordered and avoid
 repeated setup or empty pauses. Do not split at every sentence, divide the total equally,
 speed up speech, cut off words, reduce fps or switch models to make a long shot pass. Allow

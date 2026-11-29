@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { atomicJson, canonicalPath } from './routing-files.js';
+import { sceneDurationFindings } from './video-routing.js';
 import { requireReadyProject } from './project.js';
 import { readOpeningReviewSummary } from './opening-review.js';
 /**
@@ -120,6 +121,11 @@ function requireStoryOutline(episode) {
         throw new Error(violations.map(issue => issue.what).join('; '));
     if (board.STORY?.version === 'story-v2') {
         const contract = load(fileURLToPath(new URL('../../skills/storyboard/references/structure-contract.js', import.meta.url)));
+        const conflicts = (board.STRUCTURE?.scenes ?? [])
+            .flatMap((scene) => contract.sceneGeography(board, scene.no).findings)
+            .concat(sceneDurationFindings(board, episode));
+        if (conflicts.length)
+            throw new Error(conflicts.map((issue) => issue.what).join('; '));
         const gaps = [...contract.outlineGaps(board), ...contract.castGaps(board)];
         if (gaps.length)
             throw new Error('story_outline_required: ' + gaps.join('; '));

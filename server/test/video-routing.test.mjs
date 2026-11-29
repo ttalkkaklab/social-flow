@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { planManagedVideo, planVideo, executeVideo, routeLegacyVideo, routingContext, approveVideo, readShotVideoTiming, videoStatus } from '../dist/video-routing.js';
+import { planManagedVideo, planVideo, executeVideo, routeLegacyVideo, routingContext, approveVideo, sceneVideoTiming, readShotVideoTiming, videoStatus } from '../dist/video-routing.js';
 import { buildLtxApiBody } from '../dist/ltx-api-video.js';
 import { generateWithReferences, seedanceReferenceSchema } from '../dist/seedance-client.js';
 import { buildVeoBody } from '../dist/veo-video.js';
@@ -2758,4 +2758,49 @@ test('production copies cannot submit a subset or a reordered original scene',t=
  const reordered={...f.board,SCENES:[...f.board.SCENES].reverse().map(shot=>({...shot,duration:2}))};
  fs.writeFileSync(copyFile,Object.entries(reordered).map(([key,value])=>'window.'+key+'='+JSON.stringify(value)+';').join('\n'));
  assert.throws(()=>planVideo(input),/original scene 1.*s1, s2.*has \[s2, s1\]/);
+});
+
+test('the single-request ceiling covers every frame across shots for the selected API, operation, resolution and clock', () => {
+  const episode = fs.mkdtempSync(path.join(os.tmpdir(), 'scene-clock-'));
+  try {
+    for (const [engine, model, resolution, fps, cap, operation] of [
+      ['seedance','dreamina-seedance-2-0-260128','720p',24,15],
+      ['seedance','dreamina-seedance-2-0-fast-260128','720p',24,15], ['seedance','dreamina-seedance-2-0-mini-260615','720p',24,15],
+      ['seedance','dreamina-seedance-2-5-260628','720p',24,30], ['seedance','dreamina-seedance-2-5-flash-261115','720p',24,30],
+      ['veo','veo-3.1-generate-001','720p',24,8],
+      ['minimax','MiniMax-H3','768P',24,15], ['minimax','MiniMax-H3-Max','768P',24,15],
+      ['heygen','heygen-video-1','720p',24,15],
+      ['astra-genai','minimax-h3','576x1024',24,345/24],
+      ['astra-genai','ltx-2.5-22b-distilled','576x1024',24,361/24],
+      ['astra-genai','ltx-2.5-22b-distilled','576x1024',48,361/48],
+      ['ltx-api','ltx-2-5-pro','1920x1080',24,10], ['ltx-api','ltx-2-5-fast','1920x1080',24,20],
+      ['ltx-api','ltx-2-5-fast','3840x2160',24,10], ['ltx-api','ltx-2-5-fast','1920x1080',48,10],
+      ['ltx-api','ltx-2-5-fast','1920x1080',48,20,'audio'],
+      ['astra-genai-desktop','ltx-2.5-fast','720p',24,20],
+    ]) {
+      const scene = {no:1, speakers:operation ? ['mina'] : [], videoDirection:{fps,...(operation && {audio:{path:'track.wav'}})}};
+      const videoModel = {engine,model,resolution,...(operation && {operation})};
+      const board = {STRUCTURE:{scenes:[scene]}, PRODUCTION:{videoModel},
+        SCENES:[{id:'s0001',scene:1,type:'points',duration:4},{id:'s0002',scene:1,type:'points',duration:cap-4}]};
+      const read = () => sceneVideoTiming(board, episode)[0];
+      assert.deepEqual([read().status,read().maxSeconds], [engine === 'astra-genai-desktop' ? 'limits_unknown' : 'fits',cap], JSON.stringify([videoModel,read()]));
+      board.SCENES.push({id:'s0003',type:'points',scene:1,duration:5,shot:{render:{mode:'still_camera'}}});
+      assert.deepEqual([read().status,read().knownSeconds,read().shotIds],['mixed_media',Number((cap+5).toFixed(9)),['s0001','s0002','s0003']],model);
+      board.SCENES.pop();
+      board.SCENES[1].duration += 1/fps;
+      assert.equal(read().finding?.code,'scene_duration_exceeded',model);
+      board.SCENES[0].visual = {reuse:{clip:'from-archive.mp4'}};
+      assert.equal(read().finding?.code,'scene_duration_exceeded',model);
+      delete board.SCENES[0].visual;
+      if (engine === 'astra-genai' && model === 'minimax-h3') {
+        scene.videoDirection.fps = 48;
+        assert.equal(read().finding?.code,'scene_video_fps');
+        scene.videoDirection.fps = fps;
+      }
+      board.SCENES[1].duration = undefined;
+      assert.equal(read().status,'timing_unknown',model);
+      board.SCENES[0].duration = cap+1;
+      assert.equal(read().finding?.code,'scene_duration_exceeded',model);
+    }
+  } finally { fs.rmSync(episode,{recursive:true,force:true}); }
 });

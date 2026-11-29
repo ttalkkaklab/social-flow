@@ -1097,7 +1097,7 @@
     if (!performanceStory && String(win.FORMAT || '').indexOf('long') !== -1 && groups.size < 8 && placed.length >= 10)
       warn('structure', `${groups.size} scenes on a long-form board — a 10-minute long-form holds 8–15; a stretch that is one scene per chapter has not been cut at its turns (rule 9)`);
     if (!performanceStory && total && total <= 90 && groups.size >= 5)
-      warn('structure', `${groups.size} scenes in ${Math.round(total)}s — a 45–75s short holds two to four; when places outnumber the band, the band wins: room moves inside one stretch of time are shot moves, and place is where the stretch lives (rule 9)`);
+      warn('structure', `${groups.size} scenes in ${Math.round(total)}s — a 45–75s short holds two to four; keep a separate scene for each filming location even when the episode needs more scenes`);
     // Legacy narrated boards use a feel curve. On a performed board the same mood can carry new evidence.
     if (performanceStory) return out;
     let run = 0, prev = '';
@@ -1264,8 +1264,68 @@
       what:'shot_multiple_speakers: ' + where + ' has ' + names + '. Give each speaker turn its own shot in playback order. A one-take can have only one voice.'};
   }
 
-  // Authoring can proceed without editorial rationale, a review stamp or a camera
-  // grammar worksheet. These checks protect the data consumers actually address.
+  /** Location sheet IDs, set manifests and camera views describe the same physical set at different levels. */
+  function sceneGeography(win, no, proposed) {
+    const scenes = win.STRUCTURE?.scenes;
+    const scene = Array.isArray(scenes) && scenes.find(row => row?.no === no);
+    const findings = [];
+    if (!scene) return { findings };
+    const normalize = value => text(value) ? value.trim().normalize().toLowerCase() : '';
+    const sheets = Array.isArray(win.SB_DOC?.locations) ? win.SB_DOC.locations.filter(Boolean) : [];
+    const named = value => sheets.find(sheet => [sheet.id, sheet.name].some(key => text(key) && normalize(key) === value));
+    const place = normalize(scene.place);
+    const sheet = named(place);
+    const anchor = scene.locationId || sheet?.id;
+    const versioned = win.STORY?.scenePlaceVersion === 1;
+    const bad = (where, detail) => findings.push({level:'bad', code:'scene_location_conflict', where,
+      what:'scene_location_conflict: scene ' + no + ' (' + (scene.place || 'unnamed') + '): ' + detail + '. Give a different filming location its own scene.'});
+    const sceneLabel = 'scene ' + no;
+    if (versioned && !place) bad(sceneLabel, 'the scene needs a single filming place');
+    // An explicit transition changes the set even when someone gives the combined text a sheet.
+    const transfer = /(?:[→⇒➜]|->|\s(?:then|cut to|intercut with)[:\s]|^from\s+.+\s+to\s+.+|에서\s*.+(?:으로|로)(?:\s*(?:이동|전환))?$)/;
+    const places = place.split(/\s*[/／]\s*|\s+(?:and|to)\s+|\s*&\s*|(?<=[가-힣])(?:와|과)\s+/);
+    const setName = value => named(value) || /(?:\b(?:caf[eé]|station|platform|room|studio|house|office|street|kitchen|park|school|hall|shop|airport|lobby)|카페|승강장|정류장|식당|역|방|주방|공원|거리|학교|사무실)$/.test(value);
+    if (transfer.test(place) || !sheet && (/\s[/／]\s/.test(place) ||
+        places.length > 1 && places.every(setName)))
+      bad(sceneLabel, 'the slugline lists multiple places');
+    if (scene.locationId && sheet && scene.locationId !== sheet.id)
+      bad(sceneLabel, 'the slugline identifies ' + sheet.id + ' but the scene selects ' + scene.locationId);
+    let locationId = anchor, setId;
+    for (const card of Array.isArray(win.SCENES) ? win.SCENES : []) {
+      if (!card || card.scene !== no) continue;
+      const where = card.id || sceneLabel;
+      const declared = normalize(card.place);
+      // Screenplay location headings explicitly name what the camera shows. Quoted lines can mention other places.
+      for (const field of [card.summary, card.timeline?.framing, card.timeline?.action]) {
+        if (!text(field)) continue;
+        const directions = field.replace(/"[^"]*"|“[^”]*”/g, '');
+        for (const match of directions.matchAll(/(?:^|[.!?]\s+|\n)(?:cut to:\s*)?(?:int\.|ext\.)\s+([^.,!?:;\n—–]+?)(?=\s+-\s|[.,!?:;\n—–]|$)/gi)) {
+          const heading = normalize(match[1]);
+          if (place && heading !== place && !(anchor && named(heading)?.id === anchor))
+            bad(where, 'the shot heading names ' + match[1]);
+        }
+      }
+      const binding = card.shot?.location;
+      const sheetForSet = binding?.manifest && sheets.find(entry => entry.manifest === binding.manifest);
+      const ids = [card.locationId, card.visual?.locationId, sheetForSet?.id || (versioned || scene.locationId ? binding?.id : undefined), proposed && proposed.id === card.id && proposed.location].filter(text);
+      if (versioned && (PLACED(card) || card.shot?.render?.mode === 'generated_video' || card.shot?.render?.mode === 'still_camera') && !declared && !ids.some(id => id === anchor || normalize(id) === place))
+        findings.push({level:'bad', code:'shot_place_required', where, what:'shot_place_required: give ' + where + ' the filmed place or the scene locationId.'});
+      if (declared && place && declared !== place && !(anchor && named(declared)?.id === anchor))
+        bad(where, where + ' declares ' + card.place);
+      for (const id of ids) {
+        if (locationId && id !== locationId) bad(where, where + ' uses ' + id + ', expected ' + locationId);
+        else locationId = id;
+        if (versioned && !anchor && normalize(id) !== place)
+          bad(where, 'set locationId on the scene to bind ' + id + ' to its slugline');
+      }
+      if (text(binding?.id)) {
+        if (setId && binding.id !== setId) bad(where, where + ' binds set ' + binding.id + ', expected ' + setId);
+        else setId = binding.id;
+      }
+    }
+    return {locationId, findings};
+  }
+
   function executionCheck(win) {
     const out = [], bad = (where, what) => out.push({level: 'bad', where, what});
     if (!win || !Array.isArray(win.SCENES)) return [{level:'bad',where:'board',what:'SCENES must be an array'}];
@@ -1318,6 +1378,7 @@
       else if (sceneNos.has(sc.no)) bad('structure', 'duplicate scene.no ' + sc.no);
       else sceneNos.add(sc.no);
     });
+    for (const no of sceneNos) out.push(...sceneGeography(win, no).findings);
     st.sequences.forEach(q => {
       if (!q || !text(q.id) || !Array.isArray(q.scenes)) { bad('structure', 'sequence requires id and scene references'); return; }
       if (sequences.has(q.id)) bad('structure', 'duplicate sequence.id ' + q.id);
@@ -1466,7 +1527,7 @@
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sceneBoundaries, sceneBoundaryFindings, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sceneGeography, sceneBoundaries, sceneBoundaryFindings, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);

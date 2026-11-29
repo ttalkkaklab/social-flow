@@ -555,8 +555,10 @@ export function bindSceneAdapter(request, tool, model, shot, input, episode, res
 }
 /** The v2 subject extension and Desktop device matrix can vary by deployment.
  * A static schema alone cannot authorize these combinations. Both calls are read-only. */
-export async function checkSceneDeployment(request, tool, args) {
+export async function checkSceneDeployment(request, tool, args, requiredSeconds) {
     const fail = (reason) => {
+        if (!request)
+            throw new Error('scene_inputs_unsupported: ' + tool + ': ' + reason);
         const pins = request.images.filter(p => tool !== 'astra_genai_img2video' || !temporal(p));
         const missing = [{ input: 'deployment', reason }, ...pins.map(p => ({
                 input: temporal(p) ? 'image' : 'reference', shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason,
@@ -583,11 +585,16 @@ export async function checkSceneDeployment(request, tool, args) {
     const matrix = operation === 'audio-to-video' ? model.audio_combinations : model.generation_combinations;
     const entry = matrix[String(args.resolution)];
     const durations = entry?.fps_to_durations[String(args.fps)];
-    const selection = { ...args, audio: false };
-    const excluded = model.excluded_aspect_combinations?.some(block => Object.entries(block)
-        .every(([key, value]) => selection[key] === value));
-    if (!durations?.length || args.aspectRatio !== 'auto' && !entry.aspect_ratios.includes(String(args.aspectRatio)) ||
-        typeof args.duration === 'number' && !durations.includes(args.duration) ||
-        excluded)
-        fail('Selected Desktop model does not offer this resolution, frame rate, duration and aspect ratio');
+    const audio = operation === 'audio-to-video';
+    const seconds = Math.max(requiredSeconds ?? 0, request ? request.frameCount / request.fps : 0);
+    // Audio requests have no duration field. The device must offer a window that covers the whole track.
+    const covers = durations?.some(duration => {
+        const selected = { ...args, audio, duration };
+        if (duration < seconds || typeof args.duration === 'number' && args.duration !== duration)
+            return false;
+        return !model.excluded_aspect_combinations?.some(block => Object.entries(block)
+            .every(([key, value]) => selected[key] === value));
+    });
+    if (!covers || args.aspectRatio !== 'auto' && !entry.aspect_ratios.includes(String(args.aspectRatio)))
+        fail('Selected Desktop model does not offer a duration covering the whole scene at this resolution, frame rate and aspect ratio');
 }

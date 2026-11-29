@@ -1,4 +1,5 @@
 {
   "maxReferencedCharacters": 2,
-  "maxCharacterImages": 2
+  "maxCharacterImages": 2,
+  "h3Frames": { "min": 124, "max": 345, "step": 17, "offset": 5, "fps": 24 }
 }

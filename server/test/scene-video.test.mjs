@@ -221,7 +221,7 @@ test('Desktop keyframes receive each asset index only on an active compatible de
    assert.equal(options.method,'GET');
    assert.ok(String(url).endsWith('/v1/ltx/desktop/models'));
    return Response.json({active_model:'ltx-2.5-fast',data:enabled?[{
-     id:'ltx-2.5-fast',features:['keyframes'],audio_combinations:{},
+     id:'ltx-2.5-fast',features:['keyframes','audio-to-video'],audio_combinations:{'720p':{fps_to_durations:{24:[2,4,6]},aspect_ratios:['16:9']}},
      generation_combinations:{'720p':{fps_to_durations:{24:[4]},aspect_ratios:['16:9']}},
    }]:[]});
  };
@@ -234,6 +234,13 @@ test('Desktop keyframes receive each asset index only on an active compatible de
  await assert.rejects(checkSceneDeployment(request,tool,args),e=>e.missing[0].input==='deployment');
  enabled=true;
  await checkSceneDeployment(request,tool,args);
+ const audioArgs = {...args,audioPath:'dialogue.wav'};
+ delete audioArgs.duration;
+ const audioRequest = {...request,frameCount:144,fps:24,audio:{path:'dialogue.wav'}};
+ await checkSceneDeployment(audioRequest,'astra_genai_desktop_audio2video',audioArgs);
+ await assert.rejects(checkSceneDeployment(undefined,'astra_genai_desktop_audio2video',audioArgs,6.01),/duration covering the whole scene/);
+ await assert.rejects(checkSceneDeployment({...audioRequest,frameCount:145},'astra_genai_desktop_audio2video',audioArgs),
+   /does not offer a duration covering the whole scene/);
  const ids=Object.fromEntries(args.keyframes.map(pin=>[pin.imagePath,path.basename(pin.imagePath)]));
  const body=buildDesktopBody('keyframes',args,ids);
  assert.deepEqual(body.keyframes.map(p=>[p.assetId,p.frameIndex]),[['opening.png',0],['play-contact.png',42],['ending.png',83]]);

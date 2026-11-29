@@ -58,8 +58,13 @@ function sceneCast(scene, cards) {
   return sceneSpeech(scene, cards).physical;
 }
 
-function sceneSpeechRoute(scene, cards, selection) {
-  const {physical, visible} = sceneSpeech(scene, cards, true);
+function sceneSpeechRoute(scene, cards, selection, planning = true) {
+  let {physical, visible} = sceneSpeech(scene, cards, planning);
+  // During outline writing the scene can already own an audio track while its dialogue is still unwritten.
+  if (!planning && (scene.videoDirection?.audio || selection.operation === 'audio') && scene.speakers?.length && !cards.some(card => orderedSpeech(card).some(line => line.tts?.trim()))) {
+    physical = scene.speakers;
+    visible = true;
+  }
   const speakers = visible ? physical : [];
   const direction = scene.videoDirection || {};
   const track = direction.audio && direction.audio.mode !== 'mix';

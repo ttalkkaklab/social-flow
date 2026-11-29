@@ -3894,6 +3894,8 @@ Use a movement ID from the film technique catalogue. Leave a shot’s move unset
 
 The scene's narrative attention applies throughout. A shot separately records its sharp subject, any focus pull and its opening view. The closing-state icon and video request also read `visual.frames.endState` when the shot has no separate ending in its video direction.
 
+New story-first boards carry `STORY.scenePlaceVersion: 1`. Name one physical set in `STRUCTURE.scenes[].place`. Each picture shot names its filming `place` or shares the scene’s `locationId`. Two angles or front/back panels of one set can share a scene. Show another set in a separate scene. Earlier boards inherit the scene place and report conflicting shot bindings. `storyboard_read.sceneVideoTiming` sums the ordered generated shots against the selected API before images are made.
+
 Save `videoDirection` in `STRUCTURE.scenes[]` with `story_scene`. Its fields use English. Keep the original spoken text on the ordered shot cards.
 
 `videoDirection.prompt` holds the complete prompt for the current scene. When the user requests a new scene boundary, call `story_scene` with `split: {beforeShot}` and include both scene records with their complete prompts. Give the parts consecutive playback numbers. Later scenes, their shots and sequence payoff references move forward together. The moved shots retain their IDs, lines and durations. Their scene-frame intervals, image frames and dialogue cues start at the new scene origin. A new take reads the current board again.
