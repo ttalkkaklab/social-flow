@@ -71,8 +71,8 @@ A channel can register its official layouts in `assets/branding/cover-templates.
 `episode_cover read` reports the channel choice. The next `set` saves it in the decision.
 For the 1920×1080 right headline, frame the subject on the left and leave room on the
 right for the white copy and yellow emphasis. For the [1080×1920 stacked headline](references/stacked-headline.html), leave
-space above the subject for a white lead and a larger yellow phrase. Write the lead in
-`copy.text` followed by the phrase in `copy.emphasis`. The lower line uses `copy.caption` or the unnumbered
+space above the subject for a white lead and a larger yellow phrase. Put the full headline in
+`copy.text` and repeat its closing phrase in `copy.emphasis`. The lower line uses `copy.caption` or the unnumbered
 `titlePlan.headline`. Check the yellow phrase in the square crop and the full design
 in 9:16. An explicit wide-in-portrait layout keeps its own composition.
 

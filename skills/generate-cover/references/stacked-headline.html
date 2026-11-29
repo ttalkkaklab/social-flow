@@ -49,7 +49,14 @@ const CONFIG = /*COVER_CONFIG*/null;
       bounds.push(ink);
       sizes.push(size);
     }
-    report.copy = { fontPx: Math.min(...sizes), lines: rows.length, fits, box: {
+    const inkRows = rows.map((row, i) => {
+      const ink = bounds[i];
+      const fills = row.id === 'hook' ? [[255, 212, 0]] : row.id === 'caption' ? [[255, 248, 235]] : [[255, 255, 255]];
+      if (row.id === 'hook' && byId('tail').textContent.trim()) fills.push([255, 255, 255]);
+      return { box: { x0: ink.left / CONFIG.width, y0: ink.top / CONFIG.height,
+        x1: ink.right / CONFIG.width, y1: ink.bottom / CONFIG.height }, fills };
+    });
+    report.copy = { fontPx: Math.min(...sizes), lines: rows.length, fits, inkRows, box: {
       x0: Math.min(...bounds.map(b => b.left)) / CONFIG.width,
       y0: Math.min(...bounds.map(b => b.top)) / CONFIG.height,
       x1: Math.max(...bounds.map(b => b.right)) / CONFIG.width,

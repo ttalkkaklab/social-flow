@@ -153003,7 +153003,7 @@ async function renderCover(path41) {
         const focus = { x: (look.focus.x * src.width - crop.x) / crop.w, y: (look.focus.y * src.height - crop.y) / crop.h };
         const pictureTop = (crop.outH - pictureH) / (2 * crop.outH);
         if (crop.pictureHeight) focus.y = pictureTop + focus.y * pictureH / crop.outH;
-        const topCenter = !decision.template && !crop.pictureHeight && look.copy?.placement === "top-center";
+        const topCenter = decision.template !== "stacked-headline" && !crop.pictureHeight && look.copy?.placement === "top-center";
         const region2 = crop.pictureHeight ? { ...ep.spec.bands.x, y0: Math.max(ep.spec.bands.outer.y0, pictureTop - 0.11), y1: pictureTop - 8e-3, align: "center" } : regionFor(ep.spec, focus, topCenter, decision.template === "right-headline");
         const caption = coverCaption(decision.template, look.copy, decision.titleBrief);
         const font = look.copy ? pickFont([look.copy.text, caption].filter(Boolean).join(" "), decision.language) : void 0;
@@ -153056,7 +153056,8 @@ async function renderCover(path41) {
         if (look.copy && m2.copy) {
           const box = m2.copy.box;
           const tilePx = m2.copy.fontPx * TILE_WIDTH[kind] / crop.outW;
-          const contrast = contrastBehind(bg, box, crop.outW, crop.outH, look.copy.emphasis ? [FILL.text, FILL.emphasis] : [FILL.text]);
+          const inkRows = m2.copy.inkRows ?? [{ box, fills: look.copy.emphasis ? [FILL.text, FILL.emphasis] : [FILL.text] }];
+          const contrast = Math.min(...inkRows.map((row) => contrastBehind(bg, row.box, crop.outW, crop.outH, row.fills)));
           Object.assign(measure, {
             font: font.id,
             fontPx: m2.copy.fontPx,

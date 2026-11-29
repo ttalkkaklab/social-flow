@@ -542,7 +542,7 @@ export async function renderCover(path) {
                 const pictureTop = (crop.outH - pictureH) / (2 * crop.outH);
                 if (crop.pictureHeight)
                     focus.y = pictureTop + focus.y * pictureH / crop.outH;
-                const topCenter = !decision.template && !crop.pictureHeight && look.copy?.placement === 'top-center';
+                const topCenter = decision.template !== 'stacked-headline' && !crop.pictureHeight && look.copy?.placement === 'top-center';
                 const region = crop.pictureHeight
                     ? { ...ep.spec.bands.x, y0: Math.max(ep.spec.bands.outer.y0, pictureTop - 0.11), y1: pictureTop - 0.008, align: 'center' }
                     : regionFor(ep.spec, focus, topCenter, decision.template === 'right-headline');
@@ -597,7 +597,8 @@ export async function renderCover(path) {
                 if (look.copy && m.copy) {
                     const box = m.copy.box;
                     const tilePx = (m.copy.fontPx * TILE_WIDTH[kind]) / crop.outW;
-                    const contrast = contrastBehind(bg, box, crop.outW, crop.outH, look.copy.emphasis ? [FILL.text, FILL.emphasis] : [FILL.text]);
+                    const inkRows = m.copy.inkRows ?? [{ box, fills: look.copy.emphasis ? [FILL.text, FILL.emphasis] : [FILL.text] }];
+                    const contrast = Math.min(...inkRows.map(row => contrastBehind(bg, row.box, crop.outW, crop.outH, row.fills)));
                     Object.assign(measure, { font: font.id, fontPx: m.copy.fontPx, lines: m.copy.lines, box, tileFontPx: +tilePx.toFixed(1), tileWidth: TILE_WIDTH[kind],
                         minTileFontPx: MIN_TILE_FONT_PX, contrast: +contrast.toFixed(2), minContrast: 3 });
                     if (!m.copy.fits)

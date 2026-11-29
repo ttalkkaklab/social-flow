@@ -37,6 +37,8 @@ const TILE_WIDTH = { vertical: 120, landscape: 160 };
 const MIN_TILE_FONT_PX = 10;
 const FILL = { text: [255, 255, 255], emphasis: [255, 212, 0] } as const;
 
+type CopyBox = { x0: number; y0: number; x1: number; y1: number };
+type InkRow = { box: CopyBox; fills: (readonly number[])[] };
 type Band = { y0: number; y1: number };
 type CoverFormat = {
   canvases: { id: string; w: number; h: number; min: [number, number] }[];
@@ -432,7 +434,7 @@ function luminance([r, g, b]: readonly number[]): number {
 }
 /** The copy's fill against the brightest tenth of the picture behind it. At tile size the outline
  *  shrinks under a pixel, so the fill alone has to stand off the background. */
-function contrastBehind(bg: string, box: { x0: number; y0: number; x1: number; y1: number }, width: number, height: number, fills: (readonly number[])[]): number {
+function contrastBehind(bg: string, box: CopyBox, width: number, height: number, fills: (readonly number[])[]): number {
   const x = Math.max(0, Math.floor(box.x0 * width)), y = Math.max(0, Math.floor(box.y0 * height));
   const w = Math.max(2, Math.min(width - x, Math.ceil((box.x1 - box.x0) * width))), h = Math.max(2, Math.min(height - y, Math.ceil((box.y1 - box.y0) * height)));
   const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', bg, '-vf', `crop=${w}:${h}:${x}:${y},scale=64:-2:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { timeout: 30_000, maxBuffer: 1 << 24 });
@@ -513,7 +515,7 @@ export async function renderCover(path: string): Promise<{ dir: string; render: 
       const focus = { x: (look.focus.x * src.width - crop.x) / crop.w, y: (look.focus.y * src.height - crop.y) / crop.h };
       const pictureTop = (crop.outH - pictureH) / (2 * crop.outH);
       if (crop.pictureHeight) focus.y = pictureTop + focus.y * pictureH / crop.outH;
-      const topCenter = !decision.template && !crop.pictureHeight && look.copy?.placement === 'top-center';
+      const topCenter = decision.template !== 'stacked-headline' && !crop.pictureHeight && look.copy?.placement === 'top-center';
       const region = crop.pictureHeight
         ? { ...ep.spec.bands!.x, y0: Math.max(ep.spec.bands!.outer.y0, pictureTop - 0.11), y1: pictureTop - 0.008, align: 'center' }
         : regionFor(ep.spec, focus, topCenter, decision.template === 'right-headline');
@@ -532,7 +534,7 @@ export async function renderCover(path: string): Promise<{ dir: string; render: 
       const url = pathToFileURL(page).href, size = `--window-size=${crop.outW},${crop.outH}`;
       const dom = await chrome([size, '--dump-dom', url]);
       const measured = /<script type="application\/json" id="measure">([\s\S]*?)<\/script>/.exec(dom)?.[1];
-      let m: { error?: string; width?: number; copy?: { fontPx: number; lines: number; fits: boolean; box: { x0: number; y0: number; x1: number; y1: number } } | null };
+      let m: { error?: string; width?: number; copy?: { fontPx: number; lines: number; fits: boolean; box: CopyBox; inkRows?: InkRow[] } | null };
       try { m = JSON.parse(measured ?? ''); } catch { throw new Error('cover_chrome_failed: the cover page did not report its layout'); }
       if (m.error) throw new Error(`cover_chrome_failed: ${m.error}`);
       // The page writes its result last; an untouched {} means its script never finished, so nothing it drew is trusted.
@@ -559,7 +561,8 @@ export async function renderCover(path: string): Promise<{ dir: string; render: 
       if (look.copy && m.copy) {
         const box = m.copy.box;
         const tilePx = (m.copy.fontPx * TILE_WIDTH[kind]) / crop.outW;
-        const contrast = contrastBehind(bg, box, crop.outW, crop.outH, look.copy.emphasis ? [FILL.text, FILL.emphasis] : [FILL.text]);
+        const inkRows = m.copy.inkRows ?? [{ box, fills: look.copy.emphasis ? [FILL.text, FILL.emphasis] : [FILL.text] }];
+        const contrast = Math.min(...inkRows.map(row => contrastBehind(bg, row.box, crop.outW, crop.outH, row.fills)));
         Object.assign(measure, { font: font!.id, fontPx: m.copy.fontPx, lines: m.copy.lines, box, tileFontPx: +tilePx.toFixed(1), tileWidth: TILE_WIDTH[kind],
           minTileFontPx: MIN_TILE_FONT_PX, contrast: +contrast.toFixed(2), minContrast: 3 });
         if (!m.copy.fits) warnings.push({ code: 'cover_copy_overflow', message: `${say}the copy exceeds its template's text area or line count at the smallest legible size; shorten it` });
