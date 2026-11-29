@@ -234,6 +234,17 @@ test('a scene displays its requested video prompt only while the saved plan matc
   first.referenceImage = 'guide.png';
   assert.match(sceneCard(),/Shot reference.*guide.png/s);
   assert.doesNotMatch(sceneCard(),/shot-refs|opening.png/);
+  assert.match(sceneCard(), /class="shot-frames"/);
+  context.WIDE = true;
+  assert.match(sceneCard(), /class="shot-frames wide"/);
+  const settings = () => render('sceneSettingsHtml(sc, grp, {})');
+  context.window.SCENE_DIRECTION = require('../../skills/storyboard/references/scene-direction.js');
+  Object.assign(context, { castName: String, charsOf: () => [] });
+  context.sc = { frames: { start: 'opening.png', end: 'closing.png' }, speakerReferences: [{character: 'actor', path: 'portrait.png'}] };
+  const thumbnails = settings();
+  assert.match(thumbnails, /<figure class="landscape"><a href="opening\.png"/);
+  assert.match(thumbnails, /<figure class="landscape"><a href="closing\.png"/);
+  assert.match(thumbnails, /<figure><a href="portrait\.png"/);
 });
 
 test('offline direction icons identify inherited shots and show the middle override in both languages', () => {

@@ -995,6 +995,8 @@
   .scene-media { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--s4); margin-block: var(--s3); }
   .scene-media figure { width: 112px; max-width: 100%; margin: 0; }
   .scene-media img { display: block; width: 100%; height: 112px; object-fit: contain; border-radius: 8px; background: var(--sunk); }
+  .scene-media figure.landscape { width: 200px; }
+  .scene-media figure.landscape img { height: auto; aspect-ratio: 16 / 9; }
   .scene-media figcaption { font-size: var(--t-cap); margin-top: 4px; }
   .shot-body.lines-only { grid-template-columns: 1fr; }
   .scene-direction-icon {
@@ -3024,14 +3026,14 @@ window.STORYBOARD_READY = (async function () {
       '</b><ul>' + cast.join('') + '</ul></div>';
     if (sc && (sc.frames || sc.speakerReferences)) {
       var media = [];
-      function addSceneImage(file, label) {
+      function addSceneImage(file, label, landscape) {
         if (!safeSrc(file)) return;
-        media.push('<figure><a href="' + esc(file) + '" target="_blank" rel="noopener"><img loading="lazy" src="' +
+        media.push('<figure' + (landscape ? ' class="landscape"' : '') + '><a href="' + esc(file) + '" target="_blank" rel="noopener"><img loading="lazy" src="' +
           esc(file) + '" alt="' + esc(label) + '"></a><figcaption>' + esc(label) + '</figcaption></figure>');
       }
       var frames = sc.frames || {};
-      addSceneImage(frames.start, LANG === 'ko' ? '씬 시작 이미지' : 'Scene opening');
-      addSceneImage(frames.end, LANG === 'ko' ? '씬 종료 이미지' : 'Scene ending');
+      addSceneImage(frames.start, LANG === 'ko' ? '씬 시작 이미지' : 'Scene opening', WIDE);
+      addSceneImage(frames.end, LANG === 'ko' ? '씬 종료 이미지' : 'Scene ending', WIDE);
       (sc.speakerReferences || []).forEach(function (ref) {
         addSceneImage(ref.path, (LANG === 'ko' ? '화자 참조 · ' : 'Speaker reference · ') + castName(ref.character));
       });
