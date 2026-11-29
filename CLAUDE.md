@@ -337,6 +337,10 @@ facts, sources and real pictures on each prop card. Each of these reports; none 
 existing prop pictures are not regenerated for this alone. Places and wardrobe deserve the same
 look-up and have no report yet. Follow `skills/storyboard/references/prop-research.md`.
 
+## Character build across outfits (user directive, 2026-11-29)
+
+For outfit previews and shot images that show a character's body, use that character's current face and full-body panel as visual references. Read the confirmed build and height in `identity.md` and include them in the image request. For a group, pair each person's references and proportions with their name and position. Product photos guide the garment's cut and fabric. Fit it to the character's shoulders, bust, waist and hips, allowing for the ease and thickness of the clothes. Before showing the result, compare the visible proportions with the full-body panel and correct any mismatch.
+
 ## Head against body (user directive, 2026-11-21)
 
 Nothing on a character sheet sized the head against the body: the face panel is an enlarged
