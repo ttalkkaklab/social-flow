@@ -138,8 +138,7 @@ function resolveSource(ep, input, warnings) {
         if (shot.visual?.frames?.mode === 'reference')
             warnings.push({ code: 'cover_source_reference_frame', message: `${input.shotId} is an MSR shot: its start image is a background reference and the finished clip can be framed differently. Use a frame of the clip once it exists.` });
         const file = inside(ep.episode, join(ep.storyboard, start), `start image of ${input.shotId}`);
-        probe(file);
-        return { ...input, path: relative(ep.episode, file), sha256: sha256File(file) };
+        return { size: probe(file), source: { ...input, path: relative(ep.episode, file), sha256: sha256File(file) } };
     }
     if (input.kind === 'frame') {
         if (input.shotId)
@@ -157,18 +156,18 @@ function resolveSource(ep, input, warnings) {
             catch { /* reported below */ }
             if (!existsSync(still))
                 throw new Error(`cover_frame_outside: no frame at ${input.seconds}s in ${input.video}`);
+            const path = relative(ep.episode, file);
+            return { size: probe(still), source: { ...input, video: path, path, sha256: sha256File(file) } };
         }
         finally {
             rmSync(probeDir, { recursive: true, force: true });
         }
-        return { ...input, video: relative(ep.episode, file), path: relative(ep.episode, file), sha256: sha256File(file) };
     }
     const job = Object.values(readImageState(ep.episode)?.jobs ?? {}).find(j => j.requestId === input.requestId);
     if (!job || job.status !== 'completed')
         throw new Error(`cover_image_receipt_missing: no completed image_execute receipt for ${input.requestId} in ${ep.episode}`);
     const file = inside(ep.episode, job.outputFile, `image ${input.requestId}`);
-    probe(file);
-    return { ...input, path: relative(ep.episode, file), sha256: sha256File(file) };
+    return { size: probe(file), source: { ...input, path: relative(ep.episode, file), sha256: sha256File(file) } };
 }
 const CJK_COUNT = new Set(['ja', 'zh']);
 const copyLength = (text, language) => CJK_COUNT.has(language.split('-')[0])
@@ -212,8 +211,14 @@ function titleWarnings(ep, decision) {
 function lookOf(ep, base, warnings, label) {
     if (base.copy?.emphasis && !base.copy.text.includes(base.copy.emphasis))
         throw new Error(`cover_emphasis_missing: ${label}emphasis "${base.copy.emphasis}" is not part of "${base.copy.text}"`);
-    const source = resolveSource(ep, base.source, warnings);
-    return { source, focus: base.focus ?? { x: 0.5, y: 0.5 }, copy: base.copy };
+    const { source, size } = resolveSource(ep, base.source, warnings);
+    const focus = base.focus ?? { x: 0.5, y: 0.5 };
+    for (const canvas of ep.spec.canvases) {
+        if (cropFor(size, focus, canvas, base.layout).small)
+            warnings.push({ code: 'cover_source_small',
+                message: `${label}the source gives less than ${canvas.min[0]}×${canvas.min[1]} for the ${canvas.id} canvas and is enlarged to it; a larger source looks sharper` });
+    }
+    return { source, focus, copy: base.copy };
 }
 export function setCover(path, input) {
     const ep = episodeOf(path);
@@ -231,7 +236,6 @@ export function setCover(path, input) {
         if (look.copy)
             pickFont(look.copy.text, language);
         warnings.push(...copyWarnings(ep, look.copy, language, i ? `variant ${VARIANT_LABELS[i]}: ` : ''));
-        warnings.push(...sizeWarnings(ep, look, i ? `variant ${VARIANT_LABELS[i]}: ` : '', input.layout));
     }
     const titleBrief = coverBrief(ep);
     const decision = { version: 1, language, reason: input.reason, format: ep.format, ...main, variants,
@@ -300,14 +304,6 @@ function cropFor(src, focus, canvas, layout) {
     outW = even(outW);
     return { x, y, w, h, outW, outH: even(outW * canvas.h / canvas.w), small,
         ...(layout ? { pictureHeight: even(outW * h / w) } : {}) };
-}
-function sizeWarnings(ep, look, label, layout) {
-    const src = probeSource(ep, look.source);
-    return ep.spec.canvases.filter(c => cropFor(src, look.focus, c, layout).small).map(c => ({ code: 'cover_source_small',
-        message: `${label}the source gives less than ${c.min[0]}×${c.min[1]} for the ${c.id} canvas and is enlarged to it; a larger source looks sharper` }));
-}
-function probeSource(ep, source) {
-    return probe(inside(ep.episode, source.path, 'source'));
 }
 /** The band every vertical crop keeps: the centre 16:9 slice, or the 1:1 band once Shorts' landscape surfaces are known to keep 9:16. */
 const coreBand = (spec) => spec.unverified.shortsLandscapeCrop === '9:16' ? spec.bands.support : spec.bands.core;

@@ -152416,8 +152416,7 @@ function resolveSource(ep, input, warnings) {
     if (shot.visual?.frames?.mode === "reference")
       warnings.push({ code: "cover_source_reference_frame", message: `${input.shotId} is an MSR shot: its start image is a background reference and the finished clip can be framed differently. Use a frame of the clip once it exists.` });
     const file4 = inside(ep.episode, join21(ep.storyboard, start), `start image of ${input.shotId}`);
-    probe4(file4);
-    return { ...input, path: relative2(ep.episode, file4), sha256: sha256File(file4) };
+    return { size: probe4(file4), source: { ...input, path: relative2(ep.episode, file4), sha256: sha256File(file4) } };
   }
   if (input.kind === "frame") {
     if (input.shotId) shotOf(input.shotId);
@@ -152431,16 +152430,16 @@ function resolveSource(ep, input, warnings) {
       } catch {
       }
       if (!existsSync39(still)) throw new Error(`cover_frame_outside: no frame at ${input.seconds}s in ${input.video}`);
+      const path41 = relative2(ep.episode, file4);
+      return { size: probe4(still), source: { ...input, video: path41, path: path41, sha256: sha256File(file4) } };
     } finally {
       rmSync23(probeDir, { recursive: true, force: true });
     }
-    return { ...input, video: relative2(ep.episode, file4), path: relative2(ep.episode, file4), sha256: sha256File(file4) };
   }
   const job = Object.values(readImageState(ep.episode)?.jobs ?? {}).find((j) => j.requestId === input.requestId);
   if (!job || job.status !== "completed") throw new Error(`cover_image_receipt_missing: no completed image_execute receipt for ${input.requestId} in ${ep.episode}`);
   const file3 = inside(ep.episode, job.outputFile, `image ${input.requestId}`);
-  probe4(file3);
-  return { ...input, path: relative2(ep.episode, file3), sha256: sha256File(file3) };
+  return { size: probe4(file3), source: { ...input, path: relative2(ep.episode, file3), sha256: sha256File(file3) } };
 }
 var CJK_COUNT = /* @__PURE__ */ new Set(["ja", "zh"]);
 var copyLength = (text4, language) => CJK_COUNT.has(language.split("-")[0]) ? { n: Array.from(text4.replace(/[\s\p{P}\p{S}]/gu, "")).length, unit: "chars" } : { n: text4.trim().split(/\s+/).length, unit: "words" };
@@ -152476,8 +152475,15 @@ function titleWarnings(ep, decision) {
 }
 function lookOf(ep, base, warnings, label) {
   if (base.copy?.emphasis && !base.copy.text.includes(base.copy.emphasis)) throw new Error(`cover_emphasis_missing: ${label}emphasis "${base.copy.emphasis}" is not part of "${base.copy.text}"`);
-  const source2 = resolveSource(ep, base.source, warnings);
-  return { source: source2, focus: base.focus ?? { x: 0.5, y: 0.5 }, copy: base.copy };
+  const { source: source2, size } = resolveSource(ep, base.source, warnings);
+  const focus = base.focus ?? { x: 0.5, y: 0.5 };
+  for (const canvas of ep.spec.canvases) {
+    if (cropFor(size, focus, canvas, base.layout).small) warnings.push({
+      code: "cover_source_small",
+      message: `${label}the source gives less than ${canvas.min[0]}\xD7${canvas.min[1]} for the ${canvas.id} canvas and is enlarged to it; a larger source looks sharper`
+    });
+  }
+  return { source: source2, focus, copy: base.copy };
 }
 function setCover(path41, input) {
   const ep = episodeOf(path41);
@@ -152495,7 +152501,6 @@ function setCover(path41, input) {
   for (const [i2, look] of [main2, ...variants].entries()) {
     if (look.copy) pickFont(look.copy.text, language);
     warnings.push(...copyWarnings(ep, look.copy, language, i2 ? `variant ${VARIANT_LABELS[i2]}: ` : ""));
-    warnings.push(...sizeWarnings(ep, look, i2 ? `variant ${VARIANT_LABELS[i2]}: ` : "", input.layout));
   }
   const titleBrief = coverBrief(ep);
   const decision = {
@@ -152575,16 +152580,6 @@ function cropFor(src, focus, canvas, layout) {
     small,
     ...layout ? { pictureHeight: even(outW * h2 / w) } : {}
   };
-}
-function sizeWarnings(ep, look, label, layout) {
-  const src = probeSource(ep, look.source);
-  return ep.spec.canvases.filter((c) => cropFor(src, look.focus, c, layout).small).map((c) => ({
-    code: "cover_source_small",
-    message: `${label}the source gives less than ${c.min[0]}\xD7${c.min[1]} for the ${c.id} canvas and is enlarged to it; a larger source looks sharper`
-  }));
-}
-function probeSource(ep, source2) {
-  return probe4(inside(ep.episode, source2.path, "source"));
 }
 var coreBand = (spec) => spec.unverified.shortsLandscapeCrop === "9:16" ? spec.bands.support : spec.bands.core;
 function regionFor(spec, focus, topCenter) {

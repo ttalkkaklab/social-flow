@@ -69,6 +69,19 @@ test('a frame source must lie inside its video', t => {
   assert.equal(r.decision.source.path, 'output/video/video.mp4');
 });
 
+test('wide-in-portrait checks the displayed orientation of a rotated video frame', t => {
+  const { dir, sb } = episode(t);
+  for (const [encodedSize, displayedWide] of [['96x160', true], ['160x96', false]]) {
+    const encoded = join(dir, 'encoded.mp4');
+    const video = join(dir, 'rotated.mp4');
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=s=${encodedSize}:d=1:r=4`, encoded]);
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-display_rotation', '90', '-i', encoded, '-c', 'copy', video]);
+    const input = decision({ layout: 'wide-in-portrait', source: { kind: 'frame', video, seconds: 0 } });
+    if (displayedWide) assert.equal(setCover(sb, input).decision.layout, 'wide-in-portrait');
+    else assert.throws(() => setCover(sb, input), /cover_layout_mismatch/);
+  }
+});
+
 test('a shot cover reaches the library and reports a changed source', { skip: !chromePath() && 'no Chrome' }, async t => {
   const { dir, sb, channel } = episode(t, { inChannel: true });
   writeFileSync(join(sb, 'storyboard.html'), '<html><head></head><body></body></html>');
