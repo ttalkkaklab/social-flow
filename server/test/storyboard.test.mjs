@@ -753,6 +753,18 @@ describe('story first, then characters and lines', () => {
     assert.equal(readBoard(dir).sha256, before);
   });
 
+  it('checks the series and number of a long-form episode directory', () => {
+    const dir = join(tmp(), 'ep-l01-winter', 'storyboard');
+    mkdirSync(dir, { recursive: true });
+    const base = { path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: 'Opening', purpose: 'First song' }] };
+    const plan = { episodeNumber: 1, type: 'scene', headline: 'Winter song', thumbnailCue: 'The singer raises her microphone' };
+    const save = titlePlan => writeStorySequences(storySequenceSchema.parse({ ...base, titlePlan }));
+    save(plan);
+    assert.throws(() => save({ ...plan, episodeNumber: 2 }), /episode_number_mismatch/);
+    assert.throws(() => save({ ...plan, episodePrefix: 'EP' }), /episode_number_mismatch/);
+    assert.equal(readStoryboard(storyboardReadSchema.parse({ path: dir })).title, 'EP-L01 · Winter song');
+  });
+
   it('each layer needs the one before it, and a new shot plays at the end of its scene', () => {
     const dir = tmp();
     assert.throws(() => writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬' }] }), /story_order/);
