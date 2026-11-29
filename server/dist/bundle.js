@@ -150772,7 +150772,7 @@ Returns: set \u2014 the saved decision, its decisionSha256 and warnings; render 
               additionalProperties: false,
               required: ["text"],
               description: "The cover copy, or null for none. Long-form 2\u20134 words, short-form 1\u20133 (Japanese and Chinese count characters: 12 and 8); it adds to the title instead of repeating it",
-              properties: { text: { type: "string" }, emphasis: { type: "string", description: "One part of text drawn in the accent colour" }, placement: { type: "string", enum: ["top-center"], description: "Center the line at the top for a channel with a top headline; wide-in-portrait places it above the picture" } }
+              properties: { text: { type: "string" }, emphasis: { type: "string", description: "One part of text drawn in the accent colour" }, caption: { type: "string", description: "Lower title for a channel using stacked-headline. Defaults to the unnumbered board headline." }, placement: { type: "string", enum: ["top-center"], description: "Center the line at the top for a channel with a top headline; wide-in-portrait places it above the picture" } }
             },
             language: { type: "string", description: "The copy language; defaults to the episode language (STORY.language)" },
             variants: {
@@ -152536,10 +152536,15 @@ var LIMIT = { vertical: 8 * 1024 * 1024, landscape: 10 * 1024 * 1024 };
 var TILE_WIDTH = { vertical: 120, landscape: 160 };
 var MIN_TILE_FONT_PX = 10;
 var FILL = { text: [255, 255, 255], emphasis: [255, 212, 0] };
+var channelTemplatesSchema = external_exports.object({
+  "youtube-long-16x9": external_exports.literal("right-headline").optional(),
+  "shorts-9x16": external_exports.literal("stacked-headline").optional()
+}).strict();
 var focusSchema = external_exports.object({ x: external_exports.number().min(0).max(1), y: external_exports.number().min(0).max(1) }).strict();
 var copySchema = external_exports.object({
   text: external_exports.string().trim().min(1).max(80).describe("The cover copy in the episode language, drawn by code (never by an image model)"),
   emphasis: external_exports.string().min(1).optional().describe("One part of text drawn in the accent colour"),
+  caption: external_exports.string().trim().min(1).max(100).optional().describe("Lower title on a stacked headline cover; defaults to the unnumbered board headline"),
   placement: external_exports.literal("top-center").optional().describe("Center the copy at the top of the cover")
 }).strict();
 var sourceSchema = external_exports.discriminatedUnion("kind", [
@@ -152573,6 +152578,21 @@ function episodeOf(path41) {
   return { board, storyboard, episode: dirname12(storyboard), format, spec };
 }
 var landscape = (spec) => spec.canvases[0].w > spec.canvases[0].h;
+function coverCaption(template, copy, brief) {
+  if (template === "stacked-headline" && copy) return copy.caption ?? brief?.headline;
+}
+function channelTemplate(ep) {
+  const episodes = dirname12(ep.episode);
+  if (basename12(episodes) !== "episodes" || basename12(ep.storyboard) !== "storyboard") return;
+  const file3 = join21(dirname12(episodes), "assets", "branding", "cover-templates.json");
+  if (!existsSync39(file3)) return;
+  try {
+    const templates = channelTemplatesSchema.parse(JSON.parse(readFileSync39(file3, "utf8")));
+    return templates[ep.format];
+  } catch (error2) {
+    throw new Error(`cover_channel_template_invalid: ${file3}: ${error2.message}`);
+  }
+}
 function inside(episode, file3, what) {
   const abs = isAbsolute5(file3) ? file3 : resolve13(episode, file3);
   if (!existsSync39(abs) || !statSync23(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
@@ -152701,6 +152721,8 @@ function setCover(path41, input) {
   const language = input.language ?? episodeLanguage(ep);
   if (input.language && input.language !== episodeLanguage(ep))
     warnings.push({ code: "cover_language_mismatch", message: `copy language ${input.language} differs from the episode language ${episodeLanguage(ep)}` });
+  const template = input.layout ? void 0 : channelTemplate(ep);
+  const titleBrief = coverBrief(ep);
   const main2 = lookOf(ep, input, warnings, "");
   const variants = input.variants.map((v, i2) => lookOf(ep, {
     source: v.source ?? input.source,
@@ -152708,10 +152730,13 @@ function setCover(path41, input) {
     copy: v.copy === void 0 ? main2.copy : v.copy
   }, warnings, `variant ${VARIANT_LABELS[i2 + 1]}: `));
   for (const [i2, look] of [main2, ...variants].entries()) {
-    if (look.copy) pickFont(look.copy.text, language);
+    if (look.copy) {
+      if (look.copy.caption && template !== "stacked-headline") throw new Error("cover_layout_mismatch: a lower caption needs the stacked headline template");
+      const caption = coverCaption(template, look.copy, titleBrief);
+      pickFont([look.copy.text, caption].filter(Boolean).join(" "), language);
+    }
     warnings.push(...copyWarnings(ep, look.copy, language, i2 ? `variant ${VARIANT_LABELS[i2]}: ` : ""));
   }
-  const titleBrief = coverBrief(ep);
   const decision = {
     version: 1,
     language,
@@ -152719,6 +152744,7 @@ function setCover(path41, input) {
     format: ep.format,
     ...main2,
     variants,
+    ...template ? { template } : {},
     ...input.layout ? { layout: input.layout } : {},
     ...titleBrief ? { titleBrief } : {}
   };
@@ -152745,7 +152771,10 @@ function readDecision(ep) {
   }
   const parsed = storedDecisionSchema.safeParse(raw);
   if (!parsed.success) throw new Error(`cover_decision_unreadable: ${file3} is not a version 1 cover decision (${parsed.error.issues[0]?.path.join(".")}: ${parsed.error.issues[0]?.message}); write it again with episode_cover set`);
-  return parsed.data;
+  const decision = parsed.data;
+  if (decision.template && (decision.layout || !channelTemplatesSchema.safeParse({ [decision.format]: decision.template }).success))
+    throw new Error(`cover_decision_unreadable: ${file3}: template does not match the format or layout; write it again with episode_cover set`);
+  return decision;
 }
 var storedSourceSchema = external_exports.union([
   external_exports.object({ kind: external_exports.literal("shot"), shotId: shotIdSchema }).strict(),
@@ -152755,6 +152784,7 @@ var storedSourceSchema = external_exports.union([
 var storedLookSchema = external_exports.object({ source: storedSourceSchema, focus: focusSchema, copy: copySchema.nullable() }).strict();
 var storedDecisionSchema = storedLookSchema.extend({
   layout: coverDecisionSchema.shape.layout,
+  template: external_exports.enum(["right-headline", "stacked-headline"]).optional(),
   titleBrief: coverBriefSchema.optional(),
   version: external_exports.literal(1),
   language: external_exports.string().min(1),
@@ -152791,11 +152821,11 @@ function cropFor(src, focus, canvas, layout) {
   };
 }
 var coreBand = (spec) => spec.unverified.shortsLandscapeCrop === "9:16" ? spec.bands.support : spec.bands.core;
-function regionFor(spec, focus, topCenter) {
+function regionFor(spec, focus, topCenter, rightHeadline = false) {
   if (topCenter) return { x0: 0.04, x1: 0.96, y0: 0.018, y1: 0.098, align: "center" };
   if (landscape(spec)) {
     const x3 = spec.x ?? { x0: 0.04, x1: 0.96 }, y1 = Math.min(spec.badge?.y0 ?? 0.85, spec.bottom ?? 0.95) - 0.05;
-    return focus.x >= 0.5 ? { x0: x3.x0, x1: 0.48, y0: 0.08, y1, align: "left" } : { x0: 0.52, x1: x3.x1, y0: 0.08, y1, align: "right" };
+    return !rightHeadline && focus.x >= 0.5 ? { x0: x3.x0, x1: 0.48, y0: 0.08, y1, align: "left" } : { x0: 0.52, x1: x3.x1, y0: 0.08, y1, align: "right" };
   }
   const core = coreBand(spec), x2 = spec.bands.x;
   return focus.y <= 0.5 ? { x0: x2.x0, x1: x2.x1, y0: 0.5, y1: core.y1, align: "center" } : { x0: x2.x0, x1: x2.x1, y0: core.y0, y1: 0.5, align: "center" };
@@ -152919,7 +152949,7 @@ function contrastBehind(bg, box, width, height, fills) {
   const bright = lum[Math.floor(lum.length * 0.9)] ?? 0;
   return Math.min(...fills.map((f3) => (Math.max(luminance(f3), bright) + 0.05) / (Math.min(luminance(f3), bright) + 0.05)));
 }
-var templateSha = () => sha2562(readFileSync39(TEMPLATE_FILE));
+var templateFile = (decision) => decision.template === "stacked-headline" ? join21(COVER_REFS, "stacked-headline.html") : TEMPLATE_FILE;
 function injectConfig(template, config3) {
   const literal2 = JSON.stringify(config3).replace(/[<>\u2028\u2029]/g, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
   return template.replace("/*COVER_CONFIG*/null", () => literal2);
@@ -152940,7 +152970,7 @@ async function renderCover(path41) {
   mkdirSync20(join21(stage2, "previews"), { recursive: true });
   const previous = previousOutputs(dir);
   try {
-    const templateBytes = readFileSync39(TEMPLATE_FILE);
+    const templateBytes = readFileSync39(templateFile(decision));
     const template = templateBytes.toString("utf8");
     const kind = landscape(ep.spec) ? "landscape" : "vertical";
     const files3 = [], previews = [], warnings = [], measurements = {};
@@ -152962,7 +152992,8 @@ async function renderCover(path41) {
       }
       const src = probe4(still);
       for (const canvas of ep.spec.canvases) {
-        const crop = cropFor(src, look.focus, canvas, decision.layout);
+        const target = decision.template ? { ...canvas, w: canvas.min[0], h: canvas.min[1] } : canvas;
+        const crop = cropFor(src, look.focus, target, decision.layout);
         if (crop.small) warnings.push({ code: "cover_source_small", message: `${say}the source gives less than ${canvas.min[0]}\xD7${canvas.min[1]} and is enlarged to it` });
         const bg = join21(work, `bg-${canvas.id}${suffix}.png`);
         const pictureH = crop.pictureHeight ?? crop.outH;
@@ -152972,9 +153003,10 @@ async function renderCover(path41) {
         const focus = { x: (look.focus.x * src.width - crop.x) / crop.w, y: (look.focus.y * src.height - crop.y) / crop.h };
         const pictureTop = (crop.outH - pictureH) / (2 * crop.outH);
         if (crop.pictureHeight) focus.y = pictureTop + focus.y * pictureH / crop.outH;
-        const topCenter = !crop.pictureHeight && look.copy?.placement === "top-center";
-        const region2 = crop.pictureHeight ? { ...ep.spec.bands.x, y0: Math.max(ep.spec.bands.outer.y0, pictureTop - 0.11), y1: pictureTop - 8e-3, align: "center" } : regionFor(ep.spec, focus, topCenter);
-        const font = look.copy ? pickFont(look.copy.text, decision.language) : void 0;
+        const topCenter = decision.template !== "stacked-headline" && !crop.pictureHeight && look.copy?.placement === "top-center";
+        const region2 = crop.pictureHeight ? { ...ep.spec.bands.x, y0: Math.max(ep.spec.bands.outer.y0, pictureTop - 0.11), y1: pictureTop - 8e-3, align: "center" } : regionFor(ep.spec, focus, topCenter, decision.template === "right-headline");
+        const caption = coverCaption(decision.template, look.copy, decision.titleBrief);
+        const font = look.copy ? pickFont([look.copy.text, caption].filter(Boolean).join(" "), decision.language) : void 0;
         if (font) fonts[relative2(PLUGIN_ROOT, font.file)] = sha256File(font.file);
         const config3 = {
           width: crop.outW,
@@ -152982,6 +153014,7 @@ async function renderCover(path41) {
           background: pathToFileURL(bg).href,
           text: look.copy?.text ?? null,
           emphasis: look.copy?.emphasis ?? null,
+          caption,
           align: region2.align,
           region: region2,
           font: font ? { url: pathToFileURL(font.file).href, weight: font.weight } : null,
@@ -153023,7 +153056,8 @@ async function renderCover(path41) {
         if (look.copy && m2.copy) {
           const box = m2.copy.box;
           const tilePx = m2.copy.fontPx * TILE_WIDTH[kind] / crop.outW;
-          const contrast = contrastBehind(bg, box, crop.outW, crop.outH, look.copy.emphasis ? [FILL.text, FILL.emphasis] : [FILL.text]);
+          const inkRows = m2.copy.inkRows ?? [{ box, fills: look.copy.emphasis ? [FILL.text, FILL.emphasis] : [FILL.text] }];
+          const contrast = Math.min(...inkRows.map((row) => contrastBehind(bg, row.box, crop.outW, crop.outH, row.fills)));
           Object.assign(measure, {
             font: font.id,
             fontPx: m2.copy.fontPx,
@@ -153035,7 +153069,7 @@ async function renderCover(path41) {
             contrast: +contrast.toFixed(2),
             minContrast: 3
           });
-          if (!m2.copy.fits) warnings.push({ code: "cover_copy_overflow", message: `${say}the copy does not fit its area in two lines even at the smallest legible size; shorten it` });
+          if (!m2.copy.fits) warnings.push({ code: "cover_copy_overflow", message: `${say}the copy exceeds its template's text area or line count at the smallest legible size; shorten it` });
           if (tilePx < MIN_TILE_FONT_PX) warnings.push({ code: "cover_copy_small", message: `${say}the copy is ${tilePx.toFixed(1)} px tall on a ${TILE_WIDTH[kind]} px tile; ${MIN_TILE_FONT_PX} px or more reads` });
           if (contrast < 3) warnings.push({ code: "cover_copy_low_contrast", message: `${say}the copy stands ${contrast.toFixed(2)}:1 off the brightest part behind it; 3:1 or more reads at tile size` });
           if (kind === "vertical") {
@@ -153142,7 +153176,8 @@ function readCover(path41) {
   const story = ep.board.win.STORY;
   const brief = coverBrief(ep);
   const plan2 = brief ? { ...brief, title: contract().episodeTitle(ep.board.win), thumbnail: brief.thumbnailCue } : story?.opening?.thumbnail || story?.opening?.title ? { title: story?.opening?.title, thumbnail: story?.opening?.thumbnail } : void 0;
-  const base = { format: ep.format, unverified: ep.spec.unverified, ...plan2 ? { plan: plan2 } : {} };
+  const preferred = channelTemplate(ep);
+  const base = { ...preferred ? { channelTemplate: preferred } : {}, format: ep.format, unverified: ep.spec.unverified, ...plan2 ? { plan: plan2 } : {} };
   let decision;
   try {
     decision = readDecision(ep);
@@ -153164,7 +153199,7 @@ function readCover(path41) {
   const changed = [];
   if (render.decisionSha256 !== decisionSha(decision)) changed.push("decision");
   if (decision.format !== ep.format || render.format !== ep.format) changed.push("format");
-  if (render.templateSha256 !== templateSha() || render.renderVersion !== RENDER_VERSION) changed.push("template");
+  if (render.templateSha256 !== sha2562(readFileSync39(templateFile(decision))) || render.renderVersion !== RENDER_VERSION) changed.push("template");
   for (const [file3, sha3] of Object.entries(render.fonts ?? {})) {
     const abs = join21(PLUGIN_ROOT, file3);
     if (!existsSync39(abs) || sha256File(abs) !== sha3) {
