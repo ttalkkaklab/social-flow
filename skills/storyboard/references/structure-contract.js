@@ -1132,8 +1132,10 @@
 
   function episodeTitle(win) {
     const plan = win.STORY && win.STORY.titlePlan;
-    if (plan && Number.isSafeInteger(plan.episodeNumber) && plan.episodeNumber > 0 && typeof plan.headline === 'string' && plan.headline.trim())
-      return 'EP' + String(plan.episodeNumber).padStart(2, '0') + ' · ' + plan.headline.trim();
+    if (plan && Number.isSafeInteger(plan.episodeNumber) && plan.episodeNumber > 0 && typeof plan.headline === 'string' && plan.headline.trim()) {
+      const prefix = plan.episodePrefix === 'EP-L' ? 'EP-L' : 'EP';
+      return prefix + String(plan.episodeNumber).padStart(2, '0') + ' · ' + plan.headline.trim();
+    }
   }
 
   /** The board as a tree — sequences → scenes → shots. `level` trims what each shot carries. */

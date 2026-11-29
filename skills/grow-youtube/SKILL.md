@@ -485,6 +485,10 @@ absent by default — and an SRT on disk is not a request (publish skill,
 2026-10-17). If a requested track fails, the response carries `captionWarning`:
 the upload stands, report the warning, don't republish.
 
+Apply the [public episode title and media rules](../publish/SKILL.md) to each queued
+upload, including older exports. Use the unnumbered headline and check the actual
+metadata, first comment, thumbnail, video, audio and any selected subtitle tracks.
+
 **Upload private, confirm, then flip** — the same sequence the publish skill
 runs, here under the approved growth plan instead of a per-video approval (the
 tool descriptions' standing-growth-plan clause):

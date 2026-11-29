@@ -102059,8 +102059,10 @@ var require_structure_contract = __commonJS({
       }
       function episodeTitle(win) {
         const plan2 = win.STORY && win.STORY.titlePlan;
-        if (plan2 && Number.isSafeInteger(plan2.episodeNumber) && plan2.episodeNumber > 0 && typeof plan2.headline === "string" && plan2.headline.trim())
-          return "EP" + String(plan2.episodeNumber).padStart(2, "0") + " \xB7 " + plan2.headline.trim();
+        if (plan2 && Number.isSafeInteger(plan2.episodeNumber) && plan2.episodeNumber > 0 && typeof plan2.headline === "string" && plan2.headline.trim()) {
+          const prefix = plan2.episodePrefix === "EP-L" ? "EP-L" : "EP";
+          return prefix + String(plan2.episodeNumber).padStart(2, "0") + " \xB7 " + plan2.headline.trim();
+        }
       }
       function outline(win, level) {
         const st = win.STRUCTURE || { sequences: [], scenes: [] };
@@ -138916,9 +138918,10 @@ function applyPatch(win, patch, opts = {}) {
     if (k === "STORY" && v && typeof v === "object" && "titlePlan" in v) {
       const plan2 = titlePlanSchema.parse(v.titlePlan);
       const episodeSlug = basename8(dirname9(dirname9(scenesPath(patch.path))));
-      const numbered = /^ep(\d+)(?:[-_]|$)/i.exec(episodeSlug);
-      if (numbered && Number(numbered[1]) !== plan2.episodeNumber)
-        throw new Error(`episode_number_mismatch: ${episodeSlug} cannot use EP${plan2.episodeNumber}`);
+      const numbered = /^ep(-l)?(\d+)(?:[-_]|$)/i.exec(episodeSlug);
+      if (numbered?.[1]) plan2.episodePrefix ??= "EP-L";
+      if (numbered && (Number(numbered[2]) !== plan2.episodeNumber || numbered[1] && plan2.episodePrefix !== "EP-L"))
+        throw new Error(`episode_number_mismatch: ${episodeSlug} cannot use ${plan2.episodePrefix ?? "EP"}${plan2.episodeNumber}`);
       next[k] = { ...v, titlePlan: plan2 };
     } else next[k] = v;
   }
@@ -139471,8 +139474,9 @@ function applyStoryboard(args, opts = {}) {
 var outlinePath = external_exports.string().min(1).describe("The storyboard directory (scenes.js is created there when missing) or its scenes.js");
 var titlePlanSchema = external_exports.object({
   episodeNumber: external_exports.number().int().positive().safe(),
+  episodePrefix: external_exports.enum(["EP", "EP-L"]).optional().describe("Internal series prefix. Defaults to EP-L for ep-lNN directories and EP elsewhere."),
   type: external_exports.enum(["scene", "reason", "choice", "empathy"]),
-  headline: nonEmpty.regex(/^[^\r\n\u2028\u2029]+$/, "Write a single-line headline").regex(/^(?!ep(?:isode)?\.?\s*\d)/i, "Write the headline without the episode prefix").describe("Public headline in the episode language, without the EP number"),
+  headline: nonEmpty.regex(/^[^\r\n\u2028\u2029]+$/, "Write a single-line headline").regex(/^(?!ep(?:isode)?(?:-l)?\.?\s*\d)/i, "Write the headline without the episode prefix").describe("Public headline in the episode language, without the EP number"),
   thumbnailCue: nonEmpty.describe("Visible moment and complementary copy idea for this title type"),
   searchTerm: nonEmpty.optional().describe("Optional search phrase that fits the story")
 }).strict();

@@ -743,12 +743,26 @@ describe('story first, then characters and lines', () => {
     win.FORMAT = 'youtube-long-16x9';
     win.STORY.opening = { promise: 'A reunion', firstFrame: 'An empty chair', widen: 'Who left?' };
     assert.ok(!openingReading(win).some(line => line.includes('no thumbnail') || line.includes('no title')));
+    writeStorySequences(storySequenceSchema.parse({ ...base, titlePlan: { ...plan, episodePrefix: 'EP-L', type: 'empathy' } }));
+    assert.equal(readStoryboard(storyboardReadSchema.parse({ path: dir })).title, 'EP-L09 · Ai kéo ghế?');
     const before = readBoard(dir).sha256;
-    for (const patch of [{ type: 'search' }, { headline: ' EP09 · Again' }, { headline: 'Episode 09: Again' }, { headline: 'Hai\ndòng' },
+    for (const patch of [{ type: 'search' }, { headline: ' EP09 · Again' }, { headline: 'EP-L09 · Again' }, { headline: 'Episode 09: Again' }, { headline: 'Hai\ndòng' },
       { episodeNumber: 0 }, { episodeNumber: 9.1 }, { thumbnailCue: ' ' }, { searchTerm: ' ' }, { episodeNumber: 10 }]) {
       assert.throws(() => writeStorySequences(storySequenceSchema.parse({ ...base, titlePlan: { ...plan, type: 'scene', ...patch } })));
     }
     assert.equal(readBoard(dir).sha256, before);
+  });
+
+  it('checks the series and number of a long-form episode directory', () => {
+    const dir = join(tmp(), 'ep-l01-winter', 'storyboard');
+    mkdirSync(dir, { recursive: true });
+    const base = { path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: 'Opening', purpose: 'First song' }] };
+    const plan = { episodeNumber: 1, type: 'scene', headline: 'Winter song', thumbnailCue: 'The singer raises her microphone' };
+    const save = titlePlan => writeStorySequences(storySequenceSchema.parse({ ...base, titlePlan }));
+    save(plan);
+    assert.throws(() => save({ ...plan, episodeNumber: 2 }), /episode_number_mismatch/);
+    assert.throws(() => save({ ...plan, episodePrefix: 'EP' }), /episode_number_mismatch/);
+    assert.equal(readStoryboard(storyboardReadSchema.parse({ path: dir })).title, 'EP-L01 · Winter song');
   });
 
   it('each layer needs the one before it, and a new shot plays at the end of its scene', () => {
