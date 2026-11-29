@@ -844,6 +844,8 @@
   .shot-frame figcaption { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: var(--t-cap); font-weight: 700; color: var(--text); }
   .shot-frame-flag { padding: 1px 7px; border-radius: 6px; font-size: var(--t-micro); font-weight: 600; color: var(--muted); background: var(--sunk); cursor: default; }
   .shot-frame img, .shot-frame-empty { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; object-fit: cover; background: var(--sunk); box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+  .shot-frames.wide > .shot-frame:only-child { grid-column: 1 / -1; }
+  .shot-frames.wide .shot-frame img { object-fit: contain; }
   .shot-frames.wide .shot-frame img, .shot-frames.wide .shot-frame-empty { aspect-ratio: 16 / 9; }
   .shot-frame-empty { display: grid; place-items: center; padding: 12px; box-sizing: border-box; border: 1.5px dashed var(--line); box-shadow: none; background: transparent; color: var(--faint); font-size: var(--t-cap); text-align: center; }
   .shot-refs { padding: var(--s3); border-radius: var(--ds-radius-panel); background: var(--sunk); }
@@ -3082,21 +3084,22 @@ window.STORYBOARD_READY = (async function () {
     }
     var owner = (window.STRUCTURE && window.STRUCTURE.scenes || []).find(function (scene) { return scene.no === s.scene; });
     var sceneFrames = owner && (owner.frames || owner.speakers) && s.shot && s.shot.render && s.shot.render.mode === 'generated_video';
+    var frameGroup = '<div class="shot-frames' + (WIDE ? ' wide' : '') + '">';
     var left = '';
     var route = s.shot?.render?.mode;
     if (route === 'still_camera' || route === 'stock_video') {
-      if (route === 'still_camera' || fp.start) left = '<div class="shot-frames">' + frameBox(fp.start, ko ? '원본 이미지' : 'Source image', null, T.framePending) + '</div>';
+      if (route === 'still_camera' || fp.start) left = frameGroup + frameBox(fp.start, ko ? '원본 이미지' : 'Source image', null, T.framePending) + '</div>';
     } else if (sceneFrames) {
       var contract = window.STRUCTURE_CONTRACT;
       var shotImage = contract ? contract.shotImage(window, s) : s.referenceImage;
-      left = '<div class="shot-frames">' + frameBox(shotImage, ko ? "샷 참조 이미지" : "Shot reference", null,
+      left = frameGroup + frameBox(shotImage, ko ? "샷 참조 이미지" : "Shot reference", null,
         ko ? "샷 이미지 필요" : "Shot image required") + '</div>';
     } else if (!route || route === 'generated_video') {
       // MSR flow: four character subjects, and the background slot carries the start image
       // (characters, background and props composed by the image tool); the plain background is off
       var msr = lane === REF_LANES.astra_genai_msr;
       var startFlag = msr ? [ko ? "MSR 5번 칸으로 전송" : "sent to MSR slot 5", ko ? "MSR의 배경 칸에 이 시작 이미지를 보냅니다. 첫 프레임으로 고정하지는 않습니다." : "MSR takes this start image in its background slot; it does not pin the first frame."] : null;
-      left = '<div class="shot-frames' + (WIDE ? " wide" : "") + '">' +
+      left = frameGroup +
         frameBox(lane.assetsOnly ? "" : fp.start, ko ? "시작 이미지" : "Start image", startFlag, lane.assetsOnly ? null : T.framePending) +
         frameBox(fp.mode === "first_last" ? fp.end : "", ko ? "종료 이미지" : "End image",
                  fp.mode === "first_last" && fp.endState ? [ko ? "끝 상태" : "End state", fp.endState] : null,
