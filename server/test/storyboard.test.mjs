@@ -743,8 +743,10 @@ describe('story first, then characters and lines', () => {
     win.FORMAT = 'youtube-long-16x9';
     win.STORY.opening = { promise: 'A reunion', firstFrame: 'An empty chair', widen: 'Who left?' };
     assert.ok(!openingReading(win).some(line => line.includes('no thumbnail') || line.includes('no title')));
+    writeStorySequences(storySequenceSchema.parse({ ...base, titlePlan: { ...plan, episodePrefix: 'EP-L', type: 'empathy' } }));
+    assert.equal(readStoryboard(storyboardReadSchema.parse({ path: dir })).title, 'EP-L09 · Ai kéo ghế?');
     const before = readBoard(dir).sha256;
-    for (const patch of [{ type: 'search' }, { headline: ' EP09 · Again' }, { headline: 'Episode 09: Again' }, { headline: 'Hai\ndòng' },
+    for (const patch of [{ type: 'search' }, { headline: ' EP09 · Again' }, { headline: 'EP-L09 · Again' }, { headline: 'Episode 09: Again' }, { headline: 'Hai\ndòng' },
       { episodeNumber: 0 }, { episodeNumber: 9.1 }, { thumbnailCue: ' ' }, { searchTerm: ' ' }, { episodeNumber: 10 }]) {
       assert.throws(() => writeStorySequences(storySequenceSchema.parse({ ...base, titlePlan: { ...plan, type: 'scene', ...patch } })));
     }

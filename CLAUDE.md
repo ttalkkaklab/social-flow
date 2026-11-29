@@ -2,6 +2,14 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Episode numbers on uploads (owner directive, 2026-11-29)
+
+Every channel keeps its episode identifiers in internal storyboards, libraries
+and production logs. On every platform, use the unnumbered headline in upload
+fields. Omit episode identifiers in every language from titles, descriptions,
+captions, hashtags, first or pinned comments, covers, video, audio and subtitles.
+Check the actual media and platform copy before upload, including reused assets.
+
 ## Contribution language (user directive, 2026-11-22)
 
 Use English for repository contributions and GitHub communication, including

@@ -51,6 +51,11 @@ from profile languages or an SRT already on disk. This overrides older subtitle 
 
 ## Absolute rules (violation = stop immediately)
 
+Use the unnumbered public headline on every channel and platform. Keep episode
+identifiers in the internal library and logs. Check all uploaded titles,
+descriptions, captions, hashtags, first and pinned comments, covers, video frames,
+audio and subtitle tracks for episode identifiers in any language.
+
 1. **User approval before publishing is mandatory (HITL)** — before any call, present
    the full final text for each platform with AskUserQuestion and get explicit
    approval. IG can't swap the image after publishing, and every platform pins it to
