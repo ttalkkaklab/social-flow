@@ -81,6 +81,96 @@ export function selectedVideoTool(selection, operation = selection.operation) {
     return Object.entries(VIDEO_ADAPTERS).find(([name, a]) => a.engine === selection.engine && a.operation === operation &&
         (a.engine !== 'mlx' || !selection.model || localVideoStrategy(name)?.acceptsModel(selection.model)))?.[0];
 }
+/** Inspect a proposed board in memory, before it has been saved or any media exists. */
+export function sceneVideoTiming(board, episode, only) {
+    const reader = load(shared);
+    let snapshot;
+    let selectionError;
+    try {
+        snapshot = reader.readVideoSnapshot(episode)?.config.models.video;
+        // A newly authored standalone board can live under project settings without an episode snapshot.
+        if (!snapshot && board.STORY?.scenePlaceVersion === 1) {
+            try {
+                snapshot = requireReadyProject(episode).config?.models?.video;
+            }
+            catch { /* An unconfigured draft remains provisional. */ }
+        }
+    }
+    catch (error) {
+        selectionError = error.message;
+    }
+    const { resolveVideoChoice, videoSlot } = load('../../skills/storyboard/references/production-mode.js');
+    const { sceneSpeechRoute } = load('../../skills/_shared/scene-cast.js');
+    const stillsOnly = ['no_video', 'stills_only'].includes(String(board.PRODUCTION?.mode));
+    const owners = board.STRUCTURE?.scenes;
+    if (!Array.isArray(owners) || !Array.isArray(board.SCENES))
+        return [];
+    return owners.filter(owner => owner && (only === undefined || owner.no === only)).flatMap(owner => {
+        const members = (board.SCENES ?? []).filter(card => card && card.scene === owner.no);
+        const cards = members.filter(card => card.shot?.render?.mode === 'generated_video' ||
+            (!stillsOnly && !card.shot?.render?.mode && card.type !== 'outro'));
+        if (!cards.length || cards.every(card => card.visual?.reuse))
+            return [];
+        const shotIds = members.map(card => card.id);
+        const fps = owner.videoDirection?.fps ?? 24;
+        const seconds = (card) => {
+            const interval = card.timeline ? (card.timeline.endFrame - card.timeline.startFrame) / fps : 0;
+            return Math.max(card.duration ?? 0, interval) || undefined;
+        };
+        const durations = members.map(seconds);
+        const sum = durations.reduce((total, n) => total + (n ?? 0), 0);
+        const knownSeconds = Number(sum.toFixed(9));
+        const base = { sceneNo: owner.no, shotIds, knownSeconds };
+        if (cards.length !== members.length)
+            return [{ ...base, status: 'mixed_media', maxSeconds: null, reason: 'This scene includes footage on a separate edit route.' }];
+        let finding;
+        try {
+            if (selectionError)
+                throw new Error(selectionError);
+            const choices = cards.map(card => resolveVideoChoice(board.PRODUCTION ?? {}, card, snapshot).selection);
+            const selection = choices[0];
+            if (choices.some(choice => JSON.stringify(stable(choice)) !== JSON.stringify(stable(selection)))) {
+                throw new Error('scene_video_selection_conflict: scene members select different video models or operations');
+            }
+            const route = sceneSpeechRoute(owner, cards, selection, false);
+            const tool = sceneVideoTool(selection, route.operation);
+            if (tool === 'astra_genai_scene' && !GENAI_SCENE_MODELS.includes(String(selection.model)))
+                throw new Error('scene_mode_model_unsupported: ' + selection.model);
+            const video = videoSlot(cards[0]);
+            const args = tool ? bindSelection(tool, { fps: owner.videoDirection?.fps ?? video?.fps ?? video?.frameRate ?? fps,
+                frameRate: owner.videoDirection?.fps ?? video?.frameRate ?? fps }, selection) : {};
+            // Frame-quantized input may add up a few ULPs above an exact legal endpoint.
+            const exact = Math.round(sum * fps) / fps;
+            const need = Math.abs(sum - exact) <= Number.EPSILON * Math.max(1, sum) * cards.length ? exact : sum;
+            const fit = assessVideoDuration(tool ?? '', args, need > 0 ? need : undefined);
+            if (fit.status === 'split_required') {
+                finding = { level: 'bad', code: 'scene_duration_exceeded', where: 'scene ' + owner.no,
+                    what: 'scene_duration_exceeded: scene ' + owner.no + ' (' + shotIds.join(', ') + ') needs at least ' + knownSeconds +
+                        's; ' + (selection.model ?? selection.engine) + ' allows ' + fit.maxSeconds + 's for one request.' };
+            }
+            let status = fit.status;
+            if (fit.status === 'fits') {
+                if (durations.some(n => n === undefined))
+                    status = 'timing_unknown';
+                else if (cards.some(card => card.visual?.reuse))
+                    status = 'mixed_media';
+                else if (['astra-genai-desktop', LOCAL_DESKTOP_ENGINE].includes(selection.engine))
+                    status = 'limits_unknown';
+            }
+            return [{ ...base, engine: selection.engine, model: selection.model, resolution: selection.resolution, fps, tool, status, maxSeconds: fit.maxSeconds, finding }];
+        }
+        catch (error) {
+            const reason = error.message;
+            const code = reason.split(':')[0];
+            if (['scene_video_selection_conflict', 'scene_video_fps'].includes(code))
+                finding = { level: 'bad', code, where: 'scene ' + owner.no, what: reason };
+            return [{ ...base, status: 'not_verified', maxSeconds: null, finding, reason }];
+        }
+    });
+}
+export function sceneDurationFindings(board, episode, only) {
+    return sceneVideoTiming(board, episode, only).flatMap(row => row.finding ? [row.finding] : []);
+}
 /** The same source coverage and duration grid inform authoring and the executable plan. */
 function shotVideoTiming(context, tool, args) {
     const { shot } = context;
@@ -96,7 +186,9 @@ function shotVideoTiming(context, tool, args) {
         const planned = edit.find((entry) => entry.card === index);
         // edit.in on a card that plays its clip soundtrack trims the clip it has; a new clip owes no extra head.
         const ownVoice = shot.sound?.audioSource === 'video';
-        coverage = timing.shotTiming(shot, { edit: ownVoice && planned ? { ...planned, in: 0 } : planned });
+        const owner = context.board.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
+        const outputFps = tool === 'astra_genai_scene' ? Number(owner?.videoDirection?.fps ?? args.fps ?? 24) : undefined;
+        coverage = timing.shotTiming(shot, { outputFps, edit: ownVoice && planned ? { ...planned, in: 0 } : planned });
     }
     if (args.requiredSeconds !== undefined && (typeof args.requiredSeconds !== 'number' || !Number.isFinite(args.requiredSeconds) || args.requiredSeconds <= 0))
         throw new Error('requiredSeconds must be finite positive seconds');
@@ -471,6 +563,9 @@ function resolvePlanContext(input) {
         throw new Error('scene_split_required: video_plan takes one complete authored scene with every shot in its original order.');
     requireReadyProject(input.episode, { allowVideoSnapshot: true });
     const context = routingContext(input.episode, undefined, input.sceneNo, false);
+    const geography = load(structurePath).sceneGeography(context.board, input.sceneNo);
+    if (geography.findings.length)
+        throw new Error(geography.findings[0].what);
     assertSceneMembers(context, context);
     requireSupportedSelection(context.selection);
     assertSelection('video', context.selection, input);
@@ -566,9 +661,20 @@ async function prepareManagedPlan(input) {
             plan = storyboardPlan({ ...input, args: { ...args, durationSeconds: duration } }, resolved);
         }
     }
-    if (plan.sceneRequest)
-        await checkSceneDeployment(plan.sceneRequest, plan.tool, plan.args);
+    await checkPlanDeployment(plan);
     return saveVideoPlan(plan);
+}
+/** Desktop offerings can change between approval and dispatch. Audio inherits its actual upload window. */
+async function checkPlanDeployment(plan) {
+    if (!plan.tool.startsWith('astra_genai_desktop_'))
+        return;
+    let seconds = plan.durationPlan?.requiredSeconds ?? 0;
+    if (plan.tool === 'astra_genai_desktop_audio2video' && typeof plan.args.audioPath === 'string') {
+        const source = ltxApiAudioSeconds(path.resolve(plan.episode, plan.args.audioPath));
+        const window = desktopAudioWindow(plan.args, source);
+        seconds = Math.max(seconds, window.playbackSeconds, window.uploadSeconds);
+    }
+    await checkSceneDeployment(plan.sceneRequest, plan.tool, plan.args, seconds);
 }
 export function planVideo(raw, persist = true) {
     const input = videoPlanSchema.parse(raw);
@@ -1540,8 +1646,7 @@ export async function executeVideo(raw, dispatch) {
     const refreshed = rebuildPlan(plan);
     if (refreshed.id !== id)
         throw new Error('video_plan_stale: inputs, price or adapter contract changed');
-    if (plan.sceneRequest)
-        await checkSceneDeployment(plan.sceneRequest, plan.tool, plan.args);
+    await checkPlanDeployment(plan);
     checkVideoEnvironment(plan.tool);
     const auth = authorization(context);
     const { SCENE_VIDEO_ATTEMPT_LIMIT } = load('../../skills/storyboard/references/production-mode.js');

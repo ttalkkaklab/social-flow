@@ -131,3 +131,33 @@ test('coverage checks respect frame scale, participant arrangement, viewpoint an
   shots[1].shot.coverage = {action:'She turns the page.'};
   assert.equal(cuts(), 0);
 });
+
+test('location identity follows the physical set across angles, sheet aliases and archive revisions', () => {
+  function board(place='Cafe', locationId='cafe') {
+    return {STRUCTURE:{scenes:[{no:1,place,locationId}]},STORY:{scenePlaceVersion:1},SCENES:[
+      {id:'s0001',type:'points',scene:1,place,shot:{location:{id:'station-set',manifest:'sets/station.json'}}}]};
+  }
+  const issues = value => structure.sceneGeography(value,1).findings.map(f => f.code);
+  const value = board();
+  assert.ok(issues(value).includes('scene_location_conflict'));
+  value.SB_DOC = {locations:[{id:'cafe',name:'Cafe',manifest:'sets/station.json'}]};
+  assert.deepEqual(issues(value),[]);
+  value.SCENES[0].summary='INT. CAFE - DAY. She reads "EXT. STATION - NIGHT" aloud.';
+  assert.deepEqual(issues(value),[]);
+  value.SCENES[0].summary='INT. CAFE - DAY. Cut to: EXT. STATION - NIGHT.';
+  assert.ok(issues(value).includes('scene_location_conflict'));
+  value.SCENES = [];
+  for (const place of ['From the café to the station','카페에서 역으로','카페와 승강장','Cafe and Station','Cafe/Station','Cafe → Station','Cafe to Station','Kitchen to Street']) {
+    value.STRUCTURE.scenes[0].place=place;
+    assert.ok(issues(value).includes('scene_location_conflict'),place);
+  }
+  for (const place of ['Arts and Crafts Studio','24/7 Diner','AC/DC Rehearsal Studio','Road to Hana']) {
+    value.STRUCTURE.scenes[0].place=place;
+    assert.deepEqual(issues(value),[],place);
+  }
+  delete value.STORY;
+  value.SCENES=[{type:'points',scene:1},{type:'points',scene:1}];
+  assert.deepEqual(issues(value),[]);
+  value.SCENES[1].visual={locationId:'station'};
+  assert.ok(issues(value).includes('scene_location_conflict'));
+});

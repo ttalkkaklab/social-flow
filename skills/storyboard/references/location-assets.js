@@ -94,6 +94,8 @@ function bind(win,index,dir,{manifest,stateId,endStateId,cameraId,mustShow=[],co
   const p=path.resolve(manifest),m=load(p),s=win.SCENES[index];if(!s)throw new Error('unknown shot');
   const b={id:m.id,revision:m.revision,manifest:path.relative(dir,p),manifestSha256:fileHash(p),stateId,cameraId,mustShow,...(continuityGroup!==undefined?{continuityGroup}:{}),...(endStateId!==undefined?{endStateId}:{}),...(continuityBreak!==undefined?{continuityBreak}:{}),...(blocking!==undefined?{blocking}:{})};assert(C.bindingErrors(b,m));
   const candidate={...win,SCENES:win.SCENES.map((item,i)=>i===index?{...item,shot:{...item.shot,location:b}}:item)};context(candidate,index,dir);
+  const conflict=require('./structure-contract.js').sceneGeography(candidate,s.scene).findings[0];
+  if(conflict)throw new Error(conflict.what);
   s.shot={...s.shot,location:b};if(s.visual)delete s.visual.location;return b;
 }
 function render(win,index,dir){

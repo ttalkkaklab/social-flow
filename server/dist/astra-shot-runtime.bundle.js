@@ -50112,7 +50112,8 @@ import { createRequire as createRequire8 } from "node:module";
 // ../skills/_shared/genai-scene-limits.json
 var genai_scene_limits_default = {
   maxReferencedCharacters: 2,
-  maxCharacterImages: 2
+  maxCharacterImages: 2,
+  h3Frames: { min: 124, max: 345, step: 17, offset: 5, fps: 24 }
 };
 
 // src/media-utils.ts
@@ -50251,7 +50252,7 @@ var cutSentences = /* @__PURE__ */ new Set([
 // src/genai-scene.ts
 var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
 var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
-var H3_FRAMES = { min: 124, max: 345, step: 17, offset: 5 };
+var H3_FRAMES = genai_scene_limits_default.h3Frames;
 function genaiSceneFrames(frames, model2, holdToMinDuration = false) {
   if (model2 === "minimax-h3") {
     const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
@@ -51250,7 +51251,7 @@ var genaiJobsSchema = external_exports.object({
 // src/astra-genai-desktop.ts
 var model = external_exports.enum(["ltx-2.3-fast", "ltx-2.5-fast"]);
 var resolution2 = external_exports.enum(["270p", "360p", "540p", "720p", "1080p", "1440p", "2160p"]);
-var duration2 = external_exports.number().int().refine((n) => [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20].includes(n));
+var duration2 = external_exports.number().int().refine((n) => DESKTOP_SECONDS.includes(n));
 var aspect = external_exports.enum(["21:9", "16:9", "3:2", "4:3", "1:1", "4:5", "9:16"]);
 var loras = external_exports.array(external_exports.object({ ref: external_exports.string().min(1), scale: external_exports.number().finite().min(0).max(4).default(1) }).strict()).min(1).refine((rows) => new Set(rows.map((r2) => r2.ref)).size === rows.length, "Duplicate LoRA refs");
 var local = {
@@ -52302,7 +52303,7 @@ import * as path6 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.132.2",
+  version: "0.133.0",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -53765,6 +53766,7 @@ var heygenReferenceSchema = external_exports.object({
 });
 
 // src/video-duration.ts
+var H3_FRAMES2 = genai_scene_limits_default.h3Frames;
 var DURATION_TOOLS = [
   "seedance_text2video",
   "seedance_img2video",
@@ -53790,6 +53792,10 @@ function videoDurationLimits(tool, input = {}) {
     const spec = SEEDANCE_MODEL_SPECS[model2];
     if (!spec) throw new Error("Unknown Seedance model: " + String(model2));
     limits = { min: spec.duration[0], max: spec.duration[1] };
+  } else if (["astra_genai_desktop_text2video", "astra_genai_desktop_img2video", "astra_genai_desktop_keyframes"].includes(tool)) {
+    limits = { seconds: DESKTOP_SECONDS };
+  } else if (tool === "ltx_api_audio2video") {
+    limits = { min: 2, max: ltxApiAudioMax(String(input.model), String(input.resolution ?? "1920x1080")) };
   } else if (HOSTED_VIDEO_ROUTES[tool]?.seconds) {
     limits = { seconds: HOSTED_VIDEO_ROUTES[tool].seconds(input) };
   } else if (tool.startsWith("minimax_")) {
@@ -53801,7 +53807,9 @@ function videoDurationLimits(tool, input = {}) {
   } else if (tool === "astra_genai_msr") {
     limits = { ...GENAI_MSR_FRAMES, frameRate: input.frameRate ?? GENAI_MSR_FRAMES.frameRate };
   } else if (tool === "astra_genai_scene") {
-    limits = { ...GENAI_MSR_FRAMES, frameRate: input.fps ?? GENAI_MSR_FRAMES.frameRate };
+    if (input.model === "minimax-h3" && input.fps !== void 0 && input.fps !== H3_FRAMES2.fps)
+      throw new Error("scene_video_fps: GenAI MiniMax H3 renders at " + H3_FRAMES2.fps + " fps");
+    limits = input.model === "minimax-h3" ? { min: H3_FRAMES2.min, max: H3_FRAMES2.max, step: H3_FRAMES2.step, frameOffset: H3_FRAMES2.offset, frameRate: H3_FRAMES2.fps } : { ...GENAI_MSR_FRAMES, frameRate: input.fps ?? GENAI_MSR_FRAMES.frameRate };
   } else if (DURATION_TOOLS.includes(tool) && tool.startsWith("astra_")) {
     const mode = tool === "astra_audio2video" ? "audio2video" : tool === "astra_keyframe_video" ? "keyframe" : input.tier === "guided" ? "guided" : input.tier === "fast" ? "guided_fast" : input.tier === "hq" ? "guided_hq" : "generate";
     const frameRate = input.frameRate ?? 24;
@@ -54883,6 +54891,7 @@ var sceneSpeakersSchema = external_exports.array(nonEmpty).refine((ids) => new S
 var sceneSchema = external_exports.object({
   no: external_exports.number().int().positive().describe("Scene number \u2014 the value shots point at with `scene`"),
   referenceSplitFrom: external_exports.number().int().positive().optional().describe("Original scene number of a GenAI character-reference split"),
+  locationId: nonEmpty.optional(),
   place: external_exports.string().optional().describe("One place \u2014 the slugline location"),
   time: external_exports.string().optional().describe("One continuous stretch of time \u2014 \uB0AE \xB7 \uBC24 \xB7 \uC0C8\uBCBD \xB7 10\uB144 \uB4A4"),
   event: external_exports.string().optional().describe("The one thing that happens in this scene"),
@@ -54944,6 +54953,8 @@ var visualSchema = external_exports.object({
 var shotIdSchema = external_exports.string().regex(/^s\d{4,}$/);
 var shotSchema = external_exports.object({
   id: shotIdSchema.optional(),
+  place: nonEmpty.optional(),
+  locationId: nonEmpty.optional(),
   referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
   timeline: shotTimelineSchema.optional(),
   type: tuple(V.TYPES),
@@ -55226,6 +55237,7 @@ var storySceneSchema = external_exports.object({
     no: external_exports.number().int().positive(),
     place: nonEmpty,
     time: nonEmpty,
+    locationId: nonEmpty.optional(),
     event: nonEmpty.describe("The one thing that happens in this scene"),
     summary: nonEmpty.describe("The scene's story in one sentence"),
     turn: nonEmpty.optional(),
@@ -55245,6 +55257,8 @@ var storyShotSchema = external_exports.object({
   shots: external_exports.array(external_exports.object({
     id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
     scene: external_exports.number().int().positive().describe("The scene number \u2014 written first with story_scene"),
+    place: nonEmpty.optional(),
+    locationId: nonEmpty.optional(),
     summary: nonEmpty.describe("The story this shot tells, in one sentence"),
     referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
     duration: external_exports.number().finite().positive().optional().describe("Target seconds for a model-paced shot. Use timeline instead for exact frame boundaries."),

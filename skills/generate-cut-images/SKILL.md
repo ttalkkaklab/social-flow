@@ -17,6 +17,8 @@ Step 6 of [the production order](../_shared/production-workflow.md) (user direct
 compose the chosen scene anchors with `shot_image`: set `role:"scene_start"` on its first card and `role:"scene_end"` on its last. Include silent cast as `bystanders` on the opening. The scene opening covers its first card. Attach a composition image with `role:"shot_reference"` to every other generated shot. If there is no scene opening, attach an image to the first card too. A still-camera card uses its own source image. Older boards may keep their per-shot frame plans. Check `storyboard_read.readiness.shotImageGaps` and inspect all shot cards before delivery. Read [still generation](../produce/references/still-generation.md)
 and [image routing](../_shared/image-routing.md).
 
+Read `storyboard_read.sceneVideoTiming` before making images. A location change needs its own scene. A reverse angle uses the same location sheet. Resolve any reported duration excess with the author before rendering.
+
 Before starting a multi-shot scene, use `story_scene.directionDefaults` to record its space.
 Put fixed seats, standing marks, actor facing, landmark placement and persistent prop relations
 in `continuity`. Put the selected camera side and reciprocal eyelines in `axis`. Give each

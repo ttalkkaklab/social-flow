@@ -4614,11 +4614,12 @@ For inspection, the default includeContext:true adds reviewContext.story (STORY)
 
 The runtime field identifies the loaded module and its on-disk hash; it does not certify runtime-loaded reference modules. Compare the intended installation and reconnect after changes. imageFraming tracks staging/performance and generated-prompt provenance separately from pixel inspection.
 
+sceneVideoTiming sums the ordered generated shots per scene and reports the selected API, model and single-request ceiling. A split_required result identifies the scene and its members.
 boundaryReview (shot-boundaries-v1) records playback joins, full performance, camera and incoming transitions. sceneBoundaries compares adjacent scene events, place, time, shots and combined speakers. Signals are unreviewed. Inspect splice edits (incoming:null). After edits audit lines, acting, references and outer joins. Reconnect older servers if this field is missing.
 
 Includes videoTiming for generated shots: selected route, planned source coverage, frame grid, maximum seconds, and fits/split_required/timing_unknown/limits_unknown. This is not measured speech or output duration. boundaryReview.shots[].performanceTiming times a line nobody timed from its syllables in the board's language (STORY.language; speechRate "uncalibrated" outside Korean, whose rate alone was measured) and gives storedExcessSeconds: the seconds the stored duration holds beyond its lines and timed actions, which a native-speech clip (MSR) plays as silent acting around the line.
 
-Returns: JSON — { file, mediaBaseDirectory, sha256, version, format, shots, sequences[…scenes[…shots]], unplacedShots, splicedShots (broll · outro), playback (actual insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, videoTiming, reviewContext?, selectedShot? }.`,
+Returns: JSON — { file, mediaBaseDirectory, sha256, version, format, shots, sequences[…scenes[…shots]], unplacedShots, splicedShots (broll · outro), playback (actual insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, reviewContext?, selectedShot? }.`,
         inputSchema: {
             type: 'object',
             properties: {
@@ -4713,7 +4714,8 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                 scenes: { type: 'array', minItems: 1, description: 'Scenes in playback order', items: { type: 'object', additionalProperties: false, required: ['sequence', 'no', 'place', 'time', 'event', 'summary'], properties: {
                             sequence: { type: 'string', description: 'The sequence id this scene belongs to' },
                             no: { type: 'integer', minimum: 1, description: 'Scene number, unique on the board' },
-                            place: { type: 'string', description: 'One place — the slugline location' },
+                            place: { type: 'string', description: 'One physical filming location. A change of location starts a new scene.' },
+                            locationId: { type: 'string', description: 'Location sheet ID shared by the scene’s picture shots.' },
                             time: { type: 'string', description: 'One continuous stretch of time — 낮 · 밤 · 새벽' },
                             event: { type: 'string', description: 'The one thing that happens in this scene' },
                             summary: { type: 'string', description: "The scene's story in one sentence" },
@@ -4750,6 +4752,8 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                 shots: { type: 'array', minItems: 1, description: 'Shot stories in playback order', items: { type: 'object', additionalProperties: false, required: ['scene', 'summary'], properties: {
                             id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id to revise; omit to add a shot' },
                             scene: { type: 'integer', minimum: 1, description: 'The scene number' },
+                            place: { type: 'string', description: 'Where the action is filmed. On new boards give each shot its place or locationId. A different place starts a scene.' },
+                            locationId: { type: 'string', description: 'Optional location sheet ID. Must agree with the scene and its other shots.' },
                             summary: { type: 'string', description: 'The story this shot tells, in one sentence' },
                             duration: { type: 'number', exclusiveMinimum: 0, description: 'Target duration in seconds for a model-paced shot. Use timeline for exact cuts.' },
                             referenceImage: { type: 'string', description: 'Optional composition reference for this shot on a compatible adapter.' },

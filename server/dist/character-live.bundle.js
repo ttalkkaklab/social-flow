@@ -34740,7 +34740,7 @@ import * as path3 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.132.2",
+  version: "0.133.0",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -35474,7 +35474,8 @@ import { statSync as statSync3 } from "node:fs";
 // ../skills/_shared/genai-scene-limits.json
 var genai_scene_limits_default = {
   maxReferencedCharacters: 2,
-  maxCharacterImages: 2
+  maxCharacterImages: 2,
+  h3Frames: { min: 124, max: 345, step: 17, offset: 5, fps: 24 }
 };
 
 // src/genai-scene.ts
@@ -35554,7 +35555,7 @@ var cutSentences = /* @__PURE__ */ new Set([
 // src/genai-scene.ts
 var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
 var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
-var H3_FRAMES = { min: 124, max: 345, step: 17, offset: 5 };
+var H3_FRAMES = genai_scene_limits_default.h3Frames;
 function genaiSceneFrames(frames, model, holdToMinDuration = false) {
   if (model === "minimax-h3") {
     const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;

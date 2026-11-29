@@ -198,6 +198,8 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
   // Older single-card scenes retain their original camera and duration calculation.
   const legacyCard = scene && !scene.videoDirection && scene.speakers === undefined && !board.STORY?.authoring &&
     members.length === 1 && !first.timeline && !first.visual?.frames?.keyframes && !first.visual?.frames?.storyboardKeyframes;
+  if (scene && storedMembers.some(card => card.visual?.reuse))
+    throw new Error('scene_video_mixed_media: keep reused footage on its authored edit route');
   if (scene && !legacyCard) {
     if (members.some(s => s.shot?.render?.mode && s.shot.render.mode !== 'generated_video'))
       throw new Error('scene_video_mixed_media: keep non-generated material on its authored edit route');
