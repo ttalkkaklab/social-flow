@@ -17,17 +17,28 @@
   if (picker) picker.addEventListener('change', function () { translate(picker.value); });
   var search = document.querySelector('input[data-search]');
   var series = document.querySelector('[data-series-filter]');
+  var formatLinks = Array.from(document.querySelectorAll('[data-format-choice]'));
   function filter() {
+    var active = formatLinks.find(function (link) { return link.hash === location.hash; }) || formatLinks[0];
+    formatLinks.forEach(function (link) {
+      if (link === active) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    });
+    var format = active && active.dataset.formatChoice;
     var q = (search ? search.value : '').trim().toLocaleLowerCase();
     var selected = series ? series.value : '';
     var shown = 0;
     document.querySelectorAll('[data-card]').forEach(function (card) {
-      card.hidden = !card.dataset.search.includes(q) || !!(selected && card.dataset.series !== selected);
+      card.hidden = !!(format && format !== 'all' && card.dataset.format !== format) || !card.dataset.search.includes(q) || !!(selected && card.dataset.series !== selected);
       if (card.hidden) card.querySelectorAll('audio').forEach(function (audio) { audio.pause(); });
       if (!card.hidden) shown++;
     });
     var empty = document.querySelector('[data-no-results]');
     if (empty) empty.hidden = shown !== 0;
+  }
+  if (formatLinks.length) {
+    window.addEventListener('hashchange', filter);
+    filter();
   }
   if (search) search.addEventListener('input', filter);
   if (series) series.addEventListener('change', filter);

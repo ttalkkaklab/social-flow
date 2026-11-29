@@ -468,11 +468,17 @@ function exportChannel(channelDirectory, { check = false, onlyBoard } = {}) {
   for (const board of boards) {
     const file = queueStoryboard(board.topic);
     const available = Boolean(file);
-    cards += `<article class="review-card ds-card" data-card data-series="${esc(board.series || '')}" data-search="${esc((board.title + ' ' + board.topic + ' ' + (board.series || '')).toLocaleLowerCase())}">${available ? `<a href="${rel(boardIndex, file)}">` : '<div>'}${boardCover(boardIndex, dir, board)}<div class="review-card-body"><h2>${esc(board.title)}</h2>${board.series ? `<p>${esc(board.series)}</p>` : ''}${boardMeta(board)}${available ? '' : `<p>${t('검토 HTML을 먼저 생성하세요.', 'Generate the review HTML first.')}</p>`}</div>${available ? '</a>' : '</div>'}</article>`;
+    cards += `<article class="review-card ds-card" data-card data-format="${esc(board.format || '')}" data-series="${esc(board.series || '')}" data-search="${esc((board.title + ' ' + board.topic + ' ' + (board.series || '')).toLocaleLowerCase())}">${available ? `<a href="${rel(boardIndex, file)}">` : '<div>'}${boardCover(boardIndex, dir, board)}<div class="review-card-body"><h2>${esc(board.title)}</h2>${board.series ? `<p>${esc(board.series)}</p>` : ''}${boardMeta(board)}${available ? '' : `<p>${t('검토 HTML을 먼저 생성하세요.', 'Generate the review HTML first.')}</p>`}</div>${available ? '</a>' : '</div>'}</article>`;
   }
   const series = [...new Set(boards.map(b => b.series).filter(Boolean))];
   const filter = series.length ? `<label>${t('재생목록', 'Playlist')} <select data-series-filter><option value="" data-ko="전체" data-en="All">전체</option>${series.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : '';
-  render(boardIndex, 'Storyboards', 'storyboards', heading(t('스토리보드', 'Storyboards'), `${boards.length} ${t('편의 에피소드', 'episodes')}`) + searchBox().replace('</div>', filter + '</div>') + `<div class="review-grid review-catalog">${cards}</div><div data-no-results${boards.length ? ' hidden' : ''}>${empty(boards.length ? '검색 조건에 맞는 에피소드가 없습니다.' : '등록된 에피소드가 없습니다.', boards.length ? 'No episodes match your search.' : 'No episodes yet.')}</div>`);
+  const formatLinks = [
+    ['all', '전체', 'All', boards.length],
+    ['youtube-long-16x9', '롱폼', 'Long form', boards.filter(b => b.format === 'youtube-long-16x9').length],
+    ['shorts-9x16', '숏폼', 'Short form', boards.filter(b => b.format === 'shorts-9x16').length],
+  ].map(([id, ko, en, count]) => `<a href="#${id}" data-format-choice="${id}"${id === 'all' ? ' aria-current="true"' : ''}>${t(ko, en)} (${count})</a>`).join('');
+  const formatNav = `<nav class="review-format-nav" aria-label="영상 형식 / Video format">${formatLinks}</nav>`;
+  render(boardIndex, 'Storyboards', 'storyboards', heading(t('스토리보드', 'Storyboards'), `${boards.length} ${t('편의 에피소드', 'episodes')}`) + formatNav + searchBox().replace('</div>', filter + '</div>') + `<div class="review-grid review-catalog">${cards}</div><div data-no-results${boards.length ? ' hidden' : ''}>${empty(boards.length ? '검색 조건에 맞는 에피소드가 없습니다.' : '등록된 에피소드가 없습니다.', boards.length ? 'No episodes match your search.' : 'No episodes yet.')}</div>`);
   const home = path.join(dir, 'index.html');
   const latest = boards.find(board => outputs.has(path.join(dir, 'storyboards', board.topic, 'index.html')));
   let featured = '';
