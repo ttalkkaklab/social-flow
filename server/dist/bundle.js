@@ -150520,7 +150520,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "episode_cover",
     title: "Choose and render the episode cover and thumbnail",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it once the episode has pictures (shot start images or clips) and before publishing, to make the cover and thumbnail every platform shows in grids, search and channel pages. set records the moment the cover shows, its copy and the reason in storyboard/cover.json: the source is a frame of an accepted clip or the finished video (kind "frame", the default once video exists), a shot's start image (kind "shot"), or an image this episode generated with image_execute (kind "image", by requestId). render makes the files locally at $0 \u2014 output/cover/cover-9x16.jpg (Shorts, Reels, TikTok Studio) or thumbnail-16x9.jpg (long-form, plus up to two variants for YouTube Test & Compare) \u2014 with the copy drawn by code in the episode language, crop previews for each platform surface, and render.json with measurements. On a story-first board it also copies the main file to output/video/cover.jpg (and thumbnail.jpg on long-form). read reports missing, unreadable (a hand-edited cover.json, with the reason), unrendered, fresh or stale (naming what changed: decision, format, template, font, source, files) and the file each platform's publish call takes.
+    description: `Use it once the episode has pictures (shot start images or clips) and before publishing, to make the cover and thumbnail every platform shows in grids, search and channel pages. Choose the frame and a short, concrete line beside the title for the intended viewer. Use copy: null when the picture carries the promise. set records the moment, copy and reason in storyboard/cover.json: the source is a frame of an accepted clip or the finished video (kind "frame", the default once video exists), a shot's start image (kind "shot"), or an image this episode generated with image_execute (kind "image", by requestId). render makes the files locally at $0 \u2014 output/cover/cover-9x16.jpg (Shorts, Reels, TikTok Studio) or thumbnail-16x9.jpg (long-form, plus up to two variants for YouTube Test & Compare) \u2014 with the copy drawn by code in the episode language, crop previews and, for a lettered main cover, a phone-size comparison of the same frame without and with copy. render.json records the measurements. On a story-first board it also copies the main file to output/video/cover.jpg (and thumbnail.jpg on long-form). read reports missing, unreadable (a hand-edited cover.json, with the reason), unrendered, fresh or stale (naming what changed: decision, format, template, font, source, files) and the file each platform's publish call takes.
 
 Do NOT ask an image model to draw the copy, and do NOT promise a moment the episode does not show: pick a shot that is in the cut. Do NOT treat warnings as refusals \u2014 they report crops, size and contrast for the author to weigh. A paid background goes through image_plan \u2192 image_execute first and is then named here by requestId.
 
@@ -150537,7 +150537,8 @@ Returns: set \u2014 the saved decision, its decisionSha256 and warnings; render 
           required: ["reason", "source"],
           description: "For set: the cover decision",
           properties: {
-            reason: { type: "string", description: "Why this moment: what the episode shows there and where (scene), in one sentence" },
+            reason: { type: "string", description: "Name the viewer and discovery surface, what in this frame earns a click beside the title, and where the episode delivers that promise" },
+            layout: { type: "string", enum: ["wide-in-portrait"], description: "On a portrait cover, preserve a landscape shot edge to edge with optional copy centered just above it. Use for group action or a relationship lost in a vertical crop. Omit for a focus crop." },
             source: {
               type: "object",
               description: 'The picture: {kind:"frame", video, seconds, shotId?} | {kind:"shot", shotId} | {kind:"image", requestId}. Paths are relative to the episode directory',
@@ -150562,7 +150563,7 @@ Returns: set \u2014 the saved decision, its decisionSha256 and warnings; render 
               additionalProperties: false,
               required: ["text"],
               description: "The cover copy, or null for none. Long-form 2\u20134 words, short-form 1\u20133 (Japanese and Chinese count characters: 12 and 8); it adds to the title instead of repeating it",
-              properties: { text: { type: "string" }, emphasis: { type: "string", description: "One part of text drawn in the accent colour" } }
+              properties: { text: { type: "string" }, emphasis: { type: "string", description: "One part of text drawn in the accent colour" }, placement: { type: "string", enum: ["top-center"], description: "Center the line at the top for a channel with a top headline; wide-in-portrait places it above the picture" } }
             },
             language: { type: "string", description: "The copy language; defaults to the episode language (STORY.language)" },
             variants: {
@@ -152329,7 +152330,8 @@ var FILL = { text: [255, 255, 255], emphasis: [255, 212, 0] };
 var focusSchema = external_exports.object({ x: external_exports.number().min(0).max(1), y: external_exports.number().min(0).max(1) }).strict();
 var copySchema = external_exports.object({
   text: external_exports.string().trim().min(1).max(80).describe("The cover copy in the episode language, drawn by code (never by an image model)"),
-  emphasis: external_exports.string().min(1).optional().describe("One part of text drawn in the accent colour")
+  emphasis: external_exports.string().min(1).optional().describe("One part of text drawn in the accent colour"),
+  placement: external_exports.literal("top-center").optional().describe("Center the copy at the top of the cover")
 }).strict();
 var sourceSchema = external_exports.discriminatedUnion("kind", [
   external_exports.object({ kind: external_exports.literal("shot"), shotId: shotIdSchema }).strict(),
@@ -152340,6 +152342,7 @@ var variantSchema = external_exports.object({ source: sourceSchema.optional(), f
 var coverDecisionSchema = external_exports.object({
   reason: external_exports.string().trim().min(1),
   source: sourceSchema,
+  layout: external_exports.literal("wide-in-portrait").optional(),
   focus: focusSchema.optional(),
   copy: copySchema.nullable().default(null),
   language: external_exports.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/).optional(),
@@ -152413,8 +152416,7 @@ function resolveSource(ep, input, warnings) {
     if (shot.visual?.frames?.mode === "reference")
       warnings.push({ code: "cover_source_reference_frame", message: `${input.shotId} is an MSR shot: its start image is a background reference and the finished clip can be framed differently. Use a frame of the clip once it exists.` });
     const file4 = inside(ep.episode, join21(ep.storyboard, start), `start image of ${input.shotId}`);
-    probe4(file4);
-    return { ...input, path: relative2(ep.episode, file4), sha256: sha256File(file4) };
+    return { size: probe4(file4), source: { ...input, path: relative2(ep.episode, file4), sha256: sha256File(file4) } };
   }
   if (input.kind === "frame") {
     if (input.shotId) shotOf(input.shotId);
@@ -152428,16 +152430,16 @@ function resolveSource(ep, input, warnings) {
       } catch {
       }
       if (!existsSync39(still)) throw new Error(`cover_frame_outside: no frame at ${input.seconds}s in ${input.video}`);
+      const path41 = relative2(ep.episode, file4);
+      return { size: probe4(still), source: { ...input, video: path41, path: path41, sha256: sha256File(file4) } };
     } finally {
       rmSync23(probeDir, { recursive: true, force: true });
     }
-    return { ...input, video: relative2(ep.episode, file4), path: relative2(ep.episode, file4), sha256: sha256File(file4) };
   }
   const job = Object.values(readImageState(ep.episode)?.jobs ?? {}).find((j) => j.requestId === input.requestId);
   if (!job || job.status !== "completed") throw new Error(`cover_image_receipt_missing: no completed image_execute receipt for ${input.requestId} in ${ep.episode}`);
   const file3 = inside(ep.episode, job.outputFile, `image ${input.requestId}`);
-  probe4(file3);
-  return { ...input, path: relative2(ep.episode, file3), sha256: sha256File(file3) };
+  return { size: probe4(file3), source: { ...input, path: relative2(ep.episode, file3), sha256: sha256File(file3) } };
 }
 var CJK_COUNT = /* @__PURE__ */ new Set(["ja", "zh"]);
 var copyLength = (text4, language) => CJK_COUNT.has(language.split("-")[0]) ? { n: Array.from(text4.replace(/[\s\p{P}\p{S}]/gu, "")).length, unit: "chars" } : { n: text4.trim().split(/\s+/).length, unit: "words" };
@@ -152453,7 +152455,7 @@ function copyWarnings(ep, copy, language, label) {
   if (!copy) return [];
   const { n, unit } = copyLength(copy.text, language);
   const max = unit === "chars" ? ep.spec.copyMax.chars : ep.spec.copyMax.words;
-  return n > max ? [{ code: "cover_copy_long", message: `${label}copy runs ${n} ${unit}; this format reads best at ${max} or fewer` }] : [];
+  return n > max ? [{ code: "cover_copy_long", message: `${label}copy runs ${n} ${unit}; the format guide suggests ${max} or fewer. Check it at tile size` }] : [];
 }
 function coverBrief(ep) {
   const plan2 = ep.board.win.STORY?.titlePlan;
@@ -152462,7 +152464,8 @@ function coverBrief(ep) {
   return brief;
 }
 function titleWarnings(ep, decision) {
-  const titles = [coverBrief(ep)?.headline, youtubeTitle(ep)];
+  const story = ep.board.win.STORY;
+  const titles = [coverBrief(ep)?.headline ?? story?.opening?.title, youtubeTitle(ep)];
   const norm = (s2) => s2.normalize("NFC").toLowerCase().replace(/[\s\p{P}]/gu, "");
   return [decision, ...decision.variants].flatMap((look, i2) => {
     const copy = look.copy && norm(look.copy.text);
@@ -152472,8 +152475,15 @@ function titleWarnings(ep, decision) {
 }
 function lookOf(ep, base, warnings, label) {
   if (base.copy?.emphasis && !base.copy.text.includes(base.copy.emphasis)) throw new Error(`cover_emphasis_missing: ${label}emphasis "${base.copy.emphasis}" is not part of "${base.copy.text}"`);
-  const source2 = resolveSource(ep, base.source, warnings);
-  return { source: source2, focus: base.focus ?? { x: 0.5, y: 0.5 }, copy: base.copy };
+  const { source: source2, size } = resolveSource(ep, base.source, warnings);
+  const focus = base.focus ?? { x: 0.5, y: 0.5 };
+  for (const canvas of ep.spec.canvases) {
+    if (cropFor(size, focus, canvas, base.layout).small) warnings.push({
+      code: "cover_source_small",
+      message: `${label}the source gives less than ${canvas.min[0]}\xD7${canvas.min[1]} for the ${canvas.id} canvas and is enlarged to it; a larger source looks sharper`
+    });
+  }
+  return { source: source2, focus, copy: base.copy };
 }
 function setCover(path41, input) {
   const ep = episodeOf(path41);
@@ -152491,10 +152501,18 @@ function setCover(path41, input) {
   for (const [i2, look] of [main2, ...variants].entries()) {
     if (look.copy) pickFont(look.copy.text, language);
     warnings.push(...copyWarnings(ep, look.copy, language, i2 ? `variant ${VARIANT_LABELS[i2]}: ` : ""));
-    warnings.push(...sizeWarnings(ep, look, i2 ? `variant ${VARIANT_LABELS[i2]}: ` : ""));
   }
   const titleBrief = coverBrief(ep);
-  const decision = { version: 1, language, reason: input.reason, format: ep.format, ...main2, variants, ...titleBrief ? { titleBrief } : {} };
+  const decision = {
+    version: 1,
+    language,
+    reason: input.reason,
+    format: ep.format,
+    ...main2,
+    variants,
+    ...input.layout ? { layout: input.layout } : {},
+    ...titleBrief ? { titleBrief } : {}
+  };
   warnings.push(...titleWarnings(ep, decision));
   const file3 = join21(ep.storyboard, "cover.json");
   atomicWrite(file3, JSON.stringify(decision, null, 2) + "\n");
@@ -152527,6 +152545,7 @@ var storedSourceSchema = external_exports.union([
 ].map((s2) => s2.extend({ path: external_exports.string().min(1), sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) })));
 var storedLookSchema = external_exports.object({ source: storedSourceSchema, focus: focusSchema, copy: copySchema.nullable() }).strict();
 var storedDecisionSchema = storedLookSchema.extend({
+  layout: coverDecisionSchema.shape.layout,
   titleBrief: coverBriefSchema.optional(),
   version: external_exports.literal(1),
   language: external_exports.string().min(1),
@@ -152535,31 +152554,36 @@ var storedDecisionSchema = storedLookSchema.extend({
   variants: external_exports.array(storedLookSchema).max(2)
 }).strict();
 var even = (n) => Math.max(2, Math.round(n / 2) * 2);
-function cropFor(src, focus, canvas) {
+function cropFor(src, focus, canvas, layout) {
   const ar = canvas.w / canvas.h;
   let w = src.width, h2 = src.height;
-  if (w / h2 > ar) w = Math.round(h2 * ar);
-  else h2 = Math.round(w / ar);
+  if (layout === "wide-in-portrait") {
+    if (ar >= 1 || w <= h2) throw new Error("cover_layout_mismatch: wide-in-portrait needs a landscape source and a portrait cover");
+  } else if (w / h2 > ar) {
+    w = Math.round(h2 * ar);
+  } else {
+    h2 = Math.round(w / ar);
+  }
   const clamp3 = (v, max) => Math.max(0, Math.min(max, Math.round(v)));
   const x2 = clamp3(focus.x * src.width - w / 2, src.width - w), y = clamp3(focus.y * src.height - h2 / 2, src.height - h2);
   let outW = Math.min(canvas.w, w);
   const small = outW < canvas.min[0];
   if (small) outW = canvas.min[0];
   outW = even(outW);
-  return { x: x2, y, w, h: h2, outW, outH: even(outW * canvas.h / canvas.w), small };
-}
-function sizeWarnings(ep, look, label) {
-  const src = probeSource(ep, look.source);
-  return ep.spec.canvases.filter((c) => cropFor(src, look.focus, c).small).map((c) => ({
-    code: "cover_source_small",
-    message: `${label}the source gives less than ${c.min[0]}\xD7${c.min[1]} for the ${c.id} canvas and is enlarged to it; a larger source looks sharper`
-  }));
-}
-function probeSource(ep, source2) {
-  return probe4(inside(ep.episode, source2.path, "source"));
+  return {
+    x: x2,
+    y,
+    w,
+    h: h2,
+    outW,
+    outH: even(outW * canvas.h / canvas.w),
+    small,
+    ...layout ? { pictureHeight: even(outW * h2 / w) } : {}
+  };
 }
 var coreBand = (spec) => spec.unverified.shortsLandscapeCrop === "9:16" ? spec.bands.support : spec.bands.core;
-function regionFor(spec, focus) {
+function regionFor(spec, focus, topCenter) {
+  if (topCenter) return { x0: 0.04, x1: 0.96, y0: 0.018, y1: 0.098, align: "center" };
   if (landscape(spec)) {
     const x3 = spec.x ?? { x0: 0.04, x1: 0.96 }, y1 = Math.min(spec.badge?.y0 ?? 0.85, spec.bottom ?? 0.95) - 0.05;
     return focus.x >= 0.5 ? { x0: x3.x0, x1: 0.48, y0: 0.08, y1, align: "left" } : { x0: 0.52, x1: x3.x1, y0: 0.08, y1, align: "right" };
@@ -152729,12 +152753,18 @@ async function renderCover(path41) {
       }
       const src = probe4(still);
       for (const canvas of ep.spec.canvases) {
-        const crop = cropFor(src, look.focus, canvas);
+        const crop = cropFor(src, look.focus, canvas, decision.layout);
         if (crop.small) warnings.push({ code: "cover_source_small", message: `${say}the source gives less than ${canvas.min[0]}\xD7${canvas.min[1]} and is enlarged to it` });
         const bg = join21(work, `bg-${canvas.id}${suffix}.png`);
-        ffmpeg3(["-i", still, "-vf", `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${crop.outW}:${crop.outH}:flags=lanczos`, "-frames:v", "1", bg]);
+        const pictureH = crop.pictureHeight ?? crop.outH;
+        const scale = `scale=${crop.outW}:${pictureH}:flags=lanczos`;
+        const filter = crop.pictureHeight ? `${scale},pad=${crop.outW}:${crop.outH}:0:(oh-ih)/2:color=0x17191c` : `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},${scale}`;
+        ffmpeg3(["-i", still, "-vf", filter, "-frames:v", "1", bg]);
         const focus = { x: (look.focus.x * src.width - crop.x) / crop.w, y: (look.focus.y * src.height - crop.y) / crop.h };
-        const region2 = regionFor(ep.spec, focus);
+        const pictureTop = (crop.outH - pictureH) / (2 * crop.outH);
+        if (crop.pictureHeight) focus.y = pictureTop + focus.y * pictureH / crop.outH;
+        const topCenter = !crop.pictureHeight && look.copy?.placement === "top-center";
+        const region2 = crop.pictureHeight ? { ...ep.spec.bands.x, y0: Math.max(ep.spec.bands.outer.y0, pictureTop - 0.11), y1: pictureTop - 8e-3, align: "center" } : regionFor(ep.spec, focus, topCenter);
         const font = look.copy ? pickFont(look.copy.text, decision.language) : void 0;
         if (font) fonts[relative2(PLUGIN_ROOT, font.file)] = sha256File(font.file);
         const config3 = {
@@ -152746,8 +152776,8 @@ async function renderCover(path41) {
           align: region2.align,
           region: region2,
           font: font ? { url: pathToFileURL(font.file).href, weight: font.weight } : null,
-          maxFont: Math.round(kind === "landscape" ? 0.2 * crop.outH : 0.14 * crop.outW),
-          minFont: Math.round(MIN_TILE_FONT_PX * crop.outW / TILE_WIDTH[kind])
+          maxFont: Math.round(topCenter ? 0.066 * crop.outH : kind === "landscape" ? 0.2 * crop.outH : 0.14 * crop.outW),
+          minFont: Math.round(topCenter ? 0.04 * crop.outH : MIN_TILE_FONT_PX * crop.outW / TILE_WIDTH[kind])
         };
         const page = join21(work, `page-${canvas.id}${suffix}.html`);
         writeFileSync25(page, injectConfig(template, config3));
@@ -152776,7 +152806,7 @@ async function renderCover(path41) {
           const e2 = encodeJpeg(png, tt, LIMIT.vertical);
           files3.push({ name: "cover-3x4.jpg", width: 1080, height: 1440, bytes: e2.bytes, quality: e2.quality, sha256: sha256File(tt), role: "tiktok" });
         }
-        previews.push(...cutPreviews(shot, join21(stage2, "previews"), `${canvas.id}${suffix}`, kind, ep.spec));
+        previews.push(...cutPreviews(shot, join21(stage2, "previews"), `${canvas.id}${suffix}`, kind, ep.spec, !i2 && look.copy ? bg : void 0));
         const measure = { canvas: canvas.id, source: look.source.path, crop, focus };
         const core = kind === "vertical" ? coreBand(ep.spec) : void 0;
         if (core && (focus.y < core.y0 || focus.y > core.y1))
@@ -152867,21 +152897,27 @@ function previousOutputs(dir) {
     return [];
   }
 }
-function cutPreviews(shot, dir, stem, kind, spec) {
+function cutPreviews(shot, dir, stem, kind, spec, withoutCopy) {
   const out = [];
   const cut = (name2, vf) => {
     const file3 = join21(dir, `${stem}-${name2}.png`);
     ffmpeg3(["-i", shot, "-vf", vf, "-frames:v", "1", file3]);
     out.push(relative2(dirname12(dir), file3));
   };
+  const band = (y) => `crop=iw:ih*${(y.y1 - y.y0).toFixed(4)}:0:ih*${y.y0.toFixed(4)}`;
+  const tile = kind === "landscape" ? "scale=160:90:flags=area" : `${band(spec.bands.outer)},scale=120:160:flags=area`;
+  if (withoutCopy) {
+    const file3 = join21(dir, `${stem}-copy-comparison.png`);
+    ffmpeg3(["-i", withoutCopy, "-i", shot, "-filter_complex", `[0:v]${tile}[plain];[1:v]${tile}[lettered];[plain][lettered]hstack`, "-frames:v", "1", file3]);
+    out.push(relative2(dirname12(dir), file3));
+  }
   if (kind === "landscape") {
-    cut("tile-160x90", "scale=160:90:flags=area");
+    cut("tile-160x90", tile);
     cut("sheet", "split=2[a][b];[a]scale=640:360:flags=area,pad=820:360:0:0:black[p];[b]scale=160:90:flags=area[t];[p][t]overlay=650:135");
     return out;
   }
   const b = spec.bands;
-  const band = (y) => `crop=iw:ih*${(y.y1 - y.y0).toFixed(4)}:0:ih*${y.y0.toFixed(4)}`;
-  cut("grid-3x4", `${band(b.outer)},scale=120:160:flags=area`);
+  cut("grid-3x4", tile);
   cut("feed-1x1", `${band(b.support)},scale=240:240:flags=area`);
   const sheet = `[f]scale=270:480:flags=area[f2];[g]${band(b.outer)},scale=360:480:flags=area[g2];[s]${band(b.support)},scale=480:480:flags=area[s2]`;
   if (spec.unverified.shortsLandscapeCrop === "9:16") {
@@ -152904,7 +152940,7 @@ function readCover(path41) {
   } catch (e2) {
     return { status: "unreadable", reason: e2.message, ...base, next: "episode_cover set again" };
   }
-  if (!decision) return { status: "missing", ...base, next: "episode_cover set: choose the moment, the copy and why" };
+  if (!decision) return { status: "missing", ...base, next: "episode_cover set: choose the still and optional hook for the target discovery surface; explain what the title and frame promise and where the episode delivers it" };
   if (canonical4(brief) !== canonical4(decision.titleBrief))
     return { status: "stale", changed: ["titlePlan"], ...base, decision, publish: { stale: true }, next: "episode_cover set with the current title and thumbnail cue, then render" };
   const dir = join21(ep.episode, "output", "cover"), renderFile = join21(dir, "render.json");
@@ -161381,7 +161417,7 @@ ${styleWarnings.join("\n")}` : head;
   episode_cover: async (args) => {
     const { path: path41, action: action2, decision } = parseArgs(episodeCoverSchema, args);
     if (action2 === "set") {
-      if (!decision) return text3("episode_cover set needs a decision: reason, source and optional focus, copy, language, variants", true);
+      if (!decision) return text3("episode_cover set needs a decision: reason, source and optional layout, focus, copy, language, variants", true);
       return text3(JSON.stringify(setCover(path41, decision), null, 2));
     }
     if (action2 === "render") return text3(JSON.stringify(await renderCover(path41), null, 2));

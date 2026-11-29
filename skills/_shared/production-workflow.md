@@ -125,8 +125,9 @@ the start image rides in the background slot, and the plain place picture stays 
 and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks for them.
 [generate-cut-images](../generate-cut-images/SKILL.md) is step 6 and
 [generate-cut-videos](../generate-cut-videos/SKILL.md) steps 7–8.
-[generate-cover](../generate-cover/SKILL.md) makes the cover once shots have pictures, any time
-before publishing; it is outside the numbered order. Autoproduce coordinates.
+For a new episode cover, use [generate-cover](../generate-cover/SKILL.md) once the shots have
+pictures and before publishing. Choose a moment and headline for the discovery surface, then
+inspect the phone tile beside the picture without copy. Autoproduce follows the same cover step.
 `storyboard_check` reports board integrity and editorial findings on request.
 Board writes protect story order, cast readiness and the saved primary hook.
 
