@@ -101299,28 +101299,17 @@ var require_structure_contract = __commonJS({
         return "Deep depth of field: sharp focus from " + p[0] + " in the foreground" + middle + " to " + p[p.length - 1] + " in the background, all at once" + intent;
       }
       const CONTINUOUS_TIME = /^(?:continuous|immediately after(?:wards)?|same (?:moment|conversation)|바로 이어서|곧바로|직후|연속|같은 (?:순간|대화 중)|ngay (?:sau đó|lúc đó)|liên tục|continuación|en continu|続き|紧接着)$/u;
-      const TIME_JUMP = /^(?:later|the next (?:day|morning|evening)|next day|다음 ?날|이튿날|며칠 후|hôm sau|ngày hôm sau)$/u;
       function shotCoverageSeconds(card, fps) {
         const interval = (card.timeline?.endFrame - card.timeline?.startFrame) / fps;
         const seconds2 = Math.max(Number.isFinite(card.duration) ? card.duration : 0, Number.isFinite(interval) ? interval : 0);
         return seconds2 > 0 ? seconds2 : void 0;
       }
-      function boundaryAction(card, closing, scene) {
+      function boundaryAction(card, lines, closing) {
         const events = Array.isArray(card?.performance) ? card.performance : [];
         const event = closing ? events.at(-1) : events[0];
-        const lines = Array.isArray(card?.narration) ? card.narration : [];
         const line = event ? lines[event.group - 1] : lines.at(closing ? -1 : 0);
-        const performed = event?.kind === "action" ? event.text : line?.tts || line?.sub;
-        const cues = [
-          performed,
-          card?.timeline?.action,
-          card?.visual?.action,
-          card?.summary,
-          closing && scene?.out,
-          scene?.summary,
-          scene?.event
-        ];
-        return cues.find(text4) || null;
+        const performed = event?.kind === "action" ? event.text : line?.tts || line?.sub || line?.text;
+        return [performed, card?.timeline?.action, card?.visual?.action, card?.summary].find(text4);
       }
       function sceneBoundaries(win, sceneTimings = []) {
         const timings = new Map(sceneTimings.map((row) => [row.sceneNo, row]));
@@ -101335,6 +101324,7 @@ var require_structure_contract = __commonJS({
           const shots = source2.filter((shot) => PLACED(shot) && shot.scene === no);
           const declared = Array.isArray(scene?.speakers) && scene.speakers.every(text4);
           const speakers = new Set(declared ? scene.speakers : []);
+          let firstAction, lastAction;
           let identified = declared || scene?.speakers === void 0 && shots.length > 0;
           for (const shot of shots) {
             const narration = Array.isArray(shot.narration) ? shot.narration : [];
@@ -101344,6 +101334,8 @@ var require_structure_contract = __commonJS({
             const recorded = Array.isArray(transcript?.groups) ? transcript.groups : null;
             const events = Array.isArray(shot.performance) ? shot.performance : [];
             const lines = narration.length ? narration : recorded || [];
+            if (shot === shots[0]) firstAction = boundaryAction(shot, lines, false);
+            if (shot === shots.at(-1)) lastAction = boundaryAction(shot, lines, true);
             if (!declared && (live && !recorded && !narration.length || !Array.isArray(shot.narration) && !recorded)) identified = false;
             lines.forEach((line, index) => {
               if (!text4(line?.tts) && !text4(line?.sub) && !text4(line?.text)) return;
@@ -101365,8 +101357,8 @@ var require_structure_contract = __commonJS({
             turn: scene?.turn,
             locationId: geography.locationId ?? null,
             locationConflict,
-            firstAction: boundaryAction(shots[0], false, scene),
-            lastAction: boundaryAction(shots.at(-1), true, scene),
+            firstAction: [firstAction, scene?.summary, scene?.event].find(text4) ?? null,
+            lastAction: [lastAction, scene?.out, scene?.summary, scene?.event].find(text4) ?? null,
             seconds: seconds2,
             shotIds: shots.map((shot) => shot.id ?? null),
             speakers: [...speakers],
@@ -101397,7 +101389,7 @@ var require_structure_contract = __commonJS({
             timeContinues,
             combinedSeconds,
             maxSeconds: sharedRoute ? leftTiming.maxSeconds : null,
-            reviewCandidate: !!(samePlace && (sameTime || timeContinues) && !referenceSplit && !TIME_JUMP.test(incomingTime)),
+            reviewCandidate: !!(samePlace && (sameTime || timeContinues) && !referenceSplit),
             ...referenceSplit ? { reason: "scene_character_reference_limit" } : {},
             speakers,
             speakersKnown: left.speakersKnown && right.speakersKnown

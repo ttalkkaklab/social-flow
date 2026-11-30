@@ -386,23 +386,18 @@
   // flashback or a time jump that merely mentions the conversation stays a separate event.
   const CONTINUOUS_TIME = /^(?:continuous|immediately after(?:wards)?|same (?:moment|conversation)|바로 이어서|곧바로|직후|연속|같은 (?:순간|대화 중)|ngay (?:sau đó|lúc đó)|liên tục|continuación|en continu|続き|紧接着)$/u;
 
-  const TIME_JUMP = /^(?:later|the next (?:day|morning|evening)|next day|다음 ?날|이튿날|며칠 후|hôm sau|ngày hôm sau)$/u;
-
   function shotCoverageSeconds(card, fps) {
     const interval = (card.timeline?.endFrame - card.timeline?.startFrame) / fps;
     const seconds = Math.max(Number.isFinite(card.duration) ? card.duration : 0, Number.isFinite(interval) ? interval : 0);
     return seconds > 0 ? seconds : undefined;
   }
 
-  function boundaryAction(card, closing, scene) {
+  function boundaryAction(card, lines, closing) {
     const events = Array.isArray(card?.performance) ? card.performance : [];
     const event = closing ? events.at(-1) : events[0];
-    const lines = Array.isArray(card?.narration) ? card.narration : [];
     const line = event ? lines[event.group - 1] : lines.at(closing ? -1 : 0);
-    const performed = event?.kind === 'action' ? event.text : line?.tts || line?.sub;
-    const cues = [performed, card?.timeline?.action, card?.visual?.action, card?.summary,
-      closing && scene?.out, scene?.summary, scene?.event];
-    return cues.find(text) || null;
+    const performed = event?.kind === 'action' ? event.text : line?.tts || line?.sub || line?.text;
+    return [performed, card?.timeline?.action, card?.visual?.action, card?.summary].find(text);
   }
 
   /** Adjacent scenes in sequence order, including outlines that have no shots yet. */
@@ -419,6 +414,7 @@
       const shots = source.filter(shot => PLACED(shot) && shot.scene === no);
       const declared = Array.isArray(scene?.speakers) && scene.speakers.every(text);
       const speakers = new Set(declared ? scene.speakers : []);
+      let firstAction, lastAction;
       let identified = declared || (scene?.speakers === undefined && shots.length > 0);
       for (const shot of shots) {
         const narration = Array.isArray(shot.narration) ? shot.narration : [];
@@ -429,6 +425,8 @@
         const recorded = Array.isArray(transcript?.groups) ? transcript.groups : null;
         const events = Array.isArray(shot.performance) ? shot.performance : [];
         const lines = narration.length ? narration : recorded || [];
+        if (shot === shots[0]) firstAction = boundaryAction(shot, lines, false);
+        if (shot === shots.at(-1)) lastAction = boundaryAction(shot, lines, true);
         if (!declared && (live && !recorded && !narration.length || !Array.isArray(shot.narration) && !recorded)) identified = false;
         lines.forEach((line, index) => {
           if (!text(line?.tts) && !text(line?.sub) && !text(line?.text)) return;
@@ -444,7 +442,8 @@
       const seconds = durations.length && durations.every(Number.isFinite) ? durations.reduce((a, b) => a + b, 0) : null;
       return { no, ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, event: scene?.event, turn: scene?.turn,
         locationId: geography.locationId ?? null, locationConflict,
-        firstAction: boundaryAction(shots[0], false, scene), lastAction: boundaryAction(shots.at(-1), true, scene), seconds,
+        firstAction: [firstAction, scene?.summary, scene?.event].find(text) ?? null,
+        lastAction: [lastAction, scene?.out, scene?.summary, scene?.event].find(text) ?? null, seconds,
         shotIds: shots.map(shot => shot.id ?? null), speakers: [...speakers], speakersKnown: identified };
     });
     return runs.slice(1).map((right, index) => {
@@ -466,7 +465,7 @@
         ['engine', 'model', 'resolution', 'tool', 'fps', 'maxSeconds'].every(key => leftTiming[key] === rightTiming[key]);
       const combinedSeconds = left.seconds !== null && right.seconds !== null ? Number((left.seconds + right.seconds).toFixed(9)) : null;
       return { left, right, samePlace, sameTime, timeContinues, combinedSeconds, maxSeconds: sharedRoute ? leftTiming.maxSeconds : null,
-        reviewCandidate: !!(samePlace && (sameTime || timeContinues) && !referenceSplit && !TIME_JUMP.test(incomingTime)), ...(referenceSplit ? {reason:'scene_character_reference_limit'} : {}),
+        reviewCandidate: !!(samePlace && (sameTime || timeContinues) && !referenceSplit), ...(referenceSplit ? {reason:'scene_character_reference_limit'} : {}),
         speakers, speakersKnown: left.speakersKnown && right.speakersKnown };
     });
   }

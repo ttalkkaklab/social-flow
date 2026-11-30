@@ -2506,9 +2506,12 @@ describe('storyboard_read inspection', () => {
     clip.visual = { reuse: { clip: 'call.mp4' } };
     clip.performance = [{ kind: 'dialogue', group: 1, character: 'caller' }];
     recorded.STORY.transcripts = [{ shot: 3, source: 'call.mp4', groups: [{ text: 'Hello.', start: 0, end: 1 }] }];
-    assert.equal(contract().sceneBoundaries(recorded)[2].speakersKnown, true);
+    const recordedJoin = contract().sceneBoundaries(recorded)[2];
+    assert.equal(recordedJoin.speakersKnown, true);
+    assert.equal(recordedJoin.right.firstAction, 'Hello.');
     recorded.STORY.transcripts[0].source = 'other.mp4';
     assert.equal(contract().sceneBoundaries(recorded)[2].speakersKnown, false);
+    assert.notEqual(contract().sceneBoundaries(recorded)[2].right.firstAction, 'Hello.');
     const malformed = structuredClone(win);
     malformed.SCENES = {};
     malformed.STRUCTURE.scenes[0].speakers = 'child';
@@ -2551,6 +2554,8 @@ describe('storyboard_read inspection', () => {
     const next = win.STRUCTURE.scenes[1];
     next.time = 'The next morning';
     assert.equal(contract().sceneBoundaries(win)[0].reviewCandidate,false);
+    win.STRUCTURE.scenes[0].time = 'The next morning';
+    assert.equal(contract().sceneBoundaries(win)[0].reviewCandidate,true);
     next.time = 'same conversation';
     next.locationId = 'park';
     assert.equal(contract().sceneBoundaries(win)[0].reviewCandidate,false);
