@@ -382,8 +382,32 @@
     return 'Deep depth of field: sharp focus from ' + p[0] + ' in the foreground' + middle + ' to ' + p[p.length - 1] + ' in the background, all at once' + intent;
   }
 
+  // Slugline cues refer to the immediately preceding scene. Match the whole cue so a
+  // flashback or a time jump that merely mentions the conversation stays a separate event.
+  const CONTINUOUS_TIME = /^(?:continuous|immediately after(?:wards)?|same (?:moment|conversation)|바로 이어서|곧바로|직후|연속|같은 (?:순간|대화 중)|ngay (?:sau đó|lúc đó)|liên tục|continuación|en continu|続き|紧接着)$/u;
+
+  const TIME_JUMP = /^(?:later|the next (?:day|morning|evening)|next day|다음 ?날|이튿날|며칠 후|hôm sau|ngày hôm sau)$/u;
+
+  function shotCoverageSeconds(card, fps) {
+    const interval = (card.timeline?.endFrame - card.timeline?.startFrame) / fps;
+    const seconds = Math.max(Number.isFinite(card.duration) ? card.duration : 0, Number.isFinite(interval) ? interval : 0);
+    return seconds > 0 ? seconds : undefined;
+  }
+
+  function boundaryAction(card, closing, scene) {
+    const events = Array.isArray(card?.performance) ? card.performance : [];
+    const event = closing ? events.at(-1) : events[0];
+    const lines = Array.isArray(card?.narration) ? card.narration : [];
+    const line = event ? lines[event.group - 1] : lines.at(closing ? -1 : 0);
+    const performed = event?.kind === 'action' ? event.text : line?.tts || line?.sub;
+    const cues = [performed, card?.timeline?.action, card?.visual?.action, card?.summary,
+      closing && scene?.out, scene?.summary, scene?.event];
+    return cues.find(text) || null;
+  }
+
   /** Adjacent scenes in sequence order, including outlines that have no shots yet. */
-  function sceneBoundaries(win) {
+  function sceneBoundaries(win, sceneTimings = []) {
+    const timings = new Map(sceneTimings.map(row => [row.sceneNo, row]));
     const structure = win.STRUCTURE;
     if (!Array.isArray(structure?.scenes) || !Array.isArray(structure.sequences)) return [];
     const normalize = (value) => typeof value === 'string' ? value.normalize().trim().replace(/\s+/g, ' ').toLowerCase() : '';
@@ -414,7 +438,13 @@
           else identified = false;
         });
       }
+      const geography = sceneGeography(win, no);
+      const locationConflict = geography.findings.some(f => f.code === 'scene_location_conflict');
+      const durations = shots.map(card => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24));
+      const seconds = durations.length && durations.every(Number.isFinite) ? durations.reduce((a, b) => a + b, 0) : null;
       return { no, ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, event: scene?.event, turn: scene?.turn,
+        locationId: geography.locationId ?? null, locationConflict,
+        firstAction: boundaryAction(shots[0], false, scene), lastAction: boundaryAction(shots.at(-1), true, scene), seconds,
         shotIds: shots.map(shot => shot.id ?? null), speakers: [...speakers], speakersKnown: identified };
     });
     return runs.slice(1).map((right, index) => {
@@ -425,17 +455,28 @@
       };
       const speakers = [...new Set([...left.speakers, ...right.speakers])];
       const referenceSplit = right.referenceSplitFrom && right.referenceSplitFrom === (left.referenceSplitFrom ?? left.no);
-      return { left, right, ...(referenceSplit ? {reason:'scene_character_reference_limit'} : {}), samePlace: same(left.place, right.place), sameTime: same(left.time, right.time),
+      const samePlace = left.locationConflict || right.locationConflict ? null :
+        left.locationId && right.locationId ? left.locationId === right.locationId : same(left.place, right.place);
+      const sameTime = same(left.time, right.time);
+      const incomingTime = normalize(right.time).replace(/[.!。]$/, '').trimEnd();
+      const timeContinues = CONTINUOUS_TIME.test(incomingTime);
+      const leftTiming = timings.get(left.no), rightTiming = timings.get(right.no);
+      const comparable = row => row && ['fits', 'split_required', 'timing_unknown'].includes(row.status) && Number.isFinite(row.maxSeconds);
+      const sharedRoute = comparable(leftTiming) && comparable(rightTiming) &&
+        ['engine', 'model', 'resolution', 'tool', 'fps', 'maxSeconds'].every(key => leftTiming[key] === rightTiming[key]);
+      const combinedSeconds = left.seconds !== null && right.seconds !== null ? Number((left.seconds + right.seconds).toFixed(9)) : null;
+      return { left, right, samePlace, sameTime, timeContinues, combinedSeconds, maxSeconds: sharedRoute ? leftTiming.maxSeconds : null,
+        reviewCandidate: !!(samePlace && (sameTime || timeContinues) && !referenceSplit && !TIME_JUMP.test(incomingTime)), ...(referenceSplit ? {reason:'scene_character_reference_limit'} : {}),
         speakers, speakersKnown: left.speakersKnown && right.speakersKnown };
     });
   }
 
-  function sceneBoundaryFindings(win) {
+  function sceneBoundaryFindings(win, sceneTimings) {
     if (win.STORY?.authoring !== 'story-first') return [];
-    return sceneBoundaries(win).filter(join => join.samePlace && join.sameTime && join.reason !== 'scene_character_reference_limit').map(join => ({
-      level: 'warn', code: 'scene_boundary_review', where: 'scene ' + join.right.no,
-      what: `scene_boundary_review: scenes ${join.left.no} and ${join.right.no} share the same place and time. ` +
-        'Check whether the second event completes the first. Keep its shots together when the action continues, or retain the boundary for a distinct event.' }));
+    return sceneBoundaries(win, sceneTimings).filter(join => join.reviewCandidate).map(join => ({
+      level: 'warn', code: 'scene_boundary_review', where: 'scene ' + join.right.no, maxSeconds: join.maxSeconds,
+      what: `scene_boundary_review: scenes ${join.left.no} and ${join.right.no}. End: ${join.left.lastAction ?? 'unknown'} Opening: ${join.right.firstAction ?? 'unknown'} ` +
+        `Combined duration: ${join.combinedSeconds === null ? 'unknown' : join.combinedSeconds + 's'}. Does the opening finish the action or answer the previous line?` }));
   }
 
   function check(win, opts) {
@@ -623,7 +664,7 @@
       if (st.sequences.length >= 2 && text(cq) && !st.sequences.some(q => text(q.question) && overlap(q.question, cq) >= 0.3))
         warn('structure', `COMPREHENSION.question "${String(cq).trim()}" is held by no sequence — on a long-form board one sequence's question is the episode's, the others are its branches (rule 8)`);
     }
-    out.push(...sceneBoundaryFindings(win));
+    out.push(...sceneBoundaryFindings(win, opts?.sceneTimings));
     order.forEach((no, i) => {
       if (win.STORY?.authoring === 'story-first') return;
       const prev = i ? byNo.get(order[i - 1]) : null, cur = byNo.get(no);
@@ -1527,7 +1568,7 @@
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sceneGeography, sceneBoundaries, sceneBoundaryFindings, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sceneGeography, sceneBoundaries, sceneBoundaryFindings, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);

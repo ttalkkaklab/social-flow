@@ -114,6 +114,7 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
   } catch (error) { selectionError = (error as Error).message; }
   const {resolveVideoChoice, videoSlot} = load('../../skills/storyboard/references/production-mode.js');
   const {sceneSpeechRoute} = load('../../skills/_shared/scene-cast.js');
+  const {shotCoverageSeconds} = load(structurePath) as {shotCoverageSeconds(card: NonNullable<Board['SCENES']>[number], fps: number): number | undefined};
   const stillsOnly = ['no_video', 'stills_only'].includes(String((board.PRODUCTION as {mode?:string})?.mode));
   const owners = board.STRUCTURE?.scenes;
   if (!Array.isArray(owners) || !Array.isArray(board.SCENES)) return [];
@@ -124,11 +125,7 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
     if (!cards.length || cards.every(card => card.visual?.reuse)) return [];
     const shotIds = members.map(card => card.id);
     const fps = owner.videoDirection?.fps ?? 24;
-    const seconds = (card: typeof cards[number]) => {
-      const interval = card.timeline ? (card.timeline.endFrame - card.timeline.startFrame) / fps : 0;
-      return Math.max(card.duration ?? 0, interval) || undefined;
-    };
-    const durations = members.map(seconds);
+    const durations = members.map(card => shotCoverageSeconds(card, fps));
     const sum = durations.reduce<number>((total, n) => total + (n ?? 0), 0);
     const knownSeconds = Number(sum.toFixed(9));
     const base = {sceneNo: owner.no, shotIds, knownSeconds};

@@ -380,7 +380,7 @@ function boardReadiness(win, boardDir) {
         visualReview: 'not_reviewed', note: 'Diagnostics only; no overall production-ready or visual-quality claim.' };
 }
 /** Editorial evidence, not a cut classifier. Keep every playback join for the author's judgment. */
-function boundaryReview(win, playback, videoTiming) {
+function boundaryReview(win, playback, videoTiming, sceneTimings) {
     const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {};
     const text = (value) => typeof value === 'string' && value.trim() ? value : null;
     const source = win.SCENES || [];
@@ -493,7 +493,7 @@ function boundaryReview(win, playback, videoTiming) {
             decision: 'needs_editorial_review',
         };
     });
-    return { version: 'shot-boundaries-v1', status: 'not_reviewed', sceneRuns, shots, boundaries, sceneBoundaries: contract().sceneBoundaries(win),
+    return { version: 'shot-boundaries-v1', status: 'not_reviewed', sceneRuns, shots, boundaries, sceneBoundaries: contract().sceneBoundaries(win, sceneTimings),
         note: 'Signals are review prompts, never merge instructions or quality failures. Compare the complete scene, including offscreen action. Recompute a proposed continuous performance and its selected video route before claiming it fits; separate-shot timing is not merged capacity. No files or approvals are changed.' };
 }
 /** Read plans and recorded evidence without claiming to have inspected media or validated reviews. */
@@ -543,7 +543,8 @@ export function readStoryboard(args) {
         }
         catch { /* a catalogue that cannot be read leaves the outline without this block */ }
     }
-    result.sceneVideoTiming = sceneVideoTiming(win, timingEpisode(file));
+    const sceneTimings = sceneVideoTiming(win, timingEpisode(file));
+    result.sceneVideoTiming = sceneTimings;
     result.videoTiming = (win.SCENES || []).filter(shot => shot.shot?.render?.mode === 'generated_video').map(shot => {
         if (shot.visual?.reuse)
             return { shotId: shot.id, status: 'reused', note: 'Inspect the existing clip; no new generation limit applies.' };
@@ -556,7 +557,7 @@ export function readStoryboard(args) {
             return { shotId: shot.id, status: 'not_verified', reason: error.message };
         }
     });
-    result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming);
+    result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings);
     if (args.includeTechniques !== false)
         result.techniqueCatalog = {
             version: techniqueContract().VERSION, entries: techniqueContract().entries, guides: techniqueContract().VALUES,
@@ -1329,14 +1330,16 @@ export function applyPatch(win, patch, opts = {}) {
     }
     if (next.STRUCTURE !== undefined)
         findings.push(...validateStructure(next.STRUCTURE));
+    const timings = opts.referenceDirectory ? sceneVideoTiming(next, timingEpisode(join(opts.referenceDirectory, 'scenes.js'))) : [];
     let synced = 0;
     if (!findings.some((f) => f.level === 'bad')) {
         synced = contract().sync(next);
-        findings.push(...contract().sceneBoundaryFindings(next));
+        findings.push(...contract().sceneBoundaryFindings(next, timings));
         // A write refuses only an unreadable board and the story order (user directive 2026-10-31); storyboard_check
         // runs every other rule on request. A story outline may hold sequences and scenes before its first shot story.
         findings.push(...contract().executionCheck(next).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
     }
+    findings.push(...timings.flatMap(row => row.finding ? [row.finding] : []));
     return { win: next, findings, synced };
 }
 /** Report factual edit effects without guessing intent, deleting assets or blocking creative edits. */
@@ -1524,7 +1527,6 @@ export function applyStoryboard(args, opts = {}) {
     if (changesProps && exists && args.expectedSha256 !== originalHash)
         throw new Error('head_moved: propSheet requires the current expectedSha256 from storyboard_read');
     const { win: next, findings, synced } = applyPatch(win, args, { ...opts, creating: !exists, referenceDirectory: dirname(file) });
-    findings.push(...sceneDurationFindings(next, timingEpisode(file)));
     const hook = hookContract().resolveBoardHook(win, next, args, { directory: dirname(file), outline: opts.outline, ...opts.hookChange });
     if (hook.issue)
         findings.push(hook.issue);
@@ -3748,7 +3750,8 @@ export function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
 export function checkStoryboard(args) {
     const { file, win } = readBoard(args.path);
     const seen = new Set();
-    const structure = contract().guidedCheck(win, { draft: args.draft }).concat(sceneDurationFindings(win, timingEpisode(file)), validateShots(win.SCENES ?? []), hookContract().checkBoardHook(win, dirname(file))).filter(f => {
+    const timings = sceneVideoTiming(win, timingEpisode(file));
+    const structure = contract().guidedCheck(win, { draft: args.draft, sceneTimings: timings }).concat(timings.flatMap(row => row.finding ? [row.finding] : []), validateShots(win.SCENES ?? []), hookContract().checkBoardHook(win, dirname(file))).filter(f => {
         const key = f.level + '\0' + f.where + '\0' + f.what;
         if (seen.has(key))
             return false;
@@ -3826,7 +3829,10 @@ export function renderFindings(findings) {
     }
     const where = (r) => r.shots.length + r.ids.length < 2 ? r.where
         : [r.shots.length ? `shots ${shotRanges(r.shots)}` : '', r.ids.length > 4 ? `${r.ids.slice(0, 3).join(', ')} +${r.ids.length - 3} more` : r.ids.join(', ')].filter(Boolean).join(', ');
-    return rows.map((r) => `  ${mark[r.level]} ${where(r).padEnd(12)} ${r.what}`).join('\n');
+    return rows.map(r => {
+        const limit = r.code === 'scene_boundary_review' ? ' Shared model ceiling: ' + (r.maxSeconds == null ? 'unknown' : r.maxSeconds + 's') + '.' : '';
+        return `  ${mark[r.level]} ${where(r).padEnd(12)} ${r.what}${limit}`;
+    }).join('\n');
 }
 export function renderApply(r) {
     const bad = r.findings.filter((f) => f.level === 'bad');

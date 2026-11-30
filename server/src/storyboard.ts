@@ -60,11 +60,14 @@ const runtimeFile = fileURLToPath(import.meta.url);
 const runtimeModuleSha256 = createHash('sha256').update(readFileSync(runtimeFile)).digest('hex');
 const runtimeLoadedAt = new Date().toISOString();
 
+type SceneTimings = ReturnType<typeof sceneVideoTiming>;
+
 export interface Finding {
   level: 'bad' | 'warn' | 'later';
   code?: string;
   where: string;
   what: string;
+  maxSeconds?: number | null;
 }
 
 interface Contract {
@@ -83,11 +86,11 @@ interface Contract {
   };
   check(win: Board, opts?: { draft?: boolean }): Finding[];
   sceneGeography(win: Board, no: number | undefined, proposed?: {id: string; location?: string}): {locationId?: string; findings: Finding[]};
-  sceneBoundaries(win: Board): Array<Record<string, unknown>>;
-  sceneBoundaryFindings(win: Board): Finding[];
+  sceneBoundaries(win: Board, sceneTimings?: SceneTimings): Array<Record<string, unknown>>;
+  sceneBoundaryFindings(win: Board, sceneTimings?: SceneTimings): Finding[];
   shotSpeakerFinding(win: Board, shot: Shot, index: number): Finding | undefined;
   executionCheck(win: Board): Finding[];
-  guidedCheck(win: Board, opts?: { draft?: boolean }): Finding[];
+  guidedCheck(win: Board, opts?: { draft?: boolean; sceneTimings?: SceneTimings }): Finding[];
   castOf(shot: unknown): string[] | undefined;
   outlineGaps(win: Board): string[];
   castGaps(win: Board): string[];
@@ -462,7 +465,7 @@ function boardReadiness(win: Board, boardDir: string) {
 }
 
 /** Editorial evidence, not a cut classifier. Keep every playback join for the author's judgment. */
-function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming: unknown) {
+function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming: unknown, sceneTimings: SceneTimings) {
   const record = (value: unknown): Record<string, unknown> =>
     value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
   const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : null;
@@ -571,7 +574,7 @@ function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming
       decision: 'needs_editorial_review',
     };
   });
-  return { version: 'shot-boundaries-v1', status: 'not_reviewed', sceneRuns, shots, boundaries, sceneBoundaries: contract().sceneBoundaries(win),
+  return { version: 'shot-boundaries-v1', status: 'not_reviewed', sceneRuns, shots, boundaries, sceneBoundaries: contract().sceneBoundaries(win, sceneTimings),
     note: 'Signals are review prompts, never merge instructions or quality failures. Compare the complete scene, including offscreen action. Recompute a proposed continuous performance and its selected video route before claiming it fits; separate-shot timing is not merged capacity. No files or approvals are changed.' };
 }
 
@@ -615,7 +618,8 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
         note: 'The cliché record read against the episode type (references/cliche-use.md). story_cliche records uses, offers or none; nothing waits for it.' };
     } catch { /* a catalogue that cannot be read leaves the outline without this block */ }
   }
-  result.sceneVideoTiming = sceneVideoTiming(win, timingEpisode(file));
+  const sceneTimings = sceneVideoTiming(win, timingEpisode(file));
+  result.sceneVideoTiming = sceneTimings;
   result.videoTiming = (win.SCENES || []).filter(shot => shot.shot?.render?.mode === 'generated_video').map(shot => {
     if (shot.visual?.reuse) return { shotId: shot.id, status: 'reused', note: 'Inspect the existing clip; no new generation limit applies.' };
     try {
@@ -625,7 +629,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
       return { shotId: shot.id, status: 'not_verified', reason: (error as Error).message };
     }
   });
-  result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming);
+  result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming, sceneTimings);
   if (args.includeTechniques !== false) result.techniqueCatalog = {
     version: techniqueContract().VERSION, entries: techniqueContract().entries, guides: techniqueContract().VALUES,
     selections: (win.SCENES || []).map((scene, i) => ({ id: scene.id, no: i + 1,
@@ -1365,14 +1369,16 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
     findings.push(...splitReferenceScenes(next, win, opts.referenceDirectory, patch.splitReferenceScenes));
   }
   if (next.STRUCTURE !== undefined) findings.push(...validateStructure(next.STRUCTURE));
+  const timings = opts.referenceDirectory ? sceneVideoTiming(next, timingEpisode(join(opts.referenceDirectory, 'scenes.js'))) : [];
   let synced = 0;
   if (!findings.some((f) => f.level === 'bad')) {
     synced = contract().sync(next);
-    findings.push(...contract().sceneBoundaryFindings(next));
+    findings.push(...contract().sceneBoundaryFindings(next, timings));
     // A write refuses only an unreadable board and the story order (user directive 2026-10-31); storyboard_check
     // runs every other rule on request. A story outline may hold sequences and scenes before its first shot story.
     findings.push(...contract().executionCheck(next).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
   }
+  findings.push(...timings.flatMap(row => row.finding ? [row.finding] : []));
   return { win: next, findings, synced };
 }
 
@@ -1552,7 +1558,6 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { outline?: boo
   if (changesProps && exists && args.expectedSha256 !== originalHash)
     throw new Error('head_moved: propSheet requires the current expectedSha256 from storyboard_read');
   const { win: next, findings, synced } = applyPatch(win, args, { ...opts, creating: !exists, referenceDirectory:dirname(file) });
-  findings.push(...sceneDurationFindings(next, timingEpisode(file)));
   const hook = hookContract().resolveBoardHook(win, next, args, { directory: dirname(file), outline: opts.outline, ...opts.hookChange });
   if (hook.issue) findings.push(hook.issue);
   if (hook.story) next.STORY = hook.story;
@@ -3630,7 +3635,8 @@ export function checkScenario(
 export function checkStoryboard(args: z.infer<typeof storyboardCheckSchema>): CheckResult {
   const { file, win } = readBoard(args.path);
   const seen = new Set<string>();
-  const structure = contract().guidedCheck(win, { draft: args.draft }).concat(sceneDurationFindings(win, timingEpisode(file)), validateShots(win.SCENES ?? []), hookContract().checkBoardHook(win, dirname(file))).filter(f => {
+  const timings = sceneVideoTiming(win, timingEpisode(file));
+  const structure = contract().guidedCheck(win, { draft: args.draft, sceneTimings: timings }).concat(timings.flatMap(row => row.finding ? [row.finding] : []), validateShots(win.SCENES ?? []), hookContract().checkBoardHook(win, dirname(file))).filter(f => {
     const key = f.level + '\0' + f.where + '\0' + f.what;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -3693,7 +3699,10 @@ export function renderFindings(findings: Finding[]): string {
   }
   const where = (r: (typeof rows)[number]) => r.shots.length + r.ids.length < 2 ? r.where
     : [r.shots.length ? `shots ${shotRanges(r.shots)}` : '', r.ids.length > 4 ? `${r.ids.slice(0, 3).join(', ')} +${r.ids.length - 3} more` : r.ids.join(', ')].filter(Boolean).join(', ');
-  return rows.map((r) => `  ${mark[r.level]} ${where(r).padEnd(12)} ${r.what}`).join('\n');
+  return rows.map(r => {
+    const limit = r.code === 'scene_boundary_review' ? ' Shared model ceiling: ' + (r.maxSeconds == null ? 'unknown' : r.maxSeconds + 's') + '.' : '';
+    return `  ${mark[r.level]} ${where(r).padEnd(12)} ${r.what}${limit}`;
+  }).join('\n');
 }
 
 export function renderApply(r: ApplyResult): string {
