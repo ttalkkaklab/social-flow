@@ -4,6 +4,28 @@ Run this authoring pass after `shot_dialogue` and again after camera/blocking or
 changes, before new shot images. It is part of writing, not a separate reviewer call,
 approval, score or execution gate. Requested `review-camera` adds an independent review.
 
+## Contents
+
+- [Read across adjacent scenes before making images](#read-across-adjacent-scenes-before-making-images)
+- [Compare the uninterrupted performance first](#compare-the-uninterrupted-performance-first)
+- [Preserve the performance when changing boundaries](#preserve-the-performance-when-changing-boundaries)
+- [Adversarial cases](#adversarial-cases)
+
+## Read across adjacent scenes before making images
+
+At every join in `boundaryReview.sceneBoundaries`, read `left.lastAction` and
+`right.firstAction` aloud together. For example, the wife reaches toward the
+departing husband and straightens his collar at the same door. Two seven-second
+lyric cues can play over that one farewell. His arrival alone in the park begins
+a new scene. On a draft, keep a question with its immediate answer and an action
+with its consequence. On an existing board report the candidate and preserve its
+scene numbers unless the user requests an edit.
+
+Compare `combinedSeconds` with `maxSeconds` after grouping. The latter is the
+ceiling shared by the two current routes. A null value means that comparison
+is unavailable. Recheck the speakers, inputs and whole-scene timing before
+generation. A real time jump or new event can earn a cut in the same room.
+
 ## Compare the uninterrupted performance first
 
 1. Read each complete scene's ordered speech and physical actions without its proposed

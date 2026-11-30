@@ -101298,7 +101298,21 @@ var require_structure_contract = __commonJS({
         const p = d.planes, middle = p.length > 2 ? " through " + p.slice(1, -1).join(" and ") + " in the middle ground" : "";
         return "Deep depth of field: sharp focus from " + p[0] + " in the foreground" + middle + " to " + p[p.length - 1] + " in the background, all at once" + intent;
       }
-      function sceneBoundaries(win) {
+      const CONTINUOUS_TIME = /^(?:continuous|immediately after(?:wards)?|same (?:moment|conversation)|바로 이어서|곧바로|직후|연속|같은 (?:순간|대화 중)|ngay (?:sau đó|lúc đó)|liên tục|continuación|en continu|続き|紧接着)$/u;
+      function shotCoverageSeconds(card, fps) {
+        const interval = (card.timeline?.endFrame - card.timeline?.startFrame) / fps;
+        const seconds2 = Math.max(Number.isFinite(card.duration) ? card.duration : 0, Number.isFinite(interval) ? interval : 0);
+        return seconds2 > 0 ? seconds2 : void 0;
+      }
+      function boundaryAction(card, lines, closing) {
+        const events = Array.isArray(card?.performance) ? card.performance : [];
+        const event = closing ? events.at(-1) : events[0];
+        const line = event ? lines[event.group - 1] : lines.at(closing ? -1 : 0);
+        const performed = event?.kind === "action" ? event.text : line?.tts || line?.sub || line?.text;
+        return [performed, card?.timeline?.action, card?.visual?.action, card?.summary].find(text4);
+      }
+      function sceneBoundaries(win, sceneTimings = []) {
+        const timings = new Map(sceneTimings.map((row) => [row.sceneNo, row]));
         const structure = win.STRUCTURE;
         if (!Array.isArray(structure?.scenes) || !Array.isArray(structure.sequences)) return [];
         const normalize2 = (value2) => typeof value2 === "string" ? value2.normalize().trim().replace(/\s+/g, " ").toLowerCase() : "";
@@ -101310,6 +101324,7 @@ var require_structure_contract = __commonJS({
           const shots = source2.filter((shot) => PLACED(shot) && shot.scene === no);
           const declared = Array.isArray(scene?.speakers) && scene.speakers.every(text4);
           const speakers = new Set(declared ? scene.speakers : []);
+          let firstAction, lastAction;
           let identified = declared || scene?.speakers === void 0 && shots.length > 0;
           for (const shot of shots) {
             const narration = Array.isArray(shot.narration) ? shot.narration : [];
@@ -101319,6 +101334,8 @@ var require_structure_contract = __commonJS({
             const recorded = Array.isArray(transcript?.groups) ? transcript.groups : null;
             const events = Array.isArray(shot.performance) ? shot.performance : [];
             const lines = narration.length ? narration : recorded || [];
+            if (shot === shots[0]) firstAction = boundaryAction(shot, lines, false);
+            if (shot === shots.at(-1)) lastAction = boundaryAction(shot, lines, true);
             if (!declared && (live && !recorded && !narration.length || !Array.isArray(shot.narration) && !recorded)) identified = false;
             lines.forEach((line, index) => {
               if (!text4(line?.tts) && !text4(line?.sub) && !text4(line?.text)) return;
@@ -101327,6 +101344,10 @@ var require_structure_contract = __commonJS({
               else identified = false;
             });
           }
+          const geography = sceneGeography(win, no);
+          const locationConflict = geography.findings.some((f3) => f3.code === "scene_location_conflict");
+          const durations = shots.map((card) => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24));
+          const seconds2 = durations.length && durations.every(Number.isFinite) ? durations.reduce((a, b) => a + b, 0) : null;
           return {
             no,
             ...scene?.referenceSplitFrom ? { referenceSplitFrom: scene.referenceSplitFrom } : {},
@@ -101334,6 +101355,11 @@ var require_structure_contract = __commonJS({
             time: scene?.time,
             event: scene?.event,
             turn: scene?.turn,
+            locationId: geography.locationId ?? null,
+            locationConflict,
+            firstAction: [firstAction, scene?.summary, scene?.event].find(text4) ?? null,
+            lastAction: [lastAction, scene?.out, scene?.summary, scene?.event].find(text4) ?? null,
+            seconds: seconds2,
             shotIds: shots.map((shot) => shot.id ?? null),
             speakers: [...speakers],
             speakersKnown: identified
@@ -101347,24 +101373,37 @@ var require_structure_contract = __commonJS({
           };
           const speakers = [.../* @__PURE__ */ new Set([...left.speakers, ...right.speakers])];
           const referenceSplit = right.referenceSplitFrom && right.referenceSplitFrom === (left.referenceSplitFrom ?? left.no);
+          const samePlace = left.locationConflict || right.locationConflict ? null : left.locationId && right.locationId ? left.locationId === right.locationId : same2(left.place, right.place);
+          const sameTime = same2(left.time, right.time);
+          const incomingTime = normalize2(right.time).replace(/[.!。]$/, "").trimEnd();
+          const timeContinues = CONTINUOUS_TIME.test(incomingTime);
+          const leftTiming = timings.get(left.no), rightTiming = timings.get(right.no);
+          const comparable2 = (row) => row && ["fits", "split_required", "timing_unknown"].includes(row.status) && Number.isFinite(row.maxSeconds);
+          const sharedRoute = comparable2(leftTiming) && comparable2(rightTiming) && ["engine", "model", "resolution", "tool", "fps", "maxSeconds"].every((key) => leftTiming[key] === rightTiming[key]);
+          const combinedSeconds = left.seconds !== null && right.seconds !== null ? Number((left.seconds + right.seconds).toFixed(9)) : null;
           return {
             left,
             right,
+            samePlace,
+            sameTime,
+            timeContinues,
+            combinedSeconds,
+            maxSeconds: sharedRoute ? leftTiming.maxSeconds : null,
+            reviewCandidate: !!(samePlace && (sameTime || timeContinues) && !referenceSplit),
             ...referenceSplit ? { reason: "scene_character_reference_limit" } : {},
-            samePlace: same2(left.place, right.place),
-            sameTime: same2(left.time, right.time),
             speakers,
             speakersKnown: left.speakersKnown && right.speakersKnown
           };
         });
       }
-      function sceneBoundaryFindings(win) {
+      function sceneBoundaryFindings(win, sceneTimings) {
         if (win.STORY?.authoring !== "story-first") return [];
-        return sceneBoundaries(win).filter((join27) => join27.samePlace && join27.sameTime && join27.reason !== "scene_character_reference_limit").map((join27) => ({
+        return sceneBoundaries(win, sceneTimings).filter((join27) => join27.reviewCandidate).map((join27) => ({
           level: "warn",
           code: "scene_boundary_review",
           where: "scene " + join27.right.no,
-          what: `scene_boundary_review: scenes ${join27.left.no} and ${join27.right.no} share the same place and time. Check whether the second event completes the first. Keep its shots together when the action continues, or retain the boundary for a distinct event.`
+          maxSeconds: join27.maxSeconds,
+          what: `scene_boundary_review: scenes ${join27.left.no} and ${join27.right.no}. End: ${join27.left.lastAction ?? "unknown"} Opening: ${join27.right.firstAction ?? "unknown"} Combined duration: ${join27.combinedSeconds === null ? "unknown" : join27.combinedSeconds + "s"}. Does the opening finish the action or answer the previous line?`
         }));
       }
       function check2(win, opts) {
@@ -101565,7 +101604,7 @@ var require_structure_contract = __commonJS({
           if (st.sequences.length >= 2 && text4(cq) && !st.sequences.some((q) => text4(q.question) && overlap(q.question, cq) >= 0.3))
             warn("structure", `COMPREHENSION.question "${String(cq).trim()}" is held by no sequence \u2014 on a long-form board one sequence's question is the episode's, the others are its branches (rule 8)`);
         }
-        out.push(...sceneBoundaryFindings(win));
+        out.push(...sceneBoundaryFindings(win, opts?.sceneTimings));
         order.forEach((no, i2) => {
           if (win.STORY?.authoring === "story-first") return;
           const prev2 = i2 ? byNo.get(order[i2 - 1]) : null, cur = byNo.get(no);
@@ -102516,6 +102555,7 @@ var require_structure_contract = __commonJS({
         sceneGeography,
         sceneBoundaries,
         sceneBoundaryFindings,
+        shotCoverageSeconds,
         shotSpeakerFinding,
         executionCheck,
         guidedCheck,
@@ -127270,7 +127310,7 @@ import * as path11 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.133.0",
+  version: "0.133.1",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -135642,6 +135682,7 @@ function sceneVideoTiming(board, episode, only) {
   }
   const { resolveVideoChoice, videoSlot } = load11("../../skills/storyboard/references/production-mode.js");
   const { sceneSpeechRoute } = load11("../../skills/_shared/scene-cast.js");
+  const { shotCoverageSeconds } = load11(structurePath);
   const stillsOnly = ["no_video", "stills_only"].includes(String(board.PRODUCTION?.mode));
   const owners = board.STRUCTURE?.scenes;
   if (!Array.isArray(owners) || !Array.isArray(board.SCENES)) return [];
@@ -135651,11 +135692,7 @@ function sceneVideoTiming(board, episode, only) {
     if (!cards.length || cards.every((card) => card.visual?.reuse)) return [];
     const shotIds = members.map((card) => card.id);
     const fps = owner.videoDirection?.fps ?? 24;
-    const seconds2 = (card) => {
-      const interval = card.timeline ? (card.timeline.endFrame - card.timeline.startFrame) / fps : 0;
-      return Math.max(card.duration ?? 0, interval) || void 0;
-    };
-    const durations = members.map(seconds2);
+    const durations = members.map((card) => shotCoverageSeconds(card, fps));
     const sum = durations.reduce((total, n) => total + (n ?? 0), 0);
     const knownSeconds = Number(sum.toFixed(9));
     const base = { sceneNo: owner.no, shotIds, knownSeconds };
@@ -138495,7 +138532,7 @@ function boardReadiness(win, boardDir) {
     note: "Diagnostics only; no overall production-ready or visual-quality claim."
   };
 }
-function boundaryReview(win, playback, videoTiming) {
+function boundaryReview(win, playback, videoTiming, sceneTimings) {
   const record4 = (value2) => value2 !== null && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
   const text4 = (value2) => typeof value2 === "string" && value2.trim() ? value2 : null;
   const source2 = win.SCENES || [];
@@ -138622,7 +138659,7 @@ function boundaryReview(win, playback, videoTiming) {
     sceneRuns,
     shots,
     boundaries,
-    sceneBoundaries: contract().sceneBoundaries(win),
+    sceneBoundaries: contract().sceneBoundaries(win, sceneTimings),
     note: "Signals are review prompts, never merge instructions or quality failures. Compare the complete scene, including offscreen action. Recompute a proposed continuous performance and its selected video route before claiming it fits; separate-shot timing is not merged capacity. No files or approvals are changed."
   };
 }
@@ -138679,7 +138716,8 @@ function readStoryboard(args) {
     } catch {
     }
   }
-  result.sceneVideoTiming = sceneVideoTiming(win, timingEpisode(file3));
+  const sceneTimings = sceneVideoTiming(win, timingEpisode(file3));
+  result.sceneVideoTiming = sceneTimings;
   result.videoTiming = (win.SCENES || []).filter((shot) => shot.shot?.render?.mode === "generated_video").map((shot) => {
     if (shot.visual?.reuse) return { shotId: shot.id, status: "reused", note: "Inspect the existing clip; no new generation limit applies." };
     try {
@@ -138689,7 +138727,7 @@ function readStoryboard(args) {
       return { shotId: shot.id, status: "not_verified", reason: error2.message };
     }
   });
-  result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming);
+  result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings);
   if (args.includeTechniques !== false) result.techniqueCatalog = {
     version: techniqueContract().VERSION,
     entries: techniqueContract().entries,
@@ -139372,12 +139410,14 @@ function applyPatch(win, patch, opts = {}) {
     findings.push(...splitReferenceScenes(next, win, opts.referenceDirectory, patch.splitReferenceScenes));
   }
   if (next.STRUCTURE !== void 0) findings.push(...validateStructure(next.STRUCTURE));
+  const timings = opts.referenceDirectory ? sceneVideoTiming(next, timingEpisode(join14(opts.referenceDirectory, "scenes.js"))) : [];
   let synced = 0;
   if (!findings.some((f3) => f3.level === "bad")) {
     synced = contract().sync(next);
-    findings.push(...contract().sceneBoundaryFindings(next));
+    findings.push(...contract().sceneBoundaryFindings(next, timings));
     findings.push(...contract().executionCheck(next).filter((f3) => shots.length || !opts.outline || f3.where !== "board"));
   }
+  findings.push(...timings.flatMap((row) => row.finding ? [row.finding] : []));
   return { win: next, findings, synced };
 }
 function editImpact(before, after) {
@@ -139525,7 +139565,6 @@ function applyStoryboard(args, opts = {}) {
   if (changesProps && exists && args.expectedSha256 !== originalHash)
     throw new Error("head_moved: propSheet requires the current expectedSha256 from storyboard_read");
   const { win: next, findings, synced } = applyPatch(win, args, { ...opts, creating: !exists, referenceDirectory: dirname9(file3) });
-  findings.push(...sceneDurationFindings(next, timingEpisode(file3)));
   const hook = hookContract().resolveBoardHook(win, next, args, { directory: dirname9(file3), outline: opts.outline, ...opts.hookChange });
   if (hook.issue) findings.push(hook.issue);
   if (hook.story) next.STORY = hook.story;
@@ -141593,7 +141632,8 @@ function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
 function checkStoryboard(args) {
   const { file: file3, win } = readBoard(args.path);
   const seen = /* @__PURE__ */ new Set();
-  const structure = contract().guidedCheck(win, { draft: args.draft }).concat(sceneDurationFindings(win, timingEpisode(file3)), validateShots(win.SCENES ?? []), hookContract().checkBoardHook(win, dirname9(file3))).filter((f3) => {
+  const timings = sceneVideoTiming(win, timingEpisode(file3));
+  const structure = contract().guidedCheck(win, { draft: args.draft, sceneTimings: timings }).concat(timings.flatMap((row) => row.finding ? [row.finding] : []), validateShots(win.SCENES ?? []), hookContract().checkBoardHook(win, dirname9(file3))).filter((f3) => {
     const key = f3.level + "\0" + f3.where + "\0" + f3.what;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -141659,7 +141699,10 @@ function renderFindings(findings) {
     if (shot || id2) grouped.set(key, next);
   }
   const where = (r2) => r2.shots.length + r2.ids.length < 2 ? r2.where : [r2.shots.length ? `shots ${shotRanges(r2.shots)}` : "", r2.ids.length > 4 ? `${r2.ids.slice(0, 3).join(", ")} +${r2.ids.length - 3} more` : r2.ids.join(", ")].filter(Boolean).join(", ");
-  return rows2.map((r2) => `  ${mark[r2.level]} ${where(r2).padEnd(12)} ${r2.what}`).join("\n");
+  return rows2.map((r2) => {
+    const limit2 = r2.code === "scene_boundary_review" ? " Shared model ceiling: " + (r2.maxSeconds == null ? "unknown" : r2.maxSeconds + "s") + "." : "";
+    return `  ${mark[r2.level]} ${where(r2).padEnd(12)} ${r2.what}${limit2}`;
+  }).join("\n");
 }
 function renderApply(r2) {
   const bad = r2.findings.filter((f3) => f3.level === "bad");
@@ -150573,7 +150616,7 @@ For inspection, the default includeContext:true adds reviewContext.story (STORY)
 The runtime field identifies the loaded module and its on-disk hash; it does not certify runtime-loaded reference modules. Compare the intended installation and reconnect after changes. imageFraming tracks staging/performance and generated-prompt provenance separately from pixel inspection.
 
 sceneVideoTiming sums the ordered generated shots per scene and reports the selected API, model and single-request ceiling. A split_required result identifies the scene and its members.
-boundaryReview (shot-boundaries-v1) records playback joins, full performance, camera and incoming transitions. sceneBoundaries compares adjacent scene events, place, time, shots and combined speakers. Signals are unreviewed. Inspect splice edits (incoming:null). After edits audit lines, acting, references and outer joins. Reconnect older servers if this field is missing.
+boundaryReview (shot-boundaries-v1) records playback joins, full performance, camera and incoming transitions. sceneBoundaries pairs the outgoing and incoming actions with location IDs, continuous-time cues, combinedSeconds, the shared model ceiling (maxSeconds) and combined speakers. Review before making images. Signals are unreviewed. Inspect splice edits (incoming:null). After edits audit lines, acting, references and outer joins. Reconnect older servers if this field is missing.
 
 Includes videoTiming for generated shots: selected route, planned source coverage, frame grid, maximum seconds, and fits/split_required/timing_unknown/limits_unknown. This is not measured speech or output duration. boundaryReview.shots[].performanceTiming times a line nobody timed from its syllables in the board's language (STORY.language; speechRate "uncalibrated" outside Korean, whose rate alone was measured) and gives storedExcessSeconds: the seconds the stored duration holds beyond its lines and timed actions, which a native-speech clip (MSR) plays as silent acting around the line.
 
@@ -150656,7 +150699,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: `Use it after story_sequence to upsert scenes by number into a sequence: place, time, the one event, and a one- or two-sentence summary of the scene's story. On story-led work also give turn, charge and out, so the scenes can be read in a row for pressure that changes and ends that hand over the next question (skills/storyboard/references/story-interest.md). A scene moved to another sequence leaves its old one. Refused (story_order) before any sequence exists or for an unknown sequence id, and on a story-first episode board by story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
 
-Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Check adjacent scenes against boundaryReview.sceneBoundaries for their place, time, events and combined speakers. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Before making shot images, set directionDefaults for a shared camera technique, axis, continuity, lighting and attention. A shot can choose its own move, side or light. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
+Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. Before images, compare the combined duration, shared model ceiling and speakers in boundaryReview.sceneBoundaries. Flag candidates on existing boards. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Before making shot images, set directionDefaults for a shared camera technique, axis, continuity, lighting and attention. A shot can choose its own move, side or light. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
 
 A new scene starts with audienceSound.decision undecided. Set use or none with the dramatic reason. For use, perspective identifies whose experience we hear. The shift names the line or action that reveals a change of feeling or expectation and how the cue follows it. The exit names the beat where it ends. All three notes are optional. Plan and time each chosen effect on its shot with storyboard_apply.audienceEffects.
 
@@ -161905,7 +161948,7 @@ ROUTES.music_status = async (args) => args?.action === "resume" ? resumeMusic2(a
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.133.0" },
+  { name: "social-flow", version: "0.133.1" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {

@@ -29,7 +29,7 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 # Storyboard: make the story understandable, then plan its images
 
-Build each scene around the event the viewer follows. Keep its cause, reaction and consequence together across reverse angles, inserts and silent action. Choose the video operation after grouping the shots. At each proposed boundary, read the place, time, event and combined speaker roster in `storyboard_read.boundaryReview.sceneBoundaries`. A genuine time jump, new setting or distinct event earns a new scene, even when one shot tells it. A recurring routine may use a short montage with a visible cue for elapsed time. On production GenAI, each pinned voice needs its speaker’s picture. Silent people and bystanders appear in the shot pictures. Voice-over and separately mixed narration need no video identity. The [storyboard writer](references/split-reference-scenes.js) reports voice limits and keeps the shots in their authored scene. Report duration limits the same way.
+Group the event before timing it. Read the last action or line of one proposed scene directly into the opening of the next. Does the opening complete the action, answer the line or show its immediate consequence? In a new outline, keep that exchange in one scene. A lyric cue, reverse angle, insert or speaker change can start a shot within it. Start another scene when the story moves to a different time, filming place or event. A recurring routine may use a short montage with a visible cue for elapsed time. On production GenAI, each pinned voice needs its speaker’s picture. Silent people and bystanders appear in the shot pictures. Voice-over and separately mixed narration need no video identity. The [storyboard writer](references/split-reference-scenes.js) reports voice limits and keeps the shots in their authored scene. Report duration limits the same way.
 
 Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`. The planner chooses an operation from the saved model and the authored inputs.
 
@@ -687,7 +687,7 @@ coverage and the shortest covering request. A maximum is a ceiling, never a targ
 a reason to pad a short scene. `fits` covers the authored timing only; native speech remains
 an estimate until the generated clip is inspected. Retime from measured speech when available.
 
-While writing a new outline, choose scene boundaries that fit one request before making images. For an existing scene with `split_required`, report its total and maximum. Apply a new boundary when the user requests it. Split the smallest necessary number of times
+Before making images, revisit each proposed join in playback order using `storyboard_read.boundaryReview.sceneBoundaries`. Read the two edge actions, place, time, combined speakers, `combinedSeconds` and shared model ceiling (`maxSeconds`). Check the full performance and selected operation after grouping. If a new scene exceeds the verified ceiling, look for a completed action where it can break. For a saved board, flag candidates for the editor. For an existing scene with `split_required`, report its total and maximum. Apply a new boundary when the user requests it. Split the smallest necessary number of times
 at a complete thought, action or motivated reaction; keep continued speech ordered and avoid
 repeated setup or empty pauses. Do not split at every sentence, divide the total equally,
 speed up speech, cut off words, reduce fps or switch models to make a long shot pass. Allow

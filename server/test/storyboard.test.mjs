@@ -2506,9 +2506,12 @@ describe('storyboard_read inspection', () => {
     clip.visual = { reuse: { clip: 'call.mp4' } };
     clip.performance = [{ kind: 'dialogue', group: 1, character: 'caller' }];
     recorded.STORY.transcripts = [{ shot: 3, source: 'call.mp4', groups: [{ text: 'Hello.', start: 0, end: 1 }] }];
-    assert.equal(contract().sceneBoundaries(recorded)[2].speakersKnown, true);
+    const recordedJoin = contract().sceneBoundaries(recorded)[2];
+    assert.equal(recordedJoin.speakersKnown, true);
+    assert.equal(recordedJoin.right.firstAction, 'Hello.');
     recorded.STORY.transcripts[0].source = 'other.mp4';
     assert.equal(contract().sceneBoundaries(recorded)[2].speakersKnown, false);
+    assert.notEqual(contract().sceneBoundaries(recorded)[2].right.firstAction, 'Hello.');
     const malformed = structuredClone(win);
     malformed.SCENES = {};
     malformed.STRUCTURE.scenes[0].speakers = 'child';
@@ -2519,6 +2522,45 @@ describe('storyboard_read inspection', () => {
       const report = readStoryboard(storyboardReadSchema.parse({path: dir})).boundaryReview;
       assert.equal(report.sceneBoundaries[0].speakersKnown, false);
     }, win);
+  });
+  it('reviews a continued action across location aliases with the complete duration and shared ceiling', () => {
+    const win = readWin();
+    win.STORY.authoring = 'story-first';
+    win.PRODUCTION.videoModel = {engine:'astra-genai', model:'minimax-h3'};
+    win.STRUCTURE = structure([
+      scene(1, {place:'Front hall', locationId:'doorway', time:'Evening', speakers:[]}),
+      scene(2, {place:'At the door', locationId:'doorway', time:'바로 이어서', speakers:[]}),
+    ]);
+    win.SCENES = [
+      {id:'s0001', type:'points', scene:1, duration:7, performance:[{kind:'action',text:'She stands.'},{kind:'action',text:'She reaches for his collar.'}]},
+      {id:'s0002', type:'points', scene:2, timeline:{startFrame:0,endFrame:168,transition:'open',framing:'Medium shot',action:'She straightens his collar.'}, performance:[{kind:'action',text:'She straightens it.'},{kind:'action',text:'He leaves.'}]},
+    ];
+    withBoard(dir => {
+      const before = readBoard(dir).sha256;
+      const [join] = readStoryboard(storyboardReadSchema.parse({path:dir})).boundaryReview.sceneBoundaries;
+      assert.deepEqual([join.reviewCandidate,join.left.lastAction,join.right.firstAction,join.combinedSeconds,join.maxSeconds],
+        [true,'She reaches for his collar.','She straightens it.',14,345/24]);
+      const finding = applyStoryboard({path:dir,dryRun:true,draft:true}).findings.find(f => f.code === 'scene_boundary_review');
+      assert.equal(finding?.level,'warn');
+      assert.equal(finding?.maxSeconds,345/24);
+      assert.equal(readBoard(dir).sha256,before);
+    }, win);
+    win.SCENES[1].visual = {video:{engine:'veo',model:'veo-3.1-fast-generate-preview'}};
+    withBoard(dir => {
+      const [join] = readStoryboard(storyboardReadSchema.parse({path:dir})).boundaryReview.sceneBoundaries;
+      assert.equal(join.combinedSeconds,14);
+      assert.equal(join.maxSeconds,null);
+    }, win);
+    const next = win.STRUCTURE.scenes[1];
+    next.time = 'The next morning';
+    assert.equal(contract().sceneBoundaries(win)[0].reviewCandidate,false);
+    win.STRUCTURE.scenes[0].time = 'The next morning';
+    assert.equal(contract().sceneBoundaries(win)[0].reviewCandidate,true);
+    next.time = 'same conversation';
+    next.locationId = 'park';
+    assert.equal(contract().sceneBoundaries(win)[0].reviewCandidate,false);
+    delete win.SCENES[1].timeline;
+    assert.equal(contract().sceneBoundaries(win)[0].combinedSeconds,null);
   });
   it('boundary review covers changed speakers, silent action, reverse views and explicit scene changes', () => {
     const win = readWin(), first = win.SCENES[0];
