@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { genaiSceneSchema, sceneLabels, resolveScenePrompt, type GenaiSceneArgs } from './genai-scene.js';
+import { genaiSceneFrames, genaiSceneSchema, sceneLabels, resolveScenePrompt, type GenaiSceneArgs } from './genai-scene.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { compileSceneTimeline } from './scene-video.js';
-import { assertSceneDialogue, sceneTransitionWords } from './scene-prompt.js';
+import { assertSceneDialogue } from './scene-prompt.js';
 import { currentSceneVoice } from './video-voice.js';
 import type { SceneVideoDirection } from './msr-opening.js';
 import { videoTextPolicy } from './video-prompt.js';
@@ -34,7 +34,10 @@ function h3VoiceSample(root: string, source: {path: string; sha256: string}) {
 
 /** A complete storyboard scene, including the shot pictures H3 numbers alongside its cast. */
 export function composeH3Scene(episode: string, board: Record<string, unknown>, cards: Record<string, unknown>[],
-  direction: SceneVideoDirection, options: Record<string, unknown>, savedPrompt?: string, opening?: string) {
+  direction: SceneVideoDirection, options: Record<string, unknown>, savedPrompt?: string, opening?: string, pacing?: SceneVideoDirection['h3Pacing']) {
+  const continuity = direction.referenceContinuity;
+  if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
+    throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
   const timeline = compileSceneTimeline(cards, direction, episode, board);
   const dir = path.join(episode, 'storyboard');
   if (direction.motionReferencePaths?.length || direction.audio || timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe') ||
@@ -79,7 +82,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     member.voicePath = h3VoiceSample(episode,voice);
   }
   if (turns.some(lines => lines.length) && options.generateAudio === false) throw new Error('scene_dialogue_audio_required: H3 must render the spoken lines');
-  const shots = timeline.shots.map((shot, i) => {
+  const shots = timeline.shots.flatMap((shot, i) => {
+    if (i !== 0 && i !== cards.length-1) return [];
     const start = timeline.images.find(pin => pin.shotId === shot.shotId && pin.role === 'start');
     const guide = cards[i].referenceImage;
     const composition = typeof guide === 'string' ? realpathSync(path.resolve(dir,guide)) : undefined;
@@ -88,26 +92,61 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     if (!imagePath) throw new Error('shot_image_required: ' + shot.shotId);
     return {id:shot.shotId,frames:shot.endFrame-shot.startFrame,imagePath,...(start?.strength === undefined ? {} : {strength:start.strength})};
   });
-  const face = (id: string) => '{' + id + '.' + cast.get(id)!.images[0].role + '}';
-  const linePrompt = (line: Line) => (line.delivery === 'off_screen' ? 'Keep the speaker off screen during the following line. ' : '') +
-    face(line.speaker) + ' speaks in the voice of {' + line.speaker + '.voice}: "' + line.tts + '"';
-  const composed = ['Begin directly in the composition of {' + shots[0].id + '.image}. Cast portraits identify people and must never appear as introductory shots.',
-    direction.oneTake && 'Keep this scene in one uninterrupted take.',
-    direction.emotion, direction.action, direction.camera, direction.sound, videoTextPolicy(),
-    turns.some(lines => lines.length) && 'Use the voice references for vocal identity. The quoted dialogue is the entire spoken script; do not repeat words from the samples or add other speakers.',
-    ...direction.openingPositions.map(row => (cast.has(row.character) ? face(row.character) : row.character) + ': ' + row.position),
-    ...timeline.shots.map((shot,i) => [sceneTransitionWords(shot),
-      'Follow {' + shot.shotId + '.image} for about ' + (shots[i].frames / timeline.fps).toFixed(2) + ' seconds.',
-      ...((shot.openingPositions ?? []).filter(row => i > 0 || !direction.openingPositions.some(initial =>
-        initial.character === row.character && initial.position === row.position))
-        .map(row => (cast.has(row.character) ? face(row.character) : row.character) + ': ' + row.position)),
-      shot.framing,shot.blocking,shot.action,shot.sound, ...turns[i].map(linePrompt)].filter(Boolean).join(' '))].filter(Boolean).join('\n');
-  const prompt = savedPrompt ?? composed;
+  const endpoints = pacing?.endpoints;
+  const first = shots[0], last = shots[shots.length-1];
+  const guidePictures: GenaiSceneArgs['references'] = [];
+  const bound = new Set<string>();
+  function composition(shot: typeof first, role: string, speaker?: string) {
+    if (!speaker) {
+      guidePictures.push({id:shot.id,role:'object',imagePath:shot.imagePath});
+      return '{' + shot.id + '.image}';
+    }
+    const member = cast.get(speaker);
+    if (!member?.voicePath || bound.has(speaker)) throw new Error('scene_endpoint_inputs: each voice needs a separate picture slot.');
+    member.images = [{role,imagePath:shot.imagePath}];
+    bound.add(speaker);
+    return '{' + speaker + '.' + role + '}';
+  }
+  const openingGuide = composition(first,'opening',endpoints?.openingSpeaker);
+  const closingGuide = first === last ? openingGuide : composition(last,'closing',endpoints?.closingSpeaker);
+  if (endpoints && (cast.size !== bound.size || references.size || (first === last && endpoints.closingSpeaker)))
+    throw new Error('scene_endpoint_inputs: bind all referenced speakers to available endpoint slots. Additional visual inputs require another input mode.');
+  const linePrompt = (line: Line) => {
+    const member = cast.get(line.speaker)!;
+    const subject = endpoints?.speakerDescriptions?.[line.speaker] ?? '{' + line.speaker + '.' + member.images[0].role + '}';
+    return (line.delivery === 'off_screen' ? 'The speaker remains off screen. ' : '') +
+      subject + ' speaks in the voice of {' + line.speaker + '.voice}: "' + line.tts + '"';
+  };
+  let start = 0;
+  const beats = continuity.groups.map(group => {
+    const lines = turns.slice(start,group.throughCard).flat();
+    start = group.throughCard;
+    return [group.action,...lines.map(linePrompt)].join('\n');
+  });
+  const composed = [
+    pacing?.brief ?? direction.emotion, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(),
+    'Opening composition ' + openingGuide + '. ' + continuity.opening,
+    'Spatial continuity: ' + continuity.bridge,
+    'Closing composition ' + closingGuide + '. ' + continuity.closing,
+    ...[...references.values()].map(ref => '{' + ref.id + '.image} provides the ' + ref.role + ' reference for ' + ref.id + '.'),
+    'Choose the coverage and timing around the action. Let each line finish naturally.',
+    ...beats,
+  ].filter(Boolean).join('\n');
+  if (savedPrompt !== undefined && savedPrompt !== composed)
+    throw new Error('scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.');
+  const prompt = composed;
   const lines = turns.flat();
-  assertSceneDialogue(prompt,lines,[...cast.keys()].map(speaker=>({speaker,name:speaker})),composed,true,savedPrompt === direction.prompt);
+  assertSceneDialogue(prompt,lines,[...cast.keys()].map(speaker=>({speaker,name:speaker})),composed,true,false,true);
   const foreign = nonEnglishOutsideQuotes(prompt, lines.map(line => line.tts));
   if (foreign) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks. Write the video prompt in English; only dialogue, inside quotes, uses the video's language.`);
-  const args = genaiSceneSchema.parse({...options,model:'minimax-h3',prompt,cast:[...cast.values()],references:[...references.values()],shots,fps:timeline.fps});
+  if (shots.some(shot => shot.strength !== undefined && shot.strength !== 1))
+    throw new Error('H3 untimed picture references take no strength.');
+  const ids = new Set([...references.keys(), ...cast.keys(), ...shots.map(shot => shot.id)]);
+  let id = 'duration';
+  for (let i = 1; ids.has(id); i++) id = 'duration-' + i;
+  const frames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
+  const transport = [{id,frames:genaiSceneFrames(frames, 'minimax-h3', true)}];
+  const args = genaiSceneSchema.parse({...options,model:'minimax-h3',prompt,cast:[...cast.values()],references:[...references.values(),...guidePictures],shots:transport,fps:timeline.fps});
   const labels = sceneLabels(args), modelPrompt = resolveScenePrompt(prompt,labels);
   return {args,timeline,modelPrompt,labels,inputs,warnings};
 }

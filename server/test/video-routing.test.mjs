@@ -143,6 +143,9 @@ async function pinnedSpeakerScene(t, operation, ids = ['hero','guest'], video = 
  f.board.SCENES = actors.map((actor,i) => ({id:'s'+(i+1),scene:1,duration:(frames[i] ?? 56)/24,shot:{size:'ms',angle:'eye'},
    visual:{action:i?'The guest looks up.':'The host greets the visitor.'},
    narration:[{id:'line-'+i,speaker:actor.id,delivery:'on_screen',tts:['You came.','I stayed.','Wait for me.'][i]}]}));
+ if (video.model==='minimax-h3') f.board.STRUCTURE.scenes[0].videoDirection.referenceContinuity={
+   opening:'The host stands to the right of the door.',bridge:'The visitor comes through the same door.',
+   closing:'Both stand beside the doorway.',groups:[{throughCard:ids.length,action:'The visitor returns.'}]};
  f.save();
  const key = config.astraGenaiApiKey;
  config.astraGenaiApiKey = 'fixture';
@@ -2007,7 +2010,8 @@ test('a GenAI scene with a silent third person references its two speakers and k
     f.save();
     const plan = planVideo({episode:f.episode, sceneNo:1, requestId:'silent-third', args:{reserveUsd:0}}, false);
     assert.deepEqual(plan.args.cast.map(member => [member.id, member.images.length, Boolean(member.voicePath)]), [['hero',1,true], ['guest',1,true]]);
-    assert.deepEqual(plan.args.shots.map(shot => path.basename(shot.imagePath)), ['opening.png','shot1.png','shot2.png']);
+    if (ltx) assert.deepEqual(plan.args.shots.map(shot => path.basename(shot.imagePath)), ['opening.png','shot1.png','shot2.png']);
+    else assert.deepEqual(plan.args.references.map(ref => path.basename(ref.imagePath)), ['opening.png','shot2.png']);
     if (ltx) assert.deepEqual(plan.args.references.map(ref => [ref.role, path.basename(ref.imagePath)]), [['object','key.png']]);
     else assert.deepEqual(plan.promptGuidance.advice, []);
     assert.ok(plan.directionWarnings.includes("scene_reference_omitted: s3 friend.png is not sent; this render voices no line of friend's, so the shot pictures carry their look"));
@@ -2284,7 +2288,7 @@ test('an authored scene prompt names its references and takes the numbers the ga
  assert.deepEqual([again.args.prompt,again.promptIssues],[compiled.args.prompt,undefined]);
 });
 
-test('an H3 episode plans exactly its saved prompt, all shot pictures and pinned voices', async t => {
+test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue and pinned voices', async t => {
  const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
  f.board.SCENES[1].referenceImage='guest.png';
  const direction=f.board.STRUCTURE.scenes[0].videoDirection;
@@ -2297,16 +2301,34 @@ test('an H3 episode plans exactly its saved prompt, all shot pictures and pinned
  const input={episode:f.episode,sceneNo:1,requestId:'first-take',maxCostUsd:0};
  const auto = planVideo(input,false);
  const wire = genaiSceneBody(auto.args, file => 'asset://' + path.basename(file));
- assert.match(wire.input.prompt, /Whip-pan into the next view\. Pan right through the blur.*Follow \{s2\.image\} for about 3\.00 seconds\..*She stands by the near window\..*Low angle\..*The guest raises her hand/);
- assert.deepEqual(wire.input.shots.map(shot => shot.seconds), [3,3]);
+ assert.match(wire.input.prompt,/The visitor comes through the same door/);
+ assert.equal(wire.input.shots.length,1);
+ assert.doesNotMatch(wire.input.prompt,/Then cut|Shot [0-9]+:|for about/);
+ const paced=planVideo({...input,args:{pacing:{seconds:9,brief:'A reunion feels bittersweet.'}}},false);
+ const free=genaiSceneBody(paced.args,file=>'asset://' + path.basename(file)).input;
+ assert.deepEqual(free.shots,[{id:'duration',seconds:226/24}]);
+ assert.equal(paced.sceneDurationSeconds,226/24);
+ assert.deepEqual(free.references.slice(-2).map(ref=>ref.id),paced.shotIds);
+ assert.match(free.prompt,/A reunion feels bittersweet/);
+ assert.match(free.prompt,/You came/);
+ assert.doesNotMatch(free.prompt,/seconds|raises her hand|near window|Low angle/);
+ const endpoints=planVideo({...input,args:{pacing:{seconds:9,brief:'A reunion.',endpoints:{
+   openingSpeaker:'hero',closingSpeaker:'guest',beats:['He arrives.','She welcomes him.']}}}},false);
+ const boundary=genaiSceneBody(endpoints.args,file=>'asset://' + path.basename(file)).input;
+ assert.deepEqual(boundary.references,[]);
+ assert.equal(boundary.cast.flatMap(person=>person.images).length,2);
+ assert.ok(boundary.cast.every(person=>person.voice));
+ assert.match(boundary.prompt,/The visitor returns/);
+ assert.doesNotMatch(boundary.prompt,/cut directly/i);
+ direction.h3Pacing={seconds:9,brief:'A reunion feels bittersweet.'}; f.save();
+ assert.deepEqual(planVideo(input,false).args,paced.args);
+ delete direction.h3Pacing; f.save();
  assert.equal(numbered(auto),auto.sceneRequest.prompt);
  direction.prompt='{hero.face} speaks in the voice of {hero.voice}: "You came."\nCut directly. {guest.face} speaks in the voice of {guest.voice}: "I stayed."';
  f.save();
  const p=planVideo(input);
- assert.equal(p.args.prompt,direction.prompt);
- assert.ok(p.directionWarnings.some(warning => warning.startsWith('scene_transition_cue_unconfirmed: s2 (whip_pan)')));
- assert.deepEqual(p.args.shots.map(s=>s.id),p.shotIds);
- assert.ok(p.args.shots.every(s=>s.imagePath));
+ assert.equal(p.args.prompt,auto.args.prompt);
+ assert.deepEqual(p.args.references.map(ref=>ref.id),p.shotIds);
  assert.deepEqual(p.args.cast.map(c=>c.id),['hero','guest']);
  assert.ok(p.args.cast.every(c=>c.voicePath.endsWith('-32000.wav')));
  assert.equal(p.args.outputPath, path.join(f.episode, 'storyboard/video'));
@@ -2320,9 +2342,10 @@ test('an H3 episode plans exactly its saved prompt, all shot pictures and pinned
  f.save();
  assert.throws(() => planVideo(input, false), /scene_inputs_unsupported/);
  delete second.visual.frames;
- direction.prompt += '\n문이 열린다.';
- f.save();
- assert.throws(() => planVideo(input, false), /video_prompt_language/);
+ direction.referenceContinuity.groups[0].throughCard=1; f.save();
+ assert.throws(() => planVideo(input,false),/scene_reference_continuity/);
+ delete direction.referenceContinuity; f.save();
+ assert.throws(() => planVideo(input,false),/scene_reference_continuity/);
  direction.prompt = p.args.prompt;
  direction.dialogueVoice = 'model_generated';
  f.save();

@@ -2,7 +2,7 @@ import { composeH3Scene } from './h3-scene.js';
 import { prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords } from './scene-video.js';
 import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3StepAdvice, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
 import { desktopGatewayKey } from './astra-genai-client.js';
-import { openingPositionsSchema, openingPrompt, sceneCastProse, sceneVideoDirectionSchema } from './msr-opening.js';
+import { h3PacingSchema, openingPositionsSchema, openingPrompt, sceneCastProse, sceneVideoDirectionSchema } from './msr-opening.js';
 import { buildFasth3Body, checkFasth3VoiceReplay, fasth3RenderFrames, fasth3OmniSchema, fasth3VideoAudioCount } from './fasth3-omni.js';
 import { localVideoStrategy } from './local-video-models.js';
 import { desktopAudioWindow, desktopVideoStatus } from './astra-genai-desktop.js';
@@ -137,8 +137,10 @@ export function sceneVideoTiming(board, episode, only) {
             const args = tool ? bindSelection(tool, { fps: owner.videoDirection?.fps ?? video?.fps ?? video?.frameRate ?? fps,
                 frameRate: owner.videoDirection?.fps ?? video?.frameRate ?? fps }, selection) : {};
             // Frame-quantized input may add up a few ULPs above an exact legal endpoint.
-            const exact = Math.round(sum * fps) / fps;
-            const need = Math.abs(sum - exact) <= Number.EPSILON * Math.max(1, sum) * cards.length ? exact : sum;
+            const pacing = tool === 'astra_genai_scene' && selection.model === 'minimax-h3' ? owner.videoDirection?.h3Pacing : undefined;
+            const requested = pacing ? genaiSceneFrames(Math.ceil(pacing.seconds * fps), selection.model, true) / fps : sum;
+            const exact = Math.round(requested * fps) / fps;
+            const need = Math.abs(requested - exact) <= Number.EPSILON * Math.max(1, requested) * cards.length ? exact : requested;
             const fit = assessVideoDuration(tool ?? '', args, need > 0 ? need : undefined);
             if (fit.status === 'split_required') {
                 finding = { level: 'bad', code: 'scene_duration_exceeded', where: 'scene ' + owner.no,
@@ -147,14 +149,14 @@ export function sceneVideoTiming(board, episode, only) {
             }
             let status = fit.status;
             if (fit.status === 'fits') {
-                if (durations.some(n => n === undefined))
+                if (!pacing && durations.some(n => n === undefined))
                     status = 'timing_unknown';
                 else if (cards.some(card => card.visual?.reuse))
                     status = 'mixed_media';
                 else if (['astra-genai-desktop', LOCAL_DESKTOP_ENGINE].includes(selection.engine))
                     status = 'limits_unknown';
             }
-            return [{ ...base, engine: selection.engine, model: selection.model, resolution: selection.resolution, fps, tool, status, maxSeconds: fit.maxSeconds, finding }];
+            return [{ ...base, knownSeconds: Number(need.toFixed(9)), engine: selection.engine, model: selection.model, resolution: selection.resolution, fps, tool, status, maxSeconds: fit.maxSeconds, finding }];
         }
         catch (error) {
             const reason = error.message;
@@ -829,18 +831,18 @@ function buildH3Plan(input, context, persist) {
     if (context.speechRoute?.mode === 'generated')
         throw new Error('voice_lane_required: model-generated dialogue needs Veo or Seedance image-to-video with scene frames');
     const selection = context.selection;
-    const options = z.object({ seed: z.number().int().optional(), generateAudio: z.boolean().optional(), reserveUsd: z.number().nonnegative().optional(),
+    const { pacing: takePacing, ...options } = z.object({ pacing: h3PacingSchema.optional(), seed: z.number().int().optional(), generateAudio: z.boolean().optional(), reserveUsd: z.number().nonnegative().optional(),
         model: z.literal('minimax-h3').optional(), resolution: z.string().optional(), referenceImageShortEdge: h3ReferenceImageShortEdge.optional(),
         numInferenceSteps: h3InferenceSteps.optional(), holdToMinDuration: z.boolean().optional(), outputPath: z.string().optional(), filename: z.string().optional() }).strict().parse(input.args);
     if (options.resolution && selection.resolution && options.resolution !== selection.resolution)
         throw new Error('model_selection_mismatch: resolution');
     const direction = sceneVideoDirectionSchema.parse(context.sceneDirection);
-    const saved = sceneProductionPrompt(direction, selection);
+    const pacing = takePacing ?? direction.h3Pacing;
     const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
     const h3 = composeH3Scene(context.episode, context.board, context.sceneMembers, direction, {
         ...options, resolution: selection.resolution ?? options.resolution, reserveUsd: options.reserveUsd ?? input.maxCostUsd,
         outputPath, filename: options.filename ?? input.requestId + '.mp4'
-    }, input.prompt ?? saved, context.speechRoute?.opening);
+    }, input.prompt, context.speechRoute?.opening, pacing);
     const { args, timeline, modelPrompt, labels } = h3;
     checkSceneVoices(args);
     verifyDistinctSamples(args.cast.flatMap(member => member.voicePath ? [{ speaker: member.id, path: member.voicePath }] : []));
@@ -849,16 +851,15 @@ function buildH3Plan(input, context, persist) {
         throw new Error('scene_prompt_too_long: H3 accepts ' + limit + ' characters. Keep all original shots in one prompt.');
     const sent = [...args.cast.flatMap(member => member.images.map(image => image.imagePath)), ...args.references.map(ref => ref.imagePath),
         ...args.shots.flatMap(shot => shot.imagePath ? [shot.imagePath] : [])].map(file => fs.realpathSync(file));
-    const warnings = [...h3.warnings, 'scene_opening_untimed: H3 uses composition references, not pinned frames. Compare the opening, framing and acting with each shot picture before selecting the take.', ...sceneTransitionWarnings(timeline.cuts, input.prompt ?? saved, timeline.shots.flatMap(shot => shot.dialogue?.map(line => line.text) ?? [])),
+    const warnings = [...h3.warnings, 'scene_opening_untimed: H3 uses composition references. Inspect the opening, closing and spatial bridge in the take.',
+        'scene_cut_timing_model_paced: H3 receives one scene duration and chooses coverage within each story beat.',
         ...omittedCharacterPictures(context, context.sceneMembers, new Set(sent), new Set(args.cast.map(member => member.id)))];
-    if (timeline.cuts.length)
-        warnings.push('scene_cut_timing_model_paced: H3 receives shot lengths and transition directions. Check the actual cut frames in the output.');
     const inputs = { ...h3.inputs, ...inputFiles(args, context.episode) }, quote = quoteVideo('astra_genai_scene', args);
     if (input.maxCostUsd !== undefined && quote.reserveUsd > input.maxCostUsd)
         throw new Error('video_quote_exceeded');
     const body = { version: 1, episode: context.episode, sceneNo: input.sceneNo, shotId: context.shotId, shotIds: timeline.shotIds,
         requestId: input.requestId, wholeScene: true, tool: 'astra_genai_scene', selection, source: context.source, contextRevision: context.revision,
-        args, sourceArgs: input.args, inputs, quote, execution: 'server', speechRoute: context.speechRoute, sceneDurationSeconds: timeline.frameCount / timeline.fps,
+        args, sourceArgs: input.args, inputs, quote, execution: 'server', speechRoute: context.speechRoute, sceneDurationSeconds: args.shots[0].frames / timeline.fps,
         sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: modelPrompt, sceneMode: true, modelPacedCuts: true },
         ...(warnings.length ? { directionWarnings: warnings } : {}),
         ...(input.maxCostUsd === undefined ? {} : { maxCostUsd: input.maxCostUsd }), ...(input.purpose ? { purpose: input.purpose } : {}),

@@ -50049,7 +50049,31 @@ var scenePromptDrafts = external_exports.array(external_exports.object({
   (drafts) => new Set(drafts.map((d) => JSON.stringify([d.engine, d.model, d.operation]))).size === drafts.length,
   "Keep one edited scene prompt per engine, model and operation"
 );
+var h3PacingSchema = external_exports.object({
+  seconds: external_exports.number().positive().max(345 / 24),
+  brief: external_exports.string().trim().min(1),
+  endpoints: external_exports.object({
+    openingSpeaker: external_exports.string().min(1).optional(),
+    closingSpeaker: external_exports.string().min(1).optional(),
+    speakerDescriptions: external_exports.record(sceneText).optional().describe("Name the person speaking when the picture is shared, distant or shows the listener."),
+    beats: external_exports.array(external_exports.string().trim().min(1)).min(2).optional().describe("Older per-card notes. The compiler uses referenceContinuity.groups.")
+  }).strict().optional().describe("Use only the opening and final compositions. Identify a distinct speaking person in each and describe each storyboard beat in order.")
+}).strict();
+var referenceContinuitySchema = external_exports.object({
+  opening: sceneText.describe("What the opening picture establishes: identify the subjects and their screen positions or a fixed landmark."),
+  bridge: sceneText.describe("The visible change connecting the two compositions, including travel or gaze direction when it changes."),
+  closing: sceneText.describe("What the audience sees in the closing composition and where the subjects finish."),
+  groups: external_exports.array(external_exports.object({
+    throughCard: external_exports.number().int().positive().describe("Inclusive one-based position of the last story card in this dramatic beat."),
+    action: sceneText.describe("The story event shared by these cards. Keep replies together while the situation holds.")
+  }).strict()).min(1)
+}).strict().refine(
+  (value) => value.groups.every((group, i2) => !i2 || group.throughCard > value.groups[i2 - 1].throughCard),
+  "Reference continuity groups must end at increasing card numbers."
+);
 var sceneVideoDirectionSchema = external_exports.object({
+  referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
+  h3Pacing: h3PacingSchema.optional().describe("One director-selected H3 scene duration and an English situation and mood. The model paces untimed shot pictures."),
   motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Ordered local motion reference videos for FastH3 or Seedance reference. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text2) => !!text2.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
