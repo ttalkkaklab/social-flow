@@ -4155,6 +4155,7 @@ Returns: integer credit balance.`,
             type: 'object',
             properties: {
                 videoFilePath: { type: 'string', description: 'Absolute path of the local video file to upload (.mp4/.mov)' },
+                h3DeliveryLevel: { type: 'integer', enum: [1, 2], description: 'For a standalone staged H3 take, finish to this level before upload. Defaults to level 2.' },
                 title: { type: 'string', description: 'Video title, ≤100 chars (angle brackets <> forbidden) — keyword-style recommended (title search weighs heavily for Shorts)' },
                 caption: { type: 'string', description: 'Final video description, **≤5,000 bytes** (not characters — Korean runs 3 bytes per character, about 1,666 chars) — first-line summary plus key points. **Hashtags differ per format** — for 9:16 Shorts attach 3-5 including #Shorts; 16:9 long-form gets no #Shorts (it would be misclassified onto the Shorts surface). Long-form carries **chapter timestamps** instead of hashtags — the documented requirements are a first line at 00:00, 3 or more chapters, each 10+ seconds. **What happens when you break them is not in the official docs** — we confirmed the 10 seconds is not actually enforced (21 two-second chapters rendered fine); the only certainties are that auto-chapters default on for new uploads and a manual list in the description overrides them. Break the requirements and your list may be ignored in favor of auto-chapters.' },
                 thumbnailFilePath: {

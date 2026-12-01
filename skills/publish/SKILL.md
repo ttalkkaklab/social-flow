@@ -14,7 +14,7 @@ argument-hint: "<channel> <topic> [platformCSV|auto]"
 # *_publish/facebook_comment are deliberately left un-pre-approved — the native
 # permission prompt on every irreversible publish call has to act as a second line of
 # defense, separate from the HITL approval gate.
-allowed-tools: ["mcp__social-flow__facebook_captions", "mcp__plugin_social-flow_social-flow__facebook_captions", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "Read", "Write", "Edit", "Glob", "Bash", "AskUserQuestion", "mcp__social-flow__sns_account_check", "mcp__plugin_social-flow_social-flow__sns_account_check", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status"]
+allowed-tools: ["mcp__social-flow__astra_genai_h3_upscale", "mcp__plugin_social-flow_social-flow__astra_genai_h3_upscale", "mcp__social-flow__facebook_captions", "mcp__plugin_social-flow_social-flow__facebook_captions", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "Read", "Write", "Edit", "Glob", "Bash", "AskUserQuestion", "mcp__social-flow__sns_account_check", "mcp__plugin_social-flow_social-flow__sns_account_check", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status"]
 ---
 **Automatic execution policy:** Read [automation guidance](../_shared/automation-guidance.md) first. Creative rules and review findings guide improvements; scores, review/hash/freeze records, CTA choices and intermediate approval steps do not block authorized work. Preserve actual external-action authorization and stop at the artifact the user requested. This policy supersedes older quality-gate wording below.
 
@@ -184,6 +184,8 @@ audio and subtitle tracks for episode identifiers in any language.
 
   Every format uses the clean master. When requested, YouTube receives a separate
   `subs.srt` track that viewers can enable or disable.
+- Before hosting or uploading an episode video, run `node "$PLUGIN_ROOT/skills/produce/references/scene-takes.js" "$EPISODE/storyboard" --for-upload 2` (substitute the installed plugin root, episode path and requested level). The command finishes the selected H3 takes and prints their verified delivery paths. For a standalone clip, locate its gateway receipt. For each staged H3 take with an adjacent `.astra-genai.json` receipt, call `astra_genai_h3_upscale` with `level: 2`, or the level the user explicitly requested for delivery. Use its completed `videoPath`. For a composite, point each selected shot or scene group at its returned clip, preserve the edit, soundtrack and subtitles, and rebuild the master through the produce assembly and final pace pass. Use the requested platform canvas. Verify the new delivery proof and host or upload those exact bytes. If an upgrade fails, resume the same receipt before uploading. Keep the requested account, platform and visibility.
+
 - **Confirm the episode is actually finished**, not just marked finished.
 
   ```bash

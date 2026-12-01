@@ -71,7 +71,8 @@ function verifyManifest(work,board,scenes,format,{videoWarningsApproved=false}={
       if(typeof declared!=='string'||!declared.trim())throw new Error('non-slide scene needs visual.video.clip, visual.renderedFile or visual.clip before assembly');
       const source=(generated||reuse) ? require('./check-production.js').assetPath(board,declared) : path.resolve(board,declared);
       const selected=selectedByShot.get(s.id);
-      if(selected && fs.realpathSync(source)!==selected.source)
+      if(selected && fs.realpathSync(source)!==selected.source &&
+          !require('./scene-takes.js').isFinishedTake(selected.source,fs.realpathSync(source)))
         throw new Error('scene_take_mismatch: card '+s.id+' must use selected take '+selected.requestId);
       if(!fs.statSync(source).isFile())throw new Error('declared source is not a file');
       if(cols[2].includes('::')||cols[2].includes('|')||path.resolve(work,cols[2].replace(/^@/,''))!==source)throw new Error('segment media differs from the declared source');

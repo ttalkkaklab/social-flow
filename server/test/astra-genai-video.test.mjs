@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { config } from '../dist/config.js';
 import { astraGenaiBaseUrl } from '../dist/astra-genai-client.js';
-import { genaiTextToVideoSchema, genaiImageToVideoSchema, buildGenaiVideoBody, generateGenaiVideo, getGenaiVideoStatus } from '../dist/astra-genai-video.js';
+import { genaiTextToVideoSchema, genaiImageToVideoSchema, buildGenaiVideoBody, generateGenaiVideo, getGenaiVideoStatus, h3UploadPath } from '../dist/astra-genai-video.js';
 import { parseVideoArgs, speechVideoCapabilities } from '../dist/video-registry.js';
 const base = { prompt: 'Clouds cross the sky.', model: 'ltx-2.5-22b-distilled', duration: 5, resolution: '1280x704', reserveUsd: 0 };
 function setup(t) {
@@ -632,4 +632,20 @@ test('a scene download must have the native 8k+1 frames and is cut back to the s
   assert.equal((await getGenaiVideoStatus({receiptPath,download:true})).nativePath,done.nativePath);
   fs.writeFileSync(done.nativePath,'changed original');
   await assert.rejects(getGenaiVideoStatus({receiptPath,download:true}), /cached native output changed/);
+});
+
+test('a composite H3 upload requires a verified master at the requested level', async t => {
+  const dir=setup(t), file=path.join(dir,'video.mp4'), proof=path.join(dir,'delivery-proof.json');
+  fs.writeFileSync(file,'stand-in master');
+  const outputs={'video.mp4':sha256(fs.readFileSync(file))};
+  assert.equal(await h3UploadPath(file),file);
+  fs.writeFileSync(proof,JSON.stringify({outputs,h3Sources:[{level:0}]}));
+  await assert.rejects(h3UploadPath(file),/Rebuild the upload master/);
+  fs.writeFileSync(proof,JSON.stringify({outputs,h3Sources:[{level:1}]}));
+  assert.equal(await h3UploadPath(file,1),file);
+  await assert.rejects(h3UploadPath(file,2),/Rebuild the upload master/);
+  fs.writeFileSync(proof,JSON.stringify({outputs,h3Sources:[{level:2}]}));
+  assert.equal(await h3UploadPath(file),file);
+  fs.appendFileSync(file,'changed edit');
+  await assert.rejects(h3UploadPath(file),/differs from its H3 assembly proof/);
 });

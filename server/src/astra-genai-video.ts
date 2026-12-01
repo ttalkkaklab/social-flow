@@ -398,6 +398,8 @@ function checkOutput(file:string, expected?:MediaContract, counted = false) {
 const receiptSchema = z.object({
   version: z.literal(1), baseUrl: z.string(), operation: z.string(), fingerprint: z.string(),
   expected: mediaContract.optional(), native: mediaContract.optional(),
+  h3Stage: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
+  sourceJobId: z.string().optional(),
   requestId: z.string().optional(), requestPath: z.string().optional(), submittedAt: z.string().optional(),
   videoPath: z.string(), jobId: z.string().min(1).optional(),
   status: z.enum(['submitting', 'submitted', 'completed']), sha256: z.string().optional(), nativeSha256: z.string().optional(), nativePath: z.string().optional(),
@@ -445,7 +447,7 @@ export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatus
     throw new Error('GenAI receipt conflicts with the approved media contract');
   if (receipt.baseUrl !== astraGenaiBaseUrl()) throw new Error('GenAI receipt belongs to a different server; restore ASTRA_GENAI_URL before recovery.');
   if (!receipt.jobId) {
-    if (receipt.operation !== 'scene') throw new Error('GenAI submission identity is unknown; inspect server usage before retrying.');
+    if (receipt.operation !== 'scene' && receipt.operation !== 'h3-upscale') throw new Error('GenAI submission identity is unknown; inspect server usage before retrying.');
     receipt = await replayScene(receipt, input.receiptPath);
     if (binding?.jobId && binding.jobId !== receipt.jobId) throw new Error('GenAI recovery job ID mismatch');
   }
@@ -478,7 +480,11 @@ export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatus
         !/^\/v1\/ltx\/desktop\/assets\/[A-Za-z0-9_-]+\/bytes$/.test(url.pathname))
       throw new Error('Invalid private GenAI video URL; retain receipt');
     bytes = await requestGenaiMedia(url.pathname, undefined, GENERATIONS_ROUTE);
-  } else bytes = await downloadGenaiResult(output.url);
+  } else {
+    if (receipt.h3Stage !== undefined && new URL(output.url, receipt.baseUrl).origin !== receipt.baseUrl)
+      throw new Error('H3 result belongs to another gateway origin.');
+    bytes = await downloadGenaiResult(output.url);
+  }
   // Reject HTML/JSON and probe the actual container before recording completion.
   if (bytes.length < 12 || bytes.toString('ascii', 4, 8) !== 'ftyp') throw new Error('GenAI result is not MP4');
   const temp = `${receipt.videoPath}.${randomUUID()}.download.mp4`, cut = `${receipt.videoPath}.${randomUUID()}.delivery.mp4`;
@@ -667,6 +673,7 @@ export async function generateGenaiVideo(operation: Operation, input: unknown, s
  * derived from it, so a lost response is recovered by replaying it (see `replayScene`). */
 async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, polling: Polling = {}) {
   requireAstraGenaiKey();
+  if (args.model === 'minimax-h3') requireH3Origin();
   checkSceneVoices(args);
   const local = genaiSceneBody(args, (file, kind) => kind === 'image' ? genaiSourceUri(undefined, file) : genaiAudioUri(undefined, file));
   const fingerprint = createHash('sha256').update(JSON.stringify(local)).digest('hex');
@@ -701,6 +708,7 @@ async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, po
   // new plan of the same scene (a retry, under a new request and filename) must not share it.
   const requestId = 'scene-' + createHash('sha256').update(fingerprint + '\n' + videoPath).digest('hex');
   const receipt = { version: 1 as const, baseUrl: astraGenaiBaseUrl(), operation: 'scene', fingerprint, videoPath, expected,
+    ...(args.model === 'minimax-h3' ? {model:args.model, h3Stage:0} : {}),
     native: sceneNativeContract(args), requestId, requestPath, submittedAt: new Date().toISOString(), status: 'submitting' as const };
   signal?.throwIfAborted();
   if (!claimReceipt(receiptPath, receipt)) { fs.rmSync(requestPath, { force: true }); return finish(); }
@@ -714,4 +722,82 @@ async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, po
   atomicJson(receiptPath, { ...receipt, jobId, status: 'submitted' });
   recordVideoSubmission(jobId);
   return finish();
+}
+
+
+function requireH3Origin() {
+  if (astraGenaiBaseUrl() !== 'https://genai.astravision.co.kr')
+    throw new Error('H3 video requires the production GenAI gateway origin.');
+}
+
+export const h3UpscaleSchema = z.object({
+  receiptPath: z.string().min(1),
+  level: z.union([z.literal(1), z.literal(2)]).default(2),
+}).strict();
+
+/** Refine the selected take. Intermediate receipts survive a stopped client. */
+export async function upscaleH3Video(input: unknown) {
+  const {receiptPath, level} = h3UpscaleSchema.parse(input);
+  requireH3Origin();
+  let current = path.resolve(receiptPath);
+  let parent = receiptSchema.parse(JSON.parse(fs.readFileSync(current, 'utf8')));
+  if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== 'minimax-h3' ||
+      !['scene', 'h3-upscale'].includes(parent.operation) ||
+      !parent.native || !parent.expected || parent.h3Stage === undefined)
+    throw new Error('Use the receipt of a staged H3 scene from this gateway.');
+  const firstLevel = parent.h3Stage;
+  if (firstLevel > level) throw new Error('The receipt is already above the requested level.');
+  await pollGenaiJob(() => getGenaiVideoStatus({receiptPath:current, download:true}),
+    'H3 source is still rendering. Resume with the same source receipt.');
+  parent = receiptSchema.parse(JSON.parse(fs.readFileSync(current, 'utf8')));
+  for (let next = firstLevel + 1; next <= level; next++) {
+    if (parent.status !== 'completed') throw new Error('Complete and download the source stage first.');
+    const body = {kind:'video', model:'minimax-h3', mode:'upscale',
+      input:{generation_id:parent.jobId}, parameters:{level:next}};
+    const fingerprint = createHash('sha256').update(JSON.stringify(body)).digest('hex');
+    const videoPath = parent.videoPath.replace(/\.mp4$/i, '') + '.level' + next + '.mp4';
+    current = videoPath + '.astra-genai.json';
+    const twice = (media: MediaContract) => ({...media, width:media.width*2, height:media.height*2});
+    const requestPath = current + '.' + fingerprint + '.request.json';
+    if (!fs.existsSync(current)) {
+      if (fs.existsSync(videoPath)) throw new Error('H3 upscale output already exists without its receipt.');
+      atomicJson(requestPath, body);
+      claimReceipt(current, {version:1, operation:'h3-upscale', model:'minimax-h3', h3Stage:next,
+        sourceJobId:parent.jobId, baseUrl:parent.baseUrl, videoPath, fingerprint, requestPath,
+        submittedAt:new Date().toISOString(), requestId:'h3-upscale-'+fingerprint, status:'submitting',
+        expected:twice(parent.expected!), native:twice(parent.native!)});
+    }
+    const saved = receiptSchema.parse(JSON.parse(fs.readFileSync(current,'utf8')));
+    if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl ||
+        saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== 'h3-upscale')
+      throw new Error('H3 upscale receipt belongs to a different source.');
+    await pollGenaiJob(() => getGenaiVideoStatus({receiptPath:current,download:true}),
+      'H3 upscale is pending. Resume with the same source receipt.');
+    parent = receiptSchema.parse(JSON.parse(fs.readFileSync(current,'utf8')));
+  }
+  return {status:parent.status, videoPath:parent.videoPath, jobId:parent.jobId, receiptPath:current,
+    level:parent.h3Stage, width:parent.expected?.width, height:parent.expected?.height, baseUrl:parent.baseUrl};
+}
+
+/** Resolve a selected standalone take before any platform begins its upload. */
+export async function h3UploadPath(videoFilePath: string, level: 1 | 2 = 2): Promise<string> {
+  const receiptPath = path.resolve(videoFilePath) + '.astra-genai.json';
+  if (!fs.existsSync(receiptPath)) {
+    const proofFile = path.join(path.dirname(videoFilePath), 'delivery-proof.json');
+    if (path.basename(videoFilePath) === 'video.mp4' && fs.existsSync(proofFile)) {
+      const proof = JSON.parse(fs.readFileSync(proofFile, 'utf8'));
+      if (Array.isArray(proof.h3Sources) && proof.h3Sources.length) {
+        if (proof.outputs?.['video.mp4'] !== createHash('sha256').update(fs.readFileSync(videoFilePath)).digest('hex'))
+          throw new Error('The upload master differs from its H3 assembly proof.');
+        if (proof.h3Sources.some((s: {level:number}) => ![1,2].includes(s.level) || s.level < level))
+          throw new Error('Rebuild the upload master with the finished H3 takes from scene-takes.js --for-upload before publishing.');
+      }
+    }
+    return videoFilePath;
+  }
+  const receipt = receiptSchema.parse(JSON.parse(fs.readFileSync(receiptPath, 'utf8')));
+  if (receipt.h3Stage === undefined) return videoFilePath;
+  if (fs.realpathSync(receipt.videoPath) !== fs.realpathSync(videoFilePath))
+    throw new Error('H3 receipt does not belong to the selected upload file.');
+  return (await upscaleH3Video({receiptPath, level:Math.max(level, receipt.h3Stage)})).videoPath;
 }

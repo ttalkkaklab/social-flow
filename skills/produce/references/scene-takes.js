@@ -22,9 +22,54 @@ function selectedSceneTakes(board, shots) {
   }
   return results.sort((a,b)=>shots.findIndex(s=>s.id===a.shotIds[0])-shots.findIndex(s=>s.id===b.shotIds[0]));
 }
-module.exports={selectedSceneTakes};
+
+// A finish must descend from the pinned take, including the level-1 hop to 4K.
+function isFinishedTake(original, candidate) {
+  const origin='https://genai.astravision.co.kr';
+  const read=file=>{
+    const json=file+'.astra-genai.json';
+    if(!fs.existsSync(json)) return null;
+    const r=JSON.parse(fs.readFileSync(json,'utf8'));
+    if(r.model!=='minimax-h3' || r.baseUrl!==origin || r.status!=='completed' ||
+       typeof r.videoPath!=='string' || !fs.existsSync(r.videoPath) || fs.realpathSync(r.videoPath)!==file || !r.jobId ||
+       createHash('sha256').update(fs.readFileSync(file)).digest('hex')!==r.sha256) return null;
+    return r;
+  };
+  let r=read(original), file=original;
+  if(!r || ![0,1].includes(r.h3Stage)) return false;
+  while(r.h3Stage<2) {
+    const level=r.h3Stage+1;
+    file=file.replace(/\.mp4$/i,'')+'.level'+level+'.mp4';
+    const child=read(file);
+    if(!child || child.operation!=='h3-upscale' || child.h3Stage!==level || child.sourceJobId!==r.jobId) return false;
+    if(file===candidate) return true;
+    r=child;
+  }
+  return false;
+}
+
+async function deliverySources(board, shots, level) {
+  const {h3UploadPath}=await import('../../../server/dist/astra-shot-runtime.bundle.js');
+  const selected=selectedSceneTakes(board,shots);
+  const pins=new Map(selected.flatMap(t=>t.shotIds.map(id=>[id,t.source])));
+  const files=new Map();
+  for(const shot of shots) {
+    const clip=shot.visual?.reuse?.clip || shot.visual?.video?.clip || shot.visual?.renderedFile || shot.visual?.clip;
+    const source=pins.get(shot.id) || (typeof clip==='string' && require('./check-production.js').assetPath(board,clip));
+    if(!source || !fs.existsSync(source+'.astra-genai.json')) continue;
+    if(!files.has(source)) files.set(source,await h3UploadPath(source,level));
+  }
+  return [...files].map(([selected,delivery])=>({selected,delivery,clip:path.relative(board,delivery)}));
+}
+
+module.exports={selectedSceneTakes,isFinishedTake,deliverySources};
 if(require.main===module) {
-  const board=path.resolve(process.argv[2]);
-  const win=require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(path.join(board,'scenes.js'),'utf8'));
-  console.log(JSON.stringify(selectedSceneTakes(board,win.SCENES),null,2));
+  (async()=>{
+    const board=path.resolve(process.argv[2]);
+    const win=require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(path.join(board,'scenes.js'),'utf8'));
+    const level=Number(process.argv[4] || 2);
+    if(![1,2].includes(level)) throw new Error('Expected H3 delivery level 1 or 2.');
+    const result=process.argv[3]==='--for-upload' ? await deliverySources(board,win.SCENES,level) : selectedSceneTakes(board,win.SCENES);
+    console.log(JSON.stringify(result,null,2));
+  })().catch(error=>{console.error(error.message);process.exitCode=1;});
 }

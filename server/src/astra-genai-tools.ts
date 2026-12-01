@@ -3,7 +3,7 @@ import { openingPositionsSchema } from './msr-opening.js';
 import { NATIVE_GENAI_TOOLS } from './astra-genai-native-tools.js';
 /** Public tool descriptions for the unified gateway, kept separate from legacy ASTRA controls. */
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { GENAI_VIDEO_MODELS, genaiSampling, genaiVisualSampling } from './astra-genai-video.js';
+import { h3UpscaleSchema, GENAI_VIDEO_MODELS, genaiSampling, genaiVisualSampling } from './astra-genai-video.js';
 import { genaiSceneSchema } from './genai-scene.js';
 
 // The default target writes exclusiveMinimum as a number. The openApi3 target writes a boolean, which the host API rejects and drops the whole tool.
@@ -158,11 +158,14 @@ export const GENAI_TOOLS: Tool[] = [
     description: 'Render a scene of 1..8 shots as one video through the GenAI gateway\'s scene mode (POST /v1/generations, mode scene). Configured episodes reach it through video_plan/video_execute, which compose the scene from the storyboard. ' +
       'Write one prompt for the whole scene and name each input with a placeholder ({cast.role}, {cast.image}, {cast.voice}, {reference.image}); the gateway numbers them and adds no sentence. ' +
       'Each shot has its frame count and may open on a picture: the first is the opening frame, a later one guides the model, and the model paces the cuts. ' +
-      'Production scenes take pictures of at most two speaking people and two character pictures total; video_plan leaves silent people to the shot pictures. H3 takes two voices. LTX takes 1..4 subject images including objects, one background and two voices (a voice rides on its cast member\'s first picture), 361 frames at most. ' +
-      'The scene is checked with POST /v1/generations/validate before it is submitted, rendered on the 8k+1 grid and cut back to the shots\' frames. Requires ASTRA_GENAI_API_KEY. Returns jobId, status, videoPath and receiptPath; recover with astra_genai_video_status.',
+      'Production scenes take pictures of at most two speaking people and two character pictures total; video_plan leaves silent people to the shot pictures. H3 renders a six-step 960×544 or 544×960 draft and takes two voices. Use astra_genai_h3_upscale when the user requests an upscale or delivery. LTX takes 1..4 subject images including objects, one background and two voices (a voice rides on its cast member\'s first picture), 361 frames at most. ' +
+      'The scene is checked with POST /v1/generations/validate before it is submitted, rendered on the model’s native frame grid and cut back to the shots\' frames. Requires ASTRA_GENAI_API_KEY. Returns jobId, status, videoPath and receiptPath; recover with astra_genai_video_status.',
     inputSchema: { ...zodToJsonSchema(genaiSceneSchema, { $refStrategy: 'none' }), type: 'object' } as Tool['inputSchema'], annotations: generation },
+  { name: 'astra_genai_h3_upscale', title: 'Refine an existing H3 scene',
+    description: 'Upscale an approved H3 take from its local gateway receipt. Level 1 returns 1088p; level 2 continues through level 1 to 4K. Call only for an explicit upscale or upload request. Returns the verified video and receipt. Does not publish.',
+    inputSchema: { ...zodToJsonSchema(h3UpscaleSchema, { $refStrategy:'none' }), type:'object' } as Tool['inputSchema'], annotations:generation },
   { name: 'astra_genai_video_status', title: 'Recover an existing GenAI video job',
-    description: 'Read a local GenAI receipt and query GET /v1/generations/{id}. A scene receipt whose response was lost replays its saved request under the same X-Request-Id, which returns the job it made rather than a new one; no other receipt submits anything. Optionally download a completed MP4. Requires the same configured gateway and token. For managed requests prefer video_status action:refresh, which also updates the managed reservation receipt. Does not recover legacy ASTRA jobs.',
+    description: 'Read a local GenAI receipt and query GET /v1/generations/{id}. A scene receipt whose response was lost replays its saved request under the same X-Request-Id, which returns the job it made rather than a new one; H3 upscale receipts replay an interrupted submission the same way. Optionally download a completed MP4. Requires the same configured gateway and token. For managed requests prefer video_status action:refresh, which also updates the managed reservation receipt. Does not recover legacy ASTRA jobs.',
     inputSchema: { type: 'object', properties: {
       receiptPath: { type: 'string', description: 'Local .astra-genai.json receipt written beside the video output.' },
       download: { type: 'boolean', default: false, description: 'Download and verify completed output; never starts generation.' },
