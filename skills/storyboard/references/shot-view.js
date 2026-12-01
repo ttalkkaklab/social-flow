@@ -55,7 +55,7 @@ const WORDS={
 function instructions(view) {
   if(!checked(view))return '';
   return 'Opening attention: '+view.subject+'. Opening crop: '+view.crop+'. Opening viewpoint: '+WORDS[view.mode]+
-    (view.viewerId?' (observer '+view.viewerId+')':'')+'.';
+    (view.viewerId?' (observer '+view.viewerId+(view.subjectId?', looking toward '+view.subjectId:'')+')':'')+'.';
 }
 // Only explicit framing statements are checked here, not the story's artistic suitability.
 // Negative statements and incidental body parts are not crop declarations.
