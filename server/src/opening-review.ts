@@ -10,6 +10,16 @@ import { validateSpeechAlignment, validateSpeechAudio } from './tts-audio.js';
 import type { Alignment } from './sentence-spacing.js';
 
 const load = nodeModule.createRequire(import.meta.url);
+export type HookPractice = { id: string; en: string; ko: string; synopsis: string; storyboard: string };
+export function hookFactorsContract() {
+  return load('../../skills/storyboard/references/hook-factors.js') as {
+    ids: string[]; practices(selected: string[], format: string): HookPractice[];
+    finding(value: unknown, where: string): { what: string } | null;
+  };
+}
+export const hookFactorIds = (() => { try { return hookFactorsContract().ids; } catch { return ['__contract-missing__']; } })();
+export const hookFactorsSchema = z.array(z.enum(hookFactorIds as [string, ...string[]]))
+  .refine(ids => new Set(ids).size === ids.length, 'Choose each hook factor once.');
 const name = z.string().trim().min(1);
 const percent = z.number().finite().min(0).max(100);
 const digest = z.string().regex(/^[\da-f]{64}$/);
@@ -20,7 +30,7 @@ const cueSchema = z.object({
   start: z.number().finite().nonnegative(), end: z.number().finite().nonnegative(), kind: kindSchema, text: name,
 }).strict();
 const synopsisSchema = z.object({
-  direction: directionId, text: name, primaryHookType: name, opening: z.array(cueSchema), payoff: name.optional(),
+  direction: directionId, text: name, primaryHookType: name, hookFactors: hookFactorsSchema.optional(), opening: z.array(cueSchema), payoff: name.optional(),
 }).strict();
 const policySchema = z.object({
   combined: z.boolean().default(false), editorialCeiling: percent.default(40),
@@ -145,7 +155,7 @@ const compiledEffect = (effect:Obj) => !!effect.audience || effect.delivery === 
 const boardFile = (path: string) => basename(path) === 'scenes.js' ? resolve(path) : resolve(path,'scenes.js');
 const ledgerFile = (path: string) => join(dirname(boardFile(path)), 'opening-review.json');
 
-interface Selection {hash: string | null; evidenceHash?: string; direction?: string; primaryHookType?: string; issue?: {what:string}}
+interface Selection {hash: string | null; evidenceHash?: string; direction?: string; primaryHookType?: string; hookFactors?: string[]; issue?: {what:string}}
 function selectedScenario(path: string): Selection {
   const hooks = load('../../skills/storyboard/references/opening-hook.js') as {readSelected(dir: string): Selection};
   const selected = hooks.readSelected(dirname(boardFile(path)));
@@ -164,7 +174,7 @@ function selectedScenario(path: string): Selection {
     for (const index of [setup.open,setup.pay]) if (typeof index === 'number' && Number.isInteger(index) && index > 0)
       endpoints.add(beats[index-1]);
   }
-  const evidenceHash = hash({direction:selected.direction,primaryHookType:selected.primaryHookType,
+  const evidenceHash = hash({direction:selected.direction,primaryHookType:selected.primaryHookType,hookFactors:selected.hookFactors,
     endpoints:beats.filter(beat => endpoints.has(beat)).map(beat => rows(beat.events).map(event =>
       fields(event,['kind','character','to','text','claims','basis']))),
     setups:setups.map(setup => fields(setup,['open','pay','detail','reinterpretation']))});
@@ -459,6 +469,9 @@ function boardSource(path: string, ledger: Ledger, direction: string, selected: 
   requireHook(story.primaryHookType);
   if (selected.hash !== null && selected.primaryHookType !== story.primaryHookType)
     fail('hook_type_conflict','The saved board and selected scenario have different hooks.');
+  const factorIssue = hookFactorsContract().finding(story.hookFactors, 'STORY.hookFactors');
+  if (factorIssue || (selected.hookFactors !== undefined && !same(selected.hookFactors, story.hookFactors ?? null)))
+    fail('hook_factor_conflict', factorIssue?.what ?? 'The saved board and selected scenario have different hook factors.');
   if (selected.direction && selected.direction !== direction)
     fail('direction','The saved scenario selects '+selected.direction+' but this review belongs to '+direction+'.');
   const shots = rows(board.SCENES), owners = rows(structure.scenes);
@@ -610,8 +623,8 @@ function boardSource(path: string, ledger: Ledger, direction: string, selected: 
       .map(shot => project(shot,{...keys('id','scene','summary'),performance:eventFields,narration:narrationFields,
         visual:keys('action'),timeline:keys('action'),shot:{videoDesign:keys('before','action','after')}})),
   };
-  const snapshot = {openingShots,primaryHookType:story.primaryHookType,sceneEvidence:ownerEvidence};
-  const basis = {direction,primaryHookType:story.primaryHookType,selectedScenario:selected.evidenceHash,
+  const snapshot = {openingShots,primaryHookType:story.primaryHookType,hookFactors:story.hookFactors,sceneEvidence:ownerEvidence};
+  const basis = {direction,primaryHookType:story.primaryHookType,hookFactors:story.hookFactors,selectedScenario:selected.evidenceHash,
     format:board.FORMAT,language:story.language,openingShots,ownerEvidence,payoff};
   return source(direction,packet,missing,snapshot,basis);
 }
@@ -690,6 +703,9 @@ function prepare(args: Input, ledger: Ledger, selected?: Selection) {
     const synopsis = currentEntry(ledger,'synopsis',direction);
     if (synopsis && obj(synopsis.snapshot.synopsis).primaryHookType !== sources[0].snapshot.primaryHookType)
       fail('hook_type_conflict','The selected synopsis and board use different hooks.');
+    const expectedFactors = obj(synopsis?.snapshot.synopsis).hookFactors;
+    if (expectedFactors !== undefined && !same(expectedFactors, sources[0].snapshot.hookFactors ?? null))
+      fail('hook_factor_conflict','The selected synopsis and board use different hook factors.');
   } else {
     if (!args.synopses?.length) fail('source','Supply a nonempty inline synopsis batch.');
     if (ledger.boardDirection) fail('stage','The run has advanced to its storyboard.');

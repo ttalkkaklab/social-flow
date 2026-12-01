@@ -54363,6 +54363,17 @@ function evaluateWindowScript(source, options = {}) {
 
 // src/opening-review.ts
 var load10 = nodeModule2.createRequire(import.meta.url);
+function hookFactorsContract() {
+  return load10("../../skills/storyboard/references/hook-factors.js");
+}
+var hookFactorIds = (() => {
+  try {
+    return hookFactorsContract().ids;
+  } catch {
+    return ["__contract-missing__"];
+  }
+})();
+var hookFactorsSchema = external_exports.array(external_exports.enum(hookFactorIds)).refine((ids) => new Set(ids).size === ids.length, "Choose each hook factor once.");
 var name = external_exports.string().trim().min(1);
 var percent = external_exports.number().finite().min(0).max(100);
 var digest = external_exports.string().regex(/^[\da-f]{64}$/);
@@ -54379,6 +54390,7 @@ var synopsisSchema = external_exports.object({
   direction: directionId,
   text: name,
   primaryHookType: name,
+  hookFactors: hookFactorsSchema.optional(),
   opening: external_exports.array(cueSchema),
   payoff: name.optional()
 }).strict();
@@ -55107,7 +55119,7 @@ var storyboardCheckSchema = external_exports.object({
 var scenarioCheckSchema = external_exports.union([
   external_exports.object({ path: external_exports.string().min(1), authoring: external_exports.boolean().optional() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.
-  external_exports.object({ synopses: external_exports.array(external_exports.unknown()) }).strict()
+  external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
 ]);
 var productionSchema = external_exports.object({ mode: tuple([...V.PRODUCTION_MODES, "hook_only", "stills_only", "hybrid"]).optional(), renderRatioVersion: external_exports.literal(1).optional() }).passthrough();
 var globalsSchema = external_exports.record(external_exports.string().regex(/^[A-Z][A-Z0-9_]*$/, "a window.* global is UPPER_CASE"), external_exports.unknown()).superRefine((value, ctx) => {
@@ -55232,6 +55244,7 @@ var storySequenceSchema = external_exports.object({
   path: outlinePath,
   titlePlan: titlePlanSchema.optional(),
   primaryHookType: primaryHookTypeSchema.optional(),
+  hookFactors: hookFactorsSchema.optional(),
   previousPrimaryHookType: primaryHookTypeSchema.nullable().optional(),
   expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   language: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'a BCP-47 tag such as "en", "ja" or "zh-Hans"').optional().describe("The language the story and its lines are written in"),

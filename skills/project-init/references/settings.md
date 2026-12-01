@@ -40,7 +40,7 @@ Example `setup-input.json` (illustrative choices, never automatic defaults):
       "speech": {"engine":"gemini","model":"gemini-3.8-flash-tts"}
     },
     "style": {"preset":"webtoon","palette":"Muted ochre and blue"},
-    "production": {"mode":"video_50","renderRatioVersion":1,"format":"shorts-9x16","previzRenderer":"blender","episodeBudgetUsd":5},
+    "production": {"mode":"video_50","renderRatioVersion":1,"format":"shorts-9x16","hookFactors":["visual_hook","curiosity_gap"],"previzRenderer":"blender","episodeBudgetUsd":5},
     "sns": {
       "threads": {"enabled":false,"status":"disabled"},
       "instagram": {"enabled":true,"status":"pending"},

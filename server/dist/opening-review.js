@@ -8,6 +8,17 @@ import { z } from 'zod';
 import { evaluateWindowScript } from './scenes-vm.js';
 import { validateSpeechAlignment, validateSpeechAudio } from './tts-audio.js';
 const load = nodeModule.createRequire(import.meta.url);
+export function hookFactorsContract() {
+    return load('../../skills/storyboard/references/hook-factors.js');
+}
+export const hookFactorIds = (() => { try {
+    return hookFactorsContract().ids;
+}
+catch {
+    return ['__contract-missing__'];
+} })();
+export const hookFactorsSchema = z.array(z.enum(hookFactorIds))
+    .refine(ids => new Set(ids).size === ids.length, 'Choose each hook factor once.');
 const name = z.string().trim().min(1);
 const percent = z.number().finite().min(0).max(100);
 const digest = z.string().regex(/^[\da-f]{64}$/);
@@ -18,7 +29,7 @@ const cueSchema = z.object({
     start: z.number().finite().nonnegative(), end: z.number().finite().nonnegative(), kind: kindSchema, text: name,
 }).strict();
 const synopsisSchema = z.object({
-    direction: directionId, text: name, primaryHookType: name, opening: z.array(cueSchema), payoff: name.optional(),
+    direction: directionId, text: name, primaryHookType: name, hookFactors: hookFactorsSchema.optional(), opening: z.array(cueSchema), payoff: name.optional(),
 }).strict();
 const policySchema = z.object({
     combined: z.boolean().default(false), editorialCeiling: percent.default(40),
@@ -142,7 +153,7 @@ function selectedScenario(path) {
             if (typeof index === 'number' && Number.isInteger(index) && index > 0)
                 endpoints.add(beats[index - 1]);
     }
-    const evidenceHash = hash({ direction: selected.direction, primaryHookType: selected.primaryHookType,
+    const evidenceHash = hash({ direction: selected.direction, primaryHookType: selected.primaryHookType, hookFactors: selected.hookFactors,
         endpoints: beats.filter(beat => endpoints.has(beat)).map(beat => rows(beat.events).map(event => fields(event, ['kind', 'character', 'to', 'text', 'claims', 'basis']))),
         setups: setups.map(setup => fields(setup, ['open', 'pay', 'detail', 'reinterpretation'])) });
     return { ...selected, evidenceHash };
@@ -480,6 +491,9 @@ function boardSource(path, ledger, direction, selected, expectedSha) {
     requireHook(story.primaryHookType);
     if (selected.hash !== null && selected.primaryHookType !== story.primaryHookType)
         fail('hook_type_conflict', 'The saved board and selected scenario have different hooks.');
+    const factorIssue = hookFactorsContract().finding(story.hookFactors, 'STORY.hookFactors');
+    if (factorIssue || (selected.hookFactors !== undefined && !same(selected.hookFactors, story.hookFactors ?? null)))
+        fail('hook_factor_conflict', factorIssue?.what ?? 'The saved board and selected scenario have different hook factors.');
     if (selected.direction && selected.direction !== direction)
         fail('direction', 'The saved scenario selects ' + selected.direction + ' but this review belongs to ' + direction + '.');
     const shots = rows(board.SCENES), owners = rows(structure.scenes);
@@ -654,8 +668,8 @@ function boardSource(path, ledger, direction, selected, expectedSha) {
             .map(shot => project(shot, { ...keys('id', 'scene', 'summary'), performance: eventFields, narration: narrationFields,
             visual: keys('action'), timeline: keys('action'), shot: { videoDesign: keys('before', 'action', 'after') } })),
     };
-    const snapshot = { openingShots, primaryHookType: story.primaryHookType, sceneEvidence: ownerEvidence };
-    const basis = { direction, primaryHookType: story.primaryHookType, selectedScenario: selected.evidenceHash,
+    const snapshot = { openingShots, primaryHookType: story.primaryHookType, hookFactors: story.hookFactors, sceneEvidence: ownerEvidence };
+    const basis = { direction, primaryHookType: story.primaryHookType, hookFactors: story.hookFactors, selectedScenario: selected.evidenceHash,
         format: board.FORMAT, language: story.language, openingShots, ownerEvidence, payoff };
     return source(direction, packet, missing, snapshot, basis);
 }
@@ -739,6 +753,9 @@ function prepare(args, ledger, selected) {
         const synopsis = currentEntry(ledger, 'synopsis', direction);
         if (synopsis && obj(synopsis.snapshot.synopsis).primaryHookType !== sources[0].snapshot.primaryHookType)
             fail('hook_type_conflict', 'The selected synopsis and board use different hooks.');
+        const expectedFactors = obj(synopsis?.snapshot.synopsis).hookFactors;
+        if (expectedFactors !== undefined && !same(expectedFactors, sources[0].snapshot.hookFactors ?? null))
+            fail('hook_factor_conflict', 'The selected synopsis and board use different hook factors.');
     }
     else {
         if (!args.synopses?.length)

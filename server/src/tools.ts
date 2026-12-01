@@ -19,7 +19,10 @@ import { titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEn
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
-import { openingReviewSchema } from './opening-review.js';
+import { hookFactorIds, openingReviewSchema } from './opening-review.js';
+
+const hookFactorsProperty = { type: 'array', uniqueItems: true, items: { type: 'string', enum: hookFactorIds },
+  description: 'Selected creative factors in priority order for this story. An empty array clears them. Each has distinct short- and long-form synopsis and storyboard practices.' };
 
 /** Advertise only models that have not reached their shutdown date; the schema still rejects retired ones by name. */
 const AVAILABLE_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS.filter(model => { try { assertImageModelAvailable(model); return true; } catch { return false; } });
@@ -3914,6 +3917,7 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
               mode: { type: 'string', enum: ['full_video', 'video_80', 'video_50', 'video_30', 'video_lt10', 'no_video'], description: 'Six ratio bands: 100%, 80–<100%, 50–<80%, 30–<50%, <10%, 0%. Count shots, not seconds; use existing production rules for integer rounding.' },
               renderRatioVersion: { type: 'integer', enum: [1], description: 'Ratio contract version, always 1 for new settings.' },
               format: { type: 'string', enum: ['shorts-9x16', 'youtube-long-16x9'], description: 'Output format, e.g. shorts-9x16.' },
+              hookFactors: hookFactorsProperty,
               previzRenderer: { type: 'string', enum: ['blender', 'threejs'], description: 'Optional saved previz choice; e.g. blender. Ask only when needed and missing.' },
               episodeBudgetUsd: { type: 'number', minimum: 0, description: 'Optional per-episode USD ceiling, e.g. 5. Does not replace an actual quote and spending authorization.' },
               clicheUse: { type: 'string', enum: ['on', 'off'], description: 'Optional standing choice for researched clichés in stories, saved when the user states it: on applies them on every type, off on none. Omitted, drama, comedy and romance apply them and other types get a recommendation.' },
@@ -4895,6 +4899,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
       properties: {
         path: { type: 'string', description: 'The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js' },
         primaryHookType: { type: 'string', enum: primaryHookTypeIds, description: 'One primary opening hook for the episode. Inherited from the selected scenario when present.' },
+        hookFactors: hookFactorsProperty,
         expectedSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Current scenes.js hash from storyboard_read for an intentional change to the saved hook.' },
         previousPrimaryHookType: { anyOf: [{ type: 'string', enum: primaryHookTypeIds }, { type: 'null' }], description: 'Expected old selection for a deliberate change. Use null to enroll an existing unclassified board.' },
         language: { type: 'string', description: 'The language the story and its lines are written in, as a BCP-47 tag ("en", "ja", "zh-Hans", "es", "fr", "de", "vi", "ko"): the one the user asked for, else the saved languages.speech, else the language the channel already works in (profile, cast voices, earlier episodes), else the language of the user\'s request. Recorded once as STORY.language; a new episode board without it takes the saved languages.speech, and a board that has one or already has shots keeps its language (a different value warns). Line timing reads it.' },
@@ -5406,9 +5411,11 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
       properties: {
         path: { type: 'string', minLength: 1, description: 'Local candidates directory or its selected scenario.md. Use exactly one of path and synopses.' },
         authoring: { type: 'boolean', description: 'Require a primary hook on each newly authored or rewritten scenario file.' },
+        format: { type: 'string', enum: ['shorts-9x16', 'youtube-long-16x9'], description: 'For inline synopses, return writing and shot practices for each selected hook factor in this format.' },
         synopses: { type: 'array', minItems: 1, description: 'Synopsis-only options. Validation reads no files.', items: {
           type: 'object', additionalProperties: false, required: ['direction', 'text', 'primaryHookType'], properties: {
             direction: { type: 'string', pattern: '^D[1-9][0-9]*$' }, text: { type: 'string', minLength: 1 }, primaryHookType: { type: 'string', enum: primaryHookTypeIds },
+            hookFactors: hookFactorsProperty,
           },
         } },
       },

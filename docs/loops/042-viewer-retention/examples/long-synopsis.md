@@ -1,0 +1,9 @@
+# One Sheet, Two Crossings
+
+Title: “Can one sheet carry the bus and still let the ferry through?” Thumbnail: a yellow toy bus bends a paper bridge against a red ferry mast. A child has one finger on each toy.
+
+The yellow bus is halfway over the gap when the paper bows. Underneath it the ferry's red mast catches; the bus rolls into the catch tray. Jo picks a paper passenger out of the tray. Her little brother Leo waits with his finger on the ferry. “You keep getting the bridge. My boat never gets through.” Leo circles the two wooden landings in pencil while Jo starts folding. Neither can quietly shorten the gap. He puts the passenger back on the bus. They get one sheet for a bridge, with no tape or support in the channel.
+
+Jo folds the middle of the same sheet into a broad downward pleat. This time the wheels make it all the way over. Leo sails in and the red mast folds backward against the hanging paper. Leo flips the bridge over. The ferry fits now. From wheel height, daylight is visible beneath each tire as the raised ridge lifts the front axle. The wheels spin without pulling the bus onto the bridge. Leo lays the bus over the flattened middle crease and runs a finger down each strip of spare paper outside the wheels. He lifts those two outside edges. The two long creases now run toward the far bank, above the deck. Underneath, the roof of the channel is flat.
+
+Jo stops the loaded bus at midspan. Leo pushes the ferry under its wheels. Daylight is still visible above the red mast. As the ferry comes out, Jo rolls the bus the rest of the way across, right up to Leo's landing. Both children go to grab the passenger, then stop. Leo holds the ferry at the landing while Jo lifts the paper passenger straight from the bus onto its deck. The ferry carries their passenger home under the paper guardrails.

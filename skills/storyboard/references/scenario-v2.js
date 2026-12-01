@@ -46,6 +46,8 @@ function checkScenarioV2(meta, body, research, opts = {}) {
     const issue = require('./opening-hook.js').selectionFinding(data.primaryHookType, (opts.where || 'scenario') + '.primaryHookType');
     if (issue) findings.push(issue);
   }
+  const factorIssue = require('./hook-factors.js').finding(data.hookFactors, (opts.where || 'scenario') + '.hookFactors');
+  if (factorIssue) findings.push(factorIssue);
   if (!['evidence', 'fiction', 'adapted'].includes(data.kind)) bad('kind must be evidence, fiction or adapted');
   for (const key of ['premise', 'viewerExperience', 'message', 'endingReason'])
     if (!text(data[key])) bad(key + ' is required');
