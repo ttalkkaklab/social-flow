@@ -2408,7 +2408,14 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  const f=await pinnedSpeakerScene(t,'reference',['hero'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72]);
  const board=path.join(f.episode,'storyboard'),work=path.join(f.episode,'.work'),store=path.join(work,'video-routing');
  const input={episode:f.episode,sceneNo:1,requestId:'one-voice',maxCostUsd:0};
+ const continuity=f.board.STRUCTURE.scenes[0].videoDirection.referenceContinuity;
+ continuity.opening='The door is shut.';
+ continuity.closing='The door is shut.';
+ f.board.SCENES[0].visual.action='The host opens the door to look outside.';
+ f.save();
  const plan=planVideo(input,true);
+ assert.equal(plan.args.prompt.split('{s1.image}').length-1,1);
+ assert.match(plan.args.prompt,/Opening composition[^\n]*\nThe door is shut\.[\s\S]*opens the door[\s\S]*Closing state: The door is shut\./);
  const line=f.board.SCENES[0].narration[0],turn=plan.sceneRequest.shots[0].dialogue[0];
  assert.deepEqual([turn.speaker,turn.lineId,turn.text],[line.speaker,line.id,line.tts]);
  const source=path.join(plan.args.outputPath,plan.args.filename);
@@ -2473,12 +2480,14 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  f.save();
  const auto = planVideo(input,false);
  const wire = genaiSceneBody(auto.args, file => 'asset://' + path.basename(file));
- const sections = wire.input.prompt.split(/^\[Shot \d+\]$|^Closing composition /m);
+ const sections = wire.input.prompt.split(/^\[Shot \d+\]$/m);
+ assert.match(sections[0], /Across shots 1–2: The visitor returns\./);
+ assert.ok(sections.slice(1).every(section => !section.includes('The visitor returns.')));
  assert.deepEqual(sections.map(section => [section.split(rain).length - 1, section.split(latch).length - 1]),
-   [[1,0], [0,0], [0,1], [0,0]], 'rain belongs to the scene and the latch belongs to shot 2');
+   [[1,0], [0,0], [0,1]], 'rain belongs to the scene and the latch belongs to shot 2');
  assert.match(sections[1], /Sound perspective: close to the subject/);
- // A plan saved by 0.133.1 locked the prompt without either sound under this board revision.
- const previousLock = path.join(f.episode,'.work/video-routing/scene-prompts/1',auto.contextRevision+'.voice-v2');
+ // A previous compiler locked a different prompt under the same board revision.
+ const previousLock = path.join(f.episode,'.work/video-routing/scene-prompts/1',auto.contextRevision+'.voice-v2.h3-sound-v1');
  fs.mkdirSync(path.dirname(previousLock), {recursive:true});
  const previousDigest = digest(JSON.stringify(withoutSound));
  fs.writeFileSync(previousLock, previousDigest);
@@ -2562,6 +2571,44 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  direction.dialogueVoice = 'model_generated';
  f.save();
  assert.throws(() => planVideo(input, false), /voice_lane_required/);
+});
+
+test('gateway H3 keeps each endpoint composition and its action with the intended speaker or reaction shot', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
+ const [first,last]=f.board.SCENES, scene=f.board.STRUCTURE.scenes[0].videoDirection;
+ last.referenceImage='guest.png';
+ const opening='The host turns toward the door.', closing='The guest sets the key on the table. Cut on contact.';
+ first.visual.action=opening;
+ last.visual.action=closing;
+ scene.referenceContinuity={opening,closing,bridge:opening+' The doorway stays on the left. '+closing,
+   groups:[{throughCard:1,action:opening},{throughCard:2,action:closing}]};
+ const wire=()=>{
+   f.save();
+   const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'framing',maxCostUsd:0},false);
+   return genaiSceneBody(plan.args,file=>'asset://'+path.basename(file)).input.prompt;
+ };
+ const prompt=wire(), [header,firstShot,lastShot]=prompt.split(/\[Shot \d+\]/);
+ assert.match(header,/The doorway stays on the left/);
+ assert.match(firstShot,/\{s1.image\}[\s\S]*The host turns/);
+ assert.match(lastShot,/\{s2.image\}[\s\S]*The guest sets[\s\S]*speaking face[\s\S]*I stayed/);
+ assert.equal(prompt.split(closing).length-1,1);
+ assert.equal(prompt.split(opening).length-1,1);
+ first.visual.action='She opens the U.S. passport.';
+ scene.referenceContinuity.groups[0].action='She opens the U.S. consulate door.';
+ const firstWithAbbreviation=wire().split('[Shot 1]')[1].split('[Shot 2]')[0];
+ assert.ok(firstWithAbbreviation.includes(first.visual.action));
+ assert.ok(firstWithAbbreviation.includes(scene.referenceContinuity.groups[0].action));
+ for(const override of [{cutRole:'insert'},{cutRole:'reaction'},{size:'back'},{size:'Only the hands and the key'},{size:'ots'},
+   {composition:{mode:'intentional',subject:'guest',subjectKind:'body',
+   position:'center',movement:'stationary',leadRoom:'balanced',reason:'Frame the coat and the hands.'}}]){
+   last.shot={size:'ms',angle:'eye',...override};
+   assert.doesNotMatch(wire().split('[Shot 2]')[1],/speaking face/);
+ }
+ last.shot={size:'ms',angle:'eye'};
+ last.visual.camera={view:{mode:'ots',viewerId:'guest',subjectId:'hero',subject:'The listener by the door',crop:'Waist-up',reason:'Hold on the listener.'}};
+ assert.doesNotMatch(wire().split('[Shot 2]')[1],/speaking face/);
+ last.narration[0].delivery='off_screen';
+ assert.match(wire().split('[Shot 2]')[1],/remains off screen[\s\S]*I stayed/);
 });
 
 test('a video request composes scene rules, shot choices and beat triggers from the current board', async t => {

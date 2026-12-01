@@ -134130,6 +134130,22 @@ var directions = () => load6("../../skills/storyboard/references/scene-direction
 function resolvedDirection(scene, cards) {
   return directions().resolve(scene, cards);
 }
+function framesSpeakingFace(card, speaker) {
+  const plan2 = object4(card.shot), camera = object4(object4(card.visual).camera), view = object4(camera.view);
+  const frame2 = directions().framing(card), composition = object4(plan2.composition);
+  const views = load6("../../skills/storyboard/references/shot-view.js");
+  if (frame2.cutRole || frame2.viewpoint === "rear" || view.viewerId === speaker || view.subjectId && view.subjectId !== speaker || composition.subject && composition.subject !== speaker) return false;
+  if (!camera.view) {
+    if (!frame2.size && frame2.crop && !composition.subjectKind) return false;
+    if (frame2.viewpoint === "ots" && composition.subject !== speaker) return false;
+    const techniques = Array.isArray(plan2.techniques) ? plan2.techniques.map((item) => object4(item).id) : [];
+    if (camera.rear || camera.pov || techniques.includes("camera.rear") || techniques.includes("camera.pov")) return false;
+  }
+  if (frame2.viewpoint === "pov" && view.subjectId !== speaker) return false;
+  if (composition.subjectKind && composition.subjectKind !== "face") return false;
+  const noPerson = !composition.subjectKind && view.subjectId !== speaker && views.withoutPeople(card);
+  return views.subjectKind(camera.view, frame2.size, noPerson, frame2.cutRole) === "person";
+}
 function withSceneCamera(shot, scenes) {
   return load6("../../skills/_shared/scene-acting.js").withThoughtClock(directions().withCameraDefaults([shot], scenes)[0], scenes);
 }
@@ -135606,6 +135622,16 @@ async function checkSceneDeployment(request, tool2, args, requiredSeconds) {
 
 // src/h3-scene.ts
 var load10 = createRequire14(import.meta.url);
+function additionalDirection(text4, covered) {
+  let rest = text4.trim();
+  for (const cue of [...new Set(covered.map((value2) => value2.trim()))].sort((a, b) => b.length - a.length)) {
+    if (rest === cue) return "";
+    if (!cue || !rest.includes(cue) || !/[.!?]$/.test(cue)) continue;
+    const literal2 = cue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    rest = rest.replace(new RegExp("(?:^|(?<=[.!?])\\s+)" + literal2 + "(?=\\s|$)", "g"), "").trim();
+  }
+  return rest;
+}
 function h3VoiceSample(root, source2) {
   const rate2 = execFileSync17("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source2.path], { encoding: "utf8", timeout: 15e3 }).trim();
   if (rate2 === "32000") return source2.path;
@@ -135742,31 +135768,56 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
     return "{" + speaker.speaker + ".voice} guides speaker " + (i2 + 1) + " for timbre and accent only." + (traits && !nonEnglishOutsideQuotes(traits) ? " " + traits + "." : "");
   });
   warnings.push(...sampleOverlapWarnings(castVoices, turns.flat()));
-  const linePrompt = (line) => {
+  const linePrompt = (line, card) => {
     const member = cast.get(line.speaker);
     const subject2 = endpoints?.speakerDescriptions?.[line.speaker] ?? "{" + line.speaker + "." + member.images[0].role + "}";
     const acting = sceneVoiceDirection(line.acting, line.tts);
-    return (acting ? acting + "\n" : "") + (line.delivery === "off_screen" ? "The speaker remains off screen. " : "") + subject2 + " speaks in the voice of {" + line.speaker + '.voice}: "' + line.tts + '"';
+    let visibility = "";
+    if (line.delivery === "off_screen") visibility = "The speaker remains off screen. ";
+    if (line.delivery === "on_screen" && framesSpeakingFace(card, line.speaker))
+      visibility = "Keep the speaking face visible in this framing through the line. ";
+    return (acting ? acting + "\n" : "") + visibility + subject2 + " speaks in the voice of {" + line.speaker + '.voice}: "' + line.tts + '"';
   };
   const boardLanguage = board.STORY?.language;
   const localizedStory = boardLanguage && !/^en(?:[-_]|$)/i.test(boardLanguage);
-  let start = 0;
   const groupActionShots = [];
+  const actions = timeline.shots.map((shot, i2) => {
+    const notes = localizedStory ? sceneShotNotes(cards[i2], true, true) : void 0;
+    const action2 = notes ? [notes.action, ...notes.beats].filter(Boolean).join(" ") : shot.action;
+    if (localizedStory && !action2 && shot.action) groupActionShots.push(shot.shotId);
+    return action2;
+  });
+  const shotCues = timeline.shots.map((shot, i2) => [actions[i2], shot.closingState ?? ""]);
+  const bridge = additionalDirection(continuity.bridge, [...shotCues.flat(), continuity.opening, continuity.closing, ...continuity.groups.map((g) => g.action)]);
+  const sharedBeats = [];
+  let start = 0;
   const beats = continuity.groups.map((group) => {
-    const rows2 = [group.action];
+    const groupStart = start;
+    const groupWords = additionalDirection(group.action, shotCues.slice(start, group.throughCard).flat());
+    const shared5 = group.throughCard > groupStart + 1;
+    if (shared5 && groupWords) sharedBeats.push(`Across shots ${groupStart + 1}\u2013${group.throughCard}: ${groupWords}`);
+    const rows2 = [];
     for (; start < group.throughCard; start++) {
       const shot = timeline.shots[start];
-      const notes = localizedStory ? sceneShotNotes(cards[start], true, true) : void 0;
-      const action2 = notes ? [notes.action, ...notes.beats].filter(Boolean).join(" ") : shot.action;
-      if (localizedStory && !action2 && shot.action) groupActionShots.push(shot.shotId);
       const paragraph = [];
       if (timeline.shots.length > 1) paragraph.push("[Shot " + (start + 1) + "]");
+      if (start === 0) paragraph.push(
+        "Opening composition " + openingGuide + ".",
+        cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening, [actions[start], groupWords])
+      );
+      else if (start === cards.length - 1) paragraph.push("Use " + closingGuide + " as the composition guide for this shot.");
+      if (!shared5 && start === groupStart) paragraph.push(groupWords);
       if (shot.transitionCue || !["open", "hard_cut"].includes(shot.transition))
         paragraph.push(sceneTransitionWords(shot));
-      paragraph.push(shotDirectionWords({ ...shot, action: action2 }));
+      paragraph.push(shotDirectionWords({ ...shot, action: actions[start] }));
       if (shot.sound) paragraph.push("Sound: " + shot.sound);
-      paragraph.push(...turns[start].map(linePrompt));
+      paragraph.push(...turns[start].map((line) => linePrompt(line, cards[start])));
       if (shot.closingState) paragraph.push("End on " + shot.closingState);
+      if (start === cards.length - 1) {
+        const covered = start === 0 ? [shot.closingState ?? ""] : [...shotCues[start], groupWords];
+        const end = additionalDirection(continuity.closing, covered);
+        if (end) paragraph.push("Closing state: " + end);
+      }
       rows2.push(paragraph.filter(Boolean).join("\n"));
     }
     return rows2.filter(Boolean).join("\n\n");
@@ -135776,16 +135827,15 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
     pacing?.brief ?? direction.emotion,
     direction.oneTake && "One uninterrupted take.",
     videoTextPolicy(),
-    "Opening composition " + openingGuide + ". " + continuity.opening,
-    "Spatial continuity: " + continuity.bridge,
+    bridge && "Spatial continuity: " + bridge,
     ...sceneRules,
     direction.sound && "Environmental sound: " + direction.sound,
     ...[...references.values()].map((ref) => "{" + ref.id + ".image} provides the " + ref.role + " reference for " + ref.id + "."),
     "Follow the described camera movement and actions in order. Let each line finish naturally.",
     ...guidance,
     ...castVoices.length ? ["Speak only the written dialogue once. Keep each voice across changes in emotion."] : [],
-    ...beats,
-    "Closing composition " + closingGuide + ". " + continuity.closing
+    ...sharedBeats,
+    ...beats
   ].filter(Boolean).join("\n");
   if (savedPrompt !== void 0 && savedPrompt !== composed)
     throw new Error("scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.");
@@ -137137,10 +137187,9 @@ function checkVideoEnvironment(tool2) {
 function recordScenePrompt(plan2) {
   if (!plan2.sceneNo) return;
   const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
-  const scene = plan2.sceneRequest;
-  const h3Sound = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3" && (scene?.sceneDirection?.sound || scene?.shots.some((shot) => shot.sound));
+  const h3Scene = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
   const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
-  const revision = plan2.contextRevision + promptVersion + (h3Sound ? ".h3-sound-v1" : "");
+  const revision = plan2.contextRevision + promptVersion + (h3Scene ? ".h3-framing-v1" : "");
   const file3 = path30.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), revision);
   const digest6 = hash3(plan2.args.prompt);
   fs19.mkdirSync(path30.dirname(file3), { recursive: true });

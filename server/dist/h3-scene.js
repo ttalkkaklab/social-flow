@@ -8,8 +8,21 @@ import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
-import { attributeWords, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { attributeWords, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
+// Remove complete authored cues only. Two different actions can share prose up to an abbreviation.
+function additionalDirection(text, covered) {
+    let rest = text.trim();
+    for (const cue of [...new Set(covered.map(value => value.trim()))].sort((a, b) => b.length - a.length)) {
+        if (rest === cue)
+            return '';
+        if (!cue || !rest.includes(cue) || !/[.!?]$/.test(cue))
+            continue;
+        const literal = cue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        rest = rest.replace(new RegExp('(?:^|(?<=[.!?])\\s+)' + literal + '(?=\\s|$)', 'g'), '').trim();
+    }
+    return rest;
+}
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
 function h3VoiceSample(root, source) {
     const rate = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', 'file:' + source.path], { encoding: 'utf8', timeout: 15000 }).trim();
@@ -160,39 +173,65 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
             (traits && !nonEnglishOutsideQuotes(traits) ? ' ' + traits + '.' : '');
     });
     warnings.push(...sampleOverlapWarnings(castVoices, turns.flat()));
-    const linePrompt = (line) => {
+    const linePrompt = (line, card) => {
         const member = cast.get(line.speaker);
         const subject = endpoints?.speakerDescriptions?.[line.speaker] ?? '{' + line.speaker + '.' + member.images[0].role + '}';
         const acting = sceneVoiceDirection(line.acting, line.tts);
-        return (acting ? acting + '\n' : '') + (line.delivery === 'off_screen' ? 'The speaker remains off screen. ' : '') +
+        let visibility = '';
+        if (line.delivery === 'off_screen')
+            visibility = 'The speaker remains off screen. ';
+        if (line.delivery === 'on_screen' && framesSpeakingFace(card, line.speaker))
+            visibility = 'Keep the speaking face visible in this framing through the line. ';
+        return (acting ? acting + '\n' : '') + visibility +
             subject + ' speaks in the voice of {' + line.speaker + '.voice}: "' + line.tts + '"';
     };
     const boardLanguage = board.STORY?.language;
     const localizedStory = boardLanguage && !/^en(?:[-_]|$)/i.test(boardLanguage);
-    let start = 0;
     const groupActionShots = [];
+    const actions = timeline.shots.map((shot, i) => {
+        const notes = localizedStory ? sceneShotNotes(cards[i], true, true) : undefined;
+        const action = notes ? [notes.action, ...notes.beats].filter(Boolean).join(' ') : shot.action;
+        if (localizedStory && !action && shot.action)
+            groupActionShots.push(shot.shotId);
+        return action;
+    });
+    const shotCues = timeline.shots.map((shot, i) => [actions[i], shot.closingState ?? '']);
+    const bridge = additionalDirection(continuity.bridge, [...shotCues.flat(), continuity.opening, continuity.closing, ...continuity.groups.map(g => g.action)]);
+    const sharedBeats = [];
+    let start = 0;
     const beats = continuity.groups.map(group => {
-        const rows = [group.action];
+        const groupStart = start;
+        const groupWords = additionalDirection(group.action, shotCues.slice(start, group.throughCard).flat());
+        const shared = group.throughCard > groupStart + 1;
+        if (shared && groupWords)
+            sharedBeats.push(`Across shots ${groupStart + 1}–${group.throughCard}: ${groupWords}`);
+        const rows = [];
         for (; start < group.throughCard; start++) {
             const shot = timeline.shots[start];
-            // Render production-authored actions and performance beats on localized boards. Their
-            // story prose stays on the board; the English group action can carry a shot without cues.
-            const notes = localizedStory ? sceneShotNotes(cards[start], true, true) : undefined;
-            const action = notes ? [notes.action, ...notes.beats].filter(Boolean).join(' ') : shot.action;
-            if (localizedStory && !action && shot.action)
-                groupActionShots.push(shot.shotId);
             const paragraph = [];
             if (timeline.shots.length > 1)
                 paragraph.push('[Shot ' + (start + 1) + ']');
+            if (start === 0)
+                paragraph.push('Opening composition ' + openingGuide + '.', cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening, [actions[start], groupWords]));
+            else if (start === cards.length - 1)
+                paragraph.push('Use ' + closingGuide + ' as the composition guide for this shot.');
+            if (!shared && start === groupStart)
+                paragraph.push(groupWords);
             // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
             if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
                 paragraph.push(sceneTransitionWords(shot));
-            paragraph.push(shotDirectionWords({ ...shot, action }));
+            paragraph.push(shotDirectionWords({ ...shot, action: actions[start] }));
             if (shot.sound)
                 paragraph.push('Sound: ' + shot.sound);
-            paragraph.push(...turns[start].map(linePrompt));
+            paragraph.push(...turns[start].map(line => linePrompt(line, cards[start])));
             if (shot.closingState)
                 paragraph.push('End on ' + shot.closingState);
+            if (start === cards.length - 1) {
+                const covered = start === 0 ? [shot.closingState ?? ''] : [...shotCues[start], groupWords];
+                const end = additionalDirection(continuity.closing, covered);
+                if (end)
+                    paragraph.push('Closing state: ' + end);
+            }
             rows.push(paragraph.filter(Boolean).join('\n'));
         }
         return rows.filter(Boolean).join('\n\n');
@@ -202,15 +241,13 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
             ' use the English group action. Set shot_prompt.action for a distinct action on one of these shots.');
     const composed = [
         pacing?.brief ?? direction.emotion, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(),
-        'Opening composition ' + openingGuide + '. ' + continuity.opening,
-        'Spatial continuity: ' + continuity.bridge,
+        bridge && 'Spatial continuity: ' + bridge,
         ...sceneRules,
         direction.sound && 'Environmental sound: ' + direction.sound,
         ...[...references.values()].map(ref => '{' + ref.id + '.image} provides the ' + ref.role + ' reference for ' + ref.id + '.'),
         'Follow the described camera movement and actions in order. Let each line finish naturally.',
         ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Keep each voice across changes in emotion.'] : []),
-        ...beats,
-        'Closing composition ' + closingGuide + '. ' + continuity.closing,
+        ...sharedBeats, ...beats,
     ].filter(Boolean).join('\n');
     if (savedPrompt !== undefined && savedPrompt !== composed)
         throw new Error('scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.');

@@ -399,12 +399,10 @@ function recordScenePrompt(plan) {
     const changedReferencePrompt = plan.voiceContinuity?.strategy === 'reference_voice' &&
         ['astra_genai_scene', 'astra_genai_img2video', 'astra_genai_msr', 'seedance_reference'].includes(plan.tool);
     // Keep archived locks intact. All candidates compiled with this version still share one lock.
-    const scene = plan.sceneRequest;
-    const h3Sound = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3' &&
-        (scene?.sceneDirection?.sound || scene?.shots.some(shot => shot.sound));
+    const h3Scene = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
     const promptVersion = plan.selection.model === 'minimax-h3' && plan.voiceContinuity ? '.voice-v2'
         : changedReferencePrompt ? '.reference-voice-v2' : '';
-    const revision = plan.contextRevision + promptVersion + (h3Sound ? '.h3-sound-v1' : '');
+    const revision = plan.contextRevision + promptVersion + (h3Scene ? '.h3-framing-v1' : '');
     const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), revision);
     const digest = hash(plan.args.prompt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
