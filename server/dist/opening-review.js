@@ -754,7 +754,8 @@ function prepare(args, ledger, selected) {
         if (synopsis && obj(synopsis.snapshot.synopsis).primaryHookType !== sources[0].snapshot.primaryHookType)
             fail('hook_type_conflict', 'The selected synopsis and board use different hooks.');
         const expectedFactors = obj(synopsis?.snapshot.synopsis).hookFactors;
-        if (expectedFactors !== undefined && !same(expectedFactors, sources[0].snapshot.hookFactors ?? null))
+        const firstBoard = !currentEntry(ledger, 'storyboard', direction);
+        if (firstBoard && expectedFactors !== undefined && !same(expectedFactors, sources[0].snapshot.hookFactors ?? null))
             fail('hook_factor_conflict', 'The selected synopsis and board use different hook factors.');
     }
     else {
@@ -826,14 +827,13 @@ function score(args, ledger, entry) {
     return { status: metric.value > metric.ceiling ? 'high' : 'pass', metric, editorial, findings, verdicts, observation,
         eligibleForRestore: args.eligibleForRestore !== false, editorialFinding: args.editorialFinding, requestDigest };
 }
-function bestEntry(ledger, stage, direction) {
-    const current = currentEntry(ledger, stage, direction);
-    if (!current)
+function bestEntry(ledger, stage, source) {
+    if (!source)
         return undefined;
-    const factorsOf = (entry) => (stage === 'synopsis' ? obj(entry.snapshot.synopsis) : entry.snapshot).hookFactors ?? null;
-    const selected = factorsOf(current);
-    const eligible = ledger.entries.filter(entry => entry.stage === stage && entry.direction === direction &&
-        entry.assessment?.eligibleForRestore && entry.assessment.metric && same(factorsOf(entry), selected));
+    const selectionOf = (item) => fields(stage === 'synopsis' ? obj(item.snapshot.synopsis) : item.snapshot, ['primaryHookType', 'hookFactors']);
+    const selected = selectionOf(source);
+    const eligible = ledger.entries.filter(entry => entry.stage === stage && entry.direction === source.direction &&
+        entry.assessment?.eligibleForRestore && entry.assessment.metric && same(selectionOf(entry), selected));
     const pool = eligible.some(entry => entry.assessment.status === 'pass')
         ? eligible.filter(entry => entry.assessment.status === 'pass') : eligible;
     const leaders = new Map();
@@ -906,7 +906,7 @@ function editorialEvidence(assessment) {
         findings: [...new Map(findings.map(f => [JSON.stringify([f.at, f.cue]), f])).values()] };
 }
 function summary(ledger, stage, direction, entry) {
-    const verdict = entry?.assessment, best = bestEntry(ledger, stage, direction), used = ledger.reservations.length;
+    const verdict = entry?.assessment, best = bestEntry(ledger, stage, entry), used = ledger.reservations.length;
     const pending = ledger.reservations.find(row => row.stage === stage && !row.usedBy.includes(direction) &&
         row.candidates.some(candidate => candidate.direction === direction && candidate.sourceRevision === entry?.sourceRevision));
     const status = verdict?.status === 'high' && !pending && used >= limitFor(ledger, stage) ? 'limit_reached' :
@@ -925,7 +925,7 @@ function record(args, ledger) {
     if (entry.assessment && entry.assessment.status !== 'incomplete' && result.requestDigest !== entry.assessment.requestDigest)
         fail('conflict', 'A completed blind assessment is immutable.');
     entry.assessment = result;
-    const best = bestEntry(ledger, args.stage, args.direction);
+    const best = bestEntry(ledger, args.stage, entry);
     return { ...summary(ledger, args.stage, args.direction, entry), bestDraft: recover(best, entry) };
 }
 function reserve(args, ledger) {
@@ -953,8 +953,8 @@ function reserve(args, ledger) {
     const used = ledger.reservations.length;
     if (used >= limitFor(ledger, args.stage)) {
         const bestDrafts = keys.map(c => {
-            const best = bestEntry(ledger, args.stage, c.direction);
-            return { direction: c.direction, ...recover(best, currentEntry(ledger, args.stage, c.direction)) };
+            const latest = currentEntry(ledger, args.stage, c.direction);
+            return { direction: c.direction, ...recover(bestEntry(ledger, args.stage, latest), latest) };
         });
         return { status: 'limit_reached', bestDrafts };
     }
@@ -1053,16 +1053,15 @@ export function readOpeningReviewSummary(path) {
             return { stage: 'storyboard', status: 'not_reviewed', ...editorialEvidence() };
         const direction = ledger.boardDirection, entry = currentEntry(ledger, 'storyboard', direction);
         const selected = selectedScenario(path);
-        const result = summary(ledger, 'storyboard', direction, entry);
         if (selected.direction && selected.direction !== direction)
-            return { ...result, status: 'stale', metric: undefined, ...editorialEvidence(), findings: [{ at: 'scenario.md', cue: 'The selected direction changed to ' + selected.direction + '.' }] };
+            return { ...summary(ledger, 'storyboard', direction), status: 'stale', findings: [{ at: 'scenario.md', cue: 'The selected direction changed to ' + selected.direction + '.' }] };
         const actual = boardSource(path, ledger, direction, selected);
         if (entry?.sourceRevision === actual.sourceRevision)
-            return result;
+            return summary(ledger, 'storyboard', direction, entry);
         const restored = findEntry(ledger, 'storyboard', direction, actual.sourceRevision);
         if (restored?.assessment?.eligibleForRestore)
             return summary(ledger, 'storyboard', direction, restored);
-        return { ...result, status: 'stale', metric: undefined, ...editorialEvidence(), findings: [], sourceRevision: actual.sourceRevision };
+        return { ...summary(ledger, 'storyboard', direction, { ...actual, stage: 'storyboard' }), status: 'stale' };
     }
     catch (error) {
         return { stage: 'storyboard', status: 'incomplete', ...editorialEvidence(), findings: [{ at: '0–3 s', cue: error.message }] };
