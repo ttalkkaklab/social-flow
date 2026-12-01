@@ -36,7 +36,7 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
     if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
         throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
     const coverage = sceneCoverage(cards, direction, board);
-    const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, false, undefined, undefined, true);
+    const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, false, undefined, undefined, true, false, direction.sound);
     const dir = path.join(episode, 'storyboard');
     if (direction.motionReferencePaths?.length || direction.audio || timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe') ||
         cards.some(card => card.timeline?.dialogueCues?.length))
@@ -187,7 +187,10 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
             // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
             if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
                 paragraph.push(sceneTransitionWords(shot));
-            paragraph.push(shotDirectionWords({ ...shot, action }), ...turns[start].map(linePrompt));
+            paragraph.push(shotDirectionWords({ ...shot, action }));
+            if (shot.sound)
+                paragraph.push('Sound: ' + shot.sound);
+            paragraph.push(...turns[start].map(linePrompt));
             if (shot.closingState)
                 paragraph.push('End on ' + shot.closingState);
             rows.push(paragraph.filter(Boolean).join('\n'));
@@ -202,6 +205,7 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
         'Opening composition ' + openingGuide + '. ' + continuity.opening,
         'Spatial continuity: ' + continuity.bridge,
         ...sceneRules,
+        direction.sound && 'Environmental sound: ' + direction.sound,
         ...[...references.values()].map(ref => '{' + ref.id + '.image} provides the ' + ref.role + ' reference for ' + ref.id + '.'),
         'Follow the described camera movement and actions in order. Let each line finish naturally.',
         ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Keep each voice across changes in emotion.'] : []),

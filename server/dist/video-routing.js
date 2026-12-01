@@ -399,9 +399,13 @@ function recordScenePrompt(plan) {
     const changedReferencePrompt = plan.voiceContinuity?.strategy === 'reference_voice' &&
         ['astra_genai_scene', 'astra_genai_img2video', 'astra_genai_msr', 'seedance_reference'].includes(plan.tool);
     // Keep archived locks intact. All candidates compiled with this version still share one lock.
+    const scene = plan.sceneRequest;
+    const h3Sound = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3' &&
+        (scene?.sceneDirection?.sound || scene?.shots.some(shot => shot.sound));
     const promptVersion = plan.selection.model === 'minimax-h3' && plan.voiceContinuity ? '.voice-v2'
         : changedReferencePrompt ? '.reference-voice-v2' : '';
-    const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), plan.contextRevision + promptVersion);
+    const revision = plan.contextRevision + promptVersion + (h3Sound ? '.h3-sound-v1' : '');
+    const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), revision);
     const digest = hash(plan.args.prompt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = file + '.' + randomUUID();
@@ -944,7 +948,9 @@ function buildH3Plan(input, context, persist) {
         numInferenceSteps: h3InferenceSteps.optional(), holdToMinDuration: z.boolean().optional(), outputPath: z.string().optional(), filename: z.string().optional() }).strict().parse(input.args);
     if (options.resolution && selection.resolution && options.resolution !== selection.resolution)
         throw new Error('model_selection_mismatch: resolution');
-    const direction = sceneVideoDirectionSchema.parse(context.sceneDirection);
+    const { sound } = context.sceneDirection;
+    const direction = sceneVideoDirectionSchema.parse({ ...context.sceneDirection,
+        sound: typeof sound === 'string' && !sound.trim() ? undefined : sound });
     const pacing = takePacing ?? direction.h3Pacing;
     const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
     const h3 = composeH3Scene(context.episode, context.board, context.sceneMembers, direction, {
@@ -968,7 +974,8 @@ function buildH3Plan(input, context, persist) {
     const body = { version: 1, episode: context.episode, sceneNo: input.sceneNo, shotId: context.shotId, shotIds: timeline.shotIds,
         requestId: input.requestId, wholeScene: true, tool: 'astra_genai_scene', selection, source: context.source, contextRevision: context.revision,
         args, sourceArgs: input.args, inputs, quote, execution: 'server', speechRoute: context.speechRoute, ...(h3.voiceContinuity ? { voiceContinuity: h3.voiceContinuity } : {}), sceneDurationSeconds: args.shots[0].frames / timeline.fps,
-        sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: modelPrompt, sceneMode: true, modelPacedCuts: true },
+        sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: modelPrompt, sceneMode: true, modelPacedCuts: true,
+            ...(direction.sound ? { sceneDirection: { emotion: direction.emotion, sound: direction.sound } } : {}) },
         ...(warnings.length ? { directionWarnings: warnings } : {}),
         ...(input.maxCostUsd === undefined ? {} : { maxCostUsd: input.maxCostUsd }), ...(input.purpose ? { purpose: input.purpose } : {}),
         ...(input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {}), ...(input.changeNote ? { changeNote: input.changeNote } : {}) };
