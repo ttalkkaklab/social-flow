@@ -1500,8 +1500,7 @@ function episodePlatforms(dir) {
 }
 export function applyStoryboard(args, opts = {}) {
     const file = scenesPath(args.path);
-    if (!args.dryRun)
-        requireReadyProject(dirname(file));
+    const project = args.dryRun ? undefined : requireReadyProject(dirname(file));
     const exists = existsSync(file);
     let header = [];
     let win = {};
@@ -1545,6 +1544,21 @@ export function applyStoryboard(args, opts = {}) {
             scene.frames ??= {};
         const previous = win.STRUCTURE?.scenes?.find(old => old.no === scene.no);
         const members = (next.SCENES ?? []).filter(card => card.scene === scene.no);
+        const episode = timingEpisode(file);
+        const production = next.PRODUCTION;
+        if ((!previous || sameShape(scene.videoDirection) !== sameShape(previous.videoDirection)) && !['no_video', 'stills_only'].includes(production?.mode ?? '') &&
+            !scene.videoDirection?.referenceContinuity) {
+            const { readVideoSnapshot } = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/video-selection.js'));
+            const video = readVideoSnapshot(episode)?.config.models.video ?? project?.config?.models?.video;
+            const { resolveVideoChoice } = loadFromHere(join(REFERENCES_DIR, 'production-mode.js'));
+            const generated = members.length ? members.filter(card => !card.visual?.reuse &&
+                (!card.shot?.render?.mode || card.shot.render.mode === 'generated_video')) : [{}];
+            if ((video || production?.videoModel || production?.videoProvider) && generated.some(card => {
+                const { selection } = resolveVideoChoice(production ?? {}, card, video);
+                return selection.engine === 'astra-genai' && selection.model === 'minimax-h3';
+            }))
+                throw new Error('scene_reference_continuity: write the opening composition, visible bridge, closing composition and story groups on videoDirection.referenceContinuity.');
+        }
         if (scene.frames !== undefined && !scene.frames.start && !members[0]?.timeline?.images?.some(image => image.role === 'start'))
             delete scene.videoOpeningSha256;
         else if (scene.frames?.start && scene.frames.start !== previous?.frames?.start && scene.videoDirection &&

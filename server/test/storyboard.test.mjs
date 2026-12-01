@@ -834,6 +834,17 @@ describe('story first, then characters and lines', () => {
     assert.deepEqual(win.SCENES[1].visual.frames.storyboardKeyframes.map(pin => pin.startFrame), [0, 12]);
     assert.deepEqual([1,2].map(no=>win.STRUCTURE.scenes.find(s=>s.no===no).videoDirection.prompt),['Lift the key.','Turn the key.']);
   });
+  it('requires H3 reference continuity when writing the scene before any shot artwork', () => {
+    const dir=mkdtempSync(join(tmpdir(),'sb-h3-')); dirs.push(dir);
+    setupProject(dir,{video:{engine:'astra-genai',model:'minimax-h3',resolution:'576x1024'}});
+    writeStorySequences({path:dir,primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'Gate',purpose:'Wait for the rider.'}]});
+    const entry={sequence:'q1',no:1,place:'Gate',time:'Dawn',event:'A rider passes.',summary:'She misses the rider.'};
+    assert.throws(()=>writeStoryScenes({path:dir,scenes:[entry]}),/scene_reference_continuity/);
+    const referenceContinuity={opening:'She stands to the left of the gate.',bridge:'The rider passes through the gate.',
+      closing:'The rider recedes beyond her.',groups:[{throughCard:2,action:'She calls to the rider.'}]};
+    writeStoryScenes(storySceneSchema.parse({path:dir,scenes:[{...entry,videoDirection:{openingPositions:[],emotion:'Surprise.',referenceContinuity}}]}));
+    assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].videoDirection.referenceContinuity,referenceContinuity);
+  });
   it('story_scene writes the scene charge and refuses a sign the contract does not read', () => {
     const dir = tmp();
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });

@@ -303,7 +303,7 @@ export function scenePromptTemplate(prompt: string, {slots}: Pick<ReturnType<typ
 
 /** Check the ordered script before rendering the provider's numbered references. */
 export function assertSceneDialogue(template: string, expected: readonly {speaker?: string; tts?: string; delivery?: string}[],
-  cast: PromptCast, composed: string, nativeDialogue = true, storyboardDirections = false): void {
+  cast: PromptCast, composed: string, nativeDialogue = true, storyboardDirections = false, modelPacedTurns = false): void {
   const script = expected.flatMap(line => line.tts ? [line.tts] : []);
   const splitSentences = (text: string) => text.trimEnd().replace(/([:—–=])\s*\n\s*/gu,'$1 ').split(/(?:[.!?](?=\s|$)|\n)\s*/u);
   const original = spans(composed,script);
@@ -376,7 +376,7 @@ export function assertSceneDialogue(template: string, expected: readonly {speake
         (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause,line.speaker,line.delivery)))
       throw new Error('scene_dialogue_speaker: introduce the quote directly with its approved speaker. Put complex blocking in a preceding sentence');
     const previous = expected[index - 2];
-    if (previous?.speaker && line.speaker && previous.speaker !== line.speaker &&
+    if (!modelPacedTurns && previous?.speaker && line.speaker && previous.speaker !== line.speaker &&
         !hasShotBoundary(betweenTurns, numbered && orderedShotLabels))
       throw new Error('shot_multiple_speakers: keep a shot boundary between different speakers in the scene prompt');
     betweenTurns = '';
