@@ -136,8 +136,8 @@ for provider mappings and the distinction between sample imitation and exact spe
    Keep each panel in a separate file;
    do not feed a multi-view composite to an image/video generator.
 3. For a character's voice, cast one voice and generate its sample with
-   `character_voice_audition` `create` and a single candidate: it uses the selected
-   engine/model and a natural line in the character's `tts.language` from `speech.examples`, then sets the voice
+   `character_voice_audition` `create` and a single candidate: choose an ElevenLabs `eleven_v4` voice with
+   `tts_elevenlabs_voices` for every new sheet. Use a natural line in the character's `tts.language` from `speech.examples`. The tool sets the voice
    at once (identity `tts`, `voiceSelection`, the sheet's `voice.wav` and `sample.txt`).
    Run a three-candidate audition only when the user asks to compare voices; present
    the real audio (the sheet plays the candidates) and `select` their actual choice.
@@ -181,7 +181,7 @@ For Gemini3.8, age, vocal gender and stable timbre guide base-voice selection an
 actual audition. They cannot be changed with turn style. The derived baseline sends
 only confirmed speech pace, accent, register and habits; keep explicit delivery overrides short.
 
-For an authorized voice identity change, use [Gemini voice design](../../_shared/gemini-voice-design.md).
+For a requested change to an existing Gemini identity, use [Gemini voice design](../../_shared/gemini-voice-design.md).
 Voice Design can create or remix the identity itself; the turn-style limitation above
 does not prohibit that separate API. Preserve explicit authorization to apply a new
 voice directly; a request to regenerate all samples need not become a three-choice audition.
