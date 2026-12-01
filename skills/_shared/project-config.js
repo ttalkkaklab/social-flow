@@ -38,8 +38,9 @@ function validateProjectFields(config) {
     if (Object.values(config.style).some(value => !text(value))) throw new Error('Style values must be nonempty text');
   }
   if (config.production !== undefined) {
-    keys(config.production, ['mode', 'renderRatioVersion', 'format', 'previzRenderer', 'episodeBudgetUsd', 'musicDirection', 'clicheUse', 'hookFactors'], 'production');
+    keys(config.production, ['mode', 'renderRatioVersion', 'format', 'previzRenderer', 'episodeBudgetUsd', 'musicDirection', 'h3BackgroundMusic', 'clicheUse', 'hookFactors'], 'production');
     const p = config.production;
+    if (p.h3BackgroundMusic !== undefined && typeof p.h3BackgroundMusic !== 'boolean') throw new Error('production.h3BackgroundMusic must be a boolean');
     if (!CHOICES.includes(p.mode) || p.renderRatioVersion !== 1) throw new Error('Choose one of the six production modes and renderRatioVersion:1');
     if (!Object.hasOwn(FORMATS, p.format || '')) throw new Error('Choose a supported production.format');
     const issue = hookFactors.finding(p.hookFactors, 'production.hookFactors');

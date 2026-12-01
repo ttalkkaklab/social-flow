@@ -7,11 +7,10 @@ const {evaluateWindowScript}=require('../../_shared/scenes-vm.js');
 const {createHash} = require('node:crypto');
 const {verifyClip}=require('./slide-render-proof.js');
 
-function verifyManifest(work,board,scenes,format,{videoWarningsApproved=false}={}){
+function verifyManifest(work,board,scenes,format,{videoWarningsApproved=false,pins=require('./scene-takes.js').selectedSceneTakes(board,scenes)}={}){
   const media={};
   const remember=file=>{media[file]=createHash('sha256').update(fs.readFileSync(file)).digest('hex')};
   const lines=fs.readFileSync(path.join(work,'segs.tsv'),'utf8').split(/\r?\n/).filter(l=>l.trim()&&!l.startsWith('#')).map(l=>l.split('\t'));
-  const pins=require('./scene-takes.js').selectedSceneTakes(board,scenes);
   const selectedByShot=new Map();
   for(const take of pins) {
     let priorEnd=0;
@@ -100,7 +99,15 @@ function verify(work, board) {
   const ids = cards.map(l=>l.split('\t')[0]);
   if (JSON.stringify(ids)!==JSON.stringify(expected.map(String))) throw new Error('cards.tsv does not match SCENES order; no unplanned opening, missing card or duplicate card is allowed');
   const editResult=require('./edit-plan.js').write(work,win.SCENES,{videoWarningsApproved:videoGate.continueWithWarnings});
-  const videoSha256=verifyManifest(work,board,win.SCENES,win.FORMAT,{videoWarningsApproved:videoGate.continueWithWarnings});
+  const pins=require('./scene-takes.js').selectedSceneTakes(board,win.SCENES);
+  const videoSha256=verifyManifest(work,board,win.SCENES,win.FORMAT,{videoWarningsApproved:videoGate.continueWithWarnings,pins});
+  const h3MusicCards={};
+  for(const take of pins.filter(t=>typeof t.h3BackgroundMusic==='boolean')) {
+    for(const id of take.shotIds) {
+      const index=win.SCENES.findIndex(shot=>shot.id===id);
+      h3MusicCards[index]={source:take.source, overlay:take.h3BackgroundMusic && win.SCENES[index].sound?.audioSource!=='video'};
+    }
+  }
   const mediaSha256={...videoSha256,...require('./check-tts-quality.js').check(work,board),...subtitleMedia};
   const hash = p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
   const groupPlans={};
@@ -112,7 +119,7 @@ function verify(work, board) {
     }
   });
   const plugin = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../.claude-plugin/plugin.json'),'utf8'));
-  fs.writeFileSync(path.join(work, 'build-plan-check.json'), JSON.stringify({videoGate,videoSha256,ttsGate:require('./check-tts-quality.js').lastReport(work),mediaSha256,groupPlans,version:plugin.version,storyboard:board,scenesSha256:hash(file),cardsSha256:hash(path.join(work,'cards.tsv')),segsSha256:hash(path.join(work,'segs.tsv')),resolvedCardsSha256:hash(path.join(work,'cards.resolved.tsv')),editPlanSha256:hash(path.join(work,'edit-plan.json')),checks:['check-scenes','check-slide','segment-inputs','edit-plan'],cards:expected},null,2)+'\n');
+  fs.writeFileSync(path.join(work, 'build-plan-check.json'), JSON.stringify({videoGate,videoSha256,h3MusicCards,authoredBaseMusic:Boolean(win.MUSIC?.base),ttsGate:require('./check-tts-quality.js').lastReport(work),mediaSha256,groupPlans,version:plugin.version,storyboard:board,scenesSha256:hash(file),cardsSha256:hash(path.join(work,'cards.tsv')),segsSha256:hash(path.join(work,'segs.tsv')),resolvedCardsSha256:hash(path.join(work,'cards.resolved.tsv')),editPlanSha256:hash(path.join(work,'edit-plan.json')),checks:['check-scenes','check-slide','segment-inputs','edit-plan'],cards:expected},null,2)+'\n');
 }
 // The assembly gate re-enters this module for grouped manifest checks during verify().
 // Publish the API before the CLI invokes it, just as a completed require() would.

@@ -44,7 +44,7 @@ function h3VoiceSample(root, source) {
     return target;
 }
 /** A complete storyboard scene, including the shot pictures H3 numbers alongside its cast. */
-export function composeH3Scene(episode, board, cards, direction, options, savedPrompt, opening, pacing) {
+export function composeH3Scene(episode, board, cards, direction, backgroundMusic, options, savedPrompt, opening, pacing) {
     const continuity = direction.referenceContinuity;
     if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
         throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
@@ -248,6 +248,10 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
         'Follow the described camera movement and actions in order. Let each line finish naturally.',
         ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Keep each voice across changes in emotion.'] : []),
         ...sharedBeats, ...beats,
+        // Older briefs can prescribe a different score. The final mix direction owns the audience music.
+        'Final mix (overrides earlier background music directions): ' + (backgroundMusic
+            ? 'Include audible instrumental background music suited to the scene. Keep dialogue and location sounds clear.'
+            : 'No background music. Preserve the sounds made within the scene.'),
     ].filter(Boolean).join('\n');
     if (savedPrompt !== undefined && savedPrompt !== composed)
         throw new Error('scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.');

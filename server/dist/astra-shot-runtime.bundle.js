@@ -55423,7 +55423,7 @@ var sceneSchema = external_exports.object({
   turn: external_exports.string().optional().describe("What flipped between the open and the close"),
   summary: external_exports.string().optional().describe("The scene's story in one sentence; the storyboard scene header shows it"),
   out: nonEmpty.optional().describe("The sentence the scene goes out on \u2014 the one that forces a \uADF8\uB7F0\uB370 or \uADF8\uB798\uC11C into the next scene"),
-  music: external_exports.object({ decision: external_exports.enum(["score", "none"]), reason: nonEmpty, span: nonEmpty.optional() }).strict().optional().describe("The music decision story_music records: score (with its $timeline span id) or none, and why"),
+  music: external_exports.object({ decision: external_exports.enum(["score", "native", "none"]), reason: nonEmpty, span: nonEmpty.optional() }).strict().optional().describe("The music decision story_music records: score (with its $timeline span id), native H3 music or none, and why"),
   speakers: sceneSpeakersSchema.optional(),
   speakerReferences: sceneSpeakerReferencesSchema.optional(),
   frames: sceneFramesSchema.optional(),
@@ -55809,7 +55809,7 @@ var storyMusicSchema = external_exports.object({
   }).strict().refine((cue) => [cue.direction, cue.prompt, cue.asset].filter((item) => item !== void 0).length === 1, { message: "choose one cue source: musical direction, an existing asset or a legacy prompt" })).optional(),
   spots: external_exports.array(external_exports.object({
     scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
-    decision: external_exports.enum(["score", "none"]),
+    decision: external_exports.enum(["score", "native", "none"]),
     reason: nonEmpty.describe("Why music plays here, or why this scene stays without it"),
     cue: nonEmpty.optional(),
     start: musicAnchorSchema.optional(),

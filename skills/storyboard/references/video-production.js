@@ -177,6 +177,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
    inputs,imageBindings:(plan.imageBindings||[]).map(b=>({id:b.id,path:path.relative(dir,b.path).split(path.sep).join('/'),role:b.role,purpose:b.purpose,preserve:b.preserve,avoid:b.avoid,submitted:b.submitted})),
    characterBindings:job?.characterBindings||plan.characterBindings,
    directionBindings:plan.directionBindings||[],voiceContinuity:speakers.length ? {strategy:plan.voiceContinuity?.strategy||'reference_voice',speakers,warnings:plan.voiceContinuity?.warnings||[]} : null,
+   ...(typeof plan.h3BackgroundMusic === 'boolean' ? {h3BackgroundMusic:plan.h3BackgroundMusic} : {}),
    dialogue:dialogue.map(({shotId,lineId,speaker,text})=>({shotId,lineId,speaker,text})),voiceCheck,suppliedTrack,mediaSha256:receiptMismatch?null:mediaSha256,pinned,
    nativeSpeechShotIds:[...new Set(dialogue.filter(l=>l.delivery!=='voiceover' && (args.model==='minimax-h3'
      ? legacyVoices.some(v=>v.speaker===l.speaker) : ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy))).map(l=>l.shotId))],

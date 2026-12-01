@@ -60,7 +60,7 @@ function warn(message) { warnings.push(message); process.stderr.write(`compile-s
 // decided is reported here; the build goes on.
 if (win.STORY?.authoring === 'story-first') {
   const { undecided, mismatch } = spottingReport(win);
-  if (undecided.length) warn(`${undecided.length} scene(s) have no music decision (scenes ${undecided.join(', ')}) — record score or none with story_music`);
+  if (undecided.length) warn(`${undecided.length} scene(s) have no music decision (scenes ${undecided.join(', ')}) — record a music decision with story_music`);
   if (mismatch.length) warn(`the music timeline disagrees with the decision on scenes ${mismatch.join(', ')} — spot them again with story_music`);
 }
 // Report scene decisions before the early return for boards that have no sound files to mix.

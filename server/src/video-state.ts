@@ -28,7 +28,7 @@ export interface VideoJob {
   providerStatus?: string;
   updatedAt: string;
 }
-export interface VideoState { selectedTakes?:Record<string,{sceneNo:number;shotIds:string[];requestId:string;planId:string;clip:string;sha256:string;nativeSpeechShotIds?:string[]}>; version: 1; openingSpendUsd?: number; jobs: Record<string, VideoJob> }
+export interface VideoState { selectedTakes?:Record<string,{sceneNo:number;shotIds:string[];requestId:string;planId:string;clip:string;sha256:string;nativeSpeechShotIds?:string[];h3BackgroundMusic?:boolean}>; version: 1; openingSpendUsd?: number; jobs: Record<string, VideoJob> }
 /** Import old video spend exactly once. Unknown historical costs require explicit reconciliation. */
 function historicalSpend(episode: string): number {
   const events = path.join(episode, '.work/events.jsonl');

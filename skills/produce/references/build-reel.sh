@@ -82,7 +82,7 @@
 #                         (0-based, the scenes.js array index — the same number sfx.tsv and
 #                         chapters.tsv use). The bed changes to this file at that card and stays
 #                         until the next row. A row for card 0 overrides bgm.wav as the opening bed;
-#                         bgm.wav is still required either way. Cue changes crossfade over BGM_CUE_XF
+#                         selected H3 takes with a music setting skip the implicit bed. Cue changes crossfade over BGM_CUE_XF
 #   <workdir>/bgm-drops.tsv : (optional) idx <TAB> seg — mute music while the segment is visible.
 #   <workdir>/sfx.tsv   : (optional, legacy) idx <TAB> seg <TAB> audio-file <TAB> bgm(on|off)
 #                         Only the bgm flag is read.
@@ -133,6 +133,7 @@ node "$HERE/compile-sound-plan.js" "$STORYBOARD/scenes.js" "$WORKDIR" "$CHANNEL_
 cd "$WORKDIR"
 # The compiler's current ownership marker selects the mode, never an orphaned/edited file.
 MUSIC_TIMELINE=$(node -e 'const fs=require("fs");const p="sound-plan.json";console.log(fs.existsSync(p)&&Object.hasOwn(JSON.parse(fs.readFileSync(p,"utf8")).files||{},"music-timeline.json")?1:0)')
+IMPLICIT_BED=$(node "$HERE/h3-music-mix.js" bed "$MUSIC_TIMELINE")
 AUDIENCE_PLAN=$(node -e 'const fs=require("fs"),p="sound-plan.json"; console.log(fs.existsSync(p) && Object.hasOwn(JSON.parse(fs.readFileSync(p)).files, "sfx-spans.json") ? 1 : 0)')
 VIDEO_WARNINGS_APPROVED=$(node -e 'console.log(require(process.argv[1]).videoGate.continueWithWarnings ? 1 : 0)' "$PWD/build-plan-check.json")
 # verify-build-plan.js writes production-preflight.json after the video warning/HITL check.
@@ -289,7 +290,7 @@ autotimes() { node "$HERE/subtitle-clock.js" "$TOTF" "$FRAMES" "$FPS" "$(srttime
 
 [ -f cards.tsv ] || { echo "cards.tsv missing"; exit 1; }
 [ -f segs.tsv ] || { echo "segs.tsv missing"; exit 1; }
-[ "${SILENT:-0}" = "1" ] || [ "$MUSIC_TIMELINE" = "1" ] || [ -f bgm.wav ] || { echo "bgm.wav missing"; exit 1; }
+[ "${SILENT:-0}" = "1" ] || [ "$MUSIC_TIMELINE" = "1" ] || [ "$IMPLICIT_BED" = silent ] || [ -f bgm.wav ] || { echo "bgm.wav missing"; exit 1; }
 
 say "── make-reels build v3 ($(basename "$WORKDIR"))"
 # The sound compiler's warnings — a scene with no music decision, a cue file with no generation
@@ -477,7 +478,7 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
   #    and sound out of step, and only eyes would catch it). Two-value options use ":" inside the value
   #    (pan=l2r:1.12, focus=0.6:0.4) — "," is the k=v separator and stays out of values.
   SYNC=0; SUBSF=""; SUBS_MODE=append; PAN=""; PZ="$PAN_Z"; FX=0.5; FY=0.5; DRIFT=0; SPAN="$ZOOM_SPAN"; EASE="$KB_EASE"; SPANSET=0
-  ENTER=""; EXITM=""; PUSH_DIR=""; JOIN=0; HANDLE=0; SOURCE_IN=0; EDIT_PRE=0; EDIT_POST=0.12
+  ENTER=""; EXITM=""; PUSH_DIR=""; JOIN=0; HANDLE=0; SOURCE_IN=0; SOURCE_OUT=""; EDIT_PRE=0; EDIT_POST=0.12
   case "${ZDIR:-auto}" in in|out|auto|none|punch|hold) : ;;
     *) say "✗ card $IDX: unknown zoom (column 4) — $ZDIR (in|out|auto|none|punch|hold)"; exit 1 ;; esac
   if [ -n "${OPTS:-}" ]; then
@@ -488,6 +489,7 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
         join=*) JOIN="${KV#join=}" ;;
         handle=*) HANDLE="${KV#handle=}" ;;
         in=*) SOURCE_IN="${KV#in=}" ;;
+        out=*) SOURCE_OUT="${KV#out=}" ;;
         pre=*) EDIT_PRE="${KV#pre=}" ;;
         post=*) EDIT_POST="${KV#post=}" ;;
         sync=1) SYNC=1 ;;
@@ -700,6 +702,11 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
   # ── 5) Fix the card duration + assemble sample-accurate audio (same as v2 — the source of zero drift)
   D0=$(awk -v p="$CPRE" -v l="$L" -v q="$CPOST" 'BEGIN{printf "%.6f", p+l+q}')
   D1=$(awk -v d="$D0" -v m="$CMIN" 'BEGIN{printf "%.6f", (d>m)?d:m}')
+  if [ -n "${SOURCE_OUT:-}" ]; then
+    D1=$(awk -v a="$SOURCE_IN" -v b="$SOURCE_OUT" 'BEGIN{printf "%.9f", b-a}')
+    awk -v d="$D1" -v p="$CPRE" -v l="$L" 'BEGIN{exit !(p+l<=d+0.00002)}' \
+      || { say "card $IDX: narration exceeds the source edit; shorten the voice or extend edit.out"; exit 1; }
+  fi
   FRAMES=$(node "$HERE/frame-clock.js" "$D1" "$FPS")
   D=$(awk -v n="$FRAMES" -v f="$FPS" 'BEGIN{printf "%.6f", n/f}')
   # Subtitle inputs use this measured frame clock, not the storyboard's estimated
@@ -1277,6 +1284,7 @@ if [ "${SILENT:-0}" = "1" ]; then
   bash "$HERE/silent-mix.sh" work/narration.wav work/mix.wav "${PWD}/bgm.wav"
   say "── explicit silent mix: zero-valued narration, no music/effects, no loudness score"
 else
+node "$HERE/h3-music-mix.js" "$FPS" "$IMPLICIT_BED"
 # The music bed — conditioned, cue-sequenced, seam-free, exactly as long as the feature.
 #   The old mix multiplied whatever file the channel handed over by a fixed 0.28, so the gap
 #   between the voice and the music was whatever that file happened to be: across 11 episodes the
@@ -1303,6 +1311,9 @@ if [ "$MUSIC_TIMELINE" = "1" ]; then
   node "$HERE/music-timeline.js" music-timeline.json work/edit-timeline.tsv "$FPS" "$NT" "$BED_I" work/bed.wav "$MIX_REFERENCE_I" "$BGM_SEP_MAX" > work/music-timeline.log \
     || { cat work/music-timeline.log; say "✗ the music timeline failed to render"; exit 1; }
   while IFS= read -r L; do say "$L"; case "$L" in "⚠"*) WARN=1;; esac; done < work/music-timeline.log
+elif [ "$IMPLICIT_BED" = silent ]; then
+  ffmpeg -y -v error -f lavfi -i anullsrc=r=48000:cl=stereo -t "$NT" work/bed.wav
+  say "── selected H3 music settings bypass the implicit bed"
 else
 rm -f work/music-timeline-resolved.json
 : > work/bgmcue.list
@@ -1525,8 +1536,15 @@ MIX_PATH=work/mix.wav; MIX_CODEC=pcm_s16le
 if [ "$AUDIENCE_PLAN" = 1 ] || [ "$AUDIENCE_COMPARE" = 1 ]; then
   MASTER=anull; MIX_PATH=work/audience-base.wav; MIX_CODEC=pcm_f32le
 fi
-ffmpeg -y -v error -i work/narration.wav -i work/bed.wav $AMBIN -filter_complex "
-  [0:a]aformat=channel_layouts=stereo,asplit=2[vo_detect][vo_raw];
+SCOREIN=""
+VOICELEGS="[0:a]aformat=channel_layouts=stereo,asplit=2[vo_detect][vo_raw]"
+if [ -f work/scored-primary.wav ]; then
+  SCOREIN="-i work/scored-primary.wav"
+  SCORE_INDEX=2; [ -z "$AMBIN" ] || SCORE_INDEX=3
+  VOICELEGS="[0:a]aformat=channel_layouts=stereo[vo_detect];[${SCORE_INDEX}:a]anull[vo_raw]"
+fi
+ffmpeg -y -v error -i work/narration.wav -i work/bed.wav $AMBIN $SCOREIN -filter_complex "
+  $VOICELEGS;
   [vo_detect]${DUCKKEY}anull[vo_key];
   $AMBLEG
   [1:a]atrim=0:$NT,asetpts=PTS-STARTPTS,${BEDEQ}${MUSICGAIN}

@@ -2245,7 +2245,7 @@ The board records scene and shot attributes. When video is requested, `video_pla
 the cue files, and add music after the picture edit has established the actual shot clock.
 `window.MUSIC.$timeline` is an explicit list of music spans. It replaces the opening default
 bed and shot-level `sound.cue` / `sound.musicGain`; omit it to retain the legacy path below.
-An empty list means no score, with dialogue, native sound and ambience still available.
+An empty list leaves the post-production music track empty. Dialogue, H3 background music and scene sounds can play in the selected footage.
 
 ```js
 window.MUSIC = {
@@ -2276,7 +2276,7 @@ of one motif in a later scene. A point that leaves less than half a second of th
 audio after that point than the span needs loops, and the build report says so.
 
 **Each scene's decision lives on the scene.** `story_music` writes
-`STRUCTURE.scenes[].music = { decision: "score" | "none", reason, span? }` together with the
+`STRUCTURE.scenes[].music = { decision: "score" | "native" | "none", reason, span? }` together with the
 span it describes, where `span` is the `$timeline` id. A scene on a story-first board without
 it is `undecided`: the review page, `storyboard_read.musicSpotting` and the
 build report name those scenes, and a scene whose decision the timeline contradicts is a
@@ -2463,7 +2463,7 @@ and glossaries ([research](https://github.com/ttalkkaklab/social-flow/blob/1eabc
 these as working practice, as in bgm-scoring §3. On a story-v2 board:
 
 - **On a board the story tools started, `story_music` records the decision.** Every scene gets
-  `score` or `none` with a reason (storyboard §3 Music spotting); the points below say where.
+  `score`, `native` (gateway H3) or `none` with a reason (storyboard §3 Music spotting); the points below say where.
 - **One cue per `story_sequence` by default.** Write the `sound.cue` on the sequence's first
   shot. A chase, montage or climax that runs across scenes stays on that one cue.
 - **Change or drop where the sequence's `question` turns.** That is the scene whose `turn` flips
@@ -2476,7 +2476,7 @@ these as working practice, as in bgm-scoring §3. On a story-v2 board:
   or a gap between lines covers the exit.
 - **Hit points.** A generated bed is not composed to picture, so there is no tempo map or click
   track. An accent on a cut is an effect at the cut or a `musicGain` swell after the line.
-- **Keep model music out of clips.** The requested video plan closes the `Audio:` sentence with "no music"
+- **Background music.** Gateway H3 includes its own score by default. Use `native` to keep it, `score` to add a separate cue, or `none` to leave the scene unscored. The individual shot prompt closes the `Audio:` sentence with "no music"
   unless the sound names music on purpose, such as a radio in the scene.
 
 The review page draws the cue lane under each sequence and scene heading and marks the shots

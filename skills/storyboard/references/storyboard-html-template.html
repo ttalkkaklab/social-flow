@@ -5711,6 +5711,7 @@ window.STORYBOARD_READY = (async function () {
     var ko = LANG === "ko", choice = scene && scene.music || {}, body = "", status = "";
     var none = ko ? "음악 없음" : "No score";
     if (choice.decision === "none") status = none;
+    else if (choice.decision === "native") status = ko ? "H3 배경음악" : "H3 background music";
     else if (choice.decision === "score") status = ko ? "사용" : "Scored";
     if (musicSpans) {
       var spans = spansIn(items);
@@ -5719,7 +5720,7 @@ window.STORYBOARD_READY = (async function () {
       if (!spans.length && !status) status = none;
       if (choice.decision === "score" && !spans.length)
         body = '<p class="note-warning">' + (ko ? "재생 구간 미지정" : "No span assigned") + '</p>';
-      if (choice.decision === "none" && spans.length)
+      if ((choice.decision === "none" || choice.decision === "native") && spans.length)
         body += '<p class="note-warning">' + (ko ? "이 씬에 재생 구간이 있습니다." : "A span plays in this scene.") + '</p>';
     } else if (musicAuthored || MUSIC && MUSIC.base) {
       var lane = legacyMusic(items);
