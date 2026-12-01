@@ -628,6 +628,8 @@ function claimReceipt(receiptPath, receipt) {
         fs.rmSync(claim, { force: true });
     }
 }
+// Allow a minute for the gateway to replace a pod while the remote GPU job keeps running.
+const H3_STATUS_RETRIES = 12;
 export async function generateGenaiVideo(operation, input, signal, polling = {}) {
     signal?.throwIfAborted();
     if (operation === 'scene')
@@ -721,7 +723,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
     const receiptPath = videoPath + '.astra-genai.json';
     const expected = msrOutputContract('scene', args);
     const finish = async () => {
-        const result = await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath, download: true, onJobCompleted: polling.onJobCompleted }, expected), `GenAI scene is still pending; recover using receiptPath ${receiptPath}, never resubmit.`, signal, polling.statusRetries);
+        const result = await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath, download: true, onJobCompleted: polling.onJobCompleted }, expected), `GenAI scene is still pending; recover using receiptPath ${receiptPath}, never resubmit.`, signal, polling.statusRetries ?? (args.model === 'minimax-h3' ? H3_STATUS_RETRIES : undefined));
         return { ...result, receiptPath };
     };
     if (fs.existsSync(receiptPath)) {
@@ -792,7 +794,7 @@ export async function upscaleH3Video(input) {
     const firstLevel = parent.h3Stage;
     if (firstLevel > level)
         throw new Error('The receipt is already above the requested level.');
-    await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath: current, download: true }), 'H3 source is still rendering. Resume with the same source receipt.');
+    await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath: current, download: true }), 'H3 source is still rendering. Resume with the same source receipt.', undefined, H3_STATUS_RETRIES);
     parent = receiptSchema.parse(JSON.parse(fs.readFileSync(current, 'utf8')));
     for (let next = firstLevel + 1; next <= level; next++) {
         if (parent.status !== 'completed')
@@ -817,7 +819,7 @@ export async function upscaleH3Video(input) {
         if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl ||
             saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== 'h3-upscale')
             throw new Error('H3 upscale receipt belongs to a different source.');
-        await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath: current, download: true }), 'H3 upscale is pending. Resume with the same source receipt.');
+        await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath: current, download: true }), 'H3 upscale is pending. Resume with the same source receipt.', undefined, H3_STATUS_RETRIES);
         parent = receiptSchema.parse(JSON.parse(fs.readFileSync(current, 'utf8')));
     }
     return { status: parent.status, videoPath: parent.videoPath, jobId: parent.jobId, receiptPath: current,
