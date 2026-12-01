@@ -1,6 +1,9 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 const review = () => createRequire(import.meta.url)('../../skills/storyboard/references/video-production.js');
+export function higgsfieldDelivery(plan, job) {
+    return review().higgsfieldDelivery(plan, job);
+}
 export function readVideoProduction(episode) {
     return review().read(path.join(episode, 'storyboard'));
 }

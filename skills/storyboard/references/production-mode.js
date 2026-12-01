@@ -9,6 +9,13 @@
     if (shot.type === 'quote' && v.clip && typeof v.clip === 'object') return v.clip;
     return v.video;
   }
+  function engineForModel(model) {
+    if (!text(model)) return undefined;
+    if (Object.hasOwn(higgsfieldModels, model)) return 'higgsfield';
+    if (model.includes('seedance')) return 'seedance';
+    if (model.startsWith('veo-')) return 'veo';
+    if (/^ltx-2-5-(pro|fast)$/.test(model)) return 'ltx-api';
+  }
   function resolveVideoChoice(production, shot, snapshotVideo) {
     const shotId = String(shot.id ?? shot.shot?.id);
     const object = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -17,8 +24,7 @@
     if (!selection) {
       const v = videoSlot(shot);
       const model = v?.model || production.videoModel?.model;
-      const engine = ['host', 'astra'].includes(production.videoProvider) ? production.videoProvider : v?.engine || production.videoModel?.engine || (
-        typeof model === 'string' && model.includes('seedance') ? 'seedance' : typeof model === 'string' && model.startsWith('veo-') ? 'veo' : /^ltx-2-5-(pro|fast)$/.test(model) ? 'ltx-api' : undefined);
+      const engine = ['host', 'astra'].includes(production.videoProvider) ? production.videoProvider : v?.engine || production.videoModel?.engine || engineForModel(model);
       if (!engine) throw new Error('Legacy board has no explicit video selection; do not inherit current workspace defaults');
       selection = { engine, ...(!['astra', 'host'].includes(engine) && model ? { model } : {}),
         ...(v?.operation || production.videoModel?.operation ? { operation: v?.operation || production.videoModel.operation } : {}),
@@ -29,7 +35,7 @@
       for (const [choice, origin] of [[production.videoModel, 'board_episode'], [videoSlot(shot), 'board_shot']]) {
         if (!choice || choice.model === 'mixed') continue;
         if (!choice.engine && !choice.model && !choice.resolution && !choice.operation) continue;
-        const engine = choice.engine || (choice.model?.includes('seedance') ? 'seedance' : choice.model?.startsWith('veo-') ? 'veo' : selection.engine);
+        const engine = choice.engine || (choice.model === selection.model ? selection.engine : engineForModel(choice.model) || selection.engine);
         const next = { ...(engine === selection.engine ? selection : {}), engine, ...Object.fromEntries(['engine','model','resolution','host','operation'].filter(k => choice[k] !== undefined).map(k => [k, choice[k]])) };
 
         if (next.engine === 'astra' && next.model === 'astra') delete next.model;
@@ -108,6 +114,7 @@
   const catalogue = typeof module === 'object' && module.exports
     ? require('../../_shared/video-catalog.json') : { adapters: root.REVIEW_VIDEO_ADAPTERS || [] };
   const engines = new Set(['host', ...catalogue.adapters.map(adapter => adapter.engine)]);
+  const higgsfieldModels = catalogue.adapters.find(adapter => adapter.engine === 'higgsfield')?.modelConstraints || {};
   const seedanceContract = catalogue.adapters.find(adapter => adapter.tool === 'seedance_img2video');
   const VIDEO_MODELS = Object.fromEntries(Object.entries(seedanceContract?.modelConstraints || {})
     .map(([model, spec]) => [model, { label: model.replace(/^dreamina-seedance-/, 'Seedance ').replace(/-\d{6}$/, '').replace(/(\d)-(\d)/, '$1.$2').replace(/-/g, ' '), resolutions: spec.resolutions }]));

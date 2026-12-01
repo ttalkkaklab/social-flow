@@ -192,7 +192,7 @@ export function sceneInputCapabilities(tool: string) {
     fpsField: schemaFields.includes('frameRate') ? 'frameRate' : schemaFields.includes('fps') ? 'fps' : null,
     frameAccurateCuts: false, timedImages: Boolean(adapter?.timedImages),
     shotScopedReferences: false, frameAddressedNativeDialogue: false,
-    openingImage: Boolean(fields), endingImage: Boolean(fields?.[1]),
+    openingImage: Boolean(fields) || tool === 'higgsfield_scene', endingImage: Boolean(fields?.[1]) || tool === 'higgsfield_scene',
     sceneAudio: adapter?.operation === 'audio',
   };
 }
@@ -237,7 +237,7 @@ export function speechVideoCapabilities(provider: string, model: string, operati
     evidence: 'The scene opts into dialogue synthesized in the clip soundtrack. Review the words and speaker assignment.' };
   // MSR voices the dialogue written in its prompt; no line audio goes in (2026-10-31).
   const localReference = provider === 'mlx' && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model);
-  if (operation === 'reference' && (localReference || ['minimax', 'heygen'].includes(provider))) return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: 'Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio' };
+  if (operation === 'reference' && (localReference || ['minimax', 'heygen','higgsfield'].includes(provider))) return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: 'Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio' };
   if (provider === 'astra-genai' && (operation === 'reference' || (operation === 'image' && model === 'ltx-2.5-22b-distilled' && subjectReferences))) return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: 'MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio' };
   if (operation === 'audio' && (provider === 'astra' || provider === 'astra-genai-desktop' || provider === 'ltx-api' || provider === 'ltx-desktop-local' ||
     provider === 'astra-genai' && GENAI_VIDEO_MODELS.some(id => id === model)))

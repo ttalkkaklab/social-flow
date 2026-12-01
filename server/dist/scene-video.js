@@ -23,7 +23,7 @@ export function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene
     const owner = board?.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
     return resolvedDirection({ directionDefaults: owner?.directionDefaults, videoDirection: scene }, members);
 }
-export function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode, guideLimit, concise = false) {
+export function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode, guideLimit, concise = false, bindSingleShotDialogue = false) {
     const render = load('../../skills/storyboard/references/render-routing.js');
     const members = raw;
     const fps = scene.fps ?? 24;
@@ -134,7 +134,7 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
         }
         // Older approved single-shot plans already bind their narration and voices in
         // the adapter. Preserve their manifest and hash unless a timeline adds a binding.
-        const scoped = members.length > 1 || timeline?.openingPositions || timeline?.dialogueCues?.length;
+        const scoped = bindSingleShotDialogue || members.length > 1 || timeline?.openingPositions || timeline?.dialogueCues?.length;
         if (members.length === 1 && timeline?.openingPositions && scene.openingPositions &&
             JSON.stringify(timeline.openingPositions) !== JSON.stringify(scene.openingPositions))
             throw new Error('scene_opening_positions: a single shot and its scene must have the same opening positions');

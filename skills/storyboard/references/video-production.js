@@ -37,6 +37,16 @@ function currentPlan(candidates, sceneNo, ids) {
  });
  return matches.filter(c=>c.selected).pop() || matches.filter(c=>c.stale===false).pop() || matches.pop();
 }
+function higgsfieldDelivery(plan, job) {
+ const quote=plan.higgsfieldQuote, text=job?.result?.content?.find(item=>item.type==='text')?.text;
+ if(!quote || !text || !job.providerId)return null;
+ try {
+  const output=JSON.parse(text), meta=output.meta;
+  return output.success===true && output.providerId===job.providerId && meta?.quoteId===quote.id &&
+   meta.workspaceId===quote.workspace_id && meta.quoteRef===quote.quote_ref && meta.credits===quote.credits &&
+   meta.gatewayOrigin===quote.gateway_origin && /^[a-f0-9]{64}$/.test(meta.sha256) ? meta : null;
+ }catch{return null;}
+}
 function read(directory, board, {verifyInputs=true} = {}) {
  const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
  const dir=path.resolve(directory),episode=path.dirname(dir),store=path.join(episode,'.work/video-routing');
@@ -111,10 +121,14 @@ function read(directory, board, {verifyInputs=true} = {}) {
   planStores.set(plan.id,source.store);
   const args=obj(plan.args),shot=shots.find(s=>s.id===plan.shotId),video=obj(shot?.visual?.video);
   const output=typeof args.outputPath==='string' && typeof args.filename==='string'?path.resolve(args.outputPath,args.filename):null;
-  const clip=job?.status==='completed'&&output?local(output):null;
-  const receipt=output&&local(output+'.astra-genai.json')?json(output+'.astra-genai.json'):null;
+  const higgsfield=plan.tool==='higgsfield_scene', delivery=higgsfield && higgsfieldDelivery(plan,job);
+  const candidateClip=(job?.status==='completed'||delivery)&&output?local(output):null;
+  const rejectedClip=higgsfield && candidateClip && (!delivery || delivery.sha256!==hash(output)) ? candidateClip : null;
+  const clip=job?.status==='completed' && !rejectedClip ? candidateClip : null;
+  const receipt=higgsfield ? delivery : output&&local(output+'.astra-genai.json')?json(output+'.astra-genai.json'):null;
   let endpoint=null;
-  if(receipt?.baseUrl) {try{const u=new URL(receipt.baseUrl);if(['http:','https:'].includes(u.protocol))endpoint=u.origin;}catch{/* Unusable endpoint is not evidence. */}}
+  const baseUrl=higgsfield ? plan.higgsfieldQuote?.gateway_origin : receipt?.baseUrl;
+  if(baseUrl) {try{const u=new URL(baseUrl);if(['http:','https:'].includes(u.protocol))endpoint=u.origin;}catch{/* Unusable endpoint is not evidence. */}}
   const settings=Object.fromEntries(['durationSeconds','duration','numFrames','frameRate','resolution','width','height','generateAudio'].filter(k=>args[k]!==undefined).map(k=>[k,args[k]]));
   const inputs=Object.entries(obj(plan.inputs)).map(([file,sha256])=>({path:path.relative(dir,file).split(path.sep).join('/'),sha256,changed:verifyInputs?hash(file)!==sha256:null}));
   // A scene number can move after a split. Its ordered shot IDs identify the same take.
@@ -166,11 +180,12 @@ function read(directory, board, {verifyInputs=true} = {}) {
    dialogue:dialogue.map(({shotId,lineId,speaker,text})=>({shotId,lineId,speaker,text})),voiceCheck,suppliedTrack,mediaSha256:receiptMismatch?null:mediaSha256,pinned,
    nativeSpeechShotIds:[...new Set(dialogue.filter(l=>l.delivery!=='voiceover' && (args.model==='minimax-h3'
      ? legacyVoices.some(v=>v.speaker===l.speaker) : ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy))).map(l=>l.shotId))],
-   performance:plan.performance||null,warnings:plan.directionWarnings||[],stale,clip,selected,nativeClip:local(receipt?.nativePath),
-   cost:{reservedUsd:job?.reserveUsd??plan.quote?.reserveUsd,settledUsd:job?.settledUsd??null,basis:plan.quote?.basis||'unknown'},
+   performance:plan.performance||null,warnings:plan.directionWarnings||[],stale,clip,selected,...(rejectedClip?{rejectedClip}:{}),nativeClip:local(receipt?.nativePath),
+   cost:{reservedUsd:job?.reserveUsd??plan.quote?.reserveUsd,settledUsd:job?.settledUsd??null,basis:plan.quote?.basis||'unknown',
+    ...(plan.higgsfieldQuote?{workspaceId:plan.higgsfieldQuote.workspace_id,credits:plan.higgsfieldQuote.credits}:{})},
    review:selected&&!plan.sceneNo&&video.speechBinding?.quality?.review==='pass'?
     verifyInputs?(video.speechBinding.videoSha256===hash(output)?'pass':'not_reviewed'):'unverified':'not_reviewed',
-   recovery:job&&!['completed','failed'].includes(job.status)?{tool:'video_status',episode:source.root,requestId:plan.requestId,action:/^astra_genai_/.test(plan.tool)?'refresh':'read'}:null});
+   recovery:job&&(rejectedClip||!['completed','failed'].includes(job.status))?{tool:'video_status',episode:source.root,requestId:plan.requestId,action:higgsfield||/^astra_genai_/.test(plan.tool)?'refresh':'read'}:null});
  }
  candidates.sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.planId.localeCompare(b.planId));
  for(const candidate of candidates) {
@@ -182,7 +197,8 @@ function read(directory, board, {verifyInputs=true} = {}) {
  const attachedIds=new Set(candidates.filter(c=>c.selected).flatMap(c=>c.shotIds||[c.shotId]));
  for(const shot of shots) {
   const cuts=shot.productionPlan?.cuts;
-  if(shot.id&&local(shot.visual?.video?.clip)&&Array.isArray(cuts)&&cuts.some(c=>c?.kind==='generated_video'&&local(c.path)))attachedIds.add(shot.id);
+  const attached=local(shot.visual?.video?.clip);
+  if(shot.id&&attached&&!candidates.some(c=>c.rejectedClip===attached)&&Array.isArray(cuts)&&cuts.some(c=>c?.kind==='generated_video'&&local(c.path)))attachedIds.add(shot.id);
  }
  const sceneModes={},shotModes={};
  for(const scene of win.STRUCTURE?.scenes || []) {
@@ -223,7 +239,7 @@ function scenePlayback(report,stored,number,ids) {
  const matches=members=>Array.isArray(members)&&members.length===ids.length&&members.every((id,i)=>id===ids[i]);
  const take=(report?.candidates||[]).findLast(c=>c.sceneNo===number&&!c.historicalScene&&c.selected&&c.status==='completed'&&matches(c.shotIds)&&safePath(c.clip));
  if(report?.pinnedTakes?.[number]) return take?.pinned ? take.clip : undefined;
- if(stored&&matches(stored.shots)&&safePath(stored.path)) {
+ if(stored&&matches(stored.shots)&&safePath(stored.path)&&!report?.candidates?.some(c=>c.rejectedClip===stored.path)) {
   const sources=stored.requestIds;
   if(!take?.requestId||!Array.isArray(sources)||!sources.length||sources.includes(take.requestId))return stored.path;
  }
@@ -245,7 +261,9 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
   if(c.nativeClip&&safePath(c.nativeClip))h+='<p><a href="'+esc(c.nativeClip)+'" target="_blank" rel="noopener">'+t('자르기 전 원본 열기','Open the untrimmed original')+'</a></p>';
   h+='<dl>'+row(t('요청','Request'),c.requestId)+row(t('모델','Model'),[c.selection?.engine,c.selection?.model,c.settings?.resolution||c.selection?.resolution].filter(Boolean).join(' / '))+
    row(t('연결 서버 기록','Recorded endpoint'),c.endpoint)+row(t('로컬 상태 갱신','Local state update'),c.updatedAt)+row(t('서버 상태 확인','Provider observation'),c.observedAt)+row(t('서버가 보고한 상태','Provider status'),c.providerStatus)+row(t('시작 시각','Started'),c.startedAt)+row(t('기록된 경과 시간(초)','Recorded elapsed seconds'),elapsed)+
-   row(t('비용(USD)','Cost (USD)'),c.cost.settledUsd===null?t('예약·추정 ','Reserved/estimated ')+c.cost.reservedUsd:c.cost.settledUsd)+row(t('변경 이유','Change note'),c.changeNote)+row(t('이전 후보와 다른 항목','Changed fields'),c.changes.map(key=>ko?({prompt:'프롬프트',selection:'모델 선택',settings:'생성 설정',inputs:'참조 자료',performance:'행동 시간표'}[key]||key):key).join(', '))+'</dl>';
+   row(t('비용(USD)','Cost (USD)'),c.cost.settledUsd===null?t('예약·추정 ','Reserved/estimated ')+c.cost.reservedUsd:c.cost.settledUsd)+
+   (c.cost.credits==null?'':row(t('힉스필드 견적(크레딧)','Higgsfield quote (credits)'),c.cost.credits)+row(t('힉스필드 워크스페이스','Higgsfield workspace'),c.cost.workspaceId))+
+   row(t('변경 이유','Change note'),c.changeNote)+row(t('이전 후보와 다른 항목','Changed fields'),c.changes.map(key=>ko?({prompt:'프롬프트',selection:'모델 선택',settings:'생성 설정',inputs:'참조 자료',performance:'행동 시간표'}[key]||key):key).join(', '))+'</dl>';
   h+='<p>'+esc(c.stale===true?t('현재 보드와 입력이 달라졌습니다.','The board or inputs have changed.'):c.stale===null?t('현재 보드와의 일치 여부를 확인하지 못했습니다.','Current plan consistency is unknown.'):t('저장된 계획과 일치합니다.','Matches the saved plan.'))+' '+esc(t('생성 완료는 검수 통과를 뜻하지 않습니다.','Generation completion is not a review pass.'))+'</p>';
   if(c.characterBindings?.length)h+='<ul>'+c.characterBindings.map(b=>'<li>'+esc([b.shotId,b.character,b.role,b.media+' '+b.slot,b.asset?.assetId||b.taskId||b.sha256].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>';
   const player=(file,label)=>safePath(file)?'<label>'+esc(label)+'<audio controls preload="none" src="'+esc(file)+'"></audio></label>':'';
@@ -289,6 +307,6 @@ function renderSummary(report,language) {
      :'Generated '+s.completedShots+' shots · Attached '+s.attachedShots+' · Reviewed '+(s.reviewedShots===null?'unverified':s.reviewedShots)+' · Pending '+s.pendingRequests+' requests · Unknown '+s.unknownRequests)+
   '</p><p>'+(ko?'저장된 상태 기준: ':'Snapshot: ')+esc(report.asOf||'—')+'</p>'+report.warnings.map(w=>'<p>'+esc(w)+'</p>').join('')+'</section>';
 }
-const api={read,write,render,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback};
+const api={read,write,render,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,higgsfieldDelivery};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.VIDEO_PRODUCTION_REVIEW=api;
 })(typeof window==='object'?window:globalThis);

@@ -78,6 +78,7 @@ function sceneSpeechRoute(scene, cards, selection, planning = true) {
   if (mode === 'conditioned') operation = 'audio';
   else if (mode === 'reference') operation = distilled && selection.operation !== 'reference' ? 'image' : 'reference';
   else if (mode === 'generated' && selection.engine === 'veo' && selection.operation === 'reference') operation = 'reference';
+  if (selection.engine === 'higgsfield' && mode !== 'conditioned') operation = 'reference';
   const cutVoiceover = cards.some(card => {
     const lines = orderedSpeech(card).filter(line => line.tts?.trim());
     return lines.length && lines.every(line => line.delivery === 'voiceover');
@@ -288,9 +289,10 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
       const start = index === 0 ? scene.frames.start : undefined;
       const end = index === cards.length-1 ? scene.frames.end : undefined;
       const {keyframes, storyboardKeyframes} = visual.frames ?? {};
+      const keepShotKeyframes = ltx || engine === 'higgsfield';
       updated.frames = {mode:end ? 'first_last' : start ? 'first' : 'reference', start, end,
-        ...(engine === 'astra-genai' && keyframes !== undefined ? {keyframes} : {}),
-        ...(engine === 'astra-genai' && storyboardKeyframes !== undefined ? {storyboardKeyframes} : {})};
+        ...(keepShotKeyframes && keyframes !== undefined ? {keyframes} : {}),
+        ...(keepShotKeyframes && storyboardKeyframes !== undefined ? {storyboardKeyframes} : {})};
       delete updated.bg;
       delete updated.src;
       delete updated.imagePair;

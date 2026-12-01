@@ -6,6 +6,13 @@ const { minimumDuration } = require('./video-duration.js');
 function forecastHostedVideo({ scene, settings, engine, kind }) {
   const { model } = settings;
   const constraints = adapters.find(adapter => adapter.engine === engine).modelConstraints;
+  if (engine === 'higgsfield') {
+    const resolution = settings.resolution || (model === 'magi_2' ? '1080p' : '720p');
+    if (!constraints[model]?.resolutions.includes(resolution) || settings.operation && settings.operation !== 'reference')
+      throw new Error('Unsupported Higgsfield storyboard model, resolution or operation');
+    return {kind, engine, model, resolution, durationSeconds:scene.duration, tool:'higgsfield_scene',
+      liveQuoteRequired:true, reason:'video_plan quotes this scene in Higgsfield workspace credits'};
+  }
   const speech = (scene.narration || []).filter(line => line.tts?.trim());
   const dialogue = speech.some(line => line.delivery !== 'voiceover');
   if (engine === 'ltx-desktop-local') {
@@ -49,7 +56,8 @@ function hostedSelection(production = {}, scene) {
   const cut = videoSlot(scene);
   const configured = [saved, production.videoModel, ...(production.modelSettings?.overrides || []).map(change => change.video)];
   const relevant = [...configured, cut].some(choice => choice &&
-    (['veo', 'ltx-api', 'ltx-desktop-local'].includes(choice.engine) || /^(veo-|ltx-2-5-(?:pro|fast)$)/.test(choice.model || ''))) ||
+    (['veo', 'ltx-api', 'ltx-desktop-local', 'higgsfield'].includes(choice.engine) ||
+     Object.hasOwn(adapters.find(a=>a.engine==='higgsfield').modelConstraints,choice.model ?? '') || /^(veo-|ltx-2-5-(?:pro|fast)$)/.test(choice.model || ''))) ||
     configured.some(choice => choice?.engine === 'seedance');
   if (!relevant) return null;
   return resolveVideoChoice(production, scene, saved).selection;

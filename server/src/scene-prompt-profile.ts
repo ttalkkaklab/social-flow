@@ -99,6 +99,7 @@ const seedance = {...ordered, writer: 'seedance', cutTiming: 'action_beats'} as 
 const pictureTags = {...seedance, referenceLabels: 'picture_audio_tags'} as const;
 
 const operations: Readonly<Partial<Record<string, ScenePromptProfile>>> = {
+  higgsfield_scene: {...seedance, referenceLabels:'at_indexed', wholeSecondShotRanges:true, allowsGeneratedVoice:true},
   veo_text2video: veo,
   veo_img2video: veo,
   veo_reference: veo,

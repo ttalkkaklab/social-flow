@@ -202,6 +202,7 @@ function readScenes(file) {
  */
 function videoSlots(scenes, production) {
   const slots = [];
+  const creditScenes = new Map();
   scenes.forEach((shot, i) => {
     const s = shot || {};
     const v = s.visual || {};
@@ -211,7 +212,20 @@ function videoSlots(scenes, production) {
     if (s.type === 'outro' || (!v.video && (['recording', 'screencast'].includes(v.source) || v.picture === 'recording' ||
         (v.source === 'stock' && typeof v.clip === 'string')))) return;
     const plan = scenePlan(s, production);
-    if (plan && plan.priceKey) {
+    if (plan?.liveQuoteRequired) {
+      const sceneNo = s.scene ?? shotNo;
+      const previous = creditScenes.get(sceneNo);
+      if (previous) {
+        if (previous.plan.model !== plan.model || previous.plan.resolution !== plan.resolution)
+          throw new Error('The Higgsfield forecast needs one model and resolution for scene ' + sceneNo);
+        previous.duration += Number(s.duration);
+        previous.plan.durationSeconds = previous.duration;
+      } else {
+        const slot = { shot:shotNo, sceneNo, kind:plan.kind, engine:plan.engine, duration:Number(s.duration), plan, label:'Higgsfield scene ' + sceneNo };
+        creditScenes.set(sceneNo,slot);
+        slots.push(slot);
+      }
+    } else if (plan && plan.priceKey) {
       slots.push({ shot: shotNo, kind: plan.kind, engine: plan.engine, duration: Number(s.duration),
         plan, label: plan.kind === 'motion' ? 'motion background' : plan.kind === 'quote' ? 'speech clip' : 'b-roll' });
     } else if (s.type === 'broll') {
@@ -344,6 +358,7 @@ function costFingerprint(scenes) {
 function forecastRows(slots) {
   return slots.map((slot) => {
     const plan = slot.plan;
+    if (plan?.liveQuoteRequired) return {key:null, qty:slot.duration, liveQuoteRequired:true, memo:plan.reason, slot, route:{why:plan.reason}};
     const base = plan ? { key: plan.priceKey, fixedSeconds: plan.billedSeconds || plan.durationSeconds,
       why: plan.tool + ' · ' + plan.model + ' · ' + plan.reason } : ROUTES[slot.kind + '/' + slot.engine];
     // A saved gpt-image model carries its quality tier; the table's `.high` key is the legacy default.
@@ -655,6 +670,8 @@ function main() {
   }
   catch (e) { die(e.message); }
   const rows = forecastRows(slots);
+  const priced = rows.filter(row => !row.liveQuoteRequired);
+  const pending = rows.filter(row => row.liveQuoteRequired).map(row => row.slot.sceneNo);
   const fingerprint = costFingerprint(scenes);
 
   // Write the projection where the ledger lives, in ledger format — except under --json, which
@@ -673,13 +690,14 @@ function main() {
     ''
   ].join('\n');
   fs.writeFileSync(forecastPath,
-    header + rows.map((r) => [r.key, r.qty, r.memo].join('\t')).join('\n') + (rows.length ? '\n' : ''));
+    header + (pending.length ? '# Higgsfield credit quotes pending for scenes ' + pending.join(', ') + '\n' : '') +
+    priced.map((r) => [r.key, r.qty, r.memo].join('\t')).join('\n') + (priced.length ? '\n' : ''));
 
   const tallyPath = path.join(workDir, 'cost-tally.tsv');
   const spent = fs.existsSync(tallyPath)
     ? runReport(tallyPath)
     : { exit: 0, items: [], total: 0, unresolved: [], raw: '' };
-  const forecast = rows.length
+  const forecast = priced.length
     ? runReport(forecastPath)
     : { exit: 0, items: [], total: 0, unresolved: [], raw: '' };
 
@@ -691,7 +709,7 @@ function main() {
   const retryForecast = productionCost?.options[win.PRODUCTION.mode]?.retryHighUsd;
   const budget = budgetVerdict(spent.items, retryForecast === undefined ? videoSpent(forecast.items)
     : Math.max(0, retryForecast - videoSpent(spent.items)),
-    win.PRODUCTION ? win.PRODUCTION.videoBudgetUsd : videoBudgetOf(channelProfile));
+    win.PRODUCTION?.videoAuthorization?.maxUsd ?? win.PRODUCTION?.videoBudgetUsd ?? videoBudgetOf(channelProfile));
   const result = {
     generated: new Date().toISOString().slice(0, 10),
     fingerprint,
@@ -705,6 +723,7 @@ function main() {
     },
     forecast: {
       total: forecast.total,
+      ...(pending.length ? {pendingCreditScenes:pending} : {}),
       slots: rows.length,
       rows: rows.map((r) => ({
         shot: r.slot.shot, kind: r.slot.kind, engine: r.slot.engine,
@@ -742,6 +761,7 @@ function main() {
       '  //   node ${CLAUDE_PLUGIN_ROOT}/skills/autoproduce/references/cost-preview.js . --sbdoc',
       '  // The check strip recomputes the fingerprint from SCENES and flags a stale snapshot.',
       '  cost: {',
+      ...(pending.length ? ['    pendingCreditScenes: ' + JSON.stringify(pending) + ','] : []),
       ...(productionCost ? ['    productionCost: ' + JSON.stringify(productionCost) + ','] : []),
       '    spentUsd: ' + spent.total.toFixed(4) + ',            // already billed — the .work/cost-tally.tsv ledger',
       '    imagesUsd: ' + (spentFamilies.image || 0).toFixed(4) + ',           // of that, images — 0 unless the episode predates 2026-09-04',
@@ -778,6 +798,7 @@ function main() {
     out.push('  no generated-video slots — nothing more to spend on video');
   } else {
     rows.forEach((r) => {
+      if (r.liveQuoteRequired) { out.push('  ' + r.slot.label + ' — ' + r.memo); return; }
       const item = forecast.items.find((it) => it.key === r.key);
       const each = item ? item.unitUsd * r.qty : null;
       out.push('  shot ' + String(r.slot.shot).padStart(2) + '  ' + r.slot.label);
@@ -795,6 +816,7 @@ function main() {
   out.push('');
   out.push('Committed by approval: ' + usd(result.committed) +
            '  (' + usd(spent.total) + ' spent + ' + usd(forecast.total) + ' projected)');
+  if (pending.length) out.push('Higgsfield workspace credits are quoted separately by video_plan for scenes ' + pending.join(', '));
   if (worstExit === 1) {
     out.push('');
     out.push('Verdict incomplete — the !! lines above have to be resolved before these totals');

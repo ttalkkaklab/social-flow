@@ -100,14 +100,14 @@ var require_polyfills = __commonJS({
       fs26.fstatSync = statFixSync(fs26.fstatSync);
       fs26.lstatSync = statFixSync(fs26.lstatSync);
       if (fs26.chmod && !fs26.lchmod) {
-        fs26.lchmod = function(path41, mode, cb) {
+        fs26.lchmod = function(path43, mode, cb) {
           if (cb) process.nextTick(cb);
         };
         fs26.lchmodSync = function() {
         };
       }
       if (fs26.chown && !fs26.lchown) {
-        fs26.lchown = function(path41, uid, gid, cb) {
+        fs26.lchown = function(path43, uid, gid, cb) {
           if (cb) process.nextTick(cb);
         };
         fs26.lchownSync = function() {
@@ -174,9 +174,9 @@ var require_polyfills = __commonJS({
         };
       })(fs26.readSync);
       function patchLchmod(fs27) {
-        fs27.lchmod = function(path41, mode, callback) {
+        fs27.lchmod = function(path43, mode, callback) {
           fs27.open(
-            path41,
+            path43,
             constants6.O_WRONLY | constants6.O_SYMLINK,
             mode,
             function(err4, fd) {
@@ -192,8 +192,8 @@ var require_polyfills = __commonJS({
             }
           );
         };
-        fs27.lchmodSync = function(path41, mode) {
-          var fd = fs27.openSync(path41, constants6.O_WRONLY | constants6.O_SYMLINK, mode);
+        fs27.lchmodSync = function(path43, mode) {
+          var fd = fs27.openSync(path43, constants6.O_WRONLY | constants6.O_SYMLINK, mode);
           var threw = true;
           var ret;
           try {
@@ -214,8 +214,8 @@ var require_polyfills = __commonJS({
       }
       function patchLutimes(fs27) {
         if (constants6.hasOwnProperty("O_SYMLINK") && fs27.futimes) {
-          fs27.lutimes = function(path41, at, mt, cb) {
-            fs27.open(path41, constants6.O_SYMLINK, function(er, fd) {
+          fs27.lutimes = function(path43, at, mt, cb) {
+            fs27.open(path43, constants6.O_SYMLINK, function(er, fd) {
               if (er) {
                 if (cb) cb(er);
                 return;
@@ -227,8 +227,8 @@ var require_polyfills = __commonJS({
               });
             });
           };
-          fs27.lutimesSync = function(path41, at, mt) {
-            var fd = fs27.openSync(path41, constants6.O_SYMLINK);
+          fs27.lutimesSync = function(path43, at, mt) {
+            var fd = fs27.openSync(path43, constants6.O_SYMLINK);
             var ret;
             var threw = true;
             try {
@@ -346,11 +346,11 @@ var require_legacy_streams = __commonJS({
         ReadStream,
         WriteStream
       };
-      function ReadStream(path41, options) {
-        if (!(this instanceof ReadStream)) return new ReadStream(path41, options);
+      function ReadStream(path43, options) {
+        if (!(this instanceof ReadStream)) return new ReadStream(path43, options);
         Stream5.call(this);
         var self2 = this;
-        this.path = path41;
+        this.path = path43;
         this.fd = null;
         this.readable = true;
         this.paused = false;
@@ -395,10 +395,10 @@ var require_legacy_streams = __commonJS({
           self2._read();
         });
       }
-      function WriteStream(path41, options) {
-        if (!(this instanceof WriteStream)) return new WriteStream(path41, options);
+      function WriteStream(path43, options) {
+        if (!(this instanceof WriteStream)) return new WriteStream(path43, options);
         Stream5.call(this);
-        this.path = path41;
+        this.path = path43;
         this.fd = null;
         this.writable = true;
         this.flags = "w";
@@ -541,14 +541,14 @@ var require_graceful_fs = __commonJS({
       fs27.createWriteStream = createWriteStream2;
       var fs$readFile = fs27.readFile;
       fs27.readFile = readFile3;
-      function readFile3(path41, options, cb) {
+      function readFile3(path43, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        return go$readFile(path41, options, cb);
-        function go$readFile(path42, options2, cb2, startTime) {
-          return fs$readFile(path42, options2, function(err4) {
+        return go$readFile(path43, options, cb);
+        function go$readFile(path44, options2, cb2, startTime) {
+          return fs$readFile(path44, options2, function(err4) {
             if (err4 && (err4.code === "EMFILE" || err4.code === "ENFILE"))
-              enqueue([go$readFile, [path42, options2, cb2], err4, startTime || Date.now(), Date.now()]);
+              enqueue([go$readFile, [path44, options2, cb2], err4, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -558,14 +558,14 @@ var require_graceful_fs = __commonJS({
       }
       var fs$writeFile = fs27.writeFile;
       fs27.writeFile = writeFile4;
-      function writeFile4(path41, data, options, cb) {
+      function writeFile4(path43, data, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        return go$writeFile(path41, data, options, cb);
-        function go$writeFile(path42, data2, options2, cb2, startTime) {
-          return fs$writeFile(path42, data2, options2, function(err4) {
+        return go$writeFile(path43, data, options, cb);
+        function go$writeFile(path44, data2, options2, cb2, startTime) {
+          return fs$writeFile(path44, data2, options2, function(err4) {
             if (err4 && (err4.code === "EMFILE" || err4.code === "ENFILE"))
-              enqueue([go$writeFile, [path42, data2, options2, cb2], err4, startTime || Date.now(), Date.now()]);
+              enqueue([go$writeFile, [path44, data2, options2, cb2], err4, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -576,14 +576,14 @@ var require_graceful_fs = __commonJS({
       var fs$appendFile = fs27.appendFile;
       if (fs$appendFile)
         fs27.appendFile = appendFile;
-      function appendFile(path41, data, options, cb) {
+      function appendFile(path43, data, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        return go$appendFile(path41, data, options, cb);
-        function go$appendFile(path42, data2, options2, cb2, startTime) {
-          return fs$appendFile(path42, data2, options2, function(err4) {
+        return go$appendFile(path43, data, options, cb);
+        function go$appendFile(path44, data2, options2, cb2, startTime) {
+          return fs$appendFile(path44, data2, options2, function(err4) {
             if (err4 && (err4.code === "EMFILE" || err4.code === "ENFILE"))
-              enqueue([go$appendFile, [path42, data2, options2, cb2], err4, startTime || Date.now(), Date.now()]);
+              enqueue([go$appendFile, [path44, data2, options2, cb2], err4, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -614,31 +614,31 @@ var require_graceful_fs = __commonJS({
       var fs$readdir = fs27.readdir;
       fs27.readdir = readdir;
       var noReaddirOptionVersions = /^v[0-5]\./;
-      function readdir(path41, options, cb) {
+      function readdir(path43, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path42, options2, cb2, startTime) {
-          return fs$readdir(path42, fs$readdirCallback(
-            path42,
+        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path44, options2, cb2, startTime) {
+          return fs$readdir(path44, fs$readdirCallback(
+            path44,
             options2,
             cb2,
             startTime
           ));
-        } : function go$readdir2(path42, options2, cb2, startTime) {
-          return fs$readdir(path42, options2, fs$readdirCallback(
-            path42,
+        } : function go$readdir2(path44, options2, cb2, startTime) {
+          return fs$readdir(path44, options2, fs$readdirCallback(
+            path44,
             options2,
             cb2,
             startTime
           ));
         };
-        return go$readdir(path41, options, cb);
-        function fs$readdirCallback(path42, options2, cb2, startTime) {
+        return go$readdir(path43, options, cb);
+        function fs$readdirCallback(path44, options2, cb2, startTime) {
           return function(err4, files3) {
             if (err4 && (err4.code === "EMFILE" || err4.code === "ENFILE"))
               enqueue([
                 go$readdir,
-                [path42, options2, cb2],
+                [path44, options2, cb2],
                 err4,
                 startTime || Date.now(),
                 Date.now()
@@ -709,7 +709,7 @@ var require_graceful_fs = __commonJS({
         enumerable: true,
         configurable: true
       });
-      function ReadStream(path41, options) {
+      function ReadStream(path43, options) {
         if (this instanceof ReadStream)
           return fs$ReadStream.apply(this, arguments), this;
         else
@@ -729,7 +729,7 @@ var require_graceful_fs = __commonJS({
           }
         });
       }
-      function WriteStream(path41, options) {
+      function WriteStream(path43, options) {
         if (this instanceof WriteStream)
           return fs$WriteStream.apply(this, arguments), this;
         else
@@ -747,22 +747,22 @@ var require_graceful_fs = __commonJS({
           }
         });
       }
-      function createReadStream5(path41, options) {
-        return new fs27.ReadStream(path41, options);
+      function createReadStream5(path43, options) {
+        return new fs27.ReadStream(path43, options);
       }
-      function createWriteStream2(path41, options) {
-        return new fs27.WriteStream(path41, options);
+      function createWriteStream2(path43, options) {
+        return new fs27.WriteStream(path43, options);
       }
       var fs$open = fs27.open;
       fs27.open = open3;
-      function open3(path41, flags, mode, cb) {
+      function open3(path43, flags, mode, cb) {
         if (typeof mode === "function")
           cb = mode, mode = null;
-        return go$open(path41, flags, mode, cb);
-        function go$open(path42, flags2, mode2, cb2, startTime) {
-          return fs$open(path42, flags2, mode2, function(err4, fd) {
+        return go$open(path43, flags, mode, cb);
+        function go$open(path44, flags2, mode2, cb2, startTime) {
+          return fs$open(path44, flags2, mode2, function(err4, fd) {
             if (err4 && (err4.code === "EMFILE" || err4.code === "ENFILE"))
-              enqueue([go$open, [path42, flags2, mode2, cb2], err4, startTime || Date.now(), Date.now()]);
+              enqueue([go$open, [path44, flags2, mode2, cb2], err4, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -1124,7 +1124,7 @@ var require_signal_exit = __commonJS({
         }
         assert2.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load17();
+          load18();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1184,7 +1184,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load17 = function load18() {
+      load18 = function load19() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1201,7 +1201,7 @@ var require_signal_exit = __commonJS({
         process3.emit = processEmit;
         process3.reallyExit = processReallyExit;
       };
-      module.exports.load = load17;
+      module.exports.load = load18;
       originalProcessReallyExit = process3.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1237,7 +1237,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load17;
+    var load18;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -1291,7 +1291,7 @@ var require_mtime_precision = __commonJS({
 var require_lockfile = __commonJS({
   "node_modules/proper-lockfile/lib/lockfile.js"(exports, module) {
     "use strict";
-    var path41 = __require("path");
+    var path43 = __require("path");
     var fs26 = require_graceful_fs();
     var retry2 = require_retry2();
     var onExit = require_signal_exit();
@@ -1302,7 +1302,7 @@ var require_lockfile = __commonJS({
     }
     function resolveCanonicalPath(file3, options, callback) {
       if (!options.realpath) {
-        return callback(null, path41.resolve(file3));
+        return callback(null, path43.resolve(file3));
       }
       options.fs.realpath(file3, callback);
     }
@@ -2800,7 +2800,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save3;
-    exports.load = load17;
+    exports.load = load18;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -2936,7 +2936,7 @@ var require_browser = __commonJS({
       } catch (error2) {
       }
     }
-    function load17() {
+    function load18() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -2974,7 +2974,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save3;
-    exports.load = load17;
+    exports.load = load18;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -3116,7 +3116,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load17() {
+    function load18() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -8426,22 +8426,22 @@ var init_from = __esm({
     init_file();
     init_fetch_blob();
     ({ stat } = fs2);
-    blobFromSync = (path41, type) => fromBlob(statSync2(path41), path41, type);
-    blobFrom = (path41, type) => stat(path41).then((stat5) => fromBlob(stat5, path41, type));
-    fileFrom = (path41, type) => stat(path41).then((stat5) => fromFile(stat5, path41, type));
-    fileFromSync = (path41, type) => fromFile(statSync2(path41), path41, type);
-    fromBlob = (stat5, path41, type = "") => new fetch_blob_default([new BlobDataItem({
-      path: path41,
+    blobFromSync = (path43, type) => fromBlob(statSync2(path43), path43, type);
+    blobFrom = (path43, type) => stat(path43).then((stat5) => fromBlob(stat5, path43, type));
+    fileFrom = (path43, type) => stat(path43).then((stat5) => fromFile(stat5, path43, type));
+    fileFromSync = (path43, type) => fromFile(statSync2(path43), path43, type);
+    fromBlob = (stat5, path43, type = "") => new fetch_blob_default([new BlobDataItem({
+      path: path43,
       size: stat5.size,
       lastModified: stat5.mtimeMs,
       start: 0
     })], { type });
-    fromFile = (stat5, path41, type = "") => new file_default([new BlobDataItem({
-      path: path41,
+    fromFile = (stat5, path43, type = "") => new file_default([new BlobDataItem({
+      path: path43,
       size: stat5.size,
       lastModified: stat5.mtimeMs,
       start: 0
-    })], basename2(path41), { type, lastModified: stat5.mtimeMs });
+    })], basename2(path43), { type, lastModified: stat5.mtimeMs });
     BlobDataItem = class _BlobDataItem {
       #path;
       #start;
@@ -13622,7 +13622,7 @@ var require_util2 = __commonJS({
     exports.getWellKnownCertificateConfigFileLocation = getWellKnownCertificateConfigFileLocation;
     var fs26 = __require("fs");
     var os6 = __require("os");
-    var path41 = __require("path");
+    var path43 = __require("path");
     var WELL_KNOWN_CERTIFICATE_CONFIG_FILE = "certificate_config.json";
     var CLOUDSDK_CONFIG_DIRECTORY = "gcloud";
     function snakeToCamel(str8) {
@@ -13715,8 +13715,8 @@ var require_util2 = __commonJS({
       }
     }
     function getWellKnownCertificateConfigFileLocation() {
-      const configDir = process.env.CLOUDSDK_CONFIG || (_isWindows() ? path41.join(process.env.APPDATA || "", CLOUDSDK_CONFIG_DIRECTORY) : path41.join(process.env.HOME || "", ".config", CLOUDSDK_CONFIG_DIRECTORY));
-      return path41.join(configDir, WELL_KNOWN_CERTIFICATE_CONFIG_FILE);
+      const configDir = process.env.CLOUDSDK_CONFIG || (_isWindows() ? path43.join(process.env.APPDATA || "", CLOUDSDK_CONFIG_DIRECTORY) : path43.join(process.env.HOME || "", ".config", CLOUDSDK_CONFIG_DIRECTORY));
+      return path43.join(configDir, WELL_KNOWN_CERTIFICATE_CONFIG_FILE);
     }
     function _isWindows() {
       return os6.platform().startsWith("win");
@@ -15662,7 +15662,7 @@ var require_getCredentials = __commonJS({
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getCredentials = getCredentials;
-    var path41 = __require("path");
+    var path43 = __require("path");
     var fs26 = __require("fs");
     var util_1 = __require("util");
     var errorWithCode_1 = require_errorWithCode();
@@ -15734,7 +15734,7 @@ var require_getCredentials = __commonJS({
        * @returns An instance of a class that implements ICredentialsProvider.
        */
       static create(keyFilePath) {
-        const keyFileExtension = path41.extname(keyFilePath);
+        const keyFileExtension = path43.extname(keyFilePath);
         switch (keyFileExtension) {
           case ExtensionFiles.JSON:
             return new JsonCredentialsProvider(keyFilePath);
@@ -19103,7 +19103,7 @@ var require_googleauth = __commonJS({
     var gaxios_1 = require_src2();
     var gcpMetadata = require_src4();
     var os6 = __require("os");
-    var path41 = __require("path");
+    var path43 = __require("path");
     var crypto_1 = require_crypto3();
     var computeclient_1 = require_computeclient();
     var idtokenclient_1 = require_idtokenclient();
@@ -19388,19 +19388,19 @@ var require_googleauth = __commonJS({
         if (!configDir) {
           if (this._isWindows()) {
             if (process.env["APPDATA"]) {
-              configDir = path41.join(process.env["APPDATA"], "gcloud");
+              configDir = path43.join(process.env["APPDATA"], "gcloud");
             }
           } else {
             const home2 = process.env["HOME"];
             if (home2) {
-              configDir = path41.join(home2, ".config", "gcloud");
+              configDir = path43.join(home2, ".config", "gcloud");
             }
           }
         }
         if (!configDir) {
           return null;
         }
-        const location2 = path41.join(configDir, "application_default_credentials.json");
+        const location2 = path43.join(configDir, "application_default_credentials.json");
         if (!fs26.existsSync(location2)) {
           return null;
         }
@@ -19755,7 +19755,7 @@ var require_googleauth = __commonJS({
         if (this.jsonContent) {
           return this._cacheClientFromJSON(this.jsonContent, this.clientOptions);
         } else if (this.keyFilename) {
-          const filePath = path41.resolve(this.keyFilename);
+          const filePath = path43.resolve(this.keyFilename);
           const stream = fs26.createReadStream(filePath);
           return await this.fromStreamAsync(stream, this.clientOptions);
         } else if (this.apiKey) {
@@ -22541,7 +22541,7 @@ var require_websocket = __commonJS({
     var http4 = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes: randomBytes3, createHash: createHash37 } = __require("crypto");
+    var { randomBytes: randomBytes3, createHash: createHash38 } = __require("crypto");
     var { Duplex, Readable: Readable2 } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -23209,7 +23209,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest6 = createHash37("sha1").update(key + GUID).digest("base64");
+        const digest6 = createHash38("sha1").update(key + GUID).digest("base64");
         if (res2.headers["sec-websocket-accept"] !== digest6) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -23578,7 +23578,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter = __require("events");
     var http4 = __require("http");
     var { Duplex } = __require("stream");
-    var { createHash: createHash37 } = __require("crypto");
+    var { createHash: createHash38 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -23885,7 +23885,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest6 = createHash37("sha1").update(key + GUID).digest("base64");
+        const digest6 = createHash38("sha1").update(key + GUID).digest("base64");
         const headers2 = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -24743,32 +24743,32 @@ function createModelContent(partOrString) {
     parts: _toParts(partOrString)
   };
 }
-function tModel(apiClient, model2) {
-  if (!model2 || typeof model2 !== "string") {
+function tModel(apiClient, model3) {
+  if (!model3 || typeof model3 !== "string") {
     throw new Error("model is required and must be a string");
   }
-  if (model2.includes("..") || model2.includes("?") || model2.includes("&")) {
+  if (model3.includes("..") || model3.includes("?") || model3.includes("&")) {
     throw new Error("invalid model parameter");
   }
   if (apiClient.isVertexAI()) {
-    if (model2.startsWith("publishers/") || model2.startsWith("projects/") || model2.startsWith("models/")) {
-      return model2;
-    } else if (model2.indexOf("/") >= 0) {
-      const parts = model2.split("/", 2);
+    if (model3.startsWith("publishers/") || model3.startsWith("projects/") || model3.startsWith("models/")) {
+      return model3;
+    } else if (model3.indexOf("/") >= 0) {
+      const parts = model3.split("/", 2);
       return `publishers/${parts[0]}/models/${parts[1]}`;
     } else {
-      return `publishers/google/models/${model2}`;
+      return `publishers/google/models/${model3}`;
     }
   } else {
-    if (model2.startsWith("models/") || model2.startsWith("tunedModels/")) {
-      return model2;
+    if (model3.startsWith("models/") || model3.startsWith("tunedModels/")) {
+      return model3;
     } else {
-      return `models/${model2}`;
+      return `models/${model3}`;
     }
   }
 }
-function tCachesModel(apiClient, model2) {
-  const transformedModel = tModel(apiClient, model2);
+function tCachesModel(apiClient, model3) {
+  const transformedModel = tModel(apiClient, model3);
   if (!transformedModel) {
     return "";
   }
@@ -25333,8 +25333,8 @@ function tJobState(state) {
     return stateString;
   }
 }
-function tIsVertexEmbedContentModel(model2) {
-  return model2.includes("gemini") && model2 !== "gemini-embedding-001" || model2.includes("maas");
+function tIsVertexEmbedContentModel(model3) {
+  return model3.includes("gemini") && model3 !== "gemini-embedding-001" || model3.includes("maas");
 }
 function authConfigToMldev$4(fromObject) {
   const toObject = {};
@@ -35010,7 +35010,7 @@ async function $do$q(client, body, api_version, options) {
   const pathParams = {
     api_version: encodeSimple("api_version", (_a4 = payload.api_version) !== null && _a4 !== void 0 ? _a4 : client._options.api_version, { explode: false, charEncoding: "percent" })
   };
-  const path41 = pathToFunc("/{api_version}/agents")(pathParams);
+  const path43 = pathToFunc("/{api_version}/agents")(pathParams);
   const headers2 = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "application/json"
@@ -35041,7 +35041,7 @@ async function $do$q(client, body, api_version, options) {
     security: requestSecurity,
     method: "POST",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body: body$,
     userAgent: client._options.user_agent,
@@ -35085,7 +35085,7 @@ async function $do$p(client, id2, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/agents/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/agents/{id}")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -35115,7 +35115,7 @@ async function $do$p(client, id2, api_version, options) {
     security: requestSecurity,
     method: "DELETE",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -35159,7 +35159,7 @@ async function $do$o(client, id2, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/agents/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/agents/{id}")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -35189,7 +35189,7 @@ async function $do$o(client, id2, api_version, options) {
     security: requestSecurity,
     method: "GET",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -35231,7 +35231,7 @@ async function $do$n(client, api_version, page_size, page_token, parent, options
   const pathParams = {
     api_version: encodeSimple("api_version", (_a4 = payload === null || payload === void 0 ? void 0 : payload.api_version) !== null && _a4 !== void 0 ? _a4 : client._options.api_version, { explode: false, charEncoding: "percent" })
   };
-  const path41 = pathToFunc("/{api_version}/agents")(pathParams);
+  const path43 = pathToFunc("/{api_version}/agents")(pathParams);
   const query = encodeFormQuery({
     "page_size": payload === null || payload === void 0 ? void 0 : payload.page_size,
     "page_token": payload === null || payload === void 0 ? void 0 : payload.page_token,
@@ -35266,7 +35266,7 @@ async function $do$n(client, api_version, page_size, page_token, parent, options
     security: requestSecurity,
     method: "GET",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     query,
     body,
@@ -35307,7 +35307,7 @@ async function $do$m(client, body, api_version, options) {
   const pathParams = {
     api_version: encodeSimple("api_version", (_a4 = payload.api_version) !== null && _a4 !== void 0 ? _a4 : client._options.api_version, { explode: false, charEncoding: "percent" })
   };
-  const path41 = pathToFunc("/{api_version}/environments")(pathParams);
+  const path43 = pathToFunc("/{api_version}/environments")(pathParams);
   const headers2 = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "application/json"
@@ -35338,7 +35338,7 @@ async function $do$m(client, body, api_version, options) {
     security: requestSecurity,
     method: "POST",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body: body$,
     userAgent: client._options.user_agent,
@@ -35382,7 +35382,7 @@ async function $do$l(client, id2, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/environments/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/environments/{id}")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -35412,7 +35412,7 @@ async function $do$l(client, id2, api_version, options) {
     security: requestSecurity,
     method: "DELETE",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -35456,7 +35456,7 @@ async function $do$k(client, id2, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/environments/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/environments/{id}")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -35486,7 +35486,7 @@ async function $do$k(client, id2, api_version, options) {
     security: requestSecurity,
     method: "GET",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -35527,7 +35527,7 @@ async function $do$j(client, api_version, page_size, page_token, options) {
   const pathParams = {
     api_version: encodeSimple("api_version", (_a4 = payload === null || payload === void 0 ? void 0 : payload.api_version) !== null && _a4 !== void 0 ? _a4 : client._options.api_version, { explode: false, charEncoding: "percent" })
   };
-  const path41 = pathToFunc("/{api_version}/environments")(pathParams);
+  const path43 = pathToFunc("/{api_version}/environments")(pathParams);
   const query = encodeFormQuery({
     "page_size": payload === null || payload === void 0 ? void 0 : payload.page_size,
     "page_token": payload === null || payload === void 0 ? void 0 : payload.page_token
@@ -35561,7 +35561,7 @@ async function $do$j(client, api_version, page_size, page_token, options) {
     security: requestSecurity,
     method: "GET",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     query,
     body,
@@ -35588,14 +35588,14 @@ async function $do$j(client, api_version, page_size, page_token, options) {
   }
   return [result, { status: "complete", request: req, response }];
 }
-function environmentsFilesList(client, environment3, path41, api_version, page_size, page_token, recursive, options) {
-  return new APIPromise($do$i(client, environment3, path41, api_version, page_size, page_token, recursive, options));
+function environmentsFilesList(client, environment3, path43, api_version, page_size, page_token, recursive, options) {
+  return new APIPromise($do$i(client, environment3, path43, api_version, page_size, page_token, recursive, options));
 }
-async function $do$i(client, environment3, path41, api_version, page_size, page_token, recursive, options) {
+async function $do$i(client, environment3, path43, api_version, page_size, page_token, recursive, options) {
   var _a4, _b, _c;
   const input = {
     environment: environment3,
-    path: path41,
+    path: path43,
     api_version,
     page_size,
     page_token,
@@ -35694,7 +35694,7 @@ async function $do$h(client, id2, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/interactions/{id}/cancel")(pathParams);
+  const path43 = pathToFunc("/{api_version}/interactions/{id}/cancel")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -35724,7 +35724,7 @@ async function $do$h(client, id2, api_version, options) {
     security: requestSecurity,
     method: "POST",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -35767,7 +35767,7 @@ async function $do$g(client, body, api_version, options) {
   const pathParams = {
     api_version: encodeSimple("api_version", (_a4 = payload.api_version) !== null && _a4 !== void 0 ? _a4 : client._options.api_version, { explode: false, charEncoding: "percent" })
   };
-  const path41 = pathToFunc("/{api_version}/interactions")(pathParams);
+  const path43 = pathToFunc("/{api_version}/interactions")(pathParams);
   const headers2 = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: ((_b = input === null || input === void 0 ? void 0 : input.body) === null || _b === void 0 ? void 0 : _b.stream) ? "text/event-stream" : "application/json"
@@ -35798,7 +35798,7 @@ async function $do$g(client, body, api_version, options) {
     security: requestSecurity,
     method: "POST",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body: body$,
     userAgent: client._options.user_agent,
@@ -35848,7 +35848,7 @@ async function $do$f(client, id2, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/interactions/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/interactions/{id}")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -35878,7 +35878,7 @@ async function $do$f(client, id2, api_version, options) {
     security: requestSecurity,
     method: "DELETE",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -35928,7 +35928,7 @@ async function $do$e(client, id2, api_version, include_input, last_event_id, str
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/interactions/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/interactions/{id}")(pathParams);
   const query = encodeFormQuery({
     "include_input": payload.include_input,
     "last_event_id": payload.last_event_id,
@@ -35963,7 +35963,7 @@ async function $do$e(client, id2, api_version, include_input, last_event_id, str
     security: requestSecurity,
     method: "GET",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     query,
     body,
@@ -36010,7 +36010,7 @@ async function $do$d(client, body, api_version, options) {
   const pathParams = {
     api_version: encodeSimple("api_version", (_a4 = payload.api_version) !== null && _a4 !== void 0 ? _a4 : client._options.api_version, { explode: false, charEncoding: "percent" })
   };
-  const path41 = pathToFunc("/{api_version}/triggers")(pathParams);
+  const path43 = pathToFunc("/{api_version}/triggers")(pathParams);
   const headers2 = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "application/json"
@@ -36041,7 +36041,7 @@ async function $do$d(client, body, api_version, options) {
     security: requestSecurity,
     method: "POST",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body: body$,
     userAgent: client._options.user_agent,
@@ -36085,7 +36085,7 @@ async function $do$c(client, id2, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/triggers/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/triggers/{id}")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -36115,7 +36115,7 @@ async function $do$c(client, id2, api_version, options) {
     security: requestSecurity,
     method: "DELETE",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -36159,7 +36159,7 @@ async function $do$b(client, id2, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/triggers/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/triggers/{id}")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -36189,7 +36189,7 @@ async function $do$b(client, id2, api_version, options) {
     security: requestSecurity,
     method: "GET",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -36235,7 +36235,7 @@ async function $do$a(client, trigger_id, api_version, page_size, page_token, opt
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/triggers/{trigger_id}/executions")(pathParams);
+  const path43 = pathToFunc("/{api_version}/triggers/{trigger_id}/executions")(pathParams);
   const query = encodeFormQuery({
     "page_size": payload.page_size,
     "page_token": payload.page_token
@@ -36269,7 +36269,7 @@ async function $do$a(client, trigger_id, api_version, page_size, page_token, opt
     security: requestSecurity,
     method: "GET",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     query,
     body,
@@ -36312,7 +36312,7 @@ async function $do$9(client, api_version, filter, page_size, page_token, options
   const pathParams = {
     api_version: encodeSimple("api_version", (_a4 = payload === null || payload === void 0 ? void 0 : payload.api_version) !== null && _a4 !== void 0 ? _a4 : client._options.api_version, { explode: false, charEncoding: "percent" })
   };
-  const path41 = pathToFunc("/{api_version}/triggers")(pathParams);
+  const path43 = pathToFunc("/{api_version}/triggers")(pathParams);
   const query = encodeFormQuery({
     "filter": payload === null || payload === void 0 ? void 0 : payload.filter,
     "page_size": payload === null || payload === void 0 ? void 0 : payload.page_size,
@@ -36347,7 +36347,7 @@ async function $do$9(client, api_version, filter, page_size, page_token, options
     security: requestSecurity,
     method: "GET",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     query,
     body,
@@ -36392,7 +36392,7 @@ async function $do$8(client, trigger_id, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/triggers/{trigger_id}/executions")(pathParams);
+  const path43 = pathToFunc("/{api_version}/triggers/{trigger_id}/executions")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -36422,7 +36422,7 @@ async function $do$8(client, trigger_id, api_version, options) {
     security: requestSecurity,
     method: "POST",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -36467,7 +36467,7 @@ async function $do$7(client, id2, body, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/triggers/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/triggers/{id}")(pathParams);
   const headers2 = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "application/json"
@@ -36498,7 +36498,7 @@ async function $do$7(client, id2, body, api_version, options) {
     security: requestSecurity,
     method: "PATCH",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body: body$,
     userAgent: client._options.user_agent,
@@ -36538,7 +36538,7 @@ async function $do$6(client, body, api_version, options) {
   const pathParams = {
     api_version: encodeSimple("api_version", (_a4 = payload.api_version) !== null && _a4 !== void 0 ? _a4 : client._options.api_version, { explode: false, charEncoding: "percent" })
   };
-  const path41 = pathToFunc("/{api_version}/webhooks")(pathParams);
+  const path43 = pathToFunc("/{api_version}/webhooks")(pathParams);
   const headers2 = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "application/json"
@@ -36569,7 +36569,7 @@ async function $do$6(client, body, api_version, options) {
     security: requestSecurity,
     method: "POST",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body: body$,
     userAgent: client._options.user_agent,
@@ -36613,7 +36613,7 @@ async function $do$5(client, id2, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/webhooks/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/webhooks/{id}")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -36643,7 +36643,7 @@ async function $do$5(client, id2, api_version, options) {
     security: requestSecurity,
     method: "DELETE",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -36687,7 +36687,7 @@ async function $do$4(client, id2, api_version, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/webhooks/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/webhooks/{id}")(pathParams);
   const headers2 = new Headers(compactMap({
     Accept: "application/json"
   }));
@@ -36717,7 +36717,7 @@ async function $do$4(client, id2, api_version, options) {
     security: requestSecurity,
     method: "GET",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body,
     userAgent: client._options.user_agent,
@@ -36758,7 +36758,7 @@ async function $do$3(client, api_version, page_size, page_token, options) {
   const pathParams = {
     api_version: encodeSimple("api_version", (_a4 = payload === null || payload === void 0 ? void 0 : payload.api_version) !== null && _a4 !== void 0 ? _a4 : client._options.api_version, { explode: false, charEncoding: "percent" })
   };
-  const path41 = pathToFunc("/{api_version}/webhooks")(pathParams);
+  const path43 = pathToFunc("/{api_version}/webhooks")(pathParams);
   const query = encodeFormQuery({
     "page_size": payload === null || payload === void 0 ? void 0 : payload.page_size,
     "page_token": payload === null || payload === void 0 ? void 0 : payload.page_token
@@ -36792,7 +36792,7 @@ async function $do$3(client, api_version, page_size, page_token, options) {
     security: requestSecurity,
     method: "GET",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     query,
     body,
@@ -36838,7 +36838,7 @@ async function $do$2(client, id2, api_version, body, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/webhooks/{id}:ping")(pathParams);
+  const path43 = pathToFunc("/{api_version}/webhooks/{id}:ping")(pathParams);
   const headers2 = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "application/json"
@@ -36869,7 +36869,7 @@ async function $do$2(client, id2, api_version, body, options) {
     security: requestSecurity,
     method: "POST",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body: body$,
     userAgent: client._options.user_agent,
@@ -36914,7 +36914,7 @@ async function $do$1(client, id2, api_version, body, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/webhooks/{id}:rotateSigningSecret")(pathParams);
+  const path43 = pathToFunc("/{api_version}/webhooks/{id}:rotateSigningSecret")(pathParams);
   const headers2 = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "application/json"
@@ -36945,7 +36945,7 @@ async function $do$1(client, id2, api_version, body, options) {
     security: requestSecurity,
     method: "POST",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     body: body$,
     userAgent: client._options.user_agent,
@@ -36991,7 +36991,7 @@ async function $do(client, id2, api_version, update_mask, body, options) {
       charEncoding: "percent"
     })
   };
-  const path41 = pathToFunc("/{api_version}/webhooks/{id}")(pathParams);
+  const path43 = pathToFunc("/{api_version}/webhooks/{id}")(pathParams);
   const query = encodeFormQuery({
     "update_mask": payload.update_mask
   });
@@ -37025,7 +37025,7 @@ async function $do(client, id2, api_version, update_mask, body, options) {
     security: requestSecurity,
     method: "PATCH",
     baseURL: options === null || options === void 0 ? void 0 : options.server_url,
-    path: path41,
+    path: path43,
     headers: headers2,
     query,
     body: body$,
@@ -37228,8 +37228,8 @@ function normalizeInteractionShape(value2) {
   return Object.assign(Object.assign({}, value2), { steps: [] });
 }
 function isLegacyLyriaInteraction(value2) {
-  const model2 = value2["model"];
-  return typeof model2 === "string" && LEGACY_LYRIA_MODELS.has(model2);
+  const model3 = value2["model"];
+  return typeof model3 === "string" && LEGACY_LYRIA_MODELS.has(model3);
 }
 function isPlainObject(value2) {
   return typeof value2 === "object" && value2 !== null && !Array.isArray(value2);
@@ -40145,7 +40145,7 @@ var init_node = __esm({
           params
         );
         const urlParams = body["_url"];
-        const path41 = formatMap("{model}:batchGenerateContent", urlParams);
+        const path43 = formatMap("{model}:batchGenerateContent", urlParams);
         const batch = body["batch"];
         const inputConfig = batch["inputConfig"];
         const requestsWrapper = inputConfig["requests"];
@@ -40166,7 +40166,7 @@ var init_node = __esm({
         delete body["config"];
         delete body["_url"];
         delete body["_query"];
-        return { path: path41, body };
+        return { path: path43, body };
       }
       // Helper function to get the first GCS URI
       getGcsUri(src) {
@@ -40222,16 +40222,16 @@ var init_node = __esm({
       async createInternal(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = createBatchJobParametersToVertex(this.apiClient, params);
-          path41 = formatMap("batchPredictionJobs", body["_url"]);
+          path43 = formatMap("batchPredictionJobs", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -40246,12 +40246,12 @@ var init_node = __esm({
           });
         } else {
           const body = createBatchJobParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{model}:batchGenerateContent", body["_url"]);
+          path43 = formatMap("{model}:batchGenerateContent", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -40276,18 +40276,18 @@ var init_node = __esm({
       async createEmbeddingsInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = createEmbeddingsBatchJobParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{model}:asyncBatchEmbedContent", body["_url"]);
+          path43 = formatMap("{model}:asyncBatchEmbedContent", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -40316,16 +40316,16 @@ var init_node = __esm({
       async get(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = getBatchJobParametersToVertex(this.apiClient, params);
-          path41 = formatMap("batchPredictionJobs/{name}", body["_url"]);
+          path43 = formatMap("batchPredictionJobs/{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -40340,12 +40340,12 @@ var init_node = __esm({
           });
         } else {
           const body = getBatchJobParametersToMldev(this.apiClient, params);
-          path41 = formatMap("batches/{name}", body["_url"]);
+          path43 = formatMap("batches/{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -40373,16 +40373,16 @@ var init_node = __esm({
        */
       async cancel(params) {
         var _a4, _b, _c, _d;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = cancelBatchJobParametersToVertex(this.apiClient, params);
-          path41 = formatMap("batchPredictionJobs/{name}:cancel", body["_url"]);
+          path43 = formatMap("batchPredictionJobs/{name}:cancel", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           await this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -40391,12 +40391,12 @@ var init_node = __esm({
           });
         } else {
           const body = cancelBatchJobParametersToMldev(this.apiClient, params);
-          path41 = formatMap("batches/{name}:cancel", body["_url"]);
+          path43 = formatMap("batches/{name}:cancel", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           await this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -40408,16 +40408,16 @@ var init_node = __esm({
       async listInternal(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = listBatchJobsParametersToVertex(params);
-          path41 = formatMap("batchPredictionJobs", body["_url"]);
+          path43 = formatMap("batchPredictionJobs", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -40440,12 +40440,12 @@ var init_node = __esm({
           });
         } else {
           const body = listBatchJobsParametersToMldev(params);
-          path41 = formatMap("batches", body["_url"]);
+          path43 = formatMap("batches", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -40482,16 +40482,16 @@ var init_node = __esm({
       async delete(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = deleteBatchJobParametersToVertex(this.apiClient, params);
-          path41 = formatMap("batchPredictionJobs/{name}", body["_url"]);
+          path43 = formatMap("batchPredictionJobs/{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "DELETE",
@@ -40512,12 +40512,12 @@ var init_node = __esm({
           });
         } else {
           const body = deleteBatchJobParametersToMldev(this.apiClient, params);
-          path41 = formatMap("batches/{name}", body["_url"]);
+          path43 = formatMap("batches/{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "DELETE",
@@ -40576,16 +40576,16 @@ var init_node = __esm({
       async create(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = createCachedContentParametersToVertex(this.apiClient, params);
-          path41 = formatMap("cachedContents", body["_url"]);
+          path43 = formatMap("cachedContents", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -40599,12 +40599,12 @@ var init_node = __esm({
           });
         } else {
           const body = createCachedContentParametersToMldev(this.apiClient, params);
-          path41 = formatMap("cachedContents", body["_url"]);
+          path43 = formatMap("cachedContents", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -40632,16 +40632,16 @@ var init_node = __esm({
       async get(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = getCachedContentParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -40655,12 +40655,12 @@ var init_node = __esm({
           });
         } else {
           const body = getCachedContentParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -40688,16 +40688,16 @@ var init_node = __esm({
       async delete(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = deleteCachedContentParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "DELETE",
@@ -40720,12 +40720,12 @@ var init_node = __esm({
           });
         } else {
           const body = deleteCachedContentParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "DELETE",
@@ -40765,16 +40765,16 @@ var init_node = __esm({
       async update(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = updateCachedContentParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "PATCH",
@@ -40788,12 +40788,12 @@ var init_node = __esm({
           });
         } else {
           const body = updateCachedContentParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "PATCH",
@@ -40810,16 +40810,16 @@ var init_node = __esm({
       async listInternal(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = listCachedContentsParametersToVertex(params);
-          path41 = formatMap("cachedContents", body["_url"]);
+          path43 = formatMap("cachedContents", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -40842,12 +40842,12 @@ var init_node = __esm({
           });
         } else {
           const body = listCachedContentsParametersToMldev(params);
-          path41 = formatMap("cachedContents", body["_url"]);
+          path43 = formatMap("cachedContents", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -40911,10 +40911,10 @@ var init_node = __esm({
       }
     };
     Chat = class {
-      constructor(apiClient, modelsModule, model2, config3 = {}, history = []) {
+      constructor(apiClient, modelsModule, model3, config3 = {}, history = []) {
         this.apiClient = apiClient;
         this.modelsModule = modelsModule;
-        this.model = model2;
+        this.model = model3;
         this.config = config3;
         this.history = history;
         this.sendPromise = Promise.resolve();
@@ -41178,18 +41178,18 @@ var init_node = __esm({
       async listInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = listFilesParametersToMldev(params);
-          path41 = formatMap("files", body["_url"]);
+          path43 = formatMap("files", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -41215,18 +41215,18 @@ var init_node = __esm({
       async createInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = createFileParametersToMldev(params);
-          path41 = formatMap("upload/v1beta/files", body["_url"]);
+          path43 = formatMap("upload/v1beta/files", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -41261,18 +41261,18 @@ var init_node = __esm({
       async get(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = getFileParametersToMldev(params);
-          path41 = formatMap("files/{file}", body["_url"]);
+          path43 = formatMap("files/{file}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -41302,18 +41302,18 @@ var init_node = __esm({
       async delete(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = deleteFileParametersToMldev(params);
-          path41 = formatMap("files/{file}", body["_url"]);
+          path43 = formatMap("files/{file}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "DELETE",
@@ -41339,18 +41339,18 @@ var init_node = __esm({
       async registerFilesInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = internalRegisterFilesParametersToMldev(params);
-          path41 = formatMap("files:register", body["_url"]);
+          path43 = formatMap("files:register", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -41506,13 +41506,13 @@ var init_node = __esm({
           throw new Error("HTTP options are not correctly set.");
         }
       }
-      constructUrl(path41, httpOptions, prependProjectLocation) {
+      constructUrl(path43, httpOptions, prependProjectLocation) {
         const urlElement = [this.getRequestUrlInternal(httpOptions)];
         if (prependProjectLocation) {
           urlElement.push(this.getBaseResourcePath());
         }
-        if (path41 !== "") {
-          urlElement.push(path41);
+        if (path43 !== "") {
+          urlElement.push(path43);
         }
         const url = new URL(`${urlElement.join("/")}`);
         return url;
@@ -41805,8 +41805,8 @@ var init_node = __esm({
           file: fileToUpload
         };
         const fileName = this.getFileName(file3);
-        const path41 = formatMap("upload/v1beta/files", body["_url"]);
-        const uploadUrl = await this.fetchUploadUrl(path41, fileToUpload.sizeBytes, fileToUpload.mimeType, fileName, body, config3 === null || config3 === void 0 ? void 0 : config3.httpOptions);
+        const path43 = formatMap("upload/v1beta/files", body["_url"]);
+        const uploadUrl = await this.fetchUploadUrl(path43, fileToUpload.sizeBytes, fileToUpload.mimeType, fileName, body, config3 === null || config3 === void 0 ? void 0 : config3.httpOptions);
         return uploader.upload(file3, uploadUrl, this);
       }
       /**
@@ -41830,13 +41830,13 @@ var init_node = __esm({
         if (mimeType === void 0 || mimeType === "") {
           throw new Error("Can not determine mimeType. Please provide mimeType in the config.");
         }
-        const path41 = `upload/v1beta/${fileSearchStoreName}:uploadToFileSearchStore`;
+        const path43 = `upload/v1beta/${fileSearchStoreName}:uploadToFileSearchStore`;
         const fileName = this.getFileName(file3);
         const body = {};
         if (config3 != null) {
           uploadToFileSearchStoreConfigToMldev(config3, body);
         }
-        const uploadUrl = await this.fetchUploadUrl(path41, sizeBytes, mimeType, fileName, body, config3 === null || config3 === void 0 ? void 0 : config3.httpOptions);
+        const uploadUrl = await this.fetchUploadUrl(path43, sizeBytes, mimeType, fileName, body, config3 === null || config3 === void 0 ? void 0 : config3.httpOptions);
         return uploader.uploadToFileSearchStore(file3, uploadUrl, this);
       }
       /**
@@ -41849,7 +41849,7 @@ var init_node = __esm({
         const downloader = this.clientOptions.downloader;
         await downloader.download(params, this);
       }
-      async fetchUploadUrl(path41, sizeBytes, mimeType, fileName, body, configHttpOptions) {
+      async fetchUploadUrl(path43, sizeBytes, mimeType, fileName, body, configHttpOptions) {
         var _a4;
         let httpOptions = {};
         if (configHttpOptions) {
@@ -41862,7 +41862,7 @@ var init_node = __esm({
           };
         }
         const httpResponse = await this.request({
-          path: path41,
+          path: path43,
           body: JSON.stringify(body),
           httpMethod: "POST",
           httpOptions
@@ -42039,8 +42039,8 @@ var init_node = __esm({
         const conn = this.webSocketFactory.create(url, headersToMap$1(headers2), websocketCallbacks);
         conn.connect();
         await onopenPromise;
-        const model2 = tModel(this.apiClient, params.model);
-        const setup = { model: model2 };
+        const model3 = tModel(this.apiClient, params.model);
+        const setup = { model: model3 };
         const clientMessage = { setup };
         conn.send(JSON.stringify(clientMessage));
         return new LiveMusicSession(conn, this.apiClient);
@@ -42876,16 +42876,16 @@ var init_node = __esm({
       async generateContentInternal(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = generateContentParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{model}:generateContent", body["_url"]);
+          path43 = formatMap("{model}:generateContent", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -42908,12 +42908,12 @@ var init_node = __esm({
           });
         } else {
           const body = generateContentParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{model}:generateContent", body["_url"]);
+          path43 = formatMap("{model}:generateContent", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -42939,17 +42939,17 @@ var init_node = __esm({
       async generateContentStreamInternal(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = generateContentParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{model}:streamGenerateContent?alt=sse", body["_url"]);
+          path43 = formatMap("{model}:streamGenerateContent?alt=sse", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           const apiClient = this.apiClient;
           response = apiClient.requestStream({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -42985,13 +42985,13 @@ var init_node = __esm({
           });
         } else {
           const body = generateContentParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{model}:streamGenerateContent?alt=sse", body["_url"]);
+          path43 = formatMap("{model}:streamGenerateContent?alt=sse", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           const apiClient = this.apiClient;
           response = apiClient.requestStream({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43051,17 +43051,17 @@ var init_node = __esm({
       async embedContentInternal(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = embedContentParametersPrivateToVertex(this.apiClient, params, params);
           const endpointUrl = tIsVertexEmbedContentModel(params.model) ? "{model}:embedContent" : "{model}:predict";
-          path41 = formatMap(endpointUrl, body["_url"]);
+          path43 = formatMap(endpointUrl, body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43084,12 +43084,12 @@ var init_node = __esm({
           });
         } else {
           const body = embedContentParametersPrivateToMldev(this.apiClient, params);
-          path41 = formatMap("{model}:batchEmbedContents", body["_url"]);
+          path43 = formatMap("{model}:batchEmbedContents", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43118,16 +43118,16 @@ var init_node = __esm({
       async generateImagesInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = generateImagesParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{model}:predict", body["_url"]);
+          path43 = formatMap("{model}:predict", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43158,16 +43158,16 @@ var init_node = __esm({
       async editImageInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = editImageParametersInternalToVertex(this.apiClient, params);
-          path41 = formatMap("{model}:predict", body["_url"]);
+          path43 = formatMap("{model}:predict", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43198,16 +43198,16 @@ var init_node = __esm({
       async upscaleImageInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = upscaleImageAPIParametersInternalToVertex(this.apiClient, params);
-          path41 = formatMap("{model}:predict", body["_url"]);
+          path43 = formatMap("{model}:predict", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43259,16 +43259,16 @@ var init_node = __esm({
       async recontextImage(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = recontextImageParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{model}:predict", body["_url"]);
+          path43 = formatMap("{model}:predict", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43310,16 +43310,16 @@ var init_node = __esm({
       async segmentImage(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = segmentImageParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{model}:predict", body["_url"]);
+          path43 = formatMap("{model}:predict", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43349,16 +43349,16 @@ var init_node = __esm({
       async get(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = getModelParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -43373,12 +43373,12 @@ var init_node = __esm({
           });
         } else {
           const body = getModelParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -43396,16 +43396,16 @@ var init_node = __esm({
       async listInternal(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = listModelsParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{models_url}", body["_url"]);
+          path43 = formatMap("{models_url}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -43428,12 +43428,12 @@ var init_node = __esm({
           });
         } else {
           const body = listModelsParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{models_url}", body["_url"]);
+          path43 = formatMap("{models_url}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -43476,16 +43476,16 @@ var init_node = __esm({
       async update(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = updateModelParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{model}", body["_url"]);
+          path43 = formatMap("{model}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "PATCH",
@@ -43500,12 +43500,12 @@ var init_node = __esm({
           });
         } else {
           const body = updateModelParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "PATCH",
@@ -43534,16 +43534,16 @@ var init_node = __esm({
       async delete(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = deleteModelParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "DELETE",
@@ -43566,12 +43566,12 @@ var init_node = __esm({
           });
         } else {
           const body = deleteModelParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "DELETE",
@@ -43613,16 +43613,16 @@ var init_node = __esm({
       async countTokens(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = countTokensParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{model}:countTokens", body["_url"]);
+          path43 = formatMap("{model}:countTokens", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43645,12 +43645,12 @@ var init_node = __esm({
           });
         } else {
           const body = countTokensParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{model}:countTokens", body["_url"]);
+          path43 = formatMap("{model}:countTokens", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43694,16 +43694,16 @@ var init_node = __esm({
       async computeTokens(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = computeTokensParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{model}:computeTokens", body["_url"]);
+          path43 = formatMap("{model}:computeTokens", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43734,16 +43734,16 @@ var init_node = __esm({
       async generateVideosInternal(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = generateVideosParametersToVertex(this.apiClient, params);
-          path41 = formatMap("{model}:predictLongRunning", body["_url"]);
+          path43 = formatMap("{model}:predictLongRunning", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43760,12 +43760,12 @@ var init_node = __esm({
           });
         } else {
           const body = generateVideosParametersToMldev(this.apiClient, params);
-          path41 = formatMap("{model}:predictLongRunning", body["_url"]);
+          path43 = formatMap("{model}:predictLongRunning", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -43870,16 +43870,16 @@ var init_node = __esm({
       async getVideosOperationInternal(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = getOperationParametersToVertex(params);
-          path41 = formatMap("{operationName}", body["_url"]);
+          path43 = formatMap("{operationName}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -43891,12 +43891,12 @@ var init_node = __esm({
           return response;
         } else {
           const body = getOperationParametersToMldev(params);
-          path41 = formatMap("{operationName}", body["_url"]);
+          path43 = formatMap("{operationName}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -43911,16 +43911,16 @@ var init_node = __esm({
       async fetchPredictVideosOperationInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = fetchPredictOperationParametersToVertex(params);
-          path41 = formatMap("{resourceName}:fetchPredictOperation", body["_url"]);
+          path43 = formatMap("{resourceName}:fetchPredictOperation", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -44026,20 +44026,20 @@ var init_node = __esm({
       async create(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("The client.tokens.create method is only supported by the Gemini Developer API.");
         } else {
           const body = createAuthTokenParametersToMldev(this.apiClient, params);
-          path41 = formatMap("auth_tokens", body["_url"]);
+          path43 = formatMap("auth_tokens", body["_url"]);
           queryParams = body["_query"];
           delete body["config"];
           delete body["_url"];
           delete body["_query"];
           const transformedBody = convertBidiSetupToTokenSetup(body, params.config);
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(transformedBody),
             httpMethod: "POST",
@@ -44071,18 +44071,18 @@ var init_node = __esm({
       async get(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = getDocumentParametersToMldev(params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -44103,18 +44103,18 @@ var init_node = __esm({
        */
       async delete(params) {
         var _a4, _b;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = deleteDocumentParametersToMldev(params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           await this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "DELETE",
@@ -44126,18 +44126,18 @@ var init_node = __esm({
       async listInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = listDocumentsParametersToMldev(params);
-          path41 = formatMap("{parent}/documents", body["_url"]);
+          path43 = formatMap("{parent}/documents", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -44254,18 +44254,18 @@ var init_node = __esm({
       async create(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = createFileSearchStoreParametersToMldev(this.apiClient, params);
-          path41 = formatMap("fileSearchStores", body["_url"]);
+          path43 = formatMap("fileSearchStores", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -44288,18 +44288,18 @@ var init_node = __esm({
       async get(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = getFileSearchStoreParametersToMldev(params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -44320,18 +44320,18 @@ var init_node = __esm({
        */
       async delete(params) {
         var _a4, _b;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = deleteFileSearchStoreParametersToMldev(params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           await this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "DELETE",
@@ -44343,18 +44343,18 @@ var init_node = __esm({
       async listInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = listFileSearchStoresParametersToMldev(params);
-          path41 = formatMap("fileSearchStores", body["_url"]);
+          path43 = formatMap("fileSearchStores", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -44374,18 +44374,18 @@ var init_node = __esm({
       async uploadToFileSearchStoreInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = uploadToFileSearchStoreParametersToMldev(params);
-          path41 = formatMap("upload/v1beta/{file_search_store_name}:uploadToFileSearchStore", body["_url"]);
+          path43 = formatMap("upload/v1beta/{file_search_store_name}:uploadToFileSearchStore", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -44413,18 +44413,18 @@ var init_node = __esm({
       async importFile(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = importFileParametersToMldev(params);
-          path41 = formatMap("{file_search_store_name}:importFile", body["_url"]);
+          path43 = formatMap("{file_search_store_name}:importFile", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -44868,16 +44868,16 @@ var init_node = __esm({
       }
       _createRequest(context2, conf, options) {
         var _a4, _b, _c, _d, _e;
-        const { method, path: path41, query, headers: opHeaders, security } = conf;
+        const { method, path: path43, query, headers: opHeaders, security } = conf;
         const base = (_a4 = conf.baseURL) !== null && _a4 !== void 0 ? _a4 : this._baseURL;
         if (!base) {
           return ERR(new InvalidRequestError("No base URL provided for operation"));
         }
         const baseURL = new URL(base);
         let reqURL;
-        if (path41) {
+        if (path43) {
           baseURL.pathname = baseURL.pathname.replace(/\/+$/, "") + "/";
-          reqURL = new URL(path41, baseURL);
+          reqURL = new URL(path43, baseURL);
           if (!reqURL.search && baseURL.search) {
             reqURL.search = baseURL.search;
           }
@@ -45289,8 +45289,8 @@ var init_node = __esm({
       /**
        * Retrieves file metadata or directory contents from an environment's snapshot. To download file contents directly, pass ?alt=media or use the files.download helper.
        */
-      list(environment3, path41, params, options) {
-        return unwrapAsAPIPromise(environmentsFilesList(this, environment3, path41, params === null || params === void 0 ? void 0 : params.api_version, params === null || params === void 0 ? void 0 : params.page_size, params === null || params === void 0 ? void 0 : params.page_token, params === null || params === void 0 ? void 0 : params.recursive, options));
+      list(environment3, path43, params, options) {
+        return unwrapAsAPIPromise(environmentsFilesList(this, environment3, path43, params === null || params === void 0 ? void 0 : params.api_version, params === null || params === void 0 ? void 0 : params.page_size, params === null || params === void 0 ? void 0 : params.page_token, params === null || params === void 0 ? void 0 : params.recursive, options));
       }
     };
     Environments = class extends ClientSDK {
@@ -45698,8 +45698,8 @@ var init_node = __esm({
         this.resolveClient = resolveClient;
       }
       async list(params, options) {
-        const { environment: environment3, path: path41, page_size, page_token, recursive, api_version } = params;
-        return unwrapWithSdkHttpResponse(environmentsFilesList(this.resolveClient(api_version), environment3, path41, api_version, page_size, page_token, recursive, toGoogleGenAIRequestOptions(options)));
+        const { environment: environment3, path: path43, page_size, page_token, recursive, api_version } = params;
+        return unwrapWithSdkHttpResponse(environmentsFilesList(this.resolveClient(api_version), environment3, path43, api_version, page_size, page_token, recursive, toGoogleGenAIRequestOptions(options)));
       }
     };
     GeminiNextGenEnvironments = class {
@@ -45874,16 +45874,16 @@ var init_node = __esm({
       async getInternal(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = getTuningJobParametersToVertex(params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -45904,12 +45904,12 @@ var init_node = __esm({
           });
         } else {
           const body = getTuningJobParametersToMldev(params);
-          path41 = formatMap("{name}", body["_url"]);
+          path43 = formatMap("{name}", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -45933,16 +45933,16 @@ var init_node = __esm({
       async listInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = listTuningJobsParametersToVertex(params);
-          path41 = formatMap("tuningJobs", body["_url"]);
+          path43 = formatMap("tuningJobs", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "GET",
@@ -45981,16 +45981,16 @@ var init_node = __esm({
       async cancel(params) {
         var _a4, _b, _c, _d;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = cancelTuningJobParametersToVertex(params);
-          path41 = formatMap("{name}:cancel", body["_url"]);
+          path43 = formatMap("{name}:cancel", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -46013,12 +46013,12 @@ var init_node = __esm({
           });
         } else {
           const body = cancelTuningJobParametersToMldev(params);
-          path41 = formatMap("{name}:cancel", body["_url"]);
+          path43 = formatMap("{name}:cancel", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -46044,16 +46044,16 @@ var init_node = __esm({
       async tuneInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = createTuningJobParametersPrivateToVertex(params, params);
-          path41 = formatMap("tuningJobs", body["_url"]);
+          path43 = formatMap("tuningJobs", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -46079,18 +46079,18 @@ var init_node = __esm({
       async tuneMldevInternal(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           throw new Error("This method is only supported by the Gemini Developer API.");
         } else {
           const body = createTuningJobParametersPrivateToMldev(params);
-          path41 = formatMap("tunedModels", body["_url"]);
+          path43 = formatMap("tunedModels", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -46114,16 +46114,16 @@ var init_node = __esm({
       async validateReward(params) {
         var _a4, _b;
         let response;
-        let path41 = "";
+        let path43 = "";
         let queryParams = {};
         if (this.apiClient.isVertexAI()) {
           const body = validateRewardParametersToVertex(params);
-          path41 = formatMap("{parent}/tuningJobs:validateReinforcementTuningReward", body["_url"]);
+          path43 = formatMap("{parent}/tuningJobs:validateReinforcementTuningReward", body["_url"]);
           queryParams = body["_query"];
           delete body["_url"];
           delete body["_query"];
           response = this.apiClient.request({
-            path: path41,
+            path: path43,
             queryParams,
             body: JSON.stringify(body),
             httpMethod: "POST",
@@ -47622,14 +47622,14 @@ var require_util3 = __commonJS({
         }
         const port = url.port != null ? url.port : url.protocol === "https:" ? 443 : 80;
         let origin = url.origin != null ? url.origin : `${url.protocol || ""}//${url.hostname || ""}:${port}`;
-        let path41 = url.path != null ? url.path : `${url.pathname || ""}${url.search || ""}`;
+        let path43 = url.path != null ? url.path : `${url.pathname || ""}${url.search || ""}`;
         if (origin[origin.length - 1] === "/") {
           origin = origin.slice(0, origin.length - 1);
         }
-        if (path41 && path41[0] !== "/") {
-          path41 = `/${path41}`;
+        if (path43 && path43[0] !== "/") {
+          path43 = `/${path43}`;
         }
-        return new URL(`${origin}${path41}`);
+        return new URL(`${origin}${path43}`);
       }
       if (!isHttpOrHttpsPrefixed(url.origin || url.protocol)) {
         throw new InvalidArgumentError("Invalid URL protocol: the URL must start with `http:` or `https:`.");
@@ -48450,9 +48450,9 @@ var require_diagnostics = __commonJS({
         "undici:client:sendHeaders",
         (evt) => {
           const {
-            request: { method, path: path41, origin }
+            request: { method, path: path43, origin }
           } = evt;
-          debugLog("sending request to %s %s%s", method, origin, path41);
+          debugLog("sending request to %s %s%s", method, origin, path43);
         }
       );
     }
@@ -48470,14 +48470,14 @@ var require_diagnostics = __commonJS({
         "undici:request:headers",
         (evt) => {
           const {
-            request: { method, path: path41, origin },
+            request: { method, path: path43, origin },
             response: { statusCode }
           } = evt;
           debugLog(
             "received response to %s %s%s - HTTP %d",
             method,
             origin,
-            path41,
+            path43,
             statusCode
           );
         }
@@ -48486,23 +48486,23 @@ var require_diagnostics = __commonJS({
         "undici:request:trailers",
         (evt) => {
           const {
-            request: { method, path: path41, origin }
+            request: { method, path: path43, origin }
           } = evt;
-          debugLog("trailers received from %s %s%s", method, origin, path41);
+          debugLog("trailers received from %s %s%s", method, origin, path43);
         }
       );
       diagnosticsChannel.subscribe(
         "undici:request:error",
         (evt) => {
           const {
-            request: { method, path: path41, origin },
+            request: { method, path: path43, origin },
             error: error2
           } = evt;
           debugLog(
             "request to %s %s%s errored - %s",
             method,
             origin,
-            path41,
+            path43,
             error2.message
           );
         }
@@ -48617,7 +48617,7 @@ var require_request = __commonJS({
     var kHandler = /* @__PURE__ */ Symbol("handler");
     var Request3 = class {
       constructor(origin, {
-        path: path41,
+        path: path43,
         method,
         body,
         headers: headers2,
@@ -48634,11 +48634,11 @@ var require_request = __commonJS({
         maxRedirections,
         typeOfService
       }, handler) {
-        if (typeof path41 !== "string") {
+        if (typeof path43 !== "string") {
           throw new InvalidArgumentError("path must be a string");
-        } else if (path41[0] !== "/" && !(path41.startsWith("http://") || path41.startsWith("https://")) && method !== "CONNECT") {
+        } else if (path43[0] !== "/" && !(path43.startsWith("http://") || path43.startsWith("https://")) && method !== "CONNECT") {
           throw new InvalidArgumentError("path must be an absolute URL or start with a slash");
-        } else if (invalidPathRegex.test(path41)) {
+        } else if (invalidPathRegex.test(path43)) {
           throw new InvalidArgumentError("invalid request path");
         }
         if (typeof method !== "string") {
@@ -48713,7 +48713,7 @@ var require_request = __commonJS({
         this.completed = false;
         this.aborted = false;
         this.upgrade = upgrade || null;
-        this.path = query ? serializePathWithQuery(path41, query) : path41;
+        this.path = query ? serializePathWithQuery(path43, query) : path43;
         this.origin = origin;
         this.protocol = getProtocolFromUrlString(origin);
         this.idempotent = idempotent == null ? method === "HEAD" || method === "GET" : idempotent;
@@ -50893,7 +50893,7 @@ var require_webidl = __commonJS({
   "node_modules/undici/lib/web/webidl/index.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
-    var { types: types3, inspect } = __require("node:util");
+    var { types: types4, inspect } = __require("node:util");
     var { runtimeFeatures } = require_runtime_features();
     var UNDEFINED = 1;
     var BOOLEAN = 2;
@@ -51095,10 +51095,10 @@ var require_webidl = __commonJS({
       }
     };
     webidl.util.IsResizableArrayBuffer = function(V2) {
-      if (types3.isArrayBuffer(V2)) {
+      if (types4.isArrayBuffer(V2)) {
         return V2.resizable;
       }
-      if (types3.isSharedArrayBuffer(V2)) {
+      if (types4.isSharedArrayBuffer(V2)) {
         return V2.growable;
       }
       throw webidl.errors.exception({
@@ -51145,7 +51145,7 @@ var require_webidl = __commonJS({
           });
         }
         const result = {};
-        if (!types3.isProxy(O)) {
+        if (!types4.isProxy(O)) {
           const keys4 = [...Object.getOwnPropertyNames(O), ...Object.getOwnPropertySymbols(O)];
           for (const key of keys4) {
             const keyName = webidl.util.Stringify(key);
@@ -51236,19 +51236,19 @@ var require_webidl = __commonJS({
     webidl.is.AbortSignal = webidl.util.MakeTypeAssertion(AbortSignal);
     webidl.is.MessagePort = webidl.util.MakeTypeAssertion(MessagePort);
     webidl.is.BufferSource = function(V2) {
-      return types3.isArrayBuffer(V2) || ArrayBuffer.isView(V2) && types3.isArrayBuffer(V2.buffer);
+      return types4.isArrayBuffer(V2) || ArrayBuffer.isView(V2) && types4.isArrayBuffer(V2.buffer);
     };
     webidl.util.getCopyOfBytesHeldByBufferSource = function(bufferSource) {
       const jsBufferSource = bufferSource;
       let jsArrayBuffer = jsBufferSource;
       let offset = 0;
       let length = 0;
-      if (types3.isTypedArray(jsBufferSource) || types3.isDataView(jsBufferSource)) {
+      if (types4.isTypedArray(jsBufferSource) || types4.isDataView(jsBufferSource)) {
         jsArrayBuffer = jsBufferSource.buffer;
         offset = jsBufferSource.byteOffset;
         length = jsBufferSource.byteLength;
       } else {
-        assert2(types3.isAnyArrayBuffer(jsBufferSource));
+        assert2(types4.isAnyArrayBuffer(jsBufferSource));
         length = jsBufferSource.byteLength;
       }
       if (jsArrayBuffer.detached) {
@@ -51318,7 +51318,7 @@ var require_webidl = __commonJS({
       return x2;
     };
     webidl.converters.ArrayBuffer = function(V2, prefix, argument, flags) {
-      if (webidl.util.Type(V2) !== OBJECT || !types3.isArrayBuffer(V2)) {
+      if (webidl.util.Type(V2) !== OBJECT || !types4.isArrayBuffer(V2)) {
         throw webidl.errors.conversionFailed({
           prefix,
           argument: `${argument} ("${webidl.util.Stringify(V2)}")`,
@@ -51334,7 +51334,7 @@ var require_webidl = __commonJS({
       return V2;
     };
     webidl.converters.SharedArrayBuffer = function(V2, prefix, argument, flags) {
-      if (webidl.util.Type(V2) !== OBJECT || !types3.isSharedArrayBuffer(V2)) {
+      if (webidl.util.Type(V2) !== OBJECT || !types4.isSharedArrayBuffer(V2)) {
         throw webidl.errors.conversionFailed({
           prefix,
           argument: `${argument} ("${webidl.util.Stringify(V2)}")`,
@@ -51350,14 +51350,14 @@ var require_webidl = __commonJS({
       return V2;
     };
     webidl.converters.TypedArray = function(V2, T, prefix, argument, flags) {
-      if (webidl.util.Type(V2) !== OBJECT || !types3.isTypedArray(V2) || V2.constructor.name !== T.name) {
+      if (webidl.util.Type(V2) !== OBJECT || !types4.isTypedArray(V2) || V2.constructor.name !== T.name) {
         throw webidl.errors.conversionFailed({
           prefix,
           argument: `${argument} ("${webidl.util.Stringify(V2)}")`,
           types: [T.name]
         });
       }
-      if (!webidl.util.HasFlag(flags, webidl.attributes.AllowShared) && types3.isSharedArrayBuffer(V2.buffer)) {
+      if (!webidl.util.HasFlag(flags, webidl.attributes.AllowShared) && types4.isSharedArrayBuffer(V2.buffer)) {
         throw webidl.errors.exception({
           header: prefix,
           message: `${argument} cannot be a view on a shared array buffer.`
@@ -51372,14 +51372,14 @@ var require_webidl = __commonJS({
       return V2;
     };
     webidl.converters.DataView = function(V2, prefix, argument, flags) {
-      if (webidl.util.Type(V2) !== OBJECT || !types3.isDataView(V2)) {
+      if (webidl.util.Type(V2) !== OBJECT || !types4.isDataView(V2)) {
         throw webidl.errors.conversionFailed({
           prefix,
           argument: `${argument} ("${webidl.util.Stringify(V2)}")`,
           types: ["DataView"]
         });
       }
-      if (!webidl.util.HasFlag(flags, webidl.attributes.AllowShared) && types3.isSharedArrayBuffer(V2.buffer)) {
+      if (!webidl.util.HasFlag(flags, webidl.attributes.AllowShared) && types4.isSharedArrayBuffer(V2.buffer)) {
         throw webidl.errors.exception({
           header: prefix,
           message: `${argument} cannot be a view on a shared array buffer.`
@@ -51394,14 +51394,14 @@ var require_webidl = __commonJS({
       return V2;
     };
     webidl.converters.ArrayBufferView = function(V2, prefix, argument, flags) {
-      if (webidl.util.Type(V2) !== OBJECT || !types3.isArrayBufferView(V2)) {
+      if (webidl.util.Type(V2) !== OBJECT || !types4.isArrayBufferView(V2)) {
         throw webidl.errors.conversionFailed({
           prefix,
           argument: `${argument} ("${webidl.util.Stringify(V2)}")`,
           types: ["ArrayBufferView"]
         });
       }
-      if (!webidl.util.HasFlag(flags, webidl.attributes.AllowShared) && types3.isSharedArrayBuffer(V2.buffer)) {
+      if (!webidl.util.HasFlag(flags, webidl.attributes.AllowShared) && types4.isSharedArrayBuffer(V2.buffer)) {
         throw webidl.errors.exception({
           header: prefix,
           message: `${argument} cannot be a view on a shared array buffer.`
@@ -51416,14 +51416,14 @@ var require_webidl = __commonJS({
       return V2;
     };
     webidl.converters.BufferSource = function(V2, prefix, argument, flags) {
-      if (types3.isArrayBuffer(V2)) {
+      if (types4.isArrayBuffer(V2)) {
         return webidl.converters.ArrayBuffer(V2, prefix, argument, flags);
       }
-      if (types3.isArrayBufferView(V2)) {
+      if (types4.isArrayBufferView(V2)) {
         flags &= ~webidl.attributes.AllowShared;
         return webidl.converters.ArrayBufferView(V2, prefix, argument, flags);
       }
-      if (types3.isSharedArrayBuffer(V2)) {
+      if (types4.isSharedArrayBuffer(V2)) {
         throw webidl.errors.exception({
           header: prefix,
           message: `${argument} cannot be a SharedArrayBuffer.`
@@ -51436,13 +51436,13 @@ var require_webidl = __commonJS({
       });
     };
     webidl.converters.AllowSharedBufferSource = function(V2, prefix, argument, flags) {
-      if (types3.isArrayBuffer(V2)) {
+      if (types4.isArrayBuffer(V2)) {
         return webidl.converters.ArrayBuffer(V2, prefix, argument, flags);
       }
-      if (types3.isSharedArrayBuffer(V2)) {
+      if (types4.isSharedArrayBuffer(V2)) {
         return webidl.converters.SharedArrayBuffer(V2, prefix, argument, flags);
       }
-      if (types3.isArrayBufferView(V2)) {
+      if (types4.isArrayBufferView(V2)) {
         flags |= webidl.attributes.AllowShared;
         return webidl.converters.ArrayBufferView(V2, prefix, argument, flags);
       }
@@ -53895,7 +53895,7 @@ var require_client_h1 = __commonJS({
       return method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && method !== "TRACE" && method !== "CONNECT";
     }
     function writeH1(client, request) {
-      const { method, path: path41, host: host2, upgrade, blocking, reset } = request;
+      const { method, path: path43, host: host2, upgrade, blocking, reset } = request;
       let { body, headers: headers2, contentLength } = request;
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH" || method === "QUERY" || method === "PROPFIND" || method === "PROPPATCH";
       if (util2.isFormDataLike(body)) {
@@ -53973,7 +53973,7 @@ var require_client_h1 = __commonJS({
       if (socket.setTypeOfService) {
         socket.setTypeOfService(request.typeOfService);
       }
-      let header = `${method} ${path41} HTTP/1.1\r
+      let header = `${method} ${path43} HTTP/1.1\r
 `;
       if (typeof host2 === "string") {
         header += `host: ${host2}\r
@@ -54652,7 +54652,7 @@ var require_client_h2 = __commonJS({
       const headersTimeout = request.headersTimeout ?? client[kHeadersTimeout];
       const bodyTimeout = request.bodyTimeout ?? client[kBodyTimeout];
       const session = client[kHTTP2Session];
-      const { method, path: path41, host: host2, upgrade, expectContinue, signal, protocol, headers: reqHeaders } = request;
+      const { method, path: path43, host: host2, upgrade, expectContinue, signal, protocol, headers: reqHeaders } = request;
       let { body } = request;
       if (upgrade != null && upgrade !== "websocket") {
         util2.errorRequest(client, request, new InvalidArgumentError(`Custom upgrade "${upgrade}" not supported over HTTP/2`));
@@ -54721,7 +54721,7 @@ var require_client_h2 = __commonJS({
           }
           headers2[HTTP2_HEADER_METHOD] = "CONNECT";
           headers2[HTTP2_HEADER_PROTOCOL] = "websocket";
-          headers2[HTTP2_HEADER_PATH] = path41;
+          headers2[HTTP2_HEADER_PATH] = path43;
           if (protocol === "ws:" || protocol === "wss:") {
             headers2[HTTP2_HEADER_SCHEME] = protocol === "ws:" ? "http" : "https";
           } else {
@@ -54763,7 +54763,7 @@ var require_client_h2 = __commonJS({
         stream.setTimeout(headersTimeout);
         return true;
       }
-      headers2[HTTP2_HEADER_PATH] = path41;
+      headers2[HTTP2_HEADER_PATH] = path43;
       headers2[HTTP2_HEADER_SCHEME] = protocol === "http:" ? "http" : "https";
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH";
       if (body && typeof body.read === "function") {
@@ -57115,10 +57115,10 @@ var require_proxy_agent = __commonJS({
         };
         const {
           origin,
-          path: path41 = "/",
+          path: path43 = "/",
           headers: headers2 = {}
         } = opts;
-        opts.path = origin + path41;
+        opts.path = origin + path43;
         if (!("host" in headers2) && !("Host" in headers2)) {
           const { host: host2 } = new URL(origin);
           headers2.host = host2;
@@ -59227,20 +59227,20 @@ var require_mock_utils = __commonJS({
       }
       return normalizedQp;
     }
-    function safeUrl(path41) {
-      if (typeof path41 !== "string") {
-        return path41;
+    function safeUrl(path43) {
+      if (typeof path43 !== "string") {
+        return path43;
       }
-      const pathSegments = path41.split("?", 3);
+      const pathSegments = path43.split("?", 3);
       if (pathSegments.length !== 2) {
-        return path41;
+        return path43;
       }
       const qp = new URLSearchParams(pathSegments.pop());
       qp.sort();
       return [...pathSegments, qp.toString()].join("?");
     }
-    function matchKey(mockDispatch2, { path: path41, method, body, headers: headers2 }) {
-      const pathMatch = matchValue(mockDispatch2.path, path41);
+    function matchKey(mockDispatch2, { path: path43, method, body, headers: headers2 }) {
+      const pathMatch = matchValue(mockDispatch2.path, path43);
       const methodMatch = matchValue(mockDispatch2.method, method);
       const bodyMatch = typeof mockDispatch2.body !== "undefined" ? matchValue(mockDispatch2.body, body) : true;
       const headersMatch = matchHeaders(mockDispatch2, headers2);
@@ -59265,8 +59265,8 @@ var require_mock_utils = __commonJS({
       const basePath = key.query ? serializePathWithQuery(key.path, key.query) : key.path;
       const resolvedPath = typeof basePath === "string" ? safeUrl(basePath) : basePath;
       const resolvedPathWithoutTrailingSlash = removeTrailingSlash(resolvedPath);
-      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path41, ignoreTrailingSlash }) => {
-        return ignoreTrailingSlash ? matchValue(removeTrailingSlash(safeUrl(path41)), resolvedPathWithoutTrailingSlash) : matchValue(safeUrl(path41), resolvedPath);
+      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path43, ignoreTrailingSlash }) => {
+        return ignoreTrailingSlash ? matchValue(removeTrailingSlash(safeUrl(path43)), resolvedPathWithoutTrailingSlash) : matchValue(safeUrl(path43), resolvedPath);
       });
       if (matchedMockDispatches.length === 0) {
         throw new MockNotMatchedError(`Mock dispatch not matched for path '${resolvedPath}'`);
@@ -59305,19 +59305,19 @@ var require_mock_utils = __commonJS({
         mockDispatches.splice(index, 1);
       }
     }
-    function removeTrailingSlash(path41) {
-      while (path41.endsWith("/")) {
-        path41 = path41.slice(0, -1);
+    function removeTrailingSlash(path43) {
+      while (path43.endsWith("/")) {
+        path43 = path43.slice(0, -1);
       }
-      if (path41.length === 0) {
-        path41 = "/";
+      if (path43.length === 0) {
+        path43 = "/";
       }
-      return path41;
+      return path43;
     }
     function buildKey(opts) {
-      const { path: path41, method, body, headers: headers2, query } = opts;
+      const { path: path43, method, body, headers: headers2, query } = opts;
       return {
-        path: path41,
+        path: path43,
         method,
         body,
         headers: headers2,
@@ -60007,10 +60007,10 @@ var require_pending_interceptors_formatter = __commonJS({
       }
       format(pendingInterceptors) {
         const withPrettyHeaders = pendingInterceptors.map(
-          ({ method, path: path41, data: { statusCode }, persist, times, timesInvoked, origin }) => ({
+          ({ method, path: path43, data: { statusCode }, persist, times, timesInvoked, origin }) => ({
             Method: method,
             Origin: origin,
-            Path: path41,
+            Path: path43,
             "Status code": statusCode,
             Persistent: persist ? PERSISTENT : NOT_PERSISTENT,
             Invocations: timesInvoked,
@@ -60092,9 +60092,9 @@ var require_mock_agent = __commonJS({
         const acceptNonStandardSearchParameters = this[kMockAgentAcceptsNonStandardSearchParameters];
         const dispatchOpts = { ...opts };
         if (acceptNonStandardSearchParameters && dispatchOpts.path) {
-          const [path41, searchParams] = dispatchOpts.path.split("?");
+          const [path43, searchParams] = dispatchOpts.path.split("?");
           const normalizedSearchParams = normalizeSearchParams(searchParams, acceptNonStandardSearchParameters);
-          dispatchOpts.path = `${path41}?${normalizedSearchParams}`;
+          dispatchOpts.path = `${path43}?${normalizedSearchParams}`;
         }
         return this[kAgent].dispatch(dispatchOpts, handler);
       }
@@ -60495,12 +60495,12 @@ var require_snapshot_recorder = __commonJS({
        * @return {Promise<void>} - Resolves when snapshots are loaded
        */
       async loadSnapshots(filePath) {
-        const path41 = filePath || this.#snapshotPath;
-        if (!path41) {
+        const path43 = filePath || this.#snapshotPath;
+        if (!path43) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
         try {
-          const data = await readFile3(resolve17(path41), "utf8");
+          const data = await readFile3(resolve17(path43), "utf8");
           const parsed = JSON.parse(data);
           if (Array.isArray(parsed)) {
             this.#snapshots.clear();
@@ -60514,7 +60514,7 @@ var require_snapshot_recorder = __commonJS({
           if (error2.code === "ENOENT") {
             this.#snapshots.clear();
           } else {
-            throw new UndiciError(`Failed to load snapshots from ${path41}`, { cause: error2 });
+            throw new UndiciError(`Failed to load snapshots from ${path43}`, { cause: error2 });
           }
         }
       }
@@ -60525,11 +60525,11 @@ var require_snapshot_recorder = __commonJS({
        * @returns {Promise<void>} - Resolves when snapshots are saved
        */
       async saveSnapshots(filePath) {
-        const path41 = filePath || this.#snapshotPath;
-        if (!path41) {
+        const path43 = filePath || this.#snapshotPath;
+        if (!path43) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
-        const resolvedPath = resolve17(path41);
+        const resolvedPath = resolve17(path43);
         await mkdir3(dirname17(resolvedPath), { recursive: true });
         const data = Array.from(this.#snapshots.entries()).map(([hash8, snapshot]) => ({
           hash: hash8,
@@ -61161,15 +61161,15 @@ var require_redirect_handler = __commonJS({
           return;
         }
         const { origin, pathname, search } = util2.parseURL(new URL(this.location, this.opts.origin && new URL(this.opts.path, this.opts.origin)));
-        const path41 = search ? `${pathname}${search}` : pathname;
-        const redirectUrlString = `${origin}${path41}`;
+        const path43 = search ? `${pathname}${search}` : pathname;
+        const redirectUrlString = `${origin}${path43}`;
         for (const historyUrl of this.history) {
           if (historyUrl.toString() === redirectUrlString) {
             throw new InvalidArgumentError(`Redirect loop detected. Cannot redirect to ${origin}. This typically happens when using a Client or Pool with cross-origin redirects. Use an Agent for cross-origin redirects.`);
           }
         }
         this.opts.headers = cleanRequestHeaders(this.opts.headers, statusCode === 303, this.opts.origin !== origin);
-        this.opts.path = path41;
+        this.opts.path = path43;
         this.opts.origin = origin;
         this.opts.query = null;
       }
@@ -62929,10 +62929,10 @@ var require_cache_handler = __commonJS({
       }
       return locationUrl.pathname + locationUrl.search;
     }
-    function deleteCachedUri(store, cacheKey, path41) {
+    function deleteCachedUri(store, cacheKey, path43) {
       deleteCachedValue(store, {
         ...cacheKey,
-        path: path41
+        path: path43
       });
       for (let i2 = 0; i2 < util2.safeHTTPMethods.length; i2++) {
         const method = util2.safeHTTPMethods[i2];
@@ -62940,7 +62940,7 @@ var require_cache_handler = __commonJS({
           deleteCachedValue(store, {
             ...cacheKey,
             method,
-            path: path41
+            path: path43
           });
         }
       }
@@ -62951,9 +62951,9 @@ var require_cache_handler = __commonJS({
       }
       const values = Array.isArray(headerValue) ? headerValue : [headerValue];
       for (let i2 = 0; i2 < values.length; i2++) {
-        const path41 = getSameOriginPath(cacheKey, values[i2]);
-        if (path41 !== void 0) {
-          deleteCachedUri(store, cacheKey, path41);
+        const path43 = getSameOriginPath(cacheKey, values[i2]);
+        if (path43 !== void 0) {
+          deleteCachedUri(store, cacheKey, path43);
         }
       }
     }
@@ -67953,11 +67953,11 @@ var require_fetch = __commonJS({
       function dispatch({ body }) {
         const url = requestCurrentURL(request);
         const agent = fetchParams.controller.dispatcher;
-        const path41 = url.pathname + url.search;
+        const path43 = url.pathname + url.search;
         const hasTrailingQuestionMark = url.search.length === 0 && url.href[url.href.length - url.hash.length - 1] === "?";
         return new Promise((resolve17, reject) => agent.dispatch(
           {
-            path: hasTrailingQuestionMark ? `${path41}?` : path41,
+            path: hasTrailingQuestionMark ? `${path43}?` : path43,
             origin: url.origin,
             method: request.method,
             body: agent.isMockActive ? request.body && (request.body.source || request.body.stream) : body,
@@ -68904,9 +68904,9 @@ var require_util6 = __commonJS({
         }
       }
     }
-    function validateCookiePath(path41) {
-      for (let i2 = 0; i2 < path41.length; ++i2) {
-        const code = path41.charCodeAt(i2);
+    function validateCookiePath(path43) {
+      for (let i2 = 0; i2 < path43.length; ++i2) {
+        const code = path43.charCodeAt(i2);
         if (code < 32 || // exclude CTLs (0-31)
         code > 126 || // exclude DEL and non-ascii
         code === 59) {
@@ -72254,11 +72254,11 @@ var require_undici = __commonJS({
           if (typeof opts.path !== "string") {
             throw new InvalidArgumentError("invalid opts.path");
           }
-          let path41 = opts.path;
+          let path43 = opts.path;
           if (!opts.path.startsWith("/")) {
-            path41 = `/${path41}`;
+            path43 = `/${path43}`;
           }
-          url = new URL(util2.parseOrigin(url).origin + path41);
+          url = new URL(util2.parseOrigin(url).origin + path43);
         } else {
           if (!opts) {
             opts = typeof url === "object" ? url : {};
@@ -73836,37 +73836,37 @@ var require_dataType = __commonJS({
       DataType2[DataType2["Wrong"] = 1] = "Wrong";
     })(DataType || (exports.DataType = DataType = {}));
     function getSchemaTypes(schema2) {
-      const types3 = getJSONTypes(schema2.type);
-      const hasNull = types3.includes("null");
+      const types4 = getJSONTypes(schema2.type);
+      const hasNull = types4.includes("null");
       if (hasNull) {
         if (schema2.nullable === false)
           throw new Error("type: null contradicts nullable: false");
       } else {
-        if (!types3.length && schema2.nullable !== void 0) {
+        if (!types4.length && schema2.nullable !== void 0) {
           throw new Error('"nullable" cannot be used without "type"');
         }
         if (schema2.nullable === true)
-          types3.push("null");
+          types4.push("null");
       }
-      return types3;
+      return types4;
     }
     exports.getSchemaTypes = getSchemaTypes;
     function getJSONTypes(ts) {
-      const types3 = Array.isArray(ts) ? ts : ts ? [ts] : [];
-      if (types3.every(rules_1.isJSONType))
-        return types3;
-      throw new Error("type must be JSONType or JSONType[]: " + types3.join(","));
+      const types4 = Array.isArray(ts) ? ts : ts ? [ts] : [];
+      if (types4.every(rules_1.isJSONType))
+        return types4;
+      throw new Error("type must be JSONType or JSONType[]: " + types4.join(","));
     }
     exports.getJSONTypes = getJSONTypes;
-    function coerceAndCheckDataType(it, types3) {
+    function coerceAndCheckDataType(it, types4) {
       const { gen, data, opts } = it;
-      const coerceTo = coerceToTypes(types3, opts.coerceTypes);
-      const checkTypes = types3.length > 0 && !(coerceTo.length === 0 && types3.length === 1 && (0, applicability_1.schemaHasRulesForType)(it, types3[0]));
+      const coerceTo = coerceToTypes(types4, opts.coerceTypes);
+      const checkTypes = types4.length > 0 && !(coerceTo.length === 0 && types4.length === 1 && (0, applicability_1.schemaHasRulesForType)(it, types4[0]));
       if (checkTypes) {
-        const wrongType = checkDataTypes(types3, data, opts.strictNumbers, DataType.Wrong);
+        const wrongType = checkDataTypes(types4, data, opts.strictNumbers, DataType.Wrong);
         gen.if(wrongType, () => {
           if (coerceTo.length)
-            coerceData(it, types3, coerceTo);
+            coerceData(it, types4, coerceTo);
           else
             reportTypeError(it);
         });
@@ -73875,15 +73875,15 @@ var require_dataType = __commonJS({
     }
     exports.coerceAndCheckDataType = coerceAndCheckDataType;
     var COERCIBLE = /* @__PURE__ */ new Set(["string", "number", "integer", "boolean", "null"]);
-    function coerceToTypes(types3, coerceTypes) {
-      return coerceTypes ? types3.filter((t2) => COERCIBLE.has(t2) || coerceTypes === "array" && t2 === "array") : [];
+    function coerceToTypes(types4, coerceTypes) {
+      return coerceTypes ? types4.filter((t2) => COERCIBLE.has(t2) || coerceTypes === "array" && t2 === "array") : [];
     }
-    function coerceData(it, types3, coerceTo) {
+    function coerceData(it, types4, coerceTo) {
       const { gen, data, opts } = it;
       const dataType = gen.let("dataType", (0, codegen_1._)`typeof ${data}`);
       const coerced = gen.let("coerced", (0, codegen_1._)`undefined`);
       if (opts.coerceTypes === "array") {
-        gen.if((0, codegen_1._)`${dataType} == 'object' && Array.isArray(${data}) && ${data}.length == 1`, () => gen.assign(data, (0, codegen_1._)`${data}[0]`).assign(dataType, (0, codegen_1._)`typeof ${data}`).if(checkDataTypes(types3, data, opts.strictNumbers), () => gen.assign(coerced, data)));
+        gen.if((0, codegen_1._)`${dataType} == 'object' && Array.isArray(${data}) && ${data}.length == 1`, () => gen.assign(data, (0, codegen_1._)`${data}[0]`).assign(dataType, (0, codegen_1._)`typeof ${data}`).if(checkDataTypes(types4, data, opts.strictNumbers), () => gen.assign(coerced, data)));
       }
       gen.if((0, codegen_1._)`${coerced} !== undefined`);
       for (const t2 of coerceTo) {
@@ -73959,19 +73959,19 @@ var require_dataType = __commonJS({
         return checkDataType(dataTypes[0], data, strictNums, correct);
       }
       let cond;
-      const types3 = (0, util_1.toHash)(dataTypes);
-      if (types3.array && types3.object) {
+      const types4 = (0, util_1.toHash)(dataTypes);
+      if (types4.array && types4.object) {
         const notObj = (0, codegen_1._)`typeof ${data} != "object"`;
-        cond = types3.null ? notObj : (0, codegen_1._)`!${data} || ${notObj}`;
-        delete types3.null;
-        delete types3.array;
-        delete types3.object;
+        cond = types4.null ? notObj : (0, codegen_1._)`!${data} || ${notObj}`;
+        delete types4.null;
+        delete types4.array;
+        delete types4.object;
       } else {
         cond = codegen_1.nil;
       }
-      if (types3.number)
-        delete types3.integer;
-      for (const t2 in types3)
+      if (types4.number)
+        delete types4.integer;
+      for (const t2 in types4)
         cond = (0, codegen_1.and)(cond, checkDataType(t2, data, strictNums, correct));
       return cond;
     }
@@ -74776,9 +74776,9 @@ var require_validate = __commonJS({
     function typeAndKeywords(it, errsCount) {
       if (it.opts.jtd)
         return schemaKeywords(it, [], false, errsCount);
-      const types3 = (0, dataType_1.getSchemaTypes)(it.schema);
-      const checkedTypes = (0, dataType_1.coerceAndCheckDataType)(it, types3);
-      schemaKeywords(it, types3, !checkedTypes, errsCount);
+      const types4 = (0, dataType_1.getSchemaTypes)(it.schema);
+      const checkedTypes = (0, dataType_1.coerceAndCheckDataType)(it, types4);
+      schemaKeywords(it, types4, !checkedTypes, errsCount);
     }
     function checkRefsAndKeywords(it) {
       const { schema: schema2, errSchemaPath, opts, self: self2 } = it;
@@ -74828,7 +74828,7 @@ var require_validate = __commonJS({
       if (items instanceof codegen_1.Name)
         gen.assign((0, codegen_1._)`${evaluated}.items`, items);
     }
-    function schemaKeywords(it, types3, typeErrors, errsCount) {
+    function schemaKeywords(it, types4, typeErrors, errsCount) {
       const { gen, schema: schema2, data, allErrors, opts, self: self2 } = it;
       const { RULES } = self2;
       if (schema2.$ref && (opts.ignoreKeywordsWithRef || !(0, util_1.schemaHasRulesButRef)(schema2, RULES))) {
@@ -74836,7 +74836,7 @@ var require_validate = __commonJS({
         return;
       }
       if (!opts.jtd)
-        checkStrictTypes(it, types3);
+        checkStrictTypes(it, types4);
       gen.block(() => {
         for (const group of RULES.rules)
           groupKeywords(group);
@@ -74848,7 +74848,7 @@ var require_validate = __commonJS({
         if (group.type) {
           gen.if((0, dataType_2.checkDataType)(group.type, data, opts.strictNumbers));
           iterateKeywords(it, group);
-          if (types3.length === 1 && types3[0] === group.type && typeErrors) {
+          if (types4.length === 1 && types4[0] === group.type && typeErrors) {
             gen.else();
             (0, dataType_2.reportTypeError)(it);
           }
@@ -74872,27 +74872,27 @@ var require_validate = __commonJS({
         }
       });
     }
-    function checkStrictTypes(it, types3) {
+    function checkStrictTypes(it, types4) {
       if (it.schemaEnv.meta || !it.opts.strictTypes)
         return;
-      checkContextTypes(it, types3);
+      checkContextTypes(it, types4);
       if (!it.opts.allowUnionTypes)
-        checkMultipleTypes(it, types3);
+        checkMultipleTypes(it, types4);
       checkKeywordTypes(it, it.dataTypes);
     }
-    function checkContextTypes(it, types3) {
-      if (!types3.length)
+    function checkContextTypes(it, types4) {
+      if (!types4.length)
         return;
       if (!it.dataTypes.length) {
-        it.dataTypes = types3;
+        it.dataTypes = types4;
         return;
       }
-      types3.forEach((t2) => {
+      types4.forEach((t2) => {
         if (!includesType(it.dataTypes, t2)) {
           strictTypesError(it, `type "${t2}" not allowed by context "${it.dataTypes.join(",")}"`);
         }
       });
-      narrowSchemaTypes(it, types3);
+      narrowSchemaTypes(it, types4);
     }
     function checkMultipleTypes(it, ts) {
       if (ts.length > 1 && !(ts.length === 2 && ts.includes("null"))) {
@@ -75563,8 +75563,8 @@ var require_utils2 = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path41) {
-      let input = path41;
+    function removeDotSegments(path43) {
+      let input = path43;
       const output2 = [];
       let nextSlash = -1;
       let len = 0;
@@ -75816,8 +75816,8 @@ var require_schemes = __commonJS({
         wsComponent.secure = void 0;
       }
       if (wsComponent.resourceName) {
-        const [path41, query] = wsComponent.resourceName.split("?");
-        wsComponent.path = path41 && path41 !== "/" ? path41 : void 0;
+        const [path43, query] = wsComponent.resourceName.split("?");
+        wsComponent.path = path43 && path43 !== "/" ? path43 : void 0;
         wsComponent.query = query;
         wsComponent.resourceName = void 0;
       }
@@ -81442,12 +81442,12 @@ var init_path = __esm({
   "node_modules/openai/internal/utils/path.mjs"() {
     init_error();
     EMPTY = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.create(null));
-    createPathTagFunction = (pathEncoder = encodeURIPath) => function path41(statics, ...params) {
+    createPathTagFunction = (pathEncoder = encodeURIPath) => function path43(statics, ...params) {
       if (statics.length === 1)
         return statics[0];
       let postPath = false;
       const invalidSegments = [];
-      const path42 = statics.reduce((previousValue, currentValue, index) => {
+      const path44 = statics.reduce((previousValue, currentValue, index) => {
         if (/[?#]/.test(currentValue)) {
           postPath = true;
         }
@@ -81464,7 +81464,7 @@ var init_path = __esm({
         }
         return previousValue + currentValue + (index === params.length ? "" : encoded);
       }, "");
-      const pathOnly = path42.split(/[?#]/, 1)[0];
+      const pathOnly = path44.split(/[?#]/, 1)[0];
       const invalidSegmentPattern = /(?<=^|\/)(?:\.|%2e){1,2}(?=\/|$)/gi;
       let match2;
       while ((match2 = invalidSegmentPattern.exec(pathOnly)) !== null) {
@@ -81485,10 +81485,10 @@ var init_path = __esm({
         }, "");
         throw new OpenAIError(`Path parameters result in path with invalid segments:
 ${invalidSegments.map((e2) => e2.error).join("\n")}
-${path42}
+${path44}
 ${underline}`);
       }
-      return path42;
+      return path44;
     };
     path14 = /* @__PURE__ */ createPathTagFunction(encodeURIPath);
   }
@@ -82587,7 +82587,7 @@ function getChatCompletionReadableStreamMessage(item) {
   return JSON.parse(item.object.slice(CHAT_COMPLETION_READABLE_STREAM_MESSAGE_PREFIX.length));
 }
 function finalizeChatCompletion(snapshot, params, audioDoneChoiceIndexes) {
-  const { id: id2, choices, created, model: model2, system_fingerprint, ...rest } = snapshot;
+  const { id: id2, choices, created, model: model3, system_fingerprint, ...rest } = snapshot;
   const completion = {
     ...rest,
     id: id2,
@@ -82670,7 +82670,7 @@ ${str2(snapshot)}`);
       };
     }),
     created,
-    model: model2,
+    model: model3,
     object: "chat.completion",
     ...system_fingerprint ? { system_fingerprint } : {}
   };
@@ -88762,8 +88762,8 @@ var init_models = __esm({
        * Retrieves a model instance, providing basic information about the model such as
        * the owner and permissioning.
        */
-      retrieve(model2, options) {
-        return this._client.get(path14`/models/${model2}`, { ...options, __security: { bearerAuth: true } });
+      retrieve(model3, options) {
+        return this._client.get(path14`/models/${model3}`, { ...options, __security: { bearerAuth: true } });
       }
       /**
        * Lists the currently available models, and provides basic information about each
@@ -88776,8 +88776,8 @@ var init_models = __esm({
        * Delete a fine-tuned model. You must have the Owner role in your organization to
        * delete a model.
        */
-      delete(model2, options) {
-        return this._client.delete(path14`/models/${model2}`, { ...options, __security: { bearerAuth: true } });
+      delete(model3, options) {
+        return this._client.delete(path14`/models/${model3}`, { ...options, __security: { bearerAuth: true } });
       }
     };
   }
@@ -91040,9 +91040,9 @@ var init_client = __esm({
         this.apiKey = token;
         return true;
       }
-      buildURL(path41, query, defaultBaseURL) {
+      buildURL(path43, query, defaultBaseURL) {
         const baseURL = !__classPrivateFieldGet(this, _OpenAI_instances, "m", _OpenAI_baseURLOverridden).call(this) && defaultBaseURL || this.baseURL;
-        const url = isAbsoluteURL(path41) ? new URL(path41) : new URL(baseURL + (baseURL.endsWith("/") && path41.startsWith("/") ? path41.slice(1) : path41));
+        const url = isAbsoluteURL(path43) ? new URL(path43) : new URL(baseURL + (baseURL.endsWith("/") && path43.startsWith("/") ? path43.slice(1) : path43));
         const defaultQuery = this.defaultQuery();
         const pathQuery = Object.fromEntries(url.searchParams);
         if (!isEmptyObj(defaultQuery) || !isEmptyObj(pathQuery)) {
@@ -91072,24 +91072,24 @@ var init_client = __esm({
        */
       async prepareRequest(request, { url, options }) {
       }
-      get(path41, opts) {
-        return this.methodRequest("get", path41, opts);
+      get(path43, opts) {
+        return this.methodRequest("get", path43, opts);
       }
-      post(path41, opts) {
-        return this.methodRequest("post", path41, opts);
+      post(path43, opts) {
+        return this.methodRequest("post", path43, opts);
       }
-      patch(path41, opts) {
-        return this.methodRequest("patch", path41, opts);
+      patch(path43, opts) {
+        return this.methodRequest("patch", path43, opts);
       }
-      put(path41, opts) {
-        return this.methodRequest("put", path41, opts);
+      put(path43, opts) {
+        return this.methodRequest("put", path43, opts);
       }
-      delete(path41, opts) {
-        return this.methodRequest("delete", path41, opts);
+      delete(path43, opts) {
+        return this.methodRequest("delete", path43, opts);
       }
-      methodRequest(method, path41, opts) {
+      methodRequest(method, path43, opts) {
         return this.request(Promise.resolve(opts).then((opts2) => {
-          return { method, path: path41, ...opts2 };
+          return { method, path: path43, ...opts2 };
         }));
       }
       request(options, remainingRetries = null) {
@@ -91214,8 +91214,8 @@ var init_client = __esm({
         }));
         return { response, options, controller, requestLogID, retryOfRequestLogID, startTime };
       }
-      getAPIList(path41, Page2, opts) {
-        return this.requestAPIList(Page2, opts && "then" in opts ? opts.then((opts2) => ({ method: "get", path: path41, ...opts2 })) : { method: "get", path: path41, ...opts });
+      getAPIList(path43, Page2, opts) {
+        return this.requestAPIList(Page2, opts && "then" in opts ? opts.then((opts2) => ({ method: "get", path: path43, ...opts2 })) : { method: "get", path: path43, ...opts });
       }
       requestAPIList(Page2, options) {
         const request = this.makeRequest(options, null, void 0);
@@ -91309,8 +91309,8 @@ var init_client = __esm({
       }
       async buildRequest(inputOptions, { retryCount = 0 } = {}) {
         const options = { ...inputOptions };
-        const { method, path: path41, query, defaultBaseURL } = options;
-        const url = this.buildURL(path41, query, defaultBaseURL);
+        const { method, path: path43, query, defaultBaseURL } = options;
+        const url = this.buildURL(path43, query, defaultBaseURL);
         if ("timeout" in options)
           validatePositiveInteger("timeout", options.timeout);
         options.timeout = options.timeout ?? this.timeout;
@@ -91521,9 +91521,9 @@ var init_azure = __esm({
           if (!isObj(options.body)) {
             throw new Error("Expected request body to be an object");
           }
-          const model2 = this.deploymentName || options.body["model"] || options.__metadata?.["model"];
-          if (model2 !== void 0 && !this.baseURL.includes("/deployments")) {
-            options.path = `/deployments/${model2}${options.path}`;
+          const model3 = this.deploymentName || options.body["model"] || options.__metadata?.["model"];
+          if (model3 !== void 0 && !this.baseURL.includes("/deployments")) {
+            options.path = `/deployments/${model3}${options.path}`;
           }
         }
         return super.buildRequest(options, props);
@@ -91760,13 +91760,13 @@ var require_tts_speed_policy = __commonJS({
   "../skills/produce/references/tts-speed-policy.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
+    var path43 = __require("node:path");
     function authorizeSpeed2(work, scope, factor) {
       if (!["generation", "final"].includes(scope) || !Number.isFinite(factor) || factor < 0.5 || factor > 3) {
         throw new Error("Invalid TTS speed scope or factor");
       }
       if (factor === 1) return null;
-      const file3 = path41.resolve(work, "speed-authorization.json");
+      const file3 = path43.resolve(work, "speed-authorization.json");
       let record4;
       try {
         record4 = JSON.parse(fs26.readFileSync(file3, "utf8"));
@@ -93624,6 +93624,79 @@ var require_video_catalog = __commonJS({
           }
         },
         {
+          tool: "higgsfield_scene",
+          engine: "higgsfield",
+          deployment: "genai-gateway-higgsfield-mcp",
+          operation: "reference",
+          sceneInputs: {
+            fpsField: null,
+            frameAccurateCuts: false,
+            timedImages: false,
+            shotScopedReferences: false,
+            frameAddressedNativeDialogue: false,
+            openingImage: true,
+            endingImage: true,
+            sceneAudio: false
+          },
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: "Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.",
+          promptReference: "skills/generate-cut-videos/references/prompt-seedance.md",
+          voice: {
+            maxPinnedVoicesPerRender: {
+              seedance_2_5: 10,
+              seedance_2_5_flash: 5,
+              magi_2: 5
+            },
+            postLipSync: false,
+            lane: "reference",
+            dialogue: "requires_model_generated_scene_voice",
+            voiceReference: "supported",
+            suppliedSpeech: "unsupported",
+            exactAudioPreservation: false,
+            review: "not_reviewed"
+          },
+          fields: [
+            "model",
+            "resolution",
+            "aspectRatio",
+            "generateAudio",
+            "maxCredits",
+            "reserveUsd",
+            "outputPath",
+            "filename"
+          ],
+          modelConstraints: {
+            seedance_2_5: {
+              resolutions: [
+                "480p",
+                "720p",
+                "1080p",
+                "4k"
+              ],
+              imageLimit: 30,
+              audioLimit: 10,
+              videoLimit: 10
+            },
+            seedance_2_5_flash: {
+              resolutions: [
+                "480p",
+                "720p"
+              ],
+              imageLimit: 10,
+              audioLimit: 5,
+              videoLimit: 5
+            },
+            magi_2: {
+              resolutions: [
+                "1080p"
+              ],
+              imageLimit: 10,
+              audioLimit: 5,
+              videoLimit: 5
+            }
+          }
+        },
+        {
           tool: "ltx_desktop_text2video",
           engine: "ltx-desktop-local",
           deployment: "native-desktop-loopback",
@@ -95347,6 +95420,13 @@ var require_production_mode = __commonJS({
         if (shot.type === "quote" && v.clip && typeof v.clip === "object") return v.clip;
         return v.video;
       }
+      function engineForModel(model3) {
+        if (!text4(model3)) return void 0;
+        if (Object.hasOwn(higgsfieldModels, model3)) return "higgsfield";
+        if (model3.includes("seedance")) return "seedance";
+        if (model3.startsWith("veo-")) return "veo";
+        if (/^ltx-2-5-(pro|fast)$/.test(model3)) return "ltx-api";
+      }
       function resolveVideoChoice(production, shot, snapshotVideo) {
         const shotId = String(shot.id ?? shot.shot?.id);
         const object7 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2);
@@ -95354,12 +95434,12 @@ var require_production_mode = __commonJS({
         let source2 = snapshotVideo ? "episode_snapshot" : "legacy_board";
         if (!selection) {
           const v = videoSlot(shot);
-          const model2 = v?.model || production.videoModel?.model;
-          const engine2 = ["host", "astra"].includes(production.videoProvider) ? production.videoProvider : v?.engine || production.videoModel?.engine || (typeof model2 === "string" && model2.includes("seedance") ? "seedance" : typeof model2 === "string" && model2.startsWith("veo-") ? "veo" : /^ltx-2-5-(pro|fast)$/.test(model2) ? "ltx-api" : void 0);
+          const model3 = v?.model || production.videoModel?.model;
+          const engine2 = ["host", "astra"].includes(production.videoProvider) ? production.videoProvider : v?.engine || production.videoModel?.engine || engineForModel(model3);
           if (!engine2) throw new Error("Legacy board has no explicit video selection; do not inherit current workspace defaults");
           selection = {
             engine: engine2,
-            ...!["astra", "host"].includes(engine2) && model2 ? { model: model2 } : {},
+            ...!["astra", "host"].includes(engine2) && model3 ? { model: model3 } : {},
             ...v?.operation || production.videoModel?.operation ? { operation: v?.operation || production.videoModel.operation } : {},
             ...v?.resolution || production.videoModel?.resolution ? { resolution: v?.resolution || production.videoModel?.resolution } : {}
           };
@@ -95368,7 +95448,7 @@ var require_production_mode = __commonJS({
           for (const [choice2, origin] of [[production.videoModel, "board_episode"], [videoSlot(shot), "board_shot"]]) {
             if (!choice2 || choice2.model === "mixed") continue;
             if (!choice2.engine && !choice2.model && !choice2.resolution && !choice2.operation) continue;
-            const engine2 = choice2.engine || (choice2.model?.includes("seedance") ? "seedance" : choice2.model?.startsWith("veo-") ? "veo" : selection.engine);
+            const engine2 = choice2.engine || (choice2.model === selection.model ? selection.engine : engineForModel(choice2.model) || selection.engine);
             const next = { ...engine2 === selection.engine ? selection : {}, engine: engine2, ...Object.fromEntries(["engine", "model", "resolution", "host", "operation"].filter((k) => choice2[k] !== void 0).map((k) => [k, choice2[k]])) };
             if (next.engine === "astra" && next.model === "astra") delete next.model;
             if (next.engine === "host" && next.model === "host") next.model = "host-managed";
@@ -95438,8 +95518,9 @@ var require_production_mode = __commonJS({
       const PREVIZ_RENDERERS = { blender: "\uBE14\uB80C\uB354 \uBE0C\uB9BF\uC9C0 \u2014 \uAD00\uC808 \uB9C8\uB124\uD0B9, \uBAA8\uC158 \uCEA1\uCC98", threejs: "three.js \uD398\uC774\uC9C0 \u2014 \uD5E4\uB4DC\uB9AC\uC2A4 \uD06C\uB86C, \uAD00\uC808 \uC5C6\uC74C" };
       const catalogue = typeof module === "object" && module.exports ? require_video_catalog() : { adapters: root.REVIEW_VIDEO_ADAPTERS || [] };
       const engines = /* @__PURE__ */ new Set(["host", ...catalogue.adapters.map((adapter2) => adapter2.engine)]);
+      const higgsfieldModels = catalogue.adapters.find((adapter2) => adapter2.engine === "higgsfield")?.modelConstraints || {};
       const seedanceContract = catalogue.adapters.find((adapter2) => adapter2.tool === "seedance_img2video");
-      const VIDEO_MODELS = Object.fromEntries(Object.entries(seedanceContract?.modelConstraints || {}).map(([model2, spec]) => [model2, { label: model2.replace(/^dreamina-seedance-/, "Seedance ").replace(/-\d{6}$/, "").replace(/(\d)-(\d)/, "$1.$2").replace(/-/g, " "), resolutions: spec.resolutions }]));
+      const VIDEO_MODELS = Object.fromEntries(Object.entries(seedanceContract?.modelConstraints || {}).map(([model3, spec]) => [model3, { label: model3.replace(/^dreamina-seedance-/, "Seedance ").replace(/-\d{6}$/, "").replace(/(\d)-(\d)/, "$1.$2").replace(/-/g, " "), resolutions: spec.resolutions }]));
       const ASTRA_RESOLUTION = "1024x1920";
       const ASTRA_WIDE_RESOLUTION = "1920x1024";
       const astraResolution = (win) => win.FORMAT === "youtube-long-16x9" ? ASTRA_WIDE_RESOLUTION : ASTRA_RESOLUTION;
@@ -96477,10 +96558,10 @@ var require_scene_acting = __commonJS({
     }
     function sceneVideoPrompt(performance2, mode, scene = {}) {
       require_speech_contract().assertNoPostLipSync({ mode });
-      const route = !performance2.some((event) => event.kind !== "action") ? "Perform the ordered visible actions without invented speech or voiceover." : mode === "native" ? "Speak each authored line in its speaker's voice from the quoted words; no audio is supplied. Only on_screen lines move a visible mouth. Keep off_screen speaking faces outside the authored crop and voiceover separate from physical speech. Do not transcribe speech into the image." : mode === "audio_conditioned" ? "Use the supplied audio as the sole source of spoken words. Synchronize visible mouths only during each on_screen speech interval; follow the delivery instruction for every beat. Do not transcribe speech into the image." : "Perform the planned action while the separately supplied voiceover plays; do not turn narration into visible writing.";
+      const route2 = !performance2.some((event) => event.kind !== "action") ? "Perform the ordered visible actions without invented speech or voiceover." : mode === "native" ? "Speak each authored line in its speaker's voice from the quoted words; no audio is supplied. Only on_screen lines move a visible mouth. Keep off_screen speaking faces outside the authored crop and voiceover separate from physical speech. Do not transcribe speech into the image." : mode === "audio_conditioned" ? "Use the supplied audio as the sole source of spoken words. Synchronize visible mouths only during each on_screen speech interval; follow the delivery instruction for every beat. Do not transcribe speech into the image." : "Perform the planned action while the separately supplied voiceover plays; do not turn narration into visible writing.";
       const beats = performanceBeats(performance2, mode);
       const visualDirection = (value2) => performance2.filter((line) => line.kind !== "action" && line.text).reduce((text4, line) => text4.split(line.text).join("the supplied speech"), String(value2));
-      return ["A clean cinematic image with an unobstructed scene and text-free surfaces.", route, visualDirection(sceneDirection(scene, performance2)), ...beats, VIDEO_TEXT_POLICY].join("\n");
+      return ["A clean cinematic image with an unobstructed scene and text-free surfaces.", route2, visualDirection(sceneDirection(scene, performance2)), ...beats, VIDEO_TEXT_POLICY].join("\n");
     }
     module.exports = { estimateSpeechSeconds, estimateSpeech, speechLanguage, actingErrors, resolvedStyle, directionSupport, speechRevisionPayload, VIDEO_TEXT_POLICY, sceneVideoPrompt, planScenePerformance, sceneDirection, scenePerformancePayload, cameraLock, performanceBeats, hasCuedThought, withThoughtClock, productionPerformance };
   }
@@ -96497,8 +96578,8 @@ var require_tts_models = __commonJS({
       ["gemini-3.8-flash-tts", "gemini", "metadata", "tts_gemini_38", "tts_gemini_38"],
       ["gemini-3.8-flash-lite-tts", "gemini", "metadata", "tts_gemini_38", "tts_gemini_38"],
       ["eleven_v4", "elevenlabs", "inline", "tts_elevenlabs_generate", "tts_elevenlabs_dialogue"]
-    ].map(([model2, provider, direction, single, dialogue]) => Object.freeze({
-      model: model2,
+    ].map(([model3, provider, direction, single, dialogue]) => Object.freeze({
+      model: model3,
       provider,
       direction,
       single,
@@ -96531,11 +96612,11 @@ var require_tts_models = __commonJS({
     }));
     var TTS_MODELS = Object.freeze(models);
     var TTS_DEFAULT_MODELS = Object.freeze({ gemini: "gemini-2.5-flash-preview-tts", elevenlabs: "eleven_v4" });
-    function resolveTtsModel2(provider, model2) {
+    function resolveTtsModel2(provider, model3) {
       if (provider === "astra-genai") {
-        if (typeof model2 !== "string" || !model2.trim() || model2.length > 200) throw new Error("Gateway speech requires an explicit model alias");
+        if (typeof model3 !== "string" || !model3.trim() || model3.length > 200) throw new Error("Gateway speech requires an explicit model alias");
         return Object.freeze({
-          model: model2,
+          model: model3,
           provider,
           direction: "gateway",
           single: "tts_astra_genai",
@@ -96551,7 +96632,7 @@ var require_tts_models = __commonJS({
           evidence: "Transport envelope only; discover actual voices, speed and instructions at /v1/audio/models. No arbitrary voice upload."
         });
       }
-      const selected = model2 === void 0 ? TTS_DEFAULT_MODELS[provider] : model2;
+      const selected = model3 === void 0 ? TTS_DEFAULT_MODELS[provider] : model3;
       const entry2 = TTS_MODELS.find((item) => item.provider === provider && item.model === selected);
       if (!entry2) throw new Error(`Unsupported TTS provider/model: ${provider}/${String(selected)}; no model fallback`);
       return entry2;
@@ -96962,7 +97043,7 @@ var require_scene_references = __commonJS({
   "../skills/_shared/scene-references.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
+    var path43 = __require("node:path");
     var { orderedSpeech } = require_scene_direction();
     var { maxReferencedCharacters: MAX_SCENE_CHARACTERS, maxCharacterImages: MAX_SCENE_CHARACTER_IMAGES } = require_genai_scene_limits();
     var personRoles = /* @__PURE__ */ new Set(["character", "face", "outfit", "bystander"]);
@@ -96973,7 +97054,7 @@ var require_scene_references = __commonJS({
       const actors = Array.isArray(registry2) ? registry2 : Object.entries(registry2).map(([id2, actor2]) => ({ ...actor2, id: id2 }));
       const voiceOnly = new Set(actors.filter((actor2) => actor2.voiceOnly).map((actor2) => actor2.id));
       const canonical5 = (file3) => {
-        const local3 = path41.resolve(boardDir, file3);
+        const local3 = path43.resolve(boardDir, file3);
         return fs26.existsSync(local3) ? fs26.realpathSync(local3) : local3;
       };
       const owners = /* @__PURE__ */ new Map();
@@ -97037,25 +97118,25 @@ var require_character_panels = __commonJS({
   "../skills/channel/references/character-panels.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
-    var { createHash: createHash37 } = __require("node:crypto");
-    var { execFileSync: execFileSync24 } = __require("node:child_process");
+    var path43 = __require("node:path");
+    var { createHash: createHash38 } = __require("node:crypto");
+    var { execFileSync: execFileSync25 } = __require("node:child_process");
     var { identityCharacter } = require_character_identity();
-    var sha3 = (file3) => createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex");
+    var sha3 = (file3) => createHash38("sha256").update(fs26.readFileSync(file3)).digest("hex");
     var SLOT_LABELS = { front: "\uC815\uBA74", back: "\uD6C4\uBA74", face: "\uC5BC\uAD74" };
     var SPECS = { front: { ratio: 2 / 3, min: 0.8, max: 0.9 }, back: { ratio: 2 / 3, min: 0.8, max: 0.9 }, face: { ratio: 1, min: 0.6, max: 0.75 } };
     function localFile(folder, name2) {
-      if (typeof name2 !== "string" || !name2 || path41.isAbsolute(name2)) return null;
-      const file3 = path41.resolve(folder, name2);
+      if (typeof name2 !== "string" || !name2 || path43.isAbsolute(name2)) return null;
+      const file3 = path43.resolve(folder, name2);
       try {
-        const relative4 = path41.relative(fs26.realpathSync(folder), fs26.realpathSync(file3));
-        return relative4 && !relative4.startsWith("..") && !path41.isAbsolute(relative4) && fs26.statSync(file3).isFile() ? file3 : null;
+        const relative4 = path43.relative(fs26.realpathSync(folder), fs26.realpathSync(file3));
+        return relative4 && !relative4.startsWith("..") && !path43.isAbsolute(relative4) && fs26.statSync(file3).isFile() ? file3 : null;
       } catch {
         return null;
       }
     }
     function dimensions(file3) {
-      const data = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file3], { encoding: "utf8", timeout: 5e3, stdio: ["ignore", "pipe", "pipe"] }));
+      const data = JSON.parse(execFileSync25("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file3], { encoding: "utf8", timeout: 5e3, stdio: ["ignore", "pipe", "pipe"] }));
       const { width, height } = data.streams?.[0] || {};
       if (!(width > 0 && height > 0)) throw new Error("Unreadable image dimensions");
       return { width, height };
@@ -97064,7 +97145,7 @@ var require_character_panels = __commonJS({
       const findings = [], slots = {}, measurements = {};
       const warn = (domain, message, messageKo) => findings.push({ domain, message, messageKo });
       let manifest2;
-      const manifestFile = path41.join(folder, "panels.json");
+      const manifestFile = path43.join(folder, "panels.json");
       if (fs26.existsSync(manifestFile)) {
         try {
           const safe = localFile(folder, "panels.json");
@@ -97088,7 +97169,7 @@ var require_character_panels = __commonJS({
           warn("image-purpose", slot2 + ": expected character_reference with matching view; image not assigned", SLOT_LABELS[slot2] + ": \uC774\uBBF8\uC9C0 \uC6A9\uB3C4\uB098 \uCD2C\uC601 \uBC29\uD5A5\uC774 \uB2EC\uB77C \uC774 \uCE78\uC5D0 \uD45C\uC2DC\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.");
           continue;
         }
-        slots[slot2] = path41.relative(folder, file3).split(path41.sep).join("/");
+        slots[slot2] = path43.relative(folder, file3).split(path43.sep).join("/");
         const hash8 = sha3(file3);
         try {
           const size = dimensions(file3);
@@ -97122,10 +97203,10 @@ var require_character_panels = __commonJS({
       const sceneHashes = new Set(sceneFiles.map((name2) => localFile(boardDir, name2)).filter(Boolean).map(sha3));
       for (const c of chars) {
         if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(c?.id || "")) continue;
-        const folder = path41.join(channelDir, "assets", "characters", c.id);
-        if (!localFile(channelDir, path41.relative(channelDir, path41.join(folder, "identity.md")))) findings.push({ characterId: c.id, domain: "character-source", messageKo: "\uACF5\uC6A9 \uCE90\uB9AD\uD130 \uC124\uC815\uC774 \uC5C6\uC2B5\uB2C8\uB2E4. \uCE90\uC2A4\uD305 \uC804\uC5D0 \uCE90\uB9AD\uD130 \uC2DC\uD2B8\uB97C \uAD6C\uC131\uD558\uC138\uC694.", message: "Shared identity.md missing; prepare the character sheet before casting" });
+        const folder = path43.join(channelDir, "assets", "characters", c.id);
+        if (!localFile(channelDir, path43.relative(channelDir, path43.join(folder, "identity.md")))) findings.push({ characterId: c.id, domain: "character-source", messageKo: "\uACF5\uC6A9 \uCE90\uB9AD\uD130 \uC124\uC815\uC774 \uC5C6\uC2B5\uB2C8\uB2E4. \uCE90\uC2A4\uD305 \uC804\uC5D0 \uCE90\uB9AD\uD130 \uC2DC\uD2B8\uB97C \uAD6C\uC131\uD558\uC138\uC694.", message: "Shared identity.md missing; prepare the character sheet before casting" });
         let registered;
-        const manifestFile = localFile(channelDir, path41.relative(channelDir, path41.join(folder, "panels.json")));
+        const manifestFile = localFile(channelDir, path43.relative(channelDir, path43.join(folder, "panels.json")));
         if (manifestFile) {
           try {
             registered = JSON.parse(fs26.readFileSync(manifestFile, "utf8")).panels || {};
@@ -97148,8 +97229,8 @@ var require_character_panels = __commonJS({
           });
         }
         for (const [slot2, name2] of Object.entries(c.panels || {})) {
-          const file3 = typeof name2 === "string" ? path41.resolve(boardDir, name2) : "";
-          const shared5 = file3 && localFile(channelDir, path41.relative(channelDir, file3)) && localFile(folder, path41.relative(folder, file3));
+          const file3 = typeof name2 === "string" ? path43.resolve(boardDir, name2) : "";
+          const shared5 = file3 && localFile(channelDir, path43.relative(channelDir, file3)) && localFile(folder, path43.relative(folder, file3));
           const view = slot2 === "body" ? "front" : slot2;
           const entry2 = registered?.[view];
           const matches = registered === void 0 || entry2?.purpose === "character_reference" && entry2.view === view && localFile(folder, entry2.file) === shared5;
@@ -97159,7 +97240,7 @@ var require_character_panels = __commonJS({
       return findings;
     }
     function episodeCast(boardDir) {
-      const castFile = path41.join(boardDir, "cast.json");
+      const castFile = path43.join(boardDir, "cast.json");
       if (!fs26.existsSync(castFile)) return [];
       const value2 = JSON.parse(fs26.readFileSync(castFile, "utf8")).characters;
       return Array.isArray(value2) ? value2 : Object.entries(value2 || {}).map(([id2, entry2]) => ({ ...entry2, id: id2 }));
@@ -97169,24 +97250,24 @@ var require_character_panels = __commonJS({
         const entry2 = cast.find((c) => c.id === id2);
         let folder;
         if (entry2?.source) {
-          const identity = path41.resolve(boardDir, entry2.source);
-          folder = path41.dirname(identity);
-          if (path41.basename(identity) !== "identity.md" || path41.basename(folder) !== id2 || path41.basename(path41.dirname(folder)) !== "characters" || path41.basename(path41.dirname(path41.dirname(folder))) !== "assets")
+          const identity = path43.resolve(boardDir, entry2.source);
+          folder = path43.dirname(identity);
+          if (path43.basename(identity) !== "identity.md" || path43.basename(folder) !== id2 || path43.basename(path43.dirname(folder)) !== "characters" || path43.basename(path43.dirname(path43.dirname(folder))) !== "assets")
             throw new Error(`cast_source_missing: ${id2} needs its own assets/characters/${id2}/identity.md`);
-        } else for (let dir = boardDir; ; dir = path41.dirname(dir)) {
-          const candidate2 = path41.join(dir, "assets", "characters", id2);
-          if (fs26.existsSync(path41.join(candidate2, "panels.json"))) {
+        } else for (let dir = boardDir; ; dir = path43.dirname(dir)) {
+          const candidate2 = path43.join(dir, "assets", "characters", id2);
+          if (fs26.existsSync(path43.join(candidate2, "panels.json"))) {
             folder = candidate2;
             break;
           }
-          if (path41.dirname(dir) === dir) break;
+          if (path43.dirname(dir) === dir) break;
         }
-        if (folder && fs26.existsSync(folder) && path41.basename(fs26.realpathSync(folder)) !== id2)
+        if (folder && fs26.existsSync(folder) && path43.basename(fs26.realpathSync(folder)) !== id2)
           throw new Error(`cast_source_missing: ${id2} needs its own character folder`);
         if (!folder) throw new Error(`character_sheet_missing: ${id2} needs its shared panels.json`);
         let manifest2;
         try {
-          manifest2 = JSON.parse(fs26.readFileSync(path41.join(folder, "panels.json"), "utf8"));
+          manifest2 = JSON.parse(fs26.readFileSync(path43.join(folder, "panels.json"), "utf8"));
         } catch {
           throw new Error(`character_sheet_missing: ${id2} has an unreadable panels.json`);
         }
@@ -97196,7 +97277,7 @@ var require_character_panels = __commonJS({
           const file3 = localFile(folder, panel?.file);
           if (manifest2.schemaVersion !== void 0 && manifest2.schemaVersion !== 1 || panel?.purpose !== void 0 && panel.purpose !== "character_reference" || panel?.view !== void 0 && panel.view !== view || !file3)
             throw new Error(`character_panel_missing: ${id2} has no ${view} panel with a valid character-reference registration`);
-          panels[view] = path41.relative(boardDir, file3).split(path41.sep).join("/");
+          panels[view] = path43.relative(boardDir, file3).split(path43.sep).join("/");
         }
         return [id2, { folder, paths: panels, entries: manifest2.panels }];
       }));
@@ -97213,12 +97294,12 @@ var require_character_panels = __commonJS({
         const file3 = localFile(folder, entry2?.file);
         if (!file3 || entry2.purpose !== "character_reference" || entry2.view !== "msr")
           throw new Error(`character_msr_reference_missing: ${id2} needs a registered unified identity/outfit reference`);
-        if (entry2.sha256 !== sha3(file3) || ["face", "front"].some((view) => entry2.sourceHashes?.[view] !== sha3(path41.resolve(boardDir, sources[view]))))
+        if (entry2.sha256 !== sha3(file3) || ["face", "front"].some((view) => entry2.sourceHashes?.[view] !== sha3(path43.resolve(boardDir, sources[view]))))
           throw new Error(`character_msr_reference_stale: ${id2} unified reference or its canonical sources changed`);
         const fitting = (entry2.wardrobe ?? entries.front.wardrobe) === "fitting";
         return {
           id: `${shotId}-${id2}-msr`,
-          path: path41.relative(boardDir, file3).split(path41.sep).join("/"),
+          path: path43.relative(boardDir, file3).split(path43.sep).join("/"),
           role: "character",
           use,
           purpose: fitting ? `${id2}: ONE person, exact face, hair and physique. Match the scene wardrobe` : `${id2}: ONE person, exact face, hair, physique and outfit`
@@ -97346,7 +97427,7 @@ var require_character_panels = __commonJS({
         if (faceTaskId) {
           for (const slot3 of ["face", "msr"]) {
             const name2 = sheet.entries[slot3]?.file;
-            if (typeof name2 === "string") replacedFaces.add(path41.resolve(sheet.folder, name2));
+            if (typeof name2 === "string") replacedFaces.add(path43.resolve(sheet.folder, name2));
           }
         }
         const bodyView = views.get(character).at(-1), bodyPath = sheet.paths[bodyView];
@@ -97364,10 +97445,10 @@ var require_character_panels = __commonJS({
           purpose: character + " " + bodyView + " physique. " + (face ? "Show one complete person using the face reference. " : "") + (fitting ? "Use the scene wardrobe." : "Match the outfit unless the scene changes it.")
         });
       }
-      const pending2 = new Map([...faces, ...bodies].map((ref) => [path41.resolve(boardDir, ref.path), ref]));
+      const pending2 = new Map([...faces, ...bodies].map((ref) => [path43.resolve(boardDir, ref.path), ref]));
       const references = [], ids = /* @__PURE__ */ new Set();
       for (const authored of visual.references || []) {
-        const file3 = authored.path && path41.resolve(boardDir, authored.path);
+        const file3 = authored.path && path43.resolve(boardDir, authored.path);
         if (replacedFaces.has(file3) && authored.use !== "image")
           throw new Error("character_face_source_conflict: remove the superseded face from video references");
         const selected = pending2.get(file3);
@@ -97406,7 +97487,7 @@ var require_character_panels = __commonJS({
 var require_scene_cast = __commonJS({
   "../skills/_shared/scene-cast.js"(exports, module) {
     "use strict";
-    var path41 = __require("node:path");
+    var path43 = __require("node:path");
     var fs26 = __require("node:fs");
     var { orderedSpeech } = require_scene_direction();
     function sceneSpeech(scene, cards, planning = false) {
@@ -97475,6 +97556,7 @@ var require_scene_cast = __commonJS({
       if (mode === "conditioned") operation = "audio";
       else if (mode === "reference") operation = distilled && selection.operation !== "reference" ? "image" : "reference";
       else if (mode === "generated" && selection.engine === "veo" && selection.operation === "reference") operation = "reference";
+      if (selection.engine === "higgsfield" && mode !== "conditioned") operation = "reference";
       const cutVoiceover = cards.some((card) => {
         const lines = orderedSpeech(card).filter((line) => line.tts?.trim());
         return lines.length && lines.every((line) => line.delivery === "voiceover");
@@ -97483,16 +97565,16 @@ var require_scene_cast = __commonJS({
       if (mixedCuts) operation = "image";
       return { speakers, operation, mode, external: !visible && physical.length > 0 };
     }
-    function assertRenderVoiceCapacity({ tool: tool2, model: model2, scene, cards, route, generateAudio, limit: limit2, perCard = false }) {
-      if (["reference", "generated"].includes(route.mode) && (generateAudio === false || cards.some((card) => orderedSpeech(card).some((line) => line.delivery !== "voiceover" && line.tts?.trim()) && require_production_mode().videoSlot(card)?.generateAudio === false)))
+    function assertRenderVoiceCapacity({ tool: tool2, model: model3, scene, cards, route: route2, generateAudio, limit: limit2, perCard = false }) {
+      if (["reference", "generated"].includes(route2.mode) && (generateAudio === false || cards.some((card) => orderedSpeech(card).some((line) => line.delivery !== "voiceover" && line.tts?.trim()) && require_production_mode().videoSlot(card)?.generateAudio === false)))
         throw new Error("scene_dialogue_audio_required: the selected native dialogue render requires its original soundtrack");
-      if (route.mode !== "reference") return;
+      if (route2.mode !== "reference") return;
       if (limit2 === void 0) {
         const entry2 = require_video_catalog().adapters.find((adapter2) => adapter2.tool === tool2);
         const capacity = entry2?.voice.maxPinnedVoicesPerRender;
-        limit2 = typeof capacity === "number" ? capacity : capacity?.[model2];
+        limit2 = typeof capacity === "number" ? capacity : capacity?.[model3];
       }
-      if (!limit2 || ["astra_genai_img2video", "astra_genai_msr", "astra_genai_scene"].includes(tool2) && model2 !== "ltx-2.5-22b-distilled" && !(tool2 === "astra_genai_scene" && model2 === "minimax-h3"))
+      if (!limit2 || ["astra_genai_img2video", "astra_genai_msr", "astra_genai_scene"].includes(tool2) && model3 !== "ltx-2.5-22b-distilled" && !(tool2 === "astra_genai_scene" && model3 === "minimax-h3"))
         throw new Error("scene_speech_references: the selected model cannot bind the required character voice samples");
       for (const group of perCard ? cards.map((card) => [card]) : [cards]) {
         const voices = new Set(group.flatMap(orderedSpeech).filter((line) => line.tts?.trim() && line.delivery !== "voiceover").map((line) => line.speaker));
@@ -97530,7 +97612,7 @@ var require_scene_cast = __commonJS({
           sheets.set(character, panels2);
           for (const file3 of Object.values(panels2)) owners.set(canonical5(file3), character);
         } catch (error2) {
-          if (engine2 === "astra-genai" && !scene.videoDirection?.audio && !scene.speakerReferences?.some((ref) => ref.character === character) && fs26.existsSync(path41.join(boardDir, "cast.json"))) throw error2;
+          if (engine2 === "astra-genai" && !scene.videoDirection?.audio && !scene.speakerReferences?.some((ref) => ref.character === character) && fs26.existsSync(path43.join(boardDir, "cast.json"))) throw error2;
         }
       }
       const originals = /* @__PURE__ */ new Map();
@@ -97682,12 +97764,13 @@ var require_scene_cast = __commonJS({
           const start = index === 0 ? scene.frames.start : void 0;
           const end = index === cards.length - 1 ? scene.frames.end : void 0;
           const { keyframes: keyframes2, storyboardKeyframes } = visual.frames ?? {};
+          const keepShotKeyframes = ltx2 || engine2 === "higgsfield";
           updated.frames = {
             mode: end ? "first_last" : start ? "first" : "reference",
             start,
             end,
-            ...engine2 === "astra-genai" && keyframes2 !== void 0 ? { keyframes: keyframes2 } : {},
-            ...engine2 === "astra-genai" && storyboardKeyframes !== void 0 ? { storyboardKeyframes } : {}
+            ...keepShotKeyframes && keyframes2 !== void 0 ? { keyframes: keyframes2 } : {},
+            ...keepShotKeyframes && storyboardKeyframes !== void 0 ? { storyboardKeyframes } : {}
           };
           delete updated.bg;
           delete updated.src;
@@ -97724,8 +97807,8 @@ var require_character_sheet = __commonJS({
   "../skills/channel/references/character-sheet.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
-    var { createHash: createHash37 } = __require("node:crypto");
+    var path43 = __require("node:path");
+    var { createHash: createHash38 } = __require("node:crypto");
     var { isDeepStrictEqual: isDeepStrictEqual2 } = __require("node:util");
     var { identityCharacter, direction, sheetPanelPrompt, requiresSpeech, isVoiceOnly } = require_character_identity();
     var { identityVoice, voiceErrors } = require_character_voice();
@@ -97739,10 +97822,10 @@ var require_character_sheet = __commonJS({
       const character = identityCharacter(source2, options);
       const name2 = /^#\s+(.+)$/m.exec(source2)?.[1]?.trim();
       if (!name2) throw new Error("identity.md needs a # Name heading");
-      const id2 = path41.basename(path41.dirname(path41.resolve(file3)));
+      const id2 = path43.basename(path43.dirname(path43.resolve(file3)));
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id2)) throw new Error("Character folder needs a kebab-case id");
       const tts = identityVoice(source2, { optional: !requireSpeech });
-      return { id: id2, name: name2, character, tts, direction: direction(character, options), identitySha256: createHash37("sha256").update(source2).digest("hex"), ...voiceOnly ? { voiceOnly: true } : {}, ...selectedVoiceReference(source2, tts) };
+      return { id: id2, name: name2, character, tts, direction: direction(character, options), identitySha256: createHash38("sha256").update(source2).digest("hex"), ...voiceOnly ? { voiceOnly: true } : {}, ...selectedVoiceReference(source2, tts) };
     }
     function selectedVoiceReference(source2, tts) {
       if (!tts) return {};
@@ -97754,7 +97837,7 @@ var require_character_sheet = __commonJS({
         const chosen = audition.candidates?.find((c) => c.id === selection.candidateId);
         const registration = selection.registration;
         const registered = registration?.engine === "astra-genai" && registration.model === chosen?.tts?.model && chosen?.tts?.engine === "astra-genai" && typeof registration.request === "string" && registration.request.trim() && typeof registration.voiceId === "string" && registration.voiceId.trim().toLowerCase() !== "default" && registration.audioSha256 === chosen?.audioSha256 && isDeepStrictEqual2({ ...chosen.tts, voiceId: registration.voiceId }, tts);
-        if (!chosen || !isDeepStrictEqual2(chosen.tts, tts) && !registered || chosen.audioSha256 !== selection.audioSha256 || !path41.isAbsolute(chosen.audioPath))
+        if (!chosen || !isDeepStrictEqual2(chosen.tts, tts) && !registered || chosen.audioSha256 !== selection.audioSha256 || !path43.isAbsolute(chosen.audioPath))
           throw new Error("Selected voice sample no longer matches the pinned character voice");
         return { voiceSelection: selection, voiceReference: { path: chosen.audioPath, sha256: chosen.audioSha256, tts } };
       } catch (error2) {
@@ -97767,7 +97850,7 @@ var require_character_sheet = __commonJS({
         const view = args[1] === "--panel" && ["face", "front", "back"].includes(args[2]) ? args[2] : void 0;
         if (args.length !== 1 && !view) throw new Error("Usage: character-sheet.js <identity.md> [--panel face|front|back]");
         if (view) {
-          const manifest2 = path41.join(path41.dirname(args[0]), "panels.json");
+          const manifest2 = path43.join(path43.dirname(args[0]), "panels.json");
           const front = view === "back" && fs26.existsSync(manifest2) ? JSON.parse(fs26.readFileSync(manifest2, "utf8")).panels?.front : void 0;
           const { text: text4, skipped } = sheetPanelPrompt(identityCharacter(fs26.readFileSync(args[0], "utf8"), { ready: false }), view, void 0, front);
           if (skipped.length) console.error(`Not English, left out: ${skipped.join(", ")}`);
@@ -97782,15 +97865,15 @@ var require_character_sheet = __commonJS({
       const entries = win?.SB_DOC?.characters;
       const chars = (Array.isArray(entries) ? entries : Object.entries(entries || {}).map(([id2, c]) => ({ ...c, id: id2 }))).filter((c) => c?.character !== void 0 || win?.SB_DOC?.characterSchemaVersion === 1);
       if (!chars.length) return [];
-      let channel = path41.resolve(boardDir);
-      while (!fs26.existsSync(path41.join(channel, "profile.md")) && path41.dirname(channel) !== channel) channel = path41.dirname(channel);
+      let channel = path43.resolve(boardDir);
+      while (!fs26.existsSync(path43.join(channel, "profile.md")) && path43.dirname(channel) !== channel) channel = path43.dirname(channel);
       const errors = [];
       for (const c of chars) {
         if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(c?.id || "")) {
           errors.push("Invalid character id");
           continue;
         }
-        const file3 = path41.join(channel, "assets", "characters", c.id, "identity.md");
+        const file3 = path43.join(channel, "assets", "characters", c.id, "identity.md");
         try {
           const current = handoff(file3, { requireSpeech: requiresSpeech(win, c.id), voiceOnly: isVoiceOnly(win, c.id) });
           const voiceChanged = JSON.stringify(current.tts) !== JSON.stringify(c.tts);
@@ -97810,20 +97893,20 @@ var require_character_sheet = __commonJS({
 var require_scene_voice = __commonJS({
   "../skills/_shared/scene-voice.js"(exports, module) {
     "use strict";
-    var path41 = __require("node:path");
-    var { createHash: createHash37 } = __require("node:crypto");
-    var { existsSync: existsSync48, readFileSync: readFileSync47, realpathSync: realpathSync16 } = __require("node:fs");
+    var path43 = __require("node:path");
+    var { createHash: createHash38 } = __require("node:crypto");
+    var { existsSync: existsSync48, readFileSync: readFileSync48, realpathSync: realpathSync17 } = __require("node:fs");
     var { isDeepStrictEqual: isDeepStrictEqual2 } = __require("node:util");
     var { handoff } = require_character_sheet();
     var { requiredCharacters: requiredCharacters2 } = require_scene_cast();
     var { normalizeLanguage } = require_character_voice();
     var object7 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
     var text4 = (value2) => typeof value2 === "string" ? value2.trim() : "";
-    var fileHash2 = (file3) => createHash37("sha256").update(readFileSync47(file3)).digest("hex");
+    var fileHash2 = (file3) => createHash38("sha256").update(readFileSync48(file3)).digest("hex");
     var sameSettings = (a, b) => isDeepStrictEqual2(JSON.parse(JSON.stringify(a ?? null)), JSON.parse(JSON.stringify(b ?? null)));
     function channelRoot(boardDir) {
-      let channel = path41.resolve(boardDir);
-      while (!existsSync48(path41.join(channel, "profile.md")) && path41.dirname(channel) !== channel) channel = path41.dirname(channel);
+      let channel = path43.resolve(boardDir);
+      while (!existsSync48(path43.join(channel, "profile.md")) && path43.dirname(channel) !== channel) channel = path43.dirname(channel);
       return channel;
     }
     function resolveCharacterVoice2(character, boardDir, shot, warnings) {
@@ -97831,8 +97914,8 @@ var require_scene_voice = __commonJS({
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id2)) return character;
       const channel = channelRoot(boardDir);
       const required2 = requiredCharacters2(shot).find((person) => person.character === id2);
-      const folder = required2 ? path41.dirname(path41.resolve(boardDir, required2.bodyPath)) : path41.join(channel, "assets/characters", id2);
-      const identity = path41.join(folder, "identity.md");
+      const folder = required2 ? path43.dirname(path43.resolve(boardDir, required2.bodyPath)) : path43.join(channel, "assets/characters", id2);
+      const identity = path43.join(folder, "identity.md");
       let resolved = character;
       const pinnedSettings = Object.keys(object7(character.tts)).length > 0;
       if ((!pinnedSettings || !object7(character.voiceReference).path) && existsSync48(identity)) {
@@ -97843,7 +97926,7 @@ var require_scene_voice = __commonJS({
             if (current.voiceReference && !object7(resolved.voiceReference).path)
               resolved.voiceReference = { ...object7(resolved.voiceReference), ...current.voiceReference };
             if (required2 && !object7(resolved.voiceReference).path) {
-              const sample = path41.join(folder, "voice.wav");
+              const sample = path43.join(folder, "voice.wav");
               const selected = object7(current.voiceSelection).audioSha256;
               if (typeof selected === "string" && existsSync48(sample) && fileHash2(sample) === selected)
                 resolved = { ...resolved, voiceReference: { path: sample, sha256: selected, tts: current.tts } };
@@ -97860,9 +97943,9 @@ var require_scene_voice = __commonJS({
       const facePaths = (Array.isArray(sceneRefs) ? sceneRefs.map(object7) : []).filter((ref) => ref.scope === "scene" && ref.character === id2 && ref.role === "character").map((ref) => text4(ref.path));
       if (facePaths.length) return { ...resolved, voiceReference: { ...reference2, imagePaths: facePaths } };
       if (!Array.isArray(reference2.imagePaths) && existsSync48(folder)) {
-        const root = realpathSync16(folder) + path41.sep;
+        const root = realpathSync17(folder) + path43.sep;
         const refs = object7(shot.visual).references;
-        const imagePaths = (Array.isArray(refs) ? refs.map(object7) : []).filter((ref) => ref.role === "character" && ["both", "video"].includes(text4(ref.use))).map((ref) => text4(ref.path)).filter(Boolean).map((file3) => path41.resolve(boardDir, file3)).filter((file3) => existsSync48(file3) && realpathSync16(file3).startsWith(root));
+        const imagePaths = (Array.isArray(refs) ? refs.map(object7) : []).filter((ref) => ref.role === "character" && ["both", "video"].includes(text4(ref.use))).map((ref) => text4(ref.path)).filter(Boolean).map((file3) => path43.resolve(boardDir, file3)).filter((file3) => existsSync48(file3) && realpathSync17(file3).startsWith(root));
         if (imagePaths.length) resolved = { ...resolved, voiceReference: { ...reference2, imagePaths } };
       }
       return resolved;
@@ -97875,16 +97958,16 @@ var require_scene_voice = __commonJS({
       }
       let file3 = text4(declared.path);
       if (file3) {
-        file3 = path41.resolve(boardDir, file3);
+        file3 = path43.resolve(boardDir, file3);
         if (declared.tts && !sameSettings(declared.tts, character.tts))
           throw new Error(`voice_reference_stale: ${character.id} sample uses different pinned TTS settings`);
       } else if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(text4(character.id))) {
         const channel = channelRoot(boardDir);
-        const identity = path41.join(channel, "assets/characters", text4(character.id), "identity.md");
-        const candidate2 = path41.join(path41.dirname(identity), "voice.wav");
+        const identity = path43.join(channel, "assets/characters", text4(character.id), "identity.md");
+        const candidate2 = path43.join(path43.dirname(identity), "voice.wav");
         if (existsSync48(identity) && existsSync48(candidate2)) {
           const { identityVoice } = require_character_voice();
-          if (!sameSettings(identityVoice(readFileSync47(identity, "utf8")), character.tts)) {
+          if (!sameSettings(identityVoice(readFileSync48(identity, "utf8")), character.tts)) {
             warnings.push(`${character.id}: shared voice.wav belongs to different current TTS settings; attach a sample for this episode's pinned voice.`);
             return void 0;
           }
@@ -97893,7 +97976,7 @@ var require_scene_voice = __commonJS({
       }
       if (!file3) return void 0;
       if (!existsSync48(file3)) throw new Error(`voice_reference_stale: ${character.id} selected sample is missing: ${file3}`);
-      const absolute = realpathSync16(file3), sha2563 = fileHash2(absolute);
+      const absolute = realpathSync17(file3), sha2563 = fileHash2(absolute);
       const selected = declared.sha256 || object7(character.voiceSelection).audioSha256;
       if (selected && selected !== sha2563) throw new Error(`voice_reference_stale: ${character.id} sample bytes changed`);
       const lines = (shot?.narration ?? []).filter((line) => line.speaker === character.id && line.delivery !== "voiceover" && text4(line.tts));
@@ -97903,11 +97986,11 @@ var require_scene_voice = __commonJS({
       {
         const languages = new Set([normalizeLanguage(character.tts?.language)].filter(Boolean));
         const selectionFile = character.voiceSelection?.auditionPath;
-        const receipts = /* @__PURE__ */ new Set([path41.join(path41.dirname(absolute), "audition.json")]);
-        if (typeof selectionFile === "string") receipts.add(path41.resolve(boardDir, selectionFile));
+        const receipts = /* @__PURE__ */ new Set([path43.join(path43.dirname(absolute), "audition.json")]);
+        if (typeof selectionFile === "string") receipts.add(path43.resolve(boardDir, selectionFile));
         for (const receipt of receipts) {
           if (!existsSync48(receipt)) continue;
-          const audition = JSON.parse(readFileSync47(receipt, "utf8"));
+          const audition = JSON.parse(readFileSync48(receipt, "utf8"));
           const candidate2 = audition.candidates?.find((item) => item.audioSha256 === sha2563);
           if (candidate2 && typeof audition.sampleText === "string") {
             sampleText = audition.sampleText;
@@ -97922,9 +98005,9 @@ var require_scene_voice = __commonJS({
       }
       const provenance = declared.tts && declared.sha256 ? "pinned_settings_and_bytes" : "legacy_sample_unverified";
       if (provenance === "legacy_sample_unverified") warnings.push(`${character.id}: sample identity is unverified; a file name or hash is not a listening review.`);
-      const sidecar = path41.join(path41.dirname(absolute), "sample.txt");
-      if (!sampleText && path41.basename(absolute) === "voice.wav" && existsSync48(sidecar)) {
-        sampleText = readFileSync47(sidecar, "utf8").trim();
+      const sidecar = path43.join(path43.dirname(absolute), "sample.txt");
+      if (!sampleText && path43.basename(absolute) === "voice.wav" && existsSync48(sidecar)) {
+        sampleText = readFileSync48(sidecar, "utf8").trim();
         sampleTextSource = "unverified_sidecar";
       }
       return { path: absolute, sha256: sha2563, provenance, ...sampleText ? { sampleText, sampleTextSource } : {} };
@@ -97973,7 +98056,7 @@ var require_motion_graphics = __commonJS({
         ["brand_mark", "\uBE0C\uB79C\uB4DC\xB7\uB85C\uACE0", "Make an identity memorable", "supplied logo and motion signature", "motion_html", false],
         ["montage", "\uB9AC\uB4EC \uC911\uC2EC \uBABD\uD0C0\uC8FC", "Build energy rather than detailed explanation", "assets and musical beat map", "motion_html", false]
       ];
-      const TYPES = Object.fromEntries(rows2.map(([id2, label, use, inputs2, route, builtIn]) => [id2, { id: id2, label, use, inputs: inputs2, route, builtIn }]));
+      const TYPES = Object.fromEntries(rows2.map(([id2, label, use, inputs2, route2, builtIn]) => [id2, { id: id2, label, use, inputs: inputs2, route: route2, builtIn }]));
       const PALETTES = {
         editorial: { paper: "#f7f8fa", ink: "#192c43", muted: "#526479", accent: "#245be5", soft: "#e4eaf3" },
         botanical: { paper: "#f2f6f0", ink: "#183b31", muted: "#50665a", accent: "#217255", soft: "#dce9de" },
@@ -98568,10 +98651,10 @@ var require_render_routing = __commonJS({
 var require_audio_signal = __commonJS({
   "../skills/_shared/audio-signal.js"(exports, module) {
     "use strict";
-    var { execFileSync: execFileSync24, spawnSync: spawnSync4 } = __require("node:child_process");
+    var { execFileSync: execFileSync25, spawnSync: spawnSync4 } = __require("node:child_process");
     var SILENCE_DB = -60;
     function inspect(file3) {
-      const streams = JSON.parse(execFileSync24("ffprobe", [
+      const streams = JSON.parse(execFileSync25("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -98623,7 +98706,7 @@ var require_audio_signal = __commonJS({
       return spans2.some(([from, to]) => from <= start + tolerance && to >= start + seconds2 - tolerance);
     }
     function decodedAudioHash(file3) {
-      return execFileSync24("ffmpeg", [
+      return execFileSync25("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -98796,8 +98879,8 @@ var require_scene_speech_receipt = __commonJS({
   "../skills/_shared/scene-speech-receipt.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var { createHash: createHash37 } = __require("node:crypto");
-    var sha3 = (value2) => createHash37("sha256").update(value2).digest("hex");
+    var { createHash: createHash38 } = __require("node:crypto");
+    var sha3 = (value2) => createHash38("sha256").update(value2).digest("hex");
     var shaPattern = /^[a-f0-9]{64}$/;
     function mismatch(message) {
       throw new Error("speech_video_source_mismatch: " + message);
@@ -98888,17 +98971,17 @@ var require_scene_speech_receipt = __commonJS({
           if (["start", "end", "keyframe"].includes(role2)) temporal2.push([role2, image2.frame, digests[index]]);
         });
       }
-      const path41 = __require("node:path");
+      const path43 = __require("node:path");
       const frames = require_render_routing().framePlan(member);
       const pins = [...(member.timeline?.images ?? []).filter((pin) => ["start", "end", "keyframe"].includes(pin.role))];
       if (frames.start && frames.mode !== "reference") pins.push({ role: "start", frame: shot.start_frame, path: frames.start });
       if (frames.end) pins.push({ role: "end", frame: shot.end_frame - 1, path: frames.end });
       for (const pin of pins) {
-        const digest6 = sha3(fs26.readFileSync(path41.resolve(boardDir, pin.path)));
+        const digest6 = sha3(fs26.readFileSync(path43.resolve(boardDir, pin.path)));
         if (!temporal2.some(([role2, frame2, hash8]) => role2 === pin.role && frame2 === pin.frame && hash8 === digest6))
           mismatch("the archived " + pin.role + " frame differs from the current storyboard");
       }
-      const wanted = expected.map((pin) => [pin.character, pin.role, sha3(fs26.readFileSync(path41.resolve(boardDir, pin.path)))]);
+      const wanted = expected.map((pin) => [pin.character, pin.role, sha3(fs26.readFileSync(path43.resolve(boardDir, pin.path)))]);
       const keys3 = (items) => JSON.stringify([...new Set(items.map((item) => JSON.stringify(item)))].sort());
       if (keys3(wanted) !== keys3(captured)) mismatch("recorded character images differ from the current shot references");
     }
@@ -98995,11 +99078,11 @@ var require_character_speech = __commonJS({
   "../skills/_shared/character-speech.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
-    var { createHash: createHash37 } = __require("node:crypto");
+    var path43 = __require("node:path");
+    var { createHash: createHash38 } = __require("node:crypto");
     var { isDeepStrictEqual: isDeepStrictEqual2 } = __require("node:util");
     var { voiceErrors, generationVoiceErrors, normalizeLanguage } = require_character_voice();
-    var hash8 = (bytes) => createHash37("sha256").update(bytes).digest("hex");
+    var hash8 = (bytes) => createHash38("sha256").update(bytes).digest("hex");
     var normalizeVoice = (voice) => Object.fromEntries(Object.entries(voice || {}).map(([key, value2]) => [key, key === "language" ? normalizeLanguage(value2) : typeof value2 === "string" ? value2.trim() : value2]));
     function explicitVoiceOverride(board, voice, current) {
       const overrides = board?.PRODUCTION?.modelSettings?.overrides;
@@ -99011,9 +99094,9 @@ var require_character_speech = __commonJS({
     function characterSpeech(character, { boardDir, board } = {}) {
       let current;
       if (boardDir && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(character?.id || "")) {
-        let channel = path41.resolve(boardDir);
-        while (!fs26.existsSync(path41.join(channel, "profile.md")) && path41.dirname(channel) !== channel) channel = path41.dirname(channel);
-        const identity = path41.join(channel, "assets/characters", character.id, "identity.md");
+        let channel = path43.resolve(boardDir);
+        while (!fs26.existsSync(path43.join(channel, "profile.md")) && path43.dirname(channel) !== channel) channel = path43.dirname(channel);
+        const identity = path43.join(channel, "assets/characters", character.id, "identity.md");
         if (fs26.existsSync(identity)) current = require_character_sheet().handoff(identity, { voiceOnly: character.voiceOnly === true });
       }
       const resolved = character?.tts ? character : { ...current, ...character, tts: current?.tts };
@@ -99034,7 +99117,7 @@ var require_character_speech = __commonJS({
       if (reference2) {
         if (reference2.tts && !isDeepStrictEqual2(normalizeVoice(reference2.tts), normalizeVoice(voice)))
           throw new Error(`character_voice_sample_stale: ${resolved.id} sample uses different TTS settings`);
-        const file3 = path41.resolve(boardDir || process.cwd(), reference2.path);
+        const file3 = path43.resolve(boardDir || process.cwd(), reference2.path);
         if (!reference2.sha256 || hash8(fs26.readFileSync(file3)) !== reference2.sha256)
           throw new Error(`character_voice_sample_stale: ${resolved.id} selected sample bytes changed or lack a pinned hash`);
         return { ...resolved, voiceReference: { ...reference2, path: file3 } };
@@ -99042,21 +99125,21 @@ var require_character_speech = __commonJS({
       return resolved;
     }
     function physicalPath(file3) {
-      let current = path41.resolve(file3), suffix = [];
-      while (!fs26.existsSync(current) && path41.dirname(current) !== current) {
-        suffix.unshift(path41.basename(current));
-        current = path41.dirname(current);
+      let current = path43.resolve(file3), suffix = [];
+      while (!fs26.existsSync(current) && path43.dirname(current) !== current) {
+        suffix.unshift(path43.basename(current));
+        current = path43.dirname(current);
       }
-      return path41.join(fs26.realpathSync(current), ...suffix);
+      return path43.join(fs26.realpathSync(current), ...suffix);
     }
     function episodeBoardForOutput(outputPath) {
       let folder = physicalPath(outputPath || process.cwd());
       while (true) {
-        if (path41.basename(folder) === "assets" && fs26.existsSync(path41.join(path41.dirname(folder), "profile.md"))) return void 0;
-        const board = path41.join(folder, "storyboard/scenes.js");
+        if (path43.basename(folder) === "assets" && fs26.existsSync(path43.join(path43.dirname(folder), "profile.md"))) return void 0;
+        const board = path43.join(folder, "storyboard/scenes.js");
         if (fs26.existsSync(board)) return fs26.realpathSync(board);
-        if (path41.dirname(folder) === folder) return void 0;
-        folder = path41.dirname(folder);
+        if (path43.dirname(folder) === folder) return void 0;
+        folder = path43.dirname(folder);
       }
     }
     function plannedGenerationErrors(voice, proof, line) {
@@ -99089,7 +99172,7 @@ var require_character_speech = __commonJS({
       const characters = Array.isArray(raw) ? raw : Object.entries(raw || {}).map(([id2, value2]) => ({ ...value2, id: id2 }));
       const cast = characters.filter((character2) => character2.id === line.speaker);
       if (cast.length !== 1) throw new Error("speech_context_invalid: speaker needs one character entry");
-      const character = characterSpeech(cast[0], { boardDir: path41.dirname(file3), board });
+      const character = characterSpeech(cast[0], { boardDir: path43.dirname(file3), board });
       const errors = plannedGenerationErrors(character.tts, { generator, voiceSettings: args, text: line.tts, language: character.tts.language }, line);
       if (generator === "tts_local_voxcpm2" && (args.referenceAudio !== character.voiceReference?.path || args.referenceSha256 !== character.voiceReference?.sha256 || args.continuationAudio || args.continuationText))
         errors.push("Local voice conditioning differs from the pinned sample");
@@ -99098,7 +99181,7 @@ var require_character_speech = __commonJS({
     function localSpeechProofOptions(character, boardDir, board) {
       if (character?.tts?.engine !== "mlx-audio") return {};
       if (!board) {
-        const file3 = path41.join(boardDir, "scenes.js");
+        const file3 = path43.join(boardDir, "scenes.js");
         board = require_scenes_vm().evaluateWindowScript(fs26.readFileSync(file3, "utf8"), { filename: file3 });
       }
       const actor2 = characterSpeech(character, { boardDir, board });
@@ -99124,7 +99207,7 @@ var require_character_speech = __commonJS({
       const line = lines[0], audio = line?.audio;
       const registry2 = board.SB_DOC?.characters ?? [];
       const actor2 = Array.isArray(registry2) ? registry2.find((person) => person.id === line?.speaker) : registry2[line?.speaker];
-      if (lines.length !== 1 || line.delivery === "voiceover" || !actor2 || !audio?.path || fs26.realpathSync(path41.resolve(boardDir, audio.path)) !== fs26.realpathSync(file3) || audio.sha256 !== hash8(fs26.readFileSync(file3)))
+      if (lines.length !== 1 || line.delivery === "voiceover" || !actor2 || !audio?.path || fs26.realpathSync(path43.resolve(boardDir, audio.path)) !== fs26.realpathSync(file3) || audio.sha256 !== hash8(fs26.readFileSync(file3)))
         throw new Error("scene_speech_performance: attach the current recording of the speaking line before using its audio");
       const character = characterSpeech({ ...actor2, id: line.speaker }, { board, boardDir });
       if (audio.revision !== require_speech_contract().speechRevision(line, character) || audio.generation?.text !== line.tts)
@@ -99133,7 +99216,7 @@ var require_character_speech = __commonJS({
     }
     function conditioningAudioSha256(videoPath) {
       if (!videoPath || !fs26.existsSync(videoPath)) return;
-      const video2 = path41.resolve(videoPath);
+      const video2 = path43.resolve(videoPath);
       const receipts = [".astra-job.json", ".astra-genai.json"].map((suffix) => video2 + suffix).filter((file3) => fs26.existsSync(file3));
       if (receipts.length !== 1) return;
       let receipt;
@@ -99153,8 +99236,8 @@ var require_character_speech = __commonJS({
       if (receipt?.status !== "completed" || !receipt.jobId || !/^[a-f0-9]{64}$/.test(receipt.conditioningAudioSha256)) return;
       const request = receipt.submittedRequest;
       const astra = sidecar.endsWith(".astra-job.json") && receipt.mode === "audio2video" && request?.mode === "audio2video" && request.audio_upload_id && !request.audio_start_time && request.audio_max_duration === void 0;
-      const gateway = sidecar.endsWith(".astra-genai.json") && receipt.version === 1 && receipt.operation === "audio-to-video" && /^[a-f0-9]{64}$/.test(receipt.fingerprint);
-      if (astra || gateway) return receipt.conditioningAudioSha256;
+      const gateway2 = sidecar.endsWith(".astra-genai.json") && receipt.version === 1 && receipt.operation === "audio-to-video" && /^[a-f0-9]{64}$/.test(receipt.fingerprint);
+      if (astra || gateway2) return receipt.conditioningAudioSha256;
     }
     module.exports = { characterSpeech, localSpeechProofOptions, validateSpeechContext, verifiedSpeechGeneration, verifyShotPerformance, conditioningAudioSha256, recordedConditioningDriver };
   }
@@ -99164,9 +99247,9 @@ var require_character_speech = __commonJS({
 var require_speech_contract = __commonJS({
   "../skills/_shared/speech-contract.js"(exports, module) {
     "use strict";
-    var { createHash: createHash37 } = __require("node:crypto");
+    var { createHash: createHash38 } = __require("node:crypto");
     function speechRevision2(line, character) {
-      return createHash37("sha256").update(JSON.stringify(require_scene_acting().speechRevisionPayload(line, character?.tts))).digest("hex");
+      return createHash38("sha256").update(JSON.stringify(require_scene_acting().speechRevisionPayload(line, character?.tts))).digest("hex");
     }
     function compileActing2(text4, acting, voice) {
       voice = { ...voice };
@@ -99269,8 +99352,8 @@ var require_speech_contract = __commonJS({
       return binding.mode === "voiceover" && (binding.voiceoverKind === "inner_thought" || shot.narration?.some((line) => line.voiceoverKind === "inner_thought") === true);
     }
     function speechHistory(board) {
-      const fs26 = __require("node:fs"), path41 = __require("node:path");
-      const dir = path41.resolve(board, "../.work/speech-history");
+      const fs26 = __require("node:fs"), path43 = __require("node:path");
+      const dir = path43.resolve(board, "../.work/speech-history");
       let names;
       try {
         names = fs26.readdirSync(dir);
@@ -99281,8 +99364,8 @@ var require_speech_contract = __commonJS({
       const records = /* @__PURE__ */ new Map();
       for (const name2 of names) {
         if (!/^[a-f0-9]{64}\.js$/.test(name2)) continue;
-        const file3 = path41.join(dir, name2), bytes = fs26.readFileSync(file3);
-        if (createHash37("sha256").update(bytes).digest("hex") !== name2.slice(0, -3))
+        const file3 = path43.join(dir, name2), bytes = fs26.readFileSync(file3);
+        if (createHash38("sha256").update(bytes).digest("hex") !== name2.slice(0, -3))
           throw new Error("speech_history_invalid: a storyboard snapshot no longer matches its content hash");
         if (!bytes.includes("speechBinding")) continue;
         const win = require_scenes_vm().evaluateWindowScript(bytes.toString("utf8"), { filename: file3 });
@@ -99298,11 +99381,11 @@ var require_speech_contract = __commonJS({
       return Array.from(records.values(), (record4) => record4.shot);
     }
     function episodeVideoReceipts(shots, board, extra) {
-      const fs26 = __require("node:fs"), path41 = __require("node:path");
-      const dirs = /* @__PURE__ */ new Set([path41.resolve(board, "../.work/video"), path41.resolve(board, "../output/video/scenes")]);
+      const fs26 = __require("node:fs"), path43 = __require("node:path");
+      const dirs = /* @__PURE__ */ new Set([path43.resolve(board, "../.work/video"), path43.resolve(board, "../output/video/scenes")]);
       const hashes = /* @__PURE__ */ new Map(), forbidden = [], renders = [];
       function directory3(file3) {
-        if (typeof file3 === "string" && file3) dirs.add(path41.dirname(path41.resolve(board, file3)));
+        if (typeof file3 === "string" && file3) dirs.add(path43.dirname(path43.resolve(board, file3)));
       }
       directory3(extra);
       const archived = speechHistory(board);
@@ -99314,7 +99397,7 @@ var require_speech_contract = __commonJS({
         for (const source2 of video2.soundtrackRepair?.sources ?? []) directory3(source2.path);
         if (binding?.videoSha256 && hasPostLipSync(binding)) forbidden.push({
           sha: binding.videoSha256,
-          file: typeof binding.videoPath === "string" && path41.resolve(board, binding.videoPath),
+          file: typeof binding.videoPath === "string" && path43.resolve(board, binding.videoPath),
           frames: binding.performanceSource
         });
       }
@@ -99329,7 +99412,7 @@ var require_speech_contract = __commonJS({
         for (const entry2 of entries) {
           const suffix = receiptSuffixes.find((s2) => entry2.name.endsWith(s2));
           if (!suffix || !entry2.isFile()) continue;
-          const sidecar = path41.join(dir, entry2.name);
+          const sidecar = path43.join(dir, entry2.name);
           let receipt;
           try {
             receipt = JSON.parse(fs26.readFileSync(sidecar, "utf8"));
@@ -99339,7 +99422,7 @@ var require_speech_contract = __commonJS({
           const file3 = sidecar.slice(0, -suffix.length);
           let sha3 = receipt?.sha256;
           if (!sha3 && receipt?.videoPath === file3 && hasPostLipSync(receipt) && fs26.existsSync(file3))
-            sha3 = createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex");
+            sha3 = createHash38("sha256").update(fs26.readFileSync(file3)).digest("hex");
           if (!/^[a-f0-9]{64}$/.test(sha3)) continue;
           if (!hashes.has(sha3)) hashes.set(sha3, []);
           const source2 = { receipt, suffix, sha: sha3, file: file3 };
@@ -99352,7 +99435,7 @@ var require_speech_contract = __commonJS({
     }
     function assertVideoSpeechProvenance(videoPath, sha2563, plan2 = {}, index) {
       const fs26 = __require("node:fs");
-      const digest6 = (file3) => createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex");
+      const digest6 = (file3) => createHash38("sha256").update(fs26.readFileSync(file3)).digest("hex");
       let driver;
       const thought = plan2.sourceShot?.narration?.some((line) => line.voiceoverKind === "inner_thought");
       function verify(receipt, suffix, hashBound, originalFile) {
@@ -99369,7 +99452,7 @@ var require_speech_contract = __commonJS({
         const scenePicture = (plan2.mode === "voiceover" || thought) && receipt.sceneRequestSha256 && plan2.sourceShot;
         if (hashBound && perShotClip && (performance2 || scenePicture)) {
           const contract2 = require_scene_speech_receipt();
-          const file3 = [originalFile, ...(index?.hashes.get(receipt.sha256) ?? []).filter((item) => item.receipt.fingerprint === receipt.fingerprint).map((item) => item.file)].find((path41) => path41 && fs26.existsSync(path41 + ".scene-request.json")) ?? originalFile;
+          const file3 = [originalFile, ...(index?.hashes.get(receipt.sha256) ?? []).filter((item) => item.receipt.fingerprint === receipt.fingerprint).map((item) => item.file)].find((path43) => path43 && fs26.existsSync(path43 + ".scene-request.json")) ?? originalFile;
           const wire = contract2.readSceneRequest(file3, receipt);
           if (performance2 || thought) original = contract2.verifySceneSpeech(wire, plan2);
           if (index && (performance2 || wire.body.shots.some((shot) => shot.shot_id === plan2.sourceShot.id)))
@@ -99437,9 +99520,9 @@ var require_speech_contract = __commonJS({
       return driver;
     }
     function videoPerformanceSource(file3, silentConditioned = false) {
-      const { execFileSync: execFileSync24 } = __require("node:child_process");
+      const { execFileSync: execFileSync25 } = __require("node:child_process");
       const input = ["-nostdin", "-v", "error", "-xerror", "-i", file3, "-map", "0:V:0"];
-      const hash8 = (options) => execFileSync24(
+      const hash8 = (options) => execFileSync25(
         "ffmpeg",
         [...input, ...options, "-f", "hash", "-hash", "sha256", "-"],
         { encoding: "utf8", timeout: 12e4, stdio: ["ignore", "pipe", "pipe"] }
@@ -99464,7 +99547,7 @@ var require_speech_contract = __commonJS({
       return left.picture === right.picture || left.picture === right.encodedPicture || left.encodedPicture === right.picture || Boolean(left.encodedPicture && left.encodedPicture === right.encodedPicture);
     }
     function assertVideoPerformanceOwnership(shots, boardDir, candidate2, receipts) {
-      const fs26 = __require("node:fs"), path41 = __require("node:path");
+      const fs26 = __require("node:fs"), path43 = __require("node:path");
       const media2 = /* @__PURE__ */ new Map();
       function source2(shot) {
         const binding = shot.visual?.video?.speechBinding;
@@ -99487,8 +99570,8 @@ var require_speech_contract = __commonJS({
       function identity(entry2) {
         const { videoPath, videoSha256, performanceSource, conditioningAudioSha256 } = entry2.binding;
         if (!media2.has(videoSha256)) {
-          const file3 = typeof videoPath === "string" && path41.resolve(boardDir, videoPath);
-          const original = file3 && fs26.existsSync(file3) && createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex") === videoSha256;
+          const file3 = typeof videoPath === "string" && path43.resolve(boardDir, videoPath);
+          const original = file3 && fs26.existsSync(file3) && createHash38("sha256").update(fs26.readFileSync(file3)).digest("hex") === videoSha256;
           const measured = original && (entry2.binding.mode === "voiceover" ? externalPictureSource(file3) : videoPerformanceSource(file3, Boolean(conditioningAudioSha256)));
           media2.set(videoSha256, measured || performanceSource);
         }
@@ -100784,7 +100867,7 @@ var require_model_settings = __commonJS({
   "../skills/_shared/model-settings.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
+    var path43 = __require("node:path");
     var crypto2 = __require("node:crypto");
     var { PROJECT_FIELDS, validateProjectFields } = require_project_config();
     var SETTINGS_FILE = ".social-flow/models.json";
@@ -100865,6 +100948,10 @@ var require_model_settings = __commonJS({
           if (choice2.operation && !VIDEO_ADAPTERS2.some((a) => a.engine === "seedance" && a.operation === choice2.operation))
             throw new Error("Unsupported Seedance operation: " + choice2.operation);
         }
+        if (kind === "video" && choice2.engine === "higgsfield") {
+          const models2 = VIDEO_ADAPTERS2.find((a) => a.engine === "higgsfield").modelConstraints;
+          if (!Object.hasOwn(models2, choice2.model) || choice2.resolution && !models2[choice2.model].resolutions.includes(choice2.resolution) || choice2.operation && choice2.operation !== "reference") throw new Error("Choose a Higgsfield storyboard model and resolution from video_catalog");
+        }
         if (kind === "video" && choice2.engine === "veo" && !retiredVideo(choice2)) {
           const { modelConstraints } = VIDEO_ADAPTERS2.find((a) => a.engine === "veo");
           if (!Object.hasOwn(modelConstraints, choice2.model)) throw new Error("Unknown Google Cloud Veo model; consult video_catalog");
@@ -100926,14 +101013,14 @@ var require_model_settings = __commonJS({
       }
       const emptyModels = config3.models === void 0 || object7(config3.models) && !Object.keys(config3.models).length;
       if (!allowMissing || !emptyModels) validateModels(config3.models, allowMissing, allowRetired);
-      if (config3.workspace !== void 0 && (typeof config3.workspace !== "string" || !path41.isAbsolute(config3.workspace)))
+      if (config3.workspace !== void 0 && (typeof config3.workspace !== "string" || !path43.isAbsolute(config3.workspace)))
         throw new Error("Invalid saved workspace path");
       if (config3.videoType !== void 0) validateVideoType(config3.videoType);
       validateProjectFields(config3);
       return config3;
     }
     function settingsPath(workspace) {
-      return path41.join(fs26.realpathSync(workspace), SETTINGS_FILE);
+      return path43.join(fs26.realpathSync(workspace), SETTINGS_FILE);
     }
     function readSettings(workspace) {
       const file3 = settingsPath(workspace);
@@ -100951,7 +101038,7 @@ var require_model_settings = __commonJS({
       return { status: incomplete ? "setup_required" : config3.videoType ? "configured" : "video_type_required", file: file3, revision: revision(config3), config: config3 };
     }
     function writeJson(file3, value2, exclusive = false) {
-      fs26.mkdirSync(path41.dirname(file3), { recursive: true });
+      fs26.mkdirSync(path43.dirname(file3), { recursive: true });
       const contents = JSON.stringify(value2, null, 2) + "\n";
       if (exclusive) {
         fs26.writeFileSync(file3, contents, { flag: "wx", mode: 384 });
@@ -100970,7 +101057,7 @@ var require_model_settings = __commonJS({
       if (Object.keys(projectFields).some((key) => !PROJECT_FIELDS.includes(key))) throw new Error("Unknown project setting");
       const file3 = settingsPath(workspace);
       if (selectedWorkspace !== void 0 && selectedWorkspace !== fs26.realpathSync(workspace)) throw new Error("Selected workspace differs from the settings directory");
-      fs26.mkdirSync(path41.dirname(file3), { recursive: true });
+      fs26.mkdirSync(path43.dirname(file3), { recursive: true });
       const lock2 = `${file3}.lock`;
       fs26.mkdirSync(lock2);
       try {
@@ -101005,11 +101092,11 @@ var require_model_settings = __commonJS({
     function snapshotSettings(workspace, episode) {
       const root = fs26.realpathSync(workspace);
       const episodeRoot = fs26.realpathSync(episode);
-      const relative4 = path41.relative(root, episodeRoot);
-      if (!relative4 || relative4 === ".." || relative4.startsWith(".." + path41.sep) || path41.isAbsolute(relative4)) {
+      const relative4 = path43.relative(root, episodeRoot);
+      if (!relative4 || relative4 === ".." || relative4.startsWith(".." + path43.sep) || path43.isAbsolute(relative4)) {
         throw new Error("Episode directory must be inside the selected workspace");
       }
-      const file3 = path41.join(episodeRoot, SNAPSHOT_FILE);
+      const file3 = path43.join(episodeRoot, SNAPSHOT_FILE);
       const existing = readJson(file3);
       if (existing !== void 0) {
         if (!object7(existing) || existing.version !== 1 || !nonempty2(existing.source)) throw new Error("Invalid episode model snapshot");
@@ -102726,7 +102813,7 @@ var require_video_selection = __commonJS({
   "../skills/_shared/video-selection.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
+    var path43 = __require("node:path");
     var crypto2 = __require("node:crypto");
     var settings = require_model_settings();
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
@@ -102768,14 +102855,15 @@ var require_video_selection = __commonJS({
       return fields3;
     }
     var operationFor = {
+      higgsfield: () => "reference",
       seedance: (input) => input.spoken || input.reference ? "reference" : input.frames ? "image" : input.guide ? "reference" : "text",
       veo: (input) => input.frames ? "image" : input.reference ? "reference" : "text",
       "ltx-desktop-local": (input) => input.audio || input.spoken ? "audio" : input.frames || input.opening ? "image" : "text",
       "ltx-api": (input) => input.audio || input.spoken ? "audio" : "image",
-      "astra-genai": (input, model2) => {
+      "astra-genai": (input, model3) => {
         if (input.audio) return input.audio.mode === "mix" ? "image" : "audio";
         if (input.frames || input.opening && !input.spoken) return "image";
-        if (input.reference && input.spoken && model2 === "ltx-2.5-22b-distilled") return "reference";
+        if (input.reference && input.spoken && model3 === "ltx-2.5-22b-distilled") return "reference";
         return input.reference || input.opening ? "image" : "text";
       }
     };
@@ -102805,7 +102893,7 @@ var require_video_selection = __commonJS({
       }
     };
     function readVideoSnapshot(root) {
-      const snapshotFile = path41.join(root, settings.SNAPSHOT_FILE);
+      const snapshotFile = path43.join(root, settings.SNAPSHOT_FILE);
       if (!fs26.existsSync(snapshotFile)) return void 0;
       const snapshot = JSON.parse(fs26.readFileSync(snapshotFile, "utf8"));
       settings.validateConfig(snapshot.config, true);
@@ -102824,16 +102912,16 @@ var require_video_selection = __commonJS({
       const cards = owner ? board.SCENES.filter((card) => card.scene === owner.no) : [shot];
       if (owner && authored && cards.some((card) => JSON.stringify(choice2(card)) !== JSON.stringify(saved)))
         throw new Error("scene_video_selection_conflict: the scene members select different video models or operations");
-      const route = owner && sceneSpeechRoute(owner, cards, saved);
+      const route2 = owner && sceneSpeechRoute(owner, cards, saved);
       const ungrouped = !saved.operation && fallback?.engine === saved.engine && fallback.operation ? { ...saved, operation: fallback.operation } : saved;
-      const selection = route ? { ...saved, operation: route.operation } : selectOperation(ungrouped, cards);
+      const selection = route2 ? { ...saved, operation: route2.operation } : selectOperation(ungrouped, cards);
       if (snapshot) settings.validateModels({ video: saved }, true, true);
-      return { saved, selection, route, owner, cards };
+      return { saved, selection, route: route2, owner, cards };
     }
     function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
       const { resolveShotCharacterInputs } = require_character_panels();
       const root = fs26.realpathSync(episode);
-      const boardFile2 = path41.join(root, "storyboard/scenes.js");
+      const boardFile2 = path43.join(root, "storyboard/scenes.js");
       const board = fs26.existsSync(boardFile2) ? evaluateWindowScript2(fs26.readFileSync(boardFile2, "utf8"), { filename: boardFile2 }) : {};
       const production = board.PRODUCTION || {};
       const snapshot = readVideoSnapshot(root);
@@ -102861,13 +102949,13 @@ var require_video_selection = __commonJS({
       }
       const genaiCast = scene && savedSelection.engine === "astra-genai";
       const sourceCards = storedMembers.map((raw) => Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw);
-      const cast = scene && projectSceneCast(scene, sourceCards, board, path41.join(root, "storyboard"), savedSelection.engine, speechRoute?.mode === "conditioned", false);
+      const cast = scene && projectSceneCast(scene, sourceCards, board, path43.join(root, "storyboard"), savedSelection.engine, speechRoute?.mode === "conditioned", false);
       if (cast) scene = { ...scene, videoDirection: cast.direction };
       const members = (cast?.members ?? sourceCards).map((shotWithRefs) => {
         const raw = Array.isArray(shotWithRefs.performance) ? { ...shotWithRefs, performance: productionPerformance(shotWithRefs.performance) } : shotWithRefs;
         const seedance2 = savedSelection.engine === "seedance";
         const keepCast = selectionOnly && seedance2 && !raw.visual?.characterInputs || genaiCast;
-        let shot2 = keepCast ? raw : resolveShotCharacterInputs(raw, path41.join(root, "storyboard"), seedance2, board.SB_DOC?.characters, cast?.identities);
+        let shot2 = keepCast ? raw : resolveShotCharacterInputs(raw, path43.join(root, "storyboard"), seedance2, board.SB_DOC?.characters, cast?.identities);
         if (savedSelection.engine === "seedance" && ["quote", "broll"].includes(shot2.type)) {
           const slot2 = videoSlot(shot2);
           if (slot2) shot2 = { ...shot2, visual: { ...shot2.visual, video: slot2 } };
@@ -102875,7 +102963,7 @@ var require_video_selection = __commonJS({
         const frames = shot2.visual?.frames;
         if (scene && frames?.start && !frames.end && frames.mode === "reference" && speechRoute.operation !== "reference")
           shot2 = { ...shot2, visual: { ...shot2.visual, frames: { ...frames, mode: "first" } } };
-        if (scene && scene.frames === void 0 && !raw.timeline && frames?.start && !frames.end && frames.mode !== "reference" && speechRoute.operation === "reference")
+        if (scene && savedSelection.engine !== "higgsfield" && scene.frames === void 0 && !raw.timeline && frames?.start && !frames.end && frames.mode !== "reference" && speechRoute.operation === "reference")
           shot2 = { ...shot2, visual: { ...shot2.visual, frames: { ...frames, mode: "reference" } } };
         return shot2;
       });
@@ -102883,7 +102971,7 @@ var require_video_selection = __commonJS({
         const identities = /* @__PURE__ */ new Map();
         for (const member of members) for (const ref of member.visual?.references ?? []) {
           if (ref.character && ref.use !== "image") {
-            const file3 = path41.resolve(root, "storyboard", ref.path);
+            const file3 = path43.resolve(root, "storyboard", ref.path);
             if (!identities.has(file3)) identities.set(file3, { ...ref, scope: "scene" });
           }
         }
@@ -102923,10 +103011,10 @@ var require_video_selection = __commonJS({
         const pinned = !scene.videoDirection.audio && selection.engine === "astra-genai" && selection.model === "ltx-2.5-22b-distilled" && ["reference", "image", void 0].includes(selection.operation);
         const authoredFrames = framePlan(first);
         const opening2 = scene.frames?.start ?? first.timeline?.images?.find((p) => p.role === "start")?.path ?? authoredFrames.start;
-        if (!timed && !opening2 && !["text", "audio"].includes(selection.operation) && !(["veo", "seedance"].includes(selection.engine) && selection.operation === "reference")) throw new Error("scene_video_opening_required: select the first member\u2019s opening image");
+        if (!timed && !opening2 && !["text", "audio"].includes(selection.operation) && !(["veo", "seedance", "higgsfield"].includes(selection.engine) && selection.operation === "reference")) throw new Error("scene_video_opening_required: select the first member\u2019s opening image");
         if (scene.videoOpeningSha256 && (opening2 || scene.frames === void 0)) {
           if (!opening2) throw new Error("openingPositions stale: the legacy scene opening is missing");
-          const bytes = fs26.readFileSync(path41.resolve(root, "storyboard", opening2));
+          const bytes = fs26.readFileSync(path43.resolve(root, "storyboard", opening2));
           if (crypto2.createHash("sha256").update(bytes).digest("hex") !== scene.videoOpeningSha256)
             throw new Error("openingPositions stale: inspect the new opening frame and update story_scene.videoDirection");
         }
@@ -102939,7 +103027,7 @@ var require_video_selection = __commonJS({
             references.push({ id: "scene-opening-background", path: frames.start, role: "background", use: "video", purpose: "Opening setting and landmark positions." });
           }
         }
-        if (frames?.mode === "reference" && frames.start && !["astra-genai", "minimax", "heygen", "veo", "seedance"].includes(selection.engine) && !references.some((ref) => ref.path === frames.start && ["video", "both"].includes(ref.use))) {
+        if (frames?.mode === "reference" && frames.start && !["astra-genai", "minimax", "heygen", "veo", "seedance", "higgsfield"].includes(selection.engine) && !references.some((ref) => ref.path === frames.start && ["video", "both"].includes(ref.use))) {
           references.push({ id: "scene-opening-frame", path: frames.start, role: "background", use: "video", purpose: "Opening composition and character positions." });
         }
         shotId = first.id;
@@ -103011,8 +103099,23 @@ var require_hosted_video_forecast = __commonJS({
     var { adapters: adapters2 } = require_video_catalog();
     var { minimumDuration: minimumDuration2 } = require_video_duration();
     function forecastHostedVideo({ scene, settings, engine: engine2, kind }) {
-      const { model: model2 } = settings;
+      const { model: model3 } = settings;
       const constraints = adapters2.find((adapter3) => adapter3.engine === engine2).modelConstraints;
+      if (engine2 === "higgsfield") {
+        const resolution4 = settings.resolution || (model3 === "magi_2" ? "1080p" : "720p");
+        if (!constraints[model3]?.resolutions.includes(resolution4) || settings.operation && settings.operation !== "reference")
+          throw new Error("Unsupported Higgsfield storyboard model, resolution or operation");
+        return {
+          kind,
+          engine: engine2,
+          model: model3,
+          resolution: resolution4,
+          durationSeconds: scene.duration,
+          tool: "higgsfield_scene",
+          liveQuoteRequired: true,
+          reason: "video_plan quotes this scene in Higgsfield workspace credits"
+        };
+      }
       const speech = (scene.narration || []).filter((line) => line.tts?.trim());
       const dialogue = speech.some((line) => line.delivery !== "voiceover");
       if (engine2 === "ltx-desktop-local") {
@@ -103023,7 +103126,7 @@ var require_hosted_video_forecast = __commonJS({
         return {
           kind,
           engine: engine2,
-          model: model2,
+          model: model3,
           resolution: settings.resolution,
           durationSeconds: settings.durationSeconds ?? scene.duration,
           tool: adapter3.tool,
@@ -103037,30 +103140,30 @@ var require_hosted_video_forecast = __commonJS({
       if (dialogue && adapter2.voice.lane === "none") throw new Error("voice_lane_required: selected model needs an adapter that accepts the character voice");
       const length = settings.durationSeconds ?? scene.duration;
       const generateAudio = !speech.length && (settings.generateAudio ?? (scene.sound?.audioSource !== "speech" && !/(?:^|\bAudio:\s*)silent\b/i.test(String(settings.prompt || "").trim())));
-      const result = { kind, engine: engine2, model: model2, generateAudio, tool: adapter2.tool };
+      const result = { kind, engine: engine2, model: model3, generateAudio, tool: adapter2.tool };
       if (engine2 === "veo") {
-        if (!Object.hasOwn(constraints, model2)) throw new Error("video_engine_unsupported: select a current Google Cloud Veo model");
-        const spec = constraints[model2], resolution4 = settings.resolution || "720p";
+        if (!Object.hasOwn(constraints, model3)) throw new Error("video_engine_unsupported: select a current Google Cloud Veo model");
+        const spec = constraints[model3], resolution4 = settings.resolution || "720p";
         if (!spec.operations.includes(operation) || !spec.resolutions.includes(resolution4))
-          throw new Error("Unsupported Google Cloud Veo operation or resolution for " + model2);
+          throw new Error("Unsupported Google Cloud Veo operation or resolution for " + model3);
         const seconds2 = operation === "reference" ? [spec.referenceSeconds] : spec.durationSeconds;
         const durationSeconds2 = operation === "extend" ? spec.extensionSeconds : minimumDuration2(length, { seconds: seconds2 }).requestedSeconds;
         return { ...result, resolution: resolution4, durationSeconds: durationSeconds2, reason: "Google Cloud Veo", priceKey: ["veo.vertex", spec.priceFamily, resolution4, generateAudio ? "audio" : "silent"].join(".") };
       }
       const resolution3 = settings.resolution || "1920x1080";
       const tier = Object.entries(constraints.resolutions).find(([, sizes]) => sizes.includes(resolution3))?.[0];
-      if (!tier || !constraints.models.includes(model2)) throw new Error("Unsupported LTX API model or resolution");
-      const limit2 = constraints.limits[model2][tier];
+      if (!tier || !constraints.models.includes(model3)) throw new Error("Unsupported LTX API model or resolution");
+      const limit2 = constraints.limits[model3][tier];
       const durationSeconds = operation === "audio" ? Math.max(2, Number(length)) : minimumDuration2(length, { seconds: (settings.fps ?? 24) <= 25 ? limit2.imageSeconds : limit2.highFpsSeconds }).requestedSeconds;
       if (!Number.isFinite(durationSeconds) || operation === "audio" && durationSeconds > limit2.audioMaxSeconds) throw new Error("Unsupported LTX API duration");
-      return { ...result, resolution: resolution3, durationSeconds, reason: operation === "audio" ? "LTX API estimate based on planned audio length" : "LTX API", priceKey: ["ltx-api", model2, tier].join(".") };
+      return { ...result, resolution: resolution3, durationSeconds, reason: operation === "audio" ? "LTX API estimate based on planned audio length" : "LTX API", priceKey: ["ltx-api", model3, tier].join(".") };
     }
     function hostedSelection(production = {}, scene) {
       const saved = production.modelSettings?.models?.video;
       const { videoSlot, resolveVideoChoice } = require_production_mode();
       const cut = videoSlot(scene);
       const configured = [saved, production.videoModel, ...(production.modelSettings?.overrides || []).map((change) => change.video)];
-      const relevant = [...configured, cut].some((choice2) => choice2 && (["veo", "ltx-api", "ltx-desktop-local"].includes(choice2.engine) || /^(veo-|ltx-2-5-(?:pro|fast)$)/.test(choice2.model || ""))) || configured.some((choice2) => choice2?.engine === "seedance");
+      const relevant = [...configured, cut].some((choice2) => choice2 && (["veo", "ltx-api", "ltx-desktop-local", "higgsfield"].includes(choice2.engine) || Object.hasOwn(adapters2.find((a) => a.engine === "higgsfield").modelConstraints, choice2.model ?? "") || /^(veo-|ltx-2-5-(?:pro|fast)$)/.test(choice2.model || ""))) || configured.some((choice2) => choice2?.engine === "seedance");
       if (!relevant) return null;
       return resolveVideoChoice(production, scene, saved).selection;
     }
@@ -103074,8 +103177,8 @@ var require_seedance_route = __commonJS({
     "use strict";
     var { adapters: adapters2 } = require_video_catalog();
     var { modelConstraints } = adapters2.find((a) => a.tool === "seedance_reference");
-    var MODELS = Object.fromEntries(Object.entries(modelConstraints).map(([model2, spec]) => [model2, {
-      family: model2.replace("dreamina-seedance-", "").replace(/-\d{6}$/, ""),
+    var MODELS = Object.fromEntries(Object.entries(modelConstraints).map(([model3, spec]) => [model3, {
+      family: model3.replace("dreamina-seedance-", "").replace(/-\d{6}$/, ""),
       duration: spec.duration,
       resolutions: spec.resolutions,
       taskTypes: spec.referenceTaskTypes,
@@ -103112,7 +103215,7 @@ var require_seedance_route = __commonJS({
       const endFrame = framePlan(scene).end;
       if (endFrame) settings.lastImagePath = endFrame;
       const engine2 = settings.engine || (settings.model?.startsWith("veo-") ? "veo" : "seedance");
-      if (["veo", "ltx-api", "ltx-desktop-local"].includes(engine2)) return forecastHostedVideo({ scene, settings, engine: engine2, kind });
+      if (["veo", "ltx-api", "ltx-desktop-local", "higgsfield"].includes(engine2)) return forecastHostedVideo({ scene, settings, engine: engine2, kind });
       if (!["seedance", "host", "astra"].includes(engine2)) throw new Error("unknown video engine: " + engine2);
       if (engine2 !== "seedance") {
         const refs = Array.isArray(v.references) ? v.references.filter((ref) => ["video", "both"].includes(ref.use)) : [];
@@ -103160,42 +103263,42 @@ var require_seedance_route = __commonJS({
       const task = media2.omniReferenceTaskType;
       const needsReference = videoCount > 0 || Boolean(task) || operation === "reference" || purpose === "reference" || referencePreviz || references.length > 0 || needsVoice;
       const suggested = needsVoice || references.length > 9 ? "dreamina-seedance-2-5-260628" : needsReference || purpose === "complex-motion" ? "dreamina-seedance-2-0-260128" : DEFAULT_MODEL2;
-      const model2 = settings.model || suggested;
-      const spec = MODELS[model2];
-      if (!spec) throw new Error("unknown Seedance model: " + model2);
-      if (videoCount > spec.videos) throw new Error(model2 + " accepts at most " + spec.videos + " reference videos");
+      const model3 = settings.model || suggested;
+      const spec = MODELS[model3];
+      if (!spec) throw new Error("unknown Seedance model: " + model3);
+      if (videoCount > spec.videos) throw new Error(model3 + " accepts at most " + spec.videos + " reference videos");
       if (task && !spec.taskTypes.includes(task))
-        throw new Error("Unsupported Seedance reference task for " + model2);
+        throw new Error("Unsupported Seedance reference task for " + model3);
       if (["edit", "extend"].includes(task) && (!videoCount || settings.ratio && settings.ratio !== "adaptive"))
         throw new Error("Editing and extension require a video and adaptive ratio");
       if (referencePreviz && !spec.videos)
-        throw new Error(model2 + ' takes no reference video \u2014 use previz.handoff:"frame_and_prompt" and omit reference arrays, or choose a model with video input');
+        throw new Error(model3 + ' takes no reference video \u2014 use previz.handoff:"frame_and_prompt" and omit reference arrays, or choose a model with video input');
       if (spec.images && !saved && typeof media2.realFaceInput !== "boolean")
         throw new Error("Specify realFaceInput:false for ordinary media or true for reviewed ModelArk portrait assets");
-      if (needsReference && !spec.images) throw new Error(model2 + " does not accept reference images/audio");
-      if (references.length > spec.images) throw new Error(model2 + " accepts at most " + spec.images + " reference images");
+      if (needsReference && !spec.images) throw new Error(model3 + " does not accept reference images/audio");
+      if (references.length > spec.images) throw new Error(model3 + " accepts at most " + spec.images + " reference images");
       if (needsReference && !saved && !references.length && !voices.length && !videoCount) throw new Error("reference route needs referenceImagePaths or referenceAudioPaths");
       if (settings.lastImagePath !== void 0 && (typeof settings.lastImagePath !== "string" || !settings.lastImagePath.trim() || needsReference))
         throw new Error("lastImagePath needs a supported image-to-video route and a nonempty local path");
       if (needsVoice && (!voices.length || !spec.audioOnly && !references.length && !videoCount)) throw new Error("fixed-voice route needs reference audio and a compatible visual reference");
-      if (voices.length > spec.voices) throw new Error(model2 + " accepts at most " + spec.voices + " reference audio clips");
+      if (voices.length > spec.voices) throw new Error(model3 + " accepts at most " + spec.voices + " reference audio clips");
       if (operation && !["text", "image", "reference"].includes(operation)) throw new Error("Unsupported Seedance operation: " + operation);
       if (operation && operation !== "reference" && (needsReference || spoken)) throw new Error("Seedance needs the reference operation for the selected inputs or speech");
       const generateAudio = saved ? spoken || Boolean(media2.generateAudio) : kind !== "motion";
       if (settings.generateAudio !== void 0 && settings.generateAudio !== generateAudio)
         throw new Error("generateAudio must be " + generateAudio + " for a " + kind + " slot");
       if (needsVoice && !generateAudio) throw new Error("fixed voice needs a b-roll or speaking slot; motion backgrounds discard audio");
-      if (generateAudio && !spec.audio) throw new Error(model2 + " cannot supply the audio this slot uses");
+      if (generateAudio && !spec.audio) throw new Error(model3 + " cannot supply the audio this slot uses");
       const resolution3 = settings.resolution || (saved ? "720p" : "1080p");
-      if (!spec.resolutions.includes(resolution3)) throw new Error(model2 + " does not support " + resolution3);
+      if (!spec.resolutions.includes(resolution3)) throw new Error(model3 + " does not support " + resolution3);
       const used = Number(scene.duration);
       if (!Number.isFinite(used) || used <= 0) throw new Error("Seedance scene needs a positive duration");
       const durationSeconds = Math.max(spec.duration[0], Math.ceil(used));
       if (scene.visual?.camera?.preset === "drone-flythrough" && scene.visual.camera.trajectory?.seconds !== durationSeconds)
         throw new Error("drone trajectory.seconds must equal the resolved billed duration " + durationSeconds);
-      if (durationSeconds > spec.duration[1]) throw new Error(model2 + " takes at most " + spec.duration[1] + " seconds in one request");
+      if (durationSeconds > spec.duration[1]) throw new Error(model3 + " takes at most " + spec.duration[1] + " seconds in one request");
       if (purpose === "previz") {
-        if (referencePreviz && !spec.videos) throw new Error(model2 + " does not accept a reference video");
+        if (referencePreviz && !spec.videos) throw new Error(model3 + " does not accept a reference video");
         if (previz.seconds !== durationSeconds) throw new Error("previz.seconds (" + previz.seconds + ") must equal the billed length " + durationSeconds + "s \u2014 render the previz at the cut length");
       }
       const adaptive = task === "edit" || settings.durationSeconds === -1;
@@ -103207,12 +103310,12 @@ var require_seedance_route = __commonJS({
       const priceKey = "seedance." + family + "." + resolution3;
       if (!PRICED.has(priceKey)) {
         const priced = [...PRICED].filter((k) => k.startsWith("seedance." + family + ".")).map((k) => k.split(".").pop());
-        throw new Error(model2 + " has no price for " + resolution3 + (priced.length ? " \u2014 this model is billed at " + priced.join(", ") : " \u2014 this model has no price row"));
+        throw new Error(model3 + " has no price for " + resolution3 + (priced.length ? " \u2014 this model is billed at " + priced.join(", ") : " \u2014 this model has no price row"));
       }
       return {
         kind,
         engine: engine2,
-        model: model2,
+        model: model3,
         resolution: resolution3,
         ...typeof media2.realFaceInput === "boolean" ? { realFaceInput: media2.realFaceInput } : {},
         durationSeconds: adaptive ? -1 : outputSeconds,
@@ -103228,7 +103331,7 @@ var require_seedance_route = __commonJS({
         ...task ? { omniReferenceTaskType: task } : {},
         ...adaptive || videoCount ? { billedSeconds: outputSeconds + inputSeconds } : {},
         priceKey,
-        reason: settings.modelReason || model2 + " / " + purpose
+        reason: settings.modelReason || model3 + " / " + purpose
       };
     }
     module.exports = { MODELS, DEFAULT_MODEL: DEFAULT_MODEL2, PRICED, scenePlan };
@@ -103240,24 +103343,26 @@ var require_production_cost = __commonJS({
   "../skills/autoproduce/references/production-cost.js"(exports, module) {
     "use strict";
     var fs26 = __require("fs");
-    var path41 = __require("path");
+    var path43 = __require("path");
     var os6 = __require("os");
     var crypto2 = __require("crypto");
     var cost = require_cost_preview();
     var mode = require_production_mode();
     var { DEFAULT_MODEL: DEFAULT_MODEL2 } = require_seedance_route();
     var { hostedSelection } = require_hosted_video_forecast();
-    var PRICES = path41.join(__dirname, "prices.tsv");
+    var PRICES = path43.join(__dirname, "prices.tsv");
     var digest6 = (value2) => crypto2.createHash("sha256").update(value2).digest("hex");
     function pricedRows(scenes, production) {
       const rows2 = cost.forecastRows(cost.videoSlots(scenes, production));
-      const dir = fs26.mkdtempSync(path41.join(os6.tmpdir(), "production-cost-"));
+      const priced = rows2.filter((row) => !row.liveQuoteRequired);
+      const dir = fs26.mkdtempSync(path43.join(os6.tmpdir(), "production-cost-"));
       try {
-        const file3 = path41.join(dir, "quote.tsv");
-        fs26.writeFileSync(file3, rows2.map((r2) => [r2.key, r2.qty, r2.memo].join("	")).join("\n") + "\n");
-        const report = rows2.length ? cost.runReport(file3) : { exit: 0, total: 0, items: [], unresolved: [] };
+        const file3 = path43.join(dir, "quote.tsv");
+        fs26.writeFileSync(file3, priced.map((r2) => [r2.key, r2.qty, r2.memo].join("	")).join("\n") + "\n");
+        const report = priced.length ? cost.runReport(file3) : { exit: 0, total: 0, items: [], unresolved: [] };
         if (report.exit) throw new Error("Price unavailable: " + report.unresolved.join("; "));
         return { totalUsd: report.total, rows: rows2.map((r2) => {
+          if (r2.liveQuoteRequired) return { shot: r2.slot.shot, sceneNo: r2.slot.sceneNo, seconds: r2.qty, key: null, unitUsd: null, usd: null, generation: r2.slot.plan };
           const item = report.items.find((i2) => i2.key === r2.key);
           return {
             shot: r2.slot.shot,
@@ -103281,12 +103386,12 @@ var require_production_cost = __commonJS({
       const inputs2 = (win.SCENES || []).filter((s2) => mode.eligible(s2) && !mode.reused(s2));
       const hostVideo = p.videoProvider === "host", astraVideo = p.videoProvider === "astra";
       const ownBox = hostVideo || astraVideo;
-      const model2 = p.comparison?.model || DEFAULT_MODEL2;
+      const model3 = p.comparison?.model || DEFAULT_MODEL2;
       const resolution3 = comparisonResolution(win);
       const candidate2 = inputs2.map((s2) => {
         const selected = hostedSelection(p, s2);
         if (selected) return { ...s2, type: "points", visual: { ...s2.visual, video: { ...s2.visual?.video, ...selected } } };
-        return { type: "points", duration: s2.duration, visual: { video: ownBox ? { engine: hostVideo ? "host" : "astra", resolution: resolution3, generateAudio: false } : { engine: "seedance", model: model2, modelReason: "HITL comparison", realFaceInput: false, resolution: resolution3, generateAudio: false } } };
+        return { type: "points", duration: s2.duration, visual: { video: ownBox ? { engine: hostVideo ? "host" : "astra", resolution: resolution3, generateAudio: false } : { engine: "seedance", model: model3, modelReason: "HITL comparison", realFaceInput: false, resolution: resolution3, generateAudio: false } } };
       });
       const selectedHybrid = p.comparison?.hybridShots || inputs2.slice(0, 2).map((_, i2) => i2 + 1);
       if (!Array.isArray(selectedHybrid) || selectedHybrid.length < (inputs2.length ? 1 : 0) || selectedHybrid.length > 2 || new Set(selectedHybrid).size !== selectedHybrid.length || selectedHybrid.some((n) => !Number.isInteger(n) || n < 1 || n > inputs2.length))
@@ -103300,6 +103405,7 @@ var require_production_cost = __commonJS({
         const planned = key === "hybrid" ? candidate2.filter((_, i2) => selectedHybrid.includes(i2 + 1)) : ["video_lt10", "no_video"].includes(key) ? [] : key === "hook_only" ? candidate2.filter((_, i2) => i2 === hookIndex) : cutIndexes.slice(0, Math.ceil(cutIndexes.length * mode.RATIOS[key])).concat(brollIndexes).map((i2) => candidate2[i2]);
         const scenes = provisional ? planned : win.SCENES;
         const estimate = pricedRows(scenes, p);
+        const pendingCreditScenes = estimate.rows.filter((r2) => r2.generation?.liveQuoteRequired).map((r2) => r2.sceneNo);
         options[key] = {
           label: legacy ? { full_video: "100% \uC774\uC0C1", video_50: "50% \uC774\uC0C1", video_30: "30% \uC774\uC0C1", hook_only: "\uD6C5\uB9CC \uC601\uC0C1", hybrid: "\uD63C\uD569 \uC81C\uC791 (\uAE30\uC874 \uC2B9\uC778)" }[key] : mode.MODES[key],
           provisional,
@@ -103315,6 +103421,16 @@ var require_production_cost = __commonJS({
           retryHighKrw: Math.round(estimate.totalUsd * attempts * krwPerUsd),
           rows: estimate.rows
         };
+        if (pendingCreditScenes.length) Object.assign(options[key], {
+          pendingCreditScenes,
+          knownUsdSubtotal: estimate.totalUsd,
+          firstPassUsd: null,
+          retryLowUsd: null,
+          retryHighUsd: null,
+          firstPassKrw: null,
+          retryLowKrw: null,
+          retryHighKrw: null
+        });
       }
       const result = {
         version: 1,
@@ -103329,10 +103445,10 @@ var require_production_cost = __commonJS({
         vendorSource: "https://docs.byteplus.com/docs/ModelArk/1099320",
         options
       };
-      const hostedEngines = new Set(Object.values(options).flatMap((option) => option.rows.map((row) => row.generation?.engine)).filter((engine2) => ["veo", "ltx-api", "ltx-desktop-local"].includes(engine2)));
+      const hostedEngines = new Set(Object.values(options).flatMap((option) => option.rows.map((row) => row.generation?.engine)).filter((engine2) => ["veo", "ltx-api", "ltx-desktop-local", "higgsfield"].includes(engine2)));
       if (hostedEngines.size) {
         result.videoProvider = hostedEngines.size === 1 ? [...hostedEngines][0] : "mixed";
-        result.vendorSource = [...hostedEngines].map((engine2) => engine2 === "veo" ? "https://cloud.google.com/model-garden/pricing" : engine2 === "ltx-desktop-local" ? "Local Desktop GPU" : "https://docs.ltx.io/pricing").join(" ");
+        result.vendorSource = [...hostedEngines].map((engine2) => engine2 === "higgsfield" ? "Higgsfield MCP estimate_video_cost via video_plan" : engine2 === "veo" ? "https://cloud.google.com/model-garden/pricing" : engine2 === "ltx-desktop-local" ? "Local Desktop GPU" : "https://docs.ltx.io/pricing").join(" ");
       }
       result.quoteFingerprint = digest6(JSON.stringify(result));
       return result;
@@ -103388,7 +103504,7 @@ var require_production_cost = __commonJS({
       } else {
         const target = args[0];
         if (!target || target.startsWith("--")) throw new Error("usage: production-cost.js <storyboard dir|scenes.js> [--json] or --seconds 75");
-        win = cost.readScenes(fs26.statSync(target).isDirectory() ? path41.join(target, "scenes.js") : target);
+        win = cost.readScenes(fs26.statSync(target).isDirectory() ? path43.join(target, "scenes.js") : target);
       }
       const result = quote(win, { krwPerUsd: args.includes("--krw-per-usd") ? Number(value2("--krw-per-usd")) : 1400 });
       if (args.includes("--json")) return console.log(JSON.stringify(result, null, 2));
@@ -103398,9 +103514,15 @@ var require_production_cost = __commonJS({
         return g ? `${g.model} \xB7 ${g.resolution} \xB7 ${g.generateAudio ? "\uC74C\uC131 \uD3EC\uD568" : "\uBB34\uC74C"}` : r2.key;
       })))];
       console.log("\uC0DD\uC131 \uC870\uAC74: " + routes.join(" / "));
-      for (const option of Object.values(result.options)) console.log(
-        `${option.label}: ${option.clips}\uAC1C / \uC0DD\uC131 ${option.generatedSeconds}\uCD08 \xB7 \uCD5C\uCD08 $${option.firstPassUsd.toFixed(2)} (\uC57D ${option.firstPassKrw.toLocaleString("ko-KR")}\uC6D0) \xB7 \uD3C9\uADE0 ${Math.min(2, option.maxAttempts)}\u2013${option.maxAttempts}\uD68C \uC2DC\uB3C4 $${option.retryLowUsd.toFixed(2)}\u2013$${option.retryHighUsd.toFixed(2)} (\uC57D ${option.retryLowKrw.toLocaleString("ko-KR")}\u2013${option.retryHighKrw.toLocaleString("ko-KR")}\uC6D0)` + (option.provisional ? " \xB7 \uC7A5\uBA74 \uD655\uC815 \uC804 \uCD94\uC0B0" : " \xB7 \uD604\uC7AC \uC7A5\uBA74 \uACC4\uD68D \uAE30\uC900")
-      );
+      for (const option of Object.values(result.options)) {
+        if (option.pendingCreditScenes) {
+          console.log(option.label + " \xB7 " + option.generatedSeconds + "s \xB7 Higgsfield credit quote pending for scenes " + option.pendingCreditScenes.join(", "));
+          continue;
+        }
+        console.log(
+          `${option.label}: ${option.clips}\uAC1C / \uC0DD\uC131 ${option.generatedSeconds}\uCD08 \xB7 \uCD5C\uCD08 $${option.firstPassUsd.toFixed(2)} (\uC57D ${option.firstPassKrw.toLocaleString("ko-KR")}\uC6D0) \xB7 \uD3C9\uADE0 ${Math.min(2, option.maxAttempts)}\u2013${option.maxAttempts}\uD68C \uC2DC\uB3C4 $${option.retryLowUsd.toFixed(2)}\u2013$${option.retryHighUsd.toFixed(2)} (\uC57D ${option.retryLowKrw.toLocaleString("ko-KR")}\u2013${option.retryHighKrw.toLocaleString("ko-KR")}\uC6D0)` + (option.provisional ? " \xB7 \uC7A5\uBA74 \uD655\uC815 \uC804 \uCD94\uC0B0" : " \xB7 \uD604\uC7AC \uC7A5\uBA74 \uACC4\uD68D \uAE30\uC900")
+        );
+      }
       console.log(`\uC6D0\uD654\uB294 1\uB2EC\uB7EC=${result.krwPerUsd}\uC6D0 \uAC00\uC815. \uBAA8\uB378\xB7\uD574\uC0C1\uB3C4\xB7\uC0DD\uC131 \uC2DC\uAC04\uC740 --json\uC758 rows\uC5D0 \uD45C\uC2DC\uD569\uB2C8\uB2E4.`);
     }
     module.exports = { quote, pricedRows, digest: digest6, comparisonResolution };
@@ -103421,11 +103543,11 @@ var require_cost_preview = __commonJS({
     "use strict";
     var fs26 = __require("fs");
     var os6 = __require("os");
-    var path41 = __require("path");
+    var path43 = __require("path");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var { spawnSync: spawnSync4 } = __require("child_process");
     var SELF_DIR = __dirname;
-    var REPORT_SH = path41.join(SELF_DIR, "cost-report.sh");
+    var REPORT_SH = path43.join(SELF_DIR, "cost-report.sh");
     var { scenePlan } = require_seedance_route();
     function die(msg, code) {
       process.stderr.write("cost-preview: " + msg + "\n");
@@ -103544,6 +103666,7 @@ var require_cost_preview = __commonJS({
     }
     function videoSlots(scenes, production) {
       const slots = [];
+      const creditScenes = /* @__PURE__ */ new Map();
       scenes.forEach((shot, i2) => {
         const s2 = shot || {};
         const v = s2.visual || {};
@@ -103554,7 +103677,20 @@ var require_cost_preview = __commonJS({
         }
         if (s2.type === "outro" || !v.video && (["recording", "screencast"].includes(v.source) || v.picture === "recording" || v.source === "stock" && typeof v.clip === "string")) return;
         const plan2 = scenePlan(s2, production);
-        if (plan2 && plan2.priceKey) {
+        if (plan2?.liveQuoteRequired) {
+          const sceneNo = s2.scene ?? shotNo;
+          const previous = creditScenes.get(sceneNo);
+          if (previous) {
+            if (previous.plan.model !== plan2.model || previous.plan.resolution !== plan2.resolution)
+              throw new Error("The Higgsfield forecast needs one model and resolution for scene " + sceneNo);
+            previous.duration += Number(s2.duration);
+            previous.plan.durationSeconds = previous.duration;
+          } else {
+            const slot2 = { shot: shotNo, sceneNo, kind: plan2.kind, engine: plan2.engine, duration: Number(s2.duration), plan: plan2, label: "Higgsfield scene " + sceneNo };
+            creditScenes.set(sceneNo, slot2);
+            slots.push(slot2);
+          }
+        } else if (plan2 && plan2.priceKey) {
           slots.push({
             shot: shotNo,
             kind: plan2.kind,
@@ -103668,12 +103804,12 @@ var require_cost_preview = __commonJS({
         var s2 = scenes[i2] || {}, v = s2.visual || {};
         if (v.reuse !== void 0) parts.push(i2 + 1 + ":reuse:" + encodeURIComponent(JSON.stringify(v.reuse)));
         var slot2 = null;
-        var route = function(named, fallback) {
+        var route2 = function(named, fallback) {
           return named === "host" || named === "seedance" ? named : fallback;
         };
-        if (s2.type === "broll") slot2 = ["broll", route(v.engine, "seedance"), Number(s2.duration) || 0];
-        else if (v.video) slot2 = ["motion", route(v.video.engine || v.engine, "seedance"), Number(s2.duration) || 0];
-        else if (s2.type === "quote" && v.clip && typeof v.clip === "object") slot2 = ["quote", route(v.clip.engine || v.engine, "seedance"), Number(s2.duration) || 8];
+        if (s2.type === "broll") slot2 = ["broll", route2(v.engine, "seedance"), Number(s2.duration) || 0];
+        else if (v.video) slot2 = ["motion", route2(v.video.engine || v.engine, "seedance"), Number(s2.duration) || 0];
+        else if (s2.type === "quote" && v.clip && typeof v.clip === "object") slot2 = ["quote", route2(v.clip.engine || v.engine, "seedance"), Number(s2.duration) || 8];
         if (slot2) {
           var config3 = Object.assign({}, v, slot2[0] === "motion" ? v.video : slot2[0] === "quote" ? v.clip : {});
           var fields3 = ["model", "modelPurpose", "modelReason", "resolution", "generateAudio", "realFaceInput", "referenceImagePaths", "referenceAudioPaths", "previz", "frames", "references"];
@@ -103694,7 +103830,7 @@ var require_cost_preview = __commonJS({
           for (var j = 0; j < sl.shots.length; j++) {
             var sh = sl.shots[j] || {};
             if (sh.reuse) continue;
-            parts.push(i2 + 1 + "g" + (sh.group || j + 1) + ":footage/" + route(sh.engine || v.engine, "seedance") + "/" + (Number(sh.duration) || 0));
+            parts.push(i2 + 1 + "g" + (sh.group || j + 1) + ":footage/" + route2(sh.engine || v.engine, "seedance") + "/" + (Number(sh.duration) || 0));
           }
         }
       }
@@ -103703,19 +103839,20 @@ var require_cost_preview = __commonJS({
     function forecastRows(slots) {
       return slots.map((slot2) => {
         const plan2 = slot2.plan;
+        if (plan2?.liveQuoteRequired) return { key: null, qty: slot2.duration, liveQuoteRequired: true, memo: plan2.reason, slot: slot2, route: { why: plan2.reason } };
         const base = plan2 ? {
           key: plan2.priceKey,
           fixedSeconds: plan2.billedSeconds || plan2.durationSeconds,
           why: plan2.tool + " \xB7 " + plan2.model + " \xB7 " + plan2.reason
         } : ROUTES2[slot2.kind + "/" + slot2.engine];
-        const route = slot2.quality && slot2.quality !== "high" ? Object.assign({}, base, { key: base.key.replace(/\.high$/, "." + slot2.quality) }) : base;
-        const qty = route.supportedSeconds ? require_video_duration().minimumDuration(slot2.duration, { seconds: route.supportedSeconds }).requestedSeconds : route.fixedQty !== void 0 ? route.fixedQty : route.fixedSeconds !== void 0 ? route.fixedSeconds : slot2.duration;
+        const route2 = slot2.quality && slot2.quality !== "high" ? Object.assign({}, base, { key: base.key.replace(/\.high$/, "." + slot2.quality) }) : base;
+        const qty = route2.supportedSeconds ? require_video_duration().minimumDuration(slot2.duration, { seconds: route2.supportedSeconds }).requestedSeconds : route2.fixedQty !== void 0 ? route2.fixedQty : route2.fixedSeconds !== void 0 ? route2.fixedSeconds : slot2.duration;
         return {
-          key: route.key,
+          key: route2.key,
           qty,
-          memo: "forecast: shot " + slot2.shot + " " + slot2.label + " \u2014 " + route.why,
+          memo: "forecast: shot " + slot2.shot + " " + slot2.label + " \u2014 " + route2.why,
           slot: slot2,
-          route
+          route: route2
         };
       });
     }
@@ -103765,9 +103902,9 @@ var require_cost_preview = __commonJS({
     function findProfile(startDir) {
       let dir = startDir;
       for (let i2 = 0; i2 < 7; i2++) {
-        const candidate2 = path41.join(dir, "profile.md");
+        const candidate2 = path43.join(dir, "profile.md");
         if (fs26.existsSync(candidate2)) return candidate2;
-        const parent = path41.dirname(dir);
+        const parent = path43.dirname(dir);
         if (parent === dir) break;
         dir = parent;
       }
@@ -103814,7 +103951,7 @@ var require_cost_preview = __commonJS({
         if (!cond) failed++;
       };
       ["broll/seedance", "motion/seedance", "footage/seedance"].forEach((r2) => ok("route " + r2 + " has a price key", !!(ROUTES2[r2] && ROUTES2[r2].key)));
-      const prices = fs26.readFileSync(path41.join(SELF_DIR, "prices.tsv"), "utf8").split("\n").filter((l) => l && !/^\s*#/.test(l)).map((l) => l.split("	")[0].trim());
+      const prices = fs26.readFileSync(path43.join(SELF_DIR, "prices.tsv"), "utf8").split("\n").filter((l) => l && !/^\s*#/.test(l)).map((l) => l.split("	")[0].trim());
       Object.keys(ROUTES2).forEach((r2) => {
         ok("prices.tsv carries " + ROUTES2[r2].key, prices.indexOf(ROUTES2[r2].key) !== -1);
       });
@@ -103902,7 +104039,7 @@ var require_cost_preview = __commonJS({
       ] } } }];
       ok("a reuse footage shot is not forecast", videoSlots(reuseScenes).length === 1 && videoSlots(reuseScenes)[0].label === "footage clip g2");
       ok("a reuse footage shot is outside the fingerprint", costFingerprint(reuseScenes) === "1g2:footage/seedance/7");
-      const tpl = path41.join(SELF_DIR, "..", "..", "storyboard", "references", "storyboard-html-template.html");
+      const tpl = path43.join(SELF_DIR, "..", "..", "storyboard", "references", "storyboard-html-template.html");
       const deindent = (s2) => s2.split("\n").map((l) => l.trim()).join("\n");
       if (fs26.existsSync(tpl)) {
         const html = deindent(fs26.readFileSync(tpl, "utf8"));
@@ -103993,11 +104130,11 @@ var require_cost_preview = __commonJS({
       const target = argv.filter((a) => !a.startsWith("--"))[0];
       if (!target) die("usage: cost-preview.js <storyboard dir | scenes.js> [--json|--sbdoc]");
       if (!fs26.existsSync(target)) die("path not found: " + target);
-      const scenesPath2 = fs26.statSync(target).isDirectory() ? path41.join(target, "scenes.js") : target;
+      const scenesPath2 = fs26.statSync(target).isDirectory() ? path43.join(target, "scenes.js") : target;
       if (!fs26.existsSync(scenesPath2)) die("scenes.js not found: " + scenesPath2);
-      const storyboardDir = path41.dirname(path41.resolve(scenesPath2));
-      const episodeDir = path41.dirname(storyboardDir);
-      const workDir = path41.join(episodeDir, ".work");
+      const storyboardDir = path43.dirname(path43.resolve(scenesPath2));
+      const episodeDir = path43.dirname(storyboardDir);
+      const workDir = path43.join(episodeDir, ".work");
       const win = readScenes(scenesPath2);
       const scenes = win.SCENES;
       let slots;
@@ -104007,8 +104144,10 @@ var require_cost_preview = __commonJS({
         die(e2.message);
       }
       const rows2 = forecastRows(slots);
+      const priced = rows2.filter((row) => !row.liveQuoteRequired);
+      const pending2 = rows2.filter((row) => row.liveQuoteRequired).map((row) => row.slot.sceneNo);
       const fingerprint = costFingerprint(scenes);
-      const forecastPath = wantJson ? path41.join(fs26.mkdtempSync(path41.join(os6.tmpdir(), "cost-preview-")), "cost-forecast.tsv") : path41.join(workDir, "cost-forecast.tsv");
+      const forecastPath = wantJson ? path43.join(fs26.mkdtempSync(path43.join(os6.tmpdir(), "cost-preview-")), "cost-forecast.tsv") : path43.join(workDir, "cost-forecast.tsv");
       if (!wantJson) fs26.mkdirSync(workDir, { recursive: true });
       const header = [
         "# Projected spend for this episode \u2014 stills, slide arts and generated video.",
@@ -104019,13 +104158,13 @@ var require_cost_preview = __commonJS({
       ].join("\n");
       fs26.writeFileSync(
         forecastPath,
-        header + rows2.map((r2) => [r2.key, r2.qty, r2.memo].join("	")).join("\n") + (rows2.length ? "\n" : "")
+        header + (pending2.length ? "# Higgsfield credit quotes pending for scenes " + pending2.join(", ") + "\n" : "") + priced.map((r2) => [r2.key, r2.qty, r2.memo].join("	")).join("\n") + (priced.length ? "\n" : "")
       );
-      const tallyPath = path41.join(workDir, "cost-tally.tsv");
+      const tallyPath = path43.join(workDir, "cost-tally.tsv");
       const spent = fs26.existsSync(tallyPath) ? runReport(tallyPath) : { exit: 0, items: [], total: 0, unresolved: [], raw: "" };
-      const forecast = rows2.length ? runReport(forecastPath) : { exit: 0, items: [], total: 0, unresolved: [], raw: "" };
+      const forecast = priced.length ? runReport(forecastPath) : { exit: 0, items: [], total: 0, unresolved: [], raw: "" };
       const spentFamilies = byFamily(spent.items);
-      const channelProfile = findProfile(path41.dirname(episodeDir));
+      const channelProfile = findProfile(path43.dirname(episodeDir));
       let productionCost = null;
       try {
         if (win.PRODUCTION) productionCost = require_production_cost().quote(win);
@@ -104036,7 +104175,7 @@ var require_cost_preview = __commonJS({
       const budget = budgetVerdict(
         spent.items,
         retryForecast === void 0 ? videoSpent(forecast.items) : Math.max(0, retryForecast - videoSpent(spent.items)),
-        win.PRODUCTION ? win.PRODUCTION.videoBudgetUsd : videoBudgetOf(channelProfile)
+        win.PRODUCTION?.videoAuthorization?.maxUsd ?? win.PRODUCTION?.videoBudgetUsd ?? videoBudgetOf(channelProfile)
       );
       const result = {
         generated: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
@@ -104051,6 +104190,7 @@ var require_cost_preview = __commonJS({
         },
         forecast: {
           total: forecast.total,
+          ...pending2.length ? { pendingCreditScenes: pending2 } : {},
           slots: rows2.length,
           rows: rows2.map((r2) => ({
             shot: r2.slot.shot,
@@ -104071,14 +104211,14 @@ var require_cost_preview = __commonJS({
           forecastUsd: budget.forecast,
           committedUsd: budget.committed,
           over: budget.over,
-          profile: channelProfile ? path41.relative(process.cwd(), channelProfile) : null
+          profile: channelProfile ? path43.relative(process.cwd(), channelProfile) : null
         },
-        tally: path41.relative(episodeDir, tallyPath),
+        tally: path43.relative(episodeDir, tallyPath),
         // Where the projection belongs, not where this run put it — under --json it went to a
         // temp file that is deleted below.
-        forecastFile: path41.join(".work", "cost-forecast.tsv")
+        forecastFile: path43.join(".work", "cost-forecast.tsv")
       };
-      if (wantJson) fs26.rmSync(path41.dirname(forecastPath), { recursive: true, force: true });
+      if (wantJson) fs26.rmSync(path43.dirname(forecastPath), { recursive: true, force: true });
       const worstExit = Math.max(
         spent.exit === 3 ? 0 : spent.exit,
         forecast.exit === 3 ? 0 : forecast.exit,
@@ -104095,6 +104235,7 @@ var require_cost_preview = __commonJS({
           "  //   node ${CLAUDE_PLUGIN_ROOT}/skills/autoproduce/references/cost-preview.js . --sbdoc",
           "  // The check strip recomputes the fingerprint from SCENES and flags a stale snapshot.",
           "  cost: {",
+          ...pending2.length ? ["    pendingCreditScenes: " + JSON.stringify(pending2) + ","] : [],
           ...productionCost ? ["    productionCost: " + JSON.stringify(productionCost) + ","] : [],
           "    spentUsd: " + spent.total.toFixed(4) + ",            // already billed \u2014 the .work/cost-tally.tsv ledger",
           "    imagesUsd: " + (spentFamilies.image || 0).toFixed(4) + ",           // of that, images \u2014 0 unless the episode predates 2026-09-04",
@@ -104112,7 +104253,7 @@ var require_cost_preview = __commonJS({
         return;
       }
       const out = [];
-      out.push("Episode cost \u2014 " + path41.basename(episodeDir));
+      out.push("Episode cost \u2014 " + path43.basename(episodeDir));
       out.push("");
       out.push("Already billed (" + result.tally + ")");
       if (!spent.items.length) {
@@ -104130,6 +104271,10 @@ var require_cost_preview = __commonJS({
         out.push("  no generated-video slots \u2014 nothing more to spend on video");
       } else {
         rows2.forEach((r2) => {
+          if (r2.liveQuoteRequired) {
+            out.push("  " + r2.slot.label + " \u2014 " + r2.memo);
+            return;
+          }
           const item = forecast.items.find((it) => it.key === r2.key);
           const each = item ? item.unitUsd * r2.qty : null;
           out.push("  shot " + String(r2.slot.shot).padStart(2) + "  " + r2.slot.label);
@@ -104140,11 +104285,12 @@ var require_cost_preview = __commonJS({
       forecast.unresolved.forEach((u) => out.push("  " + u));
       if (budget.line) {
         out.push("");
-        out.push("Video budget (" + (channelProfile ? path41.relative(episodeDir, channelProfile) : "plugin default") + ")");
+        out.push("Video budget (" + (channelProfile ? path43.relative(episodeDir, channelProfile) : "plugin default") + ")");
         out.push("  " + budget.line.replace(/^   /, ""));
       }
       out.push("");
       out.push("Committed by approval: " + usd(result.committed) + "  (" + usd(spent.total) + " spent + " + usd(forecast.total) + " projected)");
+      if (pending2.length) out.push("Higgsfield workspace credits are quoted separately by video_plan for scenes " + pending2.join(", "));
       if (worstExit === 1) {
         out.push("");
         out.push("Verdict incomplete \u2014 the !! lines above have to be resolved before these totals");
@@ -104272,11 +104418,11 @@ var require_video_groups = __commonJS({
   "../skills/produce/references/video-groups.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
-    var { createHash: createHash37 } = __require("node:crypto");
-    var { execFileSync: execFileSync24 } = __require("node:child_process");
-    var hash8 = (file3) => createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex");
-    var asset2 = (board, file3) => path41.resolve(file3.startsWith(".work/") ? path41.dirname(board) : board, file3);
+    var path43 = __require("node:path");
+    var { createHash: createHash38 } = __require("node:crypto");
+    var { execFileSync: execFileSync25 } = __require("node:child_process");
+    var hash8 = (file3) => createHash38("sha256").update(fs26.readFileSync(file3)).digest("hex");
+    var asset2 = (board, file3) => path43.resolve(file3.startsWith(".work/") ? path43.dirname(board) : board, file3);
     function declaration(scene, { mode } = {}) {
       const p = scene.visual?.video?.groupPlan;
       if (p === void 0) return null;
@@ -104311,7 +104457,7 @@ var require_video_groups = __commonJS({
       const groups = p.groups.map((g, j) => {
         const file3 = asset2(board, g.clip);
         if (!fs26.statSync(file3).isFile() || hash8(file3) !== g.sha256) throw new Error("video group plan: source SHA256 differs: " + file3);
-        const stream = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration,width,height,avg_frame_rate,r_frame_rate", "-of", "json", file3], { encoding: "utf8" })).streams?.[0];
+        const stream = JSON.parse(execFileSync25("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration,width,height,avg_frame_rate,r_frame_rate", "-of", "json", file3], { encoding: "utf8" })).streams?.[0];
         const seconds2 = Number(stream?.duration);
         const [num5, den] = String(stream?.avg_frame_rate).split("/").map(Number), sourceFps = num5 / den;
         if (stream?.avg_frame_rate !== stream?.r_frame_rate || !Number.isFinite(sourceFps) || sourceFps <= 0) throw new Error("video group plan: source frame rate is not measurable");
@@ -104327,43 +104473,43 @@ var require_video_groups = __commonJS({
       if (!plan2) return null;
       if (rows2.length !== plan2.groups.length) throw new Error("video group plan: manifest segment count differs");
       rows2.forEach((r2, j) => {
-        if (r2.length !== 5 || r2[1] !== String(j) || !r2[2] || /[|@]/.test(r2[2]) || r2[2].includes("::") || path41.resolve(work, r2[2]) !== plan2.groups[j].file) throw new Error("video group plan: manifest source/order differs from declared group");
+        if (r2.length !== 5 || r2[1] !== String(j) || !r2[2] || /[|@]/.test(r2[2]) || r2[2].includes("::") || path43.resolve(work, r2[2]) !== plan2.groups[j].file) throw new Error("video group plan: manifest source/order differs from declared group");
       });
       return plan2;
     }
     function render(work, board, card, fps, bodyFrames, handleFrames) {
-      const win = require_scenes_vm().evaluateWindowScript(fs26.readFileSync(path41.join(board, "scenes.js"), "utf8"));
+      const win = require_scenes_vm().evaluateWindowScript(fs26.readFileSync(path43.join(board, "scenes.js"), "utf8"));
       const scene = win.SCENES[card];
       if (!scene) throw new Error("video group plan: missing card");
       const plan2 = compile(scene, board, { fps, bodyFrames, handleFrames, mode: win.PRODUCTION?.mode ?? null });
       if (!plan2) return;
-      const edit2 = JSON.parse(fs26.readFileSync(path41.join(work, "edit-plan.json"), "utf8")).shots.find((p) => p.card === card);
+      const edit2 = JSON.parse(fs26.readFileSync(path43.join(work, "edit-plan.json"), "utf8")).shots.find((p) => p.card === card);
       if (!edit2 || edit2.in !== 0 || handleFrames !== Math.ceil(edit2.handle * fps - 1e-6)) throw new Error("video group plan: live handle differs from compiled edit plan");
-      const cards = fs26.readFileSync(path41.join(work, "cards.resolved.tsv"), "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("	")).filter((r2) => r2[0] === String(card));
+      const cards = fs26.readFileSync(path43.join(work, "cards.resolved.tsv"), "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("	")).filter((r2) => r2[0] === String(card));
       if (cards.length !== 1 || cards[0][3] !== "none") throw new Error("video group plan: plain video card requires zoom=none");
-      const rows2 = fs26.readFileSync(path41.join(work, "segs.tsv"), "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("	")).filter((r2) => r2[0] === String(card));
+      const rows2 = fs26.readFileSync(path43.join(work, "segs.tsv"), "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("	")).filter((r2) => r2[0] === String(card));
       checkManifest(scene, board, work, rows2, { fps, bodyFrames, handleFrames });
-      fs26.writeFileSync(path41.join(work, "work", `groups${card}.json`), JSON.stringify(plan2, null, 2) + "\n");
+      fs26.writeFileSync(path43.join(work, "work", `groups${card}.json`), JSON.stringify(plan2, null, 2) + "\n");
       console.log(plan2.groups.map((g) => [g.file, g.sourceIn, g.frames, g.startFrame].join("	")).join("\n"));
     }
     function verifyRendered(work, board, scenes, proof) {
-      const edits = JSON.parse(fs26.readFileSync(path41.join(work, "edit-plan.json"), "utf8")).shots;
+      const edits = JSON.parse(fs26.readFileSync(path43.join(work, "edit-plan.json"), "utf8")).shots;
       const checks = [];
       scenes.forEach((s2, card) => {
         if (!declaration(s2)) return;
         const p = s2.visual.video.groupPlan, edit2 = edits.find((e2) => e2.card === card);
         const expected = compile(s2, board, { handleFrames: Math.ceil(edit2.handle * p.fps - 1e-6) });
         if (JSON.stringify(expected) !== JSON.stringify(proof.groupPlans?.[card])) throw new Error("video group plan: missing or stale build provenance");
-        const record4 = path41.join(work, "work", `groups${card}.json`);
+        const record4 = path43.join(work, "work", `groups${card}.json`);
         if (JSON.stringify(JSON.parse(fs26.readFileSync(record4, "utf8"))) !== JSON.stringify(expected)) throw new Error("video group plan: runtime source/trim/clock differs from checked inputs");
-        const output2 = path41.join(work, "work", `v${card}.mp4`);
-        const probe5 = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate,width,height", "-of", "json", output2], { encoding: "utf8" })).streams[0];
+        const output2 = path43.join(work, "work", `v${card}.mp4`);
+        const probe5 = JSON.parse(execFileSync25("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate,width,height", "-of", "json", output2], { encoding: "utf8" })).streams[0];
         const [num5, den] = probe5.avg_frame_rate.split("/").map(Number);
         if (+probe5.nb_read_frames !== p.bodyFrames || num5 / den !== p.fps) throw new Error("video group plan: rendered body clock differs");
         const frame2 = (file3, index, group) => {
           const input = group ? ["-ss", String(group.sourceIn), "-t", (group.frames / p.fps).toFixed(9)] : [];
           const transform2 = group ? `scale=${probe5.width}:${probe5.height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${probe5.width}:${probe5.height},setpts=PTS-STARTPTS,fps=${p.fps},trim=end_frame=${group.frames},setpts=PTS-STARTPTS,settb=AVTB,setsar=1,format=yuv420p,` : "";
-          return execFileSync24("ffmpeg", ["-v", "error", ...input, "-i", file3, "-frames:v", "1", "-vf", transform2 + `select=eq(n\\,${index}),scale=80:46,format=gray`, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], { maxBuffer: 1024 * 1024 });
+          return execFileSync25("ffmpeg", ["-v", "error", ...input, "-i", file3, "-frames:v", "1", "-vf", transform2 + `select=eq(n\\,${index}),scale=80:46,format=gray`, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], { maxBuffer: 1024 * 1024 });
         };
         const samples = [];
         for (const g of expected.groups) {
@@ -104387,8 +104533,8 @@ var require_video_groups = __commonJS({
           }
         }
         if (expected.handleFrames) {
-          const handle = path41.join(work, "work", `handle${card}.mp4`);
-          const h2 = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate", "-of", "json", handle], { encoding: "utf8" })).streams[0];
+          const handle = path43.join(work, "work", `handle${card}.mp4`);
+          const h2 = JSON.parse(execFileSync25("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate", "-of", "json", handle], { encoding: "utf8" })).streams[0];
           const [n, d] = h2.avg_frame_rate.split("/").map(Number);
           if (+h2.nb_read_frames !== expected.handleFrames || n / d !== p.fps) throw new Error("video group plan: rendered live handle clock differs");
           const g = expected.groups.at(-1);
@@ -104412,7 +104558,7 @@ var require_video_groups = __commonJS({
     if (__require.main === module) {
       try {
         const [work, board, card, fps, frames, handle] = process.argv.slice(2);
-        render(path41.resolve(work), path41.resolve(board), Number(card), Number(fps), Number(frames), Number(handle));
+        render(path43.resolve(work), path43.resolve(board), Number(card), Number(fps), Number(frames), Number(handle));
       } catch (e2) {
         console.error(e2.message);
         process.exitCode = 1;
@@ -104426,8 +104572,8 @@ var require_shot_image_review = __commonJS({
   "../skills/storyboard/references/shot-image-review.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
-    var { createHash: createHash37 } = __require("node:crypto");
+    var path43 = __require("node:path");
+    var { createHash: createHash38 } = __require("node:crypto");
     var { spawnSync: spawnSync4 } = __require("node:child_process");
     var { framePlan } = require_render_routing();
     function inspect(file3, remote) {
@@ -104438,7 +104584,7 @@ var require_shot_image_review = __commonJS({
       } catch {
         return { status: "unverified", reason: "local source is unreadable" };
       }
-      const hash8 = createHash37("sha256").update(bytes).digest("hex");
+      const hash8 = createHash38("sha256").update(bytes).digest("hex");
       if (!/\.(png|jpe?g|webp|avif|bmp|tiff?)$/i.test(file3)) {
         return { hash: hash8, status: "unverified", reason: "unsupported still-image format" };
       }
@@ -104520,7 +104666,7 @@ var require_shot_image_review = __commonJS({
         const row = { shot: index + 1, shotId: scene.id || null, image: framePlan(scene).start || null, resolvedImage: null, pixelStatus: "unverified" };
         if (typeof row.image === "string" && row.image.trim()) {
           const remote = /^[a-z][a-z0-9+.-]*:/i.test(row.image);
-          const file3 = remote ? row.image : path41.resolve(storyboard, row.image);
+          const file3 = remote ? row.image : path43.resolve(storyboard, row.image);
           if (!sources.has(file3)) sources.set(file3, { ...inspect(file3, remote), rows: [] });
           const source2 = sources.get(file3);
           row.resolvedImage = file3;
@@ -104623,17 +104769,17 @@ var require_shot_continuity = __commonJS({
   "../skills/storyboard/references/shot-continuity.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
-    var { createHash: createHash37 } = __require("node:crypto");
-    var { execFileSync: execFileSync24 } = __require("node:child_process");
+    var path43 = __require("node:path");
+    var { createHash: createHash38 } = __require("node:crypto");
+    var { execFileSync: execFileSync25 } = __require("node:child_process");
     var { outline } = require_structure_contract();
     var { framePlan } = require_render_routing();
     var text4 = (value2) => typeof value2 === "string" && value2.trim().length > 0;
-    var hash8 = (value2) => createHash37("sha256").update(value2).digest("hex");
+    var hash8 = (value2) => createHash38("sha256").update(value2).digest("hex");
     var fileHash2 = (file3) => hash8(fs26.readFileSync(file3));
     var local3 = (dir, file3) => {
       if (!text4(file3) || /^[a-z][a-z0-9+.-]*:/i.test(file3)) throw new Error("expected a local media path");
-      return path41.resolve(dir, file3);
+      return path43.resolve(dir, file3);
     };
     var generated = (s2) => s2?.shot?.render?.mode === "generated_video" && !s2.visual?.reuse && !["broll", "outro"].includes(s2.type) && s2.shot?.videoDesign?.look !== "archive";
     var camera = (s2) => s2.shot?.location?.camera || null;
@@ -104672,7 +104818,7 @@ var require_shot_continuity = __commonJS({
     function segment(scene, dir) {
       if (!generated(scene) || scene.visual?.video?.groupPlan) throw new Error("capture requires one generated clip; inspect grouped/imported footage separately");
       const declared = scene.visual?.video?.clip;
-      const clip2 = local3(typeof declared === "string" && declared.startsWith(".work/") ? path41.dirname(dir) : dir, declared);
+      const clip2 = local3(typeof declared === "string" && declared.startsWith(".work/") ? path43.dirname(dir) : dir, declared);
       const sourceIn = scene.edit?.in ?? 0, seconds2 = scene.duration;
       if (!Number.isFinite(sourceIn) || sourceIn < 0 || !Number.isFinite(seconds2) || seconds2 <= 0)
         throw new Error("capture requires a finite selected duration and nonnegative edit.in");
@@ -104810,7 +104956,7 @@ var require_shot_continuity = __commonJS({
     function capture(win, index, dir) {
       const scene = win.SCENES[index], selected = segment(scene, dir);
       const clipSha256 = fileHash2(selected.clip), key = binding(scene, selected, clipSha256);
-      const stream = JSON.parse(execFileSync24(
+      const stream = JSON.parse(execFileSync25(
         "ffprobe",
         [
           "-v",
@@ -104833,12 +104979,12 @@ var require_shot_continuity = __commonJS({
       const firstFrame = Math.ceil(selected.sourceIn * fps - 1e-6);
       if (!Number.isSafeInteger(Number(stream.nb_read_frames)) || frame2 < firstFrame || frame2 < 0 || frame2 >= Number(stream.nb_read_frames))
         throw new Error("selected segment extends beyond the available source frames");
-      const folder = path41.join(dir, "images", "continuity");
+      const folder = path43.join(dir, "images", "continuity");
       fs26.mkdirSync(folder, { recursive: true });
-      const image2 = path41.join(folder, "shot-" + (index + 1) + "-" + key.slice(0, 16) + ".png");
+      const image2 = path43.join(folder, "shot-" + (index + 1) + "-" + key.slice(0, 16) + ".png");
       const temp = image2 + "." + process.pid + ".tmp.png";
       try {
-        execFileSync24("ffmpeg", [
+        execFileSync25("ffmpeg", [
           "-nostdin",
           "-v",
           "error",
@@ -104858,10 +105004,10 @@ var require_shot_continuity = __commonJS({
         fs26.rmSync(temp, { force: true });
       }
       const record4 = {
-        path: path41.relative(dir, image2),
+        path: path43.relative(dir, image2),
         sha256: fileHash2(image2),
         binding: key,
-        clip: path41.relative(dir, selected.clip),
+        clip: path43.relative(dir, selected.clip),
         clipSha256,
         sourceIn: selected.sourceIn,
         seconds: selected.seconds,
@@ -104878,8 +105024,8 @@ var require_shot_continuity = __commonJS({
     if (__require.main === module) (async () => {
       const args = process.argv.slice(2), target = args[0];
       if (!target) throw new Error("usage: shot-continuity.js BOARD [--shot N] [--capture --apply]");
-      const file3 = path41.resolve(fs26.statSync(target).isDirectory() ? path41.join(target, "scenes.js") : target);
-      const dir = path41.dirname(file3), original = fs26.readFileSync(file3, "utf8");
+      const file3 = path43.resolve(fs26.statSync(target).isDirectory() ? path43.join(target, "scenes.js") : target);
+      const dir = path43.dirname(file3), original = fs26.readFileSync(file3, "utf8");
       const win = require_scenes_vm().evaluateWindowScript(original, { filename: file3 });
       const index = args.includes("--shot") ? Number(args[args.indexOf("--shot") + 1]) - 1 : null;
       if (index !== null && (!Number.isInteger(index) || !win.SCENES[index])) throw new Error("select an existing 1-based shot");
@@ -104889,7 +105035,7 @@ var require_shot_continuity = __commonJS({
         const result = capture(win, index, dir);
         if (args.includes("--apply")) {
           const { pathToFileURL: pathToFileURL2 } = __require("node:url");
-          const { serializeBoard: serializeBoard2 } = await import(pathToFileURL2(path41.resolve(__dirname, "../../../server/dist/astra-shot-runtime.bundle.js")).href);
+          const { serializeBoard: serializeBoard2 } = await import(pathToFileURL2(path43.resolve(__dirname, "../../../server/dist/astra-shot-runtime.bundle.js")).href);
           if (fs26.readFileSync(file3, "utf8") !== original) throw new Error("board changed during capture; refresh before applying");
           const header = (original.match(/^(?:\/\/[^\n]*\n)*/)?.[0] || "").split("\n").filter(Boolean);
           const temp = file3 + "." + process.pid + ".tmp";
@@ -105086,15 +105232,15 @@ var require_location_assets = __commonJS({
   "../skills/storyboard/references/location-assets.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
+    var path43 = __require("node:path");
     var crypto2 = __require("node:crypto");
-    var { execFileSync: execFileSync24 } = __require("node:child_process");
+    var { execFileSync: execFileSync25 } = __require("node:child_process");
     var C = require_location_contract();
     var digest6 = (v) => crypto2.createHash("sha256").update(typeof v === "string" || Buffer.isBuffer(v) ? v : JSON.stringify(v)).digest("hex");
     var fileHash2 = (p) => digest6(fs26.readFileSync(p));
     var read4 = (p) => JSON.parse(fs26.readFileSync(p, "utf8"));
     function write(p, v) {
-      fs26.mkdirSync(path41.dirname(p), { recursive: true });
+      fs26.mkdirSync(path43.dirname(p), { recursive: true });
       const t2 = p + "." + process.pid + ".tmp";
       fs26.writeFileSync(t2, JSON.stringify(v, null, 2) + "\n");
       fs26.renameSync(t2, p);
@@ -105103,31 +105249,31 @@ var require_location_assets = __commonJS({
       if (e2.length) throw new Error(e2.join("; "));
     }
     function safe(root, relative4) {
-      if (typeof relative4 !== "string" || !relative4 || path41.isAbsolute(relative4)) throw new Error("relative asset path required");
-      const p = path41.resolve(root, relative4);
-      if (!p.startsWith(path41.resolve(root) + path41.sep)) throw new Error("asset escapes root");
+      if (typeof relative4 !== "string" || !relative4 || path43.isAbsolute(relative4)) throw new Error("relative asset path required");
+      const p = path43.resolve(root, relative4);
+      if (!p.startsWith(path43.resolve(root) + path43.sep)) throw new Error("asset escapes root");
       let ancestor = p;
-      while (!fs26.existsSync(ancestor)) ancestor = path41.dirname(ancestor);
+      while (!fs26.existsSync(ancestor)) ancestor = path43.dirname(ancestor);
       const realRoot = fs26.realpathSync(root), realAncestor = fs26.realpathSync(ancestor);
-      if (realAncestor !== realRoot && !realAncestor.startsWith(realRoot + path41.sep)) throw new Error("asset symlink escapes root");
+      if (realAncestor !== realRoot && !realAncestor.startsWith(realRoot + path43.sep)) throw new Error("asset symlink escapes root");
       return p;
     }
-    function load17(manifestPath) {
+    function load18(manifestPath) {
       const m2 = read4(manifestPath);
       assert2(C.validate(m2));
       if (!m2.assets) throw new Error("location has no built assets");
       for (const k of ["blend", "glb"]) {
         const a = m2.assets[k];
-        if (!a || fileHash2(safe(path41.dirname(manifestPath), a.path)) !== a.sha256) throw new Error("changed location " + k + "; build a new revision");
+        if (!a || fileHash2(safe(path43.dirname(manifestPath), a.path)) !== a.sha256) throw new Error("changed location " + k + "; build a new revision");
       }
       return m2;
     }
     function blender(job) {
-      const jobFile = path41.join(job.output, "job.json");
+      const jobFile = path43.join(job.output, "job.json");
       write(jobFile, job);
       const bin = process.env.BLENDER || "/Applications/Blender.app/Contents/MacOS/Blender";
       try {
-        execFileSync24(bin, ["--background", "--python", path41.join(__dirname, "location-blender.py"), "--", jobFile], { stdio: ["ignore", "pipe", "pipe"], timeout: 6e5, maxBuffer: 16 * 1024 * 1024 });
+        execFileSync25(bin, ["--background", "--python", path43.join(__dirname, "location-blender.py"), "--", jobFile], { stdio: ["ignore", "pipe", "pipe"], timeout: 6e5, maxBuffer: 16 * 1024 * 1024 });
       } catch (e2) {
         throw new Error("Blender location job failed: " + String(e2.stderr || e2.message).slice(-2500));
       } finally {
@@ -105138,26 +105284,26 @@ var require_location_assets = __commonJS({
       const m2 = typeof spec === "string" ? read4(spec) : structuredClone(spec);
       assert2(C.validate(m2));
       delete m2.assets;
-      const dir = path41.join(path41.resolve(root), m2.id, "v" + m2.revision);
+      const dir = path43.join(path43.resolve(root), m2.id, "v" + m2.revision);
       if (fs26.existsSync(dir)) throw new Error("immutable revision already exists: " + dir);
       const tmp = dir + ".building-" + process.pid;
       fs26.mkdirSync(tmp, { recursive: true });
       try {
         blender({ action: "build", manifest: m2, output: tmp });
-        m2.assets = { blend: { path: "source.blend", sha256: fileHash2(path41.join(tmp, "source.blend")) }, glb: { path: "preview.glb", sha256: fileHash2(path41.join(tmp, "preview.glb")) } };
-        write(path41.join(tmp, "location.json"), m2);
+        m2.assets = { blend: { path: "source.blend", sha256: fileHash2(path43.join(tmp, "source.blend")) }, glb: { path: "preview.glb", sha256: fileHash2(path43.join(tmp, "preview.glb")) } };
+        write(path43.join(tmp, "location.json"), m2);
         fs26.renameSync(tmp, dir);
       } catch (e2) {
         fs26.rmSync(tmp, { recursive: true, force: true });
         throw e2;
       }
-      return { manifest: path41.join(dir, "location.json"), sha256: fileHash2(path41.join(dir, "location.json")) };
+      return { manifest: path43.join(dir, "location.json"), sha256: fileHash2(path43.join(dir, "location.json")) };
     }
     function context2(win, index, dir) {
       const s2 = win.SCENES?.[index], b = s2?.shot?.location;
       if (!b) return null;
-      if (typeof b.manifest !== "string" || path41.isAbsolute(b.manifest)) throw new Error("location manifest must be relative to storyboard");
-      const p = path41.resolve(dir, b.manifest), m2 = load17(p);
+      if (typeof b.manifest !== "string" || path43.isAbsolute(b.manifest)) throw new Error("location manifest must be relative to storyboard");
+      const p = path43.resolve(dir, b.manifest), m2 = load18(p);
       assert2(C.bindingErrors(b, m2));
       if (fileHash2(p) !== b.manifestSha256) throw new Error("location manifest changed; bind an explicit revision");
       const camera = b.camera || m2.cameras[b.cameraId];
@@ -105247,16 +105393,16 @@ var require_location_assets = __commonJS({
         endStateId: b.endStateId || b.stateId,
         resultReview: fresh ? r2?.receipt?.review || null : null,
         resultImage: fresh ? ctx.s.visual?.location?.receipt?.output?.path || null : null,
-        glb: path41.relative(dir, safe(path41.dirname(ctx.p), m2.assets.glb.path)),
+        glb: path43.relative(dir, safe(path43.dirname(ctx.p), m2.assets.glb.path)),
         frames: fresh ? r2.frames : {},
         prompt: promptFor("start"),
         endPrompt: promptFor("end")
       };
     }
     function bind(win, index, dir, { manifest: manifest2, stateId, endStateId, cameraId, mustShow = [], continuityGroup, continuityBreak, blocking }) {
-      const p = path41.resolve(manifest2), m2 = load17(p), s2 = win.SCENES[index];
+      const p = path43.resolve(manifest2), m2 = load18(p), s2 = win.SCENES[index];
       if (!s2) throw new Error("unknown shot");
-      const b = { id: m2.id, revision: m2.revision, manifest: path41.relative(dir, p), manifestSha256: fileHash2(p), stateId, cameraId, mustShow, ...continuityGroup !== void 0 ? { continuityGroup } : {}, ...endStateId !== void 0 ? { endStateId } : {}, ...continuityBreak !== void 0 ? { continuityBreak } : {}, ...blocking !== void 0 ? { blocking } : {} };
+      const b = { id: m2.id, revision: m2.revision, manifest: path43.relative(dir, p), manifestSha256: fileHash2(p), stateId, cameraId, mustShow, ...continuityGroup !== void 0 ? { continuityGroup } : {}, ...endStateId !== void 0 ? { endStateId } : {}, ...continuityBreak !== void 0 ? { continuityBreak } : {}, ...blocking !== void 0 ? { blocking } : {} };
       assert2(C.bindingErrors(b, m2));
       const candidate2 = { ...win, SCENES: win.SCENES.map((item, i2) => i2 === index ? { ...item, shot: { ...item.shot, location: b } } : item) };
       context2(candidate2, index, dir);
@@ -105287,9 +105433,9 @@ var require_location_assets = __commonJS({
         fs26.rmSync(output2, { recursive: true, force: true });
         throw e2;
       }
-      const frames = Object.fromEntries(Object.keys(cameras).map((k) => [k, { path: relative4 + "/" + k + ".png", sha256: fileHash2(path41.join(output2, k + ".png")) }]));
-      ctx.s.visual = { ...ctx.s.visual, location: { fingerprint, frames, spatial: { path: relative4 + "/spatial.json", sha256: fileHash2(path41.join(output2, "spatial.json")) }, renderer: "blender", renderedAt: (/* @__PURE__ */ new Date()).toISOString() } };
-      const blend = renderJob(ctx).blend, image2 = path41.join(output2, "start.png"), receiptPath2 = path41.join(output2, "composition.json");
+      const frames = Object.fromEntries(Object.keys(cameras).map((k) => [k, { path: relative4 + "/" + k + ".png", sha256: fileHash2(path43.join(output2, k + ".png")) }]));
+      ctx.s.visual = { ...ctx.s.visual, location: { fingerprint, frames, spatial: { path: relative4 + "/spatial.json", sha256: fileHash2(path43.join(output2, "spatial.json")) }, renderer: "blender", renderedAt: (/* @__PURE__ */ new Date()).toISOString() } };
+      const blend = renderJob(ctx).blend, image2 = path43.join(output2, "start.png"), receiptPath2 = path43.join(output2, "composition.json");
       write(receiptPath2, {
         renderer: "blender",
         shotId: ctx.s.id,
@@ -105301,7 +105447,7 @@ var require_location_assets = __commonJS({
       return ctx.s.visual.location;
     }
     function renderJob(ctx) {
-      return { manifest: ctx.m, blend: safe(path41.dirname(ctx.p), ctx.m.assets.blend.path), stateId: ctx.b.stateId, endStateId: ctx.b.endStateId || ctx.b.stateId, blocking: ctx.b.blocking || null };
+      return { manifest: ctx.m, blend: safe(path43.dirname(ctx.p), ctx.m.assets.blend.path), stateId: ctx.b.stateId, endStateId: ctx.b.endStateId || ctx.b.stateId, blocking: ctx.b.blocking || null };
     }
     function previz(win, index, dir, { seconds: seconds2, fps = 24 }) {
       const ctx = context2(win, index, dir);
@@ -105323,13 +105469,13 @@ var require_location_assets = __commonJS({
         fs26.rmSync(output2, { recursive: true, force: true });
         throw e2;
       }
-      const frames = Object.fromEntries(["start", "end"].map((k) => [k, { path: relative4 + "/" + k + ".png", sha256: fileHash2(path41.join(output2, k + ".png")) }]));
+      const frames = Object.fromEntries(["start", "end"].map((k) => [k, { path: relative4 + "/" + k + ".png", sha256: fileHash2(path43.join(output2, k + ".png")) }]));
       const record4 = {
         renderer: "blender",
         clip: relative4 + "/previz.mp4",
         blend: relative4 + "/previz.blend",
         firstFrame: frames.start.path,
-        sha256: fileHash2(path41.join(output2, "previz.mp4")),
+        sha256: fileHash2(path43.join(output2, "previz.mp4")),
         fps,
         seconds: seconds2,
         camera: { movement: ctx.s.visual.camera.movement },
@@ -105355,11 +105501,11 @@ var require_location_assets = __commonJS({
       return cameras;
     }
     function sheet({ manifest: manifest2, stateId, output: output2, cameras = {} }) {
-      const p = path41.resolve(manifest2), m2 = load17(p);
+      const p = path43.resolve(manifest2), m2 = load18(p);
       if (!Object.hasOwn(m2.states, stateId)) throw new Error("unknown state");
-      const managed = output2 === void 0, out = managed ? path41.join(path41.dirname(p), "angles", stateId) : path41.resolve(output2);
+      const managed = output2 === void 0, out = managed ? path43.join(path43.dirname(p), "angles", stateId) : path43.resolve(output2);
       if (!managed && fs26.existsSync(out)) throw new Error("sheet output exists; use a new output directory");
-      const standard2 = angleCameras(m2), added = { ...managed && fs26.existsSync(path41.join(out, "sheet.json")) ? read4(path41.join(out, "sheet.json")).added : null };
+      const standard2 = angleCameras(m2), added = { ...managed && fs26.existsSync(path43.join(out, "sheet.json")) ? read4(path43.join(out, "sheet.json")).added : null };
       for (const [k, c] of Object.entries(cameras || {})) {
         if (!/^[a-z0-9][a-z0-9_-]{0,54}$/i.test(k) || Object.hasOwn(m2.cameras, k) || Object.hasOwn(standard2, k)) throw new Error("camera id must be new and safe: " + k);
         if (c === null) {
@@ -105372,13 +105518,13 @@ var require_location_assets = __commonJS({
       const all = { ...m2.cameras, ...standard2, ...added }, tmp = out + ".rendering-" + process.pid;
       fs26.rmSync(tmp, { recursive: true, force: true });
       try {
-        blender({ action: "render", manifest: m2, blend: safe(path41.dirname(p), m2.assets.blend.path), stateId, cameras: all, output: tmp });
+        blender({ action: "render", manifest: m2, blend: safe(path43.dirname(p), m2.assets.blend.path), stateId, cameras: all, output: tmp });
       } catch (e2) {
         fs26.rmSync(tmp, { recursive: true, force: true });
         throw e2;
       }
-      const result = { manifestSha256: fileHash2(p), stateId, added, frames: Object.fromEntries(Object.keys(all).map((k) => [k, { path: k + ".png", sha256: fileHash2(path41.join(tmp, k + ".png")), camera: all[k] }])) };
-      write(path41.join(tmp, "sheet.json"), result);
+      const result = { manifestSha256: fileHash2(p), stateId, added, frames: Object.fromEntries(Object.keys(all).map((k) => [k, { path: k + ".png", sha256: fileHash2(path43.join(tmp, k + ".png")), camera: all[k] }])) };
+      write(path43.join(tmp, "sheet.json"), result);
       fs26.rmSync(out, { recursive: true, force: true });
       fs26.renameSync(tmp, out);
       return { output: out, ...result };
@@ -105620,8 +105766,8 @@ var require_location_assets = __commonJS({
       return explicit || (/tracking from behind/i.test(move) ? "rear" : /truck parallel/i.test(move) ? "side" : void 0);
     }
     function shotFrame(win, index, dir, { manifest: manifest2, cast = [], size, angle, width, height }) {
-      if (typeof manifest2 !== "string" || path41.isAbsolute(manifest2)) throw new Error("location manifest must be relative to storyboard");
-      const p = path41.resolve(dir, manifest2), m2 = load17(p), s2 = win.SCENES?.[index];
+      if (typeof manifest2 !== "string" || path43.isAbsolute(manifest2)) throw new Error("location manifest must be relative to storyboard");
+      const p = path43.resolve(dir, manifest2), m2 = load18(p), s2 = win.SCENES?.[index];
       if (!s2?.id || !/^s\d{4,}$/.test(s2.id)) throw new Error("stable shot id required");
       const warnings = [], b = s2.shot?.location, bound = b && b.id === m2.id && b.revision === m2.revision ? b : null;
       if (b && !bound) warnings.push(`the shot is bound to ${b.id} v${b.revision}, not the sheet's ${m2.id} v${m2.revision}, so its blocking stays out of the render`);
@@ -105638,11 +105784,11 @@ var require_location_assets = __commonJS({
       else warnings.push("the moving shot has no numeric camera endpoint; its end image follows camera.end and the move in text, without a locked set end composition \u2014 author shot.location.camera.end for an exact Blender landing");
       const manifestSha256 = fileHash2(p), fingerprint = digest6({ manifestSha256, stateId, endStateId, blocking, camera: shot.camera, endCamera });
       const relative4 = "locations/" + s2.id + "-frame-" + fingerprint.slice(0, 16), output2 = safe(dir, relative4);
-      if (!["start", "end"].every((n) => fs26.existsSync(path41.join(output2, n + ".png")))) {
+      if (!["start", "end"].every((n) => fs26.existsSync(path43.join(output2, n + ".png")))) {
         const tmp = output2 + ".rendering-" + process.pid;
         fs26.rmSync(tmp, { recursive: true, force: true });
         try {
-          blender({ action: "render", manifest: m2, blend: safe(path41.dirname(p), m2.assets.blend.path), stateId, endStateId, blocking, cameras: { start: shot.camera, end: endCamera || shot.camera }, output: tmp, fingerprint });
+          blender({ action: "render", manifest: m2, blend: safe(path43.dirname(p), m2.assets.blend.path), stateId, endStateId, blocking, cameras: { start: shot.camera, end: endCamera || shot.camera }, output: tmp, fingerprint });
         } catch (e2) {
           fs26.rmSync(tmp, { recursive: true, force: true });
           throw new Error("location_render_failed: " + e2.message);
@@ -105650,14 +105796,14 @@ var require_location_assets = __commonJS({
         fs26.rmSync(output2, { recursive: true, force: true });
         fs26.renameSync(tmp, output2);
       }
-      const frame2 = (n) => ({ path: relative4 + "/" + n + ".png", sha256: fileHash2(path41.join(output2, n + ".png")) }), scope = { stateId, endStateId, mustShow: bound?.mustShow || [], blocking };
+      const frame2 = (n) => ({ path: relative4 + "/" + n + ".png", sha256: fileHash2(path43.join(output2, n + ".png")) }), scope = { stateId, endStateId, mustShow: bound?.mustShow || [], blocking };
       const unsaid = [[m2.name, "name"], [m2.states[stateId].label, "state label"], [m2.states[endStateId].label, "end state label"]].filter(([v]) => foreign(v)).map(([, k2]) => k2).concat(C.resolvedObjects(m2, stateId).some((o) => foreign(o.label)) ? ["object labels"] : [], m2.invariants.some(foreign) ? ["invariants"] : []);
       if (unsaid.length) warnings.push(`the ${m2.id} set's ${[...new Set(unsaid)].join(", ")} are not in English and stay out of the image prompt (the render still shows the set) \u2014 write them in English in the set spec`);
       return {
         id: m2.id,
         name: foreign(m2.name) ? m2.id : m2.name,
         revision: m2.revision,
-        manifest: path41.relative(dir, p),
+        manifest: path43.relative(dir, p),
         manifestSha256,
         stateId,
         endStateId,
@@ -105681,7 +105827,7 @@ var require_location_assets = __commonJS({
     function references(win, index, dir) {
       const p = plan2(win, index, dir, { ready: true });
       if (!p) return null;
-      return { ...p, spatialPaths: p.spatial ? Object.values(p.frames).map((f3) => path41.resolve(dir, f3.path)) : [], paths: [path41.resolve(dir, p.frames.start.path)], endPaths: [path41.resolve(dir, p.frames.end.path)], roles: ["location geometry, camera and authored character blocking; excludes character appearance"], binding: { fingerprint: p.fingerprint, manifestSha256: p.manifestSha256, frameSha256: p.frames.start.sha256 } };
+      return { ...p, spatialPaths: p.spatial ? Object.values(p.frames).map((f3) => path43.resolve(dir, f3.path)) : [], paths: [path43.resolve(dir, p.frames.start.path)], endPaths: [path43.resolve(dir, p.frames.end.path)], roles: ["location geometry, camera and authored character blocking; excludes character appearance"], binding: { fingerprint: p.fingerprint, manifestSha256: p.manifestSha256, frameSha256: p.frames.start.sha256 } };
     }
     function applyCamera(win, patch, dir) {
       if (patch.version !== 1 || !["location-camera", "location-state"].includes(patch.type)) throw new Error("unknown location patch");
@@ -105709,10 +105855,10 @@ var require_location_assets = __commonJS({
       if (!p) throw new Error("bind location first");
       if (!["host", "api", "blender"].includes(args.provider) || !args.callId?.trim()) throw new Error("provider and actual callId required");
       const sent = args.referencePaths;
-      if (!Array.isArray(sent) || !p.paths.every((v) => sent.some((x2) => path41.resolve(x2) === v))) throw new Error("receipt must include the actual sent location reference");
-      const output2 = path41.resolve(args.output);
-      if (!output2.startsWith(path41.resolve(dir) + path41.sep)) throw new Error("copy output inside storyboard first");
-      const result = { provider: args.provider, callId: args.callId, fingerprint: p.fingerprint, referenceInputs: sent.map((v) => ({ path: path41.relative(dir, path41.resolve(v)), sha256: fileHash2(path41.resolve(v)) })), output: { path: path41.relative(dir, output2), sha256: fileHash2(output2) }, at: (/* @__PURE__ */ new Date()).toISOString() };
+      if (!Array.isArray(sent) || !p.paths.every((v) => sent.some((x2) => path43.resolve(x2) === v))) throw new Error("receipt must include the actual sent location reference");
+      const output2 = path43.resolve(args.output);
+      if (!output2.startsWith(path43.resolve(dir) + path43.sep)) throw new Error("copy output inside storyboard first");
+      const result = { provider: args.provider, callId: args.callId, fingerprint: p.fingerprint, referenceInputs: sent.map((v) => ({ path: path43.relative(dir, path43.resolve(v)), sha256: fileHash2(path43.resolve(v)) })), output: { path: path43.relative(dir, output2), sha256: fileHash2(output2) }, at: (/* @__PURE__ */ new Date()).toISOString() };
       win.SCENES[index].visual.location.receipt = result;
       return result;
     }
@@ -105740,7 +105886,7 @@ var require_location_assets = __commonJS({
           if (previz2 && !previz2.locationBinding) findings.push({ level: "warn", where: "shot " + (i2 + 1) + " location", what: "standalone previz has no shared location binding; compare it with the location reference or rebuild with location previz" });
           const scene = win.SCENES[i2], receipt2 = scene.visual?.location?.receipt;
           if (ready && scene.visual?.bg) {
-            if (!receipt2 || path41.resolve(dir, receipt2.output.path) !== path41.resolve(dir, scene.visual.bg)) throw new Error("generated source needs a receipt for current location inputs");
+            if (!receipt2 || path43.resolve(dir, receipt2.output.path) !== path43.resolve(dir, scene.visual.bg)) throw new Error("generated source needs a receipt for current location inputs");
             if (!receipt2.review || receipt2.review.outputSha256 !== receipt2.output.sha256 || receipt2.review.fingerprint !== p.fingerprint) findings.push({ level: "warn", where: "shot " + (i2 + 1) + " location", what: "generated source location review missing or stale" });
             else if (receipt2.review.verdict !== "pass") findings.push({ level: "warn", where: "shot " + (i2 + 1) + " location", what: "generated source location review: " + receipt2.review.verdict });
           }
@@ -105751,9 +105897,9 @@ var require_location_assets = __commonJS({
       return findings;
     }
     function sheetView(manifestPath) {
-      const p = path41.resolve(manifestPath);
+      const p = path43.resolve(manifestPath);
       try {
-        const m2 = load17(p), stateId = Object.keys(m2.states)[0], cameraId = Object.keys(m2.cameras)[0];
+        const m2 = load18(p), stateId = Object.keys(m2.states)[0], cameraId = Object.keys(m2.cameras)[0];
         return {
           sheet: true,
           shotId: "sheet-" + m2.id,
@@ -105780,17 +105926,17 @@ var require_location_assets = __commonJS({
           resultReview: null,
           fresh: false,
           approved: false,
-          glb: safe(path41.dirname(p), m2.assets.glb.path)
+          glb: safe(path43.dirname(p), m2.assets.glb.path)
         };
       } catch (e2) {
-        const id2 = path41.basename(path41.dirname(path41.dirname(p)));
+        const id2 = path43.basename(path43.dirname(path43.dirname(p)));
         return { sheet: true, shotId: "sheet-" + id2, id: id2, title: id2, error: e2.message };
       }
     }
     function angleFrames(p, m2) {
       const frames = {}, sha3 = fileHash2(p);
       for (const [stateId, state] of Object.entries(m2.states)) {
-        const dir = path41.join(path41.dirname(p), "angles", stateId), file3 = path41.join(dir, "sheet.json");
+        const dir = path43.join(path43.dirname(p), "angles", stateId), file3 = path43.join(dir, "sheet.json");
         if (!fs26.existsSync(file3)) continue;
         const s2 = read4(file3);
         if (s2.manifestSha256 !== sha3) continue;
@@ -105822,8 +105968,8 @@ var require_location_assets = __commonJS({
       const { action: action2 } = args;
       if (action2 === "build") return build(args);
       if (action2 === "sheet") return sheet(args);
-      if (action2 === "read") return load17(args.manifest);
-      const p = path41.resolve(args.board), dir = path41.dirname(p), win = readBoard2(p), index = win.SCENES.findIndex((s2) => s2.id === args.shotId);
+      if (action2 === "read") return load18(args.manifest);
+      const p = path43.resolve(args.board), dir = path43.dirname(p), win = readBoard2(p), index = win.SCENES.findIndex((s2) => s2.id === args.shotId);
       if (["bind", "render", "previz", "approve", "references", "receipt", "review"].includes(action2) && index < 0) throw new Error("unknown shot id");
       let result;
       if (action2 === "bind") result = bind(win, index, dir, args);
@@ -105842,7 +105988,7 @@ var require_location_assets = __commonJS({
     function detailFilename(topic, id2) {
       return digest6([topic, id2]).slice(0, 24) + ".html";
     }
-    module.exports = { detailFilename, angleCameras, shotCamera, shotViewpoint, shotFrame, locationPrompt, digest: digest6, fileHash: fileHash2, load: load17, build, sheet, sheetView, context: context2, signature, plan: plan2, bind, render, previz, renderJob, approve, references, receipt, reviewResult, applyCamera, check: check2, preview: preview2, run: run2, saveBoard };
+    module.exports = { detailFilename, angleCameras, shotCamera, shotViewpoint, shotFrame, locationPrompt, digest: digest6, fileHash: fileHash2, load: load18, build, sheet, sheetView, context: context2, signature, plan: plan2, bind, render, previz, renderJob, approve, references, receipt, reviewResult, applyCamera, check: check2, preview: preview2, run: run2, saveBoard };
     if (__require.main === module) run2(read4(process.argv[2])).then((r2) => console.log(JSON.stringify(r2, null, 2))).catch((e2) => {
       console.error(e2.message);
       process.exitCode = 1;
@@ -105855,8 +106001,8 @@ var require_edit_plan = __commonJS({
   "../skills/produce/references/edit-plan.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
-    var { createHash: createHash37 } = __require("node:crypto");
+    var path43 = __require("node:path");
+    var { createHash: createHash38 } = __require("node:crypto");
     var carry = /^(jcut|dissolve|iris|blur|zoom|push:(l2r|r2l|u2d|d2u)|whip:(l2r|r2l|u2d|d2u))$/;
     var durations = { jcut: 0.24, dissolve: 0.4, iris: 0.4, blur: 0.4, zoom: 0.32, push: 0.32, whip: 0.24 };
     function seconds2(value2, fallback, label, max = 2) {
@@ -105942,10 +106088,10 @@ var require_edit_plan = __commonJS({
       return { cards: resolved, plan: plan2.map(({ opts, ...p }) => p) };
     }
     function write(work, scenes, options) {
-      const source2 = fs26.readFileSync(path41.join(work, "cards.tsv"), "utf8");
+      const source2 = fs26.readFileSync(path43.join(work, "cards.tsv"), "utf8");
       const result = compile(scenes, source2, options);
-      fs26.writeFileSync(path41.join(work, "cards.resolved.tsv"), result.cards);
-      fs26.writeFileSync(path41.join(work, "edit-plan.json"), JSON.stringify({ version: 1, cardsSha256: createHash37("sha256").update(result.cards).digest("hex"), shots: result.plan }, null, 2) + "\n");
+      fs26.writeFileSync(path43.join(work, "cards.resolved.tsv"), result.cards);
+      fs26.writeFileSync(path43.join(work, "edit-plan.json"), JSON.stringify({ version: 1, cardsSha256: createHash38("sha256").update(result.cards).digest("hex"), shots: result.plan }, null, 2) + "\n");
       return result;
     }
     function preview2(scenes, options) {
@@ -105955,8 +106101,8 @@ var require_edit_plan = __commonJS({
     module.exports = { compile, write, carry, preview: preview2, parseOptions, narrationPre };
     if (__require.main === module) {
       try {
-        const board = path41.resolve(process.argv[2] || "storyboard");
-        const win = require_cost_preview().readScenes(path41.join(board, "scenes.js"));
+        const board = path43.resolve(process.argv[2] || "storyboard");
+        const win = require_cost_preview().readScenes(path43.join(board, "scenes.js"));
         console.log(JSON.stringify(preview2(win.SCENES), null, 2));
       } catch (e2) {
         console.error("edit plan: " + e2.message);
@@ -105971,7 +106117,7 @@ var require_check_production = __commonJS({
   "../skills/produce/references/check-production.js"(exports, module) {
     "use strict";
     var fs26 = __require("fs");
-    var path41 = __require("path");
+    var path43 = __require("path");
     var { spawnSync: spawnSync4 } = __require("child_process");
     var mode = require_production_mode();
     var { framePlan } = require_render_routing();
@@ -105980,7 +106126,7 @@ var require_check_production = __commonJS({
     var motion = require_measure_motion();
     function assetPath(storyboard, file3) {
       if (typeof file3 !== "string" || !file3.trim() || /^https?:/.test(file3)) throw new Error("A local asset path is required");
-      return path41.resolve(file3.startsWith(".work/") ? path41.dirname(storyboard) : storyboard, file3);
+      return path43.resolve(file3.startsWith(".work/") ? path43.dirname(storyboard) : storyboard, file3);
     }
     function hashFile(storyboard, file3) {
       return digest6(fs26.readFileSync(assetPath(storyboard, file3)));
@@ -105992,7 +106138,7 @@ var require_check_production = __commonJS({
       return digest6(mode.signature({ ...win, SCENES: [win.SCENES[index]] }));
     }
     function readReviews(work) {
-      const file3 = path41.join(work, "video-review.json");
+      const file3 = path43.join(work, "video-review.json");
       if (!fs26.existsSync(file3)) return { shots: [] };
       try {
         const value2 = JSON.parse(fs26.readFileSync(file3, "utf8"));
@@ -106005,7 +106151,7 @@ var require_check_production = __commonJS({
       return mode.reused(scene) ? scene.visual.reuse.clip : scene.visual.video.clip;
     }
     function readStillReviews(work) {
-      const file3 = path41.join(work, "still-review.json");
+      const file3 = path43.join(work, "still-review.json");
       if (!fs26.existsSync(file3)) return { shots: [] };
       try {
         const value2 = JSON.parse(fs26.readFileSync(file3, "utf8"));
@@ -106039,10 +106185,10 @@ var require_check_production = __commonJS({
       return errors;
     }
     function motionMetrics(work, file3, sha2563) {
-      const cache = path41.join(work, "motion-metrics.json");
+      const cache = path43.join(work, "motion-metrics.json");
       const saved = fs26.existsSync(cache) ? JSON.parse(fs26.readFileSync(cache, "utf8")) : {};
       if (!saved[sha2563] || saved[sha2563].sampleFps !== motion.SAMPLE_FPS) {
-        saved[sha2563] = { ...motion.measure(file3), sampleFps: motion.SAMPLE_FPS, file: path41.basename(file3) };
+        saved[sha2563] = { ...motion.measure(file3), sampleFps: motion.SAMPLE_FPS, file: path43.basename(file3) };
         fs26.mkdirSync(work, { recursive: true });
         fs26.writeFileSync(cache, JSON.stringify(saved, null, 2) + "\n");
       }
@@ -106117,7 +106263,7 @@ var require_check_production = __commonJS({
     function freeAstraMusicExclusion(win, option, spent, ledger, beforeCall) {
       const row = option.rows.find((r2) => r2.shot === beforeCall);
       if (win.PRODUCTION.videoProvider !== "astra" || !Number.isInteger(beforeCall) || !row || row.key !== "video.astra" || row.unitUsd !== 0 || row.usd !== 0 || spent.exit !== 1 || !spent.unresolved.length || !spent.unresolved.every((m2) => m2 === "!! price unconfirmed: music.lyria-realtime (unconfirmed)")) return false;
-      const prices = fs26.readFileSync(path41.join(__dirname, "../../autoproduce/references/prices.tsv"), "utf8").split(/\r?\n/).filter((line) => line.trim() && !/^\s*#/.test(line)).map((line) => line.split("	").map((field2) => field2.trim())).filter((fields3) => fields3[0] === "video.astra");
+      const prices = fs26.readFileSync(path43.join(__dirname, "../../autoproduce/references/prices.tsv"), "utf8").split(/\r?\n/).filter((line) => line.trim() && !/^\s*#/.test(line)).map((line) => line.split("	").map((field2) => field2.trim())).filter((fields3) => fields3[0] === "video.astra");
       if (prices.length !== 1 || prices[0][1] !== "second" || !/^[0-9]+(?:\.[0-9]+)?$/.test(prices[0][2]) || Number(prices[0][2]) !== 0) return false;
       return fs26.readFileSync(ledger, "utf8").split(/\r?\n/).filter((line) => line.trim() && !/^\s*#/.test(line)).every((line) => {
         const fields3 = line.split("	");
@@ -106126,8 +106272,8 @@ var require_check_production = __commonJS({
       });
     }
     function check2(storyboard, { requireSelection = false, ready = false, beforeCall = null, manifest: manifest2 = false, workdir = null, assemblyOnly = false } = {}) {
-      storyboard = path41.resolve(storyboard);
-      const win = cost.readScenes(path41.join(storyboard, "scenes.js"));
+      storyboard = path43.resolve(storyboard);
+      const win = cost.readScenes(path43.join(storyboard, "scenes.js"));
       const imageReview = require_shot_image_review().check(win, storyboard);
       const continuityReview = require_shot_continuity().check(win, storyboard);
       const imageWarnings = [...imageReview, ...continuityReview].map((f3) => f3.where + ": " + f3.what);
@@ -106185,7 +106331,7 @@ var require_check_production = __commonJS({
           errors.push("shot " + (index + 1) + ": " + e2.message);
         }
       }
-      const work = workdir ? path41.resolve(workdir) : path41.join(path41.dirname(storyboard), ".work"), p = win.PRODUCTION;
+      const work = workdir ? path43.resolve(workdir) : path43.join(path43.dirname(storyboard), ".work"), p = win.PRODUCTION;
       const priced = !["no_video", "stills_only"].includes(p.mode);
       const current = priced ? quote(win) : null;
       const option = priced ? current.options[p.mode] : { provisional: false, retryHighUsd: 0, rows: [] };
@@ -106196,7 +106342,7 @@ var require_check_production = __commonJS({
         if (option.retryHighUsd > p.videoBudgetUsd + 1e-9)
           errors.push("Retry-inclusive video estimate exceeds the approved episode budget");
       }
-      const ledger = path41.join(work, "cost-tally.tsv");
+      const ledger = path43.join(work, "cost-tally.tsv");
       const spent = fs26.existsSync(ledger) ? cost.runReport(ledger) : { exit: 0, items: [] };
       const excludedMusic = !requireSelection && !ready && !manifest2 && errors.length === 0 && freeAstraMusicExclusion(win, option, spent, ledger, beforeCall);
       if (excludedMusic) warnings.push(...spent.unresolved.map((message) => message + " \u2014 excluded BGM cost; episode cost report still exits 1"));
@@ -106302,8 +106448,8 @@ var require_check_production = __commonJS({
       const reusedShots = Array.from(win.SCENES).flatMap((s2, i2) => mode.reused(s2) ? [i2] : []);
       const plainVideoShots = [...mode.full(p) ? generatedShots : [], ...reusedShots];
       if (manifest2 && plainVideoShots.length) {
-        const cards = fs26.readFileSync(path41.join(work, "cards.tsv"), "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.split("	"));
-        const segments = fs26.readFileSync(path41.join(work, "segs.tsv"), "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.split("	"));
+        const cards = fs26.readFileSync(path43.join(work, "cards.tsv"), "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.split("	"));
+        const segments = fs26.readFileSync(path43.join(work, "segs.tsv"), "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.split("	"));
         for (const index of plainVideoShots) {
           const card = cards.filter((r2) => Number(r2[0]) === index), segs = segments.filter((r2) => Number(r2[0]) === index);
           if (card.length !== 1 || card[0][3] !== "none" || !segs.length) errors.push("Plain-video manifest needs one zoom=none card with segments for shot " + (index + 1));
@@ -106318,7 +106464,7 @@ var require_check_production = __commonJS({
             continue;
           }
           const expected = assetPath(storyboard, videoFile(win.SCENES[index]));
-          if (segs.some((r2) => !r2[2] || /::|\||^@/.test(r2[2]) || path41.resolve(work, r2[2]) !== expected))
+          if (segs.some((r2) => !r2[2] || /::|\||^@/.test(r2[2]) || path43.resolve(work, r2[2]) !== expected))
             errors.push("Plain-video segments must use only the approved clip, without overlays or freeze/palindrome wrappers: shot " + (index + 1));
         }
       }
@@ -106327,9 +106473,9 @@ var require_check_production = __commonJS({
     function selftest() {
       const os6 = __require("os");
       const board = (production) => {
-        const dir = fs26.mkdtempSync(path41.join(os6.tmpdir(), "check-production-selftest-"));
-        fs26.mkdirSync(path41.join(dir, "storyboard"));
-        fs26.writeFileSync(path41.join(dir, "storyboard", "scenes.js"), [
+        const dir = fs26.mkdtempSync(path43.join(os6.tmpdir(), "check-production-selftest-"));
+        fs26.mkdirSync(path43.join(dir, "storyboard"));
+        fs26.writeFileSync(path43.join(dir, "storyboard", "scenes.js"), [
           'window.FORMAT = "shorts-9x16";',
           "window.MOTION_POLICY = { generatedVideoMax: 0, videoBudgetUsd: 0 };",
           "window.PRODUCTION = " + JSON.stringify(production) + ";",
@@ -106343,7 +106489,7 @@ var require_check_production = __commonJS({
           "];",
           ""
         ].join("\n"));
-        return path41.join(dir, "storyboard");
+        return path43.join(dir, "storyboard");
       };
       const zero = {
         mode: "no_video",
@@ -106400,15 +106546,15 @@ var require_compose_speech = __commonJS({
   "../skills/produce/references/compose-speech.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
-    var { execFileSync: execFileSync24 } = __require("node:child_process");
-    var { createHash: createHash37 } = __require("node:crypto");
+    var path43 = __require("node:path");
+    var { execFileSync: execFileSync25 } = __require("node:child_process");
+    var { createHash: createHash38 } = __require("node:crypto");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var { actingErrors, speechRevisionPayload, planScenePerformance, hasCuedThought, withThoughtClock } = require_scene_acting();
     var { generationVoiceErrors } = require_character_voice();
-    var hash8 = (value2) => createHash37("sha256").update(value2).digest("hex");
+    var hash8 = (value2) => createHash38("sha256").update(value2).digest("hex");
     function duration5(file3) {
-      const seconds2 = Number(execFileSync24("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }).trim());
+      const seconds2 = Number(execFileSync25("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }).trim());
       if (!Number.isFinite(seconds2) || seconds2 <= 0) throw new Error("Unusable speech duration: " + file3);
       return seconds2;
     }
@@ -106419,7 +106565,7 @@ var require_compose_speech = __commonJS({
       const actions = (scene.performance || []).filter((event) => event.kind === "action");
       const legacy = performanceTimingVersion !== 1 && actions.length > 0 && !actions.some((event) => event.durationSeconds !== void 0 || event.withGroup !== void 0);
       const card = withThoughtClock(scene, owners);
-      const plan2 = planScenePerformance(legacy ? { ...card, performance: void 0 } : card, (line) => duration5(path41.resolve(board, line.audio.path)));
+      const plan2 = planScenePerformance(legacy ? { ...card, performance: void 0 } : card, (line) => duration5(path43.resolve(board, line.audio.path)));
       if (legacy) {
         plan2.timing = "legacy_speech_only";
         plan2.warnings.push("Legacy speech clock preserved; independent action timing is unverified. Stage actions and set durationSeconds/withGroup before adopting scene timing.");
@@ -106456,7 +106602,7 @@ var require_compose_speech = __commonJS({
       const { intervals } = timing2;
       const total = Math.round(timing2.durationSeconds * 48e3), mix = new Int32Array(total);
       lines.forEach((line, i2) => {
-        const pcm = execFileSync24("ffmpeg", ["-v", "error", "-i", sources[i2], "-ac", "1", "-ar", "48000", "-f", "s16le", "-"], { timeout: 12e4, maxBuffer: 1 << 30 });
+        const pcm = execFileSync25("ffmpeg", ["-v", "error", "-i", sources[i2], "-ac", "1", "-ar", "48000", "-f", "s16le", "-"], { timeout: 12e4, maxBuffer: 1 << 30 });
         const start = Math.round(intervals.find((item) => item.lineId === line.id).speechStartSeconds * 48e3);
         for (let k = 0; k < pcm.length >> 1 && start + k < total; k++) mix[start + k] += pcm.readInt16LE(k * 2);
       });
@@ -106465,15 +106611,15 @@ var require_compose_speech = __commonJS({
       return wav;
     }
     function samePerformanceWav(file3, mono) {
-      const probe5 = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels:format=format_name", "-of", "json", file3], { encoding: "utf8" }));
+      const probe5 = JSON.parse(execFileSync25("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels:format=format_name", "-of", "json", file3], { encoding: "utf8" }));
       const stream = probe5.streams[0];
       if (probe5.format?.format_name !== "wav" || probe5.streams.length !== 1 || stream.codec_name !== "pcm_s16le" || Number(stream.sample_rate) !== 48e3 || ![1, 2].includes(stream.channels)) return false;
       const options = { timeout: 12e4, maxBuffer: 1 << 30 };
-      const actual = execFileSync24("ffmpeg", ["-v", "error", "-i", file3, "-f", "s16le", "-"], options);
+      const actual = execFileSync25("ffmpeg", ["-v", "error", "-i", file3, "-f", "s16le", "-"], options);
       const matches = (expected) => expected.length > 0 && actual.length >= expected.length && actual.subarray(0, expected.length).equals(expected) && actual.subarray(expected.length).every((sample) => sample === 0);
       if (stream.channels === 1) return matches(mono.subarray(44));
       for (const layout of [["-ac", "2"], ["-af", "pan=stereo|FL=c0|FR=c0"]]) {
-        const stereo = execFileSync24("ffmpeg", ["-v", "error", "-f", "wav", "-i", "pipe:0", ...layout, "-f", "s16le", "-"], { ...options, input: mono });
+        const stereo = execFileSync25("ffmpeg", ["-v", "error", "-f", "wav", "-i", "pipe:0", ...layout, "-f", "s16le", "-"], { ...options, input: mono });
         if (matches(stereo)) return true;
       }
       const speech = mono.subarray(44);
@@ -106507,7 +106653,7 @@ var require_compose_speech = __commonJS({
         if (errors.length) throw new Error(line.id + ": " + errors.join("; "));
         if (!line.audio || line.audio.generation?.text !== line.tts || line.audio.revision !== hash8(JSON.stringify(speechRevisionPayload(line, voice))))
           throw new Error("Attach current audio for " + line.id);
-        const source2 = path41.resolve(board, line.audio.path);
+        const source2 = path43.resolve(board, line.audio.path);
         if (hash8(fs26.readFileSync(source2)) !== line.audio.sha256) throw new Error("Audio changed for " + line.id);
         const speechProof = require_character_speech();
         speechProof.verifiedSpeechGeneration(source2, line.audio.generation, voice, line, speechProof.localSpeechProofOptions(character, board));
@@ -106571,7 +106717,7 @@ var require_compose_speech = __commonJS({
       return { wav: driverSamples(driver, start, end), start, end, offset: (startFrame - shot.start_frame) / fps };
     }
     function driverSamples(driver, start, end) {
-      const stream = JSON.parse(execFileSync24("ffprobe", [
+      const stream = JSON.parse(execFileSync25("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -106588,7 +106734,7 @@ var require_compose_speech = __commonJS({
       const from = Math.round(start * rate2 / 48e3), to = Math.round(end * rate2 / 48e3);
       const format = { pcm_u8: "u8", pcm_s24le: "s24le", pcm_s32le: "s32le", pcm_f32le: "f32le", pcm_f64le: "f64le" }[stream.codec_name] ?? "s16le";
       const bits = Number(format.match(/\d+/)[0]);
-      const pcm = execFileSync24("ffmpeg", [
+      const pcm = execFileSync25("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -106610,19 +106756,19 @@ var require_compose_speech = __commonJS({
     function matchesConditioningSlice(scene, board, render, audio, driverSha256) {
       const file3 = scene.visual?.video?.speechBinding?.conditioningAudioPath;
       if (!file3 || !(render?.shots?.length > 1)) return false;
-      const driver = path41.resolve(board, file3);
+      const driver = path43.resolve(board, file3);
       return fs26.existsSync(driver) && hash8(fs26.readFileSync(driver)) === driverSha256 && fs26.readFileSync(audio).equals(conditioningSlice(scene, render, driver).wav);
     }
     function selectedDriver(scene, board, render, work, audio) {
       const binding = scene.visual.video.speechBinding;
       if (!binding.conditioningAudioPath || !(render?.shots?.length > 1)) return audio;
-      const outputDir = path41.join(work, ".source-audio");
-      if (!fs26.existsSync(outputDir) || fs26.realpathSync(path41.dirname(audio)) !== fs26.realpathSync(outputDir)) return audio;
-      const name2 = /^([a-f0-9]{64})-(\d+)-(\d+)\.wav$/.exec(path41.basename(audio));
+      const outputDir = path43.join(work, ".source-audio");
+      if (!fs26.existsSync(outputDir) || fs26.realpathSync(path43.dirname(audio)) !== fs26.realpathSync(outputDir)) return audio;
+      const name2 = /^([a-f0-9]{64})-(\d+)-(\d+)\.wav$/.exec(path43.basename(audio));
       if (!name2 || name2[1] !== binding.conditioningAudioSha256) return audio;
       const start = Number(name2[2]), end = Number(name2[3]), shot = render.shots.find((shot2) => shot2.shot_id === scene.id);
       if (!shot || !(end > start) || start < Math.round(shot.start_frame * 48e3 / render.fps) || end > Math.round(shot.end_frame * 48e3 / render.fps)) return audio;
-      const driver = path41.resolve(board, binding.conditioningAudioPath);
+      const driver = path43.resolve(board, binding.conditioningAudioPath);
       return hash8(fs26.readFileSync(driver)) === name2[1] && fs26.readFileSync(audio).equals(driverSamples(driver, start, end)) ? driver : audio;
     }
     function currentConditioningAudio(scene, board, {
@@ -106635,26 +106781,26 @@ var require_compose_speech = __commonJS({
       sceneRender,
       sceneCards,
       characters,
-      work = path41.resolve(board, "../.work"),
+      work = path43.resolve(board, "../.work"),
       timing: timing2 = sceneTiming(scene, board, timingVersion)
     }) {
       const lines = (scene.narration || []).filter((line) => line.tts?.trim());
-      const sources = lines.map((line) => path41.resolve(board, line.audio.path));
+      const sources = lines.map((line) => path43.resolve(board, line.audio.path));
       const interval = timing2.intervals[0];
       const multiShot = sceneRender?.shots?.length > 1;
       const direct = !multiShot && lines.length === 1 && timing2.intervals.length === 1 && interval.speechStartSeconds === 0 && interval.speechEndSeconds === timing2.durationSeconds && hash8(fs26.readFileSync(sources[0])) === driverSha256;
-      const cards = path41.join(work, "cards.tsv");
-      const choices = [audioPath, sceneAudioPath].filter(Boolean).map((file3) => path41.resolve(board, file3));
+      const cards = path43.join(work, "cards.tsv");
+      const choices = [audioPath, sceneAudioPath].filter(Boolean).map((file3) => path43.resolve(board, file3));
       if (includeCardAudio && fs26.existsSync(cards)) {
         const rows2 = fs26.readFileSync(cards, "utf8").split(/\r?\n/).filter((row) => row.trim() && !row.startsWith("#")).map((row) => row.split("	")).filter((fields3) => fields3[0].trim() && Number(fields3[0]) === index);
         if (rows2.length > 1 || rows2.length && !rows2[0][1]) throw new Error("conditioning_audio_unverified: ambiguous selected WAV in cards.tsv");
         if (rows2.length) {
-          const selected = path41.resolve(work, rows2[0][1]);
+          const selected = path43.resolve(work, rows2[0][1]);
           const fromOriginal = multiShot && matchesConditioningSlice(scene, board, sceneRender, selected, driverSha256);
-          choices.push(fromOriginal ? path41.resolve(board, scene.visual.video.speechBinding.conditioningAudioPath) : selected);
+          choices.push(fromOriginal ? path43.resolve(board, scene.visual.video.speechBinding.conditioningAudioPath) : selected);
         }
       }
-      if (!choices.length) choices.push(direct ? sources[0] : path41.join(work, `c${index}-speech.wav`));
+      if (!choices.length) choices.push(direct ? sources[0] : path43.join(work, `c${index}-speech.wav`));
       for (const file3 of new Set(choices)) {
         if (!fs26.existsSync(file3) || hash8(fs26.readFileSync(file3)) !== driverSha256)
           throw new Error("conditioning_audio_unverified: the selected WAV differs from the recorded video driver");
@@ -106693,7 +106839,7 @@ var require_compose_speech = __commonJS({
         sceneAudioPath: owner?.videoDirection?.audio?.path
       });
       if (multiShot) {
-        const { offset, start, end } = conditioningSlice(scene, sceneRender, path41.resolve(board, binding.conditioningAudioPath));
+        const { offset, start, end } = conditioningSlice(scene, sceneRender, path43.resolve(board, binding.conditioningAudioPath));
         const shifted = (seconds2) => Math.max(0, Math.min((end - start) / 48e3, seconds2 - offset));
         return timing2.intervals.map(({ lineId, startSeconds, speechStartSeconds, speechEndSeconds, endSeconds }) => ({
           lineId,
@@ -106706,12 +106852,12 @@ var require_compose_speech = __commonJS({
       return timing2.intervals;
     }
     function compose(work, board) {
-      work = path41.resolve(work);
-      board = path41.resolve(board);
-      const file3 = path41.join(board, "scenes.js"), win = evaluateWindowScript2(fs26.readFileSync(file3, "utf8"), { filename: file3 });
+      work = path43.resolve(work);
+      board = path43.resolve(board);
+      const file3 = path43.join(board, "scenes.js"), win = evaluateWindowScript2(fs26.readFileSync(file3, "utf8"), { filename: file3 });
       if (win.SB_DOC?.speechPlanVersion !== 1) return [];
       const cast = Array.isArray(win.SB_DOC.characters) ? win.SB_DOC.characters : Object.entries(win.SB_DOC.characters || {}).map(([id2, c]) => ({ ...c, id: id2 }));
-      const cards = path41.join(work, "cards.tsv"), rows2 = fs26.readFileSync(cards, "utf8").split(/\r?\n/);
+      const cards = path43.join(work, "cards.tsv"), rows2 = fs26.readFileSync(cards, "utf8").split(/\r?\n/);
       const outputs = [];
       let receipts, sliced = false;
       for (let row = 0; row < rows2.length; row++) {
@@ -106719,13 +106865,13 @@ var require_compose_speech = __commonJS({
         const fields3 = rows2[row].split("	"), scene = win.SCENES[Number(fields3[0])];
         if (scene?.sound?.audioSource === "video") continue;
         const lines = (scene?.narration || []).filter((n) => (n.tts || "").trim());
-        if (scene) checkSilentTiming(scene, board, win.SB_DOC?.performanceTimingVersion, path41.resolve(work, fields3[1]));
+        if (scene) checkSilentTiming(scene, board, win.SB_DOC?.performanceTimingVersion, path43.resolve(work, fields3[1]));
         if (scene?.visual?.video?.speechBinding?.mode === "audio_conditioned" && lines.some((line) => line.delivery === "on_screen")) {
           const sourceAudio = require_prepare_source_audio();
           receipts ??= sourceAudio.checkAssemblyRoutes(win, board);
           const binding = scene.visual.video.speechBinding;
-          const clip2 = path41.resolve(board, binding.videoPath ?? scene.visual.video.clip), render = receipts.sceneRenders.get(clip2);
-          const audio = path41.resolve(work, fields3[1]), selected = selectedDriver(scene, board, render, work, audio);
+          const clip2 = path43.resolve(board, binding.videoPath ?? scene.visual.video.clip), render = receipts.sceneRenders.get(clip2);
+          const audio = path43.resolve(work, fields3[1]), selected = selectedDriver(scene, board, render, work, audio);
           if (!sourceAudio.usesConditioningTrack(scene, board, selected, render, receipts.drivers.get(clip2)))
             throw new Error("conditioning_audio_unverified: this shot no longer uses its A2V driver");
           if (render?.shots.length > 1) {
@@ -106743,8 +106889,8 @@ var require_compose_speech = __commonJS({
               characters: cast
             });
             const { wav: wav2, start, end } = conditioningSlice(scene, render, driver);
-            const file4 = path41.join(work, ".source-audio", binding.conditioningAudioSha256 + "-" + start + "-" + end + ".wav");
-            fs26.mkdirSync(path41.dirname(file4), { recursive: true });
+            const file4 = path43.join(work, ".source-audio", binding.conditioningAudioSha256 + "-" + start + "-" + end + ".wav");
+            fs26.mkdirSync(path43.dirname(file4), { recursive: true });
             if (!fs26.existsSync(file4) || !fs26.readFileSync(file4).equals(wav2)) fs26.writeFileSync(file4, wav2);
             fields3[1] = file4;
             rows2[row] = fields3.join("	");
@@ -106756,7 +106902,7 @@ var require_compose_speech = __commonJS({
         const sources = currentLineSources(lines, board, cast);
         const timing2 = sceneTiming(scene, board, win.SB_DOC?.performanceTimingVersion, win.STRUCTURE?.scenes), intervals = timing2.intervals;
         const wav = mixLines(lines, sources, timing2);
-        const output2 = path41.join(work, `c${fields3[0]}-speech.wav`), tmp = output2 + ".tmp.wav";
+        const output2 = path43.join(work, `c${fields3[0]}-speech.wav`), tmp = output2 + ".tmp.wav";
         try {
           fs26.writeFileSync(tmp, wav);
           fs26.renameSync(tmp, output2);
@@ -106765,7 +106911,7 @@ var require_compose_speech = __commonJS({
         }
         const receipt = { generator: "speech_compose", audioSha256: hash8(fs26.readFileSync(output2)), lineIds: lines.map((n) => n.id), lineSources: lineSources(lines), expectedText: lines.map((n) => n.tts).join(". "), durationSeconds: duration5(output2), intervals, timing: timing2.timing, warnings: timing2.warnings, status: "not_reviewed" };
         fs26.writeFileSync(output2 + ".generation.json", JSON.stringify(receipt, null, 2) + "\n");
-        fields3[1] = path41.basename(output2);
+        fields3[1] = path43.basename(output2);
         rows2[row] = fields3.join("	");
         outputs.push({ shotId: scene.id, audioPath: output2, ...receipt });
       }
@@ -106789,9 +106935,9 @@ var require_prepare_source_audio = __commonJS({
   "../skills/produce/references/prepare-source-audio.js"(exports, module) {
     "use strict";
     var fs26 = __require("fs");
-    var path41 = __require("path");
-    var { execFileSync: execFileSync24 } = __require("child_process");
-    var { createHash: createHash37 } = __require("crypto");
+    var path43 = __require("path");
+    var { execFileSync: execFileSync25 } = __require("child_process");
+    var { createHash: createHash38 } = __require("crypto");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var speechSpan = require_speech_span();
     function checkAssemblyRoutes(win, board) {
@@ -106818,11 +106964,11 @@ var require_prepare_source_audio = __commonJS({
           sound: shot.sound
         });
         for (const file3 of /* @__PURE__ */ new Set([video2.clip, video2.speechBinding?.videoPath, video2.soundtrackRepair?.videoPath])) {
-          if (typeof file3 === "string") assertVideoSpeechProvenance(path41.resolve(board, file3), null, { ...video2.speechBinding, sourceShot: shot, boardDir: board, board: win, assembly: true }, receipts);
+          if (typeof file3 === "string") assertVideoSpeechProvenance(path43.resolve(board, file3), null, { ...video2.speechBinding, sourceShot: shot, boardDir: board, board: win, assembly: true }, receipts);
         }
         for (const source2 of video2.soundtrackRepair?.sources ?? []) {
           if (source2.kind === "native_video" && typeof source2.path === "string")
-            assertVideoSpeechProvenance(path41.resolve(board, source2.path), null, {}, receipts);
+            assertVideoSpeechProvenance(path43.resolve(board, source2.path), null, {}, receipts);
         }
       }
       return receipts;
@@ -106834,22 +106980,22 @@ var require_prepare_source_audio = __commonJS({
       const clip2 = visual.video?.clip;
       const file3 = clip2 && require_check_production().assetPath(board, clip2);
       const driver = recordedDriver ?? (file3 && require_character_speech().conditioningAudioSha256(file3));
-      const original = driver && fs26.existsSync(audio) && (createHash37("sha256").update(fs26.readFileSync(audio)).digest("hex") === driver || sceneRender?.shots?.length > 1 && require_compose_speech().matchesConditioningSlice(scene, board, sceneRender, audio, driver));
+      const original = driver && fs26.existsSync(audio) && (createHash38("sha256").update(fs26.readFileSync(audio)).digest("hex") === driver || sceneRender?.shots?.length > 1 && require_compose_speech().matchesConditioningSlice(scene, board, sceneRender, audio, driver));
       if (!original || visual.video?.groupPlan || visual.reuse || !["missing", "silent"].includes(require_audio_signal().inspect(file3).status)) {
         throw new Error("post_lipsync_forbidden: on-screen dialogue needs sound.audioSource video or the original WAV from its silent audio-to-video render");
       }
       return true;
     }
     function prepare2(work, board) {
-      work = path41.resolve(work);
-      board = path41.resolve(board);
-      const win = evaluateWindowScript2(fs26.readFileSync(path41.join(board, "scenes.js"), "utf8"));
+      work = path43.resolve(work);
+      board = path43.resolve(board);
+      const win = evaluateWindowScript2(fs26.readFileSync(path43.join(board, "scenes.js"), "utf8"));
       const provenance = checkAssemblyRoutes(win, board);
-      const cards = path41.join(work, "cards.tsv");
+      const cards = path43.join(work, "cards.tsv");
       const rows2 = fs26.readFileSync(cards, "utf8").split(/\r?\n/);
-      const receiptFile = path41.join(work, "source-audio.json");
+      const receiptFile = path43.join(work, "source-audio.json");
       const previous = fs26.existsSync(receiptFile) ? JSON.parse(fs26.readFileSync(receiptFile, "utf8")) : [];
-      const segs = fs26.readFileSync(path41.join(work, "segs.tsv"), "utf8").split(/\r?\n/).filter((line) => line.trim() && !line.startsWith("#")).map((line) => line.split("	"));
+      const segs = fs26.readFileSync(path43.join(work, "segs.tsv"), "utf8").split(/\r?\n/).filter((line) => line.trim() && !line.startsWith("#")).map((line) => line.split("	"));
       const receipts = [];
       let changed = false;
       for (let i2 = 0; i2 < rows2.length; i2++) {
@@ -106863,8 +107009,8 @@ var require_prepare_source_audio = __commonJS({
             rows2[i2] = fields3.join("	");
             changed = true;
           }
-          const clip2 = path41.resolve(board, scene.visual?.video?.clip ?? "");
-          if (usesConditioningTrack(scene, board, path41.resolve(work, fields3[1]), provenance.sceneRenders.get(clip2), provenance.drivers.get(clip2))) {
+          const clip2 = path43.resolve(board, scene.visual?.video?.clip ?? "");
+          if (usesConditioningTrack(scene, board, path43.resolve(work, fields3[1]), provenance.sceneRenders.get(clip2), provenance.drivers.get(clip2))) {
             const options2 = (fields3[4] || "").split(",").filter((option) => option && !option.startsWith("sync="));
             fields3[4] = [...options2, "sync=1"].join(",");
             rows2[i2] = fields3.join("	");
@@ -106875,11 +107021,11 @@ var require_prepare_source_audio = __commonJS({
         const visuals = [...new Set(segs.filter((seg) => seg[0] === fields3[0]).map((seg) => seg[2]))];
         if (visuals.length !== 1 || /[|@]|::/.test(visuals[0]))
           throw new Error("audioSource=video needs one continuous, unprefixed source video per card");
-        const video2 = path41.resolve(work, visuals[0]);
+        const video2 = path43.resolve(work, visuals[0]);
         const options = (fields3[4] || "").split(",").filter(Boolean);
         if (Number(scene.edit?.pre || 0) || Number(scene.edit?.post || 0) || options.some((option) => /^(pre|post)=/.test(option) && Number(option.split("=")[1]) !== 0))
           throw new Error("audioSource=video requires pre/post=0; trim the card with edit.in and edit.out, which move picture and sound together");
-        const probe5 = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", video2], { encoding: "utf8" }));
+        const probe5 = JSON.parse(execFileSync25("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", video2], { encoding: "utf8" }));
         const picture2 = probe5.streams.find((stream) => stream.codec_type === "video");
         if (!picture2 || !probe5.streams.some((stream) => stream.codec_type === "audio"))
           throw new Error("audioSource=video requires both video and audio streams: " + video2);
@@ -106892,13 +107038,13 @@ var require_prepare_source_audio = __commonJS({
         if (!(sourceIn >= 0) || !(sourceOut > sourceIn) || sourceOut > clipSeconds + 1 / (fps || 24))
           throw new Error(`shot ${Number(fields3[0]) + 1}: edit.in ${requested} / edit.out ${scene.edit?.out ?? "end"} fall outside the ${clipSeconds}s clip`);
         const seconds2 = Math.min(sourceOut, clipSeconds) - sourceIn;
-        const hash8 = (file3) => createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex");
+        const hash8 = (file3) => createHash38("sha256").update(fs26.readFileSync(file3)).digest("hex");
         const sourceSha256 = hash8(video2);
-        const audioDir = path41.join(work, ".source-audio");
+        const audioDir = path43.join(work, ".source-audio");
         fs26.mkdirSync(audioDir, { recursive: true });
         const trimmed = sourceIn > 0 || seconds2 < clipSeconds;
-        const audio = path41.join(audioDir, sourceSha256 + (trimmed ? `-${sourceIn.toFixed(4)}-${seconds2.toFixed(4)}` : "") + ".wav");
-        execFileSync24("ffmpeg", ["-v", "error", "-y", "-i", video2, "-map", "0:a:0", "-af", trimmed ? `atrim=start=${sourceIn},asetpts=PTS-STARTPTS,apad` : "apad", "-t", String(seconds2), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", audio]);
+        const audio = path43.join(audioDir, sourceSha256 + (trimmed ? `-${sourceIn.toFixed(4)}-${seconds2.toFixed(4)}` : "") + ".wav");
+        execFileSync25("ffmpeg", ["-v", "error", "-y", "-i", video2, "-map", "0:a:0", "-af", trimmed ? `atrim=start=${sourceIn},asetpts=PTS-STARTPTS,apad` : "apad", "-t", String(seconds2), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", audio]);
         let speech = null;
         try {
           speech = speechSpan.measure(audio);
@@ -107721,13 +107867,13 @@ var require_check_tts_quality = __commonJS({
   "../skills/produce/references/check-tts-quality.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var path41 = __require("node:path");
+    var path43 = __require("node:path");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
-    var { createHash: createHash37 } = __require("node:crypto");
+    var { createHash: createHash38 } = __require("node:crypto");
     var { speechRevision: speechRevision2, assertVideoPerformanceOwnership } = require_speech_contract();
     var { usesConditioningTrack, checkAssemblyRoutes } = require_prepare_source_audio();
     var { authorizeSpeed: authorizeSpeed2 } = require_tts_speed_policy();
-    var hash8 = (value2) => createHash37("sha256").update(value2).digest("hex");
+    var hash8 = (value2) => createHash38("sha256").update(value2).digest("hex");
     var normalize2 = (text4) => text4.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, "");
     function cer(expected, heard) {
       const a = [...normalize2(expected)], b = [...normalize2(heard)];
@@ -107788,30 +107934,30 @@ var require_check_tts_quality = __commonJS({
     }
     function decide(work, warnings, inputs2) {
       const fingerprint = hash8(JSON.stringify({ inputs: inputs2, warnings }));
-      const approval = read4(path41.join(work, APPROVAL));
+      const approval = read4(path43.join(work, APPROVAL));
       const approved = warnings.length > 0 && approval?.kind === "user" && approval.fingerprint === fingerprint && typeof approval.reference === "string" && approval.reference.trim().length > 0 && Number.isFinite(Date.parse(approval.at));
       const report = { fingerprint, warnings, inputs: inputs2, approved: Boolean(approved), approval: approved ? approval : null, status: warnings.length ? approved ? "approved-with-warnings" : "awaiting-user" : "pass" };
-      fs26.writeFileSync(path41.join(work, REPORT), JSON.stringify(report, null, 2) + "\n");
+      fs26.writeFileSync(path43.join(work, REPORT), JSON.stringify(report, null, 2) + "\n");
       for (const warning of warnings) console.error("TTS warning: " + warning);
-      if (warnings.length && !approved) throw new Error("TTS checks need HITL: show " + path41.join(work, REPORT) + " to the user. After explicit approval, record it with check-tts-quality.js approve; then rerun.");
+      if (warnings.length && !approved) throw new Error("TTS checks need HITL: show " + path43.join(work, REPORT) + " to the user. After explicit approval, record it with check-tts-quality.js approve; then rerun.");
       if (approved) console.error("User approved these TTS warnings; continuing.");
       return report;
     }
     function approve(work, reference2) {
-      work = path41.resolve(work);
+      work = path43.resolve(work);
       if (typeof reference2 !== "string" || !reference2.trim()) throw new Error("An explicit user approval reference is required");
-      const report = read4(path41.join(work, REPORT));
+      const report = read4(path43.join(work, REPORT));
       if (!report?.warnings?.length || !report.fingerprint) throw new Error("Run the TTS check and present the warnings before recording approval");
-      fs26.writeFileSync(path41.join(work, APPROVAL), JSON.stringify({ kind: "user", fingerprint: report.fingerprint, reference: reference2, at: (/* @__PURE__ */ new Date()).toISOString() }, null, 2) + "\n");
+      fs26.writeFileSync(path43.join(work, APPROVAL), JSON.stringify({ kind: "user", fingerprint: report.fingerprint, reference: reference2, at: (/* @__PURE__ */ new Date()).toISOString() }, null, 2) + "\n");
     }
-    var lastReport = (work) => read4(path41.join(path41.resolve(work), REPORT));
+    var lastReport = (work) => read4(path43.join(path43.resolve(work), REPORT));
     function checkLegacy(work, board) {
-      work = path41.resolve(work);
-      board = path41.resolve(board);
-      const scenesFile = path41.join(board, "scenes.js");
+      work = path43.resolve(work);
+      board = path43.resolve(board);
+      const scenesFile = path43.join(board, "scenes.js");
       const win = evaluateWindowScript2(fs26.readFileSync(scenesFile, "utf8"), { filename: scenesFile });
       if (!Array.isArray(win.SCENES)) throw new Error("SCENES missing");
-      const rows2 = fs26.readFileSync(path41.join(work, "cards.tsv"), "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("	"));
+      const rows2 = fs26.readFileSync(path43.join(work, "cards.tsv"), "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("	"));
       const expected = win.SCENES.map((s2, i2) => ({ s: s2, i: i2 })).filter(({ s: s2 }) => !["broll", "outro"].includes(s2.type));
       if (JSON.stringify(rows2.map((r2) => r2[0])) !== JSON.stringify(expected.map(({ i: i2 }) => String(i2)))) throw new Error("card order differs from SCENES");
       const media2 = {}, warnings = [], inputs2 = {};
@@ -107820,7 +107966,7 @@ var require_check_tts_quality = __commonJS({
       const texts = spoken.map((s2) => s2.text);
       const episodeSettings = /* @__PURE__ */ new Map();
       for (const [k, { s: s2, i: i2 }] of expected.entries()) {
-        const file3 = path41.resolve(work, rows2[k][1]);
+        const file3 = path43.resolve(work, rows2[k][1]);
         media2[file3] = hash8(fs26.readFileSync(file3));
         const text4 = (s2.narration || []).map((n) => n.tts || "").join(". ");
         const live = win.VOICE === "user" || s2.visual?.source === "recording" && !normalize2(text4) || s2.visual?.source === "screencast" && s2.visual?.sync === true;
@@ -107862,8 +108008,8 @@ var require_check_tts_quality = __commonJS({
       if (repair?.kind !== "preserved_soundtrack") return false;
       if (scene.sound?.audioSource !== "video" || scene.visual.video.speechBinding)
         throw new Error("A retained soundtrack repair needs source video audio and no adapter speech binding");
-      const video2 = path41.resolve(board, scene.visual.video.clip || "");
-      if (typeof repair.videoPath !== "string" || path41.resolve(board, repair.videoPath) !== video2 || hash8(fs26.readFileSync(video2)) !== repair.videoSha256)
+      const video2 = path43.resolve(board, scene.visual.video.clip || "");
+      if (typeof repair.videoPath !== "string" || path43.resolve(board, repair.videoPath) !== video2 || hash8(fs26.readFileSync(video2)) !== repair.videoSha256)
         throw new Error("Retained soundtrack video changed");
       const lines = (scene.narration || []).filter((n) => (n.tts || "").trim());
       const revisions = lines.map((n) => ({ lineId: n.id, revision: speechRevision2(n, { tts: cast.find((c) => c.id === n.speaker)?.tts }) }));
@@ -107874,7 +108020,7 @@ var require_check_tts_quality = __commonJS({
         if (!["native_video", "selected_line_audio"].includes(source2.kind) || typeof source2.path !== "string") throw new Error("Invalid retained soundtrack source");
         if (source2.kind === "selected_line_audio" && lines.some((line) => line.delivery === "on_screen" && source2.lineIds.includes(line.id)))
           throw new Error("post_lipsync_forbidden: a soundtrack repair cannot replace on-screen speech with selected line audio");
-        const file3 = path41.resolve(board, source2.path);
+        const file3 = path43.resolve(board, source2.path);
         if (hash8(fs26.readFileSync(file3)) !== source2.sha256) throw new Error("Retained soundtrack source changed");
         media2[file3] = source2.sha256;
       }
@@ -107882,7 +108028,7 @@ var require_check_tts_quality = __commonJS({
       return true;
     }
     function perShotClip(videoPath) {
-      const receipt = videoPath && path41.resolve(videoPath) + ".astra-genai.json";
+      const receipt = videoPath && path43.resolve(videoPath) + ".astra-genai.json";
       if (!receipt || !fs26.existsSync(receipt)) return false;
       try {
         return require_scene_speech_receipt().perShotSceneOperation(JSON.parse(fs26.readFileSync(receipt, "utf8")).operation);
@@ -107895,7 +108041,7 @@ var require_check_tts_quality = __commonJS({
       const { sceneSpeechRoute, assertRenderVoiceCapacity } = require_scene_cast();
       const { adapters: adapters2 } = require_video_catalog();
       const recorded = { engine: binding.provider, model: binding.model, operation: binding.operation };
-      const episode = path41.basename(board) === "storyboard" ? path41.dirname(board) : void 0;
+      const episode = path43.basename(board) === "storyboard" ? path43.dirname(board) : void 0;
       const { selection, saved, owner, cards, route: authored } = speechRenderSelection(win, shot, episode, recorded);
       const scene = owner ?? {};
       const selections = [{ choice: selection, sceneRoute: authored, explicit: saved?.operation, exact: owner ? void 0 : saved?.operation }];
@@ -107904,38 +108050,38 @@ var require_check_tts_quality = __commonJS({
       for (const { choice: choice2, sceneRoute, explicit, exact } of selections) {
         const available = adapters2.filter((adapter3) => adapter3.engine === choice2.engine);
         if (!available.length) continue;
-        const route = sceneRoute ?? sceneSpeechRoute(scene, cards, choice2);
-        if (!route.speakers.length) continue;
+        const route2 = sceneRoute ?? sceneSpeechRoute(scene, cards, choice2);
+        if (!route2.speakers.length) continue;
         if (shot.visual.video.generateAudio === false || binding.generateAudio === false)
           throw new Error("scene_dialogue_audio_required: a native speaking take requires its generated soundtrack");
         if (explicit && (!available.some((entry2) => entry2.operation === explicit) || !["image", "reference", "audio", "text"].includes(explicit)))
           throw new Error("scene_speech_route: the selected operation cannot generate this native speaking take");
-        const operation = exact ?? route.operation;
+        const operation = exact ?? route2.operation;
         const adapter2 = available.find((entry2) => entry2.operation === operation);
-        if (route.mode === "generated" && adapter2?.voice.dialogue === "requires_model_generated_scene_voice") {
+        if (route2.mode === "generated" && adapter2?.voice.dialogue === "requires_model_generated_scene_voice") {
           const spec = adapter2.modelConstraints[choice2.model];
           if (!spec || spec.operations && !spec.operations.includes(operation))
             throw new Error("scene_speech_route: this model cannot generate dialogue in the selected operation");
           continue;
         }
-        if (route.mode !== "reference" || !["reference", "conditional_reference"].includes(adapter2?.voice.lane))
+        if (route2.mode !== "reference" || !["reference", "conditional_reference"].includes(adapter2?.voice.lane))
           throw new Error("scene_speech_route: this model and operation cannot supply the bound native dialogue");
-        assertRenderVoiceCapacity({ tool: adapter2.tool, model: choice2.model, scene, cards, route, perCard: perShotClip(binding.videoPath) });
+        assertRenderVoiceCapacity({ tool: adapter2.tool, model: choice2.model, scene, cards, route: route2, perCard: perShotClip(binding.videoPath) });
       }
     }
     function check2(work, board) {
-      work = path41.resolve(work);
-      board = path41.resolve(board);
-      const file3 = path41.join(board, "scenes.js");
+      work = path43.resolve(work);
+      board = path43.resolve(board);
+      const file3 = path43.join(board, "scenes.js");
       const win = evaluateWindowScript2(fs26.readFileSync(file3, "utf8"), { filename: file3 });
       const receipts = checkAssemblyRoutes(win, board);
       if (!Array.isArray(win.SCENES)) throw new Error("SCENES missing");
-      const rows2 = fs26.readFileSync(path41.join(work, "cards.tsv"), "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("	"));
+      const rows2 = fs26.readFileSync(path43.join(work, "cards.tsv"), "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("	"));
       const expected = win.SCENES.map((s2, i2) => ({ s: s2, i: i2 })).filter(({ s: s2 }) => !["broll", "outro"].includes(s2.type));
       if (JSON.stringify(rows2.map((r2) => r2[0])) !== JSON.stringify(expected.map(({ i: i2 }) => String(i2)))) throw new Error("card order differs from SCENES");
       const media2 = {}, warnings = [], actedIntervals = {};
       for (const [k, { s: s2, i: i2 }] of expected.entries()) {
-        const audio = path41.resolve(work, rows2[k][1]);
+        const audio = path43.resolve(work, rows2[k][1]);
         const bytes = fs26.readFileSync(audio);
         if (!bytes.length) throw new Error("Empty audio for card " + i2);
         require_compose_speech().checkSilentTiming(s2, board, win.SB_DOC?.performanceTimingVersion, audio);
@@ -107945,7 +108091,7 @@ var require_check_tts_quality = __commonJS({
         const cast = Array.isArray(characters) ? characters : Object.entries(characters).map(([id2, c]) => ({ ...c, id: id2 }));
         const binding = s2.visual?.video?.speechBinding;
         const retained = retainedSoundtrack(s2, board, cast, media2);
-        const selectedClip = path41.resolve(board, s2.visual?.video?.clip ?? "");
+        const selectedClip = path43.resolve(board, s2.visual?.video?.clip ?? "");
         const sceneRender = receipts.sceneRenders.get(selectedClip);
         const originalDriver = usesConditioningTrack(s2, board, audio, sceneRender, receipts.drivers.get(selectedClip));
         if (originalDriver && !(rows2[k][4] || "").split(",").includes("sync=1"))
@@ -107961,7 +108107,7 @@ var require_check_tts_quality = __commonJS({
             const voice = cast.find((c) => c.id === line.speaker)?.tts;
             const revision = speechRevision2(line, { tts: voice });
             if (line.audio.revision !== revision) throw new Error("Dialogue or voice changed: " + line.id);
-            const source2 = path41.resolve(board, line.audio.path);
+            const source2 = path43.resolve(board, line.audio.path);
             if (hash8(fs26.readFileSync(source2)) !== line.audio.sha256) throw new Error("Dialogue audio changed: " + line.id);
             media2[source2] = line.audio.sha256;
             if (!line.audio.generation || line.audio.generation.text !== line.tts) throw new Error("Missing dialogue generation receipt: " + line.id);
@@ -107973,11 +108119,11 @@ var require_check_tts_quality = __commonJS({
         }
         if (binding) {
           if (s2.visual.video.engine && binding.provider !== s2.visual.video.engine || s2.visual.video.model && binding.model !== s2.visual.video.model) throw new Error("Video adapter changed for card " + i2);
-          if (path41.resolve(board, s2.visual.video.clip || "") !== path41.resolve(binding.videoPath) || hash8(fs26.readFileSync(binding.videoPath)) !== binding.videoSha256) throw new Error("Bound video changed for card " + i2);
+          if (path43.resolve(board, s2.visual.video.clip || "") !== path43.resolve(binding.videoPath) || hash8(fs26.readFileSync(binding.videoPath)) !== binding.videoSha256) throw new Error("Bound video changed for card " + i2);
           const audio2 = (s2.narration || []).map((n) => native ? { lineId: n.id, revision: speechRevision2(n, { tts: cast.find((c) => c.id === n.speaker)?.tts }) } : { lineId: n.id, sha256: n.audio?.sha256, revision: n.audio?.revision });
           if (JSON.stringify(binding.audio) !== JSON.stringify(audio2)) throw new Error("Video speech binding is stale for card " + i2);
           if (binding.mode === "audio_conditioned" && s2.sound?.audioSource === "video") {
-            const known = receipts.drivers.get(path41.resolve(board, binding.videoPath));
+            const known = receipts.drivers.get(path43.resolve(board, binding.videoPath));
             if (known && binding.generationAudioSha256 && known !== binding.generationAudioSha256)
               throw new Error("conditioning_audio_unverified: the selected clip has a different generation-time driver");
             const driver = known ?? binding.generationAudioSha256;
@@ -107987,7 +108133,7 @@ var require_check_tts_quality = __commonJS({
               timingVersion: win.SB_DOC?.performanceTimingVersion,
               driverSha256: driver,
               includeCardAudio: false,
-              sceneRender: receipts.sceneRenders.get(path41.resolve(board, binding.videoPath)),
+              sceneRender: receipts.sceneRenders.get(path43.resolve(board, binding.videoPath)),
               sceneCards: win.SCENES.filter((card) => card.scene === s2.scene),
               characters: win.SB_DOC?.characters,
               audioPath: binding.generationAudioPath,
@@ -108002,12 +108148,12 @@ var require_check_tts_quality = __commonJS({
         }
         const lines = (s2.narration || []).filter((n) => (n.tts || "").trim());
         if (s2.sound?.audioSource === "video") {
-          const extraction = (read4(path41.join(work, "source-audio.json")) || []).find((item) => item.card === String(i2));
+          const extraction = (read4(path43.join(work, "source-audio.json")) || []).find((item) => item.card === String(i2));
           if (!extraction || extraction.audio !== audio || extraction.audioSha256 !== media2[audio] || hash8(fs26.readFileSync(extraction.video)) !== extraction.sourceSha256)
             throw new Error("Missing or stale source soundtrack extraction for card " + i2);
-          if (binding && path41.resolve(extraction.video) !== path41.resolve(binding.videoPath))
+          if (binding && path43.resolve(extraction.video) !== path43.resolve(binding.videoPath))
             throw new Error("Source soundtrack differs from bound speech video for card " + i2);
-          if (retained && (path41.resolve(extraction.video) !== path41.resolve(board, s2.visual.video.soundtrackRepair.videoPath) || extraction.sourceSha256 !== s2.visual.video.soundtrackRepair.videoSha256))
+          if (retained && (path43.resolve(extraction.video) !== path43.resolve(board, s2.visual.video.soundtrackRepair.videoPath) || extraction.sourceSha256 !== s2.visual.video.soundtrackRepair.videoSha256))
             throw new Error("Source soundtrack differs from retained repaired video for card " + i2);
           media2[extraction.video] = extraction.sourceSha256;
           if (retained) warnings.push("card " + i2 + ": retained soundtrack repair has current source/line provenance; visible lip-sync and audio listening not_reviewed");
@@ -108043,16 +108189,16 @@ var require_check_tts_quality = __commonJS({
         }
       }
       assertVideoPerformanceOwnership(win.SCENES, board, void 0, receipts);
-      fs26.writeFileSync(path41.join(work, REPORT), JSON.stringify({ status: "not_reviewed", policy: "speech-provenance-v1", warnings, inputs: media2, actedIntervals, approved: false }, null, 2) + "\n");
+      fs26.writeFileSync(path43.join(work, REPORT), JSON.stringify({ status: "not_reviewed", policy: "speech-provenance-v1", warnings, inputs: media2, actedIntervals, approved: false }, null, 2) + "\n");
       return media2;
     }
     function checkTempo(work, speed, min = 1, max = 1) {
       if ([min, max].some((n) => Number(n) !== 1)) throw new Error("Per-card tempo changes are forbidden; assembly is fixed at 1.0");
       authorizeSpeed2(work, "final", Number(speed));
-      const cards = path41.join(work, "cards.tsv");
+      const cards = path43.join(work, "cards.tsv");
       if (!fs26.existsSync(cards)) return;
       const generated = fs26.readFileSync(cards, "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).some((l) => {
-        const p = path41.resolve(work, l.split("	")[1]) + ".quality.json";
+        const p = path43.resolve(work, l.split("	")[1]) + ".quality.json";
         return fs26.existsSync(p) && JSON.parse(fs26.readFileSync(p, "utf8")).generator === "tts_elevenlabs_generate";
       });
       if (generated && [speed, min, max].some((n) => Number(n) !== 1)) throw new Error("ElevenLabs narration forbids post-synthesis tempo changes; set SPEED=1 and ATEMPO_MIN=ATEMPO_MAX=1, use generation.speed");
@@ -108063,7 +108209,7 @@ var require_check_tts_quality = __commonJS({
         const [command, work, arg] = process.argv.slice(2);
         if (command === "approve") approve(work, arg);
         else {
-          const dir = command === "check" ? work : command, board = (command === "check" ? arg : work) || path41.resolve(dir, "../storyboard");
+          const dir = command === "check" ? work : command, board = (command === "check" ? arg : work) || path43.resolve(dir, "../storyboard");
           if (!dir) throw new Error("usage: check-tts-quality.js check <workdir> [storyboard] | approve <workdir> <user approval reference>");
           check2(dir, board);
           const report = lastReport(dir);
@@ -108081,14 +108227,14 @@ var require_check_tts_quality = __commonJS({
 var require_final_speech_chapters = __commonJS({
   "../skills/produce/references/final-speech-chapters.js"(exports, module) {
     "use strict";
-    var { createHash: createHash37 } = __require("node:crypto");
+    var { createHash: createHash38 } = __require("node:crypto");
     var { spawnSync: spawnSync4 } = __require("node:child_process");
     var { normalize: normalize2, cer } = require_check_tts_quality();
     var RATE2 = 24e3;
     var BYTES2 = 4;
     var LIMIT3 = 14 * 1024 * 1024;
     var POLICY2 = "final-speech-chapters-v1";
-    var hash8 = (x2) => createHash37("sha256").update(x2).digest("hex");
+    var hash8 = (x2) => createHash38("sha256").update(x2).digest("hex");
     var digest6 = (x2) => hash8(JSON.stringify(x2));
     function decode3(media2) {
       const encoded = spawnSync4("ffmpeg", ["-v", "error", "-i", media2, "-map", "0:a:0", "-map_metadata", "-1", "-ac", "1", "-ar", String(RATE2), "-c:a", "flac", "-f", "flac", "pipe:1"], { maxBuffer: RATE2 * BYTES2 * 1800 + 65536, timeout: 6e4 });
@@ -108647,8 +108793,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path41, errorMaps, issueData } = params;
-  const fullPath = [...path41, ...issueData.path || []];
+  const { data, path: path43, errorMaps, issueData } = params;
+  const fullPath = [...path43, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -108764,11 +108910,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value2, path41, key) {
+  constructor(parent, value2, path43, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value2;
-    this._path = path41;
+    this._path = path43;
     this._key = key;
   }
   get path() {
@@ -110959,9 +111105,9 @@ var ZodUnion = class extends ZodType {
     return this._def.options;
   }
 };
-ZodUnion.create = (types3, params) => {
+ZodUnion.create = (types4, params) => {
   return new ZodUnion({
-    options: types3,
+    options: types4,
     typeName: ZodFirstPartyTypeKind.ZodUnion,
     ...processCreateParams(params)
   });
@@ -112544,15 +112690,15 @@ var effectFields = {
   audience: keys("intent", "timingBasis")
 };
 var compiledEffect = (effect) => !!effect.audience || effect.delivery === "native" || effect.delivery === "input";
-var boardFile = (path41) => basename(path41) === "scenes.js" ? resolve(path41) : resolve(path41, "scenes.js");
-var ledgerFile = (path41) => join2(dirname(boardFile(path41)), "opening-review.json");
-function selectedScenario(path41) {
+var boardFile = (path43) => basename(path43) === "scenes.js" ? resolve(path43) : resolve(path43, "scenes.js");
+var ledgerFile = (path43) => join2(dirname(boardFile(path43)), "opening-review.json");
+function selectedScenario(path43) {
   const hooks = load("../../skills/storyboard/references/opening-hook.js");
-  const selected = hooks.readSelected(dirname(boardFile(path41)));
+  const selected = hooks.readSelected(dirname(boardFile(path43)));
   if (selected.issue) fail("selected_scenario", selected.issue.what);
   if (selected.hash === null) return selected;
   if (!selected.direction) fail("selected_scenario", "The selected scenario needs a valid direction.");
-  const raw = readFileSync(join2(dirname(boardFile(path41)), "scenario.md"), "utf8");
+  const raw = readFileSync(join2(dirname(boardFile(path43)), "scenario.md"), "utf8");
   if (sha(raw) !== selected.hash) fail("stale", "The selected scenario changed during the read.");
   const { readContract } = load("../../skills/storyboard/references/scenario-v2.js");
   const contract2 = readContract(raw);
@@ -112620,9 +112766,9 @@ function synopsisSource(synopsis, ledger) {
   return source(synopsis.direction, packet, missing, { synopsis, sourceMap }, synopsis);
 }
 function alignedLine(line, directory3) {
-  const audio = obj(line.audio), path41 = value(audio.path);
-  if (!path41 || !/\.wav$/i.test(path41) || !digest.safeParse(audio.sha256).success || obj(audio.generation).text !== line.tts) return;
-  const wav = resolve(directory3, path41), sidecar = wav.replace(/\.wav$/i, ".alignment.json");
+  const audio = obj(line.audio), path43 = value(audio.path);
+  if (!path43 || !/\.wav$/i.test(path43) || !digest.safeParse(audio.sha256).success || obj(audio.generation).text !== line.tts) return;
+  const wav = resolve(directory3, path43), sidecar = wav.replace(/\.wav$/i, ".alignment.json");
   if (!existsSync(wav) || !existsSync(sidecar)) return;
   try {
     const bytes = readFileSync(wav);
@@ -112737,9 +112883,9 @@ function openingSoundReader(board, directory3) {
   const frameRates = /* @__PURE__ */ new Map();
   const inspected = /* @__PURE__ */ new Map();
   let clock;
-  function audible(path41, start, window2) {
-    if (!value(path41) || start < 0 || window2 <= 0) return;
-    const file3 = assetPath(directory3, String(path41));
+  function audible(path43, start, window2) {
+    if (!value(path43) || start < 0 || window2 <= 0) return;
+    const file3 = assetPath(directory3, String(path43));
     if (!existsSync(file3)) return;
     if (!inspected.has(file3)) {
       const signal2 = audio.inspect(file3);
@@ -112751,8 +112897,8 @@ function openingSoundReader(board, directory3) {
       return signal.hash;
   }
   function retainedClip(clip2, trim, at, window2) {
-    const path41 = assetPath(directory3, clip2);
-    if (!frameRates.has(path41)) {
+    const path43 = assetPath(directory3, clip2);
+    if (!frameRates.has(path43)) {
       const fps2 = execFileSync2("ffprobe", [
         "-v",
         "error",
@@ -112762,13 +112908,13 @@ function openingSoundReader(board, directory3) {
         "stream=avg_frame_rate",
         "-of",
         "csv=p=0",
-        path41
+        path43
       ], { encoding: "utf8", timeout: 3e3 }).trim().split("/").map(Number);
-      frameRates.set(path41, fps2[0] / (fps2[1] ?? 1));
+      frameRates.set(path43, fps2[0] / (fps2[1] ?? 1));
     }
-    const fps = frameRates.get(path41);
+    const fps = frameRates.get(path43);
     if (!(fps > 0 && Number.isFinite(fps) && trim >= 0)) return;
-    return audible(path41, Math.ceil(trim * fps - 1e-6) / fps + at, window2);
+    return audible(path43, Math.ceil(trim * fps - 1e-6) / fps + at, window2);
   }
   function sceneTrackMixed(clip2, clipHash, driver, shotId) {
     const file3 = assetPath(directory3, clip2);
@@ -112853,8 +112999,8 @@ function openingSoundReader(board, directory3) {
     }
   };
 }
-function boardSource(path41, ledger, direction, selected, expectedSha) {
-  const file3 = boardFile(path41), raw = readFileSync(file3, "utf8");
+function boardSource(path43, ledger, direction, selected, expectedSha) {
+  const file3 = boardFile(path43), raw = readFileSync(file3, "utf8");
   if (expectedSha && sha(raw) !== expectedSha) fail("stale", "Board SHA changed; read the current storyboard.");
   const board = evaluateWindowScript(raw, { filename: file3 });
   const story = obj(board.STORY), structure = obj(board.STRUCTURE);
@@ -113049,8 +113195,8 @@ function readReceipt(receipt) {
     fail("receipt", "Invalid round history.");
   return structuredClone(data);
 }
-function readDisk(path41) {
-  const file3 = ledgerFile(path41);
+function readDisk(path43) {
+  const file3 = ledgerFile(path43);
   return existsSync(file3) ? readReceipt(JSON.parse(readFileSync(file3, "utf8"))) : void 0;
 }
 function findEntry(ledger, stage2, direction, revision) {
@@ -113212,20 +113358,20 @@ function recover(best, latest) {
   const draft = { sourceRevision: best.sourceRevision, snapshot: best.snapshot };
   if (best.stage !== "storyboard" || !latest) return draft;
   const changes = [];
-  const walk = (path41, before, after) => {
+  const walk = (path43, before, after) => {
     if (JSON.stringify(canonical(before)) === JSON.stringify(canonical(after))) return;
     if (Array.isArray(before) || Array.isArray(after)) {
       const previous = Array.isArray(before) ? before : [], next = Array.isArray(after) ? after : [];
-      for (let i2 = 0; i2 < next.length; i2++) walk([...path41, i2], previous[i2], next[i2]);
-      for (let i2 = previous.length - 1; i2 >= next.length; i2--) changes.push({ path: [...path41, i2], operation: "remove", expected: previous[i2] });
+      for (let i2 = 0; i2 < next.length; i2++) walk([...path43, i2], previous[i2], next[i2]);
+      for (let i2 = previous.length - 1; i2 >= next.length; i2--) changes.push({ path: [...path43, i2], operation: "remove", expected: previous[i2] });
       return;
     }
     if (before && typeof before === "object" || after && typeof after === "object") {
       const previous = obj(before), next = obj(after);
-      for (const key of /* @__PURE__ */ new Set([...Object.keys(previous), ...Object.keys(next)])) walk([...path41, key], previous[key], next[key]);
+      for (const key of /* @__PURE__ */ new Set([...Object.keys(previous), ...Object.keys(next)])) walk([...path43, key], previous[key], next[key]);
       return;
     }
-    changes.push({ path: path41, operation: after === void 0 ? "remove" : "set", expected: before, value: after });
+    changes.push({ path: path43, operation: after === void 0 ? "remove" : "set", expected: before, value: after });
   };
   const boardRoots = (entry2) => {
     const shots = rows(entry2.snapshot.openingShots);
@@ -113394,15 +113540,15 @@ async function runOpeningReview(input) {
     await unlock();
   }
 }
-function readOpeningReviewSummary(path41) {
+function readOpeningReviewSummary(path43) {
   try {
-    const ledger = readDisk(path41);
+    const ledger = readDisk(path43);
     if (!ledger?.boardDirection) return { stage: "storyboard", status: "not_reviewed", ...editorialEvidence() };
     const direction = ledger.boardDirection, entry2 = currentEntry(ledger, "storyboard", direction);
-    const selected = selectedScenario(path41);
+    const selected = selectedScenario(path43);
     if (selected.direction && selected.direction !== direction)
       return { ...summary(ledger, "storyboard", direction), status: "stale", findings: [{ at: "scenario.md", cue: "The selected direction changed to " + selected.direction + "." }] };
-    const actual = boardSource(path41, ledger, direction, selected);
+    const actual = boardSource(path43, ledger, direction, selected);
     if (entry2?.sourceRevision === actual.sourceRevision) return summary(ledger, "storyboard", direction, entry2);
     const restored = findEntry(ledger, "storyboard", direction, actual.sourceRevision);
     if (restored?.assessment?.eligibleForRestore) return summary(ledger, "storyboard", direction, restored);
@@ -114428,12 +114574,12 @@ async function generateMusic(request) {
   let taskId;
   try {
     assertGenerateArgs(request);
-    const model2 = request.model ?? DEFAULT_SUNO_MODEL;
+    const model3 = request.model ?? DEFAULT_SUNO_MODEL;
     const customMode = request.customMode === true;
     const body = {
       customMode,
       instrumental: request.instrumental === true,
-      model: model2,
+      model: model3,
       callBackUrl: DUMMY_CALLBACK_URL
     };
     if (request.prompt) body.prompt = request.prompt;
@@ -114448,11 +114594,11 @@ async function generateMusic(request) {
     if (request.personaId) body.personaId = request.personaId;
     if (request.personaModel) body.personaModel = request.personaModel;
     for (const key of CUSTOM_TUNING) if (request[key] !== void 0) body[key] = request[key];
-    console.error(`[Suno] Generating music... (model: ${model2}, customMode: ${customMode}, instrumental: ${body.instrumental})`);
+    console.error(`[Suno] Generating music... (model: ${model3}, customMode: ${customMode}, instrumental: ${body.instrumental})`);
     const created = await sunoFetch("/api/v1/generate", { method: "POST", body: JSON.stringify(body) });
     taskId = taskIdFrom(created.data);
     const tracks = await collectTracks(taskId, request);
-    return { success: true, taskId, model: model2, tracks, audioPath: tracks[0]?.audioPath };
+    return { success: true, taskId, model: model3, tracks, audioPath: tracks[0]?.audioPath };
   } catch (error2) {
     const message = error2 instanceof Error ? error2.message : String(error2);
     console.error(`[Suno] Error: ${message}`);
@@ -114895,10 +115041,10 @@ var GPT_IMAGE_MODELS = [
   "gpt-image-2-2026-04-21",
   "gpt-image-1.5-2025-12-16"
 ];
-function gptImageFamily(model2) {
-  if (model2 === "gpt-image-2-2026-04-21") return "gpt-image-2";
-  if (model2 === "gpt-image-1.5-2025-12-16") return "gpt-image-1.5";
-  return model2;
+function gptImageFamily(model3) {
+  if (model3 === "gpt-image-2-2026-04-21") return "gpt-image-2";
+  if (model3 === "gpt-image-1.5-2025-12-16") return "gpt-image-1.5";
+  return model3;
 }
 var GPT_IMAGE_CONTRACTS = {
   "gpt-image-2": { shutdown: null, flexibleSize: true, transparency: "preview", fidelity: [], rates: { text: 5, image: 8, output: 30 } },
@@ -114906,25 +115052,25 @@ var GPT_IMAGE_CONTRACTS = {
   "gpt-image-1": { shutdown: "2026-10-23", flexibleSize: false, transparency: "supported", fidelity: ["low", "high"], rates: { text: 5, image: 10, output: 40 } },
   "gpt-image-1-mini": { shutdown: "2026-12-01", flexibleSize: false, transparency: "supported", fidelity: ["low"], rates: { text: 2, image: 2.5, output: 8 } }
 };
-function gptImageContract(model2) {
-  return GPT_IMAGE_CONTRACTS[gptImageFamily(model2)];
+function gptImageContract(model3) {
+  return GPT_IMAGE_CONTRACTS[gptImageFamily(model3)];
 }
-function assertImageModelAvailable(model2, now = /* @__PURE__ */ new Date()) {
-  const contract2 = gptImageContract(model2);
-  if (!contract2) throw new Error("image_model_unsupported: " + model2);
+function assertImageModelAvailable(model3, now = /* @__PURE__ */ new Date()) {
+  const contract2 = gptImageContract(model3);
+  if (!contract2) throw new Error("image_model_unsupported: " + model3);
   if (contract2.shutdown && now.toISOString().slice(0, 10) >= contract2.shutdown)
-    throw new Error("image_model_retired: " + model2 + "; select a replacement explicitly");
+    throw new Error("image_model_retired: " + model3 + "; select a replacement explicitly");
 }
-function mlxImageFamily(model2 = "") {
-  if (/^(?:[^/]+\/)?MiniMax-H3-Image(?:-MLX-Serve-(?:4|8)bit)?$/i.test(model2)) return "h3-image";
-  if (/qwen.*image.*2[.-]1/i.test(model2)) return "qwen-2.1";
-  if (/mage[-_]?flow/i.test(model2)) return /edit/i.test(model2) ? "mage-edit" : "mage";
-  if (/krea[-_]?2/i.test(model2)) return "krea";
-  if (/flux[.-]?2[-_]?klein/i.test(model2)) return "flux-klein";
+function mlxImageFamily(model3 = "") {
+  if (/^(?:[^/]+\/)?MiniMax-H3-Image(?:-MLX-Serve-(?:4|8)bit)?$/i.test(model3)) return "h3-image";
+  if (/qwen.*image.*2[.-]1/i.test(model3)) return "qwen-2.1";
+  if (/mage[-_]?flow/i.test(model3)) return /edit/i.test(model3) ? "mage-edit" : "mage";
+  if (/krea[-_]?2/i.test(model3)) return "krea";
+  if (/flux[.-]?2[-_]?klein/i.test(model3)) return "flux-klein";
   return "unknown";
 }
-function validateMlxImageOperation(model2, operation, args) {
-  const family = mlxImageFamily(model2);
+function validateMlxImageOperation(model3, operation, args) {
+  const family = mlxImageFamily(model3);
   if (operation === "edit" && !["flux-klein", "mage-edit", "qwen-2.1", "h3-image"].includes(family))
     throw new Error("image_operation_unsupported: select an identified editing pack");
   if (operation === "variation" && !["flux-klein", "krea"].includes(family))
@@ -114939,7 +115085,7 @@ function validateMlxImageOperation(model2, operation, args) {
     if (operation === "edit" && (args.width !== void 0 || args.height !== void 0))
       throw new Error("image_edit_size: H3 Image takes the source dimensions; omit width and height");
   }
-  if (family === "qwen-2.1" && /turbo/i.test(model2 || "") && args.steps !== void 0 && args.steps !== 8)
+  if (family === "qwen-2.1" && /turbo/i.test(model3 || "") && args.steps !== void 0 && args.steps !== 8)
     throw new Error("image_schedule_fixed: Qwen Turbo uses its saved 8-step schedule");
 }
 
@@ -115150,9 +115296,9 @@ var legacyMusicSchema = musicFields.omit({ steps: true, bpm: true, keyscale: tru
   durationSeconds: external_exports.number().int().min(MIN_MLX_MUSIC_SECONDS).max(MAX_MLX_MUSIC_SECONDS).default(DEFAULT_MLX_MUSIC_SECONDS)
 }).superRefine(checkLyrics);
 var mlxMusicGenerateSchema = musicFields.superRefine(checkLyrics);
-function mlxMusicSchemaForModel(model2) {
-  if (!model2) return mlxMusicGenerateSchema;
-  return model2 === MINIMAX_MUSIC3_MODEL || model2 === "MiniMax-Music3-MLX-Serve-8bit" ? miniMaxMusicSchema : legacyMusicSchema;
+function mlxMusicSchemaForModel(model3) {
+  if (!model3) return mlxMusicGenerateSchema;
+  return model3 === MINIMAX_MUSIC3_MODEL || model3 === "MiniMax-Music3-MLX-Serve-8bit" ? miniMaxMusicSchema : legacyMusicSchema;
 }
 var mlxVideoGenerateSchema = external_exports.object({
   prompt: external_exports.string().min(1, "Prompt is required").max(32e3),
@@ -115488,8 +115634,8 @@ async function editMlxImage(request) {
   const src = fileToBase64(request.imagePath);
   if (!src.ok) return { success: false, error: src.error };
   const refs = [];
-  for (const path41 of request.refImagePaths ?? []) {
-    const ref = fileToBase64(path41);
+  for (const path43 of request.refImagePaths ?? []) {
+    const ref = fileToBase64(path43);
     if (!ref.ok) return { success: false, error: ref.error };
     refs.push(ref.b64);
   }
@@ -116766,15 +116912,15 @@ function parseUnionDef(def, refs) {
     return asAnyOf(def, refs);
   const options = def.options instanceof Map ? Array.from(def.options.values()) : def.options;
   if (options.every((x2) => x2._def.typeName in primitiveMappings && (!x2._def.checks || !x2._def.checks.length))) {
-    const types3 = options.reduce((types4, x2) => {
+    const types4 = options.reduce((types5, x2) => {
       const type = primitiveMappings[x2._def.typeName];
-      return type && !types4.includes(type) ? [...types4, type] : types4;
+      return type && !types5.includes(type) ? [...types5, type] : types5;
     }, []);
     return {
-      type: types3.length > 1 ? types3 : types3[0]
+      type: types4.length > 1 ? types4 : types4[0]
     };
   } else if (options.every((x2) => x2._def.typeName === "ZodLiteral" && !x2.description)) {
-    const types3 = options.reduce((acc, x2) => {
+    const types4 = options.reduce((acc, x2) => {
       const type = typeof x2._def.value;
       switch (type) {
         case "string":
@@ -116793,8 +116939,8 @@ function parseUnionDef(def, refs) {
           return acc;
       }
     }, []);
-    if (types3.length === options.length) {
-      const uniqueTypes = types3.filter((x2, i2, a) => a.indexOf(x2) === i2);
+    if (types4.length === options.length) {
+      const uniqueTypes = types4.filter((x2, i2, a) => a.indexOf(x2) === i2);
       return {
         type: uniqueTypes.length > 1 ? uniqueTypes : uniqueTypes[0],
         enum: options.reduce((acc, x2) => {
@@ -117310,8 +117456,8 @@ var MUSIC_MODELS = [
   { engine: "lyria", model: "lyria-3-clip-preview", tool: "music_generate_song", vocals: true, duration: "30 seconds; fixed", provider: "Google official" },
   { engine: "lyria", model: "lyria-3.5", tool: "music_generate_song", vocals: true, duration: "Prompt-directed; measure output", provider: "Google official" },
   { engine: "lyria", model: "models/lyria-realtime-exp", tool: "music_generate_advanced", vocals: false, duration: "5\u2013300 seconds; local stream collection limit", provider: "Google official" },
-  ...SUNO_V6_MODELS.map((model2) => ({ engine: "suno-api", model: model2, tool: "suno_generate", vocals: true, duration: "10\u2013360 seconds in custom mode", provider: "sunoapi.org third party, NOT Suno Platform" })),
-  ...["music_v2", "music_v2_5"].map((model2) => ({ engine: "elevenlabs", model: model2, tool: "music_elevenlabs_generate", vocals: true, duration: "3\u2013600 seconds", provider: "ElevenLabs official" }))
+  ...SUNO_V6_MODELS.map((model3) => ({ engine: "suno-api", model: model3, tool: "suno_generate", vocals: true, duration: "10\u2013360 seconds in custom mode", provider: "sunoapi.org third party, NOT Suno Platform" })),
+  ...["music_v2", "music_v2_5"].map((model3) => ({ engine: "elevenlabs", model: model3, tool: "music_elevenlabs_generate", vocals: true, duration: "3\u2013600 seconds", provider: "ElevenLabs official" }))
 ];
 var MUSIC_ADAPTERS = {
   music_generate_clip: {
@@ -117383,25 +117529,25 @@ function parseMusicArgs(tool2, input) {
   if (tool2 === "suno_generate_sound") throw new Error(SUNO_SOUND_UNVERIFIED);
   return args;
 }
-function musicAdapterContracts(engine2, model2) {
-  const known = model2 === void 0 || engine2 === "mlx" || MUSIC_MODELS.some((row) => row.engine === engine2 && row.model === model2);
+function musicAdapterContracts(engine2, model3) {
+  const known = model3 === void 0 || engine2 === "mlx" || MUSIC_MODELS.some((row) => row.engine === engine2 && row.model === model3);
   const matches = musicCatalog().adapters.filter((row) => {
     if (!known || row.engine !== engine2) return false;
-    if (model2 === void 0) return true;
-    if (row.fixedModel) return row.fixedModel === model2;
+    if (model3 === void 0) return true;
+    if (row.fixedModel) return row.fixedModel === model3;
     const { schema: schema2, modelField } = MUSIC_ADAPTERS[row.tool];
-    return !!modelField && shape(schema2)[modelField].safeParse(model2).success;
+    return !!modelField && shape(schema2)[modelField].safeParse(model3).success;
   });
-  if (engine2 === "mlx" && model2) {
-    const schema2 = mlxMusicSchemaForModel(model2);
+  if (engine2 === "mlx" && model3) {
+    const schema2 = mlxMusicSchemaForModel(model3);
     return adapterContracts(
       "music",
       matches.map((row) => ({ ...row, fields: Object.keys(shape(schema2)) })),
       { mlx_music_generate: { schema: schema2 } },
-      { engine: engine2, model: model2 }
+      { engine: engine2, model: model3 }
     );
   }
-  return adapterContracts("music", matches, MUSIC_ADAPTERS, { engine: engine2, model: model2 });
+  return adapterContracts("music", matches, MUSIC_ADAPTERS, { engine: engine2, model: model3 });
 }
 function musicCatalog() {
   return {
@@ -117624,10 +117770,10 @@ function assignProp(target, prop, value2) {
     configurable: true
   });
 }
-function getElementAtPath(obj2, path41) {
-  if (!path41)
+function getElementAtPath(obj2, path43) {
+  if (!path43)
     return obj2;
-  return path41.reduce((acc, key) => acc?.[key], obj2);
+  return path43.reduce((acc, key) => acc?.[key], obj2);
 }
 function promiseAllObject(promisesObj) {
   const keys3 = Object.keys(promisesObj);
@@ -117947,11 +118093,11 @@ function aborted(x2, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path41, issues) {
+function prefixIssues(path43, issues) {
   return issues.map((iss) => {
     var _a4;
     (_a4 = iss).path ?? (_a4.path = []);
-    iss.path.unshift(path41);
+    iss.path.unshift(path43);
     return iss;
   });
 }
@@ -125510,20 +125656,20 @@ function desktopGatewayKey() {
   if (url === process.env.ASTRA_GENAI_IMAGE_URL?.replace(/\/+$/, "")) return process.env.ASTRA_GENAI_IMAGE_API_KEY;
   return void 0;
 }
-function override(route) {
-  if (route === "/v1/chat/completions") return { url: process.env.ASTRA_GENAI_CHAT_URL, key: process.env.ASTRA_GENAI_CHAT_API_KEY };
-  if (route.startsWith("/v1/ltx/desktop/")) return { url: process.env.ASTRA_GENAI_DESKTOP_URL, key: desktopGatewayKey() };
-  if (route.startsWith("/v1/images/")) return { url: process.env.ASTRA_GENAI_IMAGE_URL, key: process.env.ASTRA_GENAI_IMAGE_API_KEY };
-  if (route.startsWith("/v1/audio/")) return { url: process.env.ASTRA_GENAI_SPEECH_URL, key: process.env.ASTRA_GENAI_SPEECH_API_KEY };
+function override(route2) {
+  if (route2 === "/v1/chat/completions") return { url: process.env.ASTRA_GENAI_CHAT_URL, key: process.env.ASTRA_GENAI_CHAT_API_KEY };
+  if (route2.startsWith("/v1/ltx/desktop/")) return { url: process.env.ASTRA_GENAI_DESKTOP_URL, key: desktopGatewayKey() };
+  if (route2.startsWith("/v1/images/")) return { url: process.env.ASTRA_GENAI_IMAGE_URL, key: process.env.ASTRA_GENAI_IMAGE_API_KEY };
+  if (route2.startsWith("/v1/audio/")) return { url: process.env.ASTRA_GENAI_SPEECH_URL, key: process.env.ASTRA_GENAI_SPEECH_API_KEY };
   return {};
 }
-function astraGenaiBaseUrl(route = "") {
-  return (override(route).url || process.env.ASTRA_GENAI_URL || "https://genai.astravision.co.kr").replace(/\/+$/, "");
+function astraGenaiBaseUrl(route2 = "") {
+  return (override(route2).url || process.env.ASTRA_GENAI_URL || "https://genai.astravision.co.kr").replace(/\/+$/, "");
 }
-function requireAstraGenaiKey(route = "") {
-  const { url, key } = override(route);
+function requireAstraGenaiKey(route2 = "") {
+  const { url, key } = override(route2);
   if (url) {
-    const lane = route === "/v1/chat/completions" ? "CHAT" : route.startsWith("/v1/images/") ? "IMAGE" : route.startsWith("/v1/audio/") ? "SPEECH" : "DESKTOP";
+    const lane = route2 === "/v1/chat/completions" ? "CHAT" : route2.startsWith("/v1/images/") ? "IMAGE" : route2.startsWith("/v1/audio/") ? "SPEECH" : "DESKTOP";
     if (!key) throw new Error(`ASTRA_GENAI_${lane}_API_KEY is required with its gateway URL override.`);
     return key;
   }
@@ -125543,9 +125689,9 @@ var GenaiRequestError = class extends Error {
   httpStatus;
   retryAfterSeconds;
 };
-async function requestGenai(method, route, body, timeoutMs = 6e4, onResponse, signal, requestId2, credentialRoute = route) {
+async function requestGenai(method, route2, body, timeoutMs = 6e4, onResponse, signal, requestId2, credentialRoute = route2) {
   const key = requireAstraGenaiKey(credentialRoute);
-  const response = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
+  const response = await fetch(astraGenaiBaseUrl(credentialRoute) + route2, {
     method,
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
@@ -125636,12 +125782,12 @@ function genaiAudioUri(uri, file3) {
   if (4 * Math.ceil(statSync5(file3).size / 3) > GENAI_AUDIO_DATA_URI_MAX) throw new Error("GenAI audioPath exceeds the 15,000,000-character data URI limit (about 11.25 MB); use audioUri with HTTPS");
   return `data:${type};base64,${readFileSync9(file3).toString("base64")}`;
 }
-async function requestGenaiMedia(route, body, credentialRoute = route, signal) {
-  if (!/^\/v1\/(audio\/speech|ltx\/desktop\/assets(?:\/[A-Za-z0-9_-]+\/bytes)?)$/.test(route))
+async function requestGenaiMedia(route2, body, credentialRoute = route2, signal) {
+  if (!/^\/v1\/(audio\/speech|ltx\/desktop\/assets(?:\/[A-Za-z0-9_-]+\/bytes)?)$/.test(route2))
     throw new Error("Unsupported private gateway media route");
   const key = requireAstraGenaiKey(credentialRoute);
   const form = body instanceof FormData;
-  const response = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
+  const response = await fetch(astraGenaiBaseUrl(credentialRoute) + route2, {
     method: body === void 0 ? "GET" : "POST",
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30 * 6e4)]) : AbortSignal.timeout(30 * 6e4),
@@ -125679,14 +125825,14 @@ var genaiJobsSchema = external_exports.object({
   limit: external_exports.number().int().min(1).max(100).default(20)
 }).strict();
 async function genaiJobs(input = {}) {
-  const { gateway, limit: limit2 } = genaiJobsSchema.parse(input);
-  const read4 = (route) => requestGenai("GET", route, void 0, 6e4, void 0, void 0, void 0, JOB_GATEWAYS[gateway]);
-  const baseUrl = astraGenaiBaseUrl(JOB_GATEWAYS[gateway]);
+  const { gateway: gateway2, limit: limit2 } = genaiJobsSchema.parse(input);
+  const read4 = (route2) => requestGenai("GET", route2, void 0, 6e4, void 0, void 0, void 0, JOB_GATEWAYS[gateway2]);
+  const baseUrl = astraGenaiBaseUrl(JOB_GATEWAYS[gateway2]);
   try {
-    return { gateway, baseUrl, history: true, jobs: (await read4("/v1/jobs?limit=" + limit2)).jobs };
+    return { gateway: gateway2, baseUrl, history: true, jobs: (await read4("/v1/jobs?limit=" + limit2)).jobs };
   } catch (error2) {
     if (!(error2 instanceof GenaiRequestError) || error2.httpStatus !== 404) throw error2;
-    return { gateway, baseUrl, history: false, jobs: (await read4("/v1/jobs/active")).jobs.reverse().slice(0, limit2) };
+    return { gateway: gateway2, baseUrl, history: false, jobs: (await read4("/v1/jobs/active")).jobs.reverse().slice(0, limit2) };
   }
 }
 
@@ -125703,8 +125849,8 @@ var shared = () => createRequire5(import.meta.url)("../../skills/_shared/tts-mod
 function getTtsModels() {
   return shared().TTS_MODELS;
 }
-function resolveTtsModel(provider, model2) {
-  return shared().resolveTtsModel(provider, model2);
+function resolveTtsModel(provider, model3) {
+  return shared().resolveTtsModel(provider, model3);
 }
 function speechProvider(generator) {
   if (generator === "tts_local_voxcpm2") return "mlx-audio";
@@ -125977,14 +126123,14 @@ function localRuntime() {
   const config3 = join12(homedir3(), ".config/social-flow/voxcpm2.json");
   const saved = existsSync8(config3) ? JSON.parse(readFileSync12(config3, "utf8")) : {};
   const python2 = process.env.VOXCPM2_PYTHON || saved.python;
-  const model2 = process.env.VOXCPM2_MODEL_PATH || saved.model;
-  if (![python2, model2].every((p) => typeof p === "string" && isAbsolute3(p)))
+  const model3 = process.env.VOXCPM2_MODEL_PATH || saved.model;
+  if (![python2, model3].every((p) => typeof p === "string" && isAbsolute3(p)))
     throw new Error("Configure VoxCPM2 python and model paths in " + config3);
   accessSync4(python2, constants4.X_OK);
-  if (!statSync7(model2).isDirectory()) throw new Error("Local VoxCPM2 model directory is missing");
-  if (JSON.parse(readFileSync12(join12(model2, "config.json"), "utf8")).model_type !== "voxcpm2")
+  if (!statSync7(model3).isDirectory()) throw new Error("Local VoxCPM2 model directory is missing");
+  if (JSON.parse(readFileSync12(join12(model3, "config.json"), "utf8")).model_type !== "voxcpm2")
     throw new Error("The selected local model directory must contain VoxCPM2 weights");
-  return { python: String(python2), model: String(model2) };
+  return { python: String(python2), model: String(model3) };
 }
 function localVoxConfigured() {
   try {
@@ -125999,9 +126145,9 @@ async function generateLocalVox(input) {
   const scratch = mkdtempSync5(join12(tmpdir5(), "social-flow-vox-"));
   function snapshot(source2, role2) {
     if (!source2) return;
-    const path41 = join12(scratch, role2 + extname6(source2));
-    copyFileSync(source2, path41, constants4.COPYFILE_EXCL);
-    return { path: path41, sha256: createHash8("sha256").update(readFileSync12(path41)).digest("hex") };
+    const path43 = join12(scratch, role2 + extname6(source2));
+    copyFileSync(source2, path43, constants4.COPYFILE_EXCL);
+    return { path: path43, sha256: createHash8("sha256").update(readFileSync12(path43)).digest("hex") };
   }
   try {
     const reference2 = snapshot(args.referenceAudio, "reference");
@@ -126375,11 +126521,11 @@ var nativeImageEditSchema = nativeImageSchema.extend({
   strength: external_exports.number().finite().gt(0).max(1).optional(),
   refResolution: external_exports.number().int().min(256).max(1024).optional()
 }).strict();
-function isNativeH3Image(model2) {
-  return model2 === GENAI_H3_IMAGE_MODEL || model2 === LEGACY_H3_IMAGE_MODEL;
+function isNativeH3Image(model3) {
+  return model3 === GENAI_H3_IMAGE_MODEL || model3 === LEGACY_H3_IMAGE_MODEL;
 }
-function nativeImageRoute(model2) {
-  if (model2 === GENAI_H3_IMAGE_MODEL || model2 === LEGACY_H3_IMAGE_MODEL && astraGenaiBaseUrl(NATIVE_IMAGE_ROUTE) === astraGenaiBaseUrl()) {
+function nativeImageRoute(model3) {
+  if (model3 === GENAI_H3_IMAGE_MODEL || model3 === LEGACY_H3_IMAGE_MODEL && astraGenaiBaseUrl(NATIVE_IMAGE_ROUTE) === astraGenaiBaseUrl()) {
     return GENERATIONS_ROUTE;
   }
   return NATIVE_IMAGE_ROUTE;
@@ -126495,12 +126641,12 @@ var h3JobSchema = generationSchema.extend({
 async function generateNativeImage(input, edit2 = false) {
   const editArgs = edit2 ? nativeImageEditSchema.parse(input) : void 0;
   const args = editArgs ?? nativeImageSchema.parse(input);
-  const route = nativeImageRoute(args.model);
-  requireAstraGenaiKey(route);
+  const route2 = nativeImageRoute(args.model);
+  requireAstraGenaiKey(route2);
   const imagePath = resolveOutputFile(args.outputPath || process.cwd(), args.filename || `genai-${Date.now()}.png`, "image");
   const receiptPath2 = imagePath + ".astra-genai.json";
   if (fs9.existsSync(receiptPath2) || fs9.existsSync(imagePath)) throw new Error("Output/receipt already exists; recover it before any new generation");
-  if (route === GENERATIONS_ROUTE) {
+  if (route2 === GENERATIONS_ROUTE) {
     validateNativeImageArgs(args, edit2);
     return generateH3Image(buildH3ImageBody(args, editArgs), args.requestId, imagePath, receiptPath2);
   }
@@ -126512,13 +126658,13 @@ async function generateNativeImage(input, edit2 = false) {
     clientRequestId: args.requestId,
     model: args.model,
     protocol: "gateway-image-v1",
-    baseUrl: astraGenaiBaseUrl(route),
+    baseUrl: astraGenaiBaseUrl(route2),
     imagePath,
     fingerprint,
     status: "submitting"
   };
   fs9.writeFileSync(receiptPath2, JSON.stringify(receipt), { flag: "wx", mode: 384 });
-  const response = await requestGenai("POST", route, body, 30 * 6e4, void 0, void 0, requestId2);
+  const response = await requestGenai("POST", route2, body, 30 * 6e4, void 0, void 0, requestId2);
   atomicJson2(receiptPath2, { ...receipt, status: "received", response });
   return recoverNativeImage(receiptPath2);
 }
@@ -126837,11 +126983,11 @@ var LTX_API_RESOLUTIONS = {
 var ltxApiTier = (resolution3) => Object.entries(LTX_API_RESOLUTIONS).find(([, sizes]) => sizes.includes(resolution3))?.[0];
 var IMAGE_EXT = [".png", ".jpg", ".jpeg", ".webp"];
 var AUDIO_EXT = [".wav", ".mp3", ".m4a", ".ogg"];
-function ltxApiSeconds(model2, resolution3, fps = 24) {
-  const long = model2 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") && fps <= 25;
+function ltxApiSeconds(model3, resolution3, fps = 24) {
+  const long = model3 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") && fps <= 25;
   return long ? [6, 8, 10, 12, 14, 16, 18, 20] : [6, 8, 10];
 }
-var ltxApiAudioMax = (model2, resolution3) => model2 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") ? 20 : 10;
+var ltxApiAudioMax = (model3, resolution3) => model3 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") ? 20 : 10;
 var common = {
   prompt: external_exports.string().max(5e3).describe("English action, camera and sound."),
   model: external_exports.enum(LTX_API_MODELS).default("ltx-2-5-pro").describe("LTX API model id."),
@@ -127035,7 +127181,7 @@ async function localDesktopCatalog() {
     engine: LOCAL_DESKTOP_ENGINE,
     origin: localOrigin(),
     unavailableReason: specs.local_unavailable_reason,
-    models: specs.downloaded_local_models.map(({ model: model2, spec }) => ({ id: model2, ...spec }))
+    models: specs.downloaded_local_models.map(({ model: model3, spec }) => ({ id: model3, ...spec }))
   };
 }
 function validateDesktopFiles(args) {
@@ -127080,20 +127226,20 @@ async function pollLocalDesktop(id2) {
 }
 async function checkDesktopOffering(args, minimumSeconds) {
   const catalog2 = await localDesktopCatalog();
-  const model2 = catalog2.models.find((item) => item.id === args.model);
+  const model3 = catalog2.models.find((item) => item.id === args.model);
   const audio = typeof args.audioPath === "string";
   const operation = audio ? "a2v" : args.imagePath ? "i2v" : "t2v";
-  if (catalog2.unavailableReason || !model2?.capabilities?.[operation])
+  if (catalog2.unavailableReason || !model3?.capabilities?.[operation])
     throw new Error(
       catalog2.unavailableReason || "Selected local model or operation is unavailable: " + args.model
     );
-  const matrix2 = audio ? model2.a2v_supported_resolutions_durations : model2.supported_resolutions_durations;
+  const matrix2 = audio ? model3.a2v_supported_resolutions_durations : model3.supported_resolutions_durations;
   const cell = matrix2?.[String(args.resolution)];
   const durations = cell?.fps_to_durations[String(args.fps)];
   if (!durations?.length || args.aspectRatio !== "auto" && !cell?.aspect_ratios.includes(String(args.aspectRatio)))
     throw new Error("Selected settings are unavailable on this Desktop model.");
   const supported = [...durations].sort((a, b) => a - b);
-  const dropped = (duration6) => model2.dropped_aspect_cells?.some(
+  const dropped = (duration6) => model3.dropped_aspect_cells?.some(
     (cell2) => cell2.resolution === args.resolution && cell2.fps === args.fps && cell2.duration === duration6 && cell2.aspectRatio === args.aspectRatio && cell2.audio === audio
   );
   if (minimumSeconds !== void 0 && !audio) {
@@ -127580,7 +127726,7 @@ import * as path11 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.133.1",
+  version: "0.134.0",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -128902,10 +129048,10 @@ var sessionSchema = external_exports.object({
 }).passthrough();
 var fileSchema = external_exports.object({ file_id: external_exports.string().min(1), uri: external_exports.string().startsWith(GENAI_FILE_SCHEME), expires_at: external_exports.string().optional() }).passthrough();
 var statusSchema = external_exports.object({ missing: external_exports.array(external_exports.number().int().nonnegative()) }).passthrough();
-async function call(method, route, body, headers2 = {}, timeoutMs = 6e4) {
-  const key = requireAstraGenaiKey(route);
+async function call(method, route2, body, headers2 = {}, timeoutMs = 6e4) {
+  const key = requireAstraGenaiKey(route2);
   const raw = Buffer.isBuffer(body);
-  const response = await fetch(astraGenaiBaseUrl(route) + route, {
+  const response = await fetch(astraGenaiBaseUrl(route2) + route2, {
     method,
     redirect: "error",
     signal: AbortSignal.timeout(timeoutMs),
@@ -128921,7 +129067,7 @@ async function call(method, route, body, headers2 = {}, timeoutMs = 6e4) {
   try {
     return text4 ? JSON.parse(text4) : {};
   } catch {
-    throw new Error(`ASTRA GenAI ${route} returned a non-JSON response`);
+    throw new Error(`ASTRA GenAI ${route2} returned a non-JSON response`);
   }
 }
 async function retried(step, final = []) {
@@ -128973,15 +129119,15 @@ async function uploadOnce(bytes, contentType, sha2563, cacheKey) {
     throw error2;
   }
   if (session.chunks !== Math.ceil(bytes.length / session.chunk_size)) throw new Error("GenAI upload session chunk count does not match the file size");
-  const route = `/v1/uploads/${encodeURIComponent(session.upload_id)}`;
+  const route2 = `/v1/uploads/${encodeURIComponent(session.upload_id)}`;
   const put2 = (n) => retried(() => {
     const chunk3 = bytes.subarray(n * session.chunk_size, (n + 1) * session.chunk_size);
-    return call("PUT", `${route}/chunks/${n}`, chunk3, { "X-Chunk-SHA256": createHash14("sha256").update(chunk3).digest("hex") }, genaiUploadSettings.chunkTimeoutMs);
+    return call("PUT", `${route2}/chunks/${n}`, chunk3, { "X-Chunk-SHA256": createHash14("sha256").update(chunk3).digest("hex") }, genaiUploadSettings.chunkTimeoutMs);
   });
   for (let n = 0; n < session.chunks; n++) await put2(n);
   const complete = async () => {
     try {
-      return await retried(() => call("POST", `${route}/complete`));
+      return await retried(() => call("POST", `${route2}/complete`));
     } catch (error2) {
       throw error2 instanceof GenaiRequestError && error2.httpStatus === 422 ? new Restart(error2) : error2;
     }
@@ -128991,7 +129137,7 @@ async function uploadOnce(bytes, contentType, sha2563, cacheKey) {
     done = await complete();
   } catch (error2) {
     if (!(error2 instanceof GenaiRequestError) || error2.httpStatus !== 409) throw error2;
-    for (const n of statusSchema.parse(await retried(() => call("GET", route))).missing) await put2(n);
+    for (const n of statusSchema.parse(await retried(() => call("GET", route2))).missing) await put2(n);
     done = await complete();
   }
   const file3 = fileSchema.parse(done);
@@ -129142,14 +129288,14 @@ var pages = {
 var seedance20 = { people: 4, assets: 5, source: "Dreamina Seedance 2.0 series prompt guide" };
 var seedance25 = { people: 8, voices: 5, voiceSeconds: [5, 10], source: "Seedance 2.5 prompt guide" };
 var fastH3 = { frames: 345, source: "MiniMax-H3 reference pipeline, 5 to 15 seconds at 24 fps" };
-function seedanceSeries(model2) {
-  if (typeof model2 !== "string") return void 0;
-  return model2.startsWith("dreamina-seedance-2-5-") ? "2.5" : model2.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
+function seedanceSeries(model3) {
+  if (typeof model3 !== "string") return void 0;
+  return model3.startsWith("dreamina-seedance-2-5-") ? "2.5" : model3.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
 }
-function promptGuidance(tool2, model2) {
-  const profile = scenePromptProfile(tool2, model2);
-  const page = tool2 === "astra_genai_img2video" || tool2 === "astra_genai_scene" && model2 !== "minimax-h3" ? pages.msr : profile.writer && pages[profile.writer];
-  const series = profile.writer === "seedance" ? seedanceSeries(model2) : void 0;
+function promptGuidance(tool2, model3) {
+  const profile = scenePromptProfile(tool2, model3);
+  const page = tool2 === "astra_genai_img2video" || tool2 === "astra_genai_scene" && model3 !== "minimax-h3" ? pages.msr : profile.writer && pages[profile.writer];
+  const series = profile.writer === "seedance" ? seedanceSeries(model3) : void 0;
   const note = series === "2.0" ? " This series follows shot numbers and does not follow timestamps, so leave each shot's length to the model." : series === "2.5" ? " This series reads shot numbers and whole-second ranges." : "";
   const recommended = series === "2.0" ? seedance20 : series === "2.5" ? seedance25 : tool2 === "fasth3_omni_reference" ? fastH3 : void 0;
   return { guide: sceneWritingGuide(profile) + note, ...page ? { reference: PAGES + page } : {}, ...recommended ? { recommended } : {} };
@@ -129182,6 +129328,7 @@ var veo = { ...ordered, writer: "veo", cutTiming: "time_ranges", allowsGenerated
 var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
 var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
 var operations = {
+  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", wholeSecondShotRanges: true, allowsGeneratedVoice: true },
   veo_text2video: veo,
   veo_img2video: veo,
   veo_reference: veo,
@@ -129209,18 +129356,18 @@ var operations = {
   fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
   heygen_reference: { ...pictureTags, writer: "heygen" }
 };
-function scenePromptProfile(tool2, model2) {
-  if (tool2 === "astra_genai_scene" && model2 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
+function scenePromptProfile(tool2, model3) {
+  if (tool2 === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
   const profile = operations[tool2 ?? ""] ?? ordered;
-  if (profile.writer === "seedance" && seedanceSeries(model2) === "2.5")
+  if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
     return { ...profile, wholeSecondShotRanges: true, ...tool2 === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
   return profile;
 }
 function usesGeneratedVoice(tool2, dialogueVoice) {
   return dialogueVoice === "model_generated" && scenePromptProfile(tool2).allowsGeneratedVoice;
 }
-function referenceLabel(tool2, kind, index, model2) {
-  return formatReferenceLabel(scenePromptProfile(tool2, model2).referenceLabels, kind, index);
+function referenceLabel(tool2, kind, index, model3) {
+  return formatReferenceLabel(scenePromptProfile(tool2, model3).referenceLabels, kind, index);
 }
 function formatReferenceLabel(style, kind, index) {
   const label = kind[0].toUpperCase() + kind.slice(1);
@@ -129519,12 +129666,14 @@ function assertSceneDialogue(template, expected, cast, composed, nativeDialogue 
     else visualQuotes.push({ words, lead });
   }
   const grammar = new SceneEditGrammar(cast);
-  let index = 0;
+  let index = 0, currentShot = 0;
   let clause = "", wrappedClause = "", betweenTurns = "";
   const parts = spans(template, script);
   for (const [partIndex, span] of parts.entries()) {
     if (!span.quoted) {
       betweenTurns += span.text;
+      const heading = numberedHeadings(span.text).at(-1);
+      if (heading) currentShot = Number(heading[1]);
       const sentences = splitSentences2(span.text);
       wrappedClause = unlabel(span.text.trimEnd().split(/[.!?](?=\s|$)/u).at(-1) ?? "");
       clause = parts[partIndex + 1]?.quoted ? unlabel(sentences.pop() ?? "") : "";
@@ -129548,6 +129697,8 @@ function assertSceneDialogue(template, expected, cast, composed, nativeDialogue 
     const line = expected[index++];
     if (!line || line.tts !== words)
       throw new Error("scene_dialogue_mismatch: keep exactly the approved spoken lines in scene order");
+    if (line.shotNumber !== void 0 && currentShot !== line.shotNumber)
+      throw new Error("scene_dialogue_shot: keep each spoken line in its approved shot " + line.shotNumber);
     if (line.speaker && clause.trim() !== attributions[index - 1] && !grammar.ownsTurn(clause, line.speaker, line.delivery) && (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause, line.speaker, line.delivery)))
       throw new Error("scene_dialogue_speaker: introduce the quote directly with its approved speaker. Put complex blocking in a preceding sentence");
     const previous = expected[index - 2];
@@ -129563,8 +129714,8 @@ function assertSceneDialogue(template, expected, cast, composed, nativeDialogue 
 var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
 var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
 var H3_FRAMES = genai_scene_limits_default.h3Frames;
-function genaiSceneFrames(frames, model2, holdToMinDuration = false) {
-  if (model2 === "minimax-h3") {
+function genaiSceneFrames(frames, model3, holdToMinDuration = false) {
+  if (model3 === "minimax-h3") {
     const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
     return holdToMinDuration ? Math.max(H3_FRAMES.min, rounded) : rounded;
   }
@@ -130133,12 +130284,12 @@ async function refreshGenaiVideoCatalog(force = false) {
   catalogCache = { origin, models, at: Date.now(), ttl };
   return models;
 }
-var cachedModel = (id2) => catalogCache?.origin === astraGenaiBaseUrl() ? catalogCache.models.find((model2) => model2.id === id2) : void 0;
-function genaiSceneVoices(model2) {
-  return (cachedModel(model2)?.scene?.voices.max ?? 0) > 0;
+var cachedModel = (id2) => catalogCache?.origin === astraGenaiBaseUrl() ? catalogCache.models.find((model3) => model3.id === id2) : void 0;
+function genaiSceneVoices(model3) {
+  return (cachedModel(model3)?.scene?.voices.max ?? 0) > 0;
 }
-function genaiScenePromptLimit(model2) {
-  return cachedModel(model2)?.scene?.prompt.max_chars ?? (model2 === "minimax-h3" ? 8e3 : 2e3);
+function genaiScenePromptLimit(model3) {
+  return cachedModel(model3)?.scene?.prompt.max_chars ?? (model3 === "minimax-h3" ? 8e3 : 2e3);
 }
 function buildGenaiVideoBody(args, operation = "image-to-video") {
   const start = args.imageUri === void 0 && args.imagePath === void 0 ? void 0 : genaiSourceUri(args.imageUri, args.imagePath);
@@ -130413,17 +130564,17 @@ async function checkGenaiVideoOptions(tool2, args) {
   if (!requested.length && !args.keyframes && !needsAudioModel) return;
   const models = await refreshGenaiVideoCatalog(true);
   if (!models.length) throw new GenaiRequestError("ltx_capabilities_unavailable: cannot verify the requested gateway fields before submission", true, 503);
-  const model2 = models.find((entry2) => entry2.id === (mode === "msr" ? "ltx-msr" : args.model));
-  const fields3 = model2?.parameters_by_mode?.[mode] ?? [];
-  if (needsAudioModel && !model2?.parameters_by_mode?.audio2video)
+  const model3 = models.find((entry2) => entry2.id === (mode === "msr" ? "ltx-msr" : args.model));
+  const fields3 = model3?.parameters_by_mode?.[mode] ?? [];
+  if (needsAudioModel && !model3?.parameters_by_mode?.audio2video)
     throw new GenaiRequestError("ltx_fields_unsupported: this gateway does not advertise distilled audio2video", true, 422);
   const missing = requested.filter(([, wire]) => !fields3.includes(wire)).map(([key]) => key);
   if (Array.isArray(args.keyframes)) {
-    const limit2 = external_exports.object({ temporal_images_including_endpoints: external_exports.number().int() }).safeParse(model2?.limits?.[mode]);
+    const limit2 = external_exports.object({ temporal_images_including_endpoints: external_exports.number().int() }).safeParse(model3?.limits?.[mode]);
     const count = args.keyframes.length + Number(!!(args.imagePath || args.imageUri)) + Number(!!(args.lastFramePath || args.lastFrameUri));
     if (!limit2.success || count > limit2.data.temporal_images_including_endpoints) missing.push("keyframes");
   }
-  if (missing.length) throw new GenaiRequestError(`ltx_fields_unsupported: ${mode} on ${model2?.id ?? args.model} does not advertise ${missing.join(", ")}`, true, 422);
+  if (missing.length) throw new GenaiRequestError(`ltx_fields_unsupported: ${mode} on ${model3?.id ?? args.model} does not advertise ${missing.join(", ")}`, true, 422);
 }
 function claimReceipt(receiptPath2, receipt) {
   const claim = receiptPath2 + "." + randomUUID10() + ".tmp";
@@ -130817,11 +130968,11 @@ var VALID_GPT_IMAGE_BACKGROUNDS = ["opaque", "transparent", "auto"];
 var VALID_GPT_IMAGE_FORMATS = ["png", "jpeg", "webp"];
 var VALID_GPT_IMAGE_INPUT_FIDELITY = ["high", "low"];
 var VALID_GPT_IMAGE_INPUT_MIME = ["image/png", "image/jpeg", "image/webp"];
-function validateSizeAgainstModel(model2, size, ctx) {
+function validateSizeAgainstModel(model3, size, ctx) {
   if (GPT_IMAGE_SIZE_PRESETS.includes(size)) return;
   const match2 = WH_SIZE_RE.exec(size);
   if (!match2) return;
-  if (!gptImageContract(model2)?.flexibleSize) {
+  if (!gptImageContract(model3)?.flexibleSize) {
     ctx.addIssue({
       code: external_exports.ZodIssueCode.custom,
       path: ["size"],
@@ -130902,10 +131053,10 @@ var img2ImgSchema = external_exports.object({
     });
   }
 });
-function failure(error2, mimeType, prompt, model2) {
+function failure(error2, mimeType, prompt, model3) {
   const status = error2?.status;
   const terminal = typeof status === "number" && status >= 400 && status < 500 && ![408, 409, 425].includes(status);
-  return { success: false, base64: "", mimeType, prompt, model: model2, error: error2 instanceof Error ? error2.message : String(error2), terminal };
+  return { success: false, base64: "", mimeType, prompt, model: model3, error: error2 instanceof Error ? error2.message : String(error2), terminal };
 }
 function formatToMime(format) {
   switch (format) {
@@ -130932,14 +131083,14 @@ function mimeToExt(mime) {
 async function generateFromText2(request) {
   assertImageModelAvailable(request.model);
   const apiKey = requireOpenAiKey();
-  const model2 = request.model || DEFAULT_MODEL;
+  const model3 = request.model || DEFAULT_MODEL;
   const outputFormat = request.outputFormat || "png";
   const responseMime = formatToMime(outputFormat);
   try {
     const { default: OpenAI2 } = await Promise.resolve().then(() => (init_openai(), openai_exports));
     const client = new OpenAI2({ apiKey, maxRetries: 0 });
     const response = await client.images.generate({
-      model: model2,
+      model: model3,
       prompt: request.prompt,
       n: 1,
       size: request.size,
@@ -130948,19 +131099,19 @@ async function generateFromText2(request) {
       output_format: outputFormat
     });
     return extractImage(response, request.prompt, {
-      model: model2,
+      model: model3,
       size: request.size,
       quality: request.quality,
       mimeType: responseMime
     });
   } catch (error2) {
-    return failure(error2, responseMime, request.prompt, model2);
+    return failure(error2, responseMime, request.prompt, model3);
   }
 }
 async function generateFromImage2(request) {
   assertImageModelAvailable(request.model);
   const apiKey = requireOpenAiKey();
-  const model2 = request.model || DEFAULT_MODEL;
+  const model3 = request.model || DEFAULT_MODEL;
   const sourceMime = request.sourceMimeType || "image/png";
   const outputFormat = request.outputFormat || "png";
   const responseMime = formatToMime(outputFormat);
@@ -130979,7 +131130,7 @@ async function generateFromImage2(request) {
     }
     const maskFile = request.maskBase64 ? await toFile2(Buffer.from(request.maskBase64, "base64"), "mask.png", { type: "image/png" }) : void 0;
     const response = await client.images.edit({
-      model: model2,
+      model: model3,
       prompt: request.prompt,
       image: imageFiles.length === 1 ? imageFiles[0] : imageFiles,
       n: 1,
@@ -130991,13 +131142,13 @@ async function generateFromImage2(request) {
       ...maskFile ? { mask: maskFile } : {}
     });
     return extractImage(response, request.prompt, {
-      model: model2,
+      model: model3,
       size: request.size,
       quality: request.quality,
       mimeType: responseMime
     });
   } catch (error2) {
-    return failure(error2, responseMime, request.prompt, model2);
+    return failure(error2, responseMime, request.prompt, model3);
   }
 }
 function extractImage(response, prompt, meta) {
@@ -132396,12 +132547,12 @@ async function probeVideo(file3) {
     return null;
   }
 }
-async function checkReferenceVideos(filePaths, spec, model2, edit2) {
+async function checkReferenceVideos(filePaths, spec, model3, edit2) {
   const [minimum, maxSeconds] = spec.clipSeconds;
   const minSeconds = edit2 ? 4 : minimum;
   const [minFps, maxFps] = SEEDANCE_REFERENCE_VIDEO_FPS;
   const [minPixels, legacyMaxPixels] = SEEDANCE_REFERENCE_VIDEO_PIXELS;
-  const maxPixels = model2.startsWith("dreamina-seedance-2-5-") ? 8847360 : legacyMaxPixels;
+  const maxPixels = model3.startsWith("dreamina-seedance-2-5-") ? 8847360 : legacyMaxPixels;
   let total = 0;
   for (const filePath of filePaths) {
     validateFilePath(filePath, { allowedExtensions: SEEDANCE_REFERENCE_VIDEO_EXTENSIONS });
@@ -132422,7 +132573,7 @@ async function checkReferenceVideos(filePaths, spec, model2, edit2) {
     const facts = videoFrameFacts(stream, media2);
     checkDimensions2(facts.width, facts.height, name2);
     if (facts.seconds < minSeconds || facts.seconds > maxSeconds) {
-      throw new Error(`Reference video ${name2} is ${facts.seconds.toFixed(1)}s \u2014 ${model2} accepts ${minSeconds}~${maxSeconds}s per clip.`);
+      throw new Error(`Reference video ${name2} is ${facts.seconds.toFixed(1)}s \u2014 ${model3} accepts ${minSeconds}~${maxSeconds}s per clip.`);
     }
     if (facts.fps < minFps || facts.fps > maxFps) {
       throw new Error(`Reference video ${name2} is ${facts.fps.toFixed(3)} fps \u2014 the vendor takes ${minFps}~${maxFps} fps (render the previz at 24 or 30).`);
@@ -132434,11 +132585,11 @@ async function checkReferenceVideos(filePaths, spec, model2, edit2) {
     total += facts.seconds;
   }
   if (total > spec.totalSeconds) {
-    throw new Error(`Reference videos total ${total.toFixed(1)}s \u2014 ${model2} allows ${spec.totalSeconds}s across all clips.`);
+    throw new Error(`Reference videos total ${total.toFixed(1)}s \u2014 ${model3} allows ${spec.totalSeconds}s across all clips.`);
   }
   return total;
 }
-async function checkReferenceAudioDurations(filePaths, spec, model2) {
+async function checkReferenceAudioDurations(filePaths, spec, model3) {
   const [minSeconds, maxSeconds] = spec.clipSeconds;
   let total = 0;
   for (const filePath of filePaths) {
@@ -132450,14 +132601,14 @@ async function checkReferenceAudioDurations(filePaths, spec, model2) {
       throw new Error("Invalid reference audio: " + path17.basename(filePath));
     if (seconds2 < minSeconds || seconds2 > maxSeconds) {
       throw new Error(
-        `Reference audio ${path17.basename(filePath)} is ${seconds2.toFixed(1)}s \u2014 ${model2} accepts ${minSeconds}~${maxSeconds}s per clip.`
+        `Reference audio ${path17.basename(filePath)} is ${seconds2.toFixed(1)}s \u2014 ${model3} accepts ${minSeconds}~${maxSeconds}s per clip.`
       );
     }
     total += seconds2;
   }
   if (total > spec.totalSeconds) {
     throw new Error(
-      `Reference audio totals ${total.toFixed(1)}s \u2014 ${model2} allows ${spec.totalSeconds}s across all clips.`
+      `Reference audio totals ${total.toFixed(1)}s \u2014 ${model3} allows ${spec.totalSeconds}s across all clips.`
     );
   }
 }
@@ -132652,6 +132803,54 @@ async function generateWithReferences(request) {
 // src/video-duration.ts
 var import_video_duration = __toESM(require_video_duration(), 1);
 
+// src/higgsfield-contract.ts
+var HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
+var HIGGSFIELD_MODELS = {
+  seedance_2_5: { resolutions: ["480p", "720p", "1080p", "4k"], imageLimit: 30, audioLimit: 10, videoLimit: 10 },
+  seedance_2_5_flash: { resolutions: ["480p", "720p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
+  magi_2: { resolutions: ["1080p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 }
+};
+var model2 = external_exports.enum(["seedance_2_5", "seedance_2_5_flash", "magi_2"]);
+var ratios = external_exports.enum(["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]);
+var higgsfieldOptions = external_exports.object({
+  model: model2.optional(),
+  resolution: external_exports.string().optional(),
+  aspectRatio: ratios.optional(),
+  generateAudio: external_exports.boolean().optional(),
+  maxCredits: external_exports.number().finite().nonnegative().optional(),
+  reserveUsd: external_exports.number().finite().nonnegative().optional(),
+  outputPath: external_exports.string().optional(),
+  filename: external_exports.string().optional()
+}).strict();
+var roleSchema = external_exports.enum([
+  "start_image",
+  "end_image",
+  "image_references",
+  "audio_references",
+  "video_references"
+]);
+var confirmedMedia = external_exports.object({
+  role: roleSchema,
+  value: external_exports.string().min(1),
+  sha256: external_exports.string().regex(/^[a-f0-9]{64}$/)
+});
+var quoteSchema = external_exports.object({
+  id: external_exports.string().uuid(),
+  workspace_id: external_exports.string().min(1),
+  request_key: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  quote_ref: external_exports.string().min(1),
+  credits: external_exports.number().finite().nonnegative(),
+  gateway_origin: external_exports.literal(HIGGSFIELD_ORIGIN),
+  medias: external_exports.array(confirmedMedia)
+});
+var receiptSchema3 = quoteSchema.extend({
+  status: external_exports.enum(["quoted", "submitting", "submitted", "completed", "failed"]),
+  adjustments: external_exports.record(external_exports.unknown()).default({}),
+  job_id: external_exports.string().min(1).nullable(),
+  result_url: external_exports.string().nullable(),
+  detail: external_exports.string().nullable()
+});
+
 // src/veo-video.ts
 var import_google_auth_library2 = __toESM(require_src5(), 1);
 import fs16 from "node:fs";
@@ -132659,23 +132858,23 @@ import path18 from "node:path";
 import { execFileSync as execFileSync13 } from "node:child_process";
 var VEO_MODELS = ["veo-3.1-generate-001", "veo-3.1-fast-generate-001", "veo-3.1-lite-generate-001"];
 var [standard, fast, lite] = VEO_MODELS;
-var VEO_CONSTRAINTS = Object.fromEntries(VEO_MODELS.map((model2) => [model2, {
-  priceFamily: model2 === standard ? "standard" : model2 === fast ? "fast" : "lite",
-  resolutions: model2 === standard ? ["720p", "1080p", "4k"] : ["720p", "1080p"],
-  operations: model2 === lite ? ["text", "image", "extend"] : ["text", "image", "reference", "extend"],
+var VEO_CONSTRAINTS = Object.fromEntries(VEO_MODELS.map((model3) => [model3, {
+  priceFamily: model3 === standard ? "standard" : model3 === fast ? "fast" : "lite",
+  resolutions: model3 === standard ? ["720p", "1080p", "4k"] : ["720p", "1080p"],
+  operations: model3 === lite ? ["text", "image", "extend"] : ["text", "image", "reference", "extend"],
   durationSeconds: [4, 6, 8],
   referenceSeconds: 8,
   extensionSeconds: 7,
   aspectRatios: ["16:9", "9:16"],
-  maxAssetImages: model2 === lite ? 0 : 3,
+  maxAssetImages: model3 === lite ? 0 : 3,
   lastFrame: true,
   generateAudio: true,
   voiceReference: false
 }]));
-function veoSubjectIssue(assets, model2 = standard, owners = [], registered) {
-  const limit2 = VEO_CONSTRAINTS[model2]?.maxAssetImages ?? 0;
+function veoSubjectIssue(assets, model3 = standard, owners = [], registered) {
+  const limit2 = VEO_CONSTRAINTS[model3]?.maxAssetImages ?? 0;
   if (!limit2 || !assets.length || assets.length > limit2)
-    return model2 + " accepts " + (limit2 ? "1 to " + limit2 : "no") + " subject images";
+    return model3 + " accepts " + (limit2 ? "1 to " + limit2 : "no") + " subject images";
   const subjects = new Set(owners.map((id2) => "character:" + id2));
   const folders = /* @__PURE__ */ new Set();
   const roles = /* @__PURE__ */ new Set();
@@ -132770,10 +132969,10 @@ function buildVeoBody(request) {
   } };
 }
 var auth = new import_google_auth_library2.GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
-function modelResource(model2) {
+function modelResource(model3) {
   const project2 = config.googleCloudProject;
   if (!/^[A-Za-z0-9-]+$/.test(project2)) throw new Error("Set GOOGLE_CLOUD_PROJECT to a Google Cloud project ID or number");
-  return "projects/" + project2 + "/locations/us-central1/publishers/google/models/" + model2;
+  return "projects/" + project2 + "/locations/us-central1/publishers/google/models/" + model3;
 }
 var endpoint = (resource) => "https://us-central1-aiplatform.googleapis.com/v1/" + resource;
 async function headers() {
@@ -132792,8 +132991,8 @@ function veoStatus(response) {
   if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") return { state: "failed", error: "Invalid inline MP4 in completed Veo response" };
   return { state: "done", bytes };
 }
-async function pollVeo(model2, id2) {
-  const resource = modelResource(model2);
+async function pollVeo(model3, id2) {
+  const resource = modelResource(model3);
   if (!id2.startsWith(resource + "/operations/") || !/^[a-zA-Z0-9_-]+$/.test(id2.slice((resource + "/operations/").length)))
     throw new Error("Operation does not belong to the selected Google Cloud project and model");
   return veoStatus(await vendorJson(endpoint(resource) + ":fetchPredictOperation", { method: "POST", headers: await headers(), body: JSON.stringify({ operationName: id2 }) }));
@@ -132819,8 +133018,8 @@ async function generateVeo(request) {
     poll: (id2) => pollVeo(request.model, id2)
   });
 }
-function veoPriceKey(model2, resolution3, audio) {
-  const tier = VEO_CONSTRAINTS[model2]?.priceFamily;
+function veoPriceKey(model3, resolution3, audio) {
+  const tier = VEO_CONSTRAINTS[model3]?.priceFamily;
   return tier ? ["veo.vertex", tier, resolution3, audio ? "audio" : "silent"].join(".") : null;
 }
 
@@ -132837,7 +133036,7 @@ var ltx = {
   modelConstraints: {
     models: [...LTX_API_MODELS],
     resolutions: LTX_API_RESOLUTIONS,
-    limits: Object.fromEntries(LTX_API_MODELS.map((model2) => [model2, Object.fromEntries(Object.entries(LTX_API_RESOLUTIONS).map(([tier, [size]]) => [tier, { imageSeconds: ltxApiSeconds(model2, size, 24), highFpsSeconds: ltxApiSeconds(model2, size, 48), audioMaxSeconds: ltxApiAudioMax(model2, size) }]))])),
+    limits: Object.fromEntries(LTX_API_MODELS.map((model3) => [model3, Object.fromEntries(Object.entries(LTX_API_RESOLUTIONS).map(([tier, [size]]) => [tier, { imageSeconds: ltxApiSeconds(model3, size, 24), highFpsSeconds: ltxApiSeconds(model3, size, 48), audioMaxSeconds: ltxApiAudioMax(model3, size) }]))])),
     note: "Official LTX API. I2V: 6/8/10 s (Fast at 720p/1080p, 24/25 fps: 6-20 s), first and optional last frame, 7 MB inline images. A2V: the supplied track sets the length (2-10 s; Fast at 720p/1080p up to 20 s), billed on audio seconds. No voice reference, seed or negative prompt."
   },
   frames: ["sourceImagePath", "lastImagePath"]
@@ -132859,6 +133058,28 @@ var desktop = {
   poll: (_, id2) => pollLocalDesktop(id2)
 };
 var HOSTED_VIDEO_ROUTES = {
+  higgsfield_scene: {
+    engine: "higgsfield",
+    deployment: "genai-gateway-higgsfield-mcp",
+    operation: "reference",
+    voice: "reference",
+    pinnedVoices: Object.fromEntries(Object.entries(HIGGSFIELD_MODELS).map(([id2, spec]) => [id2, spec.audioLimit])),
+    modelConstraints: HIGGSFIELD_MODELS,
+    schema: higgsfieldOptions,
+    seconds: () => Array.from({ length: 27 }, (_, i2) => i2 + 4),
+    configured: () => Boolean(config.astraGenaiApiKey),
+    title: "Generate a quoted Higgsfield storyboard scene",
+    description: "Use video_plan for a whole scene, approve the confirmed workspace credit quote and execute its planId through the remote GenAI gateway.",
+    preflight: (args) => {
+      higgsfieldOptions.parse(args);
+    },
+    generate: async () => {
+      throw new Error("Higgsfield requires the approved storyboard planId from video_plan");
+    },
+    poll: async () => {
+      throw new Error("Use video_status with the stored Higgsfield scene quote");
+    }
+  },
   ltx_desktop_text2video: {
     ...desktop,
     ...inputs(localTextSchema, validateDesktopFiles, generateLocalDesktop),
@@ -133182,9 +133403,9 @@ var DURATION_TOOLS = [
 function videoDurationLimits(tool2, input = {}) {
   let limits;
   if (tool2.startsWith("seedance_")) {
-    const model2 = input.model ?? DEFAULT_SEEDANCE_MODEL;
-    const spec = SEEDANCE_MODEL_SPECS[model2];
-    if (!spec) throw new Error("Unknown Seedance model: " + String(model2));
+    const model3 = input.model ?? DEFAULT_SEEDANCE_MODEL;
+    const spec = SEEDANCE_MODEL_SPECS[model3];
+    if (!spec) throw new Error("Unknown Seedance model: " + String(model3));
     limits = { min: spec.duration[0], max: spec.duration[1] };
   } else if (["astra_genai_desktop_text2video", "astra_genai_desktop_img2video", "astra_genai_desktop_keyframes"].includes(tool2)) {
     limits = { seconds: DESKTOP_SECONDS };
@@ -133257,7 +133478,7 @@ function requiredCharacters(shot) {
 var entry = (engine2, deployment, operation, schema2, facts = {}) => ({ engine: engine2, deployment, operation, schema: schema2, voice: operation === "audio" ? "supplied" : "none", ...facts });
 var reference = (engine2, deployment, schema2, facts = {}) => ({ ...entry(engine2, deployment, "reference", schema2, facts), voice: "reference" });
 var SEEDANCE = { modelConstraints: SEEDANCE_MODEL_SPECS };
-var SEEDANCE_VOICES = Object.fromEntries(Object.entries(SEEDANCE_MODEL_SPECS).map(([model2, spec]) => [model2, spec.referenceAudio.maxClips]));
+var SEEDANCE_VOICES = Object.fromEntries(Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceAudio.maxClips]));
 var DESKTOP = { modelConstraints: { discovery: "astra_genai_catalog", note: "Gateway /models and /contracts specify installed matrices. I2V: start/end only; A2V: audio and optional start; keyframes: 1..10. LoRA only on text/keyframes; audio truncation defaults false." } };
 var MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note: "MiniMax H3 open platform. 4-15 s (Max 5-15), 24 fps, native stereo audio on unless generateAudio is false. First/last frames and references never share a request: the reference lane sends the start image as its last picture, unpinned. Up to 9 pictures and 3 voice samples (2-15 s each, 15 s total); 5 pictures free (Max 2). No seed." } };
 var HEYGEN = { modelConstraints: { models: ["heygen-video-1"], note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned." } };
@@ -133340,8 +133561,8 @@ var VIDEO_ADAPTERS = Object.freeze({
   astra_ic_lora: entry("astra", "self-hosted-ltx", "control", astraIcLoraSchema),
   astra_video_retake: entry("astra", "self-hosted-ltx", "retake", astraVideoRetakeSchema),
   ...Object.fromEntries(Object.keys(LOCAL_VIDEO_MODELS).map((tool2) => {
-    const model2 = LOCAL_VIDEO_MODELS[tool2];
-    return [tool2, model2.operation === "reference" ? reference("mlx", "local-mlx", model2.schema, local2(tool2)) : entry("mlx", "local-mlx", model2.operation, model2.schema, local2(tool2))];
+    const model3 = LOCAL_VIDEO_MODELS[tool2];
+    return [tool2, model3.operation === "reference" ? reference("mlx", "local-mlx", model3.schema, local2(tool2)) : entry("mlx", "local-mlx", model3.operation, model3.schema, local2(tool2))];
   })),
   mlx_video_generate: entry("mlx", "local-mlx", "text", mlxVideoGenerateSchema, { ...local2("ltx_video_generate"), replacement: "ltx_video_generate" }),
   // Hosted vendors through the common layer (vendor-video.ts). Image lanes render silent cuts;
@@ -133358,10 +133579,10 @@ function keys2(schema2) {
   if (schema2 instanceof external_exports.ZodObject) return Object.keys(schema2.shape);
   return [];
 }
-function voiceReferenceLimit(tool2, model2) {
+function voiceReferenceLimit(tool2, model3) {
   const own = VIDEO_ADAPTERS[tool2]?.pinnedVoices;
   if (typeof own === "number") return own;
-  if (own) return own[model2 ?? DEFAULT_SEEDANCE_MODEL] ?? 0;
+  if (own) return own[model3 ?? DEFAULT_SEEDANCE_MODEL] ?? 0;
   let schema2 = VIDEO_ADAPTERS[tool2]?.schema;
   while (schema2 instanceof external_exports.ZodEffects) schema2 = schema2.innerType();
   let field2 = schema2 instanceof external_exports.ZodObject ? schema2.shape.referenceAudioPaths : void 0;
@@ -133394,7 +133615,7 @@ var FRAME_FIELDS = {
   astra_genai_audio2video: ["imagePath", "lastFramePath"],
   mlx_video_generate: ["firstFrameImagePath", "lastFrameImagePath"],
   ltx_video_generate: ["firstFrameImagePath", "lastFrameImagePath"],
-  ...Object.fromEntries(Object.entries(HOSTED_VIDEO_ROUTES).flatMap(([tool2, route]) => route.frames ? [[tool2, route.frames]] : [])),
+  ...Object.fromEntries(Object.entries(HOSTED_VIDEO_ROUTES).flatMap(([tool2, route2]) => route2.frames ? [[tool2, route2.frames]] : [])),
   minimax_img2video: ["sourceImagePath", "lastImagePath"],
   heygen_img2video: ["sourceImagePath", "lastImagePath"]
 };
@@ -133407,8 +133628,8 @@ function sceneInputCapabilities(tool2) {
     timedImages: Boolean(adapter2?.timedImages),
     shotScopedReferences: false,
     frameAddressedNativeDialogue: false,
-    openingImage: Boolean(fields3),
-    endingImage: Boolean(fields3?.[1]),
+    openingImage: Boolean(fields3) || tool2 === "higgsfield_scene",
+    endingImage: Boolean(fields3?.[1]) || tool2 === "higgsfield_scene",
     sceneAudio: adapter2?.operation === "audio"
   };
 }
@@ -133456,29 +133677,29 @@ function videoVoiceCapabilities(tool2) {
     review: "not_reviewed"
   };
 }
-function speechVideoCapabilities(provider, model2, operation, subjectReferences = false, generatedVoice = false) {
-  if (provider === "omni" || provider === "veo" && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model2) || provider === "seedance" && !Object.hasOwn(SEEDANCE_MODEL_SPECS, model2))
-    throw new Error(`video_engine_unsupported: ${provider} ${model2} cannot keep a character's voice; choose a video model again with project_manage`);
+function speechVideoCapabilities(provider, model3, operation, subjectReferences = false, generatedVoice = false) {
+  if (provider === "omni" || provider === "veo" && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model3) || provider === "seedance" && !Object.hasOwn(SEEDANCE_MODEL_SPECS, model3))
+    throw new Error(`video_engine_unsupported: ${provider} ${model3} cannot keep a character's voice; choose a video model again with project_manage`);
   if (generatedVoice) return {
     provider,
-    model: model2,
+    model: model3,
     audioConditioning: false,
     lipSync: false,
     postLipSync: false,
     nativeSpeech: true,
     evidence: "The scene opts into dialogue synthesized in the clip soundtrack. Review the words and speaker assignment."
   };
-  const localReference = provider === "mlx" && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model2);
-  if (operation === "reference" && (localReference || ["minimax", "heygen"].includes(provider))) return { provider, model: model2, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio" };
-  if (provider === "astra-genai" && (operation === "reference" || operation === "image" && model2 === "ltx-2.5-22b-distilled" && subjectReferences)) return { provider, model: model2, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio" };
-  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id2) => id2 === model2)))
-    return { provider, model: model2, audioConditioning: true, lipSync: false, postLipSync: false, evidence: "The supplied track conditions video generation. Mouth movement and phoneme alignment require output review." };
+  const localReference = provider === "mlx" && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model3);
+  if (operation === "reference" && (localReference || ["minimax", "heygen", "higgsfield"].includes(provider))) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio" };
+  if (provider === "astra-genai" && (operation === "reference" || operation === "image" && model3 === "ltx-2.5-22b-distilled" && subjectReferences)) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio" };
+  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id2) => id2 === model3)))
+    return { provider, model: model3, audioConditioning: true, lipSync: false, postLipSync: false, evidence: "The supplied track conditions video generation. Mouth movement and phoneme alignment require output review." };
   if (provider === "seedance" && operation === "reference")
-    return { provider, model: model2, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Seedance speaks the authored dialogue with an optional voice reference. The sample guides timbre and does not fix phoneme timing." };
-  if (provider === "seedance" && Object.hasOwn(SEEDANCE_MODEL_SPECS, model2))
-    return { provider, model: model2, audioConditioning: false, lipSync: false, postLipSync: false, evidence: "Reference audio does not promise exact recorded-speech timing; no post-lipsync adapter installed" };
+    return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Seedance speaks the authored dialogue with an optional voice reference. The sample guides timbre and does not fix phoneme timing." };
+  if (provider === "seedance" && Object.hasOwn(SEEDANCE_MODEL_SPECS, model3))
+    return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, evidence: "Reference audio does not promise exact recorded-speech timing; no post-lipsync adapter installed" };
   if (["host", "veo", "mlx", "astra", "astra-genai", "astra-genai-desktop", "ltx-desktop-local", "ltx-api", "minimax", "heygen"].includes(provider))
-    return { provider, model: model2, audioConditioning: false, lipSync: false, postLipSync: false, evidence: "No verified external-speech synchronization adapter; voiceover remains available" };
+    return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, evidence: "No verified external-speech synchronization adapter; voiceover remains available" };
   throw new Error("No verified speech synchronization contract for selected deployment/model");
 }
 function isManagedVideoCall(tool2, input) {
@@ -133659,9 +133880,9 @@ function cameraMoveWords(camera) {
   const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
   const ends = travels ? ", with a short pause on the opening and closing pictures" : "";
   if (move) {
-    const path41 = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
-    const words = move.replace("{target}", () => path41 || !target ? "the subject" : target);
-    return [sentence("The camera " + (pace ? pace + " " : "") + words + (speed && !pace ? " at a " + speed + " pace" : "") + range + ends), path41 && sentence(target)].filter(Boolean).join(" ");
+    const path43 = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
+    const words = move.replace("{target}", () => path43 || !target ? "the subject" : target);
+    return [sentence("The camera " + (pace ? pace + " " : "") + words + (speed && !pace ? " at a " + speed + " pace" : "") + range + ends), path43 && sentence(target)].filter(Boolean).join(" ");
   }
   return [sentence("Camera: " + [speed, movement].filter(Boolean).join(" ") + range + ends), target && sentence("Camera target: " + target)].filter(Boolean).join(" ");
 }
@@ -133950,12 +134171,12 @@ var load7 = createRequire11(import.meta.url);
 var imageRouting = () => load7(fileURLToPath4(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
 var characterPanels = () => load7(fileURLToPath4(new URL("../../skills/channel/references/character-panels.js", import.meta.url)));
 function nearestRatio(width, height) {
-  const ratios = ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
+  const ratios2 = ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
   const value2 = (ratio) => {
     const [w, h2] = ratio.split(":").map(Number);
     return Math.abs(Math.log(w / h2 / (width / height)));
   };
-  return ratios.reduce((best, ratio) => value2(ratio) < value2(best) ? ratio : best);
+  return ratios2.reduce((best, ratio) => value2(ratio) < value2(best) ? ratio : best);
 }
 var PANEL_VIEWS = { face: "face", front: "headless front body", back: "headless back body" };
 function msrPanelBinding(paths3, refs, compact5 = false, brief = false) {
@@ -134675,7 +134896,7 @@ function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene) {
   const owner = board?.STRUCTURE?.scenes?.find((s2) => s2.no === sceneNo);
   return resolvedDirection({ directionDefaults: owner?.directionDefaults, videoDirection: scene }, members);
 }
-function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode, guideLimit, concise = false) {
+function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode, guideLimit, concise = false, bindSingleShotDialogue = false) {
   const render = load9("../../skills/storyboard/references/render-routing.js");
   const members = raw;
   const fps = scene.fps ?? 24;
@@ -134762,7 +134983,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
         guides.push({ ...guide, reason });
       }
     }
-    const scoped = members.length > 1 || timeline?.openingPositions || timeline?.dialogueCues?.length;
+    const scoped = bindSingleShotDialogue || members.length > 1 || timeline?.openingPositions || timeline?.dialogueCues?.length;
     if (members.length === 1 && timeline?.openingPositions && scene.openingPositions && JSON.stringify(timeline.openingPositions) !== JSON.stringify(scene.openingPositions))
       throw new Error("scene_opening_positions: a single shot and its scene must have the same opening positions");
     let positions = scoped ? timeline?.openingPositions ?? visual?.video?.openingPositions ?? (index === 0 ? scene.openingPositions : void 0) : void 0;
@@ -134938,12 +135159,12 @@ function fitSceneTimeline(timeline, members, scene, coverage2, concise, step) {
   }) };
 }
 var SceneInputError = class extends Error {
-  constructor(tool2, sceneRequest, missing, model2, resolution3) {
+  constructor(tool2, sceneRequest, missing, model3, resolution3) {
     super("scene_inputs_unsupported: " + tool2 + " " + JSON.stringify(missing));
     this.tool = tool2;
     this.sceneRequest = sceneRequest;
     this.missing = missing;
-    this.model = model2;
+    this.model = model3;
     this.resolution = resolution3;
   }
   tool;
@@ -134957,13 +135178,13 @@ async function inspectSceneInputContract(error2) {
   const address = { baseUrl: astraGenaiBaseUrl(), endpoint: "/v1/generations", mode: "scene" };
   try {
     const listed = external_exports.object({ data: external_exports.array(external_exports.object({ id: external_exports.string(), scene: external_exports.record(external_exports.unknown()).optional() }).passthrough()) }).parse(await requestGenai("GET", "/v1/models", void 0, 1e4)).data;
-    const scene = listed.find((model2) => model2.id === error2.model)?.scene;
+    const scene = listed.find((model3) => model3.id === error2.model)?.scene;
     return scene ? { ...address, status: "verified", scene } : { ...address, status: "unverified" };
   } catch {
     return { ...address, status: "unverified" };
   }
 }
-function mapSceneInputs(request, tool2, model2, missing = [], resolution3) {
+function mapSceneInputs(request, tool2, model3, missing = [], resolution3) {
   const caps = sceneInputCapabilities(tool2);
   if (request.audio?.mode === "mix") missing.push({ input: "audio", frame: 0, reason: "Mixing with native sound requires per-shot scene rendering" });
   if (!caps.frameAccurateCuts && !request.modelPacedCuts) missing.push(...request.cuts.map((c) => ({ input: "transition", shotId: c.to, frame: c.frame, role: c.transition, reason: "No frame-addressed " + c.transition + " boundary" })));
@@ -135055,7 +135276,7 @@ function mapSceneInputs(request, tool2, model2, missing = [], resolution3) {
   }
   const assets = HOSTED_VIDEO_ROUTES[tool2]?.subjectAssets;
   if (assets) {
-    const issue2 = assets.validate(refs, model2);
+    const issue2 = assets.validate(refs, model3);
     if (issue2) missing.push(...(refs.length ? refs : [void 0]).map((p) => ({
       input: "reference",
       shotId: p?.shotId ?? request.shotIds[0],
@@ -135073,7 +135294,7 @@ function mapSceneInputs(request, tool2, model2, missing = [], resolution3) {
       continue;
     }
     if (p.frame === 0 && (assets || VIDEO_ADAPTERS[tool2]?.voice === "reference" && (p.strength ?? 1) === 1)) continue;
-    if (tool2 === "astra_genai_img2video" && model2 === "ltx-2.5-22b-distilled" && p.frame === 0) continue;
+    if (tool2 === "astra_genai_img2video" && model3 === "ltx-2.5-22b-distilled" && p.frame === 0) continue;
     missing.push({ input: "reference", shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason: "No compatible subject/reference slot with this frame scope" });
   }
   if (request.audio && !caps.sceneAudio) missing.push({ input: "audio", frame: 0, path: request.audio.path, reason: "No continuous supplied soundtrack with these inputs" });
@@ -135088,7 +135309,7 @@ function mapSceneInputs(request, tool2, model2, missing = [], resolution3) {
         reason: "Gateway I2V takes whole seconds or 25\u2013361 frames on the 8k+1 grid; the exact scene length must fit"
       });
   }
-  if (missing.length) throw new SceneInputError(tool2, request, missing, model2, resolution3);
+  if (missing.length) throw new SceneInputError(tool2, request, missing, model3, resolution3);
   return { pins, refs, caps };
 }
 function timedImageArgs(tool2, pins) {
@@ -135112,8 +135333,8 @@ function sceneImageBindings(request, tool2, bindings) {
     return { ...binding, shotId: image2.shotId, frame: image2.frame, role: image2.role, parameter, character: image2.character };
   });
 }
-function bindSceneAdapter(request, tool2, model2, shot, input, episode, resolution3) {
-  const { pins, refs, caps } = mapSceneInputs(request, tool2, model2, [], resolution3);
+function bindSceneAdapter(request, tool2, model3, shot, input, episode, resolution3) {
+  const { pins, refs, caps } = mapSceneInputs(request, tool2, model3, [], resolution3);
   const args = {};
   const sceneSeconds = request.frameCount / request.fps;
   const renderFrames = tool2 === "fasth3_omni_reference" ? fasth3RenderFrames(request.frameCount) : request.frameCount;
@@ -135163,10 +135384,10 @@ function bindSceneAdapter(request, tool2, model2, shot, input, episode, resoluti
       throw new SceneInputError(tool2, request, [{ input: "audio", path: request.audio.path, frame: 0, reason: "A2V requires mono/stereo, an AAC sample rate and a maximum of 361 frames" }]);
     args.audioPath = request.audio.path;
   }
-  const gateway = tool2 === "astra_genai_img2video" || tool2 === "astra_genai_audio2video";
-  const start = gateway ? pins.find((p) => p.frame === 0 && (p.strength ?? 1) === 1) : pins.find((p) => p.role === "start");
-  const end = request.sceneMode ? void 0 : gateway ? start && pins.find((p) => p.frame === request.frameCount - 1 && (p.strength ?? 1) === 1) : pins.find((p) => p.role === "end");
-  const intermediate = gateway && !request.sceneMode ? pins.filter((p) => p !== start && p !== end) : [];
+  const gateway2 = tool2 === "astra_genai_img2video" || tool2 === "astra_genai_audio2video";
+  const start = gateway2 ? pins.find((p) => p.frame === 0 && (p.strength ?? 1) === 1) : pins.find((p) => p.role === "start");
+  const end = request.sceneMode ? void 0 : gateway2 ? start && pins.find((p) => p.frame === request.frameCount - 1 && (p.strength ?? 1) === 1) : pins.find((p) => p.role === "end");
+  const intermediate = gateway2 && !request.sceneMode ? pins.filter((p) => p !== start && p !== end) : [];
   const gatewayKeyframes = intermediate.length ? {
     args: { keyframes: intermediate.map((p) => ({ imagePath: p.path, frameIdx: p.frame, strength: p.strength ?? 1 })) },
     imageBindings: intermediate.map((p, i2) => ({
@@ -135229,11 +135450,11 @@ function bindSceneAdapter(request, tool2, model2, shot, input, episode, resoluti
       "referenceImagePaths",
       "references"
     ];
-    const endpoints = gateway && start ? FRAME_FIELDS[tool2] : void 0;
+    const endpoints = gateway2 && start ? FRAME_FIELDS[tool2] : void 0;
     if (fields3.some((k) => k in input && !endpoints?.some((field2) => field2 === k)))
       throw new Error("image_plan_mismatch: declare video images on their storyboard shots");
   }
-  const timedImages2 = gateway ? !start ? gatewayKeyframes : void 0 : caps.timedImages ? timedImageArgs(tool2, pins) : void 0;
+  const timedImages2 = gateway2 ? !start ? gatewayKeyframes : void 0 : caps.timedImages ? timedImageArgs(tool2, pins) : void 0;
   Object.assign(args, timedImages2?.args);
   if (tool2.startsWith("astra_genai_desktop_") && !request.audio)
     args.duration = input.duration ?? request.frameCount / request.fps;
@@ -135264,12 +135485,12 @@ async function checkSceneDeployment(request, tool2, args, requiredSeconds) {
     excluded_aspect_combinations: external_exports.array(external_exports.record(external_exports.unknown())).optional()
   })) }).safeParse(await requestGenai("GET", "/v1/ltx/desktop/models", void 0, 15e3).catch(() => fail6("Desktop model catalog unavailable")));
   if (!catalog2.success) return fail6("Desktop model matrix unavailable");
-  const model2 = catalog2.data.data.find((row) => row.id === args.model);
+  const model3 = catalog2.data.data.find((row) => row.id === args.model);
   const feature = { text: "text-to-video", image: "image-to-video", audio: "audio-to-video", keyframe: "keyframes" };
   const operation = feature[VIDEO_ADAPTERS[tool2].operation];
-  if (!model2?.features.includes(operation) || operation === "keyframes" && catalog2.data.active_model !== args.model)
+  if (!model3?.features.includes(operation) || operation === "keyframes" && catalog2.data.active_model !== args.model)
     return fail6("Selected Desktop model does not offer the requested operation or active keyframe pipeline");
-  const matrix2 = operation === "audio-to-video" ? model2.audio_combinations : model2.generation_combinations;
+  const matrix2 = operation === "audio-to-video" ? model3.audio_combinations : model3.generation_combinations;
   const entry2 = matrix2[String(args.resolution)];
   const durations = entry2?.fps_to_durations[String(args.fps)];
   const audio = operation === "audio-to-video";
@@ -135277,7 +135498,7 @@ async function checkSceneDeployment(request, tool2, args, requiredSeconds) {
   const covers = durations?.some((duration5) => {
     const selected = { ...args, audio, duration: duration5 };
     if (duration5 < seconds2 || typeof args.duration === "number" && args.duration !== duration5) return false;
-    return !model2.excluded_aspect_combinations?.some((block) => Object.entries(block).every(([key, value2]) => selected[key] === value2));
+    return !model3.excluded_aspect_combinations?.some((block) => Object.entries(block).every(([key, value2]) => selected[key] === value2));
   });
   if (!covers || args.aspectRatio !== "auto" && !entry2.aspect_ratios.includes(String(args.aspectRatio)))
     fail6("Selected Desktop model does not offer a duration covering the whole scene at this resolution, frame rate and aspect ratio");
@@ -135484,11 +135705,11 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
 
 // src/video-routing.ts
 import * as fs19 from "node:fs";
-import { execFileSync as execFileSync19 } from "node:child_process";
-import path28 from "node:path";
-import { createRequire as createRequire16 } from "node:module";
+import { execFileSync as execFileSync20 } from "node:child_process";
+import path30 from "node:path";
+import { createRequire as createRequire17 } from "node:module";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
-import { createHash as createHash23, randomUUID as randomUUID13 } from "node:crypto";
+import { createHash as createHash24, randomUUID as randomUUID13 } from "node:crypto";
 
 // src/video-pricing.ts
 import { readFileSync as readFileSync26 } from "node:fs";
@@ -135544,8 +135765,8 @@ function recordUsage(outputPath, event) {
     return null;
   }
 }
-var PRICED_VIDEO_KEYS = new Set(Object.entries(SEEDANCE_MODEL_SPECS).flatMap(([model2, spec]) => {
-  const family = model2.replace("dreamina-seedance-", "").replace(/-\d{6}$/, "");
+var PRICED_VIDEO_KEYS = new Set(Object.entries(SEEDANCE_MODEL_SPECS).flatMap(([model3, spec]) => {
+  const family = model3.replace("dreamina-seedance-", "").replace(/-\d{6}$/, "");
   return spec.resolutions.flatMap((res2) => [`seedance.${family}.${res2}`, `seedance.${family}-video.${res2}`]);
 }));
 var ELEVENLABS_KEY = { eleven_v4: "tts.elevenlabs" };
@@ -135594,13 +135815,13 @@ function priceOf(tool2, args = {}) {
     return { key: "video.ltx-desktop-local", quantity: seconds2 };
   }
   if (tool2.startsWith("ltx_api_")) {
-    const model2 = str3(args.model, "ltx-2-5-pro"), tier = ltxApiTier(str3(args.resolution, "1920x1080"));
+    const model3 = str3(args.model, "ltx-2-5-pro"), tier = ltxApiTier(str3(args.resolution, "1920x1080"));
     if (!tier) return { key: null, quantity: null, note: "unlisted LTX API resolution" };
-    if (tool2 !== "ltx_api_audio2video") return { key: `ltx-api.${model2}.${tier}`, quantity: num2(args.durationSeconds, 6) };
+    if (tool2 !== "ltx_api_audio2video") return { key: `ltx-api.${model3}.${tier}`, quantity: num2(args.durationSeconds, 6) };
     try {
-      return { key: `ltx-api.${model2}.${tier}`, quantity: ltxApiAudioSeconds(str3(args.audioPath, "")), note: "billed on input audio seconds" };
+      return { key: `ltx-api.${model3}.${tier}`, quantity: ltxApiAudioSeconds(str3(args.audioPath, "")), note: "billed on input audio seconds" };
     } catch {
-      return { key: `ltx-api.${model2}.${tier}`, quantity: null, note: "audio length unreadable" };
+      return { key: `ltx-api.${model3}.${tier}`, quantity: null, note: "audio length unreadable" };
     }
   }
   if (tool2.startsWith("minimax_"))
@@ -135612,11 +135833,11 @@ function priceOf(tool2, args = {}) {
   if (tool2.startsWith("heygen_"))
     return { key: `heygen.${tool2 === "heygen_reference" ? "reference" : "image"}.${str3(args.resolution, "768p")}`, quantity: num2(args.durationSeconds, 5) };
   if (tool2.startsWith("seedance_")) {
-    const model2 = str3(args.model, "dreamina-seedance-2-0-260128");
+    const model3 = str3(args.model, "dreamina-seedance-2-0-260128");
     const resolution3 = str3(args.resolution, "720p");
     const seconds2 = num2(args.durationSeconds, 5);
-    const base = model2.replace("dreamina-seedance-", "").replace(/-\d{6}$/, "");
-    if (!Object.hasOwn(SEEDANCE_MODEL_SPECS, model2)) return { key: null, quantity: seconds2, note: `unmapped seedance model: ${model2}` };
+    const base = model3.replace("dreamina-seedance-", "").replace(/-\d{6}$/, "");
+    if (!Object.hasOwn(SEEDANCE_MODEL_SPECS, model3)) return { key: null, quantity: seconds2, note: `unmapped seedance model: ${model3}` };
     const videos = [
       ...Array.isArray(args.referenceVideoPaths) ? args.referenceVideoPaths : [],
       ...Array.isArray(args.referenceVideoTaskIds) ? args.referenceVideoTaskIds : [],
@@ -135654,9 +135875,9 @@ function priceOf(tool2, args = {}) {
     return { key: "image.mlx", quantity: 1 };
   }
   if (tool2 === "tts_generate" || tool2 === "tts_multi_speaker") {
-    const model2 = str3(args.model, "gemini-2.5-flash-preview-tts");
-    if (model2 === "gemini-3.1-flash-tts-preview") return { key: "tts.gemini-3.1-flash", quantity: charUnits(args), note: GEMINI_UNPRICED };
-    const tier = model2.includes("pro") ? "pro" : "flash";
+    const model3 = str3(args.model, "gemini-2.5-flash-preview-tts");
+    if (model3 === "gemini-3.1-flash-tts-preview") return { key: "tts.gemini-3.1-flash", quantity: charUnits(args), note: GEMINI_UNPRICED };
+    const tier = model3.includes("pro") ? "pro" : "flash";
     return { key: `tts.gemini-${tier}`, quantity: charUnits(args) };
   }
   if (tool2 === "tts_gemini_38") {
@@ -135747,17 +135968,17 @@ var roundUp = (n) => Math.ceil(n * 1e6) / 1e6;
 function quoteVideo(tool2, args) {
   const prices = readFileSync26(PRICE_FILE, "utf8");
   const revision = createHash21("sha256").update(prices + JSON.stringify(TOKEN_RATES)).digest("hex");
-  if (tool2.startsWith("astra_genai_")) {
+  if (tool2 === "higgsfield_scene" || tool2.startsWith("astra_genai_")) {
     if (typeof args.reserveUsd !== "number" || !Number.isFinite(args.reserveUsd) || args.reserveUsd < 0)
       throw new Error("genai_quote_required: supply an explicit reserveUsd; no published gateway price is assumed");
     return { reserveUsd: args.reserveUsd, estimatedUsd: args.reserveUsd, basis: "Caller reservation; gateway pricing unverified, not a provider invoice cap", revision };
   }
   if (tool2.startsWith("astra_") || tool2.startsWith("ltx_desktop_") || localVideoStrategy(tool2)) return { reserveUsd: 0, estimatedUsd: 0, basis: "Self-hosted: no API charge; infrastructure excluded", revision };
   if (tool2.startsWith("seedance_")) {
-    const model2 = String(args.model), resolution3 = String(args.resolution);
-    const spec = SEEDANCE_MODEL_SPECS[model2];
+    const model3 = String(args.model), resolution3 = String(args.resolution);
+    const spec = SEEDANCE_MODEL_SPECS[model3];
     const hasVideo = ["referenceVideoPaths", "referenceVideoUrls", "referenceVideoTaskIds"].some((k) => Array.isArray(args[k]) && args[k].length);
-    const rates = TOKEN_RATES[model2];
+    const rates = TOKEN_RATES[model3];
     const index = resolution3 === "4k" ? 4 : resolution3 === "1080p" ? 2 : 0;
     const tokenRate = rates?.[index + (hasVideo ? 1 : 0)];
     if (!spec || !Number.isFinite(tokenRate)) throw new Error("Price unavailable for selected Seedance deployment");
@@ -135784,11 +136005,11 @@ function quoteVideo(tool2, args) {
   const row = rate2(price.key);
   let estimatedUsd = row.usd * price.quantity, extra = "";
   if (tool2.startsWith("minimax_")) {
-    const model2 = String(args.model ?? "MiniMax-H3");
+    const model3 = String(args.model ?? "MiniMax-H3");
     const images = [args.sourceImagePath, args.lastImagePath].filter(Boolean).length + (Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.length : 0);
-    const paid = Math.max(0, images - (MINIMAX_MODELS[model2]?.freeImages ?? 0));
+    const paid = Math.max(0, images - (MINIMAX_MODELS[model3]?.freeImages ?? 0));
     if (paid) {
-      estimatedUsd += paid * rate2(`minimax.${model2.toLowerCase()}.image`).usd;
+      estimatedUsd += paid * rate2(`minimax.${model3.toLowerCase()}.image`).usd;
       extra = `; ${paid} paid input image(s)`;
     }
   }
@@ -135806,6 +136027,9 @@ import { fileURLToPath as fileURLToPath6 } from "node:url";
 import { createRequire as createRequire15 } from "node:module";
 import path25 from "node:path";
 var review = () => createRequire15(import.meta.url)("../../skills/storyboard/references/video-production.js");
+function higgsfieldDelivery(plan2, job) {
+  return review().higgsfieldDelivery(plan2, job);
+}
 function readVideoProduction(episode) {
   return review().read(path25.join(episode, "storyboard"));
 }
@@ -136042,20 +136266,475 @@ function seedanceBindings(episode, members, args, inputs2, images = [], voice, s
   return bindings;
 }
 
-// src/video-routing.ts
+// src/higgsfield-scene.ts
+import { createRequire as createRequire16 } from "node:module";
+import { realpathSync as realpathSync8 } from "node:fs";
+import path28 from "node:path";
 var load11 = createRequire16(import.meta.url);
+function unsupportedPin(shot, role2, frame2) {
+  return new Error("scene_image_scope: Higgsfield cannot pin " + shot + " " + role2 + " at frame " + frame2 + ". Use a composition reference for this shot or pin a scene endpoint.");
+}
+function composeHiggsfieldScene(episode, board, cards, direction, options) {
+  const pinnedOpenings = /* @__PURE__ */ new Set();
+  for (const card of cards) {
+    const pins = card.timeline?.images ?? [];
+    for (const pin of pins) if (pin.role === "start") {
+      if (pin.frame !== 0) throw unsupportedPin(card.id, pin.role, pin.frame);
+      pinnedOpenings.add(card.id);
+    }
+  }
+  const coverage2 = sceneCoverage(cards, direction, board);
+  const timeline = compileSceneTimeline(
+    cards,
+    direction,
+    episode,
+    board,
+    coverage2,
+    false,
+    "composition",
+    void 0,
+    false,
+    true
+  );
+  const durationSeconds = timeline.frameCount / timeline.fps;
+  if (!Number.isInteger(durationSeconds) || durationSeconds < 4 || durationSeconds > 30)
+    throw new Error("Higgsfield scenes require a whole duration of 4\u201330 seconds; revise the storyboard timing.");
+  if (direction.audio && direction.audio.mode !== "mix")
+    throw new Error("Higgsfield takes voice references, not a synchronized dialogue track.");
+  const spec = HIGGSFIELD_MODELS[options.model];
+  if (!spec.resolutions.includes(options.resolution))
+    throw new Error("Unsupported Higgsfield resolution for " + options.model + ": " + options.resolution);
+  const medias = [];
+  const labels = /* @__PURE__ */ new Map(), ambiguous = /* @__PURE__ */ new Set();
+  const descriptions2 = /* @__PURE__ */ new Set();
+  const labelFor = (role2, file3) => {
+    let index = medias.filter((m2) => m2.role === role2).findIndex((m2) => m2.sourcePath === file3);
+    if (index < 0) {
+      index = medias.filter((m2) => m2.role === role2).length;
+      medias.push({ role: role2, sourcePath: file3 });
+    }
+    return role2 === "start_image" ? "the opening frame" : role2 === "end_image" ? "the closing frame" : "@" + { image_references: "Image", audio_references: "Audio", video_references: "Video" }[role2] + " " + (index + 1);
+  };
+  const name2 = (key, label) => {
+    if (labels.has(key) && labels.get(key) !== label) ambiguous.add(key);
+    else labels.set(key, label);
+  };
+  for (const image2 of timeline.images) {
+    if (image2.role === "keyframe" || image2.strength !== void 0 && image2.strength !== 1)
+      throw new Error("Higgsfield cannot pin a weighted or interior keyframe on shot " + image2.shotId + " at frame " + image2.frame);
+    const shotIndex2 = timeline.shotIds.indexOf(image2.shotId);
+    const card = cards[shotIndex2];
+    const frames = card.visual?.frames;
+    const explicitStart = image2.role === "start" && (pinnedOpenings.has(card.id) || Boolean(frames?.storyboardKeyframes?.length));
+    const first = !image2.reference && image2.role === "start" && image2.frame === 0 && (explicitStart || frames?.mode !== "reference");
+    const last = !image2.reference && image2.role === "end" && image2.frame === timeline.frameCount - 1;
+    if (explicitStart && !first || image2.role === "end" && !last)
+      throw unsupportedPin(image2.shotId, image2.role, image2.frame);
+    const role2 = first ? "start_image" : last ? "end_image" : "image_references";
+    const label = labelFor(role2, image2.path);
+    const owner = image2.character ?? image2.reference?.character;
+    const id2 = image2.reference?.id;
+    if (owner) {
+      const panel = image2.role === "character" ? id2?.split("-").at(-1) ?? "face" : image2.role;
+      name2(owner + "." + panel, label);
+    }
+    if (id2) name2(id2 + ".image", label);
+    if (image2.role === "start" || image2.role === "composition") name2(image2.shotId + ".image", label);
+    if (last) name2(image2.shotId + ".end", label);
+    const shotNo = shotIndex2 + 1;
+    if (!id2 && !owner && role2 === "image_references" && image2.role !== "start" && image2.role !== "composition")
+      name2(image2.shotId + "-" + image2.role + ".image", label);
+    descriptions2.add(
+      label + " provides " + (owner ? owner + " " : "") + (image2.reference?.purpose ?? image2.role + " composition for shot " + shotNo) + "."
+    );
+  }
+  const { seedanceMedia } = load11("../../skills/_shared/video-selection.js");
+  const cardMedia = cards.map((card) => seedanceMedia(card));
+  const audioChoices = /* @__PURE__ */ new Set();
+  for (const [index, media2] of cardMedia.entries()) {
+    if (media2.generateAudio !== void 0) audioChoices.add(media2.generateAudio);
+    if (cards[index].sound?.audioSource === "speech") audioChoices.add(false);
+  }
+  if (/^(?:Audio:\s*)?silent\b/i.test(direction.sound?.trim() ?? "")) audioChoices.add(false);
+  if (options.generateAudio !== void 0) audioChoices.add(options.generateAudio);
+  if (audioChoices.size > 1)
+    throw new Error("scene_audio_conflict: all shots and the requested Higgsfield take must agree on generated audio");
+  const generateAudio = [...audioChoices][0] ?? true;
+  if (cardMedia.some(
+    (m2) => m2.referenceVideoUrls?.length || m2.referenceVideoTaskIds?.length || m2.omniReferenceTaskType && m2.omniReferenceTaskType !== "reference"
+  ))
+    throw new Error(
+      "Higgsfield storyboard scenes require local reference files. Remote task IDs and edit modes cannot identify the approved inputs."
+    );
+  const motions = [
+    .../* @__PURE__ */ new Set([
+      ...direction.motionReferencePaths ?? [],
+      ...cardMedia.flatMap((m2) => m2.referenceVideoPaths ?? [])
+    ])
+  ];
+  for (const [i2, file3] of motions.entries()) {
+    const label = labelFor("video_references", realpathSync8(path28.resolve(episode, "storyboard", file3)));
+    name2("motion" + (i2 + 1) + ".motion", label);
+    name2("motion" + (i2 + 1) + ".video", label);
+    descriptions2.add(label + " guides motion.");
+  }
+  const cast = board.SB_DOC?.characters;
+  const actors = Array.isArray(cast) ? cast : Object.entries(cast ?? {}).map(([id2, actor2]) => ({ ...actor2, id: id2 }));
+  const speakers = /* @__PURE__ */ new Map(), warnings = [];
+  const voices = /* @__PURE__ */ new Map(), owners = /* @__PURE__ */ new Map();
+  const turns = timeline.shots.flatMap((shot) => (shot.dialogue ?? []).map((turn) => ({ ...turn, shotId: shot.shotId })));
+  for (const turn of turns) {
+    if (turn.frame !== void 0)
+      throw new Error("scene_dialogue_timing: Higgsfield cannot pin the exact onset of " + turn.shotId + "/" + turn.lineId + " at frame " + turn.frame);
+    if (!generateAudio) throw new Error("scene_dialogue_audio_required: the scene has native dialogue");
+    if (!turn.speaker) throw new Error("Higgsfield needs a named speaker for each line");
+    if (!speakers.has(turn.speaker)) {
+      const card = cards[timeline.shotIds.indexOf(turn.shotId)];
+      const actor2 = resolveCharacterVoice(
+        actors.find((a) => a.id === turn.speaker) ?? { id: turn.speaker },
+        { board, episode, shot: card },
+        warnings
+      );
+      speakers.set(turn.speaker, {
+        speaker: turn.speaker,
+        name: String(actor2.name || turn.speaker),
+        description: voiceDescription(actor2),
+        tts: actor2.tts ?? {}
+      });
+    }
+    if (direction.dialogueVoice === "model_generated") continue;
+    if (!turn.voice) throw new Error("scene_speech_references: pin the approved voice for " + turn.speaker);
+    const { sha256: sha2563, path: file3 } = turn.voice;
+    if (owners.has(sha2563) && owners.get(sha2563) !== turn.speaker || voices.has(turn.speaker) && voices.get(turn.speaker) !== sha2563)
+      throw new Error("scene_speech_references: keep one distinct pinned sample per speaker");
+    owners.set(sha2563, turn.speaker);
+    voices.set(turn.speaker, sha2563);
+    const label = labelFor("audio_references", file3);
+    const speaker = speakers.get(turn.speaker);
+    Object.assign(speaker, {
+      reference: turn.voice,
+      submittedReference: { path: file3, sha256: sha2563 },
+      audioIndex: Number(label.split(" ")[1]),
+      voiceRevision: sha2563
+    });
+    name2(turn.speaker + ".voice", label);
+    descriptions2.add(label + " supplies the speaking timbre for " + turn.speaker + ".");
+  }
+  const soundRefs = [...new Set(cardMedia.flatMap((m2) => m2.referenceAudioPaths ?? []))];
+  for (const [i2, file3] of soundRefs.entries()) {
+    const label = labelFor("audio_references", realpathSync8(path28.resolve(episode, "storyboard", file3)));
+    name2("sound" + (i2 + 1) + ".soundtrack", label);
+    name2("sound" + (i2 + 1) + ".audio", label);
+    descriptions2.add(label + " guides the scene sound.");
+  }
+  const count = (role2) => medias.filter((m2) => m2.role === role2).length;
+  if (count("start_image") + count("end_image") + count("image_references") > spec.imageLimit || count("audio_references") > spec.audioLimit || count("video_references") > spec.videoLimit)
+    throw new Error("Higgsfield reference count exceeds the " + options.model + " model limit.");
+  if (!medias.some((m2) => ["start_image", "end_image", "image_references"].includes(m2.role)))
+    throw new Error("shot_image_required: provide the approved scene pictures");
+  if (options.model === "magi_2") {
+    if (count("end_image") && !count("start_image") || count("start_image") && medias.some((m2) => m2.role.endsWith("_references")))
+      throw new Error(
+        "MAGI 2 accepts start/end frames or reference media separately; choose the frame mode on the board."
+      );
+  }
+  if (options.model === "magi_2" || options.model === "seedance_2_5") {
+    for (const role2 of ["audio_references", "video_references"]) {
+      const durations = medias.filter((m2) => m2.role === role2).map((m2) => sampleSeconds(m2.sourcePath) ?? 0);
+      if (durations.some((s2) => s2 <= 0 || options.model === "magi_2" && s2 < 2) || durations.reduce((sum, s2) => sum + s2, 0) > 30)
+        throw new Error(options.model + " needs readable " + role2 + " with at most 30 seconds total" + (options.model === "magi_2" ? " and at least 2 seconds per clip." : "."));
+    }
+  }
+  const shots = sceneTimelineWords({ ...timeline, audio: void 0 }, direction, {
+    modelFacing: true,
+    modelPacedCuts: true,
+    cutTiming: "time_ranges",
+    writer: "seedance",
+    wholeSecondShotRanges: true,
+    describeDelivery: true,
+    boundTurns: turns.map(
+      (turn) => [
+        turn.direction,
+        turn.speaker,
+        turn.delivery === "off_screen" ? "speaks off screen:" : "says:",
+        '"' + turn.text + '"'
+      ].filter(Boolean).join(" ")
+    )
+  });
+  const continuity = direction.referenceContinuity;
+  const guidance = continuity ? [continuity.opening, continuity.bridge, continuity.closing, ...continuity.groups.map((g) => g.action)] : [];
+  const composed = [
+    direction.oneTake && "One continuous take.",
+    direction.action,
+    direction.emotion,
+    direction.camera,
+    ...Object.entries(coverage2.common).map(([k, v]) => attributeWords(k, v)),
+    ...direction.openingPositions.map((row) => row.character + " starts here: " + row.position),
+    ...descriptions2,
+    ...guidance,
+    shots,
+    direction.sound,
+    videoTextPolicy()
+  ].filter(Boolean).join("\n");
+  const binding = {
+    slots: [...labels].filter(([k]) => !ambiguous.has(k)).map(([key, label]) => ({ key, label })),
+    ambiguous: [...ambiguous],
+    unlabeled: []
+  };
+  const lines = turns.map((turn) => turn.text);
+  const symbolic = (text4) => scenePromptTemplate(text4, binding, "", lines).promptTemplate;
+  const composedTemplate = symbolic(composed);
+  const template = direction.prompt ?? composedTemplate;
+  const resolved = resolveScenePrompt(template, binding, { strictReferences: true, composed: lines.join("\n"), lines });
+  const error2 = resolved.issues.find((issue2) => issue2.level === "error");
+  if (error2) throw new Error(error2.code + ": " + error2.detail);
+  let prompt = resolved.prompt;
+  if (direction.prompt !== void 0) {
+    const headings = [...prompt.matchAll(/^Shot (\d+):/gm)].map((match2) => Number(match2[1]));
+    if (cards.length > 1 && (headings.length !== cards.length || headings.some((n, i2) => n !== i2 + 1)))
+      throw new Error(
+        "scene_split_required: keep each numbered shot of the approved scene in the Higgsfield prompt"
+      );
+    const castIds = /* @__PURE__ */ new Set([
+      ...speakers.keys(),
+      ...direction.openingPositions.map((row) => row.character),
+      ...cards.flatMap((card) => requiredCharacters(card).map((person) => person.character))
+    ]);
+    const promptCast = [...castIds].map((speaker) => ({
+      speaker,
+      name: speakers.get(speaker)?.name || String(actors.find((person) => person.id === speaker)?.name || speaker)
+    }));
+    assertSceneDialogue(
+      symbolic(prompt),
+      timeline.shots.flatMap((shot, i2) => (shot.dialogue ?? []).map((t2) => ({
+        speaker: t2.speaker,
+        tts: t2.text,
+        delivery: t2.delivery,
+        shotNumber: cards.length > 1 ? i2 + 1 : void 0
+      }))),
+      promptCast,
+      composedTemplate,
+      turns.length > 0,
+      false,
+      true
+    );
+    const authoredLines = new Set(resolved.prompt.split("\n").map((line) => line.trim()));
+    const requiredRoles = [...descriptions2].filter((line) => !authoredLines.has(line));
+    prompt = [...requiredRoles, resolved.prompt].join("\n");
+  }
+  if (nonEnglishOutsideQuotes(prompt, lines))
+    throw new Error("video_prompt_language: use English for direction and quote the original dialogue.");
+  if ([...prompt].length > 2e4) throw new Error("scene_prompt_too_long: shorten the complete Higgsfield scene");
+  const castVoices = [...speakers.values()];
+  warnings.push(
+    ...sampleOverlapWarnings(
+      castVoices,
+      turns.map((t2) => ({ speaker: t2.speaker, tts: t2.text }))
+    )
+  );
+  const voiceContinuity = castVoices.length ? continuityRecord(
+    direction.dialogueVoice === "model_generated" ? "model_generated" : "reference_voice",
+    castVoices,
+    warnings,
+    { turns }
+  ) : void 0;
+  return {
+    args: { ...options, generateAudio, durationSeconds, prompt, medias },
+    timeline,
+    voiceContinuity,
+    slots: binding.slots,
+    template
+  };
+}
+
+// src/higgsfield-video.ts
+import { execFileSync as execFileSync19 } from "node:child_process";
+import { createHash as createHash23 } from "node:crypto";
+import { readFileSync as readFileSync28, statSync as statSync17 } from "node:fs";
+import path29 from "node:path";
+var route = "/v1/higgsfield/quotes";
+var types3 = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".wav": "audio/wav",
+  ".m4a": "audio/mp4",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".mp4": "video/mp4"
+};
+function gateway() {
+  if (astraGenaiBaseUrl() !== HIGGSFIELD_ORIGIN)
+    throw new Error("Higgsfield video requires the remote GenAI gateway at " + HIGGSFIELD_ORIGIN);
+}
+async function quoteHiggsfield(key, args, inputs2) {
+  gateway();
+  const medias = [];
+  for (const { role: role2, sourcePath } of args.medias) {
+    const mime = types3[path29.extname(sourcePath).toLowerCase()];
+    if (!mime || statSync17(sourcePath).size > 32 * 1024 * 1024)
+      throw new Error(
+        "Higgsfield gateway upload requires PNG, JPEG, WAV, M4A, MP3, OGG or MP4 up to 32 MiB: " + sourcePath
+      );
+    const bytes = readFileSync28(sourcePath);
+    const sha2563 = createHash23("sha256").update(bytes).digest("hex");
+    if (sha2563 !== inputs2[sourcePath]) throw new Error("video_plan_stale: reference changed during upload");
+    const uri = genaiUploadable(bytes, mime) && await uploadGenaiFile(bytes, mime);
+    if (!uri) throw new Error("Higgsfield reference upload unavailable: " + path29.basename(sourcePath));
+    medias.push({ role: role2, uri, sha256: sha2563 });
+  }
+  const raw = await requestGenai(
+    "POST",
+    route,
+    {
+      key,
+      model: args.model,
+      prompt: args.prompt,
+      duration: args.durationSeconds,
+      generate_audio: args.generateAudio,
+      resolution: args.resolution,
+      aspect_ratio: args.aspectRatio,
+      medias
+    },
+    6e5
+  );
+  const snapshot = receiptSchema3.parse(raw);
+  if (snapshot.status !== "quoted")
+    throw new Error(snapshot.detail ?? "Higgsfield quote is already " + snapshot.status + ". Refresh its request or create a fresh request ID.");
+  const quote = quoteSchema.parse(snapshot);
+  if (quote.request_key !== key || quote.medias.length !== medias.length || quote.medias.some((m2, i2) => m2.role !== medias[i2].role || m2.sha256 !== medias[i2].sha256))
+    throw new Error("Higgsfield quote changed the scene key, media content, roles or order");
+  if (args.maxCredits !== void 0 && quote.credits > args.maxCredits)
+    throw new Error("higgsfield_credit_limit: quoted " + quote.credits + " credits exceeds " + args.maxCredits);
+  return quote;
+}
+async function higgsfieldReceipt(quote, submit = false) {
+  gateway();
+  const url = route + "/" + quoteSchema.parse(quote).id + (submit ? "/submit" : "");
+  const receipt = receiptSchema3.parse(await requestGenai(submit ? "POST" : "GET", url, void 0, 12e4));
+  if (receipt.id !== quote.id || receipt.request_key !== quote.request_key || receipt.workspace_id !== quote.workspace_id || receipt.quote_ref !== quote.quote_ref || receipt.credits !== quote.credits || JSON.stringify(receipt.medias) !== JSON.stringify(quote.medias))
+    throw new Error("Higgsfield receipt does not match the approved scene quote");
+  return receipt;
+}
+async function verifyHiggsfieldOutput(file3, args) {
+  await verifySeedanceVideo(file3);
+  const facts = await probeVideo(file3);
+  const [w, h2] = args.aspectRatio.split(":").map(Number);
+  const audio = execFileSync19(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-select_streams",
+      "a",
+      "-show_entries",
+      "stream=codec_type",
+      "-of",
+      "csv=p=0",
+      "file:" + file3
+    ],
+    { encoding: "utf8", timeout: 15e3 }
+  ).trim();
+  if (args.generateAudio !== Boolean(audio))
+    throw new Error("Higgsfield output soundtrack differs from the approved audio setting");
+  if (!facts || Math.abs(facts.seconds - args.durationSeconds) > Math.max(0.1, 2 / facts.fps) || Math.abs(facts.width / facts.height / (w / h2) - 1) > 0.025)
+    throw new Error("Higgsfield output does not match the approved duration or aspect ratio");
+  const tier = args.resolution === "4k" ? 2160 : Number.parseInt(args.resolution, 10);
+  const shortEdge = Math.min(facts.width, facts.height);
+  const equivalent = Math.sqrt(facts.width * facts.height * 9 / 16);
+  if (![shortEdge, equivalent].some((edge) => Math.abs(edge - tier) <= Math.max(16, tier * 0.03)))
+    throw new Error("Higgsfield delivered " + facts.width + "x" + facts.height + " for the approved " + args.resolution + " tier");
+  return facts;
+}
+async function saveHiggsfieldOutput(receipt, args, expectedSha256) {
+  if (receipt.status !== "completed" || !receipt.job_id || !receipt.result_url)
+    throw new Error("Higgsfield returned no completed video");
+  if (Object.keys(receipt.adjustments).length)
+    return {
+      success: false,
+      providerId: receipt.job_id,
+      terminal: false,
+      error: "Higgsfield adjusted the approved request. Review the existing job: " + JSON.stringify(receipt.adjustments)
+    };
+  const url = new URL(receipt.result_url);
+  if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid Higgsfield result URL");
+  const target = resolveOutputFile(args.outputPath, args.filename, "video");
+  let native;
+  let sha2563;
+  const saved = await saveVendorOutput(
+    {
+      state: "done",
+      url: url.href,
+      meta: {
+        gatewayOrigin: receipt.gateway_origin,
+        workspaceId: receipt.workspace_id,
+        quoteId: receipt.id,
+        quoteRef: receipt.quote_ref,
+        credits: receipt.credits
+      }
+    },
+    target,
+    receipt.job_id,
+    async (file3) => {
+      sha2563 = createHash23("sha256").update(readFileSync28(file3)).digest("hex");
+      if (expectedSha256 && sha2563 !== expectedSha256)
+        throw new Error("Higgsfield recovery returned different bytes for the original job");
+      native = await verifyHiggsfieldOutput(file3, args);
+    }
+  );
+  if (saved.success)
+    Object.assign(saved.meta, {
+      quotedResolution: args.resolution,
+      native,
+      sha256: sha2563
+    });
+  return saved;
+}
+async function executeHiggsfield(quote, args) {
+  resolveOutputFile(args.outputPath, args.filename, "video");
+  let receipt = await higgsfieldReceipt(quote, true);
+  const id2 = receipt.job_id;
+  if (id2) recordVideoSubmission(id2);
+  for (let i2 = 0; i2 < 60 && receipt.status === "submitted"; i2++) {
+    if (i2) await new Promise((resolve17) => setTimeout(resolve17, 5e3));
+    try {
+      receipt = await higgsfieldReceipt(quote);
+    } catch (error2) {
+      throw new Error("Higgsfield status unavailable; refresh the existing quote: " + String(error2));
+    }
+    if (!id2 || receipt.job_id !== id2) throw new Error("Higgsfield job ID changed during polling");
+  }
+  if (receipt.status === "completed") {
+    const output2 = await saveHiggsfieldOutput(receipt, args);
+    if (output2.success) return { content: [{ type: "text", text: JSON.stringify(output2) }] };
+    return { isError: true, content: [{ type: "text", text: output2.error }] };
+  }
+  return {
+    isError: true,
+    terminal: receipt.status === "failed",
+    content: [
+      {
+        type: "text",
+        text: receipt.detail ?? "Higgsfield status " + receipt.status + ". Refresh the original request with video_status."
+      }
+    ]
+  };
+}
+
+// src/video-routing.ts
+var load12 = createRequire17(import.meta.url);
 var shared2 = fileURLToPath7(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 function sceneProductionPrompt(direction, selection, operation) {
-  return load11("../../skills/storyboard/references/production-mode.js").sceneProductionPrompt(direction, selection, operation);
+  return load12("../../skills/storyboard/references/production-mode.js").sceneProductionPrompt(direction, selection, operation);
 }
 function assertNoPostLipSync(value2) {
-  load11("../../skills/_shared/speech-contract.js").assertNoPostLipSync(value2);
+  load12("../../skills/_shared/speech-contract.js").assertNoPostLipSync(value2);
 }
 var modelSettings = fileURLToPath7(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath7(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
 var CHANNEL_ASSET_RE = /^data\/[a-z0-9][a-z0-9-]*\/assets(\/|$)/;
 function routingContext(episode, shotId, sceneNo, selectionOnly) {
-  const reader = load11(shared2);
+  const reader = load12(shared2);
   try {
     return reader.readVideoContext(episode, shotId, sceneNo, selectionOnly);
   } catch (error2) {
@@ -136080,7 +136759,7 @@ function selectedVideoTool(selection, operation = selection.operation) {
   return Object.entries(VIDEO_ADAPTERS).find(([name2, a]) => a.engine === selection.engine && a.operation === operation && (a.engine !== "mlx" || !selection.model || localVideoStrategy(name2)?.acceptsModel(selection.model)))?.[0];
 }
 function sceneVideoTiming(board, episode, only) {
-  const reader = load11(shared2);
+  const reader = load12(shared2);
   let snapshot;
   let selectionError;
   try {
@@ -136094,9 +136773,9 @@ function sceneVideoTiming(board, episode, only) {
   } catch (error2) {
     selectionError = error2.message;
   }
-  const { resolveVideoChoice, videoSlot } = load11("../../skills/storyboard/references/production-mode.js");
-  const { sceneSpeechRoute } = load11("../../skills/_shared/scene-cast.js");
-  const { shotCoverageSeconds } = load11(structurePath);
+  const { resolveVideoChoice, videoSlot } = load12("../../skills/storyboard/references/production-mode.js");
+  const { sceneSpeechRoute } = load12("../../skills/_shared/scene-cast.js");
+  const { shotCoverageSeconds } = load12(structurePath);
   const stillsOnly = ["no_video", "stills_only"].includes(String(board.PRODUCTION?.mode));
   const owners = board.STRUCTURE?.scenes;
   if (!Array.isArray(owners) || !Array.isArray(board.SCENES)) return [];
@@ -136120,8 +136799,8 @@ function sceneVideoTiming(board, episode, only) {
       if (choices.some((choice2) => JSON.stringify(stable3(choice2)) !== JSON.stringify(stable3(selection)))) {
         throw new Error("scene_video_selection_conflict: scene members select different video models or operations");
       }
-      const route = sceneSpeechRoute(owner, cards, selection, false);
-      const tool2 = sceneVideoTool(selection, route.operation);
+      const route2 = sceneSpeechRoute(owner, cards, selection, false);
+      const tool2 = sceneVideoTool(selection, route2.operation);
       if (tool2 === "astra_genai_scene" && !GENAI_SCENE_MODELS.includes(String(selection.model)))
         throw new Error("scene_mode_model_unsupported: " + selection.model);
       const video2 = videoSlot(cards[0]);
@@ -136167,10 +136846,10 @@ function shotVideoTiming(context2, tool2, args) {
   if (context2.sceneDirection) {
     coverage2 = { requiredSeconds: Number(shot.duration) };
   } else if (shot.duration !== void 0) {
-    const edit2 = load11(fileURLToPath7(new URL("../../skills/produce/references/edit-plan.js", import.meta.url))).preview(context2.board.SCENES, { videoWarningsApproved: true });
+    const edit2 = load12(fileURLToPath7(new URL("../../skills/produce/references/edit-plan.js", import.meta.url))).preview(context2.board.SCENES, { videoWarningsApproved: true });
     const cards = context2.board.SCENES;
     const index = cards.findIndex((card) => String(card.id ?? card.shot?.id) === context2.shotId);
-    const timing2 = load11(fileURLToPath7(new URL("../../skills/_shared/video-duration.js", import.meta.url)));
+    const timing2 = load12(fileURLToPath7(new URL("../../skills/_shared/video-duration.js", import.meta.url)));
     const planned = edit2.find((entry2) => entry2.card === index);
     const ownVoice = shot.sound?.audioSource === "video";
     const owner = context2.board.STRUCTURE?.scenes?.find((row) => row.no === shot.scene);
@@ -136191,7 +136870,7 @@ function shotVideoTiming(context2, tool2, args) {
   };
 }
 function nativeSpeechTiming(shot, language) {
-  const acting = load11(fileURLToPath7(new URL("../../skills/_shared/scene-acting.js", import.meta.url)));
+  const acting = load12(fileURLToPath7(new URL("../../skills/_shared/scene-acting.js", import.meta.url)));
   let estimatedSeconds, unmeasuredRate = false;
   try {
     estimatedSeconds = acting.planScenePerformance(shot, (line) => {
@@ -136212,7 +136891,7 @@ function nativeSpeechFit(shot, requestedSeconds, limits, language) {
   const unmeasuredRate = speechRate === "uncalibrated";
   let shortest;
   try {
-    shortest = load11(fileURLToPath7(new URL("../../skills/_shared/video-duration.js", import.meta.url))).minimumDuration(estimatedSeconds, limits);
+    shortest = load12(fileURLToPath7(new URL("../../skills/_shared/video-duration.js", import.meta.url))).minimumDuration(estimatedSeconds, limits);
   } catch {
     return void 0;
   }
@@ -136249,7 +136928,7 @@ function stable3(value2) {
   if (value2 && typeof value2 === "object") return Object.fromEntries(Object.entries(value2).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, stable3(v)]));
   return value2;
 }
-var hash3 = (value2) => createHash23("sha256").update(JSON.stringify(stable3(value2))).digest("hex");
+var hash3 = (value2) => createHash24("sha256").update(JSON.stringify(stable3(value2))).digest("hex");
 var idSchema = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var videoPlanSchema = external_exports.object({
   episode: external_exports.string().min(1),
@@ -136269,17 +136948,17 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function within(root, file3) {
-  const relative4 = path28.relative(root, file3);
-  return relative4 === "" || !relative4.startsWith(".." + path28.sep) && relative4 !== ".." && !path28.isAbsolute(relative4);
+  const relative4 = path30.relative(root, file3);
+  return relative4 === "" || !relative4.startsWith(".." + path30.sep) && relative4 !== ".." && !path30.isAbsolute(relative4);
 }
 function canonical3(file3) {
   if (fs19.existsSync(file3)) return fs19.realpathSync(file3);
-  const parent = path28.dirname(file3);
+  const parent = path30.dirname(file3);
   if (parent === file3) throw new Error("Cannot resolve path");
-  return path28.join(canonical3(parent), path28.basename(file3));
+  return path30.join(canonical3(parent), path30.basename(file3));
 }
 function episodeOutputPath(episode, outputPath) {
-  const output2 = canonical3(path28.resolve(episode, outputPath));
+  const output2 = canonical3(path30.resolve(episode, outputPath));
   if (!within(episode, output2)) throw new Error("Video output must stay inside the selected episode");
   return output2;
 }
@@ -136289,9 +136968,9 @@ function inputFiles(args, episode) {
     if (Array.isArray(value2)) return value2.map((v) => visit(v, key.endsWith("Paths") ? key.slice(0, -1) : key));
     if (value2 && typeof value2 === "object") return Object.fromEntries(Object.entries(value2).map(([k, v]) => [k, visit(v, k)]));
     if (typeof value2 === "string" && key.endsWith("Path") && key !== "outputPath") {
-      const absolute = fs19.realpathSync(path28.resolve(episode, value2));
+      const absolute = fs19.realpathSync(path30.resolve(episode, value2));
       if (!fs19.statSync(absolute).isFile()) throw new Error("Input is not a regular file: " + key);
-      files3[absolute] = createHash23("sha256").update(fs19.readFileSync(absolute)).digest("hex");
+      files3[absolute] = createHash24("sha256").update(fs19.readFileSync(absolute)).digest("hex");
       return absolute;
     }
     return value2;
@@ -136356,9 +137035,9 @@ function recordScenePrompt(plan2) {
   if (!plan2.sceneNo) return;
   const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
   const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
-  const file3 = path28.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), plan2.contextRevision + promptVersion);
+  const file3 = path30.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), plan2.contextRevision + promptVersion);
   const digest6 = hash3(plan2.args.prompt);
-  fs19.mkdirSync(path28.dirname(file3), { recursive: true });
+  fs19.mkdirSync(path30.dirname(file3), { recursive: true });
   const tmp = file3 + "." + randomUUID13();
   try {
     fs19.writeFileSync(tmp, digest6, { flag: "wx", mode: 384 });
@@ -136373,12 +137052,29 @@ function recordScenePrompt(plan2) {
     fs19.rmSync(tmp, { force: true });
   }
 }
+function planManifest(plan2) {
+  const {
+    promptProfile: _profile,
+    promptGuidance: _guidance,
+    promptSlots: _slots,
+    promptTemplate: _template,
+    promptHeader: _header,
+    sceneValidation: _validation,
+    ...manifest2
+  } = plan2;
+  return manifest2;
+}
+function withHiggsfieldQuote(plan2, higgsfieldQuote) {
+  const { id: _id, ...body } = planManifest(plan2);
+  return { ...plan2, higgsfieldQuote, id: hash3({ ...body, higgsfieldQuote }) };
+}
 function saveVideoPlan(plan2) {
+  if (plan2.tool === "higgsfield_scene" && !plan2.higgsfieldQuote)
+    throw new Error("higgsfield_quote_required: use video_plan for a live credit quote");
   recordScenePrompt(plan2);
-  const file3 = path28.join(plan2.episode, ".work/video-routing/plans", plan2.id + ".json");
+  const file3 = path30.join(plan2.episode, ".work/video-routing/plans", plan2.id + ".json");
   if (!fs19.existsSync(file3)) {
-    const { promptProfile: _profile, promptGuidance: _guidance, promptSlots: _slots, promptTemplate: _template, promptHeader: _header, sceneValidation: _validation, ...manifest2 } = plan2;
-    atomicJson2(file3, manifest2);
+    atomicJson2(file3, planManifest(plan2));
   }
   fs19.rmSync(blockedPlanFile(plan2.episode, plan2.requestId), { force: true });
   refreshVideoReview(plan2.episode);
@@ -136390,24 +137086,24 @@ function planOutputContract(plan2) {
 }
 function fasth3Files(plan2) {
   const target = resolveOutputFile(String(plan2.args.outputPath), String(plan2.args.filename), "video");
-  const folder = path28.join(plan2.episode, ".work/fasth3", plan2.id);
-  return { target, folder, raw: path28.join(folder, "native.mp4"), receipt: path28.join(folder, "delivery.json") };
+  const folder = path30.join(plan2.episode, ".work/fasth3", plan2.id);
+  return { target, folder, raw: path30.join(folder, "native.mp4"), receipt: path30.join(folder, "delivery.json") };
 }
-var mediaHash = (file3) => createHash23("sha256").update(fs19.readFileSync(file3)).digest("hex");
+var mediaHash = (file3) => createHash24("sha256").update(fs19.readFileSync(file3)).digest("hex");
 function recordVoiceCheck(plan2) {
   const remoteH3 = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
   const strategy = plan2.voiceContinuity?.strategy ?? (VIDEO_ADAPTERS[plan2.tool]?.voice === "supplied" ? "supplied_audio" : void 0);
   if (!remoteH3 && (!strategy || strategy === "external_tts")) return { status: "not_applicable" };
   try {
-    const target = path28.resolve(String(plan2.args.outputPath), String(plan2.args.filename));
-    const evidenceFile = path28.join(plan2.episode, ".work/video-routing/voice-checks", plan2.id + ".json");
+    const target = path30.resolve(String(plan2.args.outputPath), String(plan2.args.filename));
+    const evidenceFile = path30.join(plan2.episode, ".work/video-routing/voice-checks", plan2.id + ".json");
     const deliveredSha256 = mediaHash(target);
     if (strategy === "supplied_audio" || strategy === "model_generated") {
       const source2 = typeof plan2.args.audioPath === "string" ? plan2.args.audioPath : void 0;
       const sourceSha256 = source2 && plan2.inputs[source2];
       let measurement = { status: "listening_required" };
       if (strategy === "model_generated") {
-        const signal = load11("../../skills/_shared/audio-signal.js").inspect(target).status;
+        const signal = load12("../../skills/_shared/audio-signal.js").inspect(target).status;
         if (signal !== "signal") measurement = { status: signal === "missing" ? "missing_soundtrack" : "silent_soundtrack" };
       } else {
         measurement = { status: "unmeasured", reason: "Signed conditioning audio unavailable" };
@@ -136495,7 +137191,7 @@ function finalizeFasth3(plan2) {
   const scene = plan2.sceneRequest;
   const duration5 = scene.frameCount / scene.fps;
   const inspect = (file3, frames) => {
-    const report = JSON.parse(execFileSync19("ffprobe", [
+    const report = JSON.parse(execFileSync20("ffprobe", [
       "-v",
       "error",
       "-show_entries",
@@ -136510,11 +137206,11 @@ function finalizeFasth3(plan2) {
       throw new Error("FastH3 output differs from the approved picture or audio timing");
   };
   inspect(raw, Number(plan2.args.numFrames));
-  const scratch = fs19.mkdtempSync(path28.join(path28.dirname(target), ".fasth3-delivery-"));
-  const temporary = path28.join(scratch, "delivery.mp4");
+  const scratch = fs19.mkdtempSync(path30.join(path30.dirname(target), ".fasth3-delivery-"));
+  const temporary = path30.join(scratch, "delivery.mp4");
   try {
     if (scene.frameCount !== plan2.args.numFrames) {
-      execFileSync19("ffmpeg", [
+      execFileSync20("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -136577,6 +137273,15 @@ function finalizeFasth3(plan2) {
   return delivered;
 }
 async function checkCompletedMedia(plan2, jobId) {
+  if (plan2.higgsfieldQuote) {
+    const args = plan2.args;
+    const target2 = resolveOutputFile(args.outputPath, args.filename, "video");
+    const status = await videoStatus({ episode: plan2.episode, requestId: plan2.requestId });
+    const digest6 = higgsfieldDelivery(plan2, status)?.sha256;
+    if (!digest6 || mediaHash(target2) !== digest6) throw new Error("Higgsfield delivery changed; refresh the original request");
+    await verifyHiggsfieldOutput(target2, args);
+    return;
+  }
   if (plan2.mlxDeployment) {
     verifyFasth3Delivery(plan2);
     return;
@@ -136602,8 +137307,8 @@ async function validateGenaiScenePlan(plan2) {
   return checkSceneValidation(args, await requestGenai("POST", GENERATIONS_ROUTE + "/validate", body, 12e4));
 }
 function requireSpeechSignal(file3, code) {
-  const signal = load11("../../skills/_shared/audio-signal.js").inspect(file3);
-  if (signal.status !== "signal") throw new Error(code + ": audible speech is required in " + path28.basename(file3));
+  const signal = load12("../../skills/_shared/audio-signal.js").inspect(file3);
+  if (signal.status !== "signal") throw new Error(code + ": audible speech is required in " + path30.basename(file3));
   return signal.duration;
 }
 function verifyDistinctSamples(samples) {
@@ -136616,21 +137321,21 @@ function verifyDistinctSamples(samples) {
     }
     seen.set(file3, speaker);
     requireSpeechSignal(file3, "scene_speech_references");
-    const digest6 = load11("../../skills/_shared/audio-signal.js").decodedAudioHash(file3);
+    const digest6 = load12("../../skills/_shared/audio-signal.js").decodedAudioHash(file3);
     if (owners.has(digest6) && owners.get(digest6) !== speaker)
       throw new Error("scene_speech_references: different characters need distinct decoded voice samples");
     owners.set(digest6, speaker);
   }
 }
-function assertSpeechRenderCapacity(tool2, model2, scene, cards, route, generateAudio) {
-  load11("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+function assertSpeechRenderCapacity(tool2, model3, scene, cards, route2, generateAudio) {
+  load12("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool: tool2,
-    model: model2,
+    model: model3,
     scene,
     cards,
-    route,
+    route: route2,
     generateAudio,
-    limit: voiceReferenceLimit(tool2, model2)
+    limit: voiceReferenceLimit(tool2, model3)
   });
 }
 function resolvePlanContext(input) {
@@ -136639,15 +137344,15 @@ function resolvePlanContext(input) {
     throw new Error("scene_split_required: video_plan takes one complete authored scene with every shot in its original order.");
   requireReadyProject(input.episode, { allowVideoSnapshot: true });
   const context2 = routingContext(input.episode, void 0, input.sceneNo, false);
-  const geography = load11(structurePath).sceneGeography(context2.board, input.sceneNo);
+  const geography = load12(structurePath).sceneGeography(context2.board, input.sceneNo);
   if (geography.findings.length) throw new Error(geography.findings[0].what);
   assertSceneMembers(context2, context2);
   requireSupportedSelection(context2.selection);
   assertSelection("video", context2.selection, input);
-  const structure = load11(structurePath);
+  const structure = load12(structurePath);
   const gaps = structure.imageGaps(context2.board, input.sceneNo, (file3) => {
     try {
-      readImageMetadata(path28.resolve(context2.episode, "storyboard", file3));
+      readImageMetadata(path30.resolve(context2.episode, "storyboard", file3));
       return true;
     } catch {
       return false;
@@ -136658,7 +137363,7 @@ function resolvePlanContext(input) {
     throw new Error("model_selection_mismatch: tool does not match selected engine");
   if (input.tool && input.operation && input.tool !== sceneVideoTool(context2.selection, input.operation))
     throw new Error("Tool and operation disagree");
-  const route = context2.speechRoute;
+  const route2 = context2.speechRoute;
   const sceneTool = context2.selection.engine === "astra-genai" ? "astra_genai_scene" : void 0;
   if (sceneTool) {
     if (input.tool && input.tool !== sceneTool) throw new Error("scene_render_selection: GenAI scenes are planned for " + sceneTool);
@@ -136666,20 +137371,20 @@ function resolvePlanContext(input) {
       throw new Error("scene_speech_route: a GenAI scene is one scene-mode request from its opening image and cast; " + input.operation + " is not planned");
     if (!GENAI_SCENE_MODELS.includes(String(context2.selection.model)))
       throw new Error("scene_mode_model_unsupported: GenAI scene mode runs " + GENAI_SCENE_MODELS.join(", ") + "; " + context2.selection.model + " scenes are not planned");
-    if (route.mode === "conditioned" || context2.sceneDirection?.audio)
+    if (route2.mode === "conditioned" || context2.sceneDirection?.audio)
       throw new Error("scene_mode_audio_unsupported: GenAI scene mode renders its own soundtrack and takes no supplied track; keep the recording for assembly or choose another engine");
   }
-  const tool2 = sceneTool ? context2.selection.model === "minimax-h3" ? sceneTool : "astra_genai_img2video" : selectedVideoTool(context2.selection, route.operation);
-  if (!tool2 || !sceneTool && (input.tool && input.tool !== tool2 || input.operation && input.operation !== route.operation))
-    throw new Error("scene_speech_route: scene " + input.sceneNo + " requires " + route.operation + " for " + route.speakers.length + " speaking characters on " + context2.selection.engine);
+  const tool2 = sceneTool ? context2.selection.model === "minimax-h3" ? sceneTool : "astra_genai_img2video" : selectedVideoTool(context2.selection, route2.operation);
+  if (!tool2 || !sceneTool && (input.tool && input.tool !== tool2 || input.operation && input.operation !== route2.operation))
+    throw new Error("scene_speech_route: scene " + input.sceneNo + " requires " + route2.operation + " for " + route2.speakers.length + " speaking characters on " + context2.selection.engine);
   const adapter2 = VIDEO_ADAPTERS[tool2];
   if (tool2 === "astra_genai_msr" && context2.selection.model !== "ltx-2.5-22b-distilled")
     throw new Error("scene_speech_references: MSR requires the distilled LTX model");
   const track = context2.sceneDirection?.audio;
-  if (route.mode === "conditioned") {
+  if (route2.mode === "conditioned") {
     if (adapter2.voice !== "supplied" || !track || track.mode === "mix")
       throw new Error("scene_speech_audio: author the finished dialogue track in videoDirection.audio with conditioning mode");
-    const seconds2 = requireSpeechSignal(path28.resolve(context2.episode, "storyboard", track.path), "scene_speech_audio");
+    const seconds2 = requireSpeechSignal(path30.resolve(context2.episode, "storyboard", track.path), "scene_speech_audio");
     const duration5 = Number(context2.shot.duration);
     const fps = context2.sceneDirection?.fps ?? 24;
     if (Math.abs(seconds2 * fps - Math.round(duration5 * fps)) >= 0.5)
@@ -136690,13 +137395,13 @@ function resolvePlanContext(input) {
     context2.selection.model,
     { no: context2.sceneNo, videoDirection: context2.sceneDirection },
     context2.sceneMembers ?? [context2.shot],
-    route,
+    route2,
     input.args.generateAudio
   );
   return { context: context2, tool: tool2, sceneTool };
 }
 function blockedPlanFile(episode, requestId2) {
-  return path28.join(episode, ".work/video-routing/blocked", requestId2 + ".json");
+  return path30.join(episode, ".work/video-routing/blocked", requestId2 + ".json");
 }
 function recordBlockedPlan(input, report) {
   atomicJson2(blockedPlanFile(input.episode, input.requestId), {
@@ -136722,6 +137427,11 @@ async function prepareManagedPlan(input) {
   const { context: context2 } = resolved;
   if (context2.selection.engine === "astra-genai") await refreshGenaiVideoCatalog();
   let plan2 = storyboardPlan(input, resolved);
+  if (plan2.tool === "higgsfield_scene") {
+    checkVideoEnvironment(plan2.tool);
+    const quote = await quoteHiggsfield(plan2.id, plan2.args, plan2.inputs);
+    return saveVideoPlan(withHiggsfieldQuote(plan2, quote));
+  }
   if (plan2.tool === "astra_genai_scene") return saveVideoPlan({ ...plan2, sceneValidation: await validateGenaiScenePlan(plan2) });
   if (plan2.characterBindings) await checkRegisteredBindings(plan2.characterBindings);
   if (plan2.tool === "seedance_reference" && plan2.args.referenceVideoTaskIds)
@@ -136742,7 +137452,7 @@ async function checkPlanDeployment(plan2) {
   if (!plan2.tool.startsWith("astra_genai_desktop_")) return;
   let seconds2 = plan2.durationPlan?.requiredSeconds ?? 0;
   if (plan2.tool === "astra_genai_desktop_audio2video" && typeof plan2.args.audioPath === "string") {
-    const source2 = ltxApiAudioSeconds(path28.resolve(plan2.episode, plan2.args.audioPath));
+    const source2 = ltxApiAudioSeconds(path30.resolve(plan2.episode, plan2.args.audioPath));
     const window2 = desktopAudioWindow(plan2.args, source2);
     seconds2 = Math.max(seconds2, window2.playbackSeconds, window2.uploadSeconds);
   }
@@ -136759,11 +137469,11 @@ function storyboardPlan(input, resolved) {
 function assertSceneMembers(context2, plan2) {
   if (JSON.stringify(context2.shotIds) !== JSON.stringify(plan2.shotIds))
     throw new Error("scene_split_required: one request must cover every shot in its storyboard scene, in order.");
-  for (let parent = fs19.realpathSync(context2.episode); parent !== path28.dirname(parent); parent = path28.dirname(parent)) {
-    if (path28.basename(parent) !== ".work") continue;
-    const boardFile2 = path28.join(path28.dirname(parent), "storyboard/scenes.js");
+  for (let parent = fs19.realpathSync(context2.episode); parent !== path30.dirname(parent); parent = path30.dirname(parent)) {
+    if (path30.basename(parent) !== ".work") continue;
+    const boardFile2 = path30.join(path30.dirname(parent), "storyboard/scenes.js");
     if (!fs19.existsSync(boardFile2)) continue;
-    const { evaluateWindowScript: evaluateWindowScript2 } = load11("../../skills/_shared/scenes-vm.js");
+    const { evaluateWindowScript: evaluateWindowScript2 } = load12("../../skills/_shared/scenes-vm.js");
     const owner = evaluateWindowScript2(fs19.readFileSync(boardFile2, "utf8"), { filename: boardFile2 });
     const members = (owner.SCENES ?? []).filter((shot) => shot.scene === plan2.sceneNo);
     const ids = members.map((shot) => shot.id);
@@ -136802,7 +137512,7 @@ function genaiSceneArgs(sceneTool, args, scene, openingPath, storyboard, slots, 
     if (index === 0) return openingPath;
     const start = request?.images.find((pin) => pin.shotId === shotId && pin.role === "start" && !pin.reference)?.path;
     const guide = request?.shotReferenceImages?.find((item) => item.shotId === shotId)?.path;
-    return start ?? (guide ? fs19.realpathSync(path28.resolve(storyboard, guide)) : void 0);
+    return start ?? (guide ? fs19.realpathSync(path30.resolve(storyboard, guide)) : void 0);
   };
   const shots = (request ? request.shots.map((shot) => ({ shotId: shot.shotId, frames: shot.endFrame - shot.startFrame })) : [scene]).map((shot, index) => {
     const imagePath = shotImage(shot.shotId, index);
@@ -136838,7 +137548,7 @@ function relabelSlots(slots, keys3, labels) {
 function numberedImages(args, bindings = [], speakers = [], cast, episode, firstShot) {
   const list = Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths : Array.isArray(args.references) ? args.references.map((ref) => ref?.imagePath) : [];
   const positions = Array.isArray(args.openingPositions) ? args.openingPositions : [];
-  const panel = (file3) => file3 ? fs19.realpathSync(path28.resolve(episode, "storyboard", file3)) : void 0;
+  const panel = (file3) => file3 ? fs19.realpathSync(path30.resolve(episode, "storyboard", file3)) : void 0;
   const taken = /* @__PURE__ */ new Set();
   return bindings.filter((binding) => binding.submitted).map((binding) => {
     const scene = binding;
@@ -136857,7 +137567,7 @@ function omittedCharacterPictures(context2, members, sent, cast) {
   const registry2 = board.SB_DOC?.characters;
   const actors = Array.isArray(registry2) ? registry2 : Object.entries(registry2 ?? {}).map(([id2, actor2]) => ({ ...actor2, id: id2 }));
   const local3 = (file3) => {
-    const full = path28.resolve(context2.episode, "storyboard", file3);
+    const full = path30.resolve(context2.episode, "storyboard", file3);
     return fs19.existsSync(full) ? fs19.realpathSync(full) : void 0;
   };
   const owners = /* @__PURE__ */ new Map();
@@ -136967,13 +137677,67 @@ function buildH3Plan(input, context2, persist) {
   };
   return persist ? saveVideoPlan(plan2) : plan2;
 }
+function buildHiggsfieldPlan(input, context2) {
+  if (!context2.sceneMembers?.length || !context2.sceneDirection) throw new Error("scene_direction_required: author the Higgsfield scene before planning");
+  const selection = context2.selection, model3 = model2.parse(selection.model);
+  const options = higgsfieldOptions.parse(input.args);
+  if (options.model && options.model !== model3 || options.resolution && selection.resolution && options.resolution !== selection.resolution)
+    throw new Error("model_selection_mismatch: Higgsfield model or resolution");
+  const reserveUsd = options.reserveUsd ?? input.maxCostUsd;
+  const quote = quoteVideo("higgsfield_scene", { reserveUsd });
+  if (input.maxCostUsd !== void 0 && quote.reserveUsd > input.maxCostUsd) throw new Error("video_quote_exceeded");
+  const outputPath = episodeOutputPath(context2.episode, options.outputPath ?? "storyboard/video");
+  const filename = options.filename ?? input.requestId + ".mp4";
+  resolveOutputFile(outputPath, filename, "video");
+  const direction = sceneVideoDirectionSchema.parse({ ...context2.sceneDirection, ...input.prompt === void 0 ? {} : { prompt: input.prompt } });
+  const composed = composeHiggsfieldScene(context2.episode, context2.board, context2.sceneMembers, direction, {
+    model: model3,
+    resolution: selection.resolution ?? options.resolution ?? (model3 === "magi_2" ? "1080p" : "720p"),
+    aspectRatio: options.aspectRatio ?? (context2.board.FORMAT === "shorts-9x16" ? "9:16" : "16:9"),
+    generateAudio: options.generateAudio,
+    outputPath,
+    filename,
+    reserveUsd: quote.reserveUsd,
+    ...options.maxCredits === void 0 ? {} : { maxCredits: options.maxCredits }
+  });
+  const args = { ...composed.args }, { timeline } = composed;
+  const body = {
+    version: 1,
+    episode: context2.episode,
+    sceneNo: input.sceneNo,
+    shotId: context2.shotId,
+    shotIds: timeline.shotIds,
+    requestId: input.requestId,
+    wholeScene: true,
+    tool: "higgsfield_scene",
+    selection,
+    source: context2.source,
+    contextRevision: context2.revision,
+    args,
+    sourceArgs: input.args,
+    inputs: inputFiles(args, context2.episode),
+    quote,
+    execution: "server",
+    speechRoute: context2.speechRoute,
+    ...direction.prompt === void 0 ? {} : { authoredPrompt: direction.prompt },
+    sceneDurationSeconds: args.durationSeconds,
+    ...composed.voiceContinuity ? { voiceContinuity: composed.voiceContinuity } : {},
+    sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: args.prompt, modelPacedCuts: true },
+    ...input.maxCostUsd === void 0 ? {} : { maxCostUsd: input.maxCostUsd },
+    ...input.purpose ? { purpose: input.purpose } : {},
+    ...input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {},
+    ...input.changeNote ? { changeNote: input.changeNote } : {}
+  };
+  return { ...body, id: hash3(body), promptTemplate: composed.template, promptSlots: composed.slots };
+}
 function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, persist, fitStep = 0) {
+  if (tool2 === "higgsfield_scene") return buildHiggsfieldPlan(input, context2);
   if (sceneTool && context2.selection.model === "minimax-h3") return buildH3Plan(input, context2, persist);
   const sourceArgs = input.args;
   const speakers = context2.speechRoute.speakers;
   const opening = context2.speechRoute.opening;
   if (!opening) throw new Error("scene_speech_opening: author the scene opening image before planning");
-  const openingPath = fs19.realpathSync(path28.resolve(context2.episode, "storyboard", opening));
+  const openingPath = fs19.realpathSync(path30.resolve(context2.episode, "storyboard", opening));
   if (context2.sceneMembers?.some((member) => {
     const video3 = member.visual?.video;
     return video3?.omniReferenceTaskType && video3.omniReferenceTaskType !== "reference";
@@ -136995,9 +137759,9 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   }
   const take = { speechRoute: context2.speechRoute, ...input.maxCostUsd !== void 0 ? { maxCostUsd: input.maxCostUsd } : {}, sceneNo: input.sceneNo, shotIds: context2.shotIds, ...scene ? { sceneDurationSeconds: Number(context2.shot.duration) } : {}, ...input.purpose ? { purpose: input.purpose } : {}, ...input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {}, ...input.changeNote ? { changeNote: input.changeNote } : {} };
   if (input.basedOnRequestId) {
-    const directory3 = path28.join(context2.episode, ".work/video-routing/plans");
+    const directory3 = path30.join(context2.episode, ".work/video-routing/plans");
     const parent = input.basedOnRequestId !== input.requestId && fs19.existsSync(directory3) && fs19.readdirSync(directory3).filter((file3) => /^[a-f0-9]{64}\.json$/.test(file3)).some((file3) => {
-      const plan3 = JSON.parse(fs19.readFileSync(path28.join(directory3, file3), "utf8"));
+      const plan3 = JSON.parse(fs19.readFileSync(path30.join(directory3, file3), "utf8"));
       return plan3.requestId === input.basedOnRequestId && plan3.shotId === context2.shotId && plan3.sceneNo === input.sceneNo && plan3.episode === context2.episode;
     });
     if (!parent) throw new Error("video_parent_missing: name a different existing request for this shot");
@@ -137006,8 +137770,8 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   const motionReferences = scene?.motionReferencePaths?.map((file3) => {
     if (tool2 !== "fasth3_omni_reference" && tool2 !== "seedance_reference")
       throw new Error("scene_inputs_unsupported: this operation cannot submit a motion reference video");
-    const resolved = fs19.realpathSync(path28.resolve(context2.episode, "storyboard", file3));
-    return { path: resolved, sha256: createHash23("sha256").update(fs19.readFileSync(resolved)).digest("hex") };
+    const resolved = fs19.realpathSync(path30.resolve(context2.episode, "storyboard", file3));
+    return { path: resolved, sha256: createHash24("sha256").update(fs19.readFileSync(resolved)).digest("hex") };
   });
   const cast = (context2.sceneMembers ?? [context2.shot]).flatMap(requiredCharacters);
   if (cast.length && (!tool2 || !VIDEO_ADAPTERS[tool2]))
@@ -137016,13 +137780,13 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   if (cast.some((person) => person.face?.taskId) && !sourceBinder)
     throw new Error("character_face_source_unsupported: the selected adapter cannot use a Seedance original for facial identity");
   if (selection.engine === "seedance") {
-    const { seedanceMedia } = load11(shared2);
+    const { seedanceMedia } = load12(shared2);
     const media2 = seedanceMedia(context2.shot, context2.sceneMembers);
     if (input.args.realFaceInput === false && (media2.realFaceInput === true || cast.some((person) => person.face) && media2.realFaceInput !== false))
       throw new Error("character_inputs_mismatch: the request cannot disable the storyboard portrait declaration");
     for (const key of ["referenceVideoPaths", "referenceAudioPaths"]) {
       const paths3 = media2[key];
-      if (Array.isArray(paths3)) media2[key] = paths3.map((file3) => path28.resolve(context2.episode, "storyboard", file3));
+      if (Array.isArray(paths3)) media2[key] = paths3.map((file3) => path30.resolve(context2.episode, "storyboard", file3));
     }
     input = { ...input, args: { ...media2, ...input.args } };
   }
@@ -137085,9 +137849,9 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   const measureAudio = (line) => {
     const audio = line.audio;
     if (mode === "native" || !audio?.path || !audio.sha256) return null;
-    const file3 = path28.resolve(context2.episode, "storyboard", audio.path);
-    if (!fs19.existsSync(file3) || createHash23("sha256").update(fs19.readFileSync(file3)).digest("hex") !== audio.sha256) return null;
-    const seconds2 = Number(execFileSync19("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }));
+    const file3 = path30.resolve(context2.episode, "storyboard", audio.path);
+    if (!fs19.existsSync(file3) || createHash24("sha256").update(fs19.readFileSync(file3)).digest("hex") !== audio.sha256) return null;
+    const seconds2 = Number(execFileSync20("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }));
     if (!Number.isFinite(seconds2) || seconds2 <= 0) return null;
     performanceInputs[file3] = audio.sha256;
     return seconds2;
@@ -137316,7 +138080,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   for (const person of cast) {
     for (const panel of [person.face?.path, person.bodyPath]) {
       if (!panel) continue;
-      const file3 = fs19.realpathSync(path28.resolve(context2.episode, "storyboard", panel));
+      const file3 = fs19.realpathSync(path30.resolve(context2.episode, "storyboard", panel));
       if (!images.imageBindings?.some((ref) => ref.path === file3 && ref.submitted))
         throw new Error("character_inputs_unsupported: " + tool2 + " cannot carry the required panel for " + person.character);
     }
@@ -137328,9 +138092,9 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   let videoAudioCount = 0;
   if (Array.isArray(voice.args.referenceVideoPaths)) {
     for (const [index2, file3] of voice.args.referenceVideoPaths.entries()) {
-      const name2 = path28.parse(String(file3)).name;
+      const name2 = path30.parse(String(file3)).name;
       mediaSlots.push({ name: name2, role: "motion", index: index2 + 1 });
-      if (tool2 === "fasth3_omni_reference" && fasth3VideoAudioCount([path28.resolve(context2.episode, String(file3))]))
+      if (tool2 === "fasth3_omni_reference" && fasth3VideoAudioCount([path30.resolve(context2.episode, String(file3))]))
         mediaSlots.push({ name: name2, role: "soundtrack", index: ++videoAudioCount });
     }
   }
@@ -137339,7 +138103,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     for (const key of ["referenceVideoUrls", "referenceVideoTaskIds"]) {
       const files3 = voice.args[key];
       if (Array.isArray(files3)) for (const file3 of files3) {
-        const name2 = key === "referenceVideoTaskIds" ? String(file3) : "clip-" + createHash23("sha256").update(String(file3)).digest("hex").slice(0, 12);
+        const name2 = key === "referenceVideoTaskIds" ? String(file3) : "clip-" + createHash24("sha256").update(String(file3)).digest("hex").slice(0, 12);
         mediaSlots.push({ name: name2, role: "motion", index: ++index2 });
       }
     }
@@ -137348,7 +138112,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     for (const [index2, file3] of voice.args.referenceAudioPaths.entries()) {
       const slot2 = videoAudioCount + index2 + 1;
       if (!voice.voiceContinuity?.speakers.some((speaker) => speaker.audioIndex === slot2))
-        mediaSlots.push({ name: path28.parse(String(file3)).name, role: "soundtrack", index: slot2 });
+        mediaSlots.push({ name: path30.parse(String(file3)).name, role: "soundtrack", index: slot2 });
     }
   }
   const promptSlots = scenePromptSlots(
@@ -137431,7 +138195,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   if (!authored && !Array.isArray(args.openingPositions) && sceneRequest?.modelPacedCuts && voice.voiceContinuity?.speakers.length)
     args.prompt = sceneCastProse(String(args.prompt), scene?.openingPositions ?? [], voice.voiceContinuity.speakers).prompt;
   if (VIDEO_ADAPTERS[tool2].voice === "supplied" && typeof args.audioPath === "string" && durationPlan.requiredSeconds !== void 0) {
-    const sourceSeconds = ltxApiAudioSeconds(path28.resolve(context2.episode, args.audioPath));
+    const sourceSeconds = ltxApiAudioSeconds(path30.resolve(context2.episode, args.audioPath));
     const fps = Number(args.fps ?? args.frameRate ?? 24);
     let playable = sourceSeconds;
     if (tool2 === "astra_audio2video") {
@@ -137466,7 +138230,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
       args,
       sceneRequest ?? { shotId: context2.shotId, frames: sceneFrameCount },
       openingPath,
-      path28.join(context2.episode, "storyboard"),
+      path30.join(context2.episode, "storyboard"),
       promptSlots.slots,
       script,
       selection
@@ -137497,7 +138261,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   if (tool2 === "heygen_img2video") checkHeygenInputs(heygenImg2VideoSchema.parse(args));
   if (tool2 === "heygen_reference") checkHeygenInputs(heygenReferenceSchema.parse(args));
   if (tool2 === "astra_video_retake" && selection.resolution) {
-    const probe5 = JSON.parse(execFileSync19("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", String(args.sourceVideoPath)], { encoding: "utf8", timeout: 15e3 }));
+    const probe5 = JSON.parse(execFileSync20("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", String(args.sourceVideoPath)], { encoding: "utf8", timeout: 15e3 }));
     const stream = probe5.streams?.[0];
     if (!stream || `${stream.width}x${stream.height}` !== selection.resolution)
       throw new Error("model_selection_mismatch: retake inherits source dimensions; select the source resolution");
@@ -137595,7 +138359,7 @@ function authorization(context2) {
   const approval = external_exports.object({ kind: external_exports.enum(["user", "standing"]), reference: external_exports.string().min(1), at: external_exports.string().min(1), quoteFingerprint: external_exports.string().min(1) }).passthrough().parse(p.approval);
   if (!Number.isFinite(Date.parse(approval.at))) throw new Error("Invalid spending approval date");
   const helper2 = fileURLToPath7(new URL("../../skills/autoproduce/references/production-cost.js", import.meta.url));
-  const quote = load11(helper2).quote(context2.board);
+  const quote = load12(helper2).quote(context2.board);
   if (quote.quoteFingerprint !== approval.quoteFingerprint) throw new Error("Existing quote changed; spending authorization does not cover this plan");
   return { maxUsd: external_exports.number().finite().nonnegative().parse(p.videoBudgetUsd), maxConcurrent: 1 };
 }
@@ -137605,13 +138369,13 @@ var videoApproveSchema = external_exports.object({
   auto: external_exports.boolean().optional().describe("true: the user approves every shot's video from now on; false: ask before each shot again"),
   request: external_exports.string().trim().min(1).describe("The user's own words that gave this approval")
 }).strict().refine((input) => input.planIds !== void 0 || input.auto !== void 0, "name planIds or auto");
-var approvalsFile = (episode) => path28.join(episode, ".work/video-routing/approvals.json");
+var approvalsFile = (episode) => path30.join(episode, ".work/video-routing/approvals.json");
 function readApprovals(episode) {
   return fs19.existsSync(approvalsFile(episode)) ? JSON.parse(fs19.readFileSync(approvalsFile(episode), "utf8")) : { plans: {} };
 }
 function writeApprovalView(episode, approvals) {
-  const dir = path28.join(episode, "storyboard");
-  if (!fs19.existsSync(path28.join(dir, "scenes.js"))) return;
+  const dir = path30.join(episode, "storyboard");
+  if (!fs19.existsSync(path30.join(dir, "scenes.js"))) return;
   const shots = {};
   const scenes = {};
   for (const [planId, entry2] of Object.entries(approvals.plans)) {
@@ -137620,7 +138384,7 @@ function writeApprovalView(episode, approvals) {
     if (!group[key] || entry2.at >= group[key].at) group[key] = { planId, ...entry2.sceneNo !== void 0 ? { requestId: entry2.requestId } : {}, at: entry2.at, ...entry2.shown ? { shown: entry2.shown } : {} };
   }
   const view = { auto: approvals.auto?.at ?? null, shots, scenes };
-  fs19.writeFileSync(path28.join(dir, "video-approvals.js"), "window.VIDEO_APPROVALS = " + JSON.stringify(view).replace(/</g, "\\u003c") + ";\n");
+  fs19.writeFileSync(path30.join(dir, "video-approvals.js"), "window.VIDEO_APPROVALS = " + JSON.stringify(view).replace(/</g, "\\u003c") + ";\n");
 }
 function approveVideo(raw) {
   const input = videoApproveSchema.parse(raw), episode = fs19.realpathSync(input.episode);
@@ -137629,7 +138393,7 @@ function approveVideo(raw) {
   if (input.auto) approvals.auto = { request: input.request, at };
   else if (input.auto === false) delete approvals.auto;
   for (const id2 of input.planIds ?? []) {
-    const plan2 = JSON.parse(fs19.readFileSync(path28.join(episode, ".work/video-routing/plans", id2 + ".json"), "utf8"));
+    const plan2 = JSON.parse(fs19.readFileSync(path30.join(episode, ".work/video-routing/plans", id2 + ".json"), "utf8"));
     assertNoPostLipSync(plan2);
     const { id: storedId, ...storedBody } = plan2;
     if (storedId !== id2 || plan2.episode !== episode || hash3(storedBody) !== id2)
@@ -137637,7 +138401,7 @@ function approveVideo(raw) {
     const context2 = approvedContext(plan2);
     if (!plan2.speechRoute || hash3(plan2.speechRoute) !== hash3(context2.speechRoute) || plan2.tool !== sceneVideoTool(context2.selection, context2.speechRoute.operation))
       throw new Error("video_plan_stale: the stored operation conflicts with the scene speakers");
-    const changedSceneInput = plan2.sceneNo !== void 0 && Object.entries(plan2.inputs).some(([file3, digest6]) => !fs19.existsSync(file3) || createHash23("sha256").update(fs19.readFileSync(file3)).digest("hex") !== digest6);
+    const changedSceneInput = plan2.sceneNo !== void 0 && Object.entries(plan2.inputs).some(([file3, digest6]) => !fs19.existsSync(file3) || createHash24("sha256").update(fs19.readFileSync(file3)).digest("hex") !== digest6);
     if (context2.revision !== plan2.contextRevision || changedSceneInput)
       throw new Error(`video_plan_stale: shot ${plan2.shotId}'s frames, prompt, lines or settings changed after this plan \u2014 plan it again and show the user the new plan`);
     const visual = context2.shot.visual ?? {};
@@ -137695,17 +138459,23 @@ function rebuildPlan(plan2) {
     basedOnRequestId: plan2.basedOnRequestId,
     changeNote: plan2.changeNote
   });
-  return storyboardPlan(input, resolvePlanContext(input));
+  const refreshed = storyboardPlan(input, resolvePlanContext(input));
+  if (plan2.tool === "higgsfield_scene") {
+    if (!plan2.higgsfieldQuote) throw new Error("higgsfield_quote_required");
+    return withHiggsfieldQuote(refreshed, plan2.higgsfieldQuote);
+  }
+  return refreshed;
 }
 async function executeVideo(raw, dispatch) {
   const request = videoExecuteSchema.parse(raw), episode = fs19.realpathSync(request.episode);
   requireReadyProject(episode, { allowVideoSnapshot: true });
-  const plan2 = JSON.parse(fs19.readFileSync(path28.join(episode, ".work/video-routing/plans", request.planId + ".json"), "utf8"));
+  const plan2 = JSON.parse(fs19.readFileSync(path30.join(episode, ".work/video-routing/plans", request.planId + ".json"), "utf8"));
   const { id: id2, ...body } = plan2;
   if (id2 !== request.planId || hash3(body) !== id2 || plan2.episode !== episode) throw new Error("Invalid video plan");
   assertNoPostLipSync(plan2);
   if (plan2.execution === "host_handoff") throw new Error("host_handoff_required: use the selected host CLI; no API substitution");
   const approvals = readApprovals(episode);
+  if (plan2.tool === "higgsfield_scene" && !approvals.plans[id2]) throw new Error("video_approval_required: approve this workspace credit quote by planId");
   if (!approvals.auto && !approvals.plans[id2]) throw new Error(`video_approval_required: show the user shot ${plan2.shotId}'s prompt, images and cost, then record their yes with video_approve {planIds:["${id2}"]}, or auto:true once they approve every shot`);
   if (plan2.characterBindings) {
     const prior = await videoStatus({ episode, requestId: plan2.requestId });
@@ -137723,22 +138493,28 @@ async function executeVideo(raw, dispatch) {
   await checkPlanDeployment(plan2);
   checkVideoEnvironment(plan2.tool);
   const auth2 = authorization(context2);
-  const { SCENE_VIDEO_ATTEMPT_LIMIT } = load11("../../skills/storyboard/references/production-mode.js");
+  const { SCENE_VIDEO_ATTEMPT_LIMIT } = load12("../../skills/storyboard/references/production-mode.js");
   const cached2 = videoTransaction(episode, (state) => {
     const existing = state.jobs[plan2.requestId];
     if (existing) {
       if (existing.planId !== id2) throw new Error("request_id_conflict: same request ID has a different plan");
       if (existing.status === "completed") return { result: existing.result, providerId: existing.providerId };
+      if (plan2.higgsfieldQuote && existing.status === "reserved" && !existing.providerId) {
+        existing.status = "submitting";
+        existing.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        delete existing.evidence;
+        return void 0;
+      }
       if (existing.status === "failed") throw new Error(`video_request_failed: ${existing.evidence || "the provider rejected it"}; plan a new requestId to try again`);
       throw new Error(`video_request_pending: ${existing.status}; provider ID ${existing.providerId || "unknown"}; do not resubmit`);
     }
     const jobs = Object.values(state.jobs);
-    const target = path28.resolve(String(plan2.args.outputPath), String(plan2.args.filename));
+    const target = path30.resolve(String(plan2.args.outputPath), String(plan2.args.filename));
     const priorPlans = jobs.map((job) => JSON.parse(fs19.readFileSync(
-      path28.join(episode, ".work/video-routing/plans", job.planId + ".json"),
+      path30.join(episode, ".work/video-routing/plans", job.planId + ".json"),
       "utf8"
     )));
-    if (fs19.existsSync(target) || priorPlans.some((previous) => path28.resolve(String(previous.args.outputPath), String(previous.args.filename)) === target))
+    if (fs19.existsSync(target) || priorPlans.some((previous) => path30.resolve(String(previous.args.outputPath), String(previous.args.filename)) === target))
       throw new Error("video_output_conflict: use a unique filename for each candidate; preserve existing takes");
     const occupied = jobs.filter((job) => !["completed", "failed"].includes(job.status));
     if (occupied.length >= auth2.maxConcurrent) throw new Error("video_concurrency_limit: pending jobs include ambiguous submissions");
@@ -137794,7 +138570,7 @@ async function executeVideo(raw, dispatch) {
         if (!Number.isFinite(tokens) || tokens < 0) throw new Error("Invalid provider usage");
         update({ tokens, ...plan2.quote.tokenRate !== void 0 ? { settledUsd: tokens * plan2.quote.tokenRate / 1e6 } : {} });
       }
-    }, () => plan2.mlxDeployment ? deliverFasth3(plan2, dispatch) : dispatch(plan2.tool, plan2.args));
+    }, () => plan2.higgsfieldQuote ? executeHiggsfield(plan2.higgsfieldQuote, plan2.args) : plan2.mlxDeployment ? deliverFasth3(plan2, dispatch) : dispatch(plan2.tool, plan2.args));
     if (result.isError) {
       if (plan2.selection.engine === "seedance" && ["modelark_portrait", "seedance_original_lookup", "seedance_inputs"].includes(String(result.structuredContent?.stage)) && result.structuredContent?.videoSubmitted === false) {
         videoTransaction(episode, (state) => {
@@ -137845,7 +138621,7 @@ async function executeVideo(raw, dispatch) {
   }
 }
 async function dispatchChannelAsset(tool2, args, root, output2, dispatch) {
-  const read4 = load11(modelSettings).readSettings(root);
+  const read4 = load12(modelSettings).readSettings(root);
   const selection = read4.config?.models?.video;
   if (!selection) throw new Error(`project_setup_required: ${read4.status}; save .social-flow/models.json before generating channel assets`);
   requireSupportedSelection(selection);
@@ -137857,10 +138633,10 @@ async function dispatchChannelAsset(tool2, args, root, output2, dispatch) {
     ok = !result.isError;
     return result;
   } finally {
-    const assets = path28.join(root, ...path28.relative(root, output2).split(path28.sep).slice(0, 3));
-    const file3 = path28.join(assets, ".work/video-requests.jsonl");
+    const assets = path30.join(root, ...path30.relative(root, output2).split(path30.sep).slice(0, 3));
+    const file3 = path30.join(assets, ".work/video-requests.jsonl");
     try {
-      fs19.mkdirSync(path28.dirname(file3), { recursive: true });
+      fs19.mkdirSync(path30.dirname(file3), { recursive: true });
       fs19.appendFileSync(file3, JSON.stringify({
         ts: (/* @__PURE__ */ new Date()).toISOString(),
         kind: "channel_asset",
@@ -137891,9 +138667,9 @@ async function routeLegacyVideo(tool2, raw, dispatch) {
   }
   if (typeof args.outputPath !== "string" || !args.outputPath.trim())
     throw new Error("project_setup_required: provide the selected project\u2019s output path or an episode videoContext");
-  const output2 = canonical3(path28.resolve(args.outputPath));
+  const output2 = canonical3(path30.resolve(args.outputPath));
   const { workspace: root } = requireReadyProject(output2);
-  if (CHANNEL_ASSET_RE.test(path28.relative(root, output2).split(path28.sep).join("/")))
+  if (CHANNEL_ASSET_RE.test(path30.relative(root, output2).split(path30.sep).join("/")))
     return dispatchChannelAsset(tool2, args, root, output2, dispatch);
   throw new Error("video_context_required: supply the episode or a channel asset output");
 }
@@ -137933,13 +138709,13 @@ async function videoStatus(raw) {
       throw new Error("scene_take_mismatch: select a current scene and matching completed file.");
     const selected = { sceneNo: candidate2.sceneNo, shotIds: candidate2.shotIds, requestId: requestId2, planId: input.planId, clip: candidate2.clip, sha256: input.mediaSha256, nativeSpeechShotIds: candidate2.nativeSpeechShotIds ?? [] };
     videoTransaction(episode, (state2) => {
-      const file4 = fs19.realpathSync(path28.resolve(episode, "storyboard", selected.clip));
-      if (!file4.startsWith(episode + path28.sep) || mediaHash(file4) !== selected.sha256) throw new Error("scene_take_mismatch: selected file changed.");
+      const file4 = fs19.realpathSync(path30.resolve(episode, "storyboard", selected.clip));
+      if (!file4.startsWith(episode + path30.sep) || mediaHash(file4) !== selected.sha256) throw new Error("scene_take_mismatch: selected file changed.");
       (state2.selectedTakes ??= {})[String(selected.sceneNo)] = selected;
     });
     return { selected };
   }
-  const file3 = path28.join(episode, ".work/video-routing/state.json");
+  const file3 = path30.join(episode, ".work/video-routing/state.json");
   const blocked = blockedPlanFile(episode, requestId2);
   const unsubmitted = () => fs19.existsSync(blocked) ? { requestId: requestId2, status: "blocked", ...JSON.parse(fs19.readFileSync(blocked, "utf8")) } : { requestId: requestId2, status: "not_started" };
   if (!fs19.existsSync(file3)) return unsubmitted();
@@ -137957,15 +138733,15 @@ async function videoStatus(raw) {
   const job = state.jobs?.[input.requestId];
   if (input.action === "check_voice" || input.action === "compare_dialogue") {
     if (job?.status !== "completed") throw new Error("A completed take is required for local replay analysis.");
-    const plan2 = JSON.parse(fs19.readFileSync(path28.join(episode, ".work/video-routing/plans", job.planId + ".json"), "utf8"));
+    const plan2 = JSON.parse(fs19.readFileSync(path30.join(episode, ".work/video-routing/plans", job.planId + ".json"), "utf8"));
     const { id: id2, ...body } = plan2;
     if (id2 !== job.planId || hash3(body) !== id2 || plan2.episode !== episode || plan2.requestId !== requestId2) throw new Error("Invalid voice review plan");
     if (input.action === "compare_dialogue") {
       if (input.transcript === void 0) throw new Error("Provide the observed transcript, including extra words.");
-      const file4 = path28.resolve(String(plan2.args.outputPath), String(plan2.args.filename));
+      const file4 = path30.resolve(String(plan2.args.outputPath), String(plan2.args.filename));
       const mediaSha256 = mediaHash(file4);
       if (input.mediaSha256 !== mediaSha256) throw new Error("Transcript must name the observed file SHA256.");
-      const { plannedDialogue, compareTranscript } = load11("../../skills/_shared/voice-transcript.js");
+      const { plannedDialogue, compareTranscript } = load12("../../skills/_shared/voice-transcript.js");
       let matchingCard;
       if (input.lineId && plan2.args.model === "minimax-h3" && plan2.sceneRequest?.shots.length === 1 && !plan2.sceneRequest.shots[0].dialogue) {
         const context2 = routingContext(episode, plan2.shotId, plan2.sceneNo);
@@ -137994,12 +138770,48 @@ async function videoStatus(raw) {
     if (job.status === "failed") throw new Error("video_request_failed: nothing to recover; plan a new requestId");
     const seedance2 = job.tool.startsWith("seedance_");
     const localH3 = job.tool === "fasth3_omni_reference";
-    if (job.status === "completed" && !seedance2 && !localH3 && !["astra_genai_msr", "astra_genai_img2video", "astra_genai_audio2video", "astra_genai_scene"].includes(job.tool)) return job;
+    if (job.status === "completed" && !seedance2 && !localH3 && job.tool !== "higgsfield_scene" && !["astra_genai_msr", "astra_genai_img2video", "astra_genai_audio2video", "astra_genai_scene"].includes(job.tool)) return job;
     const hosted = HOSTED_VIDEO_ROUTES[job.tool];
     if (!hosted && !seedance2 && !localH3 && !job.tool.startsWith("astra_genai_desktop_") && !["astra_genai_text2video", "astra_genai_img2video", "astra_genai_audio2video", "astra_genai_msr", "astra_genai_scene"].includes(job.tool)) throw new Error("video_refresh_unsupported: use provider-specific recovery");
-    const plan2 = JSON.parse(fs19.readFileSync(path28.join(episode, ".work/video-routing/plans", job.planId + ".json"), "utf8"));
+    const plan2 = JSON.parse(fs19.readFileSync(path30.join(episode, ".work/video-routing/plans", job.planId + ".json"), "utf8"));
     const { id: id2, ...body } = plan2;
     if (id2 !== job.planId || hash3(body) !== id2 || plan2.episode !== episode || plan2.tool !== job.tool) throw new Error("Invalid recovery plan");
+    if (plan2.higgsfieldQuote) {
+      const args = plan2.args;
+      const delivery2 = higgsfieldDelivery(plan2, job);
+      if (job.status === "completed") {
+        if (!delivery2) throw new Error("Higgsfield delivery receipt is missing or does not match the approved quote");
+        try {
+          await checkCompletedMedia(plan2, job.providerId);
+          return { ...job, voiceReferenceCheck: recordVoiceCheck(plan2) };
+        } catch {
+        }
+      }
+      const receipt = await higgsfieldReceipt(plan2.higgsfieldQuote);
+      if (job.providerId && receipt.job_id !== job.providerId) throw new Error("Higgsfield recovery job ID mismatch");
+      const output2 = receipt.status === "completed" ? await saveHiggsfieldOutput(receipt, args, delivery2?.sha256) : void 0;
+      if (output2?.success) recordVoiceCheck(plan2);
+      return videoTransaction(episode, (current) => {
+        const item = current.jobs[requestId2], now = (/* @__PURE__ */ new Date()).toISOString();
+        if (item.status === "failed" || item.status === "completed" && job.status !== "completed") return { ...item };
+        item.updatedAt = now;
+        if (receipt.job_id) {
+          item.providerId = receipt.job_id;
+          item.providerIds = [receipt.job_id];
+        }
+        if (output2?.success) Object.assign(item, { status: "completed", finishedAt: now, result: { content: [{ type: "text", text: JSON.stringify(output2) }] } });
+        else if (receipt.status === "failed") Object.assign(item, { status: "failed", finishedAt: now, evidence: receipt.detail, ...!receipt.job_id ? { settledUsd: 0 } : {} });
+        else if (receipt.status === "submitted") item.status = "submitted";
+        else if (receipt.status === "quoted" && !item.providerId) {
+          item.status = "reserved";
+          item.evidence = "The gateway has not claimed the quote. Execute this approved plan to submit it.";
+        } else {
+          item.status = "submission_unknown";
+          item.evidence = output2 && !output2.success ? output2.error : "Gateway quote status: " + receipt.status;
+        }
+        return { ...item, gatewayOrigin: receipt.gateway_origin, quoteId: receipt.id, credits: receipt.credits };
+      });
+    }
     if (localH3 && job.status !== "completed") {
       const files3 = fasth3Files(plan2);
       if (!plan2.mlxDeployment || !fs19.existsSync(files3.raw)) return job;
@@ -138065,10 +138877,10 @@ async function videoStatus(raw) {
       });
       return videoStatus({ episode, requestId: requestId2 });
     }
-    const receiptPath2 = path28.join(String(plan2.args.outputPath), String(plan2.args.filename)) + ".astra-genai.json";
+    const receiptPath2 = path30.join(String(plan2.args.outputPath), String(plan2.args.filename)) + ".astra-genai.json";
     let result;
     try {
-      result = job.tool.startsWith("astra_genai_desktop_") ? await desktopVideoStatus(receiptPath2, true) : await getGenaiVideoStatus({ receiptPath: receiptPath2, download: true }, planOutputContract(plan2), { target: path28.join(String(plan2.args.outputPath), String(plan2.args.filename)), jobId: job.providerId });
+      result = job.tool.startsWith("astra_genai_desktop_") ? await desktopVideoStatus(receiptPath2, true) : await getGenaiVideoStatus({ receiptPath: receiptPath2, download: true }, planOutputContract(plan2), { target: path30.join(String(plan2.args.outputPath), String(plan2.args.filename)), jobId: job.providerId });
     } catch (error2) {
       if (!(error2 instanceof GenaiRequestError && error2.terminal && error2.httpStatus === 200)) throw error2;
       const { jobId } = JSON.parse(fs19.readFileSync(receiptPath2, "utf8"));
@@ -138096,10 +138908,10 @@ async function videoStatus(raw) {
 
 // src/production-workflow.ts
 import * as fs20 from "node:fs";
-import path29 from "node:path";
+import path31 from "node:path";
 import * as nodeModule3 from "node:module";
 import { fileURLToPath as fileURLToPath8 } from "node:url";
-import { createHash as createHash24 } from "node:crypto";
+import { createHash as createHash25 } from "node:crypto";
 var STAGES = [
   "characters",
   "text_storyboard",
@@ -138125,13 +138937,13 @@ var workflowSchema = external_exports.object({
   entries: external_exports.array(entrySchema).optional(),
   notApplicable: external_exports.string().optional()
 }).strict();
-var digest3 = (file3) => createHash24("sha256").update(fs20.readFileSync(file3)).digest("hex");
-var stateFile = (episode) => path29.join(episode, ".work/production-workflow.json");
+var digest3 = (file3) => createHash25("sha256").update(fs20.readFileSync(file3)).digest("hex");
+var stateFile = (episode) => path31.join(episode, ".work/production-workflow.json");
 function workflowEpisode(directory3) {
-  let dir = canonicalPath(path29.resolve(directory3));
+  let dir = canonicalPath(path31.resolve(directory3));
   for (; ; ) {
     if (fs20.existsSync(stateFile(dir)) || /[/\\]data[/\\][^/\\]+[/\\]episodes[/\\][^/\\]+$/.test(dir)) return dir;
-    const parent = path29.dirname(dir);
+    const parent = path31.dirname(dir);
     if (parent === dir) return void 0;
     dir = parent;
   }
@@ -138151,9 +138963,9 @@ function manageWorkflow(raw) {
   const episode = fs20.realpathSync(input.episode);
   if (input.action === "status") return progress(episode, read3(episode));
   if (!input.stage) throw new Error("workflow_stage_required");
-  const folder = path29.join(episode, ".work");
+  const folder = path31.join(episode, ".work");
   fs20.mkdirSync(folder, { recursive: true });
-  const lock2 = path29.join(folder, "production-workflow.lock");
+  const lock2 = path31.join(folder, "production-workflow.lock");
   let fd;
   try {
     fd = fs20.openSync(lock2, "wx");
@@ -138167,11 +138979,11 @@ function manageWorkflow(raw) {
     if (input.action === "begin") {
       state.active = { stage: stage2, entries: (input.entries ?? []).map((entry2) => ({
         ...entry2,
-        text: canonicalPath(path29.resolve(episode, entry2.text)),
-        ...entry2.image ? { image: canonicalPath(path29.resolve(episode, entry2.image)) } : {},
-        ...entry2.images ? { images: entry2.images.map((file3) => canonicalPath(path29.resolve(episode, file3))) } : {},
-        ...entry2.blend ? { blend: canonicalPath(path29.resolve(episode, entry2.blend)) } : {},
-        ...entry2.video ? { video: canonicalPath(path29.resolve(episode, entry2.video)) } : {}
+        text: canonicalPath(path31.resolve(episode, entry2.text)),
+        ...entry2.image ? { image: canonicalPath(path31.resolve(episode, entry2.image)) } : {},
+        ...entry2.images ? { images: entry2.images.map((file3) => canonicalPath(path31.resolve(episode, file3))) } : {},
+        ...entry2.blend ? { blend: canonicalPath(path31.resolve(episode, entry2.blend)) } : {},
+        ...entry2.video ? { video: canonicalPath(path31.resolve(episode, entry2.video)) } : {}
       })), ...input.notApplicable ? { notApplicable: input.notApplicable } : {} };
     } else if (input.action === "complete") {
       if (state.active?.stage !== stage2) throw new Error("workflow_out_of_order: begin this stage first");
@@ -138194,15 +139006,15 @@ function manageWorkflow(raw) {
   }
 }
 function requireStoryOutline(episode) {
-  const file3 = path29.join(episode, "storyboard/scenes.js");
+  const file3 = path31.join(episode, "storyboard/scenes.js");
   if (!fs20.existsSync(file3)) return;
-  const load17 = nodeModule3.createRequire(import.meta.url);
-  const board = load17(fileURLToPath8(new URL("../../skills/_shared/scenes-vm.js", import.meta.url))).evaluateWindowScript(fs20.readFileSync(file3, "utf8"), { filename: file3 });
-  const hooks = load17(fileURLToPath8(new URL("../../skills/storyboard/references/opening-hook.js", import.meta.url)));
-  const violations = hooks.checkBoardHook(board, path29.dirname(file3));
+  const load18 = nodeModule3.createRequire(import.meta.url);
+  const board = load18(fileURLToPath8(new URL("../../skills/_shared/scenes-vm.js", import.meta.url))).evaluateWindowScript(fs20.readFileSync(file3, "utf8"), { filename: file3 });
+  const hooks = load18(fileURLToPath8(new URL("../../skills/storyboard/references/opening-hook.js", import.meta.url)));
+  const violations = hooks.checkBoardHook(board, path31.dirname(file3));
   if (violations.length) throw new Error(violations.map((issue2) => issue2.what).join("; "));
   if (board.STORY?.version === "story-v2") {
-    const contract2 = load17(fileURLToPath8(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url)));
+    const contract2 = load18(fileURLToPath8(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url)));
     const conflicts = (board.STRUCTURE?.scenes ?? []).flatMap((scene) => contract2.sceneGeography(board, scene.no).findings).concat(sceneDurationFindings(board, episode));
     if (conflicts.length) throw new Error(conflicts.map((issue2) => issue2.what).join("; "));
     const gaps = [...contract2.outlineGaps(board), ...contract2.castGaps(board)];
@@ -138213,13 +139025,13 @@ function requireStoryOutline(episode) {
 
 // src/image-routing.ts
 import * as fs22 from "node:fs";
-import path31 from "node:path";
+import path33 from "node:path";
 import os3 from "node:os";
-import { createRequire as createRequire18 } from "node:module";
+import { createRequire as createRequire19 } from "node:module";
 import { fileURLToPath as fileURLToPath9 } from "node:url";
 
 // src/image-pricing.ts
-function imageQuote(engine2, model2, reserveUsd) {
+function imageQuote(engine2, model3, reserveUsd) {
   if (["astra-genai", "astra-genai-native"].includes(engine2)) {
     if (reserveUsd === void 0 || !Number.isFinite(reserveUsd) || reserveUsd < 0)
       throw new Error("image_quote_required: supply explicit reserveUsd for GenAI; pricing is unverified");
@@ -138230,22 +139042,22 @@ function imageQuote(engine2, model2, reserveUsd) {
     return { reserveUsd: 0, basis: "No separate API bill; hardware/subscription excluded", revision: "2026-10-18" };
   }
   if (!Number.isFinite(reserveUsd) || (reserveUsd ?? 0) <= 0) throw new Error("image_quote_required: supply a positive reserveUsd including text, reference inputs and output");
-  return { reserveUsd, basis: "Caller estimate; application reservation, not provider invoice cap", revision: "2026-10-18", rates: gptImageContract(model2 || "")?.rates };
+  return { reserveUsd, basis: "Caller estimate; application reservation, not provider invoice cap", revision: "2026-10-18", rates: gptImageContract(model3 || "")?.rates };
 }
-function imageUsageUsd(model2, usage) {
+function imageUsageUsd(model3, usage) {
   if (!usage || typeof usage !== "object") return void 0;
   const u = usage;
   const details = u.input_tokens_details;
   const values = [details?.text_tokens, details?.image_tokens, u.output_tokens];
   if (!values.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)) return void 0;
-  const rates = gptImageContract(model2)?.rates;
+  const rates = gptImageContract(model3)?.rates;
   if (!rates) return void 0;
   return (values[0] * rates.text + values[1] * rates.image + values[2] * rates.output) / 1e6;
 }
 
 // src/image-state.ts
 import * as fs21 from "node:fs";
-import path30 from "node:path";
+import path32 from "node:path";
 var money = external_exports.number().finite().nonnegative();
 var imageJobSchema = external_exports.object({
   outputFile: external_exports.string(),
@@ -138267,22 +139079,22 @@ var imageJobSchema = external_exports.object({
 }).strict();
 var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
 function readImageState(directory3) {
-  const file3 = path30.join(directory3, ".work/image-routing/state.json");
+  const file3 = path32.join(directory3, ".work/image-routing/state.json");
   return fs21.existsSync(file3) ? stateSchema2.parse(JSON.parse(fs21.readFileSync(file3, "utf8"))) : void 0;
 }
 function hasHistory(directory3) {
-  const events = path30.join(directory3, ".work/events.jsonl");
+  const events = path32.join(directory3, ".work/events.jsonl");
   if (fs21.existsSync(events)) for (const line of fs21.readFileSync(events, "utf8").split("\n").filter(Boolean)) {
     const tool2 = String(JSON.parse(line).tool || "");
     if (Object.hasOwn(IMAGE_ADAPTERS, tool2) || /^(gpt_image_|image_local_|mlx_image_)/.test(tool2)) return true;
   }
-  const tally = path30.join(directory3, ".work/cost-tally.tsv");
+  const tally = path32.join(directory3, ".work/cost-tally.tsv");
   return fs21.existsSync(tally) && /^image\./m.test(fs21.readFileSync(tally, "utf8"));
 }
 function imageTransaction(directory3, openingSpendUsd, update) {
-  const folder = path30.join(directory3, ".work/image-routing");
+  const folder = path32.join(directory3, ".work/image-routing");
   fs21.mkdirSync(folder, { recursive: true });
-  const lock2 = path30.join(folder, "state.lock");
+  const lock2 = path32.join(folder, "state.lock");
   let fd;
   try {
     fd = fs21.openSync(lock2, "wx", 384);
@@ -138296,7 +139108,7 @@ function imageTransaction(directory3, openingSpendUsd, update) {
       state = { version: 1, openingSpendUsd: openingSpendUsd ?? 0, jobs: {} };
     }
     const result = update(state);
-    atomicJson2(path30.join(folder, "state.json"), stateSchema2.parse(state));
+    atomicJson2(path32.join(folder, "state.json"), stateSchema2.parse(state));
     return result;
   } finally {
     fs21.closeSync(fd);
@@ -138305,9 +139117,9 @@ function imageTransaction(directory3, openingSpendUsd, update) {
 }
 
 // src/image-routing.ts
-var load12 = createRequire18(import.meta.url);
+var load13 = createRequire19(import.meta.url);
 var selectionHelper = fileURLToPath9(new URL("../../skills/_shared/image-selection.js", import.meta.url));
-var imageContext = (directory3, assetId) => load12(selectionHelper).readImageContext(directory3, assetId);
+var imageContext = (directory3, assetId) => load13(selectionHelper).readImageContext(directory3, assetId);
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
   directory: external_exports.string().min(1),
@@ -138340,14 +139152,14 @@ function environment(tool2) {
   if (engine2 === "mlx" && !mlxServeConfigured()) throw new Error("image_provider_unconfigured: MLX Core");
   if (engine2 === "zimage") {
     const bin = mfluxZImageBin();
-    const found = bin.includes(path31.sep) ? fs22.existsSync(bin) : (process.env.PATH || "").split(path31.delimiter).some((dir) => fs22.existsSync(path31.join(dir, bin)));
+    const found = bin.includes(path33.sep) ? fs22.existsSync(bin) : (process.env.PATH || "").split(path33.delimiter).some((dir) => fs22.existsSync(path33.join(dir, bin)));
     if (!found) throw new Error("image_provider_unconfigured: mflux");
   }
 }
 function inputFiles2(args, directory3) {
   const inputs2 = {};
   const resolve17 = (file3) => {
-    const resolved = fs22.realpathSync(path31.resolve(directory3, file3));
+    const resolved = fs22.realpathSync(path33.resolve(directory3, file3));
     if (!fs22.statSync(resolved).isFile()) throw new Error("image_input_not_file");
     inputs2[resolved] = readImageMetadata(resolved).sha256;
     return resolved;
@@ -138403,15 +139215,15 @@ function planImage(raw) {
     if (input.operation === "variation" && (selection.engine !== "mlx" || !args.imagePath)) throw new Error("image_variation_requires_source");
     const ext = args.outputFormat === "jpeg" ? "jpg" : String(args.outputFormat || "png");
     if (selection.engine === "gpt-image") {
-      outputFile = canonicalPath(path31.resolve(context2.directory, typeof args.savePath === "string" ? args.savePath : `.work/images/${input.requestId}.${ext}`));
+      outputFile = canonicalPath(path33.resolve(context2.directory, typeof args.savePath === "string" ? args.savePath : `.work/images/${input.requestId}.${ext}`));
       args.savePath = outputFile;
     } else {
-      const folder = canonicalPath(path31.resolve(context2.directory, typeof args.outputPath === "string" ? args.outputPath : ".work/images"));
+      const folder = canonicalPath(path33.resolve(context2.directory, typeof args.outputPath === "string" ? args.outputPath : ".work/images"));
       args.outputPath = folder;
       args.filename ??= `${input.requestId}.png`;
-      outputFile = canonicalPath(path31.join(folder, String(args.filename)));
+      outputFile = canonicalPath(path33.join(folder, String(args.filename)));
     }
-    const extension2 = path31.extname(outputFile).toLowerCase();
+    const extension2 = path33.extname(outputFile).toLowerCase();
     if (!(selection.engine === "gpt-image" ? ext === "jpg" ? [".jpg", ".jpeg"] : ["." + ext] : [".png"]).includes(extension2)) throw new Error("image_output_extension_mismatch");
     if (!withinDirectory(context2.directory, outputFile)) throw new Error("image_output_outside_directory");
   }
@@ -138421,7 +139233,7 @@ function planImage(raw) {
     buildGenaiImageBody((tool2 === "astra_genai_edit" ? genaiImageEditSchema : genaiImageSchema).parse(args));
   if (outputFile && Object.hasOwn(inputs2, outputFile)) throw new Error("image_output_overwrites_input");
   const quote = imageQuote(selection.engine, selection.model, input.reserveUsd);
-  const route = nativeH3 ? nativeImageRoute(selection.model) : void 0;
+  const route2 = nativeH3 ? nativeImageRoute(selection.model) : void 0;
   const body = {
     version: 1,
     directory: context2.directory,
@@ -138435,14 +139247,14 @@ function planImage(raw) {
     contextRevision: context2.revision,
     inputs: inputs2,
     ...selection.engine === "mlx" && mlxImageFamily(selection.model) === "h3-image" ? { mlxEndpoint: mlxServeUrl(), mlxSize: h3ImageSize(args) } : {},
-    ...route ? { gateway: astraGenaiBaseUrl(route) } : {},
-    ...route === GENERATIONS_ROUTE ? { gatewayRoute: route } : {},
+    ...route2 ? { gateway: astraGenaiBaseUrl(route2) } : {},
+    ...route2 === GENERATIONS_ROUTE ? { gatewayRoute: route2 } : {},
     ...outputFile ? { outputFile } : {},
     quote,
     execution: selection.engine === "host" ? "host_handoff" : "server"
   };
   const plan2 = { ...body, id: routingHash(body) };
-  atomicJson2(path31.join(context2.directory, ".work/image-routing/plans", plan2.id + ".json"), plan2);
+  atomicJson2(path33.join(context2.directory, ".work/image-routing/plans", plan2.id + ".json"), plan2);
   return plan2;
 }
 function imagePlanSummary(plan2) {
@@ -138468,7 +139280,7 @@ function imageExecutionResult(plan2, status, receipt, output2) {
   };
 }
 function mlxRenderFile(plan2) {
-  return path31.join(plan2.directory, ".work/image-routing/renders", plan2.id, "native.png");
+  return path33.join(plan2.directory, ".work/image-routing/renders", plan2.id, "native.png");
 }
 function deliverMlxImage(plan2) {
   const native = mlxRenderFile(plan2);
@@ -138477,7 +139289,7 @@ function deliverMlxImage(plan2) {
   if (output2.mimeType !== "image/png") throw new Error("image_recovery_format_mismatch");
   if (plan2.mlxSize && (output2.width !== plan2.mlxSize.width || output2.height !== plan2.mlxSize.height))
     throw new Error(`image_output_size_mismatch: expected ${plan2.mlxSize.width}x${plan2.mlxSize.height}, received ${output2.width}x${output2.height}`);
-  fs22.mkdirSync(path31.dirname(target), { recursive: true });
+  fs22.mkdirSync(path33.dirname(target), { recursive: true });
   try {
     fs22.linkSync(native, target);
   } catch (error2) {
@@ -138511,7 +139323,7 @@ async function executeImage(raw, dispatch) {
   const input = imageExecuteSchema.parse(raw);
   requireReadyProject(input.directory);
   const directory3 = fs22.realpathSync(input.directory);
-  const plan2 = JSON.parse(fs22.readFileSync(path31.join(directory3, ".work/image-routing/plans", input.planId + ".json"), "utf8"));
+  const plan2 = JSON.parse(fs22.readFileSync(path33.join(directory3, ".work/image-routing/plans", input.planId + ".json"), "utf8"));
   const { id: id2, ...body } = plan2;
   if (id2 !== input.planId || routingHash(body) !== id2 || plan2.directory !== directory3) throw new Error("image_plan_invalid");
   if (plan2.execution === "host_handoff") throw new Error("host_handoff_required: call the selected host tool, never substitute an API");
@@ -138558,7 +139370,7 @@ async function executeImage(raw, dispatch) {
   let ok = false, providerCompleted = false;
   try {
     const native = plan2.mlxEndpoint ? mlxRenderFile(plan2) : void 0;
-    const args = native ? { ...plan2.args, outputPath: path31.dirname(native), filename: path31.basename(native) } : plan2.args;
+    const args = native ? { ...plan2.args, outputPath: path33.dirname(native), filename: path33.basename(native) } : plan2.args;
     const result = await dispatch(plan2.tool, args);
     if (native && !result.isError) {
       const delivered = deliverMlxImage(plan2);
@@ -138582,7 +139394,7 @@ async function executeImage(raw, dispatch) {
     if (!plan2.outputFile) throw new Error("image_output_missing");
     const returned = result.content.find((item) => item.type === "image");
     if (returned?.type === "image" && !fs22.existsSync(plan2.outputFile)) {
-      fs22.mkdirSync(path31.dirname(plan2.outputFile), { recursive: true });
+      fs22.mkdirSync(path33.dirname(plan2.outputFile), { recursive: true });
       fs22.writeFileSync(plan2.outputFile, Buffer.from(returned.data, "base64"), { flag: "wx" });
     }
     const output2 = verifyImageFile(plan2.outputFile);
@@ -138634,11 +139446,11 @@ async function routeLegacyImage(tool2, raw, dispatch) {
   }
   for (const location2 of [args.savePath, args.outputPath, process.cwd()].filter((v) => typeof v === "string")) {
     if (workflowEpisode(location2)) throw new Error("image_context_required: use the episode workflow");
-    let dir = canonicalPath(path31.resolve(location2));
+    let dir = canonicalPath(path33.resolve(location2));
     for (; ; ) {
-      if (fs22.existsSync(path31.join(dir, ".work/model-settings.json")) || fs22.existsSync(path31.join(dir, ".social-flow/models.json")) || fs22.existsSync(path31.join(dir, "storyboard/scenes.js")))
+      if (fs22.existsSync(path33.join(dir, ".work/model-settings.json")) || fs22.existsSync(path33.join(dir, ".social-flow/models.json")) || fs22.existsSync(path33.join(dir, "storyboard/scenes.js")))
         throw new Error("image_context_required: pass directory, assetId and requestId for configured production");
-      const parent = path31.dirname(dir);
+      const parent = path33.dirname(dir);
       if (parent === dir) break;
       dir = parent;
     }
@@ -138690,7 +139502,7 @@ async function refreshGenaiImage(directory3, requestId2) {
   const state = readImageState(directory3);
   const job = state?.jobs[requestId2];
   if (!job || !["astra_genai_text2img", "astra_genai_edit", "astra_genai_image_generate", "astra_genai_image_edit", "mlx_image_generate", "mlx_image_edit"].includes(job.tool)) throw new Error("image_refresh_unsupported: requires an existing GenAI image request");
-  const plan2 = JSON.parse(fs22.readFileSync(path31.join(directory3, ".work/image-routing/plans", job.planId + ".json"), "utf8"));
+  const plan2 = JSON.parse(fs22.readFileSync(path33.join(directory3, ".work/image-routing/plans", job.planId + ".json"), "utf8"));
   const { id: id2, ...body } = plan2;
   if (id2 !== job.planId || routingHash(body) !== id2 || plan2.directory !== directory3 || plan2.outputFile !== job.outputFile || plan2.tool !== job.tool)
     throw new Error("image_recovery_plan_invalid");
@@ -138743,9 +139555,9 @@ async function refreshGenaiImage(directory3, requestId2) {
 }
 
 // src/storyboard.ts
-import { createHash as createHash25, randomUUID as randomUUID14 } from "node:crypto";
-import { execFileSync as execFileSync20 } from "node:child_process";
-import { existsSync as existsSync30, mkdirSync as mkdirSync13, readFileSync as readFileSync32, renameSync as renameSync7, statSync as statSync19, unlinkSync as unlinkSync5, writeFileSync as writeFileSync17 } from "node:fs";
+import { createHash as createHash26, randomUUID as randomUUID14 } from "node:crypto";
+import { execFileSync as execFileSync21 } from "node:child_process";
+import { existsSync as existsSync30, mkdirSync as mkdirSync13, readFileSync as readFileSync33, renameSync as renameSync7, statSync as statSync20, unlinkSync as unlinkSync5, writeFileSync as writeFileSync17 } from "node:fs";
 import * as nodeModule4 from "node:module";
 import { basename as basename8, dirname as dirname9, join as join14, relative, resolve as resolve8 } from "node:path";
 import { fileURLToPath as fileURLToPath10 } from "node:url";
@@ -138755,7 +139567,7 @@ var CONTRACT_FILE = join14(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join14(REFERENCES_DIR, "check-scenes.js");
 var CHECK_SCENARIO_FILE = join14(REFERENCES_DIR, "check-scenario.js");
 var runtimeFile = fileURLToPath10(import.meta.url);
-var runtimeModuleSha256 = createHash25("sha256").update(readFileSync32(runtimeFile)).digest("hex");
+var runtimeModuleSha256 = createHash26("sha256").update(readFileSync33(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
 var loadFromHere2 = nodeModule4.createRequire(import.meta.url);
 var contractCache;
@@ -139075,7 +139887,7 @@ function boardReadiness(win, boardDir) {
   const characters = Array.isArray(entries) ? entries : Object.entries(entries).map(([id2, c]) => ({ ...c, id: id2 }));
   const assets = characters.flatMap((c) => Object.entries(c.panels ?? {}).map(([slot2, name2]) => {
     const file3 = typeof name2 === "string" && name2.trim() ? resolve8(boardDir, name2) : null;
-    const present = !!file3 && existsSync30(file3) && statSync19(file3).isFile();
+    const present = !!file3 && existsSync30(file3) && statSync20(file3).isFile();
     let decoding = "not_verified";
     if (present) {
       try {
@@ -139253,7 +140065,7 @@ function readStoryboard(args) {
     modulePath: runtimeFile,
     loadedAt: runtimeLoadedAt,
     loadedModuleSha256: runtimeModuleSha256,
-    diskModuleSha256: createHash25("sha256").update(readFileSync32(runtimeFile)).digest("hex"),
+    diskModuleSha256: createHash26("sha256").update(readFileSync33(runtimeFile)).digest("hex"),
     features: ["boundaryReview", "sceneVideoTiming", "videoTiming", "imageFraming", "editImpact"],
     referenceModules: "not_verified; module hashes exclude runtime-loaded skills and their require cache",
     note: "Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating."
@@ -139474,8 +140286,8 @@ function scenesPath(target) {
 function readBoard(target, source2) {
   const file3 = scenesPath(target);
   if (!existsSync30(file3)) throw new Error(`no scenes.js at ${file3}`);
-  if (!statSync19(file3).isFile()) throw new Error(`${file3} is not a file`);
-  const src = source2 ?? readFileSync32(file3, "utf8");
+  if (!statSync20(file3).isFile()) throw new Error(`${file3} is not a file`);
+  const src = source2 ?? readFileSync33(file3, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
     if (/^\s*\/\//.test(line)) header.push(line.trim());
@@ -139488,7 +140300,7 @@ function readBoard(target, source2) {
     throw new Error(`failed to evaluate ${file3}: ${e2.message}`);
   }
   if (!Array.isArray(win.SCENES)) throw new Error(`${file3} has no window.SCENES array`);
-  return { file: file3, header, win, sha256: createHash25("sha256").update(src).digest("hex") };
+  return { file: file3, header, win, sha256: createHash26("sha256").update(src).digest("hex") };
 }
 var GLOBAL_ORDER = ["FORMAT", "VOICE", "THEME", "COMPREHENSION", "STORY", "PRODUCTION", "MOTION_POLICY", "MUSIC", "SFX", "STRUCTURE", "SCENES"];
 function serializeBoard(win, header = []) {
@@ -140134,13 +140946,13 @@ function applyStoryboard(args, opts = {}) {
   const exists = existsSync30(file3);
   let header = [];
   let win = {};
-  const original = exists ? readFileSync32(file3, "utf8") : "";
+  const original = exists ? readFileSync33(file3, "utf8") : "";
   if (exists) ({ header, win } = readBoard(file3, original));
   else if (!args.set && !opts.outline) throw new Error(`no scenes.js at ${file3} \u2014 a new board is written with \`set\` (structure + shots)`);
   else if (!opts.outline && workflowEpisode(dirname9(file3))) throw new Error("story_order: a new episode board starts with story_sequence \u2192 story_scene \u2192 story_shot");
   else if (!existsSync30(dirname9(file3))) throw new Error(`directory does not exist: ${dirname9(file3)}`);
   const audienceEdit = !!(args.audienceEffects || args.sfxEntries);
-  const originalHash = createHash25("sha256").update(original).digest("hex");
+  const originalHash = createHash26("sha256").update(original).digest("hex");
   if (args.expectedSha256 !== void 0 && args.expectedSha256 !== originalHash)
     throw new Error("head_moved: reread storyboard");
   if (audienceEdit && args.expectedSha256 !== originalHash) throw new Error("head_moved: audience edits require the current expectedSha256");
@@ -140178,7 +140990,7 @@ function applyStoryboard(args, opts = {}) {
     }
     if (scene.frames !== void 0 && !scene.frames.start && !members[0]?.timeline?.images?.some((image2) => image2.role === "start")) delete scene.videoOpeningSha256;
     else if (scene.frames?.start && scene.frames.start !== previous?.frames?.start && scene.videoDirection && (!scene.referenceSplitFrom || existsSync30(resolve8(dirname9(file3), scene.frames.start))))
-      scene.videoOpeningSha256 = createHash25("sha256").update(readFileSync32(resolve8(dirname9(file3), scene.frames.start))).digest("hex");
+      scene.videoOpeningSha256 = createHash26("sha256").update(readFileSync33(resolve8(dirname9(file3), scene.frames.start))).digest("hex");
     sceneCasting.sceneCast(scene, members);
     if (scene.speakers?.length || scene.speakerReferences?.length) {
       const { ids, voiceOnly } = castRegistry(file3, next);
@@ -140211,7 +141023,7 @@ function applyStoryboard(args, opts = {}) {
     for (const { id: id2, source: source2 } of cast) {
       if (!panelIds.includes(id2) || typeof source2 !== "string") continue;
       try {
-        const text4 = readFileSync32(resolve8(dirname9(file3), source2), "utf8");
+        const text4 = readFileSync33(resolve8(dirname9(file3), source2), "utf8");
         const heading = /^#\s+(.+?)\s*$/m.exec(text4)?.[1];
         identities.set(id2, { ...heading ? { name: heading } : {}, character: identityCatalog().identityCharacter(text4, { ready: false }) });
       } catch {
@@ -140252,7 +141064,7 @@ function applyStoryboard(args, opts = {}) {
     ...audienceResult,
     synced,
     findings,
-    board: [digest6, firstLine, opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path41) => existsSync30(resolve8(dirname9(file3), path41)))].flatMap((read4) => {
+    board: [digest6, firstLine, opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path43) => existsSync30(resolve8(dirname9(file3), path43)))].flatMap((read4) => {
       try {
         return read4();
       } catch {
@@ -140265,14 +141077,14 @@ function applyStoryboard(args, opts = {}) {
   const tmp = `${file3}.${process.pid}.${Date.now()}.tmp`;
   try {
     if ((changesProps || audienceEdit) && exists) {
-      if (createHash25("sha256").update(readFileSync32(file3)).digest("hex") !== originalHash) throw new Error("head_moved");
+      if (createHash26("sha256").update(readFileSync33(file3)).digest("hex") !== originalHash) throw new Error("head_moved");
       const history = join14(dirname9(file3), changesProps ? ".prop-history" : ".audience-history");
       mkdirSync13(history, { recursive: true });
       const backup = join14(history, originalHash + ".js");
       if (!existsSync30(backup)) writeFileSync17(backup, original, { flag: "wx" });
     }
     writeFileSync17(tmp, serializeBoard(next, header), "utf8");
-    execFileSync20("python3", [
+    execFileSync21("python3", [
       "-c",
       [
         "import fcntl, hashlib, os, sys",
@@ -140377,18 +141189,18 @@ var storyShotSchema = external_exports.object({
   }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline")).min(1)
 }).strict();
 var emptyStructure = () => ({ version: STRUCTURE_VERSION, sequences: [], scenes: [] });
-function readOutline(path41) {
-  const file3 = scenesPath(path41);
+function readOutline(path43) {
+  const file3 = scenesPath(path43);
   requireReadyProject(dirname9(file3));
-  const { win, sha256: sha2563 } = existsSync30(file3) ? readBoard(file3) : { win: {}, sha256: createHash25("sha256").digest("hex") };
+  const { win, sha256: sha2563 } = existsSync30(file3) ? readBoard(file3) : { win: {}, sha256: createHash26("sha256").digest("hex") };
   return { win, st: win.STRUCTURE ?? emptyStructure(), sha256: sha2563 };
 }
-function writeOutline(path41, sha2563, win, structure, shots, language, opening, hookChange, titlePlan, sceneGlobals) {
+function writeOutline(path43, sha2563, win, structure, shots, language, opening, hookChange, titlePlan, sceneGlobals) {
   const savedStory = win.STORY;
   const generic = !savedStory || savedStory.audienceSoundVersion === 1 && Object.keys(savedStory).length === 1;
   const enrollingArchive = hookChange?.previous === null && !!win.SCENES?.length;
   const story = generic && !enrollingArchive ? void 0 : savedStory ?? {};
-  const file3 = scenesPath(path41);
+  const file3 = scenesPath(path43);
   const episode = story ? void 0 : workflowEpisode(dirname9(file3));
   if (episode && !existsSync30(file3) && basename8(dirname9(episode)) === "episodes") {
     const project2 = requireReadyProject(episode);
@@ -140414,7 +141226,7 @@ function writeOutline(path41, sha2563, win, structure, shots, language, opening,
     return card.id && old && old.performance === card.performance && old.narration === card.narration ? [card.id] : [];
   }));
   const result = applyStoryboard({
-    path: path41,
+    path: path43,
     expectedSha256: sha2563,
     draft: true,
     dryRun: false,
@@ -140563,7 +141375,7 @@ function writeStoryScenes(args, requireSceneCast = false) {
     const anchors = scene.frames ?? existing?.frames ?? (scene.speakers !== void 0 ? {} : void 0);
     const opening = anchors?.start ?? first?.timeline?.images?.find((image2) => image2.role === "start")?.path ?? (anchors === void 0 ? first?.visual?.frames?.start : void 0);
     const frame2 = (scene.videoDirection || scene.frames !== void 0 && existing?.videoDirection) && opening ? resolve8(dirname9(scenesPath(args.path)), opening) : void 0;
-    const pin = frame2 ? { videoOpeningSha256: createHash25("sha256").update(readFileSync32(frame2)).digest("hex") } : {};
+    const pin = frame2 ? { videoOpeningSha256: createHash26("sha256").update(readFileSync33(frame2)).digest("hex") } : {};
     const revised = { ...existing, ...scene, ...scene.videoDirection && existing?.videoDirection?.promptDrafts ? { videoDirection: { ...scene.videoDirection, promptDrafts: existing.videoDirection.promptDrafts } } : {}, ...scene.directionDefaults ? { directionDefaults: { ...existing?.directionDefaults, ...scene.directionDefaults } } : {}, ...anchors ? { frames: anchors } : {}, ...pin };
     if (anchors !== void 0 && !opening) delete revised.videoOpeningSha256;
     scenes = upsertBy(scenes, [revised], "no");
@@ -140913,7 +141725,7 @@ var SHEET_VIEWS = ["face", "front", "back"];
 function missingPanels(folder) {
   let panels = {};
   try {
-    panels = JSON.parse(readFileSync32(join14(folder, "panels.json"), "utf8")).panels ?? {};
+    panels = JSON.parse(readFileSync33(join14(folder, "panels.json"), "utf8")).panels ?? {};
   } catch {
     return SHEET_VIEWS;
   }
@@ -140927,7 +141739,7 @@ function readCast(storyboardDir) {
   if (!existsSync30(file3)) return [];
   let list;
   try {
-    list = JSON.parse(readFileSync32(file3, "utf8")).characters;
+    list = JSON.parse(readFileSync33(file3, "utf8")).characters;
   } catch {
     list = void 0;
   }
@@ -140950,16 +141762,16 @@ function checkCast(storyboardDir, cast) {
   }
   if (problems.length) throw new Error(`${problems.join("; ")} \u2014 finish the character sheets before the episode story; a narrator who is never seen takes "voiceOnly": true in cast.json`);
 }
-function requireEpisodeCast(path41, win) {
-  const dir = dirname9(scenesPath(path41));
+function requireEpisodeCast(path43, win) {
+  const dir = dirname9(scenesPath(path43));
   const story = win.STORY;
   if (!workflowEpisode(dir) || story && story.authoring !== "story-first") return;
   const cast = readCast(dir);
   if (!cast.length) throw new Error("cast_required: an episode story starts after storyboard/cast.json names its characters (storyboard \xA71)");
   checkCast(dir, cast);
 }
-function castRegistry(path41, win) {
-  const dir = dirname9(scenesPath(path41));
+function castRegistry(path43, win) {
+  const dir = dirname9(scenesPath(path43));
   const cast = readCast(dir);
   const storyFirst2 = win.STORY?.authoring === "story-first";
   if (storyFirst2) checkCast(dir, cast);
@@ -141456,10 +142268,10 @@ function sceneImageOpening(win, scene) {
 var CODEX_IMAGE_REFERENCE_LIMIT = 5;
 var REFERENCE_TILE_SIZE = 512;
 function packImageReferences(boardDir, files3, columns) {
-  const stamp = createHash25("sha256").update(JSON.stringify({
+  const stamp = createHash26("sha256").update(JSON.stringify({
     columns,
     size: REFERENCE_TILE_SIZE,
-    files: files3.map((file3) => createHash25("sha256").update(readFileSync32(file3)).digest("hex"))
+    files: files3.map((file3) => createHash26("sha256").update(readFileSync33(file3)).digest("hex"))
   })).digest("hex");
   const packed = join14(boardDir, "images", "inputs", `reference-sheet-${stamp}.png`);
   if (existsSync30(packed)) return packed;
@@ -141471,7 +142283,7 @@ function packImageReferences(boardDir, files3, columns) {
   const layout = files3.map((_, i2) => `${i2 % columns * size}_${Math.floor(i2 / columns) * size}`).join("|");
   const filter = [...tiles, `${stack}xstack=inputs=${files3.length}:layout=${layout}:fill=black`].join(";");
   try {
-    execFileSync20("ffmpeg", [
+    execFileSync21("ffmpeg", [
       "-v",
       "error",
       "-filter_complex_threads",
@@ -141493,7 +142305,7 @@ function packImageReferences(boardDir, files3, columns) {
 }
 function startImageBasis(shot, format, imageContextWords) {
   const plan2 = shot.shot ?? {}, visual = shot.visual ?? {};
-  return createHash25("sha256").update(JSON.stringify({
+  return createHash26("sha256").update(JSON.stringify({
     format,
     ...imageContextWords ? { sceneStaging: imageContextWords } : {},
     size: plan2.size,
@@ -141525,7 +142337,7 @@ function imageFramingStatus(shot, win, boardDir) {
   const visual = shot.visual;
   const frames = visual?.frames;
   const availability = !boardDir ? void 0 : frames?.start && existsSync30(resolve8(boardDir, frames.start)) ? "present" : "missing";
-  const promptHash = typeof visual?.bgPrompt === "string" ? createHash25("sha256").update(visual.bgPrompt).digest("hex") : null;
+  const promptHash = typeof visual?.bgPrompt === "string" ? createHash26("sha256").update(visual.bgPrompt).digest("hex") : null;
   const changed = !!frames?.startBasis && frames.startBasis !== startImageBasis(shot, win.FORMAT, sceneImageDirection(win, shot)) || !!frames?.startPromptSha256 && frames.startPromptSha256 !== promptHash;
   return {
     id: shot.id,
@@ -141549,10 +142361,10 @@ var latin = (value2) => typeof value2 === "string" && value2.trim() && !nonEngli
 var identityCatalog = () => loadFromHere2(join14(PLUGIN_ROOT, "skills", "_shared", "character-identity.js"));
 var HEAD_ONLY_SIZES = ["cu", "choker", "ecu", "reaction", "insert"];
 function headRatioSentence(win, ids) {
-  const ratios = ids.map((id2) => ({ id: id2, ...identityCatalog().headRatio(castEntry(win, id2)?.character, id2) }));
-  const said = ratios.filter((ratio) => ratio.text);
+  const ratios2 = ids.map((id2) => ({ id: id2, ...identityCatalog().headRatio(castEntry(win, id2)?.character, id2) }));
+  const said = ratios2.filter((ratio) => ratio.text);
   return {
-    missing: ratios.filter((ratio) => !ratio.text).map((ratio) => ratio.id),
+    missing: ratios2.filter((ratio) => !ratio.text).map((ratio) => ratio.id),
     text: said.length ? `${said.map((ratio) => ratio.text).join(" ")} A face panel is an enlarged close-up and sets no head size: draw ${said.length > 1 ? "each head" : "the head"} at this size on its body; the crop still decides how much of the figure shows.` : ""
   };
 }
@@ -141625,8 +142437,8 @@ function docEntry(win, kind, id2) {
   if (!entry2) throw new Error(`${kind === "locations" ? "location" : "prop"}_unknown: ${id2} is not in SB_DOC.${kind}`);
   return entry2;
 }
-function shotImageSourceBasis(path41, id2, request) {
-  const { win } = readOutline(path41);
+function shotImageSourceBasis(path43, id2, request) {
+  const { win } = readOutline(path43);
   const shot = (win.SCENES ?? [])[shotIndex(win.SCENES ?? [], id2, "shot_image")];
   const doc = win.SB_DOC ?? {};
   const rows2 = (value2) => Array.isArray(value2) ? value2 : [];
@@ -141645,7 +142457,7 @@ function shotImageSourceBasis(path41, id2, request) {
     } : void 0
   };
   const style = loadFromHere2(join14(REFERENCES_DIR, "production-mode.js")).shotStyle(win, (win.SCENES ?? []).indexOf(shot));
-  const boardDir = dirname9(scenesPath(path41));
+  const boardDir = dirname9(scenesPath(path43));
   const refsFor = (cast2) => characterPanels().canonicalReferences(boardDir, id2, cast2, "image");
   const panels = request.canonicalPanels ? [
     ...refsFor(cast),
@@ -141670,7 +142482,7 @@ function shotImageSourceBasis(path41, id2, request) {
       axis: opener.shot && imageDirections(win, opener.shot)?.axis?.value
     }
   } : void 0;
-  return createHash25("sha256").update(JSON.stringify({ shot, format: win.FORMAT, assets, style, panels, sceneBasis, staging })).digest("hex");
+  return createHash26("sha256").update(JSON.stringify({ shot, format: win.FORMAT, assets, style, panels, sceneBasis, staging })).digest("hex");
 }
 function shotImageRequest(args) {
   if (args.action === "complete") throw new Error("shot_image_action: use completeShotImage for a host completion");
@@ -141691,7 +142503,7 @@ function shotImageRequest(args) {
     ...role2 ? { sceneImageRole: role2, sceneNo: card.scene } : {}
   };
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request);
-  return { ...request, sourceBasis, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...request.inputs, ...request.originalInputs ?? []])].map((file3) => [file3, createHash25("sha256").update(readFileSync32(file3)).digest("hex")])) };
+  return { ...request, sourceBasis, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...request.inputs, ...request.originalInputs ?? []])].map((file3) => [file3, createHash26("sha256").update(readFileSync33(file3)).digest("hex")])) };
 }
 function buildShotImageRequest(args) {
   const { win } = readOutline(args.path);
@@ -141715,9 +142527,9 @@ function buildShotImageRequest(args) {
   } else if (frames.mode !== "first_last") throw new Error(`story_order: ${args.id} plans ${frames.mode ?? "no"} frames; an end image belongs to a first_last shot (shot_icons frames)`);
   else if (!frames.start) throw new Error(`story_order: make ${args.id}'s start image before its end image`);
   else if (args.location) throw new Error(`shot_image: ${args.id}'s end image is edited from its start image and keeps its place \u2014 remake the start image to change the location`);
-  const route = plan2.render?.mode;
-  if (route !== "still_camera" && route !== "generated_video")
-    throw new Error(`shot_image: ${args.id} is a ${route ?? "unrouted"} cut; only still_camera and generated_video cuts take a start image`);
+  const route2 = plan2.render?.mode;
+  if (route2 !== "still_camera" && route2 !== "generated_video")
+    throw new Error(`shot_image: ${args.id} is a ${route2 ?? "unrouted"} cut; only still_camera and generated_video cuts take a start image`);
   const geography = contract().sceneGeography(win, shot.scene, { id: args.id, location: args.location });
   if (geography.findings.length) throw new Error(geography.findings[0].what);
   const location2 = args.location ?? shot.locationId ?? owner?.locationId ?? (typeof visual.locationId === "string" ? visual.locationId : continuous && typeof priorLocation === "string" ? priorLocation : void 0);
@@ -141756,12 +142568,12 @@ function buildShotImageRequest(args) {
         throw new Error("image_crop_bounds: sourceCrop must fit inside the saved image");
       if (crop.width * editHeight !== crop.height * editWidth)
         throw new Error("image_crop_aspect: sourceCrop must match the output aspect exactly; do not stretch anatomy");
-      const stamp = createHash25("sha256").update(JSON.stringify({ source: metadata.sha256, crop, width: editWidth, height: editHeight })).digest("hex");
+      const stamp = createHash26("sha256").update(JSON.stringify({ source: metadata.sha256, crop, width: editWidth, height: editHeight })).digest("hex");
       const prepared = join14(boardDir, "images", "inputs", `crop-${stamp}.png`);
       mkdirSync13(dirname9(prepared), { recursive: true });
       const temporary = prepared + "." + randomUUID14() + ".png";
       try {
-        execFileSync20("ffmpeg", ["-v", "error", "-y", "-i", input, "-vf", `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${editWidth}:${editHeight}:flags=lanczos`, "-frames:v", "1", temporary], { timeout: 3e4, stdio: "pipe" });
+        execFileSync21("ffmpeg", ["-v", "error", "-y", "-i", input, "-vf", `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${editWidth}:${editHeight}:flags=lanczos`, "-frames:v", "1", temporary], { timeout: 3e4, stdio: "pipe" });
         renameSync7(temporary, prepared);
       } finally {
         if (existsSync30(temporary)) unlinkSync5(temporary);
@@ -142049,11 +142861,11 @@ function imageCall(o) {
     throw new Error(`image_references_unsupported: the saved image model (${selection.engine}${selection.model ? " " + selection.model : ""}) takes ${adapter2.max} picture(s); ${o.what} composes ${inputs2.length}. Choose a model that takes that many with the user (gpt-image up to 16; astra-genai-native or an MLX Qwen-Image-2.1 pack up to 10; MLX FLUX.2 klein or Mage-Flow Edit up to 4).`);
   const mimes = selection.engine === "gpt-image" ? inputs2.map((f3) => readImageMetadata(f3).mimeType) : [];
   const toPng = (f3) => {
-    const out = join14(o.outDir, "inputs", createHash25("sha256").update(readFileSync32(f3)).digest("hex").slice(0, 16) + ".png");
+    const out = join14(o.outDir, "inputs", createHash26("sha256").update(readFileSync33(f3)).digest("hex").slice(0, 16) + ".png");
     if (!existsSync30(out)) {
       mkdirSync13(dirname9(out), { recursive: true });
       try {
-        execFileSync20("ffmpeg", ["-v", "error", "-y", "-i", f3, out], { timeout: 6e4 });
+        execFileSync21("ffmpeg", ["-v", "error", "-y", "-i", f3, out], { timeout: 6e4 });
       } catch (error2) {
         throw new Error(`image_inputs_mixed_format: GPT Image takes one format per request and ffmpeg could not convert ${f3} to PNG (${error2.message.split("\n")[0]}) \u2014 save it as PNG`);
       }
@@ -142066,7 +142878,7 @@ function imageCall(o) {
   while (existsSync30(join14(o.outDir, `${o.stem}-v${k}.png`)) || existsSync30(join14(o.outDir, `${o.stem}-v${k}.pending.json`)) || Object.hasOwn(jobs, `${o.stem}-v${k}`)) k += 1;
   const requestId2 = `${o.stem}-v${k}`, file3 = join14(o.outDir, `${requestId2}.png`);
   mkdirSync13(dirname9(file3), { recursive: true });
-  const base642 = (f3) => readFileSync32(f3).toString("base64");
+  const base642 = (f3) => readFileSync33(f3).toString("base64");
   const edit2 = sent.length > 0, tool2 = edit2 ? adapter2.tool : void 0;
   const output2 = { outputPath: dirname9(file3), filename: basename8(file3) };
   const args = selection.engine === "host" ? { prompt, referenceImages: sent, savePath: file3, size: `${width}x${height}` } : selection.engine === "gpt-image" ? { prompt, savePath: file3, size: `${width}x${height}`, ...edit2 ? { sourceImagesBase64: sent.map(base642), sourceMimeType: readImageMetadata(sent[0]).mimeType || "image/png" } : {} } : selection.engine === "astra-genai" ? { prompt, size: `${width}*${height}`, ...output2, ...edit2 ? { mode: "img2img", imagePath: sent[0] } : {} } : ["mlx", "zimage"].includes(selection.engine) ? { prompt, width, height, ...output2, ...edit2 ? { imagePath: sent[0], refImagePaths: sent.slice(1) } : {} } : { prompt, size: `${width}x${height}`, ...output2, ...edit2 ? { imagePath: sent[0], refImagePaths: sent.slice(1), mode: "edit" } : {} };
@@ -142086,7 +142898,7 @@ function completeShotImage(args) {
     throw new Error("shot_image_completion_scope: complete uses the saved request; omit generation options");
   const file3 = join14(dirname9(scenesPath(args.path)), "images", `${args.requestId}.pending.json`);
   if (!existsSync30(file3)) throw new Error("shot_image_request_missing: no saved host handoff");
-  const pending2 = JSON.parse(readFileSync32(file3, "utf8"));
+  const pending2 = JSON.parse(readFileSync33(file3, "utf8"));
   if (pending2.completed) throw new Error("shot_image_already_completed: this handoff was already adopted");
   if (args.role && pending2.request.sceneImageRole !== args.role || pending2.path !== scenesPath(args.path) || pending2.id !== args.id || pending2.frame !== args.frame || pending2.request.requestId !== args.requestId || pending2.request.file !== join14(dirname9(file3), `${args.requestId}.png`))
     throw new Error("shot_image_request_mismatch: the handoff belongs to another frame");
@@ -142100,7 +142912,7 @@ function recordShotImage(args, request) {
   if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(args.path, args.id, request))
     throw new Error("shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request");
   for (const [file3, hash8] of Object.entries(request.inputHashes ?? {})) {
-    if (!existsSync30(file3) || createHash25("sha256").update(readFileSync32(file3)).digest("hex") !== hash8)
+    if (!existsSync30(file3) || createHash26("sha256").update(readFileSync33(file3)).digest("hex") !== hash8)
       throw new Error("shot_image_input_changed: a reference changed after generation was requested");
   }
   const { win, st, sha256: sha2563 } = readOutline(args.path);
@@ -142120,7 +142932,7 @@ function recordShotImage(args, request) {
       const opening = request.sceneImageRole === "scene_start";
       const sharedOpening = opening && !!owner.frames?.start && shots[index].referenceImage === owner.frames.start;
       owner.frames = { ...owner.frames, [opening ? "start" : "end"]: rel };
-      if (opening && owner.videoDirection) owner.videoOpeningSha256 = createHash25("sha256").update(readFileSync32(request.file)).digest("hex");
+      if (opening && owner.videoDirection) owner.videoOpeningSha256 = createHash26("sha256").update(readFileSync33(request.file)).digest("hex");
       if (opening && (sharedOpening || request.location || request.bystanders))
         shots[index] = {
           ...shots[index],
@@ -142134,7 +142946,7 @@ function recordShotImage(args, request) {
   if (args.frame === "start") {
     if (request.startBasis) frames.startBasis = request.startBasis;
     else delete frames.startBasis;
-    frames.startPromptSha256 = createHash25("sha256").update(request.prompt).digest("hex");
+    frames.startPromptSha256 = createHash26("sha256").update(request.prompt).digest("hex");
     const videoRefs = (visual.references ?? []).filter((ref) => ref.use === "video" || ref.use === "both");
     const references = [...request.refs.filter((ref) => !videoRefs.some((kept) => kept.id === ref.id)), ...videoRefs];
     Object.assign(visual, {
@@ -142204,7 +143016,7 @@ function writeShotPrompt(args) {
   const prior = visual.video ?? {};
   const start = contract().shotImage(win, shot);
   if ((args.openingPositions || speakerBindings.length) && !start) throw new Error("video_speaker_binding_required: inspect the shot opening before binding speaker positions");
-  const hash8 = (args.openingPositions || speakerBindings.length) && start ? createHash25("sha256").update(readFileSync32(resolve8(dirname9(scenesPath(args.path)), start))).digest("hex") : void 0;
+  const hash8 = (args.openingPositions || speakerBindings.length) && start ? createHash26("sha256").update(readFileSync33(resolve8(dirname9(scenesPath(args.path)), start))).digest("hex") : void 0;
   const video2 = { ...prior };
   if (args.openingPositions) Object.assign(video2, { openingPositions: args.openingPositions, openingImageSha256: hash8 });
   if (args.speakerBindings) Object.assign(video2, { speakerBindings, speakerBindingImageSha256: hash8 });
@@ -142250,7 +143062,7 @@ function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
   if ("synopses" in args) return hookContract().checkSynopses(args.synopses, args.format);
   let raw = "";
   try {
-    raw = execFileSync20(process.execPath, [checkFile, args.path, "--json", ...args.authoring ? ["--authoring"] : []], {
+    raw = execFileSync21(process.execPath, [checkFile, args.path, "--json", ...args.authoring ? ["--authoring"] : []], {
       encoding: "utf8",
       timeout: 6e4,
       stdio: ["ignore", "pipe", "pipe"]
@@ -142286,7 +143098,7 @@ function checkStoryboard(args) {
   if (args.draft) argv.push("--draft");
   let raw = "";
   try {
-    raw = execFileSync20(process.execPath, argv, { encoding: "utf8", timeout: 6e4, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    raw = execFileSync21(process.execPath, argv, { encoding: "utf8", timeout: 6e4, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
   } catch (e2) {
     const err4 = e2;
     raw = err4.stdout || "";
@@ -142844,7 +143656,7 @@ function extensionFromMimeType(mimeType) {
   if (!extension2) throw new Error("Unsupported speech audio MIME: " + mimeType);
   return extension2;
 }
-async function synthesizeOnce(model2, contentText, speechConfig, temperature) {
+async function synthesizeOnce(model3, contentText, speechConfig, temperature) {
   const { GoogleGenAI: GoogleGenAI3 } = await Promise.resolve().then(() => (init_node(), node_exports));
   const genai = new GoogleGenAI3({ apiKey: requireGeminiKey(), httpOptions: { timeout: 12e4, retryOptions: { attempts: 1 } } });
   const config3 = {
@@ -142853,7 +143665,7 @@ async function synthesizeOnce(model2, contentText, speechConfig, temperature) {
     ...temperature !== void 0 ? { temperature } : {}
   };
   const response = await genai.models.generateContent({
-    model: model2,
+    model: model3,
     contents: [{ role: "user", parts: [{ text: contentText }] }],
     config: config3
   });
@@ -142877,22 +143689,22 @@ function saveAudio(audio, outputPath, filename, defaultPrefix) {
   );
 }
 async function generateSpeechImpl(request) {
-  const model2 = request.model || DEFAULT_TTS_MODEL;
+  const model3 = request.model || DEFAULT_TTS_MODEL;
   const voiceName = request.voiceName || DEFAULT_VOICE;
   try {
-    console.error(`[TTS] Synthesizing... (model: ${model2}, voice: ${voiceName}, ${request.text.length} chars)`);
+    console.error(`[TTS] Synthesizing... (model: ${model3}, voice: ${voiceName}, ${request.text.length} chars)`);
     const speechConfig = {
       voiceConfig: { prebuiltVoiceConfig: { voiceName } }
     };
     const audio = await synthesizeOnce(
-      model2,
+      model3,
       buildStyledPrompt(request.stylePrompt, request.text),
       speechConfig,
       request.temperature
     );
     const audioPath = saveAudio(audio, request.outputPath, request.filename, "tts");
     console.error(`[TTS] Audio saved to: ${audioPath}`);
-    return { success: true, audioPath, text: request.text, voiceName, model: model2 };
+    return { success: true, audioPath, text: request.text, voiceName, model: model3 };
   } catch (error2) {
     const errorMessage = error2 instanceof Error ? error2.message : String(error2);
     console.error(`[TTS] Error: ${errorMessage}`);
@@ -142900,10 +143712,10 @@ async function generateSpeechImpl(request) {
   }
 }
 async function generateDialogueImpl(request) {
-  const model2 = request.model || DEFAULT_TTS_MODEL;
+  const model3 = request.model || DEFAULT_TTS_MODEL;
   try {
     const speakerNames = request.speakers.map((s2) => s2.speakerName).join(", ");
-    console.error(`[TTS] Synthesizing dialogue... (model: ${model2}, speakers: ${speakerNames})`);
+    console.error(`[TTS] Synthesizing dialogue... (model: ${model3}, speakers: ${speakerNames})`);
     const speechConfig = {
       multiSpeakerVoiceConfig: {
         speakerVoiceConfigs: request.speakers.map((speaker) => ({
@@ -142913,14 +143725,14 @@ async function generateDialogueImpl(request) {
       }
     };
     const audio = await synthesizeOnce(
-      model2,
+      model3,
       buildStyledPrompt(request.stylePrompt, request.script),
       speechConfig,
       request.temperature
     );
     const audioPath = saveAudio(audio, request.outputPath, request.filename, "tts_multi");
     console.error(`[TTS] Dialogue audio saved to: ${audioPath}`);
-    return { success: true, audioPath, text: `Multi-speaker conversation with: ${speakerNames}`, model: model2 };
+    return { success: true, audioPath, text: `Multi-speaker conversation with: ${speakerNames}`, model: model3 };
   } catch (error2) {
     const errorMessage = error2 instanceof Error ? error2.message : String(error2);
     console.error(`[TTS] Error: ${errorMessage}`);
@@ -143135,15 +143947,15 @@ async function generateGemini38Speech(request) {
 // src/tts-quality.ts
 var import_tts_speed_policy = __toESM(require_tts_speed_policy(), 1);
 import { execFile as execFile7 } from "node:child_process";
-import { createHash as createHash27, randomUUID as randomUUID15 } from "node:crypto";
-import { closeSync as closeSync5, existsSync as existsSync32, mkdirSync as mkdirSync14, openSync as openSync5, readFileSync as readFileSync34, renameSync as renameSync8, rmSync as rmSync19, writeFileSync as writeFileSync20 } from "node:fs";
-import path33 from "node:path";
+import { createHash as createHash28, randomUUID as randomUUID15 } from "node:crypto";
+import { closeSync as closeSync5, existsSync as existsSync32, mkdirSync as mkdirSync14, openSync as openSync5, readFileSync as readFileSync35, renameSync as renameSync8, rmSync as rmSync19, writeFileSync as writeFileSync20 } from "node:fs";
+import path35 from "node:path";
 import { promisify as promisify5 } from "node:util";
 
 // src/elevenlabs-client.ts
 import * as fs23 from "node:fs";
-import { createHash as createHash26 } from "node:crypto";
-import * as path32 from "node:path";
+import { createHash as createHash27 } from "node:crypto";
+import * as path34 from "node:path";
 var ELEVENLABS_MODELS = ["eleven_v4"];
 var DEFAULT_ELEVENLABS_MODEL = "eleven_v4";
 var ELEVENLABS_DIALOGUE_MODEL = DEFAULT_ELEVENLABS_MODEL;
@@ -143224,7 +144036,7 @@ function extensionForFormat(format) {
 function checkFilenameMatchesFormat(value2, ctx) {
   if (!value2.filename) return;
   const expected = extensionForFormat(value2.outputFormat);
-  if (path32.extname(value2.filename).toLowerCase() !== expected) {
+  if (path34.extname(value2.filename).toLowerCase() !== expected) {
     ctx.addIssue({
       code: external_exports.ZodIssueCode.custom,
       path: ["filename"],
@@ -143317,7 +144129,7 @@ var elevenLabsSfxSchema = external_exports.object({
   outputPath: external_exports.string().optional(),
   filename: bareFilenameSchema("audio").optional()
 }).superRefine((data, ctx) => {
-  if (data.filename && path32.extname(data.filename).toLowerCase() !== sfxExtensionForFormat(data.outputFormat)) {
+  if (data.filename && path34.extname(data.filename).toLowerCase() !== sfxExtensionForFormat(data.outputFormat)) {
     ctx.addIssue({
       code: external_exports.ZodIssueCode.custom,
       path: ["filename"],
@@ -143449,13 +144261,13 @@ function wavDurationSeconds(buffer) {
   return void 0;
 }
 function alignmentPathFor(audioPath) {
-  const ext = path32.extname(audioPath);
+  const ext = path34.extname(audioPath);
   return `${audioPath.slice(0, audioPath.length - ext.length)}.alignment.json`;
 }
 function saveTimestamped(body, outputDir, filename, extra) {
   if (!body.audio_base64) throw new Error("with-timestamps response carried no audio_base64");
   const audio = decodeSpeechBase64(body.audio_base64);
-  const duration5 = validateSpeechAudio(audio, path32.extname(filename).slice(1));
+  const duration5 = validateSpeechAudio(audio, path34.extname(filename).slice(1));
   validateSpeechAlignment(body.alignment, duration5);
   validateSpeechAlignment(body.normalized_alignment, duration5);
   validateSpeechSegments(body.voice_segments, duration5, extra.inputs);
@@ -143466,7 +144278,7 @@ function saveTimestamped(body, outputDir, filename, extra) {
     JSON.stringify(
       {
         ...extra,
-        audio: path32.basename(audioPath),
+        audio: path34.basename(audioPath),
         alignment: body.alignment ?? null,
         normalized_alignment: body.normalized_alignment ?? null,
         ...body.voice_segments ? { voice_segments: body.voice_segments } : {}
@@ -143542,7 +144354,7 @@ async function synthesizeElevenLabsDialogue(request) {
         enable_logging: request.enableLogging ?? true,
         ...meta
       });
-      console.error(`[ElevenLabs] Dialogue saved to: ${saved.audioPath} (+ ${path32.basename(saved.alignmentPath)})`);
+      console.error(`[ElevenLabs] Dialogue saved to: ${saved.audioPath} (+ ${path34.basename(saved.alignmentPath)})`);
       return {
         success: true,
         warnings,
@@ -143558,7 +144370,7 @@ async function synthesizeElevenLabsDialogue(request) {
       };
     }
     const audio = Buffer.from(await response.arrayBuffer());
-    validateSpeechAudio(audio, path32.extname(filename).slice(1));
+    validateSpeechAudio(audio, path34.extname(filename).slice(1));
     const audioPath = saveAudioFile(outputDir, filename, audio);
     console.error(`[ElevenLabs] Dialogue saved to: ${audioPath}`);
     return {
@@ -143625,9 +144437,9 @@ async function generateElevenLabsSoundEffect(request) {
   const outputDir = request.outputPath || process.cwd();
   const ext = sfxExtensionForFormat(request.outputFormat);
   const filename = request.filename || `elevenlabs_sfx_${Date.now()}${ext}`;
-  const catalog2 = !!request.filename && path32.resolve(outputDir).endsWith(path32.join(path32.sep, "assets", "audio", "sfx"));
+  const catalog2 = !!request.filename && path34.resolve(outputDir).endsWith(path34.join(path34.sep, "assets", "audio", "sfx"));
   const body = soundEffectRequestBody(request);
-  const signature = createHash26("sha256").update(JSON.stringify([body, request.outputFormat])).digest("hex");
+  const signature = createHash27("sha256").update(JSON.stringify([body, request.outputFormat])).digest("hex");
   let reservation, submitted = false;
   try {
     if (catalog2) {
@@ -143636,7 +144448,7 @@ async function generateElevenLabsSoundEffect(request) {
       if (fs23.existsSync(file3) || fs23.existsSync(receipt)) {
         if (!fs23.existsSync(file3) || !fs23.existsSync(receipt)) throw new Error("Incomplete catalog asset: reconcile its receipt before ordering");
         const saved = JSON.parse(fs23.readFileSync(receipt, "utf8"));
-        if (saved.signature !== signature || saved.sha256 !== createHash26("sha256").update(fs23.readFileSync(file3)).digest("hex"))
+        if (saved.signature !== signature || saved.sha256 !== createHash27("sha256").update(fs23.readFileSync(file3)).digest("hex"))
           throw new Error("Existing catalog asset: resolve it for reuse or choose a new variant id");
         return {
           success: true,
@@ -143688,7 +144500,7 @@ async function generateElevenLabsSoundEffect(request) {
     const sidecar = {
       tool: "sfx_elevenlabs_generate",
       signature,
-      sha256: createHash26("sha256").update(audio).digest("hex"),
+      sha256: createHash27("sha256").update(audio).digest("hex"),
       engine: "elevenlabs",
       model: ELEVENLABS_SFX_MODEL,
       text: request.text,
@@ -143704,7 +144516,7 @@ async function generateElevenLabsSoundEffect(request) {
     const sidecarPath = audioPath.replace(/\.(wav|mp3)$/i, "") + ".json";
     fs23.writeFileSync(sidecarPath, JSON.stringify(sidecar, null, 2) + "\n", "utf8");
     if (reservation) fs23.unlinkSync(reservation);
-    console.error(`[ElevenLabs] Sound effect saved to: ${audioPath} (+ ${path32.basename(sidecarPath)})`);
+    console.error(`[ElevenLabs] Sound effect saved to: ${audioPath} (+ ${path34.basename(sidecarPath)})`);
     return {
       success: true,
       audioPath,
@@ -143807,12 +144619,12 @@ function prepareSpeech(generator, generation2) {
   if (![contract2.single, contract2.dialogue].includes(selected)) throw new Error("TTS adapter/model mismatch");
   return { ...prepared, generator: selected };
 }
-function speechAdapterContracts(engine2, model2) {
-  const models = getTtsModels().filter((row) => row.provider === engine2 && (!model2 || row.model === model2));
+function speechAdapterContracts(engine2, model3) {
+  const models = getTtsModels().filter((row) => row.provider === engine2 && (!model3 || row.model === model3));
   const rows2 = SPEECH_GENERATORS.filter(
     (tool2) => speechProvider(tool2) === engine2 && (engine2 === "astra-genai" || models.some((row) => row.single === tool2 || row.dialogue === tool2))
   ).map((tool2) => ({ tool: tool2, engine: engine2 }));
-  return adapterContracts("tts", rows2, adapters, { engine: engine2, model: model2 });
+  return adapterContracts("tts", rows2, adapters, { engine: engine2, model: model3 });
 }
 
 // src/sentence-spacing.ts
@@ -144043,7 +144855,7 @@ var reviewSchema = external_exports.object({
   }).strict()).max(100)
 }).strict();
 var normalizeSpeech = (s2) => s2.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, "");
-var sha256 = (s2) => createHash27("sha256").update(s2).digest("hex");
+var sha256 = (s2) => createHash28("sha256").update(s2).digest("hex");
 function characterErrorRate(expected, heard) {
   const a = [...normalizeSpeech(expected)], b = [...normalizeSpeech(heard)];
   if (!a.length || b.length > 12e3) return 1;
@@ -144140,7 +144952,7 @@ async function applySentenceSpacing(output2, request, align) {
   try {
     if (existsSync32(alignmentPath)) {
       try {
-        if (JSON.parse(readFileSync34(alignmentPath, "utf8")).engine === "asr-aligner") rmSync19(alignmentPath, { force: true });
+        if (JSON.parse(readFileSync35(alignmentPath, "utf8")).engine === "asr-aligner") rmSync19(alignmentPath, { force: true });
       } catch {
         rmSync19(alignmentPath, { force: true });
       }
@@ -144151,15 +144963,15 @@ async function applySentenceSpacing(output2, request, align) {
       if (aligned.matched < aligned.letters * 0.8) throw new Error(`aligner matched ${aligned.matched}/${aligned.letters} script letters; transcript "${aligned.transcript.slice(0, 60)}"`);
       writeFileSync20(alignmentPath, JSON.stringify({ engine: "asr-aligner", generator: request.generator, text: request.expectedText, transcript: aligned.transcript, matched: aligned.matched, letters: aligned.letters, alignment: aligned.alignment }, null, 2));
     }
-    const sidecar = JSON.parse(readFileSync34(alignmentPath, "utf8"));
+    const sidecar = JSON.parse(readFileSync35(alignmentPath, "utf8"));
     const alignment = sidecar.alignment;
     if (!alignment?.characters?.length) return { skipped: "alignment sidecar carries no characters" };
     const segments = request.segments ?? splitSentences(alignment.characters.join(""));
-    const result = respace(readFileSync34(output2), alignment, segments, { pause: request.sentencePause, playbackSpeed: request.playbackSpeed });
+    const result = respace(readFileSync35(output2), alignment, segments, { pause: request.sentencePause, playbackSpeed: request.playbackSpeed });
     writeFileSync20(output2, result.wav);
     const meta = { policy: SPACING_POLICY, source: sidecar.engine === "asr-aligner" ? "asr-aligner" : "vendor", pause: request.sentencePause, playbackSpeed: request.playbackSpeed, lead: result.lead, gaps: result.gaps, inserted: result.inserted, boundaries: result.boundaries, duration: result.duration, segmentsFrom: request.segments ? "request" : "sentence-final punctuation" };
     writeFileSync20(alignmentPath, JSON.stringify({ ...sidecar, alignment: result.alignment, vendor_alignment: sidecar.vendor_alignment ?? sidecar.alignment, respaced: meta }, null, 2));
-    writeFileSync20(sentencesPathFor(output2), JSON.stringify({ version: 1, ...meta, audio: path33.basename(output2), audioSha256: sha256(result.wav), sentences: result.sentences }, null, 2) + "\n");
+    writeFileSync20(sentencesPathFor(output2), JSON.stringify({ version: 1, ...meta, audio: path35.basename(output2), audioSha256: sha256(result.wav), sentences: result.sentences }, null, 2) + "\n");
     return meta;
   } catch (error2) {
     return { skipped: error2 instanceof Error ? error2.message : String(error2) };
@@ -144194,8 +145006,8 @@ async function generateCheckedSpeech(input, dependencies) {
     generation: (0, import_tts_speed_policy.authorizeSpeed)(request.outputPath, "generation", Number(prepared.args.speed ?? 1)),
     final: (0, import_tts_speed_policy.authorizeSpeed)(request.outputPath, "final", request.playbackSpeed)
   };
-  const output2 = path33.resolve(request.outputPath, request.filename), proofFile = output2 + ".quality.json";
-  mkdirSync14(path33.dirname(output2), { recursive: true });
+  const output2 = path35.resolve(request.outputPath, request.filename), proofFile = output2 + ".quality.json";
+  mkdirSync14(path35.dirname(output2), { recursive: true });
   const lockFile = proofFile + ".lock";
   let lock2;
   try {
@@ -144231,7 +145043,7 @@ async function generateCheckedSpeech(input, dependencies) {
   }
   try {
     if (existsSync32(proofFile)) {
-      const old = JSON.parse(readFileSync34(proofFile, "utf8"));
+      const old = JSON.parse(readFileSync35(proofFile, "utf8"));
       if (Object.entries(base).every(([key, value2]) => key === "model" || key === "voiceSettings" && old[key] === void 0 || JSON.stringify(old[key]) === JSON.stringify(value2))) {
         if (!Array.isArray(old.attempts) || old.attempts.length > 3) throw new Error("Invalid attempt history");
         attempts.push(...old.attempts.map((take) => ({ ...take, model: take.model ?? old.model })));
@@ -144241,12 +145053,12 @@ async function generateCheckedSpeech(input, dependencies) {
         const transcriptSatisfied = transcriptRecorded && (!request.transcriptCheck || storedTranscript !== null);
         if (last?.duplicateOf) return save3("fail", { error: "Identical rejected audio already stopped this request; correct the episode pronunciation or delivery plan" });
         if (request.rejectTake) {
-          if (!last || last.audioSha256 !== request.rejectTake.audioSha256 || !existsSync32(output2) || sha256(readFileSync34(output2)) !== request.rejectTake.audioSha256) throw new Error("The rejected take is not the current audio; inspect the current file before requesting another retake");
+          if (!last || last.audioSha256 !== request.rejectTake.audioSha256 || !existsSync32(output2) || sha256(readFileSync35(output2)) !== request.rejectTake.audioSha256) throw new Error("The rejected take is not the current audio; inspect the current file before requesting another retake");
           last.authorRejection = request.rejectTake.reason;
           last.pending = false;
           last.failures = [...Array.isArray(last.failures) ? last.failures : [], "Rejected during final listening: " + request.rejectTake.reason];
         }
-        if (!request.rejectTake && old.model === REVIEW_MODEL && old.status === "pass" && last?.pending === false && Array.isArray(last.failures) && !last.failures.length && transcriptSatisfied && existsSync32(output2) && old.audioSha256 === sha256(readFileSync34(output2)) && last.audioSha256 === old.audioSha256 && !signalFailures(last.signal, request.expectedText).length && !reviewFailures(request.expectedText, storedTranscript, reviewSchema.parse(last.review), last.signal.duration).length) {
+        if (!request.rejectTake && old.model === REVIEW_MODEL && old.status === "pass" && last?.pending === false && Array.isArray(last.failures) && !last.failures.length && transcriptSatisfied && existsSync32(output2) && old.audioSha256 === sha256(readFileSync35(output2)) && last.audioSha256 === old.audioSha256 && !signalFailures(last.signal, request.expectedText).length && !reviewFailures(request.expectedText, storedTranscript, reviewSchema.parse(last.review), last.signal.duration).length) {
           if (old.voiceSettings === void 0) save3("pass", { audioSha256: old.audioSha256 });
           const lastSpacing = last.spacing;
           return {
@@ -144259,7 +145071,7 @@ async function generateCheckedSpeech(input, dependencies) {
             spacing: !prepared.spacing ? "not applicable" : lastSpacing?.skipped ? "skipped: " + String(lastSpacing.skipped) : "applied"
           };
         }
-        if (!request.rejectTake && (old.model !== REVIEW_MODEL || !transcriptSatisfied) && old.status === "pass" && last && existsSync32(output2) && last.audioSha256 === sha256(readFileSync34(output2))) {
+        if (!request.rejectTake && (old.model !== REVIEW_MODEL || !transcriptSatisfied) && old.status === "pass" && last && existsSync32(output2) && last.audioSha256 === sha256(readFileSync35(output2))) {
           last.previousReviews = [
             ...Array.isArray(last.previousReviews) ? last.previousReviews : [],
             { model: last.model, transcript: last.transcript, review: last.review, failures: last.failures, signal: last.signal, cer: last.cer, transcriptCheck: last.transcriptCheck ?? null }
@@ -144274,7 +145086,7 @@ async function generateCheckedSpeech(input, dependencies) {
     await deps.preflight();
     while (true) {
       let take = attempts.at(-1);
-      const resumeReview = take?.pending === true && typeof take.audioSha256 === "string" && existsSync32(output2) && take.audioSha256 === sha256(readFileSync34(output2));
+      const resumeReview = take?.pending === true && typeof take.audioSha256 === "string" && existsSync32(output2) && take.audioSha256 === sha256(readFileSync35(output2));
       if (!resumeReview) {
         if (attempts.length >= request.maxAttempts) break;
         const attempt = attempts.length + 1;
@@ -144301,13 +145113,13 @@ async function generateCheckedSpeech(input, dependencies) {
             detail: { ...generated?.requestId ? { requestId: generated.requestId } : {} }
           });
         }
-        if (!generated.success || path33.resolve(generated.audioPath || generated.path || "") !== output2) throw new Error(generated.error || "Generator did not return the requested audio path");
+        if (!generated.success || path35.resolve(generated.audioPath || generated.path || "") !== output2) throw new Error(generated.error || "Generator did not return the requested audio path");
         if (prepared.spacing) take.spacing = await applySentenceSpacing(output2, request, deps.align);
         else {
           rmSync19(sentencesPathFor(output2), { force: true });
           take.spacing = { skipped: "engine has no alignment" };
         }
-        take.audioSha256 = sha256(readFileSync34(output2));
+        take.audioSha256 = sha256(readFileSync35(output2));
         save3("unverified");
         const duplicate = attempts.slice(0, -1).find((a) => a.audioSha256 === take.audioSha256 && a.pending === false && Array.isArray(a.failures) && a.failures.length);
         if (duplicate) {
@@ -144324,7 +145136,7 @@ async function generateCheckedSpeech(input, dependencies) {
         listened.review = reviewSchema.parse(listened.review);
         failures = reviewFailures(request.expectedText, listened.transcript, listened.review, signal.duration);
       }
-      if (audioSha256 !== sha256(readFileSync34(output2))) throw new Error("Audio changed during review");
+      if (audioSha256 !== sha256(readFileSync35(output2))) throw new Error("Audio changed during review");
       Object.assign(take, {
         pending: false,
         audioSha256,
@@ -144350,7 +145162,7 @@ async function generateCheckedSpeech(input, dependencies) {
 
 // src/qwen3-asr-client.ts
 import { execFile as execFile8 } from "node:child_process";
-import { existsSync as existsSync33, mkdirSync as mkdirSync15, mkdtempSync as mkdtempSync8, readFileSync as readFileSync35, renameSync as renameSync9, rmSync as rmSync20 } from "node:fs";
+import { existsSync as existsSync33, mkdirSync as mkdirSync15, mkdtempSync as mkdtempSync8, readFileSync as readFileSync36, renameSync as renameSync9, rmSync as rmSync20 } from "node:fs";
 import { homedir as homedir5 } from "node:os";
 import { basename as basename10, extname as extname11, join as join16 } from "node:path";
 var QWEN3_ASR_MODELS = ["Qwen/Qwen3-ASR-1.7B", "Qwen/Qwen3-ASR-0.6B"];
@@ -144450,9 +145262,9 @@ function qwen3AsrTimeoutMs(audioSeconds2) {
   return Math.min(30 * 6e4, 9e4 + Math.ceil(Math.max(audioSeconds2, 1) * 2e3));
 }
 var WEIGHT_DOWNLOAD_ALLOWANCE_MS2 = 60 * 6e4;
-function weightCacheDir2(model2) {
+function weightCacheDir2(model3) {
   const hfHome = process.env.HF_HOME || join16(homedir5(), ".cache", "huggingface");
-  const slug = model2.replaceAll("/", "--");
+  const slug = model3.replaceAll("/", "--");
   return join16(hfHome, "hub", `models--${slug}`);
 }
 function alignerCacheDir() {
@@ -144584,7 +145396,7 @@ ${tail}` : ""}`));
   }
   let parsed;
   try {
-    parsed = parseCliJson(readFileSync35(cliJsonPath, "utf8"));
+    parsed = parseCliJson(readFileSync36(cliJsonPath, "utf8"));
   } catch (error2) {
     rmSync20(scratchDir, { recursive: true, force: true });
     const message = error2 instanceof Error ? error2.message : String(error2);
@@ -144609,7 +145421,7 @@ ${tail}` : ""}`));
 
 // src/blender-bridge.ts
 import { execFile as execFile9 } from "node:child_process";
-import { existsSync as existsSync34, mkdtempSync as mkdtempSync9, readFileSync as readFileSync36, rmSync as rmSync21, writeFileSync as writeFileSync21 } from "node:fs";
+import { existsSync as existsSync34, mkdtempSync as mkdtempSync9, readFileSync as readFileSync37, rmSync as rmSync21, writeFileSync as writeFileSync21 } from "node:fs";
 import { tmpdir as tmpdir7 } from "node:os";
 import { dirname as dirname10, extname as extname12, join as join17, resolve as resolve10 } from "node:path";
 var BLENDER_PROXY_KINDS = ["person", "dog", "car", "box", "cylinder", "sphere"];
@@ -144936,7 +145748,7 @@ ${stderr}`.split("\n").filter((l) => l.trim().length > 0);
       );
     });
     if (existsSync34(resultPath)) {
-      const raw = JSON.parse(readFileSync36(resultPath, "utf-8"));
+      const raw = JSON.parse(readFileSync37(resultPath, "utf-8"));
       if (raw.ok) return { success: true, result: raw.result };
       return { success: false, error: `${raw.error ?? "Blender reported an error"}${raw.trace ? `
 ${raw.trace}` : ""}` };
@@ -146444,9 +147256,9 @@ main()
 `;
 
 // src/tts-routing.ts
-import { readFileSync as readFileSync37 } from "node:fs";
+import { readFileSync as readFileSync38 } from "node:fs";
 import { isAbsolute as isAbsolute4, join as join18 } from "node:path";
-import { createHash as createHash28 } from "node:crypto";
+import { createHash as createHash29 } from "node:crypto";
 var requestId = external_exports.string().regex(/^[A-Za-z0-9_-]{1,100}$/).describe("Stable take ID within the output directory, e.g. intro-line-r1.");
 var directory = external_exports.string().refine(isAbsolute4, "Use an absolute output directory").describe("Absolute speech output directory, e.g. /project/.work/speech.");
 var engine = external_exports.enum(["mlx-audio", "astra-genai", "gemini", "elevenlabs"]);
@@ -146479,21 +147291,21 @@ var speechRouteSchema = external_exports.object({
   if (value2.action === "capabilities" && (value2.generator || value2.generation || value2.requestId)) ctx.addIssue({ code: "custom", message: "capabilities takes no generation arguments" });
 });
 function speechCatalog(input = {}) {
-  const { engine: engine2, model: model2 } = speechCatalogSchema.parse(input);
-  if (engine2) return speechAdapterContracts(engine2, model2);
+  const { engine: engine2, model: model3 } = speechCatalogSchema.parse(input);
+  if (engine2) return speechAdapterContracts(engine2, model3);
   return { models: getTtsModels(), gateway: { generator: "tts_astra_genai", discovery: "astra_genai_catalog kind:speech", model: "explicit deployment alias", review: "not_reviewed" }, review: "not_reviewed" };
 }
 function describePlan(prepared) {
-  const model2 = resolveTtsModel(speechProvider(prepared.generator), String(prepared.args.model));
+  const model3 = resolveTtsModel(speechProvider(prepared.generator), String(prepared.args.model));
   const gate3 = resolveToolGate(prepared.generator, { jsonPatterns: disabledToolPatterns(), jsonFile: disabledToolsFile });
   return {
     generator: prepared.generator,
     generation: prepared.args,
-    capabilities: model2,
+    capabilities: model3,
     enabled: gate3.enabled,
     gateReason: gate3.reason,
     review: "not_reviewed",
-    warnings: model2.recommendedDialogueCharacters && prepared.spokenText.length > model2.recommendedDialogueCharacters ? ["Split long ElevenLabs dialogue at scene boundaries; requests above 2000 characters may terminate early."] : [],
+    warnings: model3.recommendedDialogueCharacters && prepared.spokenText.length > model3.recommendedDialogueCharacters ? ["Split long ElevenLabs dialogue at scene boundaries; requests above 2000 characters may terminate early."] : [],
     cost: { status: "not_quoted", note: "Provider usage is recorded when available; this plan neither reserves nor authorizes spending." }
   };
 }
@@ -146551,7 +147363,7 @@ function pinConditioning(prepared) {
     for (const [audio, digest6] of [["referenceAudio", "referenceSha256"], ["continuationAudio", "continuationSha256"]]) {
       const file3 = args[audio];
       if (typeof file3 !== "string") continue;
-      const sha3 = createHash28("sha256").update(readFileSync37(file3)).digest("hex");
+      const sha3 = createHash29("sha256").update(readFileSync38(file3)).digest("hex");
       if (args[digest6] !== void 0 && args[digest6] !== sha3)
         throw new Error("Speech conditioning audio changed: " + audio);
       args[digest6] = sha3;
@@ -146575,7 +147387,7 @@ function planSpeech(args) {
 }
 async function executeSpeechPlan(args) {
   const { directory: directory3, planId } = speechExecuteSchema.parse(args);
-  const plan2 = JSON.parse(readFileSync37(stateFile2(directory3, ".speech-plans", planId), "utf8"));
+  const plan2 = JSON.parse(readFileSync38(stateFile2(directory3, ".speech-plans", planId), "utf8"));
   if (routingHash(plan2) !== planId || plan2.directory !== canonicalPath(directory3))
     throw new Error("Speech plan content or directory has changed");
   const { baseUrl, ...request } = plan2;
@@ -146589,7 +147401,7 @@ function speechStatus(args) {
   const receiptPath2 = stateFile2(directory3, ".speech-runs", requestId2);
   let source2;
   try {
-    source2 = readFileSync37(receiptPath2, "utf8");
+    source2 = readFileSync38(receiptPath2, "utf8");
   } catch (error2) {
     if (error2.code === "ENOENT") return { requestId: requestId2, status: "not_found" };
     throw error2;
@@ -146616,9 +147428,9 @@ var hookFactorsProperty = {
   items: { type: "string", enum: hookFactorIds },
   description: "Selected creative factors in priority order for this story. An empty array clears them. Each has distinct short- and long-form synopsis and storyboard practices."
 };
-var AVAILABLE_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS.filter((model2) => {
+var AVAILABLE_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS.filter((model3) => {
   try {
-    assertImageModelAvailable(model2);
+    assertImageModelAvailable(model3);
     return true;
   } catch {
     return false;
@@ -151940,7 +152752,7 @@ var vendorTool = (name2, title, description, schema2) => ({
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: !name2.startsWith("ltx_desktop_") }
 });
 TOOLS.push(
-  ...Object.entries(HOSTED_VIDEO_ROUTES).map(([name2, route]) => vendorTool(name2, route.title, route.description, route.schema)),
+  ...Object.entries(HOSTED_VIDEO_ROUTES).map(([name2, route2]) => vendorTool(name2, route2.title, route2.description, route2.schema)),
   vendorTool("minimax_img2video", "Generate a MiniMax H3 video from frames", "Create a MiniMax H3 clip (MINIMAX_API_KEY) from a first frame and an optional last frame, 4\u201315 s, native audio on unless generateAudio is false. For cuts no character speaks in. Do NOT use for spoken cuts \u2014 use minimax_reference with the speaker's voice sample.", minimaxImg2VideoSchema),
   vendorTool("minimax_reference", "Generate a MiniMax H3 video from references", 'Create a MiniMax H3 clip from reference pictures (character panels, the start image last) and voice samples; the prompt names them "reference image N" and "reference audio N". The first frame is not pinned. Do NOT use for silent cuts \u2014 use minimax_img2video.', minimaxReferenceSchema),
   vendorTool("heygen_img2video", "Generate a HeyGen Video 1 clip from frames", "Create a HeyGen Video 1 clip (HEYGEN_API_KEY) that opens exactly on the first frame, with an optional end image, 5\u201315 s, native audio always on. Files upload to HeyGen assets first. For cuts no character speaks in. Do NOT use for spoken cuts \u2014 use heygen_reference.", heygenImg2VideoSchema),
@@ -152056,7 +152868,7 @@ Returns: the approval record (auto and approved plans).`,
 TOOLS.push({
   name: "video_status",
   title: "Read a saved video request receipt",
-  description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to count insertions, deletions and substitutions. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to bind the chosen whole scene to assembly. clear_take releases that exact selection, including a stale one. Default action:read is local only. action:refresh queries an existing ASTRA GenAI, LTX API or Google Cloud Veo job, downloads completed media and updates the receipt without generation. Other providers do not support refresh. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
+  description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to count insertions, deletions and substitutions. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to bind the chosen whole scene to assembly. clear_take releases that exact selection, including a stale one. Default action:read is local only. Use action:refresh after an interruption. For Higgsfield it checks the approved gateway quote, follows the original job and restores its verified output. ASTRA GenAI, Seedance, LTX, Veo and other supported adapters can also recover an existing delivery. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
   inputSchema: { type: "object", additionalProperties: false, properties: { episode: { type: "string", description: "Absolute episode directory." }, requestId: { type: "string", description: "Original logical request ID from video_plan." }, action: { type: "string", enum: ["read", "refresh", "reconcile", "check_voice", "compare_dialogue", "select_take", "clear_take"], default: "read", description: "read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence." }, transcript: { type: "string", description: "Observed transcript for compare_dialogue." }, lineId: { type: "string", description: "Compare only this authored line." }, shotId: { type: "string", description: "Compare dialogue on this shot." }, planId: { type: "string", description: "For select_take and clear_take, the candidate plan ID." }, mediaSha256: { type: "string", description: "For select_take, clear_take and compare_dialogue, the observed file SHA256." }, executorStopped: { type: "boolean", description: "Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal." }, evidence: { type: "string", description: "For reconcile: the provider's terminal status and billing evidence reference." }, spentUsd: { type: "number", minimum: 0, description: "For reconcile: verified total charge, including failed generation." } }, required: ["episode"] },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
 });
@@ -152152,15 +152964,15 @@ import { existsSync as existsSync47 } from "node:fs";
 
 // src/music-routing.ts
 import * as fs25 from "node:fs";
-import path35 from "node:path";
+import path37 from "node:path";
 import os4 from "node:os";
-import { execFileSync as execFileSync21 } from "node:child_process";
-import { createRequire as createRequire20 } from "node:module";
+import { execFileSync as execFileSync22 } from "node:child_process";
+import { createRequire as createRequire21 } from "node:module";
 import { fileURLToPath as fileURLToPath11 } from "node:url";
 
 // src/music-state.ts
 import * as fs24 from "node:fs";
-import path34 from "node:path";
+import path36 from "node:path";
 var money2 = external_exports.number().finite().nonnegative();
 var musicJobSchema = external_exports.object({
   outputFile: external_exports.string(),
@@ -152182,15 +152994,15 @@ var musicJobSchema = external_exports.object({
 }).strict();
 var stateSchema3 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money2, jobs: external_exports.record(musicJobSchema) }).strict();
 function readMusicState(directory3) {
-  const file3 = path34.join(directory3, ".work/music-routing/state.json");
+  const file3 = path36.join(directory3, ".work/music-routing/state.json");
   return fs24.existsSync(file3) ? stateSchema3.parse(JSON.parse(fs24.readFileSync(file3, "utf8"))) : void 0;
 }
 function hasHistory2(directory3) {
-  const events = path34.join(directory3, ".work/events.jsonl");
+  const events = path36.join(directory3, ".work/events.jsonl");
   if (fs24.existsSync(events)) for (const line of fs24.readFileSync(events, "utf8").split("\n").filter(Boolean)) {
     if (/^(music_generate|music_elevenlabs_|music_stable_audio_|suno_generate|mlx_music_)/.test(JSON.parse(line).tool || "")) return true;
   }
-  const tally = path34.join(directory3, ".work/cost-tally.tsv");
+  const tally = path36.join(directory3, ".work/cost-tally.tsv");
   return fs24.existsSync(tally) && /^music\./m.test(fs24.readFileSync(tally, "utf8"));
 }
 var STALE_LOCK_MS = 3e4;
@@ -152213,9 +153025,9 @@ function openLock(lock2) {
   }
 }
 function musicTransaction(directory3, openingSpendUsd, update) {
-  const folder = path34.join(directory3, ".work/music-routing");
+  const folder = path36.join(directory3, ".work/music-routing");
   fs24.mkdirSync(folder, { recursive: true });
-  const lock2 = path34.join(folder, "state.lock");
+  const lock2 = path36.join(folder, "state.lock");
   const fd = openLock(lock2);
   try {
     let state = readMusicState(directory3);
@@ -152224,7 +153036,7 @@ function musicTransaction(directory3, openingSpendUsd, update) {
       state = { version: 1, openingSpendUsd: openingSpendUsd ?? 0, jobs: {} };
     }
     const result = update(state);
-    atomicJson2(path34.join(folder, "state.json"), stateSchema3.parse(state));
+    atomicJson2(path36.join(folder, "state.json"), stateSchema3.parse(state));
     return result;
   } finally {
     fs24.closeSync(fd);
@@ -152233,12 +153045,12 @@ function musicTransaction(directory3, openingSpendUsd, update) {
 }
 
 // src/music-routing.ts
-var load13 = createRequire20(import.meta.url);
+var load14 = createRequire21(import.meta.url);
 var selectionHelper2 = fileURLToPath11(new URL("../../skills/_shared/music-selection.js", import.meta.url));
 function refreshAudienceOutput(directory3, file3) {
-  if (path35.dirname(file3) === path35.join(directory3, ".work/music/audience")) refreshAudienceReview(path35.join(directory3, "storyboard"));
+  if (path37.dirname(file3) === path37.join(directory3, ".work/music/audience")) refreshAudienceReview(path37.join(directory3, "storyboard"));
 }
-var musicContext = (directory3, assetId) => load13(selectionHelper2).readMusicContext(directory3, assetId);
+var musicContext = (directory3, assetId) => load14(selectionHelper2).readMusicContext(directory3, assetId);
 var idSchema3 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var musicPlanSchema = external_exports.object({
   directory: external_exports.string().min(1),
@@ -152264,7 +153076,7 @@ function gate2(tool2) {
 }
 function environment2(tool2, args) {
   gate2(tool2);
-  for (const binary of ["ffmpeg", "ffprobe"]) execFileSync21(binary, ["-version"], { timeout: 1e4, stdio: "ignore" });
+  for (const binary of ["ffmpeg", "ffprobe"]) execFileSync22(binary, ["-version"], { timeout: 1e4, stdio: "ignore" });
   const engine2 = MUSIC_ADAPTERS[tool2].engine;
   if (engine2 === "lyria") requireGeminiKey();
   if (engine2 === "suno-api") requireSunoKey();
@@ -152275,7 +153087,7 @@ function environment2(tool2, args) {
 function inputFiles3(args, directory3) {
   const inputs2 = {};
   const resolve17 = (file3) => {
-    const resolved = fs25.realpathSync(path35.resolve(directory3, file3));
+    const resolved = fs25.realpathSync(path37.resolve(directory3, file3));
     if (!fs25.statSync(resolved).isFile()) throw new Error("music_input_not_file");
     inputs2[resolved] = readMusicMetadata(resolved).sha256;
     return resolved;
@@ -152307,12 +153119,12 @@ function planMusic(raw) {
   if (!tool2) throw new Error("music_model_unsupported");
   gate2(tool2);
   const args = parseMusicArgs(tool2, bindSelection3(tool2, input.args, selection));
-  const folder = canonicalPath(path35.resolve(context2.directory, typeof args.outputPath === "string" ? args.outputPath : ".work/music"));
+  const folder = canonicalPath(path37.resolve(context2.directory, typeof args.outputPath === "string" ? args.outputPath : ".work/music"));
   const filename = typeof args.filename === "string" ? args.filename : `${input.requestId}.wav`;
   if (!filename.endsWith(".wav")) throw new Error("music_output_requires_wav");
-  const outputFile = canonicalPath(path35.join(folder, filename));
+  const outputFile = canonicalPath(path37.join(folder, filename));
   if (!withinDirectory(context2.directory, outputFile)) throw new Error("music_output_outside_directory");
-  args.outputPath = canonicalPath(path35.join(context2.directory, ".work/music-routing/raw", input.requestId));
+  args.outputPath = canonicalPath(path37.join(context2.directory, ".work/music-routing/raw", input.requestId));
   args.filename = ["music_generate_song", "music_generate_clip", "music_elevenlabs_generate", "suno_generate"].includes(tool2) ? "source.mp3" : "source.wav";
   if (!withinDirectory(context2.directory, String(args.outputPath))) throw new Error("music_raw_output_outside_directory");
   const inputs2 = inputFiles3(args, context2.directory);
@@ -152337,7 +153149,7 @@ function planMusic(raw) {
     quote
   };
   const plan2 = { ...body, id: routingHash(body) };
-  atomicJson2(path35.join(context2.directory, ".work/music-routing/plans", plan2.id + ".json"), plan2);
+  atomicJson2(path37.join(context2.directory, ".work/music-routing/plans", plan2.id + ".json"), plan2);
   return plan2;
 }
 function musicPlanSummary(plan2) {
@@ -152349,7 +153161,7 @@ async function executeMusic(raw, dispatch) {
   const input = musicExecuteSchema.parse(raw);
   requireReadyProject(input.directory);
   const directory3 = fs25.realpathSync(input.directory);
-  const plan2 = JSON.parse(fs25.readFileSync(path35.join(directory3, ".work/music-routing/plans", input.planId + ".json"), "utf8"));
+  const plan2 = JSON.parse(fs25.readFileSync(path37.join(directory3, ".work/music-routing/plans", input.planId + ".json"), "utf8"));
   const { id: id2, ...body } = plan2;
   if (id2 !== input.planId || routingHash(body) !== id2 || plan2.directory !== directory3) throw new Error("music_plan_invalid");
   gate2(plan2.tool);
@@ -152407,7 +153219,7 @@ async function executeMusic(raw, dispatch) {
       throw new Error("music_adapter_failed: " + JSON.stringify(result.content));
     }
     if (!plan2.outputFile) throw new Error("music_output_missing");
-    const sourceFile = receipt?.audioPath || path35.join(String(plan2.args.outputPath), String(plan2.args.filename));
+    const sourceFile = receipt?.audioPath || path37.join(String(plan2.args.outputPath), String(plan2.args.filename));
     if (!withinDirectory(canonicalPath(String(plan2.args.outputPath)), canonicalPath(sourceFile))) throw new Error("music_source_outside_request");
     const output2 = normalizeMusicFile(sourceFile, plan2.outputFile);
     const response = { ...result, content: [...result.content, { type: "text", text: "Music output: " + JSON.stringify(output2) }], musicReceipt: { ...receipt, output: output2, review: "not_reviewed" } };
@@ -152447,11 +153259,11 @@ async function routeLegacyMusic(tool2, raw, dispatch) {
     return executeMusic({ directory: plan2.directory, planId: plan2.id }, dispatch);
   }
   for (const location2 of [args.outputPath, process.cwd()].filter((v) => typeof v === "string")) {
-    let dir = canonicalPath(path35.resolve(location2));
+    let dir = canonicalPath(path37.resolve(location2));
     for (; ; ) {
-      if (fs25.existsSync(path35.join(dir, ".work/model-settings.json")) || fs25.existsSync(path35.join(dir, ".social-flow/models.json")) || fs25.existsSync(path35.join(dir, "storyboard/scenes.js")))
+      if (fs25.existsSync(path37.join(dir, ".work/model-settings.json")) || fs25.existsSync(path37.join(dir, ".social-flow/models.json")) || fs25.existsSync(path37.join(dir, "storyboard/scenes.js")))
         throw new Error("music_context_required: pass directory, assetId and requestId for configured production");
-      const parent = path35.dirname(dir);
+      const parent = path37.dirname(dir);
       if (parent === dir) break;
       dir = parent;
     }
@@ -152468,7 +153280,7 @@ async function resumeMusic2(raw) {
   const job = jobs && Object.hasOwn(jobs, input.requestId) ? jobs[input.requestId] : void 0;
   if (!job || job.status !== "submission_unknown" || job.tool !== "suno_generate" || !job.providerId)
     throw new Error("music_resume_requires_unknown_suno_task: only a submission_unknown suno_generate request with a recorded task ID");
-  const plan2 = JSON.parse(fs25.readFileSync(path35.join(directory3, ".work/music-routing/plans", job.planId + ".json"), "utf8"));
+  const plan2 = JSON.parse(fs25.readFileSync(path37.join(directory3, ".work/music-routing/plans", job.planId + ".json"), "utf8"));
   const { id: id2, ...body } = plan2;
   if (id2 !== job.planId || routingHash(body) !== id2 || !plan2.outputFile) throw new Error("music_plan_invalid");
   gate2(plan2.tool);
@@ -152533,10 +153345,10 @@ function musicStatus(raw) {
 // src/host-review.ts
 import { execFile as execFile10 } from "node:child_process";
 import { promisify as promisify6 } from "node:util";
-import { createHash as createHash29, randomUUID as randomUUID16 } from "node:crypto";
-import { createReadStream as createReadStream4, mkdirSync as mkdirSync17, realpathSync as realpathSync12, statSync as statSync22, writeFileSync as writeFileSync22 } from "node:fs";
+import { createHash as createHash30, randomUUID as randomUUID16 } from "node:crypto";
+import { createReadStream as createReadStream4, mkdirSync as mkdirSync17, realpathSync as realpathSync13, statSync as statSync23, writeFileSync as writeFileSync22 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
-import path36 from "node:path";
+import path38 from "node:path";
 var exec2 = promisify6(execFile10);
 var axis = external_exports.enum(["composition", "camera", "direction", "continuity", "physicalNaturalness", "facialNaturalness", "speechAccuracy", "voiceIdentity", "speakerAssignment", "vocalEmotion", "audioQuality", "lipSync"]);
 var hostReviewSchema = external_exports.object({
@@ -152559,13 +153371,13 @@ var hostReviewSchema = external_exports.object({
   }).strict()).max(100).default([])
 }).strict();
 async function digest4(file3) {
-  const hash8 = createHash29("sha256");
+  const hash8 = createHash30("sha256");
   for await (const chunk3 of createReadStream4(file3)) hash8.update(chunk3);
   return hash8.digest("hex");
 }
 async function hostReview(input) {
-  const r2 = hostReviewSchema.parse(input), file3 = realpathSync12(r2.mediaPath);
-  if (!statSync22(file3).isFile() || !statSync22(file3).size) throw new Error("Provide a nonempty local media file");
+  const r2 = hostReviewSchema.parse(input), file3 = realpathSync13(r2.mediaPath);
+  if (!statSync23(file3).isFile() || !statSync23(file3).size) throw new Error("Provide a nonempty local media file");
   const mediaSha256 = await digest4(file3);
   const { stdout } = await exec2("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", file3], { maxBuffer: 4 * 1024 * 1024 });
   const probe5 = JSON.parse(stdout), duration5 = Number(probe5.format.duration);
@@ -152591,7 +153403,7 @@ async function hostReview(input) {
   if (r2.action === "prepare") {
     const frames = [];
     if (r2.mode !== "audio") {
-      const directory4 = path36.join(homedir6(), ".cache", "social-flow", "host-reviews", "evidence", mediaSha256, randomUUID16());
+      const directory4 = path38.join(homedir6(), ".cache", "social-flow", "host-reviews", "evidence", mediaSha256, randomUUID16());
       mkdirSync17(directory4, { recursive: true, mode: 448 });
       const timing2 = await exec2("ffprobe", [
         "-v",
@@ -152609,7 +153421,7 @@ async function hostReview(input) {
       if (!timestamps.length) throw new Error("Video has no readable presentation timestamps");
       for (let i2 = 0; i2 < 8; i2++) {
         const seconds2 = timestamps[Math.floor((timestamps.length - 1) * i2 / 7)];
-        const output2 = path36.join(directory4, `frame-${i2}.jpg`);
+        const output2 = path38.join(directory4, `frame-${i2}.jpg`);
         await exec2("ffmpeg", [
           "-v",
           "error",
@@ -152625,7 +153437,7 @@ async function hostReview(input) {
           "2",
           output2
         ], { timeout: 3e4 });
-        if (!statSync22(output2).size) throw new Error("Frame extraction produced an empty image");
+        if (!statSync23(output2).size) throw new Error("Frame extraction produced an empty image");
         frames.push({ seconds: seconds2, path: output2 });
       }
     }
@@ -152656,9 +153468,9 @@ async function hostReview(input) {
     if (o.axis === "lipSync" && !(hasVideo && hasAudio)) throw new Error("Lip sync requires audiovisual playback");
   }
   if (await digest4(file3) !== mediaSha256) throw new Error("Media changed while recording observations");
-  const directory3 = path36.join(homedir6(), ".cache", "social-flow", "host-reviews");
+  const directory3 = path38.join(homedir6(), ".cache", "social-flow", "host-reviews");
   mkdirSync17(directory3, { recursive: true, mode: 448 });
-  const receiptPath2 = path36.join(directory3, `${mediaSha256}-${randomUUID16()}.json`);
+  const receiptPath2 = path38.join(directory3, `${mediaSha256}-${randomUUID16()}.json`);
   const result = {
     ...base,
     status: r2.observations.some((o) => o.score !== null) ? "observed" : "unverified",
@@ -152677,7 +153489,7 @@ async function hostReview(input) {
 // src/voice-design.ts
 import { existsSync as existsSync37, mkdirSync as mkdirSync18, writeFileSync as writeFileSync23 } from "node:fs";
 import { resolve as resolve11 } from "node:path";
-import { createHash as createHash30 } from "node:crypto";
+import { createHash as createHash31 } from "node:crypto";
 var voiceDesignSchema = external_exports.object({
   model: external_exports.enum(GEMINI_38_TTS_MODELS),
   displayName: external_exports.string().trim().min(1).max(100),
@@ -152735,7 +153547,7 @@ async function designGeminiVoice(input) {
     return { success: false, voiceId: voice.id, receiptPath: receiptPath2, error: "Voice response or WAV preview invalid; the remote voice may exist. Inspect the receipt before another paid creation." };
   }
   writeFileSync23(samplePath, bytes, { flag: "wx" });
-  const audioSha256 = createHash30("sha256").update(bytes).digest("hex");
+  const audioSha256 = createHash31("sha256").update(bytes).digest("hex");
   writeFileSync23(receiptPath2, JSON.stringify({ ...record4, samplePath, audioSha256 }, null, 2));
   return {
     success: true,
@@ -152843,11 +153655,11 @@ async function reviewActing(input) {
 }
 
 // src/voice-audition.ts
-import { createHash as createHash31, randomUUID as randomUUID17 } from "node:crypto";
-import { appendFileSync as appendFileSync3, copyFileSync as copyFileSync3, existsSync as existsSync38, mkdirSync as mkdirSync19, readFileSync as readFileSync40, writeFileSync as writeFileSync24, renameSync as renameSync10 } from "node:fs";
+import { createHash as createHash32, randomUUID as randomUUID17 } from "node:crypto";
+import { appendFileSync as appendFileSync3, copyFileSync as copyFileSync3, existsSync as existsSync38, mkdirSync as mkdirSync19, readFileSync as readFileSync41, writeFileSync as writeFileSync24, renameSync as renameSync10 } from "node:fs";
 import { basename as basename11, dirname as dirname11, join as join19, resolve as resolve12 } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { createRequire as createRequire23 } from "node:module";
+import { createRequire as createRequire24 } from "node:module";
 
 // src/voice-lock-config.ts
 var VOICE_LOCK_MODEL = "eleven_multilingual_sts_v2";
@@ -152964,7 +153776,7 @@ var voiceAuditionSchema = external_exports.object({
       ctx.addIssue({ code: "custom", path: ["sampleTurns"], message: "Per-turn sample acting requires Gemini 3.8 TTS" });
   }
 });
-var hash4 = (value2) => createHash31("sha256").update(value2).digest("hex");
+var hash4 = (value2) => createHash32("sha256").update(value2).digest("hex");
 var escape3 = (s2) => s2.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function compileSample(text4, acting, voice, turns) {
   if (!turns) return compileActing(text4, acting, voice);
@@ -152972,7 +153784,7 @@ function compileSample(text4, acting, voice, turns) {
   const normalize2 = (value2) => value2.replace(/\s+/g, " ").trim();
   if (acting || normalize2(turns.map((turn) => turn.text).join(" ")) !== normalize2(text4)) throw new Error("Sample turns must reproduce sampleText with per-turn acting only");
   if (voice.engine !== "gemini" || !String(voice.model).startsWith("gemini-3.8-")) throw new Error("Per-turn sample acting requires Gemini 3.8 TTS");
-  const { directionSupport } = createRequire23(import.meta.url)("../../skills/_shared/scene-acting.js");
+  const { directionSupport } = createRequire24(import.meta.url)("../../skills/_shared/scene-acting.js");
   if (turns.some((turn) => !directionSupport(voice, turn.acting).supported)) throw new Error("Per-turn resolved vocal style exceeds the Gemini 3.8 limit of 500 characters; shorten the controls");
   const compiled = turns.map((turn) => compileActing(turn.text, turn.acting, voice));
   return { generator: "tts_gemini_38", generation: { ...compiled[0].generation, turns: compiled.flatMap((turn) => turn.generation.turns) } };
@@ -152981,7 +153793,7 @@ function refreshSheet(identityPath) {
   const folder = dirname11(identityPath);
   if (basename11(dirname11(folder)) !== "characters" || basename11(dirname11(dirname11(folder))) !== "assets") return void 0;
   try {
-    createRequire23(import.meta.url)("../../skills/channel/references/review-library.js").exportChannel(resolve12(folder, "../../.."));
+    createRequire24(import.meta.url)("../../skills/channel/references/review-library.js").exportChannel(resolve12(folder, "../../.."));
     return join19(folder, "index.html");
   } catch (error2) {
     return `sheet refresh failed: ${error2 instanceof Error ? error2.message : String(error2)}`;
@@ -153000,7 +153812,7 @@ async function manageVoiceAudition(args) {
   if (args.action === "bind_registered") return bindRegisteredVoice(args);
   if (args.action === "create" || args.action === "plan") {
     const identityPath = resolve12(args.identityPath);
-    const source2 = readFileSync40(identityPath, "utf8");
+    const source2 = readFileSync41(identityPath, "utf8");
     const blocks = [...source2.matchAll(/```json\s*\n([\s\S]*?)```/g)].map((m2) => JSON.parse(m2[1]));
     if (blocks.filter((b) => b.character !== void 0).length !== 1) throw new Error("Create the character identity JSON before auditioning; tts may be absent until selection");
     const target = characterVoiceTarget(source2, args.voiceProfile);
@@ -153017,8 +153829,8 @@ async function manageVoiceAudition(args) {
       return { ...choice2, tts, match: compareVoiceMetadata(target, choice2.metadata), ...compiled ? { compiled } : {} };
     });
     if (args.action === "plan") return { identityPath, identitySha256: hash4(source2), target, candidates: planned, review: "not_reviewed", instruction: "Use provider metadata to choose candidates; unknown attributes require auditioning. No audio generated and identity is unchanged." };
-    const resumed = args.auditionPath ? JSON.parse(readFileSync40(resolve12(args.auditionPath), "utf8")) : void 0;
-    if (resumed && !(resumed.status === "failed" && resumed.identityPath === identityPath && resumed.identitySha256 === hash4(source2) && resumed.sampleText === args.sampleText && isDeepStrictEqual(resumed.acting, args.acting) && isDeepStrictEqual(resumed.sampleTurns, args.sampleTurns) && resumed.candidates.every((c, i2) => isDeepStrictEqual(c.tts, planned[i2]?.tts) && existsSync38(c.audioPath) && hash4(readFileSync40(c.audioPath)) === c.audioSha256)))
+    const resumed = args.auditionPath ? JSON.parse(readFileSync41(resolve12(args.auditionPath), "utf8")) : void 0;
+    if (resumed && !(resumed.status === "failed" && resumed.identityPath === identityPath && resumed.identitySha256 === hash4(source2) && resumed.sampleText === args.sampleText && isDeepStrictEqual(resumed.acting, args.acting) && isDeepStrictEqual(resumed.sampleTurns, args.sampleTurns) && resumed.candidates.every((c, i2) => isDeepStrictEqual(c.tts, planned[i2]?.tts) && existsSync38(c.audioPath) && hash4(readFileSync41(c.audioPath)) === c.audioSha256)))
       throw new Error("audition_resume_mismatch: continue only a failed audition with the same identity, sample, acting and candidate voices; create a new audition otherwise");
     const outputPath = resumed ? dirname11(resolve12(args.auditionPath)) : join19(dirname11(identityPath), "voice-auditions", randomUUID17());
     mkdirSync19(outputPath, { recursive: true });
@@ -153053,7 +153865,7 @@ async function manageVoiceAudition(args) {
           recordUsage(outputPath, event);
         }
         if (!result.success || !result.audioPath) throw new Error(result.error || "Candidate generation returned no audio");
-        const bytes = readFileSync40(result.audioPath);
+        const bytes = readFileSync41(result.audioPath);
         if (bytes.subarray(0, 4).toString() !== "RIFF" || bytes.length <= 44) throw new Error("Candidate must be a nonempty WAV");
         const { compiled: _compiled, ...record4 } = choice2;
         audition2.candidates.push({ ...record4, id: id2, audioPath: result.audioPath, audioSha256: hash4(bytes), generation: { generator: compiled.generator, arguments: generation2, result } });
@@ -153071,14 +153883,14 @@ async function manageVoiceAudition(args) {
     }
   }
   const auditionPath = resolve12(args.auditionPath);
-  const audition = JSON.parse(readFileSync40(auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync41(auditionPath, "utf8"));
   if (audition.version !== 1) throw new Error("Unsupported audition manifest");
   if (args.action === "read") return { auditionPath, ...audition };
   if (audition.candidates.length !== 3) throw new Error("Select only from a complete, unselected three-voice audition");
   return selectCandidate(auditionPath, args.candidateId, args.userSelection);
 }
 function bindRegisteredVoice(args) {
-  const identityPath = resolve12(args.identityPath), source2 = readFileSync40(identityPath, "utf8");
+  const identityPath = resolve12(args.identityPath), source2 = readFileSync41(identityPath, "utf8");
   if (hash4(source2) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: re-read the character identity before binding");
   const blocks = [...source2.matchAll(/```json\s*\n([\s\S]*?)```/g)];
   const documents = blocks.map((block2) => ({ block: block2, value: JSON.parse(block2[1]) })).filter((entry2) => entry2.value.character);
@@ -153086,11 +153898,11 @@ function bindRegisteredVoice(args) {
   const { block, value: value2 } = documents[0];
   const selection = value2.voiceSelection;
   if (!selection?.auditionPath) throw new Error("voice_registration_sample_required: select a recorded audition sample first");
-  const audition = JSON.parse(readFileSync40(selection.auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync41(selection.auditionPath, "utf8"));
   const chosen = audition.candidates.find((candidate2) => candidate2.id === selection.candidateId);
-  if (!chosen || audition.status !== "selected" || chosen.tts.engine !== "astra-genai" || chosen.audioSha256 !== selection.audioSha256 || hash4(readFileSync40(chosen.audioPath)) !== chosen.audioSha256)
+  if (!chosen || audition.status !== "selected" || chosen.tts.engine !== "astra-genai" || chosen.audioSha256 !== selection.audioSha256 || hash4(readFileSync41(chosen.audioPath)) !== chosen.audioSha256)
     throw new Error("voice_registration_sample_stale: the selected gateway sample or its bytes changed");
-  const handoff = createRequire23(import.meta.url)("../../skills/channel/references/character-sheet.js").selectedVoiceReference(source2, ttsSchema.parse(value2.tts));
+  const handoff = createRequire24(import.meta.url)("../../skills/channel/references/character-sheet.js").selectedVoiceReference(source2, ttsSchema.parse(value2.tts));
   if (handoff.voiceReference?.sha256 !== chosen.audioSha256) throw new Error("voice_registration_sample_stale: restore the selected sample settings before binding");
   const tts = ttsSchema.parse({ ...chosen.tts, voiceId: args.registeredVoiceId });
   const registration = {
@@ -153104,7 +153916,7 @@ function bindRegisteredVoice(args) {
   const next = source2.replace(block[0], "```json\n" + JSON.stringify({ ...value2, tts, voiceSelection: { ...selection, registration } }, null, 2) + "\n```");
   const backup = join19(dirname11(selection.auditionPath), "identity-before-registration-" + randomUUID17() + ".md");
   writeFileSync24(backup, source2, { flag: "wx" });
-  if (hash4(readFileSync40(identityPath)) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: identity changed during registration binding");
+  if (hash4(readFileSync41(identityPath)) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: identity changed during registration binding");
   const temporary = identityPath + "." + randomUUID17() + ".tmp";
   writeFileSync24(temporary, next);
   renameSync10(temporary, identityPath);
@@ -153119,7 +153931,7 @@ function bindRegisteredVoice(args) {
   };
 }
 function selectCandidate(auditionPath, candidateId, userSelection) {
-  const audition = JSON.parse(readFileSync40(auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync41(auditionPath, "utf8"));
   if (audition.status !== "ready" || ![1, 3].includes(audition.candidates.length)) throw new Error("Select only from a complete, unselected audition or sample");
   const chosen = audition.candidates.find((c) => c.id === candidateId);
   if (!chosen) throw new Error("Unknown candidate");
@@ -153134,8 +153946,8 @@ function selectCandidate(auditionPath, candidateId, userSelection) {
   }
   if ((actual.voiceId || actual.voice || actual.voiceName) !== config3.voiceId || actual.model !== config3.model || config3.engine === "elevenlabs" && (recorded.generator !== "tts_elevenlabs_generate" || actual.languageCode !== config3.language || actual.stability !== config3.stability || actual.similarity !== config3.similarity) || config3.engine === "gemini" && !["tts_generate", "tts_gemini_38"].includes(recorded.generator || ""))
     throw new Error("Candidate voice settings differ from the recorded generation; create a new audition");
-  for (const c of audition.candidates) if (!existsSync38(c.audioPath) || hash4(readFileSync40(c.audioPath)) !== c.audioSha256) throw new Error("Audition audio changed; regenerate or restore original audio before selection");
-  const source2 = readFileSync40(audition.identityPath, "utf8");
+  for (const c of audition.candidates) if (!existsSync38(c.audioPath) || hash4(readFileSync41(c.audioPath)) !== c.audioSha256) throw new Error("Audition audio changed; regenerate or restore original audio before selection");
+  const source2 = readFileSync41(audition.identityPath, "utf8");
   if (hash4(source2) !== audition.identitySha256) throw new Error("Character identity changed after audition; create a new audition for the current character");
   const selection = { candidateId: chosen.id, userSelection, at: (/* @__PURE__ */ new Date()).toISOString(), auditionPath, audioSha256: chosen.audioSha256 };
   let replaced = false;
@@ -153230,14 +154042,14 @@ async function manageLocation(args) {
 }
 
 // src/cover.ts
-import { createHash as createHash32 } from "node:crypto";
-import { execFileSync as execFileSync22, spawn as spawn3 } from "node:child_process";
-import { copyFileSync as copyFileSync4, existsSync as existsSync39, mkdirSync as mkdirSync20, mkdtempSync as mkdtempSync10, readFileSync as readFileSync41, realpathSync as realpathSync13, renameSync as renameSync11, rmSync as rmSync23, statSync as statSync23, writeFileSync as writeFileSync25, openSync as openSync7, readSync, closeSync as closeSync7 } from "node:fs";
+import { createHash as createHash33 } from "node:crypto";
+import { execFileSync as execFileSync23, spawn as spawn3 } from "node:child_process";
+import { copyFileSync as copyFileSync4, existsSync as existsSync39, mkdirSync as mkdirSync20, mkdtempSync as mkdtempSync10, readFileSync as readFileSync42, realpathSync as realpathSync14, renameSync as renameSync11, rmSync as rmSync23, statSync as statSync24, writeFileSync as writeFileSync25, openSync as openSync7, readSync, closeSync as closeSync7 } from "node:fs";
 import { tmpdir as tmpdir8 } from "node:os";
 import { basename as basename12, dirname as dirname12, isAbsolute as isAbsolute5, join as join21, relative as relative2, resolve as resolve13, sep as sep2 } from "node:path";
-import { createRequire as createRequire25 } from "node:module";
+import { createRequire as createRequire26 } from "node:module";
 import { pathToFileURL } from "node:url";
-var load14 = createRequire25(import.meta.url);
+var load15 = createRequire26(import.meta.url);
 var COVER_REFS = join21(PLUGIN_ROOT, "skills", "generate-cover", "references");
 var TEMPLATE_FILE = join21(COVER_REFS, "cover-template.html");
 var MOTION_FONT_DIR = join21(PLUGIN_ROOT, "skills", "storyboard", "references", "motion-fonts");
@@ -153279,11 +154091,11 @@ var episodeCoverSchema = external_exports.object({
   decision: coverDecisionSchema.optional()
 }).strict();
 var coverBriefSchema = titlePlanSchema.omit({ searchTerm: true });
-function episodeOf(path41) {
-  const board = readBoard(path41);
-  const storyboard = realpathSync13(dirname12(scenesPath(path41)));
+function episodeOf(path43) {
+  const board = readBoard(path43);
+  const storyboard = realpathSync14(dirname12(scenesPath(path43)));
   const format = String(board.win.FORMAT ?? "shorts-9x16");
-  const formats = load14(join21(PLUGIN_ROOT, "skills", "platform-guide", "references", "formats.js")).FORMATS;
+  const formats = load15(join21(PLUGIN_ROOT, "skills", "platform-guide", "references", "formats.js")).FORMATS;
   const spec = formats[format]?.cover;
   if (!spec) throw new Error(`cover_format_unknown: ${format} has no cover block in formats.js`);
   return { board, storyboard, episode: dirname12(storyboard), format, spec };
@@ -153298,7 +154110,7 @@ function channelTemplate(ep) {
   const file3 = join21(dirname12(episodes), "assets", "branding", "cover-templates.json");
   if (!existsSync39(file3)) return;
   try {
-    const templates = channelTemplatesSchema.parse(JSON.parse(readFileSync41(file3, "utf8")));
+    const templates = channelTemplatesSchema.parse(JSON.parse(readFileSync42(file3, "utf8")));
     return templates[ep.format];
   } catch (error2) {
     throw new Error(`cover_channel_template_invalid: ${file3}: ${error2.message}`);
@@ -153306,13 +154118,13 @@ function channelTemplate(ep) {
 }
 function inside(episode, file3, what) {
   const abs = isAbsolute5(file3) ? file3 : resolve13(episode, file3);
-  if (!existsSync39(abs) || !statSync23(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
-  const real = realpathSync13(abs), root = realpathSync13(episode);
+  if (!existsSync39(abs) || !statSync24(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
+  const real = realpathSync14(abs), root = realpathSync14(episode);
   if (real !== root && !real.startsWith(root + sep2)) throw new Error(`cover_source_outside: ${what} ${file3} is outside the episode ${episode}`);
   return real;
 }
 function sha256File(file3) {
-  const hash8 = createHash32("sha256"), fd = openSync7(file3, "r"), buf = Buffer.alloc(1 << 20);
+  const hash8 = createHash33("sha256"), fd = openSync7(file3, "r"), buf = Buffer.alloc(1 << 20);
   try {
     for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0; ) hash8.update(buf.subarray(0, n));
   } finally {
@@ -153320,10 +154132,10 @@ function sha256File(file3) {
   }
   return hash8.digest("hex");
 }
-var sha2562 = (value2) => createHash32("sha256").update(value2).digest("hex");
+var sha2562 = (value2) => createHash33("sha256").update(value2).digest("hex");
 function probe4(file3) {
   try {
-    const out = JSON.parse(execFileSync22("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file3], { encoding: "utf8", timeout: 3e4 }));
+    const out = JSON.parse(execFileSync23("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file3], { encoding: "utf8", timeout: 3e4 }));
     const s2 = out.streams?.[0];
     if (!s2?.width || !s2?.height) throw new Error("no picture stream");
     const duration5 = Number(out.format?.duration);
@@ -153370,8 +154182,8 @@ function resolveSource(ep, input, warnings) {
       } catch {
       }
       if (!existsSync39(still)) throw new Error(`cover_frame_outside: no frame at ${input.seconds}s in ${input.video}`);
-      const path41 = relative2(ep.episode, file4);
-      return { size: probe4(still), source: { ...input, video: path41, path: path41, sha256: sha256File(file4) } };
+      const path43 = relative2(ep.episode, file4);
+      return { size: probe4(still), source: { ...input, video: path43, path: path43, sha256: sha256File(file4) } };
     } finally {
       rmSync23(probeDir, { recursive: true, force: true });
     }
@@ -153386,7 +154198,7 @@ var copyLength = (text4, language) => CJK_COUNT.has(language.split("-")[0]) ? { 
 function youtubeTitle(ep) {
   const file3 = join21(ep.episode, "output", "youtube", "meta.md");
   if (!existsSync39(file3)) return void 0;
-  const lines = readFileSync41(file3, "utf8").split("\n");
+  const lines = readFileSync42(file3, "utf8").split("\n");
   const at = lines.findIndex((l) => /^#{1,6}\s+title\b/i.test(l));
   if (at < 0) return void 0;
   return lines.slice(at + 1).find((l) => l.trim() && !/^#/.test(l))?.trim();
@@ -153425,8 +154237,8 @@ function lookOf(ep, base, warnings, label) {
   }
   return { source: source2, focus, copy: base.copy };
 }
-function setCover(path41, input) {
-  const ep = episodeOf(path41);
+function setCover(path43, input) {
+  const ep = episodeOf(path43);
   if (input.variants.length && !landscape(ep.spec)) throw new Error("cover_variants_longform_only: variants are for YouTube Test & Compare, which long-form videos have and Shorts do not");
   const warnings = [];
   const language = input.language ?? episodeLanguage(ep);
@@ -153476,7 +154288,7 @@ function readDecision(ep) {
   if (!existsSync39(file3)) return void 0;
   let raw;
   try {
-    raw = JSON.parse(readFileSync41(file3, "utf8"));
+    raw = JSON.parse(readFileSync42(file3, "utf8"));
   } catch (e2) {
     throw new Error(`cover_decision_unreadable: ${file3}: ${e2.message}`);
   }
@@ -153542,8 +154354,8 @@ function regionFor(spec, focus, topCenter, rightHeadline = false) {
   return focus.y <= 0.5 ? { x0: x2.x0, x1: x2.x1, y0: 0.5, y1: core.y1, align: "center" } : { x0: x2.x0, x1: x2.x1, y0: core.y0, y1: 0.5, align: "center" };
 }
 function pickFont(text4, language) {
-  const motion = load14(join21(PLUGIN_ROOT, "skills", "storyboard", "references", "motion-font-data.js"));
-  const cjk = load14(join21(COVER_REFS, "cover-font-data.js"));
+  const motion = load15(join21(PLUGIN_ROOT, "skills", "storyboard", "references", "motion-font-data.js"));
+  const cjk = load15(join21(COVER_REFS, "cover-font-data.js"));
   const all = { ...motion, ...cjk };
   const lang = language.split("-")[0];
   const order = lang === "ja" ? ["notosansjp", "pretendard"] : lang === "zh" ? ["notosanssc", "notosanstc"] : /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/.test(text4) ? ["paperlogy", "pretendard"] : ["pretendard", "paperlogy"];
@@ -153571,7 +154383,7 @@ var CHROME_CANDIDATES = [
 ];
 function chromePath() {
   const env2 = process.env.CHROME;
-  if (env2 && existsSync39(env2) && statSync23(env2).isFile()) return env2;
+  if (env2 && existsSync39(env2) && statSync24(env2).isFile()) return env2;
   return CHROME_CANDIDATES.find((p) => existsSync39(p));
 }
 function chrome(args, until) {
@@ -153611,7 +154423,7 @@ function chrome(args, until) {
     let last = -1;
     const poll = setInterval(() => {
       if (!until || !existsSync39(until)) return;
-      const size = statSync23(until).size;
+      const size = statSync24(until).size;
       if (size > 0 && size === last) finish();
       else last = size;
     }, 150);
@@ -153629,7 +154441,7 @@ function chrome(args, until) {
 }
 function ffmpeg3(args) {
   try {
-    execFileSync22("ffmpeg", ["-v", "error", "-y", ...args], { timeout: 12e4, stdio: ["ignore", "ignore", "pipe"] });
+    execFileSync23("ffmpeg", ["-v", "error", "-y", ...args], { timeout: 12e4, stdio: ["ignore", "ignore", "pipe"] });
   } catch (e2) {
     throw new Error(`cover_ffmpeg_failed: ${(e2.stderr?.toString() || e2.message).trim().split("\n").slice(-2).join(" ")}`);
   }
@@ -153637,7 +154449,7 @@ function ffmpeg3(args) {
 function encodeJpeg(png, out, limit2) {
   for (let q = 2; q <= 12; q += 2) {
     ffmpeg3(["-i", png, "-map_metadata", "-1", "-frames:v", "1", "-q:v", String(q), out]);
-    const bytes = statSync23(out).size;
+    const bytes = statSync24(out).size;
     if (bytes <= limit2) return { bytes, quality: q };
   }
   rmSync23(out, { force: true });
@@ -153653,7 +154465,7 @@ function luminance([r2, g, b]) {
 function contrastBehind(bg, box, width, height, fills) {
   const x2 = Math.max(0, Math.floor(box.x0 * width)), y = Math.max(0, Math.floor(box.y0 * height));
   const w = Math.max(2, Math.min(width - x2, Math.ceil((box.x1 - box.x0) * width))), h2 = Math.max(2, Math.min(height - y, Math.ceil((box.y1 - box.y0) * height)));
-  const raw = execFileSync22("ffmpeg", ["-v", "error", "-i", bg, "-vf", `crop=${w}:${h2}:${x2}:${y},scale=64:-2:flags=area`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { timeout: 3e4, maxBuffer: 1 << 24 });
+  const raw = execFileSync23("ffmpeg", ["-v", "error", "-i", bg, "-vf", `crop=${w}:${h2}:${x2}:${y},scale=64:-2:flags=area`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { timeout: 3e4, maxBuffer: 1 << 24 });
   const lum = [];
   for (let i2 = 0; i2 + 2 < raw.length; i2 += 3) lum.push(luminance([raw[i2], raw[i2 + 1], raw[i2 + 2]]));
   lum.sort((a, b) => a - b);
@@ -153668,8 +154480,8 @@ function injectConfig(template, config3) {
 var canonical4 = (v) => Array.isArray(v) ? `[${v.map(canonical4).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical4(v[k])}`).join(",")}}` : JSON.stringify(v) ?? "null";
 var decisionSha = (d) => sha2562(canonical4(d));
 var storyFirst = (win) => win.STORY?.authoring === "story-first";
-async function renderCover(path41) {
-  const ep = episodeOf(path41);
+async function renderCover(path43) {
+  const ep = episodeOf(path43);
   const decision = readDecision(ep);
   if (!decision) throw new Error("cover_decision_missing: write the decision with episode_cover set first");
   if (canonical4(coverBrief(ep)) !== canonical4(decision.titleBrief))
@@ -153681,7 +154493,7 @@ async function renderCover(path41) {
   mkdirSync20(join21(stage2, "previews"), { recursive: true });
   const previous = previousOutputs(dir);
   try {
-    const templateBytes = readFileSync41(templateFile(decision));
+    const templateBytes = readFileSync42(templateFile(decision));
     const template = templateBytes.toString("utf8");
     const kind = landscape(ep.spec) ? "landscape" : "vertical";
     const files3 = [], previews = [], warnings = [], measurements = {};
@@ -153830,7 +154642,7 @@ async function renderCover(path41) {
     const episodesDir = dirname12(ep.episode);
     if (basename12(ep.storyboard) === "storyboard" && basename12(episodesDir) === "episodes") {
       try {
-        const library = load14(join21(PLUGIN_ROOT, "skills", "channel", "references", "review-library.js"));
+        const library = load15(join21(PLUGIN_ROOT, "skills", "channel", "references", "review-library.js"));
         library.exportChannel(dirname12(episodesDir));
       } catch (error2) {
         const message = error2 instanceof Error ? error2.message : String(error2);
@@ -153844,7 +154656,7 @@ async function renderCover(path41) {
 }
 function previousOutputs(dir) {
   try {
-    const old = JSON.parse(readFileSync41(join21(dir, "render.json"), "utf8"));
+    const old = JSON.parse(readFileSync42(join21(dir, "render.json"), "utf8"));
     const names = [...(old.files ?? []).map((f3) => String(f3?.name)), ...(old.previews ?? []).map(String)];
     return names.filter((n) => /^(previews\/)?[\w.-]+\.(jpg|png)$/.test(n));
   } catch {
@@ -153882,8 +154694,8 @@ function cutPreviews(shot, dir, stem, kind, spec, withoutCopy) {
   cut("sheet", `split=4[f][g][s][c];${sheet};[c]${band(b.core)},scale=852:480:flags=area[c2];[f2][g2][s2][c2]hstack=4`);
   return out;
 }
-function readCover(path41) {
-  const ep = episodeOf(path41);
+function readCover(path43) {
+  const ep = episodeOf(path43);
   const story = ep.board.win.STORY;
   const brief = coverBrief(ep);
   const plan2 = brief ? { ...brief, title: contract().episodeTitle(ep.board.win), thumbnail: brief.thumbnailCue } : story?.opening?.thumbnail || story?.opening?.title ? { title: story?.opening?.title, thumbnail: story?.opening?.thumbnail } : void 0;
@@ -153902,7 +154714,7 @@ function readCover(path41) {
   if (!existsSync39(renderFile)) return { status: "unrendered", decision, ...base, next: "episode_cover render" };
   let render;
   try {
-    render = JSON.parse(readFileSync41(renderFile, "utf8"));
+    render = JSON.parse(readFileSync42(renderFile, "utf8"));
     if (!Array.isArray(render.files) || !Array.isArray(render.warnings) || !Array.isArray(render.previews) || typeof render.sources !== "object" || !render.sources) throw new Error("shape");
   } catch {
     return { status: "unrendered", decision, ...base, next: "episode_cover render (output/cover/render.json is unreadable)" };
@@ -153910,7 +154722,7 @@ function readCover(path41) {
   const changed = [];
   if (render.decisionSha256 !== decisionSha(decision)) changed.push("decision");
   if (decision.format !== ep.format || render.format !== ep.format) changed.push("format");
-  if (render.templateSha256 !== sha2562(readFileSync41(templateFile(decision))) || render.renderVersion !== RENDER_VERSION) changed.push("template");
+  if (render.templateSha256 !== sha2562(readFileSync42(templateFile(decision))) || render.renderVersion !== RENDER_VERSION) changed.push("template");
   for (const [file3, sha3] of Object.entries(render.fonts ?? {})) {
     const abs = join21(PLUGIN_ROOT, file3);
     if (!existsSync39(abs) || sha256File(abs) !== sha3) {
@@ -153967,11 +154779,11 @@ function readCover(path41) {
 }
 
 // src/speech.ts
-import { createHash as createHash33, randomUUID as randomUUID18 } from "node:crypto";
-import { readFileSync as readFileSync42, writeFileSync as writeFileSync26, renameSync as renameSync12, mkdirSync as mkdirSync21, existsSync as existsSync40 } from "node:fs";
+import { createHash as createHash34, randomUUID as randomUUID18 } from "node:crypto";
+import { readFileSync as readFileSync43, writeFileSync as writeFileSync26, renameSync as renameSync12, mkdirSync as mkdirSync21, existsSync as existsSync40 } from "node:fs";
 import { basename as basename13, dirname as dirname13, resolve as resolve14, join as join22, relative as relative3 } from "node:path";
 import * as nodeModule8 from "node:module";
-import { execFileSync as execFileSync23 } from "node:child_process";
+import { execFileSync as execFileSync24 } from "node:child_process";
 var voiceContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
 var characterSpeechContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/character-speech.js");
 var speechSpanContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/speech-span.js");
@@ -153979,7 +154791,7 @@ var audioSignalContract = () => nodeModule8.createRequire(import.meta.url)("../.
 function requireNativeVideo(file3) {
   let signal;
   try {
-    const frame2 = execFileSync23("ffmpeg", [
+    const frame2 = execFileSync24("ffmpeg", [
       "-v",
       "error",
       "-nostdin",
@@ -154025,10 +154837,10 @@ var speechManageSchema = external_exports.object({
   generation: external_exports.object({ generator: external_exports.string().min(1), voiceSettings: external_exports.record(external_exports.unknown()), text: external_exports.string().min(1), language: external_exports.string().min(1).optional(), receiptPath: external_exports.string().min(1).optional() }).strict().optional(),
   capabilities: external_exports.object({ provider: external_exports.string().min(1), model: external_exports.string().min(1), audioConditioning: external_exports.boolean(), lipSync: external_exports.boolean(), postLipSync: external_exports.boolean(), nativeSpeech: external_exports.boolean().optional(), evidence: external_exports.string().min(1) }).strict().optional()
 }).strict();
-var hash5 = (s2) => createHash33("sha256").update(s2).digest("hex");
+var hash5 = (s2) => createHash34("sha256").update(s2).digest("hex");
 var object6 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var speechContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-var videoSeconds2 = (file3) => Number(execFileSync23(
+var videoSeconds2 = (file3) => Number(execFileSync24(
   "ffprobe",
   ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "default=nw=1:nk=1", file3],
   { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }
@@ -154085,7 +154897,7 @@ function currentAudio(line, character) {
       line,
       { required: character?.tts?.engine === "mlx-audio", referenceSha256: character?.voiceReference?.sha256 }
     );
-    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync40(line.audio.path) && hash5(readFileSync42(line.audio.path)) === line.audio.sha256;
+    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync40(line.audio.path) && hash5(readFileSync43(line.audio.path)) === line.audio.sha256;
   } catch {
     return false;
   }
@@ -154120,7 +154932,7 @@ function audioProvenanceStatus(line, character) {
   const voice = character?.tts;
   const historical = ["supertonic", "mlx"].includes(String(voice?.engine)) || voice?.engine === "elevenlabs" && ["eleven_v3", "eleven_v3_conversational", "eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"].includes(String(voice?.model));
   try {
-    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash5(readFileSync42(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
+    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash5(readFileSync43(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
   } catch {
   }
   return "stale_or_missing";
@@ -154128,7 +154940,7 @@ function audioProvenanceStatus(line, character) {
 function measuredDuration(line) {
   if (!line.audio || !existsSync40(line.audio.path)) return null;
   try {
-    const value2 = Number(execFileSync23("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
+    const value2 = Number(execFileSync24("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
     return Number.isFinite(value2) && value2 > 0 ? value2 : null;
   } catch {
     return null;
@@ -154185,7 +154997,7 @@ function speechVideoPlan(input, capabilities, sceneNo) {
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const { file: file3, win, header } = readBoard(args.path);
-  const before = readFileSync42(file3, "utf8");
+  const before = readFileSync43(file3, "utf8");
   const revision = hash5(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
   if (mutates && args.expectedRevision !== revision) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
@@ -154275,7 +155087,7 @@ function manageSpeech(args, options = {}) {
       const voice = actor2?.tts;
       const voiceErrors = voiceContract().generationVoiceErrors(voice, args.generation, line);
       if (voiceErrors.length) throw new Error("Generation arguments do not match the pinned character voice: " + voiceErrors.join("; "));
-      const bytes = readFileSync42(audioPath);
+      const bytes = readFileSync43(audioPath);
       if (!bytes.length) throw new Error("Audio file is empty");
       const generation2 = characterSpeechContract().verifiedSpeechGeneration(
         audioPath,
@@ -154364,22 +155176,22 @@ function manageSpeech(args, options = {}) {
     let verified;
     const physical = selected.some(({ line }) => line.tts?.trim() && line.delivery !== "voiceover");
     if (context2 && (context2.selection.operation || context2.route || physical || !args.capabilities || args.action === "attach_video")) {
-      const { selection, route } = context2;
+      const { selection, route: route2 } = context2;
       if (args.tool && adapter2?.engine !== selection.engine) throw new Error("model_selection_mismatch: tool does not match selected engine");
       const sameRender = adapter2 && adapter2.engine === selection.engine && adapter2.operation === selection.operation;
       const tool2 = sameRender ? args.tool : selectedVideoTool(selection);
-      if ((route || args.tool) && (!tool2 || args.tool && args.tool !== tool2))
+      if ((route2 || args.tool) && (!tool2 || args.tool && args.tool !== tool2))
         throw new Error("scene_speech_route: the complete scene requires " + selection.operation);
       const generatedVoice = usesGeneratedVoice(tool2, owner?.videoDirection?.dialogueVoice);
       verified = speechVideoCapabilities(
         selection.engine,
         selection.model || selection.engine,
         selection.operation,
-        route ? route.mode === "reference" : hasVideoSubjectReferences(scene),
+        route2 ? route2.mode === "reference" : hasVideoSubjectReferences(scene),
         generatedVoice
       );
-      if (tool2 && (route || verified.nativeSpeech && !generatedVoice)) {
-        assertSpeechRenderCapacity(tool2, selection.model, owner, context2.cards, route ?? { mode: "reference" });
+      if (tool2 && (route2 || verified.nativeSpeech && !generatedVoice)) {
+        assertSpeechRenderCapacity(tool2, selection.model, owner, context2.cards, route2 ?? { mode: "reference" });
       }
     } else if (options.registeredNativeAttachment && args.action === "attach_video" && physical && args.capabilities?.nativeSpeech) {
       throw new Error("video_operation_missing: select the registered video tool to verify its speech capabilities");
@@ -154395,7 +155207,7 @@ function manageSpeech(args, options = {}) {
     if (args.action === "attach_video") {
       if (!args.videoPath) throw new Error("videoPath is required");
       const videoPath = resolve14(dirname13(file3), args.videoPath);
-      const bytes = readFileSync42(videoPath);
+      const bytes = readFileSync43(videoPath);
       if (!bytes.length) throw new Error("Video file is empty");
       const videoSha256 = hash5(bytes);
       const receipts = speechContract().episodeVideoReceipts(scenes, dirname13(file3), videoPath);
@@ -154407,7 +155219,7 @@ function manageSpeech(args, options = {}) {
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
         const source2 = binding.videoPath ?? video3.clip ?? video3.src;
         const original = typeof source2 === "string" ? resolve14(dirname13(file3), source2) : void 0;
-        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync40(original) && hash5(readFileSync42(original)) === videoSha256);
+        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync40(original) && hash5(readFileSync43(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
         const other = renderedShot && renderedScene?.shots.find((shot) => shot.shot_id === card.id);
@@ -154431,7 +155243,7 @@ function manageSpeech(args, options = {}) {
       }
       const audio = selected.map(({ line }) => {
         if (native) return { lineId: line.id, revision: speechRevision(line, character(line.speaker)) };
-        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash5(readFileSync42(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
+        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash5(readFileSync43(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
         const errors = voiceContract().generationVoiceErrors(character(line.speaker)?.tts, line.audio.generation, line);
         if (line.audio.generation.text !== line.tts || errors.length) throw new Error("Speech generation evidence changed: " + errors.join("; "));
         return { lineId: line.id, sha256: line.audio.sha256, revision: line.audio.revision };
@@ -154480,7 +155292,7 @@ function manageSpeech(args, options = {}) {
       if (args.reuse && !tailTrim) throw new Error("Tail trim requires identical bound audio, unchanged speech/action starts and semantics, and a shorter end. Regenerate changed speech or staging.");
       let quality = { review: "not_reviewed", camera: "not_reviewed", lipSync: "not_reviewed" };
       try {
-        const receipt = JSON.parse(readFileSync42(videoPath + ".astra-job.json", "utf8"));
+        const receipt = JSON.parse(readFileSync43(videoPath + ".astra-job.json", "utf8"));
         if (receipt.sha256 === videoSha256) quality = { ...quality, speechSync: receipt.speechSync || null, selection: receipt.selection || null };
         else if (!receipt.sha256 && receipt.videoPath === videoPath)
           quality = { ...quality, unverifiedSpeechSync: receipt.speechSync || null, receiptBinding: "unverified" };
@@ -154595,7 +155407,7 @@ function manageSpeech(args, options = {}) {
     const backup = join22(work, revision + ".js");
     if (!existsSync40(backup)) writeFileSync26(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash5(readFileSync42(file3)) !== revision) throw new Error("Storyboard changed during speech edit");
+    if (hash5(readFileSync43(file3)) !== revision) throw new Error("Storyboard changed during speech edit");
     const tmp = file3 + "." + randomUUID18() + ".tmp";
     writeFileSync26(tmp, nextSource);
     renameSync12(tmp, file3);
@@ -154616,14 +155428,14 @@ function manageSpeech(args, options = {}) {
       ttsPlan: { generator: result.generator, generation: result.generation, speechContext }
     };
   }) : void 0;
-  return { revision: hash5(readFileSync42(file3)), changed, invalidated, plan: plan2, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname13(file3), board: win }), audioProvenanceStatus: line.delivery !== "voiceover" && object6(object6(scene.visual).video).speechStatus !== "stale" && object6(object6(object6(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+  return { revision: hash5(readFileSync43(file3)), changed, invalidated, plan: plan2, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname13(file3), board: win }), audioProvenanceStatus: line.delivery !== "voiceover" && object6(object6(scene.visual).video).speechStatus !== "stale" && object6(object6(object6(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }
 
 // src/acting-review.ts
 import { execFile as execFile11 } from "node:child_process";
-import { createHash as createHash34, randomUUID as randomUUID19 } from "node:crypto";
-import { existsSync as existsSync41, mkdirSync as mkdirSync22, readFileSync as readFileSync43, realpathSync as realpathSync14, renameSync as renameSync13, rmSync as rmSync24, statSync as statSync24, writeFileSync as writeFileSync27 } from "node:fs";
-import path37 from "node:path";
+import { createHash as createHash35, randomUUID as randomUUID19 } from "node:crypto";
+import { existsSync as existsSync41, mkdirSync as mkdirSync22, readFileSync as readFileSync44, realpathSync as realpathSync15, renameSync as renameSync13, rmSync as rmSync24, statSync as statSync25, writeFileSync as writeFileSync27 } from "node:fs";
+import path39 from "node:path";
 import { homedir as homedir7 } from "node:os";
 import { promisify as promisify7 } from "node:util";
 var exec3 = promisify7(execFile11);
@@ -154687,11 +155499,11 @@ var actingObservationSchema = external_exports.object({
     correction: external_exports.string().trim().min(1).max(2e3)
   }).strict()).max(80)
 }).strict();
-var hash6 = (data) => createHash34("sha256").update(data).digest("hex");
+var hash6 = (data) => createHash35("sha256").update(data).digest("hex");
 var currentHash = (file3) => {
   try {
-    const stat5 = statSync24(file3);
-    return stat5.isFile() && stat5.size <= MAX_BYTES ? hash6(readFileSync43(file3)) : null;
+    const stat5 = statSync25(file3);
+    return stat5.isFile() && stat5.size <= MAX_BYTES ? hash6(readFileSync44(file3)) : null;
   } catch {
     return null;
   }
@@ -154952,10 +155764,10 @@ async function reviewActing2(input, deps) {
   if (!deps) return hostReview({ mediaPath: request.mediaPath, mode: request.mode, brief: JSON.stringify(request) });
   actingReviewTimeout(request.focus);
   const policy = request.focus === "cinematography" ? CINEMATOGRAPHY_POLICY : request.mode === "audio" ? AUDIO_POLICY : VISUAL_POLICY;
-  const mediaPath = realpathSync14(request.mediaPath);
-  const stat5 = statSync24(mediaPath);
+  const mediaPath = realpathSync15(request.mediaPath);
+  const stat5 = statSync25(mediaPath);
   if (!stat5.isFile() || stat5.size === 0 || stat5.size > MAX_BYTES) throw new Error("Review requires a nonempty media file no larger than 12 MiB");
-  const bytes = readFileSync43(mediaPath);
+  const bytes = readFileSync44(mediaPath);
   const probe5 = await deps.probe(mediaPath);
   if (!Number.isFinite(probe5.duration) || probe5.duration <= 0 || probe5.duration > 120) throw new Error("Review requires media duration within (0, 120] seconds");
   if (request.mode !== "video" && !probe5.audio) throw new Error("Requested audio review requires an audio track");
@@ -154964,11 +155776,11 @@ async function reviewActing2(input, deps) {
   if (currentHash(mediaPath) !== mediaSha256) throw new Error("Source media changed during probe; review was not sent");
   const directionSha256 = hash6(JSON.stringify({ direction: request.direction, expectedText: request.expectedText, mode: request.mode }));
   let requestSha256 = hash6(JSON.stringify({ mediaSha256, directionSha256, model: ACTING_REVIEW_MODEL, policy }));
-  const directory3 = path37.resolve(deps.cacheDirectory || process.env.SOCIAL_FLOW_ACTING_REVIEW_CACHE_DIR?.trim() || path37.join(homedir7(), ".cache", "social-flow", "acting-reviews"));
-  let receiptPath2 = path37.join(directory3, `${requestSha256}.json`);
+  const directory3 = path39.resolve(deps.cacheDirectory || process.env.SOCIAL_FLOW_ACTING_REVIEW_CACHE_DIR?.trim() || path39.join(homedir7(), ".cache", "social-flow", "acting-reviews"));
+  let receiptPath2 = path39.join(directory3, `${requestSha256}.json`);
   mkdirSync22(directory3, { recursive: true, mode: 448 });
   const readMatchingReceipt = (file3, expectedHash, retryOf2) => {
-    const cached2 = cachedReceiptSchema.parse(JSON.parse(readFileSync43(file3, "utf8")));
+    const cached2 = cachedReceiptSchema.parse(JSON.parse(readFileSync44(file3, "utf8")));
     const cachedDirection = hash6(JSON.stringify({ direction: cached2.request.direction, expectedText: cached2.request.expectedText, mode: cached2.request.mode }));
     if (cached2.request.focus !== request.focus || cached2.policy !== policy || cached2.model !== ACTING_REVIEW_MODEL || cached2.mediaSha256 !== mediaSha256 || cached2.directionSha256 !== directionSha256 || cached2.requestSha256 !== expectedHash || cachedDirection !== directionSha256 || cached2.retryOf !== retryOf2 || cached2.request.retryTransportFailure !== Boolean(retryOf2) || JSON.stringify(cached2.media) !== JSON.stringify(probe5)) throw new Error("Cached receipt identity does not match this review");
     return cached2;
@@ -154981,7 +155793,7 @@ async function reviewActing2(input, deps) {
       throw new Error("Transport retry requires an unchanged original timeout/abort receipt with no observation; reviewed or rejected observations cannot be rerolled");
     retryOf = requestSha256;
     requestSha256 = hash6(JSON.stringify({ retryOf, attempt: 1, policy: "transport-retry-v1" }));
-    receiptPath2 = path37.join(directory3, `${requestSha256}.json`);
+    receiptPath2 = path39.join(directory3, `${requestSha256}.json`);
   }
   if (existsSync41(receiptPath2)) {
     try {
@@ -155021,7 +155833,7 @@ async function reviewActing2(input, deps) {
   const sourceChanged = currentMediaSha256 !== mediaSha256;
   if (sourceChanged) result = unverified([...result.failures, "Source media changed during review; evidence binds only uploaded bytes"]);
   try {
-    recordUsage(path37.dirname(mediaPath), {
+    recordUsage(path39.dirname(mediaPath), {
       ts: (/* @__PURE__ */ new Date()).toISOString(),
       tool: "acting_review",
       ok: review2 !== null,
@@ -155074,8 +155886,8 @@ async function reviewActing2(input, deps) {
 }
 
 // src/threads-gate.ts
-import { createHash as createHash35, randomUUID as randomUUID20 } from "node:crypto";
-import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync23, readFileSync as readFileSync44, realpathSync as realpathSync15, renameSync as renameSync14, statSync as statSync25, writeFileSync as writeFileSync28 } from "node:fs";
+import { createHash as createHash36, randomUUID as randomUUID20 } from "node:crypto";
+import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync23, readFileSync as readFileSync45, realpathSync as realpathSync16, renameSync as renameSync14, statSync as statSync26, writeFileSync as writeFileSync28 } from "node:fs";
 import { dirname as dirname14, join as join23, resolve as resolve15 } from "node:path";
 import { fileURLToPath as fileURLToPath12 } from "node:url";
 import { spawnSync as spawnSync3 } from "node:child_process";
@@ -155111,7 +155923,7 @@ var reviewSchema2 = external_exports.object({
 });
 var normalize = (s2) => s2.normalize("NFC").replace(/\r\n?/g, "\n").trim();
 function threadsBodyHash(body, selfReply = "") {
-  return createHash35("sha256").update(JSON.stringify([normalize(body), normalize(selfReply)])).digest("hex");
+  return createHash36("sha256").update(JSON.stringify([normalize(body), normalize(selfReply)])).digest("hex");
 }
 function directory2(channel) {
   return join23(process.cwd(), "data", channelSchema2.parse(channel), "growth", "threads");
@@ -155133,8 +155945,8 @@ function save2(draft) {
   writeFileSync28(temp, JSON.stringify(draft), { mode: 384 });
   renameSync14(temp, file3);
 }
-function load15(id2) {
-  const value2 = JSON.parse(readFileSync44(draftLocation(id2).file, "utf8"));
+function load16(id2) {
+  const value2 = JSON.parse(readFileSync45(draftLocation(id2).file, "utf8"));
   draftSchema.parse(value2);
   if (value2.draftId !== id2 || value2.channel !== draftLocation(id2).channel || threadsBodyHash(value2.body, value2.selfReply) !== value2.bodyHash) {
     throw new Error("Draft body hash mismatch; create a new draft");
@@ -155174,7 +155986,7 @@ function createThreadsDraft(args) {
 function submitThreadsReview(args) {
   return gateCall("threads_review_submit", args, () => {
     const input = reviewSchema2.strict().parse(args);
-    const draft = load15(input.draftId);
+    const draft = load16(input.draftId);
     if (input.bodyHash !== draft.bodyHash) throw new Error("Review body hash mismatch");
     if (draft.surface === "reply" && input.axis !== "voice") throw new Error("Reply drafts use voice review only");
     const surfaces = (input.axis !== "voice" ? [draft.body] : [draft.body, draft.selfReply ?? ""]).map(whitespace);
@@ -155195,7 +156007,7 @@ function submitThreadsReview(args) {
 function checkThreadsGate(input) {
   return gateCall("threads_publish", input, () => {
     if (!input.draftId) throw new Error("Growth publishing requires draftId");
-    const draft = load15(input.draftId);
+    const draft = load16(input.draftId);
     if (input.channel !== draft.channel) throw new Error("Draft channel mismatch");
     if (input.replyToId !== draft.replyToId) throw new Error("Draft reply target mismatch");
     const bodyHash = threadsBodyHash(input.caption, input.selfReply);
@@ -155217,14 +156029,14 @@ function checkThreadsEpisode(input) {
   gateCall("threads_publish", input, () => {
     const channel = channelSchema2.parse(input.channel);
     const topic = channelSchema2.parse(input.episodeRef);
-    const root = realpathSync15(join23(process.cwd(), "data", channel, "episodes"));
-    const episode = realpathSync15(join23(root, topic));
-    if (dirname14(episode) !== root || !statSync25(episode).isDirectory()) throw new Error("Invalid episode directory");
-    const board = realpathSync15(join23(episode, "storyboard", "scenes.js"));
-    if (!board.startsWith(episode + "/") || !statSync25(board).isFile()) throw new Error("Missing episode storyboard");
-    const approvalPath = realpathSync15(join23(episode, "threads-publish-approval.json"));
+    const root = realpathSync16(join23(process.cwd(), "data", channel, "episodes"));
+    const episode = realpathSync16(join23(root, topic));
+    if (dirname14(episode) !== root || !statSync26(episode).isDirectory()) throw new Error("Invalid episode directory");
+    const board = realpathSync16(join23(episode, "storyboard", "scenes.js"));
+    if (!board.startsWith(episode + "/") || !statSync26(board).isFile()) throw new Error("Missing episode storyboard");
+    const approvalPath = realpathSync16(join23(episode, "threads-publish-approval.json"));
     if (dirname14(approvalPath) !== episode) throw new Error("Invalid episode approval path");
-    const approval = JSON.parse(readFileSync44(approvalPath, "utf8"));
+    const approval = JSON.parse(readFileSync45(approvalPath, "utf8"));
     if (approval.approved !== true) throw new Error("Episode publishing approval required");
     for (const key of ["caption", "selfReply", "imageUrl", "videoUrl", "linkUrl", "replyToId"]) {
       if ((approval[key] ?? "") !== (input[key] ?? "")) throw new Error(`Episode approval mismatch: ${key}`);
@@ -155312,18 +156124,18 @@ async function searchOneType(keyword, type, page, perPage) {
 async function searchDatasets(input) {
   const page = input.page ?? 1;
   const perPage = Math.min(input.limit ?? 10, 20);
-  const types3 = input.type ? [input.type] : ["API", "FILE"];
-  const results = await Promise.all(types3.map((t2) => searchOneType(input.query, t2, page, perPage)));
+  const types4 = input.type ? [input.type] : ["API", "FILE"];
+  const results = await Promise.all(types4.map((t2) => searchOneType(input.query, t2, page, perPage)));
   const out = { query: input.query, page };
   let empty = true;
-  for (let i2 = 0; i2 < types3.length; i2++) {
+  for (let i2 = 0; i2 < types4.length; i2++) {
     const r2 = results[i2];
     if ("error" in r2) {
-      out[types3[i2]] = r2.error;
+      out[types4[i2]] = r2.error;
       continue;
     }
     if (r2.items && r2.items.length > 0) empty = false;
-    out[types3[i2]] = r2.items;
+    out[types4[i2]] = r2.items;
     if (r2.totals) out.totals = { ...out.totals, ...r2.totals };
   }
   if (empty) {
@@ -155559,9 +156371,9 @@ var OPENAPI_CODE_HELP = {
 };
 async function callOpenApi(input) {
   const key = requireDataGoKrKey();
-  const path41 = input.path.replace(/^\/+/, "");
-  if (path41.includes("..") || path41.includes("://")) return err("path only accepts a route under apis.data.go.kr (e.g. 1360000/VilageFcstInfoService_2.0/getUltraSrtNcst)");
-  const url = `${OPENAPI_BASE}/${path41}${buildQuery({ ...input.params, serviceKey: key })}`;
+  const path43 = input.path.replace(/^\/+/, "");
+  if (path43.includes("..") || path43.includes("://")) return err("path only accepts a route under apis.data.go.kr (e.g. 1360000/VilageFcstInfoService_2.0/getUltraSrtNcst)");
+  const url = `${OPENAPI_BASE}/${path43}${buildQuery({ ...input.params, serviceKey: key })}`;
   const res2 = await requestRaw("get", url, { "User-Agent": BROWSER_UA });
   const body = res2.body;
   if (/^\s*Unauthorized\s*$/i.test(body)) return err(`apis.data.go.kr: ${OPENAPI_AUTH_HELP}`);
@@ -156542,7 +157354,7 @@ async function stockSearch(input) {
 
 // src/sns-client.ts
 import { execFile as execFile12 } from "node:child_process";
-import { createHash as createHash36, randomUUID as randomUUID21 } from "node:crypto";
+import { createHash as createHash37, randomUUID as randomUUID21 } from "node:crypto";
 import { promisify as promisify8 } from "node:util";
 import {
   existsSync as existsSync43,
@@ -157299,19 +158111,19 @@ var YT_THUMB_MIME_BY_EXT = {
 var YT_THUMB_MAX_BYTES = 50 * 1024 * 1024;
 var CAPTION_MAX_BYTES_YT = 100 * 1024 * 1024;
 var CAPTION_MAX_BYTES_FB = 200 * 1024;
-async function readCaptionFile(path41, maxBytes) {
-  if (extname13(path41).toLowerCase() !== ".srt") {
-    return { error: fail3(400, `Caption file must be .srt (SubRip): ${path41}`) };
+async function readCaptionFile(path43, maxBytes) {
+  if (extname13(path43).toLowerCase() !== ".srt") {
+    return { error: fail3(400, `Caption file must be .srt (SubRip): ${path43}`) };
   }
   let bytes;
   try {
-    bytes = await readFile2(path41);
+    bytes = await readFile2(path43);
   } catch (error2) {
     return { error: fail3(400, `Cannot read caption file: ${error2 instanceof Error ? error2.message : String(error2)}`) };
   }
-  if (bytes.byteLength === 0) return { error: fail3(400, `Caption file is empty: ${path41}`) };
+  if (bytes.byteLength === 0) return { error: fail3(400, `Caption file is empty: ${path43}`) };
   if (bytes.byteLength > maxBytes) {
-    return { error: fail3(400, `Caption file exceeds ${maxBytes} bytes: ${path41} (${bytes.byteLength} bytes)`) };
+    return { error: fail3(400, `Caption file exceeds ${maxBytes} bytes: ${path43} (${bytes.byteLength} bytes)`) };
   }
   return { bytes };
 }
@@ -157394,7 +158206,7 @@ async function facebookCaptions(input) {
     if (!read4.bytes) return read4.error;
     if (!/^\d+\r?\n\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}\r?\n/m.test(read4.bytes.toString("utf8")))
       return fail3(400, `Invalid SRT cues: ${track.locale}`);
-    files3.push({ bytes: read4.bytes, locale: track.locale, sha256: createHash36("sha256").update(read4.bytes).digest("hex") });
+    files3.push({ bytes: read4.bytes, locale: track.locale, sha256: createHash37("sha256").update(read4.bytes).digest("hex") });
   }
   const { token, error: error2 } = await loadTokenFile("FACEBOOK", input.channel);
   if (error2 || !token) return error2 || fail3(400, "Missing Facebook token");
@@ -157502,7 +158314,7 @@ function parseResumeOffset(range) {
   return m2 ? Number(m2[1]) + 1 : 0;
 }
 function sessionStateFile(filePath) {
-  const key = createHash36("sha256").update(filePath).digest("hex").slice(0, 16);
+  const key = createHash37("sha256").update(filePath).digest("hex").slice(0, 16);
   return join25(snsTokenDir, ".yt-upload", `${key}.json`);
 }
 function readState(filePath) {
@@ -158653,9 +159465,9 @@ async function checkAccounts(channel) {
 
 // src/tts-final-quality.ts
 import { execFile as execFile13 } from "node:child_process";
-import { existsSync as existsSync44, mkdtempSync as mkdtempSync11, readFileSync as readFileSync45, rmSync as rmSync25, writeFileSync as writeFileSync29, renameSync as renameSync15, openSync as openSync8, closeSync as closeSync8 } from "node:fs";
+import { existsSync as existsSync44, mkdtempSync as mkdtempSync11, readFileSync as readFileSync46, rmSync as rmSync25, writeFileSync as writeFileSync29, renameSync as renameSync15, openSync as openSync8, closeSync as closeSync8 } from "node:fs";
 import { tmpdir as tmpdir10 } from "node:os";
-import path38 from "node:path";
+import path40 from "node:path";
 import { promisify as promisify9 } from "node:util";
 var chapters = __toESM(require_final_speech_chapters(), 1);
 var exec4 = promisify9(execFile13);
@@ -158669,7 +159481,7 @@ var finalSpeechSchema = external_exports.object({
   segments: external_exports.array(external_exports.object({ startSeconds: external_exports.number().finite().nonnegative(), expectedText: external_exports.string().trim().min(1).max(1e3) }).strict()).min(1).max(1e3).optional()
 }).strict();
 async function reviewFinalSpeech(input, deps) {
-  const request = finalSpeechSchema.parse(input), media2 = path38.resolve(request.mediaPath);
+  const request = finalSpeechSchema.parse(input), media2 = path40.resolve(request.mediaPath);
   if (!deps) {
     const { segments: segments2, mediaPath: _path, ...brief } = request;
     return { ...await hostReview({ mediaPath: media2, mode: "audio", brief: JSON.stringify(brief) }), segments: segments2 ?? [] };
@@ -158682,29 +159494,29 @@ async function reviewFinalSpeech(input, deps) {
   } catch {
     return { success: false, status: "unverified", error: "Final speech review is already locked" };
   }
-  const temp = mkdtempSync11(path38.join(tmpdir10(), "speech-final-"));
+  const temp = mkdtempSync11(path40.join(tmpdir10(), "speech-final-"));
   let base = { version: 1, policy: "final-speech-v1", model: REVIEW_MODEL, ...identity, mediaPath: media2 };
   let singleReviewStarted = false;
   function save3(status, extra) {
     const result = { ...base, status, checkedAt: (/* @__PURE__ */ new Date()).toISOString(), ...extra };
-    const staging = path38.join(temp, "proof.json");
+    const staging = path40.join(temp, "proof.json");
     writeFileSync29(staging, JSON.stringify(result, null, 2) + "\n");
-    writeFileSync29(proofPath + ".tmp", readFileSync45(staging));
+    writeFileSync29(proofPath + ".tmp", readFileSync46(staging));
     renameSync15(proofPath + ".tmp", proofPath);
     return { success: status === "pass", status, proofPath, ...extra };
   }
   try {
-    base = { ...base, mediaSha256: sha256(readFileSync45(media2)), textSha256: sha256(normalizeSpeech(request.expectedText)) };
-    const wav = path38.join(temp, "final.flac");
+    base = { ...base, mediaSha256: sha256(readFileSync46(media2)), textSha256: sha256(normalizeSpeech(request.expectedText)) };
+    const wav = path40.join(temp, "final.flac");
     await exec4("ffmpeg", ["-y", "-v", "error", "-i", media2, "-map", "0:a:0", "-map_metadata", "-1", "-ac", "1", "-ar", "24000", "-c:a", "flac", wav], { timeout: 6e4 });
-    base.audioSha256 = sha256(readFileSync45(wav));
-    if (sha256(readFileSync45(media2)) !== base.mediaSha256) throw new Error("Final media changed during decoding");
-    if (readFileSync45(wav).length > chapters.LIMIT) {
+    base.audioSha256 = sha256(readFileSync46(wav));
+    if (sha256(readFileSync46(media2)) !== base.mediaSha256) throw new Error("Final media changed during decoding");
+    if (readFileSync46(wav).length > chapters.LIMIT) {
       return await reviewChapters(request, media2, wav, temp, base, proofPath, save3, deps);
     }
-    if (sha256(readFileSync45(media2)) !== base.mediaSha256) throw new Error("Final media changed during decoding");
+    if (sha256(readFileSync46(media2)) !== base.mediaSha256) throw new Error("Final media changed during decoding");
     if (existsSync44(proofPath)) {
-      const old = JSON.parse(readFileSync45(proofPath, "utf8"));
+      const old = JSON.parse(readFileSync46(proofPath, "utf8"));
       const same2 = Object.entries(base).every(([k, v]) => ["mediaSha256", "expectedText"].includes(k) || old[k] === v);
       if (old.audioSha256 === base.audioSha256 && old.textSha256 === base.textSha256 && old.status === "fail") return save3("fail", { reused: true, signal: old.signal, transcript: old.transcript, transcriptCheck: transcriptCheck ?? old.transcriptCheck ?? null, failures: old.failures, review: old.review, error: "This exact final audio already failed; fix the audio before another listening review" });
       if (same2 && old.status === "pass" && (!transcriptCheck || typeof old.transcript === "string")) {
@@ -158724,7 +159536,7 @@ async function reviewFinalSpeech(input, deps) {
         expectedText: request.expectedText.slice(0, 4e3),
         language: request.language,
         delivery: request.delivery,
-        outputPath: path38.dirname(media2),
+        outputPath: path40.dirname(media2),
         filename: "final.wav"
       }),
       expectedText: request.expectedText,
@@ -158733,7 +159545,7 @@ async function reviewFinalSpeech(input, deps) {
     const result = await deps.listen(wav, reviewRequest, true);
     failures.push(...reviewFailures(request.expectedText, result.transcript, result.review, signal.duration));
     if ((result.review.continuity ?? 0) < 95 || !result.review.continuityEvidence) failures.push("Episode continuity below 95 or missing listening evidence");
-    if (sha256(readFileSync45(media2)) !== base.mediaSha256) throw new Error("Final media changed during listening");
+    if (sha256(readFileSync46(media2)) !== base.mediaSha256) throw new Error("Final media changed during listening");
     return save3(failures.length ? "fail" : "pass", { signal, ...result, transcriptCheck: transcriptCheck ?? null, failures });
   } catch (error2) {
     const failure2 = { error: error2 instanceof Error ? error2.message : String(error2) };
@@ -158749,7 +159561,7 @@ async function reviewChapters(request, media2, wav, temp, base, proofPath, save3
   const pcm = chapters.decode(wav), totalSamples = pcm.length / chapters.BYTES;
   const planned = chapters.plan(request.segments, totalSamples, request.expectedText);
   const identity = { policy: chapters.POLICY, sampleRate: chapters.RATE, totalSamples, pcmSha256: chapters.hash(pcm), segments: request.segments, transcriptCheck: request.transcriptCheck ?? null };
-  const old = existsSync44(proofPath) ? JSON.parse(readFileSync45(proofPath, "utf8")) : null;
+  const old = existsSync44(proofPath) ? JSON.parse(readFileSync46(proofPath, "utf8")) : null;
   const pieces = [];
   const commit = (status, extra = {}) => save3(status, { ...identity, pieces, manifestSha256: chapters.manifest({ ...identity, pieces }), ...extra });
   if (old?.pcmSha256 === identity.pcmSha256 && old.textSha256 === base.textSha256 && old.status === "fail") {
@@ -158764,10 +159576,10 @@ async function reviewChapters(request, media2, wav, temp, base, proofPath, save3
   try {
     for (const piece of planned) {
       const samples = pcm.subarray(piece.startSample * chapters.BYTES, piece.endSample * chapters.BYTES);
-      const raw = path38.join(temp, "piece.pcm"), file3 = path38.join(temp, "piece.flac");
+      const raw = path40.join(temp, "piece.pcm"), file3 = path40.join(temp, "piece.flac");
       writeFileSync29(raw, samples);
       await exec4("ffmpeg", ["-y", "-v", "error", "-f", "s32le", "-ar", String(chapters.RATE), "-ac", "1", "-i", raw, "-map_metadata", "-1", "-c:a", "flac", file3], { timeout: 6e4 });
-      const payload = readFileSync45(file3);
+      const payload = readFileSync46(file3);
       if (payload.length > chapters.LIMIT || !chapters.decode(file3).equals(samples)) throw new Error("Chapter encoding exceeded the limit or changed PCM samples");
       const binding = { ...piece, pcmSha256: chapters.hash(samples), audioSha256: chapters.hash(payload), payloadBytes: payload.length, model: REVIEW_MODEL, transcriptCheck: request.transcriptCheck ?? null };
       const reusable = old?.pcmSha256 === identity.pcmSha256 && old.textSha256 === base.textSha256 && old.language === request.language && old.delivery === request.delivery && old.manifestSha256 === chapters.manifest(old);
@@ -158785,7 +159597,7 @@ async function reviewChapters(request, media2, wav, temp, base, proofPath, save3
           expectedText: piece.expectedText,
           language: request.language,
           delivery: request.delivery,
-          outputPath: path38.dirname(media2),
+          outputPath: path40.dirname(media2),
           filename: "final.wav"
         }), transcriptCheck: request.transcriptCheck };
         const result = await deps.listen(file3, reviewRequest, true);
@@ -158795,7 +159607,7 @@ async function reviewChapters(request, media2, wav, temp, base, proofPath, save3
         evidence = { ...evidence, status: failures2.length ? "fail" : "pass", failures: failures2 };
       }
       pieces.push(evidence);
-      if (sha256(readFileSync45(media2)) !== base.mediaSha256) throw new Error("Final media changed during chapter listening");
+      if (sha256(readFileSync46(media2)) !== base.mediaSha256) throw new Error("Final media changed during chapter listening");
       commit("unverified");
     }
     const failures = pieces.flatMap((p) => p.failures.map((f3) => `${p.kind} ${p.index}: ${f3}`));
@@ -159672,9 +160484,9 @@ function isShortEnough(seconds2, duration5) {
   if (seconds2 == null) return true;
   return seconds2 <= 180;
 }
-async function youtubeGet(path41, params, auth2) {
+async function youtubeGet(path43, params, auth2) {
   const query = auth2.kind === "key" ? { ...params, key: auth2.key } : params;
-  const url = `${YT_DATA_BASE2}/${path41}${buildQuery(query)}`;
+  const url = `${YT_DATA_BASE2}/${path43}${buildQuery(query)}`;
   try {
     const res2 = await fetch(url, {
       method: "GET",
@@ -159686,7 +160498,7 @@ async function youtubeGet(path41, params, auth2) {
     return { ok: false, status: res2.status, body: maskKey4(text4) };
   } catch (error2) {
     const message = error2 instanceof Error ? error2.message : String(error2);
-    return fail4(502, `YouTube Data API call failed (${path41}): ${maskKey4(message)}`);
+    return fail4(502, `YouTube Data API call failed (${path43}): ${maskKey4(message)}`);
   }
 }
 function chunk2(items, size) {
@@ -160485,13 +161297,13 @@ ${errors.join("\n")}`);
 
 // src/capability-status.ts
 import { existsSync as existsSync45 } from "node:fs";
-import path39 from "node:path";
+import path41 from "node:path";
 import os5 from "node:os";
 var has2 = (v) => Boolean(v && v.length > 0);
 var binOk = (p) => {
   try {
-    if (p.includes(path39.sep)) return existsSync45(p);
-    return (process.env.PATH || "").split(path39.delimiter).some((dir) => dir && existsSync45(path39.join(dir, p)));
+    if (p.includes(path41.sep)) return existsSync45(p);
+    return (process.env.PATH || "").split(path41.delimiter).some((dir) => dir && existsSync45(path41.join(dir, p)));
   } catch {
     return false;
   }
@@ -160778,11 +161590,11 @@ function renderCapabilityStatus() {
 }
 
 // src/character-panel.ts
-import { existsSync as existsSync46, readFileSync as readFileSync46, writeFileSync as writeFileSync31 } from "node:fs";
-import { createRequire as createRequire27 } from "node:module";
-import path40 from "node:path";
-var load16 = createRequire27(import.meta.url);
-var shared4 = (file3) => load16(`../../skills/${file3}`);
+import { existsSync as existsSync46, readFileSync as readFileSync47, writeFileSync as writeFileSync31 } from "node:fs";
+import { createRequire as createRequire28 } from "node:module";
+import path42 from "node:path";
+var load17 = createRequire28(import.meta.url);
+var shared4 = (file3) => load17(`../../skills/${file3}`);
 var characterPanelSchema = external_exports.object({
   identityPath: external_exports.string().min(1).describe("<channel>/assets/characters/<id>/identity.md"),
   view: external_exports.enum(["face", "front", "back"]),
@@ -160805,19 +161617,19 @@ var NEGATIVE = {
 var PROMPT_LIMIT = { "astra-genai": 800 };
 function characterPanelRequest(raw) {
   const args = characterPanelSchema.parse(raw);
-  const identityPath = path40.resolve(args.identityPath), folder = path40.dirname(identityPath), id2 = path40.basename(folder);
-  if (path40.basename(identityPath) !== "identity.md" || path40.basename(path40.dirname(folder)) !== "characters" || path40.basename(path40.dirname(path40.dirname(folder))) !== "assets")
+  const identityPath = path42.resolve(args.identityPath), folder = path42.dirname(identityPath), id2 = path42.basename(folder);
+  if (path42.basename(identityPath) !== "identity.md" || path42.basename(path42.dirname(folder)) !== "characters" || path42.basename(path42.dirname(path42.dirname(folder))) !== "assets")
     throw new Error("character_path_invalid: identityPath must be <channel>/assets/characters/<id>/identity.md");
   const { identityCharacter, sheetPanelPrompt, headsTall } = shared4("_shared/character-identity.js");
-  const character = identityCharacter(readFileSync46(identityPath, "utf8"), { ready: false });
-  const panelsFile = path40.join(folder, "panels.json");
-  const panels = (existsSync46(panelsFile) ? JSON.parse(readFileSync46(panelsFile, "utf8")).panels : void 0) ?? {};
+  const character = identityCharacter(readFileSync47(identityPath, "utf8"), { ready: false });
+  const panelsFile = path42.join(folder, "panels.json");
+  const panels = (existsSync46(panelsFile) ? JSON.parse(readFileSync47(panelsFile, "utf8")).panels : void 0) ?? {};
   const panelFile = (view) => {
     const file3 = panels[view]?.file;
-    if (!file3 || !existsSync46(path40.join(folder, file3))) throw new Error(`character_panel_missing: make ${id2}'s ${view} panel first, or pass references`);
-    return path40.join(folder, file3);
+    if (!file3 || !existsSync46(path42.join(folder, file3))) throw new Error(`character_panel_missing: make ${id2}'s ${view} panel first, or pass references`);
+    return path42.join(folder, file3);
   };
-  const references = (args.references ?? (args.view === "face" ? [] : args.view === "front" ? ["face"] : ["front"]).map(panelFile)).map((file3) => path40.resolve(folder, file3));
+  const references = (args.references ?? (args.view === "face" ? [] : args.view === "front" ? ["face"] : ["front"]).map(panelFile)).map((file3) => path42.resolve(folder, file3));
   for (const file3 of references) if (!existsSync46(file3)) throw new Error(`image_input_missing: ${file3}`);
   const { findImageWorkspace, readImageContext } = shared4("_shared/image-selection.js");
   const workspace = findImageWorkspace(folder);
@@ -160846,15 +161658,15 @@ function characterPanelRequest(raw) {
     ...headsTall(character) ? [] : [`head_count_missing: the sheet has no head count, so nothing sizes this character's head against its body when a shot joins the face panel to the headless panels \u2014 write it in physical.proportions with character_manage, e.g. "7.5 heads tall"`],
     ...words.expression.length ? [`the sheet's appearance names an expression (${words.expression.join(" ")}) \u2014 it stays out of this neutral face panel; set expressions per shot with shot_characters`] : []
   ];
-  const panel = { file: path40.basename(call2.file), purpose: "character_reference", view: args.view, ...words.wardrobe ? { wardrobe: words.wardrobe } : {}, framing: { status: "not_reviewed" } };
+  const panel = { file: path42.basename(call2.file), purpose: "character_reference", view: args.view, ...words.wardrobe ? { wardrobe: words.wardrobe } : {}, framing: { status: "not_reviewed" } };
   return { workspace, folder, id: id2, view: args.view, panel, panelsFile, prompt, negativePrompt: call2.negativeSent ? negativePrompt : void 0, warnings, ...call2 };
 }
 function recordCharacterPanel(request) {
-  const doc = existsSync46(request.panelsFile) ? JSON.parse(readFileSync46(request.panelsFile, "utf8")) : { schemaVersion: 1, panels: {} };
+  const doc = existsSync46(request.panelsFile) ? JSON.parse(readFileSync47(request.panelsFile, "utf8")) : { schemaVersion: 1, panels: {} };
   doc.panels = { ...doc.panels, [request.view]: request.panel };
   writeFileSync31(request.panelsFile, JSON.stringify(doc, null, 2) + "\n");
   try {
-    shared4("channel/references/review-library.js").exportChannel(path40.resolve(request.folder, "../../.."));
+    shared4("channel/references/review-library.js").exportChannel(path42.resolve(request.folder, "../../.."));
   } catch (error2) {
     request.warnings.push(`sheet refresh failed: ${error2.message}`);
   }
@@ -161138,7 +161950,7 @@ var instagramPublishSchema = external_exports.object({
   isAiGenerated: external_exports.boolean().optional(),
   channel: channelSlugSchema
 }).superRefine((v, ctx) => {
-  const issue2 = (path41, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path41], message });
+  const issue2 = (path43, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path43], message });
   if (!v.imageUrls && !v.videoUrl) issue2("imageUrls", "INSTAGRAM requires imageUrls (1-10) or videoUrl (reel)");
   for (const key of ["shareToFeed", "thumbOffsetMs", "coverUrl", "isAiGenerated"]) {
     if (v[key] !== void 0 && !v.videoUrl) issue2(key, `${key} applies to reels (videoUrl) only`);
@@ -161164,7 +161976,7 @@ var facebookPublishSchema = external_exports.object({
   thumbnailFilePath: external_exports.string().min(1).optional(),
   channel: channelSlugSchema
 }).superRefine((v, ctx) => {
-  const issue2 = (path41, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path41], message });
+  const issue2 = (path43, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path43], message });
   if (v.imageUrls && v.videoUrl) issue2("videoUrl", "imageUrls and videoUrl are mutually exclusive");
   if ((v.reel || v.isAiGenerated !== void 0) && !v.videoUrl) issue2("reel", "reel and isAiGenerated need videoUrl");
   if (v.isAiGenerated !== void 0 && !v.reel) issue2("isAiGenerated", "isAiGenerated is sent on Reels (reel: true) only");
@@ -162370,13 +163182,13 @@ ${styleWarnings.join("\n")}` : head;
   production_workflow: async (args) => text3(JSON.stringify(manageWorkflow(args), null, 2)),
   // ── Storyboard ──
   episode_cover: async (args) => {
-    const { path: path41, action: action2, decision } = parseArgs(episodeCoverSchema, args);
+    const { path: path43, action: action2, decision } = parseArgs(episodeCoverSchema, args);
     if (action2 === "set") {
       if (!decision) return text3("episode_cover set needs a decision: reason, source and optional layout, focus, copy, language, variants", true);
-      return text3(JSON.stringify(setCover(path41, decision), null, 2));
+      return text3(JSON.stringify(setCover(path43, decision), null, 2));
     }
-    if (action2 === "render") return text3(JSON.stringify(await renderCover(path41), null, 2));
-    return text3(JSON.stringify(readCover(path41), null, 2));
+    if (action2 === "render") return text3(JSON.stringify(await renderCover(path43), null, 2));
+    return text3(JSON.stringify(readCover(path43), null, 2));
   },
   location_manage: async (args) => {
     try {
@@ -162478,8 +163290,8 @@ ${styleWarnings.join("\n")}` : head;
     return text3(JSON.stringify(r2, null, 2));
   }
 };
-for (const [name2, route] of Object.entries(HOSTED_VIDEO_ROUTES)) {
-  ROUTES[name2] = async (args) => vendorReport(await route.generate(args));
+for (const [name2, route2] of Object.entries(HOSTED_VIDEO_ROUTES)) {
+  ROUTES[name2] = async (args) => vendorReport(await route2.generate(args));
 }
 for (const name2 of DURATION_TOOLS) {
   const generate = ROUTES[name2];
@@ -162607,8 +163419,8 @@ var musicDispatch = Object.fromEntries(Object.keys(MUSIC_ADAPTERS).map((name2) =
 var dispatchMusic = (name2, args) => musicDispatch[name2](args);
 for (const name2 of Object.keys(MUSIC_ADAPTERS)) ROUTES[name2] = (args) => routeLegacyMusic(name2, args, dispatchMusic);
 ROUTES.music_catalog = async (args) => {
-  const { engine: engine2, model: model2 } = catalogQuery("model").parse(args ?? {});
-  return text3(JSON.stringify(engine2 ? musicAdapterContracts(engine2, model2) : musicCatalog(), null, 2));
+  const { engine: engine2, model: model3 } = catalogQuery("model").parse(args ?? {});
+  return text3(JSON.stringify(engine2 ? musicAdapterContracts(engine2, model3) : musicCatalog(), null, 2));
 };
 ROUTES.music_plan = async (args) => text3(JSON.stringify(musicPlanSummary(planMusic(args)), null, 2));
 ROUTES.music_execute = (args) => executeMusic(args, dispatchMusic);
@@ -162617,7 +163429,7 @@ ROUTES.music_status = async (args) => args?.action === "resume" ? resumeMusic2(a
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.133.1" },
+  { name: "social-flow", version: "0.134.0" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {

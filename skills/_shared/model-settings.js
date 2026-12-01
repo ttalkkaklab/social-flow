@@ -94,6 +94,11 @@ function validateModels(models, partial = false, allowRetired = false) {
       if (choice.operation && !VIDEO_ADAPTERS.some(a => a.engine === 'seedance' && a.operation === choice.operation))
         throw new Error('Unsupported Seedance operation: ' + choice.operation);
     }
+    if (kind === 'video' && choice.engine === 'higgsfield') {
+      const models = VIDEO_ADAPTERS.find(a => a.engine === 'higgsfield').modelConstraints;
+      if (!Object.hasOwn(models,choice.model) || choice.resolution && !models[choice.model].resolutions.includes(choice.resolution) ||
+          choice.operation && choice.operation !== 'reference') throw new Error('Choose a Higgsfield storyboard model and resolution from video_catalog');
+    }
     if (kind === 'video' && choice.engine === 'veo' && !retiredVideo(choice)) {
       const { modelConstraints } = VIDEO_ADAPTERS.find(a => a.engine === 'veo');
       if (!Object.hasOwn(modelConstraints, choice.model)) throw new Error('Unknown Google Cloud Veo model; consult video_catalog');
