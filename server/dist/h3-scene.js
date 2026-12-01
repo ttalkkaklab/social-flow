@@ -5,10 +5,10 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { genaiSceneFrames, genaiSceneSchema, sceneLabels, resolveScenePrompt } from './genai-scene.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
-import { compileSceneTimeline } from './scene-video.js';
-import { assertSceneDialogue } from './scene-prompt.js';
+import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
+import { assertSceneDialogue, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { currentSceneVoice } from './video-voice.js';
-import { videoTextPolicy } from './video-prompt.js';
+import { attributeWords, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
 function h3VoiceSample(root, source) {
@@ -35,7 +35,8 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
     const continuity = direction.referenceContinuity;
     if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
         throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
-    const timeline = compileSceneTimeline(cards, direction, episode, board);
+    const coverage = sceneCoverage(cards, direction, board);
+    const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, false, undefined, undefined, true);
     const dir = path.join(episode, 'storyboard');
     if (direction.motionReferencePaths?.length || direction.audio || timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe') ||
         cards.some(card => card.timeline?.dialogueCues?.length))
@@ -70,6 +71,16 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
     const external = new Set(actors.filter(person => person.voiceOnly).map(person => person.id));
     const inputs = {};
     const warnings = [];
+    // Older boards keep editorial camera notes in the storyboard language next to English shot directions.
+    const sceneRules = ['cameraPolicy', 'camera', 'axis', 'continuity'].flatMap(key => {
+        const row = coverage.common[key];
+        if (!row)
+            return [];
+        if (!nonEnglishOutsideQuotes(row.value))
+            return [attributeWords(key, row)];
+        warnings.push('scene_direction_language: the scene ' + key + ' needs an English rendering to appear in the H3 prompt.');
+        return [];
+    });
     const orderedSpeech = load('../../skills/storyboard/references/scene-direction.js').orderedSpeech;
     const turns = cards.map(card => orderedSpeech(card).filter(line => line.tts?.trim() && line.delivery !== 'voiceover' &&
         !(line.delivery === 'off_screen' && external.has(line.speaker) && line.audio?.path)));
@@ -127,20 +138,47 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
         return (line.delivery === 'off_screen' ? 'The speaker remains off screen. ' : '') +
             subject + ' speaks in the voice of {' + line.speaker + '.voice}: "' + line.tts + '"';
     };
+    const boardLanguage = board.STORY?.language;
+    const localizedStory = boardLanguage && !/^en(?:[-_]|$)/i.test(boardLanguage);
     let start = 0;
+    const groupActionShots = [];
     const beats = continuity.groups.map(group => {
-        const lines = turns.slice(start, group.throughCard).flat();
-        start = group.throughCard;
-        return [group.action, ...lines.map(linePrompt)].join('\n');
+        const rows = [group.action];
+        for (; start < group.throughCard; start++) {
+            const shot = timeline.shots[start];
+            const card = cards[start];
+            // The group supplies the English story action for localized boards. shot_prompt writes the
+            // production action on videoDesign and on a timeline when one exists.
+            const action = localizedStory
+                ? card.timeline?.action || card.shot?.videoDesign?.action || card.visual?.video?.promptSource?.action || ''
+                : shot.action;
+            if (localizedStory && !action && shot.action)
+                groupActionShots.push(shot.shotId);
+            const paragraph = [];
+            if (timeline.shots.length > 1)
+                paragraph.push('[Shot ' + (start + 1) + ']');
+            // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
+            if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
+                paragraph.push(sceneTransitionWords(shot));
+            paragraph.push(shotDirectionWords({ ...shot, action }), ...turns[start].map(linePrompt));
+            if (shot.closingState)
+                paragraph.push('End on ' + shot.closingState);
+            rows.push(paragraph.filter(Boolean).join('\n'));
+        }
+        return rows.filter(Boolean).join('\n\n');
     });
+    if (groupActionShots.length)
+        warnings.push('scene_group_action: ' + groupActionShots.join(', ') +
+            ' use the English group action. Set shot_prompt.action for a distinct action on one of these shots.');
     const composed = [
         pacing?.brief ?? direction.emotion, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(),
         'Opening composition ' + openingGuide + '. ' + continuity.opening,
         'Spatial continuity: ' + continuity.bridge,
-        'Closing composition ' + closingGuide + '. ' + continuity.closing,
+        ...sceneRules,
         ...[...references.values()].map(ref => '{' + ref.id + '.image} provides the ' + ref.role + ' reference for ' + ref.id + '.'),
-        'Choose the coverage and timing around the action. Let each line finish naturally.',
+        'Follow the described camera movement and actions in order. Let each line finish naturally.',
         ...beats,
+        'Closing composition ' + closingGuide + '. ' + continuity.closing,
     ].filter(Boolean).join('\n');
     if (savedPrompt !== undefined && savedPrompt !== composed)
         throw new Error('scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.');

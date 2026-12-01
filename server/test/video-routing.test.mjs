@@ -2297,6 +2297,13 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
    transitionCue:'Pan right through the blur and land on the guest beside the window.',
    framing:'Low angle.', action:'The guest raises her hand.',
    openingPositions:[{character:'guest',images:[],position:'She stands by the near window.'}]};
+ const tracking = {movement:'tracking backward in front of the subject', target:'the guest',
+   cue:'the bell rings', speed:'slow', amplitude:'small', end:'Keep her face and her hand at her pocket in view.'};
+ second.visual.camera = tracking;
+ f.board.STRUCTURE.scenes[0].directionDefaults = {camera:'camera.static',cameraPolicy:'Keep the doorway on screen left.',axis:'Stay on the audience side.'};
+ f.board.STORY = {...f.board.STORY, language:'vi'};
+ for (const card of f.board.SCENES) for (const line of card.narration) line.language = 'en';
+ second.visual.action = 'Bé giơ tay đón khách.';
  f.save();
  const input={episode:f.episode,sceneNo:1,requestId:'first-take',maxCostUsd:0};
  const auto = planVideo(input,false);
@@ -2311,7 +2318,31 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  assert.deepEqual(free.references.slice(-2).map(ref=>ref.id),paced.shotIds);
  assert.match(free.prompt,/A reunion feels bittersweet/);
  assert.match(free.prompt,/You came/);
- assert.doesNotMatch(free.prompt,/seconds|raises her hand|near window|Low angle/);
+ assert.doesNotMatch(free.prompt,/for about|At [\d.]+ seconds/);
+ assert.doesNotMatch(free.prompt,/Bé giơ tay/);
+ assert.match(free.prompt,/Low angle/);
+ assert.match(free.prompt,/near window/);
+ assert.match(free.prompt,/the bell rings.*slowly tracks backward ahead of the guest.*small amplitude/i);
+ assert.match(free.prompt,/You came[\s\S]+raises her hand[\s\S]+I stayed/);
+ assert.match(free.prompt,/her hand at her pocket/);
+ assert.match(free.prompt,/Pan right through the blur/);
+ const [sceneRules, firstShot, secondShot] = free.prompt.split(/\[Shot \d+\]/);
+ assert.match(sceneRules,/Keep the doorway on screen left/);
+ assert.match(sceneRules,/Stay on the audience side/);
+ assert.doesNotMatch(firstShot + secondShot,/Stay on the audience side/);
+ assert.doesNotMatch(sceneRules,/static frame|tracks backward/);
+ assert.match(firstShot,/static frame[\s\S]+You came/);
+ assert.doesNotMatch(firstShot,/tracks backward|hand at her pocket/);
+ assert.match(secondShot,/tracks backward[\s\S]+hand at her pocket[\s\S]+I stayed/);
+ assert.doesNotMatch(secondShot,/static frame/);
+ second.visual.camera = {movement:'static'};
+ f.save();
+ const held = genaiSceneBody(planVideo(input,false).args,file=>'asset://' + path.basename(file)).input;
+ assert.match(held.prompt,/camera holds a static frame/);
+ assert.doesNotMatch(held.prompt,/tracks backward ahead/);
+ assert.deepEqual(held.shots,wire.input.shots);
+ second.visual.camera = tracking;
+ f.save();
  const endpoints=planVideo({...input,args:{pacing:{seconds:9,brief:'A reunion.',endpoints:{
    openingSpeaker:'hero',closingSpeaker:'guest',beats:['He arrives.','She welcomes him.']}}}},false);
  const boundary=genaiSceneBody(endpoints.args,file=>'asset://' + path.basename(file)).input;

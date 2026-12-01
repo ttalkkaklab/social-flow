@@ -1311,7 +1311,11 @@ describe('icon attributes come after every shot\'s characters', () => {
     assert.equal(video.visual.frames.mode, 'reference');
     assert.equal(still.shot.render.camera.effect, 'push');
     assert.equal(still.shot.techniques, undefined);
-    writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.whip-pan', reason: 'snap to the door', target: 'the door' }, size: 'ms', why: 'her whole reaction' }] });
+    writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.whip-pan', reason: 'snap to the door', target: 'the door', speed:'steady', amplitude:'large', end:'Stop at the brass latch.' }, size: 'ms', why: 'her whole reaction' }] });
+    writeShotIcons({path:dir, shots:[{id:'s0001', move:{id:'camera.whip-pan', reason:'Reveal the visitor', on:'the knock'}}]});
+    assert.equal(readBoard(dir).win.SCENES[0].visual.camera.speed, 'steady');
+    assert.equal(readBoard(dir).win.SCENES[0].visual.camera.end, 'Stop at the brass latch.');
+    assert.equal(readBoard(dir).win.SCENES[0].visual.camera.amplitude, 'large');
     writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.dolly-in', reason: 'approach the reaction' }, size: 'cu' }] });
     assert.deepEqual([readBoard(dir).win.SCENES[0].visual.camera, readBoard(dir).win.SCENES[0].shot.why], [{ movement: 'dolly in' }, undefined]);
     writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.dolly-in', reason: 'closer', target: 'her eyes' } }] });
@@ -1991,7 +1995,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeShotIcons({ path: dir, shots: [{ id: 's0001', size: 'cu' }] });
     assert.doesNotMatch(shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'Mina waits.' }).prompt, /heads tall/);
   });
-  it('sends canonical framing at delivery aspect and retains stale evidence across targeted edits', () => {
+  it('sends canonical framing at delivery aspect and retains stale evidence across targeted edits', t => {
     const { root, dir } = pictureBoard();
     icons(dir);
     const view = { subject: 'Mina', reason: 'Read the reaction', crop: 'Mina centered', mode: 'front' };
@@ -2042,6 +2046,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     applyStoryboard({ path: dir, globals: { FORMAT: 'youtube-long-16x9' } });
     assert.equal(status().status, 'stale');
     assert.equal(shotImageRequest(args).args.size, '1536x864');
+    // Exercise the legacy fixed-size contract on a date when the model accepted requests.
+    t.mock.timers.enable({apis:['Date'], now:Date.UTC(2026, 10, 1)});
     chooseEpisodeImage(dir, { engine: 'gpt-image', model: 'gpt-image-1.5' }, 'Fixture: fixed size model');
     const fixed = shotImageRequest(args);
     assert.equal(fixed.args.size, '1536x1024');

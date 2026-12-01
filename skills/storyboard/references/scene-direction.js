@@ -168,7 +168,7 @@
       const selected = catalogue().selected(card);
       const technique = selected.find(t => t.entry?.fields.movement);
       const inherited = defaults.camera;
-      const qualified = text(camera.target) || text(camera.cue) || text(camera.speed);
+      const qualified = text(camera.target) || text(camera.cue) || text(camera.speed) || text(camera.amplitude);
       const move = camera.movement || technique?.entry.fields.movement || (qualified && inherited?.id && movement(inherited.id));
       if (move) {
         const entry = technique?.entry.fields.movement === move ? technique.entry : catalogue().entries.find(e => e.fields.movement === move);

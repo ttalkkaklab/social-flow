@@ -19,6 +19,9 @@ test('provider syntax preserves the shot, speaker and closing action with each q
     assert.match(reaction, /Then cut directly\..*The cart rolls\..*No foreground dialogue/);
     assert.equal(words.split('"Look."').length, 2);
   }
+  const explicitVeo = sceneTimelineWords(timeline, {}, {modelFacing:true, ...scenePromptProfile('veo_img2video')});
+  assert.match(explicitVeo, /^\[0–1.5s\]/);
+  assert.match(explicitVeo, /\[1.5–4s\].*The cart rolls/);
   assert.equal(referenceLabel('seedance_reference','image',2,'dreamina-seedance-2-5-flash-261115'),'@Image 2');
   assert.equal(referenceLabel('seedance_reference','audio',1,'dreamina-seedance-2-0-mini-260615'),'Audio 1');
 });

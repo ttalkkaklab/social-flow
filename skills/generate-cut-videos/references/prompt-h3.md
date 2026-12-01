@@ -1,9 +1,16 @@
 # MiniMax H3 and FastH3: what the sources recommend
 
-Read this when the saved video model is hosted MiniMax H3 (`minimax_reference`) or the local
+Read this when the saved video model is gateway MiniMax H3 (`astra_genai_scene`), hosted MiniMax H3 (`minimax_reference`), or the local
 FastH3 Omni build (`fasth3_omni_reference`) and a scene has two or more characters. The
 planner writes the scene prompt. This page says what the published sources show inside the
 limits, what the planner writes for this family and what was tested.
+
+For gateway H3, the planner reads the same ordered shot direction as the other scene adapters.
+It sends one scene duration, the opening and closing compositions as untimed references, and
+each camera path with its action and dialogue inside its own ordered shot block. For a reverse tracking shot, name who stays
+in front of the camera, what action cues the move, and what must be visible at the landing.
+When relevant, give speed and amplitude separately. The gateway numbers the picture and voice
+references. See the [H3 motion guide](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md).
 
 Where the other facts live:
 
