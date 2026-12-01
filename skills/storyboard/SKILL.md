@@ -407,6 +407,7 @@ its report lists the scenes still undecided, payoff and turn scenes marked, and 
 the notes saved from what the user has said about music on this channel. Follow those notes
 before your own taste. Then give every scene one decision with its reason:
 
+- `native` for gateway MiniMax H3 to include instrumental music with the scene. Use this by default on H3 when the project includes native background music. Write the reason and keep the post-production timeline free of a second bed for that scene. Choose `score` for a specific track or music that continues across scene requests.
 - `score` with a cue, where the story needs it: the scene that turns the sequence's question,
   the answer, a stretch without lines that carries feeling or motion. Scenes that follow each
   other on one feeling share one spot, so the music runs unbroken across them.

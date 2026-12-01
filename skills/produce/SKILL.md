@@ -460,8 +460,10 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
 - **BGM**: the storyboard already decided this. Read `window.MUSIC` and each shot's `sound`
   (scenes-schema §music cues) and turn them into files the builder can find.
 
+  For gateway H3, read `h3BackgroundMusic` on the selected take. If included, listen to the clip and carry its soundtrack into the edit. Use `sound.audioSource:"video"` on cards that play the clip audio. When a shot has external narration, mix the voice over the timed clip audio. A scene spotted as `native` needs no additional bed.
+
   **`MUSIC.$timeline` takes precedence:** follow [timeline scoring](../storyboard/references/scenes-schema.md#music-cues-windowmusic-sound). Prepare only referenced files (`base` → `.work/bgm.wav`, others → `.work/bgm-<name>.wav`, or catalog assets).
-  Do not fetch/generate a default bed; `[]` means no music. Omit `sound.cue` / `sound.musicGain`. Plan entry/exit by dramatic event, then set shot-ID/offset anchors from accepted footage.
+  An empty timeline plays no separate music bed. Omit `sound.cue` / `sound.musicGain`. Plan entry/exit by dramatic event, then set shot-ID/offset anchors from accepted footage.
   Assembly resolves actual frames, preserves music across cuts and writes `work/music-timeline-resolved.json` (`not_reviewed`). Prepare enough source audio for each span. This covers build-reel cards, not separately spliced clips/outros or build-screencast.
   **Every scene has a music decision before assembly (user directive, 2026-11-14).** Run `story_music {path}` first and decide the scenes it lists as undecided, with the saved `direction` in view (storyboard §3 Music spotting). `$timeline: []` with no decisions means nobody chose, not that the episode has no score.
   **A cue with musical direction is generated for this episode.** At music generation, compose the selected model’s input from the cue’s mood, instruments, tempo, shape and dialogue space. Older cues can supply a saved prompt. When its file is missing, quote the cues with `music_plan` and ask the user once for the spend; never fill it with a file from another episode or cue. The compiler reports a cue file with no `music_execute` receipt in this episode's `.work/music-routing`. Reuse a channel bed by naming it as the cue's `asset`.

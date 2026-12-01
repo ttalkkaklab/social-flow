@@ -1,8 +1,10 @@
 'use strict';
+
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const settings = require('./model-settings.js');
+const { h3BackgroundMusic } = require('./music-spotting.js');
 const { evaluateWindowScript } = require('./scenes-vm.js');
 const { videoSlot, resolveVideoChoice } = require('../storyboard/references/production-mode.js');
 const { videoLines, shotSpeakerFinding } = require('../storyboard/references/structure-contract.js');
@@ -266,10 +268,14 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
   const media = selection.engine === 'seedance' ? seedanceMedia(shot,members) : {};
   const opening = scene?.frames !== undefined ? scene.frames.start : framePlan(first).start ||
     first.timeline?.images?.find(pin => pin.role === 'start' && pin.frame === 0)?.path;
-  return { episode: root, shotId, selection, source, ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
+  const h3Scene = scene && selection.engine === 'astra-genai' && selection.model === 'minimax-h3';
+  if (scene?.music?.decision === 'native' && !h3Scene && !selectionOnly)
+    throw new Error('scene_native_music_unsupported: the native music decision requires gateway MiniMax H3. Choose a separate score or an unscored scene for this model.');
+  const h3Music = h3Scene ? {h3BackgroundMusic: h3BackgroundMusic(board, scene, snapshot?.config.production?.h3BackgroundMusic)} : {};
+  return { episode: root, shotId, selection, source, ...h3Music, ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
     ...(scene ? {sceneNo, sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
     revision: hash({ ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
-      budget: production.videoBudgetUsd, approval: production.approval, maxAttempts: production.maxAttempts }),
+      ...h3Music, budget: production.videoBudgetUsd, approval: production.approval, maxAttempts: production.maxAttempts }),
     lines: videoLines(shot), production, board, shot };
 }
 module.exports = { readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };

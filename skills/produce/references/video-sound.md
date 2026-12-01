@@ -2,8 +2,7 @@
 
 A shot’s video soundtrack carries the ambience and sounds made by visible actions.
 The separate effects track is for emotional cues for the audience, such as a surprise
-hit or a tension rise. Mark those with `sound.effects[].audience`. Music is scored
-separately. An approved request confirms generation, and playback confirms the sound.
+hit or a tension rise. Mark those with `sound.effects[].audience`. Gateway H3 can carry a native instrumental score. A separate music cue goes on the editing timeline. An approved request confirms generation, and playback confirms the sound.
 
 ## Author and prepare
 

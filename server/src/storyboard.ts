@@ -250,8 +250,8 @@ export const sceneSchema = z
     turn: z.string().optional().describe('What flipped between the open and the close'),
     summary: z.string().optional().describe("The scene's story in one sentence; the storyboard scene header shows it"),
     out: nonEmpty.optional().describe('The sentence the scene goes out on — the one that forces a 그런데 or 그래서 into the next scene'),
-    music: z.object({ decision: z.enum(['score', 'none']), reason: nonEmpty, span: nonEmpty.optional() }).strict().optional()
-      .describe('The music decision story_music records: score (with its $timeline span id) or none, and why'),
+    music: z.object({ decision: z.enum(['score', 'native', 'none']), reason: nonEmpty, span: nonEmpty.optional() }).strict().optional()
+      .describe('The music decision story_music records: score (with its $timeline span id), native H3 music or none, and why'),
     speakers: sceneSpeakersSchema.optional(),
     speakerReferences: sceneSpeakerReferencesSchema.optional(),
     frames: sceneFramesSchema.optional(),
@@ -2064,7 +2064,7 @@ export const storyMusicSchema = z.object({
   }).strict().refine((cue) => [cue.direction, cue.prompt, cue.asset].filter(item => item !== undefined).length === 1, { message: 'choose one cue source: musical direction, an existing asset or a legacy prompt' })).optional(),
   spots: z.array(z.object({
     scenes: z.array(z.number().int().positive()).min(1).describe('One scene, or scenes that follow each other and share one unbroken span'),
-    decision: z.enum(['score', 'none']),
+    decision: z.enum(['score', 'native', 'none']),
     reason: nonEmpty.describe('Why music plays here, or why this scene stays without it'),
     cue: nonEmpty.optional(),
     start: musicAnchorSchema.optional(), end: musicAnchorSchema.optional(),
@@ -2135,7 +2135,7 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
         fadeInSeconds: spot.fadeInSeconds ?? 0.5, fadeOutSeconds: spot.fadeOutSeconds ?? 1,
         ...(spot.gainDb === undefined ? {} : { gain: [{ atSeconds: 0, gainDb: spot.gainDb }] }) });
     } else if (Object.keys(spot).some((key) => !['scenes', 'decision', 'reason'].includes(key))) {
-      throw new Error('story_music: a scene decided none takes only its reason');
+      throw new Error(`story_music: a scene decided ${spot.decision} takes only its reason`);
     }
     scenes = scenes.map((scene) => spot.scenes.includes(scene.no)
       ? { ...scene, music: { decision: spot.decision, reason: spot.reason, ...(span ? { span } : {}) } } : scene);
@@ -2154,7 +2154,7 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
   const cues = Object.entries((board.MUSIC ?? {}) as Record<string, Record<string, unknown>>).filter(([name]) => !name.startsWith('$'));
   const used = new Set(((board.MUSIC as { $timeline?: Array<{ cue?: string }> } | undefined)?.$timeline ?? []).map((span) => span.cue));
   const notes: Finding[] = [];
-  if (report.undecided.length) notes.push({ level: 'warn', where: 'music', what: `${report.undecided.length} scene(s) have no music decision — ${sceneList(report, report.undecided)}: decide score or none for each` });
+  if (report.undecided.length) notes.push({ level: 'warn', where: 'music', what: `${report.undecided.length} scene(s) have no music decision — ${sceneList(report, report.undecided)}: choose a music source or none for each` });
   if (report.mismatch.length) notes.push({ level: 'warn', where: 'music', what: `the timeline disagrees with the decision on scenes ${sceneList(report, report.mismatch)} — spot them again` });
   for (const [name, cue] of cues) {
     if (!cue?.direction && !cue?.asset && !cue?.prompt && !cue?.prompts) notes.push({ level: 'warn', where: `cue ${name}`, what: 'no prompt and no asset — produce has nothing to generate or fetch' });

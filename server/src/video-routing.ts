@@ -66,6 +66,7 @@ const CHANNEL_ASSET_RE = /^data\/[a-z0-9][a-z0-9-]*\/assets(\/|$)/;
 interface Selection { engine: string; model?: string; resolution?: string; host?: string; operation?: string }
 interface SpeechRoute {speakers:string[]; operation:string; mode:'conditioned'|'reference'|'generated'|'picture'; external:boolean; opening?:string}
 interface Context {
+  h3BackgroundMusic?: boolean;
   speechRoute?: SpeechRoute;
   sceneNo?: number; sceneOwnsFrames?: boolean; timed?: boolean; shotIds?: string[]; sceneDirection?: SceneVideoDirection; sceneMembers?: Record<string, unknown>[];
   episode: string; shotId: string; selection: Selection; source: string; revision: string;
@@ -287,6 +288,7 @@ export const videoPlanSchema = z.object({ episode: z.string().min(1), sceneNo: z
   operation: z.string().optional(), tool: z.string().optional(), args: z.record(z.unknown()).default({}) }).strict();
 export const videoExecuteSchema = z.object({ episode: z.string().min(1), planId: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 export interface VideoPlan {
+  h3BackgroundMusic?: boolean;
   higgsfieldQuote?: HiggsfieldQuote;
   wholeScene?: true;
   promptProfile?: Readonly<ScenePromptProfile>;
@@ -415,7 +417,7 @@ function recordScenePrompt(plan: VideoPlan) {
   const h3Scene = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
   const promptVersion=plan.selection.model==='minimax-h3' && plan.voiceContinuity ? '.voice-v2'
     : changedReferencePrompt ? '.reference-voice-v2' : '';
-  const revision = plan.contextRevision + promptVersion + (h3Scene ? '.h3-framing-v1' : '');
+  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v1' : '.h3-music-off-v1') : '');
   const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), revision);
   const digest = hash(plan.args.prompt);
   fs.mkdirSync(path.dirname(file), {recursive:true});
@@ -916,7 +918,7 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   if (context.speechRoute?.mode === 'generated')
     throw new Error('voice_lane_required: model-generated dialogue needs Veo or Seedance image-to-video with scene frames');
   const selection = context.selection;
-  const {pacing:takePacing,...options} = z.object({pacing:h3PacingSchema.optional(), seed:z.number().int().optional(), generateAudio:z.boolean().optional(), reserveUsd:z.number().nonnegative().optional(),
+  const {pacing:takePacing,h3BackgroundMusic:takeMusic,...options} = z.object({pacing:h3PacingSchema.optional(), h3BackgroundMusic:z.boolean().optional(), seed:z.number().int().optional(), generateAudio:z.boolean().optional(), reserveUsd:z.number().nonnegative().optional(),
     model:z.literal('minimax-h3').optional(), resolution:z.string().optional(), referenceImageShortEdge:h3ReferenceImageShortEdge.optional(),
     numInferenceSteps:h3InferenceSteps.optional(), holdToMinDuration:z.boolean().optional(), outputPath:z.string().optional(), filename:z.string().optional()}).strict().parse(input.args);
   if (options.resolution && selection.resolution && options.resolution !== selection.resolution) throw new Error('model_selection_mismatch: resolution');
@@ -924,8 +926,9 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   const direction = sceneVideoDirectionSchema.parse({...context.sceneDirection,
     sound:typeof sound === 'string' && !sound.trim() ? undefined : sound});
   const pacing = takePacing ?? direction.h3Pacing;
+  const h3BackgroundMusic = options.generateAudio !== false && (takeMusic ?? context.h3BackgroundMusic ?? true);
   const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
-  const h3 = composeH3Scene(context.episode,context.board,context.sceneMembers,direction,{
+  const h3 = composeH3Scene(context.episode,context.board,context.sceneMembers,direction,h3BackgroundMusic,{
     ...options,resolution:selection.resolution ?? options.resolution, reserveUsd:options.reserveUsd ?? input.maxCostUsd,
     outputPath,filename:options.filename ?? input.requestId + '.mp4'
   },input.prompt,context.speechRoute?.opening,pacing);
@@ -943,7 +946,7 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   if (input.maxCostUsd !== undefined && quote.reserveUsd > input.maxCostUsd) throw new Error('video_quote_exceeded');
   const body = {version:1 as const,episode:context.episode,sceneNo:input.sceneNo,shotId:context.shotId,shotIds:timeline.shotIds,
     requestId:input.requestId,wholeScene:true as const,tool:'astra_genai_scene',selection,source:context.source,contextRevision:context.revision,
-    args,sourceArgs:input.args,inputs,quote,execution:'server' as const,speechRoute:context.speechRoute,...(h3.voiceContinuity ? {voiceContinuity:h3.voiceContinuity} : {}),sceneDurationSeconds:args.shots[0].frames/timeline.fps,
+    args,h3BackgroundMusic,sourceArgs:input.args,inputs,quote,execution:'server' as const,speechRoute:context.speechRoute,...(h3.voiceContinuity ? {voiceContinuity:h3.voiceContinuity} : {}),sceneDurationSeconds:args.shots[0].frames/timeline.fps,
     sceneRequest:{...timeline,sceneNo:input.sceneNo,prompt:modelPrompt,sceneMode:true as const,modelPacedCuts:true as const,
       ...(direction.sound ? {sceneDirection:{emotion:direction.emotion,sound:direction.sound}} : {})},
     ...(warnings.length ? {directionWarnings:warnings} : {}),
@@ -1899,11 +1902,12 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
   if (input.action==='select_take') {
     if (!input.planId || !input.mediaSha256) throw new Error('Provide the displayed planId and mediaSha256 for the chosen take.');
     const report = readVideoProduction(episode);
-    const candidate = (report.candidates as {planId:string; requestId:string; clip:string; status:string; historicalScene?:boolean; sceneNo?:number; shotIds:string[]; mediaSha256?:string; nativeSpeechShotIds?:string[]}[])
+    const candidate = (report.candidates as {planId:string; requestId:string; clip:string; status:string; historicalScene?:boolean; sceneNo?:number; shotIds:string[]; mediaSha256?:string; nativeSpeechShotIds?:string[]; h3BackgroundMusic?:boolean}[])
       .find(c=>c.planId===input.planId && c.requestId===requestId);
     if (!candidate?.sceneNo || !candidate.clip || candidate.historicalScene || candidate.status!=='completed' || candidate.mediaSha256!==input.mediaSha256)
       throw new Error('scene_take_mismatch: select a current scene and matching completed file.');
-    const selected = {sceneNo:candidate.sceneNo,shotIds:candidate.shotIds,requestId,planId:input.planId,clip:candidate.clip,sha256:input.mediaSha256, nativeSpeechShotIds:candidate.nativeSpeechShotIds ?? []};
+    const selected = {sceneNo:candidate.sceneNo,shotIds:candidate.shotIds,requestId,planId:input.planId,clip:candidate.clip,sha256:input.mediaSha256, nativeSpeechShotIds:candidate.nativeSpeechShotIds ?? [],
+      ...(candidate.h3BackgroundMusic === undefined ? {} : {h3BackgroundMusic:candidate.h3BackgroundMusic})};
     videoTransaction(episode,state=>{
       const file=fs.realpathSync(path.resolve(episode,'storyboard',selected.clip));
       if (!file.startsWith(episode+path.sep) || mediaHash(file)!==selected.sha256) throw new Error('scene_take_mismatch: selected file changed.');

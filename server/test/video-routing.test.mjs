@@ -2429,7 +2429,9 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  const compare={...request,action:'compare_dialogue',transcript:line.tts,lineId:line.id};
  const comparison=await videoStatus(compare);
  assert.deepEqual([comparison.insertions,comparison.deletions,comparison.substitutions],[0,0,0]);
- assert.deepEqual((await videoStatus({...request,action:'select_take',planId:plan.id})).selected.nativeSpeechShotIds,[plan.shotId]);
+ const {selected} = await videoStatus({...request,action:'select_take',planId:plan.id});
+ assert.deepEqual(selected.nativeSpeechShotIds,[plan.shotId]);
+ assert.equal(selected.h3BackgroundMusic,true);
  const shot={...f.board.SCENES[0],visual:{clip:source}};
  fs.writeFileSync(path.join(work,'segs.tsv'),['0','0',source,line.tts,line.tts].join('\t')+'\n');
  const verify=require('../../skills/produce/references/verify-build-plan.js').verifyManifest;
@@ -2446,6 +2448,58 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  f.board.SCENES[0].narration[0].tts='Another day.'; f.save();
  assert.equal((await videoStatus({...compare,lineId:undefined,requestId:old.requestId})).expected,'You came.');
  await assert.rejects(videoStatus({...compare,requestId:old.requestId}),/unambiguous/);
+});
+
+test('gateway H3 includes background music by default and scopes music overrides to the requested take', async t => {
+ const f = await pinnedSpeakerScene(t, 'reference', ['hero'], {engine:'astra-genai',model:'minimax-h3',resolution:'288x512'}, [144]);
+ const scene = f.board.STRUCTURE.scenes[0];
+ scene.videoDirection.emotion = 'Reunion in a quiet room. No captions, titles or background music.';
+ scene.videoDirection.sound = 'Rain patters on the roof.';
+ f.save();
+ const plan = (requestId, args = {}) => planVideo({episode:f.episode,sceneNo:1,requestId,maxCostUsd:0,args}, true);
+ const wire = plan => genaiSceneBody(plan.args, file => 'asset://' + path.basename(file)).input.prompt;
+ const first = plan('default');
+ const dry = plan('without-score', {h3BackgroundMusic:false});
+ assert.match(wire(first), /No captions, titles or background music[\s\S]*Final mix \(overrides earlier background music directions\): Include audible instrumental background music/);
+ assert.match(wire(dry), /No background music/);
+ for (const take of [first, dry]) {
+   assert.match(wire(take), /Rain patters on the roof/);
+   assert.match(wire(take), /You came/);
+   assert.equal(take.args.generateAudio, true);
+   assert.equal(take.args.h3BackgroundMusic, undefined);
+ }
+ assert.equal(plan('default').id, first.id);
+ f.board.PRODUCTION.h3BackgroundMusic = false;
+ f.save();
+ assert.equal(plan('from-board').h3BackgroundMusic, false);
+ assert.throws(() => approveVideo({episode:f.episode,planIds:[first.id],request:'Use this take.'}), /video_plan_stale/);
+ scene.music = {decision:'native',reason:'Music follows the action.'};
+ f.save();
+ assert.equal(plan('spotted').h3BackgroundMusic, true);
+ delete f.board.PRODUCTION.h3BackgroundMusic;
+ for (const decision of ['score','none']) {
+   scene.music = {decision,reason:'Use the planned mix.'};
+   f.save();
+   assert.equal(plan('spotted-' + decision).h3BackgroundMusic, false);
+ }
+ delete scene.music;
+ const shotId = f.board.SCENES[0].id;
+ f.board.MUSIC = {$timeline:[{id:'bed',cue:'piano',start:{shotId,atSeconds:0},end:{shotId,atSeconds:'end'}}]};
+ f.save();
+ assert.equal(plan('post-span').h3BackgroundMusic, false);
+ assert.match(wire(plan('take-override', {h3BackgroundMusic:true})), /Include audible instrumental background music/);
+ assert.throws(() => plan('invalid', {h3BackgroundMusic:'false'}), /boolean/);
+ f.board.SCENES[0].narration = [];
+ scene.speakers = [];
+ f.save();
+ const silent = plan('silent', {generateAudio:false,h3BackgroundMusic:true});
+ assert.equal(silent.args.generateAudio, false);
+ assert.equal(silent.h3BackgroundMusic, false);
+
+ const other = fixture(t, {engine:'astra-genai',model:'ltx-2.5-22b-distilled',resolution:'576x1024'});
+ other.board.STRUCTURE.scenes[0].music = {decision:'native',reason:'Use H3 audio.'};
+ other.save();
+ assert.throws(() => planVideo({episode:other.episode,sceneNo:1,requestId:'other-model',maxCostUsd:0}), /scene_native_music_unsupported/);
 });
 
 test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue and pinned voices', async t => {

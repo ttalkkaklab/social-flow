@@ -1092,6 +1092,10 @@ describe('music is decided scene by scene', () => {
     const again = writeStoryMusic({ path: dir, spots: [{ scenes: [2], decision: 'none', reason: '침묵이 답이다' }] });
     assert.deepEqual(readBoard(dir).win.MUSIC.$timeline, []);
     assert.deepEqual(again.spotting.undecided, [3]);
+    const native = writeStoryMusic(storyMusicSchema.parse({ path: dir, spots: [{ scenes: [3], decision: 'native', reason: 'Carry the music in the H3 take.' }] }));
+    assert.deepEqual(native.spotting.scenes.find(scene => scene.scene === 3).decision, 'native');
+    assert.deepEqual(native.spotting.undecided, []);
+    assert.deepEqual(readBoard(dir).win.MUSIC.$timeline, []);
     assert.ok(again.findings.some((f) => f.where === 'cue tension' && /no span plays this cue/.test(f.what)));
   });
 

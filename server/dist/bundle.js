@@ -100216,8 +100216,9 @@ var require_project_config = __commonJS({
         if (Object.values(config3.style).some((value2) => !text4(value2))) throw new Error("Style values must be nonempty text");
       }
       if (config3.production !== void 0) {
-        keys3(config3.production, ["mode", "renderRatioVersion", "format", "previzRenderer", "episodeBudgetUsd", "musicDirection", "clicheUse", "hookFactors"], "production");
+        keys3(config3.production, ["mode", "renderRatioVersion", "format", "previzRenderer", "episodeBudgetUsd", "musicDirection", "h3BackgroundMusic", "clicheUse", "hookFactors"], "production");
         const p = config3.production;
+        if (p.h3BackgroundMusic !== void 0 && typeof p.h3BackgroundMusic !== "boolean") throw new Error("production.h3BackgroundMusic must be a boolean");
         if (!CHOICES.includes(p.mode) || p.renderRatioVersion !== 1) throw new Error("Choose one of the six production modes and renderRatioVersion:1");
         if (!Object.hasOwn(FORMATS, p.format || "")) throw new Error("Choose a supported production.format");
         const issue2 = hookFactors.finding(p.hookFactors, "production.hookFactors");
@@ -101147,6 +101148,37 @@ var require_model_settings = __commonJS({
         process.exitCode = 1;
       }
     }
+  }
+});
+
+// ../skills/_shared/music-spotting.js
+var require_music_spotting = __commonJS({
+  "../skills/_shared/music-spotting.js"(exports, module) {
+    "use strict";
+    function sceneCueLookup(board) {
+      const shots = Array.isArray(board?.SCENES) ? board.SCENES : [];
+      const spans2 = Array.isArray(board?.MUSIC?.$timeline) ? board.MUSIC.$timeline : [];
+      const at = (id2) => shots.findIndex((shot) => shot?.id === id2);
+      const ranges = spans2.flatMap((span) => {
+        let first = at(span?.start?.shotId), last = at(span?.end?.shotId);
+        if (first < 0 || last < 0) return [];
+        if (span.start.atSeconds === "end") first++;
+        if (span.end.atSeconds === 0) last--;
+        return [{ cue: span.cue, first, last }];
+      });
+      return (no) => {
+        const cards = shots.flatMap((shot, index) => shot?.scene === no ? [index] : []);
+        return [...new Set(ranges.filter((range) => cards.some((index) => index >= range.first && index <= range.last)).map((range) => range.cue))];
+      };
+    }
+    function h3BackgroundMusic(board, scene, projectDefault = true) {
+      const { h3BackgroundMusic: preference = projectDefault } = board.PRODUCTION ?? {};
+      if (typeof preference !== "boolean") throw new Error("PRODUCTION.h3BackgroundMusic must be a boolean");
+      if (scene.music?.decision) return scene.music.decision === "native";
+      if (Array.isArray(board.MUSIC?.$timeline)) return preference && sceneCueLookup(board)(scene.no).length === 0;
+      return preference && !board.MUSIC?.base && !board.SCENES.some((card) => card.sound?.cue);
+    }
+    module.exports = { sceneCueLookup, h3BackgroundMusic };
   }
 });
 
@@ -102816,6 +102848,7 @@ var require_video_selection = __commonJS({
     var path43 = __require("node:path");
     var crypto2 = __require("node:crypto");
     var settings = require_model_settings();
+    var { h3BackgroundMusic } = require_music_spotting();
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var { videoSlot, resolveVideoChoice } = require_production_mode();
     var { videoLines, shotSpeakerFinding } = require_structure_contract();
@@ -103059,11 +103092,16 @@ var require_video_selection = __commonJS({
       if (snapshot || source2.endsWith("_override")) settings.validateModels({ video: speechRoute ? savedSelection : selection }, true, true);
       const media2 = selection.engine === "seedance" ? seedanceMedia(shot, members) : {};
       const opening = scene?.frames !== void 0 ? scene.frames.start : framePlan(first).start || first.timeline?.images?.find((pin) => pin.role === "start" && pin.frame === 0)?.path;
+      const h3Scene = scene && selection.engine === "astra-genai" && selection.model === "minimax-h3";
+      if (scene?.music?.decision === "native" && !h3Scene && !selectionOnly)
+        throw new Error("scene_native_music_unsupported: the native music decision requires gateway MiniMax H3. Choose a separate score or an unscored scene for this model.");
+      const h3Music = h3Scene ? { h3BackgroundMusic: h3BackgroundMusic(board, scene, snapshot?.config.production?.h3BackgroundMusic) } : {};
       return {
         episode: root,
         shotId,
         selection,
         source: source2,
+        ...h3Music,
         ...speechRoute ? { speechRoute: { ...speechRoute, opening } } : {},
         snapshotRevision: snapshot?.revision || null,
         ...scene ? { sceneNo, sceneOwnsFrames: scene.frames !== void 0, timed, shotIds: members.map((s2) => s2.id), sceneDirection: scene.videoDirection, sceneMembers: members } : {},
@@ -103078,6 +103116,7 @@ var require_video_selection = __commonJS({
           shotPrompt: shot.visual?.video?.prompt,
           shotLines: videoLines(shot),
           authorization: production.videoAuthorization,
+          ...h3Music,
           budget: production.videoBudgetUsd,
           approval: production.approval,
           maxAttempts: production.maxAttempts
@@ -135649,7 +135688,7 @@ function h3VoiceSample(root, source2) {
   }
   return target;
 }
-function composeH3Scene(episode, board, cards, direction, options, savedPrompt, opening, pacing) {
+function composeH3Scene(episode, board, cards, direction, backgroundMusic, options, savedPrompt, opening, pacing) {
   const continuity = direction.referenceContinuity;
   if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
     throw new Error("scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.");
@@ -135835,7 +135874,9 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
     ...guidance,
     ...castVoices.length ? ["Speak only the written dialogue once. Keep each voice across changes in emotion."] : [],
     ...sharedBeats,
-    ...beats
+    ...beats,
+    // Older briefs can prescribe a different score. The final mix direction owns the audience music.
+    "Final mix (overrides earlier background music directions): " + (backgroundMusic ? "Include audible instrumental background music suited to the scene. Keep dialogue and location sounds clear." : "No background music. Preserve the sounds made within the scene.")
   ].filter(Boolean).join("\n");
   if (savedPrompt !== void 0 && savedPrompt !== composed)
     throw new Error("scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.");
@@ -137189,7 +137230,7 @@ function recordScenePrompt(plan2) {
   const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
   const h3Scene = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
   const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
-  const revision = plan2.contextRevision + promptVersion + (h3Scene ? ".h3-framing-v1" : "");
+  const revision = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v1" : ".h3-music-off-v1" : "");
   const file3 = path30.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), revision);
   const digest6 = hash3(plan2.args.prompt);
   fs19.mkdirSync(path30.dirname(file3), { recursive: true });
@@ -137754,8 +137795,9 @@ function buildH3Plan(input, context2, persist) {
   if (context2.speechRoute?.mode === "generated")
     throw new Error("voice_lane_required: model-generated dialogue needs Veo or Seedance image-to-video with scene frames");
   const selection = context2.selection;
-  const { pacing: takePacing, ...options } = external_exports.object({
+  const { pacing: takePacing, h3BackgroundMusic: takeMusic, ...options } = external_exports.object({
     pacing: h3PacingSchema.optional(),
+    h3BackgroundMusic: external_exports.boolean().optional(),
     seed: external_exports.number().int().optional(),
     generateAudio: external_exports.boolean().optional(),
     reserveUsd: external_exports.number().nonnegative().optional(),
@@ -137774,8 +137816,9 @@ function buildH3Plan(input, context2, persist) {
     sound: typeof sound === "string" && !sound.trim() ? void 0 : sound
   });
   const pacing = takePacing ?? direction.h3Pacing;
+  const h3BackgroundMusic = options.generateAudio !== false && (takeMusic ?? context2.h3BackgroundMusic ?? true);
   const outputPath = episodeOutputPath(context2.episode, options.outputPath ?? "storyboard/video");
-  const h3 = composeH3Scene(context2.episode, context2.board, context2.sceneMembers, direction, {
+  const h3 = composeH3Scene(context2.episode, context2.board, context2.sceneMembers, direction, h3BackgroundMusic, {
     ...options,
     resolution: selection.resolution ?? options.resolution,
     reserveUsd: options.reserveUsd ?? input.maxCostUsd,
@@ -137813,6 +137856,7 @@ function buildH3Plan(input, context2, persist) {
     source: context2.source,
     contextRevision: context2.revision,
     args,
+    h3BackgroundMusic,
     sourceArgs: input.args,
     inputs: inputs2,
     quote,
@@ -138873,7 +138917,16 @@ async function videoStatus(raw) {
     const candidate2 = report.candidates.find((c) => c.planId === input.planId && c.requestId === requestId2);
     if (!candidate2?.sceneNo || !candidate2.clip || candidate2.historicalScene || candidate2.status !== "completed" || candidate2.mediaSha256 !== input.mediaSha256)
       throw new Error("scene_take_mismatch: select a current scene and matching completed file.");
-    const selected = { sceneNo: candidate2.sceneNo, shotIds: candidate2.shotIds, requestId: requestId2, planId: input.planId, clip: candidate2.clip, sha256: input.mediaSha256, nativeSpeechShotIds: candidate2.nativeSpeechShotIds ?? [] };
+    const selected = {
+      sceneNo: candidate2.sceneNo,
+      shotIds: candidate2.shotIds,
+      requestId: requestId2,
+      planId: input.planId,
+      clip: candidate2.clip,
+      sha256: input.mediaSha256,
+      nativeSpeechShotIds: candidate2.nativeSpeechShotIds ?? [],
+      ...candidate2.h3BackgroundMusic === void 0 ? {} : { h3BackgroundMusic: candidate2.h3BackgroundMusic }
+    };
     videoTransaction(episode, (state2) => {
       const file4 = fs19.realpathSync(path30.resolve(episode, "storyboard", selected.clip));
       if (!file4.startsWith(episode + path30.sep) || mediaHash(file4) !== selected.sha256) throw new Error("scene_take_mismatch: selected file changed.");
@@ -139852,7 +139905,7 @@ var sceneSchema = external_exports.object({
   turn: external_exports.string().optional().describe("What flipped between the open and the close"),
   summary: external_exports.string().optional().describe("The scene's story in one sentence; the storyboard scene header shows it"),
   out: nonEmpty.optional().describe("The sentence the scene goes out on \u2014 the one that forces a \uADF8\uB7F0\uB370 or \uADF8\uB798\uC11C into the next scene"),
-  music: external_exports.object({ decision: external_exports.enum(["score", "none"]), reason: nonEmpty, span: nonEmpty.optional() }).strict().optional().describe("The music decision story_music records: score (with its $timeline span id) or none, and why"),
+  music: external_exports.object({ decision: external_exports.enum(["score", "native", "none"]), reason: nonEmpty, span: nonEmpty.optional() }).strict().optional().describe("The music decision story_music records: score (with its $timeline span id), native H3 music or none, and why"),
   speakers: sceneSpeakersSchema.optional(),
   speakerReferences: sceneSpeakerReferencesSchema.optional(),
   frames: sceneFramesSchema.optional(),
@@ -141611,7 +141664,7 @@ var storyMusicSchema = external_exports.object({
   }).strict().refine((cue) => [cue.direction, cue.prompt, cue.asset].filter((item) => item !== void 0).length === 1, { message: "choose one cue source: musical direction, an existing asset or a legacy prompt" })).optional(),
   spots: external_exports.array(external_exports.object({
     scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
-    decision: external_exports.enum(["score", "none"]),
+    decision: external_exports.enum(["score", "native", "none"]),
     reason: nonEmpty.describe("Why music plays here, or why this scene stays without it"),
     cue: nonEmpty.optional(),
     start: musicAnchorSchema.optional(),
@@ -141688,7 +141741,7 @@ function writeStoryMusic(args) {
         ...spot.gainDb === void 0 ? {} : { gain: [{ atSeconds: 0, gainDb: spot.gainDb }] }
       });
     } else if (Object.keys(spot).some((key) => !["scenes", "decision", "reason"].includes(key))) {
-      throw new Error("story_music: a scene decided none takes only its reason");
+      throw new Error(`story_music: a scene decided ${spot.decision} takes only its reason`);
     }
     scenes = scenes.map((scene) => spot.scenes.includes(scene.no) ? { ...scene, music: { decision: spot.decision, reason: spot.reason, ...span ? { span } : {} } } : scene);
   }
@@ -141715,7 +141768,7 @@ function writeStoryMusic(args) {
   const cues = Object.entries(board.MUSIC ?? {}).filter(([name2]) => !name2.startsWith("$"));
   const used = new Set((board.MUSIC?.$timeline ?? []).map((span) => span.cue));
   const notes = [];
-  if (report.undecided.length) notes.push({ level: "warn", where: "music", what: `${report.undecided.length} scene(s) have no music decision \u2014 ${sceneList(report, report.undecided)}: decide score or none for each` });
+  if (report.undecided.length) notes.push({ level: "warn", where: "music", what: `${report.undecided.length} scene(s) have no music decision \u2014 ${sceneList(report, report.undecided)}: choose a music source or none for each` });
   if (report.mismatch.length) notes.push({ level: "warn", where: "music", what: `the timeline disagrees with the decision on scenes ${sceneList(report, report.mismatch)} \u2014 spot them again` });
   for (const [name2, cue] of cues) {
     if (!cue?.direction && !cue?.asset && !cue?.prompt && !cue?.prompts) notes.push({ level: "warn", where: `cue ${name2}`, what: "no prompt and no asset \u2014 produce has nothing to generate or fetch" });
@@ -151334,6 +151387,8 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
               mode: { type: "string", enum: ["full_video", "video_80", "video_50", "video_30", "video_lt10", "no_video"], description: "Six ratio bands: 100%, 80\u2013<100%, 50\u2013<80%, 30\u2013<50%, <10%, 0%. Count shots, not seconds; use existing production rules for integer rounding." },
               renderRatioVersion: { type: "integer", enum: [1], description: "Ratio contract version, always 1 for new settings." },
               format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "Output format, e.g. shorts-9x16." },
+              musicDirection: { type: "array", maxItems: 20, items: { type: "string", minLength: 1, maxLength: 300 }, description: "Saved music direction for the channel. Preserve these notes when updating production settings." },
+              h3BackgroundMusic: { type: "boolean", default: true, description: "Include instrumental background music in gateway H3 scenes by default. Explicit scene music decisions take precedence." },
               hookFactors: hookFactorsProperty,
               previzRenderer: { type: "string", enum: ["blender", "threejs"], description: "Optional saved previz choice; e.g. blender. Ask only when needed and missing." },
               episodeBudgetUsd: { type: "number", minimum: 0, description: "Optional per-episode USD ceiling, e.g. 5. Does not replace an actual quote and spending authorization." },
@@ -152464,7 +152519,7 @@ Returns: set \u2014 the saved decision, its decisionSha256 and warnings; render 
     name: "story_music",
     title: "Decide each scene's music (music spotting)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset) and give every scene one decision with its reason: score with a cue, or none. Scenes that follow each other can share one unbroken span. A scored scene plays from its first shot to its last unless start and end name a shot and a time inside it; sourceStartSeconds starts the cue later than its first second. Called with path alone it reports and writes nothing.
+    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset) and give every scene one decision with its reason: native for gateway H3 music, score with a separate cue, or none. Scenes that follow each other can share one unbroken span. A scored scene plays from its first shot to its last unless start and end name a shot and a time inside it; sourceStartSeconds starts the cue later than its first second. Called with path alone it reports and writes nothing.
 
 Do NOT leave a scene without a decision because silence is the default \u2014 a scene nobody decided reads undecided, and the report lists payoff and turn scenes first. Do NOT name another episode's file as a cue: an original cue is generated for this episode after the user authorizes the spend. For gain curves or overlapping spans, edit window.MUSIC.$timeline through storyboard_apply afterwards.
 
@@ -152483,7 +152538,7 @@ Returns: the file written or not, counts, findings (! violation \xB7 warning), a
         } } },
         spots: { type: "array", description: "One decision per scene, or per run of scenes sharing a span", items: { type: "object", additionalProperties: false, required: ["scenes", "decision", "reason"], properties: {
           scenes: { type: "array", minItems: 1, items: { type: "integer", minimum: 1 }, description: "Scene numbers; several only when they follow each other in playback order" },
-          decision: { type: "string", enum: ["score", "none"], description: "score plays a cue; none keeps the scene without music" },
+          decision: { type: "string", enum: ["score", "native", "none"], description: "native uses the gateway H3 soundtrack, score plays a separate cue, and none leaves the scene unscored" },
           reason: { type: "string", description: "Why music plays here, or why this scene stays without it" },
           cue: { type: "string", description: "The cue a scored spot plays" },
           start: { type: "object", additionalProperties: false, required: ["shotId", "atSeconds"], description: "Where the music enters; default is the first shot at 0", properties: {
@@ -153004,7 +153059,7 @@ TOOLS.push(
       changeNote: { type: "string", minLength: 1, maxLength: 1e3, description: "What changed for this candidate." },
       operation: { type: "string", enum: ["text", "image", "reference", "audio", "keyframe", "control", "extend", "edit", "retake"], description: "Optional assertion of the operation selected for the scene\u2019s media and voice direction." },
       tool: { type: "string", description: "Optional exact installed adapter tool, checked against the saved selection." },
-      args: { type: "object", additionalProperties: true, description: "Adapter-specific fields. Omit model/resolution to inherit saved selection; unknown fields fail." }
+      args: { type: "object", additionalProperties: true, description: "Adapter-specific fields. Gateway H3 accepts h3BackgroundMusic (boolean) to override the music choice for this take. generateAudio controls the entire soundtrack. Omit model/resolution to inherit the saved selection." }
     } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },

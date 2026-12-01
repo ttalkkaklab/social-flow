@@ -515,8 +515,7 @@ moving shots is asked for. These observations cover two clips. See
 
 Three episodes got their music at assembly, from files made for other episodes, and the
 user placed each cue by hand. So every scene on a story-first board gets a music decision
-once its lines are written: `story_music` records `score` with a cue or `none`, each with
-its reason, and writes the `$timeline` span. A scene nobody decided reads `undecided`;
+once its lines are written. Record the reason with `story_music`. Gateway H3 includes background music by default (2026-12-02). Use `native` for its score, `score` for a separate cue or `none` for an unscored scene. Only a separate cue gets a `$timeline` span. Set `production.h3BackgroundMusic` for the project or `video_plan.args.h3BackgroundMusic` for one take. A scene nobody decided reads `undecided`;
 `$timeline: []` without decisions is not a choice of silence. A `prompt` cue is generated
 for its episode after the user authorizes the spend, never filled with another episode's
 file, and the sound compiler reports a cue file with no `music_execute` receipt in the
