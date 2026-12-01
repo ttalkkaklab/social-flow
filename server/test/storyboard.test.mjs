@@ -1991,7 +1991,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeShotIcons({ path: dir, shots: [{ id: 's0001', size: 'cu' }] });
     assert.doesNotMatch(shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'Mina waits.' }).prompt, /heads tall/);
   });
-  it('sends canonical framing at delivery aspect and retains stale evidence across targeted edits', () => {
+  it('sends canonical framing at delivery aspect and retains stale evidence across targeted edits', t => {
     const { root, dir } = pictureBoard();
     icons(dir);
     const view = { subject: 'Mina', reason: 'Read the reaction', crop: 'Mina centered', mode: 'front' };
@@ -2042,6 +2042,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     applyStoryboard({ path: dir, globals: { FORMAT: 'youtube-long-16x9' } });
     assert.equal(status().status, 'stale');
     assert.equal(shotImageRequest(args).args.size, '1536x864');
+    // Exercise the legacy fixed-size contract while that model was available.
+    t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-01T00:00:00Z')});
     chooseEpisodeImage(dir, { engine: 'gpt-image', model: 'gpt-image-1.5' }, 'Fixture: fixed size model');
     const fixed = shotImageRequest(args);
     assert.equal(fixed.args.size, '1536x1024');

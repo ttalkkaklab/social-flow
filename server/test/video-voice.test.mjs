@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { prepareVideoVoice, resolveCharacterVoice } from '../dist/video-voice.js';
 import { videoVoiceCapabilities } from '../dist/video-registry.js';
+import { plannedDialogue } from '../../skills/_shared/voice-transcript.js';
 import { currentSceneVoice } from '../../skills/_shared/scene-voice.js';
 
 const tts = { engine:'gemini', model:'gemini-2.5-flash-preview-tts', voiceId:'Kore', language:'ko', speed:1, voiceDirection:'Low dry voice, Seoul accent.' };
@@ -42,6 +43,8 @@ test('Seedance maps speakers to existing audio order and explicit image ownershi
   assert.equal(result.voiceContinuity.strategy,'reference_voice');
   assert.equal(result.voiceContinuity.review.voiceIdentity,'not_reviewed');
   assert.equal(result.voiceContinuity.speakers[0].tts.voiceId,'Kore');
+  const turns=plannedDialogue({args:result.args,sceneRequest:{shots:[{shotId:'s1'}]},voiceContinuity:result.voiceContinuity});
+  assert.deepEqual(turns.map(l=>[l.shotId,l.lineId,l.speaker,l.text]),[['s1','line-hero','hero','Hello hero'],['s1','line-friend','friend','Hello friend']]);
   assert.doesNotMatch(result.args.prompt,/voice ID.*Kore|voice.*Puck/);
 });
 test('changed sample bytes and episode voice overrides cannot silently reuse a different voice',t=>{

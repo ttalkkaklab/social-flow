@@ -101,7 +101,9 @@ function voiceReference(character, boardDir, warnings, shot, storyLanguage) {
   if (selected && selected !== sha256) throw new Error(`voice_reference_stale: ${character.id} sample bytes changed`);
   const lines = (shot?.narration ?? []).filter(line => line.speaker === character.id && line.delivery !== 'voiceover' && text(line.tts));
   const spoken = new Set(lines.map(line => normalizeLanguage(line.language || storyLanguage)).filter(Boolean));
-  if (spoken.size) {
+  let sampleText;
+  let sampleTextSource;
+  {
     const languages = new Set([normalizeLanguage(character.tts?.language)].filter(Boolean));
     // The selection can outlive an episode override that relabels both TTS settings and reference metadata.
     const selectionFile = character.voiceSelection?.auditionPath;
@@ -111,6 +113,7 @@ function voiceReference(character, boardDir, warnings, shot, storyLanguage) {
       if (!existsSync(receipt)) continue;
       const audition = JSON.parse(readFileSync(receipt, 'utf8'));
       const candidate = audition.candidates?.find(item => item.audioSha256 === sha256);
+      if (candidate && typeof audition.sampleText === 'string') {sampleText = audition.sampleText; sampleTextSource = 'audition';}
       const recorded = normalizeLanguage(candidate?.tts?.language);
       if (recorded) languages.add(recorded);
     }
@@ -120,7 +123,14 @@ function voiceReference(character, boardDir, warnings, shot, storyLanguage) {
   }
   const provenance = declared.tts && declared.sha256 ? 'pinned_settings_and_bytes' : 'legacy_sample_unverified';
   if (provenance === 'legacy_sample_unverified') warnings.push(`${character.id}: sample identity is unverified; a file name or hash is not a listening review.`);
-  return { path: absolute, sha256, provenance };
+  // Older sheets kept the transcript beside voice.wav without an audition receipt.
+  // It can warn about overlapping text but is never proof of the spoken content.
+  const sidecar = path.join(path.dirname(absolute),'sample.txt');
+  if (!sampleText && path.basename(absolute)==='voice.wav' && existsSync(sidecar)) {
+    sampleText=readFileSync(sidecar,'utf8').trim();
+    sampleTextSource='unverified_sidecar';
+  }
+  return { path: absolute, sha256, provenance, ...(sampleText ? {sampleText,sampleTextSource} : {}) };
 }
 
 function currentSceneVoice(board,boardDir,shot,id,warnings) {

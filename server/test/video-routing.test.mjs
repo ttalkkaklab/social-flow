@@ -2288,6 +2288,89 @@ test('an authored scene prompt names its references and takes the numbers the ga
  assert.deepEqual([again.args.prompt,again.promptIssues],[compiled.args.prompt,undefined]);
 });
 
+test('a remote H3 take retains voice versions, transcript errors and the selected scene source',async t=>{
+ const f=await pinnedSpeakerScene(t,'reference',['guest','hero'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
+ const board=path.join(f.episode,'storyboard');
+ f.board.SCENES[1].referenceImage='hero.png';
+ const actor=f.board.SB_DOC.characters[0];
+ actor.character={speech:{timbre:{status:'confirmed',value:'Warm and airy'}}};
+ const line=f.board.SCENES[0].narration[0];
+ line.acting={vocal:'Whisper with relief.'}; line.tts='Where have you been today?';
+ fs.writeFileSync(path.join(board,'audition.json'),JSON.stringify({sampleText:'Where have you been all day?',candidates:[{audioSha256:actor.voiceReference.sha256,tts:actor.tts}]}));
+ f.save();
+ const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'old',maxCostUsd:0},true);
+ assert.deepEqual(plan.voiceContinuity.speakers.map(s=>[s.speaker,s.audioIndex]),[['guest',1],['hero',2]]);
+ assert.equal(plan.voiceContinuity.speakers[0].voiceRevision,actor.voiceReference.sha256);
+ assert.match(plan.args.prompt,/Warm and airy/);
+ assert.match(plan.args.prompt,/Whisper with relief/);
+ assert.ok(plan.directionWarnings.some(w=>w.includes('voice_sample_overlap: guest') && w.includes('where have you been')));
+ const source=path.join(plan.args.outputPath,plan.args.filename);
+ fs.mkdirSync(plan.args.outputPath,{recursive:true});
+ const bytes=writeTinyMp4(plan.args.outputPath,plan.args.filename);
+ const sha=digest(bytes);
+ fs.writeFileSync(source+'.astra-genai.json',JSON.stringify({sha256:sha}));
+ const completed=p=>videoTransaction(f.episode,state=>{state.jobs[p.requestId]={planId:p.id,tool:p.tool,requestId:p.requestId,shotId:p.shotId,status:'completed',reserveUsd:0};});
+ completed(plan);
+ const request={episode:f.episode,requestId:'old',mediaSha256:sha};
+ const cmp=await videoStatus({...request,action:'compare_dialogue',lineId:line.id,transcript:line.tts+' Again.'});
+ assert.deepEqual([cmp.insertions,cmp.deletions,cmp.substitutions],[1,0,0]);
+ const check=await videoStatus({...request,action:'check_voice'});
+ assert.equal(check.voiceReferenceCheck.delivered.status,'unmeasured');
+ const choose={...request,action:'select_take',planId:plan.id};
+ await assert.rejects(videoStatus({...choose,mediaSha256:'0'.repeat(64)}),/mismatch/);
+ assert.deepEqual((await videoStatus(choose)).selected.nativeSpeechShotIds,plan.shotIds);
+ const newer=planVideo({episode:f.episode,sceneNo:1,requestId:'new',maxCostUsd:0},true);
+ fs.copyFileSync(source,path.join(newer.args.outputPath,newer.args.filename)); completed(newer);
+ const report=await videoStatus({episode:f.episode});
+ assert.deepEqual(report.candidates.filter(c=>c.selected).map(c=>c.requestId),['old']);
+ assert.ok(report.candidates.find(c=>c.selected).voiceContinuity.speakers[0].sample);
+ const readTakes=require('../../skills/produce/references/scene-takes.js').selectedSceneTakes;
+ assert.deepEqual(readTakes(board,f.board.SCENES).map(p=>p.source),[source]);
+ fs.appendFileSync(source,'changed');
+ assert.throws(()=>readTakes(board,f.board.SCENES),/scene_take_stale/);
+ assert.equal((await videoStatus({episode:f.episode})).candidates.filter(c=>c.selected).length,0);
+ await assert.rejects(videoStatus({...choose,action:'clear_take',mediaSha256:'0'.repeat(64)}),/scene_take_mismatch/);
+ assert.equal((await videoStatus({...choose,action:'clear_take'})).cleared.planId,plan.id);
+ assert.deepEqual(readTakes(board,f.board.SCENES),[]);
+});
+
+test('one untimed H3 shot preserves its spoken words, speaker and original soundtrack',async t=>{
+ const f=await pinnedSpeakerScene(t,'reference',['hero'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72]);
+ const board=path.join(f.episode,'storyboard'),work=path.join(f.episode,'.work'),store=path.join(work,'video-routing');
+ const input={episode:f.episode,sceneNo:1,requestId:'one-voice',maxCostUsd:0};
+ const plan=planVideo(input,true);
+ const line=f.board.SCENES[0].narration[0],turn=plan.sceneRequest.shots[0].dialogue[0];
+ assert.deepEqual([turn.speaker,turn.lineId,turn.text],[line.speaker,line.id,line.tts]);
+ const source=path.join(plan.args.outputPath,plan.args.filename);
+ fs.mkdirSync(plan.args.outputPath,{recursive:true});
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=64x64:r=24:d=1','-f','lavfi','-i','sine=d=1','-c:v','libx264','-c:a','aac','-shortest',source]);
+ const sha=digest(fs.readFileSync(source));
+ fs.writeFileSync(source+'.astra-genai.json',JSON.stringify({sha256:sha}));
+ const completed=(id,requestId)=>videoTransaction(f.episode,state=>{state.jobs[requestId]={planId:id,tool:plan.tool,requestId,shotId:plan.shotId,status:'completed',reserveUsd:0};});
+ completed(plan.id,input.requestId);
+ const request={episode:f.episode,requestId:input.requestId,mediaSha256:sha};
+ const compare={...request,action:'compare_dialogue',transcript:line.tts,lineId:line.id};
+ const comparison=await videoStatus(compare);
+ assert.deepEqual([comparison.insertions,comparison.deletions,comparison.substitutions],[0,0,0]);
+ assert.deepEqual((await videoStatus({...request,action:'select_take',planId:plan.id})).selected.nativeSpeechShotIds,[plan.shotId]);
+ const shot={...f.board.SCENES[0],visual:{clip:source}};
+ fs.writeFileSync(path.join(work,'segs.tsv'),['0','0',source,line.tts,line.tts].join('\t')+'\n');
+ const verify=require('../../skills/produce/references/verify-build-plan.js').verifyManifest;
+ assert.throws(()=>verify(work,board,[shot]),/scene_take_soundtrack/);
+ shot.sound={audioSource:'video'};
+ assert.equal(verify(work,board,[shot])[source],sha);
+ // Historical signed templates predate per-shot dialogue. Recover words even
+ // after the board changes; use current line IDs only for the original revision.
+ const old=JSON.parse(fs.readFileSync(path.join(store,'plans',plan.id+'.json')));
+ delete old.id; delete old.sceneRequest.shots[0].dialogue; delete old.voiceContinuity;
+ old.requestId='archived-one'; old.id=(await import('../dist/routing-files.js')).routingHash(old);
+ fs.writeFileSync(path.join(store,'plans',old.id+'.json'),JSON.stringify(old)); completed(old.id,old.requestId);
+ assert.equal((await videoStatus({...compare,requestId:old.requestId})).expected,line.tts);
+ f.board.SCENES[0].narration[0].tts='Another day.'; f.save();
+ assert.equal((await videoStatus({...compare,lineId:undefined,requestId:old.requestId})).expected,'You came.');
+ await assert.rejects(videoStatus({...compare,requestId:old.requestId}),/unambiguous/);
+});
+
 test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue and pinned voices', async t => {
  const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
  f.board.SCENES[1].referenceImage='guest.png';

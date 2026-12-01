@@ -31,7 +31,7 @@ test('host review prepares locally, binds records, and refuses unsupported claim
  assert.equal(JSON.parse(readFileSync(saved.receiptPath)).observations[0].score,85);
  await assert.rejects(hostReview({...record,complete:true}),/complete|Complete/);
  await assert.rejects(hostReview({...record,mediaSha256:'0'.repeat(64)}),/current media SHA256/);
- for(const axis of ['camera','continuity','physicalNaturalness','speechAccuracy','lipSync'])
+ for(const axis of ['camera','continuity','physicalNaturalness','speechAccuracy','voiceIdentity','speakerAssignment','lipSync'])
   await assert.rejects(hostReview({...record,observations:[{...record.observations[0],axis}]}),/require/);
  await assert.rejects(hostReview({...record,observations:[{...record.observations[0],end:3}]}),/timestamps/);
  await assert.rejects(hostReview({...record,coverage:'audiovisual_playback'}),/contradicts/);

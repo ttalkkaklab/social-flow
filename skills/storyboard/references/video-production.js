@@ -91,6 +91,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
  };
  const blockedDir=path.join(store,'blocked');
  const blocked=fs.existsSync(blockedDir)?fs.readdirSync(blockedDir).filter(f=>f.endsWith('.json')).map(f=>json(path.join(blockedDir,f))).filter(Boolean):[];
+ const pinnedTakes=obj(state.selectedTakes);
  const candidates=[],archivedJobs=new Map(),planStores=new Map();
  const livePlanIds=new Set(Object.values(jobs).map(job=>job.planId));
  const records=sources.flatMap(source=>{
@@ -127,11 +128,30 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const boardMatches=historicalScene?false:revision===null?null:revision===plan.contextRevision;
   const stale=boardMatches===false||inputs.some(i=>i.changed===true)?true:boardMatches===null||inputs.some(i=>i.changed===null)?null:false;
   const attached=typeof video.clip==='string'?video.clip:typeof shot?.visual?.clip==='string'?shot.visual.clip:null;
-  const selected=Boolean(clip&&attached&&path.resolve(dir,attached)===path.resolve(dir,clip)&&
+  const attachedToCards=Boolean(clip&&attached&&path.resolve(dir,attached)===path.resolve(dir,clip)&&
    (!plan.sceneNo || plan.shotIds.every(id=>{
     const member=shots.find(s=>s.id===id), file=member?.visual?.video?.clip || member?.visual?.clip;
     return typeof file==='string' && path.resolve(dir,file)===path.resolve(dir,clip);
    })));
+  const pin=pinnedTakes[sceneNo];
+  const mediaSha256=clip && (!verifyInputs && pin?.planId!==plan.id && receipt?.sha256 ? receipt.sha256 : hash(output));
+  const receiptMismatch=Boolean(receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256);
+  const pinned=Boolean(!receiptMismatch && pin && !historicalScene && pin.sceneNo===sceneNo && pin.planId===plan.id && pin.requestId===plan.requestId &&
+    pin.clip===clip && mediaSha256 && pin.sha256===mediaSha256 && JSON.stringify(pin.shotIds)===JSON.stringify(plan.shotIds));
+  const selected=!receiptMismatch && (pin ? pinned : attachedToCards);
+  const dialogue=require('../../_shared/voice-transcript.js').plannedDialogue(plan,boardMatches ? shot : undefined);
+  const legacyVoices=args.model==='minimax-h3' ? (args.cast||[]).filter(c=>c.voicePath).map((c,i)=>({speaker:c.id,audioIndex:i+1,
+    reference:dialogue.find(l=>l.speaker===c.id)?.voice || {path:c.voicePath,sha256:plan.inputs?.[c.voicePath]}})) : [];
+  const speakers=(plan.voiceContinuity?.speakers || legacyVoices).map(s=>{
+    const ref=s.reference;
+    const source=ref?.path && path.resolve(dir,ref.path);
+    const preview=[s.submittedReference,ref].find(r=>r?.path && r.sha256 && hash(path.resolve(dir,r.path))===r.sha256);
+    return {speaker:s.speaker,audioIndex:s.audioIndex,imageIndices:s.imageIndices,screenBinding:s.screenBinding,
+      voiceRevision:s.voiceRevision || ref?.sha256,reference:source?{path:path.relative(dir,source).split(path.sep).join('/'),sha256:ref.sha256}:null,
+      sample:preview ? path.relative(dir,path.resolve(dir,preview.path)).split(path.sep).join('/') : null};
+  });
+  const check=clip ? json(path.join(source.store,'voice-checks',plan.id+'.json')) : null;
+  const voiceCheck=check && check.planId===plan.id && check.requestId===plan.requestId && check.delivered?.sha256===mediaSha256 ? check : null;
   candidates.push({...(plan.sceneNo ? {sceneNo:sceneNo ?? plan.sceneNo,shotIds:plan.shotIds,
     ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
@@ -139,7 +159,10 @@ function read(directory, board, {verifyInputs=true} = {}) {
    selection:plan.selection,generationMode:generationMode(plan.selection,plan.tool,args.references,adapters),settings,prompt:typeof args.prompt==='string'?args.prompt:'',sourcePrompt:plan.sourcePrompt||'',currentPrompt:video.prompt||'',
    inputs,imageBindings:(plan.imageBindings||[]).map(b=>({id:b.id,path:path.relative(dir,b.path).split(path.sep).join('/'),role:b.role,purpose:b.purpose,preserve:b.preserve,avoid:b.avoid,submitted:b.submitted})),
    characterBindings:job?.characterBindings||plan.characterBindings,
-   directionBindings:plan.directionBindings||[],voiceContinuity:plan.voiceContinuity?{strategy:plan.voiceContinuity.strategy,speakers:(plan.voiceContinuity.speakers||[]).map(s=>({speaker:s.speaker,audioIndex:s.audioIndex,imageIndices:s.imageIndices,screenBinding:s.screenBinding,reference:s.reference?{path:path.relative(dir,s.reference.path).split(path.sep).join('/'),sha256:s.reference.sha256}:null})),warnings:plan.voiceContinuity.warnings}:null,
+   directionBindings:plan.directionBindings||[],voiceContinuity:speakers.length ? {strategy:plan.voiceContinuity?.strategy||'reference_voice',speakers,warnings:plan.voiceContinuity?.warnings||[]} : null,
+   dialogue:dialogue.map(({shotId,lineId,speaker,text})=>({shotId,lineId,speaker,text})),voiceCheck,mediaSha256:receiptMismatch?null:mediaSha256,pinned,
+   nativeSpeechShotIds:[...new Set(dialogue.filter(l=>l.delivery!=='voiceover' && (args.model==='minimax-h3'
+     ? legacyVoices.some(v=>v.speaker===l.speaker) : ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy))).map(l=>l.shotId))],
    performance:plan.performance||null,warnings:plan.directionWarnings||[],stale,clip,selected,nativeClip:local(receipt?.nativePath),
    cost:{reservedUsd:job?.reserveUsd??plan.quote?.reserveUsd,settledUsd:job?.settledUsd??null,basis:plan.quote?.basis||'unknown'},
    review:selected&&!plan.sceneNo&&video.speechBinding?.quality?.review==='pass'?
@@ -172,7 +195,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const mode=currentPlan(candidates,undefined,[shot.id])?.generationMode || current(shot.id)?.mode;
   if(mode)shotModes[shot.id]=mode;
  }
- return {version:1,storyboardPath:dir,sceneModes,shotModes,sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
+ return {version:1,episode,storyboardPath:dir,pinnedTakes,sceneModes,shotModes,sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
   summary:{plannedShots:unique(()=>true),completedShots:unique(c=>c.status==='completed'&&!!c.clip),attachedShots:attachedIds.size,reviewedShots:candidates.some(c=>c.review==='unverified')?null:unique(c=>c.selected&&c.review==='pass'),
    pendingRequests:jobList.filter(j=>!['completed','failed'].includes(j.status)).length,unknownRequests:jobList.filter(j=>displayStatus(j)==='submission_unknown').length,
    reservedOrSpentUsd:jobList.reduce((n,j)=>n+(j.settledUsd??j.reserveUsd??0),state.openingSpendUsd||0)},candidates,blocked,warnings,repairs};
@@ -181,12 +204,22 @@ function write(episode) {
  const fs=require('node:fs'),path=require('node:path');
  const dir=path.join(episode,'storyboard');
  if(!fs.existsSync(path.join(dir,'scenes.js')))return;
+ // Existing exported boards keep their own copy of this generated playback helper.
+ const helper=path.join(dir,'video-production.js');
+ if(fs.existsSync(helper)) {
+   const current=fs.readFileSync(__filename);
+   if(!current.equals(fs.readFileSync(helper))) {
+     const tmp=helper+'.'+require('node:crypto').randomUUID()+'.tmp';
+     try {fs.writeFileSync(tmp,current);fs.renameSync(tmp,helper);} finally {fs.rmSync(tmp,{force:true});}
+   }
+ }
  const data=read(dir,undefined,{verifyInputs:false}),file=path.join(dir,'video-production-data.js'),tmp=file+'.'+process.pid+'.tmp';
  try {fs.writeFileSync(tmp,'window.VIDEO_PRODUCTION = '+JSON.stringify(data).replace(/</g,'\\u003c')+';\n',{mode:0o600});fs.renameSync(tmp,file);} finally {fs.rmSync(tmp,{force:true});}
 }
 function scenePlayback(report,stored,number,ids) {
  const matches=members=>Array.isArray(members)&&members.length===ids.length&&members.every((id,i)=>id===ids[i]);
  const take=(report?.candidates||[]).findLast(c=>c.sceneNo===number&&!c.historicalScene&&c.selected&&c.status==='completed'&&matches(c.shotIds)&&safePath(c.clip));
+ if(report?.pinnedTakes?.[number]) return take?.pinned ? take.clip : undefined;
  if(stored&&matches(stored.shots)&&safePath(stored.path)) {
   const sources=stored.requestIds;
   if(!take?.requestId||!Array.isArray(sources)||!sources.length||sources.includes(take.requestId))return stored.path;
@@ -212,6 +245,25 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
    row(t('비용(USD)','Cost (USD)'),c.cost.settledUsd===null?t('예약·추정 ','Reserved/estimated ')+c.cost.reservedUsd:c.cost.settledUsd)+row(t('변경 이유','Change note'),c.changeNote)+row(t('이전 후보와 다른 항목','Changed fields'),c.changes.map(key=>ko?({prompt:'프롬프트',selection:'모델 선택',settings:'생성 설정',inputs:'참조 자료',performance:'행동 시간표'}[key]||key):key).join(', '))+'</dl>';
   h+='<p>'+esc(c.stale===true?t('현재 보드와 입력이 달라졌습니다.','The board or inputs have changed.'):c.stale===null?t('현재 보드와의 일치 여부를 확인하지 못했습니다.','Current plan consistency is unknown.'):t('저장된 계획과 일치합니다.','Matches the saved plan.'))+' '+esc(t('생성 완료는 검수 통과를 뜻하지 않습니다.','Generation completion is not a review pass.'))+'</p>';
   if(c.characterBindings?.length)h+='<ul>'+c.characterBindings.map(b=>'<li>'+esc([b.shotId,b.character,b.role,b.media+' '+b.slot,b.asset?.assetId||b.taskId||b.sha256].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>';
+  const player=(file,label)=>safePath(file)?'<label>'+esc(label)+'<audio controls preload="none" src="'+esc(file)+'"></audio></label>':'';
+  for(const voice of c.voiceContinuity?.speakers||[]) {
+    const previous=(report.candidates||[]).filter(p=>p.selected && !p.historicalScene && p.sceneNo<c.sceneNo && p.clip && voice.voiceRevision &&
+      p.voiceContinuity?.speakers.some(v=>v.speaker===voice.speaker && v.voiceRevision===voice.voiceRevision)).sort((a,b)=>b.sceneNo-a.sceneNo)[0];
+    h+='<details><summary>'+esc(voice.speaker)+' · '+t('목소리 비교','Compare voice')+'</summary>'+player(voice.sample,t('기준 녹음','Voice reference'))+
+      player(previous?.clip,t('직전 선택 장면','Previous selected scene'))+player(c.clip,t('현재 후보','Current take'))+
+      '<p>'+esc((c.dialogue||[]).filter(l=>l.speaker===voice.speaker).map(l=>l.text).join(' '))+'</p></details>';
+  }
+  for(const [track,file] of [['delivered',c.clip],['native',c.nativeClip]]) {
+    const check=c.voiceCheck?.[track];
+    if(!check) continue;
+    h+='<p>'+esc((track==='native'?t('원본','Native'):t('전달본','Delivered'))+' · '+check.status)+'</p>';
+    for(const m of check.matches||[]) if(safePath(file)){
+      const start=Number(m.startSeconds),end=start+Number(m.durationSeconds);
+      if(Number.isFinite(start) && Number.isFinite(end)) h+='<a href="'+esc(file)+'#t='+start+','+end+'">'+esc(m.speaker+' · '+m.kind+' · '+start.toFixed(2)+'–'+end.toFixed(2)+' s')+'</a> ';
+    }
+  }
+  if(c.sceneNo && c.clip && c.mediaSha256) h+='<details><summary>'+t('이 장면 테이크 선택','Select this scene take')+'</summary><pre>'+
+    esc(JSON.stringify({tool:'video_status',action:'select_take',episode:report.episode,requestId:c.requestId,planId:c.planId,mediaSha256:c.mediaSha256},null,2))+'</pre></details>';
   if(c.recovery)h+='<p>'+esc(t('재제출하지 말고 같은 요청을 조회하세요.','Inspect the same request without resubmitting.'))+'</p><pre>'+esc(JSON.stringify(c.recovery,null,2))+'</pre>';
   h+='<details><summary>'+t('실제 요청과 참조 자료','Actual request and references')+'</summary><p>'+t('보드에 작성한 프롬프트','Authored prompt')+'</p><pre>'+esc(c.sourcePrompt)+'</pre><p>'+t('모델에 전달하는 프롬프트','Adapter prompt')+'</p><pre>'+esc(c.prompt)+'</pre><h5>'+t('참조 자료','References')+'</h5><ul>'+c.imageBindings.map(b=>'<li><b>'+esc(b.id)+'</b> · '+esc(b.role)+' · '+esc(b.submitted?t('요청에 포함','Included'):t('직접 전송 안 함','Not sent directly'))+'<br>'+esc(b.purpose)+'<br>'+esc(t('유지: ','Preserve: ')+(b.preserve||[]).join('; '))+'<br>'+esc(t('제외: ','Exclude: ')+(b.avoid||[]).join('; '))+'</li>').join('')+'</ul>'+
    '<h5>'+t('행동·대사 시간표','Performance timeline')+'</h5><p>'+esc(c.performance?.timing||t('시간표 없음','No timeline'))+'</p><ol>'+(c.performance?.performance||[]).map(b=>'<li>'+esc((b.startSeconds??'?')+'–'+(b.endSeconds??'?')+'s · '+(b.character||b.speaker||'')+' · '+(b.videoDirection||b.text||''))+'</li>').join('')+'</ol>'+

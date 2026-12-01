@@ -11,6 +11,22 @@ function verifyManifest(work,board,scenes,format,{videoWarningsApproved=false}={
   const media={};
   const remember=file=>{media[file]=createHash('sha256').update(fs.readFileSync(file)).digest('hex')};
   const lines=fs.readFileSync(path.join(work,'segs.tsv'),'utf8').split(/\r?\n/).filter(l=>l.trim()&&!l.startsWith('#')).map(l=>l.split('\t'));
+  const pins=require('./scene-takes.js').selectedSceneTakes(board,scenes);
+  const selectedByShot=new Map();
+  for(const take of pins) {
+    let priorEnd=0;
+    for(const id of take.shotIds) {
+      const shot=scenes.find(s=>s.id===id);
+      if (take.shotIds.length>1 && (!(Number.isFinite(shot.edit?.out) && shot.edit.out>(shot.edit.in??0)) || (shot.edit.in??0)<priorEnd))
+        throw new Error('scene_take_intervals: set ordered observed edit.in/out for '+id);
+      priorEnd=shot.edit?.out??0;
+      if(shot.visual?.video?.groupPlan || shot.visual?.slide || shot.visual?.reuse || ['broll','outro'].includes(shot.type))
+        throw new Error('scene_take_mismatch: card '+id+' must use selected take '+take.requestId);
+      if(take.nativeSpeechShotIds?.includes(id) && shot.sound?.audioSource!=='video')
+        throw new Error('scene_take_soundtrack: use the selected native soundtrack on '+id);
+      selectedByShot.set(id,take);
+    }
+  }
   const expected=[];
   const grouped=scenes.some(s=>s.visual?.video?.groupPlan!==undefined);
   const edits=grouped?require('./edit-plan.js').preview(scenes,{videoWarningsApproved}):[];
@@ -54,6 +70,9 @@ function verifyManifest(work,board,scenes,format,{videoWarningsApproved=false}={
       const declared=reuse?.clip||generated||s.visual?.renderedFile||s.visual?.clip;
       if(typeof declared!=='string'||!declared.trim())throw new Error('non-slide scene needs visual.video.clip, visual.renderedFile or visual.clip before assembly');
       const source=(generated||reuse) ? require('./check-production.js').assetPath(board,declared) : path.resolve(board,declared);
+      const selected=selectedByShot.get(s.id);
+      if(selected && fs.realpathSync(source)!==selected.source)
+        throw new Error('scene_take_mismatch: card '+s.id+' must use selected take '+selected.requestId);
       if(!fs.statSync(source).isFile())throw new Error('declared source is not a file');
       if(cols[2].includes('::')||cols[2].includes('|')||path.resolve(work,cols[2].replace(/^@/,''))!==source)throw new Error('segment media differs from the declared source');
       remember(source);
