@@ -47,6 +47,30 @@ test('blind synopsis quotes source cues, excludes the ending and threshold, vali
   assert.equal(rated.metric.value,40); assert.equal(rated.status,'pass');
   await assert.rejects(reserve(rated,keys(p),'invalid'),/Only the current/);
 });
+test('restoration stays within the current factor selection for synopses and boards', async t => {
+  const original = {...option('one split row'), hookFactors:['motion']};
+  const first = await inline([original]);
+  const pass = await assess(first, [10,10,10]);
+  const revised = await inline([{...original, hookFactors:[]}], {receipt:pass.receipt});
+  const high = await assess(revised, [80,80,80]);
+  assert.equal(high.bestRevision, revised.packets[0].sourceRevision);
+  assert.deepEqual(high.bestDraft.snapshot.synopsis.hookFactors, []);
+
+  const board = makeBoard(t);
+  const prepare = hookFactors => {
+    board.data.STORY.hookFactors = hookFactors;
+    return run({action:'prepare', stage:'storyboard', ...settings, ...board.save()});
+  };
+  const motion = await prepare(['motion']);
+  await assess(motion, [10,10,10], board.save());
+  const visual = await prepare(['visual_hook']);
+  assert.equal(motion.packets[0].packetDigest, visual.packets[0].packetDigest);
+  assert.notEqual(motion.packets[0].sourceRevision, visual.packets[0].sourceRevision);
+  const assessed = await assess(visual, [80,80,80], board.save());
+  assert.equal(assessed.bestRevision, visual.packets[0].sourceRevision);
+  assert.equal(assessed.bestDraft.restorePatch.fromRevision, assessed.bestDraft.restorePatch.toRevision);
+  assert.deepEqual(assessed.bestDraft.snapshot.hookFactors, ['visual_hook']);
+});
 test('qualified exact-version observations take precedence; unrelated metrics keep editorial points',async () => {
   const prepare = () => inline([option('one split row')],{policy:{minStarts:100,observedCeiling:35}});
   const p = await prepare(), measured = {source:'channel report',sourceRevision:p.packets[0].sourceRevision,...settings,

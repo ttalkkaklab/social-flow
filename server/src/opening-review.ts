@@ -771,7 +771,12 @@ function score(args: Input, ledger: Ledger, entry: Entry): Assessment {
 }
 
 function bestEntry(ledger: Ledger,stage: Stage,direction: string) {
-  const eligible = ledger.entries.filter(e => e.stage === stage && e.direction === direction && e.assessment?.eligibleForRestore && e.assessment.metric);
+  const current = currentEntry(ledger,stage,direction);
+  if (!current) return undefined;
+  const factorsOf = (entry: Entry) => (stage === 'synopsis' ? obj(entry.snapshot.synopsis) : entry.snapshot).hookFactors ?? null;
+  const selected = factorsOf(current);
+  const eligible = ledger.entries.filter(entry => entry.stage === stage && entry.direction === direction &&
+    entry.assessment?.eligibleForRestore && entry.assessment.metric && same(factorsOf(entry),selected));
   const pool = eligible.some(entry => entry.assessment!.status === 'pass')
     ? eligible.filter(entry => entry.assessment!.status === 'pass') : eligible;
   const leaders = new Map<Metric['kind'], Entry>();

@@ -113182,7 +113182,11 @@ function score(args, ledger, entry2) {
   };
 }
 function bestEntry(ledger, stage2, direction) {
-  const eligible = ledger.entries.filter((e2) => e2.stage === stage2 && e2.direction === direction && e2.assessment?.eligibleForRestore && e2.assessment.metric);
+  const current = currentEntry(ledger, stage2, direction);
+  if (!current) return void 0;
+  const factorsOf = (entry2) => (stage2 === "synopsis" ? obj(entry2.snapshot.synopsis) : entry2.snapshot).hookFactors ?? null;
+  const selected = factorsOf(current);
+  const eligible = ledger.entries.filter((entry2) => entry2.stage === stage2 && entry2.direction === direction && entry2.assessment?.eligibleForRestore && entry2.assessment.metric && same(factorsOf(entry2), selected));
   const pool = eligible.some((entry2) => entry2.assessment.status === "pass") ? eligible.filter((entry2) => entry2.assessment.status === "pass") : eligible;
   const leaders = /* @__PURE__ */ new Map();
   for (const entry2 of pool) {

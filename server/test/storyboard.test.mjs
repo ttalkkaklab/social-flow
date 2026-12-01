@@ -2793,6 +2793,22 @@ describe('primary opening hook', () => {
     assert.throws(() => sequence({expectedSha256:original.sha256,hookFactors:['motion']}), /head_moved/);
   });
 
+  it('requires enrollment when assigning factors to an unchanged legacy outline', () => {
+    const dir = tmp(), sequence = extra => writeStorySequences({path:dir, sequences, ...extra});
+    assert.ok(sequence({primaryHookType:'in_medias_res'}).written);
+    const board = readBoard(dir).win;
+    delete board.STORY.primaryHookType;
+    delete board.STORY.hookContractVersion;
+    writeFileSync(join(dir,'scenes.js'), serializeBoard(board));
+    const expectedSha256 = readBoard(dir).sha256;
+    for (const hookFactors of [['motion'], []]) {
+      fails(sequence({hookFactors, expectedSha256}), 'hook_type_required');
+      assert.equal(readBoard(dir).sha256, expectedSha256);
+    }
+    assert.ok(sequence({primaryHookType:'in_medias_res', previousPrimaryHookType:null, hookFactors:['motion'], expectedSha256}).written);
+    assert.deepEqual(readStoryboard({path:dir}).hookFactors, ['motion']);
+  });
+
   it('applies snapshotted defaults to a direct long-form board and prefers a selected episode choice', () => {
     const root = tmp(), ready = manageProject({action:'status',workspace:root});
     const production = {...ready.config.production,format:'youtube-long-16x9',hookFactors:['visual_hook','motion']};

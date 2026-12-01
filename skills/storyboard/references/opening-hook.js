@@ -180,7 +180,8 @@ function resolveBoardHook(before, after, patch, options = {}) {
   const idsBefore = new Set(list(before.SCENES).map(shot => shot?.id).filter(Boolean));
   const replaced = !marked && wasStory && (!isDeepStrictEqual(openingContent(before,idsBefore), openingContent(after,idsBefore)) ||
     (patch.set && !options.outline && !isDeepStrictEqual(before.SCENES?.map(s => s.summary), after.SCENES?.map(s => s.summary))));
-  if (!fresh && !marked && !replaced && !enrolled(next) && options.requested === undefined)
+  const selecting = options.requested !== undefined || options.hookFactors !== undefined;
+  if (!fresh && !marked && !replaced && !enrolled(next) && !selecting)
     return {};
   const selected = readSelected(options.directory);
   const output = { selectedHash: selected.hash };
