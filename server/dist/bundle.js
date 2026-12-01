@@ -22541,7 +22541,7 @@ var require_websocket = __commonJS({
     var http4 = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes: randomBytes3, createHash: createHash36 } = __require("crypto");
+    var { randomBytes: randomBytes3, createHash: createHash37 } = __require("crypto");
     var { Duplex, Readable: Readable2 } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -23209,7 +23209,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest6 = createHash36("sha1").update(key + GUID).digest("base64");
+        const digest6 = createHash37("sha1").update(key + GUID).digest("base64");
         if (res2.headers["sec-websocket-accept"] !== digest6) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -23578,7 +23578,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter = __require("events");
     var http4 = __require("http");
     var { Duplex } = __require("stream");
-    var { createHash: createHash36 } = __require("crypto");
+    var { createHash: createHash37 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -23885,7 +23885,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest6 = createHash36("sha1").update(key + GUID).digest("base64");
+        const digest6 = createHash37("sha1").update(key + GUID).digest("base64");
         const headers2 = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -94802,7 +94802,7 @@ var require_video_catalog = __commonJS({
             models: [
               "heygen-video-1"
             ],
-            note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned."
+            note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned."
           }
         },
         {
@@ -94827,7 +94827,7 @@ var require_video_catalog = __commonJS({
             postLipSync: false,
             lane: "reference",
             dialogue: "allowed",
-            voiceReference: "backend_dependent",
+            voiceReference: "supported",
             suppliedSpeech: "unsupported",
             exactAudioPreservation: false,
             review: "not_reviewed"
@@ -94848,7 +94848,7 @@ var require_video_catalog = __commonJS({
             models: [
               "heygen-video-1"
             ],
-            note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned."
+            note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned."
           }
         }
       ],
@@ -96165,7 +96165,7 @@ var require_shot_view = __commonJS({
     };
     function instructions(view) {
       if (!checked(view)) return "";
-      return "Opening attention: " + view.subject + ". Opening crop: " + view.crop + ". Opening viewpoint: " + WORDS[view.mode] + (view.viewerId ? " (observer " + view.viewerId + ")" : "") + ".";
+      return "Opening attention: " + view.subject + ". Opening crop: " + view.crop + ". Opening viewpoint: " + WORDS[view.mode] + (view.viewerId ? " (observer " + view.viewerId + (view.subjectId ? ", looking toward " + view.subjectId : "") + ")" : "") + ".";
     }
     function openingFraming(timeline) {
       const opening = [];
@@ -97038,10 +97038,10 @@ var require_character_panels = __commonJS({
     "use strict";
     var fs26 = __require("node:fs");
     var path41 = __require("node:path");
-    var { createHash: createHash36 } = __require("node:crypto");
-    var { execFileSync: execFileSync23 } = __require("node:child_process");
+    var { createHash: createHash37 } = __require("node:crypto");
+    var { execFileSync: execFileSync24 } = __require("node:child_process");
     var { identityCharacter } = require_character_identity();
-    var sha3 = (file3) => createHash36("sha256").update(fs26.readFileSync(file3)).digest("hex");
+    var sha3 = (file3) => createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex");
     var SLOT_LABELS = { front: "\uC815\uBA74", back: "\uD6C4\uBA74", face: "\uC5BC\uAD74" };
     var SPECS = { front: { ratio: 2 / 3, min: 0.8, max: 0.9 }, back: { ratio: 2 / 3, min: 0.8, max: 0.9 }, face: { ratio: 1, min: 0.6, max: 0.75 } };
     function localFile(folder, name2) {
@@ -97055,7 +97055,7 @@ var require_character_panels = __commonJS({
       }
     }
     function dimensions(file3) {
-      const data = JSON.parse(execFileSync23("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file3], { encoding: "utf8", timeout: 5e3, stdio: ["ignore", "pipe", "pipe"] }));
+      const data = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file3], { encoding: "utf8", timeout: 5e3, stdio: ["ignore", "pipe", "pipe"] }));
       const { width, height } = data.streams?.[0] || {};
       if (!(width > 0 && height > 0)) throw new Error("Unreadable image dimensions");
       return { width, height };
@@ -97725,7 +97725,7 @@ var require_character_sheet = __commonJS({
     "use strict";
     var fs26 = __require("node:fs");
     var path41 = __require("node:path");
-    var { createHash: createHash36 } = __require("node:crypto");
+    var { createHash: createHash37 } = __require("node:crypto");
     var { isDeepStrictEqual: isDeepStrictEqual2 } = __require("node:util");
     var { identityCharacter, direction, sheetPanelPrompt, requiresSpeech, isVoiceOnly } = require_character_identity();
     var { identityVoice, voiceErrors } = require_character_voice();
@@ -97742,7 +97742,7 @@ var require_character_sheet = __commonJS({
       const id2 = path41.basename(path41.dirname(path41.resolve(file3)));
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id2)) throw new Error("Character folder needs a kebab-case id");
       const tts = identityVoice(source2, { optional: !requireSpeech });
-      return { id: id2, name: name2, character, tts, direction: direction(character, options), identitySha256: createHash36("sha256").update(source2).digest("hex"), ...voiceOnly ? { voiceOnly: true } : {}, ...selectedVoiceReference(source2, tts) };
+      return { id: id2, name: name2, character, tts, direction: direction(character, options), identitySha256: createHash37("sha256").update(source2).digest("hex"), ...voiceOnly ? { voiceOnly: true } : {}, ...selectedVoiceReference(source2, tts) };
     }
     function selectedVoiceReference(source2, tts) {
       if (!tts) return {};
@@ -97811,15 +97811,15 @@ var require_scene_voice = __commonJS({
   "../skills/_shared/scene-voice.js"(exports, module) {
     "use strict";
     var path41 = __require("node:path");
-    var { createHash: createHash36 } = __require("node:crypto");
-    var { existsSync: existsSync48, readFileSync: readFileSync45, realpathSync: realpathSync16 } = __require("node:fs");
+    var { createHash: createHash37 } = __require("node:crypto");
+    var { existsSync: existsSync48, readFileSync: readFileSync47, realpathSync: realpathSync16 } = __require("node:fs");
     var { isDeepStrictEqual: isDeepStrictEqual2 } = __require("node:util");
     var { handoff } = require_character_sheet();
     var { requiredCharacters: requiredCharacters2 } = require_scene_cast();
     var { normalizeLanguage } = require_character_voice();
     var object7 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
     var text4 = (value2) => typeof value2 === "string" ? value2.trim() : "";
-    var fileHash2 = (file3) => createHash36("sha256").update(readFileSync45(file3)).digest("hex");
+    var fileHash2 = (file3) => createHash37("sha256").update(readFileSync47(file3)).digest("hex");
     var sameSettings = (a, b) => isDeepStrictEqual2(JSON.parse(JSON.stringify(a ?? null)), JSON.parse(JSON.stringify(b ?? null)));
     function channelRoot(boardDir) {
       let channel = path41.resolve(boardDir);
@@ -97884,7 +97884,7 @@ var require_scene_voice = __commonJS({
         const candidate2 = path41.join(path41.dirname(identity), "voice.wav");
         if (existsSync48(identity) && existsSync48(candidate2)) {
           const { identityVoice } = require_character_voice();
-          if (!sameSettings(identityVoice(readFileSync45(identity, "utf8")), character.tts)) {
+          if (!sameSettings(identityVoice(readFileSync47(identity, "utf8")), character.tts)) {
             warnings.push(`${character.id}: shared voice.wav belongs to different current TTS settings; attach a sample for this episode's pinned voice.`);
             return void 0;
           }
@@ -97898,15 +97898,21 @@ var require_scene_voice = __commonJS({
       if (selected && selected !== sha2563) throw new Error(`voice_reference_stale: ${character.id} sample bytes changed`);
       const lines = (shot?.narration ?? []).filter((line) => line.speaker === character.id && line.delivery !== "voiceover" && text4(line.tts));
       const spoken = new Set(lines.map((line) => normalizeLanguage(line.language || storyLanguage)).filter(Boolean));
-      if (spoken.size) {
+      let sampleText;
+      let sampleTextSource;
+      {
         const languages = new Set([normalizeLanguage(character.tts?.language)].filter(Boolean));
         const selectionFile = character.voiceSelection?.auditionPath;
         const receipts = /* @__PURE__ */ new Set([path41.join(path41.dirname(absolute), "audition.json")]);
         if (typeof selectionFile === "string") receipts.add(path41.resolve(boardDir, selectionFile));
         for (const receipt of receipts) {
           if (!existsSync48(receipt)) continue;
-          const audition = JSON.parse(readFileSync45(receipt, "utf8"));
+          const audition = JSON.parse(readFileSync47(receipt, "utf8"));
           const candidate2 = audition.candidates?.find((item) => item.audioSha256 === sha2563);
+          if (candidate2 && typeof audition.sampleText === "string") {
+            sampleText = audition.sampleText;
+            sampleTextSource = "audition";
+          }
           const recorded = normalizeLanguage(candidate2?.tts?.language);
           if (recorded) languages.add(recorded);
         }
@@ -97916,7 +97922,12 @@ var require_scene_voice = __commonJS({
       }
       const provenance = declared.tts && declared.sha256 ? "pinned_settings_and_bytes" : "legacy_sample_unverified";
       if (provenance === "legacy_sample_unverified") warnings.push(`${character.id}: sample identity is unverified; a file name or hash is not a listening review.`);
-      return { path: absolute, sha256: sha2563, provenance };
+      const sidecar = path41.join(path41.dirname(absolute), "sample.txt");
+      if (!sampleText && path41.basename(absolute) === "voice.wav" && existsSync48(sidecar)) {
+        sampleText = readFileSync47(sidecar, "utf8").trim();
+        sampleTextSource = "unverified_sidecar";
+      }
+      return { path: absolute, sha256: sha2563, provenance, ...sampleText ? { sampleText, sampleTextSource } : {} };
     }
     function currentSceneVoice2(board, boardDir, shot, id2, warnings) {
       const cast = board?.SB_DOC?.characters;
@@ -98251,10 +98262,10 @@ var require_render_routing = __commonJS({
         if (!draft && !/^[a-f0-9]{64}$/.test(p.sha256 || "")) bad("sha256 must identify the rendered previz bytes");
         const astra = (video2.engine || v.engine) === "astra";
         if (astra && video2.numFrames !== void 0) {
-          const frames = video2.numFrames, rate = video2.frameRate ?? 24;
+          const frames = video2.numFrames, rate2 = video2.frameRate ?? 24;
           if (!Number.isInteger(frames) || frames < 25 || frames > 361 || (frames - 1) % 8 !== 0)
             bad("ASTRA numFrames must be 8k+1, from 25 through 361");
-          if (!Number.isInteger(rate) || rate < 24 || rate > 60 || p.fps !== rate || !Number.isFinite(p.seconds) || Math.abs(p.seconds - frames / rate) > 1e-6)
+          if (!Number.isInteger(rate2) || rate2 < 24 || rate2 > 60 || p.fps !== rate2 || !Number.isFinite(p.seconds) || Math.abs(p.seconds - frames / rate2) > 1e-6)
             bad("ASTRA previz seconds and fps must match numFrames / frameRate exactly");
         } else if (!Number.isInteger(p.seconds) || p.seconds < 2) bad("seconds must be a whole number \u2014 the cut length the clip was rendered at; ASTRA fractional seconds require numFrames");
         if (!Number.isFinite(p.fps) || p.fps < 24 || p.fps > 60) bad("fps must be 24\u201360 (24 for frame-for-frame QA)");
@@ -98557,10 +98568,10 @@ var require_render_routing = __commonJS({
 var require_audio_signal = __commonJS({
   "../skills/_shared/audio-signal.js"(exports, module) {
     "use strict";
-    var { execFileSync: execFileSync23, spawnSync: spawnSync4 } = __require("node:child_process");
+    var { execFileSync: execFileSync24, spawnSync: spawnSync4 } = __require("node:child_process");
     var SILENCE_DB = -60;
     function inspect(file3) {
-      const streams = JSON.parse(execFileSync23("ffprobe", [
+      const streams = JSON.parse(execFileSync24("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -98612,7 +98623,7 @@ var require_audio_signal = __commonJS({
       return spans2.some(([from, to]) => from <= start + tolerance && to >= start + seconds2 - tolerance);
     }
     function decodedAudioHash(file3) {
-      return execFileSync23("ffmpeg", [
+      return execFileSync24("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -98785,8 +98796,8 @@ var require_scene_speech_receipt = __commonJS({
   "../skills/_shared/scene-speech-receipt.js"(exports, module) {
     "use strict";
     var fs26 = __require("node:fs");
-    var { createHash: createHash36 } = __require("node:crypto");
-    var sha3 = (value2) => createHash36("sha256").update(value2).digest("hex");
+    var { createHash: createHash37 } = __require("node:crypto");
+    var sha3 = (value2) => createHash37("sha256").update(value2).digest("hex");
     var shaPattern = /^[a-f0-9]{64}$/;
     function mismatch(message) {
       throw new Error("speech_video_source_mismatch: " + message);
@@ -98985,10 +98996,10 @@ var require_character_speech = __commonJS({
     "use strict";
     var fs26 = __require("node:fs");
     var path41 = __require("node:path");
-    var { createHash: createHash36 } = __require("node:crypto");
+    var { createHash: createHash37 } = __require("node:crypto");
     var { isDeepStrictEqual: isDeepStrictEqual2 } = __require("node:util");
     var { voiceErrors, generationVoiceErrors, normalizeLanguage } = require_character_voice();
-    var hash8 = (bytes) => createHash36("sha256").update(bytes).digest("hex");
+    var hash8 = (bytes) => createHash37("sha256").update(bytes).digest("hex");
     var normalizeVoice = (voice) => Object.fromEntries(Object.entries(voice || {}).map(([key, value2]) => [key, key === "language" ? normalizeLanguage(value2) : typeof value2 === "string" ? value2.trim() : value2]));
     function explicitVoiceOverride(board, voice, current) {
       const overrides = board?.PRODUCTION?.modelSettings?.overrides;
@@ -99153,9 +99164,9 @@ var require_character_speech = __commonJS({
 var require_speech_contract = __commonJS({
   "../skills/_shared/speech-contract.js"(exports, module) {
     "use strict";
-    var { createHash: createHash36 } = __require("node:crypto");
+    var { createHash: createHash37 } = __require("node:crypto");
     function speechRevision2(line, character) {
-      return createHash36("sha256").update(JSON.stringify(require_scene_acting().speechRevisionPayload(line, character?.tts))).digest("hex");
+      return createHash37("sha256").update(JSON.stringify(require_scene_acting().speechRevisionPayload(line, character?.tts))).digest("hex");
     }
     function compileActing2(text4, acting, voice) {
       voice = { ...voice };
@@ -99271,7 +99282,7 @@ var require_speech_contract = __commonJS({
       for (const name2 of names) {
         if (!/^[a-f0-9]{64}\.js$/.test(name2)) continue;
         const file3 = path41.join(dir, name2), bytes = fs26.readFileSync(file3);
-        if (createHash36("sha256").update(bytes).digest("hex") !== name2.slice(0, -3))
+        if (createHash37("sha256").update(bytes).digest("hex") !== name2.slice(0, -3))
           throw new Error("speech_history_invalid: a storyboard snapshot no longer matches its content hash");
         if (!bytes.includes("speechBinding")) continue;
         const win = require_scenes_vm().evaluateWindowScript(bytes.toString("utf8"), { filename: file3 });
@@ -99328,7 +99339,7 @@ var require_speech_contract = __commonJS({
           const file3 = sidecar.slice(0, -suffix.length);
           let sha3 = receipt?.sha256;
           if (!sha3 && receipt?.videoPath === file3 && hasPostLipSync(receipt) && fs26.existsSync(file3))
-            sha3 = createHash36("sha256").update(fs26.readFileSync(file3)).digest("hex");
+            sha3 = createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex");
           if (!/^[a-f0-9]{64}$/.test(sha3)) continue;
           if (!hashes.has(sha3)) hashes.set(sha3, []);
           const source2 = { receipt, suffix, sha: sha3, file: file3 };
@@ -99341,7 +99352,7 @@ var require_speech_contract = __commonJS({
     }
     function assertVideoSpeechProvenance(videoPath, sha2563, plan2 = {}, index) {
       const fs26 = __require("node:fs");
-      const digest6 = (file3) => createHash36("sha256").update(fs26.readFileSync(file3)).digest("hex");
+      const digest6 = (file3) => createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex");
       let driver;
       const thought = plan2.sourceShot?.narration?.some((line) => line.voiceoverKind === "inner_thought");
       function verify(receipt, suffix, hashBound, originalFile) {
@@ -99426,9 +99437,9 @@ var require_speech_contract = __commonJS({
       return driver;
     }
     function videoPerformanceSource(file3, silentConditioned = false) {
-      const { execFileSync: execFileSync23 } = __require("node:child_process");
+      const { execFileSync: execFileSync24 } = __require("node:child_process");
       const input = ["-nostdin", "-v", "error", "-xerror", "-i", file3, "-map", "0:V:0"];
-      const hash8 = (options) => execFileSync23(
+      const hash8 = (options) => execFileSync24(
         "ffmpeg",
         [...input, ...options, "-f", "hash", "-hash", "sha256", "-"],
         { encoding: "utf8", timeout: 12e4, stdio: ["ignore", "pipe", "pipe"] }
@@ -99477,7 +99488,7 @@ var require_speech_contract = __commonJS({
         const { videoPath, videoSha256, performanceSource, conditioningAudioSha256 } = entry2.binding;
         if (!media2.has(videoSha256)) {
           const file3 = typeof videoPath === "string" && path41.resolve(boardDir, videoPath);
-          const original = file3 && fs26.existsSync(file3) && createHash36("sha256").update(fs26.readFileSync(file3)).digest("hex") === videoSha256;
+          const original = file3 && fs26.existsSync(file3) && createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex") === videoSha256;
           const measured = original && (entry2.binding.mode === "voiceover" ? externalPictureSource(file3) : videoPerformanceSource(file3, Boolean(conditioningAudioSha256)));
           media2.set(videoSha256, measured || performanceSource);
         }
@@ -99958,12 +99969,140 @@ var require_formats2 = __commonJS({
   }
 });
 
+// ../skills/storyboard/references/hook-factors.js
+var require_hook_factors = __commonJS({
+  "../skills/storyboard/references/hook-factors.js"(exports, module) {
+    "use strict";
+    var catalog2 = [
+      {
+        id: "visual_hook",
+        en: "Visual hook",
+        ko: "\uC2DC\uAC01\uC801 \uD6C4\uD0B9",
+        short: {
+          synopsis: "Open on one recognizable subject already doing something unexpected. Name what the viewer wants to see next.",
+          storyboard: "Frame the subject and the change together at feed size. Show its consequence in the next beat, including on mute."
+        },
+        long: {
+          synopsis: "Open on the specific image promised by the title and thumbnail. Let one detail in it start the larger investigation.",
+          storyboard: "Recreate the promised situation in action, isolate the discrepant detail, then revisit that same detail when the explanation changes."
+        }
+      },
+      {
+        id: "curiosity_gap",
+        en: "Curiosity gap",
+        ko: "\uAD81\uAE08\uC99D",
+        short: {
+          synopsis: "Show an anomaly with enough context to guess one answer. Pay for the guess before the ending.",
+          storyboard: "Place the clue in frame before asking. Give a small answer on the next beat and reveal the decisive evidence on screen."
+        },
+        long: {
+          synopsis: "Frame an answerable question and two plausible explanations. Let a first test rule one out and uncover the next question.",
+          storyboard: "Give each chapter an observation, test and consequence. Stage the discriminating test where the viewer can inspect it. Once answered, cut repeated tests unless they change the outcome."
+        }
+      },
+      {
+        id: "product_exposure",
+        en: "Product exposure",
+        ko: "\uC0C1\uD488 \uB178\uCD9C",
+        short: {
+          synopsis: "For a product brief, show the item doing its relevant job or make that job clear within the opening three seconds. State the use condition.",
+          storyboard: "Keep the product, the working part and the problem legible in the first action. Show the outcome before inviting a product click."
+        },
+        long: {
+          synopsis: "Identify the item and the purchase decision early. Promise a comparison or real use case and specify what the demonstration can establish.",
+          storyboard: "Confirm the promised item in the opening, show it in use under the stated conditions, then test the limitation most likely to change the decision."
+        }
+      },
+      {
+        id: "target_empathy",
+        en: "Audience empathy",
+        ko: "\uC2DC\uCCAD\uC790 \uACF5\uAC10",
+        short: {
+          synopsis: "Open with a recognizable constraint and what it costs someone in the moment. Let that person try a solution.",
+          storyboard: "Show the hand that is already occupied, the missed opportunity or another visible cost. Return to the same task to show what changed."
+        },
+        long: {
+          synopsis: "Give one person a goal, a constraint and a consequential choice. The choice should change what the next chapter follows.",
+          storyboard: "Stage the failed attempt from their viewpoint. Show the trade-off, the decision and how someone experiences its consequence."
+        }
+      },
+      {
+        id: "transformation",
+        en: "Transformation",
+        ko: "\uBCC0\uD654",
+        short: {
+          synopsis: "Establish comparable starting and ending states. Name the single action connecting them and limit the claim to this demonstration.",
+          storyboard: "Match framing, light, scale, handling and exposure time so only the tested action changes. Keep the change-making action visible and hold long enough to compare."
+        },
+        long: {
+          synopsis: "Show what changes, under which conditions and at what cost. Include a baseline, intermediate evidence and a boundary or failed attempt.",
+          storyboard: "Repeat a comparable test at each milestone. Show the intervention and any changed conditions. End on the same observable measure as the baseline."
+        }
+      },
+      {
+        id: "motion",
+        en: "Motion",
+        ko: "\uC6C0\uC9C1\uC784",
+        short: {
+          synopsis: "Begin on movement that reveals the cause, threat or result. Give the eye a destination.",
+          storyboard: "Keep one moving point of interest. Follow an object or hand to the evidence and allow the frame to settle there."
+        },
+        long: {
+          synopsis: "Use movement to trace a cause or change viewpoint when the story demands it. Let a still observation change the investigation.",
+          storyboard: "Preserve direction and landmarks across cuts. Follow a process to its result, then hold the decisive detail without an intervening cut."
+        }
+      },
+      {
+        id: "native_style",
+        en: "Platform-native style",
+        ko: "\uD50C\uB7AB\uD3FC\uC5D0 \uB9DE\uB294 \uC5F0\uCD9C",
+        short: {
+          synopsis: "Choose a credible speaker or an observable first-person action suited to the feed. Use their actual task and ordinary words.",
+          storyboard: "Film the real interaction at the intended size, clear of interface controls. Use sound deliberately and preserve the essential visual cue on mute."
+        },
+        long: {
+          synopsis: "Choose a format the audience recognizes, such as a repair diary, field report or bench review. Give the presenter firsthand access and a limit.",
+          storyboard: "Keep the viewpoint consistent across chapters. Let the actual person, object or record provide evidence. Identify reconstructions and simulated demonstrations."
+        }
+      },
+      {
+        id: "cta",
+        en: "Call to action",
+        ko: "\uD589\uB3D9 \uC720\uB3C4",
+        short: {
+          synopsis: "Give the promised answer in the video. When a next action serves the brief, name the specific option, price or detail it opens.",
+          storyboard: "Stage one readable next step that the demonstrated result actually motivates. Match its wording and destination to the actual link or interaction available on that surface."
+        },
+        long: {
+          synopsis: "Resolve the main question on screen. If the viewer has a genuine next decision, name the resource or follow-up that helps them make it.",
+          storyboard: "Give the result time to register. Put one relevant next action at the decision point or end and verify that its destination delivers the promised item."
+        }
+      }
+    ];
+    var ids = catalog2.map((row) => row.id);
+    function finding(value2, where) {
+      if (value2 === void 0) return null;
+      if (Array.isArray(value2) && value2.every((id2) => ids.includes(id2)) && new Set(value2).size === value2.length) return null;
+      return { level: "bad", code: "hook_factor_invalid", where, what: "hook_factor_invalid: use a list of distinct hook factor IDs" };
+    }
+    function practices(selected, format) {
+      const form = format === "youtube-long-16x9" ? "long" : "short";
+      return selected.map((id2) => {
+        const row = catalog2.find((entry2) => entry2.id === id2);
+        return { id: id2, en: row.en, ko: row.ko, ...row[form] };
+      });
+    }
+    module.exports = { catalog: catalog2, ids, finding, practices };
+  }
+});
+
 // ../skills/_shared/project-config.js
 var require_project_config = __commonJS({
   "../skills/_shared/project-config.js"(exports, module) {
     "use strict";
     var { STYLES, CHOICES, MODES, BANDS, PREVIZ_RENDERERS } = require_production_mode();
     var { FORMATS } = require_formats2();
+    var hookFactors = require_hook_factors();
     var PLATFORMS = ["threads", "instagram", "facebook", "youtube", "tiktok"];
     var TOKEN_FILES = { threads: "threads_token", instagram: "instagram_token", facebook: "facebook_page_token", youtube: "youtube-oauth-client.json", tiktok: "tiktok-oauth.json" };
     var PROJECT_FIELDS = ["project", "style", "production", "sns", "languages"];
@@ -99994,10 +100133,12 @@ var require_project_config = __commonJS({
         if (Object.values(config3.style).some((value2) => !text4(value2))) throw new Error("Style values must be nonempty text");
       }
       if (config3.production !== void 0) {
-        keys3(config3.production, ["mode", "renderRatioVersion", "format", "previzRenderer", "episodeBudgetUsd", "musicDirection", "clicheUse"], "production");
+        keys3(config3.production, ["mode", "renderRatioVersion", "format", "previzRenderer", "episodeBudgetUsd", "musicDirection", "clicheUse", "hookFactors"], "production");
         const p = config3.production;
         if (!CHOICES.includes(p.mode) || p.renderRatioVersion !== 1) throw new Error("Choose one of the six production modes and renderRatioVersion:1");
         if (!Object.hasOwn(FORMATS, p.format || "")) throw new Error("Choose a supported production.format");
+        const issue2 = hookFactors.finding(p.hookFactors, "production.hookFactors");
+        if (issue2) throw new Error(issue2.where + ": " + issue2.what);
         if (p.previzRenderer !== void 0 && !Object.hasOwn(PREVIZ_RENDERERS, p.previzRenderer)) throw new Error("Invalid production.previzRenderer");
         if (p.musicDirection !== void 0 && (!Array.isArray(p.musicDirection) || p.musicDirection.length > 20 || p.musicDirection.some((note) => typeof note !== "string" || !note.trim() || note.length > 300)))
           throw new Error("production.musicDirection is up to 20 notes of at most 300 characters each");
@@ -100035,7 +100176,8 @@ var require_project_config = __commonJS({
         productionModes: CHOICES.map((id2) => ({ id: id2, label: MODES[id2], percentBand: BANDS[id2], upperExclusive: !["full_video", "no_video"].includes(id2) })),
         formats: Object.keys(FORMATS),
         previzRenderers: PREVIZ_RENDERERS,
-        platforms: PLATFORMS
+        platforms: PLATFORMS,
+        hookFactors: hookFactors.catalog
       };
     }
     module.exports = { PROJECT_FIELDS, PLATFORMS, SLUG, credentialRef, validateProjectFields, missingProjectFields, options };
@@ -104131,9 +104273,9 @@ var require_video_groups = __commonJS({
     "use strict";
     var fs26 = __require("node:fs");
     var path41 = __require("node:path");
-    var { createHash: createHash36 } = __require("node:crypto");
-    var { execFileSync: execFileSync23 } = __require("node:child_process");
-    var hash8 = (file3) => createHash36("sha256").update(fs26.readFileSync(file3)).digest("hex");
+    var { createHash: createHash37 } = __require("node:crypto");
+    var { execFileSync: execFileSync24 } = __require("node:child_process");
+    var hash8 = (file3) => createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex");
     var asset2 = (board, file3) => path41.resolve(file3.startsWith(".work/") ? path41.dirname(board) : board, file3);
     function declaration(scene, { mode } = {}) {
       const p = scene.visual?.video?.groupPlan;
@@ -104169,7 +104311,7 @@ var require_video_groups = __commonJS({
       const groups = p.groups.map((g, j) => {
         const file3 = asset2(board, g.clip);
         if (!fs26.statSync(file3).isFile() || hash8(file3) !== g.sha256) throw new Error("video group plan: source SHA256 differs: " + file3);
-        const stream = JSON.parse(execFileSync23("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration,width,height,avg_frame_rate,r_frame_rate", "-of", "json", file3], { encoding: "utf8" })).streams?.[0];
+        const stream = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration,width,height,avg_frame_rate,r_frame_rate", "-of", "json", file3], { encoding: "utf8" })).streams?.[0];
         const seconds2 = Number(stream?.duration);
         const [num5, den] = String(stream?.avg_frame_rate).split("/").map(Number), sourceFps = num5 / den;
         if (stream?.avg_frame_rate !== stream?.r_frame_rate || !Number.isFinite(sourceFps) || sourceFps <= 0) throw new Error("video group plan: source frame rate is not measurable");
@@ -104215,13 +104357,13 @@ var require_video_groups = __commonJS({
         const record4 = path41.join(work, "work", `groups${card}.json`);
         if (JSON.stringify(JSON.parse(fs26.readFileSync(record4, "utf8"))) !== JSON.stringify(expected)) throw new Error("video group plan: runtime source/trim/clock differs from checked inputs");
         const output2 = path41.join(work, "work", `v${card}.mp4`);
-        const probe5 = JSON.parse(execFileSync23("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate,width,height", "-of", "json", output2], { encoding: "utf8" })).streams[0];
+        const probe5 = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate,width,height", "-of", "json", output2], { encoding: "utf8" })).streams[0];
         const [num5, den] = probe5.avg_frame_rate.split("/").map(Number);
         if (+probe5.nb_read_frames !== p.bodyFrames || num5 / den !== p.fps) throw new Error("video group plan: rendered body clock differs");
         const frame2 = (file3, index, group) => {
           const input = group ? ["-ss", String(group.sourceIn), "-t", (group.frames / p.fps).toFixed(9)] : [];
           const transform2 = group ? `scale=${probe5.width}:${probe5.height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${probe5.width}:${probe5.height},setpts=PTS-STARTPTS,fps=${p.fps},trim=end_frame=${group.frames},setpts=PTS-STARTPTS,settb=AVTB,setsar=1,format=yuv420p,` : "";
-          return execFileSync23("ffmpeg", ["-v", "error", ...input, "-i", file3, "-frames:v", "1", "-vf", transform2 + `select=eq(n\\,${index}),scale=80:46,format=gray`, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], { maxBuffer: 1024 * 1024 });
+          return execFileSync24("ffmpeg", ["-v", "error", ...input, "-i", file3, "-frames:v", "1", "-vf", transform2 + `select=eq(n\\,${index}),scale=80:46,format=gray`, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], { maxBuffer: 1024 * 1024 });
         };
         const samples = [];
         for (const g of expected.groups) {
@@ -104246,7 +104388,7 @@ var require_video_groups = __commonJS({
         }
         if (expected.handleFrames) {
           const handle = path41.join(work, "work", `handle${card}.mp4`);
-          const h2 = JSON.parse(execFileSync23("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate", "-of", "json", handle], { encoding: "utf8" })).streams[0];
+          const h2 = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate", "-of", "json", handle], { encoding: "utf8" })).streams[0];
           const [n, d] = h2.avg_frame_rate.split("/").map(Number);
           if (+h2.nb_read_frames !== expected.handleFrames || n / d !== p.fps) throw new Error("video group plan: rendered live handle clock differs");
           const g = expected.groups.at(-1);
@@ -104285,7 +104427,7 @@ var require_shot_image_review = __commonJS({
     "use strict";
     var fs26 = __require("node:fs");
     var path41 = __require("node:path");
-    var { createHash: createHash36 } = __require("node:crypto");
+    var { createHash: createHash37 } = __require("node:crypto");
     var { spawnSync: spawnSync4 } = __require("node:child_process");
     var { framePlan } = require_render_routing();
     function inspect(file3, remote) {
@@ -104296,7 +104438,7 @@ var require_shot_image_review = __commonJS({
       } catch {
         return { status: "unverified", reason: "local source is unreadable" };
       }
-      const hash8 = createHash36("sha256").update(bytes).digest("hex");
+      const hash8 = createHash37("sha256").update(bytes).digest("hex");
       if (!/\.(png|jpe?g|webp|avif|bmp|tiff?)$/i.test(file3)) {
         return { hash: hash8, status: "unverified", reason: "unsupported still-image format" };
       }
@@ -104482,12 +104624,12 @@ var require_shot_continuity = __commonJS({
     "use strict";
     var fs26 = __require("node:fs");
     var path41 = __require("node:path");
-    var { createHash: createHash36 } = __require("node:crypto");
-    var { execFileSync: execFileSync23 } = __require("node:child_process");
+    var { createHash: createHash37 } = __require("node:crypto");
+    var { execFileSync: execFileSync24 } = __require("node:child_process");
     var { outline } = require_structure_contract();
     var { framePlan } = require_render_routing();
     var text4 = (value2) => typeof value2 === "string" && value2.trim().length > 0;
-    var hash8 = (value2) => createHash36("sha256").update(value2).digest("hex");
+    var hash8 = (value2) => createHash37("sha256").update(value2).digest("hex");
     var fileHash2 = (file3) => hash8(fs26.readFileSync(file3));
     var local3 = (dir, file3) => {
       if (!text4(file3) || /^[a-z][a-z0-9+.-]*:/i.test(file3)) throw new Error("expected a local media path");
@@ -104668,7 +104810,7 @@ var require_shot_continuity = __commonJS({
     function capture(win, index, dir) {
       const scene = win.SCENES[index], selected = segment(scene, dir);
       const clipSha256 = fileHash2(selected.clip), key = binding(scene, selected, clipSha256);
-      const stream = JSON.parse(execFileSync23(
+      const stream = JSON.parse(execFileSync24(
         "ffprobe",
         [
           "-v",
@@ -104696,7 +104838,7 @@ var require_shot_continuity = __commonJS({
       const image2 = path41.join(folder, "shot-" + (index + 1) + "-" + key.slice(0, 16) + ".png");
       const temp = image2 + "." + process.pid + ".tmp.png";
       try {
-        execFileSync23("ffmpeg", [
+        execFileSync24("ffmpeg", [
           "-nostdin",
           "-v",
           "error",
@@ -104946,7 +105088,7 @@ var require_location_assets = __commonJS({
     var fs26 = __require("node:fs");
     var path41 = __require("node:path");
     var crypto2 = __require("node:crypto");
-    var { execFileSync: execFileSync23 } = __require("node:child_process");
+    var { execFileSync: execFileSync24 } = __require("node:child_process");
     var C = require_location_contract();
     var digest6 = (v) => crypto2.createHash("sha256").update(typeof v === "string" || Buffer.isBuffer(v) ? v : JSON.stringify(v)).digest("hex");
     var fileHash2 = (p) => digest6(fs26.readFileSync(p));
@@ -104985,7 +105127,7 @@ var require_location_assets = __commonJS({
       write(jobFile, job);
       const bin = process.env.BLENDER || "/Applications/Blender.app/Contents/MacOS/Blender";
       try {
-        execFileSync23(bin, ["--background", "--python", path41.join(__dirname, "location-blender.py"), "--", jobFile], { stdio: ["ignore", "pipe", "pipe"], timeout: 6e5, maxBuffer: 16 * 1024 * 1024 });
+        execFileSync24(bin, ["--background", "--python", path41.join(__dirname, "location-blender.py"), "--", jobFile], { stdio: ["ignore", "pipe", "pipe"], timeout: 6e5, maxBuffer: 16 * 1024 * 1024 });
       } catch (e2) {
         throw new Error("Blender location job failed: " + String(e2.stderr || e2.message).slice(-2500));
       } finally {
@@ -105714,7 +105856,7 @@ var require_edit_plan = __commonJS({
     "use strict";
     var fs26 = __require("node:fs");
     var path41 = __require("node:path");
-    var { createHash: createHash36 } = __require("node:crypto");
+    var { createHash: createHash37 } = __require("node:crypto");
     var carry = /^(jcut|dissolve|iris|blur|zoom|push:(l2r|r2l|u2d|d2u)|whip:(l2r|r2l|u2d|d2u))$/;
     var durations = { jcut: 0.24, dissolve: 0.4, iris: 0.4, blur: 0.4, zoom: 0.32, push: 0.32, whip: 0.24 };
     function seconds2(value2, fallback, label, max = 2) {
@@ -105803,7 +105945,7 @@ var require_edit_plan = __commonJS({
       const source2 = fs26.readFileSync(path41.join(work, "cards.tsv"), "utf8");
       const result = compile(scenes, source2, options);
       fs26.writeFileSync(path41.join(work, "cards.resolved.tsv"), result.cards);
-      fs26.writeFileSync(path41.join(work, "edit-plan.json"), JSON.stringify({ version: 1, cardsSha256: createHash36("sha256").update(result.cards).digest("hex"), shots: result.plan }, null, 2) + "\n");
+      fs26.writeFileSync(path41.join(work, "edit-plan.json"), JSON.stringify({ version: 1, cardsSha256: createHash37("sha256").update(result.cards).digest("hex"), shots: result.plan }, null, 2) + "\n");
       return result;
     }
     function preview2(scenes, options) {
@@ -106259,14 +106401,14 @@ var require_compose_speech = __commonJS({
     "use strict";
     var fs26 = __require("node:fs");
     var path41 = __require("node:path");
-    var { execFileSync: execFileSync23 } = __require("node:child_process");
-    var { createHash: createHash36 } = __require("node:crypto");
+    var { execFileSync: execFileSync24 } = __require("node:child_process");
+    var { createHash: createHash37 } = __require("node:crypto");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var { actingErrors, speechRevisionPayload, planScenePerformance, hasCuedThought, withThoughtClock } = require_scene_acting();
     var { generationVoiceErrors } = require_character_voice();
-    var hash8 = (value2) => createHash36("sha256").update(value2).digest("hex");
+    var hash8 = (value2) => createHash37("sha256").update(value2).digest("hex");
     function duration5(file3) {
-      const seconds2 = Number(execFileSync23("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }).trim());
+      const seconds2 = Number(execFileSync24("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }).trim());
       if (!Number.isFinite(seconds2) || seconds2 <= 0) throw new Error("Unusable speech duration: " + file3);
       return seconds2;
     }
@@ -106294,7 +106436,7 @@ var require_compose_speech = __commonJS({
       const timing2 = sceneTiming(scene, board, performanceTimingVersion);
       if (duration5(audio) + 0.03 < timing2.durationSeconds) throw new Error("Silent scene audio is shorter than planned action timing");
     }
-    function silentWav(samples, channels = 1, rate = 48e3, bits = 16, format = 1) {
+    function silentWav(samples, channels = 1, rate2 = 48e3, bits = 16, format = 1) {
       const stride = bits / 8 * channels, size = samples * stride, wav = Buffer.alloc(44 + size);
       wav.write("RIFF");
       wav.writeUInt32LE(36 + size, 4);
@@ -106302,8 +106444,8 @@ var require_compose_speech = __commonJS({
       wav.writeUInt32LE(16, 16);
       wav.writeUInt16LE(format, 20);
       wav.writeUInt16LE(channels, 22);
-      wav.writeUInt32LE(rate, 24);
-      wav.writeUInt32LE(rate * stride, 28);
+      wav.writeUInt32LE(rate2, 24);
+      wav.writeUInt32LE(rate2 * stride, 28);
       wav.writeUInt16LE(stride, 32);
       wav.writeUInt16LE(bits, 34);
       wav.write("data", 36);
@@ -106314,7 +106456,7 @@ var require_compose_speech = __commonJS({
       const { intervals } = timing2;
       const total = Math.round(timing2.durationSeconds * 48e3), mix = new Int32Array(total);
       lines.forEach((line, i2) => {
-        const pcm = execFileSync23("ffmpeg", ["-v", "error", "-i", sources[i2], "-ac", "1", "-ar", "48000", "-f", "s16le", "-"], { timeout: 12e4, maxBuffer: 1 << 30 });
+        const pcm = execFileSync24("ffmpeg", ["-v", "error", "-i", sources[i2], "-ac", "1", "-ar", "48000", "-f", "s16le", "-"], { timeout: 12e4, maxBuffer: 1 << 30 });
         const start = Math.round(intervals.find((item) => item.lineId === line.id).speechStartSeconds * 48e3);
         for (let k = 0; k < pcm.length >> 1 && start + k < total; k++) mix[start + k] += pcm.readInt16LE(k * 2);
       });
@@ -106323,15 +106465,15 @@ var require_compose_speech = __commonJS({
       return wav;
     }
     function samePerformanceWav(file3, mono) {
-      const probe5 = JSON.parse(execFileSync23("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels:format=format_name", "-of", "json", file3], { encoding: "utf8" }));
+      const probe5 = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels:format=format_name", "-of", "json", file3], { encoding: "utf8" }));
       const stream = probe5.streams[0];
       if (probe5.format?.format_name !== "wav" || probe5.streams.length !== 1 || stream.codec_name !== "pcm_s16le" || Number(stream.sample_rate) !== 48e3 || ![1, 2].includes(stream.channels)) return false;
       const options = { timeout: 12e4, maxBuffer: 1 << 30 };
-      const actual = execFileSync23("ffmpeg", ["-v", "error", "-i", file3, "-f", "s16le", "-"], options);
+      const actual = execFileSync24("ffmpeg", ["-v", "error", "-i", file3, "-f", "s16le", "-"], options);
       const matches = (expected) => expected.length > 0 && actual.length >= expected.length && actual.subarray(0, expected.length).equals(expected) && actual.subarray(expected.length).every((sample) => sample === 0);
       if (stream.channels === 1) return matches(mono.subarray(44));
       for (const layout of [["-ac", "2"], ["-af", "pan=stereo|FL=c0|FR=c0"]]) {
-        const stereo = execFileSync23("ffmpeg", ["-v", "error", "-f", "wav", "-i", "pipe:0", ...layout, "-f", "s16le", "-"], { ...options, input: mono });
+        const stereo = execFileSync24("ffmpeg", ["-v", "error", "-f", "wav", "-i", "pipe:0", ...layout, "-f", "s16le", "-"], { ...options, input: mono });
         if (matches(stereo)) return true;
       }
       const speech = mono.subarray(44);
@@ -106429,7 +106571,7 @@ var require_compose_speech = __commonJS({
       return { wav: driverSamples(driver, start, end), start, end, offset: (startFrame - shot.start_frame) / fps };
     }
     function driverSamples(driver, start, end) {
-      const stream = JSON.parse(execFileSync23("ffprobe", [
+      const stream = JSON.parse(execFileSync24("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -106440,13 +106582,13 @@ var require_compose_speech = __commonJS({
         "json",
         driver
       ], { encoding: "utf8" })).streams[0];
-      const rate = Number(stream?.sample_rate), channels = stream?.channels;
-      if (!Number.isSafeInteger(rate) || rate <= 0 || ![1, 2].includes(channels))
+      const rate2 = Number(stream?.sample_rate), channels = stream?.channels;
+      if (!Number.isSafeInteger(rate2) || rate2 <= 0 || ![1, 2].includes(channels))
         throw new Error("conditioning_audio_unverified: unreadable original master");
-      const from = Math.round(start * rate / 48e3), to = Math.round(end * rate / 48e3);
+      const from = Math.round(start * rate2 / 48e3), to = Math.round(end * rate2 / 48e3);
       const format = { pcm_u8: "u8", pcm_s24le: "s24le", pcm_s32le: "s32le", pcm_f32le: "f32le", pcm_f64le: "f64le" }[stream.codec_name] ?? "s16le";
       const bits = Number(format.match(/\d+/)[0]);
-      const pcm = execFileSync23("ffmpeg", [
+      const pcm = execFileSync24("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -106461,7 +106603,7 @@ var require_compose_speech = __commonJS({
         "-"
       ], { timeout: 12e4, maxBuffer: 1 << 30 });
       if (pcm.length !== (to - from) * channels * bits / 8) throw new Error("conditioning_audio_unverified: the original WAV does not cover the requested samples");
-      const wav = silentWav(to - from, channels, rate, bits, format.startsWith("f") ? 3 : 1);
+      const wav = silentWav(to - from, channels, rate2, bits, format.startsWith("f") ? 3 : 1);
       pcm.copy(wav, 44);
       return wav;
     }
@@ -106648,8 +106790,8 @@ var require_prepare_source_audio = __commonJS({
     "use strict";
     var fs26 = __require("fs");
     var path41 = __require("path");
-    var { execFileSync: execFileSync23 } = __require("child_process");
-    var { createHash: createHash36 } = __require("crypto");
+    var { execFileSync: execFileSync24 } = __require("child_process");
+    var { createHash: createHash37 } = __require("crypto");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var speechSpan = require_speech_span();
     function checkAssemblyRoutes(win, board) {
@@ -106692,7 +106834,7 @@ var require_prepare_source_audio = __commonJS({
       const clip2 = visual.video?.clip;
       const file3 = clip2 && require_check_production().assetPath(board, clip2);
       const driver = recordedDriver ?? (file3 && require_character_speech().conditioningAudioSha256(file3));
-      const original = driver && fs26.existsSync(audio) && (createHash36("sha256").update(fs26.readFileSync(audio)).digest("hex") === driver || sceneRender?.shots?.length > 1 && require_compose_speech().matchesConditioningSlice(scene, board, sceneRender, audio, driver));
+      const original = driver && fs26.existsSync(audio) && (createHash37("sha256").update(fs26.readFileSync(audio)).digest("hex") === driver || sceneRender?.shots?.length > 1 && require_compose_speech().matchesConditioningSlice(scene, board, sceneRender, audio, driver));
       if (!original || visual.video?.groupPlan || visual.reuse || !["missing", "silent"].includes(require_audio_signal().inspect(file3).status)) {
         throw new Error("post_lipsync_forbidden: on-screen dialogue needs sound.audioSource video or the original WAV from its silent audio-to-video render");
       }
@@ -106737,7 +106879,7 @@ var require_prepare_source_audio = __commonJS({
         const options = (fields3[4] || "").split(",").filter(Boolean);
         if (Number(scene.edit?.pre || 0) || Number(scene.edit?.post || 0) || options.some((option) => /^(pre|post)=/.test(option) && Number(option.split("=")[1]) !== 0))
           throw new Error("audioSource=video requires pre/post=0; trim the card with edit.in and edit.out, which move picture and sound together");
-        const probe5 = JSON.parse(execFileSync23("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", video2], { encoding: "utf8" }));
+        const probe5 = JSON.parse(execFileSync24("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", video2], { encoding: "utf8" }));
         const picture2 = probe5.streams.find((stream) => stream.codec_type === "video");
         if (!picture2 || !probe5.streams.some((stream) => stream.codec_type === "audio"))
           throw new Error("audioSource=video requires both video and audio streams: " + video2);
@@ -106750,13 +106892,13 @@ var require_prepare_source_audio = __commonJS({
         if (!(sourceIn >= 0) || !(sourceOut > sourceIn) || sourceOut > clipSeconds + 1 / (fps || 24))
           throw new Error(`shot ${Number(fields3[0]) + 1}: edit.in ${requested} / edit.out ${scene.edit?.out ?? "end"} fall outside the ${clipSeconds}s clip`);
         const seconds2 = Math.min(sourceOut, clipSeconds) - sourceIn;
-        const hash8 = (file3) => createHash36("sha256").update(fs26.readFileSync(file3)).digest("hex");
+        const hash8 = (file3) => createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex");
         const sourceSha256 = hash8(video2);
         const audioDir = path41.join(work, ".source-audio");
         fs26.mkdirSync(audioDir, { recursive: true });
         const trimmed = sourceIn > 0 || seconds2 < clipSeconds;
         const audio = path41.join(audioDir, sourceSha256 + (trimmed ? `-${sourceIn.toFixed(4)}-${seconds2.toFixed(4)}` : "") + ".wav");
-        execFileSync23("ffmpeg", ["-v", "error", "-y", "-i", video2, "-map", "0:a:0", "-af", trimmed ? `atrim=start=${sourceIn},asetpts=PTS-STARTPTS,apad` : "apad", "-t", String(seconds2), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", audio]);
+        execFileSync24("ffmpeg", ["-v", "error", "-y", "-i", video2, "-map", "0:a:0", "-af", trimmed ? `atrim=start=${sourceIn},asetpts=PTS-STARTPTS,apad` : "apad", "-t", String(seconds2), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", audio]);
         let speech = null;
         try {
           speech = speechSpan.measure(audio);
@@ -107581,11 +107723,11 @@ var require_check_tts_quality = __commonJS({
     var fs26 = __require("node:fs");
     var path41 = __require("node:path");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
-    var { createHash: createHash36 } = __require("node:crypto");
+    var { createHash: createHash37 } = __require("node:crypto");
     var { speechRevision: speechRevision2, assertVideoPerformanceOwnership } = require_speech_contract();
     var { usesConditioningTrack, checkAssemblyRoutes } = require_prepare_source_audio();
     var { authorizeSpeed: authorizeSpeed2 } = require_tts_speed_policy();
-    var hash8 = (value2) => createHash36("sha256").update(value2).digest("hex");
+    var hash8 = (value2) => createHash37("sha256").update(value2).digest("hex");
     var normalize2 = (text4) => text4.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, "");
     function cer(expected, heard) {
       const a = [...normalize2(expected)], b = [...normalize2(heard)];
@@ -107939,16 +108081,16 @@ var require_check_tts_quality = __commonJS({
 var require_final_speech_chapters = __commonJS({
   "../skills/produce/references/final-speech-chapters.js"(exports, module) {
     "use strict";
-    var { createHash: createHash36 } = __require("node:crypto");
+    var { createHash: createHash37 } = __require("node:crypto");
     var { spawnSync: spawnSync4 } = __require("node:child_process");
     var { normalize: normalize2, cer } = require_check_tts_quality();
     var RATE2 = 24e3;
     var BYTES2 = 4;
     var LIMIT3 = 14 * 1024 * 1024;
     var POLICY2 = "final-speech-chapters-v1";
-    var hash8 = (x2) => createHash36("sha256").update(x2).digest("hex");
+    var hash8 = (x2) => createHash37("sha256").update(x2).digest("hex");
     var digest6 = (x2) => hash8(JSON.stringify(x2));
-    function decode2(media2) {
+    function decode3(media2) {
       const encoded = spawnSync4("ffmpeg", ["-v", "error", "-i", media2, "-map", "0:a:0", "-map_metadata", "-1", "-ac", "1", "-ar", String(RATE2), "-c:a", "flac", "-f", "flac", "pipe:1"], { maxBuffer: RATE2 * BYTES2 * 1800 + 65536, timeout: 6e4 });
       if (encoded.error || encoded.status !== 0) throw new Error("Cannot decode final audio: " + (encoded.error?.message || String(encoded.stderr)));
       const r2 = spawnSync4("ffmpeg", ["-v", "error", "-i", "pipe:0", "-map", "0:a:0", "-f", "s32le", "pipe:1"], { input: encoded.stdout, maxBuffer: RATE2 * BYTES2 * 1800 + 1024, timeout: 6e4 });
@@ -108015,7 +108157,7 @@ var require_final_speech_chapters = __commonJS({
       if (requirePass && failures.length) throw new Error(failures.join("; "));
       return failures;
     }
-    module.exports = { RATE: RATE2, BYTES: BYTES2, LIMIT: LIMIT3, POLICY: POLICY2, hash: hash8, digest: digest6, decode: decode2, plan: plan2, manifest: manifest2, listeningFailures: listeningFailures2, validate: validate2 };
+    module.exports = { RATE: RATE2, BYTES: BYTES2, LIMIT: LIMIT3, POLICY: POLICY2, hash: hash8, digest: digest6, decode: decode3, plan: plan2, manifest: manifest2, listeningFailures: listeningFailures2, validate: validate2 };
   }
 });
 
@@ -112142,10 +112284,10 @@ function validatePcmWav(bytes) {
     if (id2 === "fmt ") {
       if (size < 16 || byteRate) throw new Error("Invalid WAV format");
       const format = bytes.readUInt16LE(start), channels = bytes.readUInt16LE(start + 2);
-      const rate = bytes.readUInt32LE(start + 4), bits = bytes.readUInt16LE(start + 14);
+      const rate2 = bytes.readUInt32LE(start + 4), bits = bytes.readUInt16LE(start + 14);
       byteRate = bytes.readUInt32LE(start + 8);
       blockAlign = bytes.readUInt16LE(start + 12);
-      if (![1, 3].includes(format) || channels < 1 || channels > 8 || rate < 8e3 || rate > 192e3 || !(format === 3 ? [32, 64] : [8, 16, 24, 32]).includes(bits) || blockAlign !== channels * bits / 8 || byteRate !== rate * blockAlign) {
+      if (![1, 3].includes(format) || channels < 1 || channels > 8 || rate2 < 8e3 || rate2 > 192e3 || !(format === 3 ? [32, 64] : [8, 16, 24, 32]).includes(bits) || blockAlign !== channels * bits / 8 || byteRate !== rate2 * blockAlign) {
         throw new Error("Invalid WAV encoding");
       }
     }
@@ -112242,6 +112384,17 @@ function validateSpeechSegments(value2, duration5, inputs2) {
 
 // src/opening-review.ts
 var load = nodeModule.createRequire(import.meta.url);
+function hookFactorsContract() {
+  return load("../../skills/storyboard/references/hook-factors.js");
+}
+var hookFactorIds = (() => {
+  try {
+    return hookFactorsContract().ids;
+  } catch {
+    return ["__contract-missing__"];
+  }
+})();
+var hookFactorsSchema = external_exports.array(external_exports.enum(hookFactorIds)).refine((ids) => new Set(ids).size === ids.length, "Choose each hook factor once.");
 var name = external_exports.string().trim().min(1);
 var percent = external_exports.number().finite().min(0).max(100);
 var digest = external_exports.string().regex(/^[\da-f]{64}$/);
@@ -112258,6 +112411,7 @@ var synopsisSchema = external_exports.object({
   direction: directionId,
   text: name,
   primaryHookType: name,
+  hookFactors: hookFactorsSchema.optional(),
   opening: external_exports.array(cueSchema),
   payoff: name.optional()
 }).strict();
@@ -112411,6 +112565,7 @@ function selectedScenario(path41) {
   const evidenceHash = hash({
     direction: selected.direction,
     primaryHookType: selected.primaryHookType,
+    hookFactors: selected.hookFactors,
     endpoints: beats.filter((beat) => endpoints.has(beat)).map((beat) => rows(beat.events).map((event) => fields(event, ["kind", "character", "to", "text", "claims", "basis"]))),
     setups: setups.map((setup) => fields(setup, ["open", "pay", "detail", "reinterpretation"]))
   });
@@ -112506,7 +112661,7 @@ function recordedSpeech(shot, records, directory3, duration5, cardStart, margin,
     if (sourceIn > 0) {
       try {
         const { assetPath } = load("../../skills/produce/references/check-production.js");
-        const rate = execFileSync2("ffprobe", [
+        const rate2 = execFileSync2("ffprobe", [
           "-v",
           "error",
           "-select_streams",
@@ -112517,7 +112672,7 @@ function recordedSpeech(shot, records, directory3, duration5, cardStart, margin,
           "csv=p=0",
           assetPath(directory3, clip2)
         ], { encoding: "utf8", timeout: 3e3 }).trim().split("/").map(Number);
-        const fps = rate[0] / (rate[1] ?? 1);
+        const fps = rate2[0] / (rate2[1] ?? 1);
         if (!(fps > 0 && Number.isFinite(fps))) throw Error("missing source frame rate");
         sourceIn = Math.ceil(sourceIn * fps - 1e-6) / fps;
       } catch {
@@ -112706,6 +112861,9 @@ function boardSource(path41, ledger, direction, selected, expectedSha) {
   requireHook(story.primaryHookType);
   if (selected.hash !== null && selected.primaryHookType !== story.primaryHookType)
     fail("hook_type_conflict", "The saved board and selected scenario have different hooks.");
+  const factorIssue = hookFactorsContract().finding(story.hookFactors, "STORY.hookFactors");
+  if (factorIssue || selected.hookFactors !== void 0 && !same(selected.hookFactors, story.hookFactors ?? null))
+    fail("hook_factor_conflict", factorIssue?.what ?? "The saved board and selected scenario have different hook factors.");
   if (selected.direction && selected.direction !== direction)
     fail("direction", "The saved scenario selects " + selected.direction + " but this review belongs to " + direction + ".");
   const shots = rows(board.SCENES), owners = rows(structure.scenes);
@@ -112862,10 +113020,11 @@ function boardSource(path41, ledger, direction, selected, expectedSha) {
       shot: { videoDesign: keys("before", "action", "after") }
     }))
   };
-  const snapshot = { openingShots, primaryHookType: story.primaryHookType, sceneEvidence: ownerEvidence };
+  const snapshot = { openingShots, primaryHookType: story.primaryHookType, hookFactors: story.hookFactors, sceneEvidence: ownerEvidence };
   const basis = {
     direction,
     primaryHookType: story.primaryHookType,
+    hookFactors: story.hookFactors,
     selectedScenario: selected.evidenceHash,
     format: board.FORMAT,
     language: story.language,
@@ -112955,6 +113114,10 @@ function prepare(args, ledger, selected) {
     const synopsis = currentEntry(ledger, "synopsis", direction);
     if (synopsis && obj(synopsis.snapshot.synopsis).primaryHookType !== sources[0].snapshot.primaryHookType)
       fail("hook_type_conflict", "The selected synopsis and board use different hooks.");
+    const expectedFactors = obj(synopsis?.snapshot.synopsis).hookFactors;
+    const firstBoard = !currentEntry(ledger, "storyboard", direction);
+    if (firstBoard && expectedFactors !== void 0 && !same(expectedFactors, sources[0].snapshot.hookFactors ?? null))
+      fail("hook_factor_conflict", "The selected synopsis and board use different hook factors.");
   } else {
     if (!args.synopses?.length) fail("source", "Supply a nonempty inline synopsis batch.");
     if (ledger.boardDirection) fail("stage", "The run has advanced to its storyboard.");
@@ -113010,13 +113173,13 @@ function score(args, ledger, entry2) {
   if (observation && observation.endedBefore3 !== void 0 && observation.endedBefore3 > observation.starts)
     fail("observation", "Abandoned starts cannot exceed eligible starts.");
   if (observation && observation.sourceRevision === entry2.sourceRevision && observation.surface === ledger.surface && observation.audience === ledger.audience && ledger.policy.observedCeiling !== void 0 && observation.starts >= (ledger.policy.minStarts ?? Infinity) && observation.starts > 0 && observation.durationSeconds >= 3) {
-    let rate;
+    let rate2;
     if (observation.definition === "ended_before_3s" && observation.endedBefore3 !== void 0)
-      rate = 100 * observation.endedBefore3 / observation.starts;
+      rate2 = 100 * observation.endedBefore3 / observation.starts;
     const surface = observation.surface.toLowerCase().replace(/[\s_·-]+/gu, " ").trim();
     if (observation.definition === "reels_skip_rate" && /^(?:instagram|ig|인스타그램|인스타) (?:reels|릴스)$/u.test(surface))
-      rate = observation.ratePercent;
-    if (rate !== void 0) metric = { kind: "observed_abandonment", unit: "percent", value: rate, ceiling: ledger.policy.observedCeiling };
+      rate2 = observation.ratePercent;
+    if (rate2 !== void 0) metric = { kind: "observed_abandonment", unit: "percent", value: rate2, ceiling: ledger.policy.observedCeiling };
   }
   return {
     status: metric.value > metric.ceiling ? "high" : "pass",
@@ -113030,8 +113193,11 @@ function score(args, ledger, entry2) {
     requestDigest
   };
 }
-function bestEntry(ledger, stage2, direction) {
-  const eligible = ledger.entries.filter((e2) => e2.stage === stage2 && e2.direction === direction && e2.assessment?.eligibleForRestore && e2.assessment.metric);
+function bestEntry(ledger, stage2, source2) {
+  if (!source2) return void 0;
+  const selectionOf = (item) => fields(stage2 === "synopsis" ? obj(item.snapshot.synopsis) : item.snapshot, ["primaryHookType", "hookFactors"]);
+  const selected = selectionOf(source2);
+  const eligible = ledger.entries.filter((entry2) => entry2.stage === stage2 && entry2.direction === source2.direction && entry2.assessment?.eligibleForRestore && entry2.assessment.metric && same(selectionOf(entry2), selected));
   const pool = eligible.some((entry2) => entry2.assessment.status === "pass") ? eligible.filter((entry2) => entry2.assessment.status === "pass") : eligible;
   const leaders = /* @__PURE__ */ new Map();
   for (const entry2 of pool) {
@@ -113093,7 +113259,7 @@ function editorialEvidence(assessment) {
   };
 }
 function summary(ledger, stage2, direction, entry2) {
-  const verdict = entry2?.assessment, best = bestEntry(ledger, stage2, direction), used = ledger.reservations.length;
+  const verdict = entry2?.assessment, best = bestEntry(ledger, stage2, entry2), used = ledger.reservations.length;
   const pending2 = ledger.reservations.find((row) => row.stage === stage2 && !row.usedBy.includes(direction) && row.candidates.some((candidate2) => candidate2.direction === direction && candidate2.sourceRevision === entry2?.sourceRevision));
   const status = verdict?.status === "high" && !pending2 && used >= limitFor(ledger, stage2) ? "limit_reached" : verdict?.status ?? (entry2?.missing.length ? "incomplete" : "not_reviewed");
   return {
@@ -113123,7 +113289,7 @@ function record(args, ledger) {
   if (entry2.assessment && entry2.assessment.status !== "incomplete" && result.requestDigest !== entry2.assessment.requestDigest)
     fail("conflict", "A completed blind assessment is immutable.");
   entry2.assessment = result;
-  const best = bestEntry(ledger, args.stage, args.direction);
+  const best = bestEntry(ledger, args.stage, entry2);
   return { ...summary(ledger, args.stage, args.direction, entry2), bestDraft: recover(best, entry2) };
 }
 function reserve(args, ledger) {
@@ -113146,8 +113312,8 @@ function reserve(args, ledger) {
   const used = ledger.reservations.length;
   if (used >= limitFor(ledger, args.stage)) {
     const bestDrafts = keys3.map((c) => {
-      const best = bestEntry(ledger, args.stage, c.direction);
-      return { direction: c.direction, ...recover(best, currentEntry(ledger, args.stage, c.direction)) };
+      const latest = currentEntry(ledger, args.stage, c.direction);
+      return { direction: c.direction, ...recover(bestEntry(ledger, args.stage, latest), latest) };
     });
     return { status: "limit_reached", bestDrafts };
   }
@@ -113234,14 +113400,13 @@ function readOpeningReviewSummary(path41) {
     if (!ledger?.boardDirection) return { stage: "storyboard", status: "not_reviewed", ...editorialEvidence() };
     const direction = ledger.boardDirection, entry2 = currentEntry(ledger, "storyboard", direction);
     const selected = selectedScenario(path41);
-    const result = summary(ledger, "storyboard", direction, entry2);
     if (selected.direction && selected.direction !== direction)
-      return { ...result, status: "stale", metric: void 0, ...editorialEvidence(), findings: [{ at: "scenario.md", cue: "The selected direction changed to " + selected.direction + "." }] };
+      return { ...summary(ledger, "storyboard", direction), status: "stale", findings: [{ at: "scenario.md", cue: "The selected direction changed to " + selected.direction + "." }] };
     const actual = boardSource(path41, ledger, direction, selected);
-    if (entry2?.sourceRevision === actual.sourceRevision) return result;
+    if (entry2?.sourceRevision === actual.sourceRevision) return summary(ledger, "storyboard", direction, entry2);
     const restored = findEntry(ledger, "storyboard", direction, actual.sourceRevision);
     if (restored?.assessment?.eligibleForRestore) return summary(ledger, "storyboard", direction, restored);
-    return { ...result, status: "stale", metric: void 0, ...editorialEvidence(), findings: [], sourceRevision: actual.sourceRevision };
+    return { ...summary(ledger, "storyboard", direction, { ...actual, stage: "storyboard" }), status: "stale" };
   } catch (error2) {
     return { stage: "storyboard", status: "incomplete", ...editorialEvidence(), findings: [{ at: "0\u20133 s", cue: error2.message }] };
   }
@@ -114387,15 +114552,14 @@ async function getCredits() {
 
 // src/mlx-serve-client.ts
 import { execFile } from "node:child_process";
-import { existsSync as existsSync3, mkdtempSync as mkdtempSync3, readFileSync as readFileSync5, rmSync as rmSync4, writeFileSync as writeFileSync4 } from "node:fs";
+import { existsSync as existsSync3, mkdtempSync as mkdtempSync3, readFileSync as readFileSync6, rmSync as rmSync4, writeFileSync as writeFileSync4 } from "node:fs";
 import { tmpdir as tmpdir3 } from "node:os";
 import { join as join7 } from "node:path";
 var import_undici = __toESM(require_undici(), 1);
 
 // src/fasth3-omni.ts
-import { execFileSync as execFileSync4 } from "node:child_process";
-import { createHash as createHash3 } from "node:crypto";
-import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync4, readdirSync as readdirSync2, rmSync as rmSync3, statSync as statSync3 } from "node:fs";
+import { execFileSync as execFileSync5 } from "node:child_process";
+import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync5, readdirSync as readdirSync2, rmSync as rmSync3, statSync as statSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
 import { join as join6 } from "node:path";
 
@@ -114465,6 +114629,159 @@ function validateImageBase64(value2, mime) {
   return result;
 }
 
+// src/voice-replay.ts
+import { execFileSync as execFileSync4 } from "node:child_process";
+import { createHash as createHash3 } from "node:crypto";
+import { readFileSync as readFileSync4 } from "node:fs";
+var rate = 2e3;
+var windowSize = 1280;
+function decode(file3) {
+  const bytes = execFileSync4("ffmpeg", [
+    "-nostdin",
+    "-v",
+    "error",
+    "-i",
+    "file:" + file3,
+    "-map",
+    "0:a:0",
+    "-ac",
+    "1",
+    "-af",
+    "highpass=f=80,lowpass=f=650",
+    "-ar",
+    String(rate),
+    "-f",
+    "f32le",
+    "-"
+  ], { timeout: 2e4, maxBuffer: 4 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  return new Float32Array(Uint8Array.from(bytes).buffer);
+}
+function compareSuppliedTrack(file3, source2, startSeconds = 0, maxSeconds) {
+  const samples = decode(source2);
+  const start = Math.round(startSeconds * rate);
+  const reference2 = samples.subarray(start, maxSeconds === void 0 ? void 0 : start + Math.round(maxSeconds * rate));
+  const take = decode(file3);
+  const durationDifferenceSeconds = (take.length - reference2.length) / rate;
+  if (reference2.length < windowSize || take.length < windowSize) return { status: "unmeasured", durationDifferenceSeconds };
+  let bestLag = 0, best = -1;
+  for (let lag = -80; lag <= 80; lag++) {
+    let cross = 0, refEnergy = 0, takeEnergy = 0;
+    for (let i2 = 80; i2 < Math.min(reference2.length, take.length) - 80; i2 += 13) {
+      const x2 = reference2[i2], y = take[i2 + lag];
+      cross += x2 * y;
+      refEnergy += x2 * x2;
+      takeEnergy += y * y;
+    }
+    const similarity = Math.abs(cross) / Math.sqrt(Math.max(1e-20, refEnergy * takeEnergy));
+    if (similarity > best || similarity === best && Math.abs(lag) < Math.abs(bestLag)) {
+      best = similarity;
+      bestLag = lag;
+    }
+  }
+  let activeWindows = 0, changedWindows = 0;
+  const length = Math.max(reference2.length, take.length - bestLag);
+  for (let from = 0; from < length; from += rate / 4) {
+    let cross = 0, refEnergy = 0, takeEnergy = 0;
+    const end = Math.min(from + rate / 4, length);
+    for (let i2 = from; i2 < end; i2++) {
+      const x2 = reference2[i2] ?? 0, y = take[i2 + bestLag] ?? 0;
+      cross += x2 * y;
+      refEnergy += x2 * x2;
+      takeEnergy += y * y;
+    }
+    const floor = (end - from) * 1e-8;
+    if (refEnergy > floor) activeWindows++;
+    if (Math.max(refEnergy, takeEnergy) > floor && (Math.min(refEnergy, takeEnergy) <= floor || Math.abs(cross) < 0.7 * Math.sqrt(refEnergy * takeEnergy))) changedWindows++;
+  }
+  const status = activeWindows === 0 ? "unmeasured" : changedWindows || Math.abs(durationDifferenceSeconds) > 0.1 ? "supplied_track_differs" : "supplied_waveform_consistent";
+  return { status, activeWindows, changedWindows, offsetSeconds: bestLag / rate, durationDifferenceSeconds };
+}
+function locate(take, ref, threshold) {
+  if (ref.length > take.length || ref.length < windowSize) return;
+  let energy = 0;
+  for (const sample of ref) energy += sample * sample;
+  if (energy / ref.length < 1e-8) return;
+  function similarity(offset, stride2, start = 0, end = ref.length) {
+    let dot = 0, a = 0, b = 0;
+    for (let i2 = start; i2 < end; i2 += stride2) {
+      const x2 = ref[i2], y = take[offset + i2];
+      dot += x2 * y;
+      a += x2 * x2;
+      b += y * y;
+    }
+    return b > 1e-12 ? Math.abs(dot) / Math.sqrt(Math.max(1e-20, a * b)) : 0;
+  }
+  for (let lag = 3; lag <= 45; lag++) {
+    let dot = 0, a = 0, b = 0;
+    for (let i2 = lag; i2 < ref.length; i2 += 5) {
+      const x2 = ref[i2], y = ref[i2 - lag];
+      dot += x2 * y;
+      a += x2 * x2;
+      b += y * y;
+    }
+    if (Math.abs(dot) > 0.985 * Math.sqrt(a * b)) return;
+  }
+  const stride = Math.max(1, Math.floor(ref.length / 96));
+  let best = threshold, position = -1;
+  for (let offset = 0; offset <= take.length - ref.length; offset++) {
+    if (similarity(offset, stride) < 0.47) continue;
+    const score5 = similarity(offset, 1);
+    if (score5 <= best) continue;
+    let active = 0, aligned = 0;
+    for (let part = 0; part < 4; part++) {
+      const start = Math.floor(part * ref.length / 4), end = Math.floor((part + 1) * ref.length / 4);
+      let power = 0;
+      for (let i2 = start; i2 < end; i2++) power += ref[i2] * ref[i2];
+      if (power < energy * 2e-3) continue;
+      active++;
+      if (similarity(offset, 1, start, end) > 0.48) aligned++;
+    }
+    if (active >= 2 && aligned === active) {
+      best = score5;
+      position = offset;
+    }
+  }
+  if (position >= 0) return { startSeconds: position / rate, waveformCorrelation: Number(best.toFixed(3)) };
+}
+function checkVoiceReplay(file3, references) {
+  if (!references.length) return { status: "no_voice_references" };
+  const matches = [];
+  const unresolved = [];
+  try {
+    const take = decode(file3);
+    for (const r2 of references) {
+      try {
+        if (createHash3("sha256").update(readFileSync4(r2.path)).digest("hex") !== r2.sha256) {
+          unresolved.push(r2.speaker);
+          continue;
+        }
+        const ref = decode(r2.path);
+        if (Math.min(ref.length, take.length) < windowSize) {
+          unresolved.push(r2.speaker);
+          continue;
+        }
+        const whole = locate(take, ref, 0.67);
+        if (whole) {
+          matches.push({ speaker: r2.speaker, audioIndex: r2.audioIndex, kind: "full", referenceStartSeconds: 0, durationSeconds: ref.length / rate, ...whole });
+          continue;
+        }
+        let strongest;
+        for (let start = 0; start <= ref.length - windowSize; start += 320) {
+          const partial2 = locate(take, ref.subarray(start, start + windowSize), 0.7);
+          if (partial2 && (!strongest || partial2.waveformCorrelation > strongest.waveformCorrelation))
+            strongest = { ...partial2, referenceStartSeconds: start / rate };
+        }
+        if (strongest) matches.push({ speaker: r2.speaker, audioIndex: r2.audioIndex, kind: "partial", durationSeconds: windowSize / rate, ...strongest });
+      } catch {
+        unresolved.push(r2.speaker);
+      }
+    }
+    return { status: matches.length ? "possible_reference_replay" : unresolved.length ? "unmeasured" : "no_full_sample_match", matches, unresolved };
+  } catch {
+    return { status: "unmeasured" };
+  }
+}
+
 // src/fasth3-omni.ts
 var FASTH3_OMNI_MODEL = "ddalcu/FastH3-Omni-MLX-Serve-8bit";
 var FASTH3_FRAME_LIMITS = { min: 124, max: 362, step: 17, frameRate: 24, frameOffset: 5 };
@@ -114501,7 +114818,7 @@ var fasth3OmniSchema = external_exports.object({
   if (v.width * v.height * v.numFrames * 3 > FASTH3_MAX_RGB_BYTES) issue2("Decoded RGB exceeds the adapter 256 MiB compatibility limit; reduce dimensions or frames");
 });
 function probe(file3) {
-  const data = JSON.parse(execFileSync4("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file3], { encoding: "utf8", timeout: 15e3 }));
+  const data = JSON.parse(execFileSync5("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file3], { encoding: "utf8", timeout: 15e3 }));
   const duration5 = Number(data.format?.duration);
   if (!Number.isFinite(duration5) || duration5 < 2 || duration5 > 15) throw new Error("Reference media must be 2\u201315 seconds: " + file3);
   return { duration: duration5, hasAudio: data.streams?.some((s2) => s2.codec_type === "audio") === true };
@@ -114510,78 +114827,7 @@ function fasth3VideoAudioCount(files3) {
   return files3.filter((file3) => probe(file3).hasAudio).length;
 }
 function ffmpeg(args) {
-  execFileSync4("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], { timeout: 12e4, maxBuffer: 1024 * 1024 });
-}
-function checkFasth3VoiceReplay(video2, references) {
-  if (!references.length) return { status: "no_voice_references" };
-  const rate = 2e3;
-  const pcm = (file3) => {
-    const bytes = execFileSync4(
-      "ffmpeg",
-      [
-        "-nostdin",
-        "-v",
-        "error",
-        "-i",
-        file3,
-        "-map",
-        "0:a:0",
-        "-t",
-        "16",
-        "-ac",
-        "1",
-        "-af",
-        "highpass=f=80,lowpass=f=650",
-        "-ar",
-        String(rate),
-        "-f",
-        "f32le",
-        "-"
-      ],
-      { timeout: 2e4, maxBuffer: 14e4, stdio: ["ignore", "pipe", "pipe"] }
-    );
-    return new Float32Array(Uint8Array.from(bytes).buffer);
-  };
-  try {
-    const take = pcm(video2);
-    const matches = [];
-    for (const reference2 of references) {
-      if (createHash3("sha256").update(readFileSync4(reference2.path)).digest("hex") !== reference2.sha256)
-        return { status: "unmeasured" };
-      const ref = pcm(reference2.path);
-      if (ref.length < rate || ref.length > take.length) continue;
-      const stride = Math.max(1, Math.floor(ref.length / 256));
-      const candidates = [];
-      const correlate = (offset, step) => {
-        let dot = 0, sourceEnergy = 0, takeEnergy = 0;
-        for (let i2 = 0; i2 < ref.length; i2 += step) {
-          const a = ref[i2], b = take[offset + i2];
-          dot += a * b;
-          sourceEnergy += a * a;
-          takeEnergy += b * b;
-        }
-        return Math.abs(dot) / Math.sqrt(Math.max(1e-12, sourceEnergy * takeEnergy));
-      };
-      for (let offset = 0; offset <= take.length - ref.length; offset++) {
-        const score5 = correlate(offset, stride);
-        if (score5 < 0.4 || candidates.length === 8 && score5 <= candidates[7].score) continue;
-        candidates.push({ offset, score: score5 });
-        candidates.sort((a, b) => b.score - a.score);
-        if (candidates.length > 8) candidates.pop();
-      }
-      const best = candidates.map(({ offset }) => ({ offset, score: correlate(offset, 1) })).sort((a, b) => b.score - a.score)[0];
-      if (best && best.score >= 0.55) matches.push({
-        audioIndex: reference2.audioIndex,
-        speaker: reference2.speaker,
-        startSeconds: best.offset / rate,
-        durationSeconds: ref.length / rate,
-        waveformCorrelation: Number(best.score.toFixed(3))
-      });
-    }
-    return { status: matches.length ? "possible_reference_replay" : "no_full_sample_match", matches };
-  } catch {
-    return { status: "unmeasured" };
-  }
+  execFileSync5("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], { timeout: 12e4, maxBuffer: 1024 * 1024 });
 }
 function buildFasth3Body(raw) {
   const r2 = fasth3OmniSchema.parse(raw);
@@ -114590,7 +114836,7 @@ function buildFasth3Body(raw) {
   const encode2 = (file3) => {
     encodedBytes += 4 * Math.ceil(statSync3(file3).size / 3);
     if (encodedBytes > MAX_REQUEST_BYTES - 64e3) throw new Error("Reference payload exceeds the 60 MiB upload limit");
-    return readFileSync4(file3).toString("base64");
+    return readFileSync5(file3).toString("base64");
   };
   const audio = (file3, name2, seconds2) => {
     const target = join6(temp, name2 + ".wav");
@@ -114974,7 +115220,7 @@ function pickModel(models, capability) {
 function fileToBase64(filePath) {
   if (!existsSync3(filePath)) return { ok: false, error: `File not found: ${filePath}` };
   try {
-    return { ok: true, b64: readFileSync5(filePath).toString("base64") };
+    return { ok: true, b64: readFileSync6(filePath).toString("base64") };
   } catch (error2) {
     return { ok: false, error: error2 instanceof Error ? error2.message : String(error2) };
   }
@@ -115588,7 +115834,7 @@ async function generateElevenMusic(raw) {
 // src/stable-audio-mlx.ts
 import { execFile as execFile2 } from "node:child_process";
 import { randomInt, randomUUID as randomUUID3 } from "node:crypto";
-import { accessSync as accessSync2, constants as constants2, existsSync as existsSync4, linkSync as linkSync2, mkdtempSync as mkdtempSync4, readFileSync as readFileSync7, rmSync as rmSync6, statSync as statSync4 } from "node:fs";
+import { accessSync as accessSync2, constants as constants2, existsSync as existsSync4, linkSync as linkSync2, mkdtempSync as mkdtempSync4, readFileSync as readFileSync8, rmSync as rmSync6, statSync as statSync4 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { dirname as dirname4, isAbsolute, join as join8, resolve as resolve3 } from "node:path";
 import { promisify as promisify2 } from "node:util";
@@ -115597,9 +115843,9 @@ import { promisify as promisify2 } from "node:util";
 import * as fs4 from "node:fs";
 import path4 from "node:path";
 import { createHash as createHash4, randomUUID as randomUUID2 } from "node:crypto";
-import { execFileSync as execFileSync5 } from "node:child_process";
+import { execFileSync as execFileSync6 } from "node:child_process";
 function readMusicMetadata(file3) {
-  const result = JSON.parse(execFileSync5(
+  const result = JSON.parse(execFileSync6(
     "ffprobe",
     [
       "-v",
@@ -115627,7 +115873,7 @@ function normalizeMusicFile(source2, target) {
   fs4.mkdirSync(path4.dirname(target), { recursive: true });
   const temporary = target + "." + randomUUID2() + ".wav";
   try {
-    execFileSync5(
+    execFileSync6(
       "ffmpeg",
       [
         "-nostdin",
@@ -115688,7 +115934,7 @@ var stableAudioSchema = external_exports.object({
 });
 function stableAudioRuntime(needsEncoder = false) {
   const configFile = join8(homedir2(), ".config/social-flow/stable-audio-mlx.json");
-  const dir = process.env.STABLE_AUDIO_MLX_DIR || (existsSync4(configFile) ? JSON.parse(readFileSync7(configFile, "utf8")).directory : void 0);
+  const dir = process.env.STABLE_AUDIO_MLX_DIR || (existsSync4(configFile) ? JSON.parse(readFileSync8(configFile, "utf8")).directory : void 0);
   if (typeof dir !== "string" || !isAbsolute(dir))
     throw new Error("Set STABLE_AUDIO_MLX_DIR or the directory in " + configFile + " to the absolute optimized/mlx directory");
   const python2 = join8(dir, ".venv/bin/python");
@@ -125093,7 +125339,7 @@ import path5 from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { createHash as createHash6 } from "node:crypto";
-import { execFileSync as execFileSync6, spawn } from "node:child_process";
+import { execFileSync as execFileSync7, spawn } from "node:child_process";
 var home = () => path5.join(os.homedir(), ".local/share/social-flow/upscale-tools");
 var worker = fileURLToPath(new URL("./video-upscale-worker.py", import.meta.url));
 var runtime = {
@@ -125138,7 +125384,7 @@ function alive(pid) {
 }
 function upscaleCatalog(args = {}) {
   const parsed = catalogSchema.parse(args);
-  return JSON.parse(execFileSync6(python(parsed), [worker, "--catalog", parsed.modelsDirectory ?? path5.join(home(), "models")], { encoding: "utf8", timeout: 3e4 }));
+  return JSON.parse(execFileSync7(python(parsed), [worker, "--catalog", parsed.modelsDirectory ?? path5.join(home(), "models")], { encoding: "utf8", timeout: 3e4 }));
 }
 function upscaleStatus(jobDirectory) {
   const dir = fs5.realpathSync(jobDirectory);
@@ -125169,7 +125415,7 @@ function startUpscale(args) {
   const sources = parsed.sources.map((source2) => fs5.realpathSync(source2));
   if (new Set(sources).size !== sources.length) throw new Error("Duplicate source paths");
   const request = { ...parsed, sources, outputDirectory, pythonPath: python(parsed), modelsDirectory: path5.resolve(parsed.modelsDirectory ?? path5.join(home(), "models")) };
-  const prepared = JSON.parse(execFileSync6(request.pythonPath, [worker, "--prepare"], { input: JSON.stringify(request), encoding: "utf8", timeout: 12e4, maxBuffer: 16 * 1024 * 1024 }));
+  const prepared = JSON.parse(execFileSync7(request.pythonPath, [worker, "--prepare"], { input: JSON.stringify(request), encoding: "utf8", timeout: 12e4, maxBuffer: 16 * 1024 * 1024 }));
   const fingerprint = createHash6("sha256").update(JSON.stringify(prepared)).digest("hex");
   const dir = path5.join(outputDirectory, `job-${fingerprint.slice(0, 24)}`);
   try {
@@ -125233,7 +125479,7 @@ var UPSCALE_TOOLS = [
 // src/local-voxcpm2.ts
 import { execFile as execFile4 } from "node:child_process";
 import { createHash as createHash8 } from "node:crypto";
-import { accessSync as accessSync4, constants as constants4, copyFileSync, existsSync as existsSync8, mkdtempSync as mkdtempSync5, readFileSync as readFileSync11, rmSync as rmSync8, statSync as statSync7 } from "node:fs";
+import { accessSync as accessSync4, constants as constants4, copyFileSync, existsSync as existsSync8, mkdtempSync as mkdtempSync5, readFileSync as readFileSync12, rmSync as rmSync8, statSync as statSync7 } from "node:fs";
 import { homedir as homedir3, tmpdir as tmpdir5 } from "node:os";
 import { extname as extname6, isAbsolute as isAbsolute3, join as join12 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
@@ -125245,7 +125491,7 @@ import { setTimeout as sleep4 } from "node:timers/promises";
 
 // src/astra-genai-client.ts
 var import_undici2 = __toESM(require_undici(), 1);
-import { readFileSync as readFileSync8, statSync as statSync5 } from "node:fs";
+import { readFileSync as readFileSync9, statSync as statSync5 } from "node:fs";
 import { extname as extname4 } from "node:path";
 import { setTimeout as sleep3 } from "node:timers/promises";
 var GENERATIONS_ROUTE = "/v1/generations";
@@ -125365,7 +125611,7 @@ function genaiSourceUri(uri, file3) {
     if (uri.startsWith("https:")) return uri;
   }
   if (!uri && !file3) throw new Error("GenAI source requires an image URI or local path");
-  const bytes = uri ? Buffer.from(uri.slice(uri.indexOf(",") + 1), "base64") : readFileSync8(file3), meta = imageMetadata(bytes);
+  const bytes = uri ? Buffer.from(uri.slice(uri.indexOf(",") + 1), "base64") : readFileSync9(file3), meta = imageMetadata(bytes);
   if (uri && !uri.startsWith(`data:${meta.mimeType};base64,`)) throw new Error("GenAI data URI MIME does not match image");
   if (!["image/png", "image/jpeg"].includes(meta.mimeType) || meta.bytes > 32 * 1024 * 1024 || meta.width > 4096 || meta.height > 4096)
     throw new Error("GenAI source must be PNG/JPEG, at most 32 MiB and 4096 pixels per side");
@@ -125388,7 +125634,7 @@ function genaiAudioUri(uri, file3) {
   const type = GENAI_AUDIO_TYPES[extname4(file3).toLowerCase()];
   if (!type) throw new Error("GenAI audioPath must be .wav, .mp3, .m4a, .ogg or .opus");
   if (4 * Math.ceil(statSync5(file3).size / 3) > GENAI_AUDIO_DATA_URI_MAX) throw new Error("GenAI audioPath exceeds the 15,000,000-character data URI limit (about 11.25 MB); use audioUri with HTTPS");
-  return `data:${type};base64,${readFileSync8(file3).toString("base64")}`;
+  return `data:${type};base64,${readFileSync9(file3).toString("base64")}`;
 }
 async function requestGenaiMedia(route, body, credentialRoute = route, signal) {
   if (!/^\/v1\/(audio\/speech|ltx\/desktop\/assets(?:\/[A-Za-z0-9_-]+\/bytes)?)$/.test(route))
@@ -125447,7 +125693,7 @@ async function genaiJobs(input = {}) {
 // src/tts-execution.ts
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash as createHash7, randomUUID as randomUUID5 } from "node:crypto";
-import { accessSync as accessSync3, constants as constants3, existsSync as existsSync7, lstatSync, mkdirSync as mkdirSync3, readFileSync as readFileSync10, realpathSync, renameSync as renameSync2, rmSync as rmSync7, statSync as statSync6, writeFileSync as writeFileSync5 } from "node:fs";
+import { accessSync as accessSync3, constants as constants3, existsSync as existsSync7, lstatSync, mkdirSync as mkdirSync3, readFileSync as readFileSync11, realpathSync, renameSync as renameSync2, rmSync as rmSync7, statSync as statSync6, writeFileSync as writeFileSync5 } from "node:fs";
 import { tmpdir as tmpdir4 } from "node:os";
 import { extname as extname5, join as join11, resolve as resolve5 } from "node:path";
 
@@ -125470,7 +125716,7 @@ function speechProvider(generator) {
 import { createRequire as createRequire7 } from "node:module";
 
 // src/project.ts
-import { existsSync as existsSync6, readFileSync as readFileSync9 } from "node:fs";
+import { existsSync as existsSync6, readFileSync as readFileSync10 } from "node:fs";
 import * as nodeModule2 from "node:module";
 import { dirname as dirname6, join as join10, resolve as resolve4 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
@@ -125489,7 +125735,7 @@ function episodeHandoff(episode) {
   if (!existsSync6(file3)) return void 0;
   const project2 = loadFromHere(helper);
   try {
-    return project2.handoff({ ...JSON.parse(readFileSync9(file3, "utf8")), file: file3 });
+    return project2.handoff({ ...JSON.parse(readFileSync10(file3, "utf8")), file: file3 });
   } catch {
     return void 0;
   }
@@ -125525,7 +125771,7 @@ function speechSlotsDir(provider, key) {
 }
 function staleSlot(slot2) {
   try {
-    const pid = Number(readFileSync10(join11(slot2, "pid"), "utf8"));
+    const pid = Number(readFileSync11(join11(slot2, "pid"), "utf8"));
     if (!Number.isInteger(pid) || pid <= 0) throw new Error("unreadable pid");
     try {
       process.kill(pid, 0);
@@ -125579,12 +125825,12 @@ async function executeSpeech(generator, args, run2) {
   let releaseOutput, releaseSlot;
   try {
     if (existsSync7(receiptPath2)) {
-      const prior = JSON.parse(readFileSync10(receiptPath2, "utf8"));
+      const prior = JSON.parse(readFileSync11(receiptPath2, "utf8"));
       if (prior.fingerprint !== fingerprint) throw new Error("Speech requestId was already used with different arguments");
       if (prior.status !== "completed") throw new Error("Speech request outcome is uncertain or failed; inspect receipt before a new explicit requestId");
-      if (digest2(readFileSync10(prior.result.audioPath)) !== prior.audioSha256) throw new Error("Recorded speech audio changed or is missing");
+      if (digest2(readFileSync11(prior.result.audioPath)) !== prior.audioSha256) throw new Error("Recorded speech audio changed or is missing");
       for (const artifact of prior.artifacts || []) {
-        if (digest2(readFileSync10(artifact.path)) !== artifact.sha256) throw new Error("Recorded speech sidecar changed or is missing");
+        if (digest2(readFileSync11(artifact.path)) !== artifact.sha256) throw new Error("Recorded speech sidecar changed or is missing");
       }
       return { ...prior.result, receiptPath: receiptPath2, review: "not_reviewed", replayed: true };
     }
@@ -125628,12 +125874,12 @@ async function executeSpeech(generator, args, run2) {
       const result = await run2({ outputPath, filename });
       if (!result.success || !result.audioPath) throw new Error(result.error || "Speech provider returned no audio");
       if (realpathSync(result.audioPath) !== audioPath) throw new Error("Speech provider returned an unexpected output path");
-      const bytes = readFileSync10(audioPath);
+      const bytes = readFileSync11(audioPath);
       const durationSeconds = validateSpeechAudio(bytes, extname5(audioPath).slice(1));
       const artifacts = ["alignmentPath", "usageReceiptPath"].flatMap((field2) => {
         const file3 = result[field2];
         if (typeof file3 !== "string") return [];
-        return [{ path: file3, sha256: digest2(readFileSync10(file3)) }];
+        return [{ path: file3, sha256: digest2(readFileSync11(file3)) }];
       });
       const completed = { ...result, receiptPath: receiptPath2, attempts: 1, review: "not_reviewed" };
       writeReceipt(receiptPath2, { ...record4, status: "completed", artifacts, audioSha256: digest2(bytes), durationSeconds, result: completed });
@@ -125729,14 +125975,14 @@ var localVoxSchema = genaiSpeechSchema.pick({
 });
 function localRuntime() {
   const config3 = join12(homedir3(), ".config/social-flow/voxcpm2.json");
-  const saved = existsSync8(config3) ? JSON.parse(readFileSync11(config3, "utf8")) : {};
+  const saved = existsSync8(config3) ? JSON.parse(readFileSync12(config3, "utf8")) : {};
   const python2 = process.env.VOXCPM2_PYTHON || saved.python;
   const model2 = process.env.VOXCPM2_MODEL_PATH || saved.model;
   if (![python2, model2].every((p) => typeof p === "string" && isAbsolute3(p)))
     throw new Error("Configure VoxCPM2 python and model paths in " + config3);
   accessSync4(python2, constants4.X_OK);
   if (!statSync7(model2).isDirectory()) throw new Error("Local VoxCPM2 model directory is missing");
-  if (JSON.parse(readFileSync11(join12(model2, "config.json"), "utf8")).model_type !== "voxcpm2")
+  if (JSON.parse(readFileSync12(join12(model2, "config.json"), "utf8")).model_type !== "voxcpm2")
     throw new Error("The selected local model directory must contain VoxCPM2 weights");
   return { python: String(python2), model: String(model2) };
 }
@@ -125755,7 +126001,7 @@ async function generateLocalVox(input) {
     if (!source2) return;
     const path41 = join12(scratch, role2 + extname6(source2));
     copyFileSync(source2, path41, constants4.COPYFILE_EXCL);
-    return { path: path41, sha256: createHash8("sha256").update(readFileSync11(path41)).digest("hex") };
+    return { path: path41, sha256: createHash8("sha256").update(readFileSync12(path41)).digest("hex") };
   }
   try {
     const reference2 = snapshot(args.referenceAudio, "reference");
@@ -126455,10 +126701,10 @@ import * as fs11 from "node:fs";
 import path10 from "node:path";
 import { tmpdir as tmpdir6 } from "node:os";
 import { createHash as createHash12 } from "node:crypto";
-import { execFileSync as execFileSync8 } from "node:child_process";
+import { execFileSync as execFileSync9 } from "node:child_process";
 
 // src/ltx-api-video.ts
-import { execFileSync as execFileSync7 } from "node:child_process";
+import { execFileSync as execFileSync8 } from "node:child_process";
 
 // src/vendor-video.ts
 import fs10 from "node:fs";
@@ -126626,7 +126872,7 @@ var ltxApiAudio2VideoSchema = external_exports.object({
     ctx.addIssue({ code: "custom", path: ["sourceImagePath"], message: "A first image is required with a last image or an empty prompt" });
 });
 function ltxApiAudioSeconds(file3) {
-  const seconds2 = Number(execFileSync7("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
+  const seconds2 = Number(execFileSync8("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
   if (!Number.isFinite(seconds2) || seconds2 <= 0) throw new Error("Cannot read the length of " + file3);
   return seconds2;
 }
@@ -127061,7 +127307,7 @@ function desktopAudioBytes(file3, args) {
   const dir = fs11.mkdtempSync(path10.join(tmpdir6(), "social-flow-a2v-"));
   const target = path10.join(dir, "window.wav");
   try {
-    execFileSync8(
+    execFileSync9(
       "ffmpeg",
       [
         "-nostdin",
@@ -127138,7 +127384,7 @@ async function desktopVideoStatus(receiptPath2, download = false) {
   const temp = receipt.videoPath + `.${process.pid}.download.mp4`;
   try {
     fs11.writeFileSync(temp, bytes, { flag: "wx", mode: 384 });
-    const probe5 = JSON.parse(execFileSync8("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height,nb_frames:format=duration", "-of", "json", temp], { encoding: "utf8", timeout: 3e4 }));
+    const probe5 = JSON.parse(execFileSync9("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height,nb_frames:format=duration", "-of", "json", temp], { encoding: "utf8", timeout: 3e4 }));
     const picture2 = probe5.streams?.find((s2) => s2.codec_type === "video");
     if (receipt.operation === "audio-to-video" && !probe5.streams?.some((s2) => s2.codec_type === "audio"))
       throw new Error("Desktop A2V result is missing its soundtrack; retain the receipt");
@@ -127326,7 +127572,7 @@ var NATIVE_GENAI_TOOLS = [
 ];
 
 // src/astra-video-client.ts
-import { execFileSync as execFileSync9 } from "node:child_process";
+import { execFileSync as execFileSync10 } from "node:child_process";
 import { createHash as createHash13, randomInt as randomInt2, randomUUID as randomUUID9 } from "node:crypto";
 import * as fs12 from "node:fs";
 import * as path11 from "node:path";
@@ -128115,7 +128361,7 @@ function upscaleGeometry(width, height, frames) {
 }
 async function upscaleVideo(args) {
   const source2 = path11.resolve(args.sourceVideoPath);
-  const probe5 = JSON.parse(execFileSync9("ffprobe", [
+  const probe5 = JSON.parse(execFileSync10("ffprobe", [
     "-v",
     "error",
     "-count_frames",
@@ -128144,7 +128390,7 @@ async function upscaleVideo(args) {
   }));
   if (hasAudio) {
     const muxed = `${result.videoPath}.${process.pid}.mux.mp4`;
-    execFileSync9("ffmpeg", ["-v", "error", "-i", result.videoPath, "-i", source2, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", muxed], { timeout: 12e4 });
+    execFileSync10("ffmpeg", ["-v", "error", "-i", result.videoPath, "-i", source2, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", muxed], { timeout: 12e4 });
     fs12.renameSync(muxed, result.videoPath);
     result.bytes = fs12.statSync(result.videoPath).size;
   }
@@ -128638,7 +128884,7 @@ async function retakeVideo(args) {
 import { createHash as createHash15, randomUUID as randomUUID10 } from "node:crypto";
 import * as fs13 from "node:fs";
 import * as path13 from "node:path";
-import { execFileSync as execFileSync11 } from "node:child_process";
+import { execFileSync as execFileSync12 } from "node:child_process";
 import { setTimeout as sleep7 } from "node:timers/promises";
 
 // src/astra-genai-upload.ts
@@ -128755,7 +129001,7 @@ async function uploadOnce(bytes, contentType, sha2563, cacheKey) {
 }
 
 // src/genai-scene.ts
-import { execFileSync as execFileSync10 } from "node:child_process";
+import { execFileSync as execFileSync11 } from "node:child_process";
 import { statSync as statSync11 } from "node:fs";
 
 // ../skills/_shared/genai-scene-limits.json with { type: 'json' }
@@ -129395,7 +129641,7 @@ function checkSceneVoices(args) {
     const local3 = path12.resolve(member.voicePath);
     try {
       if (statSync11(local3).isFile())
-        seconds2 = Number(execFileSync10("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", "file:" + local3], { encoding: "utf8", timeout: 15e3 }));
+        seconds2 = Number(execFileSync11("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", "file:" + local3], { encoding: "utf8", timeout: 15e3 }));
     } catch {
     }
     if (!(seconds2 > 0)) throw new Error("scene_voice_unreadable: " + member.id + "'s voice sample cannot be read");
@@ -129948,7 +130194,7 @@ function sceneNativeContract(args) {
   return mediaContract.parse({ ...sides(args.resolution), fps: args.fps, frames: genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration), audio: true });
 }
 function checkOutput(file3, expected, counted = false) {
-  const probe5 = JSON.parse(execFileSync11(
+  const probe5 = JSON.parse(execFileSync12(
     "ffprobe",
     [
       "-v",
@@ -130008,7 +130254,7 @@ async function replayScene(receipt, receiptPath2) {
 }
 function deliverScene(native, expected, cut) {
   const seconds2 = expected.frames / expected.fps;
-  execFileSync11("ffmpeg", [
+  execFileSync12("ffmpeg", [
     "-nostdin",
     "-v",
     "error",
@@ -131242,7 +131488,7 @@ async function publishFiles(filePaths) {
 // src/modelark-assets.ts
 var import_proper_lockfile2 = __toESM(require_proper_lockfile(), 1);
 import { createHash as createHash16, createHmac, randomUUID as randomUUID11 } from "node:crypto";
-import { existsSync as existsSync17, statSync as statSync13, readFileSync as readFileSync18, realpathSync as realpathSync3, renameSync as renameSync5, rmSync as rmSync14, writeFileSync as writeFileSync13 } from "node:fs";
+import { existsSync as existsSync17, statSync as statSync13, readFileSync as readFileSync19, realpathSync as realpathSync3, renameSync as renameSync5, rmSync as rmSync14, writeFileSync as writeFileSync13 } from "node:fs";
 import path16 from "node:path";
 var region = "ap-southeast-1";
 var host = "ark.ap-southeast-1.byteplusapi.com";
@@ -131384,7 +131630,7 @@ async function findNamed(action2, filter, name2) {
   return [...matches.values()][0];
 }
 function identityBlock(file3) {
-  const source2 = readFileSync18(file3, "utf8");
+  const source2 = readFileSync19(file3, "utf8");
   const blocks = [...source2.matchAll(/^```json[^\S\n]*\r?\n([\s\S]*?)^```/gm)].filter((b) => {
     try {
       return !!JSON.parse(b[1]).character;
@@ -131404,7 +131650,7 @@ function sheetFile(input) {
 }
 function portraitImage(identityPath, panel) {
   const folder = path16.dirname(sheetFile(identityPath));
-  const manifest2 = JSON.parse(readFileSync18(path16.join(folder, "panels.json"), "utf8"));
+  const manifest2 = JSON.parse(readFileSync19(path16.join(folder, "panels.json"), "utf8"));
   const name2 = manifest2.panels?.[panel]?.file ?? panel;
   if (path16.basename(name2) !== name2 || !/\.(png|jpe?g|webp)$/i.test(name2))
     throw new Error("modelark_asset_panel: select a sheet image");
@@ -131537,7 +131783,7 @@ async function register(raw, expectedSha256) {
           if (row.status === "Submitting")
             throw new Error("modelark_asset_unknown: reconcile the pending upload before submitting again");
           published = await publishFiles([image2]);
-          if (digest6 !== sha2(readFileSync18(image2)))
+          if (digest6 !== sha2(readFileSync19(image2)))
             throw new Error("modelark_asset_stale: sheet image changed before submission");
           row.status = "Submitting";
           shelf.assets[fileName] = row;
@@ -131571,7 +131817,7 @@ async function register(raw, expectedSha256) {
             row.status = asset2.Status;
             save3();
           }
-          if (sha2(readFileSync18(image2)) !== digest6)
+          if (sha2(readFileSync19(image2)) !== digest6)
             throw new Error("modelark_asset_stale: reference image changed during review");
           if (row.status === "Failed")
             throw new Error("modelark_asset_failed: " + row.id + " " + (asset2.Error?.Code ?? "review failed"));
@@ -131593,7 +131839,7 @@ function usesPortraitLibrary(identity, file3, faceDeclared) {
   const libraries = Object.values(doc.modelArk?.libraries ?? {});
   if (libraries.some((library) => Object.hasOwn(library.assets, file3))) return true;
   const manifest2 = path16.join(path16.dirname(identity), "panels.json");
-  const panels = existsSync17(manifest2) ? JSON.parse(readFileSync18(manifest2, "utf8")).panels : {};
+  const panels = existsSync17(manifest2) ? JSON.parse(readFileSync19(manifest2, "utf8")).panels : {};
   const facePanel = [panels?.face?.file, panels?.msr?.file].includes(file3);
   if (!facePanel && [panels?.front?.file, panels?.back?.file].includes(file3)) return false;
   if (faceDeclared === true) return true;
@@ -131618,9 +131864,9 @@ function matchPortrait(file3, output2, faceDeclared) {
     if (dir === path16.dirname(dir)) return;
     dir = path16.dirname(dir);
   }
-  const board = path16.join(dir, "storyboard"), cast = JSON.parse(readFileSync18(path16.join(board, "cast.json"), "utf8")).characters;
+  const board = path16.join(dir, "storyboard"), cast = JSON.parse(readFileSync19(path16.join(board, "cast.json"), "utf8")).characters;
   const characters = Array.isArray(cast) ? cast : Object.values(cast ?? {});
-  const digest6 = sha2(readFileSync18(image2));
+  const digest6 = sha2(readFileSync19(image2));
   const matches = [];
   for (const member of characters) {
     if (!member?.source || typeof member.source !== "string") continue;
@@ -131629,12 +131875,12 @@ function matchPortrait(file3, output2, faceDeclared) {
       throw new Error("modelark_asset_cast: character does not own its sheet");
     const manifest2 = path16.join(path16.dirname(identity), "panels.json");
     if (!existsSync17(manifest2)) continue;
-    const panels = JSON.parse(readFileSync18(manifest2, "utf8")).panels ?? {};
+    const panels = JSON.parse(readFileSync19(manifest2, "utf8")).panels ?? {};
     for (const panel of Object.keys(panels)) {
       const entry2 = panels[panel];
       if (typeof entry2?.file === "string" && !existsSync17(path16.join(path16.dirname(identity), entry2.file))) continue;
       const source2 = portraitImage(identity, panel);
-      if (sha2(readFileSync18(source2)) === digest6 && usesPortraitLibrary(identity, path16.basename(source2), faceDeclared)) {
+      if (sha2(readFileSync19(source2)) === digest6 && usesPortraitLibrary(identity, path16.basename(source2), faceDeclared)) {
         matches.push({ identityPath: identity, panel });
         break;
       }
@@ -131949,18 +132195,18 @@ async function getTask(apiKey, taskId) {
   return task;
 }
 var runProbe = promisify4(execFile6);
-async function inspectMedia(file3, decode2 = false) {
+async function inspectMedia(file3, decode3 = false) {
   try {
     const { stdout, stderr } = await runProbe("ffprobe", [
       "-v",
       "error",
-      ...decode2 ? ["-count_frames"] : [],
+      ...decode3 ? ["-count_frames"] : [],
       "-show_entries",
       "stream=codec_type,codec_name,width,height,r_frame_rate,duration,nb_frames,nb_read_frames:format=format_name,duration:format_tags=major_brand",
       "-of",
       "json",
       file3
-    ], { timeout: decode2 ? 18e4 : 15e3 });
+    ], { timeout: decode3 ? 18e4 : 15e3 });
     const media2 = JSON.parse(stdout);
     if (stderr.trim() || !media2.streams?.length || !media2.format?.format_name) throw new Error("invalid media");
     return media2;
@@ -132410,7 +132656,7 @@ var import_video_duration = __toESM(require_video_duration(), 1);
 var import_google_auth_library2 = __toESM(require_src5(), 1);
 import fs16 from "node:fs";
 import path18 from "node:path";
-import { execFileSync as execFileSync12 } from "node:child_process";
+import { execFileSync as execFileSync13 } from "node:child_process";
 var VEO_MODELS = ["veo-3.1-generate-001", "veo-3.1-fast-generate-001", "veo-3.1-lite-generate-001"];
 var [standard, fast, lite] = VEO_MODELS;
 var VEO_CONSTRAINTS = Object.fromEntries(VEO_MODELS.map((model2) => [model2, {
@@ -132491,7 +132737,7 @@ function buildVeoBody(request) {
     instance.referenceImages = request.referenceImagePaths.map((file3) => ({ referenceType: "asset", image: image(file3) }));
   } else if ("sourceVideoPath" in request) {
     const file3 = request.sourceVideoPath;
-    const probe5 = JSON.parse(execFileSync12("ffprobe", [
+    const probe5 = JSON.parse(execFileSync13("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -132697,7 +132943,7 @@ var HOSTED_VIDEO_ROUTES = {
 };
 
 // src/minimax-video.ts
-import { execFileSync as execFileSync13 } from "node:child_process";
+import { execFileSync as execFileSync14 } from "node:child_process";
 var MINIMAX_BASE_URL = "https://api.minimax.io";
 var MINIMAX_MODELS = {
   "MiniMax-H3": { resolutions: ["768P", "2K"], minSeconds: 4, freeImages: 5 },
@@ -132738,7 +132984,7 @@ var minimaxReferenceSchema = external_exports.object({
   if (v.model === "MiniMax-H3-Lite" && v.ratio === "adaptive") ctx.addIssue({ code: "custom", path: ["ratio"], message: "MiniMax-H3-Lite needs a concrete ratio" });
 });
 function audioSeconds(file3) {
-  const seconds2 = Number(execFileSync13("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
+  const seconds2 = Number(execFileSync14("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
   if (!Number.isFinite(seconds2)) throw new Error("Cannot read the length of " + file3);
   return seconds2;
 }
@@ -132805,7 +133051,7 @@ async function generateMinimaxVideo(request) {
 }
 
 // src/heygen-video.ts
-import { readFileSync as readFileSync20, statSync as statSync15 } from "node:fs";
+import { readFileSync as readFileSync21, statSync as statSync15 } from "node:fs";
 import { basename as basename7 } from "node:path";
 var HEYGEN_BASE_URL = "https://api.heygen.com";
 var HEYGEN_MODEL = "heygen-video-1";
@@ -132880,7 +133126,7 @@ async function generateHeygenVideo(request) {
   const key = { "X-Api-Key": config.heygenApiKey };
   const upload = async (file3, allowed) => {
     const form = new FormData();
-    form.append("file", new Blob([readFileSync20(file3)], { type: mediaType(file3, allowed) }), basename7(file3));
+    form.append("file", new Blob([readFileSync21(file3)], { type: mediaType(file3, allowed) }), basename7(file3));
     const json3 = await vendorJson(`${HEYGEN_BASE_URL}/v3/assets`, { method: "POST", headers: key, body: form });
     const id2 = json3.data?.asset_id;
     if (typeof id2 !== "string" || !id2) throw new Error("No data.asset_id in HeyGen upload response");
@@ -133014,7 +133260,7 @@ var SEEDANCE = { modelConstraints: SEEDANCE_MODEL_SPECS };
 var SEEDANCE_VOICES = Object.fromEntries(Object.entries(SEEDANCE_MODEL_SPECS).map(([model2, spec]) => [model2, spec.referenceAudio.maxClips]));
 var DESKTOP = { modelConstraints: { discovery: "astra_genai_catalog", note: "Gateway /models and /contracts specify installed matrices. I2V: start/end only; A2V: audio and optional start; keyframes: 1..10. LoRA only on text/keyframes; audio truncation defaults false." } };
 var MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note: "MiniMax H3 open platform. 4-15 s (Max 5-15), 24 fps, native stereo audio on unless generateAudio is false. First/last frames and references never share a request: the reference lane sends the start image as its last picture, unpinned. Up to 9 pictures and 3 voice samples (2-15 s each, 15 s total); 5 pictures free (Max 2). No seed." } };
-var HEYGEN = { modelConstraints: { models: ["heygen-video-1"], note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned." } };
+var HEYGEN = { modelConstraints: { models: ["heygen-video-1"], note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned." } };
 var LOCAL_NOTES = {
   ltx_video_generate: "LTX 8k+1 frames; MLX-Serve backend.",
   fasth3_omni_reference: "8 steps; 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
@@ -133104,7 +133350,7 @@ var VIDEO_ADAPTERS = Object.freeze({
   minimax_img2video: entry("minimax", "minimax-open-platform-v2", "image", minimaxImg2VideoSchema, MINIMAX),
   minimax_reference: reference("minimax", "minimax-open-platform-v2", minimaxReferenceSchema, MINIMAX),
   heygen_img2video: entry("heygen", "heygen-v3", "image", heygenImg2VideoSchema, HEYGEN),
-  heygen_reference: reference("heygen", "heygen-v3", heygenReferenceSchema, { ...HEYGEN, voiceByBackend: true })
+  heygen_reference: reference("heygen", "heygen-v3", heygenReferenceSchema, HEYGEN)
 });
 var VENDOR_REFERENCE_TOOLS = ["minimax_reference", "heygen_reference"];
 function keys2(schema2) {
@@ -133240,7 +133486,7 @@ function isManagedVideoCall(tool2, input) {
 }
 
 // src/character-manage.ts
-import { existsSync as existsSync19, mkdirSync as mkdirSync5, readFileSync as readFileSync21, writeFileSync as writeFileSync14 } from "node:fs";
+import { existsSync as existsSync19, mkdirSync as mkdirSync5, readFileSync as readFileSync22, writeFileSync as writeFileSync14 } from "node:fs";
 import { createRequire as createRequire9 } from "node:module";
 import path19 from "node:path";
 var load5 = createRequire9(import.meta.url);
@@ -133281,7 +133527,7 @@ function manageCharacter(raw) {
 \`\`\`json
 {}
 \`\`\`
-` : readFileSync21(file3, "utf8");
+` : readFileSync22(file3, "utf8");
   const blocks = [...source2.matchAll(JSON_BLOCK)].filter((m2) => {
     try {
       return created || Object.hasOwn(JSON.parse(m2[1]), "character");
@@ -133368,15 +133614,15 @@ function characterFieldsProperty() {
 }
 
 // src/h3-scene.ts
-import { execFileSync as execFileSync16 } from "node:child_process";
-import { randomUUID as randomUUID12 } from "node:crypto";
-import { existsSync as existsSync23, mkdirSync as mkdirSync6, realpathSync as realpathSync7, renameSync as renameSync6, rmSync as rmSync15 } from "node:fs";
+import { execFileSync as execFileSync17 } from "node:child_process";
+import { createHash as createHash20, randomUUID as randomUUID12 } from "node:crypto";
+import { existsSync as existsSync23, mkdirSync as mkdirSync6, realpathSync as realpathSync7, readFileSync as readFileSync25, renameSync as renameSync6, rmSync as rmSync15 } from "node:fs";
 import path23 from "node:path";
 import { createRequire as createRequire14 } from "node:module";
 
 // src/scene-video.ts
 import path22 from "node:path";
-import { execFileSync as execFileSync15 } from "node:child_process";
+import { execFileSync as execFileSync16 } from "node:child_process";
 import { existsSync as existsSync22, realpathSync as realpathSync6 } from "node:fs";
 import { createRequire as createRequire13 } from "node:module";
 
@@ -133697,7 +133943,7 @@ function compileVideoPrompt(shot, source2, names = {}, options = {}) {
 // src/video-image-inputs.ts
 import path20 from "node:path";
 import { createHash as createHash18 } from "node:crypto";
-import { existsSync as existsSync20, realpathSync as realpathSync4, readFileSync as readFileSync22 } from "node:fs";
+import { existsSync as existsSync20, realpathSync as realpathSync4, readFileSync as readFileSync23 } from "node:fs";
 import { createRequire as createRequire11 } from "node:module";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 var load7 = createRequire11(import.meta.url);
@@ -133719,7 +133965,7 @@ function msrPanelBinding(paths3, refs, compact5 = false, brief = false) {
     if (refs[i2].role === "background") return;
     let panels;
     try {
-      panels = JSON.parse(readFileSync22(path20.join(path20.dirname(file3), "panels.json"), "utf8")).panels ?? {};
+      panels = JSON.parse(readFileSync23(path20.join(path20.dirname(file3), "panels.json"), "utf8")).panels ?? {};
     } catch {
       return;
     }
@@ -133734,7 +133980,7 @@ function msrPanelBinding(paths3, refs, compact5 = false, brief = false) {
 }
 function characterKey(file3) {
   try {
-    readFileSync22(path20.join(path20.dirname(file3), "panels.json"));
+    readFileSync23(path20.join(path20.dirname(file3), "panels.json"));
     return path20.dirname(file3);
   } catch {
     return file3;
@@ -133792,7 +134038,7 @@ function bindOpeningPositions(input, visual, episode) {
   }
   if (visual.video?.openingImageSha256) {
     const start = visual.frames?.start;
-    if (!start || createHash18("sha256").update(readFileSync22(path20.resolve(episode, "storyboard", start))).digest("hex") !== visual.video.openingImageSha256)
+    if (!start || createHash18("sha256").update(readFileSync23(path20.resolve(episode, "storyboard", start))).digest("hex") !== visual.video.openingImageSha256)
       throw new Error("openingPositions stale: inspect the changed start image and update shot_prompt");
   }
   return positions;
@@ -134017,7 +134263,7 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
       if (!field2.endsWith("Uri")) return put2(field2, absolute);
       const mime = bindings[bindings.length - 1].mimeType;
       if (!["image/png", "image/jpeg"].includes(mime)) throw new Error("image_plan_unsupported: GenAI frames need PNG/JPEG");
-      put2(field2, "data:" + mime + ";base64," + readFileSync22(absolute).toString("base64"));
+      put2(field2, "data:" + mime + ";base64," + readFileSync23(absolute).toString("base64"));
     };
     if (frames.start) putFrame("start", frames.start, fields4[0]);
     else if (openingField) assigned.add(openingField);
@@ -134082,8 +134328,8 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
 
 // src/video-voice.ts
 import { createHash as createHash19 } from "node:crypto";
-import { existsSync as existsSync21, readFileSync as readFileSync23, realpathSync as realpathSync5 } from "node:fs";
-import { execFileSync as execFileSync14 } from "node:child_process";
+import { existsSync as existsSync21, readFileSync as readFileSync24, realpathSync as realpathSync5 } from "node:fs";
+import { execFileSync as execFileSync15 } from "node:child_process";
 import path21 from "node:path";
 import { createRequire as createRequire12 } from "node:module";
 var speakerBindingSchema = external_exports.object({
@@ -134096,7 +134342,7 @@ var object5 = (value2) => value2 && typeof value2 === "object" && !Array.isArray
 var text2 = (value2) => typeof value2 === "string" ? value2.trim() : "";
 var stable2 = (value2) => Array.isArray(value2) ? value2.map(stable2) : value2 && typeof value2 === "object" ? Object.fromEntries(Object.entries(value2).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => [key, stable2(v)])) : value2;
 var hash2 = (value2) => createHash19("sha256").update(JSON.stringify(stable2(value2))).digest("hex");
-var fileHash = (file3) => createHash19("sha256").update(readFileSync23(file3)).digest("hex");
+var fileHash = (file3) => createHash19("sha256").update(readFileSync24(file3)).digest("hex");
 function voiceDescription(character) {
   const tts = object5(character.tts), speech = object5(object5(character.character).speech);
   const confirmed = (key) => {
@@ -134110,6 +134356,19 @@ function voiceDescription(character) {
     confirmed("accent") && `Accent: ${confirmed("accent")}`,
     text2(tts.voiceDirection) || text2(tts.stylePrompt)
   ].filter(Boolean).join(". ");
+}
+function sampleOverlapWarnings(speakers, lines) {
+  const { sampleOverlap } = load8("../../skills/_shared/voice-transcript.js");
+  const warnings = [];
+  for (const speaker of speakers) {
+    const reference2 = speaker.reference;
+    if (!reference2?.sampleText || !speaker.audioIndex) continue;
+    for (const line of lines) {
+      const phrase = sampleOverlap(reference2.sampleText, text2(line.tts), text2(speaker.tts.language));
+      if (phrase) warnings.push(`voice_sample_overlap: ${speaker.speaker} / ${line.id || line.speaker} / ${phrase} (${reference2.sampleTextSource})`);
+    }
+  }
+  return warnings;
 }
 function resolveCharacterVoice(character, context2, warnings) {
   return load8("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path21.join(context2.episode, "storyboard"), context2.shot, warnings);
@@ -134150,7 +134409,7 @@ function msrSubject(character, refs, context2) {
 }
 function sampleSeconds(file3) {
   try {
-    const seconds2 = Number(execFileSync14("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
+    const seconds2 = Number(execFileSync15("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
     return Number.isFinite(seconds2) ? seconds2 : void 0;
   } catch {
     return void 0;
@@ -134273,6 +134532,19 @@ function prepareVideoVoice(tool2, input, context2) {
         prompt.push(`${label} (speaker ${id2})${images ? `, shown in ${images},` : ""} uses ${audioLabel} for voice timbre${tool2 === "fasth3_omni_reference" ? "" : " and accent"} only. Speak the authored shot dialogue, not the sample's words.`);
       } else warnings.push(`${id2}: no pinned voice sample available; reference-voice consistency is not established. Supply character.voiceReference before relying on this voice.`);
     }
+    if (speaker.reference) speaker.voiceRevision = speaker.reference.sha256;
+    if (strategy === "model_generated" || strategy === "supplied_audio") {
+      try {
+        const example = voiceReference(character, context2, warnings);
+        if (example) {
+          speaker.reviewReference = { path: example.path, sha256: example.sha256 };
+          speaker.voiceRevision = example.sha256;
+        }
+      } catch (error2) {
+        warnings.push(`${id2}: comparison recording unavailable: ${error2 instanceof Error ? error2.message : String(error2)}`);
+      }
+      speaker.voiceRevision ??= hash2({ id: id2, tts: speaker.tts, description: speaker.description });
+    }
     speakers.push(speaker);
     if (native && speaker.description && !((msr || tool2 === "fasth3_omni_reference") && speaker.audioIndex)) {
       if (nonEnglishOutsideQuotes(speaker.description)) warnings.push(`${id2}: supply an English translation of the pinned acoustic description in the authored prompt; video prompts are English only. The original description stays in this plan.`);
@@ -134342,6 +134614,7 @@ function prepareVideoVoice(tool2, input, context2) {
   };
   if (reference2 && msr) {
     args.references = msrRefs;
+    if (msrAudio.length) prompt.push("Use the samples for timbre only. Speak only the written turns.");
     turnScript();
     if (typeof args.prompt === "string" && msrAudio.length) args.prompt = afterImageBlock(args.prompt, msrAudio.sort());
     const spoken = object5(context2.board.STORY).language;
@@ -134353,6 +134626,7 @@ function prepareVideoVoice(tool2, input, context2) {
     const mapped = new Set(speakers.map((speaker) => speaker.audioIndex));
     if (audioPaths.some((_, i2) => !mapped.has(i2 + 1 + audioOffset))) warnings.push("Some supplied audio references have no character mapping; retain their existing role (for example music) explicitly in the prompt.");
     if (speakers.some((speaker) => speaker.reference)) {
+      if (tool2 === "seedance_reference") prompt.push("Use the delivery written for each turn. Leave out words and intonation from the reference recordings.");
       if (tool2 === "fasth3_omni_reference" && lines.length) {
         prompt.push("Each speaker says each written line once. After the final syllable their lips settle. The rest of the shot contains only the planned action, ambience and effects.");
         warnings.push("Listen past the last line for words copied from the voice sample. Check voiceReferenceCheck in the delivery receipt before comparing speaker identity.");
@@ -134368,16 +134642,29 @@ function prepareVideoVoice(tool2, input, context2) {
     if (msr || vendor) warnings.push(`${msr ? "MSR" : tool2} renders speech and effects into its own soundtrack; assembly uses it as the cut's audio.`);
     else if (!nativeSlot && !context2.modelVoice) warnings.push("Keep the generated soundtrack with its speaking picture. To use a finished recording, generate a fresh audio-to-video take with it.");
   }
-  if (strategy === "supplied_audio") warnings.push("Use the final composed pinned-voice WAV. ASTRA re-encodes supplied audio; mouth motion and speaker identity remain unreviewed.");
+  if (strategy === "supplied_audio") warnings.push("Use the finished dialogue track. After delivery compare its waveform and timing with the clip, then review the speaking mouth.");
   if (prompt.length && typeof args.prompt === "string") args.prompt += (msr ? "\n\n" : "\n\nVoice continuity guidance:\n") + prompt.join("\n");
-  return { args, voiceContinuity: {
+  if (strategy === "reference_voice") warnings.push(...sampleOverlapWarnings(speakers, nativeLines));
+  const voiceContinuity = continuityRecord(strategy, speakers, warnings, { lines, performance: context2.shot.performance });
+  if (supplied || native && (strategy === "reference_voice" || strategy === "model_generated")) {
+    voiceContinuity.nativeTurns = (supplied ? lines : nativeLines).map((line) => ({
+      speaker: text2(line.speaker) || text2(doc.narratorCharacterId),
+      lineId: text2(line.id),
+      delivery: text2(line.delivery),
+      text: text2(line.tts)
+    }));
+  }
+  return { args, voiceContinuity };
+}
+function continuityRecord(strategy, speakers, warnings, basis) {
+  return {
     version: 1,
     strategy,
     speakers,
     warnings,
-    revision: hash2({ lines, speakers, strategy, performance: context2.shot.performance }),
+    revision: hash2({ strategy, speakers, ...basis }),
     review: { voiceIdentity: "not_reviewed", dialogue: "not_reviewed", speakerAssignment: "not_reviewed", lipSync: "not_reviewed" }
-  } };
+  };
 }
 
 // src/scene-video.ts
@@ -134856,7 +135143,7 @@ function bindSceneAdapter(request, tool2, model2, shot, input, episode, resoluti
     }
     if (input.audioUri || input.audioPath && realpathSync6(path22.resolve(episode, String(input.audioPath))) !== request.audio.path)
       throw new Error("scene_audio_mismatch: use the storyboard scene track");
-    const probe5 = JSON.parse(execFileSync15("ffprobe", [
+    const probe5 = JSON.parse(execFileSync16("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -134999,15 +135286,15 @@ async function checkSceneDeployment(request, tool2, args, requiredSeconds) {
 // src/h3-scene.ts
 var load10 = createRequire14(import.meta.url);
 function h3VoiceSample(root, source2) {
-  const rate = execFileSync16("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source2.path], { encoding: "utf8", timeout: 15e3 }).trim();
-  if (rate === "32000") return source2.path;
+  const rate2 = execFileSync17("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source2.path], { encoding: "utf8", timeout: 15e3 }).trim();
+  if (rate2 === "32000") return source2.path;
   const folder = path23.join(root, ".work/video-routing/voices");
   mkdirSync6(folder, { recursive: true });
   const target = path23.join(folder, source2.sha256 + "-32000.wav");
   if (!existsSync23(target)) {
     const tmp = path23.join(folder, randomUUID12() + ".wav");
     try {
-      execFileSync16("ffmpeg", ["-nostdin", "-v", "error", "-i", "file:" + source2.path, "-map", "0:a:0", "-ac", "1", "-ar", "32000", "-c:a", "pcm_s16le", tmp], { timeout: 3e4 });
+      execFileSync17("ffmpeg", ["-nostdin", "-v", "error", "-i", "file:" + source2.path, "-map", "0:a:0", "-ac", "1", "-ar", "32000", "-c:a", "pcm_s16le", tmp], { timeout: 3e4 });
       renameSync6(tmp, target);
     } finally {
       rmSync15(tmp, { force: true });
@@ -135056,17 +135343,46 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
     warnings.push("scene_direction_language: the scene " + key + " needs an English rendering to appear in the H3 prompt.");
     return [];
   });
+  const voices = /* @__PURE__ */ new Map();
   const orderedSpeech = load10("../../skills/storyboard/references/scene-direction.js").orderedSpeech;
   const turns = cards.map((card) => orderedSpeech(card).filter((line) => line.tts?.trim() && line.delivery !== "voiceover" && !(line.delivery === "off_screen" && external.has(line.speaker) && line.audio?.path)));
   for (const [i2, lines2] of turns.entries()) for (const line of lines2) {
     const member = cast.get(line.speaker);
     if (!member) throw new Error("scene_reference_owner: H3 needs a picture of speaker " + line.speaker + " on " + String(cards[i2].id));
-    if (member.voicePath) continue;
     const voice = currentSceneVoice(board, dir, cards[i2], line.speaker, warnings);
     if (!voice) throw new Error("scene_speech_references: pin the approved voice for " + line.speaker);
+    const prior = voices.get(line.speaker);
+    if (prior) {
+      if (prior.reference?.sha256 !== voice.sha256) throw new Error("scene_voice_revision_conflict: " + line.speaker);
+      continue;
+    }
+    const actor2 = resolveCharacterVoice(actors.find((person) => person.id === line.speaker), { board, episode, shot: cards[i2] }, warnings);
     inputs2[voice.path] = voice.sha256;
     member.voicePath = h3VoiceSample(episode, voice);
+    const submittedReference = { path: member.voicePath, sha256: createHash20("sha256").update(readFileSync25(member.voicePath)).digest("hex") };
+    voices.set(line.speaker, {
+      speaker: line.speaker,
+      name: String(actor2.name || line.speaker),
+      tts: actor2.tts ?? {},
+      description: voiceDescription(actor2),
+      reference: voice,
+      submittedReference,
+      voiceRevision: voice.sha256
+    });
   }
+  timeline.shots.forEach((shot, i2) => {
+    shot.dialogue = turns[i2].map((line) => {
+      const direction2 = sceneVoiceDirection(line.acting, line.tts);
+      return {
+        lineId: line.id,
+        speaker: line.speaker,
+        delivery: line.delivery,
+        text: line.tts,
+        voice: voices.get(line.speaker)?.reference,
+        ...direction2 ? { direction: direction2 } : {}
+      };
+    });
+  });
   if (turns.some((lines2) => lines2.length) && options.generateAudio === false) throw new Error("scene_dialogue_audio_required: H3 must render the spoken lines");
   const shots = timeline.shots.flatMap((shot, i2) => {
     if (i2 !== 0 && i2 !== cards.length - 1) return [];
@@ -135097,10 +135413,19 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
   const closingGuide = first === last ? openingGuide : composition(last, "closing", endpoints?.closingSpeaker);
   if (endpoints && (cast.size !== bound.size || references.size || first === last && endpoints.closingSpeaker))
     throw new Error("scene_endpoint_inputs: bind all referenced speakers to available endpoint slots. Additional visual inputs require another input mode.");
+  const castVoices = [...cast.keys()].flatMap((id3) => voices.has(id3) ? [voices.get(id3)] : []);
+  const guidance = castVoices.map((speaker, i2) => {
+    speaker.audioIndex = i2 + 1;
+    const traits = speaker.description;
+    if (traits && nonEnglishOutsideQuotes(traits)) warnings.push(speaker.speaker + ": translate the authored voice description into English.");
+    return "{" + speaker.speaker + ".voice} guides speaker " + (i2 + 1) + " for timbre and accent only." + (traits && !nonEnglishOutsideQuotes(traits) ? " " + traits + "." : "");
+  });
+  warnings.push(...sampleOverlapWarnings(castVoices, turns.flat()));
   const linePrompt = (line) => {
     const member = cast.get(line.speaker);
     const subject2 = endpoints?.speakerDescriptions?.[line.speaker] ?? "{" + line.speaker + "." + member.images[0].role + "}";
-    return (line.delivery === "off_screen" ? "The speaker remains off screen. " : "") + subject2 + " speaks in the voice of {" + line.speaker + '.voice}: "' + line.tts + '"';
+    const acting = sceneVoiceDirection(line.acting, line.tts);
+    return (acting ? acting + "\n" : "") + (line.delivery === "off_screen" ? "The speaker remains off screen. " : "") + subject2 + " speaks in the voice of {" + line.speaker + '.voice}: "' + line.tts + '"';
   };
   const boardLanguage = board.STORY?.language;
   const localizedStory = boardLanguage && !/^en(?:[-_]|$)/i.test(boardLanguage);
@@ -135133,6 +135458,8 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
     ...sceneRules,
     ...[...references.values()].map((ref) => "{" + ref.id + ".image} provides the " + ref.role + " reference for " + ref.id + "."),
     "Follow the described camera movement and actions in order. Let each line finish naturally.",
+    ...guidance,
+    ...castVoices.length ? ["Speak only the written dialogue once. Keep each voice across changes in emotion."] : [],
     ...beats,
     "Closing composition " + closingGuide + ". " + continuity.closing
   ].filter(Boolean).join("\n");
@@ -135152,24 +135479,24 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
   const transport = [{ id: id2, frames: genaiSceneFrames(frames, "minimax-h3", true) }];
   const args = genaiSceneSchema.parse({ ...options, model: "minimax-h3", prompt, cast: [...cast.values()], references: [...references.values(), ...guidePictures], shots: transport, fps: timeline.fps });
   const labels = sceneLabels(args), modelPrompt = resolveScenePrompt2(prompt, labels);
-  return { args, timeline, modelPrompt, labels, inputs: inputs2, warnings };
+  return { args, timeline, modelPrompt, labels, inputs: inputs2, warnings, voiceContinuity: castVoices.length ? continuityRecord("reference_voice", castVoices, [...new Set(warnings)], { turns }) : void 0 };
 }
 
 // src/video-routing.ts
 import * as fs19 from "node:fs";
-import { execFileSync as execFileSync18 } from "node:child_process";
+import { execFileSync as execFileSync19 } from "node:child_process";
 import path28 from "node:path";
 import { createRequire as createRequire16 } from "node:module";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
-import { createHash as createHash22, randomUUID as randomUUID13 } from "node:crypto";
+import { createHash as createHash23, randomUUID as randomUUID13 } from "node:crypto";
 
 // src/video-pricing.ts
-import { readFileSync as readFileSync24 } from "node:fs";
+import { readFileSync as readFileSync26 } from "node:fs";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
-import { createHash as createHash20 } from "node:crypto";
+import { createHash as createHash21 } from "node:crypto";
 
 // src/usage-ledger.ts
-import { execFileSync as execFileSync17 } from "node:child_process";
+import { execFileSync as execFileSync18 } from "node:child_process";
 import { appendFileSync, existsSync as existsSync24, mkdirSync as mkdirSync7 } from "node:fs";
 import path24 from "node:path";
 var EPISODE_MARKER = path24.join("storyboard", "scenes.js");
@@ -135229,7 +135556,7 @@ function meteredPrice(price, metered) {
 }
 function probeSeconds(file3) {
   try {
-    const out = execFileSync17("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], {
+    const out = execFileSync18("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], {
       encoding: "utf8",
       timeout: 15e3,
       stdio: ["ignore", "pipe", "ignore"]
@@ -135418,8 +135745,8 @@ var TOKEN_RATES = {
 };
 var roundUp = (n) => Math.ceil(n * 1e6) / 1e6;
 function quoteVideo(tool2, args) {
-  const prices = readFileSync24(PRICE_FILE, "utf8");
-  const revision = createHash20("sha256").update(prices + JSON.stringify(TOKEN_RATES)).digest("hex");
+  const prices = readFileSync26(PRICE_FILE, "utf8");
+  const revision = createHash21("sha256").update(prices + JSON.stringify(TOKEN_RATES)).digest("hex");
   if (tool2.startsWith("astra_genai_")) {
     if (typeof args.reserveUsd !== "number" || !Number.isFinite(args.reserveUsd) || args.reserveUsd < 0)
       throw new Error("genai_quote_required: supply an explicit reserveUsd; no published gateway price is assumed");
@@ -135447,21 +135774,21 @@ function quoteVideo(tool2, args) {
     };
   }
   const price = priceOf(tool2, args);
-  const rate = (key) => {
+  const rate2 = (key) => {
     const row2 = prices.split("\n").find((line) => line.startsWith(key + "	"))?.split("	");
     if (!row2 || !["official", "derived", "measured"].includes(row2[3]) || !Number.isFinite(Number(row2[2])))
       throw new Error("Price unverified; no automatic zero-cost fallback");
     return { usd: Number(row2[2]), grade: row2[3], note: row2[4] };
   };
   if (price.quantity === null) throw new Error("Price unverified; no automatic zero-cost fallback");
-  const row = rate(price.key);
+  const row = rate2(price.key);
   let estimatedUsd = row.usd * price.quantity, extra = "";
   if (tool2.startsWith("minimax_")) {
     const model2 = String(args.model ?? "MiniMax-H3");
     const images = [args.sourceImagePath, args.lastImagePath].filter(Boolean).length + (Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.length : 0);
     const paid = Math.max(0, images - (MINIMAX_MODELS[model2]?.freeImages ?? 0));
     if (paid) {
-      estimatedUsd += paid * rate(`minimax.${model2.toLowerCase()}.image`).usd;
+      estimatedUsd += paid * rate2(`minimax.${model2.toLowerCase()}.image`).usd;
       extra = `; ${paid} paid input image(s)`;
     }
   }
@@ -135591,7 +135918,7 @@ function videoTransaction(episode, update, openingSpendUsd) {
 // src/seedance-bindings.ts
 import fs18 from "node:fs";
 import path27 from "node:path";
-import { createHash as createHash21 } from "node:crypto";
+import { createHash as createHash22 } from "node:crypto";
 async function checkRegisteredBindings(bindings) {
   for (const binding of bindings ?? []) {
     if (!binding.asset) continue;
@@ -135663,7 +135990,7 @@ function seedanceBindings(episode, members, args, inputs2, images = [], voice, s
           media: "Video",
           slot: videoOffset + index + 1,
           taskId: face.taskId,
-          reviewSha256: createHash21("sha256").update(bytes).digest("hex")
+          reviewSha256: createHash22("sha256").update(bytes).digest("hex")
         });
       }
     }
@@ -135922,7 +136249,7 @@ function stable3(value2) {
   if (value2 && typeof value2 === "object") return Object.fromEntries(Object.entries(value2).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, stable3(v)]));
   return value2;
 }
-var hash3 = (value2) => createHash22("sha256").update(JSON.stringify(stable3(value2))).digest("hex");
+var hash3 = (value2) => createHash23("sha256").update(JSON.stringify(stable3(value2))).digest("hex");
 var idSchema = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var videoPlanSchema = external_exports.object({
   episode: external_exports.string().min(1),
@@ -135964,7 +136291,7 @@ function inputFiles(args, episode) {
     if (typeof value2 === "string" && key.endsWith("Path") && key !== "outputPath") {
       const absolute = fs19.realpathSync(path28.resolve(episode, value2));
       if (!fs19.statSync(absolute).isFile()) throw new Error("Input is not a regular file: " + key);
-      files3[absolute] = createHash22("sha256").update(fs19.readFileSync(absolute)).digest("hex");
+      files3[absolute] = createHash23("sha256").update(fs19.readFileSync(absolute)).digest("hex");
       return absolute;
     }
     return value2;
@@ -136027,7 +136354,9 @@ function checkVideoEnvironment(tool2) {
 }
 function recordScenePrompt(plan2) {
   if (!plan2.sceneNo) return;
-  const file3 = path28.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), plan2.contextRevision);
+  const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
+  const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
+  const file3 = path28.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), plan2.contextRevision + promptVersion);
   const digest6 = hash3(plan2.args.prompt);
   fs19.mkdirSync(path28.dirname(file3), { recursive: true });
   const tmp = file3 + "." + randomUUID13();
@@ -136064,7 +136393,87 @@ function fasth3Files(plan2) {
   const folder = path28.join(plan2.episode, ".work/fasth3", plan2.id);
   return { target, folder, raw: path28.join(folder, "native.mp4"), receipt: path28.join(folder, "delivery.json") };
 }
-var mediaHash = (file3) => createHash22("sha256").update(fs19.readFileSync(file3)).digest("hex");
+var mediaHash = (file3) => createHash23("sha256").update(fs19.readFileSync(file3)).digest("hex");
+function recordVoiceCheck(plan2) {
+  const remoteH3 = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
+  const strategy = plan2.voiceContinuity?.strategy ?? (VIDEO_ADAPTERS[plan2.tool]?.voice === "supplied" ? "supplied_audio" : void 0);
+  if (!remoteH3 && (!strategy || strategy === "external_tts")) return { status: "not_applicable" };
+  try {
+    const target = path28.resolve(String(plan2.args.outputPath), String(plan2.args.filename));
+    const evidenceFile = path28.join(plan2.episode, ".work/video-routing/voice-checks", plan2.id + ".json");
+    const deliveredSha256 = mediaHash(target);
+    if (strategy === "supplied_audio" || strategy === "model_generated") {
+      const source2 = typeof plan2.args.audioPath === "string" ? plan2.args.audioPath : void 0;
+      const sourceSha256 = source2 && plan2.inputs[source2];
+      let measurement = { status: "listening_required" };
+      if (strategy === "model_generated") {
+        const signal = load11("../../skills/_shared/audio-signal.js").inspect(target).status;
+        if (signal !== "signal") measurement = { status: signal === "missing" ? "missing_soundtrack" : "silent_soundtrack" };
+      } else {
+        measurement = { status: "unmeasured", reason: "Signed conditioning audio unavailable" };
+        try {
+          if (source2 && sourceSha256 && mediaHash(source2) === sourceSha256)
+            measurement = compareSuppliedTrack(
+              target,
+              source2,
+              Number(plan2.args.audioStartTime ?? 0),
+              typeof plan2.args.audioMaxDuration === "number" ? plan2.args.audioMaxDuration : void 0
+            );
+        } catch {
+          measurement = { status: "unmeasured", reason: "Conditioning or delivered audio could not be read" };
+        }
+      }
+      const evidence2 = {
+        version: 1,
+        planId: plan2.id,
+        requestId: plan2.requestId,
+        strategy,
+        sourceSha256,
+        delivered: { sha256: deliveredSha256, ...measurement },
+        review: "not_reviewed"
+      };
+      atomicJson2(evidenceFile, evidence2);
+      return evidence2;
+    }
+    const references = remoteH3 ? genaiSceneSchema.parse(plan2.args).cast.filter((c) => c.voicePath).map((c, i2) => ({ speaker: c.id, audioIndex: i2 + 1, path: c.voicePath, sha256: plan2.inputs[c.voicePath] || "" })) : (plan2.voiceContinuity?.speakers ?? []).flatMap((s2) => s2.audioIndex && s2.reference ? [{ ...s2.reference, speaker: s2.speaker, audioIndex: s2.audioIndex }] : []);
+    if (!references.length) return { status: "no_voice_references" };
+    let nativePath;
+    const receiptFile = remoteH3 ? target + ".astra-genai.json" : plan2.mlxDeployment ? fasth3Files(plan2).receipt : void 0;
+    if (receiptFile) {
+      const receipt = JSON.parse(fs19.readFileSync(receiptFile, "utf8"));
+      if (receipt.sha256 !== deliveredSha256) throw new Error("Delivery changed");
+      const native2 = remoteH3 ? target + ".native.mp4" : fasth3Files(plan2).raw;
+      if (receipt.nativePath && receipt.nativePath !== target) {
+        if (receipt.nativePath !== native2 || mediaHash(native2) !== receipt.nativeSha256) throw new Error("Native file changed");
+        nativePath = native2;
+      }
+    }
+    const referenceHashes = references.map((r2) => ({ speaker: r2.speaker, sha256: r2.sha256 }));
+    const nativeHash = nativePath ? mediaHash(nativePath) : void 0;
+    if (fs19.existsSync(evidenceFile) && references.every((r2) => mediaHash(r2.path) === r2.sha256)) {
+      try {
+        const cached2 = JSON.parse(fs19.readFileSync(evidenceFile, "utf8"));
+        if (cached2.version === 1 && cached2.planId === plan2.id && cached2.requestId === plan2.requestId && JSON.stringify(cached2.referenceHashes) === JSON.stringify(referenceHashes) && cached2.delivered?.sha256 === deliveredSha256 && cached2.native?.sha256 === nativeHash && [cached2.delivered, cached2.native].filter(Boolean).every((track) => ["no_full_sample_match", "possible_reference_replay"].includes(track.status) && !track.unresolved?.length)) return cached2;
+      } catch {
+      }
+    }
+    const delivered = checkVoiceReplay(target, references);
+    const native = nativePath ? { sha256: nativeHash, ...checkVoiceReplay(nativePath, references) } : void 0;
+    const evidence = {
+      version: 1,
+      planId: plan2.id,
+      requestId: plan2.requestId,
+      referenceHashes,
+      delivered: { sha256: deliveredSha256, ...delivered },
+      ...native ? { native } : {},
+      review: "not_reviewed"
+    };
+    atomicJson2(evidenceFile, evidence);
+    return evidence;
+  } catch {
+    return { status: "unmeasured" };
+  }
+}
 function verifyFasth3Delivery(plan2) {
   const { target, raw, receipt } = fasth3Files(plan2);
   const saved = JSON.parse(fs19.readFileSync(receipt, "utf8"));
@@ -136086,7 +136495,7 @@ function finalizeFasth3(plan2) {
   const scene = plan2.sceneRequest;
   const duration5 = scene.frameCount / scene.fps;
   const inspect = (file3, frames) => {
-    const report = JSON.parse(execFileSync18("ffprobe", [
+    const report = JSON.parse(execFileSync19("ffprobe", [
       "-v",
       "error",
       "-show_entries",
@@ -136105,7 +136514,7 @@ function finalizeFasth3(plan2) {
   const temporary = path28.join(scratch, "delivery.mp4");
   try {
     if (scene.frameCount !== plan2.args.numFrames) {
-      execFileSync18("ffmpeg", [
+      execFileSync19("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -136156,7 +136565,7 @@ function finalizeFasth3(plan2) {
     height: plan2.args.height,
     hasAudio: true,
     durationSeconds: duration5,
-    voiceReferenceCheck: checkFasth3VoiceReplay(target, (plan2.voiceContinuity?.speakers ?? []).flatMap(
+    voiceReferenceCheck: checkVoiceReplay(target, (plan2.voiceContinuity?.speakers ?? []).flatMap(
       (s2) => s2.reference && s2.audioIndex ? [{ ...s2.reference, audioIndex: s2.audioIndex, speaker: s2.speaker }] : []
     )),
     deployment: plan2.mlxDeployment,
@@ -136540,6 +136949,7 @@ function buildH3Plan(input, context2, persist) {
     quote,
     execution: "server",
     speechRoute: context2.speechRoute,
+    ...h3.voiceContinuity ? { voiceContinuity: h3.voiceContinuity } : {},
     sceneDurationSeconds: args.shots[0].frames / timeline.fps,
     sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: modelPrompt, sceneMode: true, modelPacedCuts: true },
     ...warnings.length ? { directionWarnings: warnings } : {},
@@ -136597,7 +137007,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     if (tool2 !== "fasth3_omni_reference" && tool2 !== "seedance_reference")
       throw new Error("scene_inputs_unsupported: this operation cannot submit a motion reference video");
     const resolved = fs19.realpathSync(path28.resolve(context2.episode, "storyboard", file3));
-    return { path: resolved, sha256: createHash22("sha256").update(fs19.readFileSync(resolved)).digest("hex") };
+    return { path: resolved, sha256: createHash23("sha256").update(fs19.readFileSync(resolved)).digest("hex") };
   });
   const cast = (context2.sceneMembers ?? [context2.shot]).flatMap(requiredCharacters);
   if (cast.length && (!tool2 || !VIDEO_ADAPTERS[tool2]))
@@ -136676,8 +137086,8 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     const audio = line.audio;
     if (mode === "native" || !audio?.path || !audio.sha256) return null;
     const file3 = path28.resolve(context2.episode, "storyboard", audio.path);
-    if (!fs19.existsSync(file3) || createHash22("sha256").update(fs19.readFileSync(file3)).digest("hex") !== audio.sha256) return null;
-    const seconds2 = Number(execFileSync18("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }));
+    if (!fs19.existsSync(file3) || createHash23("sha256").update(fs19.readFileSync(file3)).digest("hex") !== audio.sha256) return null;
+    const seconds2 = Number(execFileSync19("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }));
     if (!Number.isFinite(seconds2) || seconds2 <= 0) return null;
     performanceInputs[file3] = audio.sha256;
     return seconds2;
@@ -136929,7 +137339,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     for (const key of ["referenceVideoUrls", "referenceVideoTaskIds"]) {
       const files3 = voice.args[key];
       if (Array.isArray(files3)) for (const file3 of files3) {
-        const name2 = key === "referenceVideoTaskIds" ? String(file3) : "clip-" + createHash22("sha256").update(String(file3)).digest("hex").slice(0, 12);
+        const name2 = key === "referenceVideoTaskIds" ? String(file3) : "clip-" + createHash23("sha256").update(String(file3)).digest("hex").slice(0, 12);
         mediaSlots.push({ name: name2, role: "motion", index: ++index2 });
       }
     }
@@ -137087,7 +137497,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   if (tool2 === "heygen_img2video") checkHeygenInputs(heygenImg2VideoSchema.parse(args));
   if (tool2 === "heygen_reference") checkHeygenInputs(heygenReferenceSchema.parse(args));
   if (tool2 === "astra_video_retake" && selection.resolution) {
-    const probe5 = JSON.parse(execFileSync18("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", String(args.sourceVideoPath)], { encoding: "utf8", timeout: 15e3 }));
+    const probe5 = JSON.parse(execFileSync19("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", String(args.sourceVideoPath)], { encoding: "utf8", timeout: 15e3 }));
     const stream = probe5.streams?.[0];
     if (!stream || `${stream.width}x${stream.height}` !== selection.resolution)
       throw new Error("model_selection_mismatch: retake inherits source dimensions; select the source resolution");
@@ -137227,7 +137637,7 @@ function approveVideo(raw) {
     const context2 = approvedContext(plan2);
     if (!plan2.speechRoute || hash3(plan2.speechRoute) !== hash3(context2.speechRoute) || plan2.tool !== sceneVideoTool(context2.selection, context2.speechRoute.operation))
       throw new Error("video_plan_stale: the stored operation conflicts with the scene speakers");
-    const changedSceneInput = plan2.sceneNo !== void 0 && Object.entries(plan2.inputs).some(([file3, digest6]) => !fs19.existsSync(file3) || createHash22("sha256").update(fs19.readFileSync(file3)).digest("hex") !== digest6);
+    const changedSceneInput = plan2.sceneNo !== void 0 && Object.entries(plan2.inputs).some(([file3, digest6]) => !fs19.existsSync(file3) || createHash23("sha256").update(fs19.readFileSync(file3)).digest("hex") !== digest6);
     if (context2.revision !== plan2.contextRevision || changedSceneInput)
       throw new Error(`video_plan_stale: shot ${plan2.shotId}'s frames, prompt, lines or settings changed after this plan \u2014 plan it again and show the user the new plan`);
     const visual = context2.shot.visual ?? {};
@@ -137405,6 +137815,7 @@ async function executeVideo(raw, dispatch) {
       settle(true, durationError, rejected);
       return rejected;
     }
+    recordVoiceCheck(plan2);
     videoTransaction(episode, (state) => {
       const job = state.jobs[plan2.requestId];
       if ((job.providerIds?.length ?? 0) > 1) throw new Error("Unexpected multiple provider submissions; reconcile all receipts before completion");
@@ -137490,7 +137901,12 @@ async function videoStatus(raw) {
   const input = external_exports.object({
     episode: external_exports.string().min(1),
     requestId: idSchema.optional(),
-    action: external_exports.enum(["read", "refresh", "reconcile"]).default("read"),
+    action: external_exports.enum(["read", "refresh", "reconcile", "check_voice", "compare_dialogue", "select_take", "clear_take"]).default("read"),
+    transcript: external_exports.string().max(16e3).optional(),
+    lineId: external_exports.string().min(1).optional(),
+    shotId: external_exports.string().min(1).optional(),
+    planId: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
+    mediaSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
     executorStopped: external_exports.boolean().optional(),
     evidence: external_exports.string().min(1).optional(),
     spentUsd: external_exports.number().finite().nonnegative().optional()
@@ -137501,6 +137917,28 @@ async function videoStatus(raw) {
     return readVideoProduction(episode);
   }
   const requestId2 = input.requestId;
+  if (input.action === "clear_take") {
+    return videoTransaction(episode, (state2) => {
+      const entry2 = Object.entries(state2.selectedTakes ?? {}).find(([, pin]) => pin.planId === input.planId && pin.requestId === requestId2 && pin.sha256 === input.mediaSha256);
+      if (!entry2) throw new Error("scene_take_mismatch: provide the current selection to clear.");
+      delete state2.selectedTakes[entry2[0]];
+      return { cleared: entry2[1] };
+    });
+  }
+  if (input.action === "select_take") {
+    if (!input.planId || !input.mediaSha256) throw new Error("Provide the displayed planId and mediaSha256 for the chosen take.");
+    const report = readVideoProduction(episode);
+    const candidate2 = report.candidates.find((c) => c.planId === input.planId && c.requestId === requestId2);
+    if (!candidate2?.sceneNo || !candidate2.clip || candidate2.historicalScene || candidate2.status !== "completed" || candidate2.mediaSha256 !== input.mediaSha256)
+      throw new Error("scene_take_mismatch: select a current scene and matching completed file.");
+    const selected = { sceneNo: candidate2.sceneNo, shotIds: candidate2.shotIds, requestId: requestId2, planId: input.planId, clip: candidate2.clip, sha256: input.mediaSha256, nativeSpeechShotIds: candidate2.nativeSpeechShotIds ?? [] };
+    videoTransaction(episode, (state2) => {
+      const file4 = fs19.realpathSync(path28.resolve(episode, "storyboard", selected.clip));
+      if (!file4.startsWith(episode + path28.sep) || mediaHash(file4) !== selected.sha256) throw new Error("scene_take_mismatch: selected file changed.");
+      (state2.selectedTakes ??= {})[String(selected.sceneNo)] = selected;
+    });
+    return { selected };
+  }
   const file3 = path28.join(episode, ".work/video-routing/state.json");
   const blocked = blockedPlanFile(episode, requestId2);
   const unsubmitted = () => fs19.existsSync(blocked) ? { requestId: requestId2, status: "blocked", ...JSON.parse(fs19.readFileSync(blocked, "utf8")) } : { requestId: requestId2, status: "not_started" };
@@ -137517,6 +137955,41 @@ async function videoStatus(raw) {
   }
   const state = JSON.parse(fs19.readFileSync(file3, "utf8"));
   const job = state.jobs?.[input.requestId];
+  if (input.action === "check_voice" || input.action === "compare_dialogue") {
+    if (job?.status !== "completed") throw new Error("A completed take is required for local replay analysis.");
+    const plan2 = JSON.parse(fs19.readFileSync(path28.join(episode, ".work/video-routing/plans", job.planId + ".json"), "utf8"));
+    const { id: id2, ...body } = plan2;
+    if (id2 !== job.planId || hash3(body) !== id2 || plan2.episode !== episode || plan2.requestId !== requestId2) throw new Error("Invalid voice review plan");
+    if (input.action === "compare_dialogue") {
+      if (input.transcript === void 0) throw new Error("Provide the observed transcript, including extra words.");
+      const file4 = path28.resolve(String(plan2.args.outputPath), String(plan2.args.filename));
+      const mediaSha256 = mediaHash(file4);
+      if (input.mediaSha256 !== mediaSha256) throw new Error("Transcript must name the observed file SHA256.");
+      const { plannedDialogue, compareTranscript } = load11("../../skills/_shared/voice-transcript.js");
+      let matchingCard;
+      if (input.lineId && plan2.args.model === "minimax-h3" && plan2.sceneRequest?.shots.length === 1 && !plan2.sceneRequest.shots[0].dialogue) {
+        const context2 = routingContext(episode, plan2.shotId, plan2.sceneNo);
+        if (context2.revision === plan2.contextRevision) matchingCard = context2.sceneMembers?.[0] ?? context2.shot;
+      }
+      const turns = plannedDialogue(plan2, matchingCard);
+      const lines = turns.filter((l) => (!input.shotId || l.shotId === input.shotId) && (!input.lineId || l.lineId === input.lineId));
+      if (!lines.length || input.lineId && lines.length !== 1) throw new Error("Choose an unambiguous authored line or scene.");
+      const expected = lines.map((l) => l.text).join(" ");
+      const lang = plan2.voiceContinuity?.speakers.find((s2) => s2.speaker === lines[0].speaker)?.tts.language;
+      return {
+        requestId: requestId2,
+        mediaSha256,
+        expected,
+        observed: input.transcript,
+        lines: lines.map((l) => ({ speaker: l.speaker, lineId: l.lineId })),
+        ...compareTranscript(expected, input.transcript, String(lang ?? "")),
+        review: "not_reviewed"
+      };
+    }
+    const voiceReferenceCheck = recordVoiceCheck(plan2);
+    refreshVideoReview(episode);
+    return { requestId: requestId2, voiceReferenceCheck };
+  }
   if (input.action === "refresh" && job) {
     if (job.status === "failed") throw new Error("video_request_failed: nothing to recover; plan a new requestId");
     const seedance2 = job.tool.startsWith("seedance_");
@@ -137542,12 +138015,16 @@ async function videoStatus(raw) {
     if (job.status === "completed") {
       if (!seedance2) {
         await checkCompletedMedia(plan2, job.providerId);
-        return job;
+        const check2 = recordVoiceCheck(plan2);
+        refreshVideoReview(episode);
+        return { ...job, voiceReferenceCheck: check2 };
       }
       const target = resolveOutputFile(String(plan2.args.outputPath), String(plan2.args.filename), "video");
       try {
         await verifySeedanceVideo(target);
-        return job;
+        const voiceReferenceCheck = recordVoiceCheck(plan2);
+        refreshVideoReview(episode);
+        return { ...job, voiceReferenceCheck };
       } catch {
         videoTransaction(episode, (current) => {
           const item = current.jobs[requestId2];
@@ -137579,6 +138056,7 @@ async function videoStatus(raw) {
       const output2 = observed.state === "done" ? await saveVendorOutput(observed, target, job.providerId, seedance2 ? verifySeedanceVideo : void 0) : null;
       if (output2 && !output2.success) return { ...await videoStatus({ episode, requestId: requestId2 }), recovery: output2.error };
       const durationError = output2 && await adaptiveSeedanceOutputError(plan2);
+      if (output2 && !durationError) recordVoiceCheck(plan2);
       videoTransaction(episode, (current) => {
         const item = current.jobs[requestId2];
         if (item.status === "completed" || item.status === "failed") return;
@@ -137606,6 +138084,7 @@ async function videoStatus(raw) {
     if (job.providerId && result.jobId !== job.providerId) throw new Error("GenAI recovery job ID mismatch");
     videoTransaction(episode, (current) => Object.assign(current.jobs[requestId2], { providerId: result.jobId, providerStatus: result.status, observedAt: (/* @__PURE__ */ new Date()).toISOString() }));
     if (result.downloaded) {
+      recordVoiceCheck(plan2);
       const response = { content: [{ type: "text", text: JSON.stringify({ ...result, receiptPath: receiptPath2 }) }] };
       videoTransaction(episode, (current) => Object.assign(current.jobs[requestId2], { status: "completed", providerId: result.jobId, result: response, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), finishedAt: (/* @__PURE__ */ new Date()).toISOString() }));
       return videoStatus({ episode, requestId: input.requestId });
@@ -137620,7 +138099,7 @@ import * as fs20 from "node:fs";
 import path29 from "node:path";
 import * as nodeModule3 from "node:module";
 import { fileURLToPath as fileURLToPath8 } from "node:url";
-import { createHash as createHash23 } from "node:crypto";
+import { createHash as createHash24 } from "node:crypto";
 var STAGES = [
   "characters",
   "text_storyboard",
@@ -137646,7 +138125,7 @@ var workflowSchema = external_exports.object({
   entries: external_exports.array(entrySchema).optional(),
   notApplicable: external_exports.string().optional()
 }).strict();
-var digest3 = (file3) => createHash23("sha256").update(fs20.readFileSync(file3)).digest("hex");
+var digest3 = (file3) => createHash24("sha256").update(fs20.readFileSync(file3)).digest("hex");
 var stateFile = (episode) => path29.join(episode, ".work/production-workflow.json");
 function workflowEpisode(directory3) {
   let dir = canonicalPath(path29.resolve(directory3));
@@ -138264,9 +138743,9 @@ async function refreshGenaiImage(directory3, requestId2) {
 }
 
 // src/storyboard.ts
-import { createHash as createHash24, randomUUID as randomUUID14 } from "node:crypto";
-import { execFileSync as execFileSync19 } from "node:child_process";
-import { existsSync as existsSync30, mkdirSync as mkdirSync13, readFileSync as readFileSync30, renameSync as renameSync7, statSync as statSync19, unlinkSync as unlinkSync5, writeFileSync as writeFileSync17 } from "node:fs";
+import { createHash as createHash25, randomUUID as randomUUID14 } from "node:crypto";
+import { execFileSync as execFileSync20 } from "node:child_process";
+import { existsSync as existsSync30, mkdirSync as mkdirSync13, readFileSync as readFileSync32, renameSync as renameSync7, statSync as statSync19, unlinkSync as unlinkSync5, writeFileSync as writeFileSync17 } from "node:fs";
 import * as nodeModule4 from "node:module";
 import { basename as basename8, dirname as dirname9, join as join14, relative, resolve as resolve8 } from "node:path";
 import { fileURLToPath as fileURLToPath10 } from "node:url";
@@ -138276,7 +138755,7 @@ var CONTRACT_FILE = join14(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join14(REFERENCES_DIR, "check-scenes.js");
 var CHECK_SCENARIO_FILE = join14(REFERENCES_DIR, "check-scenario.js");
 var runtimeFile = fileURLToPath10(import.meta.url);
-var runtimeModuleSha256 = createHash24("sha256").update(readFileSync30(runtimeFile)).digest("hex");
+var runtimeModuleSha256 = createHash25("sha256").update(readFileSync32(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
 var loadFromHere2 = nodeModule4.createRequire(import.meta.url);
 var contractCache;
@@ -138756,6 +139235,11 @@ function readStoryboard(args) {
   const selected = hookContract().catalog.find((row) => row.id === story?.primaryHookType);
   result.primaryHookType = selected?.id ?? null;
   result.primaryHookLabel = selected ? { en: selected.en, ko: selected.ko } : null;
+  if (story?.hookFactors !== void 0) {
+    result.hookFactors = story.hookFactors;
+    if (!hookFactorsContract().finding(story.hookFactors, "STORY.hookFactors"))
+      result.hookPractices = hookFactorsContract().practices(story.hookFactors, String(win.FORMAT ?? "shorts-9x16"));
+  }
   if (story?.hookContractVersion !== void 0 || existsSync30(join14(dirname9(file3), "opening-review.json")))
     result.openingReview = readOpeningReviewSummary(file3);
   if (args.level === "shots" || args.level === "full" || args.audienceEndFor)
@@ -138769,7 +139253,7 @@ function readStoryboard(args) {
     modulePath: runtimeFile,
     loadedAt: runtimeLoadedAt,
     loadedModuleSha256: runtimeModuleSha256,
-    diskModuleSha256: createHash24("sha256").update(readFileSync30(runtimeFile)).digest("hex"),
+    diskModuleSha256: createHash25("sha256").update(readFileSync32(runtimeFile)).digest("hex"),
     features: ["boundaryReview", "sceneVideoTiming", "videoTiming", "imageFraming", "editImpact"],
     referenceModules: "not_verified; module hashes exclude runtime-loaded skills and their require cache",
     note: "Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating."
@@ -138862,6 +139346,19 @@ function readStoryboard(args) {
   }
   return result;
 }
+var compositionCheckSchema = external_exports.object({
+  path: external_exports.string().min(1),
+  shotId: external_exports.string().min(1).optional(),
+  sceneNo: external_exports.number().int().positive().optional(),
+  reviewed: external_exports.array(external_exports.object({ shotId: external_exports.string().min(1), basis: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict()).optional()
+}).strict();
+function compositionChecks() {
+  return loadFromHere2(join14(REFERENCES_DIR, "composition-check.js"));
+}
+function checkComposition(args) {
+  const { file: file3, win, sha256: sha2563 } = readBoard(args.path);
+  return { file: file3, sha256: sha2563, ...compositionChecks().prepare(win, dirname9(file3), args) };
+}
 var storyboardCheckSchema = external_exports.object({
   path: external_exports.string().min(1).describe("The storyboard directory, or its scenes.js"),
   draft: external_exports.boolean().default(false).describe("The story pass (storyboard \xA74a) \u2014 machine-layer absences are deferred, not violations")
@@ -138869,7 +139366,7 @@ var storyboardCheckSchema = external_exports.object({
 var scenarioCheckSchema = external_exports.union([
   external_exports.object({ path: external_exports.string().min(1), authoring: external_exports.boolean().optional() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.
-  external_exports.object({ synopses: external_exports.array(external_exports.unknown()) }).strict()
+  external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
 ]);
 var productionSchema = external_exports.object({ mode: tuple([...V.PRODUCTION_MODES, "hook_only", "stills_only", "hybrid"]).optional(), renderRatioVersion: external_exports.literal(1).optional() }).passthrough();
 var globalsSchema = external_exports.record(external_exports.string().regex(/^[A-Z][A-Z0-9_]*$/, "a window.* global is UPPER_CASE"), external_exports.unknown()).superRefine((value2, ctx) => {
@@ -138978,7 +139475,7 @@ function readBoard(target, source2) {
   const file3 = scenesPath(target);
   if (!existsSync30(file3)) throw new Error(`no scenes.js at ${file3}`);
   if (!statSync19(file3).isFile()) throw new Error(`${file3} is not a file`);
-  const src = source2 ?? readFileSync30(file3, "utf8");
+  const src = source2 ?? readFileSync32(file3, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
     if (/^\s*\/\//.test(line)) header.push(line.trim());
@@ -138991,7 +139488,7 @@ function readBoard(target, source2) {
     throw new Error(`failed to evaluate ${file3}: ${e2.message}`);
   }
   if (!Array.isArray(win.SCENES)) throw new Error(`${file3} has no window.SCENES array`);
-  return { file: file3, header, win, sha256: createHash24("sha256").update(src).digest("hex") };
+  return { file: file3, header, win, sha256: createHash25("sha256").update(src).digest("hex") };
 }
 var GLOBAL_ORDER = ["FORMAT", "VOICE", "THEME", "COMPREHENSION", "STORY", "PRODUCTION", "MOTION_POLICY", "MUSIC", "SFX", "STRUCTURE", "SCENES"];
 function serializeBoard(win, header = []) {
@@ -139603,6 +140100,9 @@ function openingReading(win, platforms = []) {
     const missing = [!contract().episodeTitle(win) && !plan2.title && "title", !story.titlePlan?.thumbnailCue && !plan2.thumbnail && "thumbnail", !plan2.widen && "bigger question"].filter(Boolean);
     if (missing.length) lines.push(`opening: no ${missing.join(", ")} \u2014 the first 30 s confirms the title and thumbnail, then opens a bigger question`);
   }
+  if (story.hookFactors?.length && !hookFactorsContract().finding(story.hookFactors, "STORY.hookFactors"))
+    for (const practice of hookFactorsContract().practices(story.hookFactors, String(win.FORMAT ?? "shorts-9x16")))
+      lines.push(practice.en + ": " + practice.storyboard);
   const inside2 = [];
   let t2 = 0;
   for (const { s: s2 } of shotDirection().playbackEntries(win.SCENES ?? [])) {
@@ -139634,13 +140134,13 @@ function applyStoryboard(args, opts = {}) {
   const exists = existsSync30(file3);
   let header = [];
   let win = {};
-  const original = exists ? readFileSync30(file3, "utf8") : "";
+  const original = exists ? readFileSync32(file3, "utf8") : "";
   if (exists) ({ header, win } = readBoard(file3, original));
   else if (!args.set && !opts.outline) throw new Error(`no scenes.js at ${file3} \u2014 a new board is written with \`set\` (structure + shots)`);
   else if (!opts.outline && workflowEpisode(dirname9(file3))) throw new Error("story_order: a new episode board starts with story_sequence \u2192 story_scene \u2192 story_shot");
   else if (!existsSync30(dirname9(file3))) throw new Error(`directory does not exist: ${dirname9(file3)}`);
   const audienceEdit = !!(args.audienceEffects || args.sfxEntries);
-  const originalHash = createHash24("sha256").update(original).digest("hex");
+  const originalHash = createHash25("sha256").update(original).digest("hex");
   if (args.expectedSha256 !== void 0 && args.expectedSha256 !== originalHash)
     throw new Error("head_moved: reread storyboard");
   if (audienceEdit && args.expectedSha256 !== originalHash) throw new Error("head_moved: audience edits require the current expectedSha256");
@@ -139678,7 +140178,7 @@ function applyStoryboard(args, opts = {}) {
     }
     if (scene.frames !== void 0 && !scene.frames.start && !members[0]?.timeline?.images?.some((image2) => image2.role === "start")) delete scene.videoOpeningSha256;
     else if (scene.frames?.start && scene.frames.start !== previous?.frames?.start && scene.videoDirection && (!scene.referenceSplitFrom || existsSync30(resolve8(dirname9(file3), scene.frames.start))))
-      scene.videoOpeningSha256 = createHash24("sha256").update(readFileSync30(resolve8(dirname9(file3), scene.frames.start))).digest("hex");
+      scene.videoOpeningSha256 = createHash25("sha256").update(readFileSync32(resolve8(dirname9(file3), scene.frames.start))).digest("hex");
     sceneCasting.sceneCast(scene, members);
     if (scene.speakers?.length || scene.speakerReferences?.length) {
       const { ids, voiceOnly } = castRegistry(file3, next);
@@ -139711,7 +140211,7 @@ function applyStoryboard(args, opts = {}) {
     for (const { id: id2, source: source2 } of cast) {
       if (!panelIds.includes(id2) || typeof source2 !== "string") continue;
       try {
-        const text4 = readFileSync30(resolve8(dirname9(file3), source2), "utf8");
+        const text4 = readFileSync32(resolve8(dirname9(file3), source2), "utf8");
         const heading = /^#\s+(.+?)\s*$/m.exec(text4)?.[1];
         identities.set(id2, { ...heading ? { name: heading } : {}, character: identityCatalog().identityCharacter(text4, { ready: false }) });
       } catch {
@@ -139765,14 +140265,14 @@ function applyStoryboard(args, opts = {}) {
   const tmp = `${file3}.${process.pid}.${Date.now()}.tmp`;
   try {
     if ((changesProps || audienceEdit) && exists) {
-      if (createHash24("sha256").update(readFileSync30(file3)).digest("hex") !== originalHash) throw new Error("head_moved");
+      if (createHash25("sha256").update(readFileSync32(file3)).digest("hex") !== originalHash) throw new Error("head_moved");
       const history = join14(dirname9(file3), changesProps ? ".prop-history" : ".audience-history");
       mkdirSync13(history, { recursive: true });
       const backup = join14(history, originalHash + ".js");
       if (!existsSync30(backup)) writeFileSync17(backup, original, { flag: "wx" });
     }
     writeFileSync17(tmp, serializeBoard(next, header), "utf8");
-    execFileSync19("python3", [
+    execFileSync20("python3", [
       "-c",
       [
         "import fcntl, hashlib, os, sys",
@@ -139818,6 +140318,7 @@ var storySequenceSchema = external_exports.object({
   path: outlinePath,
   titlePlan: titlePlanSchema.optional(),
   primaryHookType: primaryHookTypeSchema.optional(),
+  hookFactors: hookFactorsSchema.optional(),
   previousPrimaryHookType: primaryHookTypeSchema.nullable().optional(),
   expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   language: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'a BCP-47 tag such as "en", "ja" or "zh-Hans"').optional().describe("The language the story and its lines are written in"),
@@ -139879,7 +140380,7 @@ var emptyStructure = () => ({ version: STRUCTURE_VERSION, sequences: [], scenes:
 function readOutline(path41) {
   const file3 = scenesPath(path41);
   requireReadyProject(dirname9(file3));
-  const { win, sha256: sha2563 } = existsSync30(file3) ? readBoard(file3) : { win: {}, sha256: createHash24("sha256").digest("hex") };
+  const { win, sha256: sha2563 } = existsSync30(file3) ? readBoard(file3) : { win: {}, sha256: createHash25("sha256").digest("hex") };
   return { win, st: win.STRUCTURE ?? emptyStructure(), sha256: sha2563 };
 }
 function writeOutline(path41, sha2563, win, structure, shots, language, opening, hookChange, titlePlan, sceneGlobals) {
@@ -139920,7 +140421,7 @@ function writeOutline(path41, sha2563, win, structure, shots, language, opening,
     structure,
     ...shots?.length ? { set: { structure, shots } } : {},
     ...globals || sceneGlobals ? { globals: { ...globals, ...sceneGlobals } } : {}
-  }, { outline: true, cliches: true, hookChange, carriedTimelines });
+  }, { outline: true, cliches: true, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
   const kept = !language || !story ? void 0 : story.language !== void 0 ? story.language !== language ? `this board is written in "${String(story.language)}"` : void 0 : written ? "this board has shots and no recorded language, so its language is the one they are written in" : void 0;
   return kept ? { ...result, findings: [...result.findings, { level: "warn", where: "STORY", what: `story_language: ${kept}; "${language}" was not applied \u2014 a board keeps its language` }] } : result;
 }
@@ -139932,6 +140433,7 @@ function writeStorySequences(args) {
   if (args.expectedSha256 !== void 0 && args.expectedSha256 !== sha2563) throw new Error("head_moved: reread storyboard");
   const hookChange = {
     requested: args.primaryHookType,
+    hookFactors: args.hookFactors,
     expectedSha256: args.expectedSha256,
     ...args.previousPrimaryHookType !== void 0 ? { previous: args.previousPrimaryHookType } : {}
   };
@@ -140061,7 +140563,7 @@ function writeStoryScenes(args, requireSceneCast = false) {
     const anchors = scene.frames ?? existing?.frames ?? (scene.speakers !== void 0 ? {} : void 0);
     const opening = anchors?.start ?? first?.timeline?.images?.find((image2) => image2.role === "start")?.path ?? (anchors === void 0 ? first?.visual?.frames?.start : void 0);
     const frame2 = (scene.videoDirection || scene.frames !== void 0 && existing?.videoDirection) && opening ? resolve8(dirname9(scenesPath(args.path)), opening) : void 0;
-    const pin = frame2 ? { videoOpeningSha256: createHash24("sha256").update(readFileSync30(frame2)).digest("hex") } : {};
+    const pin = frame2 ? { videoOpeningSha256: createHash25("sha256").update(readFileSync32(frame2)).digest("hex") } : {};
     const revised = { ...existing, ...scene, ...scene.videoDirection && existing?.videoDirection?.promptDrafts ? { videoDirection: { ...scene.videoDirection, promptDrafts: existing.videoDirection.promptDrafts } } : {}, ...scene.directionDefaults ? { directionDefaults: { ...existing?.directionDefaults, ...scene.directionDefaults } } : {}, ...anchors ? { frames: anchors } : {}, ...pin };
     if (anchors !== void 0 && !opening) delete revised.videoOpeningSha256;
     scenes = upsertBy(scenes, [revised], "no");
@@ -140411,7 +140913,7 @@ var SHEET_VIEWS = ["face", "front", "back"];
 function missingPanels(folder) {
   let panels = {};
   try {
-    panels = JSON.parse(readFileSync30(join14(folder, "panels.json"), "utf8")).panels ?? {};
+    panels = JSON.parse(readFileSync32(join14(folder, "panels.json"), "utf8")).panels ?? {};
   } catch {
     return SHEET_VIEWS;
   }
@@ -140425,7 +140927,7 @@ function readCast(storyboardDir) {
   if (!existsSync30(file3)) return [];
   let list;
   try {
-    list = JSON.parse(readFileSync30(file3, "utf8")).characters;
+    list = JSON.parse(readFileSync32(file3, "utf8")).characters;
   } catch {
     list = void 0;
   }
@@ -140668,6 +141170,7 @@ var shotIconsSchema = external_exports.object({
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
     optics: external_exports.object({ lensMm: external_exports.number().positive().optional(), fStop: external_exports.number().positive().optional(), focusDistanceM: external_exports.number().positive().optional() }).strict().nullable().optional().describe("Measured or intended shot optics, only when specified"),
     soundPerspective: perspectiveSchema.nullable().optional(),
+    backgroundPlate: external_exports.string().min(1).nullable().optional().describe("An existing local photograph or clean plate from this camera position. Its geometry overrides the generic sheet for this shot. Pass null to return to the sheet."),
     backgroundView: external_exports.enum(["front", "back"]).optional().describe("Opening camera direction relative to the location sheet: front is its establishing view; back is the opposite view, 180 degrees around the same space. Saved as visual.camera.backgroundView; omitted keeps the choice, initially front."),
     view: shotViewSchema.optional().describe("Content-led opening subject, crop and viewpoint; saved as visual.camera.view"),
     move: external_exports.object({
@@ -140695,7 +141198,7 @@ function writeShotIcons(args) {
   const shots = (win.SCENES ?? []).slice();
   const notes = [], unreasoned = [];
   const vertical = !/16x9/.test(String(win.FORMAT ?? ""));
-  for (const { id: id2, render, size, arrangement, cutRole, why, angle, view, backgroundView, optics, move, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+  for (const { id: id2, render, size, arrangement, cutRole, why, angle, view, backgroundView, backgroundPlate, optics, move, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
     const index = shotIndex(shots, id2, "shot_icons");
     const plan2 = { ...shots[index].shot ?? {} };
     const visual = { ...shots[index].visual ?? {} };
@@ -140753,6 +141256,16 @@ function writeShotIcons(args) {
     }
     if (why) plan2.why = why;
     if (angle) plan2.angle = angle;
+    if (backgroundPlate !== void 0) {
+      const camera = { ...visual.camera };
+      if (backgroundPlate === null) delete camera.backgroundPlate;
+      else {
+        if (!existsSync30(resolve8(dirname9(scenesPath(args.path)), backgroundPlate)))
+          throw new Error("background_plate_missing: supply a local camera-matched image");
+        camera.backgroundPlate = backgroundPlate;
+      }
+      visual.camera = camera;
+    }
     if (backgroundView) visual.camera = { ...visual.camera, backgroundView };
     if (view) {
       shotViewSchema.parse(view);
@@ -140943,10 +141456,10 @@ function sceneImageOpening(win, scene) {
 var CODEX_IMAGE_REFERENCE_LIMIT = 5;
 var REFERENCE_TILE_SIZE = 512;
 function packImageReferences(boardDir, files3, columns) {
-  const stamp = createHash24("sha256").update(JSON.stringify({
+  const stamp = createHash25("sha256").update(JSON.stringify({
     columns,
     size: REFERENCE_TILE_SIZE,
-    files: files3.map((file3) => createHash24("sha256").update(readFileSync30(file3)).digest("hex"))
+    files: files3.map((file3) => createHash25("sha256").update(readFileSync32(file3)).digest("hex"))
   })).digest("hex");
   const packed = join14(boardDir, "images", "inputs", `reference-sheet-${stamp}.png`);
   if (existsSync30(packed)) return packed;
@@ -140958,7 +141471,7 @@ function packImageReferences(boardDir, files3, columns) {
   const layout = files3.map((_, i2) => `${i2 % columns * size}_${Math.floor(i2 / columns) * size}`).join("|");
   const filter = [...tiles, `${stack}xstack=inputs=${files3.length}:layout=${layout}:fill=black`].join(";");
   try {
-    execFileSync19("ffmpeg", [
+    execFileSync20("ffmpeg", [
       "-v",
       "error",
       "-filter_complex_threads",
@@ -140980,7 +141493,7 @@ function packImageReferences(boardDir, files3, columns) {
 }
 function startImageBasis(shot, format, imageContextWords) {
   const plan2 = shot.shot ?? {}, visual = shot.visual ?? {};
-  return createHash24("sha256").update(JSON.stringify({
+  return createHash25("sha256").update(JSON.stringify({
     format,
     ...imageContextWords ? { sceneStaging: imageContextWords } : {},
     size: plan2.size,
@@ -141012,7 +141525,7 @@ function imageFramingStatus(shot, win, boardDir) {
   const visual = shot.visual;
   const frames = visual?.frames;
   const availability = !boardDir ? void 0 : frames?.start && existsSync30(resolve8(boardDir, frames.start)) ? "present" : "missing";
-  const promptHash = typeof visual?.bgPrompt === "string" ? createHash24("sha256").update(visual.bgPrompt).digest("hex") : null;
+  const promptHash = typeof visual?.bgPrompt === "string" ? createHash25("sha256").update(visual.bgPrompt).digest("hex") : null;
   const changed = !!frames?.startBasis && frames.startBasis !== startImageBasis(shot, win.FORMAT, sceneImageDirection(win, shot)) || !!frames?.startPromptSha256 && frames.startPromptSha256 !== promptHash;
   return {
     id: shot.id,
@@ -141146,17 +141659,18 @@ function shotImageSourceBasis(path41, id2, request) {
   } : void 0;
   const scene = win.STRUCTURE?.scenes.find((row) => row.no === shot.scene);
   const opener = scene && request.sceneImageRole === "shot_reference" ? sceneImageOpening(win, scene) : void 0;
-  const staging = request.stagingVersion === 1 ? {
+  const staging = request.stagingVersion ? {
     direction: sceneImageDirection(win, shot),
     opening: opener && {
       id: opener.shot?.id,
       image: opener.image,
       location: opener.shot?.visual?.locationId,
       camera: opener.shot?.visual?.camera?.backgroundView,
+      ...request.stagingVersion === 2 ? { plate: opener.shot?.visual?.camera?.backgroundPlate, view: opener.shot?.visual?.camera?.view } : {},
       axis: opener.shot && imageDirections(win, opener.shot)?.axis?.value
     }
   } : void 0;
-  return createHash24("sha256").update(JSON.stringify({ shot, format: win.FORMAT, assets, style, panels, sceneBasis, staging })).digest("hex");
+  return createHash25("sha256").update(JSON.stringify({ shot, format: win.FORMAT, assets, style, panels, sceneBasis, staging })).digest("hex");
 }
 function shotImageRequest(args) {
   if (args.action === "complete") throw new Error("shot_image_action: use completeShotImage for a host completion");
@@ -141173,11 +141687,11 @@ function shotImageRequest(args) {
   const frame2 = role2 ? role2 === "scene_end" ? "end" : "start" : args.frame;
   const request = {
     ...buildShotImageRequest({ ...args, frame: frame2, role: role2, prompt: args.prompt }),
-    stagingVersion: 1,
+    stagingVersion: 2,
     ...role2 ? { sceneImageRole: role2, sceneNo: card.scene } : {}
   };
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request);
-  return { ...request, sourceBasis, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...request.inputs, ...request.originalInputs ?? []])].map((file3) => [file3, createHash24("sha256").update(readFileSync30(file3)).digest("hex")])) };
+  return { ...request, sourceBasis, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...request.inputs, ...request.originalInputs ?? []])].map((file3) => [file3, createHash25("sha256").update(readFileSync32(file3)).digest("hex")])) };
 }
 function buildShotImageRequest(args) {
   const { win } = readOutline(args.path);
@@ -141242,12 +141756,12 @@ function buildShotImageRequest(args) {
         throw new Error("image_crop_bounds: sourceCrop must fit inside the saved image");
       if (crop.width * editHeight !== crop.height * editWidth)
         throw new Error("image_crop_aspect: sourceCrop must match the output aspect exactly; do not stretch anatomy");
-      const stamp = createHash24("sha256").update(JSON.stringify({ source: metadata.sha256, crop, width: editWidth, height: editHeight })).digest("hex");
+      const stamp = createHash25("sha256").update(JSON.stringify({ source: metadata.sha256, crop, width: editWidth, height: editHeight })).digest("hex");
       const prepared = join14(boardDir, "images", "inputs", `crop-${stamp}.png`);
       mkdirSync13(dirname9(prepared), { recursive: true });
       const temporary = prepared + "." + randomUUID14() + ".png";
       try {
-        execFileSync19("ffmpeg", ["-v", "error", "-y", "-i", input, "-vf", `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${editWidth}:${editHeight}:flags=lanczos`, "-frames:v", "1", temporary], { timeout: 3e4, stdio: "pipe" });
+        execFileSync20("ffmpeg", ["-v", "error", "-y", "-i", input, "-vf", `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${editWidth}:${editHeight}:flags=lanczos`, "-frames:v", "1", temporary], { timeout: 3e4, stdio: "pipe" });
         renameSync7(temporary, prepared);
       } finally {
         if (existsSync30(temporary)) unlinkSync5(temporary);
@@ -141297,7 +141811,8 @@ function buildShotImageRequest(args) {
     warnings.push({ level: "warn", where: args.id, what: `image_aspect_mismatch: ${width}x${height} differs from the ${wide ? "16:9" : "9:16"} delivery frame; inspect the final crop, including hands and feet, before video generation` });
   const backgroundView = visual.camera?.backgroundView ?? "front";
   const panels = entry2?.panels;
-  const selected = backgroundView === "back" ? panels?.back : panels?.front;
+  const plate = visual.camera?.backgroundPlate;
+  const selected = plate || (backgroundView === "back" ? panels?.back : panels?.front);
   if (entry2 && (args.frame === "start" || independentEnd) && !entry2.manifest && !selected && (backgroundView === "back" || panels))
     throw new Error(`background_view_missing: ${location2} needs its ${backgroundView} panel before generating the opening image; generate or register that direction instead of substituting imageUrl`);
   const place = typeof selected === "string" && selected ? selected : entry2?.imageUrl;
@@ -141317,7 +141832,12 @@ function buildShotImageRequest(args) {
   if (set) warnings.push(...set.warnings.map((what) => ({ level: "warn", where: args.id, what })));
   else if (location2 && args.frame === "start")
     warnings.push({ level: "warn", where: args.id, what: `the ${location2} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt \u2014 build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
-  const layout = latin(entry2?.layout), invariants = latin(entry2?.invariants);
+  const invariantList = Array.isArray(entry2?.invariants) ? entry2.invariants : [entry2?.invariants];
+  const layout = latin(entry2?.layout), invariants = invariantList.map(latin).filter(Boolean).join(" ");
+  const authoredGeography = [entry2?.layout, ...invariantList, ...["axis", "continuity"].map((key) => imageDirections(win, shot)?.[key]?.value)];
+  if (authoredGeography.some((value2) => typeof value2 === "string" && value2.trim() && !latin(value2))) {
+    warnings.push({ level: "warn", where: args.id, what: "spatial_translation_required: copy the staging and landmarks from the board into the English image prompt; localized geography is not sent verbatim" });
+  }
   const layoutWords = [layout && "Location layout: " + layout, invariants && "Fixed location details: " + invariants].filter(Boolean).join(" ");
   if (args.role && owner && !layoutWords && !owner.directionDefaults?.axis && !owner.directionDefaults?.continuity && !set?.blocked && shots.filter((member) => member.scene === owner.no).length > 1) {
     warnings.push({ level: "warn", where: args.id, what: "scene_staging_missing: before composing a multi-shot scene, record where actors sit or stand, their facing, fixed landmarks and the camera side in story_scene.directionDefaults.axis or continuity" });
@@ -141359,7 +141879,7 @@ function buildShotImageRequest(args) {
       path: place,
       role: "background",
       use: "image",
-      purpose: set ? `how the ${location2} location looks \u2014 materials, colours and light only, not its viewpoint or layout` : `the ${location2} location${selected ? ` with ${backgroundView} directional geography` : ""}; use its appearance and the spatial relationships of visible landmarks, not its frame extent`
+      purpose: set ? `how the ${location2} location looks \u2014 materials, colours and light only, not its viewpoint or layout` : `the ${location2} location${selected ? ` with ${plate ? "camera-matched" : backgroundView} directional geography` : ""}; use its appearance and the spatial relationships of visible landmarks, not its frame extent`
     }] : []
   ];
   for (const ref of refs) {
@@ -141369,7 +141889,13 @@ function buildShotImageRequest(args) {
   const look = refs.filter((ref) => ref.role === "background");
   const others = refs.filter((ref) => ref !== anchor && ref.role !== "background" && ref.role !== "composition");
   const limit2 = imageAdapter(selectedImage).max;
-  const sameSide = Boolean(anchor && otherShot && !composition.length && backgroundView === (otherShot.visual?.camera?.backgroundView ?? "front") && imageDirections(win, otherShot)?.axis?.value === imageDirections(win, shot)?.axis?.value);
+  const reverse = !!otherShot && compositionChecks().reciprocal(otherShot.visual?.camera?.view, view);
+  const openingCamera = otherShot?.visual?.camera;
+  const samePanel = plate || openingCamera?.backgroundPlate ? plate === openingCamera?.backgroundPlate : backgroundView === (openingCamera?.backgroundView ?? "front");
+  const ambiguousReverse = reverse && !composition.length && samePanel;
+  if (ambiguousReverse)
+    warnings.push({ level: "warn", where: args.id, what: "reverse_same_background_panel: observers swap but the background panel stays the same; describe or supply the landmarks visible behind the new subject" });
+  const sameSide = Boolean(anchor && otherShot && !reverse && !composition.length && samePanel && imageDirections(win, otherShot)?.axis?.value === imageDirections(win, shot)?.axis?.value);
   const mainAnchor = sameSide ? anchor : void 0;
   const head = args.frame === "end" && frames.start ? [{ path: frames.start, purpose: args.role === "scene_end" && !closingSource ? "the opening picture of this scene" : "the opening composition of this shot" }, ...composition] : composition.length ? composition : mainAnchor ? [mainAnchor] : look;
   const anchorPath = anchor ? resolve8(boardDir, anchor.path) : void 0;
@@ -141429,7 +141955,8 @@ function buildShotImageRequest(args) {
     const character = refs.find((r2) => r2.path === ref.path && (r2.role === "character" || r2.role === "bystander"));
     const role2 = !character || character.wardrobe === "fitting" ? "" : character.id.endsWith("-face") ? " Use only the head and hair above the collar; ignore clothing in this panel." : /-(front|back)$/.test(character.id) ? " Match the build and costume details, including collar, tie and sleeve state, unless the scene changes the outfit." : "";
     const constraints = loadFromHere2(join14(REFERENCES_DIR, "render-routing.js")).referenceConstraints(ref);
-    return `${label(i2)} shows ${ref.purpose}.${role2} ${constraints}`;
+    const purpose = ambiguousReverse && look.includes(ref) ? "the materials and light of the location; the current camera determines visible landmarks" : ref.purpose;
+    return `${label(i2)} shows ${purpose}.${role2} ${constraints}`;
   }).join(" ");
   const at = (ref) => label(ordered2.indexOf(ref));
   const faces = args.frame === "start" && cast.length > 0 && !["object", "detail"].includes(view?.subjectType ?? "") && view?.mode !== "rear";
@@ -141458,7 +141985,7 @@ function buildShotImageRequest(args) {
     where: args.id,
     what: `head_count_missing: ${heads.missing.join(", ")} ${heads.missing.length > 1 ? "have" : "has"} no head count on the sheet, so nothing sizes the face panel's head against the headless body \u2014 write it in physical.proportions with character_manage, e.g. "7.5 heads tall"`
   });
-  const lock2 = mainAnchor ? `Keep ${at(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at(composition[0])}'s closing camera, lens, framing and final object and figure positions. Image 1 supplies the look and every identity; its opening camera does not constrain this closing view.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size and build are placeholders." : ""} The authored composition below controls the final crop, headroom and subject screen placement. Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.` + (dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref) => ordered2.includes(ref)) ? ` Take only materials, colours and light from ${at(look[0])}.` : "");
+  const lock2 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at(composition[0])}'s closing camera, lens, framing and final object and figure positions. Image 1 supplies the look and every identity; its opening camera does not constrain this closing view.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size and build are placeholders." : ""} The authored composition below controls the final crop, headroom and subject screen placement. Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.` + (dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref) => ordered2.includes(ref)) ? ` Take only materials, colours and light from ${at(look[0])}.` : "");
   const prompt = [
     args.frame === "start" && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered2.length ? "Compose one picture from these images." : "",
     roles,
@@ -141522,11 +142049,11 @@ function imageCall(o) {
     throw new Error(`image_references_unsupported: the saved image model (${selection.engine}${selection.model ? " " + selection.model : ""}) takes ${adapter2.max} picture(s); ${o.what} composes ${inputs2.length}. Choose a model that takes that many with the user (gpt-image up to 16; astra-genai-native or an MLX Qwen-Image-2.1 pack up to 10; MLX FLUX.2 klein or Mage-Flow Edit up to 4).`);
   const mimes = selection.engine === "gpt-image" ? inputs2.map((f3) => readImageMetadata(f3).mimeType) : [];
   const toPng = (f3) => {
-    const out = join14(o.outDir, "inputs", createHash24("sha256").update(readFileSync30(f3)).digest("hex").slice(0, 16) + ".png");
+    const out = join14(o.outDir, "inputs", createHash25("sha256").update(readFileSync32(f3)).digest("hex").slice(0, 16) + ".png");
     if (!existsSync30(out)) {
       mkdirSync13(dirname9(out), { recursive: true });
       try {
-        execFileSync19("ffmpeg", ["-v", "error", "-y", "-i", f3, out], { timeout: 6e4 });
+        execFileSync20("ffmpeg", ["-v", "error", "-y", "-i", f3, out], { timeout: 6e4 });
       } catch (error2) {
         throw new Error(`image_inputs_mixed_format: GPT Image takes one format per request and ffmpeg could not convert ${f3} to PNG (${error2.message.split("\n")[0]}) \u2014 save it as PNG`);
       }
@@ -141539,7 +142066,7 @@ function imageCall(o) {
   while (existsSync30(join14(o.outDir, `${o.stem}-v${k}.png`)) || existsSync30(join14(o.outDir, `${o.stem}-v${k}.pending.json`)) || Object.hasOwn(jobs, `${o.stem}-v${k}`)) k += 1;
   const requestId2 = `${o.stem}-v${k}`, file3 = join14(o.outDir, `${requestId2}.png`);
   mkdirSync13(dirname9(file3), { recursive: true });
-  const base642 = (f3) => readFileSync30(f3).toString("base64");
+  const base642 = (f3) => readFileSync32(f3).toString("base64");
   const edit2 = sent.length > 0, tool2 = edit2 ? adapter2.tool : void 0;
   const output2 = { outputPath: dirname9(file3), filename: basename8(file3) };
   const args = selection.engine === "host" ? { prompt, referenceImages: sent, savePath: file3, size: `${width}x${height}` } : selection.engine === "gpt-image" ? { prompt, savePath: file3, size: `${width}x${height}`, ...edit2 ? { sourceImagesBase64: sent.map(base642), sourceMimeType: readImageMetadata(sent[0]).mimeType || "image/png" } : {} } : selection.engine === "astra-genai" ? { prompt, size: `${width}*${height}`, ...output2, ...edit2 ? { mode: "img2img", imagePath: sent[0] } : {} } : ["mlx", "zimage"].includes(selection.engine) ? { prompt, width, height, ...output2, ...edit2 ? { imagePath: sent[0], refImagePaths: sent.slice(1) } : {} } : { prompt, size: `${width}x${height}`, ...output2, ...edit2 ? { imagePath: sent[0], refImagePaths: sent.slice(1), mode: "edit" } : {} };
@@ -141559,7 +142086,7 @@ function completeShotImage(args) {
     throw new Error("shot_image_completion_scope: complete uses the saved request; omit generation options");
   const file3 = join14(dirname9(scenesPath(args.path)), "images", `${args.requestId}.pending.json`);
   if (!existsSync30(file3)) throw new Error("shot_image_request_missing: no saved host handoff");
-  const pending2 = JSON.parse(readFileSync30(file3, "utf8"));
+  const pending2 = JSON.parse(readFileSync32(file3, "utf8"));
   if (pending2.completed) throw new Error("shot_image_already_completed: this handoff was already adopted");
   if (args.role && pending2.request.sceneImageRole !== args.role || pending2.path !== scenesPath(args.path) || pending2.id !== args.id || pending2.frame !== args.frame || pending2.request.requestId !== args.requestId || pending2.request.file !== join14(dirname9(file3), `${args.requestId}.png`))
     throw new Error("shot_image_request_mismatch: the handoff belongs to another frame");
@@ -141573,7 +142100,7 @@ function recordShotImage(args, request) {
   if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(args.path, args.id, request))
     throw new Error("shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request");
   for (const [file3, hash8] of Object.entries(request.inputHashes ?? {})) {
-    if (!existsSync30(file3) || createHash24("sha256").update(readFileSync30(file3)).digest("hex") !== hash8)
+    if (!existsSync30(file3) || createHash25("sha256").update(readFileSync32(file3)).digest("hex") !== hash8)
       throw new Error("shot_image_input_changed: a reference changed after generation was requested");
   }
   const { win, st, sha256: sha2563 } = readOutline(args.path);
@@ -141593,7 +142120,7 @@ function recordShotImage(args, request) {
       const opening = request.sceneImageRole === "scene_start";
       const sharedOpening = opening && !!owner.frames?.start && shots[index].referenceImage === owner.frames.start;
       owner.frames = { ...owner.frames, [opening ? "start" : "end"]: rel };
-      if (opening && owner.videoDirection) owner.videoOpeningSha256 = createHash24("sha256").update(readFileSync30(request.file)).digest("hex");
+      if (opening && owner.videoDirection) owner.videoOpeningSha256 = createHash25("sha256").update(readFileSync32(request.file)).digest("hex");
       if (opening && (sharedOpening || request.location || request.bystanders))
         shots[index] = {
           ...shots[index],
@@ -141607,7 +142134,7 @@ function recordShotImage(args, request) {
   if (args.frame === "start") {
     if (request.startBasis) frames.startBasis = request.startBasis;
     else delete frames.startBasis;
-    frames.startPromptSha256 = createHash24("sha256").update(request.prompt).digest("hex");
+    frames.startPromptSha256 = createHash25("sha256").update(request.prompt).digest("hex");
     const videoRefs = (visual.references ?? []).filter((ref) => ref.use === "video" || ref.use === "both");
     const references = [...request.refs.filter((ref) => !videoRefs.some((kept) => kept.id === ref.id)), ...videoRefs];
     Object.assign(visual, {
@@ -141677,7 +142204,7 @@ function writeShotPrompt(args) {
   const prior = visual.video ?? {};
   const start = contract().shotImage(win, shot);
   if ((args.openingPositions || speakerBindings.length) && !start) throw new Error("video_speaker_binding_required: inspect the shot opening before binding speaker positions");
-  const hash8 = (args.openingPositions || speakerBindings.length) && start ? createHash24("sha256").update(readFileSync30(resolve8(dirname9(scenesPath(args.path)), start))).digest("hex") : void 0;
+  const hash8 = (args.openingPositions || speakerBindings.length) && start ? createHash25("sha256").update(readFileSync32(resolve8(dirname9(scenesPath(args.path)), start))).digest("hex") : void 0;
   const video2 = { ...prior };
   if (args.openingPositions) Object.assign(video2, { openingPositions: args.openingPositions, openingImageSha256: hash8 });
   if (args.speakerBindings) Object.assign(video2, { speakerBindings, speakerBindingImageSha256: hash8 });
@@ -141720,10 +142247,10 @@ var scenarioCheckResultSchema = external_exports.object({
   }))
 });
 function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
-  if ("synopses" in args) return hookContract().checkSynopses(args.synopses);
+  if ("synopses" in args) return hookContract().checkSynopses(args.synopses, args.format);
   let raw = "";
   try {
-    raw = execFileSync19(process.execPath, [checkFile, args.path, "--json", ...args.authoring ? ["--authoring"] : []], {
+    raw = execFileSync20(process.execPath, [checkFile, args.path, "--json", ...args.authoring ? ["--authoring"] : []], {
       encoding: "utf8",
       timeout: 6e4,
       stdio: ["ignore", "pipe", "pipe"]
@@ -141759,7 +142286,7 @@ function checkStoryboard(args) {
   if (args.draft) argv.push("--draft");
   let raw = "";
   try {
-    raw = execFileSync19(process.execPath, argv, { encoding: "utf8", timeout: 6e4, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    raw = execFileSync20(process.execPath, argv, { encoding: "utf8", timeout: 6e4, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
   } catch (e2) {
     const err4 = e2;
     raw = err4.stdout || "";
@@ -142608,14 +143135,14 @@ async function generateGemini38Speech(request) {
 // src/tts-quality.ts
 var import_tts_speed_policy = __toESM(require_tts_speed_policy(), 1);
 import { execFile as execFile7 } from "node:child_process";
-import { createHash as createHash26, randomUUID as randomUUID15 } from "node:crypto";
-import { closeSync as closeSync5, existsSync as existsSync32, mkdirSync as mkdirSync14, openSync as openSync5, readFileSync as readFileSync32, renameSync as renameSync8, rmSync as rmSync19, writeFileSync as writeFileSync20 } from "node:fs";
+import { createHash as createHash27, randomUUID as randomUUID15 } from "node:crypto";
+import { closeSync as closeSync5, existsSync as existsSync32, mkdirSync as mkdirSync14, openSync as openSync5, readFileSync as readFileSync34, renameSync as renameSync8, rmSync as rmSync19, writeFileSync as writeFileSync20 } from "node:fs";
 import path33 from "node:path";
 import { promisify as promisify5 } from "node:util";
 
 // src/elevenlabs-client.ts
 import * as fs23 from "node:fs";
-import { createHash as createHash25 } from "node:crypto";
+import { createHash as createHash26 } from "node:crypto";
 import * as path32 from "node:path";
 var ELEVENLABS_MODELS = ["eleven_v4"];
 var DEFAULT_ELEVENLABS_MODEL = "eleven_v4";
@@ -143100,7 +143627,7 @@ async function generateElevenLabsSoundEffect(request) {
   const filename = request.filename || `elevenlabs_sfx_${Date.now()}${ext}`;
   const catalog2 = !!request.filename && path32.resolve(outputDir).endsWith(path32.join(path32.sep, "assets", "audio", "sfx"));
   const body = soundEffectRequestBody(request);
-  const signature = createHash25("sha256").update(JSON.stringify([body, request.outputFormat])).digest("hex");
+  const signature = createHash26("sha256").update(JSON.stringify([body, request.outputFormat])).digest("hex");
   let reservation, submitted = false;
   try {
     if (catalog2) {
@@ -143109,7 +143636,7 @@ async function generateElevenLabsSoundEffect(request) {
       if (fs23.existsSync(file3) || fs23.existsSync(receipt)) {
         if (!fs23.existsSync(file3) || !fs23.existsSync(receipt)) throw new Error("Incomplete catalog asset: reconcile its receipt before ordering");
         const saved = JSON.parse(fs23.readFileSync(receipt, "utf8"));
-        if (saved.signature !== signature || saved.sha256 !== createHash25("sha256").update(fs23.readFileSync(file3)).digest("hex"))
+        if (saved.signature !== signature || saved.sha256 !== createHash26("sha256").update(fs23.readFileSync(file3)).digest("hex"))
           throw new Error("Existing catalog asset: resolve it for reuse or choose a new variant id");
         return {
           success: true,
@@ -143161,7 +143688,7 @@ async function generateElevenLabsSoundEffect(request) {
     const sidecar = {
       tool: "sfx_elevenlabs_generate",
       signature,
-      sha256: createHash25("sha256").update(audio).digest("hex"),
+      sha256: createHash26("sha256").update(audio).digest("hex"),
       engine: "elevenlabs",
       model: ELEVENLABS_SFX_MODEL,
       text: request.text,
@@ -143516,7 +144043,7 @@ var reviewSchema = external_exports.object({
   }).strict()).max(100)
 }).strict();
 var normalizeSpeech = (s2) => s2.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, "");
-var sha256 = (s2) => createHash26("sha256").update(s2).digest("hex");
+var sha256 = (s2) => createHash27("sha256").update(s2).digest("hex");
 function characterErrorRate(expected, heard) {
   const a = [...normalizeSpeech(expected)], b = [...normalizeSpeech(heard)];
   if (!a.length || b.length > 12e3) return 1;
@@ -143613,7 +144140,7 @@ async function applySentenceSpacing(output2, request, align) {
   try {
     if (existsSync32(alignmentPath)) {
       try {
-        if (JSON.parse(readFileSync32(alignmentPath, "utf8")).engine === "asr-aligner") rmSync19(alignmentPath, { force: true });
+        if (JSON.parse(readFileSync34(alignmentPath, "utf8")).engine === "asr-aligner") rmSync19(alignmentPath, { force: true });
       } catch {
         rmSync19(alignmentPath, { force: true });
       }
@@ -143624,11 +144151,11 @@ async function applySentenceSpacing(output2, request, align) {
       if (aligned.matched < aligned.letters * 0.8) throw new Error(`aligner matched ${aligned.matched}/${aligned.letters} script letters; transcript "${aligned.transcript.slice(0, 60)}"`);
       writeFileSync20(alignmentPath, JSON.stringify({ engine: "asr-aligner", generator: request.generator, text: request.expectedText, transcript: aligned.transcript, matched: aligned.matched, letters: aligned.letters, alignment: aligned.alignment }, null, 2));
     }
-    const sidecar = JSON.parse(readFileSync32(alignmentPath, "utf8"));
+    const sidecar = JSON.parse(readFileSync34(alignmentPath, "utf8"));
     const alignment = sidecar.alignment;
     if (!alignment?.characters?.length) return { skipped: "alignment sidecar carries no characters" };
     const segments = request.segments ?? splitSentences(alignment.characters.join(""));
-    const result = respace(readFileSync32(output2), alignment, segments, { pause: request.sentencePause, playbackSpeed: request.playbackSpeed });
+    const result = respace(readFileSync34(output2), alignment, segments, { pause: request.sentencePause, playbackSpeed: request.playbackSpeed });
     writeFileSync20(output2, result.wav);
     const meta = { policy: SPACING_POLICY, source: sidecar.engine === "asr-aligner" ? "asr-aligner" : "vendor", pause: request.sentencePause, playbackSpeed: request.playbackSpeed, lead: result.lead, gaps: result.gaps, inserted: result.inserted, boundaries: result.boundaries, duration: result.duration, segmentsFrom: request.segments ? "request" : "sentence-final punctuation" };
     writeFileSync20(alignmentPath, JSON.stringify({ ...sidecar, alignment: result.alignment, vendor_alignment: sidecar.vendor_alignment ?? sidecar.alignment, respaced: meta }, null, 2));
@@ -143704,7 +144231,7 @@ async function generateCheckedSpeech(input, dependencies) {
   }
   try {
     if (existsSync32(proofFile)) {
-      const old = JSON.parse(readFileSync32(proofFile, "utf8"));
+      const old = JSON.parse(readFileSync34(proofFile, "utf8"));
       if (Object.entries(base).every(([key, value2]) => key === "model" || key === "voiceSettings" && old[key] === void 0 || JSON.stringify(old[key]) === JSON.stringify(value2))) {
         if (!Array.isArray(old.attempts) || old.attempts.length > 3) throw new Error("Invalid attempt history");
         attempts.push(...old.attempts.map((take) => ({ ...take, model: take.model ?? old.model })));
@@ -143714,12 +144241,12 @@ async function generateCheckedSpeech(input, dependencies) {
         const transcriptSatisfied = transcriptRecorded && (!request.transcriptCheck || storedTranscript !== null);
         if (last?.duplicateOf) return save3("fail", { error: "Identical rejected audio already stopped this request; correct the episode pronunciation or delivery plan" });
         if (request.rejectTake) {
-          if (!last || last.audioSha256 !== request.rejectTake.audioSha256 || !existsSync32(output2) || sha256(readFileSync32(output2)) !== request.rejectTake.audioSha256) throw new Error("The rejected take is not the current audio; inspect the current file before requesting another retake");
+          if (!last || last.audioSha256 !== request.rejectTake.audioSha256 || !existsSync32(output2) || sha256(readFileSync34(output2)) !== request.rejectTake.audioSha256) throw new Error("The rejected take is not the current audio; inspect the current file before requesting another retake");
           last.authorRejection = request.rejectTake.reason;
           last.pending = false;
           last.failures = [...Array.isArray(last.failures) ? last.failures : [], "Rejected during final listening: " + request.rejectTake.reason];
         }
-        if (!request.rejectTake && old.model === REVIEW_MODEL && old.status === "pass" && last?.pending === false && Array.isArray(last.failures) && !last.failures.length && transcriptSatisfied && existsSync32(output2) && old.audioSha256 === sha256(readFileSync32(output2)) && last.audioSha256 === old.audioSha256 && !signalFailures(last.signal, request.expectedText).length && !reviewFailures(request.expectedText, storedTranscript, reviewSchema.parse(last.review), last.signal.duration).length) {
+        if (!request.rejectTake && old.model === REVIEW_MODEL && old.status === "pass" && last?.pending === false && Array.isArray(last.failures) && !last.failures.length && transcriptSatisfied && existsSync32(output2) && old.audioSha256 === sha256(readFileSync34(output2)) && last.audioSha256 === old.audioSha256 && !signalFailures(last.signal, request.expectedText).length && !reviewFailures(request.expectedText, storedTranscript, reviewSchema.parse(last.review), last.signal.duration).length) {
           if (old.voiceSettings === void 0) save3("pass", { audioSha256: old.audioSha256 });
           const lastSpacing = last.spacing;
           return {
@@ -143732,7 +144259,7 @@ async function generateCheckedSpeech(input, dependencies) {
             spacing: !prepared.spacing ? "not applicable" : lastSpacing?.skipped ? "skipped: " + String(lastSpacing.skipped) : "applied"
           };
         }
-        if (!request.rejectTake && (old.model !== REVIEW_MODEL || !transcriptSatisfied) && old.status === "pass" && last && existsSync32(output2) && last.audioSha256 === sha256(readFileSync32(output2))) {
+        if (!request.rejectTake && (old.model !== REVIEW_MODEL || !transcriptSatisfied) && old.status === "pass" && last && existsSync32(output2) && last.audioSha256 === sha256(readFileSync34(output2))) {
           last.previousReviews = [
             ...Array.isArray(last.previousReviews) ? last.previousReviews : [],
             { model: last.model, transcript: last.transcript, review: last.review, failures: last.failures, signal: last.signal, cer: last.cer, transcriptCheck: last.transcriptCheck ?? null }
@@ -143747,7 +144274,7 @@ async function generateCheckedSpeech(input, dependencies) {
     await deps.preflight();
     while (true) {
       let take = attempts.at(-1);
-      const resumeReview = take?.pending === true && typeof take.audioSha256 === "string" && existsSync32(output2) && take.audioSha256 === sha256(readFileSync32(output2));
+      const resumeReview = take?.pending === true && typeof take.audioSha256 === "string" && existsSync32(output2) && take.audioSha256 === sha256(readFileSync34(output2));
       if (!resumeReview) {
         if (attempts.length >= request.maxAttempts) break;
         const attempt = attempts.length + 1;
@@ -143780,7 +144307,7 @@ async function generateCheckedSpeech(input, dependencies) {
           rmSync19(sentencesPathFor(output2), { force: true });
           take.spacing = { skipped: "engine has no alignment" };
         }
-        take.audioSha256 = sha256(readFileSync32(output2));
+        take.audioSha256 = sha256(readFileSync34(output2));
         save3("unverified");
         const duplicate = attempts.slice(0, -1).find((a) => a.audioSha256 === take.audioSha256 && a.pending === false && Array.isArray(a.failures) && a.failures.length);
         if (duplicate) {
@@ -143797,7 +144324,7 @@ async function generateCheckedSpeech(input, dependencies) {
         listened.review = reviewSchema.parse(listened.review);
         failures = reviewFailures(request.expectedText, listened.transcript, listened.review, signal.duration);
       }
-      if (audioSha256 !== sha256(readFileSync32(output2))) throw new Error("Audio changed during review");
+      if (audioSha256 !== sha256(readFileSync34(output2))) throw new Error("Audio changed during review");
       Object.assign(take, {
         pending: false,
         audioSha256,
@@ -143823,7 +144350,7 @@ async function generateCheckedSpeech(input, dependencies) {
 
 // src/qwen3-asr-client.ts
 import { execFile as execFile8 } from "node:child_process";
-import { existsSync as existsSync33, mkdirSync as mkdirSync15, mkdtempSync as mkdtempSync8, readFileSync as readFileSync33, renameSync as renameSync9, rmSync as rmSync20 } from "node:fs";
+import { existsSync as existsSync33, mkdirSync as mkdirSync15, mkdtempSync as mkdtempSync8, readFileSync as readFileSync35, renameSync as renameSync9, rmSync as rmSync20 } from "node:fs";
 import { homedir as homedir5 } from "node:os";
 import { basename as basename10, extname as extname11, join as join16 } from "node:path";
 var QWEN3_ASR_MODELS = ["Qwen/Qwen3-ASR-1.7B", "Qwen/Qwen3-ASR-0.6B"];
@@ -144057,7 +144584,7 @@ ${tail}` : ""}`));
   }
   let parsed;
   try {
-    parsed = parseCliJson(readFileSync33(cliJsonPath, "utf8"));
+    parsed = parseCliJson(readFileSync35(cliJsonPath, "utf8"));
   } catch (error2) {
     rmSync20(scratchDir, { recursive: true, force: true });
     const message = error2 instanceof Error ? error2.message : String(error2);
@@ -144082,7 +144609,7 @@ ${tail}` : ""}`));
 
 // src/blender-bridge.ts
 import { execFile as execFile9 } from "node:child_process";
-import { existsSync as existsSync34, mkdtempSync as mkdtempSync9, readFileSync as readFileSync34, rmSync as rmSync21, writeFileSync as writeFileSync21 } from "node:fs";
+import { existsSync as existsSync34, mkdtempSync as mkdtempSync9, readFileSync as readFileSync36, rmSync as rmSync21, writeFileSync as writeFileSync21 } from "node:fs";
 import { tmpdir as tmpdir7 } from "node:os";
 import { dirname as dirname10, extname as extname12, join as join17, resolve as resolve10 } from "node:path";
 var BLENDER_PROXY_KINDS = ["person", "dog", "car", "box", "cylinder", "sphere"];
@@ -144409,7 +144936,7 @@ ${stderr}`.split("\n").filter((l) => l.trim().length > 0);
       );
     });
     if (existsSync34(resultPath)) {
-      const raw = JSON.parse(readFileSync34(resultPath, "utf-8"));
+      const raw = JSON.parse(readFileSync36(resultPath, "utf-8"));
       if (raw.ok) return { success: true, result: raw.result };
       return { success: false, error: `${raw.error ?? "Blender reported an error"}${raw.trace ? `
 ${raw.trace}` : ""}` };
@@ -145917,9 +146444,9 @@ main()
 `;
 
 // src/tts-routing.ts
-import { readFileSync as readFileSync35 } from "node:fs";
+import { readFileSync as readFileSync37 } from "node:fs";
 import { isAbsolute as isAbsolute4, join as join18 } from "node:path";
-import { createHash as createHash27 } from "node:crypto";
+import { createHash as createHash28 } from "node:crypto";
 var requestId = external_exports.string().regex(/^[A-Za-z0-9_-]{1,100}$/).describe("Stable take ID within the output directory, e.g. intro-line-r1.");
 var directory = external_exports.string().refine(isAbsolute4, "Use an absolute output directory").describe("Absolute speech output directory, e.g. /project/.work/speech.");
 var engine = external_exports.enum(["mlx-audio", "astra-genai", "gemini", "elevenlabs"]);
@@ -146024,7 +146551,7 @@ function pinConditioning(prepared) {
     for (const [audio, digest6] of [["referenceAudio", "referenceSha256"], ["continuationAudio", "continuationSha256"]]) {
       const file3 = args[audio];
       if (typeof file3 !== "string") continue;
-      const sha3 = createHash27("sha256").update(readFileSync35(file3)).digest("hex");
+      const sha3 = createHash28("sha256").update(readFileSync37(file3)).digest("hex");
       if (args[digest6] !== void 0 && args[digest6] !== sha3)
         throw new Error("Speech conditioning audio changed: " + audio);
       args[digest6] = sha3;
@@ -146048,7 +146575,7 @@ function planSpeech(args) {
 }
 async function executeSpeechPlan(args) {
   const { directory: directory3, planId } = speechExecuteSchema.parse(args);
-  const plan2 = JSON.parse(readFileSync35(stateFile2(directory3, ".speech-plans", planId), "utf8"));
+  const plan2 = JSON.parse(readFileSync37(stateFile2(directory3, ".speech-plans", planId), "utf8"));
   if (routingHash(plan2) !== planId || plan2.directory !== canonicalPath(directory3))
     throw new Error("Speech plan content or directory has changed");
   const { baseUrl, ...request } = plan2;
@@ -146062,7 +146589,7 @@ function speechStatus(args) {
   const receiptPath2 = stateFile2(directory3, ".speech-runs", requestId2);
   let source2;
   try {
-    source2 = readFileSync35(receiptPath2, "utf8");
+    source2 = readFileSync37(receiptPath2, "utf8");
   } catch (error2) {
     if (error2.code === "ENOENT") return { requestId: requestId2, status: "not_found" };
     throw error2;
@@ -146083,6 +146610,12 @@ function speechStatus(args) {
 }
 
 // src/tools.ts
+var hookFactorsProperty = {
+  type: "array",
+  uniqueItems: true,
+  items: { type: "string", enum: hookFactorIds },
+  description: "Selected creative factors in priority order for this story. An empty array clears them. Each has distinct short- and long-form synopsis and storyboard practices."
+};
 var AVAILABLE_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS.filter((model2) => {
   try {
     assertImageModelAvailable(model2);
@@ -147081,6 +147614,8 @@ var TOOLS = [
                   "physicalNaturalness",
                   "facialNaturalness",
                   "speechAccuracy",
+                  "voiceIdentity",
+                  "speakerAssignment",
                   "vocalEmotion",
                   "audioQuality",
                   "lipSync"
@@ -149821,6 +150356,7 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
               mode: { type: "string", enum: ["full_video", "video_80", "video_50", "video_30", "video_lt10", "no_video"], description: "Six ratio bands: 100%, 80\u2013<100%, 50\u2013<80%, 30\u2013<50%, <10%, 0%. Count shots, not seconds; use existing production rules for integer rounding." },
               renderRatioVersion: { type: "integer", enum: [1], description: "Ratio contract version, always 1 for new settings." },
               format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "Output format, e.g. shorts-9x16." },
+              hookFactors: hookFactorsProperty,
               previzRenderer: { type: "string", enum: ["blender", "threejs"], description: "Optional saved previz choice; e.g. blender. Ask only when needed and missing." },
               episodeBudgetUsd: { type: "number", minimum: 0, description: "Optional per-episode USD ceiling, e.g. 5. Does not replace an actual quote and spending authorization." },
               clicheUse: { type: "string", enum: ["on", "off"], description: "Optional standing choice for researched clich\xE9s in stories, saved when the user states it: on applies them on every type, off on none. Omitted, drama, comedy and romance apply them and other types get a recommendation." }
@@ -150785,6 +151321,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
       properties: {
         path: { type: "string", description: "The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js" },
         primaryHookType: { type: "string", enum: primaryHookTypeIds, description: "One primary opening hook for the episode. Inherited from the selected scenario when present." },
+        hookFactors: hookFactorsProperty,
         expectedSha256: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Current scenes.js hash from storyboard_read for an intentional change to the saved hook." },
         previousPrimaryHookType: { anyOf: [{ type: "string", enum: primaryHookTypeIds }, { type: "null" }], description: "Expected old selection for a deliberate change. Use null to enroll an existing unclassified board." },
         language: { type: "string", description: `The language the story and its lines are written in, as a BCP-47 tag ("en", "ja", "zh-Hans", "es", "fr", "de", "vi", "ko"): the one the user asked for, else the saved languages.speech, else the language the channel already works in (profile, cast voices, earlier episodes), else the language of the user's request. Recorded once as STORY.language; a new episode board without it takes the saved languages.speech, and a board that has one or already has shots keeps its language (a different value warns). Line timing reads it.` },
@@ -151120,6 +151657,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           why: { type: "string", description: "Why this size for this shot. view.reason carries the viewpoint and height and is not copied here" },
           angle: enumInput(storyboardVocabulary?.ANGLES.filter((angle) => angle !== "over"), "Camera height or tilt. Set over the shoulder in view.mode."),
           view: shotViewInput,
+          backgroundPlate: { type: ["string", "null"], description: "Local, camera-matched background image for this shot. Pass null to return to the location sheet." },
           backgroundView: { type: "string", enum: ["front", "back"], description: "Opening direction relative to the location sheet: front is the establishing view, back is the opposite side. Saves visual.camera.backgroundView; omitted keeps the choice, initially front. Independent of the subject view." },
           move: { type: ["object", "null"], additionalProperties: false, required: ["id"], description: "Choose a shot move. On a video shot null clears the override and restores the scene camera default.", properties: {
             id: { type: "string", enum: [...cameraMoves, ...stillCameraEffects], description: "A camera.* technique with a movement, or on a still_camera cut a still effect" },
@@ -151171,7 +151709,7 @@ For a targeted correction, set editExisting:true and describe only the change in
 To correct a generated start image's crop, set editExisting:true and reframe:true. The saved size, crop and viewpoint are recompiled with prompt as the opening action/correction; dimensions default to the current delivery aspect. Reframe is only for frame:start and never certifies pixels or clears stale evidence.
 If reframing fails, sourceCrop prepares an inspected rectangle as a reference. It must fit the source and match output aspect (image_crop_bounds/image_crop_aspect). Describe action rather than another zoom.
 
-For normal generation, a location with a built set uses a camera-matched Blender render as Image 1 and its sheet as a look reference when capacity allows. visual.camera.backgroundView chooses front/back (default front). Without a set, its panel supplies directional geography; authored crop, height and viewpoint control output and off-frame landmarks stay out. Missing directional panels refuse background_view_missing; legacy front-only sheets can reuse imageUrl with a warning. A built set with conflicting direction refuses background_view_conflict; a render failure refuses location_render_failed without substituting the sheet. Props use frame-specific ledger state/references; hidden props stay out, missing references warn and ledger errors omit affected state.
+For normal generation, a location with a built set uses a camera-matched Blender render as Image 1 and its sheet as a look reference when capacity allows. visual.camera.backgroundView chooses front/back (default front). backgroundPlate selects a shot-specific photograph. Without a set, its panel supplies directional geography; authored crop, height and viewpoint control output and off-frame landmarks stay out. Missing directional panels refuse background_view_missing; legacy front-only sheets can reuse imageUrl with a warning. A built set with conflicting direction refuses background_view_conflict; a render failure refuses location_render_failed without substituting the sheet. Props use frame-specific ledger state/references; hidden props stay out, missing references warn and ledger errors omit affected state.
 
 frame:end edits the opening image using the closing composition, story state and final focus. A scene end uses the last shot's saved reference when available. A built set supplies its numeric end camera when available; a moving shot without one warns and follows the prompt's landing. An end image keeps the start's location (location is refused) and records endProps separately.
 
@@ -151313,6 +151851,18 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     }
   },
   {
+    name: "composition_check",
+    title: "Compare shot compositions across a cut",
+    annotations: HINT.local,
+    description: "Read shot images and plan metadata as a review packet in playback order. Returns local image locators and byte hashes, incoming shot, camera, blocking, landmark and prop cues, and reverse angles sharing a background panel. Call before generation to inspect the reference choices, or after generation to open the original pictures and compare them. Pass reviewed shot IDs and basis hashes to detect replaced sources and changed adjacent plans. An evidence match does not rate visual quality. No model call or file write.",
+    inputSchema: { type: "object", additionalProperties: false, required: ["path"], properties: {
+      path: { type: "string", minLength: 1, description: "Storyboard directory or scenes.js." },
+      shotId: { type: "string", minLength: 1, description: "One stable shot ID; includes its incoming cut." },
+      sceneNo: { type: "integer", minimum: 1, description: "Restrict displayed rows to this scene." },
+      reviewed: { type: "array", description: "Previously inspected incoming cuts.", items: { type: "object", additionalProperties: false, required: ["shotId", "basis"], properties: { shotId: { type: "string", minLength: 1 }, basis: { type: "string", pattern: "^[a-f0-9]{64}$" } } } }
+    } }
+  },
+  {
     name: "storyboard_check",
     title: "Check a storyboard against its contract",
     annotations: HINT.local,
@@ -151342,6 +151892,7 @@ Returns: counts (violations \xB7 warnings \xB7 deferred) and two lists \u2014 st
       properties: {
         path: { type: "string", minLength: 1, description: "Local candidates directory or its selected scenario.md. Use exactly one of path and synopses." },
         authoring: { type: "boolean", description: "Require a primary hook on each newly authored or rewritten scenario file." },
+        format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "For inline synopses, return writing and shot practices for each selected hook factor in this format." },
         synopses: { type: "array", minItems: 1, description: "Synopsis-only options. Validation reads no files.", items: {
           type: "object",
           additionalProperties: false,
@@ -151349,7 +151900,8 @@ Returns: counts (violations \xB7 warnings \xB7 deferred) and two lists \u2014 st
           properties: {
             direction: { type: "string", pattern: "^D[1-9][0-9]*$" },
             text: { type: "string", minLength: 1 },
-            primaryHookType: { type: "string", enum: primaryHookTypeIds }
+            primaryHookType: { type: "string", enum: primaryHookTypeIds },
+            hookFactors: hookFactorsProperty
           }
         } }
       }
@@ -151392,7 +151944,7 @@ TOOLS.push(
   vendorTool("minimax_img2video", "Generate a MiniMax H3 video from frames", "Create a MiniMax H3 clip (MINIMAX_API_KEY) from a first frame and an optional last frame, 4\u201315 s, native audio on unless generateAudio is false. For cuts no character speaks in. Do NOT use for spoken cuts \u2014 use minimax_reference with the speaker's voice sample.", minimaxImg2VideoSchema),
   vendorTool("minimax_reference", "Generate a MiniMax H3 video from references", 'Create a MiniMax H3 clip from reference pictures (character panels, the start image last) and voice samples; the prompt names them "reference image N" and "reference audio N". The first frame is not pinned. Do NOT use for silent cuts \u2014 use minimax_img2video.', minimaxReferenceSchema),
   vendorTool("heygen_img2video", "Generate a HeyGen Video 1 clip from frames", "Create a HeyGen Video 1 clip (HEYGEN_API_KEY) that opens exactly on the first frame, with an optional end image, 5\u201315 s, native audio always on. Files upload to HeyGen assets first. For cuts no character speaks in. Do NOT use for spoken cuts \u2014 use heygen_reference.", heygenImg2VideoSchema),
-  vendorTool("heygen_reference", "Generate a HeyGen Video 1 clip from references", "Create a HeyGen Video 1 clip from reference pictures (<Picture N>, the start image last) and voice samples (<Audio N>). The first frame is not pinned, and the voice-sample behaviour is documented only by secondary sources. Do NOT use for silent cuts \u2014 use heygen_img2video.", heygenReferenceSchema)
+  vendorTool("heygen_reference", "Generate a HeyGen Video 1 clip from references", "Create a HeyGen Video 1 clip from reference pictures (<Picture N>, the start image last) and voice samples (<Audio N>). HeyGen numbers up to three reference audio assets separately from pictures. Review the generated voice against its sample. The opening picture is unpinned. Do NOT use for silent cuts \u2014 use heygen_img2video.", heygenReferenceSchema)
 );
 for (const tool2 of TOOLS) {
   if (!DURATION_TOOLS.includes(tool2.name)) continue;
@@ -151504,8 +152056,8 @@ Returns: the approval record (auto and approved plans).`,
 TOOLS.push({
   name: "video_status",
   title: "Read a saved video request receipt",
-  description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Default action:read is local only. action:refresh queries an existing ASTRA GenAI, LTX API or Google Cloud Veo job, downloads completed media and updates the receipt without generation. Other providers do not support refresh. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
-  inputSchema: { type: "object", additionalProperties: false, properties: { episode: { type: "string", description: "Absolute episode directory." }, requestId: { type: "string", description: "Original logical request ID from video_plan." }, action: { type: "string", enum: ["read", "refresh", "reconcile"], default: "read", description: "read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence." }, executorStopped: { type: "boolean", description: "Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal." }, evidence: { type: "string", description: "For reconcile: the provider's terminal status and billing evidence reference." }, spentUsd: { type: "number", minimum: 0, description: "For reconcile: verified total charge, including failed generation." } }, required: ["episode"] },
+  description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to count insertions, deletions and substitutions. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to bind the chosen whole scene to assembly. clear_take releases that exact selection, including a stale one. Default action:read is local only. action:refresh queries an existing ASTRA GenAI, LTX API or Google Cloud Veo job, downloads completed media and updates the receipt without generation. Other providers do not support refresh. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
+  inputSchema: { type: "object", additionalProperties: false, properties: { episode: { type: "string", description: "Absolute episode directory." }, requestId: { type: "string", description: "Original logical request ID from video_plan." }, action: { type: "string", enum: ["read", "refresh", "reconcile", "check_voice", "compare_dialogue", "select_take", "clear_take"], default: "read", description: "read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence." }, transcript: { type: "string", description: "Observed transcript for compare_dialogue." }, lineId: { type: "string", description: "Compare only this authored line." }, shotId: { type: "string", description: "Compare dialogue on this shot." }, planId: { type: "string", description: "For select_take and clear_take, the candidate plan ID." }, mediaSha256: { type: "string", description: "For select_take, clear_take and compare_dialogue, the observed file SHA256." }, executorStopped: { type: "boolean", description: "Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal." }, evidence: { type: "string", description: "For reconcile: the provider's terminal status and billing evidence reference." }, spentUsd: { type: "number", minimum: 0, description: "For reconcile: verified total charge, including failed generation." } }, required: ["episode"] },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
 });
 var imageContextSchema = {
@@ -151602,7 +152154,7 @@ import { existsSync as existsSync47 } from "node:fs";
 import * as fs25 from "node:fs";
 import path35 from "node:path";
 import os4 from "node:os";
-import { execFileSync as execFileSync20 } from "node:child_process";
+import { execFileSync as execFileSync21 } from "node:child_process";
 import { createRequire as createRequire20 } from "node:module";
 import { fileURLToPath as fileURLToPath11 } from "node:url";
 
@@ -151712,7 +152264,7 @@ function gate2(tool2) {
 }
 function environment2(tool2, args) {
   gate2(tool2);
-  for (const binary of ["ffmpeg", "ffprobe"]) execFileSync20(binary, ["-version"], { timeout: 1e4, stdio: "ignore" });
+  for (const binary of ["ffmpeg", "ffprobe"]) execFileSync21(binary, ["-version"], { timeout: 1e4, stdio: "ignore" });
   const engine2 = MUSIC_ADAPTERS[tool2].engine;
   if (engine2 === "lyria") requireGeminiKey();
   if (engine2 === "suno-api") requireSunoKey();
@@ -151981,12 +152533,12 @@ function musicStatus(raw) {
 // src/host-review.ts
 import { execFile as execFile10 } from "node:child_process";
 import { promisify as promisify6 } from "node:util";
-import { createHash as createHash28, randomUUID as randomUUID16 } from "node:crypto";
+import { createHash as createHash29, randomUUID as randomUUID16 } from "node:crypto";
 import { createReadStream as createReadStream4, mkdirSync as mkdirSync17, realpathSync as realpathSync12, statSync as statSync22, writeFileSync as writeFileSync22 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
 import path36 from "node:path";
 var exec2 = promisify6(execFile10);
-var axis = external_exports.enum(["composition", "camera", "direction", "continuity", "physicalNaturalness", "facialNaturalness", "speechAccuracy", "vocalEmotion", "audioQuality", "lipSync"]);
+var axis = external_exports.enum(["composition", "camera", "direction", "continuity", "physicalNaturalness", "facialNaturalness", "speechAccuracy", "voiceIdentity", "speakerAssignment", "vocalEmotion", "audioQuality", "lipSync"]);
 var hostReviewSchema = external_exports.object({
   action: external_exports.enum(["prepare", "record"]).default("prepare"),
   mediaPath: external_exports.string().min(1),
@@ -152007,7 +152559,7 @@ var hostReviewSchema = external_exports.object({
   }).strict()).max(100).default([])
 }).strict();
 async function digest4(file3) {
-  const hash8 = createHash28("sha256");
+  const hash8 = createHash29("sha256");
   for await (const chunk3 of createReadStream4(file3)) hash8.update(chunk3);
   return hash8.digest("hex");
 }
@@ -152098,7 +152650,7 @@ async function hostReview(input) {
     if (o.end < o.start || o.end > duration5 + 0.05) throw new Error("Observation timestamps exceed media");
     if (o.score === null) continue;
     if (r2.coverage === "unavailable") throw new Error("Unavailable media cannot be scored");
-    if (["speechAccuracy", "vocalEmotion", "audioQuality"].includes(o.axis) && !hasAudio) throw new Error("Audio scores require actual listening");
+    if (["speechAccuracy", "voiceIdentity", "speakerAssignment", "vocalEmotion", "audioQuality"].includes(o.axis) && !hasAudio) throw new Error("Audio scores require actual listening");
     if (["camera", "continuity", "physicalNaturalness", "facialNaturalness", "direction"].includes(o.axis) && !hasVideo) throw new Error("Motion and direction scores require video playback");
     if (o.axis === "composition" && !(hasVideo || r2.coverage === "sampled_frames" && r2.mode !== "audio")) throw new Error("Composition requires visible evidence");
     if (o.axis === "lipSync" && !(hasVideo && hasAudio)) throw new Error("Lip sync requires audiovisual playback");
@@ -152125,7 +152677,7 @@ async function hostReview(input) {
 // src/voice-design.ts
 import { existsSync as existsSync37, mkdirSync as mkdirSync18, writeFileSync as writeFileSync23 } from "node:fs";
 import { resolve as resolve11 } from "node:path";
-import { createHash as createHash29 } from "node:crypto";
+import { createHash as createHash30 } from "node:crypto";
 var voiceDesignSchema = external_exports.object({
   model: external_exports.enum(GEMINI_38_TTS_MODELS),
   displayName: external_exports.string().trim().min(1).max(100),
@@ -152183,7 +152735,7 @@ async function designGeminiVoice(input) {
     return { success: false, voiceId: voice.id, receiptPath: receiptPath2, error: "Voice response or WAV preview invalid; the remote voice may exist. Inspect the receipt before another paid creation." };
   }
   writeFileSync23(samplePath, bytes, { flag: "wx" });
-  const audioSha256 = createHash29("sha256").update(bytes).digest("hex");
+  const audioSha256 = createHash30("sha256").update(bytes).digest("hex");
   writeFileSync23(receiptPath2, JSON.stringify({ ...record4, samplePath, audioSha256 }, null, 2));
   return {
     success: true,
@@ -152291,8 +152843,8 @@ async function reviewActing(input) {
 }
 
 // src/voice-audition.ts
-import { createHash as createHash30, randomUUID as randomUUID17 } from "node:crypto";
-import { appendFileSync as appendFileSync3, copyFileSync as copyFileSync3, existsSync as existsSync38, mkdirSync as mkdirSync19, readFileSync as readFileSync38, writeFileSync as writeFileSync24, renameSync as renameSync10 } from "node:fs";
+import { createHash as createHash31, randomUUID as randomUUID17 } from "node:crypto";
+import { appendFileSync as appendFileSync3, copyFileSync as copyFileSync3, existsSync as existsSync38, mkdirSync as mkdirSync19, readFileSync as readFileSync40, writeFileSync as writeFileSync24, renameSync as renameSync10 } from "node:fs";
 import { basename as basename11, dirname as dirname11, join as join19, resolve as resolve12 } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { createRequire as createRequire23 } from "node:module";
@@ -152412,7 +152964,7 @@ var voiceAuditionSchema = external_exports.object({
       ctx.addIssue({ code: "custom", path: ["sampleTurns"], message: "Per-turn sample acting requires Gemini 3.8 TTS" });
   }
 });
-var hash4 = (value2) => createHash30("sha256").update(value2).digest("hex");
+var hash4 = (value2) => createHash31("sha256").update(value2).digest("hex");
 var escape3 = (s2) => s2.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function compileSample(text4, acting, voice, turns) {
   if (!turns) return compileActing(text4, acting, voice);
@@ -152448,7 +153000,7 @@ async function manageVoiceAudition(args) {
   if (args.action === "bind_registered") return bindRegisteredVoice(args);
   if (args.action === "create" || args.action === "plan") {
     const identityPath = resolve12(args.identityPath);
-    const source2 = readFileSync38(identityPath, "utf8");
+    const source2 = readFileSync40(identityPath, "utf8");
     const blocks = [...source2.matchAll(/```json\s*\n([\s\S]*?)```/g)].map((m2) => JSON.parse(m2[1]));
     if (blocks.filter((b) => b.character !== void 0).length !== 1) throw new Error("Create the character identity JSON before auditioning; tts may be absent until selection");
     const target = characterVoiceTarget(source2, args.voiceProfile);
@@ -152465,8 +153017,8 @@ async function manageVoiceAudition(args) {
       return { ...choice2, tts, match: compareVoiceMetadata(target, choice2.metadata), ...compiled ? { compiled } : {} };
     });
     if (args.action === "plan") return { identityPath, identitySha256: hash4(source2), target, candidates: planned, review: "not_reviewed", instruction: "Use provider metadata to choose candidates; unknown attributes require auditioning. No audio generated and identity is unchanged." };
-    const resumed = args.auditionPath ? JSON.parse(readFileSync38(resolve12(args.auditionPath), "utf8")) : void 0;
-    if (resumed && !(resumed.status === "failed" && resumed.identityPath === identityPath && resumed.identitySha256 === hash4(source2) && resumed.sampleText === args.sampleText && isDeepStrictEqual(resumed.acting, args.acting) && isDeepStrictEqual(resumed.sampleTurns, args.sampleTurns) && resumed.candidates.every((c, i2) => isDeepStrictEqual(c.tts, planned[i2]?.tts) && existsSync38(c.audioPath) && hash4(readFileSync38(c.audioPath)) === c.audioSha256)))
+    const resumed = args.auditionPath ? JSON.parse(readFileSync40(resolve12(args.auditionPath), "utf8")) : void 0;
+    if (resumed && !(resumed.status === "failed" && resumed.identityPath === identityPath && resumed.identitySha256 === hash4(source2) && resumed.sampleText === args.sampleText && isDeepStrictEqual(resumed.acting, args.acting) && isDeepStrictEqual(resumed.sampleTurns, args.sampleTurns) && resumed.candidates.every((c, i2) => isDeepStrictEqual(c.tts, planned[i2]?.tts) && existsSync38(c.audioPath) && hash4(readFileSync40(c.audioPath)) === c.audioSha256)))
       throw new Error("audition_resume_mismatch: continue only a failed audition with the same identity, sample, acting and candidate voices; create a new audition otherwise");
     const outputPath = resumed ? dirname11(resolve12(args.auditionPath)) : join19(dirname11(identityPath), "voice-auditions", randomUUID17());
     mkdirSync19(outputPath, { recursive: true });
@@ -152501,7 +153053,7 @@ async function manageVoiceAudition(args) {
           recordUsage(outputPath, event);
         }
         if (!result.success || !result.audioPath) throw new Error(result.error || "Candidate generation returned no audio");
-        const bytes = readFileSync38(result.audioPath);
+        const bytes = readFileSync40(result.audioPath);
         if (bytes.subarray(0, 4).toString() !== "RIFF" || bytes.length <= 44) throw new Error("Candidate must be a nonempty WAV");
         const { compiled: _compiled, ...record4 } = choice2;
         audition2.candidates.push({ ...record4, id: id2, audioPath: result.audioPath, audioSha256: hash4(bytes), generation: { generator: compiled.generator, arguments: generation2, result } });
@@ -152519,14 +153071,14 @@ async function manageVoiceAudition(args) {
     }
   }
   const auditionPath = resolve12(args.auditionPath);
-  const audition = JSON.parse(readFileSync38(auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync40(auditionPath, "utf8"));
   if (audition.version !== 1) throw new Error("Unsupported audition manifest");
   if (args.action === "read") return { auditionPath, ...audition };
   if (audition.candidates.length !== 3) throw new Error("Select only from a complete, unselected three-voice audition");
   return selectCandidate(auditionPath, args.candidateId, args.userSelection);
 }
 function bindRegisteredVoice(args) {
-  const identityPath = resolve12(args.identityPath), source2 = readFileSync38(identityPath, "utf8");
+  const identityPath = resolve12(args.identityPath), source2 = readFileSync40(identityPath, "utf8");
   if (hash4(source2) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: re-read the character identity before binding");
   const blocks = [...source2.matchAll(/```json\s*\n([\s\S]*?)```/g)];
   const documents = blocks.map((block2) => ({ block: block2, value: JSON.parse(block2[1]) })).filter((entry2) => entry2.value.character);
@@ -152534,9 +153086,9 @@ function bindRegisteredVoice(args) {
   const { block, value: value2 } = documents[0];
   const selection = value2.voiceSelection;
   if (!selection?.auditionPath) throw new Error("voice_registration_sample_required: select a recorded audition sample first");
-  const audition = JSON.parse(readFileSync38(selection.auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync40(selection.auditionPath, "utf8"));
   const chosen = audition.candidates.find((candidate2) => candidate2.id === selection.candidateId);
-  if (!chosen || audition.status !== "selected" || chosen.tts.engine !== "astra-genai" || chosen.audioSha256 !== selection.audioSha256 || hash4(readFileSync38(chosen.audioPath)) !== chosen.audioSha256)
+  if (!chosen || audition.status !== "selected" || chosen.tts.engine !== "astra-genai" || chosen.audioSha256 !== selection.audioSha256 || hash4(readFileSync40(chosen.audioPath)) !== chosen.audioSha256)
     throw new Error("voice_registration_sample_stale: the selected gateway sample or its bytes changed");
   const handoff = createRequire23(import.meta.url)("../../skills/channel/references/character-sheet.js").selectedVoiceReference(source2, ttsSchema.parse(value2.tts));
   if (handoff.voiceReference?.sha256 !== chosen.audioSha256) throw new Error("voice_registration_sample_stale: restore the selected sample settings before binding");
@@ -152552,7 +153104,7 @@ function bindRegisteredVoice(args) {
   const next = source2.replace(block[0], "```json\n" + JSON.stringify({ ...value2, tts, voiceSelection: { ...selection, registration } }, null, 2) + "\n```");
   const backup = join19(dirname11(selection.auditionPath), "identity-before-registration-" + randomUUID17() + ".md");
   writeFileSync24(backup, source2, { flag: "wx" });
-  if (hash4(readFileSync38(identityPath)) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: identity changed during registration binding");
+  if (hash4(readFileSync40(identityPath)) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: identity changed during registration binding");
   const temporary = identityPath + "." + randomUUID17() + ".tmp";
   writeFileSync24(temporary, next);
   renameSync10(temporary, identityPath);
@@ -152567,7 +153119,7 @@ function bindRegisteredVoice(args) {
   };
 }
 function selectCandidate(auditionPath, candidateId, userSelection) {
-  const audition = JSON.parse(readFileSync38(auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync40(auditionPath, "utf8"));
   if (audition.status !== "ready" || ![1, 3].includes(audition.candidates.length)) throw new Error("Select only from a complete, unselected audition or sample");
   const chosen = audition.candidates.find((c) => c.id === candidateId);
   if (!chosen) throw new Error("Unknown candidate");
@@ -152582,8 +153134,8 @@ function selectCandidate(auditionPath, candidateId, userSelection) {
   }
   if ((actual.voiceId || actual.voice || actual.voiceName) !== config3.voiceId || actual.model !== config3.model || config3.engine === "elevenlabs" && (recorded.generator !== "tts_elevenlabs_generate" || actual.languageCode !== config3.language || actual.stability !== config3.stability || actual.similarity !== config3.similarity) || config3.engine === "gemini" && !["tts_generate", "tts_gemini_38"].includes(recorded.generator || ""))
     throw new Error("Candidate voice settings differ from the recorded generation; create a new audition");
-  for (const c of audition.candidates) if (!existsSync38(c.audioPath) || hash4(readFileSync38(c.audioPath)) !== c.audioSha256) throw new Error("Audition audio changed; regenerate or restore original audio before selection");
-  const source2 = readFileSync38(audition.identityPath, "utf8");
+  for (const c of audition.candidates) if (!existsSync38(c.audioPath) || hash4(readFileSync40(c.audioPath)) !== c.audioSha256) throw new Error("Audition audio changed; regenerate or restore original audio before selection");
+  const source2 = readFileSync40(audition.identityPath, "utf8");
   if (hash4(source2) !== audition.identitySha256) throw new Error("Character identity changed after audition; create a new audition for the current character");
   const selection = { candidateId: chosen.id, userSelection, at: (/* @__PURE__ */ new Date()).toISOString(), auditionPath, audioSha256: chosen.audioSha256 };
   let replaced = false;
@@ -152678,9 +153230,9 @@ async function manageLocation(args) {
 }
 
 // src/cover.ts
-import { createHash as createHash31 } from "node:crypto";
-import { execFileSync as execFileSync21, spawn as spawn3 } from "node:child_process";
-import { copyFileSync as copyFileSync4, existsSync as existsSync39, mkdirSync as mkdirSync20, mkdtempSync as mkdtempSync10, readFileSync as readFileSync39, realpathSync as realpathSync13, renameSync as renameSync11, rmSync as rmSync23, statSync as statSync23, writeFileSync as writeFileSync25, openSync as openSync7, readSync, closeSync as closeSync7 } from "node:fs";
+import { createHash as createHash32 } from "node:crypto";
+import { execFileSync as execFileSync22, spawn as spawn3 } from "node:child_process";
+import { copyFileSync as copyFileSync4, existsSync as existsSync39, mkdirSync as mkdirSync20, mkdtempSync as mkdtempSync10, readFileSync as readFileSync41, realpathSync as realpathSync13, renameSync as renameSync11, rmSync as rmSync23, statSync as statSync23, writeFileSync as writeFileSync25, openSync as openSync7, readSync, closeSync as closeSync7 } from "node:fs";
 import { tmpdir as tmpdir8 } from "node:os";
 import { basename as basename12, dirname as dirname12, isAbsolute as isAbsolute5, join as join21, relative as relative2, resolve as resolve13, sep as sep2 } from "node:path";
 import { createRequire as createRequire25 } from "node:module";
@@ -152746,7 +153298,7 @@ function channelTemplate(ep) {
   const file3 = join21(dirname12(episodes), "assets", "branding", "cover-templates.json");
   if (!existsSync39(file3)) return;
   try {
-    const templates = channelTemplatesSchema.parse(JSON.parse(readFileSync39(file3, "utf8")));
+    const templates = channelTemplatesSchema.parse(JSON.parse(readFileSync41(file3, "utf8")));
     return templates[ep.format];
   } catch (error2) {
     throw new Error(`cover_channel_template_invalid: ${file3}: ${error2.message}`);
@@ -152760,7 +153312,7 @@ function inside(episode, file3, what) {
   return real;
 }
 function sha256File(file3) {
-  const hash8 = createHash31("sha256"), fd = openSync7(file3, "r"), buf = Buffer.alloc(1 << 20);
+  const hash8 = createHash32("sha256"), fd = openSync7(file3, "r"), buf = Buffer.alloc(1 << 20);
   try {
     for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0; ) hash8.update(buf.subarray(0, n));
   } finally {
@@ -152768,10 +153320,10 @@ function sha256File(file3) {
   }
   return hash8.digest("hex");
 }
-var sha2562 = (value2) => createHash31("sha256").update(value2).digest("hex");
+var sha2562 = (value2) => createHash32("sha256").update(value2).digest("hex");
 function probe4(file3) {
   try {
-    const out = JSON.parse(execFileSync21("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file3], { encoding: "utf8", timeout: 3e4 }));
+    const out = JSON.parse(execFileSync22("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file3], { encoding: "utf8", timeout: 3e4 }));
     const s2 = out.streams?.[0];
     if (!s2?.width || !s2?.height) throw new Error("no picture stream");
     const duration5 = Number(out.format?.duration);
@@ -152834,7 +153386,7 @@ var copyLength = (text4, language) => CJK_COUNT.has(language.split("-")[0]) ? { 
 function youtubeTitle(ep) {
   const file3 = join21(ep.episode, "output", "youtube", "meta.md");
   if (!existsSync39(file3)) return void 0;
-  const lines = readFileSync39(file3, "utf8").split("\n");
+  const lines = readFileSync41(file3, "utf8").split("\n");
   const at = lines.findIndex((l) => /^#{1,6}\s+title\b/i.test(l));
   if (at < 0) return void 0;
   return lines.slice(at + 1).find((l) => l.trim() && !/^#/.test(l))?.trim();
@@ -152924,7 +153476,7 @@ function readDecision(ep) {
   if (!existsSync39(file3)) return void 0;
   let raw;
   try {
-    raw = JSON.parse(readFileSync39(file3, "utf8"));
+    raw = JSON.parse(readFileSync41(file3, "utf8"));
   } catch (e2) {
     throw new Error(`cover_decision_unreadable: ${file3}: ${e2.message}`);
   }
@@ -153077,7 +153629,7 @@ function chrome(args, until) {
 }
 function ffmpeg3(args) {
   try {
-    execFileSync21("ffmpeg", ["-v", "error", "-y", ...args], { timeout: 12e4, stdio: ["ignore", "ignore", "pipe"] });
+    execFileSync22("ffmpeg", ["-v", "error", "-y", ...args], { timeout: 12e4, stdio: ["ignore", "ignore", "pipe"] });
   } catch (e2) {
     throw new Error(`cover_ffmpeg_failed: ${(e2.stderr?.toString() || e2.message).trim().split("\n").slice(-2).join(" ")}`);
   }
@@ -153101,7 +153653,7 @@ function luminance([r2, g, b]) {
 function contrastBehind(bg, box, width, height, fills) {
   const x2 = Math.max(0, Math.floor(box.x0 * width)), y = Math.max(0, Math.floor(box.y0 * height));
   const w = Math.max(2, Math.min(width - x2, Math.ceil((box.x1 - box.x0) * width))), h2 = Math.max(2, Math.min(height - y, Math.ceil((box.y1 - box.y0) * height)));
-  const raw = execFileSync21("ffmpeg", ["-v", "error", "-i", bg, "-vf", `crop=${w}:${h2}:${x2}:${y},scale=64:-2:flags=area`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { timeout: 3e4, maxBuffer: 1 << 24 });
+  const raw = execFileSync22("ffmpeg", ["-v", "error", "-i", bg, "-vf", `crop=${w}:${h2}:${x2}:${y},scale=64:-2:flags=area`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { timeout: 3e4, maxBuffer: 1 << 24 });
   const lum = [];
   for (let i2 = 0; i2 + 2 < raw.length; i2 += 3) lum.push(luminance([raw[i2], raw[i2 + 1], raw[i2 + 2]]));
   lum.sort((a, b) => a - b);
@@ -153129,7 +153681,7 @@ async function renderCover(path41) {
   mkdirSync20(join21(stage2, "previews"), { recursive: true });
   const previous = previousOutputs(dir);
   try {
-    const templateBytes = readFileSync39(templateFile(decision));
+    const templateBytes = readFileSync41(templateFile(decision));
     const template = templateBytes.toString("utf8");
     const kind = landscape(ep.spec) ? "landscape" : "vertical";
     const files3 = [], previews = [], warnings = [], measurements = {};
@@ -153292,7 +153844,7 @@ async function renderCover(path41) {
 }
 function previousOutputs(dir) {
   try {
-    const old = JSON.parse(readFileSync39(join21(dir, "render.json"), "utf8"));
+    const old = JSON.parse(readFileSync41(join21(dir, "render.json"), "utf8"));
     const names = [...(old.files ?? []).map((f3) => String(f3?.name)), ...(old.previews ?? []).map(String)];
     return names.filter((n) => /^(previews\/)?[\w.-]+\.(jpg|png)$/.test(n));
   } catch {
@@ -153350,7 +153902,7 @@ function readCover(path41) {
   if (!existsSync39(renderFile)) return { status: "unrendered", decision, ...base, next: "episode_cover render" };
   let render;
   try {
-    render = JSON.parse(readFileSync39(renderFile, "utf8"));
+    render = JSON.parse(readFileSync41(renderFile, "utf8"));
     if (!Array.isArray(render.files) || !Array.isArray(render.warnings) || !Array.isArray(render.previews) || typeof render.sources !== "object" || !render.sources) throw new Error("shape");
   } catch {
     return { status: "unrendered", decision, ...base, next: "episode_cover render (output/cover/render.json is unreadable)" };
@@ -153358,7 +153910,7 @@ function readCover(path41) {
   const changed = [];
   if (render.decisionSha256 !== decisionSha(decision)) changed.push("decision");
   if (decision.format !== ep.format || render.format !== ep.format) changed.push("format");
-  if (render.templateSha256 !== sha2562(readFileSync39(templateFile(decision))) || render.renderVersion !== RENDER_VERSION) changed.push("template");
+  if (render.templateSha256 !== sha2562(readFileSync41(templateFile(decision))) || render.renderVersion !== RENDER_VERSION) changed.push("template");
   for (const [file3, sha3] of Object.entries(render.fonts ?? {})) {
     const abs = join21(PLUGIN_ROOT, file3);
     if (!existsSync39(abs) || sha256File(abs) !== sha3) {
@@ -153415,11 +153967,11 @@ function readCover(path41) {
 }
 
 // src/speech.ts
-import { createHash as createHash32, randomUUID as randomUUID18 } from "node:crypto";
-import { readFileSync as readFileSync40, writeFileSync as writeFileSync26, renameSync as renameSync12, mkdirSync as mkdirSync21, existsSync as existsSync40 } from "node:fs";
+import { createHash as createHash33, randomUUID as randomUUID18 } from "node:crypto";
+import { readFileSync as readFileSync42, writeFileSync as writeFileSync26, renameSync as renameSync12, mkdirSync as mkdirSync21, existsSync as existsSync40 } from "node:fs";
 import { basename as basename13, dirname as dirname13, resolve as resolve14, join as join22, relative as relative3 } from "node:path";
 import * as nodeModule8 from "node:module";
-import { execFileSync as execFileSync22 } from "node:child_process";
+import { execFileSync as execFileSync23 } from "node:child_process";
 var voiceContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
 var characterSpeechContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/character-speech.js");
 var speechSpanContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/speech-span.js");
@@ -153427,7 +153979,7 @@ var audioSignalContract = () => nodeModule8.createRequire(import.meta.url)("../.
 function requireNativeVideo(file3) {
   let signal;
   try {
-    const frame2 = execFileSync22("ffmpeg", [
+    const frame2 = execFileSync23("ffmpeg", [
       "-v",
       "error",
       "-nostdin",
@@ -153473,10 +154025,10 @@ var speechManageSchema = external_exports.object({
   generation: external_exports.object({ generator: external_exports.string().min(1), voiceSettings: external_exports.record(external_exports.unknown()), text: external_exports.string().min(1), language: external_exports.string().min(1).optional(), receiptPath: external_exports.string().min(1).optional() }).strict().optional(),
   capabilities: external_exports.object({ provider: external_exports.string().min(1), model: external_exports.string().min(1), audioConditioning: external_exports.boolean(), lipSync: external_exports.boolean(), postLipSync: external_exports.boolean(), nativeSpeech: external_exports.boolean().optional(), evidence: external_exports.string().min(1) }).strict().optional()
 }).strict();
-var hash5 = (s2) => createHash32("sha256").update(s2).digest("hex");
+var hash5 = (s2) => createHash33("sha256").update(s2).digest("hex");
 var object6 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var speechContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-var videoSeconds2 = (file3) => Number(execFileSync22(
+var videoSeconds2 = (file3) => Number(execFileSync23(
   "ffprobe",
   ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "default=nw=1:nk=1", file3],
   { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }
@@ -153533,7 +154085,7 @@ function currentAudio(line, character) {
       line,
       { required: character?.tts?.engine === "mlx-audio", referenceSha256: character?.voiceReference?.sha256 }
     );
-    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync40(line.audio.path) && hash5(readFileSync40(line.audio.path)) === line.audio.sha256;
+    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync40(line.audio.path) && hash5(readFileSync42(line.audio.path)) === line.audio.sha256;
   } catch {
     return false;
   }
@@ -153568,7 +154120,7 @@ function audioProvenanceStatus(line, character) {
   const voice = character?.tts;
   const historical = ["supertonic", "mlx"].includes(String(voice?.engine)) || voice?.engine === "elevenlabs" && ["eleven_v3", "eleven_v3_conversational", "eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"].includes(String(voice?.model));
   try {
-    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash5(readFileSync40(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
+    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash5(readFileSync42(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
   } catch {
   }
   return "stale_or_missing";
@@ -153576,7 +154128,7 @@ function audioProvenanceStatus(line, character) {
 function measuredDuration(line) {
   if (!line.audio || !existsSync40(line.audio.path)) return null;
   try {
-    const value2 = Number(execFileSync22("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
+    const value2 = Number(execFileSync23("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
     return Number.isFinite(value2) && value2 > 0 ? value2 : null;
   } catch {
     return null;
@@ -153633,7 +154185,7 @@ function speechVideoPlan(input, capabilities, sceneNo) {
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const { file: file3, win, header } = readBoard(args.path);
-  const before = readFileSync40(file3, "utf8");
+  const before = readFileSync42(file3, "utf8");
   const revision = hash5(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
   if (mutates && args.expectedRevision !== revision) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
@@ -153723,7 +154275,7 @@ function manageSpeech(args, options = {}) {
       const voice = actor2?.tts;
       const voiceErrors = voiceContract().generationVoiceErrors(voice, args.generation, line);
       if (voiceErrors.length) throw new Error("Generation arguments do not match the pinned character voice: " + voiceErrors.join("; "));
-      const bytes = readFileSync40(audioPath);
+      const bytes = readFileSync42(audioPath);
       if (!bytes.length) throw new Error("Audio file is empty");
       const generation2 = characterSpeechContract().verifiedSpeechGeneration(
         audioPath,
@@ -153843,7 +154395,7 @@ function manageSpeech(args, options = {}) {
     if (args.action === "attach_video") {
       if (!args.videoPath) throw new Error("videoPath is required");
       const videoPath = resolve14(dirname13(file3), args.videoPath);
-      const bytes = readFileSync40(videoPath);
+      const bytes = readFileSync42(videoPath);
       if (!bytes.length) throw new Error("Video file is empty");
       const videoSha256 = hash5(bytes);
       const receipts = speechContract().episodeVideoReceipts(scenes, dirname13(file3), videoPath);
@@ -153855,7 +154407,7 @@ function manageSpeech(args, options = {}) {
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
         const source2 = binding.videoPath ?? video3.clip ?? video3.src;
         const original = typeof source2 === "string" ? resolve14(dirname13(file3), source2) : void 0;
-        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync40(original) && hash5(readFileSync40(original)) === videoSha256);
+        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync40(original) && hash5(readFileSync42(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
         const other = renderedShot && renderedScene?.shots.find((shot) => shot.shot_id === card.id);
@@ -153879,7 +154431,7 @@ function manageSpeech(args, options = {}) {
       }
       const audio = selected.map(({ line }) => {
         if (native) return { lineId: line.id, revision: speechRevision(line, character(line.speaker)) };
-        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash5(readFileSync40(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
+        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash5(readFileSync42(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
         const errors = voiceContract().generationVoiceErrors(character(line.speaker)?.tts, line.audio.generation, line);
         if (line.audio.generation.text !== line.tts || errors.length) throw new Error("Speech generation evidence changed: " + errors.join("; "));
         return { lineId: line.id, sha256: line.audio.sha256, revision: line.audio.revision };
@@ -153928,7 +154480,7 @@ function manageSpeech(args, options = {}) {
       if (args.reuse && !tailTrim) throw new Error("Tail trim requires identical bound audio, unchanged speech/action starts and semantics, and a shorter end. Regenerate changed speech or staging.");
       let quality = { review: "not_reviewed", camera: "not_reviewed", lipSync: "not_reviewed" };
       try {
-        const receipt = JSON.parse(readFileSync40(videoPath + ".astra-job.json", "utf8"));
+        const receipt = JSON.parse(readFileSync42(videoPath + ".astra-job.json", "utf8"));
         if (receipt.sha256 === videoSha256) quality = { ...quality, speechSync: receipt.speechSync || null, selection: receipt.selection || null };
         else if (!receipt.sha256 && receipt.videoPath === videoPath)
           quality = { ...quality, unverifiedSpeechSync: receipt.speechSync || null, receiptBinding: "unverified" };
@@ -154043,7 +154595,7 @@ function manageSpeech(args, options = {}) {
     const backup = join22(work, revision + ".js");
     if (!existsSync40(backup)) writeFileSync26(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash5(readFileSync40(file3)) !== revision) throw new Error("Storyboard changed during speech edit");
+    if (hash5(readFileSync42(file3)) !== revision) throw new Error("Storyboard changed during speech edit");
     const tmp = file3 + "." + randomUUID18() + ".tmp";
     writeFileSync26(tmp, nextSource);
     renameSync12(tmp, file3);
@@ -154064,13 +154616,13 @@ function manageSpeech(args, options = {}) {
       ttsPlan: { generator: result.generator, generation: result.generation, speechContext }
     };
   }) : void 0;
-  return { revision: hash5(readFileSync40(file3)), changed, invalidated, plan: plan2, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname13(file3), board: win }), audioProvenanceStatus: line.delivery !== "voiceover" && object6(object6(scene.visual).video).speechStatus !== "stale" && object6(object6(object6(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+  return { revision: hash5(readFileSync42(file3)), changed, invalidated, plan: plan2, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname13(file3), board: win }), audioProvenanceStatus: line.delivery !== "voiceover" && object6(object6(scene.visual).video).speechStatus !== "stale" && object6(object6(object6(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }
 
 // src/acting-review.ts
 import { execFile as execFile11 } from "node:child_process";
-import { createHash as createHash33, randomUUID as randomUUID19 } from "node:crypto";
-import { existsSync as existsSync41, mkdirSync as mkdirSync22, readFileSync as readFileSync41, realpathSync as realpathSync14, renameSync as renameSync13, rmSync as rmSync24, statSync as statSync24, writeFileSync as writeFileSync27 } from "node:fs";
+import { createHash as createHash34, randomUUID as randomUUID19 } from "node:crypto";
+import { existsSync as existsSync41, mkdirSync as mkdirSync22, readFileSync as readFileSync43, realpathSync as realpathSync14, renameSync as renameSync13, rmSync as rmSync24, statSync as statSync24, writeFileSync as writeFileSync27 } from "node:fs";
 import path37 from "node:path";
 import { homedir as homedir7 } from "node:os";
 import { promisify as promisify7 } from "node:util";
@@ -154135,11 +154687,11 @@ var actingObservationSchema = external_exports.object({
     correction: external_exports.string().trim().min(1).max(2e3)
   }).strict()).max(80)
 }).strict();
-var hash6 = (data) => createHash33("sha256").update(data).digest("hex");
+var hash6 = (data) => createHash34("sha256").update(data).digest("hex");
 var currentHash = (file3) => {
   try {
     const stat5 = statSync24(file3);
-    return stat5.isFile() && stat5.size <= MAX_BYTES ? hash6(readFileSync41(file3)) : null;
+    return stat5.isFile() && stat5.size <= MAX_BYTES ? hash6(readFileSync43(file3)) : null;
   } catch {
     return null;
   }
@@ -154403,7 +154955,7 @@ async function reviewActing2(input, deps) {
   const mediaPath = realpathSync14(request.mediaPath);
   const stat5 = statSync24(mediaPath);
   if (!stat5.isFile() || stat5.size === 0 || stat5.size > MAX_BYTES) throw new Error("Review requires a nonempty media file no larger than 12 MiB");
-  const bytes = readFileSync41(mediaPath);
+  const bytes = readFileSync43(mediaPath);
   const probe5 = await deps.probe(mediaPath);
   if (!Number.isFinite(probe5.duration) || probe5.duration <= 0 || probe5.duration > 120) throw new Error("Review requires media duration within (0, 120] seconds");
   if (request.mode !== "video" && !probe5.audio) throw new Error("Requested audio review requires an audio track");
@@ -154416,7 +154968,7 @@ async function reviewActing2(input, deps) {
   let receiptPath2 = path37.join(directory3, `${requestSha256}.json`);
   mkdirSync22(directory3, { recursive: true, mode: 448 });
   const readMatchingReceipt = (file3, expectedHash, retryOf2) => {
-    const cached2 = cachedReceiptSchema.parse(JSON.parse(readFileSync41(file3, "utf8")));
+    const cached2 = cachedReceiptSchema.parse(JSON.parse(readFileSync43(file3, "utf8")));
     const cachedDirection = hash6(JSON.stringify({ direction: cached2.request.direction, expectedText: cached2.request.expectedText, mode: cached2.request.mode }));
     if (cached2.request.focus !== request.focus || cached2.policy !== policy || cached2.model !== ACTING_REVIEW_MODEL || cached2.mediaSha256 !== mediaSha256 || cached2.directionSha256 !== directionSha256 || cached2.requestSha256 !== expectedHash || cachedDirection !== directionSha256 || cached2.retryOf !== retryOf2 || cached2.request.retryTransportFailure !== Boolean(retryOf2) || JSON.stringify(cached2.media) !== JSON.stringify(probe5)) throw new Error("Cached receipt identity does not match this review");
     return cached2;
@@ -154522,8 +155074,8 @@ async function reviewActing2(input, deps) {
 }
 
 // src/threads-gate.ts
-import { createHash as createHash34, randomUUID as randomUUID20 } from "node:crypto";
-import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync23, readFileSync as readFileSync42, realpathSync as realpathSync15, renameSync as renameSync14, statSync as statSync25, writeFileSync as writeFileSync28 } from "node:fs";
+import { createHash as createHash35, randomUUID as randomUUID20 } from "node:crypto";
+import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync23, readFileSync as readFileSync44, realpathSync as realpathSync15, renameSync as renameSync14, statSync as statSync25, writeFileSync as writeFileSync28 } from "node:fs";
 import { dirname as dirname14, join as join23, resolve as resolve15 } from "node:path";
 import { fileURLToPath as fileURLToPath12 } from "node:url";
 import { spawnSync as spawnSync3 } from "node:child_process";
@@ -154559,7 +155111,7 @@ var reviewSchema2 = external_exports.object({
 });
 var normalize = (s2) => s2.normalize("NFC").replace(/\r\n?/g, "\n").trim();
 function threadsBodyHash(body, selfReply = "") {
-  return createHash34("sha256").update(JSON.stringify([normalize(body), normalize(selfReply)])).digest("hex");
+  return createHash35("sha256").update(JSON.stringify([normalize(body), normalize(selfReply)])).digest("hex");
 }
 function directory2(channel) {
   return join23(process.cwd(), "data", channelSchema2.parse(channel), "growth", "threads");
@@ -154582,7 +155134,7 @@ function save2(draft) {
   renameSync14(temp, file3);
 }
 function load15(id2) {
-  const value2 = JSON.parse(readFileSync42(draftLocation(id2).file, "utf8"));
+  const value2 = JSON.parse(readFileSync44(draftLocation(id2).file, "utf8"));
   draftSchema.parse(value2);
   if (value2.draftId !== id2 || value2.channel !== draftLocation(id2).channel || threadsBodyHash(value2.body, value2.selfReply) !== value2.bodyHash) {
     throw new Error("Draft body hash mismatch; create a new draft");
@@ -154672,7 +155224,7 @@ function checkThreadsEpisode(input) {
     if (!board.startsWith(episode + "/") || !statSync25(board).isFile()) throw new Error("Missing episode storyboard");
     const approvalPath = realpathSync15(join23(episode, "threads-publish-approval.json"));
     if (dirname14(approvalPath) !== episode) throw new Error("Invalid episode approval path");
-    const approval = JSON.parse(readFileSync42(approvalPath, "utf8"));
+    const approval = JSON.parse(readFileSync44(approvalPath, "utf8"));
     if (approval.approved !== true) throw new Error("Episode publishing approval required");
     for (const key of ["caption", "selfReply", "imageUrl", "videoUrl", "linkUrl", "replyToId"]) {
       if ((approval[key] ?? "") !== (input[key] ?? "")) throw new Error(`Episode approval mismatch: ${key}`);
@@ -155990,7 +156542,7 @@ async function stockSearch(input) {
 
 // src/sns-client.ts
 import { execFile as execFile12 } from "node:child_process";
-import { createHash as createHash35, randomUUID as randomUUID21 } from "node:crypto";
+import { createHash as createHash36, randomUUID as randomUUID21 } from "node:crypto";
 import { promisify as promisify8 } from "node:util";
 import {
   existsSync as existsSync43,
@@ -156842,7 +157394,7 @@ async function facebookCaptions(input) {
     if (!read4.bytes) return read4.error;
     if (!/^\d+\r?\n\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}\r?\n/m.test(read4.bytes.toString("utf8")))
       return fail3(400, `Invalid SRT cues: ${track.locale}`);
-    files3.push({ bytes: read4.bytes, locale: track.locale, sha256: createHash35("sha256").update(read4.bytes).digest("hex") });
+    files3.push({ bytes: read4.bytes, locale: track.locale, sha256: createHash36("sha256").update(read4.bytes).digest("hex") });
   }
   const { token, error: error2 } = await loadTokenFile("FACEBOOK", input.channel);
   if (error2 || !token) return error2 || fail3(400, "Missing Facebook token");
@@ -156950,7 +157502,7 @@ function parseResumeOffset(range) {
   return m2 ? Number(m2[1]) + 1 : 0;
 }
 function sessionStateFile(filePath) {
-  const key = createHash35("sha256").update(filePath).digest("hex").slice(0, 16);
+  const key = createHash36("sha256").update(filePath).digest("hex").slice(0, 16);
   return join25(snsTokenDir, ".yt-upload", `${key}.json`);
 }
 function readState(filePath) {
@@ -158101,7 +158653,7 @@ async function checkAccounts(channel) {
 
 // src/tts-final-quality.ts
 import { execFile as execFile13 } from "node:child_process";
-import { existsSync as existsSync44, mkdtempSync as mkdtempSync11, readFileSync as readFileSync43, rmSync as rmSync25, writeFileSync as writeFileSync29, renameSync as renameSync15, openSync as openSync8, closeSync as closeSync8 } from "node:fs";
+import { existsSync as existsSync44, mkdtempSync as mkdtempSync11, readFileSync as readFileSync45, rmSync as rmSync25, writeFileSync as writeFileSync29, renameSync as renameSync15, openSync as openSync8, closeSync as closeSync8 } from "node:fs";
 import { tmpdir as tmpdir10 } from "node:os";
 import path38 from "node:path";
 import { promisify as promisify9 } from "node:util";
@@ -158137,22 +158689,22 @@ async function reviewFinalSpeech(input, deps) {
     const result = { ...base, status, checkedAt: (/* @__PURE__ */ new Date()).toISOString(), ...extra };
     const staging = path38.join(temp, "proof.json");
     writeFileSync29(staging, JSON.stringify(result, null, 2) + "\n");
-    writeFileSync29(proofPath + ".tmp", readFileSync43(staging));
+    writeFileSync29(proofPath + ".tmp", readFileSync45(staging));
     renameSync15(proofPath + ".tmp", proofPath);
     return { success: status === "pass", status, proofPath, ...extra };
   }
   try {
-    base = { ...base, mediaSha256: sha256(readFileSync43(media2)), textSha256: sha256(normalizeSpeech(request.expectedText)) };
+    base = { ...base, mediaSha256: sha256(readFileSync45(media2)), textSha256: sha256(normalizeSpeech(request.expectedText)) };
     const wav = path38.join(temp, "final.flac");
     await exec4("ffmpeg", ["-y", "-v", "error", "-i", media2, "-map", "0:a:0", "-map_metadata", "-1", "-ac", "1", "-ar", "24000", "-c:a", "flac", wav], { timeout: 6e4 });
-    base.audioSha256 = sha256(readFileSync43(wav));
-    if (sha256(readFileSync43(media2)) !== base.mediaSha256) throw new Error("Final media changed during decoding");
-    if (readFileSync43(wav).length > chapters.LIMIT) {
+    base.audioSha256 = sha256(readFileSync45(wav));
+    if (sha256(readFileSync45(media2)) !== base.mediaSha256) throw new Error("Final media changed during decoding");
+    if (readFileSync45(wav).length > chapters.LIMIT) {
       return await reviewChapters(request, media2, wav, temp, base, proofPath, save3, deps);
     }
-    if (sha256(readFileSync43(media2)) !== base.mediaSha256) throw new Error("Final media changed during decoding");
+    if (sha256(readFileSync45(media2)) !== base.mediaSha256) throw new Error("Final media changed during decoding");
     if (existsSync44(proofPath)) {
-      const old = JSON.parse(readFileSync43(proofPath, "utf8"));
+      const old = JSON.parse(readFileSync45(proofPath, "utf8"));
       const same2 = Object.entries(base).every(([k, v]) => ["mediaSha256", "expectedText"].includes(k) || old[k] === v);
       if (old.audioSha256 === base.audioSha256 && old.textSha256 === base.textSha256 && old.status === "fail") return save3("fail", { reused: true, signal: old.signal, transcript: old.transcript, transcriptCheck: transcriptCheck ?? old.transcriptCheck ?? null, failures: old.failures, review: old.review, error: "This exact final audio already failed; fix the audio before another listening review" });
       if (same2 && old.status === "pass" && (!transcriptCheck || typeof old.transcript === "string")) {
@@ -158181,7 +158733,7 @@ async function reviewFinalSpeech(input, deps) {
     const result = await deps.listen(wav, reviewRequest, true);
     failures.push(...reviewFailures(request.expectedText, result.transcript, result.review, signal.duration));
     if ((result.review.continuity ?? 0) < 95 || !result.review.continuityEvidence) failures.push("Episode continuity below 95 or missing listening evidence");
-    if (sha256(readFileSync43(media2)) !== base.mediaSha256) throw new Error("Final media changed during listening");
+    if (sha256(readFileSync45(media2)) !== base.mediaSha256) throw new Error("Final media changed during listening");
     return save3(failures.length ? "fail" : "pass", { signal, ...result, transcriptCheck: transcriptCheck ?? null, failures });
   } catch (error2) {
     const failure2 = { error: error2 instanceof Error ? error2.message : String(error2) };
@@ -158197,7 +158749,7 @@ async function reviewChapters(request, media2, wav, temp, base, proofPath, save3
   const pcm = chapters.decode(wav), totalSamples = pcm.length / chapters.BYTES;
   const planned = chapters.plan(request.segments, totalSamples, request.expectedText);
   const identity = { policy: chapters.POLICY, sampleRate: chapters.RATE, totalSamples, pcmSha256: chapters.hash(pcm), segments: request.segments, transcriptCheck: request.transcriptCheck ?? null };
-  const old = existsSync44(proofPath) ? JSON.parse(readFileSync43(proofPath, "utf8")) : null;
+  const old = existsSync44(proofPath) ? JSON.parse(readFileSync45(proofPath, "utf8")) : null;
   const pieces = [];
   const commit = (status, extra = {}) => save3(status, { ...identity, pieces, manifestSha256: chapters.manifest({ ...identity, pieces }), ...extra });
   if (old?.pcmSha256 === identity.pcmSha256 && old.textSha256 === base.textSha256 && old.status === "fail") {
@@ -158215,7 +158767,7 @@ async function reviewChapters(request, media2, wav, temp, base, proofPath, save3
       const raw = path38.join(temp, "piece.pcm"), file3 = path38.join(temp, "piece.flac");
       writeFileSync29(raw, samples);
       await exec4("ffmpeg", ["-y", "-v", "error", "-f", "s32le", "-ar", String(chapters.RATE), "-ac", "1", "-i", raw, "-map_metadata", "-1", "-c:a", "flac", file3], { timeout: 6e4 });
-      const payload = readFileSync43(file3);
+      const payload = readFileSync45(file3);
       if (payload.length > chapters.LIMIT || !chapters.decode(file3).equals(samples)) throw new Error("Chapter encoding exceeded the limit or changed PCM samples");
       const binding = { ...piece, pcmSha256: chapters.hash(samples), audioSha256: chapters.hash(payload), payloadBytes: payload.length, model: REVIEW_MODEL, transcriptCheck: request.transcriptCheck ?? null };
       const reusable = old?.pcmSha256 === identity.pcmSha256 && old.textSha256 === base.textSha256 && old.language === request.language && old.delivery === request.delivery && old.manifestSha256 === chapters.manifest(old);
@@ -158243,7 +158795,7 @@ async function reviewChapters(request, media2, wav, temp, base, proofPath, save3
         evidence = { ...evidence, status: failures2.length ? "fail" : "pass", failures: failures2 };
       }
       pieces.push(evidence);
-      if (sha256(readFileSync43(media2)) !== base.mediaSha256) throw new Error("Final media changed during chapter listening");
+      if (sha256(readFileSync45(media2)) !== base.mediaSha256) throw new Error("Final media changed during chapter listening");
       commit("unverified");
     }
     const failures = pieces.flatMap((p) => p.failures.map((f3) => `${p.kind} ${p.index}: ${f3}`));
@@ -160226,7 +160778,7 @@ function renderCapabilityStatus() {
 }
 
 // src/character-panel.ts
-import { existsSync as existsSync46, readFileSync as readFileSync44, writeFileSync as writeFileSync31 } from "node:fs";
+import { existsSync as existsSync46, readFileSync as readFileSync46, writeFileSync as writeFileSync31 } from "node:fs";
 import { createRequire as createRequire27 } from "node:module";
 import path40 from "node:path";
 var load16 = createRequire27(import.meta.url);
@@ -160257,9 +160809,9 @@ function characterPanelRequest(raw) {
   if (path40.basename(identityPath) !== "identity.md" || path40.basename(path40.dirname(folder)) !== "characters" || path40.basename(path40.dirname(path40.dirname(folder))) !== "assets")
     throw new Error("character_path_invalid: identityPath must be <channel>/assets/characters/<id>/identity.md");
   const { identityCharacter, sheetPanelPrompt, headsTall } = shared4("_shared/character-identity.js");
-  const character = identityCharacter(readFileSync44(identityPath, "utf8"), { ready: false });
+  const character = identityCharacter(readFileSync46(identityPath, "utf8"), { ready: false });
   const panelsFile = path40.join(folder, "panels.json");
-  const panels = (existsSync46(panelsFile) ? JSON.parse(readFileSync44(panelsFile, "utf8")).panels : void 0) ?? {};
+  const panels = (existsSync46(panelsFile) ? JSON.parse(readFileSync46(panelsFile, "utf8")).panels : void 0) ?? {};
   const panelFile = (view) => {
     const file3 = panels[view]?.file;
     if (!file3 || !existsSync46(path40.join(folder, file3))) throw new Error(`character_panel_missing: make ${id2}'s ${view} panel first, or pass references`);
@@ -160298,7 +160850,7 @@ function characterPanelRequest(raw) {
   return { workspace, folder, id: id2, view: args.view, panel, panelsFile, prompt, negativePrompt: call2.negativeSent ? negativePrompt : void 0, warnings, ...call2 };
 }
 function recordCharacterPanel(request) {
-  const doc = existsSync46(request.panelsFile) ? JSON.parse(readFileSync44(request.panelsFile, "utf8")) : { schemaVersion: 1, panels: {} };
+  const doc = existsSync46(request.panelsFile) ? JSON.parse(readFileSync46(request.panelsFile, "utf8")) : { schemaVersion: 1, panels: {} };
   doc.panels = { ...doc.panels, [request.view]: request.panel };
   writeFileSync31(request.panelsFile, JSON.stringify(doc, null, 2) + "\n");
   try {
@@ -161914,6 +162466,7 @@ ${styleWarnings.join("\n")}` : head;
     const r2 = writeShotPrompt(parseArgs(shotPromptSchema, args));
     return text3(renderApply(r2), r2.findings.some((f3) => f3.level === "bad"));
   },
+  composition_check: async (args) => text3(JSON.stringify(checkComposition(parseArgs(compositionCheckSchema, args)))),
   storyboard_check: async (args) => {
     contract();
     const r2 = checkStoryboard(parseArgs(storyboardCheckSchema, args));

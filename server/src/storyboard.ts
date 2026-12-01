@@ -9,7 +9,7 @@ import { readImageState } from './image-state.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { speakerBindingSchema } from './video-voice.js';
 import { attributeWords, resolvedDirection, expressionWords } from './video-prompt.js';
-import { readOpeningReviewSummary } from './opening-review.js';
+import { hookFactorsContract, hookFactorsSchema, readOpeningReviewSummary, type HookPractice } from './opening-review.js';
 import { refreshAudienceReview, refreshVideoReview } from './video-review.js';
 import { characterPanels } from './video-image-inputs.js';
 /**
@@ -192,6 +192,8 @@ function vocabAtLoad(): Contract['VOCAB'] {
 }
 interface HookChange {
   requested?: string;
+  hookFactors?: string[];
+  defaultFactors?: string[];
   previous?: string | null;
   expectedSha256?: string;
 }
@@ -201,7 +203,7 @@ interface OpeningHookContract {
   resolveBoardHook(before: Board, after: Board, patch: StoryboardApplyArgs, options: HookChange & { directory: string; outline?: boolean }):
     { selectedHash?: string | null; story?: Record<string, unknown>; issue?: Finding };
   checkBoardHook(board: Board, directory: string): Finding[];
-  checkSynopses(options: unknown): ScenarioCheckResult;
+  checkSynopses(options: unknown, format?: string): ScenarioCheckResult;
 }
 function hookContract(): OpeningHookContract {
   return loadFromHere(join(REFERENCES_DIR, 'opening-hook.js')) as OpeningHookContract;
@@ -584,10 +586,15 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   // The direction plan alone, small enough to read whole: no tree, catalogue or review context.
   if (args.level === 'direction') return { file, sha256, format: String(win.FORMAT ?? 'shorts-9x16'), direction: shotDirection().facts(win) };
   const result = contract().outline(win, args.level);
-  const story = win.STORY as { primaryHookType?: string; hookContractVersion?: number } | undefined;
+  const story = win.STORY as { primaryHookType?: string; hookContractVersion?: number; hookFactors?: string[] } | undefined;
   const selected = hookContract().catalog.find(row => row.id === story?.primaryHookType);
   result.primaryHookType = selected?.id ?? null;
   result.primaryHookLabel = selected ? { en: selected.en, ko: selected.ko } : null;
+  if (story?.hookFactors !== undefined) {
+    result.hookFactors = story.hookFactors;
+    if (!hookFactorsContract().finding(story.hookFactors, 'STORY.hookFactors'))
+      result.hookPractices = hookFactorsContract().practices(story.hookFactors, String(win.FORMAT ?? 'shorts-9x16'));
+  }
   if (story?.hookContractVersion !== undefined || existsSync(join(dirname(file), 'opening-review.json')))
     result.openingReview = readOpeningReviewSummary(file);
   if (args.level === 'shots' || args.level === 'full' || args.audienceEndFor)
@@ -668,6 +675,23 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   return result;
 }
 
+export const compositionCheckSchema = z.object({
+  path: z.string().min(1), shotId: z.string().min(1).optional(), sceneNo: z.number().int().positive().optional(),
+  reviewed: z.array(z.object({shotId: z.string().min(1), basis: z.string().regex(/^[a-f0-9]{64}$/)}).strict()).optional(),
+}).strict();
+
+function compositionChecks() {
+  return loadFromHere(join(REFERENCES_DIR, 'composition-check.js')) as {
+    reciprocal(a: unknown, b: unknown): boolean;
+    prepare(win: Board, dir: string, options: z.infer<typeof compositionCheckSchema>): Record<string, unknown>;
+  };
+}
+
+export function checkComposition(args: z.infer<typeof compositionCheckSchema>) {
+  const {file, win, sha256} = readBoard(args.path);
+  return {file, sha256, ...compositionChecks().prepare(win, dirname(file), args)};
+}
+
 export const storyboardCheckSchema = z.object({
   path: z.string().min(1).describe('The storyboard directory, or its scenes.js'),
   draft: z.boolean().default(false).describe('The story pass (storyboard §4a) — machine-layer absences are deferred, not violations'),
@@ -676,7 +700,7 @@ export const storyboardCheckSchema = z.object({
 export const scenarioCheckSchema = z.union([
   z.object({ path: z.string().min(1), authoring: z.boolean().optional() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.
-  z.object({ synopses: z.array(z.unknown()) }).strict(),
+  z.object({ synopses: z.array(z.unknown()), format: z.enum(['shorts-9x16', 'youtube-long-16x9']).optional() }).strict(),
 ]);
 
 export const productionSchema = z.object({ mode: tuple([...V.PRODUCTION_MODES, 'hook_only', 'stills_only', 'hybrid']).optional(), renderRatioVersion: z.literal(1).optional() }).passthrough();
@@ -1502,7 +1526,7 @@ export function openingReading(win: Board, platforms: string[] = []): string[] {
   const windows = platforms.filter((p) => typeof p === 'string' && Object.hasOwn(table, p)).map((p) => table[p]);
   const flat = (text: unknown) => String(text).replace(/\s+/g, ' ').trim();
   const head = `opening (${long ? 'long-form' : 'short-form'}${windows.length ? ` · ${windows.join(' · ')}` : ''})`;
-  const story = win.STORY as { opening?: OpeningPlan; titlePlan?: TitlePlan };
+  const story = win.STORY as { opening?: OpeningPlan; titlePlan?: TitlePlan; hookFactors?: string[] };
   const plan = story.opening;
   const lines = [!plan?.promise || !flat(plan.promise)
     ? `${head}: no plan — story_sequence opening records the promise and the first frame${long ? ', the title and thumbnail it confirms and the bigger question' : ''} (references/opening-by-format.md)`
@@ -1511,6 +1535,9 @@ export function openingReading(win: Board, platforms: string[] = []): string[] {
     const missing = [!contract().episodeTitle(win) && !plan.title && 'title', !story.titlePlan?.thumbnailCue && !plan.thumbnail && 'thumbnail', !plan.widen && 'bigger question'].filter(Boolean);
     if (missing.length) lines.push(`opening: no ${missing.join(', ')} — the first 30 s confirms the title and thumbnail, then opens a bigger question`);
   }
+  if (story.hookFactors?.length && !hookFactorsContract().finding(story.hookFactors, 'STORY.hookFactors'))
+    for (const practice of hookFactorsContract().practices(story.hookFactors, String(win.FORMAT ?? 'shorts-9x16')))
+      lines.push(practice.en + ': ' + practice.storyboard);
   // The shots that play inside the window, once every length up to its end is known.
   const inside: string[] = [];
   let t = 0;
@@ -1715,6 +1742,7 @@ export const storySequenceSchema = z.object({
   path: outlinePath,
   titlePlan: titlePlanSchema.optional(),
   primaryHookType: primaryHookTypeSchema.optional(),
+  hookFactors: hookFactorsSchema.optional(),
   previousPrimaryHookType: primaryHookTypeSchema.nullable().optional(),
   expectedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   language: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'a BCP-47 tag such as "en", "ja" or "zh-Hans"').optional()
@@ -1818,7 +1846,7 @@ function writeOutline(path: string, sha256: string, win: Board, structure: Struc
     path, expectedSha256: sha256, draft: true, dryRun: false, structure,
     ...(shots?.length ? { set: { structure, shots } } : {}),
     ...(globals || sceneGlobals ? { globals: { ...globals, ...sceneGlobals } } : {}),
-  }, { outline: true, cliches: true, hookChange, carriedTimelines });
+  }, { outline: true, cliches: true, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
   const kept = !language || !story ? undefined
     : story.language !== undefined ? (story.language !== language ? `this board is written in "${String(story.language)}"` : undefined)
     : written ? 'this board has shots and no recorded language, so its language is the one they are written in' : undefined;
@@ -1836,7 +1864,7 @@ export function writeStorySequences(args: z.infer<typeof storySequenceSchema>): 
   const notes: Finding[] = sequences.filter((q) => q.payoff !== undefined && q.scenes.length && !q.scenes.includes(q.payoff))
     .map((q) => ({ level: 'warn', where: `sequence ${q.id}`, what: `payoff names scene ${q.payoff}, which is outside this sequence — fix it with story_sequence or story_scene` }));
   if (args.expectedSha256 !== undefined && args.expectedSha256 !== sha256) throw new Error('head_moved: reread storyboard');
-  const hookChange = { requested: args.primaryHookType, expectedSha256: args.expectedSha256,
+  const hookChange = { requested: args.primaryHookType, hookFactors: args.hookFactors, expectedSha256: args.expectedSha256,
     ...(args.previousPrimaryHookType !== undefined ? { previous: args.previousPrimaryHookType } : {}) };
   const result = writeOutline(args.path, sha256, win, { ...st, sequences }, undefined, args.language, args.opening, hookChange, args.titlePlan);
   return { ...result, findings: [...result.findings, ...notes] };
@@ -2603,6 +2631,7 @@ export const shotIconsSchema = z.object({
     angle: tuple(V.ANGLES.filter(angle => angle !== 'over')).optional().describe('Camera angle. An over-the-shoulder viewpoint belongs in view.mode.'),
     optics:z.object({lensMm:z.number().positive().optional(), fStop:z.number().positive().optional(), focusDistanceM:z.number().positive().optional()}).strict().nullable().optional().describe('Measured or intended shot optics, only when specified'),
     soundPerspective:perspectiveSchema.nullable().optional(),
+    backgroundPlate: z.string().min(1).nullable().optional().describe('An existing local photograph or clean plate from this camera position. Its geometry overrides the generic sheet for this shot. Pass null to return to the sheet.'),
     backgroundView: z.enum(['front', 'back']).optional().describe('Opening camera direction relative to the location sheet: front is its establishing view; back is the opposite view, 180 degrees around the same space. Saved as visual.camera.backgroundView; omitted keeps the choice, initially front.'),
     view: shotViewSchema.optional().describe('Content-led opening subject, crop and viewpoint; saved as visual.camera.view'),
     move: z.object({
@@ -2634,7 +2663,7 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
   const notes: Finding[] = [], unreasoned: string[] = [];
   // A 9:16 board gets each chosen value's vertical note back as a warning — advice for the choice, never a refusal.
   const vertical = !/16x9/.test(String(win.FORMAT ?? ''));
-  for (const { id, render, size, arrangement, cutRole, why, angle, view, backgroundView, optics, move, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+  for (const { id, render, size, arrangement, cutRole, why, angle, view, backgroundView, backgroundPlate, optics, move, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
     const index = shotIndex(shots, id, 'shot_icons');
     const plan = { ...(shots[index].shot ?? {}) } as Record<string, unknown>;
     const visual = { ...(shots[index].visual ?? {}) } as Record<string, unknown>;
@@ -2679,6 +2708,16 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
     }
     if (why) plan.why = why;
     if (angle) plan.angle = angle;
+    if (backgroundPlate !== undefined) {
+      const camera = { ...(visual.camera as Record<string, unknown> | undefined) };
+      if (backgroundPlate === null) delete camera.backgroundPlate;
+      else {
+        if (!existsSync(resolve(dirname(scenesPath(args.path)), backgroundPlate)))
+          throw new Error('background_plate_missing: supply a local camera-matched image');
+        camera.backgroundPlate = backgroundPlate;
+      }
+      visual.camera = camera;
+    }
     if (backgroundView) visual.camera = { ...(visual.camera as Record<string, unknown> | undefined), backgroundView };
     if (view) {
       shotViewSchema.parse(view);
@@ -2856,7 +2895,7 @@ export interface ShotImageRequest {
   originalInputs?: string[];
   sceneImageRole?: 'shot_reference'|'scene_start'|'scene_end';
   sceneNo?: number;
-  stagingVersion?: 1;
+  stagingVersion?: 1 | 2;
   canonicalPanels?: boolean;
   bystanders?: string[];
 }
@@ -3075,10 +3114,12 @@ function shotImageSourceBasis(path: string, id: string, request: ShotImageReques
   // Keep pending requests written by older builds valid under their original input contract.
   const scene = win.STRUCTURE?.scenes.find(row => row.no === shot.scene);
   const opener = scene && request.sceneImageRole === 'shot_reference' ? sceneImageOpening(win, scene) : undefined;
-  const staging = request.stagingVersion === 1 ? {
+  const staging = request.stagingVersion ? {
     direction: sceneImageDirection(win, shot),
     opening: opener && { id: opener.shot?.id, image: opener.image, location: opener.shot?.visual?.locationId,
-      camera: opener.shot?.visual?.camera?.backgroundView, axis: opener.shot && imageDirections(win, opener.shot)?.axis?.value },
+      camera: opener.shot?.visual?.camera?.backgroundView,
+      ...(request.stagingVersion === 2 ? {plate: opener.shot?.visual?.camera?.backgroundPlate, view: opener.shot?.visual?.camera?.view} : {}),
+      axis: opener.shot && imageDirections(win, opener.shot)?.axis?.value },
   } : undefined;
   return createHash('sha256').update(JSON.stringify({ shot, format: win.FORMAT, assets, style, panels, sceneBasis, staging })).digest('hex');
 }
@@ -3096,7 +3137,7 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   if (role === 'scene_start' && members[0] !== card || role === 'scene_end' && members.at(-1) !== card)
     throw new Error('scene_image_scope: use the first card for the opening or the last card for the ending');
   const frame = role ? (role === 'scene_end' ? 'end' : 'start') : args.frame;
-  const request: ShotImageRequest = {...buildShotImageRequest({...args, frame, role, prompt:args.prompt}), stagingVersion: 1,
+  const request: ShotImageRequest = {...buildShotImageRequest({...args, frame, role, prompt:args.prompt}), stagingVersion: 2,
     ...(role ? {sceneImageRole:role,sceneNo:card.scene} : {})};
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request);
   return { ...request, sourceBasis, inputHashes: Object.fromEntries([...new Set([...request.inputs, ...(request.originalInputs ?? [])])].map(file =>
@@ -3208,7 +3249,8 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     warnings.push({ level: 'warn', where: args.id, what: `image_aspect_mismatch: ${width}x${height} differs from the ${wide ? '16:9' : '9:16'} delivery frame; inspect the final crop, including hands and feet, before video generation` });
   const backgroundView = (visual.camera as { backgroundView?: string } | undefined)?.backgroundView ?? 'front';
   const panels = entry?.panels as { front?: string; back?: string } | undefined;
-  const selected = backgroundView === 'back' ? panels?.back : panels?.front;
+  const plate = (visual.camera as { backgroundPlate?: string } | undefined)?.backgroundPlate;
+  const selected = plate || (backgroundView === 'back' ? panels?.back : panels?.front);
   if (entry && (args.frame === 'start' || independentEnd) && !entry.manifest && !selected && (backgroundView === 'back' || panels))
     throw new Error(`background_view_missing: ${location} needs its ${backgroundView} panel before generating the opening image; generate or register that direction instead of substituting imageUrl`);
   const place = typeof selected === 'string' && selected ? selected : entry?.imageUrl;
@@ -3226,7 +3268,12 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   if (set) warnings.push(...set.warnings.map((what) => ({ level: 'warn' as const, where: args.id, what })));
   else if (location && args.frame === 'start')
     warnings.push({ level: 'warn', where: args.id, what: `the ${location} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt — build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
-  const layout = latin(entry?.layout), invariants = latin(entry?.invariants);
+  const invariantList = Array.isArray(entry?.invariants) ? entry.invariants : [entry?.invariants];
+  const layout = latin(entry?.layout), invariants = invariantList.map(latin).filter(Boolean).join(' ');
+  const authoredGeography = [entry?.layout, ...invariantList, ...['axis','continuity'].map(key => imageDirections(win, shot)?.[key]?.value)];
+  if (authoredGeography.some(value => typeof value === 'string' && value.trim() && !latin(value))) {
+    warnings.push({level:'warn', where:args.id, what:'spatial_translation_required: copy the staging and landmarks from the board into the English image prompt; localized geography is not sent verbatim'});
+  }
   const layoutWords = [layout && 'Location layout: ' + layout, invariants && 'Fixed location details: ' + invariants].filter(Boolean).join(' ');
   if (args.role && owner && !layoutWords && !owner.directionDefaults?.axis && !owner.directionDefaults?.continuity && !set?.blocked &&
       shots.filter(member => member.scene === owner.no).length > 1) {
@@ -3258,7 +3305,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     ...propPictures.refs,
     // MSR takes the start image in its background slot, so the place only conditions the picture.
     ...(typeof place === 'string' ? [{ id: `${args.id}-place`, path: place, role: 'background', use: 'image',
-      purpose: set ? `how the ${location} location looks — materials, colours and light only, not its viewpoint or layout` : `the ${location} location${selected ? ` with ${backgroundView} directional geography` : ''}; use its appearance and the spatial relationships of visible landmarks, not its frame extent` }] : []),
+      purpose: set ? `how the ${location} location looks — materials, colours and light only, not its viewpoint or layout` : `the ${location} location${selected ? ` with ${plate ? 'camera-matched' : backgroundView} directional geography` : ''}; use its appearance and the spatial relationships of visible landmarks, not its frame extent` }] : []),
   ];
   for (const ref of refs) {
     const previous = (visual.references as Array<Record<string, unknown>> | undefined)?.find(item => item.id === ref.id || item.path === ref.path);
@@ -3269,8 +3316,15 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   const look = refs.filter((ref) => ref.role === 'background');
   const others = refs.filter(ref => ref !== anchor && ref.role !== 'background' && ref.role !== 'composition');
   const limit = imageAdapter(selectedImage).max;
-  const sameSide = Boolean(anchor && otherShot && !composition.length &&
-    backgroundView === (otherShot.visual?.camera?.backgroundView ?? 'front') &&
+  const reverse = !!otherShot && compositionChecks().reciprocal(otherShot.visual?.camera?.view, view);
+  const openingCamera = otherShot?.visual?.camera;
+  const samePanel = plate || openingCamera?.backgroundPlate
+    ? plate === openingCamera?.backgroundPlate : backgroundView === (openingCamera?.backgroundView ?? 'front');
+  const ambiguousReverse = reverse && !composition.length && samePanel;
+  if (ambiguousReverse)
+    warnings.push({level:'warn', where:args.id, what:'reverse_same_background_panel: observers swap but the background panel stays the same; describe or supply the landmarks visible behind the new subject'});
+  const sameSide = Boolean(anchor && otherShot && !reverse && !composition.length &&
+    samePanel &&
     imageDirections(win, otherShot)?.axis?.value === imageDirections(win, shot)?.axis?.value);
   const mainAnchor = sameSide ? anchor : undefined;
   const head = args.frame === 'end' && frames.start
@@ -3327,7 +3381,8 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       ? ' Use only the head and hair above the collar; ignore clothing in this panel.'
       : /-(front|back)$/.test(character.id) ? ' Match the build and costume details, including collar, tie and sleeve state, unless the scene changes the outfit.' : '';
     const constraints = (loadFromHere(join(REFERENCES_DIR, 'render-routing.js')) as { referenceConstraints(ref: unknown): string }).referenceConstraints(ref);
-    return `${label(i)} shows ${ref.purpose}.${role} ${constraints}`;
+    const purpose = ambiguousReverse && look.includes(ref as ImageRef) ? 'the materials and light of the location; the current camera determines visible landmarks' : ref.purpose;
+    return `${label(i)} shows ${purpose}.${role} ${constraints}`;
   }).join(' ');
   const at = (ref: unknown) => label(ordered.indexOf(ref as ImageRef));
   // The shot's authored states, stated positively and late in the prompt; a hand or prop detail shows no face.
@@ -3350,12 +3405,12 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   });
   if (heads.missing.length) warnings.push({ level: 'warn', code: 'head_count_missing', where: args.id,
     what: `head_count_missing: ${heads.missing.join(', ')} ${heads.missing.length > 1 ? 'have' : 'has'} no head count on the sheet, so nothing sizes the face panel's head against the headless body — write it in physical.proportions with character_manage, e.g. "7.5 heads tall"` });
-  const lock = mainAnchor
+  const lock = ambiguousReverse ? 'Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction.' : mainAnchor
     ? `Keep ${at(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot’s own opening action and prop state.`
     : independentEnd ? (composition.length
     ? 'Follow the closing camera, framing and final positions in the set render.'
     : 'Compose the closing view from the final action, camera direction and scene lighting.') : !set ? (selected && args.frame === 'start'
-    ? `Preserve the selected background's ${backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.`
+    ? `Preserve the selected background's ${plate ? 'camera-matched' : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.`
     : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === 'end' ? 'closing' : 'opening'} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : '') : args.frame === 'end'
     ? composition.length ? `Use ${at(composition[0])}'s closing camera, lens, framing and final object and figure positions. Image 1 supplies the look and every identity; its opening camera does not constrain this closing view.`
       : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.`
@@ -3615,7 +3670,8 @@ export interface ScenarioCheckResult {
   violations: number;
   warnings: number;
   findings: Array<{ level: 'bad' | 'warn'; code?: string; where: string; what: string }>;
-  synopses?: Array<{ direction: string; text: string; primaryHookType: string }>;
+  synopses?: Array<{ direction: string; text: string; primaryHookType: string; hookFactors?: string[] }>;
+  hookPractices?: Record<string, HookPractice[]>;
 }
 
 const scenarioCheckResultSchema = z.object({
@@ -3636,7 +3692,7 @@ export function checkScenario(
   args: z.infer<typeof scenarioCheckSchema>,
   checkFile = CHECK_SCENARIO_FILE,
 ): ScenarioCheckResult {
-  if ('synopses' in args) return hookContract().checkSynopses(args.synopses);
+  if ('synopses' in args) return hookContract().checkSynopses(args.synopses, args.format);
   let raw = '';
   try {
     raw = execFileSync(process.execPath, [checkFile, args.path, '--json', ...(args.authoring ? ['--authoring'] : [])], {

@@ -2961,7 +2961,7 @@
         "models": [
           "heygen-video-1"
         ],
-        "note": "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned."
+        "note": "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned."
       }
     },
     {
@@ -2986,7 +2986,7 @@
         "postLipSync": false,
         "lane": "reference",
         "dialogue": "allowed",
-        "voiceReference": "backend_dependent",
+        "voiceReference": "supported",
         "suppliedSpeech": "unsupported",
         "exactAudioPreservation": false,
         "review": "not_reviewed"
@@ -3007,7 +3007,7 @@
         "models": [
           "heygen-video-1"
         ],
-        "note": "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned."
+        "note": "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned."
       }
     }
   ],

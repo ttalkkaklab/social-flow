@@ -19,7 +19,10 @@ import { titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEn
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
-import { openingReviewSchema } from './opening-review.js';
+import { hookFactorIds, openingReviewSchema } from './opening-review.js';
+
+const hookFactorsProperty = { type: 'array', uniqueItems: true, items: { type: 'string', enum: hookFactorIds },
+  description: 'Selected creative factors in priority order for this story. An empty array clears them. Each has distinct short- and long-form synopsis and storyboard practices.' };
 
 /** Advertise only models that have not reached their shutdown date; the schema still rejects retired ones by name. */
 const AVAILABLE_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS.filter(model => { try { assertImageModelAvailable(model); return true; } catch { return false; } });
@@ -1224,6 +1227,8 @@ export const TOOLS: Tool[] = [
                 "physicalNaturalness",
                 "facialNaturalness",
                 "speechAccuracy",
+                "voiceIdentity",
+                "speakerAssignment",
                 "vocalEmotion",
                 "audioQuality",
                 "lipSync"
@@ -3914,6 +3919,7 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
               mode: { type: 'string', enum: ['full_video', 'video_80', 'video_50', 'video_30', 'video_lt10', 'no_video'], description: 'Six ratio bands: 100%, 80–<100%, 50–<80%, 30–<50%, <10%, 0%. Count shots, not seconds; use existing production rules for integer rounding.' },
               renderRatioVersion: { type: 'integer', enum: [1], description: 'Ratio contract version, always 1 for new settings.' },
               format: { type: 'string', enum: ['shorts-9x16', 'youtube-long-16x9'], description: 'Output format, e.g. shorts-9x16.' },
+              hookFactors: hookFactorsProperty,
               previzRenderer: { type: 'string', enum: ['blender', 'threejs'], description: 'Optional saved previz choice; e.g. blender. Ask only when needed and missing.' },
               episodeBudgetUsd: { type: 'number', minimum: 0, description: 'Optional per-episode USD ceiling, e.g. 5. Does not replace an actual quote and spending authorization.' },
               clicheUse: { type: 'string', enum: ['on', 'off'], description: 'Optional standing choice for researched clichés in stories, saved when the user states it: on applies them on every type, off on none. Omitted, drama, comedy and romance apply them and other types get a recommendation.' },
@@ -4895,6 +4901,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
       properties: {
         path: { type: 'string', description: 'The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js' },
         primaryHookType: { type: 'string', enum: primaryHookTypeIds, description: 'One primary opening hook for the episode. Inherited from the selected scenario when present.' },
+        hookFactors: hookFactorsProperty,
         expectedSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Current scenes.js hash from storyboard_read for an intentional change to the saved hook.' },
         previousPrimaryHookType: { anyOf: [{ type: 'string', enum: primaryHookTypeIds }, { type: 'null' }], description: 'Expected old selection for a deliberate change. Use null to enroll an existing unclassified board.' },
         language: { type: 'string', description: 'The language the story and its lines are written in, as a BCP-47 tag ("en", "ja", "zh-Hans", "es", "fr", "de", "vi", "ko"): the one the user asked for, else the saved languages.speech, else the language the channel already works in (profile, cast voices, earlier episodes), else the language of the user\'s request. Recorded once as STORY.language; a new episode board without it takes the saved languages.speech, and a board that has one or already has shots keeps its language (a different value warns). Line timing reads it.' },
@@ -5200,6 +5207,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           why: { type: 'string', description: 'Why this size for this shot. view.reason carries the viewpoint and height and is not copied here' },
           angle: enumInput(storyboardVocabulary?.ANGLES.filter(angle => angle !== 'over'), 'Camera height or tilt. Set over the shoulder in view.mode.'),
           view: shotViewInput,
+          backgroundPlate: { type: ['string','null'], description: 'Local, camera-matched background image for this shot. Pass null to return to the location sheet.' },
           backgroundView: { type: 'string', enum: ['front', 'back'], description: 'Opening direction relative to the location sheet: front is the establishing view, back is the opposite side. Saves visual.camera.backgroundView; omitted keeps the choice, initially front. Independent of the subject view.' },
           move: { type: ['object', 'null'], additionalProperties: false, required: ['id'], description: 'Choose a shot move. On a video shot null clears the override and restores the scene camera default.', properties: {
             id: { type: 'string', enum: [...cameraMoves, ...stillCameraEffects], description: 'A camera.* technique with a movement, or on a still_camera cut a still effect' },
@@ -5250,7 +5258,7 @@ For a targeted correction, set editExisting:true and describe only the change in
 To correct a generated start image's crop, set editExisting:true and reframe:true. The saved size, crop and viewpoint are recompiled with prompt as the opening action/correction; dimensions default to the current delivery aspect. Reframe is only for frame:start and never certifies pixels or clears stale evidence.
 If reframing fails, sourceCrop prepares an inspected rectangle as a reference. It must fit the source and match output aspect (image_crop_bounds/image_crop_aspect). Describe action rather than another zoom.
 
-For normal generation, a location with a built set uses a camera-matched Blender render as Image 1 and its sheet as a look reference when capacity allows. visual.camera.backgroundView chooses front/back (default front). Without a set, its panel supplies directional geography; authored crop, height and viewpoint control output and off-frame landmarks stay out. Missing directional panels refuse background_view_missing; legacy front-only sheets can reuse imageUrl with a warning. A built set with conflicting direction refuses background_view_conflict; a render failure refuses location_render_failed without substituting the sheet. Props use frame-specific ledger state/references; hidden props stay out, missing references warn and ledger errors omit affected state.
+For normal generation, a location with a built set uses a camera-matched Blender render as Image 1 and its sheet as a look reference when capacity allows. visual.camera.backgroundView chooses front/back (default front). backgroundPlate selects a shot-specific photograph. Without a set, its panel supplies directional geography; authored crop, height and viewpoint control output and off-frame landmarks stay out. Missing directional panels refuse background_view_missing; legacy front-only sheets can reuse imageUrl with a warning. A built set with conflicting direction refuses background_view_conflict; a render failure refuses location_render_failed without substituting the sheet. Props use frame-specific ledger state/references; hidden props stay out, missing references warn and ledger errors omit affected state.
 
 frame:end edits the opening image using the closing composition, story state and final focus. A scene end uses the last shot's saved reference when available. A built set supplies its numeric end camera when available; a moving shot without one warns and follows the prompt's landing. An end image keeps the start's location (location is refused) and records endProps separately.
 
@@ -5380,6 +5388,18 @@ Returns: the file written or not, counts, and findings (! violation · warning).
     },
   },
   {
+    name: 'composition_check',
+    title: 'Compare shot compositions across a cut',
+    annotations: HINT.local,
+    description: 'Read shot images and plan metadata as a review packet in playback order. Returns local image locators and byte hashes, incoming shot, camera, blocking, landmark and prop cues, and reverse angles sharing a background panel. Call before generation to inspect the reference choices, or after generation to open the original pictures and compare them. Pass reviewed shot IDs and basis hashes to detect replaced sources and changed adjacent plans. An evidence match does not rate visual quality. No model call or file write.',
+    inputSchema: {type:'object', additionalProperties:false, required:['path'], properties:{
+      path:{type:'string',minLength:1,description:'Storyboard directory or scenes.js.'},
+      shotId:{type:'string',minLength:1,description:'One stable shot ID; includes its incoming cut.'},
+      sceneNo:{type:'integer',minimum:1,description:'Restrict displayed rows to this scene.'},
+      reviewed:{type:'array',description:'Previously inspected incoming cuts.',items:{type:'object',additionalProperties:false,required:['shotId','basis'],properties:{shotId:{type:'string',minLength:1},basis:{type:'string',pattern:'^[a-f0-9]{64}$'}}}},
+    }},
+  },
+  {
     name: 'storyboard_check',
     title: 'Check a storyboard against its contract',
     annotations: HINT.local,
@@ -5408,9 +5428,11 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
       properties: {
         path: { type: 'string', minLength: 1, description: 'Local candidates directory or its selected scenario.md. Use exactly one of path and synopses.' },
         authoring: { type: 'boolean', description: 'Require a primary hook on each newly authored or rewritten scenario file.' },
+        format: { type: 'string', enum: ['shorts-9x16', 'youtube-long-16x9'], description: 'For inline synopses, return writing and shot practices for each selected hook factor in this format.' },
         synopses: { type: 'array', minItems: 1, description: 'Synopsis-only options. Validation reads no files.', items: {
           type: 'object', additionalProperties: false, required: ['direction', 'text', 'primaryHookType'], properties: {
             direction: { type: 'string', pattern: '^D[1-9][0-9]*$' }, text: { type: 'string', minLength: 1 }, primaryHookType: { type: 'string', enum: primaryHookTypeIds },
+            hookFactors: hookFactorsProperty,
           },
         } },
       },
@@ -5451,7 +5473,7 @@ TOOLS.push(
   vendorTool('minimax_img2video', 'Generate a MiniMax H3 video from frames', 'Create a MiniMax H3 clip (MINIMAX_API_KEY) from a first frame and an optional last frame, 4–15 s, native audio on unless generateAudio is false. For cuts no character speaks in. Do NOT use for spoken cuts — use minimax_reference with the speaker\'s voice sample.', minimaxImg2VideoSchema),
   vendorTool('minimax_reference', 'Generate a MiniMax H3 video from references', 'Create a MiniMax H3 clip from reference pictures (character panels, the start image last) and voice samples; the prompt names them "reference image N" and "reference audio N". The first frame is not pinned. Do NOT use for silent cuts — use minimax_img2video.', minimaxReferenceSchema),
   vendorTool('heygen_img2video', 'Generate a HeyGen Video 1 clip from frames', 'Create a HeyGen Video 1 clip (HEYGEN_API_KEY) that opens exactly on the first frame, with an optional end image, 5–15 s, native audio always on. Files upload to HeyGen assets first. For cuts no character speaks in. Do NOT use for spoken cuts — use heygen_reference.', heygenImg2VideoSchema),
-  vendorTool('heygen_reference', 'Generate a HeyGen Video 1 clip from references', 'Create a HeyGen Video 1 clip from reference pictures (<Picture N>, the start image last) and voice samples (<Audio N>). The first frame is not pinned, and the voice-sample behaviour is documented only by secondary sources. Do NOT use for silent cuts — use heygen_img2video.', heygenReferenceSchema),
+  vendorTool('heygen_reference', 'Generate a HeyGen Video 1 clip from references', 'Create a HeyGen Video 1 clip from reference pictures (<Picture N>, the start image last) and voice samples (<Audio N>). HeyGen numbers up to three reference audio assets separately from pictures. Review the generated voice against its sample. The opening picture is unpinned. Do NOT use for silent cuts — use heygen_img2video.', heygenReferenceSchema),
 );
 
 
@@ -5539,8 +5561,8 @@ Returns: the approval record (auto and approved plans).`,
 );
 
 TOOLS.push({ name: 'video_status', title: 'Read a saved video request receipt',
-  description: 'Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Default action:read is local only. action:refresh queries an existing ASTRA GenAI, LTX API or Google Cloud Veo job, downloads completed media and updates the receipt without generation. Other providers do not support refresh. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.',
-  inputSchema: { type: 'object', additionalProperties: false, properties: { episode: { type: 'string', description: 'Absolute episode directory.' }, requestId: { type: 'string', description: 'Original logical request ID from video_plan.' }, action: { type: 'string', enum: ['read', 'refresh', 'reconcile'], default: 'read', description: 'read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence.' }, executorStopped: { type: 'boolean', description: 'Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal.' }, evidence: { type: 'string', description: 'For reconcile: the provider\'s terminal status and billing evidence reference.' }, spentUsd: { type: 'number', minimum: 0, description: 'For reconcile: verified total charge, including failed generation.' } }, required: ['episode'] },
+  description: 'Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to count insertions, deletions and substitutions. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to bind the chosen whole scene to assembly. clear_take releases that exact selection, including a stale one. Default action:read is local only. action:refresh queries an existing ASTRA GenAI, LTX API or Google Cloud Veo job, downloads completed media and updates the receipt without generation. Other providers do not support refresh. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.',
+  inputSchema: { type: 'object', additionalProperties: false, properties: { episode: { type: 'string', description: 'Absolute episode directory.' }, requestId: { type: 'string', description: 'Original logical request ID from video_plan.' }, action: { type: 'string', enum: ['read', 'refresh', 'reconcile', 'check_voice', 'compare_dialogue', 'select_take', 'clear_take'], default: 'read', description: 'read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence.' }, transcript:{type:'string',description:'Observed transcript for compare_dialogue.'}, lineId:{type:'string',description:'Compare only this authored line.'}, shotId:{type:'string',description:'Compare dialogue on this shot.'}, planId:{type:'string',description:'For select_take and clear_take, the candidate plan ID.'}, mediaSha256:{type:'string',description:'For select_take, clear_take and compare_dialogue, the observed file SHA256.'}, executorStopped: { type: 'boolean', description: 'Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal.' }, evidence: { type: 'string', description: 'For reconcile: the provider\'s terminal status and billing evidence reference.' }, spentUsd: { type: 'number', minimum: 0, description: 'For reconcile: verified total charge, including failed generation.' } }, required: ['episode'] },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } });
 
 const imageContextSchema = { type: 'object' as const, additionalProperties: false,

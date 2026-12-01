@@ -1823,7 +1823,7 @@ The vendor offers supplied-speech rendering on other endpoints; the plugin does 
 - **Plugin input**
   - `heygen_reference` takes the shared fields plus `ratio` (`adaptive` default, `21:9`, `16:9`, `4:3`, `1:1`, `3:4`, `9:16`).
   - It also takes `referenceImagePaths` (1–9, required) and `referenceAudioPaths` (0–3, default `[]`). Images plus audio may total at most 12 ([heygen-video.ts](../server/src/heygen-video.ts)).
-  - Registry: voice lane `reference` with `voiceByBackend`, so the catalog reports `voiceReference:"backend_dependent"`. Up to 3 pinned voices per render ([video-registry.ts](../server/src/video-registry.ts)).
+  - Registry: voice lane `reference`. HeyGen documents three numbered audio inputs. Listen for the intended voice in the rendered dialogue. Up to 3 pinned voices per render ([video-registry.ts](../server/src/video-registry.ts)).
   - Only shots where a character speaks go here. Silent and voiceover shots are refused with `reference_speech_route` ([video-routing.ts](../server/src/video-routing.ts)).
 - **Wire request** — `POST /v3/models/videos`:
   ```json

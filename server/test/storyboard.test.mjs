@@ -16,6 +16,7 @@ import {
   applyPatch,
   applyStoryboard,
   checkScenario,
+  checkComposition,
   checkStoryboard,
   contract,
   readBoard,
@@ -2046,8 +2047,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     applyStoryboard({ path: dir, globals: { FORMAT: 'youtube-long-16x9' } });
     assert.equal(status().status, 'stale');
     assert.equal(shotImageRequest(args).args.size, '1536x864');
-    // Exercise the legacy fixed-size contract on a date when the model accepted requests.
-    t.mock.timers.enable({apis:['Date'], now:Date.UTC(2026, 10, 1)});
+    // Exercise the fixed-size adapter while this historical model was available.
+    t.mock.timers.enable({apis: ['Date'], now: new Date('2026-01-15T00:00:00Z')});
     chooseEpisodeImage(dir, { engine: 'gpt-image', model: 'gpt-image-1.5' }, 'Fixture: fixed size model');
     const fixed = shotImageRequest(args);
     assert.equal(fixed.args.size, '1536x1024');
@@ -2211,6 +2212,40 @@ describe('images and the video prompt follow the icon attributes', () => {
     const finalImage = make(dir,'s0002','end',{role:'scene_end'});
     assert.equal(finalImage.inputs[0],finalOpening.file);
     assert.match(finalImage.prompt,/final shot’s opening composition/);
+  });
+  it('distinguishes reciprocal shoulders from a closer same-side view and binds both ends of the cut', () => {
+    const {dir} = pictureBoard();
+    icons(dir);
+    const overShoulder = (viewerId, subjectId) => ({
+      mode:'ots', viewerId, subjectId, subject:'The listener', crop:'Chest and face', reason:'Show the reaction.',
+    });
+    writeShotIcons({path:dir,shots:[
+      {id:'s0001',view:overShoulder('mina','guest')}, {id:'s0002',view:overShoulder('guest','mina')},
+    ]});
+    const first = make(dir,'s0001','start',{role:'shot_reference',location:'room'});
+    const args = {path:dir,id:'s0002',role:'shot_reference',frame:'start',prompt:'Mina glances away from the guest.'};
+    const reverse = shotImageRequest(args);
+    assert.equal(reverse.inputs[0],join(dir,'places/room.png'));
+    assert.ok(reverse.warnings.some(f => f.what.includes('reverse_same_background_panel')));
+    assert.match(reverse.prompt,/observer guest, looking toward mina/);
+    make(dir,'s0002','start',{role:'shot_reference',location:'room'});
+    const select = {path:dir,shotId:'s0002'};
+    const shot = checkComposition(select).shots[0];
+    assert.equal(shot.incoming.id,'s0001');
+    assert.ok(shot.findings.includes('reverse_same_background_panel'));
+    const reviewed = [{shotId:shot.id,basis:shot.basis}];
+    assert.equal(checkComposition({...select,reviewed}).shots[0].review,'evidence_current');
+    writeFileSync(first.file,'changed opening');
+    assert.equal(checkComposition({...select,reviewed}).shots[0].review,'stale');
+    writeShotIcons({path:dir,shots:[{id:'s0002',view:overShoulder('mina','guest')}]});
+    assert.equal(checkComposition(select).shots[0].incoming.reverse,false);
+    assert.equal(shotImageRequest(args).inputs[0],first.file);
+    writeShotIcons({path:dir,shots:[{id:'s0002',view:overShoulder('guest','mina'),backgroundPlate:'places/key.png'}]});
+    assert.equal(shotImageRequest(args).inputs[0],join(dir,'places/key.png'));
+    assert.equal(checkComposition(select).shots[0].references.panel.path,'places/key.png');
+    writeShotIcons({path:dir,shots:[{id:'s0002',backgroundPlate:null}]});
+    assert.ok(shotImageRequest(args).warnings.some(f => f.what.includes('reverse_same_background_panel')));
+    assert.throws(()=>checkComposition({path:dir,shotId:'unknown'}),/composition_shot_unknown/);
   });
   it('a frame composes the place, then the sheet panels, after every shot has its icons', () => {
     const { root, dir } = pictureBoard();
@@ -2735,6 +2770,71 @@ describe('primary opening hook', () => {
     fails(sequence({primaryHookType:'live_demonstration'}), 'hook_type_invalid');
     assert.ok(checkStoryboard({path:dir, draft:true}).structure.some(f=>f.code === 'hook_type_invalid'));
     assert.equal(readBoard(dir).sha256, current.sha256);
+  });
+
+  it('carries the selected factors, including an explicit empty list, across guarded board updates', () => {
+    const dir = tmp(), sequence = extra => writeStorySequences({ path: dir, sequences, ...extra });
+    const selected = hookFactors => writeFileSync(join(dir, 'scenario.md'),
+      '---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify({primaryHookType:'cause_mystery', hookFactors}) + '\n```\n');
+    selected(['curiosity_gap', 'motion']);
+    assert.ok(sequence({}).written);
+    const original = readStoryboard({path:dir});
+    assert.deepEqual(original.hookFactors, ['curiosity_gap','motion']);
+    assert.match(original.hookPractices[1].storyboard, /one moving point/);
+    fails(sequence({hookFactors:[]}), 'hook_factor_conflict');
+    fails(sequence({expectedSha256:original.sha256,hookFactors:[]}), 'hook_factor_conflict');
+    selected([]);
+    assert.ok(sequence({expectedSha256:original.sha256,hookFactors:[]}).written);
+    assert.ok(sequence({}).written);
+    assert.deepEqual(readBoard(dir).win.STORY.hookFactors, []);
+    const current = readBoard(dir);
+    const {hookFactors, ...withoutFactors} = current.win.STORY;
+    fails(applyStoryboard({path:dir, globals:{STORY:withoutFactors}}, {outline:true}), 'hook_factor_conflict');
+    selected(['unknown']);
+    fails(sequence({}), 'hook_factor_invalid');
+    assert.equal(readBoard(dir).sha256, current.sha256);
+    assert.throws(() => storySequenceSchema.parse({path:dir,sequences,hookFactors:['motion','motion']}));
+    assert.throws(() => sequence({expectedSha256:original.sha256,hookFactors:['motion']}), /head_moved/);
+  });
+
+  it('requires enrollment when assigning factors to an unchanged legacy outline', () => {
+    const dir = tmp(), sequence = extra => writeStorySequences({path:dir, sequences, ...extra});
+    assert.ok(sequence({primaryHookType:'in_medias_res'}).written);
+    const board = readBoard(dir).win;
+    delete board.STORY.primaryHookType;
+    delete board.STORY.hookContractVersion;
+    writeFileSync(join(dir,'scenes.js'), serializeBoard(board));
+    const expectedSha256 = readBoard(dir).sha256;
+    for (const hookFactors of [['motion'], []]) {
+      fails(sequence({hookFactors, expectedSha256}), 'hook_type_required');
+      assert.equal(readBoard(dir).sha256, expectedSha256);
+    }
+    assert.ok(sequence({primaryHookType:'in_medias_res', previousPrimaryHookType:null, hookFactors:['motion'], expectedSha256}).written);
+    assert.deepEqual(readStoryboard({path:dir}).hookFactors, ['motion']);
+  });
+
+  it('applies snapshotted defaults to a direct long-form board and prefers a selected episode choice', () => {
+    const root = tmp(), ready = manageProject({action:'status',workspace:root});
+    const production = {...ready.config.production,format:'youtube-long-16x9',hookFactors:['visual_hook','motion']};
+    const update = value => manageProject({action:'update',workspace:root,expectedRevision:ready.revision,
+      request:'Use these hook factors in new episodes',settings:{production:{...production,hookFactors:value}}});
+    assert.throws(() => update(['unknown']), /hook_factor_invalid/);
+    update(production.hookFactors);
+    const option = manageProject({action:'options'}).hookFactors;
+    assert.equal(option.length, 8);
+    assert.ok(option.every(row => row.short.synopsis && row.short.storyboard && row.long.synopsis && row.long.storyboard));
+    for (const [topic, explicit] of [['direct',undefined],['chosen',[]]]) {
+      const episode = manageProject({action:'episode',workspace:root,topic});
+      assert.deepEqual(episode.handoff.hookFactors, production.hookFactors);
+      const dir = join(episode.episode,'storyboard');
+      castFile(dir, ['mina'], {root:join(root,'data/c')});
+      if (explicit) writeFileSync(join(dir,'scenario.md'),'---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n{"primaryHookType":"cause_mystery","hookFactors":[]}\n```\n');
+      const created = writeStorySequences({path:dir,sequences,primaryHookType:'cause_mystery'});
+      assert.ok(created.written, JSON.stringify(created.findings));
+      const read = readStoryboard({path:dir});
+      assert.deepEqual(read.hookFactors, explicit ?? production.hookFactors);
+      if (!explicit) assert.match(read.hookPractices[1].storyboard, /landmarks/);
+    }
   });
 
   it('enrolls a raw draft and a promoted scaffold, and distinguishes archival repairs from opening rewrites', () => {

@@ -163,6 +163,10 @@ Report the best valid version, its evidence and unresolved findings when the all
 runs out. Follow the [opening review](skills/storyboard/references/opening-review.md)
 for scoring, recovery and synopsis-only handoff.
 
+## Hook factors for short and long stories (user directive, 2026-12-01)
+
+At both authoring stages, use the [selected creative factors](skills/storyboard/references/hook-factor-authoring.md) for the episode's format. Carry them from the synopsis through the selected scenario into `STORY.hookFactors`. The eight factors can be combined with an existing primary hook. When the user requests a viewer-retention improvement loop, evaluate the full audience-facing material and revise to the stated target. Report editorial scores and measured viewing behavior with their own units.
+
 ## Dramatic pressure and payoff (user directive, 2026-11-20)
 
 For a new or substantially revised story-led synopsis or board, use
