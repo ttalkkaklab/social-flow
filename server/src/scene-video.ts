@@ -41,7 +41,7 @@ export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<
   return resolvedDirection({directionDefaults:owner?.directionDefaults, videoDirection:scene}, members);
 }
 
-export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode?:'composition'|'background', guideLimit?:number, concise = false) {
+export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode?:'composition'|'background', guideLimit?:number, concise = false, sharedSound?:string) {
   const render = load('../../skills/storyboard/references/render-routing.js');
   const members = raw as unknown as Member[];
   const fps = scene.fps ?? 24;
@@ -143,7 +143,7 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     let positions = scoped ? timeline?.openingPositions ?? visual?.video?.openingPositions ?? (index === 0 ? scene.openingPositions : undefined) : undefined;
     const blocking = notes.blocking;
     const perspective = !coverage.common.soundPerspective && coverage.shots[index].soundPerspective;
-    const sound = [notes.sound, perspective && attributeWords('soundPerspective', perspective)].filter(Boolean).join(' ');
+    const sound = [notes.sound !== sharedSound && notes.sound, perspective && attributeWords('soundPerspective', perspective)].filter(Boolean).join(' ');
     const ordered = load('../../skills/storyboard/references/scene-direction.js').orderedSpeech as (card:Member)=>NonNullable<Member['narration']>;
     const lines = scoped ? ordered(member).filter(line => line.tts?.trim()) : [];
     for (const cue of timeline?.dialogueCues ?? []) {

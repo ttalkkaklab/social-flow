@@ -134675,7 +134675,7 @@ function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene) {
   const owner = board?.STRUCTURE?.scenes?.find((s2) => s2.no === sceneNo);
   return resolvedDirection({ directionDefaults: owner?.directionDefaults, videoDirection: scene }, members);
 }
-function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode, guideLimit, concise = false) {
+function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode, guideLimit, concise = false, sharedSound) {
   const render = load9("../../skills/storyboard/references/render-routing.js");
   const members = raw;
   const fps = scene.fps ?? 24;
@@ -134768,7 +134768,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
     let positions = scoped ? timeline?.openingPositions ?? visual?.video?.openingPositions ?? (index === 0 ? scene.openingPositions : void 0) : void 0;
     const blocking = notes.blocking;
     const perspective = !coverage2.common.soundPerspective && coverage2.shots[index].soundPerspective;
-    const sound = [notes.sound, perspective && attributeWords("soundPerspective", perspective)].filter(Boolean).join(" ");
+    const sound = [notes.sound !== sharedSound && notes.sound, perspective && attributeWords("soundPerspective", perspective)].filter(Boolean).join(" ");
     const ordered2 = load9("../../skills/storyboard/references/scene-direction.js").orderedSpeech;
     const lines = scoped ? ordered2(member).filter((line) => line.tts?.trim()) : [];
     for (const cue of timeline?.dialogueCues ?? []) {
@@ -135307,7 +135307,7 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
   if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
     throw new Error("scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.");
   const coverage2 = sceneCoverage(cards, direction, board);
-  const timeline = compileSceneTimeline(cards, direction, episode, board, coverage2, false, void 0, void 0, true);
+  const timeline = compileSceneTimeline(cards, direction, episode, board, coverage2, false, void 0, void 0, true, direction.sound);
   const dir = path23.join(episode, "storyboard");
   if (direction.motionReferencePaths?.length || direction.audio || timeline.images.some((pin) => pin.role === "end" || pin.role === "keyframe") || cards.some((card) => card.timeline?.dialogueCues?.length))
     throw new Error("scene_inputs_unsupported: H3 scene mode takes untimed reference pictures and voice samples. Revise unsupported inputs while preserving the original scene.");
@@ -135443,7 +135443,7 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
       if (shot.transitionCue || !["open", "hard_cut"].includes(shot.transition))
         paragraph.push(sceneTransitionWords(shot));
       paragraph.push(shotDirectionWords({ ...shot, action: action2 }));
-      if (shot.sound && shot.sound !== direction.sound) paragraph.push("Sound: " + shot.sound);
+      if (shot.sound) paragraph.push("Sound: " + shot.sound);
       paragraph.push(...turns[start].map(linePrompt));
       if (shot.closingState) paragraph.push("End on " + shot.closingState);
       rows2.push(paragraph.filter(Boolean).join("\n"));

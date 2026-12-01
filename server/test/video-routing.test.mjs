@@ -2466,7 +2466,7 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  const withoutSound = planVideo(input,false).args.prompt;
  assert.doesNotMatch(withoutSound, /^(?:Environmental sound|Sound):/m);
  direction.sound = rain;
- f.board.SCENES[0].sound = {diegetic:rain};
+ f.board.SCENES[0].sound = {diegetic:rain,perspective:'near'};
  second.sound = {diegetic:latch};
  f.save();
  const auto = planVideo(input,false);
@@ -2474,6 +2474,7 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  const sections = wire.input.prompt.split(/^\[Shot \d+\]$|^Closing composition /m);
  assert.deepEqual(sections.map(section => [section.split(rain).length - 1, section.split(latch).length - 1]),
    [[1,0], [0,0], [0,1], [0,0]], 'rain belongs to the scene and the latch belongs to shot 2');
+ assert.match(sections[1], /Sound perspective: close to the subject/);
  // A plan saved by 0.133.1 locked the prompt without either sound under this board revision.
  const previousLock = path.join(f.episode,'.work/video-routing/scene-prompts/1',auto.contextRevision+'.voice-v2');
  fs.mkdirSync(path.dirname(previousLock), {recursive:true});

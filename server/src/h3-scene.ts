@@ -38,7 +38,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
     throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
   const coverage = sceneCoverage(cards, direction, board);
-  const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, false, undefined, undefined, true);
+  const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, false, undefined, undefined, true, direction.sound);
   const dir = path.join(episode, 'storyboard');
   if (direction.motionReferencePaths?.length || direction.audio || timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe') ||
       cards.some(card => (card.timeline as {dialogueCues?:unknown[]} | undefined)?.dialogueCues?.length))
@@ -173,7 +173,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
         paragraph.push(sceneTransitionWords(shot));
       paragraph.push(shotDirectionWords({...shot, action}));
-      if (shot.sound && shot.sound !== direction.sound) paragraph.push('Sound: ' + shot.sound);
+      if (shot.sound) paragraph.push('Sound: ' + shot.sound);
       paragraph.push(...turns[start].map(linePrompt));
       if (shot.closingState) paragraph.push('End on ' + shot.closingState);
       rows.push(paragraph.filter(Boolean).join('\n'));
