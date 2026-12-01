@@ -7,7 +7,7 @@ function implicitBed(plan, timeline) {
   const optedCards = Object.keys(plan.h3MusicCards);
   if (!optedCards.length || timeline || plan.authoredBaseMusic ||
       (fs.existsSync('bgm.tsv') && fs.readFileSync('bgm.tsv', 'utf8').split(/\r?\n/).some(row => row.trim() && !row.startsWith('#')))) return 'legacy';
-  return optedCards.length === plan.cards.length || !fs.existsSync('bgm.wav') ? 'silent' : 'gated';
+  return optedCards.length === plan.cards.length ? 'silent' : 'gated';
 }
 
 function render(plan, fps, bed) {

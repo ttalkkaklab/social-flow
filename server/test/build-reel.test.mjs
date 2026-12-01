@@ -374,6 +374,10 @@ test('selected H3 takes play their own music choice once inside a mixed legacy r
   const bed = ff(['-i',path.join(work,'work/bed-ducked.wav'),'-ac','1','-ar','48000','-f','f32le','-']);
   assert.ok(Math.abs(bed.readFloatLE(4*48010))<1e-5 && Math.abs(bed.readFloatLE(4*240010))>.001,
     'the legacy bed resumes on the unpinned card');
+  rmSync(path.join(work,'bgm.wav'));
+  const missing=spawnSync('bash',[path.join(ref,'build-reel.sh'),work,board],{encoding:'utf8',timeout:15000});
+  assert.notEqual(missing.status,0);
+  assert.match(missing.stdout+missing.stderr,/bgm.wav missing/);
 });
 
 test('audience preview and final mix preserve the source and place only selected tones across trimmed cards', {timeout:90000}, () => {
