@@ -133941,6 +133941,171 @@ import { existsSync as existsSync23, mkdirSync as mkdirSync6, realpathSync as re
 import path23 from "node:path";
 import { createRequire as createRequire14 } from "node:module";
 
+// src/sentence-spacing.ts
+var SPACING_POLICY = "sentence-spacing-v1";
+var SPACING_DEFAULTS = {
+  rateCap: 6,
+  maxPause: 1,
+  /** Silence before the first word. The builder keeps 0.10 s of lead, so every card gets the same. */
+  lead: 0.14,
+  /** Speech kept after a sentence's last letter before the cut — the natural release of the word. */
+  tail: 0.12,
+  /** Speech kept before the next sentence's first letter — the onset the aligner does not count. */
+  head: 0.03,
+  /** Linear fade on either side of a cut (seconds). */
+  fade: 0.012
+};
+function parseWav(buffer) {
+  if (buffer.length < 12 || buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WAVE") throw new Error("Not a RIFF/WAVE file");
+  let sampleRate = 0, channels = 0, bitsPerSample = 0, format = 0, offset = 12;
+  while (offset + 8 <= buffer.length) {
+    const id2 = buffer.toString("ascii", offset, offset + 4);
+    const size = buffer.readUInt32LE(offset + 4);
+    const body = offset + 8;
+    if (id2 === "fmt " && body + 16 <= buffer.length) {
+      format = buffer.readUInt16LE(body);
+      channels = buffer.readUInt16LE(body + 2);
+      sampleRate = buffer.readUInt32LE(body + 4);
+      bitsPerSample = buffer.readUInt16LE(body + 14);
+    } else if (id2 === "data") {
+      if (format !== 1 || bitsPerSample !== 16) throw new Error(`Only 16-bit PCM WAV is supported (format ${format}, ${bitsPerSample} bit)`);
+      if (channels !== 1) throw new Error(`Only mono WAV is supported (${channels} channels)`);
+      const end = Math.min(body + size, buffer.length);
+      return { sampleRate, channels, bitsPerSample, pcm: buffer.subarray(body, end - (end - body & 1)) };
+    }
+    offset = body + size + (size & 1);
+  }
+  throw new Error("WAV has no data chunk");
+}
+var isLetter = (c) => /[\p{L}\p{N}]/u.test(c);
+function tagClose(chars, open3) {
+  for (let k = open3 + 1; k < chars.length && k <= open3 + 40; k++) {
+    if (chars[k] === "]") return k;
+    if (/[.?!…\[]/.test(chars[k])) return -1;
+  }
+  return -1;
+}
+function splitSentences(text4) {
+  return text4.split(/(?<=[.?!…]+)\s+/u).map((s2) => s2.trim()).filter(Boolean);
+}
+function locateSegments(alignment, segments) {
+  const chars = alignment.characters, starts = alignment.character_start_times_seconds, ends = alignment.character_end_times_seconds;
+  if (!Array.isArray(chars) || chars.length !== starts.length || chars.length !== ends.length) throw new Error("Alignment arrays differ in length");
+  let i2 = 0;
+  const out = [];
+  for (const [n, segment] of segments.entries()) {
+    const letters = [...segment.replace(/\[[^\]]*\]/g, "")].filter(isLetter);
+    if (!letters.length) throw new Error(`Segment ${n + 1} has no letters`);
+    let first = -1, last = -1;
+    for (const letter of letters) {
+      while (i2 < chars.length && chars[i2] !== letter) {
+        if (chars[i2] === "[") {
+          const close = tagClose(chars, i2);
+          if (close > i2) {
+            i2 = close + 1;
+            continue;
+          }
+        }
+        if (isLetter(chars[i2])) throw new Error(`Segment ${n + 1} (${segment.slice(0, 20)}\u2026) does not follow the take's text at character ${i2}`);
+        i2++;
+      }
+      if (i2 >= chars.length) throw new Error(`Segment ${n + 1} (${segment.slice(0, 20)}\u2026) runs past the end of the alignment`);
+      if (first < 0) first = i2;
+      last = i2;
+      i2++;
+    }
+    out.push({ text: segment, chars: letters.length, first, last, start: starts[first], end: ends[last] });
+  }
+  for (let j = i2; j < chars.length; j++) {
+    if (chars[j] === "[") {
+      const close = tagClose(chars, j);
+      if (close > j) {
+        j = close;
+        continue;
+      }
+    }
+    if (isLetter(chars[j])) throw new Error("The take speaks more text than the segments cover");
+  }
+  return out;
+}
+function planGaps(segments, options) {
+  const rateCap = options.rateCap ?? SPACING_DEFAULTS.rateCap, maxPause = Math.max(options.pause, options.maxPause ?? SPACING_DEFAULTS.maxPause);
+  return segments.slice(0, -1).map((s2) => {
+    const spoken = s2.end - s2.start;
+    const needed = s2.chars * options.playbackSpeed / rateCap - spoken;
+    return Math.min(maxPause, Math.max(options.pause, needed));
+  });
+}
+function respace(wavBuffer, alignment, segments, options) {
+  const { sampleRate, pcm } = parseWav(wavBuffer);
+  const total = pcm.length / 2;
+  const toSample = (seconds2) => Math.min(total, Math.max(0, Math.round(seconds2 * sampleRate)));
+  const located = locateSegments(alignment, segments);
+  const gaps = planGaps(located, options);
+  const lead = SPACING_DEFAULTS.lead, tail = SPACING_DEFAULTS.tail, head = SPACING_DEFAULTS.head;
+  const fadeN = Math.max(1, Math.round(SPACING_DEFAULTS.fade * sampleRate));
+  const pieces = [];
+  const cuts = [];
+  const fade = SPACING_DEFAULTS.fade;
+  const slice = (fromSample, toSampleExclusive, fadeIn, fadeOut) => {
+    const out = Buffer.from(pcm.subarray(fromSample * 2, toSampleExclusive * 2));
+    const n = out.length / 2;
+    if (fadeIn) for (let k = 0; k < Math.min(fadeN, n); k++) out.writeInt16LE(Math.round(out.readInt16LE(k * 2) * (k / fadeN)), k * 2);
+    if (fadeOut) for (let k = 0; k < Math.min(fadeN, n); k++) {
+      const idx = n - 1 - k;
+      out.writeInt16LE(Math.round(out.readInt16LE(idx * 2) * (k / fadeN)), idx * 2);
+    }
+    return out;
+  };
+  const silence = (seconds2) => Buffer.alloc(Math.round(seconds2 * sampleRate) * 2);
+  const s0 = Math.max(0, located[0].start - head);
+  pieces.push(silence(lead));
+  let cursor = toSample(s0);
+  let fadeInNext = true;
+  const inserted = [];
+  for (let k = 0; k < located.length - 1; k++) {
+    const natural = located[k + 1].start - located[k].end;
+    const target = gaps[k];
+    if (natural >= target) {
+      inserted.push(0);
+      continue;
+    }
+    const cutAt = Math.max(located[k].end, Math.min(located[k].end + tail, located[k + 1].start - head));
+    const add = target - natural;
+    const cutSample = toSample(cutAt);
+    pieces.push(slice(cursor, cutSample, fadeInNext, true));
+    pieces.push(silence(add));
+    cuts.push({ atInput: cutAt, insertedSeconds: add });
+    inserted.push(add);
+    cursor = cutSample;
+    fadeInNext = located[k + 1].start - cutAt >= fade;
+  }
+  pieces.push(slice(cursor, total, fadeInNext, false));
+  const outPcm = Buffer.concat(pieces);
+  const duration5 = outPcm.length / 2 / sampleRate;
+  const shift = (t2, isEnd = false) => {
+    let o = lead - s0;
+    for (const c of cuts) if (isEnd ? t2 > c.atInput + 1e-6 : t2 >= c.atInput - 1e-6) o += c.insertedSeconds;
+    return Math.max(0, Math.round((t2 + o) * 1e3) / 1e3);
+  };
+  const shifted = {
+    characters: [...alignment.characters],
+    character_start_times_seconds: alignment.character_start_times_seconds.map((t2) => shift(t2)),
+    character_end_times_seconds: alignment.character_end_times_seconds.map((t2) => shift(t2, true))
+  };
+  const sentences = located.map((s2) => ({ text: s2.text, chars: s2.chars, start: shift(s2.start), end: shift(s2.end, true) }));
+  return {
+    wav: pcmToWav(outPcm, sampleRate, 1),
+    alignment: shifted,
+    sentences,
+    boundaries: sentences.slice(1).map((s2) => s2.start),
+    gaps: gaps.map((g) => Math.round(g * 1e3) / 1e3),
+    inserted: inserted.map((g) => Math.round(g * 1e3) / 1e3),
+    lead,
+    duration: Math.round(duration5 * 1e3) / 1e3
+  };
+}
+
 // src/scene-video.ts
 import path22 from "node:path";
 import { execFileSync as execFileSync16 } from "node:child_process";
@@ -134129,6 +134294,20 @@ function shotVisualDirection(shot, concise = false) {
 var directions = () => load6("../../skills/storyboard/references/scene-direction.js");
 function resolvedDirection(scene, cards) {
   return directions().resolve(scene, cards);
+}
+function framesSpeakingFace(card, speaker) {
+  const plan2 = object4(card.shot), camera = object4(object4(card.visual).camera), view = object4(camera.view);
+  const frame2 = directions().framing(card), composition = object4(plan2.composition);
+  const views = load6("../../skills/storyboard/references/shot-view.js");
+  if (frame2.cutRole || frame2.viewpoint === "rear" || view.viewerId === speaker || view.subjectId && view.subjectId !== speaker || composition.subject && composition.subject !== speaker) return false;
+  if (!camera.view) {
+    const techniques = Array.isArray(plan2.techniques) ? plan2.techniques.map((item) => object4(item).id) : [];
+    if (camera.rear || camera.pov || techniques.includes("camera.rear") || techniques.includes("camera.pov")) return false;
+  }
+  if (frame2.viewpoint === "pov" && view.subjectId !== speaker) return false;
+  if (composition.subjectKind && composition.subjectKind !== "face") return false;
+  const noPerson = !composition.subjectKind && view.subjectId !== speaker && views.withoutPeople(card);
+  return views.subjectKind(camera.view, frame2.size, noPerson, frame2.cutRole) === "person";
 }
 function withSceneCamera(shot, scenes) {
   return load6("../../skills/_shared/scene-acting.js").withThoughtClock(directions().withCameraDefaults([shot], scenes)[0], scenes);
@@ -135606,6 +135785,10 @@ async function checkSceneDeployment(request, tool2, args, requiredSeconds) {
 
 // src/h3-scene.ts
 var load10 = createRequire14(import.meta.url);
+function additionalDirection(text4, covered) {
+  const existing = new Set(covered.flatMap(splitSentences));
+  return splitSentences(text4).filter((sentence2) => !existing.has(sentence2)).join(" ");
+}
 function h3VoiceSample(root, source2) {
   const rate2 = execFileSync17("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source2.path], { encoding: "utf8", timeout: 15e3 }).trim();
   if (rate2 === "32000") return source2.path;
@@ -135742,31 +135925,52 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
     return "{" + speaker.speaker + ".voice} guides speaker " + (i2 + 1) + " for timbre and accent only." + (traits && !nonEnglishOutsideQuotes(traits) ? " " + traits + "." : "");
   });
   warnings.push(...sampleOverlapWarnings(castVoices, turns.flat()));
-  const linePrompt = (line) => {
+  const linePrompt = (line, card) => {
     const member = cast.get(line.speaker);
     const subject2 = endpoints?.speakerDescriptions?.[line.speaker] ?? "{" + line.speaker + "." + member.images[0].role + "}";
     const acting = sceneVoiceDirection(line.acting, line.tts);
-    return (acting ? acting + "\n" : "") + (line.delivery === "off_screen" ? "The speaker remains off screen. " : "") + subject2 + " speaks in the voice of {" + line.speaker + '.voice}: "' + line.tts + '"';
+    let visibility = "";
+    if (line.delivery === "off_screen") visibility = "The speaker remains off screen. ";
+    if (line.delivery === "on_screen" && framesSpeakingFace(card, line.speaker))
+      visibility = "Keep the speaking face visible in this framing through the line. ";
+    return (acting ? acting + "\n" : "") + visibility + subject2 + " speaks in the voice of {" + line.speaker + '.voice}: "' + line.tts + '"';
   };
   const boardLanguage = board.STORY?.language;
   const localizedStory = boardLanguage && !/^en(?:[-_]|$)/i.test(boardLanguage);
-  let start = 0;
   const groupActionShots = [];
+  const actions = timeline.shots.map((shot, i2) => {
+    const notes = localizedStory ? sceneShotNotes(cards[i2], true, true) : void 0;
+    const action2 = notes ? [notes.action, ...notes.beats].filter(Boolean).join(" ") : shot.action;
+    if (localizedStory && !action2 && shot.action) groupActionShots.push(shot.shotId);
+    return action2;
+  });
+  const shotCues = timeline.shots.map((shot, i2) => [actions[i2], shot.closingState ?? ""]);
+  const bridge = additionalDirection(continuity.bridge, [...shotCues.flat(), continuity.opening, continuity.closing, ...continuity.groups.map((g) => g.action)]);
+  let start = 0;
   const beats = continuity.groups.map((group) => {
-    const rows2 = [group.action];
+    const groupStart = start;
+    const groupWords = additionalDirection(group.action, shotCues.slice(start, group.throughCard).flat());
+    const rows2 = [];
     for (; start < group.throughCard; start++) {
       const shot = timeline.shots[start];
-      const notes = localizedStory ? sceneShotNotes(cards[start], true, true) : void 0;
-      const action2 = notes ? [notes.action, ...notes.beats].filter(Boolean).join(" ") : shot.action;
-      if (localizedStory && !action2 && shot.action) groupActionShots.push(shot.shotId);
       const paragraph = [];
       if (timeline.shots.length > 1) paragraph.push("[Shot " + (start + 1) + "]");
+      if (start === 0) paragraph.push(
+        "Opening composition " + openingGuide + ".",
+        additionalDirection(continuity.opening, [...shotCues[start], groupWords])
+      );
+      else if (start === cards.length - 1) paragraph.push("Use " + closingGuide + " as the composition guide for this shot.");
+      if (start === groupStart) paragraph.push(groupWords);
       if (shot.transitionCue || !["open", "hard_cut"].includes(shot.transition))
         paragraph.push(sceneTransitionWords(shot));
-      paragraph.push(shotDirectionWords({ ...shot, action: action2 }));
+      paragraph.push(shotDirectionWords({ ...shot, action: actions[start] }));
       if (shot.sound) paragraph.push("Sound: " + shot.sound);
-      paragraph.push(...turns[start].map(linePrompt));
+      paragraph.push(...turns[start].map((line) => linePrompt(line, cards[start])));
       if (shot.closingState) paragraph.push("End on " + shot.closingState);
+      if (start === cards.length - 1) paragraph.push(additionalDirection(
+        continuity.closing,
+        [...shotCues[start], groupWords, ...start === 0 ? [continuity.opening] : []]
+      ));
       rows2.push(paragraph.filter(Boolean).join("\n"));
     }
     return rows2.filter(Boolean).join("\n\n");
@@ -135776,16 +135980,14 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
     pacing?.brief ?? direction.emotion,
     direction.oneTake && "One uninterrupted take.",
     videoTextPolicy(),
-    "Opening composition " + openingGuide + ". " + continuity.opening,
-    "Spatial continuity: " + continuity.bridge,
+    bridge && "Spatial continuity: " + bridge,
     ...sceneRules,
     direction.sound && "Environmental sound: " + direction.sound,
     ...[...references.values()].map((ref) => "{" + ref.id + ".image} provides the " + ref.role + " reference for " + ref.id + "."),
     "Follow the described camera movement and actions in order. Let each line finish naturally.",
     ...guidance,
     ...castVoices.length ? ["Speak only the written dialogue once. Keep each voice across changes in emotion."] : [],
-    ...beats,
-    "Closing composition " + closingGuide + ". " + continuity.closing
+    ...beats
   ].filter(Boolean).join("\n");
   if (savedPrompt !== void 0 && savedPrompt !== composed)
     throw new Error("scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.");
@@ -137137,10 +137339,9 @@ function checkVideoEnvironment(tool2) {
 function recordScenePrompt(plan2) {
   if (!plan2.sceneNo) return;
   const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
-  const scene = plan2.sceneRequest;
-  const h3Sound = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3" && (scene?.sceneDirection?.sound || scene?.shots.some((shot) => shot.sound));
+  const h3Scene = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
   const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
-  const revision = plan2.contextRevision + promptVersion + (h3Sound ? ".h3-sound-v1" : "");
+  const revision = plan2.contextRevision + promptVersion + (h3Scene ? ".h3-framing-v1" : "");
   const file3 = path30.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), revision);
   const digest6 = hash3(plan2.args.prompt);
   fs19.mkdirSync(path30.dirname(file3), { recursive: true });
@@ -144742,171 +144943,6 @@ function speechAdapterContracts(engine2, model3) {
     (tool2) => speechProvider(tool2) === engine2 && (engine2 === "astra-genai" || models.some((row) => row.single === tool2 || row.dialogue === tool2))
   ).map((tool2) => ({ tool: tool2, engine: engine2 }));
   return adapterContracts("tts", rows2, adapters, { engine: engine2, model: model3 });
-}
-
-// src/sentence-spacing.ts
-var SPACING_POLICY = "sentence-spacing-v1";
-var SPACING_DEFAULTS = {
-  rateCap: 6,
-  maxPause: 1,
-  /** Silence before the first word. The builder keeps 0.10 s of lead, so every card gets the same. */
-  lead: 0.14,
-  /** Speech kept after a sentence's last letter before the cut — the natural release of the word. */
-  tail: 0.12,
-  /** Speech kept before the next sentence's first letter — the onset the aligner does not count. */
-  head: 0.03,
-  /** Linear fade on either side of a cut (seconds). */
-  fade: 0.012
-};
-function parseWav(buffer) {
-  if (buffer.length < 12 || buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WAVE") throw new Error("Not a RIFF/WAVE file");
-  let sampleRate = 0, channels = 0, bitsPerSample = 0, format = 0, offset = 12;
-  while (offset + 8 <= buffer.length) {
-    const id2 = buffer.toString("ascii", offset, offset + 4);
-    const size = buffer.readUInt32LE(offset + 4);
-    const body = offset + 8;
-    if (id2 === "fmt " && body + 16 <= buffer.length) {
-      format = buffer.readUInt16LE(body);
-      channels = buffer.readUInt16LE(body + 2);
-      sampleRate = buffer.readUInt32LE(body + 4);
-      bitsPerSample = buffer.readUInt16LE(body + 14);
-    } else if (id2 === "data") {
-      if (format !== 1 || bitsPerSample !== 16) throw new Error(`Only 16-bit PCM WAV is supported (format ${format}, ${bitsPerSample} bit)`);
-      if (channels !== 1) throw new Error(`Only mono WAV is supported (${channels} channels)`);
-      const end = Math.min(body + size, buffer.length);
-      return { sampleRate, channels, bitsPerSample, pcm: buffer.subarray(body, end - (end - body & 1)) };
-    }
-    offset = body + size + (size & 1);
-  }
-  throw new Error("WAV has no data chunk");
-}
-var isLetter = (c) => /[\p{L}\p{N}]/u.test(c);
-function tagClose(chars, open3) {
-  for (let k = open3 + 1; k < chars.length && k <= open3 + 40; k++) {
-    if (chars[k] === "]") return k;
-    if (/[.?!…\[]/.test(chars[k])) return -1;
-  }
-  return -1;
-}
-function splitSentences(text4) {
-  return text4.split(/(?<=[.?!…]+)\s+/u).map((s2) => s2.trim()).filter(Boolean);
-}
-function locateSegments(alignment, segments) {
-  const chars = alignment.characters, starts = alignment.character_start_times_seconds, ends = alignment.character_end_times_seconds;
-  if (!Array.isArray(chars) || chars.length !== starts.length || chars.length !== ends.length) throw new Error("Alignment arrays differ in length");
-  let i2 = 0;
-  const out = [];
-  for (const [n, segment] of segments.entries()) {
-    const letters = [...segment.replace(/\[[^\]]*\]/g, "")].filter(isLetter);
-    if (!letters.length) throw new Error(`Segment ${n + 1} has no letters`);
-    let first = -1, last = -1;
-    for (const letter of letters) {
-      while (i2 < chars.length && chars[i2] !== letter) {
-        if (chars[i2] === "[") {
-          const close = tagClose(chars, i2);
-          if (close > i2) {
-            i2 = close + 1;
-            continue;
-          }
-        }
-        if (isLetter(chars[i2])) throw new Error(`Segment ${n + 1} (${segment.slice(0, 20)}\u2026) does not follow the take's text at character ${i2}`);
-        i2++;
-      }
-      if (i2 >= chars.length) throw new Error(`Segment ${n + 1} (${segment.slice(0, 20)}\u2026) runs past the end of the alignment`);
-      if (first < 0) first = i2;
-      last = i2;
-      i2++;
-    }
-    out.push({ text: segment, chars: letters.length, first, last, start: starts[first], end: ends[last] });
-  }
-  for (let j = i2; j < chars.length; j++) {
-    if (chars[j] === "[") {
-      const close = tagClose(chars, j);
-      if (close > j) {
-        j = close;
-        continue;
-      }
-    }
-    if (isLetter(chars[j])) throw new Error("The take speaks more text than the segments cover");
-  }
-  return out;
-}
-function planGaps(segments, options) {
-  const rateCap = options.rateCap ?? SPACING_DEFAULTS.rateCap, maxPause = Math.max(options.pause, options.maxPause ?? SPACING_DEFAULTS.maxPause);
-  return segments.slice(0, -1).map((s2) => {
-    const spoken = s2.end - s2.start;
-    const needed = s2.chars * options.playbackSpeed / rateCap - spoken;
-    return Math.min(maxPause, Math.max(options.pause, needed));
-  });
-}
-function respace(wavBuffer, alignment, segments, options) {
-  const { sampleRate, pcm } = parseWav(wavBuffer);
-  const total = pcm.length / 2;
-  const toSample = (seconds2) => Math.min(total, Math.max(0, Math.round(seconds2 * sampleRate)));
-  const located = locateSegments(alignment, segments);
-  const gaps = planGaps(located, options);
-  const lead = SPACING_DEFAULTS.lead, tail = SPACING_DEFAULTS.tail, head = SPACING_DEFAULTS.head;
-  const fadeN = Math.max(1, Math.round(SPACING_DEFAULTS.fade * sampleRate));
-  const pieces = [];
-  const cuts = [];
-  const fade = SPACING_DEFAULTS.fade;
-  const slice = (fromSample, toSampleExclusive, fadeIn, fadeOut) => {
-    const out = Buffer.from(pcm.subarray(fromSample * 2, toSampleExclusive * 2));
-    const n = out.length / 2;
-    if (fadeIn) for (let k = 0; k < Math.min(fadeN, n); k++) out.writeInt16LE(Math.round(out.readInt16LE(k * 2) * (k / fadeN)), k * 2);
-    if (fadeOut) for (let k = 0; k < Math.min(fadeN, n); k++) {
-      const idx = n - 1 - k;
-      out.writeInt16LE(Math.round(out.readInt16LE(idx * 2) * (k / fadeN)), idx * 2);
-    }
-    return out;
-  };
-  const silence = (seconds2) => Buffer.alloc(Math.round(seconds2 * sampleRate) * 2);
-  const s0 = Math.max(0, located[0].start - head);
-  pieces.push(silence(lead));
-  let cursor = toSample(s0);
-  let fadeInNext = true;
-  const inserted = [];
-  for (let k = 0; k < located.length - 1; k++) {
-    const natural = located[k + 1].start - located[k].end;
-    const target = gaps[k];
-    if (natural >= target) {
-      inserted.push(0);
-      continue;
-    }
-    const cutAt = Math.max(located[k].end, Math.min(located[k].end + tail, located[k + 1].start - head));
-    const add = target - natural;
-    const cutSample = toSample(cutAt);
-    pieces.push(slice(cursor, cutSample, fadeInNext, true));
-    pieces.push(silence(add));
-    cuts.push({ atInput: cutAt, insertedSeconds: add });
-    inserted.push(add);
-    cursor = cutSample;
-    fadeInNext = located[k + 1].start - cutAt >= fade;
-  }
-  pieces.push(slice(cursor, total, fadeInNext, false));
-  const outPcm = Buffer.concat(pieces);
-  const duration5 = outPcm.length / 2 / sampleRate;
-  const shift = (t2, isEnd = false) => {
-    let o = lead - s0;
-    for (const c of cuts) if (isEnd ? t2 > c.atInput + 1e-6 : t2 >= c.atInput - 1e-6) o += c.insertedSeconds;
-    return Math.max(0, Math.round((t2 + o) * 1e3) / 1e3);
-  };
-  const shifted = {
-    characters: [...alignment.characters],
-    character_start_times_seconds: alignment.character_start_times_seconds.map((t2) => shift(t2)),
-    character_end_times_seconds: alignment.character_end_times_seconds.map((t2) => shift(t2, true))
-  };
-  const sentences = located.map((s2) => ({ text: s2.text, chars: s2.chars, start: shift(s2.start), end: shift(s2.end, true) }));
-  return {
-    wav: pcmToWav(outPcm, sampleRate, 1),
-    alignment: shifted,
-    sentences,
-    boundaries: sentences.slice(1).map((s2) => s2.start),
-    gaps: gaps.map((g) => Math.round(g * 1e3) / 1e3),
-    inserted: inserted.map((g) => Math.round(g * 1e3) / 1e3),
-    lead,
-    duration: Math.round(duration5 * 1e3) / 1e3
-  };
 }
 
 // src/tts-quality.ts

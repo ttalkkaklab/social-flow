@@ -219,13 +219,28 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
 type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id?: string; speed?:string };
 type ResolvedRows = Record<string, ResolvedAttribute>;
 const directions = () => load('../../skills/storyboard/references/scene-direction.js') as {
-  framing(card:unknown): {size:string;angle:string;crop:string;cutRole:string}; framingTerms(card:unknown): string[]; opticsWords(camera:unknown): string;
+  framing(card:unknown): {size:string;angle:string;crop:string;cutRole:string;viewpoint:string}; framingTerms(card:unknown): string[]; opticsWords(camera:unknown): string;
   resolve(scene: unknown, cards: unknown[]): { defaults:ResolvedRows; common:ResolvedRows; shots:ResolvedRows[] };
   notes(card: unknown, accept:(cue:string)=>boolean, visualOnly:boolean, concise?:boolean, scenePrompt?:boolean, productionOnly?:boolean): {actions:string[]; fallback:string[]; motion:string[]; blocking:string; sound:string; end:string; beats:string[]};
   withCameraDefaults(cards:Record<string,unknown>[], scenes:unknown): Record<string,unknown>[];
   labels:Record<string, [string,string]>; movement(id: string): string | undefined;
 };
 export function resolvedDirection(scene: unknown, cards: unknown[]) { return directions().resolve(scene, cards); }
+export function framesSpeakingFace(card: Record<string,unknown>, speaker: string): boolean {
+  const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);
+  const frame = directions().framing(card), composition = object(plan.composition);
+  const views = load('../../skills/storyboard/references/shot-view.js');
+  if (frame.cutRole || frame.viewpoint === 'rear' || view.viewerId === speaker ||
+      (view.subjectId && view.subjectId !== speaker) || (composition.subject && composition.subject !== speaker)) return false;
+  if (!camera.view) {
+    const techniques = Array.isArray(plan.techniques) ? plan.techniques.map(item => object(item).id) : [];
+    if (camera.rear || camera.pov || techniques.includes('camera.rear') || techniques.includes('camera.pov')) return false;
+  }
+  if (frame.viewpoint === 'pov' && view.subjectId !== speaker) return false;
+  if (composition.subjectKind && composition.subjectKind !== 'face') return false;
+  const noPerson = !composition.subjectKind && view.subjectId !== speaker && views.withoutPeople(card);
+  return views.subjectKind(camera.view, frame.size, noPerson, frame.cutRole) === 'person';
+}
 export function withSceneCamera(shot:Record<string,unknown>, scenes:unknown) {
   return load('../../skills/_shared/scene-acting.js').withThoughtClock(directions().withCameraDefaults([shot], scenes)[0], scenes);
 }

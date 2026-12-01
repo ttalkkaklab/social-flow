@@ -198,6 +198,25 @@ export function shotVisualDirection(shot, concise = false) {
 }
 const directions = () => load('../../skills/storyboard/references/scene-direction.js');
 export function resolvedDirection(scene, cards) { return directions().resolve(scene, cards); }
+export function framesSpeakingFace(card, speaker) {
+    const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);
+    const frame = directions().framing(card), composition = object(plan.composition);
+    const views = load('../../skills/storyboard/references/shot-view.js');
+    if (frame.cutRole || frame.viewpoint === 'rear' || view.viewerId === speaker ||
+        (view.subjectId && view.subjectId !== speaker) || (composition.subject && composition.subject !== speaker))
+        return false;
+    if (!camera.view) {
+        const techniques = Array.isArray(plan.techniques) ? plan.techniques.map(item => object(item).id) : [];
+        if (camera.rear || camera.pov || techniques.includes('camera.rear') || techniques.includes('camera.pov'))
+            return false;
+    }
+    if (frame.viewpoint === 'pov' && view.subjectId !== speaker)
+        return false;
+    if (composition.subjectKind && composition.subjectKind !== 'face')
+        return false;
+    const noPerson = !composition.subjectKind && view.subjectId !== speaker && views.withoutPeople(card);
+    return views.subjectKind(camera.view, frame.size, noPerson, frame.cutRole) === 'person';
+}
 export function withSceneCamera(shot, scenes) {
     return load('../../skills/_shared/scene-acting.js').withThoughtClock(directions().withCameraDefaults([shot], scenes)[0], scenes);
 }

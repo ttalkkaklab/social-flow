@@ -9,6 +9,10 @@ For gateway H3, the planner reads the same ordered shot direction as the other s
 It sends one scene duration, the opening and closing compositions as untimed references, and
 each camera path with its action and dialogue inside its own ordered shot block. For a reverse tracking shot, name who stays
 in front of the camera, what action cues the move, and what must be visible at the landing.
+Use the scene brief for the situation and emotion. Put each action and its cut cue in the
+shot that shows it. The opening and last shots name their composition guides before the
+action. For dialogue framed on the speaker, keep the speaking face visible through the line.
+Identify the intended subject and crop for a listener reaction, prop insert or rear view.
 When relevant, give speed and amplitude separately. The gateway numbers the picture and voice
 references. See the [H3 motion guide](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md).
 

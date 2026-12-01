@@ -5,14 +5,21 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { genaiSceneFrames, genaiSceneSchema, sceneLabels, resolveScenePrompt, type GenaiSceneArgs } from './genai-scene.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
+import { splitSentences } from './sentence-spacing.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription, type SpeakerVoice } from './video-voice.js';
 import type { SceneVideoDirection } from './msr-opening.js';
-import { attributeWords, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { attributeWords, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 
 const load = createRequire(import.meta.url);
 type Line = { id?:string; acting?:Parameters<typeof sceneVoiceDirection>[0]; speaker: string; tts: string; delivery: string; audio?: {path?: string} };
+
+// Only the broader continuity notes lose repeated sentences. Each shot keeps its own actions and lines.
+function additionalDirection(text: string, covered: string[]): string {
+  const existing = new Set(covered.flatMap(splitSentences));
+  return splitSentences(text).filter(sentence => !existing.has(sentence)).join(' ');
+}
 
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
 function h3VoiceSample(root: string, source: {path: string; sha256: string}) {
@@ -147,35 +154,50 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       (traits && !nonEnglishOutsideQuotes(traits) ? ' ' + traits + '.' : '');
   });
   warnings.push(...sampleOverlapWarnings(castVoices,turns.flat()));
-  const linePrompt = (line: Line) => {
+  const linePrompt = (line: Line, card: Record<string,unknown>) => {
     const member = cast.get(line.speaker)!;
     const subject = endpoints?.speakerDescriptions?.[line.speaker] ?? '{' + line.speaker + '.' + member.images[0].role + '}';
     const acting = sceneVoiceDirection(line.acting, line.tts);
-    return (acting ? acting + '\n' : '') + (line.delivery === 'off_screen' ? 'The speaker remains off screen. ' : '') +
+    let visibility = '';
+    if (line.delivery === 'off_screen') visibility = 'The speaker remains off screen. ';
+    if (line.delivery === 'on_screen' && framesSpeakingFace(card,line.speaker))
+      visibility = 'Keep the speaking face visible in this framing through the line. ';
+    return (acting ? acting + '\n' : '') + visibility +
       subject + ' speaks in the voice of {' + line.speaker + '.voice}: "' + line.tts + '"';
   };
   const boardLanguage = (board.STORY as {language?: string} | undefined)?.language;
   const localizedStory = boardLanguage && !/^en(?:[-_]|$)/i.test(boardLanguage);
-  let start = 0;
   const groupActionShots: string[] = [];
+  const actions = timeline.shots.map((shot,i) => {
+    const notes = localizedStory ? sceneShotNotes(cards[i], true, true) : undefined;
+    const action = notes ? [notes.action, ...notes.beats].filter(Boolean).join(' ') : shot.action;
+    if (localizedStory && !action && shot.action) groupActionShots.push(shot.shotId);
+    return action;
+  });
+  const shotCues = timeline.shots.map((shot,i) => [actions[i],shot.closingState ?? '']);
+  const bridge = additionalDirection(continuity.bridge, [...shotCues.flat(),continuity.opening,continuity.closing,...continuity.groups.map(g => g.action)]);
+  let start = 0;
   const beats = continuity.groups.map(group => {
-    const rows = [group.action];
+    const groupStart = start;
+    const groupWords = additionalDirection(group.action,shotCues.slice(start,group.throughCard).flat());
+    const rows: string[] = [];
     for (; start < group.throughCard; start++) {
       const shot = timeline.shots[start];
-      // Render production-authored actions and performance beats on localized boards. Their
-      // story prose stays on the board; the English group action can carry a shot without cues.
-      const notes = localizedStory ? sceneShotNotes(cards[start], true, true) : undefined;
-      const action = notes ? [notes.action, ...notes.beats].filter(Boolean).join(' ') : shot.action;
-      if (localizedStory && !action && shot.action) groupActionShots.push(shot.shotId);
       const paragraph = [];
       if (timeline.shots.length > 1) paragraph.push('[Shot ' + (start + 1) + ']');
+      if (start === 0) paragraph.push('Opening composition ' + openingGuide + '.',
+        additionalDirection(continuity.opening,[...shotCues[start],groupWords]));
+      else if (start === cards.length-1) paragraph.push('Use ' + closingGuide + ' as the composition guide for this shot.');
+      if (start === groupStart) paragraph.push(groupWords);
       // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
       if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
         paragraph.push(sceneTransitionWords(shot));
-      paragraph.push(shotDirectionWords({...shot, action}));
+      paragraph.push(shotDirectionWords({...shot, action:actions[start]}));
       if (shot.sound) paragraph.push('Sound: ' + shot.sound);
-      paragraph.push(...turns[start].map(linePrompt));
+      paragraph.push(...turns[start].map(line => linePrompt(line,cards[start])));
       if (shot.closingState) paragraph.push('End on ' + shot.closingState);
+      if (start === cards.length-1) paragraph.push(additionalDirection(continuity.closing,
+        [...shotCues[start],groupWords,...(start === 0 ? [continuity.opening] : [])]));
       rows.push(paragraph.filter(Boolean).join('\n'));
     }
     return rows.filter(Boolean).join('\n\n');
@@ -184,15 +206,13 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     ' use the English group action. Set shot_prompt.action for a distinct action on one of these shots.');
   const composed = [
     pacing?.brief ?? direction.emotion, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(),
-    'Opening composition ' + openingGuide + '. ' + continuity.opening,
-    'Spatial continuity: ' + continuity.bridge,
+    bridge && 'Spatial continuity: ' + bridge,
     ...sceneRules,
     direction.sound && 'Environmental sound: ' + direction.sound,
     ...[...references.values()].map(ref => '{' + ref.id + '.image} provides the ' + ref.role + ' reference for ' + ref.id + '.'),
     'Follow the described camera movement and actions in order. Let each line finish naturally.',
     ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Keep each voice across changes in emotion.'] : []),
     ...beats,
-    'Closing composition ' + closingGuide + '. ' + continuity.closing,
   ].filter(Boolean).join('\n');
   if (savedPrompt !== undefined && savedPrompt !== composed)
     throw new Error('scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.');
