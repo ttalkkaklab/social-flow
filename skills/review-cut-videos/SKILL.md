@@ -36,3 +36,7 @@ audio mix, upscale, speech revision or source-plan correction. Dubbing native sp
 a choice with lip-sync consequences, not an automatic fallback. Preserve each candidate;
 a regeneration gets its own request ID, output and change note only after the prior
 request is terminal. Report generated shots, attached takes and reviewed shots separately.
+
+For voice review, open the storyboard candidate's **Compare voice** players. Compare the reference, the preceding selected scene using that voice revision, and the current take. Record `voiceIdentity` and `speakerAssignment` in `host_review` after listening. Use `video_status` with `action:check_voice` for local waveform matches in a completed take. Compare an observed transcript using `action:compare_dialogue`, its media SHA256 and optional shot or line ID. Keep insertions, omissions and substitutions separate. Use `action:select_take` with the displayed plan ID and media SHA256 to choose the whole scene for assembly.
+
+Read the waveform result according to the input. For a timbre sample, play any matching interval to hear whether the take repeats the audition. For a finished LTX Audio-to-Video track, inspect changes in the delivered recording and its timing. For Veo or Seedance first-frame generated dialogue, listen to the local audition and the scene side by side. A missing or silent soundtrack needs a new take when the scene requires native dialogue.

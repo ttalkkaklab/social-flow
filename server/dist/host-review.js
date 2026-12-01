@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 const exec = promisify(execFile);
-const axis = z.enum(['composition', 'camera', 'direction', 'continuity', 'physicalNaturalness', 'facialNaturalness', 'speechAccuracy', 'vocalEmotion', 'audioQuality', 'lipSync']);
+const axis = z.enum(['composition', 'camera', 'direction', 'continuity', 'physicalNaturalness', 'facialNaturalness', 'speechAccuracy', 'voiceIdentity', 'speakerAssignment', 'vocalEmotion', 'audioQuality', 'lipSync']);
 export const hostReviewSchema = z.object({
     action: z.enum(['prepare', 'record']).default('prepare'),
     mediaPath: z.string().min(1),
@@ -94,7 +94,7 @@ export async function hostReview(input) {
             continue;
         if (r.coverage === 'unavailable')
             throw new Error('Unavailable media cannot be scored');
-        if (['speechAccuracy', 'vocalEmotion', 'audioQuality'].includes(o.axis) && !hasAudio)
+        if (['speechAccuracy', 'voiceIdentity', 'speakerAssignment', 'vocalEmotion', 'audioQuality'].includes(o.axis) && !hasAudio)
             throw new Error('Audio scores require actual listening');
         if (['camera', 'continuity', 'physicalNaturalness', 'facialNaturalness', 'direction'].includes(o.axis) && !hasVideo)
             throw new Error('Motion and direction scores require video playback');

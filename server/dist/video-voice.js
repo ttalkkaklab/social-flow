@@ -23,7 +23,7 @@ const stable = (value) => Array.isArray(value) ? value.map(stable) :
 const hash = (value) => createHash('sha256').update(JSON.stringify(stable(value))).digest('hex');
 const fileHash = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 /** Reuse authored acoustic traits; never infer a voice from a name, face or TTS ID. */
-function voiceDescription(character) {
+export function voiceDescription(character) {
     const tts = object(character.tts), speech = object(object(character.character).speech);
     const confirmed = (key) => {
         const field = object(speech[key]);
@@ -34,6 +34,21 @@ function voiceDescription(character) {
         confirmed('pace') && `Baseline pace: ${confirmed('pace')}`,
         confirmed('accent') && `Accent: ${confirmed('accent')}`,
         text(tts.voiceDirection) || text(tts.stylePrompt)].filter(Boolean).join('. ');
+}
+export function sampleOverlapWarnings(speakers, lines) {
+    const { sampleOverlap } = load('../../skills/_shared/voice-transcript.js');
+    const warnings = [];
+    for (const speaker of speakers) {
+        const reference = speaker.reference;
+        if (!reference?.sampleText || !speaker.audioIndex)
+            continue;
+        for (const line of lines) {
+            const phrase = sampleOverlap(reference.sampleText, text(line.tts), text(speaker.tts.language));
+            if (phrase)
+                warnings.push(`voice_sample_overlap: ${speaker.speaker} / ${line.id || line.speaker} / ${phrase} (${reference.sampleTextSource})`);
+        }
+    }
+    return warnings;
 }
 /** The same cast handoff and sample bytes are used when an archived scene reaches assembly. */
 export function resolveCharacterVoice(character, context, warnings) {
@@ -243,6 +258,22 @@ export function prepareVideoVoice(tool, input, context) {
             else
                 warnings.push(`${id}: no pinned voice sample available; reference-voice consistency is not established. Supply character.voiceReference before relying on this voice.`);
         }
+        if (speaker.reference)
+            speaker.voiceRevision = speaker.reference.sha256;
+        if (strategy === 'model_generated' || strategy === 'supplied_audio') {
+            // A local listening example must never become a provider input on these lanes.
+            try {
+                const example = voiceReference(character, context, warnings);
+                if (example) {
+                    speaker.reviewReference = { path: example.path, sha256: example.sha256 };
+                    speaker.voiceRevision = example.sha256;
+                }
+            }
+            catch (error) {
+                warnings.push(`${id}: comparison recording unavailable: ${error instanceof Error ? error.message : String(error)}`);
+            }
+            speaker.voiceRevision ??= hash({ id, tts: speaker.tts, description: speaker.description });
+        }
         speakers.push(speaker);
         if (native && speaker.description && !((msr || tool === 'fasth3_omni_reference') && speaker.audioIndex)) {
             if (nonEnglishOutsideQuotes(speaker.description))
@@ -327,6 +358,8 @@ export function prepareVideoVoice(tool, input, context) {
     };
     if (reference && msr) {
         args.references = msrRefs;
+        if (msrAudio.length)
+            prompt.push('Use the samples for timbre only. Speak only the written turns.');
         turnScript();
         if (typeof args.prompt === 'string' && msrAudio.length)
             args.prompt = afterImageBlock(args.prompt, msrAudio.sort());
@@ -344,6 +377,8 @@ export function prepareVideoVoice(tool, input, context) {
         if (audioPaths.some((_, i) => !mapped.has(i + 1 + audioOffset)))
             warnings.push('Some supplied audio references have no character mapping; retain their existing role (for example music) explicitly in the prompt.');
         if (speakers.some(speaker => speaker.reference)) {
+            if (tool === 'seedance_reference')
+                prompt.push('Use the delivery written for each turn. Leave out words and intonation from the reference recordings.');
             if (tool === 'fasth3_omni_reference' && lines.length) {
                 prompt.push('Each speaker says each written line once. After the final syllable their lips settle. The rest of the shot contains only the planned action, ambience and effects.');
                 warnings.push('Listen past the last line for words copied from the voice sample. Check voiceReferenceCheck in the delivery receipt before comparing speaker identity.');
@@ -365,10 +400,19 @@ export function prepareVideoVoice(tool, input, context) {
             warnings.push('Keep the generated soundtrack with its speaking picture. To use a finished recording, generate a fresh audio-to-video take with it.');
     }
     if (strategy === 'supplied_audio')
-        warnings.push('Use the final composed pinned-voice WAV. ASTRA re-encodes supplied audio; mouth motion and speaker identity remain unreviewed.');
+        warnings.push('Use the finished dialogue track. After delivery compare its waveform and timing with the clip, then review the speaking mouth.');
     if (prompt.length && typeof args.prompt === 'string')
         args.prompt += (msr ? '\n\n' : '\n\nVoice continuity guidance:\n') + prompt.join('\n');
-    return { args, voiceContinuity: { version: 1, strategy, speakers, warnings,
-            revision: hash({ lines, speakers, strategy, performance: context.shot.performance }),
-            review: { voiceIdentity: 'not_reviewed', dialogue: 'not_reviewed', speakerAssignment: 'not_reviewed', lipSync: 'not_reviewed' } } };
+    if (strategy === 'reference_voice')
+        warnings.push(...sampleOverlapWarnings(speakers, nativeLines));
+    const voiceContinuity = continuityRecord(strategy, speakers, warnings, { lines, performance: context.shot.performance });
+    if (supplied || native && (strategy === 'reference_voice' || strategy === 'model_generated')) {
+        voiceContinuity.nativeTurns = (supplied ? lines : nativeLines).map(line => ({ speaker: text(line.speaker) || text(doc.narratorCharacterId),
+            lineId: text(line.id), delivery: text(line.delivery), text: text(line.tts) }));
+    }
+    return { args, voiceContinuity };
+}
+export function continuityRecord(strategy, speakers, warnings, basis) {
+    return { version: 1, strategy, speakers, warnings, revision: hash({ strategy, speakers, ...basis }),
+        review: { voiceIdentity: 'not_reviewed', dialogue: 'not_reviewed', speakerAssignment: 'not_reviewed', lipSync: 'not_reviewed' } };
 }

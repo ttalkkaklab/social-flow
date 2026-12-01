@@ -40,6 +40,7 @@ import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-langu
 import { attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings } from './scene-prompt.js';
+import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
 import { readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
@@ -392,7 +393,12 @@ export function checkVideoEnvironment(tool) {
 function recordScenePrompt(plan) {
     if (!plan.sceneNo)
         return;
-    const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), plan.contextRevision);
+    const changedReferencePrompt = plan.voiceContinuity?.strategy === 'reference_voice' &&
+        ['astra_genai_scene', 'astra_genai_img2video', 'astra_genai_msr', 'seedance_reference'].includes(plan.tool);
+    // Keep archived locks intact. All candidates compiled with this version still share one lock.
+    const promptVersion = plan.selection.model === 'minimax-h3' && plan.voiceContinuity ? '.voice-v2'
+        : changedReferencePrompt ? '.reference-voice-v2' : '';
+    const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), plan.contextRevision + promptVersion);
     const digest = hash(plan.args.prompt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = file + '.' + randomUUID();
@@ -434,6 +440,81 @@ function fasth3Files(plan) {
     return { target, folder, raw: path.join(folder, 'native.mp4'), receipt: path.join(folder, 'delivery.json') };
 }
 const mediaHash = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+/** Advisory audio evidence is local. Never reopen a completed job to retry a measurement. */
+function recordVoiceCheck(plan) {
+    const remoteH3 = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
+    const strategy = plan.voiceContinuity?.strategy ?? (VIDEO_ADAPTERS[plan.tool]?.voice === 'supplied' ? 'supplied_audio' : undefined);
+    if (!remoteH3 && (!strategy || strategy === 'external_tts'))
+        return { status: 'not_applicable' };
+    try {
+        const target = path.resolve(String(plan.args.outputPath), String(plan.args.filename));
+        const evidenceFile = path.join(plan.episode, '.work/video-routing/voice-checks', plan.id + '.json');
+        const deliveredSha256 = mediaHash(target);
+        if (strategy === 'supplied_audio' || strategy === 'model_generated') {
+            const source = typeof plan.args.audioPath === 'string' ? plan.args.audioPath : undefined;
+            const sourceSha256 = source && plan.inputs[source];
+            let measurement = { status: 'listening_required' };
+            if (strategy === 'model_generated') {
+                const signal = load('../../skills/_shared/audio-signal.js').inspect(target).status;
+                if (signal !== 'signal')
+                    measurement = { status: signal === 'missing' ? 'missing_soundtrack' : 'silent_soundtrack' };
+            }
+            else {
+                measurement = { status: 'unmeasured', reason: 'Signed conditioning audio unavailable' };
+                try {
+                    if (source && sourceSha256 && mediaHash(source) === sourceSha256)
+                        measurement = compareSuppliedTrack(target, source, Number(plan.args.audioStartTime ?? 0), typeof plan.args.audioMaxDuration === 'number' ? plan.args.audioMaxDuration : undefined);
+                }
+                catch {
+                    measurement = { status: 'unmeasured', reason: 'Conditioning or delivered audio could not be read' };
+                }
+            }
+            const evidence = { version: 1, planId: plan.id, requestId: plan.requestId, strategy, sourceSha256,
+                delivered: { sha256: deliveredSha256, ...measurement }, review: 'not_reviewed' };
+            atomicJson(evidenceFile, evidence);
+            return evidence;
+        }
+        const references = remoteH3
+            ? genaiSceneSchema.parse(plan.args).cast.filter(c => c.voicePath).map((c, i) => ({ speaker: c.id, audioIndex: i + 1, path: c.voicePath, sha256: plan.inputs[c.voicePath] || '' }))
+            : (plan.voiceContinuity?.speakers ?? []).flatMap(s => s.audioIndex && s.reference ? [{ ...s.reference, speaker: s.speaker, audioIndex: s.audioIndex }] : []);
+        if (!references.length)
+            return { status: 'no_voice_references' };
+        let nativePath;
+        const receiptFile = remoteH3 ? target + '.astra-genai.json' : plan.mlxDeployment ? fasth3Files(plan).receipt : undefined;
+        if (receiptFile) {
+            const receipt = JSON.parse(fs.readFileSync(receiptFile, 'utf8'));
+            if (receipt.sha256 !== deliveredSha256)
+                throw new Error('Delivery changed');
+            const native = remoteH3 ? target + '.native.mp4' : fasth3Files(plan).raw;
+            if (receipt.nativePath && receipt.nativePath !== target) {
+                if (receipt.nativePath !== native || mediaHash(native) !== receipt.nativeSha256)
+                    throw new Error('Native file changed');
+                nativePath = native;
+            }
+        }
+        const referenceHashes = references.map(r => ({ speaker: r.speaker, sha256: r.sha256 }));
+        const nativeHash = nativePath ? mediaHash(nativePath) : undefined;
+        if (fs.existsSync(evidenceFile) && references.every(r => mediaHash(r.path) === r.sha256)) {
+            try {
+                const cached = JSON.parse(fs.readFileSync(evidenceFile, 'utf8'));
+                if (cached.version === 1 && cached.planId === plan.id && cached.requestId === plan.requestId &&
+                    JSON.stringify(cached.referenceHashes) === JSON.stringify(referenceHashes) && cached.delivered?.sha256 === deliveredSha256 &&
+                    cached.native?.sha256 === nativeHash && [cached.delivered, cached.native].filter(Boolean).every(track => ['no_full_sample_match', 'possible_reference_replay'].includes(track.status) && !track.unresolved?.length))
+                    return cached;
+            }
+            catch { /* Regenerate unreadable diagnostic metadata locally. */ }
+        }
+        const delivered = checkVoiceReplay(target, references);
+        const native = nativePath ? { sha256: nativeHash, ...checkVoiceReplay(nativePath, references) } : undefined;
+        const evidence = { version: 1, planId: plan.id, requestId: plan.requestId, referenceHashes,
+            delivered: { sha256: deliveredSha256, ...delivered }, ...(native ? { native } : {}), review: 'not_reviewed' };
+        atomicJson(evidenceFile, evidence);
+        return evidence;
+    }
+    catch {
+        return { status: 'unmeasured' };
+    }
+}
 function verifyFasth3Delivery(plan) {
     const { target, raw, receipt } = fasth3Files(plan);
     const saved = JSON.parse(fs.readFileSync(receipt, 'utf8'));
@@ -859,7 +940,7 @@ function buildH3Plan(input, context, persist) {
         throw new Error('video_quote_exceeded');
     const body = { version: 1, episode: context.episode, sceneNo: input.sceneNo, shotId: context.shotId, shotIds: timeline.shotIds,
         requestId: input.requestId, wholeScene: true, tool: 'astra_genai_scene', selection, source: context.source, contextRevision: context.revision,
-        args, sourceArgs: input.args, inputs, quote, execution: 'server', speechRoute: context.speechRoute, sceneDurationSeconds: args.shots[0].frames / timeline.fps,
+        args, sourceArgs: input.args, inputs, quote, execution: 'server', speechRoute: context.speechRoute, ...(h3.voiceContinuity ? { voiceContinuity: h3.voiceContinuity } : {}), sceneDurationSeconds: args.shots[0].frames / timeline.fps,
         sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: modelPrompt, sceneMode: true, modelPacedCuts: true },
         ...(warnings.length ? { directionWarnings: warnings } : {}),
         ...(input.maxCostUsd === undefined ? {} : { maxCostUsd: input.maxCostUsd }), ...(input.purpose ? { purpose: input.purpose } : {}),
@@ -1741,6 +1822,7 @@ export async function executeVideo(raw, dispatch) {
             settle(true, durationError, rejected);
             return rejected;
         }
+        recordVoiceCheck(plan);
         videoTransaction(episode, state => {
             const job = state.jobs[plan.requestId];
             if ((job.providerIds?.length ?? 0) > 1)
@@ -1825,7 +1907,9 @@ export async function routeLegacyVideo(tool, raw, dispatch) {
 }
 /** Read persisted receipts; refresh polls an existing provider job; reconcile settles an unknown request from billing evidence. */
 export async function videoStatus(raw) {
-    const input = z.object({ episode: z.string().min(1), requestId: idSchema.optional(), action: z.enum(['read', 'refresh', 'reconcile']).default('read'),
+    const input = z.object({ episode: z.string().min(1), requestId: idSchema.optional(), action: z.enum(['read', 'refresh', 'reconcile', 'check_voice', 'compare_dialogue', 'select_take', 'clear_take']).default('read'),
+        transcript: z.string().max(16000).optional(), lineId: z.string().min(1).optional(), shotId: z.string().min(1).optional(),
+        planId: z.string().regex(/^[a-f0-9]{64}$/).optional(), mediaSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
         executorStopped: z.boolean().optional(), evidence: z.string().min(1).optional(), spentUsd: z.number().finite().nonnegative().optional() }).strict().parse(raw);
     const episode = fs.realpathSync(input.episode);
     if (!input.requestId) {
@@ -1834,6 +1918,32 @@ export async function videoStatus(raw) {
         return readVideoProduction(episode);
     }
     const requestId = input.requestId;
+    if (input.action === 'clear_take') {
+        return videoTransaction(episode, state => {
+            const entry = Object.entries(state.selectedTakes ?? {}).find(([, pin]) => pin.planId === input.planId && pin.requestId === requestId && pin.sha256 === input.mediaSha256);
+            if (!entry)
+                throw new Error('scene_take_mismatch: provide the current selection to clear.');
+            delete state.selectedTakes[entry[0]];
+            return { cleared: entry[1] };
+        });
+    }
+    if (input.action === 'select_take') {
+        if (!input.planId || !input.mediaSha256)
+            throw new Error('Provide the displayed planId and mediaSha256 for the chosen take.');
+        const report = readVideoProduction(episode);
+        const candidate = report.candidates
+            .find(c => c.planId === input.planId && c.requestId === requestId);
+        if (!candidate?.sceneNo || !candidate.clip || candidate.historicalScene || candidate.status !== 'completed' || candidate.mediaSha256 !== input.mediaSha256)
+            throw new Error('scene_take_mismatch: select a current scene and matching completed file.');
+        const selected = { sceneNo: candidate.sceneNo, shotIds: candidate.shotIds, requestId, planId: input.planId, clip: candidate.clip, sha256: input.mediaSha256, nativeSpeechShotIds: candidate.nativeSpeechShotIds ?? [] };
+        videoTransaction(episode, state => {
+            const file = fs.realpathSync(path.resolve(episode, 'storyboard', selected.clip));
+            if (!file.startsWith(episode + path.sep) || mediaHash(file) !== selected.sha256)
+                throw new Error('scene_take_mismatch: selected file changed.');
+            (state.selectedTakes ??= {})[String(selected.sceneNo)] = selected;
+        });
+        return { selected };
+    }
     const file = path.join(episode, '.work/video-routing/state.json');
     const blocked = blockedPlanFile(episode, requestId);
     const unsubmitted = () => fs.existsSync(blocked) ? { requestId, status: 'blocked', ...JSON.parse(fs.readFileSync(blocked, 'utf8')) }
@@ -1855,6 +1965,40 @@ export async function videoStatus(raw) {
     }
     const state = JSON.parse(fs.readFileSync(file, 'utf8'));
     const job = state.jobs?.[input.requestId];
+    if (input.action === 'check_voice' || input.action === 'compare_dialogue') {
+        if (job?.status !== 'completed')
+            throw new Error('A completed take is required for local replay analysis.');
+        const plan = JSON.parse(fs.readFileSync(path.join(episode, '.work/video-routing/plans', job.planId + '.json'), 'utf8'));
+        const { id, ...body } = plan;
+        if (id !== job.planId || hash(body) !== id || plan.episode !== episode || plan.requestId !== requestId)
+            throw new Error('Invalid voice review plan');
+        if (input.action === 'compare_dialogue') {
+            if (input.transcript === undefined)
+                throw new Error('Provide the observed transcript, including extra words.');
+            const file = path.resolve(String(plan.args.outputPath), String(plan.args.filename));
+            const mediaSha256 = mediaHash(file);
+            if (input.mediaSha256 !== mediaSha256)
+                throw new Error('Transcript must name the observed file SHA256.');
+            const { plannedDialogue, compareTranscript } = load('../../skills/_shared/voice-transcript.js');
+            let matchingCard;
+            if (input.lineId && plan.args.model === 'minimax-h3' && plan.sceneRequest?.shots.length === 1 && !plan.sceneRequest.shots[0].dialogue) {
+                const context = routingContext(episode, plan.shotId, plan.sceneNo);
+                if (context.revision === plan.contextRevision)
+                    matchingCard = context.sceneMembers?.[0] ?? context.shot;
+            }
+            const turns = plannedDialogue(plan, matchingCard);
+            const lines = turns.filter(l => (!input.shotId || l.shotId === input.shotId) && (!input.lineId || l.lineId === input.lineId));
+            if (!lines.length || input.lineId && lines.length !== 1)
+                throw new Error('Choose an unambiguous authored line or scene.');
+            const expected = lines.map(l => l.text).join(' ');
+            const lang = plan.voiceContinuity?.speakers.find(s => s.speaker === lines[0].speaker)?.tts.language;
+            return { requestId, mediaSha256, expected, observed: input.transcript, lines: lines.map(l => ({ speaker: l.speaker, lineId: l.lineId })),
+                ...compareTranscript(expected, input.transcript, String(lang ?? '')), review: 'not_reviewed' };
+        }
+        const voiceReferenceCheck = recordVoiceCheck(plan);
+        refreshVideoReview(episode);
+        return { requestId, voiceReferenceCheck };
+    }
     if (input.action === 'refresh' && job) {
         if (job.status === 'failed')
             throw new Error('video_request_failed: nothing to recover; plan a new requestId');
@@ -1882,12 +2026,16 @@ export async function videoStatus(raw) {
         if (job.status === 'completed') {
             if (!seedance) {
                 await checkCompletedMedia(plan, job.providerId);
-                return job;
+                const check = recordVoiceCheck(plan);
+                refreshVideoReview(episode);
+                return { ...job, voiceReferenceCheck: check };
             }
             const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
             try {
                 await verifySeedanceVideo(target);
-                return job;
+                const voiceReferenceCheck = recordVoiceCheck(plan);
+                refreshVideoReview(episode);
+                return { ...job, voiceReferenceCheck };
             }
             catch {
                 videoTransaction(episode, current => {
@@ -1924,6 +2072,8 @@ export async function videoStatus(raw) {
             if (output && !output.success)
                 return { ...await videoStatus({ episode, requestId }), recovery: output.error };
             const durationError = output && await adaptiveSeedanceOutputError(plan);
+            if (output && !durationError)
+                recordVoiceCheck(plan);
             videoTransaction(episode, current => {
                 const item = current.jobs[requestId];
                 if (item.status === 'completed' || item.status === 'failed')
@@ -1960,6 +2110,7 @@ export async function videoStatus(raw) {
             throw new Error('GenAI recovery job ID mismatch');
         videoTransaction(episode, current => Object.assign(current.jobs[requestId], { providerId: result.jobId, providerStatus: result.status, observedAt: new Date().toISOString() }));
         if (result.downloaded) {
+            recordVoiceCheck(plan);
             const response = { content: [{ type: 'text', text: JSON.stringify({ ...result, receiptPath }) }] };
             videoTransaction(episode, current => Object.assign(current.jobs[requestId], { status: 'completed', providerId: result.jobId, result: response, updatedAt: new Date().toISOString(), finishedAt: new Date().toISOString() }));
             return videoStatus({ episode, requestId: input.requestId });

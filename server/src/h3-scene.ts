@@ -1,18 +1,18 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, realpathSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { genaiSceneFrames, genaiSceneSchema, sceneLabels, resolveScenePrompt, type GenaiSceneArgs } from './genai-scene.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { compileSceneTimeline } from './scene-video.js';
 import { assertSceneDialogue } from './scene-prompt.js';
-import { currentSceneVoice } from './video-voice.js';
+import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription, type SpeakerVoice } from './video-voice.js';
 import type { SceneVideoDirection } from './msr-opening.js';
-import { videoTextPolicy } from './video-prompt.js';
+import { sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 
 const load = createRequire(import.meta.url);
-type Line = { speaker: string; tts: string; delivery: string; audio?: {path?: string} };
+type Line = { id?:string; acting?:Parameters<typeof sceneVoiceDirection>[0]; speaker: string; tts: string; delivery: string; audio?: {path?: string} };
 
 
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
@@ -63,24 +63,43 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       references.set(id, {id, role, imagePath:pin.path});
     }
   }
-  type Actor = {id:string; voiceOnly?:boolean};
+  type Actor = Record<string, unknown> & {id:string; voiceOnly?:boolean};
   const registry = (board.SB_DOC as {characters?: Actor[] | Record<string, Actor>} | undefined)?.characters;
   const actors = Array.isArray(registry) ? registry : Object.entries(registry ?? {}).map(([id, actor]) => ({...actor,id}));
   const external = new Set(actors.filter(person => person.voiceOnly).map(person => person.id));
   const inputs: Record<string,string> = {};
   const warnings: string[] = [];
+  const voices = new Map<string,SpeakerVoice>();
   const orderedSpeech = load('../../skills/storyboard/references/scene-direction.js').orderedSpeech as (card: unknown) => Line[];
   const turns = cards.map(card => orderedSpeech(card).filter(line => line.tts?.trim() && line.delivery !== 'voiceover' &&
     !(line.delivery === 'off_screen' && external.has(line.speaker) && line.audio?.path)));
   for (const [i, lines] of turns.entries()) for (const line of lines) {
     const member = cast.get(line.speaker);
     if (!member) throw new Error('scene_reference_owner: H3 needs a picture of speaker ' + line.speaker + ' on ' + String(cards[i].id));
-    if (member.voicePath) continue;
+
     const voice = currentSceneVoice(board,dir,cards[i],line.speaker,warnings);
     if (!voice) throw new Error('scene_speech_references: pin the approved voice for ' + line.speaker);
+    const prior = voices.get(line.speaker);
+    if (prior) {
+      if (prior.reference?.sha256 !== voice.sha256) throw new Error('scene_voice_revision_conflict: ' + line.speaker);
+      continue;
+    }
+    const actor = resolveCharacterVoice(actors.find(person => person.id === line.speaker)!, {board,episode,shot:cards[i]}, warnings);
     inputs[voice.path] = voice.sha256;
     member.voicePath = h3VoiceSample(episode,voice);
+    const submittedReference = {path:member.voicePath, sha256:createHash('sha256').update(readFileSync(member.voicePath)).digest('hex')};
+    voices.set(line.speaker,{speaker:line.speaker, name:String(actor.name || line.speaker), tts:(actor.tts ?? {}) as Record<string,unknown>,
+      description:voiceDescription(actor), reference:voice, submittedReference, voiceRevision:voice.sha256});
   }
+  // Store exactly what this adapter speaks, even on one untimed shot. External
+  // off-screen recordings were excluded when the provider turns were compiled.
+  timeline.shots.forEach((shot,i)=>{
+    shot.dialogue=turns[i].map(line=>{
+      const direction=sceneVoiceDirection(line.acting,line.tts);
+      return {lineId:line.id,speaker:line.speaker,delivery:line.delivery,text:line.tts,
+        voice:voices.get(line.speaker)?.reference,...(direction?{direction}:{})};
+    });
+  });
   if (turns.some(lines => lines.length) && options.generateAudio === false) throw new Error('scene_dialogue_audio_required: H3 must render the spoken lines');
   const shots = timeline.shots.flatMap((shot, i) => {
     if (i !== 0 && i !== cards.length-1) return [];
@@ -111,10 +130,20 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const closingGuide = first === last ? openingGuide : composition(last,'closing',endpoints?.closingSpeaker);
   if (endpoints && (cast.size !== bound.size || references.size || (first === last && endpoints.closingSpeaker)))
     throw new Error('scene_endpoint_inputs: bind all referenced speakers to available endpoint slots. Additional visual inputs require another input mode.');
+  const castVoices = [...cast.keys()].flatMap(id => voices.has(id) ? [voices.get(id)!] : []);
+  const guidance = castVoices.map((speaker,i) => {
+    speaker.audioIndex = i+1;
+    const traits = speaker.description;
+    if (traits && nonEnglishOutsideQuotes(traits)) warnings.push(speaker.speaker + ': translate the authored voice description into English.');
+    return '{' + speaker.speaker + '.voice} guides speaker ' + (i+1) + ' for timbre and accent only.' +
+      (traits && !nonEnglishOutsideQuotes(traits) ? ' ' + traits + '.' : '');
+  });
+  warnings.push(...sampleOverlapWarnings(castVoices,turns.flat()));
   const linePrompt = (line: Line) => {
     const member = cast.get(line.speaker)!;
     const subject = endpoints?.speakerDescriptions?.[line.speaker] ?? '{' + line.speaker + '.' + member.images[0].role + '}';
-    return (line.delivery === 'off_screen' ? 'The speaker remains off screen. ' : '') +
+    const acting = sceneVoiceDirection(line.acting, line.tts);
+    return (acting ? acting + '\n' : '') + (line.delivery === 'off_screen' ? 'The speaker remains off screen. ' : '') +
       subject + ' speaks in the voice of {' + line.speaker + '.voice}: "' + line.tts + '"';
   };
   let start = 0;
@@ -130,6 +159,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     'Closing composition ' + closingGuide + '. ' + continuity.closing,
     ...[...references.values()].map(ref => '{' + ref.id + '.image} provides the ' + ref.role + ' reference for ' + ref.id + '.'),
     'Choose the coverage and timing around the action. Let each line finish naturally.',
+    ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Keep each voice across changes in emotion.'] : []),
     ...beats,
   ].filter(Boolean).join('\n');
   if (savedPrompt !== undefined && savedPrompt !== composed)
@@ -148,5 +178,5 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const transport = [{id,frames:genaiSceneFrames(frames, 'minimax-h3', true)}];
   const args = genaiSceneSchema.parse({...options,model:'minimax-h3',prompt,cast:[...cast.values()],references:[...references.values(),...guidePictures],shots:transport,fps:timeline.fps});
   const labels = sceneLabels(args), modelPrompt = resolveScenePrompt(prompt,labels);
-  return {args,timeline,modelPrompt,labels,inputs,warnings};
+  return {args,timeline,modelPrompt,labels,inputs,warnings, voiceContinuity:castVoices.length ? continuityRecord('reference_voice',castVoices,[...new Set(warnings)],{turns}) : undefined};
 }
