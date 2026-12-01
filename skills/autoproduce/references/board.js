@@ -101,6 +101,7 @@ function render(channel, episodes) {
   const totalSpent = episodes.reduce((s, e) => s + (e.cost ? e.cost.spent.total : 0), 0);
   const totalForecast = episodes.reduce((s, e) => s + (e.cost ? e.cost.forecast.total : 0), 0);
   const usd = (n) => '$' + (Number(n) || 0).toFixed(2);
+  const creditPending = e => Boolean(e.cost?.forecast.pendingCreditScenes?.length);
 
   const cards = episodes.map((e) => {
     const st = e.state.stage || 'empty';
@@ -116,7 +117,7 @@ function render(channel, episodes) {
       `<div class="why">${esc(d.reason)}</div></li>`).join('');
     const cost = e.cost
       ? `<div class="cost"><span>billed <b>${usd(e.cost.spent.total)}</b></span>` +
-        `<span>if approved <b>${usd(e.cost.forecast.total)}</b></span>` +
+        `<span>if approved <b>${usd(e.cost.forecast.total)}${creditPending(e) ? ' + pending Higgsfield credits' : ''}</b></span>` +
         `<span class="dim">${e.cost.forecast.slots} video slot(s)</span></div>`
       : '';
     return `<article class="ep ${blocked ? 'has-blocked' : ''} ${st === 'broken' ? 'broken' : ''}">
@@ -172,7 +173,7 @@ footer { margin-top:28px; color:var(--dim); font-size:12px; line-height:1.7; }
 <header>
   <h1>${esc(channel)} — episode board</h1>
   <div class="sum">${episodes.length} episodes · billed <b>${usd(totalSpent)}</b> ·
-    open commitments <b>${usd(totalForecast)}</b>
+    open commitments <b>${usd(totalForecast)}${episodes.some(creditPending) ? ' + pending Higgsfield credits' : ''}</b>
     ${blockedCount ? `· <span class="flag">${blockedCount} blocked</span>` : '· nothing blocked'}</div>
 </header>
 ${cards}

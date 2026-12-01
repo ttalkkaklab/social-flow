@@ -1,3 +1,5 @@
+/** Hosted model contracts consumed by the MCP catalogue, planner and dispatcher. */
+import { HIGGSFIELD_MODELS, higgsfieldOptions } from './higgsfield-contract.js';
 import { config } from './config.js';
 import { buildLtxApiBody, generateLtxApiVideo, LTX_API_MODELS, LTX_API_RESOLUTIONS, ltxApiAudioMax, ltxApiAudio2VideoSchema, ltxApiImg2VideoSchema, ltxApiSeconds, pollLtxApi } from './ltx-api-video.js';
 import { buildVeoBody, generateVeo, pollVeo, VEO_CONSTRAINTS, veoSubjectIssue, veoExtendSchema, veoImageSchema, veoReferenceSchema, veoTextSchema } from './veo-video.js';
@@ -23,6 +25,16 @@ const desktop = {
     poll: (_, id) => pollLocalDesktop(id),
 };
 export const HOSTED_VIDEO_ROUTES = {
+    higgsfield_scene: {
+        engine: 'higgsfield', deployment: 'genai-gateway-higgsfield-mcp', operation: 'reference', voice: 'reference',
+        pinnedVoices: Object.fromEntries(Object.entries(HIGGSFIELD_MODELS).map(([id, spec]) => [id, spec.audioLimit])),
+        modelConstraints: HIGGSFIELD_MODELS, schema: higgsfieldOptions, seconds: () => Array.from({ length: 27 }, (_, i) => i + 4), configured: () => Boolean(config.astraGenaiApiKey),
+        title: 'Generate a quoted Higgsfield storyboard scene',
+        description: 'Use video_plan for a whole scene, approve the confirmed workspace credit quote and execute its planId through the remote GenAI gateway.',
+        preflight: args => { higgsfieldOptions.parse(args); },
+        generate: async () => { throw new Error('Higgsfield requires the approved storyboard planId from video_plan'); },
+        poll: async () => { throw new Error('Use video_status with the stored Higgsfield scene quote'); },
+    },
     ltx_desktop_text2video: { ...desktop, ...inputs(localTextSchema, validateDesktopFiles, generateLocalDesktop),
         operation: 'text', voice: 'none', seconds: () => DESKTOP_SECONDS, title: 'Generate a video in local LTX Desktop',
         description: 'Render a prompt on the downloaded Desktop model. Select its model and resolution from the local catalog.' },

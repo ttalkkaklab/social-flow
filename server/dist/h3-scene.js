@@ -36,7 +36,7 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
     if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
         throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
     const coverage = sceneCoverage(cards, direction, board);
-    const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, false, undefined, undefined, true, direction.sound);
+    const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, false, undefined, undefined, true, false, direction.sound);
     const dir = path.join(episode, 'storyboard');
     if (direction.motionReferencePaths?.length || direction.audio || timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe') ||
         cards.some(card => card.timeline?.dialogueCues?.length))

@@ -309,7 +309,7 @@ export function scenePromptTemplate(prompt: string, {slots}: Pick<ReturnType<typ
 }
 
 /** Check the ordered script before rendering the provider's numbered references. */
-export function assertSceneDialogue(template: string, expected: readonly {speaker?: string; tts?: string; delivery?: string}[],
+export function assertSceneDialogue(template: string, expected: readonly {speaker?: string; tts?: string; delivery?: string; shotNumber?: number}[],
   cast: PromptCast, composed: string, nativeDialogue = true, storyboardDirections = false, modelPacedTurns = false): void {
   const script = expected.flatMap(line => line.tts ? [line.tts] : []);
   const splitSentences = (text: string) => text.trimEnd().replace(/([:—–=])\s*\n\s*/gu,'$1 ').split(/(?:[.!?](?=\s|$)|\n)\s*/u);
@@ -353,12 +353,14 @@ export function assertSceneDialogue(template: string, expected: readonly {speake
     else visualQuotes.push({words,lead});
   }
   const grammar = new SceneEditGrammar(cast);
-  let index = 0;
+  let index = 0, currentShot = 0;
   let clause = '', wrappedClause = '', betweenTurns = '';
   const parts = spans(template,script);
   for (const [partIndex, span] of parts.entries()) {
     if (!span.quoted) {
       betweenTurns += span.text;
+      const heading = numberedHeadings(span.text).at(-1);
+      if (heading) currentShot = Number(heading[1]);
       const sentences = splitSentences(span.text);
       wrappedClause = unlabel(span.text.trimEnd().split(/[.!?](?=\s|$)/u).at(-1) ?? '');
       clause = parts[partIndex+1]?.quoted ? unlabel(sentences.pop() ?? '') : '';
@@ -379,6 +381,8 @@ export function assertSceneDialogue(template: string, expected: readonly {speake
     const line = expected[index++];
     if (!line || line.tts !== words)
       throw new Error('scene_dialogue_mismatch: keep exactly the approved spoken lines in scene order');
+    if (line.shotNumber !== undefined && currentShot !== line.shotNumber)
+      throw new Error('scene_dialogue_shot: keep each spoken line in its approved shot ' + line.shotNumber);
     if (line.speaker && clause.trim() !== attributions[index - 1] && !grammar.ownsTurn(clause,line.speaker,line.delivery) &&
         (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause,line.speaker,line.delivery)))
       throw new Error('scene_dialogue_speaker: introduce the quote directly with its approved speaker. Put complex blocking in a preceding sentence');

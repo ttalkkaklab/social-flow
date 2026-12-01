@@ -816,10 +816,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 178 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 179 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 178 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 179 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -896,7 +896,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (178 tools)
+## MCP tool surface (179 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.
@@ -934,6 +934,7 @@ platform gate and stay listed without tokens — the YouTube scout needs
 | Local speech | `tts_local_voxcpm2` | Offline Apple Silicon VoxCPM2 speech, voice design, reference cloning and continuation. [Setup](skills/_shared/tts-routing.md#local-voxcpm2-on-apple-silicon) |
 | Video references | `fasth3_omni_reference` | FastH3 Omni via MLX-Serve: image/video/audio references, eight steps, video with sound. [Setup and adapter contract](docs/fasth3-omni.md) |
 | Google Cloud Veo | `veo_text2video` / `veo_img2video` / `veo_reference` / `veo_extend` | Veo 3.1 Standard, Fast and Lite in us-central1. Supports native scene sound and external narration. [Model setup and examples](skills/_shared/video-routing.md#ltx-and-google-cloud-veo). |
+| Higgsfield storyboard video | `higgsfield_scene` via `video_plan` / `video_approve` / `video_execute` / `video_status` | Seedance 2.5, Flash and MAGI 2. The remote GenAI gateway uploads storyboard assets, quotes the complete scene in workspace credits and submits the approved provider quote once. [Settings and recovery](skills/_shared/video-routing.md#higgsfield-storyboard-scenes) |
 | Local LTX Desktop | `ltx_desktop_text2video` / `ltx_desktop_img2video` / `ltx_desktop_audio2video` | Select `ltx-desktop-local` for the machine running the plugin. Query `video_catalog {engine:"ltx-desktop-local"}` for downloaded models, then use the normal episode video workflow. [Setup](skills/_shared/model-settings.md#first-setup-video-type-then-media-models) |
 | Hosted video vendors | `ltx_api_img2video` / `ltx_api_audio2video` / `minimax_img2video` / `minimax_reference` / `heygen_img2video` / `heygen_reference` | One common layer (`vendor-video.ts`: one paid submit, a durable job ID, polling, download) with an adapter per vendor. Save `{engine:"ltx-api"\|"minimax"\|"heygen", model, resolution, operation}` and episodes plan with `video_plan` as usual: silent shots take the image lane, spoken shots the `reference` lane (MiniMax H3, HeyGen Video 1: the cast's panels, the start image as the last picture and the speaker's voice sample) or LTX audio-to-video (the pinned TTS track). Neither MiniMax nor HeyGen can pin a first frame beside voice samples. Keys: `LTX_API_KEY`, `MINIMAX_API_KEY`, `HEYGEN_API_KEY`. [API schemas](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-11-18-video-model-api-schemas/README.md) |
 | Video generation | `ltx_video_generate` | MLX Core / mlx-serve (24fps rgb8 muxed to mp4 with ffmpeg. Default 768×1280, RAM-capped at 768 MiB decoded RGB, MLX-Serve's own limit. Not the default path and not on the Seedance face-policy table. Pack install, request grid and measured render times: [LTX 2.5 runbook](docs/mlx-ltx-2.5.md)) |

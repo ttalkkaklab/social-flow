@@ -41,7 +41,7 @@ export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<
   return resolvedDirection({directionDefaults:owner?.directionDefaults, videoDirection:scene}, members);
 }
 
-export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode?:'composition'|'background', guideLimit?:number, concise = false, sharedSound?:string) {
+export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode?:'composition'|'background', guideLimit?:number, concise = false, bindSingleShotDialogue = false, sharedSound?:string) {
   const render = load('../../skills/storyboard/references/render-routing.js');
   const members = raw as unknown as Member[];
   const fps = scene.fps ?? 24;
@@ -136,7 +136,7 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     }
     // Older approved single-shot plans already bind their narration and voices in
     // the adapter. Preserve their manifest and hash unless a timeline adds a binding.
-    const scoped = members.length > 1 || timeline?.openingPositions || timeline?.dialogueCues?.length;
+    const scoped = bindSingleShotDialogue || members.length > 1 || timeline?.openingPositions || timeline?.dialogueCues?.length;
     if (members.length === 1 && timeline?.openingPositions && scene.openingPositions &&
         JSON.stringify(timeline.openingPositions) !== JSON.stringify(scene.openingPositions))
       throw new Error('scene_opening_positions: a single shot and its scene must have the same opening positions');

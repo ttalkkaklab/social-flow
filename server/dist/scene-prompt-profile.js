@@ -68,6 +68,7 @@ const veo = { ...ordered, writer: 'veo', cutTiming: 'time_ranges', allowsGenerat
 const seedance = { ...ordered, writer: 'seedance', cutTiming: 'action_beats' };
 const pictureTags = { ...seedance, referenceLabels: 'picture_audio_tags' };
 const operations = {
+    higgsfield_scene: { ...seedance, referenceLabels: 'at_indexed', wholeSecondShotRanges: true, allowsGeneratedVoice: true },
     veo_text2video: veo,
     veo_img2video: veo,
     veo_reference: veo,
