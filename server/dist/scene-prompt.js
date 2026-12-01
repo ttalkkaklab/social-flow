@@ -75,7 +75,9 @@ function shotHeading(shot, fps, options, number) {
     if (!options.modelFacing)
         return `${shot.shotId} [${shot.startFrame}–${shot.endFrame - 1}] ${transition}.` +
             (shot.transitionCue ? ' ' + shot.transitionCue : '');
-    if (!options.modelPacedCuts)
+    // Veo can use the storyboard's time ranges even when its shots have explicit frame bindings.
+    const veoRanges = options.writer === 'veo' && options.cutTiming === 'time_ranges' && number !== undefined;
+    if (!options.modelPacedCuts && !veoRanges)
         return sceneTransitionWords(shot, `At ${Number((shot.startFrame / fps).toFixed(3))} seconds, `);
     // The 2.0 guide recommends Shot 1, Shot 2 identifiers and calls precise timing unstable. The 2.5 guide reads either.
     if (options.writer === 'seedance' && number) {
@@ -101,6 +103,12 @@ function deliveryDirection(lines) {
     if (physical.some(line => line.delivery === 'off_screen'))
         return 'Only on-screen speakers mouth their own lines. Visible mouths stay still for off-screen voices.';
     return 'Only the named on-screen speaker mouths each line. Listeners stay quiet.';
+}
+/** Place an authored camera setup, the people in it and their action in the same beat. */
+export function shotDirectionWords(shot, positions = shot.openingPositions ?? [], shared = new Set()) {
+    const opening = positions.map(person => person.character + ': ' + person.position.replace(/[.!?]+$/, '') + '.').join(' ');
+    return [opening && 'At the start of this shot, ' + opening, shot.framing, shot.blocking, shot.action]
+        .filter(value => value && !shared.has(value)).join(' ');
 }
 /** Render the same ordered shots for the storyboard and the selected provider. Frame ends are exclusive. */
 export function sceneTimelineWords(timeline, scene, options = {}) {
@@ -132,11 +140,9 @@ export function sceneTimelineWords(timeline, scene, options = {}) {
             `Hold this view for about ${duration} ${duration === 1 ? 'second' : 'seconds'}.`;
         const positions = (shot.openingPositions || []).filter(person => index !== 0 ||
             !scene.openingPositions?.some(initial => initial.character === person.character && initial.position === person.position));
-        const opening = positions.map(person => person.character + ': ' + person.position.replace(/[.!?]+$/, '') + '.').join(' ');
         rows.push([
             shotHeading(shot, timeline.fps, headingOptions, timeline.shots.length > 1 ? index + 1 : undefined), hold,
-            opening && 'At the start of this shot, ' + opening,
-            ...[shot.framing, shot.blocking, shot.action].filter(value => value && !wholeTake.has(value)),
+            shotDirectionWords(shot, positions, wholeTake),
             ...cues, ...guides, shot.sound && shot.sound !== scene.sound && 'Sound: ' + shot.sound,
             describeDelivery && deliveryDirection(lines), ...spoken,
             shot.closingState && 'End on ' + shot.closingState,

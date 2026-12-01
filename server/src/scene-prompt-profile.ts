@@ -7,7 +7,7 @@ export interface ScenePromptProfile {
   wholeSecondShotRanges?: boolean;
 }
 
-type SceneWriter = 'ltx' | 'msr' | 'recorded' | 'hostedH3' | 'fastH3' | 'veo' | 'seedance' | 'heygen';
+type SceneWriter = 'ltx' | 'msr' | 'recorded' | 'hostedH3' | 'fastH3' | 'gatewayH3' | 'veo' | 'seedance' | 'heygen';
 
 const authoring: Record<SceneWriter, string> = {
   ltx: 'Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.',
@@ -15,6 +15,7 @@ const authoring: Record<SceneWriter, string> = {
   recorded: 'Use the supplied performance as the scene clock. Direct visible reactions and mouth movement against the recording and its pauses.',
   hostedH3: 'Identify the purpose of each supplied reference. Describe visual changes and attributed dialogue in chronological order. Place continuous ambience after the action.',
   fastH3: 'Assign picture, motion and voice references by role. Use the submitted slot map, including any audio carried by a video. Describe a new view at each cut.',
+  gatewayH3: 'Use the opening and closing pictures as composition guides. Pair each specified camera path, pace and landing with its visible action and speaker. Leave the timing within each beat to H3.',
   veo: 'Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.',
   seedance: 'Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.',
   heygen: 'Use a contained location and action. Anchor each speaking face and voice, describe restrained camera movement and place dialogue next to the speaker.',
@@ -43,7 +44,7 @@ export interface ReferenceCounts { people?: number; assets?: number; voices?: nu
 
 const PAGES = 'skills/generate-cut-videos/references/';
 const pages: Partial<Record<SceneWriter, string>> = {
-  hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md',
+  hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md',
 };
 // Figures and their sources: docs/research/2026-11-25-reference-limits.
 const seedance20: RecommendedRanges = {people: 4, assets: 5, source: 'Dreamina Seedance 2.0 series prompt guide'};
@@ -128,7 +129,7 @@ const operations: Readonly<Partial<Record<string, ScenePromptProfile>>> = {
 };
 
 export function scenePromptProfile(tool?: string, model?: unknown): Readonly<ScenePromptProfile> {
-  if (tool === 'astra_genai_scene' && model === 'minimax-h3') return {...pictureTags, writer:'fastH3'};
+  if (tool === 'astra_genai_scene' && model === 'minimax-h3') return {...pictureTags, writer:'gatewayH3'};
   const profile = operations[tool ?? ''] ?? ordered;
   // Seedance 2.5 added the @ prefix for multimodal reference inputs.
   if (profile.writer === 'seedance' && seedanceSeries(model) === '2.5')

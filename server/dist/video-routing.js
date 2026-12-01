@@ -962,7 +962,7 @@ function buildH3Plan(input, context, persist) {
     const sent = [...args.cast.flatMap(member => member.images.map(image => image.imagePath)), ...args.references.map(ref => ref.imagePath),
         ...args.shots.flatMap(shot => shot.imagePath ? [shot.imagePath] : [])].map(file => fs.realpathSync(file));
     const warnings = [...h3.warnings, 'scene_opening_untimed: H3 uses composition references. Inspect the opening, closing and spatial bridge in the take.',
-        'scene_cut_timing_model_paced: H3 receives one scene duration and chooses coverage within each story beat.',
+        'scene_cut_timing_model_paced: H3 receives the ordered camera directions and one scene duration. It paces the action within each beat.',
         ...omittedCharacterPictures(context, context.sceneMembers, new Set(sent), new Set(args.cast.map(member => member.id)))];
     const inputs = { ...h3.inputs, ...inputFiles(args, context.episode) }, quote = quoteVideo('astra_genai_scene', args);
     if (input.maxCostUsd !== undefined && quote.reserveUsd > input.maxCostUsd)

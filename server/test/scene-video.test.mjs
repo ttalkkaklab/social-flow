@@ -368,10 +368,21 @@ test('scene camera returns to its default after the insert and every shot cue re
   cards[1].performance = [{kind:'action',text:'Tap the brass bell twice.',durationSeconds:1}];
   cards[1].shot = {size:'cu',angle:'eye',techniques:[{id:'camera.rack-focus',from:'the seal',to:'the lamp'}], space:{light:'A passing shadow.'},
     videoDesign:{motion:{beats:[{at:0.5,state:'A hairline crack opens in the wax.'}]}}};
-  const build = list => prepareSceneRequest(1,list,scene,'/unused',[],{bindDialogue:false,bindOpening:false,suffix:''},()=>null,board);
+  const build = (list, profile) => prepareSceneRequest(1,list,scene,'/unused',[],{bindDialogue:false,bindOpening:false,suffix:'',profile},()=>null,board);
   // What the scene compiles for each shot: the framing and action its part of the one scene prompt is written from.
   const shotText = (compiled, i) => [compiled.shots[i].framing, compiled.shots[i].action].join(' ');
   const {request,providerPrompt} = build(cards);
+  const {scenePromptProfile} = await import('../dist/scene-prompt-profile.js');
+  for (const [tool,model] of [['veo_img2video'],['seedance_reference','dreamina-seedance-2-5-flash-261115'],['astra_genai_scene','ltx-2.5-22b-distilled'],['fasth3_omni_reference']]) {
+    const {providerPrompt: body} = build(cards, scenePromptProfile(tool,model));
+    const shots = body.split('\n').filter(row => /Open the letter|Read the seal|Lower the letter/.test(row));
+    assert.equal(shots.length,3,tool);
+    assert.match(shots[0],/static frame/);
+    assert.match(shots[1],/slowly pushes.*broken seal/);
+    assert.match(shots[2],/static frame/);
+    assert.doesNotMatch(shots[0] + shots[2],/broken seal/);
+    assert.doesNotMatch(shots[1],/static frame/);
+  }
   assert.match(providerPrompt,/window side/);
   for (const i of [0,2]) {
     assert.match(shotText(request,i),/static frame/);

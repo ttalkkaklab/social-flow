@@ -64,14 +64,14 @@
   function closingState(card) {
     return text(card.shot?.videoDesign?.after) || text(card.visual?.frames?.endState) || text(card.visual?.video?.promptSource?.end);
   }
-  function notes(card, accept = Boolean, visualOnly = false, concise = false, scenePrompt = false) {
+  function notes(card, accept = Boolean, visualOnly = false, concise = false, scenePrompt = false, productionOnly = false) {
     const visual = card.visual || {}, video = visual.video || {}, source = video.promptSource || {};
     const design = card.shot?.videoDesign || {}, lines = card.narration || [];
     const spoken = lines.filter(line => line.delivery !== 'voiceover').map(line => text(line.tts)).filter(Boolean);
     const redact = cue => spoken.reduce((result,line) => result.split(line).join('the authored line'), cue);
     const beats = [], groups = new Set();
     function actionWords(event, i) {
-      const cue = redact(text(event.videoDirection) || text(event.text));
+      const cue = redact(text(event.videoDirection) || (productionOnly ? '' : text(event.text)));
       if (!cue || !accept(cue)) return;
       const duration = event.durationSeconds && !(scenePrompt && concise) ? ' for ' + event.durationSeconds + ' s' : '';
       const withLine = event.withGroup && !scenePrompt ? ' with speech group ' + event.withGroup : '';
@@ -82,7 +82,7 @@
     }
     function addLine(line, group, prefix, event = {}) {
       if (!line) return;
-      const acting = {...line.acting};
+      const acting = productionOnly ? {} : {...line.acting};
       if (text(event.videoDirection)) acting.visual = event.videoDirection;
       // Native adapters bind vocal direction to the spoken turn. The picture carries how the actor performs it.
       if (visualOnly || line.delivery === 'voiceover') {
@@ -102,7 +102,7 @@
       }
       if (line.delivery === 'voiceover') {
         if (fields.length) beats.push(fields.join(' '));
-      } else if (fields.length || card.performance?.length || listenerInBeat) {
+      } else if (fields.length || (!productionOnly && (card.performance?.length || listenerInBeat))) {
         const who = [line.speaker, scenePrompt ? undefined : line.id].filter(Boolean).join(', ');
         const label = listenerInBeat ? 'While ' + listener + ' listens, ' + (who || 'the speaker') + ' speaks' :
           scenePrompt ? (who ? 'As ' + who + ' speaks' : 'During dialogue') :
@@ -119,7 +119,7 @@
     });
     lines.forEach((line,i) => { if (!groups.has(i+1)) addLine(line, i+1, 'With '); });
     const seen = new Set();
-    const actions = [card.timeline?.action, design.action, visual.action, design.motion?.visibleChange].map(text).filter(cue => {
+    const actions = [card.timeline?.action, design.action, productionOnly ? undefined : visual.action, design.motion?.visibleChange].map(text).filter(cue => {
       const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
       if (!key || seen.has(key)) return false;
       seen.add(key);
@@ -127,7 +127,7 @@
     });
     // Historical sources fill missing attributes; a complete cached prompt never competes with current direction.
     if (!actions.length && text(source.action)) actions.push(text(source.action));
-    const fallback = [card.summary].map(text).filter(Boolean);
+    const fallback = productionOnly ? [] : [card.summary].map(text).filter(Boolean);
     const motion = (design.motion?.beats || []).filter(beat => text(beat?.state))
       .map(beat => (Number.isFinite(beat.at) ? 'At ' + beat.at + ' s into this shot: ' : '') + text(beat.state));
     return {actions:actions.length ? actions : fallback.slice(0,1), fallback, motion,
@@ -168,7 +168,7 @@
       const selected = catalogue().selected(card);
       const technique = selected.find(t => t.entry?.fields.movement);
       const inherited = defaults.camera;
-      const qualified = text(camera.target) || text(camera.cue) || text(camera.speed);
+      const qualified = text(camera.target) || text(camera.cue) || text(camera.speed) || text(camera.amplitude);
       const move = camera.movement || technique?.entry.fields.movement || (qualified && inherited?.id && movement(inherited.id));
       if (move) {
         const entry = technique?.entry.fields.movement === move ? technique.entry : catalogue().entries.find(e => e.fields.movement === move);

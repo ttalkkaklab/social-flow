@@ -50237,7 +50237,7 @@ var operations = {
   heygen_reference: { ...pictureTags, writer: "heygen" }
 };
 function scenePromptProfile(tool, model3) {
-  if (tool === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "fastH3" };
+  if (tool === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
   const profile = operations[tool ?? ""] ?? ordered;
   if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
     return { ...profile, wholeSecondShotRanges: true, ...tool === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
@@ -50544,13 +50544,15 @@ function cameraMoveWords(camera) {
   const move = catalogue.entries.find((entry2) => entry2.fields.movement === movement.toLowerCase())?.prompt;
   const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
   const travels = load3("../../skills/storyboard/references/production-mode.js").travels(camera);
+  const extent = text(camera.amplitude);
+  const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
   const ends = travels ? ", with a short pause on the opening and closing pictures" : "";
   if (move) {
     const path9 = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
     const words = move.replace("{target}", () => path9 || !target ? "the subject" : target);
-    return [sentence("The camera " + (pace ? pace + " " : "") + words + (speed && !pace ? " at a " + speed + " pace" : "") + ends), path9 && sentence(target)].filter(Boolean).join(" ");
+    return [sentence("The camera " + (pace ? pace + " " : "") + words + (speed && !pace ? " at a " + speed + " pace" : "") + range + ends), path9 && sentence(target)].filter(Boolean).join(" ");
   }
-  return [sentence("Camera: " + [speed, movement].filter(Boolean).join(" ") + ends), target && sentence("Camera target: " + target)].filter(Boolean).join(" ");
+  return [sentence("Camera: " + [speed, movement].filter(Boolean).join(" ") + range + ends), target && sentence("Camera target: " + target)].filter(Boolean).join(" ");
 }
 var directedMoves = [
   /\bpan(?:s|ning)? left\b/i,
@@ -50640,9 +50642,9 @@ function attributeWords(key, row, camera = {}) {
   if (key === "camera") return row.id || row.source === "shot" ? cameraMoveWords({ ...row.source === "shot" ? camera : {}, speed: row.speed, movement: row.source === "shot" ? row.value : directions().movement(row.id) }) : row.value;
   return nonEnglishOutsideQuotes(row.value) ? "" : sentence(directions().labels[key][1] + ": " + row.value);
 }
-function sceneShotNotes(card, concise = false) {
+function sceneShotNotes(card, concise = false, productionOnly = false) {
   const english = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
-  const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true);
+  const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true, productionOnly);
   const actions = notes.actions.map(english).filter(Boolean);
   return {
     action: actions.join(" ") || notes.fallback.map(english).find(Boolean) || "",
@@ -55474,7 +55476,15 @@ var shotIconsSchema = external_exports.object({
     backgroundPlate: external_exports.string().min(1).nullable().optional().describe("An existing local photograph or clean plate from this camera position. Its geometry overrides the generic sheet for this shot. Pass null to return to the sheet."),
     backgroundView: external_exports.enum(["front", "back"]).optional().describe("Opening camera direction relative to the location sheet: front is its establishing view; back is the opposite view, 180 degrees around the same space. Saved as visual.camera.backgroundView; omitted keeps the choice, initially front."),
     view: shotViewSchema.optional().describe("Content-led opening subject, crop and viewpoint; saved as visual.camera.view"),
-    move: external_exports.object({ id: nonEmpty, reason: nonEmpty.optional(), target: nonEmpty.optional(), on: nonEmpty.optional(), speed: external_exports.enum(["very slow", "slow", "steady", "fast", "very fast"]).optional() }).strict().refine((v) => v.id === "camera.static" || !!v.reason, "a camera move carries its reason; only camera.static may go without one").nullable().optional().describe("A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold \u2026)"),
+    move: external_exports.object({
+      id: nonEmpty,
+      reason: nonEmpty.optional(),
+      target: nonEmpty.optional(),
+      on: nonEmpty.optional(),
+      end: nonEmpty.optional(),
+      amplitude: external_exports.enum(["small", "medium", "large"]).optional(),
+      speed: external_exports.enum(["very slow", "slow", "steady", "fast", "very fast"]).optional()
+    }).strict().refine((v) => v.id === "camera.static" || !!v.reason, "a camera move carries its reason; only camera.static may go without one").nullable().optional().describe("A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold \u2026)"),
     focus: choice.extend({ from: nonEmpty.optional(), to: nonEmpty.optional(), on: nonEmpty.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
     accents: external_exports.array(choice.extend({ on: nonEmpty.optional() }).strict()).optional().describe("Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them"),
     depth: depthSchema.optional(),

@@ -52,8 +52,11 @@ observable scenes and before source-image prompts. Explicit content-only work de
    need none; the route and the frame plan take one where they are this shot's choice (a card
    in a full-video episode, a pinned end frame). It writes
    `shot.techniques` and keeps `visual.camera.movement` consistent. Then write the actual
-   motion pace/path and ending picture in `visual.camera` through
-   `storyboard_apply`; the starting picture is already in `visual.camera.view`. For rack focus name both subjects
+   move on that shot with `move.target`, `move.on`, `move.speed`, optional `move.amplitude` and
+   `move.end`. The opening crop belongs in `visual.camera.view`. Use
+   `directionDefaults.cameraPolicy` for a rule that spans the scene and
+   `directionDefaults.camera` for a movement that shots may inherit. An explicit move or
+   hold applies only to its own shot. One scene request carries these beats in order. For rack focus name both subjects
    and the focus order in `framing`/`end`, including the action cue or focus timing.
    `shot.techniques[].reason` and `camera.purpose` are review context; their prose is
    not copied into provider prompts. A static camera can still direct attention through focus/blocking.
