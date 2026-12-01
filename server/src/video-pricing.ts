@@ -25,7 +25,7 @@ const roundUp = (n: number) => Math.ceil(n * 1e6) / 1e6;
 export function quoteVideo(tool: string, args: Record<string, unknown>): VideoQuote {
   const prices = readFileSync(PRICE_FILE, 'utf8');
   const revision = createHash('sha256').update(prices + JSON.stringify(TOKEN_RATES)).digest('hex');
-  if (tool.startsWith('astra_genai_')) {
+  if (tool === 'higgsfield_scene' || tool.startsWith('astra_genai_')) {
     if (typeof args.reserveUsd !== 'number' || !Number.isFinite(args.reserveUsd) || args.reserveUsd < 0)
       throw new Error('genai_quote_required: supply an explicit reserveUsd; no published gateway price is assumed');
     return { reserveUsd: args.reserveUsd, estimatedUsd: args.reserveUsd, basis: 'Caller reservation; gateway pricing unverified, not a provider invoice cap', revision };

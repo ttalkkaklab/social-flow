@@ -78,6 +78,7 @@ function sceneSpeechRoute(scene, cards, selection, planning = true) {
   if (mode === 'conditioned') operation = 'audio';
   else if (mode === 'reference') operation = distilled && selection.operation !== 'reference' ? 'image' : 'reference';
   else if (mode === 'generated' && selection.engine === 'veo' && selection.operation === 'reference') operation = 'reference';
+  if (selection.engine === 'higgsfield' && mode !== 'conditioned') operation = 'reference';
   const cutVoiceover = cards.some(card => {
     const lines = orderedSpeech(card).filter(line => line.tts?.trim());
     return lines.length && lines.every(line => line.delivery === 'voiceover');

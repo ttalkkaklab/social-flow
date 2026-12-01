@@ -51,6 +51,7 @@ function seedanceMedia(shot, members = [shot]) {
 }
 
 const operationFor = {
+  higgsfield: () => 'reference',
   seedance: input => input.spoken || input.reference ? 'reference' : input.frames ? 'image' : input.guide ? 'reference' : 'text',
   veo: input => input.frames ? 'image' : input.reference ? 'reference' : 'text',
   'ltx-desktop-local': input => input.audio || input.spoken ? 'audio' : input.frames || input.opening ? 'image' : 'text',
@@ -221,7 +222,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
       ['reference','image',undefined].includes(selection.operation);
     const authoredFrames = framePlan(first);
     const opening = scene.frames?.start ?? first.timeline?.images?.find(p => p.role === 'start')?.path ?? authoredFrames.start;
-    if (!timed && !opening && !['text','audio'].includes(selection.operation) && !(['veo', 'seedance'].includes(selection.engine) && selection.operation === 'reference')) throw new Error('scene_video_opening_required: select the first member’s opening image');
+    if (!timed && !opening && !['text','audio'].includes(selection.operation) && !(['veo', 'seedance', 'higgsfield'].includes(selection.engine) && selection.operation === 'reference')) throw new Error('scene_video_opening_required: select the first member’s opening image');
     if (scene.videoOpeningSha256 && (opening || scene.frames === undefined)) {
       if (!opening) throw new Error('openingPositions stale: the legacy scene opening is missing');
       const bytes = fs.readFileSync(path.resolve(root, 'storyboard', opening));
@@ -239,7 +240,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
         references.push({id:'scene-opening-background',path:frames.start,role:'background',use:'video',purpose:'Opening setting and landmark positions.'});
       }
     }
-    if (frames?.mode === 'reference' && frames.start && !['astra-genai', 'minimax', 'heygen', 'veo', 'seedance'].includes(selection.engine) &&
+    if (frames?.mode === 'reference' && frames.start && !['astra-genai', 'minimax', 'heygen', 'veo', 'seedance', 'higgsfield'].includes(selection.engine) &&
         !references.some(ref => ref.path === frames.start && ['video', 'both'].includes(ref.use))) {
       references.push({id:'scene-opening-frame',path:frames.start,role:'background',use:'video',purpose:'Opening composition and character positions.'});
     }

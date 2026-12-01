@@ -915,7 +915,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load12;
+    exports.load = load13;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -1051,7 +1051,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load12() {
+    function load13() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -1089,7 +1089,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load12;
+    exports.load = load13;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -1231,7 +1231,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load12() {
+    function load13() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -45346,7 +45346,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load12();
+          load13();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -45406,7 +45406,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load12 = function load13() {
+      load13 = function load14() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -45423,7 +45423,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load12;
+      module.exports.load = load13;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -45459,7 +45459,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load12;
+    var load13;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -50194,9 +50194,9 @@ var action = "(?:steps? (?:back|forward|aside)|(?:is |are )?(?:standing|waiting)
 var stage = new RegExp("^(?:(?:hold on|open on|cut to|show|pan to|push in on|close on) " + subject + "|rack focus from " + subject + " to " + subject + "|keep " + figure + " (?:sharp|in focus|in frame|still)|use a (?:wide|medium|close|tracking) shot of " + figure + "(?: and " + figure + ")?|\u24C8(?: and \u24C8)? " + action + ")(?: (?:as|while) \u24C8 " + action + ")?" + timing + "$", "iu");
 
 // src/scene-prompt-profile.ts
-function seedanceSeries(model2) {
-  if (typeof model2 !== "string") return void 0;
-  return model2.startsWith("dreamina-seedance-2-5-") ? "2.5" : model2.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
+function seedanceSeries(model3) {
+  if (typeof model3 !== "string") return void 0;
+  return model3.startsWith("dreamina-seedance-2-5-") ? "2.5" : model3.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
 }
 var ordered = {
   cutTiming: "cut_order",
@@ -50208,6 +50208,7 @@ var veo = { ...ordered, writer: "veo", cutTiming: "time_ranges", allowsGenerated
 var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
 var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
 var operations = {
+  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", wholeSecondShotRanges: true, allowsGeneratedVoice: true },
   veo_text2video: veo,
   veo_img2video: veo,
   veo_reference: veo,
@@ -50235,10 +50236,10 @@ var operations = {
   fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
   heygen_reference: { ...pictureTags, writer: "heygen" }
 };
-function scenePromptProfile(tool, model2) {
-  if (tool === "astra_genai_scene" && model2 === "minimax-h3") return { ...pictureTags, writer: "fastH3" };
+function scenePromptProfile(tool, model3) {
+  if (tool === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "fastH3" };
   const profile = operations[tool ?? ""] ?? ordered;
-  if (profile.writer === "seedance" && seedanceSeries(model2) === "2.5")
+  if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
     return { ...profile, wholeSecondShotRanges: true, ...tool === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
   return profile;
 }
@@ -50277,8 +50278,8 @@ var cutSentences = /* @__PURE__ */ new Set([
 var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
 var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
 var H3_FRAMES = genai_scene_limits_default.h3Frames;
-function genaiSceneFrames(frames, model2, holdToMinDuration = false) {
-  if (model2 === "minimax-h3") {
+function genaiSceneFrames(frames, model3, holdToMinDuration = false) {
+  if (model3 === "minimax-h3") {
     const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
     return holdToMinDuration ? Math.max(H3_FRAMES.min, rounded) : rounded;
   }
@@ -50736,6 +50737,54 @@ function compileVideoPrompt(shot, source, names = {}, options = {}) {
   ] };
 }
 
+// src/higgsfield-contract.ts
+var HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
+var HIGGSFIELD_MODELS = {
+  seedance_2_5: { resolutions: ["480p", "720p", "1080p", "4k"], imageLimit: 30, audioLimit: 10, videoLimit: 10 },
+  seedance_2_5_flash: { resolutions: ["480p", "720p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
+  magi_2: { resolutions: ["1080p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 }
+};
+var model = external_exports.enum(["seedance_2_5", "seedance_2_5_flash", "magi_2"]);
+var ratios = external_exports.enum(["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]);
+var higgsfieldOptions = external_exports.object({
+  model: model.optional(),
+  resolution: external_exports.string().optional(),
+  aspectRatio: ratios.optional(),
+  generateAudio: external_exports.boolean().optional(),
+  maxCredits: external_exports.number().finite().nonnegative().optional(),
+  reserveUsd: external_exports.number().finite().nonnegative().optional(),
+  outputPath: external_exports.string().optional(),
+  filename: external_exports.string().optional()
+}).strict();
+var roleSchema = external_exports.enum([
+  "start_image",
+  "end_image",
+  "image_references",
+  "audio_references",
+  "video_references"
+]);
+var confirmedMedia = external_exports.object({
+  role: roleSchema,
+  value: external_exports.string().min(1),
+  sha256: external_exports.string().regex(/^[a-f0-9]{64}$/)
+});
+var quoteSchema = external_exports.object({
+  id: external_exports.string().uuid(),
+  workspace_id: external_exports.string().min(1),
+  request_key: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  quote_ref: external_exports.string().min(1),
+  credits: external_exports.number().finite().nonnegative(),
+  gateway_origin: external_exports.literal(HIGGSFIELD_ORIGIN),
+  medias: external_exports.array(confirmedMedia)
+});
+var receiptSchema = quoteSchema.extend({
+  status: external_exports.enum(["quoted", "submitting", "submitted", "completed", "failed"]),
+  adjustments: external_exports.record(external_exports.unknown()).default({}),
+  job_id: external_exports.string().min(1).nullable(),
+  result_url: external_exports.string().nullable(),
+  detail: external_exports.string().nullable()
+});
+
 // src/config.ts
 import { accessSync, constants, existsSync, readFileSync as readFileSync3, readdirSync as readdirSync2, statSync as statSync2 } from "node:fs";
 import { homedir } from "node:os";
@@ -50977,11 +51026,11 @@ var LTX_API_RESOLUTIONS = {
 var ltxApiTier = (resolution3) => Object.entries(LTX_API_RESOLUTIONS).find(([, sizes]) => sizes.includes(resolution3))?.[0];
 var IMAGE_EXT = [".png", ".jpg", ".jpeg", ".webp"];
 var AUDIO_EXT = [".wav", ".mp3", ".m4a", ".ogg"];
-function ltxApiSeconds(model2, resolution3, fps = 24) {
-  const long = model2 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") && fps <= 25;
+function ltxApiSeconds(model3, resolution3, fps = 24) {
+  const long = model3 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") && fps <= 25;
   return long ? [6, 8, 10, 12, 14, 16, 18, 20] : [6, 8, 10];
 }
-var ltxApiAudioMax = (model2, resolution3) => model2 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") ? 20 : 10;
+var ltxApiAudioMax = (model3, resolution3) => model3 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") ? 20 : 10;
 var common = {
   prompt: external_exports.string().max(5e3).describe("English action, camera and sound."),
   model: external_exports.enum(LTX_API_MODELS).default("ltx-2-5-pro").describe("LTX API model id."),
@@ -51078,23 +51127,23 @@ import path3 from "node:path";
 import { execFileSync as execFileSync3 } from "node:child_process";
 var VEO_MODELS = ["veo-3.1-generate-001", "veo-3.1-fast-generate-001", "veo-3.1-lite-generate-001"];
 var [standard, fast, lite] = VEO_MODELS;
-var VEO_CONSTRAINTS = Object.fromEntries(VEO_MODELS.map((model2) => [model2, {
-  priceFamily: model2 === standard ? "standard" : model2 === fast ? "fast" : "lite",
-  resolutions: model2 === standard ? ["720p", "1080p", "4k"] : ["720p", "1080p"],
-  operations: model2 === lite ? ["text", "image", "extend"] : ["text", "image", "reference", "extend"],
+var VEO_CONSTRAINTS = Object.fromEntries(VEO_MODELS.map((model3) => [model3, {
+  priceFamily: model3 === standard ? "standard" : model3 === fast ? "fast" : "lite",
+  resolutions: model3 === standard ? ["720p", "1080p", "4k"] : ["720p", "1080p"],
+  operations: model3 === lite ? ["text", "image", "extend"] : ["text", "image", "reference", "extend"],
   durationSeconds: [4, 6, 8],
   referenceSeconds: 8,
   extensionSeconds: 7,
   aspectRatios: ["16:9", "9:16"],
-  maxAssetImages: model2 === lite ? 0 : 3,
+  maxAssetImages: model3 === lite ? 0 : 3,
   lastFrame: true,
   generateAudio: true,
   voiceReference: false
 }]));
-function veoSubjectIssue(assets, model2 = standard, owners = [], registered) {
-  const limit = VEO_CONSTRAINTS[model2]?.maxAssetImages ?? 0;
+function veoSubjectIssue(assets, model3 = standard, owners = [], registered) {
+  const limit = VEO_CONSTRAINTS[model3]?.maxAssetImages ?? 0;
   if (!limit || !assets.length || assets.length > limit)
-    return model2 + " accepts " + (limit ? "1 to " + limit : "no") + " subject images";
+    return model3 + " accepts " + (limit ? "1 to " + limit : "no") + " subject images";
   const subjects = new Set(owners.map((id2) => "character:" + id2));
   const folders = /* @__PURE__ */ new Set();
   const roles = /* @__PURE__ */ new Set();
@@ -51189,10 +51238,10 @@ function buildVeoBody(request) {
   } };
 }
 var auth = new import_google_auth_library.GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
-function modelResource(model2) {
+function modelResource(model3) {
   const project = config.googleCloudProject;
   if (!/^[A-Za-z0-9-]+$/.test(project)) throw new Error("Set GOOGLE_CLOUD_PROJECT to a Google Cloud project ID or number");
-  return "projects/" + project + "/locations/us-central1/publishers/google/models/" + model2;
+  return "projects/" + project + "/locations/us-central1/publishers/google/models/" + model3;
 }
 var endpoint = (resource) => "https://us-central1-aiplatform.googleapis.com/v1/" + resource;
 async function headers() {
@@ -51211,8 +51260,8 @@ function veoStatus(response) {
   if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") return { state: "failed", error: "Invalid inline MP4 in completed Veo response" };
   return { state: "done", bytes };
 }
-async function pollVeo(model2, id2) {
-  const resource = modelResource(model2);
+async function pollVeo(model3, id2) {
+  const resource = modelResource(model3);
   if (!id2.startsWith(resource + "/operations/") || !/^[a-zA-Z0-9_-]+$/.test(id2.slice((resource + "/operations/").length)))
     throw new Error("Operation does not belong to the selected Google Cloud project and model");
   return veoStatus(await vendorJson(endpoint(resource) + ":fetchPredictOperation", { method: "POST", headers: await headers(), body: JSON.stringify({ operationName: id2 }) }));
@@ -51238,8 +51287,8 @@ async function generateVeo(request) {
     poll: (id2) => pollVeo(request.model, id2)
   });
 }
-function veoPriceKey(model2, resolution3, audio) {
-  const tier = VEO_CONSTRAINTS[model2]?.priceFamily;
+function veoPriceKey(model3, resolution3, audio) {
+  const tier = VEO_CONSTRAINTS[model3]?.priceFamily;
   return tier ? ["veo.vertex", tier, resolution3, audio ? "audio" : "silent"].join(".") : null;
 }
 
@@ -51273,7 +51322,7 @@ var genaiJobsSchema = external_exports.object({
 }).strict();
 
 // src/astra-genai-desktop.ts
-var model = external_exports.enum(["ltx-2.3-fast", "ltx-2.5-fast"]);
+var model2 = external_exports.enum(["ltx-2.3-fast", "ltx-2.5-fast"]);
 var resolution2 = external_exports.enum(["270p", "360p", "540p", "720p", "1080p", "1440p", "2160p"]);
 var duration2 = external_exports.number().int().refine((n) => DESKTOP_SECONDS.includes(n));
 var aspect = external_exports.enum(["21:9", "16:9", "3:2", "4:3", "1:1", "4:5", "9:16"]);
@@ -51284,7 +51333,7 @@ var local = {
   filename: bareFilenameSchema("video").refine((n) => n.endsWith(".mp4")).optional()
 };
 var common3 = external_exports.object({
-  model,
+  model: model2,
   prompt: external_exports.string().trim().min(1),
   resolution: resolution2,
   promptProvenance: external_exports.enum(["typed", "enhanced"]).optional().describe("Desktop rewrite policy: enhanced sends a caller-finished prompt without another rewrite; typed lets the app's automatic enhancement settings rewrite it. Omitted sends enhanced for a written prompt, e.g. 'typed' to opt into the app's rewrite. This is not a quality review."),
@@ -51321,7 +51370,7 @@ var desktopAudioSchema = common3.extend({
   "A2V needs a prompt or a start image"
 ).refine((args) => args.numFrames === void 0 || args.audioMaxDuration === void 0, "Choose numFrames or audioMaxDuration");
 var edit = external_exports.object({
-  model,
+  model: model2,
   prompt: external_exports.string().default(""),
   sourceVideoPath: external_exports.string().min(1),
   targetResolution: external_exports.object({ width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict().optional(),
@@ -51380,7 +51429,7 @@ var resolvedParamsSchema = external_exports.object({
   passShape: external_exports.string().optional(),
   promptProvenance: external_exports.string().optional()
 }).partial();
-var receiptSchema = external_exports.object({
+var receiptSchema2 = external_exports.object({
   protocol: external_exports.literal("gateway-desktop-v1"),
   baseUrl: external_exports.string(),
   operation: external_exports.enum(["text-to-video", "image-to-video", "audio-to-video", "extend", "retake", "keyframes"]),
@@ -51495,7 +51544,7 @@ async function localDesktopCatalog() {
     engine: LOCAL_DESKTOP_ENGINE,
     origin: localOrigin(),
     unavailableReason: specs.local_unavailable_reason,
-    models: specs.downloaded_local_models.map(({ model: model2, spec }) => ({ id: model2, ...spec }))
+    models: specs.downloaded_local_models.map(({ model: model3, spec }) => ({ id: model3, ...spec }))
   };
 }
 function validateDesktopFiles(args) {
@@ -51540,20 +51589,20 @@ async function pollLocalDesktop(id2) {
 }
 async function checkDesktopOffering(args, minimumSeconds) {
   const catalog = await localDesktopCatalog();
-  const model2 = catalog.models.find((item) => item.id === args.model);
+  const model3 = catalog.models.find((item) => item.id === args.model);
   const audio = typeof args.audioPath === "string";
   const operation = audio ? "a2v" : args.imagePath ? "i2v" : "t2v";
-  if (catalog.unavailableReason || !model2?.capabilities?.[operation])
+  if (catalog.unavailableReason || !model3?.capabilities?.[operation])
     throw new Error(
       catalog.unavailableReason || "Selected local model or operation is unavailable: " + args.model
     );
-  const matrix2 = audio ? model2.a2v_supported_resolutions_durations : model2.supported_resolutions_durations;
+  const matrix2 = audio ? model3.a2v_supported_resolutions_durations : model3.supported_resolutions_durations;
   const cell = matrix2?.[String(args.resolution)];
   const durations = cell?.fps_to_durations[String(args.fps)];
   if (!durations?.length || args.aspectRatio !== "auto" && !cell?.aspect_ratios.includes(String(args.aspectRatio)))
     throw new Error("Selected settings are unavailable on this Desktop model.");
   const supported = [...durations].sort((a, b) => a - b);
-  const dropped = (duration4) => model2.dropped_aspect_cells?.some(
+  const dropped = (duration4) => model3.dropped_aspect_cells?.some(
     (cell2) => cell2.resolution === args.resolution && cell2.fps === args.fps && cell2.duration === duration4 && cell2.aspectRatio === args.aspectRatio && cell2.audio === audio
   );
   if (minimumSeconds !== void 0 && !audio) {
@@ -51637,7 +51686,7 @@ var ltx = {
   modelConstraints: {
     models: [...LTX_API_MODELS],
     resolutions: LTX_API_RESOLUTIONS,
-    limits: Object.fromEntries(LTX_API_MODELS.map((model2) => [model2, Object.fromEntries(Object.entries(LTX_API_RESOLUTIONS).map(([tier, [size]]) => [tier, { imageSeconds: ltxApiSeconds(model2, size, 24), highFpsSeconds: ltxApiSeconds(model2, size, 48), audioMaxSeconds: ltxApiAudioMax(model2, size) }]))])),
+    limits: Object.fromEntries(LTX_API_MODELS.map((model3) => [model3, Object.fromEntries(Object.entries(LTX_API_RESOLUTIONS).map(([tier, [size]]) => [tier, { imageSeconds: ltxApiSeconds(model3, size, 24), highFpsSeconds: ltxApiSeconds(model3, size, 48), audioMaxSeconds: ltxApiAudioMax(model3, size) }]))])),
     note: "Official LTX API. I2V: 6/8/10 s (Fast at 720p/1080p, 24/25 fps: 6-20 s), first and optional last frame, 7 MB inline images. A2V: the supplied track sets the length (2-10 s; Fast at 720p/1080p up to 20 s), billed on audio seconds. No voice reference, seed or negative prompt."
   },
   frames: ["sourceImagePath", "lastImagePath"]
@@ -51659,6 +51708,28 @@ var desktop = {
   poll: (_, id2) => pollLocalDesktop(id2)
 };
 var HOSTED_VIDEO_ROUTES = {
+  higgsfield_scene: {
+    engine: "higgsfield",
+    deployment: "genai-gateway-higgsfield-mcp",
+    operation: "reference",
+    voice: "reference",
+    pinnedVoices: Object.fromEntries(Object.entries(HIGGSFIELD_MODELS).map(([id2, spec]) => [id2, spec.audioLimit])),
+    modelConstraints: HIGGSFIELD_MODELS,
+    schema: higgsfieldOptions,
+    seconds: () => Array.from({ length: 27 }, (_, i2) => i2 + 4),
+    configured: () => Boolean(config.astraGenaiApiKey),
+    title: "Generate a quoted Higgsfield storyboard scene",
+    description: "Use video_plan for a whole scene, approve the confirmed workspace credit quote and execute its planId through the remote GenAI gateway.",
+    preflight: (args) => {
+      higgsfieldOptions.parse(args);
+    },
+    generate: async () => {
+      throw new Error("Higgsfield requires the approved storyboard planId from video_plan");
+    },
+    poll: async () => {
+      throw new Error("Use video_status with the stored Higgsfield scene quote");
+    }
+  },
   ltx_desktop_text2video: {
     ...desktop,
     ...inputs(localTextSchema, validateDesktopFiles, generateLocalDesktop),
@@ -51758,10 +51829,10 @@ var GPT_IMAGE_MODELS = [
   "gpt-image-2-2026-04-21",
   "gpt-image-1.5-2025-12-16"
 ];
-function gptImageFamily(model2) {
-  if (model2 === "gpt-image-2-2026-04-21") return "gpt-image-2";
-  if (model2 === "gpt-image-1.5-2025-12-16") return "gpt-image-1.5";
-  return model2;
+function gptImageFamily(model3) {
+  if (model3 === "gpt-image-2-2026-04-21") return "gpt-image-2";
+  if (model3 === "gpt-image-1.5-2025-12-16") return "gpt-image-1.5";
+  return model3;
 }
 var GPT_IMAGE_CONTRACTS = {
   "gpt-image-2": { shutdown: null, flexibleSize: true, transparency: "preview", fidelity: [], rates: { text: 5, image: 8, output: 30 } },
@@ -51769,19 +51840,19 @@ var GPT_IMAGE_CONTRACTS = {
   "gpt-image-1": { shutdown: "2026-10-23", flexibleSize: false, transparency: "supported", fidelity: ["low", "high"], rates: { text: 5, image: 10, output: 40 } },
   "gpt-image-1-mini": { shutdown: "2026-12-01", flexibleSize: false, transparency: "supported", fidelity: ["low"], rates: { text: 2, image: 2.5, output: 8 } }
 };
-function gptImageContract(model2) {
-  return GPT_IMAGE_CONTRACTS[gptImageFamily(model2)];
+function gptImageContract(model3) {
+  return GPT_IMAGE_CONTRACTS[gptImageFamily(model3)];
 }
-function mlxImageFamily(model2 = "") {
-  if (/^(?:[^/]+\/)?MiniMax-H3-Image(?:-MLX-Serve-(?:4|8)bit)?$/i.test(model2)) return "h3-image";
-  if (/qwen.*image.*2[.-]1/i.test(model2)) return "qwen-2.1";
-  if (/mage[-_]?flow/i.test(model2)) return /edit/i.test(model2) ? "mage-edit" : "mage";
-  if (/krea[-_]?2/i.test(model2)) return "krea";
-  if (/flux[.-]?2[-_]?klein/i.test(model2)) return "flux-klein";
+function mlxImageFamily(model3 = "") {
+  if (/^(?:[^/]+\/)?MiniMax-H3-Image(?:-MLX-Serve-(?:4|8)bit)?$/i.test(model3)) return "h3-image";
+  if (/qwen.*image.*2[.-]1/i.test(model3)) return "qwen-2.1";
+  if (/mage[-_]?flow/i.test(model3)) return /edit/i.test(model3) ? "mage-edit" : "mage";
+  if (/krea[-_]?2/i.test(model3)) return "krea";
+  if (/flux[.-]?2[-_]?klein/i.test(model3)) return "flux-klein";
   return "unknown";
 }
-function validateMlxImageOperation(model2, operation, args) {
-  const family = mlxImageFamily(model2);
+function validateMlxImageOperation(model3, operation, args) {
+  const family = mlxImageFamily(model3);
   if (operation === "edit" && !["flux-klein", "mage-edit", "qwen-2.1", "h3-image"].includes(family))
     throw new Error("image_operation_unsupported: select an identified editing pack");
   if (operation === "variation" && !["flux-klein", "krea"].includes(family))
@@ -51796,7 +51867,7 @@ function validateMlxImageOperation(model2, operation, args) {
     if (operation === "edit" && (args.width !== void 0 || args.height !== void 0))
       throw new Error("image_edit_size: H3 Image takes the source dimensions; omit width and height");
   }
-  if (family === "qwen-2.1" && /turbo/i.test(model2 || "") && args.steps !== void 0 && args.steps !== 8)
+  if (family === "qwen-2.1" && /turbo/i.test(model3 || "") && args.steps !== void 0 && args.steps !== 8)
     throw new Error("image_schedule_fixed: Qwen Turbo uses its saved 8-step schedule");
 }
 
@@ -52327,7 +52398,7 @@ import * as path6 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.133.1",
+  version: "0.134.0",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -53699,7 +53770,7 @@ var mediaContract = external_exports.object({
   frames: external_exports.number().int().positive().optional(),
   audio: external_exports.boolean()
 });
-var receiptSchema2 = external_exports.object({
+var receiptSchema3 = external_exports.object({
   version: external_exports.literal(1),
   baseUrl: external_exports.string(),
   operation: external_exports.string(),
@@ -53812,9 +53883,9 @@ var DURATION_TOOLS = [
 function videoDurationLimits(tool, input = {}) {
   let limits;
   if (tool.startsWith("seedance_")) {
-    const model2 = input.model ?? DEFAULT_SEEDANCE_MODEL;
-    const spec = SEEDANCE_MODEL_SPECS[model2];
-    if (!spec) throw new Error("Unknown Seedance model: " + String(model2));
+    const model3 = input.model ?? DEFAULT_SEEDANCE_MODEL;
+    const spec = SEEDANCE_MODEL_SPECS[model3];
+    if (!spec) throw new Error("Unknown Seedance model: " + String(model3));
     limits = { min: spec.duration[0], max: spec.duration[1] };
   } else if (["astra_genai_desktop_text2video", "astra_genai_desktop_img2video", "astra_genai_desktop_keyframes"].includes(tool)) {
     limits = { seconds: DESKTOP_SECONDS };
@@ -53877,7 +53948,7 @@ var load4 = createRequire4(import.meta.url);
 var entry = (engine, deployment, operation, schema, facts = {}) => ({ engine, deployment, operation, schema, voice: operation === "audio" ? "supplied" : "none", ...facts });
 var reference = (engine, deployment, schema, facts = {}) => ({ ...entry(engine, deployment, "reference", schema, facts), voice: "reference" });
 var SEEDANCE = { modelConstraints: SEEDANCE_MODEL_SPECS };
-var SEEDANCE_VOICES = Object.fromEntries(Object.entries(SEEDANCE_MODEL_SPECS).map(([model2, spec]) => [model2, spec.referenceAudio.maxClips]));
+var SEEDANCE_VOICES = Object.fromEntries(Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceAudio.maxClips]));
 var DESKTOP = { modelConstraints: { discovery: "astra_genai_catalog", note: "Gateway /models and /contracts specify installed matrices. I2V: start/end only; A2V: audio and optional start; keyframes: 1..10. LoRA only on text/keyframes; audio truncation defaults false." } };
 var MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note: "MiniMax H3 open platform. 4-15 s (Max 5-15), 24 fps, native stereo audio on unless generateAudio is false. First/last frames and references never share a request: the reference lane sends the start image as its last picture, unpinned. Up to 9 pictures and 3 voice samples (2-15 s each, 15 s total); 5 pictures free (Max 2). No seed." } };
 var HEYGEN = { modelConstraints: { models: ["heygen-video-1"], note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned." } };
@@ -53960,8 +54031,8 @@ var VIDEO_ADAPTERS = Object.freeze({
   astra_ic_lora: entry("astra", "self-hosted-ltx", "control", astraIcLoraSchema),
   astra_video_retake: entry("astra", "self-hosted-ltx", "retake", astraVideoRetakeSchema),
   ...Object.fromEntries(Object.keys(LOCAL_VIDEO_MODELS).map((tool) => {
-    const model2 = LOCAL_VIDEO_MODELS[tool];
-    return [tool, model2.operation === "reference" ? reference("mlx", "local-mlx", model2.schema, local2(tool)) : entry("mlx", "local-mlx", model2.operation, model2.schema, local2(tool))];
+    const model3 = LOCAL_VIDEO_MODELS[tool];
+    return [tool, model3.operation === "reference" ? reference("mlx", "local-mlx", model3.schema, local2(tool)) : entry("mlx", "local-mlx", model3.operation, model3.schema, local2(tool))];
   })),
   mlx_video_generate: entry("mlx", "local-mlx", "text", mlxVideoGenerateSchema, { ...local2("ltx_video_generate"), replacement: "ltx_video_generate" }),
   // Hosted vendors through the common layer (vendor-video.ts). Image lanes render silent cuts;
@@ -53973,10 +54044,10 @@ var VIDEO_ADAPTERS = Object.freeze({
   heygen_reference: reference("heygen", "heygen-v3", heygenReferenceSchema, HEYGEN)
 });
 var VENDOR_REFERENCE_TOOLS = ["minimax_reference", "heygen_reference"];
-function voiceReferenceLimit(tool, model2) {
+function voiceReferenceLimit(tool, model3) {
   const own = VIDEO_ADAPTERS[tool]?.pinnedVoices;
   if (typeof own === "number") return own;
-  if (own) return own[model2 ?? DEFAULT_SEEDANCE_MODEL] ?? 0;
+  if (own) return own[model3 ?? DEFAULT_SEEDANCE_MODEL] ?? 0;
   let schema = VIDEO_ADAPTERS[tool]?.schema;
   while (schema instanceof external_exports.ZodEffects) schema = schema.innerType();
   let field = schema instanceof external_exports.ZodObject ? schema.shape.referenceAudioPaths : void 0;
@@ -53997,29 +54068,29 @@ var FRAME_FIELDS = {
   minimax_img2video: ["sourceImagePath", "lastImagePath"],
   heygen_img2video: ["sourceImagePath", "lastImagePath"]
 };
-function speechVideoCapabilities(provider, model2, operation, subjectReferences = false, generatedVoice = false) {
-  if (provider === "omni" || provider === "veo" && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model2) || provider === "seedance" && !Object.hasOwn(SEEDANCE_MODEL_SPECS, model2))
-    throw new Error(`video_engine_unsupported: ${provider} ${model2} cannot keep a character's voice; choose a video model again with project_manage`);
+function speechVideoCapabilities(provider, model3, operation, subjectReferences = false, generatedVoice = false) {
+  if (provider === "omni" || provider === "veo" && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model3) || provider === "seedance" && !Object.hasOwn(SEEDANCE_MODEL_SPECS, model3))
+    throw new Error(`video_engine_unsupported: ${provider} ${model3} cannot keep a character's voice; choose a video model again with project_manage`);
   if (generatedVoice) return {
     provider,
-    model: model2,
+    model: model3,
     audioConditioning: false,
     lipSync: false,
     postLipSync: false,
     nativeSpeech: true,
     evidence: "The scene opts into dialogue synthesized in the clip soundtrack. Review the words and speaker assignment."
   };
-  const localReference = provider === "mlx" && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model2);
-  if (operation === "reference" && (localReference || ["minimax", "heygen"].includes(provider))) return { provider, model: model2, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio" };
-  if (provider === "astra-genai" && (operation === "reference" || operation === "image" && model2 === "ltx-2.5-22b-distilled" && subjectReferences)) return { provider, model: model2, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio" };
-  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id2) => id2 === model2)))
-    return { provider, model: model2, audioConditioning: true, lipSync: false, postLipSync: false, evidence: "The supplied track conditions video generation. Mouth movement and phoneme alignment require output review." };
+  const localReference = provider === "mlx" && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model3);
+  if (operation === "reference" && (localReference || ["minimax", "heygen", "higgsfield"].includes(provider))) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio" };
+  if (provider === "astra-genai" && (operation === "reference" || operation === "image" && model3 === "ltx-2.5-22b-distilled" && subjectReferences)) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio" };
+  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id2) => id2 === model3)))
+    return { provider, model: model3, audioConditioning: true, lipSync: false, postLipSync: false, evidence: "The supplied track conditions video generation. Mouth movement and phoneme alignment require output review." };
   if (provider === "seedance" && operation === "reference")
-    return { provider, model: model2, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Seedance speaks the authored dialogue with an optional voice reference. The sample guides timbre and does not fix phoneme timing." };
-  if (provider === "seedance" && Object.hasOwn(SEEDANCE_MODEL_SPECS, model2))
-    return { provider, model: model2, audioConditioning: false, lipSync: false, postLipSync: false, evidence: "Reference audio does not promise exact recorded-speech timing; no post-lipsync adapter installed" };
+    return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Seedance speaks the authored dialogue with an optional voice reference. The sample guides timbre and does not fix phoneme timing." };
+  if (provider === "seedance" && Object.hasOwn(SEEDANCE_MODEL_SPECS, model3))
+    return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, evidence: "Reference audio does not promise exact recorded-speech timing; no post-lipsync adapter installed" };
   if (["host", "veo", "mlx", "astra", "astra-genai", "astra-genai-desktop", "ltx-desktop-local", "ltx-api", "minimax", "heygen"].includes(provider))
-    return { provider, model: model2, audioConditioning: false, lipSync: false, postLipSync: false, evidence: "No verified external-speech synchronization adapter; voiceover remains available" };
+    return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, evidence: "No verified external-speech synchronization adapter; voiceover remains available" };
   throw new Error("No verified speech synchronization contract for selected deployment/model");
 }
 
@@ -54052,7 +54123,7 @@ var load7 = createRequire7(import.meta.url);
 var load8 = createRequire8(import.meta.url);
 
 // src/video-routing.ts
-import { createRequire as createRequire11 } from "node:module";
+import { createRequire as createRequire12 } from "node:module";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 
 // src/video-pricing.ts
@@ -54062,8 +54133,8 @@ import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { execFileSync as execFileSync4 } from "node:child_process";
 import path8 from "node:path";
 var EPISODE_MARKER = path8.join("storyboard", "scenes.js");
-var PRICED_VIDEO_KEYS = new Set(Object.entries(SEEDANCE_MODEL_SPECS).flatMap(([model2, spec]) => {
-  const family = model2.replace("dreamina-seedance-", "").replace(/-\d{6}$/, "");
+var PRICED_VIDEO_KEYS = new Set(Object.entries(SEEDANCE_MODEL_SPECS).flatMap(([model3, spec]) => {
+  const family = model3.replace("dreamina-seedance-", "").replace(/-\d{6}$/, "");
   return spec.resolutions.flatMap((res2) => [`seedance.${family}.${res2}`, `seedance.${family}-video.${res2}`]);
 }));
 var ELEVENLABS_KEY = { eleven_v4: "tts.elevenlabs" };
@@ -54108,13 +54179,13 @@ function priceOf(tool, args = {}) {
     return { key: "video.ltx-desktop-local", quantity: seconds2 };
   }
   if (tool.startsWith("ltx_api_")) {
-    const model2 = str(args.model, "ltx-2-5-pro"), tier = ltxApiTier(str(args.resolution, "1920x1080"));
+    const model3 = str(args.model, "ltx-2-5-pro"), tier = ltxApiTier(str(args.resolution, "1920x1080"));
     if (!tier) return { key: null, quantity: null, note: "unlisted LTX API resolution" };
-    if (tool !== "ltx_api_audio2video") return { key: `ltx-api.${model2}.${tier}`, quantity: num(args.durationSeconds, 6) };
+    if (tool !== "ltx_api_audio2video") return { key: `ltx-api.${model3}.${tier}`, quantity: num(args.durationSeconds, 6) };
     try {
-      return { key: `ltx-api.${model2}.${tier}`, quantity: ltxApiAudioSeconds(str(args.audioPath, "")), note: "billed on input audio seconds" };
+      return { key: `ltx-api.${model3}.${tier}`, quantity: ltxApiAudioSeconds(str(args.audioPath, "")), note: "billed on input audio seconds" };
     } catch {
-      return { key: `ltx-api.${model2}.${tier}`, quantity: null, note: "audio length unreadable" };
+      return { key: `ltx-api.${model3}.${tier}`, quantity: null, note: "audio length unreadable" };
     }
   }
   if (tool.startsWith("minimax_"))
@@ -54126,11 +54197,11 @@ function priceOf(tool, args = {}) {
   if (tool.startsWith("heygen_"))
     return { key: `heygen.${tool === "heygen_reference" ? "reference" : "image"}.${str(args.resolution, "768p")}`, quantity: num(args.durationSeconds, 5) };
   if (tool.startsWith("seedance_")) {
-    const model2 = str(args.model, "dreamina-seedance-2-0-260128");
+    const model3 = str(args.model, "dreamina-seedance-2-0-260128");
     const resolution3 = str(args.resolution, "720p");
     const seconds2 = num(args.durationSeconds, 5);
-    const base = model2.replace("dreamina-seedance-", "").replace(/-\d{6}$/, "");
-    if (!Object.hasOwn(SEEDANCE_MODEL_SPECS, model2)) return { key: null, quantity: seconds2, note: `unmapped seedance model: ${model2}` };
+    const base = model3.replace("dreamina-seedance-", "").replace(/-\d{6}$/, "");
+    if (!Object.hasOwn(SEEDANCE_MODEL_SPECS, model3)) return { key: null, quantity: seconds2, note: `unmapped seedance model: ${model3}` };
     const videos = [
       ...Array.isArray(args.referenceVideoPaths) ? args.referenceVideoPaths : [],
       ...Array.isArray(args.referenceVideoTaskIds) ? args.referenceVideoTaskIds : [],
@@ -54168,9 +54239,9 @@ function priceOf(tool, args = {}) {
     return { key: "image.mlx", quantity: 1 };
   }
   if (tool === "tts_generate" || tool === "tts_multi_speaker") {
-    const model2 = str(args.model, "gemini-2.5-flash-preview-tts");
-    if (model2 === "gemini-3.1-flash-tts-preview") return { key: "tts.gemini-3.1-flash", quantity: charUnits(args), note: GEMINI_UNPRICED };
-    const tier = model2.includes("pro") ? "pro" : "flash";
+    const model3 = str(args.model, "gemini-2.5-flash-preview-tts");
+    if (model3 === "gemini-3.1-flash-tts-preview") return { key: "tts.gemini-3.1-flash", quantity: charUnits(args), note: GEMINI_UNPRICED };
+    const tier = model3.includes("pro") ? "pro" : "flash";
     return { key: `tts.gemini-${tier}`, quantity: charUnits(args) };
   }
   if (tool === "tts_gemini_38") {
@@ -54262,8 +54333,12 @@ import { fileURLToPath as fileURLToPath3 } from "node:url";
 var loadFromHere = nodeModule.createRequire(import.meta.url);
 var helper = resolve3(dirname4(fileURLToPath3(import.meta.url)), "../../skills/_shared/project-settings.js");
 
-// src/video-routing.ts
+// src/higgsfield-scene.ts
+import { createRequire as createRequire11 } from "node:module";
 var load9 = createRequire11(import.meta.url);
+
+// src/video-routing.ts
+var load10 = createRequire12(import.meta.url);
 var shared = fileURLToPath4(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath4(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath4(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -54290,15 +54365,15 @@ var videoPlanSchema = external_exports.object({
   args: external_exports.record(external_exports.unknown()).default({})
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
-function assertSpeechRenderCapacity(tool, model2, scene, cards, route, generateAudio) {
-  load9("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
+  load10("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
-    model: model2,
+    model: model3,
     scene,
     cards,
     route,
     generateAudio,
-    limit: voiceReferenceLimit(tool, model2)
+    limit: voiceReferenceLimit(tool, model3)
   });
 }
 var videoApproveSchema = external_exports.object({
@@ -54362,9 +54437,9 @@ function evaluateWindowScript(source, options = {}) {
 }
 
 // src/opening-review.ts
-var load10 = nodeModule2.createRequire(import.meta.url);
+var load11 = nodeModule2.createRequire(import.meta.url);
 function hookFactorsContract() {
-  return load10("../../skills/storyboard/references/hook-factors.js");
+  return load11("../../skills/storyboard/references/hook-factors.js");
 }
 var hookFactorIds = (() => {
   try {
@@ -54616,7 +54691,7 @@ var h3JobSchema = generationSchema.extend({
 });
 
 // src/image-routing.ts
-import { createRequire as createRequire13 } from "node:module";
+import { createRequire as createRequire14 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // src/image-client.ts
@@ -54646,11 +54721,11 @@ var VALID_GPT_IMAGE_BACKGROUNDS = ["opaque", "transparent", "auto"];
 var VALID_GPT_IMAGE_FORMATS = ["png", "jpeg", "webp"];
 var VALID_GPT_IMAGE_INPUT_FIDELITY = ["high", "low"];
 var VALID_GPT_IMAGE_INPUT_MIME = ["image/png", "image/jpeg", "image/webp"];
-function validateSizeAgainstModel(model2, size, ctx) {
+function validateSizeAgainstModel(model3, size, ctx) {
   if (GPT_IMAGE_SIZE_PRESETS.includes(size)) return;
   const match = WH_SIZE_RE.exec(size);
   if (!match) return;
-  if (!gptImageContract(model2)?.flexibleSize) {
+  if (!gptImageContract(model3)?.flexibleSize) {
     ctx.addIssue({
       code: external_exports.ZodIssueCode.custom,
       path: ["size"],
@@ -54789,7 +54864,7 @@ var imageJobSchema = external_exports.object({
 var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
 
 // src/image-routing.ts
-var load11 = createRequire13(import.meta.url);
+var load12 = createRequire14(import.meta.url);
 var selectionHelper = fileURLToPath5(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -55473,10 +55548,10 @@ function compileActing(text2, acting, voice) {
 }
 
 // src/tts-models.ts
-import { createRequire as createRequire16 } from "node:module";
-var shared2 = () => createRequire16(import.meta.url)("../../skills/_shared/tts-models.js");
-function resolveTtsModel(provider, model2) {
-  return shared2().resolveTtsModel(provider, model2);
+import { createRequire as createRequire17 } from "node:module";
+var shared2 = () => createRequire17(import.meta.url)("../../skills/_shared/tts-models.js");
+function resolveTtsModel(provider, model3) {
+  return shared2().resolveTtsModel(provider, model3);
 }
 
 // src/speech.ts
@@ -56184,9 +56259,9 @@ function prepareVideoSound(tool, input, sound = {}) {
   if (["astra_genai_msr", "minimax_reference", "heygen_reference"].includes(tool) && sound.audioSource === "speech") throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
   let nativeAudio = !fixedInput && (tool !== "astra_genai_desktop_keyframes" || input.audio === true);
   if (tool.startsWith("seedance_")) {
-    const model2 = input.model ?? DEFAULT_SEEDANCE_MODEL;
-    const spec = SEEDANCE_MODEL_SPECS[model2];
-    if (!spec) throw new Error("Unknown Seedance model: " + String(model2));
+    const model3 = input.model ?? DEFAULT_SEEDANCE_MODEL;
+    const spec = SEEDANCE_MODEL_SPECS[model3];
+    if (!spec) throw new Error("Unknown Seedance model: " + String(model3));
     nativeAudio = spec.audio;
   }
   const warnings = [];

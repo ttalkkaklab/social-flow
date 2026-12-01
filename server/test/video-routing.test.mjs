@@ -2978,3 +2978,102 @@ test('the single-request ceiling covers every frame across shots for the selecte
     }
   } finally { fs.rmSync(episode,{recursive:true,force:true}); }
 });
+
+test('Higgsfield quotes the ordered scene, approves exact credits and recovers a lost acknowledgement by quote', async t => {
+  const f = await pinnedSpeakerScene(t,'reference',['hero','guest'],
+    {engine:'higgsfield',model:'seedance_2_5',resolution:'720p'},[72,72]);
+  const dir = path.join(f.episode,'storyboard');
+  f.board.FORMAT = 'shorts-9x16';
+  f.board.SCENES[1].referenceImage = 'guest.png';
+  f.save();
+  const origin = 'https://genai.astravision.co.kr', id='57b3aaed-64cd-48e0-ada2-02bde49686a1';
+  const uploaded = new Map();
+  const takes = path.join(dir,'fixture-source.mp4');
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=720x1280:r=12:d=6',
+    '-f','lavfi','-i','sine=duration=6','-c:v','libx264','-preset','ultrafast','-c:a','aac','-shortest',takes]);
+  const video = fs.readFileSync(takes);
+  let receipt, submissionCount=0, quotedInput, wrongOrigin=false;
+  t.mock.method(globalThis,'fetch',async (target,request) => {
+    const url = new URL(target);
+    if (url.host==='media.example') return new Response(video);
+    assert.equal(url.origin,origin);
+    if (url.pathname === '/v1/uploads') {
+      const input=JSON.parse(request.body), handle=input.sha256.slice(0,32);
+      uploaded.set(handle,input);
+      return Response.json({upload_id:handle,chunk_size:100000,chunks:Math.ceil(input.size/100000)});
+    }
+    if (url.pathname.includes('/chunks/')) return new Response(null,{status:204});
+    if (url.pathname.endsWith('/complete')) {
+      const handle=url.pathname.split('/')[3];
+      return Response.json({file_id:handle,uri:'genai-file://'+handle});
+    }
+    if (url.pathname === '/v1/higgsfield/quotes') {
+      quotedInput=JSON.parse(request.body);
+      receipt={id,request_key:quotedInput.key,workspace_id:'studio',quote_ref:'quote:scene',credits:42.5,gateway_origin:origin,
+        medias:quotedInput.medias.map((m,i)=>({role:m.role,value:'media-'+i,sha256:m.sha256})),status:'quoted',job_id:null,result_url:null,detail:null};
+      return Response.json({...receipt,gateway_origin:wrongOrigin?'https://other.example':origin});
+    }
+    assert.ok(url.pathname.startsWith('/v1/higgsfield/quotes/'+id));
+    if (url.pathname.endsWith('/submit')) {
+      submissionCount++;
+      receipt={...receipt,status:'completed',job_id:'job-one',result_url:'https://media.example/take.mp4'};
+      throw new TypeError('connection lost after submit');
+    }
+    assert.equal(request.method,'GET');
+    return Response.json(receipt);
+  });
+  const input={episode:f.episode,sceneNo:1,requestId:'hf-first',maxCostUsd:1,args:{maxCredits:43}};
+  await assert.rejects(planManagedVideo({...input,args:{maxCredits:42}}),/credit_limit/);
+  wrongOrigin=true;
+  await assert.rejects(planManagedVideo(input),/gateway_origin/);
+  wrongOrigin=false;
+  const plan=await planManagedVideo(input);
+  assert.deepEqual(plan.shotIds,['s1','s2']);
+  assert.equal(quotedInput.duration,6);
+  assert.equal(quotedInput.aspect_ratio,'9:16');
+  assert.match(quotedInput.prompt,/Shot 1:[\s\S]*hero says: "You came\."[\s\S]*Shot 2:[\s\S]*guest says: "I stayed\."/);
+  assert.match(quotedInput.prompt,/@Audio 2/);
+  assert.ok(uploaded.size>=4);
+  assert.deepEqual(plan.higgsfieldQuote.medias.map(m=>m.role),quotedInput.medias.map(m=>m.role));
+  assert.ok(quotedInput.medias.some(m=>m.role==='start_image'));
+  const call={episode:f.episode,planId:plan.id};
+  await assert.rejects(executeVideo(call,dispatchVideo),/approval_required/);
+  approveVideo({episode:f.episode,planIds:[plan.id],request:'Approve 42.5 workspace credits'});
+  const old=fs.readFileSync(path.join(dir,'hero.wav'));
+  fs.appendFileSync(path.join(dir,'hero.wav'),'changed');
+  await assert.rejects(executeVideo(call,dispatchVideo),/stale|pin the approved voice|scene_speech/);
+  fs.writeFileSync(path.join(dir,'hero.wav'),old);
+  await assert.rejects(executeVideo(call,dispatchVideo),/connection lost/);
+  const recovered=await videoStatus({episode:f.episode,requestId:input.requestId,action:'refresh'});
+  assert.equal(recovered.status,'completed');
+  assert.equal(recovered.providerId,'job-one');
+  const result=JSON.parse(recovered.result.content[0].text);
+  assert.equal(result.meta.gatewayOrigin,origin);
+  assert.equal(result.meta.credits,42.5);
+  assert.deepEqual(fs.readFileSync(result.videoPath),video);
+  assert.deepEqual(await executeVideo(call,dispatchVideo),recovered.result);
+  assert.equal(submissionCount,1);
+});
+
+test('Higgsfield preserves each shot and refuses model or frame constraints before a quote', t => {
+  const f=fixture(t,{engine:'higgsfield',model:'magi_2',resolution:'1080p'});
+  f.board.FORMAT='shorts-9x16';
+  f.board.SCENES=f.board.SCENES.map((card,i)=>({...card,scene:1,duration:3,shot:{size:'ms'},referenceImage:'opening.png',
+    visual:{frames:{mode:'reference',start:'opening.png'},action:i?'The bird takes off.':'The bird lands.'}}));
+  f.board.STRUCTURE={scenes:[{no:1,videoDirection:{openingPositions:[],emotion:'Anticipation.'}}]};
+  f.save();
+  const input={episode:f.episode,sceneNo:1,requestId:'magi-dry',maxCostUsd:1};
+  const dry=()=>planVideo(input,false);
+  assert.equal(dry().args.resolution,'1080p');
+  assert.equal(dry().args.medias.filter(m=>m.role==='image_references').length,1);
+  assert.throws(()=>planVideo(input),/quote_required/);
+  f.board.STRUCTURE.scenes[0].videoDirection.prompt='Shot 2: The bird flies.\nShot 1: The bird lands.';
+  f.save(); assert.throws(dry,/numbered shot/);
+  delete f.board.STRUCTURE.scenes[0].videoDirection.prompt;
+  f.board.STRUCTURE.scenes[0].videoDirection.keyframes=[{frame:24,path:'opening.png'}];
+  f.save(); assert.throws(dry,/interior keyframe/);
+  delete f.board.STRUCTURE.scenes[0].videoDirection.keyframes;
+  f.board.STRUCTURE.scenes[0].frames={start:'opening.png'};
+  f.save(); assert.throws(dry,/MAGI 2 accepts/);
+  assert.throws(()=>settings.validateModels({video:{engine:'higgsfield',model:'seedance_2_5_flash',resolution:'1080p'}},true),/Higgsfield/);
+});

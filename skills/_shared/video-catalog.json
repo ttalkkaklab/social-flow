@@ -1783,6 +1783,79 @@
       }
     },
     {
+      "tool": "higgsfield_scene",
+      "engine": "higgsfield",
+      "deployment": "genai-gateway-higgsfield-mcp",
+      "operation": "reference",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-seedance.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": {
+          "seedance_2_5": 10,
+          "seedance_2_5_flash": 5,
+          "magi_2": 5
+        },
+        "postLipSync": false,
+        "lane": "reference",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "supported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "fields": [
+        "model",
+        "resolution",
+        "aspectRatio",
+        "generateAudio",
+        "maxCredits",
+        "reserveUsd",
+        "outputPath",
+        "filename"
+      ],
+      "modelConstraints": {
+        "seedance_2_5": {
+          "resolutions": [
+            "480p",
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "imageLimit": 30,
+          "audioLimit": 10,
+          "videoLimit": 10
+        },
+        "seedance_2_5_flash": {
+          "resolutions": [
+            "480p",
+            "720p"
+          ],
+          "imageLimit": 10,
+          "audioLimit": 5,
+          "videoLimit": 5
+        },
+        "magi_2": {
+          "resolutions": [
+            "1080p"
+          ],
+          "imageLimit": 10,
+          "audioLimit": 5,
+          "videoLimit": 5
+        }
+      }
+    },
+    {
       "tool": "ltx_desktop_text2video",
       "engine": "ltx-desktop-local",
       "deployment": "native-desktop-loopback",
