@@ -3092,6 +3092,17 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   assert.match(authored,/@Audio 1 supplies the speaking timbre for hero/);
   assert.match(authored,/@Audio 2 supplies the speaking timbre for guest/);
   assert.match(authored,/@Image \d+ provides/);
+  f.board.SB_DOC.characters[0].name='Mina';
+  f.board.SCENES[0].visual.references=[{id:'branch',role:'object',use:'video',path:'opening.png',purpose:'The willow branch.'}];
+  sceneDirection.prompt='Shot 1: Hold on {branch.image}. Mina says: "You came."\nShot 2: guest says: "I stayed."';
+  f.save();
+  const byName=planVideo(input,false);
+  assert.match(byName.args.prompt,/Hold on @Image \d+\. Mina says: "You came\."/);
+  assert.equal(byName.authoredPrompt,sceneDirection.prompt);
+  assert.throws(()=>planVideo({...input,prompt:sceneDirection.prompt.replace('Mina says','guest says')},false),/scene_dialogue_speaker/);
+  assert.throws(()=>planVideo({...input,prompt:sceneDirection.prompt.replace('branch.image','unknown.image')},false),/placeholder_unresolved/);
+  delete f.board.SB_DOC.characters[0].name;
+  delete f.board.SCENES[0].visual.references;
   f.board.SCENES[0].timeline={startFrame:0,endFrame:72,transition:'open',framing:'Medium shot.',action:'The host greets the visitor.',
     dialogueCues:[{lineId:'line-0',frame:15}]};
   f.save(); assert.throws(()=>planVideo(input,false),/exact onset.*line-0.*15/);
@@ -3131,6 +3142,10 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   const select=mediaSha256=>videoStatus({episode:f.episode,action:'select_take',requestId:input.requestId,planId:plan.id,mediaSha256});
   const refresh=()=>videoStatus({episode:f.episode,requestId:input.requestId,action:'refresh'});
   const report=()=>videoStatus({episode:f.episode});
+  const card=review.render(await report(),undefined,'en',1);
+  assert.match(card,/Higgsfield quote \(credits\)<\/dt><dd>42\.5</);
+  assert.match(card,/Higgsfield workspace<\/dt><dd>studio</);
+  assert.match(card,/Cost \(USD\)/);
   const replaced=Buffer.concat([video,Buffer.from('other bytes')]);
   const stored={shots:plan.shotIds,path:path.relative(dir,result.videoPath)};
   fs.writeFileSync(result.videoPath,replaced);
@@ -3188,6 +3203,12 @@ test('Higgsfield preserves each shot and refuses model or frame constraints befo
   f.board.STRUCTURE.scenes[0].videoDirection.prompt='Shot 2: The bird flies.\nShot 1: The bird lands.';
   f.save(); assert.throws(dry,/numbered shot/);
   delete f.board.STRUCTURE.scenes[0].videoDirection.prompt;
+  for (const [index,role,frame] of [[0,'end',35],[0,'end',71],[1,'start',72],[1,'start',99]]) {
+    f.board.SCENES[index].timeline={startFrame:index*72,endFrame:(index+1)*72,transition:index?'hard_cut':'open',
+      framing:'Medium shot.',action:'The bird lands.',images:[{frame,role,path:'opening.png'}]};
+    f.save(); assert.throws(dry,new RegExp('scene_image_scope:.*s'+(index+1)+' '+role+' at frame '+frame));
+    delete f.board.SCENES[index].timeline;
+  }
   f.board.STRUCTURE.scenes[0].videoDirection.keyframes=[{frame:24,path:'opening.png'}];
   f.save(); assert.throws(dry,/interior keyframe/);
   delete f.board.STRUCTURE.scenes[0].videoDirection.keyframes;
@@ -3203,6 +3224,11 @@ test('Higgsfield preserves each shot and refuses model or frame constraints befo
   f.board.SCENES[0].visual.frames={mode:'first',start:'opening.png'};
   delete f.board.STRUCTURE.scenes[0].frames;
   f.save(); assert.deepEqual(dry().args.medias.map(m=>m.role),['start_image']);
+  f.board.STRUCTURE.scenes[0].videoDirection.prompt='The bird settles carefully on the rain-soaked branch.';
+  f.save(); assert.ok(dry().args.prompt.endsWith(f.board.STRUCTURE.scenes[0].videoDirection.prompt));
+  delete f.board.STRUCTURE.scenes[0].videoDirection.prompt;
+  f.board.SCENES[0].visual.action='Hold on {s1.image}.';
+  f.save(); assert.match(dry().args.prompt,/Hold on the opening frame/);
   assert.throws(()=>settings.validateModels({video:{engine:'higgsfield',model:'seedance_2_5_flash',resolution:'1080p'}},true),/Higgsfield/);
 });
 

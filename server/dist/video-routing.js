@@ -991,7 +991,8 @@ function buildHiggsfieldPlan(input, context) {
     const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
     const filename = options.filename ?? input.requestId + '.mp4';
     resolveOutputFile(outputPath, filename, 'video');
-    const composed = composeHiggsfieldScene(context.episode, context.board, context.sceneMembers, sceneVideoDirectionSchema.parse(context.sceneDirection), {
+    const direction = sceneVideoDirectionSchema.parse({ ...context.sceneDirection, ...(input.prompt === undefined ? {} : { prompt: input.prompt }) });
+    const composed = composeHiggsfieldScene(context.episode, context.board, context.sceneMembers, direction, {
         model, resolution: selection.resolution ?? options.resolution ?? (model === 'magi_2' ? '1080p' : '720p'),
         aspectRatio: options.aspectRatio ?? (context.board.FORMAT === 'shorts-9x16' ? '9:16' : '16:9'), generateAudio: options.generateAudio,
         outputPath, filename, reserveUsd: quote.reserveUsd, ...(options.maxCredits === undefined ? {} : { maxCredits: options.maxCredits })
@@ -1000,6 +1001,7 @@ function buildHiggsfieldPlan(input, context) {
     const body = { version: 1, episode: context.episode, sceneNo: input.sceneNo, shotId: context.shotId, shotIds: timeline.shotIds,
         requestId: input.requestId, wholeScene: true, tool: 'higgsfield_scene', selection, source: context.source, contextRevision: context.revision,
         args, sourceArgs: input.args, inputs: inputFiles(args, context.episode), quote, execution: 'server', speechRoute: context.speechRoute,
+        ...(direction.prompt === undefined ? {} : { authoredPrompt: direction.prompt }),
         sceneDurationSeconds: args.durationSeconds, ...(composed.voiceContinuity ? { voiceContinuity: composed.voiceContinuity } : {}), sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: args.prompt, modelPacedCuts: true },
         ...(input.maxCostUsd === undefined ? {} : { maxCostUsd: input.maxCostUsd }), ...(input.purpose ? { purpose: input.purpose } : {}),
         ...(input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {}), ...(input.changeNote ? { changeNote: input.changeNote } : {}) };

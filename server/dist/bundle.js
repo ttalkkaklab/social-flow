@@ -136271,7 +136271,18 @@ import { createRequire as createRequire16 } from "node:module";
 import { realpathSync as realpathSync8 } from "node:fs";
 import path28 from "node:path";
 var load11 = createRequire16(import.meta.url);
+function unsupportedPin(shot, role2, frame2) {
+  return new Error("scene_image_scope: Higgsfield cannot pin " + shot + " " + role2 + " at frame " + frame2 + ". Use a composition reference for this shot or pin a scene endpoint.");
+}
 function composeHiggsfieldScene(episode, board, cards, direction, options) {
+  const pinnedOpenings = /* @__PURE__ */ new Set();
+  for (const card of cards) {
+    const pins = card.timeline?.images ?? [];
+    for (const pin of pins) if (pin.role === "start") {
+      if (pin.frame !== 0) throw unsupportedPin(card.id, pin.role, pin.frame);
+      pinnedOpenings.add(card.id);
+    }
+  }
   const coverage2 = sceneCoverage(cards, direction, board);
   const timeline = compileSceneTimeline(
     cards,
@@ -136310,23 +136321,29 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
   };
   for (const image2 of timeline.images) {
     if (image2.role === "keyframe" || image2.strength !== void 0 && image2.strength !== 1)
-      throw new Error("Higgsfield cannot pin a weighted or interior keyframe on shot " + image2.shotId);
-    const card = cards[timeline.shotIds.indexOf(image2.shotId)];
-    const referenceMode = card.visual?.frames?.mode === "reference";
-    const first = !image2.reference && image2.role === "start" && image2.frame === 0 && !referenceMode;
+      throw new Error("Higgsfield cannot pin a weighted or interior keyframe on shot " + image2.shotId + " at frame " + image2.frame);
+    const shotIndex2 = timeline.shotIds.indexOf(image2.shotId);
+    const card = cards[shotIndex2];
+    const frames = card.visual?.frames;
+    const explicitStart = image2.role === "start" && (pinnedOpenings.has(card.id) || Boolean(frames?.storyboardKeyframes?.length));
+    const first = !image2.reference && image2.role === "start" && image2.frame === 0 && (explicitStart || frames?.mode !== "reference");
     const last = !image2.reference && image2.role === "end" && image2.frame === timeline.frameCount - 1;
+    if (explicitStart && !first || image2.role === "end" && !last)
+      throw unsupportedPin(image2.shotId, image2.role, image2.frame);
     const role2 = first ? "start_image" : last ? "end_image" : "image_references";
     const label = labelFor(role2, image2.path);
     const owner = image2.character ?? image2.reference?.character;
     const id2 = image2.reference?.id;
-    if (id2) name2(id2 + ".image", label);
     if (owner) {
       const panel = image2.role === "character" ? id2?.split("-").at(-1) ?? "face" : image2.role;
       name2(owner + "." + panel, label);
     }
+    if (id2) name2(id2 + ".image", label);
     if (image2.role === "start" || image2.role === "composition") name2(image2.shotId + ".image", label);
     if (last) name2(image2.shotId + ".end", label);
-    const shotNo = timeline.shotIds.indexOf(image2.shotId) + 1;
+    const shotNo = shotIndex2 + 1;
+    if (!id2 && !owner && role2 === "image_references" && image2.role !== "start" && image2.role !== "composition")
+      name2(image2.shotId + "-" + image2.role + ".image", label);
     descriptions2.add(
       label + " provides " + (owner ? owner + " " : "") + (image2.reference?.purpose ?? image2.role + " composition for shot " + shotNo) + "."
     );
@@ -136357,6 +136374,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
   ];
   for (const [i2, file3] of motions.entries()) {
     const label = labelFor("video_references", realpathSync8(path28.resolve(episode, "storyboard", file3)));
+    name2("motion" + (i2 + 1) + ".motion", label);
     name2("motion" + (i2 + 1) + ".video", label);
     descriptions2.add(label + " guides motion.");
   }
@@ -136405,6 +136423,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
   const soundRefs = [...new Set(cardMedia.flatMap((m2) => m2.referenceAudioPaths ?? []))];
   for (const [i2, file3] of soundRefs.entries()) {
     const label = labelFor("audio_references", realpathSync8(path28.resolve(episode, "storyboard", file3)));
+    name2("sound" + (i2 + 1) + ".soundtrack", label);
     name2("sound" + (i2 + 1) + ".audio", label);
     descriptions2.add(label + " guides the scene sound.");
   }
@@ -136463,27 +136482,39 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
     unlabeled: []
   };
   const lines = turns.map((turn) => turn.text);
-  let prompt = composed;
-  if (direction.prompt) {
-    const resolved = resolveScenePrompt(direction.prompt, binding, { strictReferences: true, composed, lines });
-    const error2 = resolved.issues.find((i2) => i2.level === "error");
-    if (error2) throw new Error(error2.code + ": " + error2.detail);
-    const headings = [...resolved.prompt.matchAll(/^Shot (\d+):/gm)].map((match2) => Number(match2[1]));
+  const symbolic = (text4) => scenePromptTemplate(text4, binding, "", lines).promptTemplate;
+  const composedTemplate = symbolic(composed);
+  const template = direction.prompt ?? composedTemplate;
+  const resolved = resolveScenePrompt(template, binding, { strictReferences: true, composed: lines.join("\n"), lines });
+  const error2 = resolved.issues.find((issue2) => issue2.level === "error");
+  if (error2) throw new Error(error2.code + ": " + error2.detail);
+  let prompt = resolved.prompt;
+  if (direction.prompt !== void 0) {
+    const headings = [...prompt.matchAll(/^Shot (\d+):/gm)].map((match2) => Number(match2[1]));
     if (cards.length > 1 && (headings.length !== cards.length || headings.some((n, i2) => n !== i2 + 1)))
       throw new Error(
         "scene_split_required: keep each numbered shot of the approved scene in the Higgsfield prompt"
       );
+    const castIds = /* @__PURE__ */ new Set([
+      ...speakers.keys(),
+      ...direction.openingPositions.map((row) => row.character),
+      ...cards.flatMap((card) => requiredCharacters(card).map((person) => person.character))
+    ]);
+    const promptCast = [...castIds].map((speaker) => ({
+      speaker,
+      name: speakers.get(speaker)?.name || String(actors.find((person) => person.id === speaker)?.name || speaker)
+    }));
     assertSceneDialogue(
-      resolved.prompt,
+      symbolic(prompt),
       timeline.shots.flatMap((shot, i2) => (shot.dialogue ?? []).map((t2) => ({
         speaker: t2.speaker,
         tts: t2.text,
         delivery: t2.delivery,
         shotNumber: cards.length > 1 ? i2 + 1 : void 0
       }))),
-      [...new Set(turns.map((t2) => t2.speaker))].map((speaker) => ({ speaker, name: speaker })),
-      composed,
-      true,
+      promptCast,
+      composedTemplate,
+      turns.length > 0,
       false,
       true
     );
@@ -136512,7 +136543,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
     timeline,
     voiceContinuity,
     slots: binding.slots,
-    template: direction.prompt ?? scenePromptTemplate(prompt, binding, "", lines).promptTemplate
+    template
   };
 }
 
@@ -137658,7 +137689,8 @@ function buildHiggsfieldPlan(input, context2) {
   const outputPath = episodeOutputPath(context2.episode, options.outputPath ?? "storyboard/video");
   const filename = options.filename ?? input.requestId + ".mp4";
   resolveOutputFile(outputPath, filename, "video");
-  const composed = composeHiggsfieldScene(context2.episode, context2.board, context2.sceneMembers, sceneVideoDirectionSchema.parse(context2.sceneDirection), {
+  const direction = sceneVideoDirectionSchema.parse({ ...context2.sceneDirection, ...input.prompt === void 0 ? {} : { prompt: input.prompt } });
+  const composed = composeHiggsfieldScene(context2.episode, context2.board, context2.sceneMembers, direction, {
     model: model3,
     resolution: selection.resolution ?? options.resolution ?? (model3 === "magi_2" ? "1080p" : "720p"),
     aspectRatio: options.aspectRatio ?? (context2.board.FORMAT === "shorts-9x16" ? "9:16" : "16:9"),
@@ -137687,6 +137719,7 @@ function buildHiggsfieldPlan(input, context2) {
     quote,
     execution: "server",
     speechRoute: context2.speechRoute,
+    ...direction.prompt === void 0 ? {} : { authoredPrompt: direction.prompt },
     sceneDurationSeconds: args.durationSeconds,
     ...composed.voiceContinuity ? { voiceContinuity: composed.voiceContinuity } : {},
     sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: args.prompt, modelPacedCuts: true },
