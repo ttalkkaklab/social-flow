@@ -1,0 +1,5 @@
+# First independent review
+
+The first reviewer awarded 85/100 with one critical defect on Social Flow 5c7426b6 and gateway 5d0399b. The objective gate passed. The storyboard reader trusted the file currently at the delivery path. The next revision needs to bind selection and playback to the original job bytes, validate native resolution, resume only unclaimed quotes and honor the board's audio settings. A separate dry-plan reproduction found that legacy shot frame projection lost an opening-frame role and omitted weighted keyframes when scene endpoints were present.
+
+The test inputs include a two-person, two-shot vertical scene, interruptions on each side of the gateway and simultaneous submit requests. Model rules and the quote workflow were checked against the current MCP tool contracts and the official [integration guide](https://higgsfield.ai/enterprise-help-center/platform/integrations), [Seedance prompt guide](https://higgsfield.ai/enterprise-help-center/platform/seedance-prompt-guides) and [MAGI 2 reference guide](https://higgsfield.ai/creator-hub/help-center/ai-models/how-do-i-use-magi-2).

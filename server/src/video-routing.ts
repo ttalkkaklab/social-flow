@@ -43,7 +43,7 @@ import { attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, s
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings, type PromptImage, type PromptIssue } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack, type ReplayReference } from './voice-replay.js';
-import { readVideoProduction, refreshVideoReview } from './video-review.js';
+import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 
@@ -589,9 +589,7 @@ async function checkCompletedMedia(plan:VideoPlan, jobId?:string) {
     const args = plan.args as unknown as HiggsfieldScene;
     const target = resolveOutputFile(args.outputPath,args.filename,'video');
     const status = await videoStatus({episode:plan.episode,requestId:plan.requestId});
-    const result = status.result as ToolResult | undefined;
-    const entry = result?.content.find(item=>item.type === 'text');
-    const digest = entry?.type === 'text' && JSON.parse(entry.text)?.meta?.sha256;
+    const digest = higgsfieldDelivery(plan,status)?.sha256;
     if (!digest || mediaHash(target) !== digest) throw new Error('Higgsfield delivery changed; refresh the original request');
     await verifyHiggsfieldOutput(target,args);
     return;
@@ -965,7 +963,7 @@ function buildHiggsfieldPlan(input:PlanInput, context:Context):VideoPlan {
   resolveOutputFile(outputPath,filename,'video');
   const composed = composeHiggsfieldScene(context.episode,context.board,context.sceneMembers,sceneVideoDirectionSchema.parse(context.sceneDirection),{
     model, resolution:selection.resolution ?? options.resolution ?? (model === 'magi_2' ? '1080p' : '720p'),
-    aspectRatio:options.aspectRatio ?? (context.board.FORMAT === 'shorts-9x16' ? '9:16' : '16:9'),generateAudio:options.generateAudio ?? true,
+    aspectRatio:options.aspectRatio ?? (context.board.FORMAT === 'shorts-9x16' ? '9:16' : '16:9'),generateAudio:options.generateAudio,
     outputPath,filename,reserveUsd:quote.reserveUsd,...(options.maxCredits === undefined ? {} : {maxCredits:options.maxCredits})});
   const args = {...composed.args}, {timeline} = composed;
   const body = {version:1 as const,episode:context.episode,sceneNo:input.sceneNo,shotId:context.shotId,shotIds:timeline.shotIds,
@@ -1713,6 +1711,12 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
     if (existing) {
       if (existing.planId !== id) throw new Error('request_id_conflict: same request ID has a different plan');
       if (existing.status === 'completed') return {result:existing.result as ToolResult, providerId:existing.providerId};
+      if (plan.higgsfieldQuote && existing.status === 'reserved' && !existing.providerId) {
+        existing.status = 'submitting';
+        existing.updatedAt = new Date().toISOString();
+        delete existing.evidence;
+        return undefined;
+      }
       if (existing.status === 'failed') throw new Error(`video_request_failed: ${existing.evidence || 'the provider rejected it'}; plan a new requestId to try again`);
       throw new Error(`video_request_pending: ${existing.status}; provider ID ${existing.providerId || 'unknown'}; do not resubmit`);
     }
@@ -1958,13 +1962,15 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
     if (id !== job.planId || hash(body) !== id || plan.episode !== episode || plan.tool !== job.tool) throw new Error('Invalid recovery plan');
     if (plan.higgsfieldQuote) {
       const args = plan.args as unknown as HiggsfieldScene;
+      const delivery = higgsfieldDelivery(plan,job);
       if (job.status === 'completed') {
+        if (!delivery) throw new Error('Higgsfield delivery receipt is missing or does not match the approved quote');
         try { await checkCompletedMedia(plan,job.providerId); return {...job,voiceReferenceCheck:recordVoiceCheck(plan)}; }
         catch { /* Recover the existing provider output. */ }
       }
       const receipt = await higgsfieldReceipt(plan.higgsfieldQuote);
       if (job.providerId && receipt.job_id !== job.providerId) throw new Error('Higgsfield recovery job ID mismatch');
-      const output = receipt.status === 'completed' ? await saveHiggsfieldOutput(receipt,args) : undefined;
+      const output = receipt.status === 'completed' ? await saveHiggsfieldOutput(receipt,args,delivery?.sha256) : undefined;
       if (output?.success) recordVoiceCheck(plan);
       return videoTransaction(episode, current => {
         const item = current.jobs[requestId], now = new Date().toISOString();
@@ -1972,8 +1978,12 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
         item.updatedAt = now;
         if (receipt.job_id) { item.providerId = receipt.job_id; item.providerIds = [receipt.job_id]; }
         if (output?.success) Object.assign(item,{status:'completed',finishedAt:now,result:{content:[{type:'text',text:JSON.stringify(output)}]}});
-        else if (receipt.status === 'failed') Object.assign(item,{status:'failed',finishedAt:now,evidence:receipt.detail});
+        else if (receipt.status === 'failed') Object.assign(item,{status:'failed',finishedAt:now,evidence:receipt.detail,...(!receipt.job_id ? {settledUsd:0} : {})});
         else if (receipt.status === 'submitted') item.status = 'submitted';
+        else if (receipt.status === 'quoted' && !item.providerId) {
+          item.status = 'reserved';
+          item.evidence = 'The gateway has not claimed the quote. Execute this approved plan to submit it.';
+        }
         else { item.status = 'submission_unknown'; item.evidence = output && !output.success ? output.error : 'Gateway quote status: ' + receipt.status; }
         return {...item,gatewayOrigin:receipt.gateway_origin,quoteId:receipt.id,credits:receipt.credits};
       });

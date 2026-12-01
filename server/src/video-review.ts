@@ -4,7 +4,11 @@ import path from 'node:path';
 const review = () => createRequire(import.meta.url)('../../skills/storyboard/references/video-production.js') as {
   read(directory: string): Record<string, unknown>;
   write(episode: string): void;
+  higgsfieldDelivery(plan: unknown, job: unknown): {sha256: string} | null;
 };
+export function higgsfieldDelivery(plan: unknown, job: unknown) {
+  return review().higgsfieldDelivery(plan,job);
+}
 export function readVideoProduction(episode: string): Record<string, unknown> {
   return review().read(path.join(episode, 'storyboard'));
 }

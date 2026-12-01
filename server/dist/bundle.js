@@ -97756,12 +97756,13 @@ var require_scene_cast = __commonJS({
           const start = index === 0 ? scene.frames.start : void 0;
           const end = index === cards.length - 1 ? scene.frames.end : void 0;
           const { keyframes: keyframes2, storyboardKeyframes } = visual.frames ?? {};
+          const keepShotKeyframes = ltx2 || engine2 === "higgsfield";
           updated.frames = {
             mode: end ? "first_last" : start ? "first" : "reference",
             start,
             end,
-            ...engine2 === "astra-genai" && keyframes2 !== void 0 ? { keyframes: keyframes2 } : {},
-            ...engine2 === "astra-genai" && storyboardKeyframes !== void 0 ? { storyboardKeyframes } : {}
+            ...keepShotKeyframes && keyframes2 !== void 0 ? { keyframes: keyframes2 } : {},
+            ...keepShotKeyframes && storyboardKeyframes !== void 0 ? { storyboardKeyframes } : {}
           };
           delete updated.bg;
           delete updated.src;
@@ -102954,7 +102955,7 @@ var require_video_selection = __commonJS({
         const frames = shot2.visual?.frames;
         if (scene && frames?.start && !frames.end && frames.mode === "reference" && speechRoute.operation !== "reference")
           shot2 = { ...shot2, visual: { ...shot2.visual, frames: { ...frames, mode: "first" } } };
-        if (scene && scene.frames === void 0 && !raw.timeline && frames?.start && !frames.end && frames.mode !== "reference" && speechRoute.operation === "reference")
+        if (scene && savedSelection.engine !== "higgsfield" && scene.frames === void 0 && !raw.timeline && frames?.start && !frames.end && frames.mode !== "reference" && speechRoute.operation === "reference")
           shot2 = { ...shot2, visual: { ...shot2.visual, frames: { ...frames, mode: "reference" } } };
         return shot2;
       });
@@ -135956,6 +135957,9 @@ import { fileURLToPath as fileURLToPath6 } from "node:url";
 import { createRequire as createRequire15 } from "node:module";
 import path25 from "node:path";
 var review = () => createRequire15(import.meta.url)("../../skills/storyboard/references/video-production.js");
+function higgsfieldDelivery(plan2, job) {
+  return review().higgsfieldDelivery(plan2, job);
+}
 function readVideoProduction(episode) {
   return review().read(path25.join(episode, "storyboard"));
 }
@@ -136259,6 +136263,16 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
   }
   const { seedanceMedia } = load11("../../skills/_shared/video-selection.js");
   const cardMedia = cards.map((card) => seedanceMedia(card));
+  const audioChoices = /* @__PURE__ */ new Set();
+  for (const [index, media2] of cardMedia.entries()) {
+    if (media2.generateAudio !== void 0) audioChoices.add(media2.generateAudio);
+    if (cards[index].sound?.audioSource === "speech") audioChoices.add(false);
+  }
+  if (/^(?:Audio:\s*)?silent\b/i.test(direction.sound?.trim() ?? "")) audioChoices.add(false);
+  if (options.generateAudio !== void 0) audioChoices.add(options.generateAudio);
+  if (audioChoices.size > 1)
+    throw new Error("scene_audio_conflict: all shots and the requested Higgsfield take must agree on generated audio");
+  const generateAudio = [...audioChoices][0] ?? true;
   if (cardMedia.some(
     (m2) => m2.referenceVideoUrls?.length || m2.referenceVideoTaskIds?.length || m2.omniReferenceTaskType && m2.omniReferenceTaskType !== "reference"
   ))
@@ -136282,7 +136296,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
   const voices = /* @__PURE__ */ new Map(), owners = /* @__PURE__ */ new Map();
   const turns = timeline.shots.flatMap((s2) => s2.dialogue ?? []);
   for (const turn of turns) {
-    if (!options.generateAudio) throw new Error("scene_dialogue_audio_required: the scene has native dialogue");
+    if (!generateAudio) throw new Error("scene_dialogue_audio_required: the scene has native dialogue");
     if (!turn.speaker) throw new Error("Higgsfield needs a named speaker for each line");
     if (!speakers.has(turn.speaker)) {
       const card = cards[timeline.shots.findIndex((shot) => shot.dialogue?.includes(turn))];
@@ -136332,10 +136346,12 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
       throw new Error(
         "MAGI 2 accepts start/end frames or reference media separately; choose the frame mode on the board."
       );
+  }
+  if (options.model === "magi_2" || options.model === "seedance_2_5") {
     for (const role2 of ["audio_references", "video_references"]) {
       const durations = medias.filter((m2) => m2.role === role2).map((m2) => sampleSeconds(m2.sourcePath) ?? 0);
-      if (durations.some((s2) => s2 < 2 || s2 > 30) || durations.reduce((sum, s2) => sum + s2, 0) > 30)
-        throw new Error("MAGI 2 accepts " + role2 + " of 2\u201330 seconds each and 30 seconds total.");
+      if (durations.some((s2) => s2 <= 0 || options.model === "magi_2" && s2 < 2) || durations.reduce((sum, s2) => sum + s2, 0) > 30)
+        throw new Error(options.model + " needs readable " + role2 + " with at most 30 seconds total" + (options.model === "magi_2" ? " and at least 2 seconds per clip." : "."));
     }
   }
   const shots = sceneTimelineWords({ ...timeline, audio: void 0 }, direction, {
@@ -136414,7 +136430,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
     { turns }
   ) : void 0;
   return {
-    args: { ...options, durationSeconds, prompt, medias },
+    args: { ...options, generateAudio, durationSeconds, prompt, medias },
     timeline,
     voiceContinuity,
     slots: binding.slots,
@@ -136473,7 +136489,10 @@ async function quoteHiggsfield(key, args, inputs2) {
     },
     6e5
   );
-  const quote = quoteSchema.parse(raw);
+  const snapshot = receiptSchema3.parse(raw);
+  if (snapshot.status !== "quoted")
+    throw new Error(snapshot.detail ?? "Higgsfield quote is already " + snapshot.status + ". Refresh its request or create a fresh request ID.");
+  const quote = quoteSchema.parse(snapshot);
   if (quote.request_key !== key || quote.medias.length !== medias.length || quote.medias.some((m2, i2) => m2.role !== medias[i2].role || m2.sha256 !== medias[i2].sha256))
     throw new Error("Higgsfield quote changed the scene key, media content, roles or order");
   if (args.maxCredits !== void 0 && quote.credits > args.maxCredits)
@@ -136511,9 +136530,14 @@ async function verifyHiggsfieldOutput(file3, args) {
     throw new Error("Higgsfield output soundtrack differs from the approved audio setting");
   if (!facts || Math.abs(facts.seconds - args.durationSeconds) > Math.max(0.1, 2 / facts.fps) || Math.abs(facts.width / facts.height / (w / h2) - 1) > 0.025)
     throw new Error("Higgsfield output does not match the approved duration or aspect ratio");
+  const tier = args.resolution === "4k" ? 2160 : Number.parseInt(args.resolution, 10);
+  const shortEdge = Math.min(facts.width, facts.height);
+  const equivalent = Math.sqrt(facts.width * facts.height * 9 / 16);
+  if (![shortEdge, equivalent].some((edge) => Math.abs(edge - tier) <= Math.max(16, tier * 0.03)))
+    throw new Error("Higgsfield delivered " + facts.width + "x" + facts.height + " for the approved " + args.resolution + " tier");
   return facts;
 }
-async function saveHiggsfieldOutput(receipt, args) {
+async function saveHiggsfieldOutput(receipt, args, expectedSha256) {
   if (receipt.status !== "completed" || !receipt.job_id || !receipt.result_url)
     throw new Error("Higgsfield returned no completed video");
   if (Object.keys(receipt.adjustments).length)
@@ -136527,6 +136551,7 @@ async function saveHiggsfieldOutput(receipt, args) {
   if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid Higgsfield result URL");
   const target = resolveOutputFile(args.outputPath, args.filename, "video");
   let native;
+  let sha2563;
   const saved = await saveVendorOutput(
     {
       state: "done",
@@ -136542,6 +136567,9 @@ async function saveHiggsfieldOutput(receipt, args) {
     target,
     receipt.job_id,
     async (file3) => {
+      sha2563 = createHash23("sha256").update(readFileSync28(file3)).digest("hex");
+      if (expectedSha256 && sha2563 !== expectedSha256)
+        throw new Error("Higgsfield recovery returned different bytes for the original job");
       native = await verifyHiggsfieldOutput(file3, args);
     }
   );
@@ -136549,7 +136577,7 @@ async function saveHiggsfieldOutput(receipt, args) {
     Object.assign(saved.meta, {
       quotedResolution: args.resolution,
       native,
-      sha256: createHash23("sha256").update(readFileSync28(target)).digest("hex")
+      sha256: sha2563
     });
   return saved;
 }
@@ -137140,9 +137168,7 @@ async function checkCompletedMedia(plan2, jobId) {
     const args = plan2.args;
     const target2 = resolveOutputFile(args.outputPath, args.filename, "video");
     const status = await videoStatus({ episode: plan2.episode, requestId: plan2.requestId });
-    const result2 = status.result;
-    const entry2 = result2?.content.find((item) => item.type === "text");
-    const digest6 = entry2?.type === "text" && JSON.parse(entry2.text)?.meta?.sha256;
+    const digest6 = higgsfieldDelivery(plan2, status)?.sha256;
     if (!digest6 || mediaHash(target2) !== digest6) throw new Error("Higgsfield delivery changed; refresh the original request");
     await verifyHiggsfieldOutput(target2, args);
     return;
@@ -137558,7 +137584,7 @@ function buildHiggsfieldPlan(input, context2) {
     model: model3,
     resolution: selection.resolution ?? options.resolution ?? (model3 === "magi_2" ? "1080p" : "720p"),
     aspectRatio: options.aspectRatio ?? (context2.board.FORMAT === "shorts-9x16" ? "9:16" : "16:9"),
-    generateAudio: options.generateAudio ?? true,
+    generateAudio: options.generateAudio,
     outputPath,
     filename,
     reserveUsd: quote.reserveUsd,
@@ -138362,6 +138388,12 @@ async function executeVideo(raw, dispatch) {
     if (existing) {
       if (existing.planId !== id2) throw new Error("request_id_conflict: same request ID has a different plan");
       if (existing.status === "completed") return { result: existing.result, providerId: existing.providerId };
+      if (plan2.higgsfieldQuote && existing.status === "reserved" && !existing.providerId) {
+        existing.status = "submitting";
+        existing.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        delete existing.evidence;
+        return void 0;
+      }
       if (existing.status === "failed") throw new Error(`video_request_failed: ${existing.evidence || "the provider rejected it"}; plan a new requestId to try again`);
       throw new Error(`video_request_pending: ${existing.status}; provider ID ${existing.providerId || "unknown"}; do not resubmit`);
     }
@@ -138635,7 +138667,9 @@ async function videoStatus(raw) {
     if (id2 !== job.planId || hash3(body) !== id2 || plan2.episode !== episode || plan2.tool !== job.tool) throw new Error("Invalid recovery plan");
     if (plan2.higgsfieldQuote) {
       const args = plan2.args;
+      const delivery2 = higgsfieldDelivery(plan2, job);
       if (job.status === "completed") {
+        if (!delivery2) throw new Error("Higgsfield delivery receipt is missing or does not match the approved quote");
         try {
           await checkCompletedMedia(plan2, job.providerId);
           return { ...job, voiceReferenceCheck: recordVoiceCheck(plan2) };
@@ -138644,7 +138678,7 @@ async function videoStatus(raw) {
       }
       const receipt = await higgsfieldReceipt(plan2.higgsfieldQuote);
       if (job.providerId && receipt.job_id !== job.providerId) throw new Error("Higgsfield recovery job ID mismatch");
-      const output2 = receipt.status === "completed" ? await saveHiggsfieldOutput(receipt, args) : void 0;
+      const output2 = receipt.status === "completed" ? await saveHiggsfieldOutput(receipt, args, delivery2?.sha256) : void 0;
       if (output2?.success) recordVoiceCheck(plan2);
       return videoTransaction(episode, (current) => {
         const item = current.jobs[requestId2], now = (/* @__PURE__ */ new Date()).toISOString();
@@ -138655,9 +138689,12 @@ async function videoStatus(raw) {
           item.providerIds = [receipt.job_id];
         }
         if (output2?.success) Object.assign(item, { status: "completed", finishedAt: now, result: { content: [{ type: "text", text: JSON.stringify(output2) }] } });
-        else if (receipt.status === "failed") Object.assign(item, { status: "failed", finishedAt: now, evidence: receipt.detail });
+        else if (receipt.status === "failed") Object.assign(item, { status: "failed", finishedAt: now, evidence: receipt.detail, ...!receipt.job_id ? { settledUsd: 0 } : {} });
         else if (receipt.status === "submitted") item.status = "submitted";
-        else {
+        else if (receipt.status === "quoted" && !item.providerId) {
+          item.status = "reserved";
+          item.evidence = "The gateway has not claimed the quote. Execute this approved plan to submit it.";
+        } else {
           item.status = "submission_unknown";
           item.evidence = output2 && !output2.success ? output2.error : "Gateway quote status: " + receipt.status;
         }

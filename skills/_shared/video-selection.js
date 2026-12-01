@@ -170,7 +170,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
     const frames = shot.visual?.frames;
     if (scene && frames?.start && !frames.end && frames.mode === 'reference' && speechRoute.operation !== 'reference')
       shot = {...shot, visual:{...shot.visual,frames:{...frames,mode:'first'}}};
-    if (scene && scene.frames === undefined && !raw.timeline && frames?.start && !frames.end && frames.mode !== 'reference' && speechRoute.operation === 'reference')
+    if (scene && savedSelection.engine !== 'higgsfield' && scene.frames === undefined && !raw.timeline && frames?.start && !frames.end && frames.mode !== 'reference' && speechRoute.operation === 'reference')
       shot = {...shot, visual:{...shot.visual,frames:{...frames,mode:'reference'}}};
     return shot;
   });

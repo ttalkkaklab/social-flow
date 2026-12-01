@@ -22,6 +22,7 @@ import { dispatchVideo, ROUTES } from '../dist/handlers.js';
 import {readBoard} from '../dist/storyboard.js';
 import { TOOLS } from '../dist/tools.js';
 import { astraGenaiBaseUrl } from '../dist/astra-genai-client.js';
+import { verifyHiggsfieldOutput } from '../dist/higgsfield-video.js';
 import { genaiSceneBody, genaiSceneFrames, resolveScenePrompt, sceneLabels } from '../dist/genai-scene.js';
 const require = createRequire(import.meta.url);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -3029,10 +3030,10 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=720x1280:r=12:d=6',
     '-f','lavfi','-i','sine=duration=6','-c:v','libx264','-preset','ultrafast','-c:a','aac','-shortest',takes]);
   const video = fs.readFileSync(takes);
-  let receipt, submissionCount=0, quotedInput, wrongOrigin=false;
+  let receipt, submissionCount=0, quotedInput, wrongOrigin=false, failBeforeReceive=true, expired=false, served=video;
   t.mock.method(globalThis,'fetch',async (target,request) => {
     const url = new URL(target);
-    if (url.host==='media.example') return new Response(video);
+    if (url.host==='media.example') return new Response(served);
     assert.equal(url.origin,origin);
     if (url.pathname === '/v1/uploads') {
       const input=JSON.parse(request.body), handle=input.sha256.slice(0,32);
@@ -3052,6 +3053,11 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
     }
     assert.ok(url.pathname.startsWith('/v1/higgsfield/quotes/'+id));
     if (url.pathname.endsWith('/submit')) {
+      if (expired) {
+        receipt={...receipt,status:'failed',detail:'Quote expired before submission. Use a new request ID.'};
+        return Response.json(receipt);
+      }
+      if (failBeforeReceive) { failBeforeReceive=false; throw new TypeError('request lost before gateway'); }
       submissionCount++;
       receipt={...receipt,status:'completed',job_id:'job-one',result_url:'https://media.example/take.mp4'};
       throw new TypeError('connection lost after submit');
@@ -3068,6 +3074,14 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   assert.deepEqual(plan.shotIds,['s1','s2']);
   assert.equal(quotedInput.duration,6);
   assert.equal(quotedInput.aspect_ratio,'9:16');
+  const longAudio=path.join(dir,'long.wav');
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=duration=31','-ar','8000',longAudio]);
+  const firstSlot=f.board.SCENES[0].visual.video;
+  f.board.SCENES[0].visual.video={...firstSlot,referenceAudioPaths:['long.wav']};
+  f.save();
+  assert.throws(()=>planVideo(input,false),/30 seconds total/);
+  f.board.SCENES[0].visual.video=firstSlot;
+  f.save();
   assert.match(quotedInput.prompt,/Shot 1:[\s\S]*hero says: "You came\."[\s\S]*Shot 2:[\s\S]*guest says: "I stayed\."/);
   assert.match(quotedInput.prompt,/@Audio 2/);
   assert.ok(uploaded.size>=4);
@@ -3080,6 +3094,9 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   fs.appendFileSync(path.join(dir,'hero.wav'),'changed');
   await assert.rejects(executeVideo(call,dispatchVideo),/stale|pin the approved voice|scene_speech/);
   fs.writeFileSync(path.join(dir,'hero.wav'),old);
+  await assert.rejects(executeVideo(call,dispatchVideo),/lost before gateway/);
+  assert.equal((await videoStatus({episode:f.episode,requestId:input.requestId,action:'refresh'})).status,'reserved');
+  assert.equal(submissionCount,0);
   await assert.rejects(executeVideo(call,dispatchVideo),/connection lost/);
   const recovered=await videoStatus({episode:f.episode,requestId:input.requestId,action:'refresh'});
   assert.equal(recovered.status,'completed');
@@ -3089,6 +3106,42 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   assert.equal(result.meta.credits,42.5);
   assert.deepEqual(fs.readFileSync(result.videoPath),video);
   assert.deepEqual(await executeVideo(call,dispatchVideo),recovered.result);
+  await assert.rejects(verifyHiggsfieldOutput(takes,{...plan.args,resolution:'4k'}),/approved 4k tier/);
+  const review=require('../../skills/storyboard/references/video-production.js');
+  const select=mediaSha256=>videoStatus({episode:f.episode,action:'select_take',requestId:input.requestId,planId:plan.id,mediaSha256});
+  const refresh=()=>videoStatus({episode:f.episode,requestId:input.requestId,action:'refresh'});
+  const report=()=>videoStatus({episode:f.episode});
+  const replaced=Buffer.concat([video,Buffer.from('other bytes')]);
+  const stored={shots:plan.shotIds,path:path.relative(dir,result.videoPath)};
+  fs.writeFileSync(result.videoPath,replaced);
+  await assert.rejects(select(digest(replaced)),/take_mismatch/);
+  assert.equal(review.scenePlayback(await report(),stored,1,plan.shotIds),undefined);
+  await refresh();
+  assert.deepEqual(fs.readFileSync(result.videoPath),video);
+  await select(digest(video));
+  assert.equal(review.scenePlayback(await report(),stored,1,plan.shotIds),stored.path);
+  fs.writeFileSync(result.videoPath,replaced);
+  const changed=await report();
+  assert.equal(changed.summary.attachedShots,0);
+  assert.equal(changed.candidates.find(c=>c.planId===plan.id).mediaSha256,null);
+  assert.equal(review.scenePlayback(changed,stored,1,plan.shotIds),undefined);
+  served=replaced;
+  assert.equal((await refresh()).status,'submission_unknown');
+  served=video;
+  assert.equal((await refresh()).status,'completed');
+  assert.equal(review.scenePlayback(await report(),stored,1,plan.shotIds),stored.path);
+  const oldPlan=await planManagedVideo({...input,requestId:'hf-expiring'});
+  approveVideo({episode:f.episode,planIds:[oldPlan.id],request:'Approve this quote.'});
+  expired=true;
+  const denied=await executeVideo({episode:f.episode,planId:oldPlan.id},dispatchVideo);
+  assert.equal(denied.terminal,true);
+  const expiredJob=await videoStatus({episode:f.episode,requestId:'hf-expiring'});
+  assert.equal(expiredJob.status,'failed');
+  assert.equal(expiredJob.settledUsd,0);
+  expired=false;
+  const fresh=await planManagedVideo({...input,requestId:'hf-fresh'});
+  assert.notEqual(fresh.id,oldPlan.id);
+  await assert.rejects(executeVideo({episode:f.episode,planId:fresh.id},dispatchVideo),/approval_required/);
   assert.equal(submissionCount,1);
 });
 
@@ -3103,6 +3156,14 @@ test('Higgsfield preserves each shot and refuses model or frame constraints befo
   const dry=()=>planVideo(input,false);
   assert.equal(dry().args.resolution,'1080p');
   assert.equal(dry().args.medias.filter(m=>m.role==='image_references').length,1);
+  f.board.SCENES[0].visual.video={generateAudio:false};
+  f.save(); assert.equal(dry().args.generateAudio,false);
+  assert.throws(()=>planVideo({...input,args:{generateAudio:true}},false),/scene_audio_conflict/);
+  f.board.SCENES[1].visual.video={generateAudio:true};
+  f.save(); assert.throws(dry,/scene_audio_conflict/);
+  delete f.board.SCENES[0].visual.video;
+  delete f.board.SCENES[1].visual.video;
+  f.save();
   assert.throws(()=>planVideo(input),/quote_required/);
   f.board.STRUCTURE.scenes[0].videoDirection.prompt='Shot 2: The bird flies.\nShot 1: The bird lands.';
   f.save(); assert.throws(dry,/numbered shot/);
@@ -3112,5 +3173,15 @@ test('Higgsfield preserves each shot and refuses model or frame constraints befo
   delete f.board.STRUCTURE.scenes[0].videoDirection.keyframes;
   f.board.STRUCTURE.scenes[0].frames={start:'opening.png'};
   f.save(); assert.throws(dry,/MAGI 2 accepts/);
+  f.board.SCENES[0].visual.frames.keyframes=[{atSeconds:1,image:'opening.png',state:'The bird turns.',strength:0.4}];
+  f.save(); assert.throws(dry,/interior keyframe/);
+  delete f.board.SCENES[0].visual.frames.keyframes;
+  f.board.SCENES[0].visual.frames.storyboardKeyframes=[{file:'opening.png',startSeconds:1}];
+  f.save(); assert.throws(dry,/interior keyframe/);
+  f.board.SCENES=f.board.SCENES.slice(0,1);
+  f.board.SCENES[0].duration=5;
+  f.board.SCENES[0].visual.frames={mode:'first',start:'opening.png'};
+  delete f.board.STRUCTURE.scenes[0].frames;
+  f.save(); assert.deepEqual(dry().args.medias.map(m=>m.role),['start_image']);
   assert.throws(()=>settings.validateModels({video:{engine:'higgsfield',model:'seedance_2_5_flash',resolution:'1080p'}},true),/Higgsfield/);
 });

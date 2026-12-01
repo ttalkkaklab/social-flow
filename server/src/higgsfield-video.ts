@@ -70,7 +70,10 @@ export async function quoteHiggsfield(
     },
     600_000,
   );
-  const quote = quoteSchema.parse(raw);
+  const snapshot = receiptSchema.parse(raw);
+  if (snapshot.status !== 'quoted')
+    throw new Error(snapshot.detail ?? 'Higgsfield quote is already ' + snapshot.status + '. Refresh its request or create a fresh request ID.');
+  const quote = quoteSchema.parse(snapshot);
   if (
     quote.request_key !== key ||
     quote.medias.length !== medias.length ||
@@ -123,9 +126,15 @@ export async function verifyHiggsfieldOutput(file: string, args: HiggsfieldScene
     Math.abs(facts.width / facts.height / (w / h) - 1) > 0.025
   )
     throw new Error('Higgsfield output does not match the approved duration or aspect ratio');
+  const tier = args.resolution === '4k' ? 2160 : Number.parseInt(args.resolution, 10);
+  // A non-widescreen preset can keep the short edge or the pixel area of its 16:9 tier.
+  const shortEdge = Math.min(facts.width, facts.height);
+  const equivalent = Math.sqrt(facts.width * facts.height * 9 / 16);
+  if (![shortEdge, equivalent].some(edge => Math.abs(edge - tier) <= Math.max(16, tier * 0.03)))
+    throw new Error('Higgsfield delivered ' + facts.width + 'x' + facts.height + ' for the approved ' + args.resolution + ' tier');
   return facts;
 }
-export async function saveHiggsfieldOutput(receipt: HiggsfieldReceipt, args: HiggsfieldScene) {
+export async function saveHiggsfieldOutput(receipt: HiggsfieldReceipt, args: HiggsfieldScene, expectedSha256?: string) {
   if (receipt.status !== 'completed' || !receipt.job_id || !receipt.result_url)
     throw new Error('Higgsfield returned no completed video');
   if (Object.keys(receipt.adjustments).length)
@@ -141,6 +150,7 @@ export async function saveHiggsfieldOutput(receipt: HiggsfieldReceipt, args: Hig
   if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid Higgsfield result URL');
   const target = resolveOutputFile(args.outputPath, args.filename, 'video');
   let native: Awaited<ReturnType<typeof verifyHiggsfieldOutput>> | undefined;
+  let sha256: string | undefined;
   const saved = await saveVendorOutput(
     {
       state: 'done',
@@ -156,6 +166,9 @@ export async function saveHiggsfieldOutput(receipt: HiggsfieldReceipt, args: Hig
     target,
     receipt.job_id,
     async (file) => {
+      sha256 = createHash('sha256').update(readFileSync(file)).digest('hex');
+      if (expectedSha256 && sha256 !== expectedSha256)
+        throw new Error('Higgsfield recovery returned different bytes for the original job');
       native = await verifyHiggsfieldOutput(file, args);
     },
   );
@@ -163,7 +176,7 @@ export async function saveHiggsfieldOutput(receipt: HiggsfieldReceipt, args: Hig
     Object.assign(saved.meta, {
       quotedResolution: args.resolution,
       native,
-      sha256: createHash('sha256').update(readFileSync(target)).digest('hex'),
+      sha256,
     });
   return saved;
 }

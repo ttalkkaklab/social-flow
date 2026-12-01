@@ -29,7 +29,7 @@ export function composeHiggsfieldScene(
   board: Record<string, unknown>,
   cards: Record<string, unknown>[],
   direction: SceneVideoDirection,
-  options: Omit<HiggsfieldScene, 'medias' | 'prompt' | 'durationSeconds'>,
+  options: Omit<HiggsfieldScene, 'medias' | 'prompt' | 'durationSeconds' | 'generateAudio'> & {generateAudio?: boolean},
 ) {
   const coverage = sceneCoverage(cards, direction, board);
   const timeline = compileSceneTimeline(
@@ -110,9 +110,20 @@ export function composeHiggsfieldScene(
       referenceVideoUrls?: string[];
       referenceVideoTaskIds?: string[];
       omniReferenceTaskType?: string;
+      generateAudio?: boolean;
     };
   };
   const cardMedia = cards.map((card) => seedanceMedia(card));
+  const audioChoices = new Set<boolean>();
+  for (const [index, media] of cardMedia.entries()) {
+    if (media.generateAudio !== undefined) audioChoices.add(media.generateAudio);
+    if ((cards[index].sound as {audioSource?: string} | undefined)?.audioSource === 'speech') audioChoices.add(false);
+  }
+  if (/^(?:Audio:\s*)?silent\b/i.test(direction.sound?.trim() ?? '')) audioChoices.add(false);
+  if (options.generateAudio !== undefined) audioChoices.add(options.generateAudio);
+  if (audioChoices.size > 1)
+    throw new Error('scene_audio_conflict: all shots and the requested Higgsfield take must agree on generated audio');
+  const generateAudio = [...audioChoices][0] ?? true;
   if (
     cardMedia.some(
       (m) =>
@@ -147,7 +158,7 @@ export function composeHiggsfieldScene(
     owners = new Map<string, string>();
   const turns = timeline.shots.flatMap((s) => s.dialogue ?? []);
   for (const turn of turns) {
-    if (!options.generateAudio) throw new Error('scene_dialogue_audio_required: the scene has native dialogue');
+    if (!generateAudio) throw new Error('scene_dialogue_audio_required: the scene has native dialogue');
     if (!turn.speaker) throw new Error('Higgsfield needs a named speaker for each line');
     if (!speakers.has(turn.speaker)) {
       const card = cards[timeline.shots.findIndex((shot) => shot.dialogue?.includes(turn))];
@@ -207,10 +218,13 @@ export function composeHiggsfieldScene(
       throw new Error(
         'MAGI 2 accepts start/end frames or reference media separately; choose the frame mode on the board.',
       );
+  }
+  if (options.model === 'magi_2' || options.model === 'seedance_2_5') {
     for (const role of ['audio_references', 'video_references']) {
       const durations = medias.filter((m) => m.role === role).map((m) => sampleSeconds(m.sourcePath) ?? 0);
-      if (durations.some((s) => s < 2 || s > 30) || durations.reduce((sum, s) => sum + s, 0) > 30)
-        throw new Error('MAGI 2 accepts ' + role + ' of 2–30 seconds each and 30 seconds total.');
+      if (durations.some(s => s <= 0 || options.model === 'magi_2' && s < 2) || durations.reduce((sum,s) => sum+s,0) > 30)
+        throw new Error(options.model + ' needs readable ' + role + ' with at most 30 seconds total' +
+          (options.model === 'magi_2' ? ' and at least 2 seconds per clip.' : '.'));
     }
   }
   const shots = sceneTimelineWords({ ...timeline, audio: undefined }, direction, {
@@ -297,7 +311,7 @@ export function composeHiggsfieldScene(
       )
     : undefined;
   return {
-    args: { ...options, durationSeconds, prompt, medias },
+    args: { ...options, generateAudio, durationSeconds, prompt, medias },
     timeline,
     voiceContinuity,
     slots: binding.slots,

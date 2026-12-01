@@ -37,6 +37,16 @@ function currentPlan(candidates, sceneNo, ids) {
  });
  return matches.filter(c=>c.selected).pop() || matches.filter(c=>c.stale===false).pop() || matches.pop();
 }
+function higgsfieldDelivery(plan, job) {
+ const quote=plan.higgsfieldQuote, text=job?.result?.content?.find(item=>item.type==='text')?.text;
+ if(!quote || !text || !job.providerId)return null;
+ try {
+  const output=JSON.parse(text), meta=output.meta;
+  return output.success===true && output.providerId===job.providerId && meta?.quoteId===quote.id &&
+   meta.workspaceId===quote.workspace_id && meta.quoteRef===quote.quote_ref && meta.credits===quote.credits &&
+   meta.gatewayOrigin===quote.gateway_origin && /^[a-f0-9]{64}$/.test(meta.sha256) ? meta : null;
+ }catch{return null;}
+}
 function read(directory, board, {verifyInputs=true} = {}) {
  const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
  const dir=path.resolve(directory),episode=path.dirname(dir),store=path.join(episode,'.work/video-routing');
@@ -111,10 +121,14 @@ function read(directory, board, {verifyInputs=true} = {}) {
   planStores.set(plan.id,source.store);
   const args=obj(plan.args),shot=shots.find(s=>s.id===plan.shotId),video=obj(shot?.visual?.video);
   const output=typeof args.outputPath==='string' && typeof args.filename==='string'?path.resolve(args.outputPath,args.filename):null;
-  const clip=job?.status==='completed'&&output?local(output):null;
-  const receipt=output&&local(output+'.astra-genai.json')?json(output+'.astra-genai.json'):null;
+  const higgsfield=plan.tool==='higgsfield_scene', delivery=higgsfield && higgsfieldDelivery(plan,job);
+  const candidateClip=(job?.status==='completed'||delivery)&&output?local(output):null;
+  const rejectedClip=higgsfield && candidateClip && (!delivery || delivery.sha256!==hash(output)) ? candidateClip : null;
+  const clip=job?.status==='completed' && !rejectedClip ? candidateClip : null;
+  const receipt=higgsfield ? delivery : output&&local(output+'.astra-genai.json')?json(output+'.astra-genai.json'):null;
   let endpoint=null;
-  if(receipt?.baseUrl) {try{const u=new URL(receipt.baseUrl);if(['http:','https:'].includes(u.protocol))endpoint=u.origin;}catch{/* Unusable endpoint is not evidence. */}}
+  const baseUrl=higgsfield ? plan.higgsfieldQuote?.gateway_origin : receipt?.baseUrl;
+  if(baseUrl) {try{const u=new URL(baseUrl);if(['http:','https:'].includes(u.protocol))endpoint=u.origin;}catch{/* Unusable endpoint is not evidence. */}}
   const settings=Object.fromEntries(['durationSeconds','duration','numFrames','frameRate','resolution','width','height','generateAudio'].filter(k=>args[k]!==undefined).map(k=>[k,args[k]]));
   const inputs=Object.entries(obj(plan.inputs)).map(([file,sha256])=>({path:path.relative(dir,file).split(path.sep).join('/'),sha256,changed:verifyInputs?hash(file)!==sha256:null}));
   // A scene number can move after a split. Its ordered shot IDs identify the same take.
@@ -166,11 +180,12 @@ function read(directory, board, {verifyInputs=true} = {}) {
    dialogue:dialogue.map(({shotId,lineId,speaker,text})=>({shotId,lineId,speaker,text})),voiceCheck,suppliedTrack,mediaSha256:receiptMismatch?null:mediaSha256,pinned,
    nativeSpeechShotIds:[...new Set(dialogue.filter(l=>l.delivery!=='voiceover' && (args.model==='minimax-h3'
      ? legacyVoices.some(v=>v.speaker===l.speaker) : ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy))).map(l=>l.shotId))],
-   performance:plan.performance||null,warnings:plan.directionWarnings||[],stale,clip,selected,nativeClip:local(receipt?.nativePath),
-   cost:{reservedUsd:job?.reserveUsd??plan.quote?.reserveUsd,settledUsd:job?.settledUsd??null,basis:plan.quote?.basis||'unknown'},
+   performance:plan.performance||null,warnings:plan.directionWarnings||[],stale,clip,selected,...(rejectedClip?{rejectedClip}:{}),nativeClip:local(receipt?.nativePath),
+   cost:{reservedUsd:job?.reserveUsd??plan.quote?.reserveUsd,settledUsd:job?.settledUsd??null,basis:plan.quote?.basis||'unknown',
+    ...(plan.higgsfieldQuote?{workspaceId:plan.higgsfieldQuote.workspace_id,credits:plan.higgsfieldQuote.credits}:{})},
    review:selected&&!plan.sceneNo&&video.speechBinding?.quality?.review==='pass'?
     verifyInputs?(video.speechBinding.videoSha256===hash(output)?'pass':'not_reviewed'):'unverified':'not_reviewed',
-   recovery:job&&!['completed','failed'].includes(job.status)?{tool:'video_status',episode:source.root,requestId:plan.requestId,action:/^astra_genai_/.test(plan.tool)?'refresh':'read'}:null});
+   recovery:job&&(rejectedClip||!['completed','failed'].includes(job.status))?{tool:'video_status',episode:source.root,requestId:plan.requestId,action:higgsfield||/^astra_genai_/.test(plan.tool)?'refresh':'read'}:null});
  }
  candidates.sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.planId.localeCompare(b.planId));
  for(const candidate of candidates) {
@@ -182,7 +197,8 @@ function read(directory, board, {verifyInputs=true} = {}) {
  const attachedIds=new Set(candidates.filter(c=>c.selected).flatMap(c=>c.shotIds||[c.shotId]));
  for(const shot of shots) {
   const cuts=shot.productionPlan?.cuts;
-  if(shot.id&&local(shot.visual?.video?.clip)&&Array.isArray(cuts)&&cuts.some(c=>c?.kind==='generated_video'&&local(c.path)))attachedIds.add(shot.id);
+  const attached=local(shot.visual?.video?.clip);
+  if(shot.id&&attached&&!candidates.some(c=>c.rejectedClip===attached)&&Array.isArray(cuts)&&cuts.some(c=>c?.kind==='generated_video'&&local(c.path)))attachedIds.add(shot.id);
  }
  const sceneModes={},shotModes={};
  for(const scene of win.STRUCTURE?.scenes || []) {
@@ -223,7 +239,7 @@ function scenePlayback(report,stored,number,ids) {
  const matches=members=>Array.isArray(members)&&members.length===ids.length&&members.every((id,i)=>id===ids[i]);
  const take=(report?.candidates||[]).findLast(c=>c.sceneNo===number&&!c.historicalScene&&c.selected&&c.status==='completed'&&matches(c.shotIds)&&safePath(c.clip));
  if(report?.pinnedTakes?.[number]) return take?.pinned ? take.clip : undefined;
- if(stored&&matches(stored.shots)&&safePath(stored.path)) {
+ if(stored&&matches(stored.shots)&&safePath(stored.path)&&!report?.candidates?.some(c=>c.rejectedClip===stored.path)) {
   const sources=stored.requestIds;
   if(!take?.requestId||!Array.isArray(sources)||!sources.length||sources.includes(take.requestId))return stored.path;
  }
@@ -289,6 +305,6 @@ function renderSummary(report,language) {
      :'Generated '+s.completedShots+' shots · Attached '+s.attachedShots+' · Reviewed '+(s.reviewedShots===null?'unverified':s.reviewedShots)+' · Pending '+s.pendingRequests+' requests · Unknown '+s.unknownRequests)+
   '</p><p>'+(ko?'저장된 상태 기준: ':'Snapshot: ')+esc(report.asOf||'—')+'</p>'+report.warnings.map(w=>'<p>'+esc(w)+'</p>').join('')+'</section>';
 }
-const api={read,write,render,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback};
+const api={read,write,render,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,higgsfieldDelivery};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.VIDEO_PRODUCTION_REVIEW=api;
 })(typeof window==='object'?window:globalThis);
