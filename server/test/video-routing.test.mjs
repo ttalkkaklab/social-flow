@@ -2455,6 +2455,8 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  f.board.STORY = {...f.board.STORY, language:'vi'};
  for (const card of f.board.SCENES) for (const line of card.narration) line.language = 'en';
  second.visual.action = 'Bé giơ tay đón khách.';
+ second.shot = {...second.shot, videoDesign:{motion:{visibleChange:'The drawer opens.',beats:[{at:0.5,state:'Her hand catches the falling key.'}]}}};
+ second.performance = [{kind:'action',withGroup:1,text:'Cô xoay chìa khóa.',videoDirection:'Her wrist turns.'}];
  f.save();
  const input={episode:f.episode,sceneNo:1,requestId:'first-take',maxCostUsd:0};
  const auto = planVideo(input,false);
@@ -2470,7 +2472,7 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  assert.match(free.prompt,/A reunion feels bittersweet/);
  assert.match(free.prompt,/You came/);
  assert.doesNotMatch(free.prompt,/for about|At [\d.]+ seconds/);
- assert.doesNotMatch(free.prompt,/Bé giơ tay/);
+ assert.doesNotMatch(free.prompt,/Bé giơ tay|Cô xoay/);
  assert.match(free.prompt,/Low angle/);
  assert.match(free.prompt,/near window/);
  assert.match(free.prompt,/the bell rings.*slowly tracks backward ahead of the guest.*small amplitude/i);
@@ -2486,6 +2488,10 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  assert.doesNotMatch(firstShot,/tracks backward|hand at her pocket/);
  assert.match(secondShot,/tracks backward[\s\S]+hand at her pocket[\s\S]+I stayed/);
  assert.doesNotMatch(secondShot,/static frame/);
+ for (const cue of ['The drawer opens.', 'Her wrist turns.', 'At 0.5 s into this shot: Her hand catches the falling key.']) {
+   assert.ok(secondShot.includes(cue),cue);
+   assert.ok(!(sceneRules + firstShot).includes(cue),cue);
+ }
  second.visual.camera = {movement:'static'};
  f.save();
  const held = genaiSceneBody(planVideo(input,false).args,file=>'asset://' + path.basename(file)).input;

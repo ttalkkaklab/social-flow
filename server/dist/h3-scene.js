@@ -8,7 +8,7 @@ import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
-import { attributeWords, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { attributeWords, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
 function h3VoiceSample(root, source) {
@@ -175,12 +175,10 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
         const rows = [group.action];
         for (; start < group.throughCard; start++) {
             const shot = timeline.shots[start];
-            const card = cards[start];
-            // The group supplies the English story action for localized boards. shot_prompt writes the
-            // production action on videoDesign and on a timeline when one exists.
-            const action = localizedStory
-                ? card.timeline?.action || card.shot?.videoDesign?.action || card.visual?.video?.promptSource?.action || ''
-                : shot.action;
+            // Render production-authored actions and performance beats on localized boards. Their
+            // story prose stays on the board; the English group action can carry a shot without cues.
+            const notes = localizedStory ? sceneShotNotes(cards[start], true, true) : undefined;
+            const action = notes ? [notes.action, ...notes.beats].filter(Boolean).join(' ') : shot.action;
             if (localizedStory && !action && shot.action)
                 groupActionShots.push(shot.shotId);
             const paragraph = [];

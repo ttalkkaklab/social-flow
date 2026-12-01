@@ -95203,14 +95203,14 @@ var require_scene_direction = __commonJS({
       function closingState(card) {
         return text4(card.shot?.videoDesign?.after) || text4(card.visual?.frames?.endState) || text4(card.visual?.video?.promptSource?.end);
       }
-      function notes(card, accept = Boolean, visualOnly = false, concise = false, scenePrompt = false) {
+      function notes(card, accept = Boolean, visualOnly = false, concise = false, scenePrompt = false, productionOnly = false) {
         const visual = card.visual || {}, video2 = visual.video || {}, source2 = video2.promptSource || {};
         const design = card.shot?.videoDesign || {}, lines = card.narration || [];
         const spoken = lines.filter((line) => line.delivery !== "voiceover").map((line) => text4(line.tts)).filter(Boolean);
         const redact = (cue) => spoken.reduce((result, line) => result.split(line).join("the authored line"), cue);
         const beats = [], groups = /* @__PURE__ */ new Set();
         function actionWords(event, i2) {
-          const cue = redact(text4(event.videoDirection) || text4(event.text));
+          const cue = redact(text4(event.videoDirection) || (productionOnly ? "" : text4(event.text)));
           if (!cue || !accept(cue)) return;
           const duration5 = event.durationSeconds && !(scenePrompt && concise) ? " for " + event.durationSeconds + " s" : "";
           const withLine = event.withGroup && !scenePrompt ? " with speech group " + event.withGroup : "";
@@ -95219,7 +95219,7 @@ var require_scene_direction = __commonJS({
         }
         function addLine(line, group, prefix, event = {}) {
           if (!line) return;
-          const acting = { ...line.acting };
+          const acting = productionOnly ? {} : { ...line.acting };
           if (text4(event.videoDirection)) acting.visual = event.videoDirection;
           if (visualOnly || line.delivery === "voiceover") {
             delete acting.vocal;
@@ -95240,7 +95240,7 @@ var require_scene_direction = __commonJS({
           }
           if (line.delivery === "voiceover") {
             if (fields3.length) beats.push(fields3.join(" "));
-          } else if (fields3.length || card.performance?.length || listenerInBeat) {
+          } else if (fields3.length || !productionOnly && (card.performance?.length || listenerInBeat)) {
             const who = [line.speaker, scenePrompt ? void 0 : line.id].filter(Boolean).join(", ");
             const label = listenerInBeat ? "While " + listener2 + " listens, " + (who || "the speaker") + " speaks" : scenePrompt ? who ? "As " + who + " speaks" : "During dialogue" : concise ? who || "Line " + group : prefix + "line " + group + (who ? " (" + who + ")" : "");
             beats.push(label + (fields3.length ? ": " + fields3.join(" ") : "."));
@@ -95257,14 +95257,14 @@ var require_scene_direction = __commonJS({
           if (!groups.has(i2 + 1)) addLine(line, i2 + 1, "With ");
         });
         const seen = /* @__PURE__ */ new Set();
-        const actions = [card.timeline?.action, design.action, visual.action, design.motion?.visibleChange].map(text4).filter((cue) => {
+        const actions = [card.timeline?.action, design.action, productionOnly ? void 0 : visual.action, design.motion?.visibleChange].map(text4).filter((cue) => {
           const key = cue.toLowerCase().replace(/[.!?\s]+$/, "");
           if (!key || seen.has(key)) return false;
           seen.add(key);
           return true;
         });
         if (!actions.length && text4(source2.action)) actions.push(text4(source2.action));
-        const fallback = [card.summary].map(text4).filter(Boolean);
+        const fallback = productionOnly ? [] : [card.summary].map(text4).filter(Boolean);
         const motion = (design.motion?.beats || []).filter((beat) => text4(beat?.state)).map((beat) => (Number.isFinite(beat.at) ? "At " + beat.at + " s into this shot: " : "") + text4(beat.state));
         return {
           actions: actions.length ? actions : fallback.slice(0, 1),
@@ -133821,9 +133821,9 @@ function attributeWords(key, row, camera = {}) {
 function commonCameraWords(rows2) {
   return [rows2.cameraPolicy?.value, rows2.camera && attributeWords("camera", rows2.camera)].filter(Boolean).join(" ");
 }
-function sceneShotNotes(card, concise = false) {
+function sceneShotNotes(card, concise = false, productionOnly = false) {
   const english2 = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
-  const notes = directions().notes(card, (cue) => Boolean(english2(cue)), true, concise, true);
+  const notes = directions().notes(card, (cue) => Boolean(english2(cue)), true, concise, true, productionOnly);
   const actions = notes.actions.map(english2).filter(Boolean);
   return {
     action: actions.join(" ") || notes.fallback.map(english2).find(Boolean) || "",
@@ -135435,8 +135435,8 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
     const rows2 = [group.action];
     for (; start < group.throughCard; start++) {
       const shot = timeline.shots[start];
-      const card = cards[start];
-      const action2 = localizedStory ? card.timeline?.action || card.shot?.videoDesign?.action || card.visual?.video?.promptSource?.action || "" : shot.action;
+      const notes = localizedStory ? sceneShotNotes(cards[start], true, true) : void 0;
+      const action2 = notes ? [notes.action, ...notes.beats].filter(Boolean).join(" ") : shot.action;
       if (localizedStory && !action2 && shot.action) groupActionShots.push(shot.shotId);
       const paragraph = [];
       if (timeline.shots.length > 1) paragraph.push("[Shot " + (start + 1) + "]");

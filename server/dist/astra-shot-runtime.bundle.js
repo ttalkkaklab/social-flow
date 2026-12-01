@@ -50641,9 +50641,9 @@ function attributeWords(key, row, camera = {}) {
   if (key === "camera") return row.id || row.source === "shot" ? cameraMoveWords({ ...row.source === "shot" ? camera : {}, speed: row.speed, movement: row.source === "shot" ? row.value : directions().movement(row.id) }) : row.value;
   return nonEnglishOutsideQuotes(row.value) ? "" : sentence(directions().labels[key][1] + ": " + row.value);
 }
-function sceneShotNotes(card, concise = false) {
+function sceneShotNotes(card, concise = false, productionOnly = false) {
   const english = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
-  const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true);
+  const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true, productionOnly);
   const actions = notes.actions.map(english).filter(Boolean);
   return {
     action: actions.join(" ") || notes.fallback.map(english).find(Boolean) || "",

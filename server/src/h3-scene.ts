@@ -9,13 +9,10 @@ import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription, type SpeakerVoice } from './video-voice.js';
 import type { SceneVideoDirection } from './msr-opening.js';
-import { attributeWords, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { attributeWords, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 
 const load = createRequire(import.meta.url);
 type Line = { id?:string; acting?:Parameters<typeof sceneVoiceDirection>[0]; speaker: string; tts: string; delivery: string; audio?: {path?: string} };
-type CardDirection = { timeline?: {action?: string}; shot?: {videoDesign?: {action?: string}};
-  visual?: {video?: {promptSource?: {action?: string}}} };
-
 
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
 function h3VoiceSample(root: string, source: {path: string; sha256: string}) {
@@ -165,12 +162,10 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     const rows = [group.action];
     for (; start < group.throughCard; start++) {
       const shot = timeline.shots[start];
-      const card = cards[start] as CardDirection;
-      // The group supplies the English story action for localized boards. shot_prompt writes the
-      // production action on videoDesign and on a timeline when one exists.
-      const action = localizedStory
-        ? card.timeline?.action || card.shot?.videoDesign?.action || card.visual?.video?.promptSource?.action || ''
-        : shot.action;
+      // Render production-authored actions and performance beats on localized boards. Their
+      // story prose stays on the board; the English group action can carry a shot without cues.
+      const notes = localizedStory ? sceneShotNotes(cards[start], true, true) : undefined;
+      const action = notes ? [notes.action, ...notes.beats].filter(Boolean).join(' ') : shot.action;
       if (localizedStory && !action && shot.action) groupActionShots.push(shot.shotId);
       const paragraph = [];
       if (timeline.shots.length > 1) paragraph.push('[Shot ' + (start + 1) + ']');
