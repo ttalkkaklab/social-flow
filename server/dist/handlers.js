@@ -1609,6 +1609,7 @@ export const ROUTES = {
         const r = storyboard.writeShotPrompt(parseArgs(storyboard.shotPromptSchema, args));
         return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
     },
+    composition_check: async (args) => text(JSON.stringify(storyboard.checkComposition(parseArgs(storyboard.compositionCheckSchema, args)))),
     storyboard_check: async (args) => {
         storyboard.contract();
         const r = storyboard.checkStoryboard(parseArgs(storyboard.storyboardCheckSchema, args));
