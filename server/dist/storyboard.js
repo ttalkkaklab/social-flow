@@ -9,7 +9,7 @@ import { readImageState } from './image-state.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { speakerBindingSchema } from './video-voice.js';
 import { attributeWords, resolvedDirection, expressionWords } from './video-prompt.js';
-import { readOpeningReviewSummary } from './opening-review.js';
+import { hookFactorsContract, hookFactorsSchema, readOpeningReviewSummary } from './opening-review.js';
 import { refreshAudienceReview, refreshVideoReview } from './video-review.js';
 import { characterPanels } from './video-image-inputs.js';
 /**
@@ -507,6 +507,11 @@ export function readStoryboard(args) {
     const selected = hookContract().catalog.find(row => row.id === story?.primaryHookType);
     result.primaryHookType = selected?.id ?? null;
     result.primaryHookLabel = selected ? { en: selected.en, ko: selected.ko } : null;
+    if (story?.hookFactors !== undefined) {
+        result.hookFactors = story.hookFactors;
+        if (!hookFactorsContract().finding(story.hookFactors, 'STORY.hookFactors'))
+            result.hookPractices = hookFactorsContract().practices(story.hookFactors, String(win.FORMAT ?? 'shorts-9x16'));
+    }
     if (story?.hookContractVersion !== undefined || existsSync(join(dirname(file), 'opening-review.json')))
         result.openingReview = readOpeningReviewSummary(file);
     if (args.level === 'shots' || args.level === 'full' || args.audienceEndFor)
@@ -614,7 +619,7 @@ export const storyboardCheckSchema = z.object({
 export const scenarioCheckSchema = z.union([
     z.object({ path: z.string().min(1), authoring: z.boolean().optional() }).strict(),
     // Return a located finding for each incomplete option, as with the file-backed checker.
-    z.object({ synopses: z.array(z.unknown()) }).strict(),
+    z.object({ synopses: z.array(z.unknown()), format: z.enum(['shorts-9x16', 'youtube-long-16x9']).optional() }).strict(),
 ]);
 export const productionSchema = z.object({ mode: tuple([...V.PRODUCTION_MODES, 'hook_only', 'stills_only', 'hybrid']).optional(), renderRatioVersion: z.literal(1).optional() }).passthrough();
 const globalsSchema = z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'a window.* global is UPPER_CASE'), z.unknown()).superRefine((value, ctx) => {
@@ -1479,6 +1484,9 @@ export function openingReading(win, platforms = []) {
         if (missing.length)
             lines.push(`opening: no ${missing.join(', ')} — the first 30 s confirms the title and thumbnail, then opens a bigger question`);
     }
+    if (story.hookFactors?.length && !hookFactorsContract().finding(story.hookFactors, 'STORY.hookFactors'))
+        for (const practice of hookFactorsContract().practices(story.hookFactors, String(win.FORMAT ?? 'shorts-9x16')))
+            lines.push(practice.en + ': ' + practice.storyboard);
     // The shots that play inside the window, once every length up to its end is known.
     const inside = [];
     let t = 0;
@@ -1720,6 +1728,7 @@ export const storySequenceSchema = z.object({
     path: outlinePath,
     titlePlan: titlePlanSchema.optional(),
     primaryHookType: primaryHookTypeSchema.optional(),
+    hookFactors: hookFactorsSchema.optional(),
     previousPrimaryHookType: primaryHookTypeSchema.nullable().optional(),
     expectedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     language: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'a BCP-47 tag such as "en", "ja" or "zh-Hans"').optional()
@@ -1823,7 +1832,7 @@ function writeOutline(path, sha256, win, structure, shots, language, opening, ho
         path, expectedSha256: sha256, draft: true, dryRun: false, structure,
         ...(shots?.length ? { set: { structure, shots } } : {}),
         ...(globals || sceneGlobals ? { globals: { ...globals, ...sceneGlobals } } : {}),
-    }, { outline: true, cliches: true, hookChange, carriedTimelines });
+    }, { outline: true, cliches: true, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
     const kept = !language || !story ? undefined
         : story.language !== undefined ? (story.language !== language ? `this board is written in "${String(story.language)}"` : undefined)
             : written ? 'this board has shots and no recorded language, so its language is the one they are written in' : undefined;
@@ -1840,7 +1849,7 @@ export function writeStorySequences(args) {
         .map((q) => ({ level: 'warn', where: `sequence ${q.id}`, what: `payoff names scene ${q.payoff}, which is outside this sequence — fix it with story_sequence or story_scene` }));
     if (args.expectedSha256 !== undefined && args.expectedSha256 !== sha256)
         throw new Error('head_moved: reread storyboard');
-    const hookChange = { requested: args.primaryHookType, expectedSha256: args.expectedSha256,
+    const hookChange = { requested: args.primaryHookType, hookFactors: args.hookFactors, expectedSha256: args.expectedSha256,
         ...(args.previousPrimaryHookType !== undefined ? { previous: args.previousPrimaryHookType } : {}) };
     const result = writeOutline(args.path, sha256, win, { ...st, sequences }, undefined, args.language, args.opening, hookChange, args.titlePlan);
     return { ...result, findings: [...result.findings, ...notes] };
@@ -3776,7 +3785,7 @@ const scenarioCheckResultSchema = z.object({
  * valid result with P0 findings; exit 3 is an invalid target and becomes a tool error. */
 export function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
     if ('synopses' in args)
-        return hookContract().checkSynopses(args.synopses);
+        return hookContract().checkSynopses(args.synopses, args.format);
     let raw = '';
     try {
         raw = execFileSync(process.execPath, [checkFile, args.path, '--json', ...(args.authoring ? ['--authoring'] : [])], {

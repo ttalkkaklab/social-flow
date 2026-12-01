@@ -65,7 +65,7 @@ review HTML. Keep that scope distinction when the user asks to make a story more
 After drafting or revising a synopsis, complete the **required
 [reality check](references/synopsis-reality-check.md)** before presenting it or developing
 scenes. Apply the findings to the prose and show the sources and any unresolved points.
-For each candidate, choose one [primary hook](references/opening-hook-types.json),
+Before drafting, apply the selected [hook factors for the format](references/hook-factor-authoring.md) to the synopsis and again to the performed storyboard. For each candidate, choose one [primary hook](references/opening-hook-types.json),
 validate it with `scenario_check` and run the [three-second opening review](references/opening-review.md)
 on the finished prose. Include the type, current receipt and findings in a synopsis-only handoff.
 If the central event still depends on an unverified assumption, present it as provisional and stop before

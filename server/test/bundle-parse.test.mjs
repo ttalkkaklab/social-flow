@@ -63,19 +63,33 @@ test('the installed stdio surface validates inline candidates and prepares a bli
   assert.ok(tools.find(tool => tool.name === 'story_opening_review'));
 
   const option = { direction: 'D1', text: 'One row of dumplings is split. A drop runs down the lid.', primaryHookType: 'cause_mystery' };
+  const factorIds = tools.find(tool => tool.name === 'story_sequence').inputSchema.properties.hookFactors.items.enum;
+  assert.equal(new Set(factorIds).size, 8);
+  const practices = [];
+  for (const format of ['shorts-9x16', 'youtube-long-16x9']) {
+    const choices = { ...option, hookFactors: factorIds };
+    const checked = await client.callTool({name:'scenario_check',arguments:{format,synopses:[choices]}});
+    const payload = JSON.parse(checked.content[0].text);
+    assert.deepEqual(payload.synopses, [choices]);
+    const rows = payload.hookPractices.D1;
+    assert.deepEqual(rows.map(row=>row.id),factorIds);
+    assert.ok(rows.every(row=>row.synopsis && row.storyboard));
+    practices.push(rows);
+  }
+  assert.ok(practices[0].every((row,index)=>row.synopsis !== practices[1][index].synopsis && row.storyboard !== practices[1][index].storyboard));
   const checked = await client.callTool({ name: 'scenario_check', arguments: { synopses: [option] } });
   assert.ok(!checked.isError, checked.content[0].text);
   assert.deepEqual(JSON.parse(checked.content[0].text).synopses, [option]);
   const result = await client.callTool({ name: 'story_opening_review', arguments: {
     action: 'prepare', stage: 'synopsis', surface: 'vertical feed', audience: 'home cooks',
-    synopses: [{ ...option, opening: [{ start: 0, end: 2, kind: 'visual', text: 'One row of dumplings is split.' }] }],
+    synopses: [{ ...option, hookFactors: ['visual_hook'], opening: [{ start: 0, end: 2, kind: 'visual', text: 'One row of dumplings is split.' }] }],
   } });
   assert.ok(!result.isError, result.content[0].text);
   const prepared = JSON.parse(result.content[0].text);
   assert.ok(prepared.receipt, 'a synopsis-only handoff carries the shared review budget');
   const packet = prepared.packets[0];
   assert.equal(packet.packet.cues[0].text, 'One row of dumplings is split.');
-  assert.doesNotMatch(JSON.stringify(packet.packet), /cause_mystery|A drop runs down the lid/);
+  assert.doesNotMatch(JSON.stringify(packet.packet), /cause_mystery|visual_hook|A drop runs down the lid/);
   const record = await client.callTool({ name: 'story_opening_review', arguments: {
     action: 'record', stage: 'synopsis', direction: 'D1', receipt: prepared.receipt, runId: prepared.runId,
     sourceRevision: packet.sourceRevision, packetDigest: packet.packetDigest, policyVersion: prepared.policyVersion,

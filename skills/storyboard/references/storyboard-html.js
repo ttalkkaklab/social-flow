@@ -75,6 +75,7 @@ function storyboardHtml(directory, check = false) {
   const portraits = {};
   const typeLabels = Object.fromEntries(require('../../_shared/video-types.json').types.map(type => [type.id, type.label]));
   const hookLabels = Object.fromEntries(require('./opening-hook-types.json').map(({id, en, ko}) => [id, {en, ko}]));
+  const factorLabels = Object.fromEntries(require('./hook-factors.js').catalog.map(({id, en, ko}) => [id, {en, ko}]));
   const characters = win?.SB_DOC?.characters || [];
   const ids = Array.isArray(characters) ? characters.map(c => c?.id) : Object.keys(characters);
   for (const id of ids) {
@@ -98,6 +99,7 @@ function storyboardHtml(directory, check = false) {
   }));
   const reviewData = 'window.REVIEW_LOCALIZATION = ' + JSON.stringify(translations).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_HOOK_LABELS = ' + JSON.stringify(hookLabels).replace(/</g, '\\u003c') + ';\n' +
+    'window.REVIEW_HOOK_FACTOR_LABELS = ' + JSON.stringify(factorLabels).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_OPENING = ' + JSON.stringify(openingReview).replace(/</g, '\\u003c') + ';\n' +
     'window.LOCATION_DETAIL_LINKS = '+JSON.stringify(locationLinks).replace(/</g,'\\u003c')+';\n' +
     'window.REVIEW_PANEL_FINDINGS = ' + JSON.stringify(panelFindings).replace(/</g, '\\u003c') + ';\n' +

@@ -86,6 +86,9 @@ board write prints a reading of it without refusing anything
 ([research](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-11-18-opening-hooks/index.html)).
 New synopses select one of [18 primary opening hooks](skills/storyboard/references/opening-hook-types.json) per candidate. The chosen scenario supplies `STORY.primaryHookType` to the board. For a direct board, choose it on the first sequence write. The host reviews the audience's first three seconds after the synopsis and again after the text storyboard. Three independent readers see the opening before learning its intended hook. An editorial risk score above 40 points triggers an edit by default. A comparable observation of the same revision uses its channel's ceiling in percent. The two stages share five revision rounds. The handoff reports the best reviewed opening and any unresolved reason to swipe.
 
+For both formats, set the episode's ordered `hookFactors` on a synopsis or first sequence, or save a project default in `production.hookFactors`. Eight [creative factors](skills/storyboard/references/hook-factor-authoring.md) have distinct instructions for synopsis prose and observable shots. Read them before drafting with `project_manage {action:"options"}`. The [global evidence ledger](docs/research/2026-12-01-global-hook-factors/README.md) identifies the source and metric behind each practice area.
+
+
 [Story intensity](skills/story-intensity/SKILL.md) uses ten researched kinds of pressure
 to plan how choices become harder. [Story catharsis](skills/story-catharsis/SKILL.md) uses
 fifteen ways to pay off a specific frustration. Storyboard applies both while writing

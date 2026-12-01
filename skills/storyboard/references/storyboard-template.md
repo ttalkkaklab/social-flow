@@ -4,6 +4,8 @@
 
 For a numbered story series, use its assigned episode number and the episode language.
 Save `titlePlan` alongside `primaryHookType` on the first `story_sequence`. The primary hook describes how the video starts. The title type describes the response the headline invites. The writer stores it in `STORY.titlePlan`.
+
+Set `hookFactors` on a direct board or inherit the chosen scenario's selection. Use the [format-specific authoring instructions](hook-factor-authoring.md) to write the action, intermediate evidence and payoff in the shots.
 The internal heading is **EP09 · Headline**. For a separately numbered long-form
 series, set `episodePrefix: "EP-L"` to display **EP-L01 · Headline**. An
 `ep-l01-...` directory supplies the long-form prefix when omitted. Uploads

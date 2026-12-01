@@ -99958,12 +99958,140 @@ var require_formats2 = __commonJS({
   }
 });
 
+// ../skills/storyboard/references/hook-factors.js
+var require_hook_factors = __commonJS({
+  "../skills/storyboard/references/hook-factors.js"(exports, module) {
+    "use strict";
+    var catalog2 = [
+      {
+        id: "visual_hook",
+        en: "Visual hook",
+        ko: "\uC2DC\uAC01\uC801 \uD6C4\uD0B9",
+        short: {
+          synopsis: "Open on one recognizable subject already doing something unexpected. Name what the viewer wants to see next.",
+          storyboard: "Frame the subject and the change together at feed size. Show its consequence in the next beat, including on mute."
+        },
+        long: {
+          synopsis: "Open on the specific image promised by the title and thumbnail. Let one detail in it start the larger investigation.",
+          storyboard: "Recreate the promised situation in action, isolate the discrepant detail, then revisit that same detail when the explanation changes."
+        }
+      },
+      {
+        id: "curiosity_gap",
+        en: "Curiosity gap",
+        ko: "\uAD81\uAE08\uC99D",
+        short: {
+          synopsis: "Show an anomaly with enough context to guess one answer. Pay for the guess before the ending.",
+          storyboard: "Place the clue in frame before asking. Give a small answer on the next beat and reveal the decisive evidence on screen."
+        },
+        long: {
+          synopsis: "Frame an answerable question and two plausible explanations. Let a first test rule one out and uncover the next question.",
+          storyboard: "Give each chapter an observation, test and consequence. Stage the discriminating test where the viewer can inspect it. Once answered, cut repeated tests unless they change the outcome."
+        }
+      },
+      {
+        id: "product_exposure",
+        en: "Product exposure",
+        ko: "\uC0C1\uD488 \uB178\uCD9C",
+        short: {
+          synopsis: "For a product brief, show the item doing its relevant job or make that job clear within the opening three seconds. State the use condition.",
+          storyboard: "Keep the product, the working part and the problem legible in the first action. Show the outcome before inviting a product click."
+        },
+        long: {
+          synopsis: "Identify the item and the purchase decision early. Promise a comparison or real use case and specify what the demonstration can establish.",
+          storyboard: "Confirm the promised item in the opening, show it in use under the stated conditions, then test the limitation most likely to change the decision."
+        }
+      },
+      {
+        id: "target_empathy",
+        en: "Audience empathy",
+        ko: "\uC2DC\uCCAD\uC790 \uACF5\uAC10",
+        short: {
+          synopsis: "Open with a recognizable constraint and what it costs someone in the moment. Let that person try a solution.",
+          storyboard: "Show the hand that is already occupied, the missed opportunity or another visible cost. Return to the same task to show what changed."
+        },
+        long: {
+          synopsis: "Give one person a goal, a constraint and a consequential choice. The choice should change what the next chapter follows.",
+          storyboard: "Stage the failed attempt from their viewpoint. Show the trade-off, the decision and how someone experiences its consequence."
+        }
+      },
+      {
+        id: "transformation",
+        en: "Transformation",
+        ko: "\uBCC0\uD654",
+        short: {
+          synopsis: "Establish comparable starting and ending states. Name the single action connecting them and limit the claim to this demonstration.",
+          storyboard: "Match framing, light, scale, handling and exposure time so only the tested action changes. Keep the change-making action visible and hold long enough to compare."
+        },
+        long: {
+          synopsis: "Show what changes, under which conditions and at what cost. Include a baseline, intermediate evidence and a boundary or failed attempt.",
+          storyboard: "Repeat a comparable test at each milestone. Show the intervention and any changed conditions. End on the same observable measure as the baseline."
+        }
+      },
+      {
+        id: "motion",
+        en: "Motion",
+        ko: "\uC6C0\uC9C1\uC784",
+        short: {
+          synopsis: "Begin on movement that reveals the cause, threat or result. Give the eye a destination.",
+          storyboard: "Keep one moving point of interest. Follow an object or hand to the evidence and allow the frame to settle there."
+        },
+        long: {
+          synopsis: "Use movement to trace a cause or change viewpoint when the story demands it. Let a still observation change the investigation.",
+          storyboard: "Preserve direction and landmarks across cuts. Follow a process to its result, then hold the decisive detail without an intervening cut."
+        }
+      },
+      {
+        id: "native_style",
+        en: "Platform-native style",
+        ko: "\uD50C\uB7AB\uD3FC\uC5D0 \uB9DE\uB294 \uC5F0\uCD9C",
+        short: {
+          synopsis: "Choose a credible speaker or an observable first-person action suited to the feed. Use their actual task and ordinary words.",
+          storyboard: "Film the real interaction at the intended size, clear of interface controls. Use sound deliberately and preserve the essential visual cue on mute."
+        },
+        long: {
+          synopsis: "Choose a format the audience recognizes, such as a repair diary, field report or bench review. Give the presenter firsthand access and a limit.",
+          storyboard: "Keep the viewpoint consistent across chapters. Let the actual person, object or record provide evidence. Identify reconstructions and simulated demonstrations."
+        }
+      },
+      {
+        id: "cta",
+        en: "Call to action",
+        ko: "\uD589\uB3D9 \uC720\uB3C4",
+        short: {
+          synopsis: "Give the promised answer in the video. When a next action serves the brief, name the specific option, price or detail it opens.",
+          storyboard: "Stage one readable next step that the demonstrated result actually motivates. Match its wording and destination to the actual link or interaction available on that surface."
+        },
+        long: {
+          synopsis: "Resolve the main question on screen. If the viewer has a genuine next decision, name the resource or follow-up that helps them make it.",
+          storyboard: "Give the result time to register. Put one relevant next action at the decision point or end and verify that its destination delivers the promised item."
+        }
+      }
+    ];
+    var ids = catalog2.map((row) => row.id);
+    function finding(value2, where) {
+      if (value2 === void 0) return null;
+      if (Array.isArray(value2) && value2.every((id2) => ids.includes(id2)) && new Set(value2).size === value2.length) return null;
+      return { level: "bad", code: "hook_factor_invalid", where, what: "hook_factor_invalid: use a list of distinct hook factor IDs" };
+    }
+    function practices(selected, format) {
+      const form = format === "youtube-long-16x9" ? "long" : "short";
+      return selected.map((id2) => {
+        const row = catalog2.find((entry2) => entry2.id === id2);
+        return { id: id2, en: row.en, ko: row.ko, ...row[form] };
+      });
+    }
+    module.exports = { catalog: catalog2, ids, finding, practices };
+  }
+});
+
 // ../skills/_shared/project-config.js
 var require_project_config = __commonJS({
   "../skills/_shared/project-config.js"(exports, module) {
     "use strict";
     var { STYLES, CHOICES, MODES, BANDS, PREVIZ_RENDERERS } = require_production_mode();
     var { FORMATS } = require_formats2();
+    var hookFactors = require_hook_factors();
     var PLATFORMS = ["threads", "instagram", "facebook", "youtube", "tiktok"];
     var TOKEN_FILES = { threads: "threads_token", instagram: "instagram_token", facebook: "facebook_page_token", youtube: "youtube-oauth-client.json", tiktok: "tiktok-oauth.json" };
     var PROJECT_FIELDS = ["project", "style", "production", "sns", "languages"];
@@ -99994,10 +100122,12 @@ var require_project_config = __commonJS({
         if (Object.values(config3.style).some((value2) => !text4(value2))) throw new Error("Style values must be nonempty text");
       }
       if (config3.production !== void 0) {
-        keys3(config3.production, ["mode", "renderRatioVersion", "format", "previzRenderer", "episodeBudgetUsd", "musicDirection", "clicheUse"], "production");
+        keys3(config3.production, ["mode", "renderRatioVersion", "format", "previzRenderer", "episodeBudgetUsd", "musicDirection", "clicheUse", "hookFactors"], "production");
         const p = config3.production;
         if (!CHOICES.includes(p.mode) || p.renderRatioVersion !== 1) throw new Error("Choose one of the six production modes and renderRatioVersion:1");
         if (!Object.hasOwn(FORMATS, p.format || "")) throw new Error("Choose a supported production.format");
+        const issue2 = hookFactors.finding(p.hookFactors, "production.hookFactors");
+        if (issue2) throw new Error(issue2.where + ": " + issue2.what);
         if (p.previzRenderer !== void 0 && !Object.hasOwn(PREVIZ_RENDERERS, p.previzRenderer)) throw new Error("Invalid production.previzRenderer");
         if (p.musicDirection !== void 0 && (!Array.isArray(p.musicDirection) || p.musicDirection.length > 20 || p.musicDirection.some((note) => typeof note !== "string" || !note.trim() || note.length > 300)))
           throw new Error("production.musicDirection is up to 20 notes of at most 300 characters each");
@@ -100035,7 +100165,8 @@ var require_project_config = __commonJS({
         productionModes: CHOICES.map((id2) => ({ id: id2, label: MODES[id2], percentBand: BANDS[id2], upperExclusive: !["full_video", "no_video"].includes(id2) })),
         formats: Object.keys(FORMATS),
         previzRenderers: PREVIZ_RENDERERS,
-        platforms: PLATFORMS
+        platforms: PLATFORMS,
+        hookFactors: hookFactors.catalog
       };
     }
     module.exports = { PROJECT_FIELDS, PLATFORMS, SLUG, credentialRef, validateProjectFields, missingProjectFields, options };
@@ -112242,6 +112373,17 @@ function validateSpeechSegments(value2, duration5, inputs2) {
 
 // src/opening-review.ts
 var load = nodeModule.createRequire(import.meta.url);
+function hookFactorsContract() {
+  return load("../../skills/storyboard/references/hook-factors.js");
+}
+var hookFactorIds = (() => {
+  try {
+    return hookFactorsContract().ids;
+  } catch {
+    return ["__contract-missing__"];
+  }
+})();
+var hookFactorsSchema = external_exports.array(external_exports.enum(hookFactorIds)).refine((ids) => new Set(ids).size === ids.length, "Choose each hook factor once.");
 var name = external_exports.string().trim().min(1);
 var percent = external_exports.number().finite().min(0).max(100);
 var digest = external_exports.string().regex(/^[\da-f]{64}$/);
@@ -112258,6 +112400,7 @@ var synopsisSchema = external_exports.object({
   direction: directionId,
   text: name,
   primaryHookType: name,
+  hookFactors: hookFactorsSchema.optional(),
   opening: external_exports.array(cueSchema),
   payoff: name.optional()
 }).strict();
@@ -112411,6 +112554,7 @@ function selectedScenario(path41) {
   const evidenceHash = hash({
     direction: selected.direction,
     primaryHookType: selected.primaryHookType,
+    hookFactors: selected.hookFactors,
     endpoints: beats.filter((beat) => endpoints.has(beat)).map((beat) => rows(beat.events).map((event) => fields(event, ["kind", "character", "to", "text", "claims", "basis"]))),
     setups: setups.map((setup) => fields(setup, ["open", "pay", "detail", "reinterpretation"]))
   });
@@ -112706,6 +112850,9 @@ function boardSource(path41, ledger, direction, selected, expectedSha) {
   requireHook(story.primaryHookType);
   if (selected.hash !== null && selected.primaryHookType !== story.primaryHookType)
     fail("hook_type_conflict", "The saved board and selected scenario have different hooks.");
+  const factorIssue = hookFactorsContract().finding(story.hookFactors, "STORY.hookFactors");
+  if (factorIssue || selected.hookFactors !== void 0 && !same(selected.hookFactors, story.hookFactors ?? null))
+    fail("hook_factor_conflict", factorIssue?.what ?? "The saved board and selected scenario have different hook factors.");
   if (selected.direction && selected.direction !== direction)
     fail("direction", "The saved scenario selects " + selected.direction + " but this review belongs to " + direction + ".");
   const shots = rows(board.SCENES), owners = rows(structure.scenes);
@@ -112862,10 +113009,11 @@ function boardSource(path41, ledger, direction, selected, expectedSha) {
       shot: { videoDesign: keys("before", "action", "after") }
     }))
   };
-  const snapshot = { openingShots, primaryHookType: story.primaryHookType, sceneEvidence: ownerEvidence };
+  const snapshot = { openingShots, primaryHookType: story.primaryHookType, hookFactors: story.hookFactors, sceneEvidence: ownerEvidence };
   const basis = {
     direction,
     primaryHookType: story.primaryHookType,
+    hookFactors: story.hookFactors,
     selectedScenario: selected.evidenceHash,
     format: board.FORMAT,
     language: story.language,
@@ -112955,6 +113103,10 @@ function prepare(args, ledger, selected) {
     const synopsis = currentEntry(ledger, "synopsis", direction);
     if (synopsis && obj(synopsis.snapshot.synopsis).primaryHookType !== sources[0].snapshot.primaryHookType)
       fail("hook_type_conflict", "The selected synopsis and board use different hooks.");
+    const expectedFactors = obj(synopsis?.snapshot.synopsis).hookFactors;
+    const firstBoard = !currentEntry(ledger, "storyboard", direction);
+    if (firstBoard && expectedFactors !== void 0 && !same(expectedFactors, sources[0].snapshot.hookFactors ?? null))
+      fail("hook_factor_conflict", "The selected synopsis and board use different hook factors.");
   } else {
     if (!args.synopses?.length) fail("source", "Supply a nonempty inline synopsis batch.");
     if (ledger.boardDirection) fail("stage", "The run has advanced to its storyboard.");
@@ -113030,8 +113182,11 @@ function score(args, ledger, entry2) {
     requestDigest
   };
 }
-function bestEntry(ledger, stage2, direction) {
-  const eligible = ledger.entries.filter((e2) => e2.stage === stage2 && e2.direction === direction && e2.assessment?.eligibleForRestore && e2.assessment.metric);
+function bestEntry(ledger, stage2, source2) {
+  if (!source2) return void 0;
+  const selectionOf = (item) => fields(stage2 === "synopsis" ? obj(item.snapshot.synopsis) : item.snapshot, ["primaryHookType", "hookFactors"]);
+  const selected = selectionOf(source2);
+  const eligible = ledger.entries.filter((entry2) => entry2.stage === stage2 && entry2.direction === source2.direction && entry2.assessment?.eligibleForRestore && entry2.assessment.metric && same(selectionOf(entry2), selected));
   const pool = eligible.some((entry2) => entry2.assessment.status === "pass") ? eligible.filter((entry2) => entry2.assessment.status === "pass") : eligible;
   const leaders = /* @__PURE__ */ new Map();
   for (const entry2 of pool) {
@@ -113093,7 +113248,7 @@ function editorialEvidence(assessment) {
   };
 }
 function summary(ledger, stage2, direction, entry2) {
-  const verdict = entry2?.assessment, best = bestEntry(ledger, stage2, direction), used = ledger.reservations.length;
+  const verdict = entry2?.assessment, best = bestEntry(ledger, stage2, entry2), used = ledger.reservations.length;
   const pending2 = ledger.reservations.find((row) => row.stage === stage2 && !row.usedBy.includes(direction) && row.candidates.some((candidate2) => candidate2.direction === direction && candidate2.sourceRevision === entry2?.sourceRevision));
   const status = verdict?.status === "high" && !pending2 && used >= limitFor(ledger, stage2) ? "limit_reached" : verdict?.status ?? (entry2?.missing.length ? "incomplete" : "not_reviewed");
   return {
@@ -113123,7 +113278,7 @@ function record(args, ledger) {
   if (entry2.assessment && entry2.assessment.status !== "incomplete" && result.requestDigest !== entry2.assessment.requestDigest)
     fail("conflict", "A completed blind assessment is immutable.");
   entry2.assessment = result;
-  const best = bestEntry(ledger, args.stage, args.direction);
+  const best = bestEntry(ledger, args.stage, entry2);
   return { ...summary(ledger, args.stage, args.direction, entry2), bestDraft: recover(best, entry2) };
 }
 function reserve(args, ledger) {
@@ -113146,8 +113301,8 @@ function reserve(args, ledger) {
   const used = ledger.reservations.length;
   if (used >= limitFor(ledger, args.stage)) {
     const bestDrafts = keys3.map((c) => {
-      const best = bestEntry(ledger, args.stage, c.direction);
-      return { direction: c.direction, ...recover(best, currentEntry(ledger, args.stage, c.direction)) };
+      const latest = currentEntry(ledger, args.stage, c.direction);
+      return { direction: c.direction, ...recover(bestEntry(ledger, args.stage, latest), latest) };
     });
     return { status: "limit_reached", bestDrafts };
   }
@@ -113234,14 +113389,13 @@ function readOpeningReviewSummary(path41) {
     if (!ledger?.boardDirection) return { stage: "storyboard", status: "not_reviewed", ...editorialEvidence() };
     const direction = ledger.boardDirection, entry2 = currentEntry(ledger, "storyboard", direction);
     const selected = selectedScenario(path41);
-    const result = summary(ledger, "storyboard", direction, entry2);
     if (selected.direction && selected.direction !== direction)
-      return { ...result, status: "stale", metric: void 0, ...editorialEvidence(), findings: [{ at: "scenario.md", cue: "The selected direction changed to " + selected.direction + "." }] };
+      return { ...summary(ledger, "storyboard", direction), status: "stale", findings: [{ at: "scenario.md", cue: "The selected direction changed to " + selected.direction + "." }] };
     const actual = boardSource(path41, ledger, direction, selected);
-    if (entry2?.sourceRevision === actual.sourceRevision) return result;
+    if (entry2?.sourceRevision === actual.sourceRevision) return summary(ledger, "storyboard", direction, entry2);
     const restored = findEntry(ledger, "storyboard", direction, actual.sourceRevision);
     if (restored?.assessment?.eligibleForRestore) return summary(ledger, "storyboard", direction, restored);
-    return { ...result, status: "stale", metric: void 0, ...editorialEvidence(), findings: [], sourceRevision: actual.sourceRevision };
+    return { ...summary(ledger, "storyboard", direction, { ...actual, stage: "storyboard" }), status: "stale" };
   } catch (error2) {
     return { stage: "storyboard", status: "incomplete", ...editorialEvidence(), findings: [{ at: "0\u20133 s", cue: error2.message }] };
   }
@@ -138724,6 +138878,11 @@ function readStoryboard(args) {
   const selected = hookContract().catalog.find((row) => row.id === story?.primaryHookType);
   result.primaryHookType = selected?.id ?? null;
   result.primaryHookLabel = selected ? { en: selected.en, ko: selected.ko } : null;
+  if (story?.hookFactors !== void 0) {
+    result.hookFactors = story.hookFactors;
+    if (!hookFactorsContract().finding(story.hookFactors, "STORY.hookFactors"))
+      result.hookPractices = hookFactorsContract().practices(story.hookFactors, String(win.FORMAT ?? "shorts-9x16"));
+  }
   if (story?.hookContractVersion !== void 0 || existsSync30(join14(dirname9(file3), "opening-review.json")))
     result.openingReview = readOpeningReviewSummary(file3);
   if (args.level === "shots" || args.level === "full" || args.audienceEndFor)
@@ -138850,7 +139009,7 @@ var storyboardCheckSchema = external_exports.object({
 var scenarioCheckSchema = external_exports.union([
   external_exports.object({ path: external_exports.string().min(1), authoring: external_exports.boolean().optional() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.
-  external_exports.object({ synopses: external_exports.array(external_exports.unknown()) }).strict()
+  external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
 ]);
 var productionSchema = external_exports.object({ mode: tuple([...V.PRODUCTION_MODES, "hook_only", "stills_only", "hybrid"]).optional(), renderRatioVersion: external_exports.literal(1).optional() }).passthrough();
 var globalsSchema = external_exports.record(external_exports.string().regex(/^[A-Z][A-Z0-9_]*$/, "a window.* global is UPPER_CASE"), external_exports.unknown()).superRefine((value2, ctx) => {
@@ -139584,6 +139743,9 @@ function openingReading(win, platforms = []) {
     const missing = [!contract().episodeTitle(win) && !plan2.title && "title", !story.titlePlan?.thumbnailCue && !plan2.thumbnail && "thumbnail", !plan2.widen && "bigger question"].filter(Boolean);
     if (missing.length) lines.push(`opening: no ${missing.join(", ")} \u2014 the first 30 s confirms the title and thumbnail, then opens a bigger question`);
   }
+  if (story.hookFactors?.length && !hookFactorsContract().finding(story.hookFactors, "STORY.hookFactors"))
+    for (const practice of hookFactorsContract().practices(story.hookFactors, String(win.FORMAT ?? "shorts-9x16")))
+      lines.push(practice.en + ": " + practice.storyboard);
   const inside2 = [];
   let t2 = 0;
   for (const { s: s2 } of shotDirection().playbackEntries(win.SCENES ?? [])) {
@@ -139799,6 +139961,7 @@ var storySequenceSchema = external_exports.object({
   path: outlinePath,
   titlePlan: titlePlanSchema.optional(),
   primaryHookType: primaryHookTypeSchema.optional(),
+  hookFactors: hookFactorsSchema.optional(),
   previousPrimaryHookType: primaryHookTypeSchema.nullable().optional(),
   expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   language: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'a BCP-47 tag such as "en", "ja" or "zh-Hans"').optional().describe("The language the story and its lines are written in"),
@@ -139901,7 +140064,7 @@ function writeOutline(path41, sha2563, win, structure, shots, language, opening,
     structure,
     ...shots?.length ? { set: { structure, shots } } : {},
     ...globals || sceneGlobals ? { globals: { ...globals, ...sceneGlobals } } : {}
-  }, { outline: true, cliches: true, hookChange, carriedTimelines });
+  }, { outline: true, cliches: true, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
   const kept = !language || !story ? void 0 : story.language !== void 0 ? story.language !== language ? `this board is written in "${String(story.language)}"` : void 0 : written ? "this board has shots and no recorded language, so its language is the one they are written in" : void 0;
   return kept ? { ...result, findings: [...result.findings, { level: "warn", where: "STORY", what: `story_language: ${kept}; "${language}" was not applied \u2014 a board keeps its language` }] } : result;
 }
@@ -139913,6 +140076,7 @@ function writeStorySequences(args) {
   if (args.expectedSha256 !== void 0 && args.expectedSha256 !== sha2563) throw new Error("head_moved: reread storyboard");
   const hookChange = {
     requested: args.primaryHookType,
+    hookFactors: args.hookFactors,
     expectedSha256: args.expectedSha256,
     ...args.previousPrimaryHookType !== void 0 ? { previous: args.previousPrimaryHookType } : {}
   };
@@ -141709,7 +141873,7 @@ var scenarioCheckResultSchema = external_exports.object({
   }))
 });
 function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
-  if ("synopses" in args) return hookContract().checkSynopses(args.synopses);
+  if ("synopses" in args) return hookContract().checkSynopses(args.synopses, args.format);
   let raw = "";
   try {
     raw = execFileSync19(process.execPath, [checkFile, args.path, "--json", ...args.authoring ? ["--authoring"] : []], {
@@ -146072,6 +146236,12 @@ function speechStatus(args) {
 }
 
 // src/tools.ts
+var hookFactorsProperty = {
+  type: "array",
+  uniqueItems: true,
+  items: { type: "string", enum: hookFactorIds },
+  description: "Selected creative factors in priority order for this story. An empty array clears them. Each has distinct short- and long-form synopsis and storyboard practices."
+};
 var AVAILABLE_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS.filter((model2) => {
   try {
     assertImageModelAvailable(model2);
@@ -149810,6 +149980,7 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
               mode: { type: "string", enum: ["full_video", "video_80", "video_50", "video_30", "video_lt10", "no_video"], description: "Six ratio bands: 100%, 80\u2013<100%, 50\u2013<80%, 30\u2013<50%, <10%, 0%. Count shots, not seconds; use existing production rules for integer rounding." },
               renderRatioVersion: { type: "integer", enum: [1], description: "Ratio contract version, always 1 for new settings." },
               format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "Output format, e.g. shorts-9x16." },
+              hookFactors: hookFactorsProperty,
               previzRenderer: { type: "string", enum: ["blender", "threejs"], description: "Optional saved previz choice; e.g. blender. Ask only when needed and missing." },
               episodeBudgetUsd: { type: "number", minimum: 0, description: "Optional per-episode USD ceiling, e.g. 5. Does not replace an actual quote and spending authorization." },
               clicheUse: { type: "string", enum: ["on", "off"], description: "Optional standing choice for researched clich\xE9s in stories, saved when the user states it: on applies them on every type, off on none. Omitted, drama, comedy and romance apply them and other types get a recommendation." }
@@ -150774,6 +150945,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
       properties: {
         path: { type: "string", description: "The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js" },
         primaryHookType: { type: "string", enum: primaryHookTypeIds, description: "One primary opening hook for the episode. Inherited from the selected scenario when present." },
+        hookFactors: hookFactorsProperty,
         expectedSha256: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Current scenes.js hash from storyboard_read for an intentional change to the saved hook." },
         previousPrimaryHookType: { anyOf: [{ type: "string", enum: primaryHookTypeIds }, { type: "null" }], description: "Expected old selection for a deliberate change. Use null to enroll an existing unclassified board." },
         language: { type: "string", description: `The language the story and its lines are written in, as a BCP-47 tag ("en", "ja", "zh-Hans", "es", "fr", "de", "vi", "ko"): the one the user asked for, else the saved languages.speech, else the language the channel already works in (profile, cast voices, earlier episodes), else the language of the user's request. Recorded once as STORY.language; a new episode board without it takes the saved languages.speech, and a board that has one or already has shots keeps its language (a different value warns). Line timing reads it.` },
@@ -151342,6 +151514,7 @@ Returns: counts (violations \xB7 warnings \xB7 deferred) and two lists \u2014 st
       properties: {
         path: { type: "string", minLength: 1, description: "Local candidates directory or its selected scenario.md. Use exactly one of path and synopses." },
         authoring: { type: "boolean", description: "Require a primary hook on each newly authored or rewritten scenario file." },
+        format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "For inline synopses, return writing and shot practices for each selected hook factor in this format." },
         synopses: { type: "array", minItems: 1, description: "Synopsis-only options. Validation reads no files.", items: {
           type: "object",
           additionalProperties: false,
@@ -151349,7 +151522,8 @@ Returns: counts (violations \xB7 warnings \xB7 deferred) and two lists \u2014 st
           properties: {
             direction: { type: "string", pattern: "^D[1-9][0-9]*$" },
             text: { type: "string", minLength: 1 },
-            primaryHookType: { type: "string", enum: primaryHookTypeIds }
+            primaryHookType: { type: "string", enum: primaryHookTypeIds },
+            hookFactors: hookFactorsProperty
           }
         } }
       }

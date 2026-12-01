@@ -7,6 +7,8 @@ import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {runOpeningReview as run, readOpeningReviewSummary as summary} from '../dist/opening-review.js';
+import {readBoard, writeStorySequences} from '../dist/storyboard.js';
+import {setupProject} from './workflow-fixture.mjs';
 
 const settings = {surface:'Instagram Reels',audience:'home cooks'};
 const option = (detail, direction='D1') => {
@@ -46,6 +48,73 @@ test('blind synopsis quotes source cues, excludes the ending and threshold, vali
   const rated = await assess(p,[30,40,50]);
   assert.equal(rated.metric.value,40); assert.equal(rated.status,'pass');
   await assert.rejects(reserve(rated,keys(p),'invalid'),/Only the current/);
+});
+test('restoration stays within the current factor selection for synopses and boards', async t => {
+  const original = {...option('one split row'), hookFactors:['motion']};
+  const first = await inline([original]);
+  const pass = await assess(first, [10,10,10]);
+  const revised = await inline([{...original, hookFactors:[]}], {receipt:pass.receipt});
+  const high = await assess(revised, [80,80,80]);
+  assert.equal(high.bestRevision, revised.packets[0].sourceRevision);
+  assert.deepEqual(high.bestDraft.snapshot.synopsis.hookFactors, []);
+
+  const board = makeBoard(t);
+  const prepare = hookFactors => {
+    board.data.STORY.hookFactors = hookFactors;
+    return run({action:'prepare', stage:'storyboard', ...settings, ...board.save()});
+  };
+  const motion = await prepare(['motion']);
+  await assess(motion, [10,10,10], board.save());
+  const visual = await prepare(['visual_hook']);
+  assert.equal(motion.packets[0].packetDigest, visual.packets[0].packetDigest);
+  assert.notEqual(motion.packets[0].sourceRevision, visual.packets[0].sourceRevision);
+  const assessed = await assess(visual, [80,80,80], board.save());
+  assert.equal(assessed.bestRevision, visual.packets[0].sourceRevision);
+  assert.equal(assessed.bestDraft.restorePatch.fromRevision, assessed.bestDraft.restorePatch.toRevision);
+  assert.deepEqual(assessed.bestDraft.snapshot.hookFactors, ['visual_hook']);
+  board.data.STORY.hookFactors = ['motion'];
+  board.save();
+  const restored = summary(board.path);
+  assert.equal(restored.status, 'pass');
+  assert.equal(restored.bestRevision, motion.packets[0].sourceRevision);
+  board.data.SCENES[0].visual.action = 'Flour spills over the lid.';
+  board.save();
+  const changed = summary(board.path);
+  assert.equal(changed.status, 'stale');
+  assert.equal(changed.bestRevision, motion.packets[0].sourceRevision);
+  board.data.STORY.hookFactors = ['cta'];
+  board.save();
+  const unreviewed = summary(board.path);
+  assert.equal(unreviewed.status, 'stale');
+  assert.equal(unreviewed.bestRevision, undefined);
+});
+test('a combined review enforces the synopsis factors on handoff and keeps its budget after a guarded board change', async t => {
+  const board = makeBoard(t), motion = ['motion'], visual = ['visual_hook'];
+  setupProject(board.path);
+  const synopsis = await inline([{...option('one split row'), hookFactors:motion}], {policy:{combined:true}});
+  const sequences = [{id:'q1', title:'The lid', purpose:'Find the leak', scenes:[1]}];
+  board.data.STRUCTURE.sequences = sequences;
+  Object.assign(board.data.STORY, {hookContractVersion:1, hookFactors:visual});
+  const select = hookFactors => writeFileSync(join(board.path,'scenario.md'),
+    '---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n'+JSON.stringify({primaryHookType:'cause_mystery', hookFactors})+'\n```\n');
+  const prepare = extra => run({action:'prepare', stage:'storyboard', path:board.path, expectedSha256:readBoard(board.path).sha256, ...extra});
+  board.save(); select(visual);
+  await assert.rejects(prepare({receipt:synopsis.receipt}), /hook_factor_conflict/);
+  board.data.STORY.hookFactors = motion;
+  const original = board.save(); select(motion);
+  const first = await prepare({receipt:synopsis.receipt});
+  const high = await assess(first, [80,80,80], original);
+  const held = await reserve(high, keys(first), 'rework-the-board', original);
+  select(visual);
+  await assert.rejects(prepare({}), /hook_factor_conflict/);
+  const saved = writeStorySequences({...original, sequences, hookFactors:visual});
+  assert.equal(saved.written, true, JSON.stringify(saved.findings));
+  const next = await prepare({});
+  assert.equal(next.runId, synopsis.runId);
+  assert.equal(next.editsRemaining, held.editsRemaining);
+  assert.notEqual(next.packets[0].sourceRevision, first.packets[0].sourceRevision);
+  const passed = await assess(next, [10,10,10], {path:board.path, expectedSha256:readBoard(board.path).sha256});
+  assert.equal(passed.bestRevision, next.packets[0].sourceRevision);
 });
 test('qualified exact-version observations take precedence; unrelated metrics keep editorial points',async () => {
   const prepare = () => inline([option('one split row')],{policy:{minStarts:100,observedCeiling:35}});
