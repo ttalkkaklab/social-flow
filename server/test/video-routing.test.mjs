@@ -184,8 +184,27 @@ function writeTinyMp4(dir, filename, seconds = 1) {
     '-c:v','libx264','-threads','1','-movflags','+faststart',file]);
   return fs.readFileSync(file);
 }
+function verifyReferencePromptUpgrade(input,addedSentence) {
+ const preview=planVideo(input,false);
+ assert.ok(preview.args.prompt.includes(addedSentence));
+ const oldFile=path.join(input.episode,'.work/video-routing/scene-prompts',String(input.sceneNo),preview.contextRevision);
+ const oldDigest=digest(JSON.stringify(preview.args.prompt.replace(addedSentence+'\n','').replace(addedSentence,'')));
+ fs.mkdirSync(path.dirname(oldFile),{recursive:true});
+ fs.writeFileSync(oldFile,oldDigest);
+ const saved=planVideo(input,true);
+ assert.equal(saved.args.prompt,preview.args.prompt);
+ assert.equal(fs.readFileSync(oldFile,'utf8'),oldDigest);
+ const newFile=oldFile+'.reference-voice-v2';
+ assert.equal(fs.readFileSync(newFile,'utf8'),digest(JSON.stringify(saved.args.prompt)));
+ fs.writeFileSync(newFile,oldDigest);
+ assert.throws(()=>planVideo({...input,requestId:'conflicting-take'},true),/scene_prompt_mismatch/);
+ fs.writeFileSync(newFile,digest(JSON.stringify(saved.args.prompt)));
+}
+
 test('two pinned voices reach the scene once and a later dialogue or voice edit invalidates approval',async t=>{
  const f = await pinnedSpeakerScene(t);
+ verifyReferencePromptUpgrade({episode:f.episode,sceneNo:1,requestId:'upgraded',args:{reserveUsd:0}},
+   'Use the samples for timbre only. Speak only the written turns.');
  const make = id => planVideo({episode:f.episode,sceneNo:1,requestId:id,args:{reserveUsd:0}});
  const p = make('dialogue');
  assert.deepEqual(p.voiceContinuity.speakers.map(s=>[s.speaker,s.audioIndex]),[['hero',1],['guest',2]]);
@@ -1767,6 +1786,8 @@ test('Seedance keeps the camera-facing body panel, ordered props and the pinned 
   for (const [mode,bodyView] of [['front','front'], ['rear','back']]) {
     card.visual.camera = {view:{mode,subjectId:'hero',subject:'The visitor',reason:'Show the moving body.',crop:'Waist up.',subjectType:'person'}};
     f.save();
+    if(mode==='front') verifyReferencePromptUpgrade({episode:f.episode,sceneNo:1,requestId:'upgrade',maxCostUsd:4},
+      'Use the delivery written for each turn. Leave out words and intonation from the reference recordings.');
     const p=plan();
     assert.equal(p.characterInputs[0].bodyView, bodyView);
     assert.deepEqual(p.imageBindings.filter(ref=>ref.submitted).map(ref=>path.basename(ref.path)),

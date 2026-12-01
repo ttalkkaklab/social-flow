@@ -136322,7 +136322,9 @@ function checkVideoEnvironment(tool2) {
 }
 function recordScenePrompt(plan2) {
   if (!plan2.sceneNo) return;
-  const file3 = path28.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), plan2.contextRevision + (plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : ""));
+  const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
+  const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
+  const file3 = path28.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), plan2.contextRevision + promptVersion);
   const digest6 = hash3(plan2.args.prompt);
   fs19.mkdirSync(path28.dirname(file3), { recursive: true });
   const tmp = file3 + "." + randomUUID13();

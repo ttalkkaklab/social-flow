@@ -393,7 +393,12 @@ export function checkVideoEnvironment(tool) {
 function recordScenePrompt(plan) {
     if (!plan.sceneNo)
         return;
-    const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), plan.contextRevision + (plan.selection.model === 'minimax-h3' && plan.voiceContinuity ? '.voice-v2' : ''));
+    const changedReferencePrompt = plan.voiceContinuity?.strategy === 'reference_voice' &&
+        ['astra_genai_scene', 'astra_genai_img2video', 'astra_genai_msr', 'seedance_reference'].includes(plan.tool);
+    // Keep archived locks intact. All candidates compiled with this version still share one lock.
+    const promptVersion = plan.selection.model === 'minimax-h3' && plan.voiceContinuity ? '.voice-v2'
+        : changedReferencePrompt ? '.reference-voice-v2' : '';
+    const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), plan.contextRevision + promptVersion);
     const digest = hash(plan.args.prompt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = file + '.' + randomUUID();

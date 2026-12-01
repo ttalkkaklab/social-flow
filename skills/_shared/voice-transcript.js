@@ -42,6 +42,22 @@ function compareTranscript(expected, observed, language='') {
 // The signed adapter template contains the exact words and the named voice.
 function plannedDialogue(plan, matchingCard) {
   const shots=plan.sceneRequest?.shots || [];
+  if(!shots.length && !plan.voiceContinuity?.nativeTurns && plan.tool==='astra_genai_msr') {
+    // The older shot compiler repeated the audio and picture binding before the exact words.
+    const owners=plan.voiceContinuity?.speakers || [];
+    const script=String(plan.args?.prompt || '').split(/\r?\n/);
+    const lines=script.filter(line=>/^Turn \d+:/.test(line));
+    if(script.some(line=>line.includes('"') && !lines.includes(line))) return [];
+    const turns=[];
+    for(const [i,line] of lines.entries()) {
+      const match=/^Turn (\d+): Image (\d+)\b[^"\r\n]*? speaks\b[^"\r\n]*? using Audio (\d+)\. Only this speaker's mouth moves; other visible mouths stay closed\. Audio (\d+) \(Image (\d+)\): "([^"\r\n]+)"$/.exec(line);
+      if(!match || Number(match[1])!==i+1 || match[3]!==match[4] || match[2]!==match[5]) return [];
+      const speaker=owners.filter(s=>s.audioIndex===Number(match[3]) && s.imageIndices?.includes(Number(match[2])));
+      if(speaker.length!==1) return [];
+      turns.push({shotId:plan.shotId,speaker:speaker[0].speaker,delivery:'on_screen',text:match[6]});
+    }
+    return turns;
+  }
   const h3=plan.args?.model==='minimax-h3';
   const cast=new Set((h3 ? plan.args.cast || [] : []).filter(c=>c.voicePath).map(c=>c.id));
   if(!h3 && shots.length<=1 && !shots[0]?.dialogue && plan.voiceContinuity?.nativeTurns) {
