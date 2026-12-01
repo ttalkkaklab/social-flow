@@ -104175,7 +104175,7 @@ var require_cost_preview = __commonJS({
       const budget = budgetVerdict(
         spent.items,
         retryForecast === void 0 ? videoSpent(forecast.items) : Math.max(0, retryForecast - videoSpent(spent.items)),
-        win.PRODUCTION ? win.PRODUCTION.videoBudgetUsd : videoBudgetOf(channelProfile)
+        win.PRODUCTION?.videoAuthorization?.maxUsd ?? win.PRODUCTION?.videoBudgetUsd ?? videoBudgetOf(channelProfile)
       );
       const result = {
         generated: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
@@ -136364,12 +136364,14 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
   const actors = Array.isArray(cast) ? cast : Object.entries(cast ?? {}).map(([id2, actor2]) => ({ ...actor2, id: id2 }));
   const speakers = /* @__PURE__ */ new Map(), warnings = [];
   const voices = /* @__PURE__ */ new Map(), owners = /* @__PURE__ */ new Map();
-  const turns = timeline.shots.flatMap((s2) => s2.dialogue ?? []);
+  const turns = timeline.shots.flatMap((shot) => (shot.dialogue ?? []).map((turn) => ({ ...turn, shotId: shot.shotId })));
   for (const turn of turns) {
+    if (turn.frame !== void 0)
+      throw new Error("scene_dialogue_timing: Higgsfield cannot pin the exact onset of " + turn.shotId + "/" + turn.lineId + " at frame " + turn.frame);
     if (!generateAudio) throw new Error("scene_dialogue_audio_required: the scene has native dialogue");
     if (!turn.speaker) throw new Error("Higgsfield needs a named speaker for each line");
     if (!speakers.has(turn.speaker)) {
-      const card = cards[timeline.shots.findIndex((shot) => shot.dialogue?.includes(turn))];
+      const card = cards[timeline.shotIds.indexOf(turn.shotId)];
       const actor2 = resolveCharacterVoice(
         actors.find((a) => a.id === turn.speaker) ?? { id: turn.speaker },
         { board, episode, shot: card },
@@ -136433,7 +136435,6 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
     describeDelivery: true,
     boundTurns: turns.map(
       (turn) => [
-        turn.frame === void 0 ? "" : "At " + turn.frame / timeline.fps + " seconds,",
         turn.direction,
         turn.speaker,
         turn.delivery === "off_screen" ? "speaks off screen:" : "says:",
@@ -136486,7 +136487,9 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
       false,
       true
     );
-    prompt = resolved.prompt;
+    const authoredLines = new Set(resolved.prompt.split("\n").map((line) => line.trim()));
+    const requiredRoles = [...descriptions2].filter((line) => !authoredLines.has(line));
+    prompt = [...requiredRoles, resolved.prompt].join("\n");
   }
   if (nonEnglishOutsideQuotes(prompt, lines))
     throw new Error("video_prompt_language: use English for direction and quote the original dialogue.");

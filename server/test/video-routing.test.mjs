@@ -3086,6 +3086,16 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   assert.match(quotedInput.prompt,/Shot 1:[\s\S]*hero says: "You came\."[\s\S]*Shot 2:[\s\S]*guest says: "I stayed\."/);
   assert.match(quotedInput.prompt,/@Audio 2/);
   const sceneDirection=f.board.STRUCTURE.scenes[0].videoDirection;
+  sceneDirection.prompt='Shot 1: hero says: "You came."\nShot 2: guest says: "I stayed."';
+  f.save();
+  const authored=planVideo(input,false).args.prompt;
+  assert.match(authored,/@Audio 1 supplies the speaking timbre for hero/);
+  assert.match(authored,/@Audio 2 supplies the speaking timbre for guest/);
+  assert.match(authored,/@Image \d+ provides/);
+  f.board.SCENES[0].timeline={startFrame:0,endFrame:72,transition:'open',framing:'Medium shot.',action:'The host greets the visitor.',
+    dialogueCues:[{lineId:'line-0',frame:15}]};
+  f.save(); assert.throws(()=>planVideo(input,false),/exact onset.*line-0.*15/);
+  delete f.board.SCENES[0].timeline;
   sceneDirection.prompt='Shot 1:\nShot 2: hero says: "You came." guest says: "I stayed."';
   f.save(); assert.throws(()=>planVideo(input,false),/scene_dialogue_shot/);
   delete sceneDirection.prompt;

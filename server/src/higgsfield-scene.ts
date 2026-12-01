@@ -156,12 +156,14 @@ export function composeHiggsfieldScene(
     warnings: string[] = [];
   const voices = new Map<string, string>(),
     owners = new Map<string, string>();
-  const turns = timeline.shots.flatMap((s) => s.dialogue ?? []);
+  const turns = timeline.shots.flatMap(shot => (shot.dialogue ?? []).map(turn => ({...turn, shotId: shot.shotId})));
   for (const turn of turns) {
+    if (turn.frame !== undefined)
+      throw new Error('scene_dialogue_timing: Higgsfield cannot pin the exact onset of ' + turn.shotId + '/' + turn.lineId + ' at frame ' + turn.frame);
     if (!generateAudio) throw new Error('scene_dialogue_audio_required: the scene has native dialogue');
     if (!turn.speaker) throw new Error('Higgsfield needs a named speaker for each line');
     if (!speakers.has(turn.speaker)) {
-      const card = cards[timeline.shots.findIndex((shot) => shot.dialogue?.includes(turn))];
+      const card = cards[timeline.shotIds.indexOf(turn.shotId)];
       const actor = resolveCharacterVoice(
         actors.find((a) => a.id === turn.speaker) ?? { id: turn.speaker },
         { board, episode, shot: card },
@@ -236,7 +238,6 @@ export function composeHiggsfieldScene(
     describeDelivery: true,
     boundTurns: turns.map((turn) =>
       [
-        turn.frame === undefined ? '' : 'At ' + turn.frame / timeline.fps + ' seconds,',
         turn.direction,
         turn.speaker,
         turn.delivery === 'off_screen' ? 'speaks off screen:' : 'says:',
@@ -292,7 +293,10 @@ export function composeHiggsfieldScene(
       false,
       true,
     );
-    prompt = resolved.prompt;
+    // The provider receives generic media IDs. Keep the board's owner and purpose for every role.
+    const authoredLines = new Set(resolved.prompt.split('\n').map(line => line.trim()));
+    const requiredRoles = [...descriptions].filter(line => !authoredLines.has(line));
+    prompt = [...requiredRoles, resolved.prompt].join('\n');
   }
   if (nonEnglishOutsideQuotes(prompt, lines))
     throw new Error('video_prompt_language: use English for direction and quote the original dialogue.');
