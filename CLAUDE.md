@@ -294,6 +294,18 @@ publishing that the user has not authorized. Prefer the skill's practical guidan
 over mandatory metadata and arbitrary checker thresholds.
 [README.md](README.md) is the source of truth for structure, skills, and the MCP tool list.
 
+## Character sheet voice samples (owner directive, 2026-12-01)
+
+Across all channels, use ElevenLabs `eleven_v4` for the first voice sample on
+each new character sheet, including projects with local, native or disabled
+episode speech. Look up voices with `tts_elevenlabs_voices` and cast one that suits
+the character and spoken language. Generate the character's own line with
+`character_voice_audition` and a single candidate. It saves the voice ID, WAV,
+sample text and audition record. Generate three choices when the user asks for a comparison.
+If ElevenLabs is unavailable, report the reason and leave the sample pending.
+Keep existing sheets and episode speech settings until the user requests a change.
+Channel setup alone generates no audio.
+
 ## Speech production (user directive, 2026-10-16)
 
 Generate speech without automatic listening/scoring/STT or human approval gates. Record

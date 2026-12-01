@@ -34,6 +34,11 @@ async function fixture(fn) {
 }
 
 test('one candidate is the character sample: generated and set at once', async () => fixture(async ({ identityPath, calls }) => {
+  const draft = await call({ action: 'plan', identityPath });
+  assert.deepEqual(draft.sheetSampleModel, { engine: 'elevenlabs', model: 'eleven_v4' });
+  const local = { ...candidates[0], tts: { engine: 'mlx-audio', model: 'voxcpm2', voiceId: 'default', language: 'ko', speed: 1 } };
+  await assert.rejects(call({ action: 'create', identityPath, sampleText: 'Hello there', candidates: [local] }), /character_sheet_sample_provider/);
+  assert.equal(calls.length, 0);
   const sample = await call({ action: 'create', identityPath, sampleText: '괜찮아. 내가 옆에 있어.', candidates: [candidates[0]] });
   assert.equal(calls.length, 1);
   const body = JSON.parse(readFileSync(identityPath, 'utf8').match(/```json\s*\n([\s\S]*?)```/)[1]);
@@ -52,12 +57,14 @@ test('an operator-registered default audition retains its sample lineage through
  t.after(()=>rmSync(root,{recursive:true,force:true}));writeFileSync(path.join(root,'profile.md'),'# Channel');
  const hash=bytes=>createHash('sha256').update(bytes).digest('hex'),identityPath=path.join(folder,'identity.md');
  const example=readFileSync(new URL('../../skills/channel/references/character-identity-example.md',import.meta.url),'utf8');
- const doc=JSON.parse(example.match(/```json\s*\n([\s\S]*?)```/)[1]);delete doc.tts;
- writeFileSync(identityPath,'# Hero\n```json\n'+JSON.stringify(doc)+'\n```');
+ const doc=JSON.parse(example.match(/```json\s*\n([\s\S]*?)```/)[1]);
  const oldFetch=globalThis.fetch,key=config.astraGenaiApiKey;config.astraGenaiApiKey='fixture';let calls=0;
  t.after(()=>{globalThis.fetch=oldFetch;config.astraGenaiApiKey=key;});
  globalThis.fetch=async()=>{calls++;return new Response(pcmToWav(Buffer.alloc(1600),8000,1));};
  const originalVoice={engine:'astra-genai',model:'voxcpm2',voiceId:'default',speed:1,language:'ko',voiceDirection:'Warm clear Korean voice.'};
+ // A pre-existing gateway sheet can still retake and register its voice.
+ writeFileSync(identityPath,'# Hero\n```json\n'+JSON.stringify({...doc,tts:originalVoice})+'\n```');
+ writeFileSync(path.join(folder,'voice.wav'),pcmToWav(Buffer.alloc(1600),8000,1));
  const sample=await call({action:'create',identityPath,sampleText:'Hello there',candidates:[{label:'Hero',reason:'Chosen sample',tts:originalVoice}]});
  const binding={action:'bind_registered',identityPath,expectedIdentitySha256:hash(readFileSync(identityPath)),registeredVoiceId:'operator-hero',userSelection:'Operator registered this selected WAV as operator-hero'};
  await assert.rejects(call({...binding,expectedIdentitySha256:'0'.repeat(64)}),/voice_registration_stale/);

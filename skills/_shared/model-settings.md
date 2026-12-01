@@ -163,7 +163,7 @@ prices. A configured credential does not guarantee a successful generation.
    display or preserve readable text require `gpt-image-2` under the scoped exception
    above. Reuse saved choices; this recommendation does not migrate existing projects.
 
-4. **TTS needed?** Ask whether this project needs separately generated speech.
+4. **Episode TTS needed?** Ask whether this project needs separately generated episode speech. Every channel uses [ElevenLabs for new character sheet samples](../channel/references/character-identity.md#generate-and-use), independently of this setting.
    If not, save `models.speech:{engine:"none"}` and skip speech model, voice and
    credential questions. This covers silence, supplied recordings and native video
    audio without a separate TTS call. Do not infer this choice from the genre.
@@ -277,7 +277,7 @@ through storyboard → produce → edit-speech. Apply choices before cost quotes
 |---|---|
 | Image | `PRODUCTION.imageProvider` is `host` for host, otherwise `api` (including local tools). `modelSettings.models.image` supplies the exact engine/model/quality for every new still and edit. |
 | Video | `PRODUCTION.videoProvider` is `host`, `astra`, or `api` for other engines. `PRODUCTION.videoModel` uses `model:'host'` / `model:'astra'` for those adapters, otherwise the selected model, plus resolution where supported. Record `selection:{kind:'standing',reference:<snapshot or source file>}` (an optional `note:'Directory model selection'`); `project_manage episode` fills `PRODUCTION.videoModel` with `kind` and `reference`. Populate each cut's existing engine/model/resolution fields from the selection using that adapter's contract. |
-| Speech | With `engine:"none"`, do not create TTS records, audition voices or call TTS tools. Use supplied/native audio or silence as planned. If separate synthesis becomes necessary, request an explicit speech choice and credentials before generation; never auto-enable TTS. Otherwise use `modelSettings.models.speech` when authoring new speaker `tts` records and resolve a compatible voice. Copy the selected model explicitly into `SB_DOC.characters[].tts` when selectable. Generate from those records with raw speech tools. |
+| Speech | With `engine:"none"`, skip episode TTS records and generation. New sheet samples follow the character casting instructions above. Use supplied/native audio or silence as planned. If separate synthesis becomes necessary, request an explicit speech choice and credentials before generation; never auto-enable TTS. Otherwise use `modelSettings.models.speech` when authoring new speaker `tts` records and resolve a compatible voice. Copy the selected model explicitly into `SB_DOC.characters[].tts` when selectable. Generate from those records with raw speech tools. |
 
 Do not send this config object as a tool payload. Translate it into the selected
 tool's actual arguments; fixed-model tools get no invented `model` argument.

@@ -148546,9 +148546,9 @@ Do NOT use it for scene images (shot_image) or text-bearing art. Refused (charac
   },
   {
     name: "character_voice_audition",
-    title: "Audition three character voices and save the user choice",
+    title: "Cast a character sheet voice or compare three voices",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    description: "Create a character's voice sample, a voice audition, or plan acoustic targets.\n\nUse for a character's sample voice, casting or character voice matching. By default cast one voice from the plan's target and create with that single candidate: it generates the sample and sets it at once (identity tts, voiceSelection, the sheet's voice.wav and sample.txt). Pass three candidates only when the user asks to compare voices; then they choose and select pins it. plan reads confirmed age, timbre, body (species, height, weight, build), speech, personality and the impression (role, personality traits) without synthesis; compare real provider metadata and expose unknowns. A voice-design voice (gateway voiceId default) hears only its direction: write an English voiceDirection from target.designDirection, naming timbre explicitly. create generates the paid sample (or three previews), composes a compact Gemini voiceDirection with acting and saves target/metadata/request/hash evidence without changing identity. select requires the actual user choice and verifies hashes before saving its voice settings. bind_registered locally maps an operator-returned gateway ID to the chosen sample hash, retaining original audition settings; requires current expectedIdentitySha256, registeredVoiceId and actual confirmation in userSelection. It does not upload, remotely register or generate; refresh requested episode pins explicitly afterward. Returns target, candidate comparisons, auditionPath, previewPath and selection state. Do NOT use for ordinary dialogue \u2014 use speech_manage plan_audio and its raw TTS tool. Never auto-select or score without a requested audio review; inspect partial failures before retrying, then continue a failed audition with create plus its auditionPath so only the missing candidates are generated.",
+    description: "Create a character's voice sample, a voice audition, or plan acoustic targets.\n\nUse for a character's sample voice, casting or character voice matching. For the first sample on every new sheet, use tts_elevenlabs_voices and ElevenLabs eleven_v4 regardless of the episode speech settings. Cast one voice from the plan's target and create with that single candidate: it generates the sample and sets it at once (identity tts, voiceSelection, the sheet's voice.wav and sample.txt). Pass three candidates only when the user asks to compare voices; then they choose and select pins it. plan reads confirmed age, timbre, body (species, height, weight, build), speech, personality and the impression (role, personality traits) without synthesis; compare real provider metadata and expose unknowns. A voice-design voice (gateway voiceId default) hears only its direction: write an English voiceDirection from target.designDirection, naming timbre explicitly. create pins a single paid sample immediately, or preserves the current identity while generating three previews for comparison. select requires the actual user choice and verifies hashes before saving its voice settings. bind_registered locally maps an operator-returned gateway ID to the chosen sample hash, retaining original audition settings; requires current expectedIdentitySha256, registeredVoiceId and actual confirmation in userSelection. It does not upload, remotely register or generate; refresh requested episode pins explicitly afterward. Returns target, candidate comparisons, auditionPath, previewPath and selection state. Do NOT use for ordinary dialogue \u2014 use speech_manage plan_audio and its raw TTS tool. Never auto-select or score without a requested audio review; inspect partial failures before retrying, then continue a failed audition with create plus its auditionPath so only the missing candidates are generated.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       action: { type: "string", enum: ["plan", "create", "read", "select", "bind_registered"], description: "plan reads identity; create generates a sample or three choices; read inspects; select saves a user choice; bind_registered records an operator-confirmed gateway ID for the already selected sample without generation or remote registration." },
       identityPath: { type: "string", description: "Existing character identity.md, e.g. /work/channel/assets/characters/hero/identity.md, with one structured character JSON block. Draft tts may be absent before selection." },
@@ -148572,8 +148572,8 @@ Do NOT use it for scene images (shot_image) or text-bearing art. Refused (charac
           description: { type: "string", maxLength: 2e3, description: "Exact provider voice description, e.g. warm low voice; no invented attributes." }
         }, required: ["voiceId", "source", "retrievedAt"] },
         tts: { type: "object", description: "Candidate voice settings saved unchanged only after user selection.", additionalProperties: false, required: ["engine", "model", "voiceId", "language", "speed"], properties: {
-          engine: { type: "string", enum: ["gemini", "elevenlabs", "astra-genai", "mlx-audio"], description: "Selected speech provider." },
-          model: { type: "string", description: "Explicit supported Gemini model or eleven_v4." },
+          engine: { type: "string", enum: ["gemini", "elevenlabs", "astra-genai", "mlx-audio"], description: "Use elevenlabs for a new sheet. Existing sheets can retake a previously selected provider." },
+          model: { type: "string", description: "Use eleven_v4 for the first sheet sample." },
           voiceId: { type: "string", description: "Voice ID obtained from lookup; never invent it." },
           language: { type: "string", description: "Text language e.g. ko." },
           speed: { type: "number", enum: [1], description: "Neutral speed only." },
@@ -150723,7 +150723,7 @@ Returns: a text block with the saved .wav file path, speaker/voice assignments, 
     name: "tts_elevenlabs_voices",
     title: "ElevenLabs voice search and previews",
     annotations: HINT.read,
-    description: "Read account voices from /v2/voices, with IDs, descriptions, labels, verified languages and preview URLs. Needs voices_read; optional usage information needs user_read. This is an API lookup; Gemini voices are in tts_list_voices. Follow nextPageToken until hasMore is false. Search language/traits, then generate three matched character previews with character_voice_audition before the user selects their voice.",
+    description: "Read account voices from /v2/voices, with IDs, descriptions, labels, verified languages and preview URLs. Needs voices_read; optional usage information needs user_read. This is an API lookup; Gemini voices are in tts_list_voices. Follow nextPageToken until hasMore is false. Search by language and traits. Use character_voice_audition with one matching voice for a new sheet, or three when the user requests a comparison.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       search: { type: "string", description: "Search name, description and labels." },
       category: { type: "string", enum: [...ELEVENLABS_VOICE_CATEGORIES], description: "Account voice category." },
@@ -153845,10 +153845,24 @@ async function manageVoiceAudition(args) {
       const compiled = args.sampleText ? compileSample(args.sampleText, args.acting, tts, args.sampleTurns) : void 0;
       return { ...choice2, tts, match: compareVoiceMetadata(target, choice2.metadata), ...compiled ? { compiled } : {} };
     });
-    if (args.action === "plan") return { identityPath, identitySha256: hash4(source2), target, candidates: planned, review: "not_reviewed", instruction: "Use provider metadata to choose candidates; unknown attributes require auditioning. No audio generated and identity is unchanged." };
+    const previousSelection = blocks.some((block) => typeof block.voiceSelection?.audioSha256 === "string");
+    const hasLegacySample = blocks.some((block) => block.tts) && existsSync38(join19(dirname11(identityPath), "voice.wav"));
+    const firstSample = !previousSelection && !hasLegacySample;
+    const sheetSampleModel = { engine: "elevenlabs", model: "eleven_v4" };
+    if (args.action === "plan") return {
+      identityPath,
+      identitySha256: hash4(source2),
+      target,
+      candidates: planned,
+      review: "not_reviewed",
+      ...firstSample ? { sheetSampleModel } : {},
+      instruction: firstSample ? "Look up a matching voice with tts_elevenlabs_voices. Create the first sheet sample with ElevenLabs eleven_v4 in the character language." : "Use the saved voice for a retake, or compare provider metadata for a requested recast."
+    };
     const resumed = args.auditionPath ? JSON.parse(readFileSync41(resolve12(args.auditionPath), "utf8")) : void 0;
     if (resumed && !(resumed.status === "failed" && resumed.identityPath === identityPath && resumed.identitySha256 === hash4(source2) && resumed.sampleText === args.sampleText && isDeepStrictEqual(resumed.acting, args.acting) && isDeepStrictEqual(resumed.sampleTurns, args.sampleTurns) && resumed.candidates.every((c, i2) => isDeepStrictEqual(c.tts, planned[i2]?.tts) && existsSync38(c.audioPath) && hash4(readFileSync41(c.audioPath)) === c.audioSha256)))
       throw new Error("audition_resume_mismatch: continue only a failed audition with the same identity, sample, acting and candidate voices; create a new audition otherwise");
+    if (firstSample && !resumed && planned.some(({ tts }) => tts.engine !== sheetSampleModel.engine || tts.model !== sheetSampleModel.model))
+      throw new Error("character_sheet_sample_provider: use tts_elevenlabs_voices and eleven_v4 for the first voice sample in every channel");
     const outputPath = resumed ? dirname11(resolve12(args.auditionPath)) : join19(dirname11(identityPath), "voice-auditions", randomUUID17());
     mkdirSync19(outputPath, { recursive: true });
     const auditionPath2 = join19(outputPath, "audition.json");

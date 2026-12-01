@@ -109,7 +109,17 @@ export async function manageVoiceAudition(args: Args) {
       const compiled = args.sampleText ? compileSample(args.sampleText, args.acting, tts, args.sampleTurns) : undefined;
       return { ...choice, tts, match: compareVoiceMetadata(target, choice.metadata), ...(compiled ? { compiled } : {}) };
     });
-    if (args.action === 'plan') return { identityPath, identitySha256: hash(source), target, candidates: planned, review: 'not_reviewed', instruction: 'Use provider metadata to choose candidates; unknown attributes require auditioning. No audio generated and identity is unchanged.' };
+    const previousSelection = blocks.some(block => typeof (block.voiceSelection as {audioSha256?: string} | undefined)?.audioSha256 === 'string');
+    const hasLegacySample = blocks.some(block => block.tts) && existsSync(join(dirname(identityPath), 'voice.wav'));
+    const firstSample = !previousSelection && !hasLegacySample;
+    const sheetSampleModel = { engine: 'elevenlabs', model: 'eleven_v4' } as const;
+    if (args.action === 'plan') return {
+      identityPath, identitySha256: hash(source), target, candidates: planned, review: 'not_reviewed',
+      ...(firstSample ? { sheetSampleModel } : {}),
+      instruction: firstSample
+        ? 'Look up a matching voice with tts_elevenlabs_voices. Create the first sheet sample with ElevenLabs eleven_v4 in the character language.'
+        : 'Use the saved voice for a retake, or compare provider metadata for a requested recast.',
+    };
     // create with the auditionPath of a failed audition continues it: the voices it already made are kept
     // (bytes checked), and only the missing candidates are generated, with the same identity, sample and voices.
     const resumed = args.auditionPath ? JSON.parse(readFileSync(resolve(args.auditionPath), 'utf8')) as Audition : undefined;
@@ -117,6 +127,8 @@ export async function manageVoiceAudition(args: Args) {
       && resumed.sampleText === args.sampleText && isDeepStrictEqual(resumed.acting, args.acting) && isDeepStrictEqual(resumed.sampleTurns, args.sampleTurns)
       && resumed.candidates.every((c, i) => isDeepStrictEqual(c.tts, planned[i]?.tts) && existsSync(c.audioPath) && hash(readFileSync(c.audioPath)) === c.audioSha256)))
       throw new Error('audition_resume_mismatch: continue only a failed audition with the same identity, sample, acting and candidate voices; create a new audition otherwise');
+    if (firstSample && !resumed && planned.some(({ tts }) => tts.engine !== sheetSampleModel.engine || tts.model !== sheetSampleModel.model))
+      throw new Error('character_sheet_sample_provider: use tts_elevenlabs_voices and eleven_v4 for the first voice sample in every channel');
     const outputPath = resumed ? dirname(resolve(args.auditionPath!)) : join(dirname(identityPath), 'voice-auditions', randomUUID());
     mkdirSync(outputPath, { recursive: true });
     const auditionPath = join(outputPath, 'audition.json');
