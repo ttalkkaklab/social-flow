@@ -283,7 +283,9 @@ export function composeHiggsfieldScene(
       );
     assertSceneDialogue(
       resolved.prompt,
-      turns.map((t) => ({ speaker: t.speaker, tts: t.text, delivery: t.delivery })),
+      timeline.shots.flatMap((shot, i) => (shot.dialogue ?? []).map(t => ({
+        speaker: t.speaker, tts: t.text, delivery: t.delivery, shotNumber: cards.length > 1 ? i + 1 : undefined,
+      }))),
       [...new Set(turns.map((t) => t.speaker!))].map((speaker) => ({ speaker, name: speaker })),
       composed,
       true,

@@ -192,7 +192,7 @@ export function sceneInputCapabilities(tool: string) {
     fpsField: schemaFields.includes('frameRate') ? 'frameRate' : schemaFields.includes('fps') ? 'fps' : null,
     frameAccurateCuts: false, timedImages: Boolean(adapter?.timedImages),
     shotScopedReferences: false, frameAddressedNativeDialogue: false,
-    openingImage: Boolean(fields), endingImage: Boolean(fields?.[1]),
+    openingImage: Boolean(fields) || tool === 'higgsfield_scene', endingImage: Boolean(fields?.[1]) || tool === 'higgsfield_scene',
     sceneAudio: adapter?.operation === 'audio',
   };
 }

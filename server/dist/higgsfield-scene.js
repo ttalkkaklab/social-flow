@@ -221,7 +221,9 @@ export function composeHiggsfieldScene(episode, board, cards, direction, options
         const headings = [...resolved.prompt.matchAll(/^Shot (\d+):/gm)].map((match) => Number(match[1]));
         if (cards.length > 1 && (headings.length !== cards.length || headings.some((n, i) => n !== i + 1)))
             throw new Error('scene_split_required: keep each numbered shot of the approved scene in the Higgsfield prompt');
-        assertSceneDialogue(resolved.prompt, turns.map((t) => ({ speaker: t.speaker, tts: t.text, delivery: t.delivery })), [...new Set(turns.map((t) => t.speaker))].map((speaker) => ({ speaker, name: speaker })), composed, true, false, true);
+        assertSceneDialogue(resolved.prompt, timeline.shots.flatMap((shot, i) => (shot.dialogue ?? []).map(t => ({
+            speaker: t.speaker, tts: t.text, delivery: t.delivery, shotNumber: cards.length > 1 ? i + 1 : undefined,
+        }))), [...new Set(turns.map((t) => t.speaker))].map((speaker) => ({ speaker, name: speaker })), composed, true, false, true);
         prompt = resolved.prompt;
     }
     if (nonEnglishOutsideQuotes(prompt, lines))

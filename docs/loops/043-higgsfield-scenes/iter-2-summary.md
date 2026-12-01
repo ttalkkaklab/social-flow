@@ -1,0 +1,3 @@
+# Second independent review
+
+The second reviewer awarded 81/100 with three critical defects on Social Flow 6ac5ba92 and gateway 44c93ce. Local objective gates passed. The next revision must preserve the project engine in new and legacy board handoffs, price Higgsfield in live workspace credits, bind each authored line to its numbered shot and enforce current workspace authorization before returning any stored result. The gateway must distinguish a confirmed zero-job rejection from an ambiguous acknowledgement. The generated catalogue and tool instructions must expose supported endpoints and recovery.

@@ -93634,8 +93634,8 @@ var require_video_catalog = __commonJS({
             timedImages: false,
             shotScopedReferences: false,
             frameAddressedNativeDialogue: false,
-            openingImage: false,
-            endingImage: false,
+            openingImage: true,
+            endingImage: true,
             sceneAudio: false
           },
           sceneCutTiming: "action_beats",
@@ -95420,6 +95420,13 @@ var require_production_mode = __commonJS({
         if (shot.type === "quote" && v.clip && typeof v.clip === "object") return v.clip;
         return v.video;
       }
+      function engineForModel(model3) {
+        if (!text4(model3)) return void 0;
+        if (Object.hasOwn(higgsfieldModels, model3)) return "higgsfield";
+        if (model3.includes("seedance")) return "seedance";
+        if (model3.startsWith("veo-")) return "veo";
+        if (/^ltx-2-5-(pro|fast)$/.test(model3)) return "ltx-api";
+      }
       function resolveVideoChoice(production, shot, snapshotVideo) {
         const shotId = String(shot.id ?? shot.shot?.id);
         const object7 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2);
@@ -95428,7 +95435,7 @@ var require_production_mode = __commonJS({
         if (!selection) {
           const v = videoSlot(shot);
           const model3 = v?.model || production.videoModel?.model;
-          const engine2 = ["host", "astra"].includes(production.videoProvider) ? production.videoProvider : v?.engine || production.videoModel?.engine || (typeof model3 === "string" && model3.includes("seedance") ? "seedance" : typeof model3 === "string" && model3.startsWith("veo-") ? "veo" : /^ltx-2-5-(pro|fast)$/.test(model3) ? "ltx-api" : void 0);
+          const engine2 = ["host", "astra"].includes(production.videoProvider) ? production.videoProvider : v?.engine || production.videoModel?.engine || engineForModel(model3);
           if (!engine2) throw new Error("Legacy board has no explicit video selection; do not inherit current workspace defaults");
           selection = {
             engine: engine2,
@@ -95441,7 +95448,7 @@ var require_production_mode = __commonJS({
           for (const [choice2, origin] of [[production.videoModel, "board_episode"], [videoSlot(shot), "board_shot"]]) {
             if (!choice2 || choice2.model === "mixed") continue;
             if (!choice2.engine && !choice2.model && !choice2.resolution && !choice2.operation) continue;
-            const engine2 = choice2.engine || (choice2.model?.includes("seedance") ? "seedance" : choice2.model?.startsWith("veo-") ? "veo" : selection.engine);
+            const engine2 = choice2.engine || (choice2.model === selection.model ? selection.engine : engineForModel(choice2.model) || selection.engine);
             const next = { ...engine2 === selection.engine ? selection : {}, engine: engine2, ...Object.fromEntries(["engine", "model", "resolution", "host", "operation"].filter((k) => choice2[k] !== void 0).map((k) => [k, choice2[k]])) };
             if (next.engine === "astra" && next.model === "astra") delete next.model;
             if (next.engine === "host" && next.model === "host") next.model = "host-managed";
@@ -95511,6 +95518,7 @@ var require_production_mode = __commonJS({
       const PREVIZ_RENDERERS = { blender: "\uBE14\uB80C\uB354 \uBE0C\uB9BF\uC9C0 \u2014 \uAD00\uC808 \uB9C8\uB124\uD0B9, \uBAA8\uC158 \uCEA1\uCC98", threejs: "three.js \uD398\uC774\uC9C0 \u2014 \uD5E4\uB4DC\uB9AC\uC2A4 \uD06C\uB86C, \uAD00\uC808 \uC5C6\uC74C" };
       const catalogue = typeof module === "object" && module.exports ? require_video_catalog() : { adapters: root.REVIEW_VIDEO_ADAPTERS || [] };
       const engines = /* @__PURE__ */ new Set(["host", ...catalogue.adapters.map((adapter2) => adapter2.engine)]);
+      const higgsfieldModels = catalogue.adapters.find((adapter2) => adapter2.engine === "higgsfield")?.modelConstraints || {};
       const seedanceContract = catalogue.adapters.find((adapter2) => adapter2.tool === "seedance_img2video");
       const VIDEO_MODELS = Object.fromEntries(Object.entries(seedanceContract?.modelConstraints || {}).map(([model3, spec]) => [model3, { label: model3.replace(/^dreamina-seedance-/, "Seedance ").replace(/-\d{6}$/, "").replace(/(\d)-(\d)/, "$1.$2").replace(/-/g, " "), resolutions: spec.resolutions }]));
       const ASTRA_RESOLUTION = "1024x1920";
@@ -103093,6 +103101,21 @@ var require_hosted_video_forecast = __commonJS({
     function forecastHostedVideo({ scene, settings, engine: engine2, kind }) {
       const { model: model3 } = settings;
       const constraints = adapters2.find((adapter3) => adapter3.engine === engine2).modelConstraints;
+      if (engine2 === "higgsfield") {
+        const resolution4 = settings.resolution || (model3 === "magi_2" ? "1080p" : "720p");
+        if (!constraints[model3]?.resolutions.includes(resolution4) || settings.operation && settings.operation !== "reference")
+          throw new Error("Unsupported Higgsfield storyboard model, resolution or operation");
+        return {
+          kind,
+          engine: engine2,
+          model: model3,
+          resolution: resolution4,
+          durationSeconds: scene.duration,
+          tool: "higgsfield_scene",
+          liveQuoteRequired: true,
+          reason: "video_plan quotes this scene in Higgsfield workspace credits"
+        };
+      }
       const speech = (scene.narration || []).filter((line) => line.tts?.trim());
       const dialogue = speech.some((line) => line.delivery !== "voiceover");
       if (engine2 === "ltx-desktop-local") {
@@ -103140,7 +103163,7 @@ var require_hosted_video_forecast = __commonJS({
       const { videoSlot, resolveVideoChoice } = require_production_mode();
       const cut = videoSlot(scene);
       const configured = [saved, production.videoModel, ...(production.modelSettings?.overrides || []).map((change) => change.video)];
-      const relevant = [...configured, cut].some((choice2) => choice2 && (["veo", "ltx-api", "ltx-desktop-local"].includes(choice2.engine) || /^(veo-|ltx-2-5-(?:pro|fast)$)/.test(choice2.model || ""))) || configured.some((choice2) => choice2?.engine === "seedance");
+      const relevant = [...configured, cut].some((choice2) => choice2 && (["veo", "ltx-api", "ltx-desktop-local", "higgsfield"].includes(choice2.engine) || Object.hasOwn(adapters2.find((a) => a.engine === "higgsfield").modelConstraints, choice2.model ?? "") || /^(veo-|ltx-2-5-(?:pro|fast)$)/.test(choice2.model || ""))) || configured.some((choice2) => choice2?.engine === "seedance");
       if (!relevant) return null;
       return resolveVideoChoice(production, scene, saved).selection;
     }
@@ -103192,7 +103215,7 @@ var require_seedance_route = __commonJS({
       const endFrame = framePlan(scene).end;
       if (endFrame) settings.lastImagePath = endFrame;
       const engine2 = settings.engine || (settings.model?.startsWith("veo-") ? "veo" : "seedance");
-      if (["veo", "ltx-api", "ltx-desktop-local"].includes(engine2)) return forecastHostedVideo({ scene, settings, engine: engine2, kind });
+      if (["veo", "ltx-api", "ltx-desktop-local", "higgsfield"].includes(engine2)) return forecastHostedVideo({ scene, settings, engine: engine2, kind });
       if (!["seedance", "host", "astra"].includes(engine2)) throw new Error("unknown video engine: " + engine2);
       if (engine2 !== "seedance") {
         const refs = Array.isArray(v.references) ? v.references.filter((ref) => ["video", "both"].includes(ref.use)) : [];
@@ -103331,13 +103354,15 @@ var require_production_cost = __commonJS({
     var digest6 = (value2) => crypto2.createHash("sha256").update(value2).digest("hex");
     function pricedRows(scenes, production) {
       const rows2 = cost.forecastRows(cost.videoSlots(scenes, production));
+      const priced = rows2.filter((row) => !row.liveQuoteRequired);
       const dir = fs26.mkdtempSync(path43.join(os6.tmpdir(), "production-cost-"));
       try {
         const file3 = path43.join(dir, "quote.tsv");
-        fs26.writeFileSync(file3, rows2.map((r2) => [r2.key, r2.qty, r2.memo].join("	")).join("\n") + "\n");
-        const report = rows2.length ? cost.runReport(file3) : { exit: 0, total: 0, items: [], unresolved: [] };
+        fs26.writeFileSync(file3, priced.map((r2) => [r2.key, r2.qty, r2.memo].join("	")).join("\n") + "\n");
+        const report = priced.length ? cost.runReport(file3) : { exit: 0, total: 0, items: [], unresolved: [] };
         if (report.exit) throw new Error("Price unavailable: " + report.unresolved.join("; "));
         return { totalUsd: report.total, rows: rows2.map((r2) => {
+          if (r2.liveQuoteRequired) return { shot: r2.slot.shot, sceneNo: r2.slot.sceneNo, seconds: r2.qty, key: null, unitUsd: null, usd: null, generation: r2.slot.plan };
           const item = report.items.find((i2) => i2.key === r2.key);
           return {
             shot: r2.slot.shot,
@@ -103380,6 +103405,7 @@ var require_production_cost = __commonJS({
         const planned = key === "hybrid" ? candidate2.filter((_, i2) => selectedHybrid.includes(i2 + 1)) : ["video_lt10", "no_video"].includes(key) ? [] : key === "hook_only" ? candidate2.filter((_, i2) => i2 === hookIndex) : cutIndexes.slice(0, Math.ceil(cutIndexes.length * mode.RATIOS[key])).concat(brollIndexes).map((i2) => candidate2[i2]);
         const scenes = provisional ? planned : win.SCENES;
         const estimate = pricedRows(scenes, p);
+        const pendingCreditScenes = estimate.rows.filter((r2) => r2.generation?.liveQuoteRequired).map((r2) => r2.sceneNo);
         options[key] = {
           label: legacy ? { full_video: "100% \uC774\uC0C1", video_50: "50% \uC774\uC0C1", video_30: "30% \uC774\uC0C1", hook_only: "\uD6C5\uB9CC \uC601\uC0C1", hybrid: "\uD63C\uD569 \uC81C\uC791 (\uAE30\uC874 \uC2B9\uC778)" }[key] : mode.MODES[key],
           provisional,
@@ -103395,6 +103421,16 @@ var require_production_cost = __commonJS({
           retryHighKrw: Math.round(estimate.totalUsd * attempts * krwPerUsd),
           rows: estimate.rows
         };
+        if (pendingCreditScenes.length) Object.assign(options[key], {
+          pendingCreditScenes,
+          knownUsdSubtotal: estimate.totalUsd,
+          firstPassUsd: null,
+          retryLowUsd: null,
+          retryHighUsd: null,
+          firstPassKrw: null,
+          retryLowKrw: null,
+          retryHighKrw: null
+        });
       }
       const result = {
         version: 1,
@@ -103409,10 +103445,10 @@ var require_production_cost = __commonJS({
         vendorSource: "https://docs.byteplus.com/docs/ModelArk/1099320",
         options
       };
-      const hostedEngines = new Set(Object.values(options).flatMap((option) => option.rows.map((row) => row.generation?.engine)).filter((engine2) => ["veo", "ltx-api", "ltx-desktop-local"].includes(engine2)));
+      const hostedEngines = new Set(Object.values(options).flatMap((option) => option.rows.map((row) => row.generation?.engine)).filter((engine2) => ["veo", "ltx-api", "ltx-desktop-local", "higgsfield"].includes(engine2)));
       if (hostedEngines.size) {
         result.videoProvider = hostedEngines.size === 1 ? [...hostedEngines][0] : "mixed";
-        result.vendorSource = [...hostedEngines].map((engine2) => engine2 === "veo" ? "https://cloud.google.com/model-garden/pricing" : engine2 === "ltx-desktop-local" ? "Local Desktop GPU" : "https://docs.ltx.io/pricing").join(" ");
+        result.vendorSource = [...hostedEngines].map((engine2) => engine2 === "higgsfield" ? "Higgsfield MCP estimate_video_cost via video_plan" : engine2 === "veo" ? "https://cloud.google.com/model-garden/pricing" : engine2 === "ltx-desktop-local" ? "Local Desktop GPU" : "https://docs.ltx.io/pricing").join(" ");
       }
       result.quoteFingerprint = digest6(JSON.stringify(result));
       return result;
@@ -103478,9 +103514,15 @@ var require_production_cost = __commonJS({
         return g ? `${g.model} \xB7 ${g.resolution} \xB7 ${g.generateAudio ? "\uC74C\uC131 \uD3EC\uD568" : "\uBB34\uC74C"}` : r2.key;
       })))];
       console.log("\uC0DD\uC131 \uC870\uAC74: " + routes.join(" / "));
-      for (const option of Object.values(result.options)) console.log(
-        `${option.label}: ${option.clips}\uAC1C / \uC0DD\uC131 ${option.generatedSeconds}\uCD08 \xB7 \uCD5C\uCD08 $${option.firstPassUsd.toFixed(2)} (\uC57D ${option.firstPassKrw.toLocaleString("ko-KR")}\uC6D0) \xB7 \uD3C9\uADE0 ${Math.min(2, option.maxAttempts)}\u2013${option.maxAttempts}\uD68C \uC2DC\uB3C4 $${option.retryLowUsd.toFixed(2)}\u2013$${option.retryHighUsd.toFixed(2)} (\uC57D ${option.retryLowKrw.toLocaleString("ko-KR")}\u2013${option.retryHighKrw.toLocaleString("ko-KR")}\uC6D0)` + (option.provisional ? " \xB7 \uC7A5\uBA74 \uD655\uC815 \uC804 \uCD94\uC0B0" : " \xB7 \uD604\uC7AC \uC7A5\uBA74 \uACC4\uD68D \uAE30\uC900")
-      );
+      for (const option of Object.values(result.options)) {
+        if (option.pendingCreditScenes) {
+          console.log(option.label + " \xB7 " + option.generatedSeconds + "s \xB7 Higgsfield credit quote pending for scenes " + option.pendingCreditScenes.join(", "));
+          continue;
+        }
+        console.log(
+          `${option.label}: ${option.clips}\uAC1C / \uC0DD\uC131 ${option.generatedSeconds}\uCD08 \xB7 \uCD5C\uCD08 $${option.firstPassUsd.toFixed(2)} (\uC57D ${option.firstPassKrw.toLocaleString("ko-KR")}\uC6D0) \xB7 \uD3C9\uADE0 ${Math.min(2, option.maxAttempts)}\u2013${option.maxAttempts}\uD68C \uC2DC\uB3C4 $${option.retryLowUsd.toFixed(2)}\u2013$${option.retryHighUsd.toFixed(2)} (\uC57D ${option.retryLowKrw.toLocaleString("ko-KR")}\u2013${option.retryHighKrw.toLocaleString("ko-KR")}\uC6D0)` + (option.provisional ? " \xB7 \uC7A5\uBA74 \uD655\uC815 \uC804 \uCD94\uC0B0" : " \xB7 \uD604\uC7AC \uC7A5\uBA74 \uACC4\uD68D \uAE30\uC900")
+        );
+      }
       console.log(`\uC6D0\uD654\uB294 1\uB2EC\uB7EC=${result.krwPerUsd}\uC6D0 \uAC00\uC815. \uBAA8\uB378\xB7\uD574\uC0C1\uB3C4\xB7\uC0DD\uC131 \uC2DC\uAC04\uC740 --json\uC758 rows\uC5D0 \uD45C\uC2DC\uD569\uB2C8\uB2E4.`);
     }
     module.exports = { quote, pricedRows, digest: digest6, comparisonResolution };
@@ -103624,6 +103666,7 @@ var require_cost_preview = __commonJS({
     }
     function videoSlots(scenes, production) {
       const slots = [];
+      const creditScenes = /* @__PURE__ */ new Map();
       scenes.forEach((shot, i2) => {
         const s2 = shot || {};
         const v = s2.visual || {};
@@ -103634,7 +103677,20 @@ var require_cost_preview = __commonJS({
         }
         if (s2.type === "outro" || !v.video && (["recording", "screencast"].includes(v.source) || v.picture === "recording" || v.source === "stock" && typeof v.clip === "string")) return;
         const plan2 = scenePlan(s2, production);
-        if (plan2 && plan2.priceKey) {
+        if (plan2?.liveQuoteRequired) {
+          const sceneNo = s2.scene ?? shotNo;
+          const previous = creditScenes.get(sceneNo);
+          if (previous) {
+            if (previous.plan.model !== plan2.model || previous.plan.resolution !== plan2.resolution)
+              throw new Error("The Higgsfield forecast needs one model and resolution for scene " + sceneNo);
+            previous.duration += Number(s2.duration);
+            previous.plan.durationSeconds = previous.duration;
+          } else {
+            const slot2 = { shot: shotNo, sceneNo, kind: plan2.kind, engine: plan2.engine, duration: Number(s2.duration), plan: plan2, label: "Higgsfield scene " + sceneNo };
+            creditScenes.set(sceneNo, slot2);
+            slots.push(slot2);
+          }
+        } else if (plan2 && plan2.priceKey) {
           slots.push({
             shot: shotNo,
             kind: plan2.kind,
@@ -103783,6 +103839,7 @@ var require_cost_preview = __commonJS({
     function forecastRows(slots) {
       return slots.map((slot2) => {
         const plan2 = slot2.plan;
+        if (plan2?.liveQuoteRequired) return { key: null, qty: slot2.duration, liveQuoteRequired: true, memo: plan2.reason, slot: slot2, route: { why: plan2.reason } };
         const base = plan2 ? {
           key: plan2.priceKey,
           fixedSeconds: plan2.billedSeconds || plan2.durationSeconds,
@@ -104087,6 +104144,8 @@ var require_cost_preview = __commonJS({
         die(e2.message);
       }
       const rows2 = forecastRows(slots);
+      const priced = rows2.filter((row) => !row.liveQuoteRequired);
+      const pending2 = rows2.filter((row) => row.liveQuoteRequired).map((row) => row.slot.sceneNo);
       const fingerprint = costFingerprint(scenes);
       const forecastPath = wantJson ? path43.join(fs26.mkdtempSync(path43.join(os6.tmpdir(), "cost-preview-")), "cost-forecast.tsv") : path43.join(workDir, "cost-forecast.tsv");
       if (!wantJson) fs26.mkdirSync(workDir, { recursive: true });
@@ -104099,11 +104158,11 @@ var require_cost_preview = __commonJS({
       ].join("\n");
       fs26.writeFileSync(
         forecastPath,
-        header + rows2.map((r2) => [r2.key, r2.qty, r2.memo].join("	")).join("\n") + (rows2.length ? "\n" : "")
+        header + (pending2.length ? "# Higgsfield credit quotes pending for scenes " + pending2.join(", ") + "\n" : "") + priced.map((r2) => [r2.key, r2.qty, r2.memo].join("	")).join("\n") + (priced.length ? "\n" : "")
       );
       const tallyPath = path43.join(workDir, "cost-tally.tsv");
       const spent = fs26.existsSync(tallyPath) ? runReport(tallyPath) : { exit: 0, items: [], total: 0, unresolved: [], raw: "" };
-      const forecast = rows2.length ? runReport(forecastPath) : { exit: 0, items: [], total: 0, unresolved: [], raw: "" };
+      const forecast = priced.length ? runReport(forecastPath) : { exit: 0, items: [], total: 0, unresolved: [], raw: "" };
       const spentFamilies = byFamily(spent.items);
       const channelProfile = findProfile(path43.dirname(episodeDir));
       let productionCost = null;
@@ -104131,6 +104190,7 @@ var require_cost_preview = __commonJS({
         },
         forecast: {
           total: forecast.total,
+          ...pending2.length ? { pendingCreditScenes: pending2 } : {},
           slots: rows2.length,
           rows: rows2.map((r2) => ({
             shot: r2.slot.shot,
@@ -104175,6 +104235,7 @@ var require_cost_preview = __commonJS({
           "  //   node ${CLAUDE_PLUGIN_ROOT}/skills/autoproduce/references/cost-preview.js . --sbdoc",
           "  // The check strip recomputes the fingerprint from SCENES and flags a stale snapshot.",
           "  cost: {",
+          ...pending2.length ? ["    pendingCreditScenes: " + JSON.stringify(pending2) + ","] : [],
           ...productionCost ? ["    productionCost: " + JSON.stringify(productionCost) + ","] : [],
           "    spentUsd: " + spent.total.toFixed(4) + ",            // already billed \u2014 the .work/cost-tally.tsv ledger",
           "    imagesUsd: " + (spentFamilies.image || 0).toFixed(4) + ",           // of that, images \u2014 0 unless the episode predates 2026-09-04",
@@ -104210,6 +104271,10 @@ var require_cost_preview = __commonJS({
         out.push("  no generated-video slots \u2014 nothing more to spend on video");
       } else {
         rows2.forEach((r2) => {
+          if (r2.liveQuoteRequired) {
+            out.push("  " + r2.slot.label + " \u2014 " + r2.memo);
+            return;
+          }
           const item = forecast.items.find((it) => it.key === r2.key);
           const each = item ? item.unitUsd * r2.qty : null;
           out.push("  shot " + String(r2.slot.shot).padStart(2) + "  " + r2.slot.label);
@@ -104225,6 +104290,7 @@ var require_cost_preview = __commonJS({
       }
       out.push("");
       out.push("Committed by approval: " + usd(result.committed) + "  (" + usd(spent.total) + " spent + " + usd(forecast.total) + " projected)");
+      if (pending2.length) out.push("Higgsfield workspace credits are quoted separately by video_plan for scenes " + pending2.join(", "));
       if (worstExit === 1) {
         out.push("");
         out.push("Verdict incomplete \u2014 the !! lines above have to be resolved before these totals");
@@ -129600,12 +129666,14 @@ function assertSceneDialogue(template, expected, cast, composed, nativeDialogue 
     else visualQuotes.push({ words, lead });
   }
   const grammar = new SceneEditGrammar(cast);
-  let index = 0;
+  let index = 0, currentShot = 0;
   let clause = "", wrappedClause = "", betweenTurns = "";
   const parts = spans(template, script);
   for (const [partIndex, span] of parts.entries()) {
     if (!span.quoted) {
       betweenTurns += span.text;
+      const heading = numberedHeadings(span.text).at(-1);
+      if (heading) currentShot = Number(heading[1]);
       const sentences = splitSentences2(span.text);
       wrappedClause = unlabel(span.text.trimEnd().split(/[.!?](?=\s|$)/u).at(-1) ?? "");
       clause = parts[partIndex + 1]?.quoted ? unlabel(sentences.pop() ?? "") : "";
@@ -129629,6 +129697,8 @@ function assertSceneDialogue(template, expected, cast, composed, nativeDialogue 
     const line = expected[index++];
     if (!line || line.tts !== words)
       throw new Error("scene_dialogue_mismatch: keep exactly the approved spoken lines in scene order");
+    if (line.shotNumber !== void 0 && currentShot !== line.shotNumber)
+      throw new Error("scene_dialogue_shot: keep each spoken line in its approved shot " + line.shotNumber);
     if (line.speaker && clause.trim() !== attributions[index - 1] && !grammar.ownsTurn(clause, line.speaker, line.delivery) && (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause, line.speaker, line.delivery)))
       throw new Error("scene_dialogue_speaker: introduce the quote directly with its approved speaker. Put complex blocking in a preceding sentence");
     const previous = expected[index - 2];
@@ -133558,8 +133628,8 @@ function sceneInputCapabilities(tool2) {
     timedImages: Boolean(adapter2?.timedImages),
     shotScopedReferences: false,
     frameAddressedNativeDialogue: false,
-    openingImage: Boolean(fields3),
-    endingImage: Boolean(fields3?.[1]),
+    openingImage: Boolean(fields3) || tool2 === "higgsfield_scene",
+    endingImage: Boolean(fields3?.[1]) || tool2 === "higgsfield_scene",
     sceneAudio: adapter2?.operation === "audio"
   };
 }
@@ -136404,7 +136474,12 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
       );
     assertSceneDialogue(
       resolved.prompt,
-      turns.map((t2) => ({ speaker: t2.speaker, tts: t2.text, delivery: t2.delivery })),
+      timeline.shots.flatMap((shot, i2) => (shot.dialogue ?? []).map((t2) => ({
+        speaker: t2.speaker,
+        tts: t2.text,
+        delivery: t2.delivery,
+        shotNumber: cards.length > 1 ? i2 + 1 : void 0
+      }))),
       [...new Set(turns.map((t2) => t2.speaker))].map((speaker) => ({ speaker, name: speaker })),
       composed,
       true,
@@ -152757,7 +152832,7 @@ Returns: the approval record (auto and approved plans).`,
 TOOLS.push({
   name: "video_status",
   title: "Read a saved video request receipt",
-  description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to count insertions, deletions and substitutions. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to bind the chosen whole scene to assembly. clear_take releases that exact selection, including a stale one. Default action:read is local only. action:refresh queries an existing ASTRA GenAI, LTX API or Google Cloud Veo job, downloads completed media and updates the receipt without generation. Other providers do not support refresh. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
+  description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to count insertions, deletions and substitutions. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to bind the chosen whole scene to assembly. clear_take releases that exact selection, including a stale one. Default action:read is local only. Use action:refresh after an interruption. For Higgsfield it checks the approved gateway quote, follows the original job and restores its verified output. ASTRA GenAI, Seedance, LTX, Veo and other supported adapters can also recover an existing delivery. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
   inputSchema: { type: "object", additionalProperties: false, properties: { episode: { type: "string", description: "Absolute episode directory." }, requestId: { type: "string", description: "Original logical request ID from video_plan." }, action: { type: "string", enum: ["read", "refresh", "reconcile", "check_voice", "compare_dialogue", "select_take", "clear_take"], default: "read", description: "read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence." }, transcript: { type: "string", description: "Observed transcript for compare_dialogue." }, lineId: { type: "string", description: "Compare only this authored line." }, shotId: { type: "string", description: "Compare dialogue on this shot." }, planId: { type: "string", description: "For select_take and clear_take, the candidate plan ID." }, mediaSha256: { type: "string", description: "For select_take, clear_take and compare_dialogue, the observed file SHA256." }, executorStopped: { type: "boolean", description: "Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal." }, evidence: { type: "string", description: "For reconcile: the provider's terminal status and billing evidence reference." }, spentUsd: { type: "number", minimum: 0, description: "For reconcile: verified total charge, including failed generation." } }, required: ["episode"] },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
 });

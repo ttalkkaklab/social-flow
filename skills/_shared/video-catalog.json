@@ -1793,8 +1793,8 @@
         "timedImages": false,
         "shotScopedReferences": false,
         "frameAddressedNativeDialogue": false,
-        "openingImage": false,
-        "endingImage": false,
+        "openingImage": true,
+        "endingImage": true,
         "sceneAudio": false
       },
       "sceneCutTiming": "action_beats",

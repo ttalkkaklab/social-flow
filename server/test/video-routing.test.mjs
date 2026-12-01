@@ -23,6 +23,7 @@ import {readBoard} from '../dist/storyboard.js';
 import { TOOLS } from '../dist/tools.js';
 import { astraGenaiBaseUrl } from '../dist/astra-genai-client.js';
 import { verifyHiggsfieldOutput } from '../dist/higgsfield-video.js';
+import { assertSceneDialogue } from '../dist/scene-prompt.js';
 import { genaiSceneBody, genaiSceneFrames, resolveScenePrompt, sceneLabels } from '../dist/genai-scene.js';
 const require = createRequire(import.meta.url);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -3084,6 +3085,15 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   f.save();
   assert.match(quotedInput.prompt,/Shot 1:[\s\S]*hero says: "You came\."[\s\S]*Shot 2:[\s\S]*guest says: "I stayed\."/);
   assert.match(quotedInput.prompt,/@Audio 2/);
+  const sceneDirection=f.board.STRUCTURE.scenes[0].videoDirection;
+  sceneDirection.prompt='Shot 1:\nShot 2: hero says: "You came." guest says: "I stayed."';
+  f.save(); assert.throws(()=>planVideo(input,false),/scene_dialogue_shot/);
+  delete sceneDirection.prompt;
+  f.save();
+  const twoTurns='Shot 1: hero says: "You came." guest says: "I stayed."\nShot 2: The boat tilts.';
+  const speakers=[{speaker:'hero',name:'hero'},{speaker:'guest',name:'guest'}];
+  const sameShot=speakers.map((s,i)=>({...s,shotNumber:1,tts:i?'I stayed.':'You came.'}));
+  assert.doesNotThrow(()=>assertSceneDialogue(twoTurns,sameShot,speakers,twoTurns,true,false,true));
   assert.ok(uploaded.size>=4);
   assert.deepEqual(plan.higgsfieldQuote.medias.map(m=>m.role),quotedInput.medias.map(m=>m.role));
   assert.ok(quotedInput.medias.some(m=>m.role==='start_image'));
@@ -3184,4 +3194,50 @@ test('Higgsfield preserves each shot and refuses model or frame constraints befo
   delete f.board.STRUCTURE.scenes[0].frames;
   f.save(); assert.deepEqual(dry().args.medias.map(m=>m.role),['start_image']);
   assert.throws(()=>settings.validateModels({video:{engine:'higgsfield',model:'seedance_2_5_flash',resolution:'1080p'}},true),/Higgsfield/);
+});
+
+test('Higgsfield project handoff and production forecast select the same storyboard adapter', t => {
+  const {handoff}=require('../../skills/_shared/project-settings.js');
+  const {resolveVideoChoice}=require('../../skills/storyboard/references/production-mode.js');
+  const {quote}=require('../../skills/autoproduce/references/production-cost.js');
+  const {scenePlan}=require('../../skills/produce/references/seedance-route.js');
+  for (const model of ['seedance_2_5','seedance_2_5_flash','magi_2']) {
+    const choice={engine:'higgsfield',model,resolution:model==='magi_2'?'1080p':'720p'};
+    const f=fixture(t,choice);
+    const saved=handoff(settings.snapshotSettings(f.root,f.episode));
+    Object.assign(f.board.PRODUCTION,saved.PRODUCTION,{mode:'full_video'});
+    f.board.FORMAT='shorts-9x16';
+    f.board.STRUCTURE={scenes:[{no:1,videoDirection:{emotion:'Calm.',openingPositions:[]}}]};
+    for (const [index,card] of f.board.SCENES.entries()) Object.assign(card,{type:'points',duration:3,scene:1,shot:{size:'ms'},
+      visual:{video:{prompt:'The bird lands.'},action:index?'The bird looks up.':'The bird lands.',frames:{mode:'reference',start:'opening.png'}}});
+    assert.equal(saved.PRODUCTION.videoModel.engine,'higgsfield');
+    for (const shape of ['handoff','model-only','explicit-shot']) {
+      if (shape==='model-only') {
+        delete f.board.PRODUCTION.videoModel.engine;
+        for (const card of f.board.SCENES) card.visual.video.model=model;
+      }
+      if (shape==='explicit-shot') for (const card of f.board.SCENES) card.visual.video.engine='higgsfield';
+      f.save();
+      const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'handoff',maxCostUsd:1},false);
+      assert.equal(plan.tool,'higgsfield_scene');
+      assert.equal(plan.args.model,model);
+      assert.equal(scenePlan(f.board.SCENES[0],f.board.PRODUCTION).liveQuoteRequired,true);
+      const cost=quote(f.board);
+      assert.equal(cost.videoProvider,'higgsfield');
+      assert.deepEqual(cost.options.full_video.pendingCreditScenes,[1]);
+      assert.deepEqual([cost.options.full_video.clips,cost.options.full_video.firstPassUsd,cost.options.full_video.rows[0].usd],[1,null,null]);
+      if (shape==='handoff') {
+        const dir=path.join(f.episode,'storyboard');
+        const preview=JSON.parse(execFileSync(process.execPath,[require.resolve('../../skills/autoproduce/references/cost-preview.js'),dir,'--json'],{encoding:'utf8'}));
+        assert.deepEqual(preview.forecast.pendingCreditScenes,[1]);
+        assert.equal(preview.forecast.rows.find(row=>row.engine==='higgsfield').key,null);
+        const cli=execFileSync(process.execPath,[require.resolve('../../skills/autoproduce/references/production-cost.js'),dir],{encoding:'utf8'});
+        assert.match(cli,/Higgsfield credit quote pending/);
+      }
+    }
+    const legacy=resolveVideoChoice({videoModel:{model}}, {id:'old',visual:{}});
+    assert.equal(legacy.selection.engine,'higgsfield');
+  }
+  const caps=videoCatalog().adapters.find(row=>row.tool==='higgsfield_scene').sceneInputs;
+  assert.ok(caps.openingImage && caps.endingImage);
 });

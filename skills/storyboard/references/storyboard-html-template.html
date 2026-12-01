@@ -5383,6 +5383,11 @@ window.STORYBOARD_READY = (async function () {
         '</th><th>' + esc(T.prodRetry) + '</th></tr></thead><tbody>';
       Object.keys(PCOST.options).forEach(function (key) {
         var o = PCOST.options[key];
+        if (o.pendingCreditScenes) {
+          var pending = LANG === 'ko' ? '힉스필드 크레딧 견적 대기' : 'Higgsfield credit quote pending';
+          h += '<tr><td>' + esc(T.prodModes[key] || key) + '</td><td>' + o.clips + ' / ' + o.generatedSeconds + 's</td><td colspan="2">' + pending + '</td></tr>';
+          return;
+        }
         h += '<tr><td>' + esc(T.prodModes[key] || key) + (key === window.PRODUCTION.mode ? ' ✓' : '') +
           '</td><td>' + o.clips + ' / ' + o.generatedSeconds + 's</td><td>$' + o.firstPassUsd.toFixed(2) +
           ' (≈₩' + o.firstPassKrw.toLocaleString() + ')</td><td>$' + o.retryLowUsd.toFixed(2) + '–$' + o.retryHighUsd.toFixed(2) +
@@ -5400,6 +5405,7 @@ window.STORYBOARD_READY = (async function () {
       var selectedRows = (selectedOption && selectedOption.rows) || [];
       h += (selectedRows.length ? '<details><summary>' + esc(T.prodRows) + '</summary><ul>' : '') + selectedRows.map(function (r) {
         var g = r.generation || {}, model = g.model || r.key;
+        if (g.liveQuoteRequired) return '<li>' + esc(g.model) + ' · ' + esc(g.resolution) + ' · ' + r.seconds + 's · ' + esc(g.reason) + '</li>';
         return '<li>' + esc(T.prodShot) + r.shot + ' · ' + esc(model) + ' · ' + esc(g.resolution || '') +
           ' · ' + esc(g.generateAudio ? T.withAudio : T.silent) + ' · ' + r.seconds + 's · $' + r.usd.toFixed(3) + '</li>';
       }).join('') + (selectedRows.length ? '</ul></details>' : '') + '</section>';
@@ -5409,9 +5415,14 @@ window.STORYBOARD_READY = (async function () {
     var liveFp = costFingerprint(SCENES);
     var stale = COST.fingerprint && COST.fingerprint !== liveFp;
     var money = function (n) { return "$" + (Number(n) || 0).toFixed(2); };
+    var creditPending = (COST.pendingCreditScenes || (PCOST && selectedOption && selectedOption.pendingCreditScenes) || []);
+    var creditNote = creditPending.length ? (LANG === 'ko' ? ' + 힉스필드 크레딧 견적 대기' : ' + pending Higgsfield credits') : '';
     var slotRows = SCENES.map(function (s, i) {
       var v = s.visual || {};
-      var route = function (named, fallback) { return named === "host" || named === "seedance" ? named : fallback; };
+      var route = function (named, fallback) {
+        if (named) return named;
+        return creditPending.indexOf(s.scene || i + 1) >= 0 ? 'higgsfield' : fallback;
+      };
       if (s.type === "broll") return { n: i + 1, what: "b-roll", eng: route(v.engine, "seedance") };
       if (v.video) return { n: i + 1, what: T.motionBg, eng: route(v.video.engine || v.engine, "seedance") };
       if (s.type === "quote" && v.clip && typeof v.clip === "object")
@@ -5422,10 +5433,10 @@ window.STORYBOARD_READY = (async function () {
     h += '<section class="cost" id="cost"><div class="cost-head">' + esc(T.costHead) +
          '<span class="aside">' + (COST.asOf ? esc(T.costAsOf(COST.asOf)) : "") + "</span>" +
          '<span class="sum">' + esc(T.costSum) + " <b>" + money((Number(COST.spentUsd) || 0) + (Number(COST.forecastUsd) || 0)) +
-         "</b></span></div>";
+         esc(creditNote) + "</b></span></div>";
     h += '<div class="cost-split">' +
          "<div><dt>" + esc(T.costSpent) + "</dt><div class='amt'>" + money(COST.spentUsd) + "</div></div>" +
-         "<div><dt>" + esc(T.costForecast) + "</dt><div class='amt'>" + money(COST.forecastUsd) + "</div>" +
+         "<div><dt>" + esc(T.costForecast) + "</dt><div class='amt'>" + money(COST.forecastUsd) + esc(creditNote) + "</div>" +
          "<dt>" + esc(T.costStills) + "</dt><div>" + money(COST.stillsUsd) + "</div>" +
          "<dt>" + esc(T.costSlots) + "</dt><div>" + esc(T.slotsN(Number(COST.slots) || 0)) + "</div></div></div>";
     if (slotRows.length) {
