@@ -33,15 +33,17 @@ export function cameraMoveWords(camera) {
     const move = catalogue.entries.find(entry => entry.fields.movement === movement.toLowerCase())?.prompt;
     const pace = { slow: 'slowly', steady: 'steadily', fast: 'quickly' }[speed];
     const travels = load('../../skills/storyboard/references/production-mode.js').travels(camera);
+    const extent = text(camera.amplitude);
+    const range = ['small', 'medium', 'large'].includes(extent) ? ' with ' + extent + ' amplitude' : '';
     const ends = travels ? ', with a short pause on the opening and closing pictures' : '';
     if (move) {
         // Some existing targets contain full blocking instructions ("Follow Mochi ...; settle on the bed").
         const path = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
         const words = move.replace('{target}', () => path || !target ? 'the subject' : target);
         return [sentence('The camera ' + (pace ? pace + ' ' : '') + words +
-                (speed && !pace ? ' at a ' + speed + ' pace' : '') + ends), path && sentence(target)].filter(Boolean).join(' ');
+                (speed && !pace ? ' at a ' + speed + ' pace' : '') + range + ends), path && sentence(target)].filter(Boolean).join(' ');
     }
-    return [sentence('Camera: ' + [speed, movement].filter(Boolean).join(' ') + ends), target && sentence('Camera target: ' + target)].filter(Boolean).join(' ');
+    return [sentence('Camera: ' + [speed, movement].filter(Boolean).join(' ') + range + ends), target && sentence('Camera target: ' + target)].filter(Boolean).join(' ');
 }
 /** Shot cards are editorial beats. Scope a lone move to its beat and leave conflicting coverage to the scene author. */
 export function sceneCameraDirection(members, explicit) {
@@ -212,9 +214,9 @@ export function attributeWords(key, row, camera = {}) {
 export function commonCameraWords(rows) {
     return [rows.cameraPolicy?.value, rows.camera && attributeWords('camera', rows.camera)].filter(Boolean).join(' ');
 }
-export function sceneShotNotes(card, concise = false) {
+export function sceneShotNotes(card, concise = false, productionOnly = false) {
     const english = (s) => s && !nonEnglishOutsideQuotes(s) ? s : '';
-    const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true);
+    const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true, productionOnly);
     const actions = notes.actions.map(english).filter(Boolean);
     return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking: english(notes.blocking),
         end: english(notes.end), beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };

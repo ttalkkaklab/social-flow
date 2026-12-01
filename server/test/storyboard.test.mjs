@@ -1312,7 +1312,11 @@ describe('icon attributes come after every shot\'s characters', () => {
     assert.equal(video.visual.frames.mode, 'reference');
     assert.equal(still.shot.render.camera.effect, 'push');
     assert.equal(still.shot.techniques, undefined);
-    writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.whip-pan', reason: 'snap to the door', target: 'the door' }, size: 'ms', why: 'her whole reaction' }] });
+    writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.whip-pan', reason: 'snap to the door', target: 'the door', speed:'steady', amplitude:'large', end:'Stop at the brass latch.' }, size: 'ms', why: 'her whole reaction' }] });
+    writeShotIcons({path:dir, shots:[{id:'s0001', move:{id:'camera.whip-pan', reason:'Reveal the visitor', on:'the knock'}}]});
+    assert.equal(readBoard(dir).win.SCENES[0].visual.camera.speed, 'steady');
+    assert.equal(readBoard(dir).win.SCENES[0].visual.camera.end, 'Stop at the brass latch.');
+    assert.equal(readBoard(dir).win.SCENES[0].visual.camera.amplitude, 'large');
     writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.dolly-in', reason: 'approach the reaction' }, size: 'cu' }] });
     assert.deepEqual([readBoard(dir).win.SCENES[0].visual.camera, readBoard(dir).win.SCENES[0].shot.why], [{ movement: 'dolly in' }, undefined]);
     writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.dolly-in', reason: 'closer', target: 'her eyes' } }] });
