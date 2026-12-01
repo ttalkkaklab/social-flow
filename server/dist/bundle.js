@@ -135442,7 +135442,9 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
       if (timeline.shots.length > 1) paragraph.push("[Shot " + (start + 1) + "]");
       if (shot.transitionCue || !["open", "hard_cut"].includes(shot.transition))
         paragraph.push(sceneTransitionWords(shot));
-      paragraph.push(shotDirectionWords({ ...shot, action: action2 }), ...turns[start].map(linePrompt));
+      paragraph.push(shotDirectionWords({ ...shot, action: action2 }));
+      if (shot.sound && shot.sound !== direction.sound) paragraph.push("Sound: " + shot.sound);
+      paragraph.push(...turns[start].map(linePrompt));
       if (shot.closingState) paragraph.push("End on " + shot.closingState);
       rows2.push(paragraph.filter(Boolean).join("\n"));
     }
@@ -135456,6 +135458,7 @@ function composeH3Scene(episode, board, cards, direction, options, savedPrompt, 
     "Opening composition " + openingGuide + ". " + continuity.opening,
     "Spatial continuity: " + continuity.bridge,
     ...sceneRules,
+    direction.sound && "Environmental sound: " + direction.sound,
     ...[...references.values()].map((ref) => "{" + ref.id + ".image} provides the " + ref.role + " reference for " + ref.id + "."),
     "Follow the described camera movement and actions in order. Let each line finish naturally.",
     ...guidance,
@@ -136355,8 +136358,11 @@ function checkVideoEnvironment(tool2) {
 function recordScenePrompt(plan2) {
   if (!plan2.sceneNo) return;
   const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
+  const scene = plan2.sceneRequest;
+  const h3Sound = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3" && (scene?.sceneDirection?.sound || scene?.shots.some((shot) => shot.sound));
   const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
-  const file3 = path28.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), plan2.contextRevision + promptVersion);
+  const revision = plan2.contextRevision + promptVersion + (h3Sound ? ".h3-sound-v1" : "");
+  const file3 = path28.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), revision);
   const digest6 = hash3(plan2.args.prompt);
   fs19.mkdirSync(path28.dirname(file3), { recursive: true });
   const tmp = file3 + "." + randomUUID13();
@@ -136903,7 +136909,11 @@ function buildH3Plan(input, context2, persist) {
     filename: external_exports.string().optional()
   }).strict().parse(input.args);
   if (options.resolution && selection.resolution && options.resolution !== selection.resolution) throw new Error("model_selection_mismatch: resolution");
-  const direction = sceneVideoDirectionSchema.parse(context2.sceneDirection);
+  const { sound } = context2.sceneDirection;
+  const direction = sceneVideoDirectionSchema.parse({
+    ...context2.sceneDirection,
+    sound: typeof sound === "string" && !sound.trim() ? void 0 : sound
+  });
   const pacing = takePacing ?? direction.h3Pacing;
   const outputPath = episodeOutputPath(context2.episode, options.outputPath ?? "storyboard/video");
   const h3 = composeH3Scene(context2.episode, context2.board, context2.sceneMembers, direction, {
@@ -136951,7 +136961,14 @@ function buildH3Plan(input, context2, persist) {
     speechRoute: context2.speechRoute,
     ...h3.voiceContinuity ? { voiceContinuity: h3.voiceContinuity } : {},
     sceneDurationSeconds: args.shots[0].frames / timeline.fps,
-    sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: modelPrompt, sceneMode: true, modelPacedCuts: true },
+    sceneRequest: {
+      ...timeline,
+      sceneNo: input.sceneNo,
+      prompt: modelPrompt,
+      sceneMode: true,
+      modelPacedCuts: true,
+      ...direction.sound ? { sceneDirection: { emotion: direction.emotion, sound: direction.sound } } : {}
+    },
     ...warnings.length ? { directionWarnings: warnings } : {},
     ...input.maxCostUsd === void 0 ? {} : { maxCostUsd: input.maxCostUsd },
     ...input.purpose ? { purpose: input.purpose } : {},

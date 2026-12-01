@@ -2444,6 +2444,8 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  f.board.SCENES[1].referenceImage='guest.png';
  const direction=f.board.STRUCTURE.scenes[0].videoDirection;
  const second = f.board.SCENES[1];
+ const rain = 'Rain taps against the window throughout.';
+ const latch = 'The door latch clicks as her hand leaves the handle.';
  second.timeline = {startFrame:72,endFrame:144,transition:'whip_pan',
    transitionCue:'Pan right through the blur and land on the guest beside the window.',
    framing:'Low angle.', action:'The guest raises her hand.',
@@ -2457,14 +2459,33 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  second.visual.action = 'Bé giơ tay đón khách.';
  second.shot = {...second.shot, videoDesign:{motion:{visibleChange:'The drawer opens.',beats:[{at:0.5,state:'Her hand catches the falling key.'}]}}};
  second.performance = [{kind:'action',withGroup:1,text:'Cô xoay chìa khóa.',videoDirection:'Her wrist turns.'}];
+ direction.sound = ' ';
+ second.sound = {diegetic:''};
  f.save();
  const input={episode:f.episode,sceneNo:1,requestId:'first-take',maxCostUsd:0};
+ const withoutSound = planVideo(input,false).args.prompt;
+ assert.doesNotMatch(withoutSound, /^(?:Environmental sound|Sound):/m);
+ direction.sound = rain;
+ f.board.SCENES[0].sound = {diegetic:rain};
+ second.sound = {diegetic:latch};
+ f.save();
  const auto = planVideo(input,false);
  const wire = genaiSceneBody(auto.args, file => 'asset://' + path.basename(file));
+ const sections = wire.input.prompt.split(/^\[Shot \d+\]$|^Closing composition /m);
+ assert.deepEqual(sections.map(section => [section.split(rain).length - 1, section.split(latch).length - 1]),
+   [[1,0], [0,0], [0,1], [0,0]], 'rain belongs to the scene and the latch belongs to shot 2');
+ // A plan saved by 0.133.1 locked the prompt without either sound under this board revision.
+ const previousLock = path.join(f.episode,'.work/video-routing/scene-prompts/1',auto.contextRevision+'.voice-v2');
+ fs.mkdirSync(path.dirname(previousLock), {recursive:true});
+ const previousDigest = digest(JSON.stringify(withoutSound));
+ fs.writeFileSync(previousLock, previousDigest);
+ assert.equal(planVideo(input,true).args.prompt, wire.input.prompt);
+ assert.equal(fs.readFileSync(previousLock,'utf8'), previousDigest);
  assert.match(wire.input.prompt,/The visitor comes through the same door/);
  assert.equal(wire.input.shots.length,1);
  assert.doesNotMatch(wire.input.prompt,/Then cut|Shot [0-9]+:|for about/);
  const paced=planVideo({...input,args:{pacing:{seconds:9,brief:'A reunion feels bittersweet.'}}},false);
+ assert.throws(() => planVideo({...input,args:paced.sourceArgs}), /scene_prompt_mismatch/);
  const free=genaiSceneBody(paced.args,file=>'asset://' + path.basename(file)).input;
  assert.deepEqual(free.shots,[{id:'duration',seconds:226/24}]);
  assert.equal(paced.sceneDurationSeconds,226/24);

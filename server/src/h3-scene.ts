@@ -172,7 +172,9 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
       if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
         paragraph.push(sceneTransitionWords(shot));
-      paragraph.push(shotDirectionWords({...shot, action}), ...turns[start].map(linePrompt));
+      paragraph.push(shotDirectionWords({...shot, action}));
+      if (shot.sound && shot.sound !== direction.sound) paragraph.push('Sound: ' + shot.sound);
+      paragraph.push(...turns[start].map(linePrompt));
       if (shot.closingState) paragraph.push('End on ' + shot.closingState);
       rows.push(paragraph.filter(Boolean).join('\n'));
     }
@@ -185,6 +187,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     'Opening composition ' + openingGuide + '. ' + continuity.opening,
     'Spatial continuity: ' + continuity.bridge,
     ...sceneRules,
+    direction.sound && 'Environmental sound: ' + direction.sound,
     ...[...references.values()].map(ref => '{' + ref.id + '.image} provides the ' + ref.role + ' reference for ' + ref.id + '.'),
     'Follow the described camera movement and actions in order. Let each line finish naturally.',
     ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Keep each voice across changes in emotion.'] : []),
