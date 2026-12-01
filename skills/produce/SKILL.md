@@ -460,7 +460,7 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
 - **BGM**: the storyboard already decided this. Read `window.MUSIC` and each shot's `sound`
   (scenes-schema §music cues) and turn them into files the builder can find.
 
-  For gateway H3, read `h3BackgroundMusic` on the selected take. If included, listen to the clip and carry its soundtrack into the edit. Use `sound.audioSource:"video"` on cards that play the clip audio. When a shot has external narration, mix the voice over the timed clip audio. A scene spotted as `native` needs no additional bed.
+  For gateway H3, read `h3BackgroundMusic` on the selected take. If included, listen to the clip and carry its soundtrack into the edit. Use `sound.audioSource:"video"` on cards that play the clip audio. For external narration or an inner thought, keep the voice track separate. The builder mixes it over the selected clip at the picture’s source in-point. An unspotted legacy board skips the implicit music bed on cards whose selected H3 take records an include or exclude choice.
 
   **`MUSIC.$timeline` takes precedence:** follow [timeline scoring](../storyboard/references/scenes-schema.md#music-cues-windowmusic-sound). Prepare only referenced files (`base` → `.work/bgm.wav`, others → `.work/bgm-<name>.wav`, or catalog assets).
   An empty timeline plays no separate music bed. Omit `sound.cue` / `sound.musicGain`. Plan entry/exit by dramatic event, then set shot-ID/offset anchors from accepted footage.

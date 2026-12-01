@@ -63,8 +63,9 @@ and picture and sound move together. `pre` and `post` stay zero there. Use it fo
 acting MSR leaves around a line: `speech_manage attach_video` returns the measured line span
 and a suggested range, and assembly prints a `⚠` for a card with a second or more of silence
 before its line. Set the shot `duration` to the trimmed length; times inside the shot
-(`sound.effects[].atSeconds`, music starts) count from the trimmed start. `edit.out` is
-refused on any other card, and user-filmed sync footage keeps `in=0`.
+(`sound.effects[].atSeconds`, music starts) count from the trimmed start. A plain video
+card with external narration can also set `edit.out`. The voice and its lead-in must fit
+inside the selected picture interval. User-filmed sync footage keeps `in=0`.
 
 When every spoken card retains its source video soundtrack, incomplete character identity
 or generation voice settings are recorded in `source-voice-warnings.json` rather than

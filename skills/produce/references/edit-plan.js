@@ -48,10 +48,13 @@ function compile(scenes, text, {videoWarningsApproved=false}={}) {
     // follows the same source interval as its footage.
     const binding = s.visual?.video?.speechBinding;
     const ownVoice = s.sound?.audioSource==='video' || (opts.sync==='1' && binding?.mode==='audio_conditioned' && Boolean(binding.conditioningAudioSha256));
-    if (edit.out!==undefined && (!ownVoice || typeof edit.out!=='number' || !Number.isFinite(edit.out) || edit.out<=start))
-      throw new Error('shot '+(i+1)+': edit.out is the source second where a card that plays its clip soundtrack (audioSource video) ends; it must be later than edit.in');
+    const clip = s.visual?.video?.clip || s.visual?.clip || s.visual?.renderedFile;
+    const separateVoice = !ownVoice && opts.sync!=='1' && !s.visual?.slide && !s.visual?.reuse && !s.visual?.video?.groupPlan &&
+      typeof clip==='string' && /\.(mp4|mov|m4v|webm)$/i.test(clip);
+    if (edit.out!==undefined && (!(ownVoice || separateVoice) || typeof edit.out!=='number' || !Number.isFinite(edit.out) || edit.out<=start))
+      throw new Error('shot '+(i+1)+': edit.out needs a source clip and must be later than edit.in');
     if (opts.sync==='1' && ((start && !ownVoice) || pre || edit.post>0 || carry.test(t))) throw new Error('Sync footage requires cut, in=0 and no audio margins');
-    return {card:i, transition:t, enter, join, handle:0, in:start, pre:opts.sync==='1'?0:pre, post:opts.sync==='1'?0:post, exit:'cut', opts,
+    return {card:i, transition:t, enter, join, handle:0, in:start, ...(separateVoice && edit.out!==undefined ? {out:edit.out} : {}), pre:opts.sync==='1'?0:pre, post:opts.sync==='1'?0:post, exit:'cut', opts,
       reason:edit.reason||'', continuity:edit.continuity||''};
   });
   plan.forEach((p,k)=>{
@@ -69,7 +72,8 @@ function compile(scenes, text, {videoWarningsApproved=false}={}) {
       throw new Error('Reused clips cannot use edit.in or outgoing live handles; supply the complete trimmed file and use cut or dip after it');
   });
   const resolved=plan.map((p,k)=>{
-    const expected={enter:p.enter,exit:p.exit,join:p.join,handle:p.handle,in:p.in,pre:p.pre,post:p.post};
+    if (p.opts.out!==undefined && p.out===undefined) throw new Error('cards.tsv out contradicts scenes.js');
+    const expected={enter:p.enter,exit:p.exit,join:p.join,handle:p.handle,in:p.in,...(p.out===undefined?{}:{out:p.out}),pre:p.pre,post:p.post};
     for (const [key,value] of Object.entries(expected)) {
       let actual=p.opts[key];
       if (['enter','exit'].includes(key)) actual=actual==='0'?'cut':actual==='1'?'black':actual;

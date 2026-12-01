@@ -106083,8 +106083,10 @@ var require_edit_plan = __commonJS({
         if (start && s2.visual?.slide) throw new Error("Slide reveal timing cannot use edit.in; author the source animation timing");
         const binding = s2.visual?.video?.speechBinding;
         const ownVoice = s2.sound?.audioSource === "video" || opts.sync === "1" && binding?.mode === "audio_conditioned" && Boolean(binding.conditioningAudioSha256);
-        if (edit2.out !== void 0 && (!ownVoice || typeof edit2.out !== "number" || !Number.isFinite(edit2.out) || edit2.out <= start))
-          throw new Error("shot " + (i2 + 1) + ": edit.out is the source second where a card that plays its clip soundtrack (audioSource video) ends; it must be later than edit.in");
+        const clip2 = s2.visual?.video?.clip || s2.visual?.clip || s2.visual?.renderedFile;
+        const separateVoice = !ownVoice && opts.sync !== "1" && !s2.visual?.slide && !s2.visual?.reuse && !s2.visual?.video?.groupPlan && typeof clip2 === "string" && /\.(mp4|mov|m4v|webm)$/i.test(clip2);
+        if (edit2.out !== void 0 && (!(ownVoice || separateVoice) || typeof edit2.out !== "number" || !Number.isFinite(edit2.out) || edit2.out <= start))
+          throw new Error("shot " + (i2 + 1) + ": edit.out needs a source clip and must be later than edit.in");
         if (opts.sync === "1" && (start && !ownVoice || pre || edit2.post > 0 || carry.test(t2))) throw new Error("Sync footage requires cut, in=0 and no audio margins");
         return {
           card: i2,
@@ -106093,6 +106095,7 @@ var require_edit_plan = __commonJS({
           join: join28,
           handle: 0,
           in: start,
+          ...separateVoice && edit2.out !== void 0 ? { out: edit2.out } : {},
           pre: opts.sync === "1" ? 0 : pre,
           post: opts.sync === "1" ? 0 : post,
           exit: "cut",
@@ -106116,7 +106119,8 @@ var require_edit_plan = __commonJS({
           throw new Error("Reused clips cannot use edit.in or outgoing live handles; supply the complete trimmed file and use cut or dip after it");
       });
       const resolved = plan2.map((p, k) => {
-        const expected = { enter: p.enter, exit: p.exit, join: p.join, handle: p.handle, in: p.in, pre: p.pre, post: p.post };
+        if (p.opts.out !== void 0 && p.out === void 0) throw new Error("cards.tsv out contradicts scenes.js");
+        const expected = { enter: p.enter, exit: p.exit, join: p.join, handle: p.handle, in: p.in, ...p.out === void 0 ? {} : { out: p.out }, pre: p.pre, post: p.post };
         for (const [key, value2] of Object.entries(expected)) {
           let actual = p.opts[key];
           if (["enter", "exit"].includes(key)) actual = actual === "0" ? "cut" : actual === "1" ? "black" : actual;

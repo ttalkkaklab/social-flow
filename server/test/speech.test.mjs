@@ -507,6 +507,38 @@ test('the mixed thought track starts on its scene-frame cue and carries the full
    assert.ok(pcm.subarray(offset+24000).every(byte=>byte===0));
  }
 });
+test('reel assembly keeps the cued inner thought and the selected H3 score without an implicit bed', async t => {
+ const {dir,target,file,line,first,record}=a2vFixture(t);
+ const work=join(dir,'.work'), source=join(dir,'scored.mov');
+ const read=()=>require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file,'utf8'));
+ const win=read(),shot=win.SCENES[0];
+ shot.scene=1;shot.duration=2;shot.edit={in:1,out:3};shot.narration[0].delivery='voiceover';shot.narration[0].voiceoverKind='inner_thought';
+ shot.timeline={startFrame:24,endFrame:72,dialogueCues:[{lineId:line.id,frame:48}]};
+ win.SB_DOC.speechPlanVersion=1;win.STRUCTURE={sequences:[{id:'q1',scenes:[1]}],scenes:[{no:1,videoDirection:{fps:24}}]};
+ writeFileSync(file,Object.entries(win).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
+ await record(first);
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc2=size=128x224:rate=24:duration=3',
+   '-f','lavfi','-i','sine=frequency=880:sample_rate=48000:duration=2','-af','adelay=1000','-c:v','libx264','-c:a','pcm_s16le',source]);
+ const board=read();board.SCENES[0].visual.video.clip=source;
+ const pin={sceneNo:1,shotIds:[shot.id],clip:source,sha256:createHash('sha256').update(readFileSync(source)).digest('hex'),h3BackgroundMusic:true};
+ mkdirSync(join(work,'video-routing'),{recursive:true});
+ writeFileSync(join(work,'video-routing/state.json'),JSON.stringify({selectedTakes:{1:pin}}));
+ const built=buildOneShotReel(work,target,board);
+ assert.equal(built.status,0,built.stdout+built.stderr);
+ const pcm=execFileSync('ffmpeg',['-v','error','-i',join(work,'reel.mp4'),'-map','0:a','-ac','1','-ar','48000','-f','f32le','-']);
+ function amplitude(at,hz) {
+   let x=0,y=0; const n=2400;
+   for(let j=0; j<n; j++){
+     const v=pcm.readFloatLE((Math.round(at*48000)+j)*4), a=2*Math.PI*hz*j/48000;
+     x+=v*Math.cos(a); y+=v*Math.sin(a);
+   }
+   return 2*Math.hypot(x,y)/n;
+ }
+ assert.ok(amplitude(.4,880)>.01 && amplitude(1.08,880)>.01,'the score follows the trimmed picture');
+ assert.ok(amplitude(.4,440)<.001 && amplitude(1.08,440)>.01 && amplitude(1.5,440)<.001,'the voice keeps its cue');
+ assert.equal(JSON.parse(readFileSync(join(work,'c0-speech.wav.generation.json'))).audioSha256,
+   createHash('sha256').update(readFileSync(join(work,'c0-speech.wav'))).digest('hex'));
+});
 test('public A2V binding keeps the original driver for a line when its words stay the same',async t=>{
  const {dir,file,first,retake,original,remux,overdub,record,bind}=a2vFixture(t);
  await record(first);

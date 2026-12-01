@@ -340,6 +340,42 @@ ${builder.slice(start, end)}`, 'ambience', ref], {cwd:dir, encoding:'utf8'});
   assert.equal(readFileSync(path.join(dir,'work/ambcue.list'),'utf8'), '0.0000\troom.wav\n2.0000\t-\n');
 });
 
+test('selected H3 takes play their own music choice once inside a mixed legacy reel', {timeout:60000}, t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'h3-legacy-bed-'));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  setupProject(dir);
+  const board = path.join(dir,'storyboard'), work = path.join(dir,'.work');
+  mkdirSync(board); mkdirSync(path.join(work,'video-routing'),{recursive:true});
+  const clip = path.join(work,'source.mp4');
+  ff(['-f','lavfi','-i','testsrc2=size=128x224:rate=25:duration=2','-f','lavfi','-i','sine=frequency=200:duration=2',
+    '-c:v','libx264','-c:a','aac',clip]);
+  ff(['-f','lavfi','-i','sine=frequency=900:duration=7',path.join(work,'bgm.wav')]);
+  ff(['-f','lavfi','-i','anullsrc=r=48000:cl=mono','-t','2',path.join(work,'silent.wav')]);
+  const shots = [1,2,3].map(scene => ({id:'s000'+scene,scene,type:'points',duration:2,narration:[],
+    visual:{clip},edit:{post:0},sound:scene===2 ? {} : {audioSource:'video'}}));
+  writeFileSync(path.join(board,'scenes.js'), 'window.SCENES='+JSON.stringify(shots)+';');
+  const sha256 = require('node:crypto').createHash('sha256').update(readFileSync(clip)).digest('hex');
+  const pins = shots.slice(0,2).map(s => [s.scene,{sceneNo:s.scene,shotIds:[s.id],clip,sha256,h3BackgroundMusic:s.scene===1}]);
+  writeFileSync(path.join(work,'video-routing/state.json'),JSON.stringify({selectedTakes:Object.fromEntries(pins)}));
+  writeFileSync(path.join(work,'cards.tsv'),shots.map((_,i)=>i+'\tsilent.wav\t0\tnone\n').join(''));
+  writeFileSync(path.join(work,'segs.tsv'),shots.map((_,i)=>i+'\t0\t'+clip+'\t\t\n').join(''));
+  const result=spawnSync('bash',[path.join(ref,'build-reel.sh'),work,board],{encoding:'utf8',timeout:45000,
+    env:{...process.env,W:'128',H:'224',FPS:'25',OUTRO:'0',SUB:'0',COVER_TS:'1'}});
+  assert.equal(result.status,0,result.stdout+result.stderr);
+  assert.equal(existsSync(path.join(work,'work/scored-primary.wav')),false,'the primary already carries the native score');
+  assert.deepEqual(readFileSync(path.join(work,'work/bgmgate.list'),'utf8').trim().split('\n'), ['0\t2','2\t4']);
+  const pcm = ff(['-i',path.join(work,'reel.mp4'),'-map','0:a','-ac','1','-ar','48000','-f','f32le','-']);
+  const rms = seconds => {
+    let power=0;
+    for(let i=0;i<4800;i++) power+=pcm.readFloatLE(4*(seconds*48000+i))**2;
+    return Math.sqrt(power/4800);
+  };
+  assert.ok(rms(1)>.01 && rms(3)<.001 && rms(5)>.01);
+  const bed = ff(['-i',path.join(work,'work/bed-ducked.wav'),'-ac','1','-ar','48000','-f','f32le','-']);
+  assert.ok(Math.abs(bed.readFloatLE(4*48010))<1e-5 && Math.abs(bed.readFloatLE(4*240010))>.001,
+    'the legacy bed resumes on the unpinned card');
+});
+
 test('audience preview and final mix preserve the source and place only selected tones across trimmed cards', {timeout:90000}, () => {
   const dir = mkdtempSync(path.join(tmpdir(),'audience-render-'));
   setupProject(dir);
