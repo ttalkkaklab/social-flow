@@ -4980,6 +4980,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
                             why: { type: 'string', description: 'Why this size for this shot. view.reason carries the viewpoint and height and is not copied here' },
                             angle: enumInput(storyboardVocabulary?.ANGLES.filter(angle => angle !== 'over'), 'Camera height or tilt. Set over the shoulder in view.mode.'),
                             view: shotViewInput,
+                            backgroundPlate: { type: ['string', 'null'], description: 'Local, camera-matched background image for this shot. Pass null to return to the location sheet.' },
                             backgroundView: { type: 'string', enum: ['front', 'back'], description: 'Opening direction relative to the location sheet: front is the establishing view, back is the opposite side. Saves visual.camera.backgroundView; omitted keeps the choice, initially front. Independent of the subject view.' },
                             move: { type: ['object', 'null'], additionalProperties: false, required: ['id'], description: 'Choose a shot move. On a video shot null clears the override and restores the scene camera default.', properties: {
                                     id: { type: 'string', enum: [...cameraMoves, ...stillCameraEffects], description: 'A camera.* technique with a movement, or on a still_camera cut a still effect' },
@@ -5028,7 +5029,7 @@ For a targeted correction, set editExisting:true and describe only the change in
 To correct a generated start image's crop, set editExisting:true and reframe:true. The saved size, crop and viewpoint are recompiled with prompt as the opening action/correction; dimensions default to the current delivery aspect. Reframe is only for frame:start and never certifies pixels or clears stale evidence.
 If reframing fails, sourceCrop prepares an inspected rectangle as a reference. It must fit the source and match output aspect (image_crop_bounds/image_crop_aspect). Describe action rather than another zoom.
 
-For normal generation, a location with a built set uses a camera-matched Blender render as Image 1 and its sheet as a look reference when capacity allows. visual.camera.backgroundView chooses front/back (default front). Without a set, its panel supplies directional geography; authored crop, height and viewpoint control output and off-frame landmarks stay out. Missing directional panels refuse background_view_missing; legacy front-only sheets can reuse imageUrl with a warning. A built set with conflicting direction refuses background_view_conflict; a render failure refuses location_render_failed without substituting the sheet. Props use frame-specific ledger state/references; hidden props stay out, missing references warn and ledger errors omit affected state.
+For normal generation, a location with a built set uses a camera-matched Blender render as Image 1 and its sheet as a look reference when capacity allows. visual.camera.backgroundView chooses front/back (default front). backgroundPlate selects a shot-specific photograph. Without a set, its panel supplies directional geography; authored crop, height and viewpoint control output and off-frame landmarks stay out. Missing directional panels refuse background_view_missing; legacy front-only sheets can reuse imageUrl with a warning. A built set with conflicting direction refuses background_view_conflict; a render failure refuses location_render_failed without substituting the sheet. Props use frame-specific ledger state/references; hidden props stay out, missing references warn and ledger errors omit affected state.
 
 frame:end edits the opening image using the closing composition, story state and final focus. A scene end uses the last shot's saved reference when available. A built set supplies its numeric end camera when available; a moving shot without one warns and follows the prompt's landing. An end image keeps the start's location (location is refused) and records endProps separately.
 
@@ -5156,6 +5157,18 @@ Returns: the file written or not, counts, and findings (! violation · warning).
             },
             required: ['path'],
         },
+    },
+    {
+        name: 'composition_check',
+        title: 'Compare shot compositions across a cut',
+        annotations: HINT.local,
+        description: 'Read shot images and plan metadata as a review packet in playback order. Returns local image locators and byte hashes, incoming shot, camera, blocking, landmark and prop cues, and reverse angles sharing a background panel. Call before generation to inspect the reference choices, or after generation to open the original pictures and compare them. Pass reviewed shot IDs and basis hashes to detect replaced sources and changed adjacent plans. An evidence match does not rate visual quality. No model call or file write.',
+        inputSchema: { type: 'object', additionalProperties: false, required: ['path'], properties: {
+                path: { type: 'string', minLength: 1, description: 'Storyboard directory or scenes.js.' },
+                shotId: { type: 'string', minLength: 1, description: 'One stable shot ID; includes its incoming cut.' },
+                sceneNo: { type: 'integer', minimum: 1, description: 'Restrict displayed rows to this scene.' },
+                reviewed: { type: 'array', description: 'Previously inspected incoming cuts.', items: { type: 'object', additionalProperties: false, required: ['shotId', 'basis'], properties: { shotId: { type: 'string', minLength: 1 }, basis: { type: 'string', pattern: '^[a-f0-9]{64}$' } } } },
+            } },
     },
     {
         name: 'storyboard_check',

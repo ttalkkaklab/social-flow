@@ -16,6 +16,7 @@ import {
   applyPatch,
   applyStoryboard,
   checkScenario,
+  checkComposition,
   checkStoryboard,
   contract,
   readBoard,
@@ -2043,7 +2044,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(status().status, 'stale');
     assert.equal(shotImageRequest(args).args.size, '1536x864');
     // Exercise the fixed-size adapter while this historical model was available.
-    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-01T12:00:00Z') });
+    t.mock.timers.enable({apis: ['Date'], now: new Date('2026-01-15T00:00:00Z')});
     chooseEpisodeImage(dir, { engine: 'gpt-image', model: 'gpt-image-1.5' }, 'Fixture: fixed size model');
     const fixed = shotImageRequest(args);
     assert.equal(fixed.args.size, '1536x1024');
@@ -2207,6 +2208,40 @@ describe('images and the video prompt follow the icon attributes', () => {
     const finalImage = make(dir,'s0002','end',{role:'scene_end'});
     assert.equal(finalImage.inputs[0],finalOpening.file);
     assert.match(finalImage.prompt,/final shot’s opening composition/);
+  });
+  it('distinguishes reciprocal shoulders from a closer same-side view and binds both ends of the cut', () => {
+    const {dir} = pictureBoard();
+    icons(dir);
+    const overShoulder = (viewerId, subjectId) => ({
+      mode:'ots', viewerId, subjectId, subject:'The listener', crop:'Chest and face', reason:'Show the reaction.',
+    });
+    writeShotIcons({path:dir,shots:[
+      {id:'s0001',view:overShoulder('mina','guest')}, {id:'s0002',view:overShoulder('guest','mina')},
+    ]});
+    const first = make(dir,'s0001','start',{role:'shot_reference',location:'room'});
+    const args = {path:dir,id:'s0002',role:'shot_reference',frame:'start',prompt:'Mina glances away from the guest.'};
+    const reverse = shotImageRequest(args);
+    assert.equal(reverse.inputs[0],join(dir,'places/room.png'));
+    assert.ok(reverse.warnings.some(f => f.what.includes('reverse_same_background_panel')));
+    assert.match(reverse.prompt,/observer guest, looking toward mina/);
+    make(dir,'s0002','start',{role:'shot_reference',location:'room'});
+    const select = {path:dir,shotId:'s0002'};
+    const shot = checkComposition(select).shots[0];
+    assert.equal(shot.incoming.id,'s0001');
+    assert.ok(shot.findings.includes('reverse_same_background_panel'));
+    const reviewed = [{shotId:shot.id,basis:shot.basis}];
+    assert.equal(checkComposition({...select,reviewed}).shots[0].review,'evidence_current');
+    writeFileSync(first.file,'changed opening');
+    assert.equal(checkComposition({...select,reviewed}).shots[0].review,'stale');
+    writeShotIcons({path:dir,shots:[{id:'s0002',view:overShoulder('mina','guest')}]});
+    assert.equal(checkComposition(select).shots[0].incoming.reverse,false);
+    assert.equal(shotImageRequest(args).inputs[0],first.file);
+    writeShotIcons({path:dir,shots:[{id:'s0002',view:overShoulder('guest','mina'),backgroundPlate:'places/key.png'}]});
+    assert.equal(shotImageRequest(args).inputs[0],join(dir,'places/key.png'));
+    assert.equal(checkComposition(select).shots[0].references.panel.path,'places/key.png');
+    writeShotIcons({path:dir,shots:[{id:'s0002',backgroundPlate:null}]});
+    assert.ok(shotImageRequest(args).warnings.some(f => f.what.includes('reverse_same_background_panel')));
+    assert.throws(()=>checkComposition({path:dir,shotId:'unknown'}),/composition_shot_unknown/);
   });
   it('a frame composes the place, then the sheet panels, after every shot has its icons', () => {
     const { root, dir } = pictureBoard();
