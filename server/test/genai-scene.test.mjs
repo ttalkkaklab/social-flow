@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { checkSceneValidation, checkSceneVoices, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, h3StepAdvice, resolveScenePrompt, sceneArgsFromComposed, sceneLabels } from '../dist/genai-scene.js';
+import { checkSceneValidation, checkSceneVoices, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, resolveScenePrompt, sceneArgsFromComposed, sceneLabels } from '../dist/genai-scene.js';
 import { videoCatalog } from '../dist/video-registry.js';
 
 const sceneArgs = (overrides = {}) => genaiSceneSchema.parse({ model:'ltx-2.5-22b-distilled', resolution:'576x1024', reserveUsd:0,
@@ -96,16 +96,17 @@ test('H3 validates its own frame grid and numbers all shot pictures separately f
   const input=sceneArgs({model:'minimax-h3',cast,shots,prompt:'{s1.image} then {s2.image}. {b.face} with {b.voice}.'});
   const labels=sceneLabels(input),prompt='<Picture 3> then <Picture 4>. <Picture 2> with <Audio 2>.';
   assert.equal(resolveScenePrompt(input.prompt,labels),prompt);
-  assert.equal(checkSceneValidation(input,{resolved:{labels,prompt,num_frames:175,shots:[{id:'s1',start_frame:0},{id:'s2',start_frame:78}]}}).numFrames,175);
+  const draft={workflow:'draft_544',num_inference_steps:6,width:Number(input.resolution.split('x')[0]),height:Number(input.resolution.split('x')[1])};
+  assert.equal(checkSceneValidation(input,{resolved:{...draft,labels,prompt,num_frames:175,shots:[{id:'s1',start_frame:0},{id:'s2',start_frame:78}]}}).numFrames,175);
   const sized = {...input,referenceImageShortEdge:1536};
   const wire = args => genaiSceneBody(args, file=>file);
   assert.deepEqual(wire(sized).input, wire(input).input);
-  assert.deepEqual(wire(sized).parameters.model_options, {h3:{reference_image_short_edge:1536}});
-  assert.equal(wire(input).parameters.model_options, undefined);
-  assert.deepEqual(wire({...input,numInferenceSteps:24}).parameters.model_options,{h3:{num_inference_steps:24}});
+  assert.deepEqual(wire(sized).parameters.model_options, {h3:{workflow:"draft_544"}});
+  assert.deepEqual(wire(input).parameters.model_options,{h3:{workflow:"draft_544"}});
+  assert.deepEqual(wire({...input,numInferenceSteps:24}).parameters.model_options,{h3:{workflow:"draft_544"}});
   const resolved={labels,prompt,num_frames:175,shots:[{id:'s1',start_frame:0},{id:'s2',start_frame:78}]};
-  assert.throws(()=>checkSceneValidation(sized,{resolved}),/genai_scene_reference_size/);
-  assert.equal(checkSceneValidation(sized,{resolved:{...resolved,reference_image_short_edge:1536}}).referenceImageShortEdge,1536);
+  assert.throws(()=>checkSceneValidation(input,{resolved}),/genai_scene_draft/);
+  assert.throws(()=>checkSceneValidation(input,{resolved:{...resolved,...draft,width:432}}),/genai_scene_draft/);
   assert.equal(genaiSceneSchema.safeParse({...sized,referenceImageShortEdge:2049}).success,false);
   assert.equal(genaiSceneSchema.safeParse({...input,shots:[{id:'s1',frames:346}]}).success,false);
   assert.equal(genaiSceneSchema.safeParse({...input,shots:[{id:'s1',frames:60}]}).success,false);
@@ -113,22 +114,18 @@ test('H3 validates its own frame grid and numbers all shot pictures separately f
   assert.equal(short.shots[0].frames,78);
   assert.equal(wire(short).input.shots[0].seconds,124/24);
   const shortLabels=sceneLabels(short), shortPrompt='{s1.image}';
-  assert.equal(checkSceneValidation({...short,prompt:shortPrompt},{resolved:{labels:shortLabels,prompt:resolveScenePrompt(shortPrompt,shortLabels),num_frames:124,shots:[{id:'s1',start_frame:0}]}}).numFrames,124);
+  assert.equal(checkSceneValidation({...short,prompt:shortPrompt},{resolved:{...draft,labels:shortLabels,prompt:resolveScenePrompt(shortPrompt,shortLabels),num_frames:124,shots:[{id:'s1',start_frame:0}]}}).numFrames,124);
   assert.equal(genaiSceneSchema.safeParse({...input,cast:[...cast,{...cast[0],id:'d'}]}).success,false);
 });
 
-test('H3 binds two pinned voices and advises fewer sampling steps where the backend would stop the job', () => {
+test('H3 drafts resolve portrait and landscape inputs to six fixed steps', () => {
   const scene = videoCatalog().adapters.find(adapter => adapter.tool === 'astra_genai_scene');
   assert.deepEqual(scene.voice.maxPinnedVoicesPerRender, {'ltx-2.5-22b-distilled':2, 'minimax-h3':2});
-  const h3 = (resolution, frames, numInferenceSteps) => sceneArgs({model:'minimax-h3', resolution, shots:[{id:'s1', frames, imagePath:'/tmp/open.png'}],
-    ...(numInferenceSteps === undefined ? {} : {numInferenceSteps})});
-  // 736x1280 and 345 frames ran 66 s a step on production, where about 18 steps fit the 1,800 s job limit.
-  const [advice, ...more] = h3StepAdvice(h3('736x1280', 345));
-  assert.equal(more.length, 0);
-  assert.equal(advice.code, 'h3_step_budget');
-  assert.match(advice.detail, /50 sampling steps \(the model default\) at 736x1280 and 345 frames run about 3300 s of sampling.*Set numInferenceSteps to 18 or fewer\./);
-  assert.deepEqual(h3StepAdvice(h3('736x1280', 345, 18)), []);
-  assert.equal(h3StepAdvice(h3('736x1280', 345, 19)).length, 1);
-  assert.deepEqual(h3StepAdvice(h3('576x1024', 124)), []);
-  assert.deepEqual(h3StepAdvice(sceneArgs()), []);
+  for (const [requested, resolved] of [['1080x1920','544x960'],['1920x1080','960x544']]) {
+    const args = sceneArgs({model:'minimax-h3',resolution:requested,numInferenceSteps:24,
+      shots:[{id:'s1',frames:124,imagePath:'/tmp/open.png'}]});
+    assert.equal(args.resolution,resolved);
+    assert.equal(args.numInferenceSteps,6);
+    assert.deepEqual(genaiSceneBody(args,file=>file).parameters.model_options,{h3:{workflow:'draft_544'}});
+  }
 });

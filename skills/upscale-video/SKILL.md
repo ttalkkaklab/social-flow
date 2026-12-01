@@ -6,7 +6,7 @@ description: >
   Supports local Real-ESRGAN restoration, Lanczos comparison and opt-in generative LTX 2x.
   Does not generate new shots or change speech. Use produce for a requested integrated master.
 argument-hint: "<clip path or episode + shot ids>"
-allowed-tools: ["Read", "Bash", "mcp__social-flow__video_upscale_catalog", "mcp__plugin_social-flow_social-flow__video_upscale_catalog", "mcp__social-flow__video_upscale_start", "mcp__plugin_social-flow_social-flow__video_upscale_start", "mcp__social-flow__video_upscale_job", "mcp__plugin_social-flow_social-flow__video_upscale_job", "mcp__social-flow__astra_video_upscale", "mcp__plugin_social-flow_social-flow__astra_video_upscale", "mcp__social-flow__astra_video_capabilities", "mcp__plugin_social-flow_social-flow__astra_video_capabilities", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review"]
+allowed-tools: ["mcp__social-flow__astra_genai_h3_upscale", "mcp__plugin_social-flow_social-flow__astra_genai_h3_upscale", "Read", "Bash", "mcp__social-flow__video_upscale_catalog", "mcp__plugin_social-flow_social-flow__video_upscale_catalog", "mcp__social-flow__video_upscale_start", "mcp__plugin_social-flow_social-flow__video_upscale_start", "mcp__social-flow__video_upscale_job", "mcp__plugin_social-flow_social-flow__video_upscale_job", "mcp__social-flow__astra_video_upscale", "mcp__plugin_social-flow_social-flow__astra_video_upscale", "mcp__social-flow__astra_video_capabilities", "mcp__plugin_social-flow_social-flow__astra_video_capabilities", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review"]
 ---
 
 # Upscale Video
@@ -16,6 +16,8 @@ all productions. Reuse the user's accepted adapter and settings for an authorize
 A request for a sample stops at that sample. A request for the whole episode includes all
 selected clips without asking again at every shot. No character body settings, generation
 prompt or cast setup is needed for local post-processing.
+
+For a staged MiniMax H3 take, use the selected clip’s adjacent `.astra-genai.json` receipt with `astra_genai_h3_upscale`. Level 1 doubles the draft canvas. Level 2 runs any missing intermediate level, then doubles it again. Keep the returned clip and receipt together. An upscale request delivers the clip; only an upload or publication request proceeds to the platform.
 
 ## Choose the adapter
 

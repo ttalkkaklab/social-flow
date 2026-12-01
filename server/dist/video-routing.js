@@ -1,6 +1,6 @@
 import { composeH3Scene } from './h3-scene.js';
 import { prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords } from './scene-video.js';
-import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3StepAdvice, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
+import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
 import { desktopGatewayKey } from './astra-genai-client.js';
 import { h3PacingSchema, openingPositionsSchema, openingPrompt, sceneCastProse, sceneVideoDirectionSchema } from './msr-opening.js';
 import { buildFasth3Body, checkFasth3VoiceReplay, fasth3RenderFrames, fasth3OmniSchema, fasth3VideoAudioCount } from './fasth3-omni.js';
@@ -980,7 +980,7 @@ function buildH3Plan(input, context, persist) {
         ...(input.maxCostUsd === undefined ? {} : { maxCostUsd: input.maxCostUsd }), ...(input.purpose ? { purpose: input.purpose } : {}),
         ...(input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {}), ...(input.changeNote ? { changeNote: input.changeNote } : {}) };
     // Advice sits beside the plan, outside the body an approval signs.
-    const plan = { ...body, id: hash(body), promptGuidance: { ...promptGuidance('astra_genai_scene', 'minimax-h3'), advice: h3StepAdvice(args) },
+    const plan = { ...body, id: hash(body), promptGuidance: { ...promptGuidance('astra_genai_scene', 'minimax-h3'), advice: [] },
         promptTemplate: args.prompt, promptSlots: Object.entries(labels).map(([key, label]) => ({ key, label })) };
     return persist ? saveVideoPlan(plan) : plan;
 }

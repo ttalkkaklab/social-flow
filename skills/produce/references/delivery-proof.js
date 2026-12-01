@@ -25,6 +25,18 @@ function record(work,speed){
     require('./verify-assembled.js').check(work,...(spliced?['reel-spliced.mp4','reel-sub-spliced.mp4','subs-spliced.srt']:['reel.mp4','reel-sub.mp4','subs.srt']));
     const source=JSON.parse(fs.readFileSync(sourceProof,'utf8'));
     provenance={kind:'storyboard',scenesSha256:source.scenesSha256,editCheckSha256:hash(path.join(work,'edit-check.json')),assembledSha256:hash(path.join(work,'assembled-check.json'))};
+    const h3Sources=[];
+    for(const [file,sha256] of Object.entries(source.videoSha256 || {})) {
+      const adjacent=file+'.astra-genai.json';
+      if(!fs.existsSync(adjacent)) continue;
+      const receipt=JSON.parse(fs.readFileSync(adjacent,'utf8'));
+      if(receipt.h3Stage===undefined) continue;
+      if(receipt.model!=='minimax-h3' || receipt.baseUrl!=='https://genai.astravision.co.kr' ||
+         receipt.status!=='completed' || receipt.sha256!==sha256 || fs.realpathSync(receipt.videoPath)!==fs.realpathSync(file))
+        throw new Error('H3 receipt differs from the source used for assembly: '+file);
+      h3Sources.push({level:receipt.h3Stage,jobId:receipt.jobId,sha256});
+    }
+    if(h3Sources.length) provenance.h3Sources=h3Sources;
     const assembled=JSON.parse(fs.readFileSync(path.join(work,'assembled-check.json'),'utf8'));
     if (assembled.audienceSha256) {
       const cues=JSON.parse(fs.readFileSync(path.join(work,'work/audience-resolved.json'),'utf8'));

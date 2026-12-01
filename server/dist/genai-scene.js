@@ -31,8 +31,8 @@ const LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Use 1-64 characters of A-Z, a-z, 0-9, _ and -');
 const role = id.refine(value => !['voice', 'image'].includes(value), 'voice and image name other inputs');
 const file = z.string().min(1);
-export const h3InferenceSteps = z.number().int().min(8).max(50).describe('Number of MiniMax H3 sampling steps for this render. The gateway defaults to 50.');
-export const h3ReferenceImageShortEdge = z.number().int().min(256).max(2048).describe('Shorter side in pixels of each H3 reference picture before encoding. Omitting it keeps the model default of 2048.');
+export const h3InferenceSteps = z.number().int().min(6).max(50).describe('Legacy scene setting. The H3 draft workflow resolves sampling to six steps.');
+export const h3ReferenceImageShortEdge = z.number().int().min(256).max(2048).describe('Legacy H3 reference sizing. The staged scene workflow determines the reference size.');
 const resolution = z.string().regex(/^[1-9]\d*x[1-9]\d*$/);
 export const genaiSceneSchema = z.object({
     model: z.enum(GENAI_SCENE_MODELS),
@@ -78,8 +78,8 @@ export const genaiSceneSchema = z.object({
             issue('H3 scene mode takes 1..9 pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.');
         if (args.cast.filter(member => member.voicePath).length > 2)
             issue('H3 scene mode takes two voices. This scene exceeds the model voice limit.');
-        if (args.fps !== 24 || Math.min(width, height) < 256 || Math.max(width, height) > 2048 || width % 32 || height % 32 || width * height > 1032192)
-            issue('H3 takes 24 fps and sides of 256..2048 in multiples of 32, up to 1,032,192 pixels.');
+        if (args.fps !== 24 || width === height)
+            issue('H3 drafts use 24 fps and a landscape or portrait canvas.');
         const frames = genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration);
         if (frames < H3_FRAMES.min || frames > H3_FRAMES.max)
             issue('H3 renders 124..345 frames on its 17k+5 grid. Adjust the length of the intact scene or report the limit.');
@@ -98,7 +98,15 @@ export const genaiSceneSchema = z.object({
         issue(`LTX scene mode takes ${LIMITS.voices} voices`);
     if (genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration) > GENAI_SCENE_FRAMES.max)
         issue(`The scene runs past ${GENAI_SCENE_FRAMES.max} frames`);
-});
+}).transform(args => args.model === 'minimax-h3'
+    ? { ...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: 6, referenceImageShortEdge: undefined }
+    : args);
+export function h3DraftResolution(resolution) {
+    const [width, height] = resolution.split('x').map(Number);
+    if (width === height)
+        throw new Error('H3 drafts require a landscape or portrait canvas');
+    return width > height ? '960x544' : '544x960';
+}
 /** LTX scene mode reads a voice sample after it reserves the job, so a sample it would refuse fails a reserved job. Check first. */
 export const GENAI_SCENE_VOICE_SECONDS = 10;
 export function checkSceneVoices(args) {
@@ -122,24 +130,6 @@ export function checkSceneVoices(args) {
 }
 /** The frames the storyboard asks for; the clip is cut back to this after rendering. */
 export const sceneFrames = (args) => args.shots.reduce((sum, shot) => sum + shot.frames, 0);
-/** One production measurement (2026-11-27): a 736x1280, 345-frame H3 scene ran about 66 s per sampling step, and the
- * gateway session put the ceiling at about 18 steps there, leaving the rest of the backend's 1,800 s job limit to loading
- * and decoding. Other sizes and lengths are scaled linearly from it, so this is an estimate. */
-const H3_STEP = { pixels: 736 * 1280, frames: 345, seconds: 66, ceiling: 18 }, H3_JOB_SECONDS = 1800, H3_DEFAULT_STEPS = 50;
-/** Advice, never a refusal: an H3 scene whose sampling steps would likely outrun the backend's job limit. */
-export function h3StepAdvice(args) {
-    if (args.model !== 'minimax-h3')
-        return [];
-    const [width, height] = args.resolution.split('x').map(Number);
-    const frames = genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration);
-    const scale = (width * height / H3_STEP.pixels) * (frames / H3_STEP.frames);
-    const steps = args.numInferenceSteps ?? H3_DEFAULT_STEPS, fit = Math.floor(H3_STEP.ceiling / scale);
-    if (steps <= fit)
-        return [];
-    return [{ code: 'h3_step_budget', detail: `${steps} sampling steps${args.numInferenceSteps === undefined ? ' (the model default)' : ''} at ${args.resolution} and ${frames} frames ` +
-                `run about ${Math.round(steps * H3_STEP.seconds * scale)} s of sampling, scaled from 66 s per step at 736x1280 and 345 frames on production (2026-11-27), ` +
-                `where about ${H3_STEP.ceiling} steps fit the backend's ${H3_JOB_SECONDS} s job limit once loading and decoding are counted. Set numInferenceSteps to ${fit} or fewer.` }];
-}
 /** How the gateway numbers a scene on LTX: voiced subjects first, then the other subjects in cast order, then the background. */
 export function sceneLabels(args) {
     if (args.model === 'minimax-h3') {
@@ -193,10 +183,6 @@ export function resolveScenePrompt(prompt, labels) {
 export function genaiSceneBody(args, uri) {
     const [width, height] = args.resolution.split('x').map(Number);
     const tail = args.model === 'minimax-h3' && args.holdToMinDuration ? Math.max(0, H3_FRAMES.min - sceneFrames(args)) : 0;
-    const h3 = {
-        ...(args.referenceImageShortEdge === undefined ? {} : { reference_image_short_edge: args.referenceImageShortEdge }),
-        ...(args.numInferenceSteps === undefined ? {} : { num_inference_steps: args.numInferenceSteps }),
-    };
     return {
         kind: 'video', model: args.model, mode: 'scene',
         input: {
@@ -208,7 +194,7 @@ export function genaiSceneBody(args, uri) {
                 ...(shot.imagePath ? { image: { uri: uri(shot.imagePath, 'image'), ...(shot.strength === undefined ? {} : { strength: shot.strength }) } } : {}) })),
         },
         parameters: { width, height, fps: args.fps, ...(args.seed === undefined ? {} : { seed: args.seed }),
-            ...(Object.keys(h3).length ? { model_options: { h3 } } : {}) },
+            ...(args.model === 'minimax-h3' ? { model_options: { h3: { workflow: 'draft_544' } } } : {}) },
     };
 }
 /** `POST /v1/generations/validate`: what the gateway compiles the scene to. */
@@ -230,10 +216,10 @@ export function checkSceneValidation(args, result) {
         throw new Error('genai_scene_frames: the gateway renders ' + resolved.num_frames + ' frames; the plan expects ' + genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration));
     if (JSON.stringify(resolved.shots.map(s => ({ id: s.id, start_frame: s.start_frame }))) !== JSON.stringify(starts))
         throw new Error('genai_scene_cuts: the gateway places the shots at other frames than the plan');
-    if (args.referenceImageShortEdge !== undefined && resolved.reference_image_short_edge !== args.referenceImageShortEdge)
-        throw new Error('genai_scene_reference_size: the gateway did not confirm the requested H3 reference image size');
-    return { prompt: resolved.prompt, numFrames: resolved.num_frames, labels: resolved.labels, warnings,
-        ...(args.referenceImageShortEdge === undefined ? {} : { referenceImageShortEdge: args.referenceImageShortEdge }) };
+    if (args.model === 'minimax-h3' && (resolved.workflow !== 'draft_544' ||
+        resolved.num_inference_steps !== 6 || args.resolution !== resolved.width + 'x' + resolved.height))
+        throw new Error('genai_scene_draft: the gateway did not confirm the planned H3 draft and dimensions');
+    return { prompt: resolved.prompt, numFrames: resolved.num_frames, labels: resolved.labels, warnings };
 }
 /** Turn the planner's numbered request into scene arguments. The numbers become placeholders named after the
  * cast member and picture role they point at, so the request no longer depends on the order it was composed in. */

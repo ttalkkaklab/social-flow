@@ -50,7 +50,7 @@ import * as tts from './tts-client.js';
 import { checkedSpeechSchema, generateCheckedSpeech } from './tts-quality.js';
 import { finalSpeechSchema, reviewFinalSpeech } from './tts-final-quality.js';
 import * as astraVideo from './astra-video-client.js';
-import { generateGenaiVideo, getGenaiVideoStatus, genaiVideoStatusSchema } from './astra-genai-video.js';
+import { h3UploadPath, upscaleH3Video, generateGenaiVideo, getGenaiVideoStatus, genaiVideoStatusSchema } from './astra-genai-video.js';
 import { generateNativeImage } from './astra-genai-native-image.js';
 import { generateDesktopVideo, desktopVideoStatus } from './astra-genai-desktop.js';
 import { localVoxSchema } from './local-voxcpm2.js';
@@ -525,6 +525,7 @@ const ytDescription = z
         `Korean is 3 bytes per character, so the effective limit is about ${Math.floor(YT_DESCRIPTION_MAX_BYTES / 3)} characters.`,
 }));
 const youtubePublishSchema = z.object({
+    h3DeliveryLevel: z.union([z.literal(1), z.literal(2)]).optional(),
     videoFilePath: z.string().min(1),
     title: z
         .string()
@@ -910,6 +911,7 @@ export const ROUTES = {
     astra_genai_img2video: async (args) => text(JSON.stringify(await generateGenaiVideo('image-to-video', args))),
     astra_genai_audio2video: async (args) => text(JSON.stringify(await generateGenaiVideo('audio-to-video', args))),
     astra_genai_msr: async (args) => text(JSON.stringify(await generateGenaiVideo('msr', args))),
+    astra_genai_h3_upscale: async (args) => text(JSON.stringify(await upscaleH3Video(args))),
     astra_genai_scene: async (args) => text(JSON.stringify(await generateGenaiVideo('scene', args))),
     astra_genai_edit: async (args) => {
         const result = await generateGenaiImage(args, 'edit');
@@ -1432,7 +1434,7 @@ export const ROUTES = {
     youtube_publish: async (args) => {
         const input = parseArgs(youtubePublishSchema, args);
         return fromApi(await sns.publishYoutube({
-            videoFilePath: input.videoFilePath,
+            videoFilePath: await h3UploadPath(input.videoFilePath, input.h3DeliveryLevel),
             title: input.title,
             description: input.caption,
             privacyStatus: input.privacyStatus,

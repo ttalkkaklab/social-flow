@@ -114,6 +114,18 @@ test('card assembly honors the selected scene once across observed source interv
  assert.equal(verifyManifest(work,board,shots)[source],hash);
  shots[1].visual.video.clip='later.mp4';
  assert.throws(()=>verifyManifest(work,board,shots),/scene_take_mismatch/);
+ const receipt=(file,level,jobId,parent)=>writeFileSync(file+'.astra-genai.json',JSON.stringify({
+   operation:level?'h3-upscale':'scene',model:'minimax-h3',baseUrl:'https://genai.astravision.co.kr',
+   videoPath:file,h3Stage:level,jobId,sourceJobId:parent,sha256:groups.hash(file),status:'completed'}));
+ const finish=path.join(board,'chosen.level1.mp4');
+ writeFileSync(finish,'finished bytes');receipt(source,0,'draft');
+ shots[1].visual.video.clip='chosen.level1.mp4';
+ writeFileSync(manifest,rows.split('\n').map((line,i)=>i===1?line.replace(source,finish):line).join('\n'));
+ receipt(finish,1,'upscale','another-draft');
+ assert.throws(()=>verifyManifest(work,board,shots),/scene_take_mismatch/);
+ receipt(finish,1,'upscale','draft');
+ assert.equal(verifyManifest(work,board,shots)[finish],groups.hash(finish));
+ writeFileSync(manifest,rows);
  shots[1].visual.video.clip='chosen.mp4'; shots[1].edit.in=0;
  assert.throws(()=>verifyManifest(work,board,shots),/scene_take_intervals/);
 });

@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { dirname, extname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import { z } from 'zod';
+import { h3UploadPath } from './astra-genai-video.js';
 import { CHANNEL_SLUG_RE, snsCredentialFile } from './config.js';
 const BASE = 'https://open.tiktokapis.com/v2/';
 const channelSchema = z.string().regex(CHANNEL_SLUG_RE).describe('Channel slug, e.g. mochi-bo. Never falls back to another channel.');
@@ -28,6 +29,7 @@ export const tiktokAuthSchema = z.object({
 }).strict();
 export const tiktokChannelSchema = z.object({ channel: channelSchema }).strict();
 const requestFields = {
+    h3DeliveryLevel: z.union([z.literal(1), z.literal(2)]).optional().describe('For a staged H3 take, finish to this level before upload. Defaults to level 2.'),
     channel: channelSchema,
     requestId: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/).describe('Stable logical upload ID, e.g. ep01-v1. Reuse after interruption; never invent a new ID to retry an uncertain upload.'),
     videoFilePath: z.string().refine(isAbsolute, 'Absolute file path required').describe('Local MP4/MOV/WebM; ffprobe checks codec, duration, size and frame rate.'),
@@ -345,6 +347,7 @@ export async function tiktokPublish(raw, mode) {
     const input = mode === 'direct' ? tiktokPublishSchema.parse(raw) : tiktokUploadSchema.parse(raw);
     const file = receiptPath(input.channel, input.requestId);
     return locked(file, async () => {
+        input.videoFilePath = await h3UploadPath(input.videoFilePath, input.h3DeliveryLevel);
         const media = await stat(input.videoFilePath);
         if (!media.isFile())
             throw new Error('TikTok input is not a regular video file.');
