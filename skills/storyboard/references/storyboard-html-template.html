@@ -1916,7 +1916,7 @@ window.STORYBOARD_READY = (async function () {
       musicCue: function (name) { return "music → " + name; },
       musicLane: function (names, gaps) { return "♪ " + names.join(" → ") + (gaps ? " · " + gaps + (gaps === 1 ? " gap" : " gaps") : ""); },
       openingReview: {
-        type: "Primary hook", unclassified: "Unclassified", invalid: "Unknown hook type",
+        type: "Primary hook", factors: "Hook factors", unclassified: "Unclassified", invalid: "Unknown hook type",
         title: "Storyboard · first 3 seconds", not_reviewed: "No review recorded", incomplete: "Review incomplete",
         stale: "Opening changed since review", refresh: "Refresh the review export to verify this board",
         pass: "Within ceiling", high: "High abandonment risk", limit_reached: "Revision limit reached",
@@ -2279,7 +2279,7 @@ window.STORYBOARD_READY = (async function () {
         return (tracks === null ? "한 곡 깔기" : tracks + "곡") +
                (drops ? " · " + drops + "번 비움" : ""); },
       openingReview: {
-        type: "대표 후킹 유형", unclassified: "미분류", invalid: "알 수 없는 후킹 유형",
+        type: "대표 후킹 유형", factors: "후킹 요소", unclassified: "미분류", invalid: "알 수 없는 후킹 유형",
         title: "스토리보드 · 첫 3초", not_reviewed: "검토 기록 없음", incomplete: "검토 미완료",
         stale: "검토 후 도입부 변경", refresh: "이 버전을 확인하려면 검토 페이지를 다시 내보내세요",
         pass: "기준 이내", high: "이탈 위험 높음", limit_reached: "수정 횟수 소진",
@@ -2643,6 +2643,10 @@ window.STORYBOARD_READY = (async function () {
     var words = T.openingReview;
     var label = typeof id === "string" && Object.prototype.hasOwnProperty.call(labels, id) ? labels[id][LANG] : "";
     var type = label ? esc(label) + " <code>" + esc(id) + "</code>" : esc(id ? words.invalid : words.unclassified);
+    var factors = window.STORY && window.STORY.hookFactors;
+    var factorLabels = window.REVIEW_HOOK_FACTOR_LABELS || {};
+    var factorRow = Array.isArray(factors) && factors.length ? '<dt>' + esc(words.factors) + '</dt><dd>' +
+      factors.map(function (key) { return esc(Object.prototype.hasOwnProperty.call(factorLabels, key) ? factorLabels[key][LANG] : key); }).join(" · ") + '</dd>' : '';
     var current = ["pass", "high", "limit_reached"].includes(review.status);
     var status = current || ["stale", "not_reviewed", "refresh"].includes(review.status) ? review.status : "incomplete";
     var parts = [esc(words[status])];
@@ -2664,7 +2668,7 @@ window.STORYBOARD_READY = (async function () {
     }).filter(Boolean);
     var evidence = findings.length ? '<details><summary>' + esc(words.findings) + '</summary><ul><li>' +
       Array.from(new Set(findings)).join('</li><li>') + '</li></ul></details>' : '';
-    return '<dt>' + esc(words.type) + '</dt><dd>' + type + '</dd><dt>' + esc(words.title) +
+    return '<dt>' + esc(words.type) + '</dt><dd>' + type + '</dd>' + factorRow + '<dt>' + esc(words.title) +
       '</dt><dd>' + parts.join(" · ") + evidence + '</dd>';
   }
   // Character count: displayed = full length after ** is stripped / net = whitespace and punctuation excluded

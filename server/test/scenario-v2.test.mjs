@@ -125,6 +125,10 @@ test('candidate CLI accepts one readable candidate despite creative metadata gap
     c.primaryHookType = 'everyday_frustration';
     writeFileSync(file,'---\nversion: scenario-v2\nchannel: test\ntopic: bowl\ndirection: D1\n---\n'+body(c));
     assert.equal(authoring().status, 0);
+    c.hookFactors = ['motion','motion'];
+    writeFileSync(file,'---\nversion: scenario-v2\nchannel: test\ntopic: bowl\ndirection: D1\n---\n'+body(c));
+    assert.ok(JSON.parse(authoring().stdout).findings.some(f => f.code === 'hook_factor_invalid' && f.level === 'bad'));
+    c.hookFactors = ['motion'];
     c.primaryHookType = 'empathy';
     writeFileSync(file,'---\nversion: scenario-v2\nchannel: test\ntopic: bowl\ndirection: D1\n---\n'+body(c));
     assert.ok(JSON.parse(authoring().stdout).findings.some(f => f.code === 'hook_type_invalid' && f.level === 'bad'));

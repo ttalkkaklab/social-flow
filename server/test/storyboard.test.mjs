@@ -2768,6 +2768,71 @@ describe('primary opening hook', () => {
     assert.equal(readBoard(dir).sha256, current.sha256);
   });
 
+  it('carries the selected factors, including an explicit empty list, across guarded board updates', () => {
+    const dir = tmp(), sequence = extra => writeStorySequences({ path: dir, sequences, ...extra });
+    const selected = hookFactors => writeFileSync(join(dir, 'scenario.md'),
+      '---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify({primaryHookType:'cause_mystery', hookFactors}) + '\n```\n');
+    selected(['curiosity_gap', 'motion']);
+    assert.ok(sequence({}).written);
+    const original = readStoryboard({path:dir});
+    assert.deepEqual(original.hookFactors, ['curiosity_gap','motion']);
+    assert.match(original.hookPractices[1].storyboard, /one moving point/);
+    fails(sequence({hookFactors:[]}), 'hook_factor_conflict');
+    fails(sequence({expectedSha256:original.sha256,hookFactors:[]}), 'hook_factor_conflict');
+    selected([]);
+    assert.ok(sequence({expectedSha256:original.sha256,hookFactors:[]}).written);
+    assert.ok(sequence({}).written);
+    assert.deepEqual(readBoard(dir).win.STORY.hookFactors, []);
+    const current = readBoard(dir);
+    const {hookFactors, ...withoutFactors} = current.win.STORY;
+    fails(applyStoryboard({path:dir, globals:{STORY:withoutFactors}}, {outline:true}), 'hook_factor_conflict');
+    selected(['unknown']);
+    fails(sequence({}), 'hook_factor_invalid');
+    assert.equal(readBoard(dir).sha256, current.sha256);
+    assert.throws(() => storySequenceSchema.parse({path:dir,sequences,hookFactors:['motion','motion']}));
+    assert.throws(() => sequence({expectedSha256:original.sha256,hookFactors:['motion']}), /head_moved/);
+  });
+
+  it('requires enrollment when assigning factors to an unchanged legacy outline', () => {
+    const dir = tmp(), sequence = extra => writeStorySequences({path:dir, sequences, ...extra});
+    assert.ok(sequence({primaryHookType:'in_medias_res'}).written);
+    const board = readBoard(dir).win;
+    delete board.STORY.primaryHookType;
+    delete board.STORY.hookContractVersion;
+    writeFileSync(join(dir,'scenes.js'), serializeBoard(board));
+    const expectedSha256 = readBoard(dir).sha256;
+    for (const hookFactors of [['motion'], []]) {
+      fails(sequence({hookFactors, expectedSha256}), 'hook_type_required');
+      assert.equal(readBoard(dir).sha256, expectedSha256);
+    }
+    assert.ok(sequence({primaryHookType:'in_medias_res', previousPrimaryHookType:null, hookFactors:['motion'], expectedSha256}).written);
+    assert.deepEqual(readStoryboard({path:dir}).hookFactors, ['motion']);
+  });
+
+  it('applies snapshotted defaults to a direct long-form board and prefers a selected episode choice', () => {
+    const root = tmp(), ready = manageProject({action:'status',workspace:root});
+    const production = {...ready.config.production,format:'youtube-long-16x9',hookFactors:['visual_hook','motion']};
+    const update = value => manageProject({action:'update',workspace:root,expectedRevision:ready.revision,
+      request:'Use these hook factors in new episodes',settings:{production:{...production,hookFactors:value}}});
+    assert.throws(() => update(['unknown']), /hook_factor_invalid/);
+    update(production.hookFactors);
+    const option = manageProject({action:'options'}).hookFactors;
+    assert.equal(option.length, 8);
+    assert.ok(option.every(row => row.short.synopsis && row.short.storyboard && row.long.synopsis && row.long.storyboard));
+    for (const [topic, explicit] of [['direct',undefined],['chosen',[]]]) {
+      const episode = manageProject({action:'episode',workspace:root,topic});
+      assert.deepEqual(episode.handoff.hookFactors, production.hookFactors);
+      const dir = join(episode.episode,'storyboard');
+      castFile(dir, ['mina'], {root:join(root,'data/c')});
+      if (explicit) writeFileSync(join(dir,'scenario.md'),'---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n{"primaryHookType":"cause_mystery","hookFactors":[]}\n```\n');
+      const created = writeStorySequences({path:dir,sequences,primaryHookType:'cause_mystery'});
+      assert.ok(created.written, JSON.stringify(created.findings));
+      const read = readStoryboard({path:dir});
+      assert.deepEqual(read.hookFactors, explicit ?? production.hookFactors);
+      if (!explicit) assert.match(read.hookPractices[1].storyboard, /landmarks/);
+    }
+  });
+
   it('enrolls a raw draft and a promoted scaffold, and distinguishes archival repairs from opening rewrites', () => {
     const dir = tmp(), shot = {id:'s0001', type:'points', summary:'A lock clicks'};
     const raw = extra => applyStoryboard({path:dir, set:{shots:[shot]}, ...extra});

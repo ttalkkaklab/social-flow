@@ -211,7 +211,7 @@ directions as the decision needs), and
 `frozen:` (empty until board authoring). One fenced `scenario-json` object is the canonical
 candidate. Render its actual beats and events for the user; do not maintain another script.
 Record one `primaryHookType` from the [opening hook catalog](opening-hook-types.json)
-inside this object on each new candidate. Carry the chosen candidate's ID into the
+inside this object on each new candidate. Keep the candidate's ordered `hookFactors` here too. Apply the [writing practices](hook-factor-authoring.md) to the performed beats. Carry the chosen candidate's ID into the
 selected file and the board. `engine` and `reveal` still describe the larger story.
 
 Object fields. `check-scenario.js` requires readable data shapes: `kind`, `engine`, `expression`,

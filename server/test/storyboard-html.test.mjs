@@ -50,6 +50,7 @@ test('the offline opening review labels the selected hook and suppresses a verdi
   const file = join(dir, 'scenes.js');
   const story = {primaryHookType: 'cause_mystery', language: 'en'};
   const shot = {id: 's0001', type: 'generated', scene: 1, duration: 3, shot: {videoDesign: {before: 'One dumpling has split.'}}};
+  story.hookFactors = ['visual_hook'];
   function save() {
     const src = 'window.STORY = ' + JSON.stringify(story) + ';\nwindow.SCENES = ' + JSON.stringify([shot]) + ';\n';
     writeFileSync(file, src);
@@ -80,6 +81,7 @@ test('the offline opening review labels the selected hook and suppresses a verdi
   for (const [index, lang] of ['en', 'ko'].entries()) {
     const html = await render(lang, strings[index]);
     assert.ok(html.includes(window.REVIEW_HOOK_LABELS.cause_mystery[lang]));
+    assert.ok(html.includes(window.REVIEW_HOOK_FACTOR_LABELS.visual_hook[lang]));
     assert.ok(html.includes(strings[index].pass) && html.includes(strings[index].editorial));
     assert.ok(html.includes(strings[index].ineligible));
     assert.match(html, /The promised cause never appears\./);

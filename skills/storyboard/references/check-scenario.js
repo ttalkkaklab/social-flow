@@ -194,7 +194,7 @@ function checkPath(target, { authoring = false, source } = {}) {
     if (authoring && m.version !== 'scenario-v2')
       result.findings.push({level:'bad', code:'hook_type_required', where:file, what:'hook_type_required: new scenarios require a scenario-v2 primaryHookType'});
     if (result.data) {
-      const { difference, primaryHookType, ...story } = result.data;
+      const { difference, primaryHookType, hookFactors, ...story } = result.data;
       stories.push(JSON.stringify(story));
       const signature = require('./scenario-v2.js').observableOpeningSignature(result.data);
       if (signature) openings.set(signature, [...(openings.get(signature) || []), path.basename(file)]);
@@ -204,7 +204,7 @@ function checkPath(target, { authoring = false, source } = {}) {
     const structuralV2 = /exactly one scenario-json|Unexpected|JSON|must contain an object|beats must be an array|beat must be an object|needs events|events need kind and text|event character is not cast|dialogue needs an addressee|unknown dialogue addressee|each event needs|factual events require existing|character is not in channel pool|cast.*(?:array|unique)|source.*(?:missing|not found)/i;
     const parseErrors = parseScenario(src).errors;
     findings.push(...result.findings.map(f => {
-      if (f.level !== 'bad' || f.code?.startsWith('hook_type_') || (authoring && parseErrors.some(e => f.what === 'S1 ' + e))) return f;
+      if (f.level !== 'bad' || f.code?.startsWith('hook_type_') || f.code === 'hook_factor_invalid' || (authoring && parseErrors.some(e => f.what === 'S1 ' + e))) return f;
       const keep = m.version === 'scenario-v2' ? structuralV2.test(f.what) || (authoring &&
         /missing character identity source|character identity source is not a file|character pool needs unique IDs/.test(f.what))
         : parseErrors.some(message => f.what === 'S1 ' + message);
