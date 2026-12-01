@@ -47,6 +47,20 @@ test('Seedance maps speakers to existing audio order and explicit image ownershi
   assert.deepEqual(turns.map(l=>[l.shotId,l.lineId,l.speaker,l.text]),[['s1','line-hero','hero','Hello hero'],['s1','line-friend','friend','Hello friend']]);
   assert.doesNotMatch(result.args.prompt,/voice ID.*Kore|voice.*Puck/);
 });
+test('hosted reference models preserve the same speaker when the submitted audio order changes',t=>{
+  const ctx=fixture(t), [hero,friend]=ctx.board.SB_DOC.characters;
+  for(const tool of ['seedance_reference','minimax_reference','heygen_reference']) {
+    const request={generateAudio:true,prompt:'The friends meet.',referenceAudioPaths:[friend.voiceReference.path],
+      referenceImagePaths:[hero.voiceReference.imagePaths[0],friend.voiceReference.imagePaths[0]]};
+    const {args,voiceContinuity}=prepareVideoVoice(tool,request,ctx);
+    assert.deepEqual(args.referenceAudioPaths,[friend.voiceReference.path,hero.voiceReference.path]);
+    assert.deepEqual(voiceContinuity.speakers.map(s=>[s.speaker,s.audioIndex,s.voiceRevision]),[
+      ['hero',2,hero.voiceReference.sha256],['friend',1,friend.voiceReference.sha256]]);
+    assert.match(args.prompt,/voice timbre/);
+    if(tool==='seedance_reference') assert.match(args.prompt,/intonation from the reference recordings/);
+  }
+  assert.equal(videoVoiceCapabilities('heygen_reference').voiceReference,'supported');
+});
 test('changed sample bytes and episode voice overrides cannot silently reuse a different voice',t=>{
   const ctx=fixture(t),input={model:'dreamina-seedance-2-5-260628',prompt:'Act.',generateAudio:true};
   ctx.board.SB_DOC.characters[0].tts={...tts,voiceId:'Orus'};

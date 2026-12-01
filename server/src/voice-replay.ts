@@ -11,6 +11,45 @@ function decode(file:string) {
   return new Float32Array(Uint8Array.from(bytes).buffer);
 }
 
+/** Compare the signed performance at its planned time, including the quiet intervals between turns. */
+export function compareSuppliedTrack(file:string, source:string, startSeconds=0, maxSeconds?:number) {
+  const samples=decode(source);
+  const start=Math.round(startSeconds*rate);
+  const reference=samples.subarray(start,maxSeconds===undefined ? undefined : start+Math.round(maxSeconds*rate));
+  const take=decode(file);
+  const durationDifferenceSeconds=(take.length-reference.length)/rate;
+  if(reference.length<windowSize || take.length<windowSize) return {status:'unmeasured',durationDifferenceSeconds};
+
+  // Search only within one video frame for codec delay. A longer shift should reach review.
+  let bestLag=0, best=-1;
+  for(let lag=-80;lag<=80;lag++) {
+    let cross=0, refEnergy=0, takeEnergy=0;
+    for(let i=80;i<Math.min(reference.length,take.length)-80;i+=13) {
+      const x=reference[i], y=take[i+lag];
+      cross+=x*y; refEnergy+=x*x; takeEnergy+=y*y;
+    }
+    const similarity=Math.abs(cross)/Math.sqrt(Math.max(1e-20,refEnergy*takeEnergy));
+    if(similarity>best || similarity===best && Math.abs(lag)<Math.abs(bestLag)) {best=similarity;bestLag=lag;}
+  }
+  let activeWindows=0, changedWindows=0;
+  const length=Math.max(reference.length,take.length-bestLag);
+  for(let from=0;from<length;from+=rate/4) {
+    let cross=0,refEnergy=0,takeEnergy=0;
+    const end=Math.min(from+rate/4,length);
+    for(let i=from;i<end;i++) {
+      const x=reference[i] ?? 0, y=take[i+bestLag] ?? 0;
+      cross+=x*y; refEnergy+=x*x; takeEnergy+=y*y;
+    }
+    const floor=(end-from)*1e-8;
+    if(refEnergy>floor) activeWindows++;
+    if(Math.max(refEnergy,takeEnergy)>floor &&
+      (Math.min(refEnergy,takeEnergy)<=floor || Math.abs(cross)<0.7*Math.sqrt(refEnergy*takeEnergy))) changedWindows++;
+  }
+  const status = activeWindows===0 ? 'unmeasured' : changedWindows || Math.abs(durationDifferenceSeconds)>0.1
+    ? 'supplied_track_differs' : 'supplied_waveform_consistent';
+  return {status, activeWindows, changedWindows, offsetSeconds:bestLag/rate, durationDifferenceSeconds};
+}
+
 function locate(take:Float32Array, ref:Float32Array, threshold:number) {
   if (ref.length>take.length || ref.length<windowSize) return;
   let energy=0;

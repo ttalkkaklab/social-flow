@@ -40,7 +40,7 @@ import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-langu
 import { attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings } from './scene-prompt.js';
-import { checkVoiceReplay } from './voice-replay.js';
+import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
 import { readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
@@ -436,18 +436,44 @@ function fasth3Files(plan) {
 }
 const mediaHash = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 /** Advisory audio evidence is local. Never reopen a completed job to retry a measurement. */
-function recordVoiceReplay(plan) {
+function recordVoiceCheck(plan) {
     const remoteH3 = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
-    if (!remoteH3 && plan.voiceContinuity?.strategy !== 'reference_voice')
+    const strategy = plan.voiceContinuity?.strategy ?? (VIDEO_ADAPTERS[plan.tool]?.voice === 'supplied' ? 'supplied_audio' : undefined);
+    if (!remoteH3 && (!strategy || strategy === 'external_tts'))
         return { status: 'not_applicable' };
     try {
         const target = path.resolve(String(plan.args.outputPath), String(plan.args.filename));
+        const evidenceFile = path.join(plan.episode, '.work/video-routing/voice-checks', plan.id + '.json');
+        const deliveredSha256 = mediaHash(target);
+        if (strategy === 'supplied_audio' || strategy === 'model_generated') {
+            const source = typeof plan.args.audioPath === 'string' ? plan.args.audioPath : undefined;
+            const sourceSha256 = source && plan.inputs[source];
+            let measurement = { status: 'listening_required' };
+            if (strategy === 'model_generated') {
+                const signal = load('../../skills/_shared/audio-signal.js').inspect(target).status;
+                if (signal !== 'signal')
+                    measurement = { status: signal === 'missing' ? 'missing_soundtrack' : 'silent_soundtrack' };
+            }
+            else {
+                measurement = { status: 'unmeasured', reason: 'Signed conditioning audio unavailable' };
+                try {
+                    if (source && sourceSha256 && mediaHash(source) === sourceSha256)
+                        measurement = compareSuppliedTrack(target, source, Number(plan.args.audioStartTime ?? 0), typeof plan.args.audioMaxDuration === 'number' ? plan.args.audioMaxDuration : undefined);
+                }
+                catch {
+                    measurement = { status: 'unmeasured', reason: 'Conditioning or delivered audio could not be read' };
+                }
+            }
+            const evidence = { version: 1, planId: plan.id, requestId: plan.requestId, strategy, sourceSha256,
+                delivered: { sha256: deliveredSha256, ...measurement }, review: 'not_reviewed' };
+            atomicJson(evidenceFile, evidence);
+            return evidence;
+        }
         const references = remoteH3
             ? genaiSceneSchema.parse(plan.args).cast.filter(c => c.voicePath).map((c, i) => ({ speaker: c.id, audioIndex: i + 1, path: c.voicePath, sha256: plan.inputs[c.voicePath] || '' }))
             : (plan.voiceContinuity?.speakers ?? []).flatMap(s => s.audioIndex && s.reference ? [{ ...s.reference, speaker: s.speaker, audioIndex: s.audioIndex }] : []);
         if (!references.length)
             return { status: 'no_voice_references' };
-        const deliveredSha256 = mediaHash(target);
         let nativePath;
         const receiptFile = remoteH3 ? target + '.astra-genai.json' : plan.mlxDeployment ? fasth3Files(plan).receipt : undefined;
         if (receiptFile) {
@@ -462,7 +488,6 @@ function recordVoiceReplay(plan) {
             }
         }
         const referenceHashes = references.map(r => ({ speaker: r.speaker, sha256: r.sha256 }));
-        const evidenceFile = path.join(plan.episode, '.work/video-routing/voice-checks', plan.id + '.json');
         const nativeHash = nativePath ? mediaHash(nativePath) : undefined;
         if (fs.existsSync(evidenceFile) && references.every(r => mediaHash(r.path) === r.sha256)) {
             try {
@@ -1792,7 +1817,7 @@ export async function executeVideo(raw, dispatch) {
             settle(true, durationError, rejected);
             return rejected;
         }
-        recordVoiceReplay(plan);
+        recordVoiceCheck(plan);
         videoTransaction(episode, state => {
             const job = state.jobs[plan.requestId];
             if ((job.providerIds?.length ?? 0) > 1)
@@ -1965,7 +1990,7 @@ export async function videoStatus(raw) {
             return { requestId, mediaSha256, expected, observed: input.transcript, lines: lines.map(l => ({ speaker: l.speaker, lineId: l.lineId })),
                 ...compareTranscript(expected, input.transcript, String(lang ?? '')), review: 'not_reviewed' };
         }
-        const voiceReferenceCheck = recordVoiceReplay(plan);
+        const voiceReferenceCheck = recordVoiceCheck(plan);
         refreshVideoReview(episode);
         return { requestId, voiceReferenceCheck };
     }
@@ -1996,14 +2021,16 @@ export async function videoStatus(raw) {
         if (job.status === 'completed') {
             if (!seedance) {
                 await checkCompletedMedia(plan, job.providerId);
-                const check = recordVoiceReplay(plan);
+                const check = recordVoiceCheck(plan);
                 refreshVideoReview(episode);
                 return { ...job, voiceReferenceCheck: check };
             }
             const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
             try {
                 await verifySeedanceVideo(target);
-                return job;
+                const voiceReferenceCheck = recordVoiceCheck(plan);
+                refreshVideoReview(episode);
+                return { ...job, voiceReferenceCheck };
             }
             catch {
                 videoTransaction(episode, current => {
@@ -2041,7 +2068,7 @@ export async function videoStatus(raw) {
                 return { ...await videoStatus({ episode, requestId }), recovery: output.error };
             const durationError = output && await adaptiveSeedanceOutputError(plan);
             if (output && !durationError)
-                recordVoiceReplay(plan);
+                recordVoiceCheck(plan);
             videoTransaction(episode, current => {
                 const item = current.jobs[requestId];
                 if (item.status === 'completed' || item.status === 'failed')
@@ -2078,7 +2105,7 @@ export async function videoStatus(raw) {
             throw new Error('GenAI recovery job ID mismatch');
         videoTransaction(episode, current => Object.assign(current.jobs[requestId], { providerId: result.jobId, providerStatus: result.status, observedAt: new Date().toISOString() }));
         if (result.downloaded) {
-            recordVoiceReplay(plan);
+            recordVoiceCheck(plan);
             const response = { content: [{ type: 'text', text: JSON.stringify({ ...result, receiptPath }) }] };
             videoTransaction(episode, current => Object.assign(current.jobs[requestId], { status: 'completed', providerId: result.jobId, result: response, updatedAt: new Date().toISOString(), finishedAt: new Date().toISOString() }));
             return videoStatus({ episode, requestId: input.requestId });

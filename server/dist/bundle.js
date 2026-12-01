@@ -94802,7 +94802,7 @@ var require_video_catalog = __commonJS({
             models: [
               "heygen-video-1"
             ],
-            note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned."
+            note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned."
           }
         },
         {
@@ -94827,7 +94827,7 @@ var require_video_catalog = __commonJS({
             postLipSync: false,
             lane: "reference",
             dialogue: "allowed",
-            voiceReference: "backend_dependent",
+            voiceReference: "supported",
             suppliedSpeech: "unsupported",
             exactAudioPreservation: false,
             review: "not_reviewed"
@@ -94848,7 +94848,7 @@ var require_video_catalog = __commonJS({
             models: [
               "heygen-video-1"
             ],
-            note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned."
+            note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned."
           }
         }
       ],
@@ -114502,6 +114502,46 @@ function decode(file3) {
   ], { timeout: 2e4, maxBuffer: 4 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
   return new Float32Array(Uint8Array.from(bytes).buffer);
 }
+function compareSuppliedTrack(file3, source2, startSeconds = 0, maxSeconds) {
+  const samples = decode(source2);
+  const start = Math.round(startSeconds * rate);
+  const reference2 = samples.subarray(start, maxSeconds === void 0 ? void 0 : start + Math.round(maxSeconds * rate));
+  const take = decode(file3);
+  const durationDifferenceSeconds = (take.length - reference2.length) / rate;
+  if (reference2.length < windowSize || take.length < windowSize) return { status: "unmeasured", durationDifferenceSeconds };
+  let bestLag = 0, best = -1;
+  for (let lag = -80; lag <= 80; lag++) {
+    let cross = 0, refEnergy = 0, takeEnergy = 0;
+    for (let i2 = 80; i2 < Math.min(reference2.length, take.length) - 80; i2 += 13) {
+      const x2 = reference2[i2], y = take[i2 + lag];
+      cross += x2 * y;
+      refEnergy += x2 * x2;
+      takeEnergy += y * y;
+    }
+    const similarity = Math.abs(cross) / Math.sqrt(Math.max(1e-20, refEnergy * takeEnergy));
+    if (similarity > best || similarity === best && Math.abs(lag) < Math.abs(bestLag)) {
+      best = similarity;
+      bestLag = lag;
+    }
+  }
+  let activeWindows = 0, changedWindows = 0;
+  const length = Math.max(reference2.length, take.length - bestLag);
+  for (let from = 0; from < length; from += rate / 4) {
+    let cross = 0, refEnergy = 0, takeEnergy = 0;
+    const end = Math.min(from + rate / 4, length);
+    for (let i2 = from; i2 < end; i2++) {
+      const x2 = reference2[i2] ?? 0, y = take[i2 + bestLag] ?? 0;
+      cross += x2 * y;
+      refEnergy += x2 * x2;
+      takeEnergy += y * y;
+    }
+    const floor = (end - from) * 1e-8;
+    if (refEnergy > floor) activeWindows++;
+    if (Math.max(refEnergy, takeEnergy) > floor && (Math.min(refEnergy, takeEnergy) <= floor || Math.abs(cross) < 0.7 * Math.sqrt(refEnergy * takeEnergy))) changedWindows++;
+  }
+  const status = activeWindows === 0 ? "unmeasured" : changedWindows || Math.abs(durationDifferenceSeconds) > 0.1 ? "supplied_track_differs" : "supplied_waveform_consistent";
+  return { status, activeWindows, changedWindows, offsetSeconds: bestLag / rate, durationDifferenceSeconds };
+}
 function locate(take, ref, threshold) {
   if (ref.length > take.length || ref.length < windowSize) return;
   let energy = 0;
@@ -133061,7 +133101,7 @@ var SEEDANCE = { modelConstraints: SEEDANCE_MODEL_SPECS };
 var SEEDANCE_VOICES = Object.fromEntries(Object.entries(SEEDANCE_MODEL_SPECS).map(([model2, spec]) => [model2, spec.referenceAudio.maxClips]));
 var DESKTOP = { modelConstraints: { discovery: "astra_genai_catalog", note: "Gateway /models and /contracts specify installed matrices. I2V: start/end only; A2V: audio and optional start; keyframes: 1..10. LoRA only on text/keyframes; audio truncation defaults false." } };
 var MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note: "MiniMax H3 open platform. 4-15 s (Max 5-15), 24 fps, native stereo audio on unless generateAudio is false. First/last frames and references never share a request: the reference lane sends the start image as its last picture, unpinned. Up to 9 pictures and 3 voice samples (2-15 s each, 15 s total); 5 pictures free (Max 2). No seed." } };
-var HEYGEN = { modelConstraints: { models: ["heygen-video-1"], note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned." } };
+var HEYGEN = { modelConstraints: { models: ["heygen-video-1"], note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned." } };
 var LOCAL_NOTES = {
   ltx_video_generate: "LTX 8k+1 frames; MLX-Serve backend.",
   fasth3_omni_reference: "8 steps; 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
@@ -133151,7 +133191,7 @@ var VIDEO_ADAPTERS = Object.freeze({
   minimax_img2video: entry("minimax", "minimax-open-platform-v2", "image", minimaxImg2VideoSchema, MINIMAX),
   minimax_reference: reference("minimax", "minimax-open-platform-v2", minimaxReferenceSchema, MINIMAX),
   heygen_img2video: entry("heygen", "heygen-v3", "image", heygenImg2VideoSchema, HEYGEN),
-  heygen_reference: reference("heygen", "heygen-v3", heygenReferenceSchema, { ...HEYGEN, voiceByBackend: true })
+  heygen_reference: reference("heygen", "heygen-v3", heygenReferenceSchema, HEYGEN)
 });
 var VENDOR_REFERENCE_TOOLS = ["minimax_reference", "heygen_reference"];
 function keys2(schema2) {
@@ -134331,6 +134371,19 @@ function prepareVideoVoice(tool2, input, context2) {
         prompt.push(`${label} (speaker ${id2})${images ? `, shown in ${images},` : ""} uses ${audioLabel} for voice timbre${tool2 === "fasth3_omni_reference" ? "" : " and accent"} only. Speak the authored shot dialogue, not the sample's words.`);
       } else warnings.push(`${id2}: no pinned voice sample available; reference-voice consistency is not established. Supply character.voiceReference before relying on this voice.`);
     }
+    if (speaker.reference) speaker.voiceRevision = speaker.reference.sha256;
+    if (strategy === "model_generated" || strategy === "supplied_audio") {
+      try {
+        const example = voiceReference(character, context2, warnings);
+        if (example) {
+          speaker.reviewReference = { path: example.path, sha256: example.sha256 };
+          speaker.voiceRevision = example.sha256;
+        }
+      } catch (error2) {
+        warnings.push(`${id2}: comparison recording unavailable: ${error2 instanceof Error ? error2.message : String(error2)}`);
+      }
+      speaker.voiceRevision ??= hash2({ id: id2, tts: speaker.tts, description: speaker.description });
+    }
     speakers.push(speaker);
     if (native && speaker.description && !((msr || tool2 === "fasth3_omni_reference") && speaker.audioIndex)) {
       if (nonEnglishOutsideQuotes(speaker.description)) warnings.push(`${id2}: supply an English translation of the pinned acoustic description in the authored prompt; video prompts are English only. The original description stays in this plan.`);
@@ -134400,6 +134453,7 @@ function prepareVideoVoice(tool2, input, context2) {
   };
   if (reference2 && msr) {
     args.references = msrRefs;
+    if (msrAudio.length) prompt.push("Use the samples for timbre only. Speak only the written turns.");
     turnScript();
     if (typeof args.prompt === "string" && msrAudio.length) args.prompt = afterImageBlock(args.prompt, msrAudio.sort());
     const spoken = object5(context2.board.STORY).language;
@@ -134411,6 +134465,7 @@ function prepareVideoVoice(tool2, input, context2) {
     const mapped = new Set(speakers.map((speaker) => speaker.audioIndex));
     if (audioPaths.some((_, i2) => !mapped.has(i2 + 1 + audioOffset))) warnings.push("Some supplied audio references have no character mapping; retain their existing role (for example music) explicitly in the prompt.");
     if (speakers.some((speaker) => speaker.reference)) {
+      if (tool2 === "seedance_reference") prompt.push("Use the delivery written for each turn. Leave out words and intonation from the reference recordings.");
       if (tool2 === "fasth3_omni_reference" && lines.length) {
         prompt.push("Each speaker says each written line once. After the final syllable their lips settle. The rest of the shot contains only the planned action, ambience and effects.");
         warnings.push("Listen past the last line for words copied from the voice sample. Check voiceReferenceCheck in the delivery receipt before comparing speaker identity.");
@@ -134426,12 +134481,12 @@ function prepareVideoVoice(tool2, input, context2) {
     if (msr || vendor) warnings.push(`${msr ? "MSR" : tool2} renders speech and effects into its own soundtrack; assembly uses it as the cut's audio.`);
     else if (!nativeSlot && !context2.modelVoice) warnings.push("Keep the generated soundtrack with its speaking picture. To use a finished recording, generate a fresh audio-to-video take with it.");
   }
-  if (strategy === "supplied_audio") warnings.push("Use the final composed pinned-voice WAV. ASTRA re-encodes supplied audio; mouth motion and speaker identity remain unreviewed.");
+  if (strategy === "supplied_audio") warnings.push("Use the finished dialogue track. After delivery compare its waveform and timing with the clip, then review the speaking mouth.");
   if (prompt.length && typeof args.prompt === "string") args.prompt += (msr ? "\n\n" : "\n\nVoice continuity guidance:\n") + prompt.join("\n");
   if (strategy === "reference_voice") warnings.push(...sampleOverlapWarnings(speakers, nativeLines));
   const voiceContinuity = continuityRecord(strategy, speakers, warnings, { lines, performance: context2.shot.performance });
-  if (native && (strategy === "reference_voice" || strategy === "model_generated")) {
-    voiceContinuity.nativeTurns = nativeLines.map((line) => ({
+  if (supplied || native && (strategy === "reference_voice" || strategy === "model_generated")) {
+    voiceContinuity.nativeTurns = (supplied ? lines : nativeLines).map((line) => ({
       speaker: text2(line.speaker) || text2(doc.narratorCharacterId),
       lineId: text2(line.id),
       delivery: text2(line.delivery),
@@ -136151,14 +136206,49 @@ function fasth3Files(plan2) {
   return { target, folder, raw: path28.join(folder, "native.mp4"), receipt: path28.join(folder, "delivery.json") };
 }
 var mediaHash = (file3) => createHash23("sha256").update(fs19.readFileSync(file3)).digest("hex");
-function recordVoiceReplay(plan2) {
+function recordVoiceCheck(plan2) {
   const remoteH3 = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
-  if (!remoteH3 && plan2.voiceContinuity?.strategy !== "reference_voice") return { status: "not_applicable" };
+  const strategy = plan2.voiceContinuity?.strategy ?? (VIDEO_ADAPTERS[plan2.tool]?.voice === "supplied" ? "supplied_audio" : void 0);
+  if (!remoteH3 && (!strategy || strategy === "external_tts")) return { status: "not_applicable" };
   try {
     const target = path28.resolve(String(plan2.args.outputPath), String(plan2.args.filename));
+    const evidenceFile = path28.join(plan2.episode, ".work/video-routing/voice-checks", plan2.id + ".json");
+    const deliveredSha256 = mediaHash(target);
+    if (strategy === "supplied_audio" || strategy === "model_generated") {
+      const source2 = typeof plan2.args.audioPath === "string" ? plan2.args.audioPath : void 0;
+      const sourceSha256 = source2 && plan2.inputs[source2];
+      let measurement = { status: "listening_required" };
+      if (strategy === "model_generated") {
+        const signal = load11("../../skills/_shared/audio-signal.js").inspect(target).status;
+        if (signal !== "signal") measurement = { status: signal === "missing" ? "missing_soundtrack" : "silent_soundtrack" };
+      } else {
+        measurement = { status: "unmeasured", reason: "Signed conditioning audio unavailable" };
+        try {
+          if (source2 && sourceSha256 && mediaHash(source2) === sourceSha256)
+            measurement = compareSuppliedTrack(
+              target,
+              source2,
+              Number(plan2.args.audioStartTime ?? 0),
+              typeof plan2.args.audioMaxDuration === "number" ? plan2.args.audioMaxDuration : void 0
+            );
+        } catch {
+          measurement = { status: "unmeasured", reason: "Conditioning or delivered audio could not be read" };
+        }
+      }
+      const evidence2 = {
+        version: 1,
+        planId: plan2.id,
+        requestId: plan2.requestId,
+        strategy,
+        sourceSha256,
+        delivered: { sha256: deliveredSha256, ...measurement },
+        review: "not_reviewed"
+      };
+      atomicJson2(evidenceFile, evidence2);
+      return evidence2;
+    }
     const references = remoteH3 ? genaiSceneSchema.parse(plan2.args).cast.filter((c) => c.voicePath).map((c, i2) => ({ speaker: c.id, audioIndex: i2 + 1, path: c.voicePath, sha256: plan2.inputs[c.voicePath] || "" })) : (plan2.voiceContinuity?.speakers ?? []).flatMap((s2) => s2.audioIndex && s2.reference ? [{ ...s2.reference, speaker: s2.speaker, audioIndex: s2.audioIndex }] : []);
     if (!references.length) return { status: "no_voice_references" };
-    const deliveredSha256 = mediaHash(target);
     let nativePath;
     const receiptFile = remoteH3 ? target + ".astra-genai.json" : plan2.mlxDeployment ? fasth3Files(plan2).receipt : void 0;
     if (receiptFile) {
@@ -136171,7 +136261,6 @@ function recordVoiceReplay(plan2) {
       }
     }
     const referenceHashes = references.map((r2) => ({ speaker: r2.speaker, sha256: r2.sha256 }));
-    const evidenceFile = path28.join(plan2.episode, ".work/video-routing/voice-checks", plan2.id + ".json");
     const nativeHash = nativePath ? mediaHash(nativePath) : void 0;
     if (fs19.existsSync(evidenceFile) && references.every((r2) => mediaHash(r2.path) === r2.sha256)) {
       try {
@@ -137538,7 +137627,7 @@ async function executeVideo(raw, dispatch) {
       settle(true, durationError, rejected);
       return rejected;
     }
-    recordVoiceReplay(plan2);
+    recordVoiceCheck(plan2);
     videoTransaction(episode, (state) => {
       const job = state.jobs[plan2.requestId];
       if ((job.providerIds?.length ?? 0) > 1) throw new Error("Unexpected multiple provider submissions; reconcile all receipts before completion");
@@ -137709,7 +137798,7 @@ async function videoStatus(raw) {
         review: "not_reviewed"
       };
     }
-    const voiceReferenceCheck = recordVoiceReplay(plan2);
+    const voiceReferenceCheck = recordVoiceCheck(plan2);
     refreshVideoReview(episode);
     return { requestId: requestId2, voiceReferenceCheck };
   }
@@ -137738,14 +137827,16 @@ async function videoStatus(raw) {
     if (job.status === "completed") {
       if (!seedance2) {
         await checkCompletedMedia(plan2, job.providerId);
-        const check2 = recordVoiceReplay(plan2);
+        const check2 = recordVoiceCheck(plan2);
         refreshVideoReview(episode);
         return { ...job, voiceReferenceCheck: check2 };
       }
       const target = resolveOutputFile(String(plan2.args.outputPath), String(plan2.args.filename), "video");
       try {
         await verifySeedanceVideo(target);
-        return job;
+        const voiceReferenceCheck = recordVoiceCheck(plan2);
+        refreshVideoReview(episode);
+        return { ...job, voiceReferenceCheck };
       } catch {
         videoTransaction(episode, (current) => {
           const item = current.jobs[requestId2];
@@ -137777,7 +137868,7 @@ async function videoStatus(raw) {
       const output2 = observed.state === "done" ? await saveVendorOutput(observed, target, job.providerId, seedance2 ? verifySeedanceVideo : void 0) : null;
       if (output2 && !output2.success) return { ...await videoStatus({ episode, requestId: requestId2 }), recovery: output2.error };
       const durationError = output2 && await adaptiveSeedanceOutputError(plan2);
-      if (output2 && !durationError) recordVoiceReplay(plan2);
+      if (output2 && !durationError) recordVoiceCheck(plan2);
       videoTransaction(episode, (current) => {
         const item = current.jobs[requestId2];
         if (item.status === "completed" || item.status === "failed") return;
@@ -137805,7 +137896,7 @@ async function videoStatus(raw) {
     if (job.providerId && result.jobId !== job.providerId) throw new Error("GenAI recovery job ID mismatch");
     videoTransaction(episode, (current) => Object.assign(current.jobs[requestId2], { providerId: result.jobId, providerStatus: result.status, observedAt: (/* @__PURE__ */ new Date()).toISOString() }));
     if (result.downloaded) {
-      recordVoiceReplay(plan2);
+      recordVoiceCheck(plan2);
       const response = { content: [{ type: "text", text: JSON.stringify({ ...result, receiptPath: receiptPath2 }) }] };
       videoTransaction(episode, (current) => Object.assign(current.jobs[requestId2], { status: "completed", providerId: result.jobId, result: response, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), finishedAt: (/* @__PURE__ */ new Date()).toISOString() }));
       return videoStatus({ episode, requestId: input.requestId });
@@ -151575,7 +151666,7 @@ TOOLS.push(
   vendorTool("minimax_img2video", "Generate a MiniMax H3 video from frames", "Create a MiniMax H3 clip (MINIMAX_API_KEY) from a first frame and an optional last frame, 4\u201315 s, native audio on unless generateAudio is false. For cuts no character speaks in. Do NOT use for spoken cuts \u2014 use minimax_reference with the speaker's voice sample.", minimaxImg2VideoSchema),
   vendorTool("minimax_reference", "Generate a MiniMax H3 video from references", 'Create a MiniMax H3 clip from reference pictures (character panels, the start image last) and voice samples; the prompt names them "reference image N" and "reference audio N". The first frame is not pinned. Do NOT use for silent cuts \u2014 use minimax_img2video.', minimaxReferenceSchema),
   vendorTool("heygen_img2video", "Generate a HeyGen Video 1 clip from frames", "Create a HeyGen Video 1 clip (HEYGEN_API_KEY) that opens exactly on the first frame, with an optional end image, 5\u201315 s, native audio always on. Files upload to HeyGen assets first. For cuts no character speaks in. Do NOT use for spoken cuts \u2014 use heygen_reference.", heygenImg2VideoSchema),
-  vendorTool("heygen_reference", "Generate a HeyGen Video 1 clip from references", "Create a HeyGen Video 1 clip from reference pictures (<Picture N>, the start image last) and voice samples (<Audio N>). The first frame is not pinned, and the voice-sample behaviour is documented only by secondary sources. Do NOT use for silent cuts \u2014 use heygen_img2video.", heygenReferenceSchema)
+  vendorTool("heygen_reference", "Generate a HeyGen Video 1 clip from references", "Create a HeyGen Video 1 clip from reference pictures (<Picture N>, the start image last) and voice samples (<Audio N>). HeyGen numbers up to three reference audio assets separately from pictures. Review the generated voice against its sample. The opening picture is unpinned. Do NOT use for silent cuts \u2014 use heygen_img2video.", heygenReferenceSchema)
 );
 for (const tool2 of TOOLS) {
   if (!DURATION_TOOLS.includes(tool2.name)) continue;
@@ -151688,7 +151779,7 @@ TOOLS.push({
   name: "video_status",
   title: "Read a saved video request receipt",
   description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to count insertions, deletions and substitutions. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to bind the chosen whole scene to assembly. clear_take releases that exact selection, including a stale one. Default action:read is local only. action:refresh queries an existing ASTRA GenAI, LTX API or Google Cloud Veo job, downloads completed media and updates the receipt without generation. Other providers do not support refresh. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
-  inputSchema: { type: "object", additionalProperties: false, properties: { episode: { type: "string", description: "Absolute episode directory." }, requestId: { type: "string", description: "Original logical request ID from video_plan." }, action: { type: "string", enum: ["read", "refresh", "reconcile", "check_voice", "compare_dialogue", "select_take", "clear_take"], default: "read", description: "read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence." }, transcript: { type: "string", description: "Observed transcript for compare_dialogue." }, lineId: { type: "string", description: "Compare only this authored line." }, shotId: { type: "string", description: "Compare dialogue on this shot." }, planId: { type: "string", description: "For select_take, the candidate plan ID." }, mediaSha256: { type: "string", description: "For select_take, the candidate file SHA256." }, executorStopped: { type: "boolean", description: "Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal." }, evidence: { type: "string", description: "For reconcile: the provider's terminal status and billing evidence reference." }, spentUsd: { type: "number", minimum: 0, description: "For reconcile: verified total charge, including failed generation." } }, required: ["episode"] },
+  inputSchema: { type: "object", additionalProperties: false, properties: { episode: { type: "string", description: "Absolute episode directory." }, requestId: { type: "string", description: "Original logical request ID from video_plan." }, action: { type: "string", enum: ["read", "refresh", "reconcile", "check_voice", "compare_dialogue", "select_take", "clear_take"], default: "read", description: "read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence." }, transcript: { type: "string", description: "Observed transcript for compare_dialogue." }, lineId: { type: "string", description: "Compare only this authored line." }, shotId: { type: "string", description: "Compare dialogue on this shot." }, planId: { type: "string", description: "For select_take and clear_take, the candidate plan ID." }, mediaSha256: { type: "string", description: "For select_take, clear_take and compare_dialogue, the observed file SHA256." }, executorStopped: { type: "boolean", description: "Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal." }, evidence: { type: "string", description: "For reconcile: the provider's terminal status and billing evidence reference." }, spentUsd: { type: "number", minimum: 0, description: "For reconcile: verified total charge, including failed generation." } }, required: ["episode"] },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
 });
 var imageContextSchema = {

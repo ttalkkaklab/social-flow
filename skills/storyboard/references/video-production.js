@@ -145,13 +145,16 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const speakers=(plan.voiceContinuity?.speakers || legacyVoices).map(s=>{
     const ref=s.reference;
     const source=ref?.path && path.resolve(dir,ref.path);
-    const preview=[s.submittedReference,ref].find(r=>r?.path && r.sha256 && hash(path.resolve(dir,r.path))===r.sha256);
+    const preview=[s.submittedReference,ref,s.reviewReference].find(r=>r?.path && r.sha256 && hash(path.resolve(dir,r.path))===r.sha256);
     return {speaker:s.speaker,audioIndex:s.audioIndex,imageIndices:s.imageIndices,screenBinding:s.screenBinding,
       voiceRevision:s.voiceRevision || ref?.sha256,reference:source?{path:path.relative(dir,source).split(path.sep).join('/'),sha256:ref.sha256}:null,
       sample:preview ? path.relative(dir,path.resolve(dir,preview.path)).split(path.sep).join('/') : null};
   });
   const check=clip ? json(path.join(source.store,'voice-checks',plan.id+'.json')) : null;
   const voiceCheck=check && check.planId===plan.id && check.requestId===plan.requestId && check.delivered?.sha256===mediaSha256 ? check : null;
+  const track=args.audioPath;
+  const suppliedTrack=plan.voiceContinuity?.strategy==='supplied_audio' && typeof track==='string' &&
+    plan.inputs?.[track] && hash(track)===plan.inputs[track] ? path.relative(dir,track).split(path.sep).join('/') : null;
   candidates.push({...(plan.sceneNo ? {sceneNo:sceneNo ?? plan.sceneNo,shotIds:plan.shotIds,
     ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
@@ -160,7 +163,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
    inputs,imageBindings:(plan.imageBindings||[]).map(b=>({id:b.id,path:path.relative(dir,b.path).split(path.sep).join('/'),role:b.role,purpose:b.purpose,preserve:b.preserve,avoid:b.avoid,submitted:b.submitted})),
    characterBindings:job?.characterBindings||plan.characterBindings,
    directionBindings:plan.directionBindings||[],voiceContinuity:speakers.length ? {strategy:plan.voiceContinuity?.strategy||'reference_voice',speakers,warnings:plan.voiceContinuity?.warnings||[]} : null,
-   dialogue:dialogue.map(({shotId,lineId,speaker,text})=>({shotId,lineId,speaker,text})),voiceCheck,mediaSha256:receiptMismatch?null:mediaSha256,pinned,
+   dialogue:dialogue.map(({shotId,lineId,speaker,text})=>({shotId,lineId,speaker,text})),voiceCheck,suppliedTrack,mediaSha256:receiptMismatch?null:mediaSha256,pinned,
    nativeSpeechShotIds:[...new Set(dialogue.filter(l=>l.delivery!=='voiceover' && (args.model==='minimax-h3'
      ? legacyVoices.some(v=>v.speaker===l.speaker) : ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy))).map(l=>l.shotId))],
    performance:plan.performance||null,warnings:plan.directionWarnings||[],stale,clip,selected,nativeClip:local(receipt?.nativePath),
@@ -246,10 +249,12 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
   h+='<p>'+esc(c.stale===true?t('현재 보드와 입력이 달라졌습니다.','The board or inputs have changed.'):c.stale===null?t('현재 보드와의 일치 여부를 확인하지 못했습니다.','Current plan consistency is unknown.'):t('저장된 계획과 일치합니다.','Matches the saved plan.'))+' '+esc(t('생성 완료는 검수 통과를 뜻하지 않습니다.','Generation completion is not a review pass.'))+'</p>';
   if(c.characterBindings?.length)h+='<ul>'+c.characterBindings.map(b=>'<li>'+esc([b.shotId,b.character,b.role,b.media+' '+b.slot,b.asset?.assetId||b.taskId||b.sha256].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>';
   const player=(file,label)=>safePath(file)?'<label>'+esc(label)+'<audio controls preload="none" src="'+esc(file)+'"></audio></label>':'';
+  if(c.suppliedTrack) h+=player(c.suppliedTrack,t('모델에 보낸 대사 녹음','Submitted dialogue track'));
   for(const voice of c.voiceContinuity?.speakers||[]) {
     const previous=(report.candidates||[]).filter(p=>p.selected && !p.historicalScene && p.sceneNo<c.sceneNo && p.clip && voice.voiceRevision &&
       p.voiceContinuity?.speakers.some(v=>v.speaker===voice.speaker && v.voiceRevision===voice.voiceRevision)).sort((a,b)=>b.sceneNo-a.sceneNo)[0];
-    h+='<details><summary>'+esc(voice.speaker)+' · '+t('목소리 비교','Compare voice')+'</summary>'+player(voice.sample,t('기준 녹음','Voice reference'))+
+    const example=voice.audioIndex ? t('모델에 보낸 음색 샘플','Submitted timbre sample') : t('청취 비교용 녹음','Local listening example');
+    h+='<details><summary>'+esc(voice.speaker)+' · '+t('목소리 비교','Compare voice')+'</summary>'+player(voice.sample,example)+
       player(previous?.clip,t('직전 선택 장면','Previous selected scene'))+player(c.clip,t('현재 후보','Current take'))+
       '<p>'+esc((c.dialogue||[]).filter(l=>l.speaker===voice.speaker).map(l=>l.text).join(' '))+'</p></details>';
   }

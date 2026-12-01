@@ -698,6 +698,36 @@ test('A2V plans physical dialogue without certifying lips and checks the supplie
  singleSpeakerScene(genai,8);
  assert.throws(()=>planVideo({episode:genai.episode,sceneNo:1,requestId:'track',args:{reserveUsd:0}}),/scene_mode_audio_unsupported/);
 });
+test('LTX API and Desktop compare the delivered performance against the signed scene recording',async t=>{
+ for(const video of [
+   {engine:'ltx-api',model:'ltx-2-5-pro',resolution:'1280x720'},
+   {engine:'astra-genai-desktop',model:'ltx-2.5-fast',resolution:'270p'},
+ ]) {
+   const f=fixture(t,{...video,operation:'audio'});
+   const seconds=97/24;
+   const track=singleSpeakerScene(f,seconds);
+   execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','anoisesrc=color=pink:seed=6:duration='+seconds,track]);
+   const request={episode:f.episode,requestId:'compare-track'};
+   const plan=planVideo({...request,sceneNo:1,args:video.engine==='ltx-api'?{}:{reserveUsd:0}},true);
+   assert.equal(plan.voiceContinuity.strategy,'supplied_audio');
+   const target=path.join(plan.args.outputPath,plan.args.filename);
+   fs.mkdirSync(plan.args.outputPath,{recursive:true});
+   const render=(filter)=>execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color=s=64x64:r=24:d='+seconds,'-i',track,
+     '-af',filter,'-c:v','libx264','-c:a','aac','-shortest',target]);
+   videoTransaction(f.episode,state=>{state.jobs[request.requestId]={planId:plan.id,tool:plan.tool,requestId:request.requestId,shotId:'s1',status:'completed',reserveUsd:0};});
+   const check=async()=> (await videoStatus({...request,action:'check_voice'})).voiceReferenceCheck;
+   render('volume=0.6');
+   const evidence=await check();
+   assert.equal(evidence.delivered.status,'supplied_waveform_consistent',JSON.stringify(evidence));
+   assert.equal(evidence.sourceSha256,plan.inputs[track]);
+   const comparison=await videoStatus({...request,action:'compare_dialogue',transcript:'Hello again',mediaSha256:evidence.delivered.sha256});
+   assert.equal(comparison.insertions,1);
+   render("volume=0:enable='between(t,1,2)'");
+   assert.equal((await check()).delivered.status,'supplied_track_differs');
+   fs.appendFileSync(track,'changed');
+   assert.equal((await check()).delivered.status,'unmeasured');
+ }
+});
 test('historical tally cannot hide costs absent from the event stream',async t=>{
  const f=fixture(t);fs.writeFileSync(path.join(f.episode,'.work/events.jsonl'),'');
  fs.writeFileSync(path.join(f.episode,'.work/cost-tally.tsv'),'veo.fast.720p\t80\timported generation\n');
@@ -1276,11 +1306,19 @@ test('Veo keeps off-screen voices external, honors native dialogue authorization
   f.save();
   assert.throws(plan,/scene_speech_references|voice_lane_required/);
   scene.videoDirection.dialogueVoice='model_generated';
+  const tts={engine:'gemini',voiceId:'Kore',language:'en',speed:1};
+  const sample=path.join(f.episode,'storyboard','sample.wav');
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=d=1',sample]);
+  f.board.SB_DOC={characters:[{id:'guest',tts,voiceReference:{tts,path:'sample.wav',sha256:digest(fs.readFileSync(sample))}}]};
   f.save();
   const generated=plan();
   assert.equal(generated.tool,'veo_img2video');
   assert.equal(generated.voiceContinuity.strategy,'model_generated');
   const body=buildVeoBody(generated.args);
+  assert.equal(generated.voiceContinuity.speakers[0].reviewReference.path,sample);
+  assert.equal(generated.voiceContinuity.speakers[0].audioIndex,undefined);
+  assert.equal(generated.inputs[sample],undefined);
+  assert.ok(!JSON.stringify(body).includes('sample.wav'));
   assert.equal(body.parameters.generateAudio,true);
   assert.match(body.instances[0].prompt,/Come in\./);
   const id=saveHistoricalPlan(f.episode,generated,plan=>{plan.args.postLipSync=true;});
@@ -1289,6 +1327,15 @@ test('Veo keeps off-screen voices external, honors native dialogue authorization
   await assert.rejects(ROUTES.video_execute({episode:f.episode,planId:id}),/post_lipsync_forbidden/);
   assert.equal(fetch.mock.callCount(),0);
   assert.equal(fs.existsSync(path.join(f.episode,'.work/video-routing/state.json')),false);
+  writeTinyMp4(generated.args.outputPath,generated.args.filename);
+  videoTransaction(f.episode,state=>{state.jobs.phone={planId:generated.id,tool:generated.tool,requestId:'phone',shotId:'s1',status:'completed',reserveUsd:0};});
+  const check=await videoStatus({episode:f.episode,requestId:'phone',action:'check_voice'});
+  assert.equal(check.voiceReferenceCheck.delivered.status,'missing_soundtrack');
+  const delivered=path.join(generated.args.outputPath,generated.args.filename);
+  execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color=s=64x64:r=24:d=1','-i',sample,'-c:a','aac','-shortest',delivered]);
+  assert.equal((await videoStatus({episode:f.episode,requestId:'phone',action:'check_voice'})).voiceReferenceCheck.delivered.status,'listening_required');
+  const {candidates}=await videoStatus({episode:f.episode});
+  assert.equal(candidates.find(c=>c.planId===generated.id).voiceContinuity.speakers[0].sample,'sample.wav');
 });
 
 test('choosing a generated voice on Seedance Mini still requires the visible character’s identity', t => {
