@@ -206,6 +206,10 @@ export function framesSpeakingFace(card, speaker) {
         (view.subjectId && view.subjectId !== speaker) || (composition.subject && composition.subject !== speaker))
         return false;
     if (!camera.view) {
+        if (!frame.size && frame.crop && !composition.subjectKind)
+            return false;
+        if (frame.viewpoint === 'ots' && composition.subject !== speaker)
+            return false;
         const techniques = Array.isArray(plan.techniques) ? plan.techniques.map(item => object(item).id) : [];
         if (camera.rear || camera.pov || techniques.includes('camera.rear') || techniques.includes('camera.pov'))
             return false;
