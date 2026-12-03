@@ -105919,6 +105919,277 @@ var require_location_contract = __commonJS({
   }
 });
 
+// ../skills/storyboard/references/location-guide.js
+var require_location_guide = __commonJS({
+  "../skills/storyboard/references/location-guide.js"(exports, module) {
+    "use strict";
+    var fs26 = __require("node:fs");
+    var os6 = __require("node:os");
+    var path43 = __require("node:path");
+    var { spawn: spawn4, execFileSync: execFileSync25 } = __require("node:child_process");
+    var RUNTIME = path43.join(__dirname, "location-guide-runtime.js");
+    var CHROMES = [
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      "/usr/bin/google-chrome",
+      "/usr/bin/google-chrome-stable",
+      "/usr/bin/chromium",
+      "/usr/bin/chromium-browser"
+    ];
+    var FFMPEG = () => process.env.FFMPEG || "ffmpeg";
+    var FFPROBE = () => process.env.FFPROBE || "ffprobe";
+    function chrome2() {
+      const found = [process.env.CHROME, ...CHROMES].find((p) => p && fs26.existsSync(p));
+      if (!found) throw new Error("location_guide_chrome_missing: the three.js guide needs Chrome or Chromium \u2014 set CHROME to the binary");
+      return found;
+    }
+    async function inChrome(expression) {
+      const profile = fs26.mkdtempSync(path43.join(os6.tmpdir(), "sf-guide-"));
+      const child2 = spawn4(
+        chrome2(),
+        [
+          "--headless=new",
+          "--use-mock-keychain",
+          "--disable-gpu",
+          "--enable-unsafe-swiftshader",
+          "--no-first-run",
+          "--no-default-browser-check",
+          "--disable-extensions",
+          "--mute-audio",
+          "--remote-debugging-pipe",
+          "--user-data-dir=" + profile,
+          "about:blank"
+        ],
+        { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] }
+      );
+      let serial = 0, buffer = "";
+      const pending2 = /* @__PURE__ */ new Map();
+      const fail6 = (e2) => {
+        for (const r2 of pending2.values()) r2.reject(e2);
+        pending2.clear();
+      };
+      child2.on("error", fail6);
+      const closed = new Promise((r2) => child2.once("close", r2));
+      child2.once("close", () => fail6(new Error("Chrome exited before the guide rendered")));
+      child2.stdio[4].setEncoding("utf8");
+      child2.stdio[3].on("error", fail6);
+      child2.stdio[4].on("data", (chunk3) => {
+        buffer += chunk3;
+        let end;
+        while ((end = buffer.indexOf("\0")) !== -1) {
+          const message = JSON.parse(buffer.slice(0, end));
+          buffer = buffer.slice(end + 1);
+          const r2 = pending2.get(message.id);
+          if (!r2) continue;
+          pending2.delete(message.id);
+          if (message.error) r2.reject(new Error(message.error.message));
+          else r2.resolve(message.result);
+        }
+      });
+      const send = (method, params = {}, sessionId) => new Promise((resolve17, reject) => {
+        const id2 = ++serial;
+        pending2.set(id2, { resolve: resolve17, reject });
+        child2.stdio[3].write(JSON.stringify({ id: id2, method, params, ...sessionId ? { sessionId } : {} }) + "\0");
+      });
+      const timer = setTimeout(() => {
+        fail6(new Error("location guide render timed out"));
+        child2.kill("SIGKILL");
+      }, 9e4);
+      try {
+        const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+        const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+        const run2 = async (expr) => {
+          const r2 = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }, sessionId);
+          if (r2.exceptionDetails) throw new Error(r2.exceptionDetails.exception?.description || r2.exceptionDetails.text);
+          return r2.result.value;
+        };
+        await run2(fs26.readFileSync(RUNTIME, "utf8") + ";0");
+        return await run2(expression);
+      } finally {
+        clearTimeout(timer);
+        child2.kill("SIGKILL");
+        await closed;
+        try {
+          fs26.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+        } catch {
+        }
+      }
+    }
+    function child(task) {
+      const dataUrl = (file3, url) => fs26.writeFileSync(file3, Buffer.from(url.slice(url.indexOf(",") + 1), "base64"));
+      if (task.action === "glb") return inChrome(`LOCATION_GUIDE.glb(${JSON.stringify(task.manifest)},${JSON.stringify(task.stateId)})`).then((b64) => fs26.writeFileSync(task.output, Buffer.from(b64, "base64")));
+      return inChrome(`LOCATION_GUIDE.render(${JSON.stringify(task.job)})`).then((views) => {
+        const boxes = {};
+        for (const [name2, v] of Object.entries(views)) {
+          dataUrl(path43.join(task.output, name2 + ".png"), v.image);
+          dataUrl(path43.join(task.output, name2 + "-mask.png"), v.mask);
+          boxes[name2] = v.boxes;
+        }
+        fs26.writeFileSync(path43.join(task.output, "boxes.json"), JSON.stringify(boxes, null, 2) + "\n");
+      });
+    }
+    function runChild(task) {
+      const dir = fs26.mkdtempSync(path43.join(os6.tmpdir(), "sf-guide-job-")), file3 = path43.join(dir, "task.json");
+      fs26.writeFileSync(file3, JSON.stringify(task));
+      try {
+        execFileSync25(process.execPath, [__filename, "--child", file3], { stdio: ["ignore", "pipe", "pipe"], timeout: 12e4, maxBuffer: 16 * 1024 * 1024 });
+      } catch (e2) {
+        throw new Error("location_guide_failed: " + String(e2.stderr || e2.message).trim().slice(-1500));
+      } finally {
+        fs26.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+    function render(job, output2) {
+      fs26.mkdirSync(output2, { recursive: true });
+      runChild({ action: "render", job, output: output2 });
+      return output2;
+    }
+    function glb(manifest2, stateId, output2) {
+      runChild({ action: "glb", manifest: manifest2, stateId, output: output2 });
+      return output2;
+    }
+    function panelCameras(m2, { width, height }) {
+      const front = m2.cameras.front || Object.values(m2.cameras)[0], t2 = front.target;
+      let back = [2 * t2[0] - front.position[0], 2 * t2[1] - front.position[1], front.position[2]];
+      const enters = (o) => {
+        let t0 = 0, t1 = 1;
+        for (let i2 = 0; i2 < 3; i2++) {
+          const lo = o.position[i2] - o.size[i2] / 2, hi = o.position[i2] + o.size[i2] / 2, d = back[i2] - t2[i2];
+          if (Math.abs(d) < 1e-9) {
+            if (t2[i2] < lo || t2[i2] > hi) return null;
+            continue;
+          }
+          let a = (lo - t2[i2]) / d, b = (hi - t2[i2]) / d;
+          if (a > b) [a, b] = [b, a];
+          t0 = Math.max(t0, a);
+          t1 = Math.min(t1, b);
+          if (t0 > t1) return null;
+        }
+        return t0;
+      };
+      const hits = m2.objects.filter((o) => o.role === "wall" && o.visible !== false).map(enters).filter((h2) => h2 !== null && h2 > 0);
+      if (hits.length) {
+        const len = Math.hypot(...back.map((v, i2) => v - t2[i2])), k = Math.max(0.35 / len, Math.min(...hits) - 0.25 / len);
+        back = back.map((v, i2) => i2 === 2 ? v : t2[i2] + (v - t2[i2]) * k);
+      }
+      const r3 = (v) => v.map((x2) => Math.round(x2 * 1e3) / 1e3);
+      return { front: { position: front.position, target: t2, lensMm: front.lensMm, width, height }, back: { position: r3(back), target: t2, lensMm: front.lensMm, width, height } };
+    }
+    function size(file3) {
+      const out = execFileSync25(FFPROBE(), ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file3], { encoding: "utf8" }).trim();
+      const [width, height] = out.split(",").map(Number);
+      if (!(width > 0 && height > 0)) throw new Error("image size unreadable: " + file3);
+      return { width, height };
+    }
+    function pixels(file3, w, h2, format, flags = "area") {
+      const bytes = format === "gray" ? 1 : 3;
+      const raw = execFileSync25(FFMPEG(), ["-v", "error", "-i", file3, "-frames:v", "1", "-vf", `scale=${w}:${h2}:flags=${flags},format=${format === "gray" ? "gray" : "rgb24"}`, "-f", "rawvideo", "-"], { maxBuffer: w * h2 * bytes + 1024 });
+      if (raw.length !== w * h2 * bytes) throw new Error("image decode failed: " + file3);
+      return raw;
+    }
+    function edges(px, w, h2) {
+      const mag = new Float32Array(w * h2), bin = new Uint8Array(w * h2);
+      for (let y = 1; y < h2 - 1; y++) for (let x2 = 1; x2 < w - 1; x2++) {
+        const i2 = y * w + x2, p = (dx, dy) => px[i2 + dy * w + dx];
+        const gx = p(1, -1) + 2 * p(1, 0) + p(1, 1) - p(-1, -1) - 2 * p(-1, 0) - p(-1, 1), gy = p(-1, 1) + 2 * p(0, 1) + p(1, 1) - p(-1, -1) - 2 * p(0, -1) - p(1, -1);
+        mag[i2] = Math.hypot(gx, gy);
+        const a = (Math.atan2(gy, gx) + Math.PI) % Math.PI;
+        bin[i2] = Math.round(a / (Math.PI / 4)) % 4;
+      }
+      return { mag, bin };
+    }
+    function strongest(mag, share, floor) {
+      const sorted = Float32Array.from(mag).sort();
+      return Math.max(floor, sorted[Math.floor(sorted.length * (1 - share))] || 0);
+    }
+    var RADIUS = 2;
+    function near(img, i2, w, h2, o) {
+      const x2 = i2 % w, y = (i2 - x2) / w;
+      for (let dy = -RADIUS; dy <= RADIUS; dy++) for (let dx = -RADIUS; dx <= RADIUS; dx++) {
+        const xx = x2 + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h2) continue;
+        const j = yy * w + xx;
+        if (img.on[j] && (img.bin[j] - o + 4) % 4 !== 2) return true;
+      }
+      return false;
+    }
+    function recall(points, img, w, h2, chanceByBin) {
+      if (!points.length) return null;
+      let hit = 0, chance = 0;
+      for (const [i2, o] of points) {
+        if (near(img, i2, w, h2, o)) hit++;
+        chance += chanceByBin[o];
+      }
+      const r2 = hit / points.length, c = chance / points.length;
+      return { score: Math.round(Math.max(-1, Math.min(1, (r2 - c) / Math.max(1e-6, 1 - c))) * 1e3) / 1e3, recall: Math.round(r2 * 1e3) / 1e3, chance: Math.round(c * 1e3) / 1e3, points: points.length };
+    }
+    var WARN_BELOW = 0.25;
+    function compare(image2, guide, { mask, people = [], overlay } = {}) {
+      const g = size(guide), i2 = size(image2), k = 256 / Math.max(g.width, g.height), w = Math.max(16, Math.round(g.width * k)), h2 = Math.max(16, Math.round(g.height * k));
+      const ge = edges(pixels(guide, w, h2, "gray"), w, h2), ie = edges(pixels(image2, w, h2, "gray"), w, h2);
+      const gOn = strongest(ge.mag, 0.25, 24), iOn = strongest(ie.mag, 0.25, 24);
+      const img = { on: Uint8Array.from(ie.mag, (v) => v >= iOn ? 1 : 0), bin: ie.bin };
+      const chanceByBin = [0, 1, 2, 3].map((o) => {
+        let n = 0, s2 = 0;
+        for (let j = 0; j < w * h2; j += 7) {
+          s2++;
+          if (near(img, j, w, h2, o)) n++;
+        }
+        return n / s2;
+      });
+      const all = [];
+      for (let j = 0; j < w * h2; j++) if (ge.mag[j] >= gOn) all.push([j, ge.bin[j]]);
+      const result = {
+        metric: `oriented edge recall beyond chance at ${w}x${h2}, ${RADIUS} px tolerance; 1 is every guide edge met, 0 is chance`,
+        ...recall(all, img, w, h2, chanceByBin),
+        warnBelow: WARN_BELOW,
+        aspect: { image: [i2.width, i2.height], guide: [g.width, g.height], mismatch: Math.abs(i2.width / i2.height - g.width / g.height) > 0.02 }
+      };
+      const hex = (c) => [1, 3, 5].map((n) => parseInt(c.slice(n, n + 2), 16));
+      const owner = (px, j) => {
+        let best = null, dist = 60;
+        for (const p of people) {
+          const c = hex(p.color), d = Math.hypot(px[j * 3] - c[0], px[j * 3 + 1] - c[1], px[j * 3 + 2] - c[2]);
+          if (d < dist) {
+            dist = d;
+            best = p;
+          }
+        }
+        return best;
+      };
+      const outline = (px, W, H, cb) => {
+        for (let y = 1; y < H - 1; y++) for (let x2 = 1; x2 < W - 1; x2++) {
+          const j = y * W + x2, p = owner(px, j);
+          if (!p) continue;
+          if ([j - 1, j + 1, j - W, j + W].some((n) => owner(px, n) !== p)) cb(j, p);
+        }
+      };
+      if (overlay) {
+        const s2 = Math.min(1, 960 / Math.max(g.width, g.height)), W = 2 * Math.round(g.width * s2 / 2), H = 2 * Math.round(g.height * s2 / 2);
+        const a = pixels(image2, W, H, "rgb"), lines = edges(pixels(guide, W, H, "gray"), W, H).mag, on = strongest(lines, 0.25, 24), out = Buffer.alloc(W * H * 3);
+        for (let j = 0; j < W * H; j++) for (let t2 = 0; t2 < 3; t2++) out[j * 3 + t2] = lines[j] >= on ? [255, 214, 0][t2] : Math.round(a[j * 3 + t2] * 0.8);
+        if (mask && people.length && fs26.existsSync(mask)) {
+          const m2 = pixels(mask, W, H, "rgb", "neighbor");
+          outline(m2, W, H, (j, p) => {
+            const c = hex(p.color);
+            for (const n of [j, j + 1, j + W, j + 1 + W]) if (n < W * H) for (let t2 = 0; t2 < 3; t2++) out[n * 3 + t2] = c[t2];
+          });
+        }
+        fs26.mkdirSync(path43.dirname(overlay), { recursive: true });
+        execFileSync25(FFMPEG(), ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-i", "-", "-frames:v", "1", overlay], { input: out });
+        result.overlay = overlay;
+      }
+      return result;
+    }
+    module.exports = { render, glb, panelCameras, compare, size, WARN_BELOW };
+    if (__require.main === module && process.argv[2] === "--child")
+      child(JSON.parse(fs26.readFileSync(process.argv[3], "utf8"))).then(() => process.exit(0), (e2) => {
+        console.error(e2.stack || e2.message);
+        process.exit(1);
+      });
+  }
+});
+
 // ../skills/storyboard/references/location-assets.js
 var require_location_assets = __commonJS({
   "../skills/storyboard/references/location-assets.js"(exports, module) {
@@ -105928,6 +106199,7 @@ var require_location_assets = __commonJS({
     var crypto2 = __require("node:crypto");
     var { execFileSync: execFileSync25 } = __require("node:child_process");
     var C = require_location_contract();
+    var G = require_location_guide();
     var digest6 = (v) => crypto2.createHash("sha256").update(typeof v === "string" || Buffer.isBuffer(v) ? v : JSON.stringify(v)).digest("hex");
     var fileHash2 = (p) => digest6(fs26.readFileSync(p));
     var read4 = (p) => JSON.parse(fs26.readFileSync(p, "utf8"));
@@ -105956,14 +106228,16 @@ var require_location_assets = __commonJS({
       if (!m2.assets) throw new Error("location has no built assets");
       for (const k of ["blend", "glb"]) {
         const a = m2.assets[k];
+        if (!a && k === "blend") continue;
         if (!a || fileHash2(safe(path43.dirname(manifestPath), a.path)) !== a.sha256) throw new Error("changed location " + k + "; build a new revision");
       }
       return m2;
     }
+    var blenderBin2 = () => process.env.BLENDER || "/Applications/Blender.app/Contents/MacOS/Blender";
     function blender(job) {
       const jobFile = path43.join(job.output, "job.json");
       write(jobFile, job);
-      const bin = process.env.BLENDER || "/Applications/Blender.app/Contents/MacOS/Blender";
+      const bin = blenderBin2();
       try {
         execFileSync25(bin, ["--background", "--python", path43.join(__dirname, "location-blender.py"), "--", jobFile], { stdio: ["ignore", "pipe", "pipe"], timeout: 6e5, maxBuffer: 16 * 1024 * 1024 });
       } catch (e2) {
@@ -105972,24 +106246,26 @@ var require_location_assets = __commonJS({
         fs26.rmSync(jobFile, { force: true });
       }
     }
-    function build({ spec, root }) {
+    function build({ spec, root, renderer }) {
       const m2 = typeof spec === "string" ? read4(spec) : structuredClone(spec);
       assert2(C.validate(m2));
       delete m2.assets;
       const dir = path43.join(path43.resolve(root), m2.id, "v" + m2.revision);
       if (fs26.existsSync(dir)) throw new Error("immutable revision already exists: " + dir);
+      const withBlender = renderer !== "threejs" && fs26.existsSync(blenderBin2());
       const tmp = dir + ".building-" + process.pid;
       fs26.mkdirSync(tmp, { recursive: true });
       try {
-        blender({ action: "build", manifest: m2, output: tmp });
-        m2.assets = { blend: { path: "source.blend", sha256: fileHash2(path43.join(tmp, "source.blend")) }, glb: { path: "preview.glb", sha256: fileHash2(path43.join(tmp, "preview.glb")) } };
+        if (withBlender) blender({ action: "build", manifest: m2, output: tmp });
+        else G.glb(m2, Object.keys(m2.states)[0], path43.join(tmp, "preview.glb"));
+        m2.assets = { ...withBlender ? { blend: { path: "source.blend", sha256: fileHash2(path43.join(tmp, "source.blend")) } } : {}, glb: { path: "preview.glb", sha256: fileHash2(path43.join(tmp, "preview.glb")) } };
         write(path43.join(tmp, "location.json"), m2);
         fs26.renameSync(tmp, dir);
       } catch (e2) {
         fs26.rmSync(tmp, { recursive: true, force: true });
         throw e2;
       }
-      return { manifest: path43.join(dir, "location.json"), sha256: fileHash2(path43.join(dir, "location.json")) };
+      return { manifest: path43.join(dir, "location.json"), sha256: fileHash2(path43.join(dir, "location.json")), renderer: withBlender ? "blender" : "threejs" };
     }
     function context2(win, index, dir) {
       const s2 = win.SCENES?.[index], b = s2?.shot?.location;
@@ -106139,12 +106415,13 @@ var require_location_assets = __commonJS({
       return ctx.s.visual.location;
     }
     function renderJob(ctx) {
+      if (!ctx.m.assets.blend) throw new Error("location_blender_required: " + ctx.m.id + " was built without Blender; render and previz need a Blender build, and shot images use its three.js guide");
       return { manifest: ctx.m, blend: safe(path43.dirname(ctx.p), ctx.m.assets.blend.path), stateId: ctx.b.stateId, endStateId: ctx.b.endStateId || ctx.b.stateId, blocking: ctx.b.blocking || null };
     }
     function previz(win, index, dir, { seconds: seconds2, fps = 24 }) {
       const ctx = context2(win, index, dir);
       if (!ctx) throw new Error("bind a location first");
-      if (win.PRODUCTION?.previz?.renderer && win.PRODUCTION.previz.renderer !== "blender") throw new Error("location previz renders with Blender; with a three.js renderer plan the shared set with the previz template or stills");
+      if (win.PRODUCTION?.previz?.renderer && win.PRODUCTION.previz.renderer !== "blender") throw new Error("location previz renders with Blender; with a three.js renderer use the previz template for motion, and shot images still get the set's three.js guide");
       if (!ctx.s.visual?.video || !ctx.s.visual?.camera?.movement) throw new Error("previz needs an existing video plan and camera movement");
       if (!Number.isInteger(fps) || fps < 24 || fps > 60 || !Number.isFinite(seconds2) || seconds2 <= 0 || Math.abs(seconds2 * fps - Math.round(seconds2 * fps)) > 1e-6 || seconds2 * fps > 3e3) throw new Error("previz needs 24..60 fps and a finite duration of 1..3000 whole frames");
       const prior = plan2(win, index, dir);
@@ -106210,7 +106487,8 @@ var require_location_assets = __commonJS({
       const all = { ...m2.cameras, ...standard2, ...added }, tmp = out + ".rendering-" + process.pid;
       fs26.rmSync(tmp, { recursive: true, force: true });
       try {
-        blender({ action: "render", manifest: m2, blend: safe(path43.dirname(p), m2.assets.blend.path), stateId, cameras: all, output: tmp });
+        if (m2.assets.blend) blender({ action: "render", manifest: m2, blend: safe(path43.dirname(p), m2.assets.blend.path), stateId, cameras: all, output: tmp });
+        else G.render({ manifest: m2, stateId, cameras: all }, tmp);
       } catch (e2) {
         fs26.rmSync(tmp, { recursive: true, force: true });
         throw e2;
@@ -106220,6 +106498,38 @@ var require_location_assets = __commonJS({
       fs26.rmSync(out, { recursive: true, force: true });
       fs26.renameSync(tmp, out);
       return { output: out, ...result };
+    }
+    function screenPlacement(camera, actors = [], ids = []) {
+      const sub = (a, b) => a.map((v, i2) => v - b[i2]), dot = (a, b) => a.reduce((s2, v, i2) => s2 + v * b[i2], 0), norm = (v) => {
+        const n = Math.hypot(...v) || 1;
+        return v.map((x2) => x2 / n);
+      };
+      const f3 = norm(sub(camera.target, camera.position)), r2 = norm([f3[1], -f3[0], 0]), u = [r2[1] * f3[2] - r2[2] * f3[1], r2[2] * f3[0] - r2[0] * f3[2], r2[0] * f3[1] - r2[1] * f3[0]];
+      const tanH = 18 / camera.lensMm, tanV = tanH * camera.height / camera.width, deg = Math.PI / 180;
+      const at = (p) => {
+        const v = sub(p, camera.position), z = dot(v, f3);
+        return z > 0.05 ? [dot(v, r2) / z / tanH, dot(v, u) / z / tanV, z] : null;
+      };
+      const clip2 = (v) => Math.max(-1, Math.min(1, v)), pct = (v) => Math.round((clip2(v) + 1) / 2 * 100);
+      const people = ids.map((id2) => actors.find((a) => a.id === id2)).filter(Boolean).map((a) => {
+        const [x2, y, z] = a.position, head = at([x2, y, z + a.height * 0.91]), top = at([x2, y, z + a.height]), feet = at([x2, y, z]);
+        if (!head) return { id: a.id, behind: true };
+        const face = [Math.sin(a.rotationZDeg * deg), -Math.cos(a.rotationZDeg * deg)], toward = norm([camera.position[0] - x2, camera.position[1] - y]);
+        const turn = Math.acos(Math.max(-1, Math.min(1, dot(face, toward)))) / deg, side = dot(face, [r2[0], r2[1]]) >= 0 ? "screen-right" : "screen-left";
+        const body = turn < 30 ? "facing the camera" : turn < 65 ? `turned three-quarters toward the camera, facing ${side}` : turn < 115 ? `in profile, facing ${side}` : turn < 150 ? `turned three-quarters away from the camera, facing ${side}` : "with the back to the camera";
+        const h2 = head[0] < -0.6 ? "at the left edge" : head[0] < -0.2 ? "left of centre" : head[0] <= 0.2 ? "in the centre" : head[0] <= 0.6 ? "right of centre" : "at the right edge";
+        const span = (clip2(top?.[1] ?? 1) - clip2(feet?.[1] ?? -1)) / 2;
+        return {
+          id: a.id,
+          depth: head[2],
+          outside: Math.abs(head[0]) > 1.05 || Math.abs(head[1]) > 1.05,
+          words: `${a.id} is ${h2} of the frame (head ${pct(head[0])}% across from the left, ${100 - pct(head[1])}% down from the top), ${body}, ${span > 0.97 ? "filling the full frame height" : "about " + Math.round(span * 100) + "% of the frame height"}`
+        };
+      });
+      const seen = people.filter((p) => !p.behind && !p.outside).sort((a, b) => a.depth - b.depth);
+      if (!seen.length) return "";
+      const order = seen.length > 1 ? seen.map((p, i2) => p.words + (i2 === 0 ? ", nearest the camera" : i2 === seen.length - 1 ? ", farthest from the camera" : "")) : seen.map((p) => p.words);
+      return "Where each person is in this frame, measured from the set: " + order.join("; ") + ".";
     }
     var PERSON_SPAN = { els: [-4.5, 5.5], ls: [-0.7, 1.7], ws: [-0.7, 1.7], fs: [-0.06, 1.08], mfs: [0.4, 1.07], ms: [0.55, 1.06], mcu: [0.7, 1.04], cu: [0.8, 1.01], choker: [0.86, 0.99], ecu: [0.905, 0.955] };
     var SIZE_LENS = { els: 24, ls: 24, ws: 24, fs: 28, mfs: 35, ms: 35, mcu: 50, cu: 65, choker: 85, ecu: 100 };
@@ -106268,7 +106578,8 @@ var require_location_assets = __commonJS({
       const sensorV = 36 * height / width, objects = C.resolvedObjects(m2, stateId).filter((o) => o.visible !== false);
       const subject2 = view?.subjectId && actors.find((x2) => x2.id === view.subjectId), objectSubject = view?.subjectId && objects.find((x2) => x2.id === view.subjectId);
       if (view?.subjectId && !subject2 && !objectSubject) throw new Error("shot_view_subject_missing: " + view.subjectId + " is not blocked or visible in this set");
-      const people = subject2 ? [subject2] : objectSubject ? [] : cast.map((id2) => actors.find((a2) => a2.id === id2)).filter(Boolean), unblocked = cast.filter((id2) => !actors.some((a2) => a2.id === id2));
+      const castPeople = cast.map((id2) => actors.find((a2) => a2.id === id2)).filter(Boolean), group = subject2 && !["pov", "ots"].includes(view.mode) && !view.target && !["insert", "ecu"].includes(size);
+      const people = subject2 ? [subject2, ...group ? castPeople.filter((x2) => x2 !== subject2) : []] : objectSubject ? [] : castPeople, unblocked = cast.filter((id2) => !actors.some((a2) => a2.id === id2));
       if (view && view.mode !== "pov" && !view.target && !objectSubject && !people.length) throw new Error("shot_view_subject_missing: bind the opening subject before rendering its view");
       if (view && (["insert", "ecu"].includes(size) || view.subjectType === "detail") && !view.target && !objectSubject) throw new Error("shot_view_target_required: name the set object or give the body detail point and span from the opening blocking");
       if (view?.subjectType === "object" && !objectSubject && !view.target) throw new Error("shot_view_target_required: an object crop needs its set object subjectId or an explicit target");
@@ -106381,6 +106692,10 @@ var require_location_assets = __commonJS({
         if (view && V2.BEARINGS[view.mode] !== void 0) {
           const f3 = people.length ? facing(people[0]) : [0, -1], r2 = V2.BEARINGS[view.mode] * deg;
           u = [f3[0] * Math.cos(r2) - f3[1] * Math.sin(r2), f3[0] * Math.sin(r2) + f3[1] * Math.cos(r2)];
+          if (people.length > 1) {
+            const across = people.map((x2) => dot([-u[1], u[0]], x2.position));
+            spread = Math.max(...across) - Math.min(...across) + 1;
+          }
           if (objectSubject && !view.target) {
             const scale = size === "insert" ? 1.3 : SET_SCALE[frame2], e2 = objectSubject.size;
             span = e2[2] * scale;
@@ -106445,6 +106760,19 @@ var require_location_assets = __commonJS({
         if (best.lens < lensMm - 0.05) warnings.push(`the walls hold the camera ${Math.hypot(...best.p.map((x2, i2) => x2 - target[i2])).toFixed(1)} m from the subject, so the lens widens from ${lensMm} to ${best.lens.toFixed(0)} mm`);
         position = best.p;
         lensMm = best.lens;
+        if (people.length > 1 && !view?.target) {
+          const f3 = unit(target.map((v, i2) => v - position[i2])), r2 = unit([f3[1], -f3[0]]) || [1, 0];
+          const reach = Math.max(...people.map((x2) => {
+            const v = [x2.position[0] - position[0], x2.position[1] - position[1], x2.position[2] + 0.91 * x2.height - position[2]];
+            const z = v[0] * f3[0] + v[1] * f3[1] + v[2] * f3[2];
+            return z > 0.05 ? (Math.abs(v[0] * r2[0] + v[1] * r2[1]) + 0.09 * x2.height) / z / (18 / lensMm) : 0;
+          }));
+          if (reach > 0.92) {
+            const wide = Math.max(12, lensMm * 0.92 / reach);
+            if (lensMm - wide >= 0.5) warnings.push(`a shown person stands near the lens, so it widens from ${lensMm.toFixed(0)} to ${wide.toFixed(0)} mm to keep every shown head in frame`);
+            lensMm = wide;
+          }
+        }
       }
       if (background && dot([position[0] - target[0], position[1] - target[1]], background) < -1e-6)
         throw new Error("background_view_conflict: the opening subject view faces the opposite background direction; correct backgroundView, the subject view or actor blocking before generating");
@@ -106474,13 +106802,17 @@ var require_location_assets = __commonJS({
       const endCamera = !moving ? shot.camera : ref?.end ? { ...shot.camera, ...ref.end, width: w, height: h2 } : null;
       if (endCamera) assert2(C.cameraErrors(endCamera));
       else warnings.push("the moving shot has no numeric camera endpoint; its end image follows camera.end and the move in text, without a locked set end composition \u2014 author shot.location.camera.end for an exact Blender landing");
-      const manifestSha256 = fileHash2(p), fingerprint = digest6({ manifestSha256, stateId, endStateId, blocking, camera: shot.camera, endCamera });
+      const wantBlender = win.PRODUCTION?.previz?.renderer === "blender", renderer = wantBlender && m2.assets.blend ? "blender" : "threejs";
+      if (wantBlender && !m2.assets.blend) warnings.push(`the saved previz renderer is Blender, but the ${m2.id} set was built without Blender, so its three.js guide frames the shot`);
+      const manifestSha256 = fileHash2(p), fingerprint = digest6({ manifestSha256, stateId, endStateId, blocking, camera: shot.camera, endCamera, renderer });
       const relative4 = "locations/" + s2.id + "-frame-" + fingerprint.slice(0, 16), output2 = safe(dir, relative4);
       if (!["start", "end"].every((n) => fs26.existsSync(path43.join(output2, n + ".png")))) {
         const tmp = output2 + ".rendering-" + process.pid;
         fs26.rmSync(tmp, { recursive: true, force: true });
+        const cameras = { start: shot.camera, end: endCamera || shot.camera };
         try {
-          blender({ action: "render", manifest: m2, blend: safe(path43.dirname(p), m2.assets.blend.path), stateId, endStateId, blocking, cameras: { start: shot.camera, end: endCamera || shot.camera }, output: tmp, fingerprint });
+          if (renderer === "blender") blender({ action: "render", manifest: m2, blend: safe(path43.dirname(p), m2.assets.blend.path), stateId, endStateId, blocking, cameras, output: tmp, fingerprint });
+          else G.render({ manifest: m2, stateId, endStateId, startActors: C.actorsAt(blocking, "start"), endActors: C.actorsAt(blocking, "end"), cameras }, tmp);
         } catch (e2) {
           fs26.rmSync(tmp, { recursive: true, force: true });
           throw new Error("location_render_failed: " + e2.message);
@@ -106489,8 +106821,14 @@ var require_location_assets = __commonJS({
         fs26.renameSync(tmp, output2);
       }
       const frame2 = (n) => ({ path: relative4 + "/" + n + ".png", sha256: fileHash2(path43.join(output2, n + ".png")) }), scope = { stateId, endStateId, mustShow: bound?.mustShow || [], blocking };
+      const masks = renderer === "threejs" ? Object.fromEntries(["start", "end"].filter((n) => fs26.existsSync(path43.join(output2, n + "-mask.png"))).map((n) => [n, relative4 + "/" + n + "-mask.png"])) : {};
+      const people = (blocking?.actors || []).map((a) => ({ id: a.id, color: a.color }));
+      const boxes = path43.join(output2, "boxes.json"), framed = fs26.existsSync(boxes) ? new Set(read4(boxes).start.map((b2) => b2.id)) : null;
+      const outside = framed ? cast.filter((id2) => people.some((x2) => x2.id === id2) && !framed.has(id2)) : [];
+      if (outside.length) warnings.push(`guide_cast_outside: ${outside.join(" and ")} ${outside.length > 1 ? "are" : "is"} in the shot's cast but outside the ${m2.id} guide camera; move the blocking or the view so the camera holds them, or take them off the shot's on-screen cast`);
       const unsaid = [[m2.name, "name"], [m2.states[stateId].label, "state label"], [m2.states[endStateId].label, "end state label"]].filter(([v]) => foreign(v)).map(([, k2]) => k2).concat(C.resolvedObjects(m2, stateId).some((o) => foreign(o.label)) ? ["object labels"] : [], m2.invariants.some(foreign) ? ["invariants"] : []);
       if (unsaid.length) warnings.push(`the ${m2.id} set's ${[...new Set(unsaid)].join(", ")} are not in English and stay out of the image prompt (the render still shows the set) \u2014 write them in English in the set spec`);
+      const placement = blocking ? screenPlacement(shot.camera, C.actorsAt(blocking, "start"), cast) : "";
       return {
         id: m2.id,
         name: foreign(m2.name) ? m2.id : m2.name,
@@ -106503,12 +106841,59 @@ var require_location_assets = __commonJS({
         endCamera,
         blocked: !!blocking,
         fingerprint,
+        renderer,
+        masks,
+        people,
+        placement,
         start: frame2("start"),
         end: frame2("end"),
         prompt: locationPrompt(m2, scope, "start", true),
         endPrompt: locationPrompt(m2, scope, "end", true, !!endCamera),
         warnings: [...warnings, ...shot.warnings]
       };
+    }
+    function panelMatch(win, dir, locationId, views = ["front", "back"]) {
+      const entry2 = (win.SB_DOC?.locations || []).find((l) => l?.id === locationId);
+      if (!entry2) throw new Error("unknown location id: " + locationId);
+      if (typeof entry2.manifest !== "string" || path43.isAbsolute(entry2.manifest)) throw new Error(`location_set_missing: ${locationId} names no built set; build one with location_manage build and write its manifest, relative to the storyboard, on the sheet`);
+      const p = path43.resolve(dir, entry2.manifest), m2 = load18(p), manifestSha256 = fileHash2(p), stateId = Object.keys(m2.states)[0], wide = win.FORMAT === "youtube-long-16x9";
+      const slug = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,54}$/.test(locationId) ? locationId : digest6(locationId).slice(0, 16), result = { location: locationId, manifest: entry2.manifest, stateId, views: {} };
+      for (const view of views) {
+        const panel = typeof entry2.panels?.[view] === "string" && entry2.panels[view] ? entry2.panels[view] : null, file3 = panel && path43.resolve(dir, panel);
+        if (file3 && !fs26.existsSync(file3)) throw new Error(`location panel missing: ${panel}`);
+        const dims = file3 ? G.size(file3) : wide ? { width: 1280, height: 720 } : { width: 720, height: 1280 }, k = Math.min(1, 1280 / Math.max(dims.width, dims.height));
+        const camera = G.panelCameras(m2, { width: 2 * Math.round(dims.width * k / 2), height: 2 * Math.round(dims.height * k / 2) })[view];
+        const fingerprint = digest6({ manifestSha256, stateId, view, camera, panel: file3 ? fileHash2(file3) : null });
+        const relative4 = "locations/" + slug + "-" + view + "-" + fingerprint.slice(0, 16), output2 = safe(dir, relative4), record4 = path43.join(output2, "match.json");
+        if (!fs26.existsSync(record4)) {
+          const tmp = output2 + ".rendering-" + process.pid;
+          fs26.rmSync(tmp, { recursive: true, force: true });
+          try {
+            G.render({ manifest: m2, stateId, cameras: { [view]: camera } }, tmp);
+            const check3 = file3 ? G.compare(file3, path43.join(tmp, view + ".png"), { overlay: path43.join(tmp, "overlay.png") }) : null;
+            write(path43.join(tmp, "match.json"), {
+              view,
+              fingerprint,
+              manifestSha256,
+              stateId,
+              camera,
+              guide: relative4 + "/" + view + ".png",
+              panel,
+              panelSha256: file3 ? fileHash2(file3) : null,
+              ...check3 ? { score: check3.score, recall: check3.recall, chance: check3.chance, metric: check3.metric, aspect: check3.aspect, overlay: relative4 + "/overlay.png" } : {}
+            });
+          } catch (e2) {
+            fs26.rmSync(tmp, { recursive: true, force: true });
+            throw new Error("location_match_failed: " + e2.message);
+          }
+          fs26.rmSync(output2, { recursive: true, force: true });
+          fs26.renameSync(tmp, output2);
+        }
+        const r2 = read4(record4);
+        result.views[view] = { ...r2, status: !panel ? "panel_missing" : r2.score < G.WARN_BELOW ? "misaligned" : "aligned" };
+      }
+      result.next = Object.entries(result.views).filter(([, v]) => v.status !== "aligned").map(([view, v]) => `${view}: ${v.status === "panel_missing" ? "no panel" : "score " + v.score + " is under " + G.WARN_BELOW}; make the ${view} panel by editing ${v.guide} into the real place (keep its camera, horizon and every object where it stands; paint materials and light), save it as panels.${view} and run match again`);
+      return result;
     }
     function approve(win, index, dir, { reviewer, notes }) {
       const p = plan2(win, index, dir, { ready: true });
@@ -106672,6 +107057,7 @@ var require_location_assets = __commonJS({
       else if (action2 === "receipt") result = receipt(win, index, dir, args);
       else if (action2 === "references") return references(win, index, dir);
       else if (action2 === "check") return check2(win, dir, { ready: args.ready });
+      else if (action2 === "match") return panelMatch(win, dir, args.locationId, args.view ? [args.view] : void 0);
       else if (action2 === "camera") result = applyCamera(win, typeof args.patch === "string" ? read4(args.patch) : args.patch, dir);
       else throw new Error("unknown location action");
       saveBoard(p, win);
@@ -106680,7 +107066,7 @@ var require_location_assets = __commonJS({
     function detailFilename(topic, id2) {
       return digest6([topic, id2]).slice(0, 24) + ".html";
     }
-    module.exports = { detailFilename, angleCameras, shotCamera, shotViewpoint, shotFrame, locationPrompt, digest: digest6, fileHash: fileHash2, load: load18, build, sheet, sheetView, context: context2, signature, plan: plan2, bind, render, previz, renderJob, approve, references, receipt, reviewResult, applyCamera, check: check2, preview: preview2, run: run2, saveBoard };
+    module.exports = { detailFilename, panelMatch, screenPlacement, angleCameras, shotCamera, shotViewpoint, shotFrame, locationPrompt, digest: digest6, fileHash: fileHash2, load: load18, build, sheet, sheetView, context: context2, signature, plan: plan2, bind, render, previz, renderJob, approve, references, receipt, reviewResult, applyCamera, check: check2, preview: preview2, run: run2, saveBoard };
     if (__require.main === module) run2(read4(process.argv[2])).then((r2) => console.log(JSON.stringify(r2, null, 2))).catch((e2) => {
       console.error(e2.message);
       process.exitCode = 1;
@@ -142820,6 +143206,7 @@ function imageFramingStatus(shot, win, boardDir) {
   };
 }
 var locationContract = () => loadFromHere2(join15(REFERENCES_DIR, "location-assets.js"));
+var locationGuide = () => loadFromHere2(join15(REFERENCES_DIR, "location-guide.js"));
 var IMAGE_INPUTS = {
   "gpt-image": { tool: "gpt_image_img2img", max: 16 },
   "astra-genai-native": { tool: "astra_genai_image_edit", max: 10 },
@@ -143113,8 +143500,31 @@ function buildShotImageRequest(args) {
     { manifest: entry2.manifest, cast, size: plan2.size, angle: plan2.angle, width, height }
   ) : null;
   if (set) warnings.push(...set.warnings.map((what) => ({ level: "warn", where: args.id, what })));
-  else if (location2 && args.frame === "start")
-    warnings.push({ level: "warn", where: args.id, what: `the ${location2} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt \u2014 build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
+  else if (location2 && args.frame === "start") {
+    const uses = shots.filter((other) => other === shot || other.visual?.locationId === location2).length;
+    warnings.push(uses > 1 ? { level: "warn", code: "location_set_recommended", where: args.id, what: `location_set_recommended: ${uses} shots use ${location2} and its sheet names no built set, so each picture recomposes the room from its ${backgroundView} view and the prompt, and the camera and people's places drift between shots \u2014 build the set (location_manage build), write its manifest on the sheet, and each shot gets a composition guide from its own camera` } : { level: "warn", where: args.id, what: `the ${location2} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt \u2014 build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
+  }
+  if (set && location2 && args.frame === "start") {
+    if (typeof selected !== "string" || !selected) warnings.push({
+      level: "warn",
+      code: "location_panel_missing",
+      where: args.id,
+      what: `location_panel_missing: the ${location2} set has no ${backgroundView} panel, so its look comes from the style and prompt alone \u2014 make the panel from the set's guide (location_manage match) and save it as panels.${backgroundView}`
+    });
+    else if (!plate) {
+      try {
+        const matched = locationContract().panelMatch(win, boardDir, location2, [backgroundView]).views[backgroundView];
+        if (matched?.status === "misaligned") warnings.push({
+          level: "warn",
+          code: "location_panel_misaligned",
+          where: args.id,
+          what: `location_panel_misaligned: the ${location2} ${backgroundView} panel keeps ${matched.score} of the set's layout seen from the sheet camera (overlay ${matched.overlay}), so it may pull the picture away from the guide \u2014 repaint it from ${matched.guide} (location_manage match)`
+        });
+      } catch (error2) {
+        warnings.push({ level: "warn", code: "location_match_unavailable", where: args.id, what: `location_match_unavailable: ${error2.message}` });
+      }
+    }
+  }
   const invariantList = Array.isArray(entry2?.invariants) ? entry2.invariants : [entry2?.invariants];
   const layout = latin(entry2?.layout), invariants = invariantList.map(latin).filter(Boolean).join(" ");
   const authoredGeography = [entry2?.layout, ...invariantList, ...["axis", "continuity"].map((key) => imageDirections(win, shot)?.[key]?.value)];
@@ -143139,13 +143549,13 @@ function buildShotImageRequest(args) {
       warnings.push({ level: "warn", where: args.id, what: `scene_composition_reference_missing: make and inspect the opening for ${otherShot.id} before composing its following shots; this request uses the authored staging and available location reference` });
     }
   }
-  const lens = set ? `${set.camera.lensMm} mm lens` : "", dutch = plan2.angle === "dutch";
+  const lens = set ? `${set.camera.lensMm} mm lens` : "", dutch = plan2.angle === "dutch", guide = set?.renderer === "threejs";
   const composition = set && (args.frame === "start" || set.endCamera) ? [{
     id: `${args.id}-set`,
     path: set[args.frame].path,
     role: "composition",
     use: "image",
-    purpose: args.frame === "end" ? `the ${set.name} set from the closing camera (${set.endCamera.lensMm} mm lens), where every object${set.blocked ? " and figure" : ""} stands when it ends` : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${dutch ? "" : " and horizon"}, the architecture and where every object${set.blocked ? " and coloured figure" : ""} stands; its plain unpainted surfaces are placeholders`
+    purpose: args.frame === "end" ? `${guide ? "a composition guide of " : ""}the ${set.name} set from the closing camera (${set.endCamera.lensMm} mm lens), where every object${set.blocked ? " and figure" : ""} stands when it ends` : guide ? `a composition guide of the ${set.name} set seen from this shot's camera (${lens}): flat grey blocks stand for the architecture and furniture${set.blocked ? " and each coloured figure for one person" : ""}; it fixes the viewpoint, framing${dutch ? "" : ", horizon"} and where every object${set.blocked ? " and person" : ""} stands, and none of its colours or surfaces` : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${dutch ? "" : " and horizon"}, the architecture and where every object${set.blocked ? " and coloured figure" : ""} stands; its plain unpainted surfaces are placeholders`
   }] : [];
   const conciseIdentity = selectedImage.engine === "astra-genai-native" && ["qwen-image-fast", "qwen-image-2.1-turbo"].includes(selectedImage.model ?? "") || selectedImage.engine === "mlx" && mlxImageFamily(selectedImage.model ?? "") === "qwen-2.1";
   const propPictures = propRefs(win, shots.indexOf(shot), args.id, props, args.frame, warnings);
@@ -143162,7 +143572,7 @@ function buildShotImageRequest(args) {
       path: place,
       role: "background",
       use: "image",
-      purpose: set ? `how the ${location2} location looks \u2014 materials, colours and light only, not its viewpoint or layout` : `the ${location2} location${selected ? ` with ${plate ? "camera-matched" : backgroundView} directional geography` : ""}; use its appearance and the spatial relationships of visible landmarks, not its frame extent`
+      purpose: set ? `the real ${location2} location: its materials, colours, light and fixed details, not its viewpoint or framing` : `the ${location2} location${selected ? ` with ${plate ? "camera-matched" : backgroundView} directional geography` : ""}; use its appearance and the spatial relationships of visible landmarks, not its frame extent`
     }] : []
   ];
   for (const ref of refs) {
@@ -143183,12 +143593,7 @@ function buildShotImageRequest(args) {
   const head = args.frame === "end" && frames.start ? [{ path: frames.start, purpose: args.role === "scene_end" && !closingSource ? "the opening picture of this scene" : "the opening composition of this shot" }, ...composition] : composition.length ? composition : mainAnchor ? [mainAnchor] : look;
   const anchorPath = anchor ? resolve8(boardDir, anchor.path) : void 0;
   const supplementalAnchor = anchor && !mainAnchor && !head.some((ref) => resolve8(boardDir, ref.path) === anchorPath) ? [anchor] : [];
-  let ordered2 = [
-    ...head,
-    ...supplementalAnchor,
-    ...others,
-    ...composition.length && (args.frame === "start" || independentEnd) ? look : []
-  ];
+  let ordered2 = [...head, ...composition.length && (args.frame === "start" || independentEnd) ? look : [], ...supplementalAnchor, ...others];
   if (supplementalAnchor.length && ordered2.length > limit2) {
     ordered2 = ordered2.filter((ref) => ref !== anchor);
     warnings.push({ level: "warn", where: args.id, what: "scene_composition_reference_omitted: the saved model has no spare slot after the requested camera view, characters and props; follow the authored scene layout" });
@@ -143198,6 +143603,11 @@ function buildShotImageRequest(args) {
     if (ordered2.length <= limit2 || !spare.length) continue;
     ordered2 = ordered2.filter((ref) => !spare.includes(ref));
     warnings.push({ level: "warn", where: args.id, what: `the saved image model has no room for the bystander ${view2.slice(1)} panel(s), so ${view2 === "-face" ? "the prompt alone draws them \u2014 describe them in prompt" : "their outfit comes from the prompt"}` });
+  }
+  const backs = ordered2.filter((ref) => ref.role === "character" && ref.id.endsWith("-back"));
+  if (set && look.some((ref) => ordered2.includes(ref)) && ordered2.length > limit2 && backs.length && view?.mode !== "rear") {
+    ordered2 = ordered2.filter((ref) => !backs.includes(ref));
+    warnings.push({ level: "warn", where: args.id, what: "the saved image model has no room for the characters' back panels beside the set guide and the place picture, so their backs come from the front panels" });
   }
   if (set && look.length && ordered2.length > limit2) {
     ordered2 = ordered2.filter((ref) => !look.includes(ref));
@@ -143268,7 +143678,7 @@ function buildShotImageRequest(args) {
     where: args.id,
     what: `head_count_missing: ${heads.missing.join(", ")} ${heads.missing.length > 1 ? "have" : "has"} no head count on the sheet, so nothing sizes the face panel's head against the headless body \u2014 write it in physical.proportions with character_manage, e.g. "7.5 heads tall"`
   });
-  const lock2 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at(composition[0])}'s closing camera, lens, framing and final object and figure positions. Image 1 supplies the look and every identity; its opening camera does not constrain this closing view.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size and build are placeholders." : ""} The authored composition below controls the final crop, headroom and subject screen placement. Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.` + (dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref) => ordered2.includes(ref)) ? ` Take only materials, colours and light from ${at(look[0])}.` : "");
+  const lock2 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at(composition[0])}'s closing camera, lens, framing and final object and figure positions. Image 1 supplies the look and every identity; its opening camera does not constrain this closing view.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size and build are placeholders." : ""} ${guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref) => ordered2.includes(ref)) ? guide ? ` Take the place's materials, colours, light and fixed details from ${at(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at(look[0])}.` : "");
   const prompt = [
     args.frame === "start" && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered2.length ? "Compose one picture from these images." : "",
     roles,
@@ -143301,7 +143711,9 @@ function buildShotImageRequest(args) {
     blocked: set.blocked,
     fingerprint: set.fingerprint,
     start: set.start,
-    end: set.end
+    end: set.end,
+    renderer: set.renderer,
+    ...set.masks.start ? { masks: set.masks, people: set.people } : {}
   } : void 0;
   const startBasis = startImageBasis({ ...shot, visual: { ...visual, ...location2 ? { locationId: location2 } : {}, ...args.bystanders ? { bystanders: seen } : {}, props } }, win.FORMAT, imageContextWords);
   return {
@@ -143377,6 +143789,38 @@ function completeShotImage(args) {
   writeFileSync17(file3, JSON.stringify({ ...pending2, completed: true }, null, 2) + "\n");
   return result;
 }
+function guideCheck(boardDir, file3, frame2, id2) {
+  const start = frame2.start, mask = frame2.masks?.start;
+  if (!start?.path) return { findings: [] };
+  const overlay = relative(boardDir, file3).replace(/\.[^./]+$/, "") + ".composition.png";
+  try {
+    const r2 = locationGuide().compare(file3, resolve8(boardDir, start.path), {
+      ...mask ? { mask: resolve8(boardDir, mask) } : {},
+      people: frame2.people ?? [],
+      overlay: resolve8(boardDir, overlay)
+    });
+    const check2 = {
+      score: r2.score,
+      recall: r2.recall,
+      chance: r2.chance,
+      metric: r2.metric,
+      overlay,
+      guideSha256: start.sha256,
+      imageSha256: createHash26("sha256").update(readFileSync33(file3)).digest("hex")
+    };
+    const findings = [];
+    if (r2.score !== null && r2.score < r2.warnBelow) findings.push({
+      level: "warn",
+      code: "composition_off_guide",
+      where: id2,
+      what: `composition_off_guide: the picture keeps ${r2.score} of the set guide's layout (warning under ${r2.warnBelow}); compare ${overlay} and remake it if the camera or the room moved`
+    });
+    if (r2.aspect.mismatch) findings.push({ level: "warn", where: id2, what: "the picture and the set guide differ in aspect, so the composition check stretched one onto the other" });
+    return { check: check2, findings };
+  } catch (error2) {
+    return { findings: [{ level: "warn", code: "composition_check_unavailable", where: id2, what: `composition_check_unavailable: ${error2.message}` }] };
+  }
+}
 function recordShotImage(args, request) {
   if (!existsSync30(request.file)) throw new Error("shot_image_output_missing: generate and save the requested output before completing");
   verifyImageFile(request.file);
@@ -143428,8 +143872,11 @@ function recordShotImage(args, request) {
       ...request.bystanders ? { bystanders: request.bystanders } : {},
       ...request.location ? { locationId: request.location } : {}
     });
-    if (request.locationFrame) visual.locationFrame = request.locationFrame;
-    else delete visual.locationFrame;
+    if (request.locationFrame) {
+      const checked = guideCheck(dirname10(scenesPath(args.path)), request.file, request.locationFrame, args.id);
+      visual.locationFrame = checked.check ? { ...request.locationFrame, check: checked.check } : request.locationFrame;
+      notes.push(...checked.findings);
+    } else delete visual.locationFrame;
     if (typeof frames.end === "string") {
       notes.push({ level: "warn", where: args.id, what: `the end image ${frames.end} was made from the previous start image and is off the shot \u2014 remake it with shot_image frame:"end"` });
       delete frames.end;
@@ -149046,13 +149493,17 @@ Do NOT use it for scene images (shot_image) or text-bearing art. Refused (charac
     name: "location_manage",
     title: "Build, bind and review a persistent 3D location",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: `Create and update local Blender sets, shot blocking and spatial previz.
+    description: `Create and update local 3D location sets, shot blocking and spatial previz. Sets build in Blender, or in three.js with renderer threejs or no Blender installed; shot_image frames each shot from its own camera with the set's three.js composition guide.
 
 Use for recurring locations, floor plans, actor facing/gaze and shot continuity before storyboard images. build writes root/id/vN; bind stores manifest/stateId/cameraId plus optional blocking/endStateId/continuityGroup on board/shotId; render writes clean start/end, top/side images and spatial.json (world coordinates, actor distances, five camera visibility samples and gaze blockers on authored meshes); sheet renders the registered cameras plus eight compass angles and a plan view of one state into the set's angle sheet; previz uses the same set, camera and actors to write a silent H.264 clip, first/middle/last PNGs and a shot previz record (seconds required, fps defaults to 24). No paid calls.
-Returns: build {manifest,sha256}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths for LLM inspection; check ordered findings with level/where/what. ready requires fresh files; actual reviews remain optional. Coordinates: metres, Z up, actors face -Y at zero rotation.
+match renders the set from the location sheet's front and back cameras (board + locationId, optional view) and scores the sheet's panels against those guides, with overlays; paint a missing or misaligned panel from its guide.
+Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths for LLM inspection; check ordered findings with level/where/what. ready requires fresh files; actual reviews remain optional. Coordinates: metres, Z up, actors face -Y at zero rotation.
 Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use blender_pose_key or blender_scene_read. Read an existing location with action read; see skills/storyboard/references/location-assets.md for camera proposals and generation receipts.`,
     inputSchema: { type: "object", required: ["action"], additionalProperties: false, properties: {
-      action: { type: "string", description: "Operation; build/sheet/render/previz write local assets, bind/camera/approve/receipt update the board, read/references/check are read-only", enum: ["build", "read", "sheet", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review"] },
+      action: { type: "string", description: "Operation; build/sheet/render/previz/match write local assets, bind/camera/approve/receipt update the board, read/references/check are read-only", enum: ["build", "read", "sheet", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match"] },
+      renderer: { type: "string", enum: ["blender", "threejs"], description: "build: threejs writes the set without Blender (preview.glb only; render and previz then need a Blender build); omitted uses Blender when installed" },
+      locationId: { type: "string", description: "match: the SB_DOC.locations id whose sheet names the set manifest, e.g. staff-room" },
+      view: { type: "string", enum: ["front", "back"], description: "match: one sheet view; omitted matches both" },
       verdict: { type: "string", enum: ["pass", "warning", "fail"], description: "Observed generation result verdict; review never certifies unseen images" },
       provider: { type: "string", description: "Actual output provider for receipt", enum: ["host", "api", "blender"] },
       callId: { type: "string", description: "Actual tool call or render job identifier" },
@@ -154495,7 +154946,10 @@ var blockingSchema = external_exports.object({
   axis: external_exports.tuple([external_exports.string().min(1), external_exports.string().min(1)]).optional()
 }).strict();
 var locationSchema = external_exports.object({
-  action: external_exports.enum(["build", "read", "sheet", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review"]),
+  action: external_exports.enum(["build", "read", "sheet", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match"]),
+  renderer: external_exports.enum(["blender", "threejs"]).optional(),
+  locationId: external_exports.string().min(1).optional(),
+  view: external_exports.enum(["front", "back"]).optional(),
   verdict: external_exports.enum(["pass", "warning", "fail"]).optional(),
   provider: external_exports.enum(["host", "api", "blender"]).optional(),
   callId: external_exports.string().optional(),

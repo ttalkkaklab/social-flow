@@ -96,8 +96,15 @@ tool adds each character's head count from the sheet (`physical.proportions`, e.
 heads tall") as a sentence wherever the crop shows the body, and warns `head_count_missing`
 when the sheet has none: write it with `character_manage` rather than in `prompt`. After
 generation, look at the head against the shoulders and body; correct an oversized head
-with `editExisting` and a prompt that changes only the head size. The saved spatial frame,
-matching location view or built set supplies the composition reference.
+with `editExisting` and a prompt that changes only the head size. The saved spatial frame, matching location view or built set supplies the composition reference.
+A place two or more picture shots share gets a set first
+([location assets](../storyboard/references/location-assets.md#sets-for-shared-places-and-their-sheet-panels));
+on a set the shot's composition guide is Image 1 and the real place picture Image 2. After the
+picture is recorded, open its overlay (`visual.locationFrame.check.overlay`): each guide
+figure is outlined in its colour over the picture, so check each person against their outline there; the score
+reads the room's layout only. `composition_off_guide` means the camera or the room moved; remake the picture within
+the existing authorization when the overlay confirms it. Before generating, `guide_cast_outside` names a person the
+shot shows whom the guide camera leaves out: fix the blocking or the view first.
 A model that takes fewer pictures than the frame composes refuses
 (`image_references_unsupported`): report it and ask which model to use — gpt-image takes up
 to 16, astra-genai-native and an MLX Qwen-Image-2.1 pack up to 10, MLX FLUX.2 klein and

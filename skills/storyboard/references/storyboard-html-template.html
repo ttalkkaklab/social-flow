@@ -3142,7 +3142,7 @@ window.STORYBOARD_READY = (async function () {
       // The end image's own props, when they differ from the start's (frames.endProps)
       fp.end && Array.isArray(((s.visual || {}).frames || {}).endProps) && s.visual.frames.endProps.join() !== ((s.visual || {}).props || []).join()
         ? (ko ? "종료 소품 " : "End props ") + (s.visual.frames.endProps.map(function (id) { return docName(DOC.props, id); }).join(", ") || (ko ? "없음" : "none")) : "",
-      // The built set shot_image rendered in Blender as the start image's Image 1 (visual.locationFrame)
+      // The built set's guide (or Blender render) that shot_image sent as the start image's Image 1 (visual.locationFrame)
       ((s.visual || {}).locationFrame || {}).set ? (ko ? "세트 렌더 " : "Set render ") + docName(DOC.locations, s.visual.locationFrame.set) +
         (s.visual.locationFrame.blocked ? (ko ? " · 인물 배치 반영" : " · with blocking") : "") : ""].filter(Boolean);
     if (setting.length) story += '<p class="shot-setting">' + esc(setting.join(" · ")) + "</p>";
