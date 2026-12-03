@@ -843,8 +843,10 @@ cast: {
 Write each `sheet` as one positive English appearance paragraph. Keep face, build, costume and
 personal props here. `check-scenes.js` rejects those details when they are copied into
 `videoDesign.before/action/after/continuity` or `shot.space.layout/facing`. A cast id matching
-the channel cast uses this episode entry first. The optional episode image also takes priority
-over channel panels.
+the channel cast uses this episode entry first, and the optional episode image goes into
+`spatial-prompts.js`'s source references. `shot_image` reads neither field: it sends the panels
+`panels.json` registers, and a story-first board takes its cast from `storyboard/cast.json`
+(`video-model-selection.md` §The character panels).
 
 Every generated still or video cut that has `visual.bg` declares `shot.cutType` after the
 episode opts in through `PRODUCTION.cast` or any cut type:
