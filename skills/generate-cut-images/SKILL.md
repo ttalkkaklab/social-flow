@@ -176,6 +176,11 @@ explicitly reapplies the saved opening composition and is only for a start image
 Use fitting panels for the character's build and proportions. Dress the character in
 the scene's wardrobe or the usual `physical.outfit`. For example, a chef drawn in
 a fitted T-shirt and shorts on the sheet can wear a chef's coat in the kitchen.
+A body panel registered without a `wardrobe` entry, or with `wardrobe:"character"`,
+carries its costume too ([panel registration](../channel/references/character-panels.md)),
+and `shot_image` asks the model to match that costume unless the scene changes the outfit.
+When the scene's wardrobe differs, write it in `prompt`; a picture of the garment can go
+in as a prop.
 Keep confirmed identity attributes in their original language when no faithful English
 translation is available. Do not delete clothing because its description mentions a
 head, hood or other body part. Describe the intended crop separately. Known Qwen edit
