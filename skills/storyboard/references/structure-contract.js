@@ -95,7 +95,7 @@
   const ENUM_RE = /^(첫|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s?번째|^(마지막|다음|끝으로|셋째|넷째|둘째)[은는으]/;
   const ASKED_RE = /\?|까요|나요|[을일ㄹ]까(?![^\s.!?,]*[지고])|까\s?싶|냐고|냐는|는지\b|을지\b|죠\s?\?/;
   const UMBRELLA_RE = /^(집|집\s?안|실내|실외|야외|바깥|현장|사무실|회사|학교|건물|도시|서울|마을|동네|나라|세상|어딘가|공간|매장|매장\s?안|가게|가게\s?안|방\s?안|편의점\s?(매장\s?)?안|[가-힣]+\s?겸\s?[가-힣]+)$/;
-  const ELAPSED_RE = /(뒤|후|지나|만에|이튿날|다음\s?날|째)/; const ELAPSED_CUE_RE = /날짜|달력|캘린더|시계|자막|카드|먼지|쌓인|바랜|시든|자란|변한|낡은|줄어든|늘어난|뒤|후/;
+  const ELAPSED_RE = /(뒤|후|지나|만에|이튿날|다음\s?날|째)/; const ELAPSED_CUE_RE = /날짜|달력|캘린더|시계|카드|먼지|쌓인|바랜|시든|자란|변한|낡은|줄어든|늘어난|뒤|후/;
   const PERSON_RE = /사람|인물|손님|남자|여자|아이|소년|소녀|남성|여성|주인|점원|딸깍맨|로봇|세종|신하|백성|화자|리더|팀원|직원|얼굴|손이|손을|손과/;
   const ASK_RE = /왜|어떻게|언제|어디|무엇|뭘|뭐|누가|누구|얼마나|어느|어떤/g;
   const CAMERA_RE = /(카메라|렌즈|화면)[^,.·]*?(향해|향한|향하|향함|바라봄|바라보\S*|보며|보고|본다|주시)|정면[을으]?로?\s?(향해|향한|향함|바라봄|바라보\S*|본다)/g;
@@ -385,6 +385,8 @@
   // Slugline cues refer to the immediately preceding scene. Match the whole cue so a
   // flashback or a time jump that merely mentions the conversation stays a separate event.
   const CONTINUOUS_TIME = /^(?:continuous|immediately after(?:wards)?|same (?:moment|conversation)|바로 이어서|곧바로|직후|연속|같은 (?:순간|대화 중)|ngay (?:sau đó|lúc đó)|liên tục|continuación|en continu|続き|紧接着)$/u;
+  // A compound slugline ("같은 자리 · 바로 이어서") continues when one of its parts is a whole cue.
+  const continuesTime = value => String(value || '').split(/\s*[·,、/|]\s*|\s+[-–—]\s+/).some(part => CONTINUOUS_TIME.test(part.replace(/[.!。]$/, '').trim()));
 
   function shotCoverageSeconds(card, fps) {
     const interval = (card.timeline?.endFrame - card.timeline?.startFrame) / fps;
@@ -440,7 +442,7 @@
       const locationConflict = geography.findings.some(f => f.code === 'scene_location_conflict');
       const durations = shots.map(card => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24));
       const seconds = durations.length && durations.every(Number.isFinite) ? durations.reduce((a, b) => a + b, 0) : null;
-      return { no, ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, event: scene?.event, turn: scene?.turn,
+      return { no, ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, timeCue: scene?.timeCue, event: scene?.event, turn: scene?.turn,
         locationId: geography.locationId ?? null, locationConflict,
         firstAction: [firstAction, scene?.summary, scene?.event].find(text) ?? null,
         lastAction: [lastAction, scene?.out, scene?.summary, scene?.event].find(text) ?? null, seconds,
@@ -457,8 +459,7 @@
       const samePlace = left.locationConflict || right.locationConflict ? null :
         left.locationId && right.locationId ? left.locationId === right.locationId : same(left.place, right.place);
       const sameTime = same(left.time, right.time);
-      const incomingTime = normalize(right.time).replace(/[.!。]$/, '').trimEnd();
-      const timeContinues = CONTINUOUS_TIME.test(incomingTime);
+      const timeContinues = continuesTime(normalize(right.time));
       const leftTiming = timings.get(left.no), rightTiming = timings.get(right.no);
       const comparable = row => row && ['fits', 'split_required', 'timing_unknown'].includes(row.status) && Number.isFinite(row.maxSeconds);
       const sharedRoute = comparable(leftTiming) && comparable(rightTiming) &&
@@ -467,6 +468,59 @@
       return { left, right, samePlace, sameTime, timeContinues, combinedSeconds, maxSeconds: sharedRoute ? leftTiming.maxSeconds : null,
         reviewCandidate: !!(samePlace && (sameTime || timeContinues) && !referenceSplit), ...(referenceSplit ? {reason:'scene_character_reference_limit'} : {}),
         speakers, speakersKnown: left.speakersKnown && right.speakersKnown };
+    });
+  }
+
+  /** Scene joins where the depicted time moves, with what the incoming scene says the viewer sees or hears of it.
+      scene.time is a card field: it reaches no frame and no soundtrack, so a move with no cue is one only the author knows. */
+  function timeMoves(win) {
+    const joinedBy = no => {
+      const transition = (win.SCENES || []).find(card => card.scene === no)?.transition;
+      return (typeof transition === 'string' ? transition : transition?.type) || 'cut';
+    };
+    return sceneBoundaries(win).filter(join => join.sameTime === false && !join.timeContinues)
+      .map(join => ({ from: join.left.no, to: join.right.no, time: join.right.time, cue: text(join.right.timeCue) ? join.right.timeCue.trim() : null,
+        transition: joinedBy(join.right.no) }));
+  }
+  // The video model draws one moment, so words for elapsed time or habit in what it is told reach no frame.
+  const UNSEEN_TIME = /\b(?:(?:a|an|one|two|three|four|five|six|a few|few|some|several|\d+) (?:minutes?|hours?|days?|weeks?|months?|years?) (?:earlier|later|before|after|ago)|(?:minutes|hours|days|weeks|months|years) (?:later|earlier)|yesterday|tomorrow|last night|the night before|the day before|the next (?:day|morning)|for the first time|by habit|as usual|as always)\b/i;
+  function unseenTimeWords(win) {
+    return (win.SCENES || []).flatMap((card, index) => {
+      const design = card.shot?.videoDesign || {};
+      const said = [design.before, card.timeline?.action ?? design.action ?? card.visual?.action, design.after].filter(text).join(' ');
+      const hit = said.match(UNSEEN_TIME);
+      return hit ? [`${card.id ?? 'shot ' + (index + 1)} "${hit[0]}"`] : [];
+    });
+  }
+  /** timeMoves() and unseenTimeWords() as the lines a writing tool prints. Counts of the plan as written, never targets. */
+  function timeDigest(win) {
+    if (win.STORY?.authoring !== 'story-first') return [];
+    const moves = timeMoves(win), words = unseenTimeWords(win), lines = [];
+    const bare = moves.filter(move => !move.cue);
+    if (moves.length) lines.push(`time moves at ${moves.length} of ${sceneBoundaries(win).length} scene joins (into scene ${moves.map(move => `${move.to} by ${move.transition}`).join(', ')})` +
+      (bare.length ? ` — no timeCue for scene ${bare.map(move => move.to).join(', ')}: the time field never reaches the screen, so story_scene timeCue names what the viewer sees or hears (a changed prop, light, clothes as scene state, a line)`
+        : ' — each names its cue'));
+    if (words.length) lines.push(`shot sentences name time the picture cannot show: ${words.join(' · ')} — the model draws one moment; show the change (light, clothes, a prop) or drop the words`);
+    const crowded = actionLoad(win).filter(shot => shot.seconds - shot.duration > 0.5);
+    if (crowded.length) lines.push(`shots whose action outruns their length: ${crowded.map(shot => `${shot.id} about ${shot.seconds} s of movement in ${shot.duration} s`).join(' · ')} — cut a beat, let the cut carry a walk, or lengthen the shot`);
+    return lines;
+  }
+  // ponytail: a verb count, not a motion model. 0.6 s a movement, another 0.6 s when it covers ground, 0.3 s a counted
+  // step; set where two cold readers called shots overfull on one board (learn_it bookshop-club-r2, 2026-12-03), never
+  // checked against a render. Parallel actions of two people still add up. Words that are as often a noun or an
+  // adjective (open, close, stop, drop, tip, rest, lift) count only in the -s form a third-person action uses.
+  const MOVEMENT = /\b(?:walks?|runs?|goes|comes|follows?|crosses|steps (?:in|out|back|across|closer|forward|away|toward|up|down|round|to)|turns?|takes?|pulls?|pushes|slides?|lifts|opens|closes|zips?|unzips?|reach(?:es)?|puts?|lays?|picks?|gives?|nods?|bows?|ducks?|waves?|blows?|squeezes?|glances?|stops|stares?|swallows?|rises?|backs (?:in|out|away|up|off)|leaves?|enters?|sits?|drops|hugs?|smooths?|flicks?|bites?|tips|presses?|pass(?:es)?|carries|draws?|brings?|rests|lets?|kneels?|crouches?|leans?|switch(?:es)?)\b/gi;
+  const COVERS_GROUND = /\b(?:walks?|runs?|goes|comes|follows?|crosses|steps (?:in|out|back|across|closer|forward|away|toward|up|down|round|to))\b/gi;
+  const COUNT = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+  function actionLoad(win) {
+    return (win.SCENES || []).flatMap((card, index) => {
+      const action = card.timeline?.action ?? card.shot?.videoDesign?.action ?? card.visual?.action;
+      if (!text(action) || typeof card.duration !== 'number') return [];
+      const counted = /\b(two|three|four|five|six|seven|eight|\d+) (?:quick )?steps?\b/gi;
+      const steps = [...action.matchAll(counted)].reduce((sum, hit) => sum + (COUNT[hit[1].toLowerCase()] || Number(hit[1])), 0);
+      const verbs = action.replace(counted, '');
+      const seconds = Math.round(((verbs.match(MOVEMENT) || []).length * 0.6 + (verbs.match(COVERS_GROUND) || []).length * 0.6 + steps * 0.3) * 10) / 10;
+      return [{ id: card.id ?? `shot ${index + 1}`, duration: card.duration, seconds }];
     });
   }
 
@@ -485,7 +539,9 @@
     const warn = (where, what) => out.push({ level: 'warn', where, what });
     const cameraRule = opts && opts.draft ? later : bad;
     const performanceStory = win.STORY && win.STORY.version === 'story-v2';
-    const performedEvents = s => (Array.isArray(s.performance) ? s.performance : []).map(e => {
+    // A story-first shot with no authored performance reads from its action and lines (story-performance.js).
+    const shotEvents = ((typeof module === 'object' && module.exports ? require('./story-performance.js') : root.StoryPerformance) || {}).shotEvents;
+    const performedEvents = s => (shotEvents ? shotEvents(win, s) : Array.isArray(s.performance) ? s.performance : []).map(e => {
       if (!e || typeof e !== 'object') return '';
       if (e.kind === 'action') return e.text;
       if (!['dialogue', 'narration'].includes(e.kind) || !Number.isInteger(e.group) || e.group < 1) return '';
@@ -690,6 +746,8 @@
     if (!placed.length) return out;
 
     // The playback line groups shots by scene, and its scene order is the sequence order.
+    const storyFirst = win.STORY && win.STORY.authoring === 'story-first';
+    const timeMoved = new Map(storyFirst ? timeMoves(win).map(move => [move.to, move]) : []);
     const runs = [];
     shotScenes.forEach(no => { if (!runs.length || runs[runs.length - 1] !== no) runs.push(no); });
     const seen = new Set();
@@ -1085,13 +1143,17 @@
         warn(where, `time "${sc.time.trim()}" is a span but no shot draws it — a span needs a shot that shows the repetition or the time passing (a montage, three tries, a date card); otherwise the shots are one moment and belong to the scene of that moment (rule 3)`);
       const prevNo = runs[runs.indexOf(no) - 1];
       const prevSc = prevNo !== undefined ? byNo.get(prevNo) : null;
-      if (sc && prevSc && text(sc.time) && text(prevSc.time) && compact(sc.place) === compact(prevSc.place) && compact(sc.time) !== compact(prevSc.time) && pictured.length) {
+      // A story-first scene says its own cue; the layout heuristics below read boards that carry space.layout.
+      const moved = storyFirst && timeMoved.get(no);
+      if (moved && !moved.cue)
+        warn(where, `time "${String(moved.time).trim()}" moves on from scene ${moved.from} but no timeCue says what the viewer sees or hears of it — a changed prop, light, clothes written as scene state or a line; the time field, a transition effect and drawn text reach nobody (rule 3)`);
+      if (!text(sc && sc.timeCue) && sc && prevSc && text(sc.time) && text(prevSc.time) && compact(sc.place) === compact(prevSc.place) && compact(sc.time) !== compact(prevSc.time) && pictured.length) {
         const lay = String(pictured[0].s.shot.space.layout) + ' ' + String(pictured[0].s.shot.space.frame || '');
         const t = sc.time.trim();
         if ((NIGHT_RE.test(t) && !NIGHT_CUE_RE.test(lay)) || (MORNING_RE.test(t) && !NIGHT_RE.test(t) && !MORNING_CUE_RE.test(lay)))
           warn(where, `time "${t}" breaks from scene ${prevNo}'s "${prevSc.time.trim()}" in the same place, but shot ${pictured[0].no}'s layout shows no time (a lamp, a dark window, morning light, a clock) — a transition effect is not evidence of time (rule 3)`);
       }
-      if (sc && text(sc.time) && ELAPSED_RE.test(sc.time) && pictured.length && !pictured.some(x => ELAPSED_CUE_RE.test(String(x.s.shot.space.layout) + ' ' + String(x.s.shot.space.frame || ''))))
+      if (sc && !text(sc.timeCue) && text(sc.time) && ELAPSED_RE.test(sc.time) && pictured.length && !pictured.some(x => ELAPSED_CUE_RE.test(String(x.s.shot.space.layout) + ' ' + String(x.s.shot.space.frame || ''))))
         warn(where, `time "${sc.time.trim()}" says time has passed but no picture layout of the scene shows it (a date card, a clock, dust, a changed object) — a retrospective line does not move the time (rule 3)`);
       if (sc && text(sc.place) && groups.size >= 2) {
         const mine = compact(sc.place);
@@ -1567,7 +1629,7 @@
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sceneGeography, sceneBoundaries, sceneBoundaryFindings, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sceneGeography, sceneBoundaries, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);

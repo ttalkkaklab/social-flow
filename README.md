@@ -147,7 +147,7 @@ Two characters may share the picture while
 the listener stays silent. Silent shots and inner thoughts use image2video instead of
 MSR; thoughts use pinned character TTS composed to the measured speech/action clock.
 See [dialogue coverage](skills/storyboard/references/dialogue-coverage.md).
-`shot_prompt` stores action separately; `video_plan` recompiles current icons and
+`shot_prompt` stores the opening state (`start`), action, closing state and sound separately; `video_plan` recompiles current icons and
 reports `directionBindings` for prompt, image, adapter and assembly inputs. It compiles to
 the adapter's own prompt limit (2,000 characters on the GenAI image and MSR lanes), dropping
 design notes, the beats' acting fields and then expressions before the camera move, action or
@@ -336,7 +336,9 @@ while a forwardable thing is one sentence, figure or verdict they can pass on as
 shared is an ask, not a trigger. On a short that forwardable thing is `shot.share` on the closing
 shot; it is optional, and `check-scenes.js` allows a board without it.
 Every spoken scene needs a purpose, and a narration review, when one is run, cites actual lines
-for meaning, progression, payoff and grounding. `check-story.js` and full `check-scenes.js` report
+for meaning, progression, payoff and grounding. `check-story.js --sent` prints what the video
+model is told for each shot, for the cold read before delivery. On a board written with the story
+tools, which keep no performance record, `--text` reads each shot from its action and lines. `check-story.js` and full `check-scenes.js` report
 a missing or stale review as `not_reviewed` / `stale` evidence; they do not block production, and
 a numeric score grants nothing. Existing boards keep their contract and review records when
 rebuilding, without silently rewriting approved narration.

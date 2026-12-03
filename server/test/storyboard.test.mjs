@@ -44,6 +44,7 @@ import {
   storyClicheSchema,
   writeStoryCliches,
   firstLineReading,
+  lineFitReading,
   openingReading,
 } from '../dist/storyboard.js';
 import * as storyboardImages from '../dist/storyboard.js';
@@ -772,6 +773,13 @@ describe('story first, then characters and lines', () => {
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
     assert.throws(() => writeStoryShots({ path: dir, shots: [{ scene: 1, summary: '샷' }] }), /story_order/);
     writeStoryScenes({ path: dir, scenes: [1, 2].map((no) => ({ sequence: 'q1', no, place: '숲', time: '낮', event: 'e', summary: '씬 ' + no })) });
+    // A scene that moves in time is named at the write until it says what the viewer gets.
+    const uncued = writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 2, place: '숲', time: '이튿날 낮', event: 'e', summary: '씬 2' }] });
+    assert.ok(uncued.board.some((line) => /^time moves at 1 of 1 scene joins .* no timeCue for scene 2/.test(line)));
+    const cued = writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 2, place: '숲', time: '이튿날 낮', timeCue: 'Snow lies on the path that was bare.', event: 'e', summary: '씬 2' }] });
+    assert.ok(cued.board.some((line) => /each names its cue$/.test(line)));
+    writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 2, place: '숲', time: '낮', timeCue: null, event: 'e', summary: '씬 2' }] });
+    assert.equal('timeCue' in readBoard(dir).win.STRUCTURE.scenes[1], false);
     writeStoryShots({ path: dir, shots: [{ scene: 2, place:'숲', summary: 'b' }, { scene: 1, place:'숲', summary: 'a1' }, { scene: 1, place:'숲', summary: 'a2' }] });
     const { win } = readBoard(dir);
     assert.equal(win.STORY.version, 'story-v2');
@@ -2391,10 +2399,10 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(bound.openingPositions[0].position, 'by the door on the left');
     assert.equal(bound.openingImageSha256, bound.speakerBindingImageSha256);
     assert.match(bound.speakerBindingImageSha256, /^[a-f0-9]{64}$/);
-    writeShotPrompt({path:dir,id:'s0002',action:'Mina looks up.',end:'She smiles.',sound:'Rain on the window.'});
+    writeShotPrompt({path:dir,id:'s0002',start:'Mina sits by the door, head down.',action:'Mina looks up.',end:'She smiles.',sound:'Rain on the window.'});
     const updated = readBoard(dir).win.SCENES[1];
-    assert.deepEqual([updated.shot.videoDesign.action,updated.shot.videoDesign.after,updated.sound.diegetic,updated.visual.video?.prompt],
-      ['Mina looks up.','She smiles.','Rain on the window.',undefined]);
+    assert.deepEqual([updated.shot.videoDesign.before,updated.shot.videoDesign.action,updated.shot.videoDesign.after,updated.sound.diegetic,updated.visual.video?.prompt],
+      ['Mina sits by the door, head down.','Mina looks up.','She smiles.','Rain on the window.',undefined]);
     writeShotDialogue({path:dir,shots:[{id:'s0002',lines:[{speaker:'mina',tts:'잠깐!'}]}]});
     assert.deepEqual(contract().promptDrift(readBoard(dir).win.SCENES[1], () => false), []);
     assert.throws(() => writeShotPrompt({ path: dir, id: 's0002', action: '미나가 웃는다' }), /video_prompt_language/);
@@ -2703,6 +2711,17 @@ describe('first spoken line reading', () => {
     // A line that fills its shot reads as its start alone, and so does a narrator's line in a longer shot: composed TTS places it.
     assert.deepEqual(firstLineReading({ SCENES: [{ id: 's0001', duration: 2, narration: [line()] }] }), ['first spoken line: s0001, about 0 s in']);
     assert.deepEqual(firstLineReading({ SCENES: [{ id: 's0001', duration: 9, narration: [line({ delivery: 'voiceover' })] }] }), ['first spoken line: s0001, about 0 s in']);
+  });
+  it('reads a line against its shot from the syllables, whatever length was typed for it', () => {
+    // 29 syllables and two pauses: 29 / 4.5 + 0.35 × 2 + 0.4 = 7.54 s.
+    const long = '죄송해요. 처음 책도 제가 가져갔어요. 다시 갖다 놓으면 되는 줄 알았어요.';
+    const win = { STORY: { language: 'ko' }, SCENES: [
+      { id: 's0001', duration: 6, narration: [line({ tts: long, estimatedSeconds: 5.6 })] },
+      { id: 's0002', duration: 3, narration: [line({ id: 'l2', tts: '엄마, 이 책 사면 안 돼?', estimatedSeconds: undefined })] }] };
+    assert.deepEqual(lineFitReading(win), [
+      'lines longer than their shot: s0001 7.5 s in 6 s — lengthen the shot or cut words; the clip plays exactly the stored length',
+      'typed line lengths under the syllable estimate: s0001 5.6 → 7.54 s — leave estimatedSeconds out unless it was measured']);
+    assert.deepEqual(lineFitReading({ STORY: { language: 'ko' }, SCENES: [win.SCENES[1], { id: 's0003', duration: 4 }] }), []);
   });
   it('prints nothing without a line or with an unknown length before it', () => {
     assert.deepEqual(firstLineReading({ SCENES: [{ id: 's0001', duration: 3 }] }), []);

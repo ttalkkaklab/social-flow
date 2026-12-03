@@ -102,8 +102,10 @@ build curiosity about how it came to that; told with a key fact left out they en
 hours earlier" card. Give each timeline its own visible code and keep it fixed: the state of
 a prop (the cup whole, the cup broken), the light or weather, the place. A costume change
 works only when the shot states it as scene state, since the character sheet pins the default
-outfit. Write the depicted time in `scene.time`, explain the break with `continuityBreak` on
-the first shot after it, and let a narrator or a line name the time when one is present. A
+outfit. Write the depicted time in `scene.time` and the code the viewer gets in
+`story_scene.timeCue`, show that code in the scene's first shot action, explain the break with
+`continuityBreak` on the first shot after it, and let a narrator or a line name the time when
+one is present. `scene.time` alone reaches no frame; board writes list the moves with no cue. A
 transition effect supports the code; alone it is not evidence that time moved. Limit a story
 to two timelines unless it is long enough to teach a third.
 

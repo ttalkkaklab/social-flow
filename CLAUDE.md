@@ -118,6 +118,29 @@ The opening incident may precede its causes without revealing a held motive or c
 Honor an explicitly requested time label as a scoped text exception; it does not authorize
 dialogue subtitles. This is writing guidance, not an automatic score or generation gate.
 
+## What the viewer can follow (user directive, 2026-12-03)
+
+A board made in `learn_it` moved in time at seven scene joins on hard cuts, kept the reasons for
+its choices in card fields and story sentences, and typed every line's length as its shot's
+length minus 0.4 s. Its author had read 19% of the storyboard skill, and a cold reader lost the
+thread at ten places. So a scene whose time differs from the scene before names what the viewer sees or
+hears in `story_scene.timeCue`, and every story-first board write prints the joins that move in
+time, the transition each comes in on, and those with no cue (`scene.time` reaches no frame), and
+names shot sentences that state a time the picture cannot show. The same writes print lines longer
+than their shot by the syllable rate, typed line lengths under it, and shots whose action holds more
+movement than their length by a rough verb and step count. A compound slugline
+("같은 자리 · 바로 이어서") continues for the boundary review. The skill opens with what a viewer
+needs before the model wiring, which moved to `references/scene-video-inputs.md`. Before
+delivery one fresh reader retells the story from `check-story.js --sent`, which prints what the
+video model is told for each shot with the lines, and the author repairs the action or line
+where the retelling differs. The story tools keep no performance record, so on such a board
+`check-story.js --text` reads each shot from that action and its lines, and `shot_prompt.start`
+holds the picture a shot opens on. `check-scenes.js` folds advice that names its shot into one line
+and passes an engine the registry plans. Each of these reports; none refuses, and the cold read
+is one read, not a score. The context review stays on request. One provider job per storyboard
+scene (2026-11-26) stands: an exchange longer than the model's limit still spans several scenes,
+and the skill asks the next scene to open on the previous closing state.
+
 ## Promise and proof (user directive, 2026-11-18)
 
 Episode anticipation was written for acted stories; an episode that makes a claim (explainer,

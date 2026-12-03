@@ -29,18 +29,40 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 # Storyboard: make the story understandable, then plan its images
 
+## The viewer follows only what a frame shows or a voice says
+
+Card fields are for the author. `scene.time`, `event`, `turn`, `STORY.*` and the
+story-language shot sentence reach no frame and no soundtrack. The video model is told the
+English opening state, action, closing state, sound and expressions (`shot_prompt`, `shot_characters`) and
+the lines. Hold the board to these before detail work and again before delivery:
+
+1. **Every move in time is seen or heard.** When a scene's time differs from the scene
+   before, write `story_scene.timeCue`: the changed prop, light, clothes written as scene
+   state or spoken line that tells the viewer, and put it in that scene's first shot action.
+   Never drawn text. A short carries about one jump and one return
+   ([story interest](references/story-interest.md)). Every board write prints how many joins
+   move in time, the transition each comes in on, and which have no cue; it also names shot
+   sentences that say a time the picture cannot show ("a day earlier", "by habit").
+2. **A reason the story depends on is an action or a line.** When a choice turns on a fact
+   (one page left, a price tag, who was watching), give that fact its own beat in the English
+   action of a shot long enough to read it. "As if she meant to return it" stays in the
+   author's head.
+3. **A line points at what the viewer has already seen or heard.** Put the object, event or
+   question on screen before the line that answers it. A payoff resting on a prop detail
+   (a title, a volume number) needs that detail legible and held.
+4. **Count the beats against the seconds.** Two or three seconds carry one action. A line's
+   length comes from its syllables, never from the shot's length; board writes print lines
+   longer than their shot, and shots whose English action holds more movement than their
+   seconds (a rough verb and step count). A walk the edit can skip belongs to the cut.
+5. **An exchange that spans video calls keeps its state.** When one conversation needs
+   several scenes because of the model's length limit, the next scene opens on the previous
+   closing state: the same props in the same hands, the same posture and positions.
+
+Before delivery, give one fresh reader the [cold read](#6-validate-and-deliver-the-plan-honestly).
+
 Group the event before timing it. Read the last action or line of one proposed scene directly into the opening of the next. Does the opening complete the action, answer the line or show its immediate consequence? In a new outline, keep that exchange in one scene. A lyric cue, reverse angle, insert or speaker change can start a shot within it. Start another scene when the story moves to a different time, filming place or event. A recurring routine may use a short montage with a visible cue for elapsed time. On production GenAI, each pinned voice needs its speaker’s picture. Silent people and bystanders appear in the shot pictures. Voice-over and separately mixed narration need no video identity. The [storyboard writer](references/split-reference-scenes.js) reports voice limits and keeps the shots in their authored scene. Report duration limits the same way.
 
-For gateway MiniMax H3, set `videoDirection.referenceContinuity` in `story_scene` before drawing images. In `opening`, name who is where in the opening picture from the viewer's perspective. In `bridge`, describe the visible event that explains the change in distance, viewpoint or screen direction. In `closing`, describe the final composition. For stationary scenes name the continuing landmark or relationship. Group the ordered cards by story event in `groups`; each entry has an English `action` and the inclusive, one-based last card `throughCard`. A reply can share the current view. Carry the scene geography into both endpoint images and their review. For example, keep a car and bicycle side by side until the car visibly pulls ahead, then show the departing car beyond the cyclist. H3 uses these two pictures as untimed composition guides. Its compiled prompt binds the groups to the cards' verbatim speaker turns.
-
-Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`. The planner chooses an operation from the saved model and the authored inputs.
-
-Each generated shot needs a composition image before video planning. The scene opening can cover its first shot. For each later shot, attach `referenceImage` or a start image at the opening frame of its per-shot timeline. The selected operation determines which images the provider receives.
-
-- Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On GenAI a silent cast member's look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). On other engines declare visual references for silent cast members whose appearance must carry through.
-- Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it.
-- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene references only its speakers, at most two, and at most two character pictures in total (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Report a third pinned speaker as a model limit. Start a new shot within the scene at every change of speaker. If a requested one-take needs two voices, resolve the conflict before writing its dialogue.
-- Seedance 2.0 reference accepts up to nine images and three audio clips in one request. Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
+The inputs one model call takes (H3 `referenceContinuity`, speakers and their pictures, shot composition images, per-model limits) are in [scene video inputs](references/scene-video-inputs.md). Read it before writing `story_scene.videoDirection`.
 
 **Story language (user directive, 2026-11-18).** Write the synopsis, scenario, story
 sentences, summaries and lines in one language: the one the user names for this episode,
@@ -604,7 +626,8 @@ Bind each shot's camera and complete actor start/end blocking, including off-cam
 body facing and gaze. Within a `continuityGroup`, carry the previous cut's end state into the
 next start; explain time skips with `continuityBreak` and axis crossings with `lineCrossing`.
 A flash-forward or flashback is a time break too: give each timeline a fixed visible code such
-as prop state, light or place ([story interest](references/story-interest.md) §2), never drawn text.
+as prop state, light or place ([story interest](references/story-interest.md) §2), never drawn text,
+and name it in `story_scene.timeCue`.
 When the user asked for Blender compositions, render and inspect the shared space in cut order. Previz rendering is
 optional and belongs to produce (`location_manage` action `previz` on a Blender set) so motion
 shares the same set, camera and blocking. Camera, actor or endpoint changes invalidate those
@@ -728,6 +751,22 @@ Once the text storyboard has its shot actions and timing, complete the
 including a direct board outside a managed workflow. Carry the synopsis receipt into
 this stage. Use the remaining rounds of the same five-edit allowance. Report the current
 disposition and the concrete cue behind it.
+
+**Cold read (2026-12-03).** A board can pass every check while its story lives in card
+fields. Once the shot actions are written (`shot_prompt`) and before exporting or delivering,
+give one fresh reader only this output, with no synopsis, scene card or story sentence:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/skills/storyboard/references/check-story.js" storyboard/ --sent
+```
+
+`--sent` prints what the video model is told for each shot, with the lines. Ask the reader to
+retell the story from it: when each scene happens against the one before and what told them,
+why each decisive choice is made, what each line refers to, what the ending changes. Compare
+the retelling with the intent and repair the action or the line where they differ; an edit
+to a card field changes nothing the viewer gets. Report what the reader could not
+reconstruct. This is one read, not a score or a gate. The user-requested
+[context review](../review-context/SKILL.md) remains the deeper loop.
 
 Set `SB_DOC.speechPlanVersion:1` and `SB_DOC.performanceTimingVersion:1` on new boards.
 The latter distinguishes new action timing from legacy audio-clock compatibility: drafting

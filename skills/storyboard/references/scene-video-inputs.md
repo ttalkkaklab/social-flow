@@ -1,0 +1,16 @@
+# Scene video inputs: what one model call takes
+
+Read this before writing `story_scene.videoDirection`, speakers or shot pictures. The
+[storyboard skill](../SKILL.md) holds the story rules; this page holds what the selected
+video model can receive for one storyboard scene.
+
+For gateway MiniMax H3, set `videoDirection.referenceContinuity` in `story_scene` before drawing images. In `opening`, name who is where in the opening picture from the viewer's perspective. In `bridge`, describe the visible event that explains the change in distance, viewpoint or screen direction. In `closing`, describe the final composition. For stationary scenes name the continuing landmark or relationship. Group the ordered cards by story event in `groups`; each entry has an English `action` and the inclusive, one-based last card `throughCard`. A reply can share the current view. Carry the scene geography into both endpoint images and their review. For example, keep a car and bicycle side by side until the car visibly pulls ahead, then show the departing car beyond the cyclist. H3 uses these two pictures as untimed composition guides. Its compiled prompt binds the groups to the cards' verbatim speaker turns.
+
+Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`. The planner chooses an operation from the saved model and the authored inputs.
+
+Each generated shot needs a composition image before video planning. The scene opening can cover its first shot. For each later shot, attach `referenceImage` or a start image at the opening frame of its per-shot timeline. The selected operation determines which images the provider receives.
+
+- Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On GenAI a silent cast member's look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). On other engines declare visual references for silent cast members whose appearance must carry through.
+- Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it.
+- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene references only its speakers, at most two, and at most two character pictures in total (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Report a third pinned speaker as a model limit. Start a new shot within the scene at every change of speaker. If a requested one-take needs two voices, resolve the conflict before writing its dialogue.
+- Seedance 2.0 reference accepts up to nine images and three audio clips in one request. Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.

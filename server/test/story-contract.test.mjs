@@ -113,6 +113,28 @@ test('audience text hides production identities, uses audible words and preserve
   assert.equal(storyPerformance(w)[1].quote, 'Stop.');
   assert.equal(storyPerformance(w)[1].displayText, 'The father confesses.');
 });
+test('a story-first shot with no performance reads from its action and lines', () => {
+  const shot = extra => ({ type:'points', scene:1, visual:{action:'A hand closes on her wrist.'}, ...extra });
+  const w = { STORY:{version:'story-v2', authoring:'story-first'}, SCENES:[
+    shot({narration:[{speaker:'owner', tts:'어제 가져간 책이지?', delivery:'off_screen'}]}),
+    shot({visual:{action:'She looks up.'}, narration:[{speaker:'seoyun', tts:'아니에요.', delivery:'on_screen'}]}),
+    shot({performance:[{kind:'action', character:'owner', text:'He lets go.'}]})] };
+  assert.deepEqual(storyPerformance(w, {audienceOnly:true}).map(e => [e.shot, e.kind, e.quote, e.character]), [
+    [1,'action','A hand closes on her wrist.',undefined], [1,'dialogue','어제 가져간 책이지?',undefined],
+    [2,'action','She looks up.',undefined], [2,'dialogue','아니에요.','seoyun'], [3,'action','He lets go.',undefined]]);
+  assert.match(inspectStory(w).join(), /requires performance events/);
+  w.SCENES.pop();
+  assert.deepEqual(inspectStory(w).map(f => /^story-first board with no performance record/.test(f)), [true]);
+  assert.deepEqual(storyPerformance({...w, STORY:{version:'story-v2'}}), []);
+});
+test('--sent prints the faces shot_characters stores, as the video prompt reads them', t => {
+  const dir = mkdtempSync(path.join(tmpdir(),'sent-faces-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const file = path.join(dir,'scenes.js');
+  writeFileSync(file, 'window.SCENES = ' + JSON.stringify([{type:'points', scene:1, id:'s0001',
+    visual:{action:'She touches the gap.', character:['seoyun'], expression:{seoyun:'eyes wide, half a step back'}}}]));
+  assert.match(execFileSync(process.execPath,[path.join(root,'check-story.js'),file,'--sent'],{encoding:'utf8'}), /faces: seoyun — eyes wide, half a step back/);
+});
 test('events in one take and across cuts can carry independent non-overlapping dramatic beats', () => {
   const w = board();
   w.SCENES[1].id = 's0002';

@@ -147,6 +147,11 @@ test('a reason is asked for where the route or the frame plan is a choice',()=>{
  assert.doesNotMatch(checkScene(bare(),{production:{mode:'full_video'}}).join(' '),/reason must explain|visual\.why/);
  assert.match(checkScene(bare(),{production:{mode:'video_50'}}).join(' '),/reason must explain/);
  assert.match(checkScene(bare(),{production:{mode:'video_50'}}).join(' '),/visual\.why/);
+ // shot_prompt writes the action on the shot; a full-video cut with one needs no second copy on render.
+ const told=()=>{const s=bare();delete s.shot.render.action;s.shot.videoDesign={action:'She looks up.'};return s;};
+ assert.doesNotMatch(checkScene(told(),{production:{mode:'full_video'}}).join(' '),/needs a visible action/);
+ const silent=told();delete silent.shot.videoDesign;delete silent.visual.action;
+ assert.match(checkScene(silent,{production:{mode:'full_video'}}).join(' '),/needs a visible action/);
  const frames=mode=>{const advice=[];checkFrames({visual:{frames:{mode}}},{draft:true,advice});return advice.join(' ');};
  assert.equal(frames('first'),'');assert.equal(frames('reference'),'');assert.match(frames('first_last'),/pins its end frame/);
 });
