@@ -98,15 +98,19 @@ The words on a document agree with the lines spoken about it.
 
 ## 4. Draw the prop from the real picture
 
-Make the prop's own picture before any shot shows it: one flat, square-on view, plus one
-per condition the story reaches (intact, torn, folded) as `references`.
+Make the prop's own picture before any shot shows it, plus one per condition the story
+reaches (intact, torn, folded) as `references`. Draw a flat thing (a page, a card, a
+screen) square-on. Draw a solid object (a bag, a box, a bottle) at a three-quarter angle,
+so its front and one side show in the same picture: `shot_image` sends one picture per
+prop, and a square-on view of a solid object shows no side.
 
 - Give the image model the saved real picture as a reference and ask for the same layout,
-  proportions and materials with the description's content: `image_plan` with
-  `operation:"edit"`, the prop's id as `assetId` and the saved file as the edit's source
-  (`args.imagePath` on the ASTRA GenAI and MLX adapters, `args.sourceImagesBase64` on GPT
-  Image), then `image_execute`, under the existing spending authorization. Without a usable
-  picture, draw from `observed` with `operation:"text"`.
+  proportions and materials with the description's content, at the angle above:
+  `image_plan` with `operation:"edit"`, the prop's id as `assetId` and the saved file as
+  the edit's source (`args.imagePath` on the ASTRA GenAI and MLX adapters,
+  `args.sourceImagesBase64` on GPT Image), then `image_execute`, under the existing
+  spending authorization. Without a usable picture, draw from `observed` with
+  `operation:"text"`.
 - The model is the saved image model, except that a prop showing readable words follows the
   [GPT Image 2 rule](../../_shared/image-routing.md#images-containing-text-gpt-image-2-required)
   (its override's `shotId` is the prop's id), or is typeset in code and saved as a picture.
@@ -119,6 +123,13 @@ per condition the story reaches (intact, torn, folded) as `references`.
 - A found picture is for looking and for conditioning the prop's own picture. It becomes
   `imageUrl` or a `references` entry, which ride into every shot, only when its terms allow
   reuse; record them in the source's `license`.
+- A photo the user supplies of their own product is the prop's picture as it is. Save it
+  under `storyboard/images/research/<prop id>/`, record it as the source (§3) with a
+  `license` that says the user supplied it, and set that file as `imageUrl` without
+  redrawing it. Its logo and labels stay as they are: the user asked for that real one.
+  Cleaning up the background is optional, and an edit of a product with readable words
+  follows the GPT Image 2 rule above. View the cleaned picture beside the original and keep
+  the original when the outline, a colour or a transparent part changed.
 
 View the result beside the saved real picture and `observed`: every required part
 present and in place, words spelled as written, nothing a real one never carries. Fix the
