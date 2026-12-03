@@ -988,16 +988,54 @@ test('a GenAI reference project plans silent and thought shots as scenes on thei
  assert.throws(plan,/msr_speech_route|scene_video_mixed_delivery/);
 });
 
+test('H3 revisions compare the exact baseline shot text and reference before any generation', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
+ f.board.SCENES[1].referenceImage='guest.png';
+ f.save();
+ const input={episode:f.episode,sceneNo:1,requestId:'draft',args:{reserveUsd:0}};
+ const original=planVideo(input);
+ f.board.SCENES[1].visual.action='The guest turns to the window.';
+ f.save();
+ const alternate=planVideo(input);
+ const next={...input,requestId:'new',purpose:'revision',basedOnRequestId:'draft'};
+ assert.throws(()=>planVideo(next,false),/video_parent_ambiguous/);
+ const revised=planVideo({...next,basedOnPlanId:original.id},false);
+ assert.equal(revised.revisionComparison.basedOnPlanId,original.id);
+ const beat=revised.revisionComparison.promptChanges.find(change=>change.section==='Shot 2 (s2)');
+ assert.match(beat.before.join(' '),/looks up/);
+ assert.match(beat.after.join(' '),/turns to the window/);
+ assert.deepEqual(planVideo({...next,basedOnPlanId:alternate.id},false).revisionComparison.promptChanges,[]);
+ assert.throws(()=>planVideo({...next,basedOnRequestId:'other',basedOnPlanId:original.id},false),/video_parent_missing/);
+ const other='alternate-opening.png';
+ fs.copyFileSync(path.join(f.episode,'storyboard/hero.png'),path.join(f.episode,'storyboard',other));
+ f.board.STRUCTURE.scenes[0].frames.start=other;
+ f.save();
+ const withReference=planVideo({...next,basedOnPlanId:original.id},false);
+ assert.ok(withReference.revisionComparison.referenceChanges.some(change=>change.after?.includes(other)));
+ assert.equal(f.gateway.submitted.length,0);
+});
+
 test('candidate lineage survives revalidation; overview is local and output files cannot be reused',async t=>{
  const f=fixture(t);
  f.board.SCENES[0].visual.video.prompt='Open the door.';f.save();
- const first=planVideo({episode:f.episode,sceneNo:1,requestId:'draft-a',purpose:'draft',operation:'image',args:{durationSeconds:8}});
+ const options={episode:f.episode,sceneNo:1,operation:'image',args:{durationSeconds:8}};
+ const unbound=planVideo({...options,purpose:'revision',requestId:'unbound'});
+ assert.match(unbound.revisionComparisonUnavailable,/No matching baseline/);
+ const first=planVideo({...options,requestId:'draft-a',purpose:'draft'});
  await f.execute(first,async(_tool,args)=>{fs.mkdirSync(args.outputPath,{recursive:true});fs.writeFileSync(path.join(args.outputPath,args.filename),'fixture');return result;});
+ await videoStatus({episode:f.episode,action:'select_take',requestId:first.requestId,planId:first.id,mediaSha256:digest('fixture')});
+ // A plan made before a selection retains its original approval identity.
+ approveVideo({episode:f.episode,planIds:[unbound.id],request:'Use the previously planned revision.'});
+ assert.equal(planVideo({...options,purpose:'revision',requestId:'pinned'},false).basedOnPlanId,first.id);
  f.board.SCENES[0].visual.video.prompt='Hold on the doorway.';f.save();
  const second=planVideo({episode:f.episode,sceneNo:1,requestId:'final-b',purpose:'final',basedOnRequestId:'draft-a',changeNote:'End on the doorway.',operation:'image',args:{durationSeconds:8}});
+ assert.equal(second.basedOnPlanId,first.id);
+ assert.match(second.revisionComparison.promptChanges.flatMap(change=>change.before).join(' '),/Open the door/);
+ assert.match(second.revisionComparison.promptChanges.flatMap(change=>change.after).join(' '),/Hold on the doorway/);
+ assert.deepEqual(second.revisionComparison.referenceChanges,[]);
  await f.execute(second,async()=>result);
  const report=await videoStatus({episode:f.episode});
- assert.equal(report.candidates.length,2);
+ assert.equal(report.candidates.length,3);
  assert.equal(report.summary.completedShots,1);
  const candidate=report.candidates.find(c=>c.requestId==='final-b');
  assert.equal(candidate.purpose,'final');assert.ok(candidate.changes.includes('prompt'));
@@ -2413,7 +2451,15 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  continuity.closing='The door is shut.';
  f.board.SCENES[0].visual.action='The host opens the door to look outside.';
  f.save();
+ const preview=planVideo(input,false);
+ const lockDir=path.join(store,'scene-prompts','1');
+ fs.mkdirSync(lockDir,{recursive:true});
+ const lockPrefix=path.join(lockDir,preview.contextRevision+'.voice-v2.h3-music-on-v');
+ const archivedDigest=digest('previous compiler output');
+ fs.writeFileSync(lockPrefix+'1',archivedDigest);
  const plan=planVideo(input,true);
+ assert.equal(fs.readFileSync(lockPrefix+'1','utf8'),archivedDigest);
+ assert.equal(fs.readFileSync(lockPrefix+'2','utf8'),digest(JSON.stringify(plan.args.prompt)));
  assert.equal(plan.args.prompt.split('{s1.image}').length-1,1);
  assert.match(plan.args.prompt,/Opening composition[^\n]*\nThe door is shut\.[\s\S]*opens the door[\s\S]*Closing state: The door is shut\./);
  const line=f.board.SCENES[0].narration[0],turn=plan.sceneRequest.shots[0].dialogue[0];
@@ -2454,16 +2500,22 @@ test('gateway H3 includes background music by default and scopes music overrides
  const f = await pinnedSpeakerScene(t, 'reference', ['hero'], {engine:'astra-genai',model:'minimax-h3',resolution:'288x512'}, [144]);
  const scene = f.board.STRUCTURE.scenes[0];
  scene.videoDirection.emotion = 'Reunion in a quiet room. No captions, titles or background music.';
- scene.videoDirection.sound = 'Rain patters on the roof.';
+ scene.videoDirection.sound = 'Rain patters on the roof. No score. Use a quiet instrumental background score after the door closes. Music plays from the radio.';
  f.save();
  const plan = (requestId, args = {}) => planVideo({episode:f.episode,sceneNo:1,requestId,maxCostUsd:0,args}, true);
  const wire = plan => genaiSceneBody(plan.args, file => 'asset://' + path.basename(file)).input.prompt;
  const first = plan('default');
  const dry = plan('without-score', {h3BackgroundMusic:false});
- assert.match(wire(first), /No captions, titles or background music[\s\S]*Final mix \(overrides earlier background music directions\): Include audible instrumental background music/);
+ assert.match(wire(first), /No captions or titles\./);
+ assert.equal(wire(first).match(/background (?:music|score)/gi)?.length,1);
+ assert.match(wire(first), /quiet instrumental background score after the door closes/);
+ assert.doesNotMatch(wire(first), /no score|(?:no|or) background music|overrides earlier/i);
  assert.match(wire(dry), /No background music/);
+ assert.doesNotMatch(wire(dry), /no score|instrumental background score|include audible instrumental background music/i);
  for (const take of [first, dry]) {
    assert.match(wire(take), /Rain patters on the roof/);
+   assert.match(wire(take), /Music plays from the radio/);
+   assert.match(wire(take), /Let each line finish naturally/);
    assert.match(wire(take), /You came/);
    assert.equal(take.args.generateAudio, true);
    assert.equal(take.args.h3BackgroundMusic, undefined);
@@ -2487,14 +2539,22 @@ test('gateway H3 includes background music by default and scopes music overrides
  f.board.MUSIC = {$timeline:[{id:'bed',cue:'piano',start:{shotId,atSeconds:0},end:{shotId,atSeconds:'end'}}]};
  f.save();
  assert.equal(plan('post-span').h3BackgroundMusic, false);
- assert.match(wire(plan('take-override', {h3BackgroundMusic:true})), /Include audible instrumental background music/);
+ assert.match(wire(plan('take-override', {h3BackgroundMusic:true})), /quiet instrumental background score after the door closes/);
  assert.throws(() => plan('invalid', {h3BackgroundMusic:'false'}), /boolean/);
+ scene.videoDirection.sound = 'No background music, only the wind and the radio.';
+ scene.videoDirection.emotion = 'She reads the message "Be still. No music. Come back."';
+ f.save();
+ const generic = wire(plan('no-score-style',{h3BackgroundMusic:true}));
+ assert.match(generic,/Include audible instrumental background music/);
+ assert.match(generic,/Environmental sound: only the wind and the radio\./i);
+ assert.ok(generic.includes('"Be still. No music. Come back."'));
  f.board.SCENES[0].narration = [];
  scene.speakers = [];
  f.save();
  const silent = plan('silent', {generateAudio:false,h3BackgroundMusic:true});
  assert.equal(silent.args.generateAudio, false);
  assert.equal(silent.h3BackgroundMusic, false);
+ assert.doesNotMatch(wire(silent), /let each line finish|speak only the written dialogue|include audible instrumental/i);
 
  const other = fixture(t, {engine:'astra-genai',model:'ltx-2.5-22b-distilled',resolution:'576x1024'});
  other.board.STRUCTURE.scenes[0].music = {decision:'native',reason:'Use H3 audio.'};
@@ -2625,6 +2685,35 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  direction.dialogueVoice = 'model_generated';
  f.save();
  assert.throws(() => planVideo(input, false), /voice_lane_required/);
+});
+
+test('H3 preview pairs the storyboard action with the transmitted direction and resolves a held payoff on its own shot', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72]);
+ const card=f.board.SCENES[0], direction=f.board.STRUCTURE.scenes[0].videoDirection;
+ const switches='바텐더가 전등을 차례로 끈다.', earth='창밖에 지구가 보인다.';
+ card.visual.action=switches;
+ card.narration[0].language='en';
+ card.performance=[{kind:'action',text:switches},{kind:'action',text:earth}];
+ direction.referenceContinuity={opening:'Only the bar is in view.',bridge:'He walks toward the window.',
+   closing:'Earth fills the window.',groups:[{throughCard:1,action:'The bartender closes the bar.'}]};
+ f.board.STORY={...f.board.STORY,language:'ko',reveal:'held',payoff:{shot:1,event:2,quote:earth}};
+ const plan=()=>{f.save();return planVideo({episode:f.episode,sceneNo:1,requestId:'reveal',maxCostUsd:0},false);};
+ const take=plan(), preview=take.viewingIntent;
+ assert.deepEqual([preview.opening,preview.bridge,preview.closing,preview.closingGuide],[
+   'Only the bar is in view.','He walks toward the window.','Earth fills the window.','text_only']);
+ assert.deepEqual(preview.payoff,{shotId:card.id,event:2,quote:earth,reveal:'held'});
+ assert.deepEqual(preview.shots,[{shotId:card.id,sourceAction:switches+' '+earth,modelAction:'',
+   groupAction:'The bartender closes the bar.',usesGroupAction:true}]);
+ assert.ok(take.sceneRequest.prompt.includes(preview.shots[0].groupAction));
+ assert.doesNotMatch(take.sceneRequest.prompt,/바텐더|지구/);
+ assert.ok(take.directionWarnings.some(w=>w.startsWith('scene_group_action:')));
+ card.shot.videoDesign={action:'He switches the lights off one by one.'};
+ f.board.STORY.payoff.quote='an obsolete event';
+ const fixed=plan();
+ assert.equal(fixed.viewingIntent.payoff,undefined);
+ assert.equal(fixed.viewingIntent.shots[0].usesGroupAction,false);
+ assert.equal(fixed.viewingIntent.shots[0].modelAction,card.shot.videoDesign.action);
+ assert.ok(fixed.sceneRequest.prompt.includes(card.shot.videoDesign.action));
 });
 
 test('gateway H3 keeps each endpoint composition and its action with the intended speaker or reaction shot', async t => {

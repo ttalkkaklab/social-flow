@@ -76,6 +76,35 @@ test('local review preserves ambiguous jobs and strips provider secrets; export 
  assert.match(review.render(review.read(board),'s0001','en'),/ · Failed<\/h4>/);
 });
 
+test('the board shows shot direction and compares a revision against its exact saved plan',t=>{
+ const episode=fs.mkdtempSync(path.join(os.tmpdir(),'sf-revision-'));
+ t.after(()=>fs.rmSync(episode,{recursive:true,force:true}));
+ const board=path.join(episode,'storyboard'),plans=path.join(episode,'.work/video-routing/plans');
+ fs.mkdirSync(board);
+ fs.mkdirSync(plans,{recursive:true});
+ const windowShot={id:'window',scene:1};
+ const data={SCENES:[windowShot],STRUCTURE:{scenes:[{no:1}]}};
+ const save=plan=>fs.writeFileSync(path.join(plans,plan.id+'.json'),JSON.stringify(plan));
+ const first={id:'1'.repeat(64),requestId:'source',episode,shotId:'window',shotIds:['window'],sceneNo:1,
+   args:{prompt:'[Shot 1]\nThe window is visible.',imagePath:'opening.png'},inputs:{}};
+ save(first);
+ save({...first,id:'2'.repeat(64),args:{prompt:'Unrelated version.'}});
+ const corrected={...first,id:'3'.repeat(64),requestId:'retake',basedOnRequestId:'source',basedOnPlanId:first.id,
+   args:{prompt:'[Shot 1]\nReveal Earth at the end.',imagePath:'bar.png'},
+   viewingIntent:{opening:'A wooden bar.',closing:'Earth in the window.',closingGuide:'text_only',
+     payoff:{shotId:'window',quote:'Earth appears.',reveal:'held'},shots:[{shotId:'window',
+       sourceAction:'전등을 하나씩 끈다.',modelAction:'',groupAction:'Close the <bar>.',usesGroupAction:true}]}};
+ save(corrected);
+ const view=()=>review.render(review.read(board,data),null,'en',1);
+ const html=view();
+ for(const evidence of ['− The window is visible.','+ Reveal Earth at the end.','opening.png','bar.png','전등을 하나씩 끈다.',
+   'Close the &lt;bar&gt;.','closing state in text','first moment the viewer can tell'])assert.ok(html.includes(evidence),evidence);
+ assert.doesNotMatch(html,/− Unrelated version/);
+ delete corrected.basedOnPlanId;
+ save(corrected);
+ assert.match(view(),/Could not identify the exact source plan/);
+});
+
 test('canonical reviews keep completed remote history and recognise a separately edited shot',t=>{
  const episode=fs.mkdtempSync(path.join(os.tmpdir(),'sf-edit-history-'));
  t.after(()=>fs.rmSync(episode,{recursive:true,force:true}));

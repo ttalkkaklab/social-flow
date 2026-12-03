@@ -102,7 +102,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
  const blockedDir=path.join(store,'blocked');
  const blocked=fs.existsSync(blockedDir)?fs.readdirSync(blockedDir).filter(f=>f.endsWith('.json')).map(f=>json(path.join(blockedDir,f))).filter(Boolean):[];
  const pinnedTakes=obj(state.selectedTakes);
- const candidates=[],archivedJobs=new Map(),planStores=new Map();
+ const candidates=[],archivedJobs=new Map(),planStores=new Map(),plansById=new Map();
  const livePlanIds=new Set(Object.values(jobs).map(job=>job.planId));
  const records=sources.flatMap(source=>{
   const plans=path.join(source.store,'plans');
@@ -119,6 +119,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
    archivedJobs.set(plan.id,job);
   }
   planStores.set(plan.id,source.store);
+  plansById.set(plan.id,plan);
   const args=obj(plan.args),shot=shots.find(s=>s.id===plan.shotId),video=obj(shot?.visual?.video);
   const output=typeof args.outputPath==='string' && typeof args.filename==='string'?path.resolve(args.outputPath,args.filename):null;
   const higgsfield=plan.tool==='higgsfield_scene', delivery=higgsfield && higgsfieldDelivery(plan,job);
@@ -181,6 +182,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
    dialogue:dialogue.map(({shotId,lineId,speaker,text})=>({shotId,lineId,speaker,text})),voiceCheck,suppliedTrack,mediaSha256:receiptMismatch?null:mediaSha256,pinned,
    nativeSpeechShotIds:[...new Set(dialogue.filter(l=>l.delivery!=='voiceover' && (args.model==='minimax-h3'
      ? legacyVoices.some(v=>v.speaker===l.speaker) : ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy))).map(l=>l.shotId))],
+   ...(plan.viewingIntent ? {viewingIntent:plan.viewingIntent} : {}),
    performance:plan.performance||null,warnings:plan.directionWarnings||[],stale,clip,selected,...(rejectedClip?{rejectedClip}:{}),nativeClip:local(receipt?.nativePath),
    cost:{reservedUsd:job?.reserveUsd??plan.quote?.reserveUsd,settledUsd:job?.settledUsd??null,basis:plan.quote?.basis||'unknown',
     ...(plan.higgsfieldQuote?{workspaceId:plan.higgsfieldQuote.workspace_id,credits:plan.higgsfieldQuote.credits}:{})},
@@ -190,8 +192,23 @@ function read(directory, board, {verifyInputs=true} = {}) {
  }
  candidates.sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.planId.localeCompare(b.planId));
  for(const candidate of candidates) {
-  const previous=candidate.basedOnRequestId?candidates.find(c=>planStores.get(c.planId)===planStores.get(candidate.planId)&&c.requestId===candidate.basedOnRequestId&&c.shotId===candidate.shotId&&c.planId!==candidate.planId):null;
+  const plan=plansById.get(candidate.planId);
+  const store=planStores.get(plan.id);
+  const submitted=sources.find(source=>source.store===store)?.jobs?.[candidate.basedOnRequestId];
+  const parentId=plan.basedOnPlanId || submitted?.planId;
+  const parents=candidate.basedOnRequestId?candidates.filter(c=>{
+    if(planStores.get(c.planId)!==store || c.requestId!==candidate.basedOnRequestId ||
+      c.planId===candidate.planId || (parentId && c.planId!==parentId))return false;
+    const before=plansById.get(c.planId);
+    const members=before.shotIds ?? before.sceneRequest?.shotIds ?? [before.shotId];
+    return (before.sceneNo===undefined || before.sceneNo===plan.sceneNo) && before.shotId===plan.shotId &&
+      JSON.stringify(members)===JSON.stringify(plan.shotIds ?? [plan.shotId]);
+  }):[];
+  const previous=parents.length===1 ? parents[0] : null;
   candidate.changes=changes(previous,candidate);
+  if(previous) {
+    candidate.revisionComparison=require('./video-revision.js').compareVideoRevision(plansById.get(previous.planId),plan);
+  }
  }
  const unique=status=>new Set(candidates.filter(status).flatMap(c=>c.shotIds||[c.shotId])).size;
  const jobList=[...Object.values(jobs),...archivedJobs.values()];
@@ -246,6 +263,39 @@ function scenePlayback(report,stored,number,ids) {
  }
  return take?.clip;
 }
+function renderRevision(candidate,t) {
+ const diff=candidate.revisionComparison;
+ if(!diff)return candidate.basedOnRequestId || candidate.purpose==='revision' ? '<p>'+t('비교할 원본 계획을 특정할 수 없습니다.','Could not identify the exact source plan for comparison.')+'</p>' : '';
+ const prompt=diff.promptChanges.map(change=>{
+   const lines=[...change.before.map(text=>'− '+text),...change.after.map(text=>'+ '+text)];
+   return '<li>'+esc(change.section)+'<pre>'+esc(lines.join('\n'))+'</pre></li>';
+ }).join('');
+ const refs=diff.referenceChanges.map(change=>'<li>'+esc(change.slot)+'<pre>'+
+   esc([change.before && '− '+change.before,change.after && '+ '+change.after].filter(Boolean).join('\n'))+'</pre></li>').join('');
+ const body=(prompt?'<h5>'+t('프롬프트 변경','Prompt changes')+'</h5><ul>'+prompt+'</ul>':'')+
+   (refs?'<h5>'+t('참조 변경','Reference changes')+'</h5><ul>'+refs+'</ul>':'');
+ return '<details><summary>'+t('원본과 수정안 비교','Compare revision with source')+' · '+esc(diff.basedOnRequestId)+
+   '</summary><p>'+esc(diff.basedOnPlanId)+'</p>'+(body||'<p>'+t('프롬프트와 참조 자료가 같습니다.','The prompt and references match.')+'</p>')+'</details>';
+}
+function renderViewingIntent(intent,t) {
+ if(!intent)return '';
+ const entry=(label,value)=>value?'<dt>'+label+'</dt><dd>'+esc(value)+'</dd>':'';
+ const shots=intent.shots.map(shot=>'<li><b>'+esc(shot.shotId)+'</b><dl>'+
+   entry(t('보드의 행동','Storyboard action'),shot.sourceAction)+
+   entry(t('모델에 보내는 샷 행동','Shot action sent to model'),shot.modelAction)+
+   entry(t('샷 그룹의 행동','Group action'),shot.groupAction)+'</dl>'+
+   (shot.usesGroupAction && shot.sourceAction?'<p>'+t('이 샷에는 그룹 지시가 쓰입니다. 동작과 순서가 담겼는지 확인하세요.',
+     'This shot uses the group direction. Check that it preserves the action and its timing.')+'</p>':'')+'</li>').join('');
+ const question=intent.payoff?.reveal==='held' ? t('시작 구도에 단서가 보이나요? 영상을 재생해 처음 알아볼 수 있는 순간을 확인하세요.',
+   'Does the opening give the reveal away? During playback, locate the first moment the viewer can tell.') : '';
+ return '<details><summary>'+t('보드와 영상 연출 비교','Compare storyboard direction with the take')+'</summary><dl>'+
+   entry(t('시작','Opening'),intent.opening)+entry(t('동작의 연결','Action between compositions'),intent.bridge)+
+   entry(t('마지막 상태','Closing state'),intent.closing)+
+   entry(t('보드에서 정한 공개 장면','Authored payoff'),intent.payoff && intent.payoff.shotId+' · '+intent.payoff.quote)+'</dl>'+
+   (intent.closingGuide==='text_only'?'<p>'+t('이 원테이크의 마지막 상태는 글로 전달됩니다. 실제 영상에서 마지막 구도를 확인하세요.',
+     'This single shot describes its closing state in text. Check the final composition in playback.')+'</p>':'')+
+   (question?'<p>'+question+'</p>':'')+'<ol>'+shots+'</ol></details>';
+}
 function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attachedRequestIds) {
  const ko=language==='ko',t=(a,b)=>ko?a:b,items=(report?.candidates||[]).filter(c=>!c.historicalScene && (sceneNo === undefined ? !c.sceneNo && c.shotId===shotId : c.sceneNo===sceneNo));
  const problems=(report?.blocked||[]).filter(p=>sceneNo===undefined?p.shotId===shotId:p.sceneNo===sceneNo)
@@ -266,6 +316,7 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
    (c.cost.credits==null?'':row(t('힉스필드 견적(크레딧)','Higgsfield quote (credits)'),c.cost.credits)+row(t('힉스필드 워크스페이스','Higgsfield workspace'),c.cost.workspaceId))+
    row(t('변경 이유','Change note'),c.changeNote)+row(t('이전 후보와 다른 항목','Changed fields'),c.changes.map(key=>ko?({prompt:'프롬프트',selection:'모델 선택',settings:'생성 설정',inputs:'참조 자료',performance:'행동 시간표'}[key]||key):key).join(', '))+'</dl>';
   h+='<p>'+esc(c.stale===true?t('현재 보드와 입력이 달라졌습니다.','The board or inputs have changed.'):c.stale===null?t('현재 보드와의 일치 여부를 확인하지 못했습니다.','Current plan consistency is unknown.'):t('저장된 계획과 일치합니다.','Matches the saved plan.'))+' '+esc(t('생성 완료는 검수 통과를 뜻하지 않습니다.','Generation completion is not a review pass.'))+'</p>';
+  h+=renderRevision(c,t)+renderViewingIntent(c.viewingIntent,t);
   if(c.characterBindings?.length)h+='<ul>'+c.characterBindings.map(b=>'<li>'+esc([b.shotId,b.character,b.role,b.media+' '+b.slot,b.asset?.assetId||b.taskId||b.sha256].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>';
   const player=(file,label)=>safePath(file)?'<label>'+esc(label)+'<audio controls preload="none" src="'+esc(file)+'"></audio></label>':'';
   if(c.suppliedTrack) h+=player(c.suppliedTrack,t('모델에 보낸 대사 녹음','Submitted dialogue track'));

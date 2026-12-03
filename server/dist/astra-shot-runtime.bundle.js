@@ -54767,6 +54767,7 @@ var videoPlanSchema = external_exports.object({
   requestId: idSchema,
   purpose: external_exports.enum(["draft", "final", "revision"]).optional(),
   basedOnRequestId: idSchema.optional(),
+  basedOnPlanId: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   changeNote: external_exports.string().min(1).max(1e3).optional(),
   maxCostUsd: external_exports.number().nonnegative().finite().optional(),
   wholeScene: external_exports.literal(true).optional(),

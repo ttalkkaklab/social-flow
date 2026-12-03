@@ -11,10 +11,17 @@ allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__pro
 Runs only when the user asks for it (user directive 2026-10-31); no other step waits on it.
 Follow [the production order](../_shared/production-workflow.md).
 
-Read [host review](../_shared/host-review.md). Give an independent reviewer
-the real clips, reviewed images and direction plan. Review all clips and their intended
-sequence for cause/effect, action timing, physical contact, camera path, focus, prop state,
-identity and continuity. Name defects by time and consequence, with the smallest repair.
+Read [host review](../_shared/host-review.md). Give an independent reviewer the clips in
+viewing order. On the first playback, withhold the board, prompt, filenames that disclose
+the outcome, and expected reveal. Ask what happened, who caused it and when the viewer
+could first tell. Record the visible or audible cue and its timestamp, including any
+ambiguity, before showing the plan.
+
+On the second playback, compare that account with the reviewed images and direction plan.
+For a delayed reveal, check the actual opening and the first frame or sound that gives
+the answer away. For an action and consequence, trace the initiating action to its
+visible result. Review action timing, physical contact, camera path, focus, prop state,
+identity and continuity. Name each defect by time and consequence, with the smallest repair.
 
 Review the sequence's [attention and visible changes](../storyboard/references/shot-view.md#plan-attention-across-the-scene),
 not only individual faces. Check whether promised detail/POV/space views survived generation,

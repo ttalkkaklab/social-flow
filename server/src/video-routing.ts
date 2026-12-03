@@ -27,7 +27,7 @@ import { checkSeedanceReferenceTasks, seedanceReferenceSchema, pollSeedanceTask,
 import { saveVendorOutput } from './vendor-video.js';
 import { resolveOutputFile } from './media-utils.js';
 import { quoteVideo, type VideoQuote } from './video-pricing.js';
-import { atomicJson, videoTransaction } from './video-state.js';
+import { atomicJson, videoTransaction, type VideoState } from './video-state.js';
 import { checkRegisteredBindings, seedanceBindings, type SeedanceBinding } from './seedance-bindings.js';
 import { priceOf, recordUsage } from './usage-ledger.js';
 import { recordVideoSubmission, videoEvents } from './video-events.js';
@@ -280,7 +280,7 @@ const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(stab
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 export const videoPlanSchema = z.object({ episode: z.string().min(1), sceneNo: z.number().int().positive(), requestId: idSchema,
   purpose: z.enum(['draft', 'final', 'revision']).optional(),
-  basedOnRequestId: idSchema.optional(), changeNote: z.string().min(1).max(1000).optional(),
+  basedOnRequestId: idSchema.optional(), basedOnPlanId: z.string().regex(/^[a-f0-9]{64}$/).optional(), changeNote: z.string().min(1).max(1000).optional(),
   maxCostUsd: z.number().nonnegative().finite().optional(),
   wholeScene: z.literal(true).optional(),
   prompt: z.string().optional(),
@@ -289,6 +289,7 @@ export const videoPlanSchema = z.object({ episode: z.string().min(1), sceneNo: z
 export const videoExecuteSchema = z.object({ episode: z.string().min(1), planId: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 export interface VideoPlan {
   h3BackgroundMusic?: boolean;
+  viewingIntent?: ReturnType<typeof composeH3Scene>['viewingIntent'];
   higgsfieldQuote?: HiggsfieldQuote;
   wholeScene?: true;
   promptProfile?: Readonly<ScenePromptProfile>;
@@ -306,6 +307,11 @@ export interface VideoPlan {
   /** What `POST /v1/generations/validate` compiled a GenAI scene to when it was planned. Said with the plan, outside the manifest an approval covers. */
   sceneValidation?: {prompt: string; numFrames: number; referenceImageShortEdge?: number; labels: Record<string, string>; warnings: {code: string}[]};
   purpose?: 'draft' | 'final' | 'revision'; basedOnRequestId?: string; changeNote?: string;
+  basedOnPlanId?: string;
+  revisionComparisonUnavailable?: string;
+  revisionComparison?: {basedOnPlanId:string; basedOnRequestId:string;
+    promptChanges:{section:string; before:string[]; after:string[]}[];
+    referenceChanges:{slot:string; before:string | null; after:string | null}[]};
   characterInputs?: CharacterVideoInput[];
   characterBindings?: SeedanceBinding[];
   imageBindings?: ImageBinding[]; sceneRequest?: SceneRequest;
@@ -417,7 +423,7 @@ function recordScenePrompt(plan: VideoPlan) {
   const h3Scene = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
   const promptVersion=plan.selection.model==='minimax-h3' && plan.voiceContinuity ? '.voice-v2'
     : changedReferencePrompt ? '.reference-voice-v2' : '';
-  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v1' : '.h3-music-off-v1') : '');
+  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v2' : '.h3-music-off-v2') : '');
   const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), revision);
   const digest = hash(plan.args.prompt);
   fs.mkdirSync(path.dirname(file), {recursive:true});
@@ -433,7 +439,7 @@ function recordScenePrompt(plan: VideoPlan) {
   } finally { fs.rmSync(tmp,{force:true}); }
 }
 function planManifest(plan: VideoPlan) {
-  const {promptProfile: _profile, promptGuidance: _guidance, promptSlots: _slots, promptTemplate: _template,
+  const {revisionComparisonUnavailable: _unavailable, revisionComparison: _comparison, promptProfile: _profile, promptGuidance: _guidance, promptSlots: _slots, promptTemplate: _template,
     promptHeader: _header, sceneValidation: _validation, ...manifest} = plan;
   return manifest;
 }
@@ -779,9 +785,9 @@ export function planVideo(raw: unknown, persist = true): VideoPlan {
   return persist ? saveVideoPlan(storyboardPlan(input, resolved)) : buildFittedPlan(input, resolved, false);
 }
 /** Only the complete request derived from this storyboard revision can enter production. */
-function storyboardPlan(input: PlanInput, resolved: ReturnType<typeof resolvePlanContext>): VideoPlan {
+function storyboardPlan(input: PlanInput, resolved: ReturnType<typeof resolvePlanContext>, historical = false): VideoPlan {
   const { prompt, ...fromBoard } = input;
-  const plan = buildFittedPlan(fromBoard, resolved, false);
+  const plan = buildFittedPlan(fromBoard, resolved, false, historical);
   if (prompt !== undefined && prompt !== plan.promptTemplate && prompt !== plan.args.prompt && prompt !== plan.authoredPrompt)
     throw new Error('scene_prompt_mismatch: save the complete revised prompt on story_scene.videoDirection.prompt. Keep the direction for every shot in that scene prompt.');
   assertSceneMembers(resolved.context, plan);
@@ -804,10 +810,70 @@ function assertSceneMembers(context: Context, plan: Pick<VideoPlan, 'sceneNo' | 
       throw new Error(`scene_split_required: original scene ${plan.sceneNo} in ${boardFile} requires [${ids.join(', ')}] in one request; this production copy has [${plan.shotIds?.join(', ')}].`);
   }
 }
+/** Bind the revision to the actual submitted take, or a single unambiguous planned candidate. */
+function bindRevision(plan: VideoPlan, explicitId?: string): VideoPlan {
+  if (!explicitId && !plan.basedOnRequestId && plan.purpose !== 'revision') return plan;
+  const store = path.join(plan.episode, '.work/video-routing'), directory = path.join(store, 'plans');
+  const stateFile = path.join(store, 'state.json');
+  const state: VideoState | undefined =
+    !explicitId && fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : undefined;
+  const pinned = plan.sceneNo && state?.selectedTakes?.[plan.sceneNo];
+  const auto = !explicitId && !plan.basedOnRequestId;
+  const unavailable = {...plan, revisionComparisonUnavailable:
+    'No matching baseline in this production store. Supply basedOnRequestId or basedOnPlanId to compare this revision.'};
+  const priorJob = state?.jobs[plan.requestId];
+  let requestId = plan.basedOnRequestId, exactId = explicitId;
+  if (auto && priorJob?.planId && /^[a-f0-9]{64}$/.test(priorJob.planId)) {
+    const file = path.join(directory, priorJob.planId + '.json');
+    if (!fs.existsSync(file)) return unavailable;
+    const existing = JSON.parse(fs.readFileSync(file, 'utf8')) as VideoPlan;
+    if (!existing.basedOnPlanId) return unavailable;
+    exactId = existing.basedOnPlanId;
+    requestId = existing.basedOnRequestId;
+  } else if (auto) {
+    if (!pinned || pinned.sceneNo !== plan.sceneNo || JSON.stringify(pinned.shotIds) !== JSON.stringify(plan.shotIds)) return unavailable;
+    exactId = pinned.planId;
+    requestId = pinned.requestId;
+  } else if (!exactId && requestId) exactId = state?.jobs[requestId]?.planId;
+  let files: string[] = [];
+  if (exactId) {
+    if (/^[a-f0-9]{64}$/.test(exactId)) files = [exactId + '.json'];
+  } else if (fs.existsSync(directory)) {
+    files = fs.readdirSync(directory).filter(file => /^[a-f0-9]{64}\.json$/.test(file));
+  }
+  const parents: VideoPlan[] = [];
+  for (const file of files) {
+    if (!fs.existsSync(path.join(directory, file))) continue;
+    const parent = JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')) as VideoPlan;
+    if (file !== parent.id + '.json' || parent.requestId === plan.requestId ||
+        (requestId && parent.requestId !== requestId) || parent.episode !== plan.episode ||
+        (parent.sceneNo !== undefined && parent.sceneNo !== plan.sceneNo) || parent.shotId !== plan.shotId ||
+        JSON.stringify(parent.shotIds ?? parent.sceneRequest?.shotIds ?? [parent.shotId]) !== JSON.stringify(plan.shotIds ?? [plan.shotId])) continue;
+    const {id, ...body} = parent;
+    if (hash(body) !== id) throw new Error('Invalid parent video plan: ' + id);
+    parents.push(parent);
+  }
+  if (!parents.length) {
+    if (auto) return unavailable;
+    throw new Error('video_parent_missing: name a different existing plan for the same scene and shots');
+  }
+  if (parents.length > 1) throw new Error('video_parent_ambiguous: specify basedOnPlanId for one of ' + parents.map(p => p.id).join(', '));
+  const parent = parents[0];
+  const lineage = {basedOnPlanId:parent.id, basedOnRequestId:parent.requestId};
+  const {id:_id, ...body} = planManifest(plan);
+  const helper = load('../../skills/storyboard/references/video-revision.js') as {
+    compareVideoRevision(before:VideoPlan, after:VideoPlan): NonNullable<VideoPlan['revisionComparison']>;
+  };
+  return {...plan, ...lineage, id:hash({...body, ...lineage}), revisionComparison:helper.compareVideoRevision(parent, plan)};
+}
 /** A GenAI scene over its model's prompt cap is composed again with fewer optional words, one step at a time. An authored prompt is the author's to fit. */
-function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePlanContext>, persist: boolean): VideoPlan {
+function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePlanContext>, persist: boolean, historical = false): VideoPlan {
   for (let step = 0; ; step++) {
-    try { return buildVideoPlan(input, resolved, persist, step); }
+    try {
+      const plan = buildVideoPlan(input, resolved, persist, step);
+      // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
+      return historical && !input.basedOnPlanId ? plan : bindRevision(plan, input.basedOnPlanId);
+    }
     catch (error) {
       if (!resolved.sceneTool || input.prompt !== undefined || step >= SCENE_FIT_STEPS.length ||
           !(error instanceof Error) || !error.message.startsWith('scene_prompt_too_long')) throw error;
@@ -946,7 +1012,7 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   if (input.maxCostUsd !== undefined && quote.reserveUsd > input.maxCostUsd) throw new Error('video_quote_exceeded');
   const body = {version:1 as const,episode:context.episode,sceneNo:input.sceneNo,shotId:context.shotId,shotIds:timeline.shotIds,
     requestId:input.requestId,wholeScene:true as const,tool:'astra_genai_scene',selection,source:context.source,contextRevision:context.revision,
-    args,h3BackgroundMusic,sourceArgs:input.args,inputs,quote,execution:'server' as const,speechRoute:context.speechRoute,...(h3.voiceContinuity ? {voiceContinuity:h3.voiceContinuity} : {}),sceneDurationSeconds:args.shots[0].frames/timeline.fps,
+    args,h3BackgroundMusic,viewingIntent:h3.viewingIntent,sourceArgs:input.args,inputs,quote,execution:'server' as const,speechRoute:context.speechRoute,...(h3.voiceContinuity ? {voiceContinuity:h3.voiceContinuity} : {}),sceneDurationSeconds:args.shots[0].frames/timeline.fps,
     sceneRequest:{...timeline,sceneNo:input.sceneNo,prompt:modelPrompt,sceneMode:true as const,modelPacedCuts:true as const,
       ...(direction.sound ? {sceneDirection:{emotion:direction.emotion,sound:direction.sound}} : {})},
     ...(warnings.length ? {directionWarnings:warnings} : {}),
@@ -1015,15 +1081,6 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     if (override) throw new Error('scene_image_scope: author ' + override + ' on the storyboard before planning this scene');
   }
   const take = { speechRoute:context.speechRoute!, ...(input.maxCostUsd !== undefined ? {maxCostUsd:input.maxCostUsd} : {}), sceneNo: input.sceneNo, shotIds: context.shotIds, ...(scene ? {sceneDurationSeconds:Number(context.shot.duration)} : {}), ...(input.purpose ? { purpose: input.purpose } : {}), ...(input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {}), ...(input.changeNote ? { changeNote: input.changeNote } : {}) };
-  if (input.basedOnRequestId) {
-    const directory = path.join(context.episode, '.work/video-routing/plans');
-    const parent = input.basedOnRequestId !== input.requestId && fs.existsSync(directory) && fs.readdirSync(directory)
-      .filter(file => /^[a-f0-9]{64}\.json$/.test(file)).some(file => {
-        const plan = JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')) as VideoPlan;
-        return plan.requestId === input.basedOnRequestId && plan.shotId === context.shotId && plan.sceneNo === input.sceneNo && plan.episode === context.episode;
-      });
-    if (!parent) throw new Error('video_parent_missing: name a different existing request for this shot');
-  }
   const { selection } = context;
   const motionReferences = scene?.motionReferencePaths?.map(file => {
     if (tool !== 'fasth3_omni_reference' && tool !== 'seedance_reference')
@@ -1675,8 +1732,8 @@ function approvedContext(plan: VideoPlan) {
 function rebuildPlan(plan: VideoPlan) {
   const input = videoPlanSchema.parse({episode:plan.episode, sceneNo:plan.sceneNo, requestId:plan.requestId, wholeScene:plan.wholeScene,
     maxCostUsd:plan.maxCostUsd, tool:plan.tool, args:plan.sourceArgs ?? plan.args, purpose:plan.purpose,
-    basedOnRequestId:plan.basedOnRequestId, changeNote:plan.changeNote});
-  const refreshed = storyboardPlan(input, resolvePlanContext(input));
+    basedOnRequestId:plan.basedOnRequestId, basedOnPlanId:plan.basedOnPlanId, changeNote:plan.changeNote});
+  const refreshed = storyboardPlan(input, resolvePlanContext(input), true);
   if (plan.tool === 'higgsfield_scene') {
     if (!plan.higgsfieldQuote) throw new Error('higgsfield_quote_required');
     return withHiggsfieldQuote(refreshed,plan.higgsfieldQuote);

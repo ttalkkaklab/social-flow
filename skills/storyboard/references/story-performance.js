@@ -5,6 +5,11 @@ const text = x => typeof x === 'string' && !!x.trim();
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const cueText = value => text(value) ? value.trim().replace(/\s+/g, ' ') : '';
 
+function matchesEventQuote(quote, excerpt) {
+  return text(quote) && text(excerpt) && quote.includes(excerpt) &&
+    excerpt.trim().length >= Math.min(12, Math.ceil(quote.trim().length / 2));
+}
+
 // A linked action shares the speech moment even if its storage position comes earlier.
 function orderedPerformance(raw) {
   const groups = new Map();
@@ -177,8 +182,7 @@ function checkPerformanceStory(win, { requireReview = false, hash } = {}) {
   function ref(r, label) {
     const index = events.findIndex(e => e.shot === r?.shot && e.event === r?.event);
     const e = publicEvents[index];
-    if (!object(r) || !Number.isInteger(r.shot) || !Number.isInteger(r.event) || !text(r.quote) || !e ||
-        !text(e.quote) || !e.quote.includes(r.quote) || r.quote.trim().length < Math.min(12, Math.ceil(e.quote.trim().length / 2))) {
+    if (!object(r) || !Number.isInteger(r.shot) || !Number.isInteger(r.event) || !matchesEventQuote(e?.quote,r.quote)) {
       fail(label + ' requires an exact observable event quote with 1-based shot/event'); return -1;
     }
     return index;
@@ -204,7 +208,7 @@ function checkPerformanceStory(win, { requireReview = false, hash } = {}) {
   }
   return errors;
 }
-const api = { orderedPerformance, storyPerformance, beatRange, sameMoment, checkPerformanceStory };
+const api = { orderedPerformance, storyPerformance, beatRange, sameMoment, matchesEventQuote, checkPerformanceStory };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.StoryPerformance = api;
 })(typeof window === 'object' ? window : globalThis);
