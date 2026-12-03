@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, realpathSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { genaiSceneFrames, genaiSceneSchema, sceneLabels, resolveScenePrompt, type GenaiSceneArgs } from './genai-scene.js';
+import { genaiSceneFrames, genaiSceneSchema, H3_FRAMES, sceneLabels, resolveScenePrompt, type GenaiSceneArgs } from './genai-scene.js';
 import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
@@ -118,8 +118,12 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   if (direction.motionReferencePaths?.length || direction.audio || timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe') ||
       cards.some(card => (card.timeline as {dialogueCues?:unknown[]} | undefined)?.dialogueCues?.length))
     throw new Error('scene_inputs_unsupported: H3 scene mode takes untimed reference pictures and voice samples. Revise unsupported inputs while preserving the original scene.');
+  // h3Pacing sets the take's length; it never shortens the shots the board asks one request to hold.
+  if (timeline.frameCount > H3_FRAMES.max)
+    throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines to fit, or report the limit. Split the scene only when the user asks.`);
   const cast = new Map<string, GenaiSceneArgs['cast'][number]>();
   const references = new Map<string, GenaiSceneArgs['references'][number]>();
+  const shotGuides = new Map<string, string[]>();
   for (const pin of timeline.images.filter(pin => pin.role !== 'start')) {
     const owner = pin.character ?? pin.reference?.character;
     if (owner) {
@@ -136,6 +140,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       const existing = references.get(id);
       if (existing && (existing.imagePath !== pin.path || existing.role !== role)) throw new Error('scene_reference_owner: different pictures share the reference ID ' + id);
       references.set(id, {id, role, imagePath:pin.path});
+      if (pin.reference?.role === 'composition') shotGuides.set(pin.shotId, [...shotGuides.get(pin.shotId) ?? [], id]);
     }
   }
   type Actor = Record<string, unknown> & {id:string; voiceOnly?:boolean};
@@ -246,6 +251,10 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const brief = mixDirection(pacing?.brief ?? direction.emotion,musicCues);
   const sound = mixDirection(direction.sound,musicCues);
   const sharedBeats: string[] = [];
+  // A middle shot's own composition picture is named in that shot unless the author already placed it;
+  // the first and last shots already open on their scene compositions.
+  const authored = [JSON.stringify(continuity), ...actions].join('\n');
+  const placed = new Set<string>();
   let start = 0;
   const beats = continuity.groups.map(group => {
     const groupStart = start;
@@ -262,6 +271,10 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       if (start === 0) paragraph.push('Opening composition ' + openingGuide + '.',
         cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening,[actions[start],groupWords]));
       else if (start === cards.length-1) paragraph.push('Use ' + closingGuide + ' as the composition guide for this shot.');
+      if (start !== 0 && start !== cards.length-1) for (const id of shotGuides.get(shot.shotId) ?? []) if (!authored.includes('{' + id + '.image}') && !placed.has(id)) {
+        placed.add(id);
+        paragraph.push('Use {' + id + '.image} as the composition guide for this shot.');
+      }
       if (!shared && start === groupStart) paragraph.push(groupWords);
       // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
       if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
@@ -283,12 +296,19 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const groupActionShots = shotActions.filter(row => row.usesGroupAction && row.sourceAction);
   if (groupActionShots.length) warnings.push('scene_group_action: ' + groupActionShots.map(row => row.shotId).join(', ') +
     ' use the English group action. Set shot_prompt.action for a distinct action on one of these shots.');
+  const lines = turns.flat();
+  const spoken = new Set(lines.map(line => line.tts));
+  const directionWords = [brief, bridge, ...sceneRules, sound, ...sharedBeats, ...beats].filter(Boolean).join('\n');
+  // Words a prop displays ride in quotation marks; the text policy then allows exactly those on that object.
+  // A quoted piece of a spoken line is a timing cue, not writing.
+  const shownWords = [...quotedSegments(directionWords, [...spoken])].map(quote => quote[0].slice(1, -1))
+    .some(words => !lines.some(line => line.tts.includes(words)));
   const composed = [
-    brief, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(),
+    brief, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(shownWords),
     bridge && 'Spatial continuity: ' + bridge,
     ...sceneRules,
     sound && 'Environmental sound: ' + sound,
-    ...[...references.values()].map(ref => '{' + ref.id + '.image} provides the ' + ref.role + ' reference for ' + ref.id + '.'),
+    ...[...references.values()].filter(ref => !placed.has(ref.id)).map(ref => '{' + ref.id + '.image} provides the ' + ref.role + ' reference for ' + ref.id + '.'),
     'Follow the described camera movement and actions in order.',
     ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Let each line finish naturally. Keep each voice across changes in emotion.'] : []),
     ...sharedBeats, ...beats,
@@ -300,7 +320,6 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   if (savedPrompt !== undefined && savedPrompt !== composed)
     throw new Error('scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.');
   const prompt = composed;
-  const lines = turns.flat();
   assertSceneDialogue(prompt,lines,[...cast.keys()].map(speaker=>({speaker,name:speaker})),composed,true,false,true);
   const foreign = nonEnglishOutsideQuotes(prompt, lines.map(line => line.tts));
   if (foreign) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks. Write the video prompt in English; only dialogue, inside quotes, uses the video's language.`);

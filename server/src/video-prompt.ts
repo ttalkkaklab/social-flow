@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
 
 const load = createRequire(import.meta.url);
-export const videoTextPolicy = () => String(load('../../skills/_shared/scene-acting.js').VIDEO_TEXT_POLICY);
+export const videoTextPolicy = (shownWords = false) => String(load('../../skills/_shared/scene-acting.js')[shownWords ? 'VIDEO_PROP_TEXT_POLICY' : 'VIDEO_TEXT_POLICY']);
 const object = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 export interface VideoPromptSource { action: string; end?: string; sound?: string }

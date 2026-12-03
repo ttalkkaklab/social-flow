@@ -213,7 +213,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
     if (!scene.videoDirection) throw new MissingSceneDirection(members, selection, board);
     const visual = first.visual ?? {};
     const positions = scene.videoDirection.openingPositions;
-    if (!Array.isArray(positions)) throw new Error('openingPositions: describe each character in the opening frame');
+    if (!Array.isArray(positions)) throw new Error('openingPositions: look at the opening picture and say where each person is in it. For a person it does not show, write that they start off screen and where they enter');
     const people = [...new Set(members.flatMap(s => [s.visual?.character ?? [], s.visual?.bystanders ?? []].flat()
       .map(c => typeof c === 'string' ? c : c.id)))];
     for (const id of (scene.frames !== undefined ? cast.speakers : people)) if (!positions.some(p => p.character === id))

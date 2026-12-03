@@ -1004,7 +1004,9 @@ test('H3 revisions compare the exact baseline shot text and reference before any
  const beat=revised.revisionComparison.promptChanges.find(change=>change.section==='Shot 2 (s2)');
  assert.match(beat.before.join(' '),/looks up/);
  assert.match(beat.after.join(' '),/turns to the window/);
- assert.deepEqual(planVideo({...next,basedOnPlanId:alternate.id},false).revisionComparison.promptChanges,[]);
+ // A revision that names a base and sends the same request again is refused; a new take without a base still plans.
+ assert.throws(()=>planVideo({...next,basedOnPlanId:alternate.id},false),/video_revision_unchanged/);
+ assert.equal(planVideo({...input,requestId:'again'},false).args.prompt,alternate.args.prompt);
  assert.throws(()=>planVideo({...next,basedOnRequestId:'other',basedOnPlanId:original.id},false),/video_parent_missing/);
  const other='alternate-opening.png';
  fs.copyFileSync(path.join(f.episode,'storyboard/hero.png'),path.join(f.episode,'storyboard',other));
@@ -1013,6 +1015,41 @@ test('H3 revisions compare the exact baseline shot text and reference before any
  const withReference=planVideo({...next,basedOnPlanId:original.id},false);
  assert.ok(withReference.revisionComparison.referenceChanges.some(change=>change.after?.includes(other)));
  assert.equal(f.gateway.submitted.length,0);
+});
+
+test('H3 binds each shot composition in its shot, keeps quoted prop words and never shortens an over-long board', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
+ const dir=path.join(f.episode,'storyboard'), direction=f.board.STRUCTURE.scenes[0].videoDirection;
+ for (const id of ['look','door']) fs.copyFileSync(path.join(dir,'guest.png'),path.join(dir,id+'.png'));
+ const composition=id=>[{id,path:id+'.png',role:'composition',use:'video',purpose:'The same doorway.'}];
+ f.board.SCENES[1].visual.references=composition('look');
+ f.board.SCENES.push({id:'s3',scene:1,duration:3,shot:{size:'ms',angle:'eye'},referenceImage:'guest.png',
+   visual:{action:'They sit down together.',references:composition('door')}});
+ direction.referenceContinuity.groups=[{throughCard:3,action:'The visitor returns.'}];
+ direction.referenceContinuity.closing='She whispers "came" once more.';
+ f.save();
+ const input={episode:f.episode,sceneNo:1,requestId:'take',maxCostUsd:0};
+ const [header,,second,third]=planVideo(input,false).args.prompt.split(/\[Shot \d\]/);
+ assert.match(second,/Use \{look\.image\} as the composition guide for this shot\./);
+ assert.doesNotMatch(header,/look\.image/);
+ // The last shot opens on its scene composition; its own reference keeps the scene-level sentence.
+ assert.equal(third.split('as the composition guide').length-1,1);
+ assert.match(header,/\{door\.image\} provides the object reference/);
+ // A quoted piece of a spoken line is a cue, not writing.
+ assert.match(header,/text-free/);
+ direction.referenceContinuity.closing='Both stand under a sign reading "어서 오세요".';
+ direction.prompt='The sign reads "어서 오세요".';
+ f.save();
+ const shown=planVideo(input,false);
+ assert.match(shown.args.prompt,/The only visible writing is the quoted words/);
+ assert.doesNotMatch(shown.args.prompt,/text-free/);
+ assert.ok(shown.promptGuidance.advice.some(a=>a.code==='scene_prompt_not_sent'));
+ // 400 board frames do not fit one 345-frame request, however short the chosen take.
+ for (const card of f.board.SCENES) card.duration=150/24;
+ direction.h3Pacing={seconds:9,brief:'A reunion.'};
+ f.save();
+ assert.throws(()=>planVideo(input,false),/scene_duration_exceeded/);
+ assert.equal(sceneVideoTiming(f.board,f.episode)[0].finding?.code,'scene_duration_exceeded');
 });
 
 test('candidate lineage survives revalidation; overview is local and output files cannot be reused',async t=>{
@@ -2456,10 +2493,10 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  fs.mkdirSync(lockDir,{recursive:true});
  const lockPrefix=path.join(lockDir,preview.contextRevision+'.voice-v2.h3-music-on-v');
  const archivedDigest=digest('previous compiler output');
- fs.writeFileSync(lockPrefix+'1',archivedDigest);
+ fs.writeFileSync(lockPrefix+'2',archivedDigest);
  const plan=planVideo(input,true);
- assert.equal(fs.readFileSync(lockPrefix+'1','utf8'),archivedDigest);
- assert.equal(fs.readFileSync(lockPrefix+'2','utf8'),digest(JSON.stringify(plan.args.prompt)));
+ assert.equal(fs.readFileSync(lockPrefix+'2','utf8'),archivedDigest);
+ assert.equal(fs.readFileSync(lockPrefix+'3','utf8'),digest(JSON.stringify(plan.args.prompt)));
  assert.equal(plan.args.prompt.split('{s1.image}').length-1,1);
  assert.match(plan.args.prompt,/Opening composition[^\n]*\nThe door is shut\.[\s\S]*opens the door[\s\S]*Closing state: The door is shut\./);
  const line=f.board.SCENES[0].narration[0],turn=plan.sceneRequest.shots[0].dialogue[0];
