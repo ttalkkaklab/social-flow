@@ -414,9 +414,11 @@ icon row shows with `shot_icons` (§4): render route, size, angle, camera move, 
 frame plan and `next`, the transition into the following shot (scenes-schema §scene transition). Camera endpoints and blocking then go through `storyboard_apply`. The fourth step,
 once every shot has its icon attributes and the props and backgrounds exist, makes each
 picture shot's start image with `shot_image` from its characters' sheet panels, place and
-props — and its end image only for a `first_last` shot. A place whose sheet names a built set
-starts from that set rendered at the shot's size and angle, so block the cast with
-`location_manage bind` first when their places matter. The fifth saves one English video direction per generated scene with `story_scene`. Inspect its opening image, describe each character's posture at a visible landmark and their emotional change, then plan by `sceneNo`. The planner reads each shot’s framing, action, lines and image roles in order. Bind the scene-length audio file and its beat cues once in videoDirection.audio. See [scene generation](../generate-cut-videos/SKILL.md).
+props — and its end image only for a `first_last` shot. A place two or more picture shots share gets a 3D set before its shot images
+([location assets](references/location-assets.md#sets-for-shared-places-and-their-sheet-panels)),
+and its sheet panels are painted from the set's guides. Each shot image then starts from the
+set's composition guide at the shot's size and angle, with the real place picture as Image 2,
+so block the cast with `location_manage bind` first when their places matter. The fifth saves one English video direction per generated scene with `story_scene`. Inspect its opening image, describe each character's posture at a visible landmark and their emotional change, then plan by `sceneNo`. The planner reads each shot’s framing, action, lines and image roles in order. Bind the scene-length audio file and its beat cues once in videoDirection.audio. See [scene generation](../generate-cut-videos/SKILL.md).
 Inside an episode a new board starts with `story_sequence`; `storyboard_apply` does not create
 one. The story tools mark it `STORY.authoring:"story-first"`, and every writer then keeps each
 shot's order: story, characters, then lines and icons. `production_workflow` completes

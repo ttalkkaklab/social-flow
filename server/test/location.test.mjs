@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {locationSchema} from '../dist/location.js';
-import {shotImageRequest} from '../dist/storyboard.js';
+import {shotImageRequest,recordShotImage,STRUCTURE_VERSION} from '../dist/storyboard.js';
 import {setupProject,png} from './workflow-fixture.mjs';
 const require=createRequire(import.meta.url);
 const L=require('../../skills/storyboard/references/location-assets.js');
@@ -105,6 +105,35 @@ function project(camera,point){
 }
 const mina=(extra={})=>({id:'mina',height:1.7,color:'#d0342c',position:[0,0,0],rotationZDeg:0,...extra});
 const frameOf=(size,angle='eye',actors=[mina()],cast=['mina'],width=960,height=540)=>L.shotCamera(spec,{stateId:'day',actors,cast,size,angle,width,height});
+test('a one-person view keeps the rest of the shot cast in frame, seen from the view subject\'s bearing',()=>{
+  // Mina faces Jun across a table; the view names Mina, the cast names both (visual.character lists who the shot shows).
+  const actors=[mina({position:[0,0,0],rotationZDeg:90}),mina({id:'jun',color:'#2c7bd0',position:[1.4,0,0],rotationZDeg:-90})];
+  const view={mode:'three-quarter-left',subject:'Mina',subjectId:'mina',subjectType:'person',crop:'Waist up.',reason:'Her answer.'};
+  const both=L.shotCamera(spec,{stateId:'day',actors,cast:['mina','jun'],size:'ms',angle:'eye',width:960,height:540,view}).camera;
+  for(const a of actors){const [x,y]=project(both,[a.position[0],a.position[1],1.5]);assert.ok(Math.abs(x)<1&&Math.abs(y)<1,a.id+' at '+x+','+y);}
+  const solo=L.shotCamera(spec,{stateId:'day',actors,cast:['mina'],size:'ms',angle:'eye',width:960,height:540,view}).camera;
+  assert.ok(Math.abs(project(solo,[1.4,0,1.5])[0])>1,'with Mina alone in the cast Jun stays out');
+});
+test('a shown person standing near the lens keeps their whole head in frame',()=>{
+  // Jun faces Mina from 2.65 m; the view stands in front of Mina, so Jun is near the lens and would be cut by the edge.
+  const actors=[mina({position:[.4,-1.1,0],rotationZDeg:180}),mina({id:'jun',color:'#2c7bd0',position:[.6,1.55,0],rotationZDeg:0})];
+  const view={mode:'three-quarter-left',subject:'Mina',subjectId:'mina',subjectType:'person',crop:'Waist up.',reason:'Her bow.'};
+  const shot=L.shotCamera(spec,{stateId:'day',actors,cast:['mina','jun'],size:'ms',angle:'eye',width:960,height:540,view});
+  for(const a of actors){
+    const c=shot.camera,centre=[a.position[0],a.position[1],.91*a.height],[x]=project(c,centre);
+    const z=Math.hypot(...centre.map((v,i)=>v-c.position[i])),half=.09*a.height/z/(18/c.lensMm);
+    assert.ok(Math.abs(x)+half<=.95,`${a.id} head reaches ${(Math.abs(x)+half).toFixed(2)} of the half-frame at ${c.lensMm} mm`);
+  }
+  assert.ok(shot.warnings.some(w=>/keep every shown head in frame/.test(w)));
+});
+test('the set camera states each shown person\'s side, depth and body turn in words',()=>{
+  // Looking north from the south: Mina left and near, facing the lens; Jun right and far, facing east (+90°, screen-right).
+  const camera={position:[0,-4,1.6],target:[0,0,1.2],lensMm:35,width:1280,height:720};
+  const actors=[mina({position:[-.8,-1.5,0],rotationZDeg:0}),mina({id:'jun',position:[.9,1,0],rotationZDeg:90})];
+  const words=L.screenPlacement(camera,actors,['mina','jun']);
+  assert.match(words,/mina is at the left edge[^;]*facing the camera[^;]*nearest the camera; jun is right of centre[^;]*in profile, facing screen-right[^;]*farthest/);
+  assert.equal(L.screenPlacement(camera,actors,[]),'');
+});
 test('background direction controls the world camera and rejects an opposing subject view',()=>{
   const m=structuredClone(spec);
   m.cameras.front={position:[0,-6,2],target:[0,0,1],lensMm:35,width:960,height:540};
@@ -263,7 +292,8 @@ test('shotFrame renders the set once per camera and reuses the render',()=>{
     for(const [k,n] of [['blend','source.blend'],['glb','preview.glb']]){fs.writeFileSync(path.join(asset,n),k);m.assets[k]={path:n,sha256:L.fileHash(path.join(asset,n))};}
     fs.writeFileSync(path.join(asset,'location.json'),JSON.stringify(m));
     const board=path.join(dir,'storyboard');fs.mkdirSync(board);
-    const win={FORMAT:'youtube-long-16x9',SCENES:[{id:'s0001',shot:{size:'cu'}}]};
+    // Blender renders when it is the saved previz renderer; the three.js default has its own case below.
+    const win={FORMAT:'youtube-long-16x9',PRODUCTION:{previz:{renderer:'blender'}},SCENES:[{id:'s0001',shot:{size:'cu'}}]};
     const ask=()=>L.shotFrame(win,0,board,{manifest:'../set/location.json',cast:['mina'],size:'cu',angle:'eye',width:1536,height:864});
     const first=ask();
     assert.match(first.start.path,/^locations\/s0001-frame-[0-9a-f]{16}\/start\.png$/);
@@ -293,7 +323,7 @@ test('shotFrame renders the set once per camera and reuses the render',()=>{
     setupProject(dir);
     fs.writeFileSync(path.join(board,'opening.png'),png);
     const request=()=>{
-      fs.writeFileSync(path.join(board,'scenes.js'),`window.SCENES=${JSON.stringify(win.SCENES)};window.FORMAT="youtube-long-16x9";window.SB_DOC=${JSON.stringify({locations:[{id:'set',manifest:'../set/location.json'}]})};`);
+      fs.writeFileSync(path.join(board,'scenes.js'),`window.SCENES=${JSON.stringify(win.SCENES)};window.FORMAT="youtube-long-16x9";window.PRODUCTION=${JSON.stringify(win.PRODUCTION)};window.SB_DOC=${JSON.stringify({locations:[{id:'set',manifest:'../set/location.json'}]})};`);
       return shotImageRequest({path:board,id:'s0001',frame:'end',location:undefined,prompt:'Mina waits.'});
     };
     win.SCENES[0].visual.locationId='set';
@@ -315,4 +345,65 @@ test('shotFrame renders the set once per camera and reuses the render',()=>{
     fs.writeFileSync(fake,'#!/bin/sh\nexit 3\n',{mode:0o755});
     assert.throws(()=>L.shotFrame(win,0,board,{manifest:'../set/location.json',cast:['mina'],size:'fs',angle:'eye',width:1536,height:1024}),/location_render_failed/);
   }finally{if(blender===undefined)delete process.env.BLENDER;else process.env.BLENDER=blender;fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+const chrome=[process.env.CHROME,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>p&&fs.existsSync(p));
+test('without Blender a set builds, frames the shot with a three.js guide, sends the real place second and checks the picture against the guide',
+  {skip:!chrome,timeout:120000},()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-guide-set-'));
+  try{
+    const built=L.build({spec:structuredClone(spec),root:path.join(dir,'sets'),renderer:'threejs'}),m=L.load(built.manifest);
+    assert.equal(built.renderer,'threejs');assert.equal(m.assets.blend,undefined);
+    assert.ok(fs.statSync(path.join(path.dirname(built.manifest),'preview.glb')).size>1000);
+    setupProject(dir);
+    const board=path.join(dir,'storyboard');fs.mkdirSync(board);
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc=s=1280x720','-frames:v','1',path.join(board,'front.png')]);
+    const win={FORMAT:'youtube-long-16x9',SCENES:[{id:'s0001',type:'points',scene:1,summary:'Mina waits in the workshop.',shot:{size:'ws',angle:'eye',render:{mode:'generated_video'}},visual:{character:[],locationId:'workshop',frames:{mode:'first_frame'}}}]};
+    L.bind(win,0,board,{manifest:built.manifest,stateId:'day',cameraId:Object.keys(m.cameras)[0],blocking:{actors:[{id:'mina',height:1.6,color:'#d0342c',start:{position:[0.4,-0.9,0],rotationZDeg:0}}]}});
+    assert.throws(()=>L.render(win,0,board),/location_blender_required/);
+    const sb={locations:[{id:'workshop',manifest:path.relative(board,built.manifest),panels:{front:'front.png'}}]};
+    const structure={version:STRUCTURE_VERSION,scenes:[{no:1,place:'Workshop',locationId:'workshop',time:'Noon',event:'Mina waits',summary:'Mina waits alone in the workshop.',charge:{open:'-',close:'+'},turn:'She hears the door'}],sequences:[{id:'q1',title:'Wait',purpose:'Set the room',scenes:[1]}]};
+    const save=()=>fs.writeFileSync(path.join(board,'scenes.js'),`window.STRUCTURE=${JSON.stringify(structure)};window.SCENES=${JSON.stringify(win.SCENES)};window.FORMAT="youtube-long-16x9";window.SB_DOC=${JSON.stringify(sb)};`);
+    save();
+    const ask=()=>shotImageRequest({path:board,id:'s0001',frame:'start',prompt:'Mina stands in the empty workshop at noon.'});
+    const request=ask(),[guide,place]=request.refs;
+    assert.equal(guide.role,'composition');assert.match(guide.purpose,/composition guide/);
+    assert.deepEqual([place.role,place.path],['background','front.png']);   // the real place rides as Image 2
+    assert.match(request.prompt,/Image 1 is a layout guide, not a look/);
+    assert.deepEqual([request.locationFrame.renderer,request.locationFrame.people],['threejs',[{id:'mina',color:'#d0342c'}]]);
+    for(const f of [request.locationFrame.start.path,request.locationFrame.masks.start])assert.ok(fs.existsSync(path.join(board,f)));
+    assert.ok(request.warnings.some(w=>w.code==='location_panel_misaligned'));   // a test card is not the set seen from the sheet camera
+    // The guide itself keeps its layout; a test card does not, and the check warns without refusing.
+    fs.copyFileSync(path.join(board,request.locationFrame.start.path),request.file);
+    const kept=recordShotImage({path:board,id:'s0001',frame:'start'},request);
+    const check=readScenes(path.join(board,'scenes.js')).SCENES[0].visual.locationFrame.check;
+    assert.ok(check.score>.8,JSON.stringify(check));
+    assert.ok(fs.existsSync(path.join(board,check.overlay)));
+    assert.ok(!kept.findings.some(f=>f.code==='composition_off_guide'));
+    const again=ask();fs.copyFileSync(path.join(board,'front.png'),again.file);
+    const off=recordShotImage({path:board,id:'s0001',frame:'start'},again);
+    assert.ok(off.findings.some(f=>f.code==='composition_off_guide'));
+    const match=L.panelMatch(readScenes(path.join(board,'scenes.js')),board,'workshop');
+    assert.deepEqual([match.views.front.status,match.views.back.status],['misaligned','panel_missing']);
+    assert.ok(fs.existsSync(path.join(board,match.views.back.guide))&&match.next.length===2);
+    // An extreme close-up on Mina leaves Jun, also in the shot's cast, outside the guide camera: reported, not refused.
+    L.bind(win,0,board,{manifest:built.manifest,stateId:'day',cameraId:Object.keys(m.cameras)[0],blocking:{actors:[
+      {id:'mina',height:1.6,color:'#d0342c',start:{position:[0.4,-0.9,0],rotationZDeg:0}},{id:'jun',height:1.7,color:'#2c7bd0',start:{position:[-1.4,0.6,0],rotationZDeg:0}}]}});
+    win.SCENES[0].visual.camera={view:{mode:'front',subject:'Mina\u2019s eyes',subjectId:'mina',subjectType:'detail',crop:'Only her eyes fill the frame.',reason:'Her doubt.',target:{point:[0.4,-0.9,1.5],span:.15}}};
+    const close=L.shotFrame(win,0,board,{manifest:path.relative(board,built.manifest),cast:['mina','jun'],size:'ecu',angle:'eye',width:1280,height:720});
+    assert.ok(close.warnings.some(w=>/^guide_cast_outside: jun is in the shot's cast/.test(w)),close.warnings.join('\n'));
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('a place two shots share without a set gets a build recommendation at shot_image',()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-no-set-'));
+  try{
+    setupProject(dir);
+    const board=path.join(dir,'storyboard');fs.mkdirSync(board);fs.writeFileSync(path.join(board,'front.png'),png);
+    const shot=id=>({id,shot:{size:'ws',angle:'eye',render:{mode:'generated_video'}},visual:{character:[],locationId:'cafe',frames:{mode:'first_frame'}}});
+    const write=shots=>fs.writeFileSync(path.join(board,'scenes.js'),`window.SCENES=${JSON.stringify(shots)};window.FORMAT="youtube-long-16x9";window.SB_DOC=${JSON.stringify({locations:[{id:'cafe',panels:{front:'front.png'}}]})};`);
+    const codes=()=>shotImageRequest({path:board,id:'s0001',frame:'start',prompt:'The empty cafe.'}).warnings.map(w=>w.code);
+    write([shot('s0001')]);assert.ok(!codes().includes('location_set_recommended'));
+    write([shot('s0001'),shot('s0002')]);assert.ok(codes().includes('location_set_recommended'));
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

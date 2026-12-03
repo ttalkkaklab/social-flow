@@ -3089,6 +3089,7 @@ function imageFramingStatus(shot, win, boardDir) {
         visualReview: 'not_reviewed', note: 'Current means saved staging and prompt inputs match, not that the image obeys them. Inspect the pixels before reuse.' };
 }
 const locationContract = () => loadFromHere(join(REFERENCES_DIR, 'location-assets.js'));
+const locationGuide = () => loadFromHere(join(REFERENCES_DIR, 'location-guide.js'));
 // Image models that take several pictures in one request; astra-genai edits one picture, zimage none.
 const IMAGE_INPUTS = {
     'gpt-image': { tool: 'gpt_image_img2img', max: 16 }, 'astra-genai-native': { tool: 'astra_genai_image_edit', max: 10 },
@@ -3405,8 +3406,30 @@ function buildShotImageRequest(args) {
     const set = typeof entry?.manifest === 'string' ? locationContract().shotFrame(win, shots.indexOf(shot), boardDir, { manifest: entry.manifest, cast, size: plan.size, angle: plan.angle, width, height }) : null;
     if (set)
         warnings.push(...set.warnings.map((what) => ({ level: 'warn', where: args.id, what })));
-    else if (location && args.frame === 'start')
-        warnings.push({ level: 'warn', where: args.id, what: `the ${location} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt — build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
+    else if (location && args.frame === 'start') {
+        // A place two or more pictures share gets a set first (location-assets.md): without one each picture recomposes the room.
+        const uses = shots.filter(other => other === shot || other.visual?.locationId === location).length;
+        warnings.push(uses > 1
+            ? { level: 'warn', code: 'location_set_recommended', where: args.id, what: `location_set_recommended: ${uses} shots use ${location} and its sheet names no built set, so each picture recomposes the room from its ${backgroundView} view and the prompt, and the camera and people's places drift between shots — build the set (location_manage build), write its manifest on the sheet, and each shot gets a composition guide from its own camera` }
+            : { level: 'warn', where: args.id, what: `the ${location} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt — build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
+    }
+    // The real place picture beside a set: missing, or painted from another layout than the set's, it fights the guide.
+    if (set && location && args.frame === 'start') {
+        if (typeof selected !== 'string' || !selected)
+            warnings.push({ level: 'warn', code: 'location_panel_missing', where: args.id,
+                what: `location_panel_missing: the ${location} set has no ${backgroundView} panel, so its look comes from the style and prompt alone — make the panel from the set's guide (location_manage match) and save it as panels.${backgroundView}` });
+        else if (!plate) {
+            try {
+                const matched = locationContract().panelMatch(win, boardDir, location, [backgroundView]).views[backgroundView];
+                if (matched?.status === 'misaligned')
+                    warnings.push({ level: 'warn', code: 'location_panel_misaligned', where: args.id,
+                        what: `location_panel_misaligned: the ${location} ${backgroundView} panel keeps ${matched.score} of the set's layout seen from the sheet camera (overlay ${matched.overlay}), so it may pull the picture away from the guide — repaint it from ${matched.guide} (location_manage match)` });
+            }
+            catch (error) {
+                warnings.push({ level: 'warn', code: 'location_match_unavailable', where: args.id, what: `location_match_unavailable: ${error.message}` });
+            }
+        }
+    }
     const invariantList = Array.isArray(entry?.invariants) ? entry.invariants : [entry?.invariants];
     const layout = latin(entry?.layout), invariants = invariantList.map(latin).filter(Boolean).join(' ');
     const authoredGeography = [entry?.layout, ...invariantList, ...['axis', 'continuity'].map(key => imageDirections(win, shot)?.[key]?.value)];
@@ -3429,10 +3452,11 @@ function buildShotImageRequest(args) {
         }
     }
     // The renderer has no roll, so a dutch shot's render is level and the prompt alone tilts it.
-    const lens = set ? `${set.camera.lensMm} mm lens` : '', dutch = plan.angle === 'dutch';
+    const lens = set ? `${set.camera.lensMm} mm lens` : '', dutch = plan.angle === 'dutch', guide = set?.renderer === 'threejs';
     const composition = set && (args.frame === 'start' || set.endCamera) ? [{ id: `${args.id}-set`, path: set[args.frame].path, role: 'composition', use: 'image',
-            purpose: args.frame === 'end' ? `the ${set.name} set from the closing camera (${set.endCamera.lensMm} mm lens), where every object${set.blocked ? ' and figure' : ''} stands when it ends`
-                : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${dutch ? '' : ' and horizon'}, the architecture and where every object${set.blocked ? ' and coloured figure' : ''} stands; its plain unpainted surfaces are placeholders` }] : [];
+            purpose: args.frame === 'end' ? `${guide ? 'a composition guide of ' : ''}the ${set.name} set from the closing camera (${set.endCamera.lensMm} mm lens), where every object${set.blocked ? ' and figure' : ''} stands when it ends`
+                : guide ? `a composition guide of the ${set.name} set seen from this shot's camera (${lens}): flat grey blocks stand for the architecture and furniture${set.blocked ? ' and each coloured figure for one person' : ''}; it fixes the viewpoint, framing${dutch ? '' : ', horizon'} and where every object${set.blocked ? ' and person' : ''} stands, and none of its colours or surfaces`
+                    : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${dutch ? '' : ' and horizon'}, the architecture and where every object${set.blocked ? ' and coloured figure' : ''} stands; its plain unpainted surfaces are placeholders` }] : [];
     const conciseIdentity = (selectedImage.engine === 'astra-genai-native' && ['qwen-image-fast', 'qwen-image-2.1-turbo'].includes(selectedImage.model ?? ''))
         || (selectedImage.engine === 'mlx' && mlxImageFamily(selectedImage.model ?? '') === 'qwen-2.1');
     const propPictures = propRefs(win, shots.indexOf(shot), args.id, props, args.frame, warnings);
@@ -3445,7 +3469,7 @@ function buildShotImageRequest(args) {
         ...propPictures.refs,
         // MSR takes the start image in its background slot, so the place only conditions the picture.
         ...(typeof place === 'string' ? [{ id: `${args.id}-place`, path: place, role: 'background', use: 'image',
-                purpose: set ? `how the ${location} location looks — materials, colours and light only, not its viewpoint or layout` : `the ${location} location${selected ? ` with ${plate ? 'camera-matched' : backgroundView} directional geography` : ''}; use its appearance and the spatial relationships of visible landmarks, not its frame extent` }] : []),
+                purpose: set ? `the real ${location} location: its materials, colours, light and fixed details, not its viewpoint or framing` : `the ${location} location${selected ? ` with ${plate ? 'camera-matched' : backgroundView} directional geography` : ''}; use its appearance and the spatial relationships of visible landmarks, not its frame extent` }] : []),
     ];
     for (const ref of refs) {
         const previous = visual.references?.find(item => item.id === ref.id || item.path === ref.path);
@@ -3474,8 +3498,8 @@ function buildShotImageRequest(args) {
         : composition.length ? composition : mainAnchor ? [mainAnchor] : look;
     const anchorPath = anchor ? resolve(boardDir, anchor.path) : undefined;
     const supplementalAnchor = anchor && !mainAnchor && !head.some(ref => resolve(boardDir, ref.path) === anchorPath) ? [anchor] : [];
-    let ordered = [...head, ...supplementalAnchor,
-        ...others, ...(composition.length && (args.frame === 'start' || independentEnd) ? look : [])];
+    // Beside a set the real place picture comes right after the guide, so a model that packs late references into one sheet keeps it whole.
+    let ordered = [...head, ...(composition.length && (args.frame === 'start' || independentEnd) ? look : []), ...supplementalAnchor, ...others];
     if (supplementalAnchor.length && ordered.length > limit) {
         ordered = ordered.filter(ref => ref !== anchor);
         warnings.push({ level: 'warn', where: args.id, what: 'scene_composition_reference_omitted: the saved model has no spare slot after the requested camera view, characters and props; follow the authored scene layout' });
@@ -3487,6 +3511,12 @@ function buildShotImageRequest(args) {
             continue;
         ordered = ordered.filter((ref) => !spare.includes(ref));
         warnings.push({ level: 'warn', where: args.id, what: `the saved image model has no room for the bystander ${view.slice(1)} panel(s), so ${view === '-face' ? 'the prompt alone draws them — describe them in prompt' : 'their outfit comes from the prompt'}` });
+    }
+    // Beside a set the characters' back panels give way before the place picture, unless the crop shows a back.
+    const backs = ordered.filter((ref) => ref.role === 'character' && ref.id.endsWith('-back'));
+    if (set && look.some((ref) => ordered.includes(ref)) && ordered.length > limit && backs.length && view?.mode !== 'rear') {
+        ordered = ordered.filter((ref) => !backs.includes(ref));
+        warnings.push({ level: 'warn', where: args.id, what: 'the saved image model has no room for the characters\' back panels beside the set guide and the place picture, so their backs come from the front panels' });
     }
     if (set && look.length && ordered.length > limit) {
         ordered = ordered.filter((ref) => !look.includes(ref));
@@ -3561,9 +3591,13 @@ function buildShotImageRequest(args) {
             : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === 'end' ? 'closing' : 'opening'} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : '') : args.frame === 'end'
             ? composition.length ? `Use ${at(composition[0])}'s closing camera, lens, framing and final object and figure positions. Image 1 supplies the look and every identity; its opening camera does not constrain this closing view.`
                 : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.`
-            : `Keep Image 1's camera position, ${lens}${dutch ? '' : ', horizon'} and world layout, and keep every object${set.blocked ? ' and figure' : ''} at its world position in Image 1.${set.blocked ? ' Its coloured figures mark position, facing and height only; their head size and build are placeholders.' : ''} The authored composition below controls the final crop, headroom and subject screen placement. Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`
+            : `Keep Image 1's camera position, ${lens}${dutch ? '' : ', horizon'} and world layout, and keep every object${set.blocked ? ' and figure' : ''} at its world position in Image 1.${set.blocked ? ' Its coloured figures mark position, facing and height only; their head size and build are placeholders.' : ''} ${guide
+                ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ''} `
+                : 'The authored composition below controls the final crop, headroom and subject screen placement. '}${guide
+                ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.`
+                : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}`
                 + (dutch ? ' Image 1 is level; tilt the whole picture to the dutch angle described below.' : '')
-                + (look.some((ref) => ordered.includes(ref)) ? ` Take only materials, colours and light from ${at(look[0])}.` : '');
+                + (look.some((ref) => ordered.includes(ref)) ? (guide ? ` Take the place's materials, colours, light and fixed details from ${at(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at(look[0])}.`) : '');
     const prompt = [args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, lock,
         packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : '',
         layoutWords, heightSentence(win, figures), heads.text, ...outfits,
@@ -3580,7 +3614,8 @@ function buildShotImageRequest(args) {
     const call = imageCall({ directory: episode, assetId: args.id, inputs, prompt, width, height, outDir: join(boardDir, 'images'), stem: `${args.id}-${args.role ?? args.frame}`, what: 'this frame' });
     const sent = refs.filter((ref) => ordered.includes(ref));
     const locationFrame = set && args.frame === 'start' ? { set: set.id, revision: set.revision, manifest: set.manifest, manifestSha256: set.manifestSha256, stateId: set.stateId,
-        camera: set.camera, endCamera: set.endCamera, blocked: set.blocked, fingerprint: set.fingerprint, start: set.start, end: set.end } : undefined;
+        camera: set.camera, endCamera: set.endCamera, blocked: set.blocked, fingerprint: set.fingerprint, start: set.start, end: set.end,
+        renderer: set.renderer, ...(set.masks.start ? { masks: set.masks, people: set.people } : {}) } : undefined;
     const startBasis = startImageBasis({ ...shot, visual: { ...visual, ...(location ? { locationId: location } : {}), ...(args.bystanders ? { bystanders: seen } : {}), props } }, win.FORMAT, imageContextWords);
     return { episode, assetId: args.id, ...call, ...(packTail ? { originalInputs: [...sourcePaths, ...call.originalInputs] } : {}),
         canonicalPanels: true, ...(args.bystanders ? { bystanders: seen } : {}), refs: sent, ...(location ? { location } : {}), ...(locationFrame ? { locationFrame } : {}), props, prompt, warnings, startBasis };
@@ -3662,6 +3697,33 @@ export function completeShotImage(args) {
     writeFileSync(file, JSON.stringify({ ...pending, completed: true }, null, 2) + '\n');
     return result;
 }
+/**
+ * The composition check after generation: the picture against the set guide it was made from, an overlay beside it
+ * (images/<request>.composition.png), where each guide figure is outlined in its colour to check the people against, and
+ * a warning below the guide module's threshold. It reports and never refuses.
+ */
+function guideCheck(boardDir, file, frame, id) {
+    const start = frame.start, mask = frame.masks?.start;
+    if (!start?.path)
+        return { findings: [] };
+    const overlay = relative(boardDir, file).replace(/\.[^./]+$/, '') + '.composition.png';
+    try {
+        const r = locationGuide().compare(file, resolve(boardDir, start.path), { ...(mask ? { mask: resolve(boardDir, mask) } : {}),
+            people: frame.people ?? [], overlay: resolve(boardDir, overlay) });
+        const check = { score: r.score, recall: r.recall, chance: r.chance, metric: r.metric, overlay, guideSha256: start.sha256,
+            imageSha256: createHash('sha256').update(readFileSync(file)).digest('hex') };
+        const findings = [];
+        if (r.score !== null && r.score < r.warnBelow)
+            findings.push({ level: 'warn', code: 'composition_off_guide', where: id,
+                what: `composition_off_guide: the picture keeps ${r.score} of the set guide's layout (warning under ${r.warnBelow}); compare ${overlay} and remake it if the camera or the room moved` });
+        if (r.aspect.mismatch)
+            findings.push({ level: 'warn', where: id, what: 'the picture and the set guide differ in aspect, so the composition check stretched one onto the other' });
+        return { check, findings };
+    }
+    catch (error) {
+        return { findings: [{ level: 'warn', code: 'composition_check_unavailable', where: id, what: `composition_check_unavailable: ${error.message}` }] };
+    }
+}
 /** Record only a decoded output whose planned inputs still match the board. */
 export function recordShotImage(args, request) {
     if (!existsSync(request.file))
@@ -3712,9 +3774,12 @@ export function recordShotImage(args, request) {
         const references = [...request.refs.filter(ref => !videoRefs.some(kept => kept.id === ref.id)), ...videoRefs];
         Object.assign(visual, { bg: rel, bgPrompt: request.prompt, references, props: request.props, ...(request.bystanders ? { bystanders: request.bystanders } : {}),
             ...(request.location ? { locationId: request.location } : {}) });
-        // The set render the start image was composed from: its camera, inputs and fingerprint.
-        if (request.locationFrame)
-            visual.locationFrame = request.locationFrame;
+        // The set render the start image was composed from: its camera, inputs and fingerprint, and how well the picture kept it.
+        if (request.locationFrame) {
+            const checked = guideCheck(dirname(scenesPath(args.path)), request.file, request.locationFrame, args.id);
+            visual.locationFrame = checked.check ? { ...request.locationFrame, check: checked.check } : request.locationFrame;
+            notes.push(...checked.findings);
+        }
         else
             delete visual.locationFrame;
         // An end image is edited from its start image, so a new start takes the old end off the shot; the file stays in images/.
