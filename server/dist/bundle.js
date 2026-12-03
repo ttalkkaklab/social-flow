@@ -107471,6 +107471,9 @@ var require_story_performance = __commonJS({
       const text4 = (x2) => typeof x2 === "string" && !!x2.trim();
       const object7 = (x2) => x2 !== null && typeof x2 === "object" && !Array.isArray(x2);
       const cueText = (value2) => text4(value2) ? value2.trim().replace(/\s+/g, " ") : "";
+      function matchesEventQuote(quote, excerpt2) {
+        return text4(quote) && text4(excerpt2) && quote.includes(excerpt2) && excerpt2.trim().length >= Math.min(12, Math.ceil(quote.trim().length / 2));
+      }
       function orderedPerformance(raw) {
         const groups = /* @__PURE__ */ new Map();
         raw.forEach((e2, j) => {
@@ -107661,7 +107664,7 @@ var require_story_performance = __commonJS({
         function ref(r2, label) {
           const index = events.findIndex((e3) => e3.shot === r2?.shot && e3.event === r2?.event);
           const e2 = publicEvents[index];
-          if (!object7(r2) || !Number.isInteger(r2.shot) || !Number.isInteger(r2.event) || !text4(r2.quote) || !e2 || !text4(e2.quote) || !e2.quote.includes(r2.quote) || r2.quote.trim().length < Math.min(12, Math.ceil(e2.quote.trim().length / 2))) {
+          if (!object7(r2) || !Number.isInteger(r2.shot) || !Number.isInteger(r2.event) || !matchesEventQuote(e2?.quote, r2.quote)) {
             fail6(label + " requires an exact observable event quote with 1-based shot/event");
             return -1;
           }
@@ -107689,7 +107692,7 @@ var require_story_performance = __commonJS({
         }
         return errors;
       }
-      const api2 = { orderedPerformance, storyPerformance, beatRange, sameMoment, checkPerformanceStory };
+      const api2 = { orderedPerformance, storyPerformance, beatRange, sameMoment, matchesEventQuote, checkPerformanceStory };
       if (typeof module === "object" && module.exports) module.exports = api2;
       else root.StoryPerformance = api2;
     })(typeof window === "object" ? window : globalThis);
@@ -135665,6 +135668,24 @@ async function checkSceneDeployment(request, tool2, args, requiredSeconds) {
 
 // src/h3-scene.ts
 var load10 = createRequire14(import.meta.url);
+function scenePayoff(board, shotIds) {
+  const story = board.STORY;
+  const ref = story?.payoff, reveal = story?.reveal;
+  if (!ref || !reveal || !["held", "upfront", "none"].includes(reveal) || typeof ref.quote !== "string" || !ref.quote.trim()) return;
+  const owner = Array.isArray(board.SCENES) && board.SCENES[ref.shot - 1]?.id;
+  if (!shotIds.includes(owner)) return;
+  const { storyPerformance, matchesEventQuote } = load10("../../skills/storyboard/references/story-performance.js");
+  const event = storyPerformance(board, { audienceOnly: true }).find((e2) => e2.shot === ref.shot && e2.event === ref.event);
+  if (matchesEventQuote(event?.quote, ref.quote))
+    return { shotId: String(owner), event: ref.event, quote: ref.quote, reveal };
+}
+function boardAction(card, fallback) {
+  const visual = card.visual;
+  const performance2 = Array.isArray(card.performance) ? card.performance : [];
+  const cues = [visual?.action, ...performance2.filter((event) => event?.kind === "action").map((event) => event.text)];
+  const written = [...new Set(cues.filter((cue) => typeof cue === "string" && !!cue.trim()))];
+  return written.join(" ") || typeof card.summary === "string" && card.summary.trim() || fallback;
+}
 function additionalDirection(text4, covered) {
   let rest = text4.trim();
   for (const cue of [...new Set(covered.map((value2) => value2.trim()))].sort((a, b) => b.length - a.length)) {
@@ -135674,6 +135695,37 @@ function additionalDirection(text4, covered) {
     rest = rest.replace(new RegExp("(?:^|(?<=[.!?])\\s+)" + literal2 + "(?=\\s|$)", "g"), "").trim();
   }
   return rest;
+}
+function mixDirection(text4, cues, scope = "") {
+  if (!text4 || !/\b(?:music|score|bgm)\b/i.test(text4)) return text4 ?? "";
+  const score5 = /^(?:music|score|background (?:music|score)|non[- ]diegetic (?:music|score)|musical score|bgm)$/i;
+  const quotes = [...quotedSegments(text4)];
+  let end = 0;
+  return text4.split(/(?<=[.!?;])\s+/).map((sentence2) => {
+    const start = text4.indexOf(sentence2, end);
+    end = start + sentence2.length;
+    if (quotes.some((q) => q.index < end && q.index + q[0].length > start)) return sentence2;
+    const negative = /^(no|without)\s+(.+?)([.!?;]?)$/i.exec(sentence2);
+    if (negative) {
+      const tail = /,\s*((?:only|just)\b.*)$/i.exec(negative[2]);
+      const exclusions = tail ? negative[2].slice(0, tail.index) : negative[2];
+      const ambience = tail?.[1];
+      const items = exclusions.split(/,\s*(?:(?:and|or)\s+)?|\s+(?:or|and)\s+/i).map((item) => item.replace(/^no\s+/i, ""));
+      const kept = items.filter((item) => !score5.test(item));
+      if (kept.length !== items.length) {
+        const remaining = kept.length ? negative[1] + " " + kept.join(" or ") : "";
+        return [remaining, ambience].filter(Boolean).join(", ") + (remaining || ambience ? negative[3] : "");
+      }
+    }
+    if (/^(?:omit|exclude|avoid|do not (?:add|use|include|play))\s+(?:any\s+)?(?:background (?:music|score)|non[- ]diegetic (?:music|score)|music|bgm)[.!?;]?$/i.test(sentence2)) return "";
+    const positive = /^(?:add|include|use|play)\s+(?:an?\s+)?(?:(?:audible|quiet|soft|subtle|instrumental|cinematic|orchestral|piano|tense)\s+)*(background (?:music|score)|non[- ]diegetic (?:music|score)|musical score|bgm)(?:\s+(?:at|after|before|when|until|during|as)\b[^.!?;]*)?[.!?;]?$/i.exec(sentence2);
+    if (positive) {
+      const cue = /\binstrumental\b/i.test(sentence2) ? sentence2 : sentence2.replace(positive[1], "instrumental " + positive[1]);
+      cues.add(scope + cue);
+      return "";
+    }
+    return sentence2.replace(/,\s*no (?:background (?:music|score)|music|bgm)([.!?;]?)$/i, "$1");
+  }).filter(Boolean).join(" ");
 }
 function h3VoiceSample(root, source2) {
   const rate2 = execFileSync17("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source2.path], { encoding: "utf8", timeout: 15e3 }).trim();
@@ -135823,15 +135875,16 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   };
   const boardLanguage = board.STORY?.language;
   const localizedStory = boardLanguage && !/^en(?:[-_]|$)/i.test(boardLanguage);
-  const groupActionShots = [];
   const actions = timeline.shots.map((shot, i2) => {
     const notes = localizedStory ? sceneShotNotes(cards[i2], true, true) : void 0;
-    const action2 = notes ? [notes.action, ...notes.beats].filter(Boolean).join(" ") : shot.action;
-    if (localizedStory && !action2 && shot.action) groupActionShots.push(shot.shotId);
-    return action2;
+    return notes ? [notes.action, ...notes.beats].filter(Boolean).join(" ") : shot.action;
   });
+  const shotActions = [];
   const shotCues = timeline.shots.map((shot, i2) => [actions[i2], shot.closingState ?? ""]);
   const bridge = additionalDirection(continuity.bridge, [...shotCues.flat(), continuity.opening, continuity.closing, ...continuity.groups.map((g) => g.action)]);
+  const musicCues = /* @__PURE__ */ new Set();
+  const brief = mixDirection(pacing?.brief ?? direction.emotion, musicCues);
+  const sound = mixDirection(direction.sound, musicCues);
   const sharedBeats = [];
   let start = 0;
   const beats = continuity.groups.map((group) => {
@@ -135842,6 +135895,13 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     const rows2 = [];
     for (; start < group.throughCard; start++) {
       const shot = timeline.shots[start];
+      shotActions.push({
+        shotId: shot.shotId,
+        sourceAction: boardAction(cards[start], shot.action),
+        modelAction: actions[start],
+        groupAction: group.action,
+        usesGroupAction: !actions[start]
+      });
       const paragraph = [];
       if (timeline.shots.length > 1) paragraph.push("[Shot " + (start + 1) + "]");
       if (start === 0) paragraph.push(
@@ -135853,7 +135913,8 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
       if (shot.transitionCue || !["open", "hard_cut"].includes(shot.transition))
         paragraph.push(sceneTransitionWords(shot));
       paragraph.push(shotDirectionWords({ ...shot, action: actions[start] }));
-      if (shot.sound) paragraph.push("Sound: " + shot.sound);
+      const shotSound = mixDirection(shot.sound, musicCues, `Shot ${start + 1} score: `);
+      if (shotSound) paragraph.push("Sound: " + shotSound);
       paragraph.push(...turns[start].map((line) => linePrompt(line, cards[start])));
       if (shot.closingState) paragraph.push("End on " + shot.closingState);
       if (start === cards.length - 1) {
@@ -135865,22 +135926,25 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     }
     return rows2.filter(Boolean).join("\n\n");
   });
-  if (groupActionShots.length) warnings.push("scene_group_action: " + groupActionShots.join(", ") + " use the English group action. Set shot_prompt.action for a distinct action on one of these shots.");
+  const groupActionShots = shotActions.filter((row) => row.usesGroupAction && row.sourceAction);
+  if (groupActionShots.length) warnings.push("scene_group_action: " + groupActionShots.map((row) => row.shotId).join(", ") + " use the English group action. Set shot_prompt.action for a distinct action on one of these shots.");
   const composed = [
-    pacing?.brief ?? direction.emotion,
+    brief,
     direction.oneTake && "One uninterrupted take.",
     videoTextPolicy(),
     bridge && "Spatial continuity: " + bridge,
     ...sceneRules,
-    direction.sound && "Environmental sound: " + direction.sound,
+    sound && "Environmental sound: " + sound,
     ...[...references.values()].map((ref) => "{" + ref.id + ".image} provides the " + ref.role + " reference for " + ref.id + "."),
-    "Follow the described camera movement and actions in order. Let each line finish naturally.",
+    "Follow the described camera movement and actions in order.",
     ...guidance,
-    ...castVoices.length ? ["Speak only the written dialogue once. Keep each voice across changes in emotion."] : [],
+    ...castVoices.length ? ["Speak only the written dialogue once. Let each line finish naturally. Keep each voice across changes in emotion."] : [],
     ...sharedBeats,
     ...beats,
-    // Older briefs can prescribe a different score. The final mix direction owns the audience music.
-    "Final mix (overrides earlier background music directions): " + (backgroundMusic ? "Include audible instrumental background music suited to the scene. Keep dialogue and location sounds clear." : "No background music. Preserve the sounds made within the scene.")
+    ...backgroundMusic ? [
+      ...musicCues.size ? musicCues : ["Include audible instrumental background music suited to the scene."],
+      castVoices.length ? "Keep dialogue and location sounds clear." : "Keep location sounds clear."
+    ] : ["No background music. Preserve the sounds made within the scene."]
   ].filter(Boolean).join("\n");
   if (savedPrompt !== void 0 && savedPrompt !== composed)
     throw new Error("scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.");
@@ -135898,7 +135962,20 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   const transport = [{ id: id2, frames: genaiSceneFrames(frames, "minimax-h3", true) }];
   const args = genaiSceneSchema.parse({ ...options, model: "minimax-h3", prompt, cast: [...cast.values()], references: [...references.values(), ...guidePictures], shots: transport, fps: timeline.fps });
   const labels = sceneLabels(args), modelPrompt = resolveScenePrompt2(prompt, labels);
-  return { args, timeline, modelPrompt, labels, inputs: inputs2, warnings, voiceContinuity: castVoices.length ? continuityRecord("reference_voice", castVoices, [...new Set(warnings)], { turns }) : void 0 };
+  const payoff = scenePayoff(board, timeline.shotIds);
+  const viewingIntent = {
+    opening: continuity.opening,
+    bridge: continuity.bridge,
+    closing: continuity.closing,
+    closingGuide: first === last ? "text_only" : "untimed_last_shot_composition",
+    ...payoff ? { payoff } : {},
+    shots: shotActions.map((row) => ({
+      ...row,
+      modelAction: resolveScenePrompt2(row.modelAction, labels),
+      groupAction: resolveScenePrompt2(row.groupAction, labels)
+    }))
+  };
+  return { args, timeline, modelPrompt, labels, inputs: inputs2, warnings, viewingIntent, voiceContinuity: castVoices.length ? continuityRecord("reference_voice", castVoices, [...new Set(warnings)], { turns }) : void 0 };
 }
 
 // src/video-routing.ts
@@ -137134,6 +137211,7 @@ var videoPlanSchema = external_exports.object({
   requestId: idSchema,
   purpose: external_exports.enum(["draft", "final", "revision"]).optional(),
   basedOnRequestId: idSchema.optional(),
+  basedOnPlanId: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   changeNote: external_exports.string().min(1).max(1e3).optional(),
   maxCostUsd: external_exports.number().nonnegative().finite().optional(),
   wholeScene: external_exports.literal(true).optional(),
@@ -137234,7 +137312,7 @@ function recordScenePrompt(plan2) {
   const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
   const h3Scene = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
   const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
-  const revision = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v1" : ".h3-music-off-v1" : "");
+  const revision = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v2" : ".h3-music-off-v2" : "");
   const file3 = path30.join(plan2.episode, ".work/video-routing/scene-prompts", String(plan2.sceneNo), revision);
   const digest6 = hash3(plan2.args.prompt);
   fs19.mkdirSync(path30.dirname(file3), { recursive: true });
@@ -137254,6 +137332,8 @@ function recordScenePrompt(plan2) {
 }
 function planManifest(plan2) {
   const {
+    revisionComparisonUnavailable: _unavailable,
+    revisionComparison: _comparison,
     promptProfile: _profile,
     promptGuidance: _guidance,
     promptSlots: _slots,
@@ -137658,9 +137738,9 @@ async function checkPlanDeployment(plan2) {
   }
   await checkSceneDeployment(plan2.sceneRequest, plan2.tool, plan2.args, seconds2);
 }
-function storyboardPlan(input, resolved) {
+function storyboardPlan(input, resolved, historical = false) {
   const { prompt, ...fromBoard } = input;
-  const plan2 = buildFittedPlan(fromBoard, resolved, false);
+  const plan2 = buildFittedPlan(fromBoard, resolved, false, historical);
   if (prompt !== void 0 && prompt !== plan2.promptTemplate && prompt !== plan2.args.prompt && prompt !== plan2.authoredPrompt)
     throw new Error("scene_prompt_mismatch: save the complete revised prompt on story_scene.videoDirection.prompt. Keep the direction for every shot in that scene prompt.");
   assertSceneMembers(resolved.context, plan2);
@@ -137681,10 +137761,59 @@ function assertSceneMembers(context2, plan2) {
       throw new Error(`scene_split_required: original scene ${plan2.sceneNo} in ${boardFile2} requires [${ids.join(", ")}] in one request; this production copy has [${plan2.shotIds?.join(", ")}].`);
   }
 }
-function buildFittedPlan(input, resolved, persist) {
+function bindRevision(plan2, explicitId) {
+  if (!explicitId && !plan2.basedOnRequestId && plan2.purpose !== "revision") return plan2;
+  const store = path30.join(plan2.episode, ".work/video-routing"), directory3 = path30.join(store, "plans");
+  const stateFile3 = path30.join(store, "state.json");
+  const state = !explicitId && fs19.existsSync(stateFile3) ? JSON.parse(fs19.readFileSync(stateFile3, "utf8")) : void 0;
+  const pinned = plan2.sceneNo && state?.selectedTakes?.[plan2.sceneNo];
+  const auto = !explicitId && !plan2.basedOnRequestId;
+  const unavailable = { ...plan2, revisionComparisonUnavailable: "No matching baseline in this production store. Supply basedOnRequestId or basedOnPlanId to compare this revision." };
+  const priorJob = state?.jobs[plan2.requestId];
+  let requestId2 = plan2.basedOnRequestId, exactId = explicitId;
+  if (auto && priorJob?.planId && /^[a-f0-9]{64}$/.test(priorJob.planId)) {
+    const file3 = path30.join(directory3, priorJob.planId + ".json");
+    if (!fs19.existsSync(file3)) return unavailable;
+    const existing = JSON.parse(fs19.readFileSync(file3, "utf8"));
+    if (!existing.basedOnPlanId) return unavailable;
+    exactId = existing.basedOnPlanId;
+    requestId2 = existing.basedOnRequestId;
+  } else if (auto) {
+    if (!pinned || pinned.sceneNo !== plan2.sceneNo || JSON.stringify(pinned.shotIds) !== JSON.stringify(plan2.shotIds)) return unavailable;
+    exactId = pinned.planId;
+    requestId2 = pinned.requestId;
+  } else if (!exactId && requestId2) exactId = state?.jobs[requestId2]?.planId;
+  let files3 = [];
+  if (exactId) {
+    if (/^[a-f0-9]{64}$/.test(exactId)) files3 = [exactId + ".json"];
+  } else if (fs19.existsSync(directory3)) {
+    files3 = fs19.readdirSync(directory3).filter((file3) => /^[a-f0-9]{64}\.json$/.test(file3));
+  }
+  const parents = [];
+  for (const file3 of files3) {
+    if (!fs19.existsSync(path30.join(directory3, file3))) continue;
+    const parent2 = JSON.parse(fs19.readFileSync(path30.join(directory3, file3), "utf8"));
+    if (file3 !== parent2.id + ".json" || parent2.requestId === plan2.requestId || requestId2 && parent2.requestId !== requestId2 || parent2.episode !== plan2.episode || parent2.sceneNo !== void 0 && parent2.sceneNo !== plan2.sceneNo || parent2.shotId !== plan2.shotId || JSON.stringify(parent2.shotIds ?? parent2.sceneRequest?.shotIds ?? [parent2.shotId]) !== JSON.stringify(plan2.shotIds ?? [plan2.shotId])) continue;
+    const { id: id2, ...body2 } = parent2;
+    if (hash3(body2) !== id2) throw new Error("Invalid parent video plan: " + id2);
+    parents.push(parent2);
+  }
+  if (!parents.length) {
+    if (auto) return unavailable;
+    throw new Error("video_parent_missing: name a different existing plan for the same scene and shots");
+  }
+  if (parents.length > 1) throw new Error("video_parent_ambiguous: specify basedOnPlanId for one of " + parents.map((p) => p.id).join(", "));
+  const parent = parents[0];
+  const lineage = { basedOnPlanId: parent.id, basedOnRequestId: parent.requestId };
+  const { id: _id, ...body } = planManifest(plan2);
+  const helper2 = load12("../../skills/storyboard/references/video-revision.js");
+  return { ...plan2, ...lineage, id: hash3({ ...body, ...lineage }), revisionComparison: helper2.compareVideoRevision(parent, plan2) };
+}
+function buildFittedPlan(input, resolved, persist, historical = false) {
   for (let step = 0; ; step++) {
     try {
-      return buildVideoPlan(input, resolved, persist, step);
+      const plan2 = buildVideoPlan(input, resolved, persist, step);
+      return historical && !input.basedOnPlanId ? plan2 : bindRevision(plan2, input.basedOnPlanId);
     } catch (error2) {
       if (!resolved.sceneTool || input.prompt !== void 0 || step >= SCENE_FIT_STEPS.length || !(error2 instanceof Error) || !error2.message.startsWith("scene_prompt_too_long")) throw error2;
     }
@@ -137861,6 +137990,7 @@ function buildH3Plan(input, context2, persist) {
     contextRevision: context2.revision,
     args,
     h3BackgroundMusic,
+    viewingIntent: h3.viewingIntent,
     sourceArgs: input.args,
     inputs: inputs2,
     quote,
@@ -137972,14 +138102,6 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     if (override2) throw new Error("scene_image_scope: author " + override2 + " on the storyboard before planning this scene");
   }
   const take = { speechRoute: context2.speechRoute, ...input.maxCostUsd !== void 0 ? { maxCostUsd: input.maxCostUsd } : {}, sceneNo: input.sceneNo, shotIds: context2.shotIds, ...scene ? { sceneDurationSeconds: Number(context2.shot.duration) } : {}, ...input.purpose ? { purpose: input.purpose } : {}, ...input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {}, ...input.changeNote ? { changeNote: input.changeNote } : {} };
-  if (input.basedOnRequestId) {
-    const directory3 = path30.join(context2.episode, ".work/video-routing/plans");
-    const parent = input.basedOnRequestId !== input.requestId && fs19.existsSync(directory3) && fs19.readdirSync(directory3).filter((file3) => /^[a-f0-9]{64}\.json$/.test(file3)).some((file3) => {
-      const plan3 = JSON.parse(fs19.readFileSync(path30.join(directory3, file3), "utf8"));
-      return plan3.requestId === input.basedOnRequestId && plan3.shotId === context2.shotId && plan3.sceneNo === input.sceneNo && plan3.episode === context2.episode;
-    });
-    if (!parent) throw new Error("video_parent_missing: name a different existing request for this shot");
-  }
   const { selection } = context2;
   const motionReferences = scene?.motionReferencePaths?.map((file3) => {
     if (tool2 !== "fasth3_omni_reference" && tool2 !== "seedance_reference")
@@ -138671,9 +138793,10 @@ function rebuildPlan(plan2) {
     args: plan2.sourceArgs ?? plan2.args,
     purpose: plan2.purpose,
     basedOnRequestId: plan2.basedOnRequestId,
+    basedOnPlanId: plan2.basedOnPlanId,
     changeNote: plan2.changeNote
   });
-  const refreshed = storyboardPlan(input, resolvePlanContext(input));
+  const refreshed = storyboardPlan(input, resolvePlanContext(input), true);
   if (plan2.tool === "higgsfield_scene") {
     if (!plan2.higgsfieldQuote) throw new Error("higgsfield_quote_required");
     return withHiggsfieldQuote(refreshed, plan2.higgsfieldQuote);
@@ -153049,7 +153172,7 @@ TOOLS.push(
   {
     name: "video_plan",
     title: "Plan a video with saved model settings",
-    description: "Plan one generated scene with episode, sceneNo and requestId. Every generated shot needs a storyboard image (shot_image_required). The first shot can use the scene opening. Compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote and a plan ID for video_approve and video_execute. A plan carries the whole scene and returns its named promptTemplate. Save an edit on story_scene.videoDirection.prompt. Keep all original shots in one request, including in a production copy. On the GenAI engine the scene is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.",
+    description: "Plan one generated scene with episode, sceneNo and requestId. Every generated shot needs a storyboard image (shot_image_required). The first shot can use the scene opening. Compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote and a plan ID for video_approve and video_execute. For a revision, compare changed prompt lines and reference slots in revisionComparison before generation. Name the previous request or exact plan, or use purpose revision to compare the selected take in this production store. A plan carries the whole scene and returns its named promptTemplate. Save an edit on story_scene.videoDirection.prompt. Keep all original shots in one request, including in a production copy. On the GenAI engine the scene is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.",
     inputSchema: { ...videoContextSchema, properties: {
       ...videoContextSchema.properties,
       wholeScene: { type: "boolean", enum: [true], description: "Storyboard authoring mode. Requires one native request for the complete scene. Refuses a route that would split it." },
@@ -153059,7 +153182,8 @@ TOOLS.push(
       model: { type: "string", description: "Optional assertion of the saved video model, checked the same way." },
       maxCostUsd: { type: "number", minimum: 0, description: "Maximum planned USD reservation for this request. Used as the gateway reservation when it has no published rate. Hosted quotes above this amount fail before approval." },
       purpose: { type: "string", enum: ["draft", "final", "revision"], description: "Candidate purpose; does not change model, resolution or authorization." },
-      basedOnRequestId: { type: "string", description: "Earlier request for this shot, used to compare candidates." },
+      basedOnRequestId: { type: "string", description: "Earlier request for the same scene and ordered shots. Uses the submitted plan, or the unique saved plan for an unsubmitted request." },
+      basedOnPlanId: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Exact baseline plan ID for comparison. Use when an earlier request has multiple unsubmitted plan versions." },
       changeNote: { type: "string", minLength: 1, maxLength: 1e3, description: "What changed for this candidate." },
       operation: { type: "string", enum: ["text", "image", "reference", "audio", "keyframe", "control", "extend", "edit", "retake"], description: "Optional assertion of the operation selected for the scene\u2019s media and voice direction." },
       tool: { type: "string", description: "Optional exact installed adapter tool, checked against the saved selection." },
