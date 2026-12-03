@@ -18,3 +18,8 @@ await build({entryPoints:['previz-runtime.mjs'], bundle:true, format:'iife', glo
 await build({entryPoints:['location-review-runtime.mjs'], bundle:true, format:'iife',
   minify:true, legalComments:'eof', banner:{js:'/*\n' + license + '\n*/'},
   outfile:'../skills/storyboard/references/location-review-runtime.js'});
+
+// The location composition guide (location-assets.md): set primitives and blocked people from a shot camera, run in headless Chrome by location-guide.js.
+await build({entryPoints:['location-guide-runtime.mjs'], bundle:true, format:'iife', globalName:'LOCATION_GUIDE',
+  minify:true, legalComments:'eof', banner:{js:'/*\n' + license + '\n*/'},
+  outfile:'../skills/storyboard/references/location-guide-runtime.js'});

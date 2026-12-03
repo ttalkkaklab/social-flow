@@ -503,9 +503,9 @@ The fourth step makes each picture shot's start image with `shot_image`, from it
 sheet panels (one character: face, headless front, headless back; two: each face, then each
 front), its place and props, with a prompt built from its size, angle, depth and techniques,
 the episode style and an English description. When the place's sheet names a built set
-(`SB_DOC.locations[].manifest`), Image 1 is that set rendered in Blender from a camera the shot's
-size and angle set, aimed at its cast's blocking, and the sheet image only gives the look
-(2026-11-01); without a set the sheet image leads, with a warning. It runs
+(`SB_DOC.locations[].manifest`), Image 1 is that set's composition guide from a camera the shot's
+size and angle set, aimed at its cast's blocking, and the sheet image rides second for the look
+(2026-12-03, below); without a set the sheet image leads, with a warning. It runs
 `image_plan` → `image_execute` with the saved model. An end image follows only for a
 `first_last` shot (`frame:"end"`, edited from the start image). A model that takes one
 picture refuses (`image_references_unsupported`); the user chooses the replacement. The storyboard stores shot action, closing state and diegetic sound as attributes before or after shot images. A video request runs `video_plan` on the current scene and its ordered shots.
@@ -515,6 +515,30 @@ place picture stays out. Each shot's video then waits for the user's yes to its 
 (`video_approve {planIds}`), or their approval of every shot (`video_approve {auto:true}`);
 `video_execute` refuses otherwise (`video_approval_required`). The session never records an
 approval the user did not give.
+
+## Location composition from a set (user directive, 2026-12-03)
+
+Shot images kept moving the camera and the people: no channel had built a set (0 of 319 boards),
+so each picture recomposed the room from one sheet panel and the prompt, and the front and back
+panels were drawn as two different rooms. A place two or more picture shots share now gets a
+3D set in the backgrounds step, before its shot images. `location_manage build` makes it with
+Blender, or with three.js when Blender is absent or `renderer:"threejs"` is given. `shot_image`
+renders the set from each shot's own camera as a composition guide — flat greys and one
+coloured figure per blocked person, drawn by three.js in headless Chrome — and sends it as
+Image 1 with the real place picture as Image 2 for materials, colours and light only.
+Blender's own render replaces the guide when it is the saved previz renderer. `location_manage match`
+renders the sheet's front and back cameras so the panels are painted from the set, and scores
+existing panels against it. The guide camera holds everyone the shot shows (`visual.character`), seen from the view subject's bearing. On that
+lane Image 1 asks for the crop and each person's place on screen, and the prompt states the same placement in words
+measured from the set camera (side, head position, body turn, depth order). In the pilot the image model followed
+the words and the place picture over the grey guide: the words put the people on their sides of the frame, while the
+guide's camera distance and foreground framing were often not kept, so inspect the overlay for the camera too. After a picture is recorded its composition
+check (edge recall beyond chance against the guide) and an overlay with each guide figure outlined in its colour go
+into `visual.locationFrame.check`. `location_set_recommended`, `location_panel_missing`, `location_panel_misaligned`,
+`guide_cast_outside` and `composition_off_guide` report; none refuses. The score reads layout, not likeness or people,
+so check the people on the overlay. See
+[location assets](skills/storyboard/references/location-assets.md) and the pilot in
+[loop 044](docs/loops/044-location-composition/loop.md).
 
 ## Camera moves reach the video (user directive, 2026-11-21)
 

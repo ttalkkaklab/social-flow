@@ -93,12 +93,11 @@ existing spending authorization, then records `visual.frames.start` and `visual.
 `frames.end`), `visual.references`, `locationId` and `props`. One character's references are
 its face, headless front and headless back panels; two characters take each face, then
 each front. The place is the edit's first input: when its sheet names a built set
-(`SB_DOC.locations[].manifest`), that set rendered in Blender from the shot's own camera — its size
-and angle, aimed at its cast where `location_manage bind` gave them blocking — and the sheet picture
-follows the panels as a look reference, or stays out with a warning when the model has no room;
+(`SB_DOC.locations[].manifest`), that set's composition guide (three.js, or Blender's render when Blender is the saved previz renderer) from the shot's own camera — its size
+and angle, aimed at its cast where `location_manage bind` gave them blocking — and the sheet picture follows it as Image 2, a look reference, and stays out with a warning only when the model has no room after the characters' back panels give way;
 without a set the sheet picture leads, with a warning (`location-assets.md`, Shot frames). The
 render rides as `role:"composition"`, `use:"image"`, never into a video call, and
-`visual.locationFrame` records its camera and fingerprint. The saved image model has to take every
+`visual.locationFrame` records its camera and fingerprint, and once the picture is recorded its composition check against the guide (score, overlay; a warning under 0.25, never a refusal). The saved image model has to take every
 picture the frame composes (gpt-image up to 16; astra-genai-native or an MLX Qwen-Image-2.1
 pack up to 10; MLX FLUX.2 klein or Mage-Flow Edit up to 4); otherwise — a one-picture model
 such as astra-genai `z-image-turbo` included — it refuses with `image_references_unsupported`,

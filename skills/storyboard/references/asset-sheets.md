@@ -55,7 +55,9 @@ silently bypassed; it stops no other step except the episode cast's own panels (
   (default front) when rendering the opening camera. An authored subject view or POV/OTS
   on the opposite side reports `background_view_conflict`; correct the view, background
   direction or blocking rather than rotating the actor or substituting a picture silently.
-  A written location sheet does not require Blender or a 3D render.
+  A place one shot uses needs no 3D set; a place two or more picture shots share gets one before
+  its shot images, and its panels are then painted from the set's guides with `location_manage`
+  `match` instead of being drawn free ([location assets](location-assets.md#sets-for-shared-places-and-their-sheet-panels)).
 - **Channel-shared backgrounds:** a place every episode returns to (a series set on one
   island, one house) may be written once at `assets/locations/<id>/background.json` — the
   same fields as an `SB_DOC.locations` entry, its paths relative to that folder, the folder
