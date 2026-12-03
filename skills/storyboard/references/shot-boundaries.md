@@ -123,7 +123,7 @@ keep a cut when its removal loses information, geography, performance or feasibl
 | Block then counterattack, adjacent silent beats | Prefer continuous readable action; keep an insert/reverse only for a concrete contact or geography need. |
 | Opposing OTS views have identical size and cast | Compare viewer/subject, axis, reveal and reaction; size/cast equality does not mean the same frame. |
 | Explicit time jump at the same location and with the same cast | Retain the time transition; do not merge on repeated identity. |
-| Continuous performance exceeds the selected adapter limit | Recompute overlapping action timing, then report the limit with the requested duration. Keep an explicit one-take intact. |
+| Continuous performance exceeds the selected adapter limit | Recompute overlapping action timing, then generate the scene in parts (`story_scene` `parts`) at a completed action. Keep an explicit one-take intact and report its limit with the requested duration. |
 | Several short shots each fit, proposed merge has unknown timing | No merged-fit claim from adding separate `fits` results. |
 | Missing scene, cast, framing or timing | Read original scene and supply missing evidence; do not treat nulls as equality or a pass. |
 | B-roll inserted between two stored dialogue shots | Inspect actual three-way playback and audio timing; those dialogue shots are not adjacent. |

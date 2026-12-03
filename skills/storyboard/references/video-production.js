@@ -73,7 +73,15 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(!grouped.has(shot.scene))grouped.set(shot.scene,[]);
   grouped.get(shot.scene).push(shot.id);
  }
- const sceneNumbers=new Map([...grouped].map(([no,ids])=>[JSON.stringify(ids),no]));
+ // A scene generated in parts has one take per part. Its ordered shot IDs name the part.
+ const {sceneParts,takeKey}=require('./scene-parts.js');
+ const takeUnits=[...grouped].flatMap(([no,ids])=>{
+  let parts=[];
+  try{parts=sceneParts(win.STRUCTURE?.scenes?.find(scene=>scene.no===no),ids.map(id=>({id})));}catch{/* Board writes name the boundary. */}
+  return parts.length?parts.map(part=>({no,part:part.letter,ids:part.shotIds})):[{no,ids}];
+ });
+ const sceneNumbers=new Map(takeUnits.map(({no,ids})=>[JSON.stringify(ids),no]));
+ const sceneParts_=new Map(takeUnits.filter(unit=>unit.part).map(({part,ids})=>[JSON.stringify(ids),part]));
  const approvedPlans=obj(json(path.join(store,'approvals.json'))?.plans),sceneApprovals={};
  const local=file=>{
   if(typeof file!=='string'||!file||/^[a-z][a-z0-9+.-]*:/i.test(file))return null;
@@ -85,11 +93,11 @@ function read(directory, board, {verifyInputs=true} = {}) {
   return real==='..'||real.startsWith('..'+path.sep)||path.isAbsolute(real)?null:relative;
  };
  const adapters=require('../../_shared/video-catalog.json').adapters;
- const current=(shotId,sceneNo)=>{
-  const id=JSON.stringify([shotId,sceneNo]);
+ const current=(shotId,sceneNo,part)=>{
+  const id=JSON.stringify([shotId,sceneNo,part]);
   if(!contexts.has(id)) {
    try {
-    const context=require('../../_shared/video-selection.js').readVideoContext(episode,shotId,sceneNo);
+    const context=require('../../_shared/video-selection.js').readVideoContext(episode,shotId,sceneNo,false,part);
     contexts.set(id,{revision:context.revision,mode:generationMode(context.selection,null,context.shot?.visual?.references,adapters)});
    }catch{contexts.set(id,null);}
   }
@@ -135,11 +143,13 @@ function read(directory, board, {verifyInputs=true} = {}) {
   // A scene number can move after a split. Its ordered shot IDs identify the same take.
   const bound=plan.sceneNo && sceneNumbers.size>0 && Array.isArray(plan.shotIds);
   const sceneNo=bound?sceneNumbers.get(JSON.stringify(plan.shotIds)):plan.sceneNo;
+  const part=bound?sceneParts_.get(JSON.stringify(plan.shotIds)):plan.part;
+  const key=sceneNo&&takeKey(sceneNo,part);
   const historicalScene=Boolean(bound && sceneNo===undefined);
   const approval=source.root===episode && approvedPlans[plan.id];
-  if(sceneNo && approval && (!sceneApprovals[sceneNo] || approval.at>=sceneApprovals[sceneNo].at))
-   sceneApprovals[sceneNo]={planId:plan.id,requestId:plan.requestId,at:approval.at};
-  const revision=historicalScene?null:current(plan.shotId,sceneNo)?.revision ?? null;
+  if(sceneNo && approval && (!sceneApprovals[key] || approval.at>=sceneApprovals[key].at))
+   sceneApprovals[key]={planId:plan.id,requestId:plan.requestId,at:approval.at};
+  const revision=historicalScene?null:current(plan.shotId,sceneNo,part)?.revision ?? null;
   const boardMatches=historicalScene?false:revision===null?null:revision===plan.contextRevision;
   const stale=boardMatches===false||inputs.some(i=>i.changed===true)?true:boardMatches===null||inputs.some(i=>i.changed===null)?null:false;
   const attached=typeof video.clip==='string'?video.clip:typeof shot?.visual?.clip==='string'?shot.visual.clip:null;
@@ -148,10 +158,10 @@ function read(directory, board, {verifyInputs=true} = {}) {
     const member=shots.find(s=>s.id===id), file=member?.visual?.video?.clip || member?.visual?.clip;
     return typeof file==='string' && path.resolve(dir,file)===path.resolve(dir,clip);
    })));
-  const pin=pinnedTakes[sceneNo];
+  const pin=pinnedTakes[key];
   const mediaSha256=clip && (!verifyInputs && pin?.planId!==plan.id && receipt?.sha256 ? receipt.sha256 : hash(output));
   const receiptMismatch=Boolean(receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256);
-  const pinned=Boolean(!receiptMismatch && pin && !historicalScene && pin.sceneNo===sceneNo && pin.planId===plan.id && pin.requestId===plan.requestId &&
+  const pinned=Boolean(!receiptMismatch && pin && !historicalScene && pin.sceneNo===sceneNo && (pin.part||undefined)===part && pin.planId===plan.id && pin.requestId===plan.requestId &&
     pin.clip===clip && mediaSha256 && pin.sha256===mediaSha256 && JSON.stringify(pin.shotIds)===JSON.stringify(plan.shotIds));
   const selected=!receiptMismatch && (pin ? pinned : attachedToCards);
   const dialogue=require('../../_shared/voice-transcript.js').plannedDialogue(plan,boardMatches ? shot : undefined);
@@ -170,7 +180,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const track=args.audioPath;
   const suppliedTrack=plan.voiceContinuity?.strategy==='supplied_audio' && typeof track==='string' &&
     plan.inputs?.[track] && hash(track)===plan.inputs[track] ? path.relative(dir,track).split(path.sep).join('/') : null;
-  candidates.push({...(plan.sceneNo ? {sceneNo:sceneNo ?? plan.sceneNo,shotIds:plan.shotIds,
+  candidates.push({...(plan.sceneNo ? {sceneNo:sceneNo ?? plan.sceneNo,...(part?{part}:{}),shotIds:plan.shotIds,
     ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
    status:job?.status||'planned',providerStatus:job?.providerStatus||null,observedAt:job?.observedAt||null,providerId:job?.providerId||receipt?.jobId||null,endpoint,
@@ -219,13 +229,13 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(shot.id&&attached&&!candidates.some(c=>c.rejectedClip===attached)&&Array.isArray(cuts)&&cuts.some(c=>c?.kind==='generated_video'&&local(c.path)))attachedIds.add(shot.id);
  }
  const sceneModes={},shotModes={};
- for(const scene of win.STRUCTURE?.scenes || []) {
-  const members=shots.filter(shot=>shot.scene===scene.no);
-  if(!members.length)continue;
-  const plan=currentPlan(candidates,scene.no,members.map(shot=>shot.id));
+ for(const {no,part,ids} of takeUnits) {
+  if(!win.STRUCTURE?.scenes?.some(scene=>scene.no===no))continue;
+  const members=ids.map(id=>shots.find(shot=>shot.id===id));
+  const plan=currentPlan(candidates,no,ids);
   if(!plan && !members.some(shot=>shot.shot?.render?.mode==='generated_video'))continue;
-  const mode=plan?.generationMode || current(members[0].id,scene.no)?.mode;
-  if(mode)sceneModes[scene.no]=mode;
+  const mode=plan?.generationMode || current(ids[0],no,part)?.mode;
+  if(mode)sceneModes[takeKey(no,part)]=mode;
  }
  for(const shot of shots) {
   if(!shot.id || shot.scene!=null || !(shot.shot?.render?.mode==='generated_video' || shot.visual?.video || shot.type==='broll' || shot.type==='quote' && shot.visual?.clip))continue;

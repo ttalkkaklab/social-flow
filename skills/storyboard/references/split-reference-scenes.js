@@ -141,15 +141,16 @@ function renumberSceneNotes(board, numbers) {
   return globals;
 }
 
-// Called inside the storyboard's compare-and-rename transaction. Shot order and IDs never change.
+// Called inside the storyboard's compare-and-rename transaction. Shot order, IDs and scene numbers never change:
+// a scene that needs more voices than one GenAI call binds is generated in parts (scene-parts.js).
 function splitReferenceScenes(board, previous, boardDir, includeExisting = false) {
   if (!board.STRUCTURE?.scenes?.length || !board.SCENES?.length) return [];
   const structure = board.STRUCTURE;
   const saved = readVideoSnapshot(path.dirname(boardDir))?.config.models.video;
   const registry = referenceOwners(board, boardDir);
+  const {partView, sceneParts, takeKey} = require('./scene-parts.js');
   const findings = [];
-  let nextNo = Math.max(...structure.scenes.map(scene => scene.no)) + 1;
-  const scenes = [], sequences = structure.sequences.map(seq => ({...seq, scenes:[...seq.scenes]}));
+  const scenes = [];
   const referenced = new Set(structure.scenes.map(scene => scene.referenceSplitFrom).filter(Boolean));
   for (const original of structure.scenes) {
     const cards = board.SCENES.filter(card => card.scene === original.no);
@@ -159,73 +160,52 @@ function splitReferenceScenes(board, previous, boardDir, includeExisting = false
     const before = (previous.SCENES ?? []).filter(card => card.scene === scene.no);
     if ((scene.referenceSplitFrom || referenced.has(scene.no)) && scene.speakers && JSON.stringify(spoken(before)) !== JSON.stringify(spoken(cards)))
       scene = {...scene, speakers:spoken(cards)};
+    scenes.push(scene);
     // The outline declares faces before its cards have cast assignments. Wait for those assignments before distributing them.
-    if (!includeExisting && waitingForCast(scene, cards)) {
-      scenes.push(scene);
+    if (!includeExisting && waitingForCast(scene, cards)) continue;
+    if (scene.parts?.length) {
+      // Each part is its own call. Report a part that still binds too many voices; never move its boundaries.
+      let parts = [];
+      try { parts = sceneParts(scene, cards); } catch { continue; } // board writes name the boundary
+      for (const {letter} of parts) {
+        const view = partView({...board, STRUCTURE:{...structure, scenes:structure.scenes.map(row => row.no === scene.no ? scene : row)}}, scene.no, letter);
+        const own = view.STRUCTURE.scenes.find(row => row.no === scene.no), members = view.SCENES.filter(card => card.scene === scene.no);
+        const conflict = referenceConflict(own, sceneReferenceGroups(own, members, registry));
+        if (conflict) findings.push({...conflict, level:'warn', where:'scene ' + takeKey(scene.no, letter),
+          what:conflict.message.replace('scene ' + scene.no, 'scene ' + takeKey(scene.no, letter))});
+      }
       continue;
     }
     const groups = sceneReferenceGroups(scene, cards, registry);
     const conflict = referenceConflict(scene, groups);
-    if (!conflict) { scenes.push(scene); continue; }
-    // An unrelated edit does not recut an archived board. An explicit repair can apply the same split.
+    if (!conflict) continue;
+    // An unrelated edit does not recut an archived board. An explicit repair can apply the same parts.
     if (!includeExisting && prior && usesGenai(previous, before, saved) && !waitingForCast(prior, before) && JSON.stringify(groups) === JSON.stringify(sceneReferenceGroups(prior, before, referenceOwners(previous, boardDir))) &&
-        prior.videoDirection?.oneTake === scene.videoDirection?.oneTake) {
-      scenes.push(scene);
-      continue;
-    }
-    // Do not duplicate a continuous track across takes. Its editor must supply each scene's audio.
+        prior.videoDirection?.oneTake === scene.videoDirection?.oneTake) continue;
+    // Do not duplicate a continuous track across takes. Its editor must supply each part's audio.
     if (!conflict.splitBefore.length || scene.videoDirection?.audio) {
-      const message = scene.videoDirection?.audio ? conflict.message + ' Divide the scene-length audio at the same cut before regrouping.' : conflict.message;
+      const message = scene.videoDirection?.audio ? conflict.message + ' Divide the scene-length audio at the same cut and give each part its track.' : conflict.message;
       findings.push({level:'bad', where:String(conflict.shotId), what:message, ...conflict});
-      scenes.push(scene);
       continue;
     }
     if (!includeExisting) {
       findings.push({...conflict, level:'warn', where:'scene ' + scene.no,
-        what:'The selected model cannot voice this scene in one request. The storyboard keeps its original shots.'});
-      scenes.push(scene);
+        what:'The selected model cannot voice this scene in one call. Generate it in parts: start part B at ' + conflict.splitBefore.join(', ') + ' with story_scene parts.'});
       continue;
     }
     if (scene.videoDirection?.prompt?.trim()) {
       findings.push({...conflict, level:'bad', code:'scene_split_prompts', where:String(conflict.shotId),
-        what:'Split before ' + conflict.splitBefore.join(', ') + ' with story_scene.split and supply a complete prompt for each part.'});
-      scenes.push(scene);
+        what:'Start parts at ' + conflict.splitBefore.join(', ') + ' with story_scene parts and give part A (on the scene) and each later part its own prompt.'});
       continue;
     }
     require('../../_shared/scene-cast.js').sceneCast(scene, cards);
-    const numbers = groups.map((_, i) => i ? nextNo++ : scene.no);
-    const parts = assignGroups(scene, groups, cards, numbers);
-    scenes.push(...parts);
-    for (const seq of sequences) {
-      const index = seq.scenes.indexOf(scene.no);
-      if (index === -1) continue;
-      seq.scenes.splice(index, 1, ...numbers);
-      if (seq.payoff === scene.no) seq.payoff = numbers[numbers.length - 1];
-    }
+    scenes[scenes.length - 1] = {...scene, parts:conflict.splitBefore.map(from => ({from}))};
     findings.push({level:'warn', code:'scene_reference_split', where:'scene ' + scene.no,
-      what:'Split before ' + conflict.splitBefore.join(', ') + ' to keep two speaking characters per GenAI scene. Inspect each new opening.',
-      groups:groups.map((group, i) => ({sceneNo:numbers[i], ...group}))});
+      what:'Generated in parts starting at ' + conflict.splitBefore.join(', ') + ' to keep two speaking characters per GenAI call. The scene keeps its number. Inspect each part\'s opening.',
+      groups:groups.map((group, i) => ({sceneNo:scene.no, part:String.fromCharCode(65 + i), ...group}))});
   }
-  if (scenes.length === structure.scenes.length) {
-    board.STRUCTURE = {...structure, scenes, sequences};
-    return findings;
-  }
-  const order = [...new Set([...sequences.flatMap(sequence => sequence.scenes), ...scenes.map(scene => scene.no)])];
-  const numbers = new Map(order.map((no, index) => [no, index + 1]));
-  const noFor = no => numbers.get(no) ?? no;
-  board.SCENES = board.SCENES.map(card => card.scene === undefined ? card : {...card, scene:noFor(card.scene)});
-  board.STRUCTURE = {...structure,
-    scenes:scenes.map(scene => ({...scene, no:noFor(scene.no),
-      ...(scene.referenceSplitFrom ? {referenceSplitFrom:noFor(scene.referenceSplitFrom)} : {})})).sort((a,b) => a.no - b.no),
-    sequences:sequences.map(sequence => ({...sequence, scenes:sequence.scenes.map(noFor),
-      ...(sequence.payoff !== undefined ? {payoff:noFor(sequence.payoff)} : {})}))};
-  Object.assign(board, renumberSceneNotes(board, numbers));
-  for (const finding of findings) {
-    if (finding.code !== 'scene_reference_split') continue;
-    finding.groups = finding.groups.map(group => ({...group, sceneNo:noFor(group.sceneNo)}));
-    finding.where = 'scene ' + finding.groups[0].sceneNo;
-  }
+  board.STRUCTURE = {...structure, scenes};
   return findings;
 }
 
-module.exports = {splitReferenceScenes, renumberSceneNotes, rebaseStoryboardKeyframes, splitOpening};
+module.exports = {splitReferenceScenes, renumberSceneNotes, rebaseStoryboardKeyframes, splitOpening, assignGroups};

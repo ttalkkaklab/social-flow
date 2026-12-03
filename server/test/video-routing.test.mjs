@@ -1052,6 +1052,51 @@ test('H3 binds each shot composition in its shot, keeps quoted prop words and ne
  assert.equal(sceneVideoTiming(f.board,f.episode)[0].finding?.code,'scene_duration_exceeded');
 });
 
+test('each part of a scene spends its own five attempts and pins its own take key', async t => {
+ const f=fixture(t);
+ for (const card of f.board.SCENES) card.scene=1;
+ f.board.STRUCTURE={scenes:[{no:1,parts:[{from:'s2'}]}]};
+ f.save();
+ const plan=(requestId,part)=>planVideo({episode:f.episode,sceneNo:1,part,requestId,operation:'image',args:{durationSeconds:8}});
+ for (let attempt=1; attempt<=5; attempt++) await f.execute(plan('a'+attempt,'A'),async()=>result);
+ await assert.rejects(f.execute(plan('a6','A'),async()=>assert.fail('sixth attempt dispatched')),/video_attempt_limit: scene 1-A/);
+ const b=plan('b1','B');
+ assert.deepEqual([b.part,b.shotIds],['B',['s2']]);
+ await f.execute(b,async()=>result);
+ assert.equal(f.state().jobs.b1.status,'completed');
+ approveVideo({episode:f.episode,planIds:[b.id],request:'Approve part B.'});
+ const view=fs.readFileSync(path.join(f.episode,'storyboard/video-approvals.js'),'utf8');
+ assert.match(view,/"1-B":\{"planId":"/);
+});
+
+test('a scene longer than one call keeps its number and plans one request per part', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest','third'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[150,150,150]);
+ const scene=f.board.STRUCTURE.scenes[0];
+ f.board.SCENES[1].referenceImage='guest.png';
+ f.board.SCENES[2].referenceImage='third.png';
+ f.save();
+ const input={episode:f.episode,sceneNo:1,requestId:'whole',args:{reserveUsd:0}};
+ // 18.75 s of board in one 14.375 s request: the finding names where part B can start.
+ const [whole]=sceneVideoTiming(f.board,f.episode);
+ assert.equal(whole.finding?.code,'scene_duration_exceeded');
+ assert.match(whole.finding.what,/B starts at s2 \(A 6\.25 s\), s3 \(A 12\.5 s\)/);
+ assert.throws(()=>planVideo(input,false),/scene_duration_exceeded|scene_cast_exceeded/);
+ scene.videoDirection.referenceContinuity.groups=[{throughCard:2,action:'The visitor returns.'}];
+ scene.parts=[{from:'s3',videoDirection:{openingPositions:[{character:'third',images:[1],position:'At the window.'}],
+   referenceContinuity:{opening:'The third guest waits at the window.',bridge:'She turns toward the door.',closing:'She faces the door.',groups:[{throughCard:1,action:'The third guest answers.'}]}}}];
+ f.save();
+ assert.throws(()=>planVideo(input,false),/scene_part_required/);
+ const timing=sceneVideoTiming(f.board,f.episode);
+ assert.deepEqual(timing.map(row=>[row.part,row.shotIds,row.finding?.code]),[['A',['s1','s2'],undefined],['B',['s3'],undefined]]);
+ const a=planVideo({...input,requestId:'a',part:'A'},false), b=planVideo({...input,requestId:'b',part:'B'},false);
+ assert.deepEqual([a.sceneNo,a.part,a.shotIds],[1,'A',['s1','s2']]);
+ assert.deepEqual([b.sceneNo,b.part,b.shotIds],[1,'B',['s3']]);
+ assert.deepEqual(b.args.cast.map(member=>member.id),['third']);
+ // Without parts the same request is one call, with the plan id it had before parts existed.
+ delete scene.parts; f.save();
+ assert.throws(()=>planVideo({...input,part:'A'},false),/scene_part_unknown/);
+});
+
 test('candidate lineage survives revalidation; overview is local and output files cannot be reused',async t=>{
  const f=fixture(t);
  f.board.SCENES[0].visual.video.prompt='Open the door.';f.save();

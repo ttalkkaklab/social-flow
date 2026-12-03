@@ -109,6 +109,12 @@ function readVideoSnapshot(root) {
 
 // Speech preparation can run before any scene artwork exists.
 function speechRenderSelection(board, shot, episode, fallback) {
+  // A scene generated in parts takes its speech route from the part the shot plays in.
+  const parts = require('../storyboard/references/scene-parts.js'), letter = parts.shotPart(board, shot);
+  if (letter) {
+    board = parts.partView(board, shot.scene, letter);
+    shot = board.SCENES.find(card => card.id === shot.id) ?? shot;
+  }
   const snapshot = episode && readVideoSnapshot(episode);
   const production = board.PRODUCTION ?? {}, slot = videoSlot(shot);
   const authored = snapshot || slot?.engine || slot?.model || production.videoModel || production.videoProvider;
@@ -127,11 +133,16 @@ function speechRenderSelection(board, shot, episode, fallback) {
   return {saved, selection, route, owner, cards};
 }
 
-function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
+function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = undefined) {
   const { resolveShotCharacterInputs } = require('../channel/references/character-panels.js');
   const root = fs.realpathSync(episode);
   const boardFile = path.join(root, 'storyboard/scenes.js');
-  const board = fs.existsSync(boardFile) ? evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile }) : {};
+  const stored = fs.existsSync(boardFile) ? evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile }) : {};
+  // One model call sees one part of a scene generated in parts (scene-parts.js).
+  const parts = require('../storyboard/references/scene-parts.js');
+  const shotOwner = sceneNo === undefined && (stored.SCENES || []).find(s => String(s.id ?? s.shot?.id) === shotId);
+  const board = sceneNo !== undefined ? parts.partView(stored, sceneNo, part)
+    : shotOwner && parts.shotPart(stored, shotOwner) ? parts.partView(stored, shotOwner.scene, parts.shotPart(stored, shotOwner)) : stored;
   const production = board.PRODUCTION || {};
   const snapshot = readVideoSnapshot(root);
   const scenes = board.SCENES || [];
@@ -273,8 +284,8 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
     throw new Error('scene_native_music_unsupported: the native music decision requires gateway MiniMax H3. Choose a separate score or an unscored scene for this model.');
   const h3Music = h3Scene ? {h3BackgroundMusic: h3BackgroundMusic(board, scene, snapshot?.config.production?.h3BackgroundMusic)} : {};
   return { episode: root, shotId, selection, source, ...h3Music, ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
-    ...(scene ? {sceneNo, sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
-    revision: hash({ ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
+    ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
+    revision: hash({ ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
       ...h3Music, budget: production.videoBudgetUsd, approval: production.approval, maxAttempts: production.maxAttempts }),
     lines: videoLines(shot), production, board, shot };
 }

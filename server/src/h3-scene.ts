@@ -120,7 +120,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     throw new Error('scene_inputs_unsupported: H3 scene mode takes untimed reference pictures and voice samples. Revise unsupported inputs while preserving the original scene.');
   // h3Pacing sets the take's length; it never shortens the shots the board asks one request to hold.
   if (timeline.frameCount > H3_FRAMES.max)
-    throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines to fit, or report the limit. Split the scene only when the user asks.`);
+    throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
   const cast = new Map<string, GenaiSceneArgs['cast'][number]>();
   const references = new Map<string, GenaiSceneArgs['references'][number]>();
   const shotGuides = new Map<string, string[]>();

@@ -529,7 +529,7 @@
     return sceneBoundaries(win, sceneTimings).filter(join => join.reviewCandidate).map(join => ({
       level: 'warn', code: 'scene_boundary_review', where: 'scene ' + join.right.no, maxSeconds: join.maxSeconds,
       what: `scene_boundary_review: scenes ${join.left.no} and ${join.right.no}. End: ${join.left.lastAction ?? 'unknown'} Opening: ${join.right.firstAction ?? 'unknown'} ` +
-        `Combined duration: ${join.combinedSeconds === null ? 'unknown' : join.combinedSeconds + 's'}. Does the opening finish the action or answer the previous line?` }));
+        `Combined duration: ${join.combinedSeconds === null ? 'unknown' : join.combinedSeconds + 's'}. Same place and continuous time: is this one event? If so, merge the scenes and generate a long one in parts.` }));
   }
 
   function check(win, opts) {

@@ -11,9 +11,21 @@ function selectedSceneTakes(board, shots) {
   if(!fs.existsSync(file)) return [];
   const {selectedTakes={}}=JSON.parse(fs.readFileSync(file,'utf8'));
   const results=[];
+  // A scene generated in parts pins one take per part (scene-parts.js); its shots come from the part boundaries.
+  const {sceneParts,takeKey}=require('../../storyboard/references/scene-parts.js');
+  let structure;
+  const partsOf=no=>{
+    if(structure===undefined) {
+      const scenes=path.join(path.resolve(board),'scenes.js');
+      structure=fs.existsSync(scenes)?require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(scenes,'utf8')).STRUCTURE ?? null:null;
+    }
+    const all=shots.filter(s=>s.scene===no);
+    try { return sceneParts(structure?.scenes?.find(scene=>scene.no===no),all); } catch { return null; }
+  };
   for (const [key,pin] of Object.entries(selectedTakes)) {
-    const members=shots.filter(s=>s.scene===pin.sceneNo);
-    if(String(pin.sceneNo)!==key || !members.length || JSON.stringify(members.map(s=>s.id))!==JSON.stringify(pin.shotIds))
+    const parts=partsOf(pin.sceneNo);
+    const ids=parts?.length ? parts.find(part=>part.letter===pin.part)?.shotIds ?? [] : pin.part || !parts ? [] : shots.filter(s=>s.scene===pin.sceneNo).map(s=>s.id);
+    if(takeKey(pin.sceneNo,pin.part)!==key || !ids.length || JSON.stringify(ids)!==JSON.stringify(pin.shotIds))
       throw new Error('scene_take_stale: scene membership changed for '+key);
     const source=fs.realpathSync(path.resolve(board,pin.clip));
     if(!source.startsWith(episode+path.sep) || createHash('sha256').update(fs.readFileSync(source)).digest('hex')!==pin.sha256)

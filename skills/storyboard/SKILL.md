@@ -54,9 +54,10 @@ the lines. Hold the board to these before detail work and again before delivery:
    length comes from its syllables, never from the shot's length; board writes print lines
    longer than their shot, and shots whose English action holds more movement than their
    seconds (a rough verb and step count). A walk the edit can skip belongs to the cut.
-5. **An exchange that spans video calls keeps its state.** When one conversation needs
-   several scenes because of the model's length limit, the next scene opens on the previous
-   closing state: the same props in the same hands, the same posture and positions.
+5. **An exchange that spans video calls keeps its state.** When one scene needs more than
+   one model call, it is generated in parts (`story_scene` `parts`) and keeps its number,
+   place, time and event. Each part opens on the previous part's closing state: the same
+   props in the same hands, the same posture and positions.
 
 Before delivery, give one fresh reader the [cold read](#6-validate-and-deliver-the-plan-honestly).
 
@@ -236,7 +237,7 @@ Stop at the requested artifact without bypassing required earlier stages.
 | Within the shot | An action, sound or line can cue a move, focus pull, performance or audience effect. Use `move.on` and `focus.on` for triggers. Use the timeline for exact frames when necessary. |
 | Generation request | Model, operation, reference slots, output settings, compiled prompt, approval and receipt belong to the production plan. |
 
-Save the complete production prompt in `story_scene.videoDirection.prompt`. Describe changes of action, camera or speaker at the relevant shot in that prompt. Use `story_scene.split` only when the user requests a new scene boundary. Pass the first shot ID of the second scene, give each scene its own complete prompt and plan each once. Give a face and its voice the same cast ID. Use `{mina.face}` or `{mina.voice}` only for references the operation can send. Once the scene's images and samples are ready, run `video_plan` with `episode`, `sceneNo`, `requestId` and `wholeScene:true`. Without an edit the planner composes the model-specific scene. Inspect `args.prompt`, `promptTemplate` and the submitted reference order. Save any revision on the scene and preview it by planning the scene again. Approve and execute the reviewed plan ID. If the route cannot render the complete scene, report the limit and identify any compatible whole-scene operation.
+Save the complete production prompt in `story_scene.videoDirection.prompt`. Describe changes of action, camera or speaker at the relevant shot in that prompt. Use `story_scene.split` only when the user requests a new story boundary. Pass the first shot ID of the second scene, give each scene its own complete prompt and plan each once. A model limit is not a story boundary: give the scene `parts` and plan each part with `video_plan` `part` (A, B…). The scene's own `videoDirection` directs part A; each later part carries its own prompt, `referenceContinuity`, `h3Pacing` or audio on `parts[].videoDirection` and inherits the scene's other direction. Give a face and its voice the same cast ID. Use `{mina.face}` or `{mina.voice}` only for references the operation can send. Once the scene's images and samples are ready, run `video_plan` with `episode`, `sceneNo`, `requestId` and `wholeScene:true`. Without an edit the planner composes the model-specific scene. Inspect `args.prompt`, `promptTemplate` and the submitted reference order. Save any revision on the scene and preview it by planning the scene again. Approve and execute the reviewed plan ID. If the route cannot render the complete scene in one call, generate it in parts; report a limit parts cannot meet, such as a one-take or a single shot longer than one call.
 
 ## 1. Reuse the project's choices and shared cast
 
@@ -706,7 +707,7 @@ Use these optional fields when timing would otherwise be ambiguous. Unknown acti
 stays unknown and receives a planning note; it does not become zero seconds.
 Read the stored performance and its timing with `storyboard_read`. Verify each action, spoken turn and listener reaction against the scene. Record vocal identity and delivery on the line. The video planner binds native dialogue when the user requests video.
 
-Write each scene in one physical filming location. Record it in `story_scene.place` and in each picture shot’s `place`, or use the same `locationId` on the scene and shots. A reverse angle across the same table stays in the scene. Showing the other end of a phone call at the station starts another scene. A voice heard over the phone can stay on the café shot. Check that the actions and backgrounds in the prose agree with those declarations.
+A scene is one place, one continuous stretch of time and one event, as on a shooting script. Start a new scene when the place changes, when the time breaks, or when the scene's value has turned and a second event begins in the same place. A new view, a new speaker or a model's length or voice limit never starts a scene: a long scene is generated in parts. Write each scene in one physical filming location. Record it in `story_scene.place` and in each picture shot’s `place`, or use the same `locationId` on the scene and shots. A reverse angle across the same table stays in the scene. Showing the other end of a phone call at the station starts another scene. A voice heard over the phone can stay on the café shot. Check that the actions and backgrounds in the prose agree with those declarations.
 
 Before finalizing boundaries, set each generated shot's finite estimated `duration` from the
 complete performance and read `storyboard_read.sceneVideoTiming` for the sum of the shots in each generated scene. Use `videoTiming` for individual shot details. The scene check resolves the episode snapshot
@@ -715,7 +716,7 @@ coverage and the shortest covering request. A maximum is a ceiling, never a targ
 a reason to pad a short scene. `fits` covers the authored timing only; native speech remains
 an estimate until the generated clip is inspected. Retime from measured speech when available.
 
-Before making images, revisit each proposed join in playback order using `storyboard_read.boundaryReview.sceneBoundaries`. Read the two edge actions, place, time, combined speakers, `combinedSeconds` and shared model ceiling (`maxSeconds`). Check the full performance and selected operation after grouping. If a new scene exceeds the verified ceiling, look for a completed action where it can break. For a saved board, flag candidates for the editor. For an existing scene with `split_required`, report its total and maximum. Apply a new boundary when the user requests it. Split the smallest necessary number of times
+Before making images, revisit each proposed join in playback order using `storyboard_read.boundaryReview.sceneBoundaries`. Read the two edge actions, place, time and speakers. A join in the same place and continuous time is a candidate to merge back into one scene, whatever its length. Then read `sceneVideoTiming`: a scene that exceeds the verified ceiling (`scene_duration_exceeded`) or binds more voices than one call takes (`scene_cast_exceeded`) is generated in parts. The finding names the shots where part B can start with part A inside one call; choose the one at a completed action, reaction or thought, write it with `story_scene` `parts`, and read the timing again for the next part. Parts change no story boundary, so they need no separate request; a new scene boundary still needs the user's. Add the smallest necessary number of parts
 at a complete thought, action or motivated reaction; keep continued speech ordered and avoid
 repeated setup or empty pauses. Do not split at every sentence, divide the total equally,
 speed up speech, cut off words, reduce fps or switch models to make a long shot pass. Allow
