@@ -77,7 +77,7 @@ export const genaiSceneSchema = z.object({
     if (args.fps !== 24 || width === height)
       issue('H3 drafts use 24 fps and a landscape or portrait canvas.');
     const frames = genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration);
-    if (frames < H3_FRAMES.min || frames > H3_FRAMES.max) issue('H3 renders 124..345 frames on its 17k+5 grid. Adjust the length of the intact scene or report the limit.');
+    if (frames < H3_FRAMES.min || frames > H3_FRAMES.max) issue('H3 renders 124..345 frames on its 17k+5 grid. Adjust the scene length, or generate a longer scene in parts (story_scene parts).');
     if (args.shots.some(shot => shot.strength !== undefined && shot.strength !== 1)) issue('H3 shot pictures are untimed references and take no strength.');
     return;
   }

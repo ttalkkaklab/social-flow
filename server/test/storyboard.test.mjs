@@ -53,6 +53,7 @@ import { ROUTES } from '../dist/handlers.js';
 import { buildNativeImageBody } from '../dist/astra-genai-native-image.js';
 import { readImageMetadata } from '../dist/image-media.js';
 import editPlan from '../../skills/produce/references/edit-plan.js';
+import sceneParts from '../../skills/storyboard/references/scene-parts.js';
 import { setupProject, png } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { createRequire } from 'node:module';
@@ -910,7 +911,7 @@ describe('story first, then characters and lines', () => {
     assert.throws(() => writeStoryScenes({path:dir,scenes:[{...scene,speakers:speakers.slice(0,2)}]}), /scene_speaker_mismatch/);
     assert.throws(() => writeStoryScenes({path:dir,scenes:[{...scene,speakerReferences:[scene.speakerReferences[0],scene.speakerReferences[0]]}]}), /scene_reference_owner/);
   });
-  it('preserves a GenAI scene with a third speaker and rebases shots only on an explicit storyboard split', () => {
+  it('generates a GenAI scene with a third speaker in parts only on an explicit request, keeping its number', () => {
     const root = mkdtempSync(join(tmpdir(),'sb-reference-')); dirs.push(root);
     setupProject(root,{video:{engine:'astra-genai',model:'ltx-2.5-22b-distilled',resolution:'576x1024'}});
     const dir = join(root,'data/c/episodes/handoff/storyboard');
@@ -942,17 +943,24 @@ describe('story first, then characters and lines', () => {
     assert.ok(spoken.findings.some(f=>f.code==='scene_cast_exceeded'));
     assert.deepEqual(readBoard(dir).win.SCENES.map(card=>card.scene),[1,1,1,2]);
     const regrouped=applyStoryboard({path:dir,splitReferenceScenes:true,draft:true});
-    assert.deepEqual(regrouped.findings.find(f=>f.code==='scene_reference_split').groups.map(g=>[g.sceneNo,g.shotIds,g.characters]),[
-      [1,['s0001','s0002'],['ada','bo']], [2,['s0003'],['cy']]]);
-    const saved=readBoard(dir).win, [first,second] = saved.STRUCTURE.scenes;
-    assert.deepEqual(saved.STRUCTURE.sequences[0].scenes,[1,2,3]);
-    assert.deepEqual(saved.SCENES.map(card=>[card.id,card.scene]),[['s0001',1],['s0002',1],['s0003',2],['s0004',3]]);
+    assert.deepEqual(regrouped.findings.find(f=>f.code==='scene_reference_split').groups.map(g=>[g.sceneNo,g.part,g.shotIds,g.characters]),[
+      [1,'A',['s0001','s0002'],['ada','bo']], [1,'B',['s0003'],['cy']]]);
+    // The story keeps its scenes; the parts name where each model call starts.
+    const saved=readBoard(dir).win;
+    assert.deepEqual(saved.STRUCTURE.sequences[0].scenes,[1,2]);
+    assert.deepEqual(saved.SCENES.map(card=>[card.id,card.scene]),[['s0001',1],['s0002',1],['s0003',1],['s0004',2]]);
+    assert.deepEqual(saved.STRUCTURE.scenes[0].parts,[{from:'s0003'}]);
+    assert.equal(saved.SCENES[2].timeline.startFrame,48);
+    const call = letter => { const view = sceneParts.partView(saved,1,letter); return [view.STRUCTURE.scenes[0], view.SCENES.filter(card=>card.scene===1)]; };
+    const [[first,firstCards],[second,secondCards]] = [call('A'),call('B')];
+    assert.deepEqual([firstCards.map(card=>card.id),secondCards.map(card=>card.id)],[['s0001','s0002'],['s0003']]);
     assert.deepEqual([first.speakers,second.speakers],[['ada','bo'],['cy']]);
-    assert.deepEqual(second.speakerReferences.map(ref=>ref.character),['cy']);
+    // Bo is in view and silent in part B: the face the scene declared stays for engines that show silent people.
+    assert.deepEqual(second.speakerReferences.map(ref=>ref.character),['bo','cy']);
     assert.deepEqual([first.frames,second.frames],[{start:'first.png'},{start:'second.png',end:'last.png'}]);
-    const moved=saved.SCENES[2].timeline;
+    const moved=secondCards[0].timeline;
     assert.deepEqual([moved.startFrame,moved.endFrame,moved.transition,moved.images[0].frame],[0,48,'open',0]);
-    assert.equal(readStoryboard({path:dir,level:'shots'}).boundaryReview.sceneBoundaries[0].reason,'scene_character_reference_limit');
+    assert.throws(()=>sceneParts.partView(saved,1),/scene_part_required/);
     // An older board kept both pairs in one scene. Previewing its repair preserves the original file.
     archive.win.SCENES.forEach((card,i) => { card.visual = {...card.visual, character:saved.SCENES[i].visual.character}; card.narration = saved.SCENES[i].narration; });
     archive.win.STRUCTURE.scenes[0].videoDirection = {emotion:'The visitors relax.',openingPositions:['ada','bo'].map(character => ({character,images:[],position:'Beside the door.'})),
@@ -973,19 +981,21 @@ describe('story first, then characters and lines', () => {
     assert.equal(applyStoryboard({path:dir,dryRun:true,draft:true}).scenes,2);
     const repair = {path:dir,splitReferenceScenes:true,draft:true};
     const preview = applyStoryboard({...repair,dryRun:true});
-    assert.equal(preview.scenes,3);
+    assert.equal(preview.scenes,2);
     assert.equal(preview.written,false);
     assert.equal(readFileSync(join(dir,'scenes.js'),'utf8'),source);
     assert.equal(applyStoryboard(repair).written,true);
     const repaired = readBoard(dir).win;
-    assert.equal(repaired.STRUCTURE.sequences[0].payoff,3);
-    assert.equal(repaired.SB_DOC.sceneNotes[3],'Unlock the gate.');
-    assert.equal(repaired.STRUCTURE.scenes[1].referenceSplitFrom,1);
-    assert.deepEqual(repaired.SCENES[2].visual.frames.storyboardKeyframes.map(pin=>pin.startFrame),[0,47]);
-    assert.equal(repaired.STRUCTURE.scenes[0].frames.end,'last.png');
-    assert.equal(repaired.STRUCTURE.scenes[0].videoDirection.keyframes,undefined);
-    assert.deepEqual(repaired.STRUCTURE.scenes[1].videoDirection.keyframes,[{frame:24,path:'first.png'}]);
-    assert.deepEqual(repaired.SCENES.slice(0,3).map(card=>[card.scene,card.timeline.startFrame,card.timeline.endFrame]),[[1,0,24],[1,24,48],[2,0,48]]);
+    // Scene numbers, the payoff and the notes stay put; each call rebases its own keyframes.
+    assert.equal(repaired.STRUCTURE.sequences[0].payoff,2);
+    assert.equal(repaired.SB_DOC.sceneNotes[2],'Unlock the gate.');
+    assert.deepEqual(repaired.STRUCTURE.scenes[0].parts,[{from:'s0003'}]);
+    const [a,b] = ['A','B'].map(letter => sceneParts.partView(repaired,1,letter));
+    assert.deepEqual(b.SCENES[2].visual.frames.storyboardKeyframes.map(pin=>pin.startFrame),[0,47]);
+    assert.equal(a.STRUCTURE.scenes[0].frames.end,'last.png');
+    assert.equal(a.STRUCTURE.scenes[0].videoDirection.keyframes,undefined);
+    assert.deepEqual(b.STRUCTURE.scenes[0].videoDirection.keyframes,[{frame:24,path:'first.png'}]);
+    assert.deepEqual([...a.SCENES.slice(0,2),b.SCENES[2]].map(card=>[card.scene,card.timeline.startFrame,card.timeline.endFrame]),[[1,0,24],[1,24,48],[1,0,48]]);
   });
   it('keeps legacy per-shot artwork when splitting a GenAI scene with four shot openings', () => {
     const root = mkdtempSync(join(tmpdir(),'sb-reference-')); dirs.push(root);
@@ -1005,12 +1015,29 @@ describe('story first, then characters and lines', () => {
     const update = applyStoryboard({path:dir,splitReferenceScenes:true,draft:true});
     assert.ok(update.written, JSON.stringify(update.findings));
     const repaired = readBoard(dir).win;
-    assert.deepEqual(repaired.STRUCTURE.scenes.map(scene=>scene.frames),[undefined,undefined]);
+    // Cy is the third speaker, so part B starts at s0003 and keeps its own two openings.
+    assert.deepEqual(repaired.SCENES.map(card=>card.scene),[1,1,1,1]);
+    assert.deepEqual(repaired.STRUCTURE.scenes[0].parts,[{from:'s0003'}]);
+    const [a,b] = ['A','B'].map(letter => sceneParts.partView(repaired,1,letter));
+    assert.deepEqual([a,b].map(view=>view.STRUCTURE.scenes[0].frames),[undefined,undefined]);
     assert.deepEqual(repaired.SCENES.map(card=>contract().shotImage(repaired,card)),names);
-    assert.deepEqual(contract().imageGaps(repaired,2),[]);
-    assert.equal(repaired.SCENES[1].visual.frames.end,'end.png');
-    // Cy is the third speaker, so the part from s0003 keeps its own two openings.
-    assert.deepEqual(repaired.SCENES.map(card=>card.scene),[1,1,2,2]);
+    assert.deepEqual(contract().imageGaps(b,1),[]);
+    assert.equal(a.SCENES[1].visual.frames.end,'end.png');
+  });
+  it('story_scene parts mark where each model call starts and never move the scene', () => {
+    const dir = tmp();
+    writeStorySequences({path:dir, primaryHookType:'in_medias_res', sequences:[{id:'q1',title:'The key',purpose:'Follow the key'}]});
+    const scene = {sequence:'q1',no:1,place:'Hall',time:'Day',event:'The key changes hands',summary:'Three people pass a key.'};
+    writeStoryScenes({path:dir,scenes:[scene,{...scene,no:2}]});
+    writeStoryShots({path:dir,shots:[1,1,1,2].map(no=>({scene:no,place:'Hall',summary:'The key moves on.'}))});
+    for (const from of ['s0001','s0004']) assert.throws(()=>writeStoryScenes({path:dir,scenes:[{...scene,parts:[{from}]}]}),/scene_part_boundary/);
+    writeStoryScenes({path:dir,scenes:[{...scene,parts:[{from:'s0003'}]}]});
+    writeStoryScenes({path:dir,scenes:[scene]});
+    const win = readBoard(dir).win;
+    assert.deepEqual(win.STRUCTURE.scenes[0].parts,[{from:'s0003'}]);
+    assert.deepEqual(win.SCENES.map(card=>card.scene),[1,1,1,2]);
+    writeStoryScenes({path:dir,scenes:[{...scene,parts:null}]});
+    assert.equal(readBoard(dir).win.STRUCTURE.scenes[0].parts,undefined);
   });
   it('characters wait for a complete story; lines wait for the shot\'s characters', () => {
     const dir = tmp();

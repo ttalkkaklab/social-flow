@@ -137,9 +137,9 @@ where the retelling differs. The story tools keep no performance record, so on s
 `check-story.js --text` reads each shot from that action and its lines, and `shot_prompt.start`
 holds the picture a shot opens on. `check-scenes.js` folds advice that names its shot into one line
 and passes an engine the registry plans. Each of these reports; none refuses, and the cold read
-is one read, not a score. The context review stays on request. One provider job per storyboard
-scene (2026-11-26) stands: an exchange longer than the model's limit still spans several scenes,
-and the skill asks the next scene to open on the previous closing state.
+is one read, not a score. The context review stays on request. An exchange longer than one model
+call stays one scene generated in parts (2026-12-03), and each part opens on the previous part's
+closing state.
 
 ## Promise and proof (user directive, 2026-11-18)
 
@@ -582,7 +582,7 @@ its wording for a model. Every scene plan returns
 `story_scene.videoDirection.prompt` holds the edited copy. Use named references: `{castId.<role>}`,
 `{castId.image}` for a single picture, `{castId.voice}`, `{referenceId.image}`,
 `{shotId.image}` and the other names the plan lists in `promptSlots`. The planner fills in the
-numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present, except on gateway H3, which composes its prompt from the board and reports a stored one as `scene_prompt_not_sent`. Separate prompts require separate storyboard scenes. Archived model drafts remain readable.
+numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present, except on gateway H3, which composes its prompt from the board and reports a stored one as `scene_prompt_not_sent`. Separate prompts require separate storyboard scenes or parts. Archived model drafts remain readable.
 
 The edit is bounded where a scene has a cast or natively voiced dialogue. The planner's own
 sentences may be removed or reordered, and a new sentence must be one of the supported camera,
@@ -667,8 +667,8 @@ two pinned voices across all its cuts. The production GPU budget (2026-11-26) al
 referenced people and two character images per scene, and those people are the scene's speakers
 (2026-11-27): a silent person reaches the clip through the shot pictures. The planner uses a face
 and body panel for one speaker or one face each for two. Storyboard writes keep the shots together
-and report `scene_cast_exceeded` when the scene needs a third speaker. If the user requests a
-split, preserve shot order and dialogue, inspect the new opening and rebase frame cues.
+and report `scene_cast_exceeded` when the scene needs a third speaker; that scene is generated in
+parts (2026-12-03), with shot order and dialogue kept and each part's opening inspected.
 An ending or timed picture inside a
 shot, and a panel a shot named that the scene cast leaves out, are not sent and the plan names
 each (`scene_picture_omitted`, `scene_reference_omitted`) (user's choice, 2026-11-25). The gateway
@@ -1088,13 +1088,13 @@ Before committing or merging, check `git status` and recently modified files
 
 ## Scene video generation — owner directive, 2026-11-21
 
-Write one storyboard card per shot and compile one video request per scene. A cut to a new setup starts a shot. Continuous camera moves and entrances stay on the current card. An explicit one-take request uses one uninterrupted shot. Record each shot’s incoming transition, scene-frame interval, framing, action and image roles. Inspect the actual opening image. Describe each character’s position or off-screen starting place, their emotional change and the essential action at the visible landmark. Use the authored lines and the saved model selection, including distilled LTX first-frame and subject conditioning where supported. Scene audio spans the cuts once. Carry every designated input to the selected adapter or report its shot, role and frame before generation. See [scene generation](skills/generate-cut-videos/SKILL.md).
+Write one storyboard card per shot and compile one video request per scene, or per part of a scene generated in parts. A cut to a new setup starts a shot. Continuous camera moves and entrances stay on the current card. An explicit one-take request uses one uninterrupted shot. Record each shot’s incoming transition, scene-frame interval, framing, action and image roles. Inspect the actual opening image. Describe each character’s position or off-screen starting place, their emotional change and the essential action at the visible landmark. Use the authored lines and the saved model selection, including distilled LTX first-frame and subject conditioning where supported. Scene audio spans the cuts once. Carry every designated input to the selected adapter or report its shot, role and frame before generation. See [scene generation](skills/generate-cut-videos/SKILL.md).
 
 ## Scene production — owner directive, 2026-11-23
 
 Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`. The planner chooses an operation from the saved model and the authored inputs.
 
-Allow up to five video generation attempts per scene in an episode, including the first. Count managed jobs by their recorded `sceneNo`. Editing the scene's shots or prompt keeps its existing attempts.
+Allow up to five video generation attempts per scene in an episode, or per part of a scene generated in parts, including the first. Count managed jobs by their recorded `sceneNo` and `part`; takes of the whole scene count toward part A. Editing the scene's shots or prompt keeps its existing attempts.
 
 Each generated shot needs a composition image before video planning. The scene opening can cover its first shot. For each later shot, attach `referenceImage` or a start image at the opening frame of its per-shot timeline. The selected operation determines which images the provider receives.
 
@@ -1105,9 +1105,27 @@ Each generated shot needs a composition image before video planning. The scene o
 
 Before generating images, save the scene's seats or standing marks, fixed landmarks, facing and camera axis in `story_scene.directionDefaults`. Compose and inspect the first shot before the other shots. `shot_image` uses the first available scene image for the physical layout of later shots in the same space. The authored shot still defines the current viewpoint, crop, expression, action phase and prop state. A built set with actor blocking takes precedence. See [scene image generation](skills/generate-cut-images/SKILL.md).
 
-## One production prompt per storyboard scene (owner directive, 2026-11-26)
+## Scenes by story, parts by model call (user directive, 2026-12-03)
 
-Each storyboard scene supplies one production prompt covering all its ordered shots. For generation and retakes, preserve the original scene number and all its shots in a single provider job, including in production copies (owner directive, 2026-11-27). If the model cannot render the whole scene, report the limitation. Only an explicit request to edit scene boundaries authorizes a storyboard split. A revised take reads its current storyboard prompt. Keep previous takes in the production history.
+A storyboard scene follows the shooting script: one place, one continuous stretch of time and one
+event. A new scene starts when the place changes, the time breaks, or the scene's value has turned
+and a second event begins; a new view, a new speaker or a model limit never starts one. A scene
+longer than one model call, or with more voices than one call binds, is generated in parts, S#3-A
+and S#3-B: `story_scene` `parts` names the shot where each later part starts, and the scene keeps
+its number, place, time, event, music and notes. The author picks each start at a completed action,
+reaction or thought from the shots `scene_duration_exceeded` and `scene_cast_exceeded` name. Parts
+need no separate request; a new story boundary (`story_scene.split`) still needs the user's.
+
+The scene's own `videoDirection` and frames direct part A. A later part carries its own prompt,
+audio, `referenceContinuity`, `h3Pacing` and motion references on `parts[].videoDirection` and
+inherits the rest. `video_plan` `part` plans one part as one provider job over its shots, with
+timelines and keyframes counted from the part's first frame. Each part has its own five attempts
+(takes of the whole scene count toward part A), approval and selected take (key `3-B`), and
+`storyboard_apply` `splitReferenceScenes` writes parts instead of renumbering scenes. A part opens
+on its first shot's composition picture and the previous part's closing state; the last frame of
+one part is not chained into the next, and H3 native music is composed per part, so a seam can
+change the music. Existing boards keep their scene numbers. A revised take reads its current
+storyboard prompt. Keep previous takes in the production history.
 
 ## What a scene take must keep (user directive, 2026-12-03)
 
@@ -1121,8 +1139,8 @@ second take, a planned revision, sent the first take's request byte for byte: H3
 
 So a board scene longer than H3's ceiling is treated at board writes as an unpaced one is
 (`scene_duration_exceeded`) and refused at `video_plan`, with or without `h3Pacing`; pacing sets
-the take's length and never shortens the shots. Shorten the shots or lines, or report the limit;
-a split still needs the user's request. Words a prop displays ride in quotation marks in the
+the take's length and never shortens the shots. Shorten the shots or lines, or generate the scene
+in parts. Words a prop displays ride in quotation marks in the
 board's own language, and the refusal for non-English direction says so; a scene that quotes
 words outside its spoken lines gets a text sentence that allows exactly those words on their
 object and still bans subtitles and captions. H3 names each middle shot's own composition picture

@@ -155,6 +155,12 @@ export const sceneSpeakerReferencesSchema = z.array(z.object({ character: nonEmp
     .describe('Optional scene-wide face images. Identify the registered cast member who owns each image. A GenAI scene sends faces only for its speakers and names any other as omitted; other engines also use the face of a silent character.');
 export const sceneSpeakersSchema = z.array(nonEmpty).refine(ids => new Set(ids).size === ids.length, 'List each scene speaker once')
     .describe('Ordered episode cast IDs of everyone who speaks in this scene, including off-screen dialogue and voiceover. Use [] for a silent scene.');
+// shotIdSchema is declared below; a part's first shot uses the same pattern.
+export const scenePartsSchema = z.array(z.object({
+    from: z.string().regex(/^s\d{4,}$/).describe("First shot of this part: one of the scene's shots after its first, later than the previous part's"),
+    videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
+    frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image"),
+}).strict()).min(1).describe("Parts B, C… of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
 export const sceneSchema = z
     .object({
     no: z.number().int().positive().describe('Scene number — the value shots point at with `scene`'),
@@ -175,6 +181,7 @@ export const sceneSchema = z
     frames: sceneFramesSchema.optional(),
     directionDefaults: sceneDefaultsSchema.optional(),
     videoDirection: sceneVideoDirectionSchema.optional(),
+    parts: scenePartsSchema.optional(),
     videoOpeningSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     audienceSound: audienceDecisionSchema.optional(),
 })
@@ -1600,19 +1607,25 @@ export function applyStoryboard(args, opts = {}) {
         const members = (next.SCENES ?? []).filter(card => card.scene === scene.no);
         const episode = timingEpisode(file);
         const production = next.PRODUCTION;
-        if ((!previous || sameShape(scene.videoDirection) !== sameShape(previous.videoDirection)) && !['no_video', 'stills_only'].includes(production?.mode ?? '') &&
-            !scene.videoDirection?.referenceContinuity) {
+        const partIssue = loadFromHere(join(REFERENCES_DIR, 'scene-parts.js')).partProblems(scene, members)[0];
+        if (partIssue)
+            throw new Error(partIssue);
+        const changed = !previous || sameShape(scene.videoDirection) !== sameShape(previous.videoDirection) || sameShape(scene.parts) !== sameShape(previous.parts);
+        const h3 = () => {
             const { readVideoSnapshot } = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/video-selection.js'));
             const video = readVideoSnapshot(episode)?.config.models.video ?? project?.config?.models?.video;
             const { resolveVideoChoice } = loadFromHere(join(REFERENCES_DIR, 'production-mode.js'));
             const generated = members.length ? members.filter(card => !card.visual?.reuse &&
                 (!card.shot?.render?.mode || card.shot.render.mode === 'generated_video')) : [{}];
-            if ((video || production?.videoModel || production?.videoProvider) && generated.some(card => {
+            return Boolean((video || production?.videoModel || production?.videoProvider) && generated.some(card => {
                 const { selection } = resolveVideoChoice(production ?? {}, card, video);
                 return selection.engine === 'astra-genai' && selection.model === 'minimax-h3';
-            }))
-                throw new Error('scene_reference_continuity: write the opening composition, visible bridge, closing composition and story groups on videoDirection.referenceContinuity.');
-        }
+            }));
+        };
+        if (changed && !['no_video', 'stills_only'].includes(production?.mode ?? '') &&
+            (!scene.videoDirection?.referenceContinuity || scene.parts?.some(part => !part.videoDirection?.referenceContinuity)) && h3())
+            throw new Error('scene_reference_continuity: write the opening composition, visible bridge, closing composition and story groups on videoDirection.referenceContinuity' +
+                (scene.parts?.length ? ' for part A on the scene and for each later part on parts[].videoDirection.' : '.'));
         if (scene.frames !== undefined && !scene.frames.start && !members[0]?.timeline?.images?.some(image => image.role === 'start'))
             delete scene.videoOpeningSha256;
         else if (scene.frames?.start && scene.frames.start !== previous?.frames?.start && scene.videoDirection &&
@@ -1802,6 +1815,7 @@ export const storySceneSchema = z.object({
         frames: sceneFramesSchema.optional(),
         directionDefaults: sceneDefaultsSchema.optional(),
         videoDirection: sceneVideoDirectionSchema.optional(),
+        parts: scenePartsSchema.nullable().optional().describe("Generate this scene in parts when it is longer than one model call or needs more voices than one call binds. List where parts B, C… start, each at a completed action, reaction or thought. The scene keeps its number, place, time, event and music. null generates it in one call again."),
         audienceSound: audienceDecisionSchema.optional(),
         // The same signs structure-contract.js reads: the value at the open and at the close.
         charge: z.object({ open: z.enum(['+', '-']), close: z.enum(['+', '-', '++', '--']) }).strict().optional(),
@@ -1997,7 +2011,7 @@ export function writeStoryScenes(args, requireSceneCast = false) {
         sequences = split.sequences;
         scenes = split.baseScenes;
     }
-    for (const { sequence, ...scene } of split?.scenes ?? args.scenes) {
+    for (const { sequence, parts, ...scene } of split?.scenes ?? args.scenes) {
         if (!sequences.some((q) => q.id === sequence))
             throw new Error(`story_order: sequence ${sequence} does not exist — write it with story_sequence`);
         const members = (split?.shots ?? win.SCENES)?.filter(shot => shot.scene === scene.no) ?? [];
@@ -2016,6 +2030,10 @@ export function writeStoryScenes(args, requireSceneCast = false) {
         const revised = { ...existing, ...scene, timeCue: scene.timeCue === null ? undefined : scene.timeCue ?? existing?.timeCue, ...(scene.videoDirection && existing?.videoDirection?.promptDrafts ? { videoDirection: { ...scene.videoDirection, promptDrafts: existing.videoDirection.promptDrafts } } : {}), ...(scene.directionDefaults ? { directionDefaults: { ...existing?.directionDefaults, ...scene.directionDefaults } } : {}), ...(anchors ? { frames: anchors } : {}), ...pin };
         if (anchors !== undefined && !opening)
             delete revised.videoOpeningSha256;
+        if (parts === null)
+            delete revised.parts;
+        else if (parts)
+            revised.parts = parts;
         scenes = upsertBy(scenes, [revised], 'no');
         sequences = sequences.map((q) => q.id === sequence
             ? (q.scenes.includes(scene.no) ? q : { ...q, scenes: [...q.scenes, scene.no] })

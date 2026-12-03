@@ -2990,22 +2990,40 @@ window.STORYBOARD_READY = (async function () {
     return content.length ? '<div class="direction-attributes' + (shot ? '' : ' scene-direction-icons') + '" role="group" aria-label="' +
       (shot ? (ko ? '샷 연출' : 'Shot direction') : (ko ? '씬 연출' : 'Scene direction')) + '">' + content.join('') + '</div>' : '';
   }
-  function currentScenePlan(grp) {
+  function currentScenePlan(grp, ids) {
     if (!window.VIDEO_PRODUCTION_REVIEW || !window.VIDEO_PRODUCTION_REVIEW.currentPlan) return;
     return window.VIDEO_PRODUCTION_REVIEW.currentPlan((window.VIDEO_PRODUCTION || {}).candidates, grp.scene,
-      grp.items.map(function (item) { return item.s.id; }));
+      ids || grp.items.map(function (item) { return item.s.id; }));
+  }
+  // A scene longer than one model call is generated in parts (scene-parts.js). The scene keeps its number;
+  // its own fields direct part A and each later part carries its own prompt.
+  function scenePartsOf(sc, grp) {
+    var ids = grp.items.map(function (item) { return item.s.id; });
+    var starts = (sc && sc.parts || []).map(function (part) { return ids.indexOf(part.from); });
+    if (!starts.length || starts.some(function (at, i) { return at < 1 || (i && at <= starts[i - 1]); })) return [];
+    var edges = [0].concat(starts, [ids.length]);
+    return edges.slice(0, -1).map(function (start, i) {
+      return {letter:String.fromCharCode(65 + i), ids:ids.slice(start, edges[i + 1]),
+        prompt:(i ? sc.parts[i - 1].videoDirection || {} : sc.videoDirection || {}).prompt};
+    });
   }
   function sceneVideoPromptHtml(sc, grp) {
-    var ko = LANG === "ko", plan = currentScenePlan(grp);
-    var draft = sc && sc.videoDirection && sc.videoDirection.prompt;
+    var parts = scenePartsOf(sc, grp);
+    if (parts.length) return parts.map(function (part) {
+      return scenePromptSection(part.prompt, currentScenePlan(grp, part.ids), grp.scene + '-' + part.letter, ' · ' + part.letter);
+    }).join('');
+    return scenePromptSection(sc && sc.videoDirection && sc.videoDirection.prompt, currentScenePlan(grp), grp.scene, '');
+  }
+  function scenePromptSection(draft, plan, key, label) {
+    var ko = LANG === "ko";
     if (!plan && !(typeof draft === "string" && draft.trim())) return "";
     if (!plan) return '<section class="scene-note scene-video-prompt">' +
-      sceneNoteHead("prompt", ko ? "씬 영상 프롬프트" : "Scene video prompt", ko ? "스토리보드 원문" : "Storyboard prompt") +
+      sceneNoteHead("prompt", (ko ? "씬 영상 프롬프트" : "Scene video prompt") + label, ko ? "스토리보드 원문" : "Storyboard prompt") +
       '<pre>' + esc(draft) + '</pre></section>';
-    var approved = ((window.VIDEO_PRODUCTION || {}).sceneApprovals || (window.VIDEO_APPROVALS || {}).scenes || {})[grp.scene];
+    var approved = ((window.VIDEO_PRODUCTION || {}).sceneApprovals || (window.VIDEO_APPROVALS || {}).scenes || {})[key];
     var status = plan.stale === null ? (ko ? "저장한 요청 · 참조 파일 미검증" : "Saved request · inputs unverified") :
       (ko ? "저장한 요청 계획" : "Saved request plan");
-    return '<section class="scene-note scene-video-prompt">' + sceneNoteHead("prompt", ko ? "씬 영상 프롬프트" : "Scene video prompt", status) +
+    return '<section class="scene-note scene-video-prompt">' + sceneNoteHead("prompt", (ko ? "씬 영상 프롬프트" : "Scene video prompt") + label, status) +
       '<p>' + esc((ko ? "요청 " : "Request ") + plan.requestId) + '</p><pre>' + esc(plan.prompt) + '</pre>' +
       (approved && plan && plan.requestId === approved.requestId ? '<p>' +
         esc((ko ? "승인 기록 · " : "Approval record · ") + approved.requestId + " · " + String(approved.at).slice(0,10)) + '</p>' : '') + '</section>';
@@ -3044,7 +3062,7 @@ window.STORYBOARD_READY = (async function () {
       if (media.length) settings += '<div class="scene-media">' + media.join('') + '</div>';
     }
     var report = window.VIDEO_PRODUCTION || {}, plan = currentScenePlan(grp);
-    var mode = plan && plan.generationMode || (report.sceneModes || {})[grp.scene];
+    var mode = plan && plan.generationMode || (report.sceneModes || {})[grp.scene] || (report.sceneModes || {})[grp.scene + '-A'];
     if (mode) controls = generationIcon(mode, 'scene-mode-' + grp.scene, plan && plan.generationMode ? 'plan' : 'settings') + controls;
     if (controls) settings = '<div class="scene-settings-controls">' + controls + '</div>' + settings;
     return '<div class="scene-settings">' + (settings || (ko ? '기록된 설정이 없습니다.' : 'No settings recorded.')) + '</div>';
@@ -5821,6 +5839,8 @@ window.STORYBOARD_READY = (async function () {
     var narr = s.narration || [];
     h += '<article class="scene" id="shot-' + no + '"><div class="scene-head">';
     h += '<span class="scene-no" title="' + esc(T.shotCap(no) + " · " + (T.type[s.type] || s.type)) + '"><small>' + (LANG === "ko" ? "샷" : "SHOT") + "</small><b>" + (no < 10 ? "0" : "") + no + "</b></span>";
+    var shotPart = scenePartsOf(sc, grp).filter(function (part) { return part.ids.indexOf(s.id) >= 0; })[0];
+    if (shotPart) h += '<span class="cut-carry scene-part" title="' + esc(LANG === "ko" ? "모델 호출 하나로 만드는 씬의 파트" : "The part of the scene one model call renders") + '">S#' + esc(String(grp.scene) + '-' + shotPart.letter) + '</span>';
     if (s.visual && s.visual.video && s.visual.video.speechStatus === 'stale')
       h += '<span class="cut-carry">' + (LANG === 'ko' ? '이전 영상 참고용 · 대사 변경 후 재제작 필요' : 'Previous take only · dialogue changed, rebuild required') + '</span>';
     if (!(sc && sc.videoDirection)) h += videoApprovalHtml(s);

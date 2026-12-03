@@ -57,12 +57,16 @@ function assertNoPostLipSync(value) {
 }
 const modelSettings = fileURLToPath(new URL('../../skills/_shared/model-settings.js', import.meta.url));
 const structurePath = fileURLToPath(new URL('../../skills/storyboard/references/structure-contract.js', import.meta.url));
+const partsPath = fileURLToPath(new URL('../../skills/storyboard/references/scene-parts.js', import.meta.url));
+const sceneParts = () => load(partsPath);
+/** "3" for a scene generated in one call, "3-B" for a part. */
+const takeKey = (sceneNo, part) => sceneParts().takeKey(sceneNo, part);
 /** Channel assets (intro clips, logo motion, growth images) live here; they have no episode or shot. */
 const CHANNEL_ASSET_RE = /^data\/[a-z0-9][a-z0-9-]*\/assets(\/|$)/;
-export function routingContext(episode, shotId, sceneNo, selectionOnly) {
+export function routingContext(episode, shotId, sceneNo, selectionOnly, part) {
     const reader = load(shared);
     try {
-        return reader.readVideoContext(episode, shotId, sceneNo, selectionOnly);
+        return reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part);
     }
     catch (error) {
         if (sceneNo === undefined || !(error instanceof reader.MissingSceneDirection))
@@ -110,7 +114,20 @@ export function sceneVideoTiming(board, episode, only) {
     const owners = board.STRUCTURE?.scenes;
     if (!Array.isArray(owners) || !Array.isArray(board.SCENES))
         return [];
-    return owners.filter(owner => owner && (only === undefined || owner.no === only)).flatMap(owner => {
+    // A scene generated in parts is timed one part, one model call, at a time.
+    const takes = owners.filter(owner => owner && (only === undefined || owner.no === only)).flatMap(owner => {
+        try {
+            const parts = sceneParts().sceneParts(owner, (board.SCENES ?? []).filter(card => card?.scene === owner.no));
+            if (parts.length)
+                return parts.map(({ letter }) => {
+                    const view = sceneParts().partView(board, owner.no, letter);
+                    return { view, owner: view.STRUCTURE.scenes.find(row => row.no === owner.no), part: letter };
+                });
+        }
+        catch { /* Board writes name an invalid part boundary. */ }
+        return [{ view: board, owner, part: undefined }];
+    });
+    return takes.flatMap(({ view: board, owner, part }) => {
         const members = (board.SCENES ?? []).filter(card => card && card.scene === owner.no);
         const cards = members.filter(card => card.shot?.render?.mode === 'generated_video' ||
             (!stillsOnly && !card.shot?.render?.mode && card.type !== 'outro'));
@@ -121,7 +138,8 @@ export function sceneVideoTiming(board, episode, only) {
         const durations = members.map(card => shotCoverageSeconds(card, fps));
         const sum = durations.reduce((total, n) => total + (n ?? 0), 0);
         const knownSeconds = Number(sum.toFixed(9));
-        const base = { sceneNo: owner.no, shotIds, knownSeconds };
+        const base = { sceneNo: owner.no, ...(part ? { part } : {}), shotIds, knownSeconds };
+        const where = 'scene ' + takeKey(owner.no, part);
         if (cards.length !== members.length)
             return [{ ...base, status: 'mixed_media', maxSeconds: null, reason: 'This scene includes footage on a separate edit route.' }];
         let finding;
@@ -148,9 +166,19 @@ export function sceneVideoTiming(board, episode, only) {
             const need = Math.abs(requested - exact) <= Number.EPSILON * Math.max(1, requested) * cards.length ? exact : requested;
             const fit = assessVideoDuration(tool ?? '', args, need > 0 ? need : undefined);
             if (fit.status === 'split_required') {
-                finding = { level: 'bad', code: 'scene_duration_exceeded', where: 'scene ' + owner.no,
-                    what: 'scene_duration_exceeded: scene ' + owner.no + ' (' + shotIds.join(', ') + ') needs at least ' + knownSeconds +
-                        's; ' + (selection.model ?? selection.engine) + ' allows ' + fit.maxSeconds + 's for one request.' };
+                // The story keeps its scene. Name where part B could start with part A inside one call; the author picks a completed action there.
+                let run = 0;
+                const starts = durations.flatMap((seconds, i) => {
+                    const start = i && run <= fit.maxSeconds ? [shotIds[i] + ' (A ' + Number(run.toFixed(2)) + ' s)'] : [];
+                    run += seconds ?? 0;
+                    return start;
+                });
+                finding = { level: 'bad', code: 'scene_duration_exceeded', where,
+                    what: 'scene_duration_exceeded: ' + where + ' (' + shotIds.join(', ') + ') needs at least ' + knownSeconds +
+                        's; ' + (selection.model ?? selection.engine) + ' allows ' + fit.maxSeconds + 's for one request. ' +
+                        (part ? 'Move its part boundaries or add a part with story_scene parts.'
+                            : 'Generate it in parts: give story_scene parts the shot where part B starts, at a completed action, reaction or thought' +
+                                (starts.length ? '. Part A fits one call when B starts at ' + starts.join(', ') + '.' : '.')) };
             }
             let status = fit.status;
             if (fit.status === 'fits') {
@@ -167,7 +195,7 @@ export function sceneVideoTiming(board, episode, only) {
             const reason = error.message;
             const code = reason.split(':')[0];
             if (['scene_video_selection_conflict', 'scene_video_fps'].includes(code))
-                finding = { level: 'bad', code, where: 'scene ' + owner.no, what: reason };
+                finding = { level: 'bad', code, where, what: reason };
             return [{ ...base, status: 'not_verified', maxSeconds: null, finding, reason }];
         }
     });
@@ -277,6 +305,7 @@ function stable(value) {
 const hash = (value) => createHash('sha256').update(JSON.stringify(stable(value))).digest('hex');
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 export const videoPlanSchema = z.object({ episode: z.string().min(1), sceneNo: z.number().int().positive(), requestId: idSchema,
+    part: z.string().regex(/^[A-Z]$/).optional(),
     purpose: z.enum(['draft', 'final', 'revision']).optional(),
     basedOnRequestId: idSchema.optional(), basedOnPlanId: z.string().regex(/^[a-f0-9]{64}$/).optional(), changeNote: z.string().min(1).max(1000).optional(),
     maxCostUsd: z.number().nonnegative().finite().optional(),
@@ -404,7 +433,7 @@ function recordScenePrompt(plan) {
     const promptVersion = plan.selection.model === 'minimax-h3' && plan.voiceContinuity ? '.voice-v2'
         : changedReferencePrompt ? '.reference-voice-v2' : '';
     const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v3' : '.h3-music-off-v3') : '');
-    const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), revision);
+    const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
     const digest = hash(plan.args.prompt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = file + '.' + randomUUID();
@@ -667,7 +696,7 @@ function resolvePlanContext(input) {
     if (['shots', 'shotIds', 'prompts'].some(key => Object.hasOwn(input.args, key)))
         throw new Error('scene_split_required: video_plan takes one complete authored scene with every shot in its original order.');
     requireReadyProject(input.episode, { allowVideoSnapshot: true });
-    const context = routingContext(input.episode, undefined, input.sceneNo, false);
+    const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part);
     const geography = load(structurePath).sceneGeography(context.board, input.sceneNo);
     if (geography.findings.length)
         throw new Error(geography.findings[0].what);
@@ -729,7 +758,7 @@ function blockedPlanFile(episode, requestId) {
 }
 function recordBlockedPlan(input, report) {
     atomicJson(blockedPlanFile(input.episode, input.requestId), { requestId: input.requestId, shotId: input.shotId,
-        sceneNo: input.sceneNo, ...report });
+        sceneNo: input.sceneNo, ...(input.part ? { part: input.part } : {}), ...report });
     refreshVideoReview(input.episode);
 }
 export async function planManagedVideo(raw) {
@@ -811,11 +840,11 @@ function assertSceneMembers(context, plan) {
         if (!fs.existsSync(boardFile))
             continue;
         const { evaluateWindowScript } = load('../../skills/_shared/scenes-vm.js');
-        const owner = evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile });
+        const owner = sceneParts().partView(evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile }), plan.sceneNo, plan.part);
         const members = (owner.SCENES ?? []).filter((shot) => shot.scene === plan.sceneNo);
         const ids = members.map((shot) => shot.id);
         if (!ids.length || JSON.stringify(ids) !== JSON.stringify(plan.shotIds))
-            throw new Error(`scene_split_required: original scene ${plan.sceneNo} in ${boardFile} requires [${ids.join(', ')}] in one request; this production copy has [${plan.shotIds?.join(', ')}].`);
+            throw new Error(`scene_split_required: original scene ${takeKey(plan.sceneNo, plan.part)} in ${boardFile} requires [${ids.join(', ')}] in one request; this production copy has [${plan.shotIds?.join(', ')}].`);
     }
 }
 /** Bind the revision to the actual submitted take, or a single unambiguous planned candidate. */
@@ -825,7 +854,7 @@ function bindRevision(plan, explicitId) {
     const store = path.join(plan.episode, '.work/video-routing'), directory = path.join(store, 'plans');
     const stateFile = path.join(store, 'state.json');
     const state = !explicitId && fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : undefined;
-    const pinned = plan.sceneNo && state?.selectedTakes?.[plan.sceneNo];
+    const pinned = plan.sceneNo && state?.selectedTakes?.[takeKey(plan.sceneNo, plan.part)];
     const auto = !explicitId && !plan.basedOnRequestId;
     const unavailable = { ...plan, revisionComparisonUnavailable: 'No matching baseline in this production store. Supply basedOnRequestId or basedOnPlanId to compare this revision.' };
     const priorJob = state?.jobs[plan.requestId];
@@ -1049,7 +1078,7 @@ function buildH3Plan(input, context, persist) {
     const inputs = { ...h3.inputs, ...inputFiles(args, context.episode) }, quote = quoteVideo('astra_genai_scene', args);
     if (input.maxCostUsd !== undefined && quote.reserveUsd > input.maxCostUsd)
         throw new Error('video_quote_exceeded');
-    const body = { version: 1, episode: context.episode, sceneNo: input.sceneNo, shotId: context.shotId, shotIds: timeline.shotIds,
+    const body = { version: 1, episode: context.episode, sceneNo: input.sceneNo, ...(input.part ? { part: input.part } : {}), shotId: context.shotId, shotIds: timeline.shotIds,
         requestId: input.requestId, wholeScene: true, tool: 'astra_genai_scene', selection, source: context.source, contextRevision: context.revision,
         args, h3BackgroundMusic, viewingIntent: h3.viewingIntent, sourceArgs: input.args, inputs, quote, execution: 'server', speechRoute: context.speechRoute, ...(h3.voiceContinuity ? { voiceContinuity: h3.voiceContinuity } : {}), sceneDurationSeconds: args.shots[0].frames / timeline.fps,
         sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: modelPrompt, sceneMode: true, modelPacedCuts: true,
@@ -1086,7 +1115,7 @@ function buildHiggsfieldPlan(input, context) {
         outputPath, filename, reserveUsd: quote.reserveUsd, ...(options.maxCredits === undefined ? {} : { maxCredits: options.maxCredits })
     });
     const args = { ...composed.args }, { timeline } = composed;
-    const body = { version: 1, episode: context.episode, sceneNo: input.sceneNo, shotId: context.shotId, shotIds: timeline.shotIds,
+    const body = { version: 1, episode: context.episode, sceneNo: input.sceneNo, ...(input.part ? { part: input.part } : {}), shotId: context.shotId, shotIds: timeline.shotIds,
         requestId: input.requestId, wholeScene: true, tool: 'higgsfield_scene', selection, source: context.source, contextRevision: context.revision,
         args, sourceArgs: input.args, inputs: inputFiles(args, context.episode), quote, execution: 'server', speechRoute: context.speechRoute,
         ...(direction.prompt === undefined ? {} : { authoredPrompt: direction.prompt }),
@@ -1128,7 +1157,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         if (override)
             throw new Error('scene_image_scope: author ' + override + ' on the storyboard before planning this scene');
     }
-    const take = { speechRoute: context.speechRoute, ...(input.maxCostUsd !== undefined ? { maxCostUsd: input.maxCostUsd } : {}), sceneNo: input.sceneNo, shotIds: context.shotIds, ...(scene ? { sceneDurationSeconds: Number(context.shot.duration) } : {}), ...(input.purpose ? { purpose: input.purpose } : {}), ...(input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {}), ...(input.changeNote ? { changeNote: input.changeNote } : {}) };
+    const take = { speechRoute: context.speechRoute, ...(input.maxCostUsd !== undefined ? { maxCostUsd: input.maxCostUsd } : {}), sceneNo: input.sceneNo, ...(input.part ? { part: input.part } : {}), shotIds: context.shotIds, ...(scene ? { sceneDurationSeconds: Number(context.shot.duration) } : {}), ...(input.purpose ? { purpose: input.purpose } : {}), ...(input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {}), ...(input.changeNote ? { changeNote: input.changeNote } : {}) };
     const { selection } = context;
     const motionReferences = scene?.motionReferencePaths?.map(file => {
         if (tool !== 'fasth3_omni_reference' && tool !== 'seedance_reference')
@@ -1363,7 +1392,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         delete bound.requiredSeconds; // The finished edit must still cover the plan.
     }
     if (durationPlan.status === 'split_required')
-        throw new Error(`video_duration_exceeded: ${context.shotId} needs ${durationPlan.requiredSeconds}s; ${tool} allows ${durationPlan.maxSeconds}s. Report the limit for the intact scene; preserve its dialogue and membership.`);
+        throw new Error(`video_duration_exceeded: ${context.shotId} needs ${durationPlan.requiredSeconds}s; ${tool} allows ${durationPlan.maxSeconds}s. Generate the scene in parts (story_scene parts) at a completed action, or report the limit for a single shot longer than one call; preserve its dialogue.`);
     // GenAI I2V's live backend owns the maximum; its integer duration must still cover the shot.
     if ((tool === 'astra_genai_img2video' || tool === 'astra_genai_text2video') && durationPlan.requiredSeconds !== undefined) {
         if (bound.requiredSeconds !== undefined) {
@@ -1392,7 +1421,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         if (!(sceneFrameCount > 0))
             throw new Error('scene_duration_required: give scene ' + context.sceneNo + ' a duration before planning it in GenAI scene mode');
         if (render > GENAI_SCENE_FRAMES.max)
-            throw new Error(`scene_frames_exceeded: scene ${context.sceneNo} runs ${sceneFrameCount} frames; GenAI scene mode renders at most ${GENAI_SCENE_FRAMES.max}. Revise timing within the intact scene or report the model limit.`);
+            throw new Error(`scene_frames_exceeded: scene ${context.sceneNo} runs ${sceneFrameCount} frames; GenAI scene mode renders at most ${GENAI_SCENE_FRAMES.max}. Revise its timing, or generate the scene in parts (story_scene parts) at a completed action.`);
         delete bound.duration;
         bound.numFrames = render;
     }
@@ -1741,7 +1770,7 @@ function writeApprovalView(episode, approvals) {
     const scenes = {};
     for (const [planId, entry] of Object.entries(approvals.plans)) {
         const group = entry.sceneNo === undefined ? shots : scenes;
-        const key = String(entry.sceneNo ?? entry.shotId);
+        const key = entry.sceneNo === undefined ? entry.shotId : takeKey(entry.sceneNo, entry.part);
         if (!group[key] || entry.at >= group[key].at)
             group[key] = { planId, ...(entry.sceneNo !== undefined ? { requestId: entry.requestId } : {}), at: entry.at, ...(entry.shown ? { shown: entry.shown } : {}) };
     }
@@ -1785,7 +1814,7 @@ export function approveVideo(raw) {
                 shown.characterBindings = plan.characterBindings;
         }
         shown.lines = context.lines;
-        approvals.plans[id] = { ...(plan.sceneNo === undefined ? {} : { sceneNo: plan.sceneNo }), shotId: plan.shotId, requestId: plan.requestId, request: input.request, at, shown };
+        approvals.plans[id] = { ...(plan.sceneNo === undefined ? {} : { sceneNo: plan.sceneNo }), ...(plan.part ? { part: plan.part } : {}), shotId: plan.shotId, requestId: plan.requestId, request: input.request, at, shown };
     }
     atomicJson(approvalsFile(episode), approvals);
     writeApprovalView(episode, approvals);
@@ -1812,7 +1841,7 @@ function approvedContext(plan) {
     if (retired)
         throw new Error('video_plan_stale: this plan used the retired ' + retired + ' rendering. Plan the scene again; it is sent as one scene-mode request');
     try {
-        const context = routingContext(plan.episode, plan.shotId, plan.sceneNo, false);
+        const context = routingContext(plan.episode, plan.shotId, plan.sceneNo, false, plan.part);
         assertSceneMembers(context, plan);
         return context;
     }
@@ -1824,7 +1853,7 @@ function approvedContext(plan) {
     }
 }
 function rebuildPlan(plan) {
-    const input = videoPlanSchema.parse({ episode: plan.episode, sceneNo: plan.sceneNo, requestId: plan.requestId, wholeScene: plan.wholeScene,
+    const input = videoPlanSchema.parse({ episode: plan.episode, sceneNo: plan.sceneNo, ...(plan.part ? { part: plan.part } : {}), requestId: plan.requestId, wholeScene: plan.wholeScene,
         maxCostUsd: plan.maxCostUsd, tool: plan.tool, args: plan.sourceArgs ?? plan.args, purpose: plan.purpose,
         basedOnRequestId: plan.basedOnRequestId, basedOnPlanId: plan.basedOnPlanId, changeNote: plan.changeNote });
     const refreshed = storyboardPlan(input, resolvePlanContext(input), true);
@@ -1902,9 +1931,10 @@ export async function executeVideo(raw, dispatch) {
         const used = jobs.reduce((sum, job) => sum + (job.settledUsd ?? job.reserveUsd), state.openingSpendUsd ?? 0);
         if (used + plan.quote.reserveUsd > auth.maxUsd + 1e-9)
             throw new Error('video_budget_exceeded');
-        const attempts = priorPlans.filter(previous => previous.sceneNo === plan.sceneNo).length;
+        // Five attempts per model call: a part counts its own. Takes of the whole scene count toward part A, as a split's first scene kept them.
+        const attempts = priorPlans.filter(previous => previous.sceneNo === plan.sceneNo && (previous.part ?? 'A') === (plan.part ?? 'A')).length;
         if (attempts >= SCENE_VIDEO_ATTEMPT_LIMIT) {
-            throw new Error(`video_attempt_limit: scene ${plan.sceneNo} has used all ${SCENE_VIDEO_ATTEMPT_LIMIT} attempts`);
+            throw new Error(`video_attempt_limit: scene ${takeKey(plan.sceneNo, plan.part)} has used all ${SCENE_VIDEO_ATTEMPT_LIMIT} attempts`);
         }
         state.jobs[plan.requestId] = { planId: id, requestId: plan.requestId, shotId: plan.shotId, tool: plan.tool,
             status: 'submitting', reserveUsd: plan.quote.reserveUsd, startedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
@@ -2045,7 +2075,7 @@ export async function routeLegacyVideo(tool, raw, dispatch) {
     if (args.omniReferenceTaskType === 'edit' && [args.referenceAudioPaths, args.referenceAudioUrls].some(value => Array.isArray(value) && value.length))
         throw new Error('post_lipsync_forbidden: an audio-guided edit of existing footage cannot supply scene dialogue');
     if (videoContext !== undefined) {
-        const ctx = z.object({ episode: z.string().min(1), sceneNo: z.number().int().positive(), requestId: idSchema }).strict().parse(videoContext);
+        const ctx = z.object({ episode: z.string().min(1), sceneNo: z.number().int().positive(), part: z.string().regex(/^[A-Z]$/).optional(), requestId: idSchema }).strict().parse(videoContext);
         const plan = await planManagedVideo({ ...ctx, tool, args });
         return executeVideo({ episode: plan.episode, planId: plan.id }, dispatch);
     }
@@ -2087,13 +2117,13 @@ export async function videoStatus(raw) {
             .find(c => c.planId === input.planId && c.requestId === requestId);
         if (!candidate?.sceneNo || !candidate.clip || candidate.historicalScene || candidate.status !== 'completed' || candidate.mediaSha256 !== input.mediaSha256)
             throw new Error('scene_take_mismatch: select a current scene and matching completed file.');
-        const selected = { sceneNo: candidate.sceneNo, shotIds: candidate.shotIds, requestId, planId: input.planId, clip: candidate.clip, sha256: input.mediaSha256, nativeSpeechShotIds: candidate.nativeSpeechShotIds ?? [],
+        const selected = { sceneNo: candidate.sceneNo, ...(candidate.part ? { part: candidate.part } : {}), shotIds: candidate.shotIds, requestId, planId: input.planId, clip: candidate.clip, sha256: input.mediaSha256, nativeSpeechShotIds: candidate.nativeSpeechShotIds ?? [],
             ...(candidate.h3BackgroundMusic === undefined ? {} : { h3BackgroundMusic: candidate.h3BackgroundMusic }) };
         videoTransaction(episode, state => {
             const file = fs.realpathSync(path.resolve(episode, 'storyboard', selected.clip));
             if (!file.startsWith(episode + path.sep) || mediaHash(file) !== selected.sha256)
                 throw new Error('scene_take_mismatch: selected file changed.');
-            (state.selectedTakes ??= {})[String(selected.sceneNo)] = selected;
+            (state.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate.part)] = selected;
         });
         return { selected };
     }
@@ -2135,7 +2165,7 @@ export async function videoStatus(raw) {
             const { plannedDialogue, compareTranscript } = load('../../skills/_shared/voice-transcript.js');
             let matchingCard;
             if (input.lineId && plan.args.model === 'minimax-h3' && plan.sceneRequest?.shots.length === 1 && !plan.sceneRequest.shots[0].dialogue) {
-                const context = routingContext(episode, plan.shotId, plan.sceneNo);
+                const context = routingContext(episode, plan.shotId, plan.sceneNo, undefined, plan.part);
                 if (context.revision === plan.contextRevision)
                     matchingCard = context.sceneMembers?.[0] ?? context.shot;
             }
