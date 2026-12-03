@@ -55419,6 +55419,7 @@ var sceneSchema = external_exports.object({
   locationId: nonEmpty.optional(),
   place: external_exports.string().optional().describe("One place \u2014 the slugline location"),
   time: external_exports.string().optional().describe("One continuous stretch of time \u2014 \uB0AE \xB7 \uBC24 \xB7 \uC0C8\uBCBD \xB7 10\uB144 \uB4A4"),
+  timeCue: nonEmpty.optional().describe("What the viewer sees or hears that tells them the time moved since the scene before"),
   event: external_exports.string().optional().describe("The one thing that happens in this scene"),
   charge: external_exports.record(external_exports.unknown()).optional(),
   turn: external_exports.string().optional().describe("What flipped between the open and the close"),
@@ -55770,6 +55771,7 @@ var storySceneSchema = external_exports.object({
     place: nonEmpty,
     time: nonEmpty,
     locationId: nonEmpty.optional(),
+    timeCue: nonEmpty.nullable().optional().describe("When the time differs from the scene before: what the viewer sees or hears that tells them \u2014 a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs."),
     event: nonEmpty.describe("The one thing that happens in this scene"),
     summary: nonEmpty.describe("The scene's story in one sentence"),
     turn: nonEmpty.optional(),
@@ -55925,6 +55927,7 @@ var shotImageSchema = external_exports.object({
 var shotPromptSchema = external_exports.object({
   path: outlinePath,
   id: shotIdSchema,
+  start: nonEmpty.optional().describe("The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold"),
   action: nonEmpty.describe("What happens in the shot, in English: the subjects' movement from the opening picture"),
   end: nonEmpty.optional().describe("The closing picture, in English"),
   sound: nonEmpty.optional().describe(`Ambient sound and effects, in English; the shot's lines come from shot_dialogue. "no music" is added unless it names music`),

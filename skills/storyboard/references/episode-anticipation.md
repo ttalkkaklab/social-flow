@@ -45,7 +45,8 @@ choosing the opening and distinguish the incident from the explanation of its mo
 - **Orient the rewind.** Work out the real chronology first. An “eight hours earlier”
   transition must agree with the time of day, place, props and subsequent return. A time
   label is allowed only when the user/channel authorizes on-screen text; otherwise use a
-  legible change of setting, prop state or sound. An authorized time label does not permit
+  legible change of setting, prop state or sound, named in `story_scene.timeCue` and shown in
+  the first shot after the jump and again at the return. An authorized time label does not permit
   dialogue subtitles or other overlays. Do not silently choose a different wording or
   a vague recollection when the user requested a specific earlier situation.
 - **Dramatize the context.** Show the behavior that makes the opening surprising: a strict

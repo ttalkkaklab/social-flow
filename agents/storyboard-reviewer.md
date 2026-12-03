@@ -177,6 +177,12 @@ review, not a new gate or claim of measured audience engagement.
 
 Compare performance with planned shots, source/end states and generation directions:
 
+Read what the video model is told with `check-story.js storyboard/ --sent`: each shot's English
+action, closing state, sound and expressions, with the lines. A beat, reason or time that exists
+only in a story sentence or a card field (`scene.time`, `event`, `turn`) has not reached the
+picture. For every scene whose time differs from the scene before, name the cue a viewer sees
+or hears in that scene's first shot, or report that there is none.
+
 For narrated or mixed scenes, use [narration and visual grounding](../skills/storyboard/references/narration-visual-grounding.md).
 First describe what the planned pictures communicate with the spoken lines set aside;
 then compare their contribution with the lines in scene order. Good narration can hide a

@@ -26,6 +26,19 @@ function orderedPerformance(raw) {
   }).sort((a, b) => a.moment - b.moment || a.j - b.j);
 }
 
+// A story-first board writes each shot's action and lines once, where the video model reads them.
+// With no authored performance, the shot's events are that action and then its lines in order.
+function shotEvents(win, s) {
+  const authored = Array.isArray(s?.performance) ? s.performance : [];
+  if (authored.length || win?.STORY?.authoring !== 'story-first' || !object(s)) return authored;
+  const action = [s.timeline?.action, s.shot?.videoDesign?.action, s.visual?.action].find(text);
+  return (action ? [{ kind: 'action', text: action.trim() }] : []).concat(
+    (Array.isArray(s.narration) ? s.narration : []).map((n, g) => ({
+      kind: n?.delivery === 'voiceover' ? 'narration' : 'dialogue', group: g + 1, character: n?.speaker,
+      // The viewer sees who speaks an on-screen line; an off-screen voice has no face yet.
+      ...(n?.delivery === 'on_screen' && text(n?.speaker) ? { audience: { speaker: n.speaker } } : {}) })));
+}
+
 // Performance is ordered observable evidence. Intent/subtext is deliberately excluded.
 // Speech points at the production text instead of maintaining another script copy.
 function storyPerformance(win, { audienceOnly = false } = {}) {
@@ -33,7 +46,7 @@ function storyPerformance(win, { audienceOnly = false } = {}) {
   const direction = typeof module === 'object' && module.exports ? require('./shot-direction.js') : root.SHOT_DIRECTION;
   const order = direction.playbackEntries(scenes).filter(row => !row.unscheduled && row.s.type !== 'outro');
   return order.flatMap(({i}) => {
-    const raw = Array.isArray(scenes[i].performance) ? scenes[i].performance : [];
+    const raw = shotEvents(win, scenes[i]);
     return orderedPerformance(raw).map(({e, j, together, unresolvedTiming}) => {
       const s = scenes[i], validGroup = Number.isInteger(e?.group) && e.group > 0;
       const n = validGroup && Array.isArray(s.narration) ? s.narration[e.group - 1] : undefined;
@@ -111,6 +124,9 @@ function checkBeatRanges(beats, events, publicEvents, fail) {
 function checkPerformanceStory(win, { requireReview = false, hash } = {}) {
   const errors = [], fail = s => errors.push(s), story = win.STORY;
   const scenes = Array.isArray(win.SCENES) ? win.SCENES : [];
+  // The story tools write no performance record, and STORY.opening has another shape there.
+  if (story.authoring === 'story-first' && !scenes.some(s => Array.isArray(s?.performance) && s.performance.length))
+    return ['story-first board with no performance record: check-story.js --text reads each shot from its action and lines; STORY.kind, cast and event references are not checked'];
   if (!['evidence', 'fiction', 'adapted'].includes(story.kind)) fail('STORY.kind must be evidence, fiction or adapted');
   if (!['narration', 'dialogue', 'visual', 'mixed'].includes(story.expression)) fail('STORY.expression is required');
   for (const key of ['viewerNeed', 'thesis', 'basis', 'endingReason']) if (!text(story[key])) fail('STORY.' + key + ' is required');
@@ -208,7 +224,7 @@ function checkPerformanceStory(win, { requireReview = false, hash } = {}) {
   }
   return errors;
 }
-const api = { orderedPerformance, storyPerformance, beatRange, sameMoment, matchesEventQuote, checkPerformanceStory };
+const api = { orderedPerformance, shotEvents, storyPerformance, beatRange, sameMoment, matchesEventQuote, checkPerformanceStory };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.StoryPerformance = api;
 })(typeof window === 'object' ? window : globalThis);

@@ -162,6 +162,7 @@ export const sceneSchema = z
     locationId: nonEmpty.optional(),
     place: z.string().optional().describe('One place — the slugline location'),
     time: z.string().optional().describe('One continuous stretch of time — 낮 · 밤 · 새벽 · 10년 뒤'),
+    timeCue: nonEmpty.optional().describe('What the viewer sees or hears that tells them the time moved since the scene before'),
     event: z.string().optional().describe('The one thing that happens in this scene'),
     charge: z.record(z.unknown()).optional(),
     turn: z.string().optional().describe('What flipped between the open and the close'),
@@ -1448,6 +1449,40 @@ export function firstLineReading(win) {
             // A voiceover line is placed by its composed TTS; only a line the video model voices is pushed back by the spare length.
             + (excess > 0.5 && shot.narration?.[0]?.delivery !== 'voiceover' ? ` — that shot's length holds ${excess} s beyond its performance; a natively voiced clip plays them as silence, mostly before the line` : '')];
 }
+/** Lines read against the length their shot stores, from the syllable rate of the board's language (scene-acting.js).
+ *  A typed estimatedSeconds is not believed below that rate: a board whose line lengths were typed as "shot length
+ *  minus a margin" reads as fitting everywhere, and the native clip then cuts the line or rushes it (learn_it
+ *  bookshop-club, 2026-12-02: 16 of 16 lines typed that way, five longer than their shot). A reading of the plan,
+ *  never a gate; empty when every line fits. */
+export function lineFitReading(win) {
+    const acting = loadFromHere(join(PLUGIN_ROOT, 'skills', '_shared', 'scene-acting.js'));
+    const language = win.STORY?.language;
+    const over = [], typedLow = [];
+    let uncalibrated = false;
+    for (const { s: shot } of shotDirection().playbackEntries(win.SCENES ?? [])) {
+        if (!shot.narration?.length || typeof shot.duration !== 'number')
+            continue;
+        let spoken = 0;
+        for (const line of shot.narration) {
+            const estimate = acting.estimateSpeech(line.tts, language);
+            if (!estimate)
+                continue;
+            if (!estimate.calibrated)
+                uncalibrated = true;
+            const typed = typeof line.estimatedSeconds === 'number' ? line.estimatedSeconds : null;
+            if (typed !== null && estimate.seconds - typed > 0.5)
+                typedLow.push(`${shot.id} ${typed} → ${estimate.seconds} s`);
+            spoken += Math.max(typed ?? 0, estimate.seconds);
+        }
+        if (spoken - shot.duration > 0.25)
+            over.push(`${shot.id} ${round1(spoken)} s in ${shot.duration} s`);
+    }
+    const rate = uncalibrated ? ' (rate not measured for this language)' : '';
+    return [
+        ...(over.length ? [`lines longer than their shot${rate}: ${over.join(' · ')} — lengthen the shot or cut words; the clip plays exactly the stored length`] : []),
+        ...(typedLow.length ? [`typed line lengths under the syllable estimate${rate}: ${typedLow.slice(0, 6).join(' · ')}${typedLow.length > 6 ? ` … +${typedLow.length - 6}` : ''} — leave estimatedSeconds out unless it was measured`] : []),
+    ];
+}
 /** Each platform's published opening window (1eabc4fb:docs/research/2026-11-18-opening-hooks; opening-by-format.md §4).
  *  Short-form posts one opening everywhere, so the earliest window, Instagram's 3 s, sets the opening's span. */
 const OPENING_WINDOWS = {
@@ -1659,7 +1694,7 @@ export function applyStoryboard(args, opts = {}) {
     const result = {
         file, written: false, created: !exists, approvalDropped: header.some((h) => /^\/\/\s*approved:/.test(h)),
         shots: (next.SCENES ?? []).length, scenes: st ? st.scenes.length : 0, sequences: st ? st.sequences.length : 0,
-        ...audienceResult, synced, findings, board: [digest, firstLine, opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
+        ...audienceResult, synced, findings, board: [digest, () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
             .flatMap((read) => { try {
             return read();
         }
@@ -1758,6 +1793,7 @@ export const storySceneSchema = z.object({
         sequence: nonEmpty.describe('The id of the sequence this scene belongs to — written first with story_sequence'),
         no: z.number().int().positive(),
         place: nonEmpty, time: nonEmpty, locationId: nonEmpty.optional(),
+        timeCue: nonEmpty.nullable().optional().describe('When the time differs from the scene before: what the viewer sees or hears that tells them — a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs.'),
         event: nonEmpty.describe('The one thing that happens in this scene'),
         summary: nonEmpty.describe("The scene's story in one sentence"),
         turn: nonEmpty.optional(), out: nonEmpty.optional(),
@@ -1977,7 +2013,7 @@ export function writeStoryScenes(args, requireSceneCast = false) {
             (anchors === undefined ? first?.visual?.frames?.start : undefined);
         const frame = (scene.videoDirection || scene.frames !== undefined && existing?.videoDirection) && opening ? resolve(dirname(scenesPath(args.path)), opening) : undefined;
         const pin = frame ? { videoOpeningSha256: createHash('sha256').update(readFileSync(frame)).digest('hex') } : {};
-        const revised = { ...existing, ...scene, ...(scene.videoDirection && existing?.videoDirection?.promptDrafts ? { videoDirection: { ...scene.videoDirection, promptDrafts: existing.videoDirection.promptDrafts } } : {}), ...(scene.directionDefaults ? { directionDefaults: { ...existing?.directionDefaults, ...scene.directionDefaults } } : {}), ...(anchors ? { frames: anchors } : {}), ...pin };
+        const revised = { ...existing, ...scene, timeCue: scene.timeCue === null ? undefined : scene.timeCue ?? existing?.timeCue, ...(scene.videoDirection && existing?.videoDirection?.promptDrafts ? { videoDirection: { ...scene.videoDirection, promptDrafts: existing.videoDirection.promptDrafts } } : {}), ...(scene.directionDefaults ? { directionDefaults: { ...existing?.directionDefaults, ...scene.directionDefaults } } : {}), ...(anchors ? { frames: anchors } : {}), ...pin };
         if (anchors !== undefined && !opening)
             delete revised.videoOpeningSha256;
         scenes = upsertBy(scenes, [revised], 'no');
@@ -3702,6 +3738,7 @@ export function recordShotImage(args, request) {
 export const shotPromptSchema = z.object({
     path: outlinePath,
     id: shotIdSchema,
+    start: nonEmpty.optional().describe('The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold'),
     action: nonEmpty.describe('What happens in the shot, in English: the subjects\' movement from the opening picture'),
     end: nonEmpty.optional().describe('The closing picture, in English'),
     sound: nonEmpty.optional().describe('Ambient sound and effects, in English; the shot\'s lines come from shot_dialogue. "no music" is added unless it names music'),
@@ -3744,9 +3781,9 @@ export function writeShotPrompt(args) {
     if (Array.isArray(cues) && args.sound && cues.some(e => e?.audience && e.description &&
         args.sound.toLowerCase().includes(String(e.description).toLowerCase())))
         throw new Error('audience_delivery_conflict: write this cue in post and keep shot_prompt.sound diegetic');
-    for (const cue of [args.action, args.end, args.sound])
+    for (const cue of [args.start, args.action, args.end, args.sound])
         if (cue && nonEnglishOutsideQuotes(cue))
-            throw new Error('video_prompt_language: write visible action, closing state and sound in English');
+            throw new Error('video_prompt_language: write the opening state, visible action, closing state and sound in English');
     const prior = (visual.video ?? {});
     const start = contract().shotImage(win, shot);
     if ((args.openingPositions || speakerBindings.length) && !start)
@@ -3758,7 +3795,7 @@ export function writeShotPrompt(args) {
         Object.assign(video, { openingPositions: args.openingPositions, openingImageSha256: hash });
     if (args.speakerBindings)
         Object.assign(video, { speakerBindings, speakerBindingImageSha256: hash });
-    const design = { ...plan.videoDesign, ...(args.end ? { after: args.end } : {}) };
+    const design = { ...plan.videoDesign, ...(args.start ? { before: args.start } : {}), ...(args.end ? { after: args.end } : {}) };
     // Timed boards own their action in the timeline. Retain existing aliases for older readers.
     if (!shot.timeline || design.action !== undefined)
         design.action = args.action;

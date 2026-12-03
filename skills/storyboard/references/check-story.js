@@ -6,11 +6,38 @@ const { evaluateWindowScript } = require('../../_shared/scenes-vm.js');
 const { checkStory, storyHash, storySpeech } = require('./story-contract.js');
 try {
   const args = process.argv.slice(2), target = args.find(a => !a.startsWith('--'));
-  if (!target) throw new Error('usage: check-story.js <storyboard dir|scenes.js> [--review|--hash|--text|--map] [--speech] [--through=N]');
+  if (!target) throw new Error('usage: check-story.js <storyboard dir|scenes.js> [--review|--hash|--text|--map|--sent] [--speech] [--through=N]');
   const file = fs.statSync(target).isDirectory() ? path.join(target, 'scenes.js') : target;
   const win = evaluateWindowScript(fs.readFileSync(file, 'utf8'), { filename: file });
   if (!Array.isArray(win.SCENES)) throw new Error('window.SCENES must be an array');
   if (args.includes('--hash')) process.stdout.write(storyHash(win) + '\n');
+  else if (args.includes('--sent')) {
+    // What the video model is told, shot by shot, with the lines: the layer a cold reader judges. The story
+    // sentence, scene.time, event, turn and every other card field stay out, since none of them reaches a frame.
+    const text = value => typeof value === 'string' && value.trim() ? value.trim() : '';
+    const order = require('./shot-direction.js').playbackEntries(win.SCENES).filter(row => !row.unscheduled && !['broll', 'outro'].includes(row.s.type));
+    const cards = new Map((win.STRUCTURE?.scenes || []).filter(Boolean).map(scene => [scene.no, scene]));
+    const out = [];
+    let scene;
+    for (const { s, i } of order) {
+      if (s.scene !== scene) {
+        scene = s.scene;
+        out.push('', '— new scene: one video call —');
+        const authored = text(cards.get(scene)?.videoDirection?.prompt);
+        if (authored) out.push('authored scene prompt, sent as written (the shot actions below are not sent): ' + authored);
+      }
+      const action = [s.timeline?.action, s.shot?.videoDesign?.action, s.visual?.action].map(text).find(Boolean);
+      const faces = Object.entries(s.visual?.expression || {}).filter(([, cue]) => text(cue)).map(([id, cue]) => id + ' — ' + cue.trim());
+      out.push(`shot ${i + 1}${text(s.id) ? ' (' + s.id + ')' : ''}${Number.isFinite(s.duration) ? ' · ' + s.duration + ' s' : ''}`,
+        '  picture: ' + (action || '(no action written — nothing tells the model what happens here)'));
+      if (text(s.shot?.videoDesign?.before)) out.splice(out.length - 1, 0, '  opens on: ' + s.shot.videoDesign.before.trim());
+      if (text(s.shot?.videoDesign?.after)) out.push('  ends on: ' + s.shot.videoDesign.after.trim());
+      if (text(s.sound?.diegetic)) out.push('  sound: ' + s.sound.diegetic.trim());
+      if (faces.length) out.push('  faces: ' + faces.join('; '));
+      for (const line of s.narration || []) if (text(line?.tts)) out.push(`  line · ${line.delivery || 'on_screen'} · ${line.speaker || '?'}: “${line.tts.trim()}”`);
+    }
+    process.stdout.write(out.join('\n').trim() + '\n');
+  }
   else if (args.includes('--text') || args.includes('--map')) {
     // Reading evidence must not depend on editorial metadata or a previous review.
     const mapping = args.includes('--map');

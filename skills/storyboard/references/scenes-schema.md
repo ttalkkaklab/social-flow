@@ -369,7 +369,9 @@ answer to each.
    to that moment's scene. A scene cut for a time break shows the time in its first shot's
    `space.layout` (a lamp, a dark window, a clock) — and a scene whose time says time has
    passed ("2주 후") shows that too (a date card, dust, a changed object); a transition effect
-   or a retrospective line is not evidence of time.
+   or a retrospective line is not evidence of time. On a story-first board the scene names
+   that evidence in `timeCue` (what the viewer sees or hears; never text drawn over video), and
+   a move in time without one is reported at every board write.
 4. **One place, many turns — cut at the turns.** A 40-second comedy in one pantry is not one
    scene: warning ignored (open −, close −−), button pressed and water sprayed (− → +, the
    laugh), towel and the line (+ → ++). Three scenes on one slugline, each with its own event
