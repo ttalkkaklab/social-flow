@@ -144,6 +144,17 @@ test('cast cards show the episode wardrobe and continuity when reusing a charact
   assert.ok(inherited.includes('Old uniform') && inherited.includes('Flashback only'));
 });
 
+test('a story-first speaker portrait is the registered face panel; an older board keeps its PRODUCTION.cast image', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
+  const source = template.slice(template.indexOf('  function portraitOf(id) {'), template.indexOf('  function speechHtml('));
+  const portrait = (STORY, panels) => runInNewContext(source + '\nportraitOf("lead")', {
+    CAST: [{ id: 'lead', panels }], window: { STORY, PRODUCTION: { cast: { lead: { image: 'images/cast-lead.png' } } } },
+  });
+  assert.equal(portrait({ authoring: 'story-first' }, { face: 'face.png' }), 'face.png');
+  assert.equal(portrait({ authoring: 'story-first' }, {}), 'images/cast-lead.png');
+  assert.equal(portrait(undefined, { face: 'face.png' }), 'images/cast-lead.png');
+});
+
 test('offline review shows the selected Veo asset slots before and after a tool is recorded', t => {
   const directory = mkdtempSync(join(tmpdir(), 'reference-board-'));
   t.after(() => rmSync(directory, {recursive: true, force: true}));
