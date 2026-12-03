@@ -3210,7 +3210,9 @@ window.STORYBOARD_READY = (async function () {
   }
   function portraitOf(id) {
     var character = CAST.find(function (c) { return c.id === id; }) || {};
-    return ((window.PRODUCTION && window.PRODUCTION.cast || {})[id] || {}).image || (character.panels || {}).face ||
+    var face = (character.panels || {}).face, image = ((window.PRODUCTION && window.PRODUCTION.cast || {})[id] || {}).image;
+    // A story-first board's pictures are the registered panels shot_image sends; an older cut-type board keeps its cast image first.
+    return (window.STORY && window.STORY.authoring === "story-first" ? face || image : image || face) ||
       (window.REVIEW_CHARACTER_PORTRAITS || {})[id];
   }
   function speechHtml(n, index) {

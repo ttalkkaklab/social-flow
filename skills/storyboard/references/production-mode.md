@@ -250,9 +250,11 @@ window.PRODUCTION = {
 `PRODUCTION.cast` is optional and keyed by the ids used in `visual.character`. Each entry has
 `name`, one positive English `sheet`, and an optional episode-relative `image`. The sheet is
 the only place to describe the character's appearance. A matching episode id takes priority
-over the channel cast. Once `PRODUCTION.cast` or any `shot.cutType` is present, generated
-still and video cuts with `visual.bg` declare one of `action`, `reaction`, `insert`, `document`,
-`map` or `scenery`. `style.worlds[shot.videoDesign.worldId]` may replace the default
+over the channel cast in `spatial-prompts.js`; `shot_image` reads neither `sheet` nor `image`
+and sends the registered panels (`video-model-selection.md` §The character panels). Once
+`PRODUCTION.cast` or any `shot.cutType` is present, generated still and video cuts with
+`visual.bg` declare one of `action`, `reaction`, `insert`, `document`, `map` or `scenery`.
+`style.worlds[shot.videoDesign.worldId]` may replace the default
 `style.world` for one set; unknown ids use the default and produce a warning.
 
 All six choices keep the selected `style`; hybrid keeps purpose-based render routing.
