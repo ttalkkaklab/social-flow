@@ -106009,7 +106009,10 @@ var require_location_guide = __commonJS({
         clearTimeout(timer);
         child2.kill("SIGKILL");
         await closed;
-        fs26.rmSync(profile, { recursive: true, force: true });
+        try {
+          fs26.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+        } catch {
+        }
       }
     }
     function child(task) {

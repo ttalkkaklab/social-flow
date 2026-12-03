@@ -51,7 +51,10 @@ async function inChrome(expression){
     await run(fs.readFileSync(RUNTIME,'utf8')+';0');
     return await run(expression);
   }finally{
-    clearTimeout(timer);child.kill('SIGKILL');await closed;fs.rmSync(profile,{recursive:true,force:true});
+    clearTimeout(timer);child.kill('SIGKILL');await closed;
+    // Chrome's helper processes can still be writing the profile a moment after the browser exits; a temp folder
+    // left behind is harmless, a render thrown away for it is not.
+    try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});}catch{}
   }
 }
 function child(task){
