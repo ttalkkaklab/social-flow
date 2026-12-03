@@ -230,6 +230,8 @@ function sceneDirection(scene = {}, performance = []) {
   ].join('\n');
 }
 const VIDEO_TEXT_POLICY = 'Keep the entire video image text-free: no subtitles, captions, dialogue text, typography, letters, logos or watermarks, including during speech.';
+// A scene that quotes the words a prop displays keeps them, and nothing else, on that prop.
+const VIDEO_PROP_TEXT_POLICY = 'No subtitles, captions, dialogue text, logos or watermarks, including during speech. The only visible writing is the quoted words an object in the scene displays, written exactly as quoted on that object.';
 // Shared temporal instructions; native MSR dialogue is mapped to image/audio slots later.
 // A video model reads every sentence, so a beat says each thing once (2026-11-21: on mochi_bo the
 // line's context and visual repeated its action beat word for word, and 71% of compiled prompts
@@ -291,4 +293,4 @@ function sceneVideoPrompt(performance, mode, scene = {}) {
   const visualDirection = value => performance.filter(line => line.kind !== 'action' && line.text).reduce((text,line) => text.split(line.text).join('the supplied speech'), String(value));
   return ['A clean cinematic image with an unobstructed scene and text-free surfaces.', route, visualDirection(sceneDirection(scene, performance)), ...beats, VIDEO_TEXT_POLICY].join('\n');
 }
-module.exports={estimateSpeechSeconds,estimateSpeech,speechLanguage,actingErrors,resolvedStyle,directionSupport,speechRevisionPayload,VIDEO_TEXT_POLICY,sceneVideoPrompt,planScenePerformance,sceneDirection,scenePerformancePayload,cameraLock,performanceBeats,hasCuedThought,withThoughtClock,productionPerformance};
+module.exports={estimateSpeechSeconds,estimateSpeech,speechLanguage,actingErrors,resolvedStyle,directionSupport,speechRevisionPayload,VIDEO_TEXT_POLICY,VIDEO_PROP_TEXT_POLICY,sceneVideoPrompt,planScenePerformance,sceneDirection,scenePerformancePayload,cameraLock,performanceBeats,hasCuedThought,withThoughtClock,productionPerformance};
