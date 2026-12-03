@@ -2,15 +2,17 @@ import { createRequire } from 'node:module';
 import { z } from 'zod';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 
+// The refusal is the one message every author reads, so it names the way to keep words the story needs verbatim.
+const QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "…"';
 export const openingPositionsSchema = z.array(z.object({
   character: z.string().trim().min(1).describe('Cast ID, or an English character name for a standalone render.'),
   images: z.array(z.number().int().positive()).describe('1-based subject image numbers for this person, including clothing panels. Use [] for a bystander without a reference.'),
-  position: z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Describe the opening position in English')
+  position: z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Describe the opening position in English' + QUOTED_WORDS)
     .describe('Where the viewer sees this person at the start: side, depth, posture or orientation, and a visible landmark. Describe an off-screen start explicitly.'),
 }).strict(), { required_error: 'openingPositions required: inspect the opening image and describe each character and its reference images' }).describe('Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.');
 export type OpeningPosition = z.infer<typeof openingPositionsSchema>[number];
 
-const sceneText = z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Write scene direction in English');
+const sceneText = z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Write scene direction in English' + QUOTED_WORDS);
 const load = createRequire(import.meta.url);
 export const sceneDefaultsSchema = z.object({
   camera: sceneText.refine(id => !!load('../../skills/storyboard/references/scene-direction.js').movement(id), 'Choose a movement ID from the camera catalogue').optional(),

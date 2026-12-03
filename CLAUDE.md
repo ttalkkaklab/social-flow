@@ -582,7 +582,7 @@ its wording for a model. Every scene plan returns
 `story_scene.videoDirection.prompt` holds the edited copy. Use named references: `{castId.<role>}`,
 `{castId.image}` for a single picture, `{castId.voice}`, `{referenceId.image}`,
 `{shotId.image}` and the other names the plan lists in `promptSlots`. The planner fills in the
-numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present. Separate prompts require separate storyboard scenes. Archived model drafts remain readable.
+numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present, except on gateway H3, which composes its prompt from the board and reports a stored one as `scene_prompt_not_sent`. Separate prompts require separate storyboard scenes. Archived model drafts remain readable.
 
 The edit is bounded where a scene has a cast or natively voiced dialogue. The planner's own
 sentences may be removed or reordered, and a new sentence must be one of the supported camera,
@@ -1108,3 +1108,29 @@ Before generating images, save the scene's seats or standing marks, fixed landma
 ## One production prompt per storyboard scene (owner directive, 2026-11-26)
 
 Each storyboard scene supplies one production prompt covering all its ordered shots. For generation and retakes, preserve the original scene number and all its shots in a single provider job, including in production copies (owner directive, 2026-11-27). If the model cannot render the whole scene, report the limitation. Only an explicit request to edit scene boundaries authorizes a storyboard split. A revised take reads its current storyboard prompt. Keep previous takes in the production history.
+
+## What a scene take must keep (user directive, 2026-12-03)
+
+Scene 2 of `doorstep-running-shoes` came out with every line early, the wrong words on the
+note and a still frame spliced over its end. Its board held 19 s across five shots; `h3Pacing`
+asked H3 for 14.375 s, its one-request ceiling, and nothing reported the squeeze, because a
+paced scene's length was read from the pacing and not from the shots. The English check refused
+the note's words, so they left the prompt, and the text-free sentence banned all letters. The
+second take, a planned revision, sent the first take's request byte for byte: H3 does not send
+`videoDirection.prompt`, where the revision's wording had gone.
+
+So a board scene longer than H3's ceiling is treated at board writes as an unpaced one is
+(`scene_duration_exceeded`) and refused at `video_plan`, with or without `h3Pacing`; pacing sets
+the take's length and never shortens the shots. Shorten the shots or lines, or report the limit;
+a split still needs the user's request. Words a prop displays ride in quotation marks in the
+board's own language, and the refusal for non-English direction says so; a scene that quotes
+words outside its spoken lines gets a text sentence that allows exactly those words on their
+object and still bans subtitles and captions. H3 names each middle shot's own composition picture
+in that shot's paragraph unless the author already placed it, and reports a stored
+`videoDirection.prompt` that differs from the sent one as `scene_prompt_not_sent` advice, outside
+the plan id. A
+`purpose:"revision"` plan that names a base and sends the same prompt, references and settings is
+refused as `video_revision_unchanged`; a new take, or a final from a draft, still plans. The
+opening-position refusal asks where each person is in the opening picture and to write an
+off-screen start for anyone it does not show. These change no rendered take; none of the new
+prompts was rendered.

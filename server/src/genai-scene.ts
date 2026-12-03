@@ -19,7 +19,7 @@ import { scenePromptTemplate } from './scene-prompt.js';
 export const GENAI_SCENE_MODELS = ['ltx-2.5-22b-distilled', 'minimax-h3'] as const;
 /** LTX renders 8k+1 frames in 25..361. A scene renders the next count up and the extra frames belong to its last shot. */
 export const GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 } as const;
-const H3_FRAMES = sceneLimits.h3Frames;
+export const H3_FRAMES = sceneLimits.h3Frames;
 export function genaiSceneFrames(frames: number, model?: string, holdToMinDuration = false) {
   if (model === 'minimax-h3') {
     const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;

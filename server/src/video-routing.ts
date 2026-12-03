@@ -154,7 +154,8 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
         frameRate:owner.videoDirection?.fps ?? video?.frameRate ?? fps}, selection) : {};
       // Frame-quantized input may add up a few ULPs above an exact legal endpoint.
       const pacing = tool === 'astra_genai_scene' && selection.model === 'minimax-h3' ? owner.videoDirection?.h3Pacing : undefined;
-      const requested = pacing ? genaiSceneFrames(Math.ceil(pacing.seconds * fps), selection.model, true) / fps : sum;
+      // Pacing chooses the take's length. It never shortens what the board asks one request to hold.
+      const requested = pacing ? Math.max(genaiSceneFrames(Math.ceil(pacing.seconds * fps), selection.model, true) / fps, sum) : sum;
       const exact = Math.round(requested * fps) / fps;
       const need = Math.abs(requested - exact) <= Number.EPSILON * Math.max(1, requested) * cards.length ? exact : requested;
       const fit = assessVideoDuration(tool ?? '', args, need > 0 ? need : undefined);
@@ -423,7 +424,7 @@ function recordScenePrompt(plan: VideoPlan) {
   const h3Scene = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
   const promptVersion=plan.selection.model==='minimax-h3' && plan.voiceContinuity ? '.voice-v2'
     : changedReferencePrompt ? '.reference-voice-v2' : '';
-  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v2' : '.h3-music-off-v2') : '');
+  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v3' : '.h3-music-off-v3') : '');
   const file = path.join(plan.episode, '.work/video-routing/scene-prompts', String(plan.sceneNo), revision);
   const digest = hash(plan.args.prompt);
   fs.mkdirSync(path.dirname(file), {recursive:true});
@@ -864,7 +865,17 @@ function bindRevision(plan: VideoPlan, explicitId?: string): VideoPlan {
   const helper = load('../../skills/storyboard/references/video-revision.js') as {
     compareVideoRevision(before:VideoPlan, after:VideoPlan): NonNullable<VideoPlan['revisionComparison']>;
   };
-  return {...plan, ...lineage, id:hash({...body, ...lineage}), revisionComparison:helper.compareVideoRevision(parent, plan)};
+  const revisionComparison = helper.compareVideoRevision(parent, plan);
+  // A revision the author named a base for must differ from it; the same request again is a new take, not a revision.
+  const settings = ({outputPath:_path, filename:_file, ...rest}: Record<string, unknown>) => JSON.stringify(stable(rest));
+  if (!auto && plan.purpose === 'revision' && !revisionComparison.promptChanges.length && !revisionComparison.referenceChanges.length &&
+      settings(parent.args as Record<string, unknown>) === settings(plan.args as Record<string, unknown>)) {
+    const unsent = plan.promptGuidance?.advice.find(advice => advice.code === 'scene_prompt_not_sent');
+    throw new Error('video_revision_unchanged: this revision sends the same prompt, references and settings as ' + parent.requestId +
+      ', so the board edit did not reach the request. ' + (unsent ? unsent.code + ': ' + unsent.detail + ' ' : '') +
+      'Change the fields the plan compiles, or plan a new take without basedOnRequestId to render the same request again.');
+  }
+  return {...plan, ...lineage, id:hash({...body, ...lineage}), revisionComparison};
 }
 /** A GenAI scene over its model's prompt cap is composed again with fewer optional words, one step at a time. An authored prompt is the author's to fit. */
 function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePlanContext>, persist: boolean, historical = false): VideoPlan {
@@ -1019,7 +1030,10 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
     ...(input.maxCostUsd === undefined ? {} : {maxCostUsd:input.maxCostUsd}),...(input.purpose ? {purpose:input.purpose} : {}),
     ...(input.basedOnRequestId ? {basedOnRequestId:input.basedOnRequestId} : {}),...(input.changeNote ? {changeNote:input.changeNote} : {})};
   // Advice sits beside the plan, outside the body an approval signs.
-  const plan = {...body,id:hash(body),promptGuidance:{...promptGuidance('astra_genai_scene','minimax-h3'), advice:[]},
+  // A stored prompt H3 does not send is advice, so it changes no plan id.
+  const unsent = direction.prompt && direction.prompt.trim() !== args.prompt.trim() ? [{code:'scene_prompt_not_sent',
+    detail:'H3 composes its prompt from referenceContinuity, the shot cards and the lines. videoDirection.prompt stays on the board and is not sent; put its wording on those fields.'}] : [];
+  const plan = {...body,id:hash(body),promptGuidance:{...promptGuidance('astra_genai_scene','minimax-h3'), advice:unsent},
     promptTemplate:args.prompt,promptSlots:Object.entries(labels).map(([key,label])=>({key,label}))};
   return persist ? saveVideoPlan(plan) : plan;
 }
