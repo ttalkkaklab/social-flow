@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
-import { planImage, executeImage, imageStatus, routeLegacyImage } from '../dist/image-routing.js';
+import { planImage, imagePlanSummary, executeImage, imageStatus, routeLegacyImage } from '../dist/image-routing.js';
 import { imageTransaction } from '../dist/image-state.js';
 import { config } from '../dist/config.js';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
@@ -27,6 +27,54 @@ function output(args) {
   fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, png);
   return { content: [{ type: 'text', text: 'ok' }] };
 }
+
+test('recognized sheet images require searched visual evidence and pass the observations to the selected engine', async t => {
+  const f = fixture(t), dir = path.join(f.dir, 'storyboard');
+  const sheet = { id: 'shop', layout: 'A neon sign above the doorway.', research: 'none' };
+  const board = path.join(dir, 'scenes.js');
+  const save = () => { f.write(); fs.appendFileSync(board, ';window.SB_DOC=' + JSON.stringify({
+    locations: [sheet], props: [{id: 'cash-1'}, {id: 'p2', name: '계약서'}, {id: 'custom', researchRequired: true}]
+  })); };
+  const plan = assetId => f.plan('attempt-1', {}, {assetId});
+  save();
+  for (const id of ['cash-1', 'p2', 'custom', 'shop', 'shop-front', 'shop-back'])
+    assert.throws(() => plan(id), /asset_research_required/);
+  assert.doesNotThrow(() => plan('another-asset'));
+  sheet.researchRequired = false;
+  for (const layout of ['A blank wall without signage.', '간판이 없는 벽']) {
+    sheet.layout = layout; save();
+    assert.doesNotThrow(() => plan('shop-front'));
+  }
+  sheet.layout = 'A blank wall without signage. A neon sign above the opposite doorway.'; save();
+  assert.throws(() => plan('shop-front'), /asset_research_required/);
+  const source = {url: 'https://example.test/shop', image: 'real.png'};
+  const observed = 'A narrow board on two brackets above the doorway.';
+  sheet.research = {query: 'Seoul shop sign brackets', sources: [source]};
+  save(); assert.throws(() => plan('shop-front'), /visual observations/);
+  sheet.research.observed = observed; save();
+  assert.throws(() => plan('shop-back'), /decodable/);
+  fs.writeFileSync(path.join(dir, source.image), 'a page returned by the image host');
+  assert.throws(() => plan('shop-back'), /decodable/);
+  fs.writeFileSync(path.join(dir, source.image), png);
+  const front = plan('shop-front'), back = plan('shop-back');
+  assert.ok(front.args.prompt.includes(observed) && back.args.prompt.includes(observed));
+  assert.equal(front.research[0].pictures[0].file, fs.realpathSync(path.join(dir, source.image)));
+  const host = fixture(t, {engine:'host',host:'codex',model:'host-managed'});
+  const hostBoard = path.join(host.dir, 'storyboard');
+  fs.appendFileSync(path.join(hostBoard, 'scenes.js'), ';window.SB_DOC=' + JSON.stringify({locations:[sheet]}));
+  fs.writeFileSync(path.join(hostBoard, source.image), png);
+  const handoff = imagePlanSummary(host.plan('back', {}, {assetId:'shop-back'})).handoff;
+  assert.ok(handoff.prompt.includes(observed));
+  assert.deepEqual(handoff.researchImages, [fs.realpathSync(path.join(hostBoard, source.image))]);
+  sheet.research.sources[0].url = 'https://example.test/corrected'; save();
+  await assert.rejects(f.run(front, () => assert.fail('must not dispatch')), /plan_stale/);
+  const folder = path.join(f.dir, 'assets/locations/shop');
+  fs.mkdirSync(folder, {recursive:true});
+  fs.writeFileSync(path.join(folder, 'background.json'), JSON.stringify(sheet));
+  assert.throws(() => planImage({directory:folder, assetId:'shop-back', requestId:'back', operation:'text', args:{prompt:'Reverse view.'}}), /decodable/);
+  fs.writeFileSync(path.join(folder, source.image), png);
+  assert.equal(planImage({directory:folder, assetId:'shop-back', requestId:'back', operation:'text', args:{prompt:'Reverse view.'}}).research[0].pictures[0].file, fs.realpathSync(path.join(folder, source.image)));
+});
 
 test('managed success verifies actual image and reuses one receipt without another dispatch', async t => {
   const f = fixture(t); const p = f.plan(); let calls = 0;

@@ -20,6 +20,11 @@ and the prompt, and the camera and the people's places drift from shot to shot; 
 says so with `location_set_recommended` and still generates. A place in one shot may keep its
 sheet picture alone.
 
+Before placing an identifiable sign, posted form or other real-world fixture in the set,
+use the location sheet's [real pictures and visual observations](prop-research.md).
+Use the pictures to place the fixture and its mounting in the model, then check its
+visible face, proportions and lettering in each painted panel.
+
 Author the spec from the location sheet (its description, `layout` and panels): walls, floor,
 openings, fixed furniture and the props people touch, in metres. Build it, write the manifest
 path on the sheet (`SB_DOC.locations[].manifest`, relative to the storyboard) and align its

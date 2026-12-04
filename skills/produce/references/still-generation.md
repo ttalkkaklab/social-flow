@@ -16,6 +16,12 @@ and reassemble the affected source prompt; do not patch only the stored string. 
 camera is not the only reason to refresh it. Inspect unchanged pixels against revised words
 before deciding whether regeneration is needed. Prompt refresh does not authorize new spending.
 
+Before a still depicts money, documents, signage or another recognizable real-world
+object, check the corresponding prop or location sheet's [visual research](../../storyboard/references/prop-research.md).
+Search and view the missing reference before the affected host or API call. For a host
+sheet plan use the returned `handoff.prompt` and `handoff.researchImages` alongside the
+composition inputs, then compare the visible object against the real picture.
+
 ## Contents
 
 - [1. Which engine, and why](#1-which-engine-and-why)

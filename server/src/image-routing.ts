@@ -1,4 +1,5 @@
 import { GENERATIONS_ROUTE, GenaiRequestError, astraGenaiBaseUrl } from './astra-genai-client.js';
+import { checkedAssetResearch, researchDirection, type SheetAsset } from './asset-research.js';
 import { requireReadyProject } from './project.js';
 import { buildNativeImageBody, isNativeH3Image, nativeImageRoute, recoverNativeImage } from './astra-genai-native-image.js';
 import { workflowEpisode } from './production-workflow.js';
@@ -23,7 +24,7 @@ import { GenaiImageOutputError, recoverGenaiImage, buildGenaiImageBody, genaiIma
 
 const load = createRequire(import.meta.url);
 interface Selection { engine: string; model?: string; quality?: string; host?: string }
-interface Context { directory: string; assetId: string; selection: Selection; source: string; revision: string; authorization?: unknown }
+interface Context { sheets: SheetAsset[]; sheetDirectory: string; directory: string; assetId: string; selection: Selection; source: string; revision: string; authorization?: unknown }
 const selectionHelper = fileURLToPath(new URL('../../skills/_shared/image-selection.js', import.meta.url));
 export const imageContext = (directory: string, assetId: string): Context =>
   (load(selectionHelper) as { readImageContext(directory: string, assetId: string): Context }).readImageContext(directory, assetId);
@@ -41,6 +42,7 @@ export interface ImagePlan {
   args: Record<string, unknown>; sourceArgs: Record<string, unknown>; selection: Selection; source: string;
   contextRevision: string; inputs: Record<string, string>; outputFile?: string; mlxEndpoint?: string; mlxSize?: {width:number; height:number};
   gateway?: string; gatewayRoute?: string;
+  research?: NonNullable<ReturnType<typeof checkedAssetResearch>>[];
   quote: ReturnType<typeof imageQuote>; execution: 'server' | 'host_handoff';
 }
 function gate(tool: string): void {
@@ -103,6 +105,11 @@ export function planImage(raw: unknown): ImagePlan {
   if (!tool) tool = Object.keys(IMAGE_ADAPTERS).find(name => IMAGE_ADAPTERS[name].engine === selection.engine &&
     IMAGE_ADAPTERS[name].operation === (input.operation === 'variation' ? 'text' : input.operation));
   let args = { ...input.args }, outputFile: string | undefined;
+  const research = context.sheets.map(entry => checkedAssetResearch(entry, context.sheetDirectory)).filter(item => item !== undefined);
+  if (research.length) {
+    if (typeof args.prompt !== 'string' || !args.prompt.trim()) throw new Error('image_prompt_required: describe the requested picture');
+    args.prompt += ' ' + researchDirection(research);
+  }
   const nativeH3 = selection.engine === 'astra-genai-native' && isNativeH3Image(selection.model);
   if (selection.engine === 'host') {
     if (input.tool) throw new Error('image_selection_mismatch: host has no MCP adapter');
@@ -140,7 +147,7 @@ export function planImage(raw: unknown): ImagePlan {
   const route = nativeH3 ? nativeImageRoute(selection.model) : undefined;
   const body = { version: 1 as const, directory: context.directory, assetId: input.assetId, requestId: input.requestId,
     tool: tool as string, args, sourceArgs: input.args, selection, source: context.source, contextRevision: context.revision,
-    inputs, ...(selection.engine === 'mlx' && mlxImageFamily(selection.model) === 'h3-image' ? {mlxEndpoint:mlxServeUrl(), mlxSize:h3ImageSize(args)} : {}),
+    inputs, ...(research.length ? { research } : {}), ...(selection.engine === 'mlx' && mlxImageFamily(selection.model) === 'h3-image' ? {mlxEndpoint:mlxServeUrl(), mlxSize:h3ImageSize(args)} : {}),
     ...(route ? { gateway: astraGenaiBaseUrl(route) } : {}), ...(route === GENERATIONS_ROUTE ? { gatewayRoute: route } : {}),
     ...(outputFile ? { outputFile } : {}), quote, execution: selection.engine === 'host' ? 'host_handoff' as const : 'server' as const };
   const plan = { ...body, id: routingHash(body) };
@@ -150,7 +157,10 @@ export function planImage(raw: unknown): ImagePlan {
 /** Do not send base64 source images back into the agent context. */
 export function imagePlanSummary(plan: ImagePlan) {
   const { args, sourceArgs: _source, ...summary } = plan;
-  return { ...summary, fields: Object.keys(args), review: 'not_reviewed' };
+  const handoff = plan.execution === 'host_handoff' && plan.research?.length ? {
+    prompt: args.prompt, researchImages: plan.research.flatMap(item => item.pictures.map(picture => picture.file)),
+  } : undefined;
+  return { ...summary, ...(handoff ? { handoff } : {}), fields: Object.keys(args), review: 'not_reviewed' };
 }
 function imageExecutionResult(plan: ImagePlan, status: string, receipt?: { usage?: unknown; requestId?: string }, output?: unknown) {
   return { version: 1, status, outputPath: plan.outputFile ?? null, requestId: plan.requestId,

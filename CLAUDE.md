@@ -372,9 +372,15 @@ marks, and the prop's own picture is made from the saved real picture with the s
 particulars. Real logos, official seals and personal data stay out unless the user asks for that
 real one. Every board write prints the props with no decision and those looked up without a
 saved picture, `shot_image` warns `prop_research_missing`, and the review page shows the observed
-facts, sources and real pictures on each prop card. Each of these reports; none refuses, and
-existing prop pictures are not regenerated for this alone. Places and wardrobe deserve the same
-look-up and have no report yet. Follow `skills/storyboard/references/prop-research.md`.
+facts, sources and real pictures on each prop card. Drafts can still be saved with missing evidence.
+
+2026-12-04: Before depicting money, documents, signs or any object whose appearance depends
+on a real issuer, place or period, search for actual examples and inspect the saved image.
+This includes objects painted into a background. Mark the prop or location
+`researchRequired: true`. Record the search query, source page, viewed picture and concrete
+visual observations in its `research` field. Hold the affected image when evidence is missing.
+Use the observations for the prop or both location panels and check the result beside the source.
+Follow `skills/storyboard/references/prop-research.md`.
 
 ## Character build across outfits (user directive, 2026-11-29)
 
