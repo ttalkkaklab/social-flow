@@ -40,6 +40,13 @@ test('recognized sheet images require searched visual evidence and pass the obse
   for (const id of ['cash-1', 'p2', 'custom', 'shop', 'shop-front', 'shop-back'])
     assert.throws(() => plan(id), /asset_research_required/);
   assert.doesNotThrow(() => plan('another-asset'));
+  sheet.researchRequired = false;
+  for (const layout of ['A blank wall without signage.', '간판이 없는 벽']) {
+    sheet.layout = layout; save();
+    assert.doesNotThrow(() => plan('shop-front'));
+  }
+  sheet.layout = 'A blank wall without signage. A neon sign above the opposite doorway.'; save();
+  assert.throws(() => plan('shop-front'), /asset_research_required/);
   const source = {url: 'https://example.test/shop', image: 'real.png'};
   const observed = 'A narrow board on two brackets above the doorway.';
   sheet.research = {query: 'Seoul shop sign brackets', sources: [source]};

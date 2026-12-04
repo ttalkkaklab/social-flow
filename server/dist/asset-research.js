@@ -8,12 +8,22 @@ const money = /\b(?:banknotes?|bank notes?|paper money|dollar bills?|won notes?|
 const documentLabel = /\b(?:documents?|paperwork|deeds?|handwritten wills?|contracts?|certificates?|diplomas?|receipts?|passports?|id cards?)\b|문서|서류|유언장|계약서|증명서|영수증|신분증|여권|합격증|면허증/i;
 const signage = /\b(?:signboards?|signage|(?:shop|storefront|street|road|station|neon|traffic|store|metal|illuminated|hanging|directional) signs?|signs? (?:above|over|on|reads?|mounted|hangs?))\b|간판|표지판|도로명판|이정표/i;
 const namedObject = /(?:^|[-_ ])(?:signs?|bills?|wills?|돈)(?:$|[-_ 0-9])/i;
-const recognizable = (label) => [money, documentLabel, signage].some(pattern => pattern.test(label.replace(/[-_]/g, ' ')));
+const objectLabels = [money, documentLabel, signage];
+function depictsRealObject(field) {
+    if (typeof field !== 'string')
+        return false;
+    const label = field.replace(/[-_]/g, ' ');
+    return objectLabels.some(pattern => Array.from(label.matchAll(new RegExp(pattern.source, 'gi'))).some(match => {
+        const before = label.slice(0, match.index);
+        const after = label.slice(match.index + match[0].length);
+        return !/\b(?:no|without|free of)\s+(?:(?:any|a|an|visible)\s+)*$/i.test(before) &&
+            !/^(?:이|가|은|는|도)?\s*(?:없는|없이|없음|없다)/u.test(after);
+    }));
+}
 export function checkedAssetResearch(entry, boardDir) {
     const names = [entry.id, entry.name].filter((v) => typeof v === 'string');
-    const depicted = [entry.description, entry.layout, ...(Array.isArray(entry.invariants) ? entry.invariants : [entry.invariants])].join(' ');
-    if (!entry.researchRequired && !names.some(name => namedObject.test(name) || recognizable(name)) &&
-        (entry.researchRequired === false || !recognizable(depicted)))
+    const depicted = [entry.description, entry.layout, ...(Array.isArray(entry.invariants) ? entry.invariants : [entry.invariants])];
+    if (!entry.researchRequired && !names.some(name => namedObject.test(name) || depictsRealObject(name)) && !depicted.some(depictsRealObject))
         return;
     const record = entry.research;
     const missing = (detail) => {

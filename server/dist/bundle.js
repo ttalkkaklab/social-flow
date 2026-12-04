@@ -140211,11 +140211,20 @@ var money = /\b(?:banknotes?|bank notes?|paper money|dollar bills?|won notes?|co
 var documentLabel = /\b(?:documents?|paperwork|deeds?|handwritten wills?|contracts?|certificates?|diplomas?|receipts?|passports?|id cards?)\b|문서|서류|유언장|계약서|증명서|영수증|신분증|여권|합격증|면허증/i;
 var signage = /\b(?:signboards?|signage|(?:shop|storefront|street|road|station|neon|traffic|store|metal|illuminated|hanging|directional) signs?|signs? (?:above|over|on|reads?|mounted|hangs?))\b|간판|표지판|도로명판|이정표/i;
 var namedObject = /(?:^|[-_ ])(?:signs?|bills?|wills?|돈)(?:$|[-_ 0-9])/i;
-var recognizable = (label) => [money, documentLabel, signage].some((pattern) => pattern.test(label.replace(/[-_]/g, " ")));
+var objectLabels = [money, documentLabel, signage];
+function depictsRealObject(field2) {
+  if (typeof field2 !== "string") return false;
+  const label = field2.replace(/[-_]/g, " ");
+  return objectLabels.some((pattern) => Array.from(label.matchAll(new RegExp(pattern.source, "gi"))).some((match2) => {
+    const before = label.slice(0, match2.index);
+    const after = label.slice(match2.index + match2[0].length);
+    return !/\b(?:no|without|free of)\s+(?:(?:any|a|an|visible)\s+)*$/i.test(before) && !/^(?:이|가|은|는|도)?\s*(?:없는|없이|없음|없다)/u.test(after);
+  }));
+}
 function checkedAssetResearch(entry2, boardDir) {
   const names = [entry2.id, entry2.name].filter((v) => typeof v === "string");
-  const depicted = [entry2.description, entry2.layout, ...Array.isArray(entry2.invariants) ? entry2.invariants : [entry2.invariants]].join(" ");
-  if (!entry2.researchRequired && !names.some((name2) => namedObject.test(name2) || recognizable(name2)) && (entry2.researchRequired === false || !recognizable(depicted))) return;
+  const depicted = [entry2.description, entry2.layout, ...Array.isArray(entry2.invariants) ? entry2.invariants : [entry2.invariants]];
+  if (!entry2.researchRequired && !names.some((name2) => namedObject.test(name2) || depictsRealObject(name2)) && !depicted.some(depictsRealObject)) return;
   const record4 = entry2.research;
   const missing = (detail) => {
     throw new Error(`asset_research_required: ${entry2.id} needs ${detail}. Search for the real item, open and save its picture, then record research {query, sources:[{url,image}], observed} on its sheet.`);
