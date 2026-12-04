@@ -5801,7 +5801,7 @@ window.STORYBOARD_READY = (async function () {
                                 shotGroups.filter(function (g) { return g.sequence === grp.sequence; }));
       prevSeq = grp.sequence;
     }
-    var coverage, scenePlayer, sc = hasSceneField && stScene(grp.scene);
+    var coverage, players = [], sc = hasSceneField && stScene(grp.scene);
     if (hasSceneField) {
       coverage = window.SCENE_DIRECTION.resolve(sc || {}, grp.items.map(function (item) { return item.s; }));
       var soundRow = audiencePlan.scenes.find(function (row) { return row.no === grp.scene; });
@@ -5822,16 +5822,16 @@ window.STORYBOARD_READY = (async function () {
            sceneOutHtml(sc) + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + "</span>" +
            '</summary><div class="scene-band-body">';
-      var players = scenePartsOf(sc, grp).map(function (part) {
+      players = scenePartsOf(sc, grp).map(function (part) {
         var clip = window.VIDEO_PRODUCTION_REVIEW?.scenePlayback?.(window.VIDEO_PRODUCTION, null, grp.scene, part.ids, part.letter);
-        return {clip:clip, label:String(grp.scene) + '-' + part.letter};
+        return {clip:clip, ids:part.ids, label:String(grp.scene) + '-' + part.letter};
       }).filter(function (part) { return part.clip; });
       if (!players.length) {
+        var ids = grp.items.map(function (item) { return item.s.id; });
         var whole = window.VIDEO_PRODUCTION_REVIEW?.scenePlayback?.(window.VIDEO_PRODUCTION,
-          DOC.scenePlayback?.[grp.scene],grp.scene,grp.items.map(function (item) { return item.s.id; }));
-        if (whole) players.push({clip:whole, label:String(grp.scene)});
+          DOC.scenePlayback?.[grp.scene],grp.scene,ids);
+        if (whole) players.push({clip:whole, ids:ids, label:String(grp.scene)});
       }
-      scenePlayer = players.length > 0;
       players.forEach(function (player) {
         var label = (LANG === 'ko' ? '씬 ' : 'Scene ') + player.label;
         h += '<section class="scene-final-video">' + (player.label.indexOf('-') >= 0 ? '<p>' + esc(label) + '</p>' : '') +
@@ -5839,7 +5839,7 @@ window.STORYBOARD_READY = (async function () {
       });
       h += sceneNotesHtml(grp, sceneSettingsHtml(sc, grp, coverage.defaults) + sceneDesignNotes(grp.scene),
         musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow) + (DOC.audioNotes && DOC.audioNotes[grp.scene] ? '<div class="note">' + copy(DOC.audioNotes[grp.scene]) + '</div>' : ''), sceneVideoPromptHtml(sc, grp));
-      if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG, grp.scene, CONTENT.language,scenePlayer,DOC.scenePlayback?.[grp.scene]?.requestIds);
+      if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG, grp.scene, CONTENT.language,players.length > 0,DOC.scenePlayback?.[grp.scene]?.requestIds);
     }
     h += beatNotes(grp);
     grp.items.forEach(function (item, memberIndex) {
@@ -6049,10 +6049,11 @@ window.STORYBOARD_READY = (async function () {
       var states = revealsOf(s);
 
       h += shotBodyHtml(s, narr, hasSceneField, no, directionIcons);
-      if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,scenePlayer);
+      var shotHasPlayer = players.some(function (player) { return player.ids.includes(s.id); });
+      if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,shotHasPlayer);
 
       h += '<div id="image-references-' + esc(s.id || '') + '"></div>';
-      if (!scenePlayer) {
+      if (!shotHasPlayer) {
         var producedCuts = productionCutsHtml(s);
         h += producedCuts || (vis.video ? '<div class="production-cut-none">' + esc(LANG === 'ko' ? '아직 제작 영상이 없습니다' : 'No production video yet') + '</div>' : '');
       }
