@@ -196,7 +196,7 @@ function verifyReferencePromptUpgrade(input,addedSentence) {
  const saved=planVideo(input,true);
  assert.equal(saved.args.prompt,preview.args.prompt);
  assert.equal(fs.readFileSync(oldFile,'utf8'),oldDigest);
- const newFile=oldFile+'.reference-voice-v2';
+ const newFile=oldFile+'.reference-voice-v2.camera-path-v1';
  assert.equal(fs.readFileSync(newFile,'utf8'),digest(JSON.stringify(saved.args.prompt)));
  fs.writeFileSync(newFile,oldDigest);
  assert.throws(()=>planVideo({...input,requestId:'conflicting-take'},true),/scene_prompt_mismatch/);
@@ -2568,7 +2568,7 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  fs.writeFileSync(lockPrefix+'3',archivedDigest);
  const plan=planVideo(input,true);
  assert.equal(fs.readFileSync(lockPrefix+'3','utf8'),archivedDigest);
- assert.equal(fs.readFileSync(lockPrefix+'4','utf8'),digest(JSON.stringify(plan.args.prompt)));
+ assert.equal(fs.readFileSync(lockPrefix+'4.camera-path-v1','utf8'),digest(JSON.stringify(plan.args.prompt)));
  assert.equal(plan.args.prompt.split('{s1.image}').length-1,1);
  assert.match(plan.args.prompt,/Opening composition[^\n]*\nThe door is shut\.[\s\S]*opens the door[\s\S]*Closing state: The door is shut\./);
  const line=f.board.SCENES[0].narration[0],turn=plan.sceneRequest.shots[0].dialogue[0];
@@ -2683,7 +2683,7 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
    framing:'Low angle.', action:'The guest raises her hand.',
    openingPositions:[{character:'guest',images:[],position:'She stands by the near window.'}]};
  const tracking = {movement:'tracking backward in front of the subject', target:'the guest',
-   cue:'the bell rings', speed:'slow', amplitude:'small', end:'Keep her face and her hand at her pocket in view.'};
+   cue:'the bell rings', path:'Keep her face centered as the window frames slide past.', speed:'slow', amplitude:'small', end:'Keep her face and her hand at her pocket in view.'};
  second.visual.camera = tracking;
  f.board.STRUCTURE.scenes[0].directionDefaults = {camera:'camera.static',cameraPolicy:'Keep the doorway on screen left.',axis:'Stay on the audience side.'};
  f.board.STORY = {...f.board.STORY, language:'vi'};
@@ -2741,7 +2741,9 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  assert.doesNotMatch(firstShot + secondShot,/Stay on the audience side/);
  assert.doesNotMatch(sceneRules,/static frame|tracks backward/);
  assert.match(firstShot,/static frame[\s\S]+You came/);
- assert.doesNotMatch(firstShot,/tracks backward|hand at her pocket/);
+ assert.doesNotMatch(firstShot,/tracks backward|hand at her pocket|window frames slide past/);
+ assert.match(secondShot,/window frames slide past/);
+ assert.doesNotMatch(free.prompt,/short pause on the opening and closing/);
  assert.match(secondShot,/tracks backward[\s\S]+hand at her pocket[\s\S]+I stayed/);
  assert.doesNotMatch(secondShot,/static frame/);
  for (const cue of ['The drawer opens.', 'Her wrist turns.', 'At 0.5 s into this shot: Her hand catches the falling key.']) {

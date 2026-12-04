@@ -306,6 +306,14 @@ test('offline direction icons identify inherited shots and show the middle overr
     assert.doesNotMatch(html[1],/Outdated archive/);
     assert.match(html[2],/The clerk/);
     assert.doesNotMatch(html[1],/camera.static/);
+    const inherited = {directionDefaults:{camera:'camera.dolly-in'}};
+    const camera = {path:'Slide past the near railing.'};
+    const qualified = {visual:{camera}};
+    Object.assign(context,{inherited,qualified});
+    const override = () => render('directionAttributes(inherited,window.SCENE_DIRECTION.resolve(inherited,[qualified]).shots[0],qualified,false,1)');
+    assert.ok(override().includes(lang==='ko'?'샷 예외':'Shot override'));
+    Object.assign(camera,{end:'Finish on the hinge.',amplitude:'small'});
+    assert.match(override(),/camera.dolly-in[^]*?small · Slide past the near railing\. · Finish on the hinge\./);
     const still = render('directionAttributes(sc,rows.shots[0],cards[0],true,1)');
     assert.match(still,/data-attribute="lighting"/);
     assert.doesNotMatch(still,/data-attribute="camera"/);

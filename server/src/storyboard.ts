@@ -316,6 +316,8 @@ export const eyelineSchema = z.object({ matchShot: z.number().int().positive().o
 export const depthSchema = z.record(z.unknown());
 
 export const cameraSchema = z.record(z.unknown()).superRefine((value, ctx) => {
+  if (typeof value.path === 'string' && nonEnglishOutsideQuotes(value.path))
+    ctx.addIssue({code:z.ZodIssueCode.custom, message:'video_prompt_language: write visual.camera.path in English'});
   for (const message of cameraContract().cameraInputErrors(value))
     ctx.addIssue({ code: z.ZodIssueCode.custom, message });
 });
@@ -2689,7 +2691,7 @@ export const shotIconsSchema = z.object({
     backgroundView: z.enum(['front', 'back']).optional().describe('Opening camera direction relative to the location sheet: front is its establishing view; back is the opposite view, 180 degrees around the same space. Saved as visual.camera.backgroundView; omitted keeps the choice, initially front.'),
     view: shotViewSchema.optional().describe('Content-led opening subject, crop and viewpoint; saved as visual.camera.view'),
     move: z.object({
-      id: nonEmpty, reason: nonEmpty.optional(), target: nonEmpty.optional(), on: nonEmpty.optional(), end: nonEmpty.optional(),
+      id: nonEmpty, reason: nonEmpty.optional(), target: nonEmpty.optional(), path: nonEmpty.optional(), on: nonEmpty.optional(), end: nonEmpty.optional(),
       amplitude: z.enum(['small', 'medium', 'large']).optional(),
       speed: z.enum(['very slow', 'slow', 'steady', 'fast', 'very fast']).optional(),
     }).strict()
@@ -2735,7 +2737,7 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
     if (render && previous && previous !== render.mode) {
       if (render.mode === 'still_camera') {
         if (Array.isArray(plan.techniques)) plan.techniques = (plan.techniques as Array<{ id: string }>).filter((t) => !field(t.id, 'movement') && !field(t.id, 'focus') && !field(t.id, 'accent'));
-        const { movement: _movement, speed: _speed, amplitude: _amplitude, target: _target, cue: _cue, end: _end, ...camera } = (visual.camera ?? {}) as Record<string, unknown>;
+        const { movement: _movement, speed: _speed, amplitude: _amplitude, target: _target, path: _path, purpose: _purpose, cue: _cue, end: _end, ...camera } = (visual.camera ?? {}) as Record<string, unknown>;
         if (visual.camera) visual.camera = Object.keys(camera).length ? camera : undefined;
       } else if (previous === 'still_camera') {
         delete routed.camera;
@@ -2799,19 +2801,21 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       plan.depth = optical;
     }
     // The prompts quote these words, so another language is refused here rather than later at shot_prompt.
-    for (const [name, value] of [['move.target', routed.mode === 'still_camera' ? undefined : move?.target], ['focus.from', focus?.from], ['focus.to', focus?.to], ['focus.on', focus?.on], ['move.on', move?.on], ['move.end', move?.end],
+    for (const [name, value] of [['move.target', routed.mode === 'still_camera' ? undefined : move?.target], ['focus.from', focus?.from], ['focus.to', focus?.to], ['focus.on', focus?.on], ['move.path', move?.path], ['move.on', move?.on], ['move.end', move?.end],
       ...(accents ?? []).map((accent) => ['accents.on', accent.on])] as Array<[string, string | undefined]>) {
       const foreign = value ? nonEnglishOutsideQuotes(value) : '';
       if (foreign) throw new Error(`video_prompt_language: shot_icons ${id} ${name} has "${foreign}"; write it in English, the image and video prompts quote it`);
     }
     let techniques = (Array.isArray(plan.techniques) ? plan.techniques : []) as Array<{ id: string; reason?: string }>;
     if (move?.end && routed.mode === 'still_camera') throw new Error('shot_icons: move.end sets the landing of a generated video shot');
+    if (move?.path && (routed.mode === 'still_camera' || move.id === 'camera.static'))
+      throw new Error('shot_icons: move.path describes the travel of a moving video camera');
     if (move?.amplitude && (routed.mode === 'still_camera' || move.id === 'camera.static'))
       throw new Error('shot_icons: amplitude describes the range of a moving video camera');
     if (move === null) {
       if (routed.mode === 'still_camera') throw new Error('shot_icons: a still effect is authored on the shot');
       techniques = techniques.filter(t => !field(t.id,'movement'));
-      const {movement, speed, amplitude, target, cue, end, ...view} = (visual.camera ?? {}) as Record<string,unknown>;
+      const {movement, speed, amplitude, target, path, purpose, cue, end, ...view} = (visual.camera ?? {}) as Record<string,unknown>;
       visual.camera = Object.keys(view).length ? view : undefined;
     } else if (move && routed.mode === 'still_camera') {
       // A still cut moves the window over the picture (render-routing.js STILL_CAMERA_EFFECTS).
@@ -2834,16 +2838,19 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       if (move.speed && !VIDEO_SPEEDS.includes(move.speed)) throw new Error(`shot_icons ${id}: a camera move's speed is ${VIDEO_SPEEDS.join(', ')}`);
       // The same move: its technique, or — before any move technique was recorded — the authored visual.camera move.
       const prior = String((visual.camera as { movement?: unknown } | undefined)?.movement ?? '').toLowerCase();
-      const same = techniques.some((t) => t.id === move.id) || (!techniques.some((t) => field(t.id, 'movement')) && prior.startsWith(movement));
+      const priorId = techniques.find(t => field(t.id, 'movement'))?.id ?? Object.keys(catalog).find(id => field(id, 'movement') === prior);
+      const same = priorId ? priorId === move.id : prior.startsWith(movement + ' ');
       techniques = [...techniques.filter((t) => !field(t.id, 'movement')), { id: move.id, ...(move.reason ? { reason: move.reason } : {}) }];
       // Keep qualifiers on a repeated move. A new camera path has its own trigger and landing.
-      const { speed: oldSpeed, target: oldTarget, cue:oldCue, amplitude:oldAmplitude, end:oldEnd, ...camera } = (visual.camera ?? {}) as Record<string, unknown>;
+      const { speed: oldSpeed, target: oldTarget, path:oldPath, purpose:oldPurpose, cue:oldCue, amplitude:oldAmplitude, end:oldEnd, ...camera } = (visual.camera ?? {}) as Record<string, unknown>;
       const speed = move.speed ?? (same ? oldSpeed : undefined) ?? field(move.id, 'speed');
       const target = move.target ?? (same ? oldTarget : undefined);
+      const path = move.path ?? (same ? oldPath : undefined);
       const end = move.end ?? (same ? oldEnd : undefined);
       const amplitude = move.amplitude ?? (same ? oldAmplitude : undefined);
       // film-techniques.js findings: visual.camera.movement starts with the technique's movement.
-      visual.camera = { ...camera, movement: String(camera.movement ?? '').toLowerCase().startsWith(movement) ? camera.movement : movement,
+      visual.camera = { ...camera, movement: same && !move.path && prior.startsWith(movement) ? camera.movement : movement,
+        ...(path ? {path} : {}), ...(same && oldPurpose ? {purpose:oldPurpose} : {}),
         ...(end ? {end} : {}), ...(amplitude ? {amplitude} : {}), ...(speed !== undefined ? { speed } : {}), ...(target !== undefined ? { target } : {}), ...((move.on || same && oldCue) ? {cue:move.on || oldCue} : {}) };
     }
     if (focus !== undefined) {

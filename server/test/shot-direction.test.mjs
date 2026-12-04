@@ -95,3 +95,14 @@ test('the digest counts video shots whose camera move was never chosen; a card h
   const warnings = require('../../skills/storyboard/references/production-mode.js').cameraDirectionWarnings(win.SCENES,win.STRUCTURE.scenes);
   assert.ok(!warnings.some(w => /camera-plan-missing|camera-purpose-missing.*shot [23]/.test(w)));
 });
+
+test('review flags a fixed camera with a follow instruction and a repeated angle across different subjects', () => {
+  const {cameraDirectionWarnings} = require('../../skills/storyboard/references/production-mode.js');
+  const cards = ['runner','coach','shoes'].map(subject => ({scene:1, shot:{angle:'eye',render:{mode:'generated_video'}},
+    visual:{camera:{movement:'static',purpose:'Follow the runner to the line.',view:{subject,mode:'front'}}}}));
+  const warnings = cameraDirectionWarnings(cards,[]);
+  assert.ok(warnings.some(note => note.includes('camera-hold-or-follow')));
+  assert.ok(warnings.some(note => note.includes('camera-view-repeated')));
+  cards[2].shot.angle = 'low';
+  assert.ok(!cameraDirectionWarnings(cards,[]).some(note => note.includes('camera-view-repeated')));
+});

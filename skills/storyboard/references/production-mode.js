@@ -154,13 +154,14 @@
       preset: { type: 'string', enum: Object.keys(CAMERA_PRESETS), description: 'Optional shot preset. Omit on ordinary camera shots; drone-flythrough is continuous travel through a 3D location.' },
       variant: { type: 'string', enum: Object.keys(CAMERA_PRESETS['drone-flythrough'].variants), description: 'cinematic keeps the horizon level; fpv uses authored bank at bends. Required with drone-flythrough.' },
       purpose: { type: 'string', description: 'Shot-specific reason for this camera choice. Review context only; executable targets, focus order and timing belong in framing/end, not only here or in technique reasons.' },
+      path: {type:'string', description:'Visible camera travel relative to the subject and background, in English. Specify any intentional hold here.'},
       cue: {type:'string', description:'Action, sound or line that starts the shot move.'},
       lensMm:{type:'number', exclusiveMinimum:0}, fStop:{type:'number', exclusiveMinimum:0}, focusDistanceM:{type:'number', exclusiveMinimum:0},
       movement: { type: 'string', description: 'One camera move in vendor vocabulary, chosen from shot.feel (directing-grammar §4–§5): static · dolly in/out · zoom in/out (lens only) · dolly zoom in/out · pan left/right · tilt up/down · whip pan · truck left/right · pedestal up/down · crane up/down · arc shot · tracking · handheld · aerial. Not push in, orbit, boom or a Korean word (storyboard_check enforces the vocabulary and the conditions below). A pan, tilt, truck, pedestal or dolly is a sentence from framing to end, so end must differ from framing. A whip pan needs the hit in sound.sfx or visual.audio. A dolly zoom needs shot.depth deep (the background that stretches), a stationary subject, with a scene-specific purpose. For drone shots copy the trajectory-derived value from drone-previz.js.' },
       speed: { type: 'string', description: 'Movement pace as slow, steady or fast — never inside movement, never a word the viewer cannot see (very slow, subtle). Empty on static. Generated from the trajectory on drone shots.' },
       backgroundView: { type: 'string', enum: ['front', 'back'], description: 'Opening camera direction relative to the location sheet; front is the establishing view, back is the opposite view. Defaults to front.' },
-      framing: { type: 'string', description: 'Opening composition — what the camera holds before the move starts (hold in). Generated from the trajectory on drone shots.' },
-      end: { type: 'string', description: 'Closing composition — where the move settles and holds (hold out); on a pan, tilt, truck, pedestal or dolly it names a different picture from framing. Generated from the trajectory on drone shots.' },
+      framing: { type: 'string', description: 'Opening composition — what is visible at the start, even if the camera is already moving. Generated from the trajectory on drone shots.' },
+      end: { type: 'string', description: 'Closing composition — what is visible at the end; on a pan, tilt, truck, pedestal or dolly it names a different picture from framing. Generated from the trajectory on drone shots.' },
       trajectory: {
         type: 'object', additionalProperties: true,
         description: 'Drone flight plan. Keys cover zero through seconds in increasing order; positions move and targets remain distinct and nonvertical. Render and inspect the interpolated path before generation.',
@@ -211,7 +212,10 @@
     for (const key of ['lensMm','fStop','focusDistanceM']) {
       if (camera[key] !== undefined && !(Number.isFinite(camera[key]) && camera[key] > 0)) errors.push(key + ' must be a positive number');
     }
-    if (camera.cue !== undefined && (typeof camera.cue !== 'string' || !camera.cue.trim())) errors.push('cue must be nonempty text');
+    for (const key of ['cue','path']) {
+      if (camera[key] !== undefined && (typeof camera[key] !== 'string' || !camera[key].trim())) errors.push(key + ' must be nonempty text');
+    }
+    if (camera.path && staticCamera(camera)) errors.push('path requires a moving camera');
     if (camera.backgroundView !== undefined && !['front', 'back'].includes(camera.backgroundView)) errors.push('backgroundView must be front or back');
     for (const slot of CAMERA_SLOTS) if (camera[slot] !== undefined && typeof camera[slot] !== 'string') errors.push(slot + ' must be text');
     if (camera.preset !== undefined && !Object.keys(CAMERA_PRESETS).includes(camera.preset)) errors.push('unknown camera preset');
@@ -340,7 +344,7 @@
     [/트래킹|따라가/, 'tracking'], [/휩|스윕/, 'whip pan'], [/페데스탈|붐/, 'pedestal up/down'],
   ];
   const moveOf = camera => MOVES.find(m => m.re.test(String(camera?.movement || '').trim())) || null;
-  // Moves that travel from one picture to another — the ones that carry a hold on each end.
+  // Moves that travel from one picture to another.
   const TRAVELS = ['rotate', 'travel', 'height', 'lens', 'dollyzoom'];
   const travels = camera => { const m = moveOf(camera); return !!m && TRAVELS.includes(m.family); };
   function moveErrors(scene) {
@@ -417,16 +421,38 @@
       for (const reason of written) {
         remember(reasons, reason, index);
       }
+      if (!still && staticCamera(camera) && written.some(reason =>
+        /^(?:follow|track) (?:the |his |her |their )|따라간다[.!]?$/i.test(String(reason).trim())))
+        notes.push(`[camera-hold-or-follow] shot ${index + 1}: the written reason calls for following the action, but the model will hold the camera. Choose a tracking path or describe what moves within the fixed frame`);
       const action = [scene.shot?.info, scene.visual?.action, scene.shot?.videoDesign?.action].filter(text).map(normalize);
       if (written.some(reason => action.includes(normalize(reason))))
         notes.push(`[camera-purpose-action-copy] shot ${index + 1}: action text repeats as camera rationale; explain what the viewpoint, focus or movement makes noticeable`);
-      if (!still) remember(endings, camera.end, index);
+      if (!still) {
+        remember(endings, camera.end, index);
+        if (moveOf(camera) && !staticCamera(camera) && ![camera.path, camera.target, camera.end].some(text))
+          notes.push(`[camera-path-missing] shot ${index + 1}: name what the camera follows, what crosses the frame or what the move reveals in the final picture`);
+      }
     }
     for (const shots of reasons.values()) {
       if (shots.size > 1) notes.push(`[camera-purpose-repeated] shots ${Array.from(shots).join(', ')}: repeated camera rationale component; review each beat and write what framing, focus or movement lets the viewer notice. Do not rotate effects to silence this advice`);
     }
     for (const shots of endings.values()) {
       if (shots.size >= 3) notes.push(`[camera-end-repeated] shots ${Array.from(shots).join(', ')}: same camera landing across several cuts; inspect whether it describes the actual final picture or copied hold text. Intentional repeated setups remain valid`);
+    }
+    // A constant observer can serve dialogue. Flag repeated setups only when the object of attention changes.
+    const byScene = new Map();
+    for (const {scene} of planned) {
+      if (scene.shot.render.mode !== 'generated_video' || scene.scene == null) continue;
+      if (!byScene.has(scene.scene)) byScene.set(scene.scene, []);
+      byScene.get(scene.scene).push({camera:scene.visual?.camera, angle:scene.shot.angle});
+    }
+    for (const [number, shots] of byScene) {
+      if (shots.length < 3 || owners?.find(s => s.no === number)?.videoDirection?.oneTake) continue;
+      const {angle, camera} = shots[0];
+      if (!angle || !camera?.view?.mode || !shots.every(s => s.angle === angle && s.camera?.view?.mode === camera.view.mode)) continue;
+      const subjects = shots.map(s => s.camera.view.subjectId || s.camera.view.subject).filter(text);
+      if (new Set(subjects).size > 1)
+        notes.push(`[camera-view-repeated] scene ${number}: every opening uses ${angle} / ${camera.view.mode} as attention changes. Compare the observer, subject height and first visible detail before keeping that setup`);
     }
     const generatedShots = planned.filter(({scene}) => scene.shot.render.mode === 'generated_video');
     if (generatedShots.length > 1 && generatedShots.every(({scene}) => staticCamera(scene.visual?.camera)))

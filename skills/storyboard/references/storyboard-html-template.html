@@ -2951,8 +2951,9 @@ window.STORYBOARD_READY = (async function () {
       if (still && !['axis','lighting','shotLight','continuity','continuityChange','attention','lensPolicy','depthPolicy','soundPerspective'].includes(key)) return;
       var row = rows[key], value = row.value, entry = row.id && window.FILM_TECHNIQUES.byId[row.id];
       var base = window.SCENE_DIRECTION.base(sc)[key];
+      var shotCamera = shot?.visual?.camera || {};
       var same = base && (base.id ? base.id === row.id : base.value === row.value) && base.speed === row.speed &&
-        !(key === 'camera' && (shot?.visual?.camera?.target || shot?.visual?.camera?.cue || entry && entry.fields.movement !== row.value));
+        !(key === 'camera' && (shotCamera.target || shotCamera.cue || shotCamera.path || shotCamera.amplitude || shotCamera.end || entry && entry.fields.movement !== row.value));
       var origin = row.source === 'carry' ? (ko ? '앞 샷에서 이어짐' : 'Carried forward') : row.source === 'scene' ?
         (ko ? '씬 설정' : 'Scene setting') : base && !same ? (ko ? '샷 예외' : 'Shot override') : base ? (ko ? '씬과 같은 샷 설정' : 'Shot matches scene') : (ko ? '샷 지정' : 'Shot');
       if (key === 'soundPerspective') value = row.value === 'near' ? (ko ? '가까운 소리' : 'Close to the subject') : (ko ? '공간 전체' : 'Full room');
@@ -2960,7 +2961,7 @@ window.STORYBOARD_READY = (async function () {
       if (key === 'camera' && row.source === 'scene' && row.speed) value += ' · ' + row.speed;
       if (shot && key === 'camera' && row.source === 'shot') {
         var cam = (shot.visual || {}).camera || {};
-        value = [value, !entry || entry.fields.movement === row.value ? '' : row.value, row.speed, cam.target, cam.cue].filter(Boolean).join(' · ');
+        value = [value, !entry || entry.fields.movement === row.value ? '' : row.value, row.speed, cam.target, cam.cue, cam.amplitude, cam.path, cam.end].filter(Boolean).join(' · ');
         var selected = (shot.shot && shot.shot.techniques || []).find(function (choice) { return row.id && choice.id === row.id; });
         var reason = selected && selected.reason || cam.purpose;
         if (reason) value += ' · ' + reason;
@@ -3280,8 +3281,11 @@ window.STORYBOARD_READY = (async function () {
   /* The reason and target shot_icons took with a camera move (shot.techniques[].reason ·
      visual.camera.target); a still cut keeps them on shot.render.camera. */
   function moveReason(camDir, moveSel, camVis) {
-    var target = camDir.still ? camDir.camera.target : camVis.target;
-    return [camDir.still ? camDir.camera.reason : moveSel && moveSel.reason, target ? "→ " + target : ""].filter(Boolean).join("\n");
+    var camera = camDir.still ? camDir.camera : camVis;
+    var reason = camDir.still ? camera.reason : (moveSel && moveSel.reason) || camera.purpose;
+    var details = [reason, camera.target ? "→ " + camera.target : ""];
+    if (!camDir.still) details.push(camera.cue, camera.amplitude, camera.path, camera.end);
+    return details.filter(Boolean).join("\n");
   }
   /** One line of screen text in the scene-frame row's right column — arguments come in pre-escaped */
   function capline(t, d, f2, num) {

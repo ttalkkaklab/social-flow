@@ -48,25 +48,30 @@ export function cameraMoveWords(camera: Record<string, unknown>): string {
   const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
   if (!movement) return '';
   const cue = text(camera.cue);
-  if (cue) return sentence('On ' + cue.replace(/[.!?]+$/, '') + ', ' + cameraMoveWords({...camera, cue:undefined}).replace(/^The camera/, 'the camera'));
+  if (cue) return sentence('Camera cue: ' + cue) + ' ' + cameraMoveWords({...camera, cue:undefined});
   if (heldMove.test(movement)) return 'The camera holds a static frame.';
   const catalogue = load('../../skills/storyboard/references/film-techniques.js') as {
-    entries: { fields: { movement?: string }; prompt?: string }[];
+    entries: { fields: { movement?: string }; prompt?: string; pathPrompt?: string }[];
   };
-  const move = catalogue.entries.find(entry => entry.fields.movement === movement.toLowerCase())?.prompt;
+  const name = movement.toLowerCase().replace(/-/g, ' ');
+  const simpleMoves: Record<string, string> = { pan: 'pans', tilt: 'tilts', tracking: 'tracks' };
+  const entry = catalogue.entries.find(entry => entry.fields.movement?.replace(/-/g, ' ') === name);
+  const move = (text(camera.path) && entry?.pathPrompt) || entry?.prompt;
   const pace = ({ slow: 'slowly', steady: 'steadily', fast: 'quickly' } as Record<string, string>)[speed];
-  const travels = load('../../skills/storyboard/references/production-mode.js').travels(camera);
   const extent = text(camera.amplitude);
   const range = ['small', 'medium', 'large'].includes(extent) ? ' with ' + extent + ' amplitude' : '';
-  const ends = travels ? ', with a short pause on the opening and closing pictures' : '';
-  if (move) {
-    // Some existing targets contain full blocking instructions ("Follow Mochi ...; settle on the bed").
-    const path = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
-    const words = move.replace('{target}', () => path || !target ? 'the subject' : target);
-    return [sentence('The camera ' + (pace ? pace + ' ' : '') + words +
-      (speed && !pace ? ' at a ' + speed + ' pace' : '') + range + ends), path && sentence(target)].filter(Boolean).join(' ');
-  }
-  return [sentence('Camera: ' + [speed, movement].filter(Boolean).join(' ') + range + ends), target && sentence('Camera target: ' + target)].filter(Boolean).join(' ');
+  // Older boards sometimes put a literal follow instruction in the purpose of a plain pan or tracking shot.
+  const purpose = text(camera.purpose);
+  const legacyPath = !target && !camera.path && ['pan', 'tracking'].includes(name) && !nonEnglishOutsideQuotes(purpose)
+    && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : '';
+  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
+  const subject = targetIsAction ? '' : target;
+  const verb = move?.replace('{target}', () => subject || 'the subject') || simpleMoves[name];
+  const direction = verb ? 'The camera ' + (pace ? pace + ' ' : '') + verb + (speed && !pace ? ' at a ' + speed + ' pace' : '') :
+    'Camera: ' + [speed, movement].filter(Boolean).join(' ');
+  const otherTarget = target && !targetIsAction && !move?.includes('{target}') ? 'Camera target: ' + target : '';
+  return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath]
+    .filter(Boolean).map(sentence))].join(' ');
 }
 
 /** Shot cards are editorial beats. Scope a lone move to its beat and leave conflicting coverage to the scene author. */
@@ -268,12 +273,16 @@ export type VisualPartKind = 'framing' | 'view' | 'focus' | 'depth' | 'accent' |
 export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false) {
   const dir = shotVisualDirection(shot, concise), visual = object(shot.visual), camera = object(visual.camera);
   const expression = expressionWords(shot);
+  // Keep an authored opening once if the timeline and structured view describe the identical crop.
+  const crop = text(object(camera.view).crop).replace(/[.\s]+$/, '');
+  const repeatsCrop = (value: unknown) => !!crop && text(value).replace(/[.\s]+$/, '') === crop;
   // Lighting and attention are design notes; the screen axis and continuity keep the space.
   const rowKind = (key: string): VisualPartKind => key === 'camera' ? 'camera' : ['lighting', 'shotLight', 'attention'].includes(key) ? 'design' : 'space';
-  const parts: {kind: VisualPartKind; text: unknown}[] = [{kind:'framing', text:framing}, {kind:'framing', text:dir.framing},
+  const parts: {kind: VisualPartKind; text: unknown}[] = [{kind:'framing', text:repeatsCrop(framing) ? '' : framing}, {kind:'framing', text:dir.framing},
     ...dir.openingView.map(text => ({kind:'view' as const, text})), {kind:'focus', text:dir.focusWords}, {kind:'depth', text:dir.depthWords},
     ...dir.accentWords.map(text => ({kind:'accent' as const, text})),
-    ...Object.entries(rows).filter(([key]) => key !== 'soundPerspective' && !common[key]).map(([key,row]) => ({kind:rowKind(key), text:attributeWords(key,row,camera)})),
+    ...Object.entries(rows).filter(([key, row]) => key !== 'soundPerspective' && !common[key] &&
+      !(key === 'continuityChange' && heldMove.test(text(camera.movement)) && repeatsCrop(row.value))).map(([key,row]) => ({kind:rowKind(key), text:attributeWords(key,row,camera)})),
     {kind:'settle', text:dir.settle && sentence('Closing frame: ' + dir.settle)}, {kind:'expression', text:expression && sentence('Expressions: ' + expression)},
     {kind:'end', text:end && sentence('End on ' + end)}];
   const seen = new Set<string>();
