@@ -4,6 +4,7 @@ import { episodeHandoff, manageProject, requireReadyProject } from './project.js
 import { readImageMetadata, verifyImageFile } from './image-media.js';
 import { gptImageContract, mlxImageFamily } from './image-models.js';
 import { workflowEpisode } from './production-workflow.js';
+import { checkedAssetResearch, researchDirection } from './asset-research.js';
 import { imageContext } from './image-routing.js';
 import { readImageState } from './image-state.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
@@ -3098,14 +3099,11 @@ const propContinuity = () => loadFromHere(join(REFERENCES_DIR, 'prop-continuity.
  * opening (start image) or closing (end image) story point, and its description and that state on its Image line.
  * Ledger errors are reported, never refused: a prop with errors in its own entry, history or usage here goes in without a state.
  */
-function propRefs(win: Board, index: number, shotId: string, ids: string[], frame: 'start' | 'end', warnings: Finding[]): { refs: ImageRef[]; unseen: string[] } {
+function propRefs(win: Board, visible: PropSnap[], shotId: string, frame: 'start' | 'end', warnings: Finding[]): { refs: ImageRef[]; unseen: string[] } {
   const warn = (what: string) => warnings.push({ level: 'warn', where: shotId, what });
-  const entries = new Map(ids.map((id) => [id, docEntry(win, 'props', id)]));
-  const refs: ImageRef[] = [], unseen: string[] = [], drawn: string[] = [];
-  for (const snap of ids.length ? propContinuity().snapshot(win, index, ids, { lenient: true }) : []) {
-    const id = snap.propId, entry = entries.get(id)!;
-    if (!snap.visible) continue;   // the author hid it in this shot (propUsage visible:false)
-    drawn.push(id);
+  const refs: ImageRef[] = [], unseen: string[] = [];
+  for (const snap of visible) {
+    const id = snap.propId, entry = docEntry(win, 'props', id);
     if (snap.errors.length)
       warn(`the prop ledger has errors for the ${id} prop (${snap.errors.join('; ')}), so it goes in without a story state — fix them with storyboard_apply propSheet`);
     const state = frame === 'end' ? snap.after : snap.before, matched = frame === 'end' ? snap.endReferences : snap.references;
@@ -3135,7 +3133,7 @@ function propRefs(win: Board, index: number, shotId: string, ids: string[], fram
     }
   }
   // A prop drawn from imagination: nobody recorded what the real thing looks like (prop-research.md). Reported, never refused.
-  const unresearched = propContinuity().research(win).undecided.filter((id) => drawn.includes(id));
+  const unresearched = propContinuity().research(win).undecided.filter((id) => visible.some(snap => snap.propId === id));
   if (unresearched.length) warn(`prop_research_missing: ${unresearched.join(', ')} ${unresearched.length > 1 ? 'go' : 'goes'} into this frame with no look-up of the real thing recorded — research it and record research {sources, observed} on the prop sheet, or research:"none" (prop-research.md)`);
   return { refs, unseen };
 }
@@ -3240,6 +3238,11 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   // An end image keeps its own props (frames.endProps) — a prop handed over can appear only at the end.
   const recorded = args.frame === 'end' && Array.isArray(frames.endProps) ? frames.endProps : visual.props;
   const props = args.props ?? (Array.isArray(recorded) ? recorded.filter((id): id is string => typeof id === 'string') : []);
+  const entry = location ? docEntry(win, 'locations', location) : undefined;
+  const visibleProps = props.length ? propContinuity().snapshot(win, shots.indexOf(shot), props, {lenient: true}).filter(snap => snap.visible) : [];
+  const subjects = visibleProps.map(snap => docEntry(win, 'props', snap.propId));
+  if (entry) subjects.push(entry);
+  const research = researchDirection(subjects.map(subject => checkedAssetResearch(subject, boardDir)).filter(item => item !== undefined));
   const cast = contract().castOf(shot) ?? [];
   // Cast members seen without a line (shot_characters bystanders) and unnamed extras: in the picture, not in the video references.
   if (args.bystanders && (args.frame !== 'start' || args.editExisting || args.role && args.role !== 'scene_start'))
@@ -3292,7 +3295,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       : args.reframe ? 'Reframe Image 1 to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.' : 'Edit Image 1. Change only: ' + args.prompt,
       framing ? framing.assemble({ ...framing.frameOptions(shot, 'start'), scene: [imageContextWords,args.prompt].filter(Boolean).join(' '), noPerson: !cast.length }).prompt : '',
       args.reframe ? 'Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input.' : 'Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.',
-      args.preserve ? 'Preserve explicitly: ' + args.preserve : ''].filter(Boolean).join('\n');
+      args.preserve ? 'Preserve explicitly: ' + args.preserve : '', research].filter(Boolean).join('\n');
     const call = imageCall({ directory: episode, assetId: args.id, inputs: [input], prompt,
       width: editWidth, height: editHeight, outDir: join(boardDir, 'images'), stem: `${args.id}-${args.role ?? args.frame}`, what: 'this frame edit' });
     const warnings: Finding[] = [];
@@ -3304,7 +3307,6 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       startBasis: frames.startBasis,
       warnings };
   }
-  const entry = location ? docEntry(win, 'locations', location) : undefined;
   const warnings: Finding[] = [];
   if (Math.abs(width / height - (wide ? 16 / 9 : 9 / 16)) > 0.001)
     warnings.push({ level: 'warn', where: args.id, what: `image_aspect_mismatch: ${width}x${height} differs from the ${wide ? '16:9' : '9:16'} delivery frame; inspect the final crop, including hands and feet, before video generation` });
@@ -3376,7 +3378,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${dutch ? '' : ' and horizon'}, the architecture and where every object${set.blocked ? ' and coloured figure' : ''} stands; its plain unpainted surfaces are placeholders` }] : [];
   const conciseIdentity = (selectedImage.engine === 'astra-genai-native' && ['qwen-image-fast', 'qwen-image-2.1-turbo'].includes(selectedImage.model ?? ''))
     || (selectedImage.engine === 'mlx' && mlxImageFamily(selectedImage.model ?? '') === 'qwen-2.1');
-  const propPictures = propRefs(win, shots.indexOf(shot), args.id, props, args.frame, warnings);
+  const propPictures = propRefs(win, visibleProps, args.id, args.frame, warnings);
   const refs: ImageRef[] = [
     ...composition,
     ...(anchor ? [anchor] : []),
@@ -3510,7 +3512,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       + (look.some((ref) => ordered.includes(ref)) ? (guide ? ` Take the place's materials, colours, light and fixed details from ${at(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at(look[0])}.`) : '');
   const prompt = [args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, lock,
     packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : '',
-    layoutWords, heightSentence(win, figures), heads.text, ...outfits,
+    layoutWords, research, heightSentence(win, figures), heads.text, ...outfits,
     seen.length ? `Also in this frame, without a line: ${seen.join(' and ')}, ${ordered.some((ref) => (ref as ImageRef).role === 'bystander') ? 'drawn from the reference images that name them' : 'drawn as described below'} and placed as the description below says.` : '',
     extras ? `Unnamed people in the frame, drawn without a reference: ${extras.replace(/[.\s]+$/, '')}.` : '',
     view ? 'Character panels identify the subject; include only the body regions named by the crop. A face reference does not require a face in the output.' : '',

@@ -140204,6 +140204,44 @@ function requireStoryOutline(episode) {
   if (board.STORY?.hookContractVersion === 1) return readOpeningReviewSummary(file3);
 }
 
+// src/asset-research.ts
+import { statSync as statSync19 } from "node:fs";
+import researchPath from "node:path";
+var money = /\b(?:banknotes?|bank notes?|paper money|dollar bills?|won notes?|coins?|currency|cash|money)\b|지폐|동전|화폐|현금|원권/i;
+var documentLabel = /\b(?:documents?|paperwork|deeds?|handwritten wills?|contracts?|certificates?|diplomas?|receipts?|passports?|id cards?)\b|문서|서류|유언장|계약서|증명서|영수증|신분증|여권|합격증|면허증/i;
+var signage = /\b(?:signboards?|signage|(?:shop|storefront|street|road|station|neon|traffic|store|metal|illuminated|hanging|directional) signs?|signs? (?:above|over|on|reads?|mounted|hangs?))\b|간판|표지판|도로명판|이정표/i;
+var namedObject = /(?:^|[-_ ])(?:signs?|bills?|wills?|돈)(?:$|[-_ 0-9])/i;
+var recognizable = (label) => [money, documentLabel, signage].some((pattern) => pattern.test(label.replace(/[-_]/g, " ")));
+function checkedAssetResearch(entry2, boardDir) {
+  const names = [entry2.id, entry2.name].filter((v) => typeof v === "string");
+  const depicted = [entry2.description, entry2.layout, ...Array.isArray(entry2.invariants) ? entry2.invariants : [entry2.invariants]].join(" ");
+  if (!entry2.researchRequired && !names.some((name2) => namedObject.test(name2) || recognizable(name2)) && (entry2.researchRequired === false || !recognizable(depicted))) return;
+  const record4 = entry2.research;
+  const missing = (detail) => {
+    throw new Error(`asset_research_required: ${entry2.id} needs ${detail}. Search for the real item, open and save its picture, then record research {query, sources:[{url,image}], observed} on its sheet.`);
+  };
+  if (typeof record4?.query !== "string" || !record4.query.trim()) return missing("the image search query");
+  if (typeof record4.observed !== "string" || !record4.observed.trim() || nonEnglishOutsideQuotes(record4.observed))
+    return missing("visual observations in English with any lettering in quotes");
+  const pictures = [];
+  for (const source2 of Array.isArray(record4.sources) ? record4.sources : []) {
+    if (!source2?.image || typeof source2.url !== "string" || !/^https?:\/\//i.test(source2.url) || !URL.canParse(source2.url)) continue;
+    if (typeof source2.image !== "string" || researchPath.isAbsolute(source2.image)) return missing("a storyboard-relative image path");
+    const file3 = researchPath.resolve(boardDir, source2.image);
+    try {
+      if (!statSync19(file3).isFile()) throw new Error("not an image file");
+      pictures.push({ url: source2.url, file: file3, sha256: verifyImageFile(file3).sha256 });
+    } catch {
+      return missing("a decodable real reference picture at " + source2.image);
+    }
+  }
+  if (!pictures.length) return missing("a saved and viewed picture from the search");
+  return { assetId: entry2.id, query: record4.query, observed: record4.observed.trim(), pictures };
+}
+function researchDirection(items) {
+  return items.map((item) => `For visible details of ${item.assetId}, follow the observed appearance: ${item.observed} Keep the story's own wording and particulars.`).join(" ");
+}
+
 // src/image-routing.ts
 import * as fs22 from "node:fs";
 import path33 from "node:path";
@@ -140239,7 +140277,7 @@ function imageUsageUsd(model3, usage) {
 // src/image-state.ts
 import * as fs21 from "node:fs";
 import path32 from "node:path";
-var money = external_exports.number().finite().nonnegative();
+var money2 = external_exports.number().finite().nonnegative();
 var imageJobSchema = external_exports.object({
   outputFile: external_exports.string(),
   planId: external_exports.string(),
@@ -140249,8 +140287,8 @@ var imageJobSchema = external_exports.object({
   status: external_exports.enum(["submitting", "submission_unknown", "completed", "failed"]),
   ownerPid: external_exports.number().int().positive().optional(),
   ownerHost: external_exports.string().optional(),
-  reserveUsd: money,
-  spentUsd: money.optional(),
+  reserveUsd: money2,
+  spentUsd: money2.optional(),
   usage: external_exports.unknown().optional(),
   providerId: external_exports.string().optional(),
   result: external_exports.record(external_exports.unknown()).optional(),
@@ -140258,7 +140296,7 @@ var imageJobSchema = external_exports.object({
   evidence: external_exports.string().optional(),
   updatedAt: external_exports.string()
 }).strict();
-var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
+var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money2, jobs: external_exports.record(imageJobSchema) }).strict();
 function readImageState(directory3) {
   const file3 = path32.join(directory3, ".work/image-routing/state.json");
   return fs21.existsSync(file3) ? stateSchema2.parse(JSON.parse(fs21.readFileSync(file3, "utf8"))) : void 0;
@@ -140379,6 +140417,11 @@ function planImage(raw) {
   let tool2 = input.tool;
   if (!tool2) tool2 = Object.keys(IMAGE_ADAPTERS).find((name2) => IMAGE_ADAPTERS[name2].engine === selection.engine && IMAGE_ADAPTERS[name2].operation === (input.operation === "variation" ? "text" : input.operation));
   let args = { ...input.args }, outputFile;
+  const research = context2.sheets.map((entry2) => checkedAssetResearch(entry2, context2.sheetDirectory)).filter((item) => item !== void 0);
+  if (research.length) {
+    if (typeof args.prompt !== "string" || !args.prompt.trim()) throw new Error("image_prompt_required: describe the requested picture");
+    args.prompt += " " + researchDirection(research);
+  }
   const nativeH3 = selection.engine === "astra-genai-native" && isNativeH3Image(selection.model);
   if (selection.engine === "host") {
     if (input.tool) throw new Error("image_selection_mismatch: host has no MCP adapter");
@@ -140427,6 +140470,7 @@ function planImage(raw) {
     source: context2.source,
     contextRevision: context2.revision,
     inputs: inputs2,
+    ...research.length ? { research } : {},
     ...selection.engine === "mlx" && mlxImageFamily(selection.model) === "h3-image" ? { mlxEndpoint: mlxServeUrl(), mlxSize: h3ImageSize(args) } : {},
     ...route2 ? { gateway: astraGenaiBaseUrl(route2) } : {},
     ...route2 === GENERATIONS_ROUTE ? { gatewayRoute: route2 } : {},
@@ -140440,7 +140484,11 @@ function planImage(raw) {
 }
 function imagePlanSummary(plan2) {
   const { args, sourceArgs: _source, ...summary2 } = plan2;
-  return { ...summary2, fields: Object.keys(args), review: "not_reviewed" };
+  const handoff = plan2.execution === "host_handoff" && plan2.research?.length ? {
+    prompt: args.prompt,
+    researchImages: plan2.research.flatMap((item) => item.pictures.map((picture2) => picture2.file))
+  } : void 0;
+  return { ...summary2, ...handoff ? { handoff } : {}, fields: Object.keys(args), review: "not_reviewed" };
 }
 function imageExecutionResult(plan2, status, receipt, output2) {
   return {
@@ -140738,7 +140786,7 @@ async function refreshGenaiImage(directory3, requestId2) {
 // src/storyboard.ts
 import { createHash as createHash26, randomUUID as randomUUID14 } from "node:crypto";
 import { execFileSync as execFileSync21 } from "node:child_process";
-import { existsSync as existsSync30, mkdirSync as mkdirSync13, readFileSync as readFileSync33, renameSync as renameSync7, statSync as statSync20, unlinkSync as unlinkSync5, writeFileSync as writeFileSync17 } from "node:fs";
+import { existsSync as existsSync30, mkdirSync as mkdirSync13, readFileSync as readFileSync33, renameSync as renameSync7, statSync as statSync21, unlinkSync as unlinkSync5, writeFileSync as writeFileSync17 } from "node:fs";
 import * as nodeModule4 from "node:module";
 import { basename as basename9, dirname as dirname10, join as join15, relative, resolve as resolve8 } from "node:path";
 import { fileURLToPath as fileURLToPath10 } from "node:url";
@@ -141075,7 +141123,7 @@ function boardReadiness(win, boardDir) {
   const characters = Array.isArray(entries) ? entries : Object.entries(entries).map(([id2, c]) => ({ ...c, id: id2 }));
   const assets = characters.flatMap((c) => Object.entries(c.panels ?? {}).map(([slot2, name2]) => {
     const file3 = typeof name2 === "string" && name2.trim() ? resolve8(boardDir, name2) : null;
-    const present = !!file3 && existsSync30(file3) && statSync20(file3).isFile();
+    const present = !!file3 && existsSync30(file3) && statSync21(file3).isFile();
     let decoding = "not_verified";
     if (present) {
       try {
@@ -141474,7 +141522,7 @@ function scenesPath(target) {
 function readBoard(target, source2) {
   const file3 = scenesPath(target);
   if (!existsSync30(file3)) throw new Error(`no scenes.js at ${file3}`);
-  if (!statSync20(file3).isFile()) throw new Error(`${file3} is not a file`);
+  if (!statSync21(file3).isFile()) throw new Error(`${file3} is not a file`);
   const src = source2 ?? readFileSync33(file3, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
@@ -143612,14 +143660,11 @@ function characterRefs(boardDir, win, shotId, ids, use, warnings, concise = fals
   });
 }
 var propContinuity = () => loadFromHere2(join15(REFERENCES_DIR, "prop-continuity.js"));
-function propRefs(win, index, shotId, ids, frame2, warnings) {
+function propRefs(win, visible, shotId, frame2, warnings) {
   const warn = (what) => warnings.push({ level: "warn", where: shotId, what });
-  const entries = new Map(ids.map((id2) => [id2, docEntry(win, "props", id2)]));
-  const refs = [], unseen = [], drawn = [];
-  for (const snap of ids.length ? propContinuity().snapshot(win, index, ids, { lenient: true }) : []) {
-    const id2 = snap.propId, entry2 = entries.get(id2);
-    if (!snap.visible) continue;
-    drawn.push(id2);
+  const refs = [], unseen = [];
+  for (const snap of visible) {
+    const id2 = snap.propId, entry2 = docEntry(win, "props", id2);
     if (snap.errors.length)
       warn(`the prop ledger has errors for the ${id2} prop (${snap.errors.join("; ")}), so it goes in without a story state \u2014 fix them with storyboard_apply propSheet`);
     const state = frame2 === "end" ? snap.after : snap.before, matched = frame2 === "end" ? snap.endReferences : snap.references;
@@ -143649,7 +143694,7 @@ function propRefs(win, index, shotId, ids, frame2, warnings) {
       unseen.push(`Also show ${purpose}.`);
     }
   }
-  const unresearched = propContinuity().research(win).undecided.filter((id2) => drawn.includes(id2));
+  const unresearched = propContinuity().research(win).undecided.filter((id2) => visible.some((snap) => snap.propId === id2));
   if (unresearched.length) warn(`prop_research_missing: ${unresearched.join(", ")} ${unresearched.length > 1 ? "go" : "goes"} into this frame with no look-up of the real thing recorded \u2014 research it and record research {sources, observed} on the prop sheet, or research:"none" (prop-research.md)`);
   return { refs, unseen };
 }
@@ -143757,6 +143802,11 @@ function buildShotImageRequest(args) {
   const location2 = args.location ?? shot.locationId ?? owner?.locationId ?? (typeof visual.locationId === "string" ? visual.locationId : continuous && typeof priorLocation === "string" ? priorLocation : void 0);
   const recorded = args.frame === "end" && Array.isArray(frames.endProps) ? frames.endProps : visual.props;
   const props = args.props ?? (Array.isArray(recorded) ? recorded.filter((id2) => typeof id2 === "string") : []);
+  const entry2 = location2 ? docEntry(win, "locations", location2) : void 0;
+  const visibleProps = props.length ? propContinuity().snapshot(win, shots.indexOf(shot), props, { lenient: true }).filter((snap) => snap.visible) : [];
+  const subjects = visibleProps.map((snap) => docEntry(win, "props", snap.propId));
+  if (entry2) subjects.push(entry2);
+  const research = researchDirection(subjects.map((subject2) => checkedAssetResearch(subject2, boardDir)).filter((item) => item !== void 0));
   const cast = contract().castOf(shot) ?? [];
   if (args.bystanders && (args.frame !== "start" || args.editExisting || args.role && args.role !== "scene_start"))
     throw new Error("shot_image_scope: specify bystanders when composing a new opening image");
@@ -143808,7 +143858,8 @@ function buildShotImageRequest(args) {
       args.sourceCrop ? "Image 1 is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view." : args.reframe ? "Reframe Image 1 to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression." : "Edit Image 1. Change only: " + args.prompt,
       framing ? framing.assemble({ ...framing.frameOptions(shot, "start"), scene: [imageContextWords, args.prompt].filter(Boolean).join(" "), noPerson: !cast.length }).prompt : "",
       args.reframe ? "Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input." : "Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.",
-      args.preserve ? "Preserve explicitly: " + args.preserve : ""
+      args.preserve ? "Preserve explicitly: " + args.preserve : "",
+      research
     ].filter(Boolean).join("\n");
     const call3 = imageCall({
       directory: episode,
@@ -143839,7 +143890,6 @@ function buildShotImageRequest(args) {
       warnings: warnings2
     };
   }
-  const entry2 = location2 ? docEntry(win, "locations", location2) : void 0;
   const warnings = [];
   if (Math.abs(width / height - (wide ? 16 / 9 : 9 / 16)) > 1e-3)
     warnings.push({ level: "warn", where: args.id, what: `image_aspect_mismatch: ${width}x${height} differs from the ${wide ? "16:9" : "9:16"} delivery frame; inspect the final crop, including hands and feet, before video generation` });
@@ -143922,7 +143972,7 @@ function buildShotImageRequest(args) {
     purpose: args.frame === "end" ? `${guide ? "a composition guide of " : ""}the ${set.name} set from the closing camera (${set.endCamera.lensMm} mm lens), where every object${set.blocked ? " and figure" : ""} stands when it ends` : guide ? `a composition guide of the ${set.name} set seen from this shot's camera (${lens}): flat grey blocks stand for the architecture and furniture${set.blocked ? " and each coloured figure for one person" : ""}; it fixes the viewpoint, framing${dutch ? "" : ", horizon"} and where every object${set.blocked ? " and person" : ""} stands, and none of its colours or surfaces` : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${dutch ? "" : " and horizon"}, the architecture and where every object${set.blocked ? " and coloured figure" : ""} stands; its plain unpainted surfaces are placeholders`
   }] : [];
   const conciseIdentity = selectedImage.engine === "astra-genai-native" && ["qwen-image-fast", "qwen-image-2.1-turbo"].includes(selectedImage.model ?? "") || selectedImage.engine === "mlx" && mlxImageFamily(selectedImage.model ?? "") === "qwen-2.1";
-  const propPictures = propRefs(win, shots.indexOf(shot), args.id, props, args.frame, warnings);
+  const propPictures = propRefs(win, visibleProps, args.id, args.frame, warnings);
   const refs = [
     ...composition,
     ...anchor ? [anchor] : [],
@@ -144049,6 +144099,7 @@ function buildShotImageRequest(args) {
     lock2,
     packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : "",
     layoutWords,
+    research,
     heightSentence(win, figures),
     heads.text,
     ...outfits,
@@ -153828,7 +153879,7 @@ frame:end edits the opening image using the closing composition, story state and
 
 Runs image_plan \u2192 image_execute under the saved model and existing spending authorization. Saves a new version under storyboard/images and records visual.frames.start/bg or frames.end, prompt, references and asset bindings. Framing contradictions refuse shot_framing_conflict. Flexible-size models use delivery aspect; fixed-size GPT models warn with their supported preset. Revising a start invalidates its old end with a warning; files are preserved. storyboard_read.imageFraming compares the recorded start inputs with the current plan (current/stale/unknown), separately from visual review. Inspect the returned image against the saved size and crop; a matching prompt is not pixel evidence. GPT inputs of mixed PNG/JPEG types become PNG copies.
 
-Do NOT use it just to inspect a shot \u2014 use storyboard_read. Do NOT use it for routes other than still_camera and generated_video. story_order refuses missing icon attributes, an end before its start or outside first_last. image_references_unsupported refuses inputs beyond the saved model's capacity; never switch models silently. Text-bearing images follow the GPT Image 2 directive. Returns: file, input order, prompt and warnings; a host selection returns a requestId and handoff while preserving active frames. Save the output, inspect it, then call action:complete with path/id/frame/requestId only. Completion decodes the file and checks the saved shot/reference inputs before adoption; changed inputs refuse shot_image_request_stale or shot_image_input_changed. Missing output refuses shot_image_output_missing. Generation requires prompt; completion never generates or charges again.`,
+Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video take images. Missing real-object evidence refuses asset_research_required. story_order refuses missing icon attributes, an end before its start or outside first_last. image_references_unsupported refuses inputs beyond the saved model's capacity; never switch models silently. Text-bearing images follow the GPT Image 2 directive. Returns: file, input order, prompt and warnings; a host selection returns a requestId and handoff while preserving active frames. Save the output, inspect it, then call action:complete with path/id/frame/requestId only. Completion decodes the file and checks the saved shot/reference inputs before adoption; changed inputs refuse shot_image_request_stale or shot_image_input_changed. Missing output refuses shot_image_output_missing. Generation requires prompt; completion never generates or charges again.`,
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -153941,7 +153992,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
         removeSequences: { type: "array", items: { type: "string", description: "Sequence id" }, description: "Sequence ids to drop" },
         globals: { type: "object", description: "Other window.* blocks to set \u2014 FORMAT, THEME (motionGraphicTheme: {id: auto or theme id, context?, reason?} sets the common motion theme; explicit shot ids or contexts override it), COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche and cannot be changed here (cliche_record); PRODUCTION.clicheUse keeps the value the board has (cliche_choice_kept), and a PRODUCTION patch that changes whether clich\xE9s apply by default is reported (cliche_mode_changed). MUSIC.$mix is optional sound-design metadata; SFX keeps logical asset ids only. PRODUCTION.mode: full_video, video_80, video_50, video_30, video_lt10, no_video (hook_only/stills_only/hybrid are legacy). New selections write renderRatioVersion:1." },
         expectedSha256: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Current scenes.js hash from storyboard_read; required when editing propSheet on an existing board." },
-        propSheet: { type: "object", additionalProperties: false, required: ["props"], description: 'Replace the complete prop sheet atomically. Each prop records research {sources:[{url,title,image}], observed} from looking up the real thing, or "none" (prop-research.md); a prop without it is reported. Keep other editorial metadata. Changes validate story-time custody and invalidate approval; original file is backed up.', properties: {
+        propSheet: { type: "object", additionalProperties: false, required: ["props"], description: 'Replace the complete prop sheet atomically. Mark recognizable assets researchRequired:true. Each researched prop records research {query,sources:[{url,title,image}],observed} from looking up the real thing, or "none" (prop-research.md); a prop without it is reported. Keep other editorial metadata. Changes validate story-time custody and invalidate approval; original file is backed up.', properties: {
           props: { type: "array", description: "Complete prop registry for this board", items: { type: "object", additionalProperties: true, required: ["id"], properties: {
             id: { type: "string", description: "Stable prop identity" },
             name: { type: "string", description: "Display name" },
@@ -154215,7 +154266,7 @@ TOOLS.push(
   {
     name: "image_plan",
     title: "Plan an image with saved selection",
-    description: "Prepare an image request for an episode or workspace asset. Resolves saved selection and explicit overrides, checks adapter capabilities and image inputs, pins hashes and an API reservation estimate, then saves a local plan. No generation. Returns plan ID and provenance without echoing base64 inputs. Host plans require external handoff. Use image_execute for server adapters.",
+    description: "Prepare an image request for an episode or workspace asset. Resolves saved selection and explicit overrides, checks adapter capabilities and image inputs, pins hashes and an API reservation estimate, then saves a local plan. For researched prop and location sheets, use their stable asset ID (also locationId-front or locationId-back). Missing visual evidence refuses asset_research_required. No generation. Returns plan ID and provenance without echoing base64 inputs. Host plans require external handoff. Use image_execute for server adapters.",
     inputSchema: { ...imageContextSchema, properties: {
       ...imageContextSchema.properties,
       operation: { type: "string", enum: ["text", "edit", "variation"], description: "Requested operation; selected model determines its adapter." },
@@ -154277,7 +154328,7 @@ import { fileURLToPath as fileURLToPath11 } from "node:url";
 // src/music-state.ts
 import * as fs24 from "node:fs";
 import path36 from "node:path";
-var money2 = external_exports.number().finite().nonnegative();
+var money3 = external_exports.number().finite().nonnegative();
 var musicJobSchema = external_exports.object({
   outputFile: external_exports.string(),
   planId: external_exports.string(),
@@ -154287,8 +154338,8 @@ var musicJobSchema = external_exports.object({
   status: external_exports.enum(["submitting", "submission_unknown", "completed", "failed"]),
   ownerPid: external_exports.number().int().positive().optional(),
   ownerHost: external_exports.string().optional(),
-  reserveUsd: money2,
-  spentUsd: money2.optional(),
+  reserveUsd: money3,
+  spentUsd: money3.optional(),
   usage: external_exports.unknown().optional(),
   providerId: external_exports.string().optional(),
   result: external_exports.record(external_exports.unknown()).optional(),
@@ -154296,7 +154347,7 @@ var musicJobSchema = external_exports.object({
   evidence: external_exports.string().optional(),
   updatedAt: external_exports.string()
 }).strict();
-var stateSchema3 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money2, jobs: external_exports.record(musicJobSchema) }).strict();
+var stateSchema3 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money3, jobs: external_exports.record(musicJobSchema) }).strict();
 function readMusicState(directory3) {
   const file3 = path36.join(directory3, ".work/music-routing/state.json");
   return fs24.existsSync(file3) ? stateSchema3.parse(JSON.parse(fs24.readFileSync(file3, "utf8"))) : void 0;
@@ -154650,7 +154701,7 @@ function musicStatus(raw) {
 import { execFile as execFile10 } from "node:child_process";
 import { promisify as promisify6 } from "node:util";
 import { createHash as createHash30, randomUUID as randomUUID16 } from "node:crypto";
-import { createReadStream as createReadStream4, mkdirSync as mkdirSync17, realpathSync as realpathSync14, statSync as statSync23, writeFileSync as writeFileSync22 } from "node:fs";
+import { createReadStream as createReadStream4, mkdirSync as mkdirSync17, realpathSync as realpathSync14, statSync as statSync24, writeFileSync as writeFileSync22 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
 import path38 from "node:path";
 var exec2 = promisify6(execFile10);
@@ -154681,7 +154732,7 @@ async function digest4(file3) {
 }
 async function hostReview(input) {
   const r2 = hostReviewSchema.parse(input), file3 = realpathSync14(r2.mediaPath);
-  if (!statSync23(file3).isFile() || !statSync23(file3).size) throw new Error("Provide a nonempty local media file");
+  if (!statSync24(file3).isFile() || !statSync24(file3).size) throw new Error("Provide a nonempty local media file");
   const mediaSha256 = await digest4(file3);
   const { stdout } = await exec2("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", file3], { maxBuffer: 4 * 1024 * 1024 });
   const probe5 = JSON.parse(stdout), duration5 = Number(probe5.format.duration);
@@ -154741,7 +154792,7 @@ async function hostReview(input) {
           "2",
           output2
         ], { timeout: 3e4 });
-        if (!statSync23(output2).size) throw new Error("Frame extraction produced an empty image");
+        if (!statSync24(output2).size) throw new Error("Frame extraction produced an empty image");
         frames.push({ seconds: seconds2, path: output2 });
       }
     }
@@ -155365,7 +155416,7 @@ async function manageLocation(args) {
 // src/cover.ts
 import { createHash as createHash33 } from "node:crypto";
 import { execFileSync as execFileSync23, spawn as spawn3 } from "node:child_process";
-import { copyFileSync as copyFileSync4, existsSync as existsSync39, mkdirSync as mkdirSync20, mkdtempSync as mkdtempSync10, readFileSync as readFileSync42, realpathSync as realpathSync15, renameSync as renameSync11, rmSync as rmSync23, statSync as statSync24, writeFileSync as writeFileSync25, openSync as openSync7, readSync, closeSync as closeSync7 } from "node:fs";
+import { copyFileSync as copyFileSync4, existsSync as existsSync39, mkdirSync as mkdirSync20, mkdtempSync as mkdtempSync10, readFileSync as readFileSync42, realpathSync as realpathSync15, renameSync as renameSync11, rmSync as rmSync23, statSync as statSync25, writeFileSync as writeFileSync25, openSync as openSync7, readSync, closeSync as closeSync7 } from "node:fs";
 import { tmpdir as tmpdir8 } from "node:os";
 import { basename as basename13, dirname as dirname13, isAbsolute as isAbsolute5, join as join22, relative as relative2, resolve as resolve13, sep as sep2 } from "node:path";
 import { createRequire as createRequire26 } from "node:module";
@@ -155439,7 +155490,7 @@ function channelTemplate(ep) {
 }
 function inside(episode, file3, what) {
   const abs = isAbsolute5(file3) ? file3 : resolve13(episode, file3);
-  if (!existsSync39(abs) || !statSync24(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
+  if (!existsSync39(abs) || !statSync25(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
   const real = realpathSync15(abs), root = realpathSync15(episode);
   if (real !== root && !real.startsWith(root + sep2)) throw new Error(`cover_source_outside: ${what} ${file3} is outside the episode ${episode}`);
   return real;
@@ -155704,7 +155755,7 @@ var CHROME_CANDIDATES = [
 ];
 function chromePath() {
   const env2 = process.env.CHROME;
-  if (env2 && existsSync39(env2) && statSync24(env2).isFile()) return env2;
+  if (env2 && existsSync39(env2) && statSync25(env2).isFile()) return env2;
   return CHROME_CANDIDATES.find((p) => existsSync39(p));
 }
 function chrome(args, until) {
@@ -155744,7 +155795,7 @@ function chrome(args, until) {
     let last = -1;
     const poll = setInterval(() => {
       if (!until || !existsSync39(until)) return;
-      const size = statSync24(until).size;
+      const size = statSync25(until).size;
       if (size > 0 && size === last) finish();
       else last = size;
     }, 150);
@@ -155770,7 +155821,7 @@ function ffmpeg3(args) {
 function encodeJpeg(png, out, limit2) {
   for (let q = 2; q <= 12; q += 2) {
     ffmpeg3(["-i", png, "-map_metadata", "-1", "-frames:v", "1", "-q:v", String(q), out]);
-    const bytes = statSync24(out).size;
+    const bytes = statSync25(out).size;
     if (bytes <= limit2) return { bytes, quality: q };
   }
   rmSync23(out, { force: true });
@@ -156755,7 +156806,7 @@ function manageSpeech(args, options = {}) {
 // src/acting-review.ts
 import { execFile as execFile11 } from "node:child_process";
 import { createHash as createHash35, randomUUID as randomUUID19 } from "node:crypto";
-import { existsSync as existsSync41, mkdirSync as mkdirSync22, readFileSync as readFileSync44, realpathSync as realpathSync16, renameSync as renameSync13, rmSync as rmSync24, statSync as statSync25, writeFileSync as writeFileSync27 } from "node:fs";
+import { existsSync as existsSync41, mkdirSync as mkdirSync22, readFileSync as readFileSync44, realpathSync as realpathSync16, renameSync as renameSync13, rmSync as rmSync24, statSync as statSync26, writeFileSync as writeFileSync27 } from "node:fs";
 import path39 from "node:path";
 import { homedir as homedir7 } from "node:os";
 import { promisify as promisify7 } from "node:util";
@@ -156823,7 +156874,7 @@ var actingObservationSchema = external_exports.object({
 var hash6 = (data) => createHash35("sha256").update(data).digest("hex");
 var currentHash = (file3) => {
   try {
-    const stat5 = statSync25(file3);
+    const stat5 = statSync26(file3);
     return stat5.isFile() && stat5.size <= MAX_BYTES ? hash6(readFileSync44(file3)) : null;
   } catch {
     return null;
@@ -157086,7 +157137,7 @@ async function reviewActing2(input, deps) {
   actingReviewTimeout(request.focus);
   const policy = request.focus === "cinematography" ? CINEMATOGRAPHY_POLICY : request.mode === "audio" ? AUDIO_POLICY : VISUAL_POLICY;
   const mediaPath = realpathSync16(request.mediaPath);
-  const stat5 = statSync25(mediaPath);
+  const stat5 = statSync26(mediaPath);
   if (!stat5.isFile() || stat5.size === 0 || stat5.size > MAX_BYTES) throw new Error("Review requires a nonempty media file no larger than 12 MiB");
   const bytes = readFileSync44(mediaPath);
   const probe5 = await deps.probe(mediaPath);
@@ -157208,7 +157259,7 @@ async function reviewActing2(input, deps) {
 
 // src/threads-gate.ts
 import { createHash as createHash36, randomUUID as randomUUID20 } from "node:crypto";
-import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync23, readFileSync as readFileSync45, realpathSync as realpathSync17, renameSync as renameSync14, statSync as statSync26, writeFileSync as writeFileSync28 } from "node:fs";
+import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync23, readFileSync as readFileSync45, realpathSync as realpathSync17, renameSync as renameSync14, statSync as statSync27, writeFileSync as writeFileSync28 } from "node:fs";
 import { dirname as dirname15, join as join24, resolve as resolve15 } from "node:path";
 import { fileURLToPath as fileURLToPath12 } from "node:url";
 import { spawnSync as spawnSync3 } from "node:child_process";
@@ -157352,9 +157403,9 @@ function checkThreadsEpisode(input) {
     const topic = channelSchema2.parse(input.episodeRef);
     const root = realpathSync17(join24(process.cwd(), "data", channel, "episodes"));
     const episode = realpathSync17(join24(root, topic));
-    if (dirname15(episode) !== root || !statSync26(episode).isDirectory()) throw new Error("Invalid episode directory");
+    if (dirname15(episode) !== root || !statSync27(episode).isDirectory()) throw new Error("Invalid episode directory");
     const board = realpathSync17(join24(episode, "storyboard", "scenes.js"));
-    if (!board.startsWith(episode + "/") || !statSync26(board).isFile()) throw new Error("Missing episode storyboard");
+    if (!board.startsWith(episode + "/") || !statSync27(board).isFile()) throw new Error("Missing episode storyboard");
     const approvalPath = realpathSync17(join24(episode, "threads-publish-approval.json"));
     if (dirname15(approvalPath) !== episode) throw new Error("Invalid episode approval path");
     const approval = JSON.parse(readFileSync45(approvalPath, "utf8"));

@@ -270,12 +270,12 @@ story-relevant props and every background/location, not only recurring assets. R
 existing sheets; finish props and backgrounds after the text storyboard. A document or object
 the viewer knows from real life (a will, a certificate, money, a uniform) is looked up before
 it is described or drawn: search, save and view pictures of the real thing, record `research`
-on its prop sheet and make its picture from them ([prop research](references/prop-research.md)). Generate front
+on its prop or location sheet, including signs and notices fixed to a building, and make its picture from them ([prop research](references/prop-research.md)). Generate front
 and back camera views for each background by default (`panels.front`, `panels.back` in
 `SB_DOC.locations`), preserving the same space from opposite sides. Set each shot's
 `shot_icons.backgroundView` from that layout so `shot_image` uses the matching panel;
 follow [asset sheets](references/asset-sheets.md). Missing images are
-reported and do not authorize paid generation; apart from the cast's own panels they stop no step. Do not proceed with an applicable sheet category silently omitted.
+reported and do not authorize paid generation; a missing real-object reference holds the affected image. Do not proceed with an applicable sheet category silently omitted.
 
 Store local plans under `data/<channel>/episodes/<topic>/storyboard/` following
 [the destination contract](references/storyboard-target.md). No planning artifacts under

@@ -1798,6 +1798,26 @@ describe('images and the video prompt follow the icon attributes', () => {
     applyStoryboard({ path: dir, draft: true, globals: { PRODUCTION: { ...production, style: { ...production.style, preset: 'cinematic' } } } });
     assert.throws(() => storyboardImages.completeShotImage({ path: dir, id: args.id, frame: args.frame, action: 'complete', requestId: request.requestId }), /request_stale/);
   });
+  it('checks the visible prop and background research when composing or editing a frame', () => {
+    const {dir} = pictureBoard(); icons(dir);
+    const board = readBoard(dir), doc = board.win.SB_DOC;
+    doc.props.push({ id: 'receipt', research: 'none' });
+    doc.locations[0].layout = 'A shop sign hangs above the door.';
+    const save = () => applyStoryboard({path:dir, draft:true, expectedSha256:readBoard(dir).sha256, globals:{SB_DOC:doc}});
+    assert.equal(save().written, true);
+    const args = {path:dir, id:'s0001', frame:'start', prompt:'Mina waits.', location:'room'};
+    assert.throws(() => shotImageRequest(args), /asset_research_required: room/);
+    const observed = 'Two horizontal brackets hold the green sign above the door.';
+    doc.locations[0].research = {query:'street sign', sources:[{url:'https://example.test/sign', image:'places/room.png'}], observed};
+    save();
+    assert.throws(() => shotImageRequest({...args, props:['receipt']}), /asset_research_required: receipt/);
+    const card = readBoard(dir).win.SCENES[0], at = {day:1, order:0};
+    const visual = {...card.visual, props:['receipt'], propUsage:[{propId:'receipt', visible:false, start:at, end:at}]};
+    assert.equal(applyStoryboard({path:dir, draft:true, shotsById:[{id:card.id, shot:{...card, visual}}]}).written, true);
+    assert.ok(make(dir, 's0001', 'start', {location:'room'}).prompt.includes(observed));
+    rmSync(join(dir, 'places/room.png'));
+    assert.throws(() => shotImageRequest({path:dir, id:'s0001', frame:'start', editExisting:true, prompt:'Change the light.'}), /asset_research_required: room/);
+  });
   it('shows host generation warnings before the pending output is generated', async () => {
     const { dir } = pictureBoard(); icons(dir);
     const response = await ROUTES.shot_image({ path: dir, id: 's0001', prompt: 'Mina waits.', location: 'room' });
