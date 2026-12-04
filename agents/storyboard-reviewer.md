@@ -70,6 +70,9 @@ speech and observable actions in order.
 Write what happened, what each important character wanted as inferred from the events,
 why the decisive choices occurred, how they obtained the information and what the ending
 changed. Name missing prerequisites rather than guessing them from genre conventions.
+For a pivotal relationship scene, record which action you remember and what it told you
+about the recipient. Then mentally replace their response with a smile or thanks. What
+would the viewer lose? A quiet response may already settle the question between them.
 An intentional mystery may withhold the answer; it still gives the audience enough context
 to follow the question and later recognize the clue. A silent joke need not explain itself.
 Do not penalize an unspoken theme, absent narrator, quiet ending, several speakers across shots, no CTA,
@@ -177,8 +180,9 @@ review, not a new gate or claim of measured audience engagement.
 
 Compare performance with planned shots, source/end states and generation directions:
 
-Read what the video model is told with `check-story.js storyboard/ --sent`: each shot's English
-action, closing state, sound and expressions, with the lines. A beat, reason or time that exists
+Read the board's video directions with `check-story.js storyboard/ --sent`: each shot's English
+action, closing state, sound and expressions, with the lines. Use the compiled prompt when
+available to check which cues the selected route carries. A beat, reason or time that exists
 only in a story sentence or a card field (`scene.time`, `event`, `turn`) has not reached the
 picture. For every scene whose time differs from the scene before, name the cue a viewer sees
 or hears in that scene's first shot, or report that there is none.

@@ -12,6 +12,12 @@ Generate one take per original storyboard scene, with all its shot IDs in playba
 
 Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`. The planner chooses an operation from the saved model and the authored inputs.
 
+When a recipient's choice changes a relationship, read the planned prompt beside the bound
+shot pictures. Can the viewer catch what prompted the choice, see or hear the recipient act,
+and tell what changed afterward? For example, start with the father's empty plate in the child's
+view, show the child divide the last berry and end with half on each plate. If the plan loses the decisive
+action, repair the shot or scene direction the selected model reads and replan before rendering.
+
 Each generated shot needs a composition image before video planning. The scene opening can cover its first shot. For each later shot, attach `referenceImage` or a start image at the opening frame of its per-shot timeline. The selected operation determines which images the provider receives.
 
 - Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On GenAI a silent cast member's look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). On other engines declare visual references for silent cast members whose appearance must carry through.

@@ -47,6 +47,9 @@ the lines. Hold the board to these before detail work and again before delivery:
    (one page left, a price tag, who was watching), give that fact its own beat in the English
    action of a shot long enough to read it. "As if she meant to return it" stays in the
    author's head.
+   For a pivotal response, stage the cue within the recipient's sight or hearing. Write the
+   chosen action into the shot direction and show its result before cutting away. The cue,
+   action and result can share one shot or span the existing coverage.
 3. **A line points at what the viewer has already seen or heard.** Put the object, event or
    question on screen before the line that answers it. A payoff resting on a prop detail
    (a title, a volume number) needs that detail legible and held.
@@ -97,7 +100,8 @@ detailed scenes or production.
 For every new or substantially revised synopsis and board, apply
 [episode anticipation](references/episode-anticipation.md). Build a specific opening promise,
 changing expectations, an earned payoff and an observable response into the actual story.
-Do this while authoring, even when no separate interest review is requested.
+When a relationship turns, [try the scene from the recipient's side](references/episode-anticipation.md#the-recipients-choice)
+while drafting the synopsis. Carry the chosen action into the scene even when no separate interest review is requested.
 Read the synopsis up to each consequential event before looking ahead. Name a
 specific question or plausible guess the preceding cue supports. Remove that cue:
 if the inference or next choice still works exactly as before, inspect the repetition.
@@ -538,7 +542,9 @@ Read the scene sequence as an audience member before detailing shots. For an ind
 review, hand a fresh reviewer only the ordered actions and actual words first. Withhold
 synopsis, intentions, `necessity`, character wants, desired score and prior favorable reviews.
 Ask what happened, why the decisive choices occurred, how each character learned what they
-know and what the ending changed.
+know and what the ending changed. For a pivotal exchange, ask which action they remember
+and what it told them about the person who received the offer, news or gesture. Then ask
+what would disappear if that person simply smiled or said thanks. Let them answer from the scene.
 For dramatic principals, also ask what their choices cost, what different sides of them
 the events reveal and how the relationship affects their tactics. Credit visible or
 audible evidence, not a biography or a declared character arc. Record this reading before
@@ -757,16 +763,19 @@ disposition and the concrete cue behind it.
 
 **Cold read (2026-12-03).** A board can pass every check while its story lives in card
 fields. Once the shot actions are written (`shot_prompt`) and before exporting or delivering,
-give one fresh reader only this output, with no synopsis, scene card or story sentence:
+prepare a reading for one fresh reader. Leave out the synopsis, scene cards and story sentences.
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/skills/storyboard/references/check-story.js" storyboard/ --sent
 ```
 
-`--sent` prints what the video model is told for each shot, with the lines. Ask the reader to
+`--sent` prints the board's video directions and lines. Where the selected route has already
+compiled a scene or part, use its outgoing prompt for that passage. Ask the reader to
 retell the story from it: when each scene happens against the one before and what told them,
-why each decisive choice is made, what each line refers to, what the ending changes. Compare
-the retelling with the intent and repair the action or the line where they differ; an edit
+why each decisive choice is made, what each line refers to, what the ending changes.
+For the key exchange, have them point to what the recipient noticed, what they chose to do
+and how the scene stood afterward. Compare the retelling with the intent and repair
+the action or the line where they differ; an edit
 to a card field changes nothing the viewer gets. Report what the reader could not
 reconstruct. This is one read, not a score or a gate. The user-requested
 [context review](../review-context/SKILL.md) remains the deeper loop.
