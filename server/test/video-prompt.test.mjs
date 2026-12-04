@@ -122,6 +122,8 @@ test('a crop copied into three fields appears once in the static shot framing', 
 });
 
 test('the camera follows visible paths on cue and preserves deliberate holds', () => {
+  assert.match(cameraMoveWords({movement:'handheld body-mounted facing the subject',target:'Mina'}),
+    /stays body-mounted on Mina, the face fixed in frame while the background moves/);
   const legacy = {movement:'pan',purpose:'Follow his pointing hand to the empty place on the opposite court.'};
   assert.equal(cameraMoveWords(legacy),'The camera pans. ' + legacy.purpose);
   assert.equal(cameraMoveWords({...legacy,purpose:'Make the viewer feel lonely.'}),'The camera pans.');

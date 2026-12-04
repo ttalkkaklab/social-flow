@@ -55,7 +55,7 @@ export function cameraMoveWords(camera: Record<string, unknown>): string {
   };
   const name = movement.toLowerCase().replace(/-/g, ' ');
   const simpleMoves: Record<string, string> = { pan: 'pans', tilt: 'tilts', tracking: 'tracks' };
-  const entry = catalogue.entries.find(entry => entry.fields.movement === name);
+  const entry = catalogue.entries.find(entry => entry.fields.movement?.replace(/-/g, ' ') === name);
   const move = (text(camera.path) && entry?.pathPrompt) || entry?.prompt;
   const pace = ({ slow: 'slowly', steady: 'steadily', fast: 'quickly' } as Record<string, string>)[speed];
   const extent = text(camera.amplitude);
