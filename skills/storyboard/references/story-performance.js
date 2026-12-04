@@ -191,10 +191,6 @@ function checkPerformanceStory(win, { requireReview = false, hash } = {}) {
   if (story.expression === 'visual' && speech.length) fail('visual expression must not contain speech');
   if (story.expression === 'dialogue' && speech.some(e => e.kind === 'narration')) fail('dialogue expression cannot include narrator speech');
   if (story.expression === 'narration' && speech.some(e => e.kind === 'dialogue')) fail('narration expression cannot include dialogue');
-  scenes.forEach((s, i) => {
-    if (s && s.type !== 'outro' && !(s.narration || []).length && !(Array.isArray(story.transcripts) && story.transcripts.some(t => t?.shot === i + 1)) &&
-        (!Number.isFinite(s.duration) || s.duration <= 0)) fail('silent performance shot requires a positive duration');
-  });
   function ref(r, label) {
     const index = events.findIndex(e => e.shot === r?.shot && e.event === r?.event);
     const e = publicEvents[index];

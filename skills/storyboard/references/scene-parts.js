@@ -7,7 +7,7 @@
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 // Fields that describe one model call. A later part gives its own or goes without.
-const TAKE_FIELDS = ['prompt', 'promptDrafts', 'audio', 'referenceContinuity', 'h3Pacing', 'motionReferencePaths'];
+const TAKE_FIELDS = ['prompt', 'promptDrafts', 'durationSeconds', 'audio', 'referenceContinuity', 'h3Pacing', 'motionReferencePaths'];
 
 /** The key a take is stored under: "3" for a scene generated in one call, "3-B" for a part. */
 const takeKey = (sceneNo, part) => part ? sceneNo + '-' + part : String(sceneNo);

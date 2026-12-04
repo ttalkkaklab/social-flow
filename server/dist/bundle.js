@@ -92938,7 +92938,7 @@ var require_video_catalog = __commonJS({
             endingImage: true,
             sceneAudio: false
           },
-          sceneCutTiming: "approximate_holds",
+          sceneCutTiming: "cut_order",
           sceneWritingGuide: "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
           promptReference: "skills/generate-cut-videos/references/prompt-ltx-msr.md",
           voice: {
@@ -93071,7 +93071,7 @@ var require_video_catalog = __commonJS({
             endingImage: false,
             sceneAudio: false
           },
-          sceneCutTiming: "approximate_holds",
+          sceneCutTiming: "cut_order",
           sceneWritingGuide: "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
           promptReference: "skills/generate-cut-videos/references/prompt-ltx-msr.md",
           voice: {
@@ -93127,7 +93127,7 @@ var require_video_catalog = __commonJS({
             endingImage: false,
             sceneAudio: false
           },
-          sceneCutTiming: "approximate_holds",
+          sceneCutTiming: "cut_order",
           sceneWritingGuide: "Place each cast member at their opening landmark. Pair their face and voice with the same cast ID. Keep every turn with its action and show what the listener does.",
           promptReference: "skills/generate-cut-videos/references/prompt-ltx-msr.md",
           voice: {
@@ -94238,8 +94238,8 @@ var require_video_catalog = __commonJS({
             endingImage: false,
             sceneAudio: false
           },
-          sceneCutTiming: "time_ranges",
-          sceneWritingGuide: "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
           voice: {
             maxPinnedVoicesPerRender: 0,
             postLipSync: false,
@@ -94365,8 +94365,8 @@ var require_video_catalog = __commonJS({
             endingImage: true,
             sceneAudio: false
           },
-          sceneCutTiming: "time_ranges",
-          sceneWritingGuide: "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
           voice: {
             maxPinnedVoicesPerRender: 0,
             postLipSync: false,
@@ -94494,8 +94494,8 @@ var require_video_catalog = __commonJS({
             endingImage: false,
             sceneAudio: false
           },
-          sceneCutTiming: "time_ranges",
-          sceneWritingGuide: "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
           voice: {
             maxPinnedVoicesPerRender: 0,
             postLipSync: false,
@@ -94622,8 +94622,8 @@ var require_video_catalog = __commonJS({
             endingImage: false,
             sceneAudio: false
           },
-          sceneCutTiming: "time_ranges",
-          sceneWritingGuide: "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
           voice: {
             maxPinnedVoicesPerRender: 0,
             postLipSync: false,
@@ -101766,9 +101766,6 @@ var require_story_performance = __commonJS({
         if (story.expression === "visual" && speech.length) fail6("visual expression must not contain speech");
         if (story.expression === "dialogue" && speech.some((e2) => e2.kind === "narration")) fail6("dialogue expression cannot include narrator speech");
         if (story.expression === "narration" && speech.some((e2) => e2.kind === "dialogue")) fail6("narration expression cannot include dialogue");
-        scenes.forEach((s2, i2) => {
-          if (s2 && s2.type !== "outro" && !(s2.narration || []).length && !(Array.isArray(story.transcripts) && story.transcripts.some((t2) => t2?.shot === i2 + 1)) && (!Number.isFinite(s2.duration) || s2.duration <= 0)) fail6("silent performance shot requires a positive duration");
-        });
         function ref(r2, label) {
           const index = events.findIndex((e3) => e3.shot === r2?.shot && e3.event === r2?.event);
           const e2 = publicEvents[index];
@@ -103753,7 +103750,7 @@ var require_scene_parts = __commonJS({
   "../skills/storyboard/references/scene-parts.js"(exports, module) {
     "use strict";
     var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    var TAKE_FIELDS = ["prompt", "promptDrafts", "audio", "referenceContinuity", "h3Pacing", "motionReferencePaths"];
+    var TAKE_FIELDS = ["prompt", "promptDrafts", "durationSeconds", "audio", "referenceContinuity", "h3Pacing", "motionReferencePaths"];
     var takeKey2 = (sceneNo, part) => part ? sceneNo + "-" + part : String(sceneNo);
     var takeLabel = (sceneNo, part) => "scene " + takeKey2(sceneNo, part);
     function sceneParts2(scene, cards) {
@@ -103988,7 +103985,7 @@ var require_video_selection = __commonJS({
       const sourceCards = storedMembers.map((raw) => Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw);
       const cast = scene && projectSceneCast(scene, sourceCards, board, path43.join(root, "storyboard"), savedSelection.engine, speechRoute?.mode === "conditioned", false, savedSelection.model);
       if (cast) scene = { ...scene, videoDirection: cast.direction };
-      const members = (cast?.members ?? sourceCards).map((shotWithRefs) => {
+      let members = (cast?.members ?? sourceCards).map((shotWithRefs) => {
         const raw = Array.isArray(shotWithRefs.performance) ? { ...shotWithRefs, performance: productionPerformance(shotWithRefs.performance) } : shotWithRefs;
         const seedance2 = savedSelection.engine === "seedance";
         const keepCast = selectionOnly && seedance2 && !raw.visual?.characterInputs || genaiCast;
@@ -104022,6 +104019,22 @@ var require_video_selection = __commonJS({
             images: [...identities.values()].flatMap((ref, i2) => ref.character === row.character ? [i2 + 1] : [])
           })) };
         }
+      }
+      const direction = scene?.videoDirection;
+      const sceneSeconds = direction?.h3Pacing?.seconds ?? direction?.durationSeconds;
+      if (sceneSeconds && members.some((card) => card.duration === void 0)) {
+        const fps = direction.fps ?? 24;
+        const missing = members.filter((card) => card.duration === void 0).length;
+        const known = members.reduce((total, card) => total + (card.duration ?? 0), 0);
+        const frames = Math.round((sceneSeconds - known) * fps);
+        if (frames < missing) throw new Error("scene_video_timing: the scene duration cannot cover every shot");
+        let index = 0;
+        members = members.map((card) => {
+          if (card.duration !== void 0) return card;
+          const start = Math.round(frames * index / missing);
+          const end = Math.round(frames * ++index / missing);
+          return { ...card, duration: (end - start) / fps };
+        });
       }
       const first = members[0];
       let selection = speechRoute ? { ...savedSelection, operation: speechRoute.operation } : selectOperation(savedSelection, members, scene);
@@ -125790,6 +125803,7 @@ var referenceContinuitySchema = external_exports.object({
 );
 var sceneVideoDirectionSchema = external_exports.object({
   referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
+  durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("One director-selected H3 scene duration and an English situation and mood. The model paces untimed shot pictures."),
   motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Ordered local motion reference videos for FastH3 or Seedance reference. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text4) => !!text4.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
@@ -127667,7 +127681,7 @@ var authoring = {
   hostedH3: "Identify the purpose of each supplied reference. Describe visual changes and attributed dialogue in chronological order. Place continuous ambience after the action.",
   fastH3: "Assign picture, motion and voice references by role. Use the submitted slot map, including any audio carried by a video. Describe a new view at each cut.",
   gatewayH3: "Use the opening and closing pictures as composition guides. Pair each specified camera path, pace and landing with its visible action and speaker. Leave the timing within each beat to H3.",
-  veo: "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+  veo: "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
   seedance: "Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.",
   heygen: "Use a contained location and action. Anchor each speaking face and voice, describe restrained camera movement and place dialogue next to the speaker."
 };
@@ -127693,7 +127707,7 @@ function promptGuidance(tool2, model3) {
   const profile = scenePromptProfile(tool2, model3);
   const page = tool2 === "astra_genai_img2video" || tool2 === "astra_genai_scene" && model3 !== "minimax-h3" ? pages.msr : profile.writer && pages[profile.writer];
   const series = profile.writer === "seedance" ? seedanceSeries(model3) : void 0;
-  const note = series === "2.0" ? " This series follows shot numbers and does not follow timestamps, so leave each shot's length to the model." : series === "2.5" ? " This series reads shot numbers and whole-second ranges." : "";
+  const note = series === "2.0" ? " This series follows shot numbers and does not follow timestamps, so leave each shot's length to the model." : series === "2.5" ? " Use numbered shots with the version-specific reference labels." : "";
   const recommended = series === "2.0" ? seedance20 : series === "2.5" ? seedance25 : tool2 === "fasth3_omni_reference" ? fastH3 : void 0;
   return { guide: sceneWritingGuide(profile) + note, ...page ? { reference: PAGES + page } : {}, ...recommended ? { recommended } : {} };
 }
@@ -127720,12 +127734,11 @@ var ordered = {
   referenceLabels: "indexed",
   allowsGeneratedVoice: false
 };
-var holds = { ...ordered, cutTiming: "approximate_holds" };
-var veo = { ...ordered, writer: "veo", cutTiming: "time_ranges", allowsGeneratedVoice: true };
+var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
 var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
 var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
 var operations = {
-  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", wholeSecondShotRanges: true, allowsGeneratedVoice: true },
+  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
   veo_text2video: veo,
   veo_img2video: veo,
   veo_reference: veo,
@@ -127733,9 +127746,9 @@ var operations = {
   seedance_text2video: seedance,
   seedance_img2video: { ...seedance, allowsGeneratedVoice: true },
   seedance_reference: seedance,
-  astra_genai_img2video: { ...holds, writer: "ltx" },
+  astra_genai_img2video: { ...ordered, writer: "ltx" },
   // A GenAI scene is composed as one LTX MSR render with an opening frame, as on the image lane.
-  astra_genai_scene: { ...holds, writer: "ltx" },
+  astra_genai_scene: { ...ordered, writer: "ltx" },
   astra_genai_text2video: { ...ordered, writer: "ltx" },
   astra_genai_audio2video: { ...ordered, writer: "recorded" },
   astra_genai_desktop_audio2video: { ...ordered, writer: "recorded" },
@@ -127748,7 +127761,7 @@ var operations = {
   minimax_img2video: { ...ordered, writer: "hostedH3" },
   heygen_img2video: { ...ordered, writer: "heygen" },
   ltx_video_generate: { ...ordered, writer: "ltx" },
-  astra_genai_msr: { ...holds, writer: "msr" },
+  astra_genai_msr: { ...ordered, writer: "msr" },
   minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
   fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
   heygen_reference: { ...pictureTags, writer: "heygen" }
@@ -127757,7 +127770,7 @@ function scenePromptProfile(tool2, model3) {
   if (tool2 === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
   const profile = operations[tool2 ?? ""] ?? ordered;
   if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
-    return { ...profile, wholeSecondShotRanges: true, ...tool2 === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
+    return { ...profile, ...tool2 === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
   return profile;
 }
 function usesGeneratedVoice(tool2, dialogueVoice) {
@@ -127837,22 +127850,14 @@ function sceneTransitionWarnings(cuts, authoredPrompt, lines) {
   });
 }
 var shotLabel = /^Shot \d+:\s*/u;
-function shotHeading(shot, fps, options, number3) {
+function shotHeading(shot, options, number3) {
   const transition = shot.transition.replaceAll("_", " ");
   if (!options.modelFacing) return `${shot.shotId} [${shot.startFrame}\u2013${shot.endFrame - 1}] ${transition}.` + (shot.transitionCue ? " " + shot.transitionCue : "");
-  const veoRanges = options.writer === "veo" && options.cutTiming === "time_ranges" && number3 !== void 0;
-  if (!options.modelPacedCuts && !veoRanges)
-    return sceneTransitionWords(shot, `At ${Number((shot.startFrame / fps).toFixed(3))} seconds, `);
-  if (options.writer === "seedance" && number3) {
-    const range = options.wholeSecondShotRanges ? `[${shot.startFrame / fps}\u2013${shot.endFrame / fps}s]` : "";
-    return [`Shot ${number3}:`, range, sceneTransitionWords(shot)].filter(Boolean).join(" ");
-  }
+  if (options.writer === "seedance" && number3)
+    return [`Shot ${number3}:`, sceneTransitionWords(shot)].filter(Boolean).join(" ");
   if (options.writer === "fastH3" && shot.transition === "hard_cut" && !shot.transitionCue) return "Hard cut to the next camera setup.";
   if (options.writer === "hostedH3" && shot.transition === "hard_cut" && !shot.transitionCue) return "Cut to the next view.";
-  const order = sceneTransitionWords(shot, "Then ");
-  if (options.cutTiming !== "time_ranges") return order;
-  const seconds2 = (frame2) => Number((frame2 / fps).toFixed(2));
-  return [`[${seconds2(shot.startFrame)}\u2013${seconds2(shot.endFrame)}s]`, order].filter(Boolean).join(" ");
+  return sceneTransitionWords(shot, "Then ");
 }
 function deliveryDirection(lines) {
   const physical = lines.filter((line) => line.delivery !== "voiceover");
@@ -127870,7 +127875,6 @@ function sceneTimelineWords(timeline, scene, options = {}) {
   const timing2 = (frame2) => modelFacing ? `At ${Number((frame2 / timeline.fps).toFixed(3))} seconds` : `Frame ${frame2}`;
   const wholeTake = new Set(timeline.shots.length === 1 ? [scene.camera, scene.action, scene.emotion] : []);
   const rows2 = [];
-  const headingOptions = options.wholeSecondShotRanges && timeline.shots.some((shot) => shot.startFrame % timeline.fps || shot.endFrame % timeline.fps) ? { ...options, wholeSecondShotRanges: false } : options;
   if (!modelFacing) rows2.push(`Scene at ${timeline.fps} fps. Frame numbers start at zero.`);
   let turnIndex = 0;
   for (const [index, shot] of timeline.shots.entries()) {
@@ -127889,12 +127893,9 @@ function sceneTimelineWords(timeline, scene, options = {}) {
         ].filter(Boolean).join(" "));
       }
     }
-    const duration5 = Number(((shot.endFrame - shot.startFrame) / timeline.fps).toFixed(2));
-    const hold = describeDelivery && options.cutTiming === "approximate_holds" && `Hold this view for about ${duration5} ${duration5 === 1 ? "second" : "seconds"}.`;
     const positions = (shot.openingPositions || []).filter((person) => index !== 0 || !scene.openingPositions?.some((initial) => initial.character === person.character && initial.position === person.position));
     rows2.push([
-      shotHeading(shot, timeline.fps, headingOptions, timeline.shots.length > 1 ? index + 1 : void 0),
-      hold,
+      shotHeading(shot, options, timeline.shots.length > 1 ? index + 1 : void 0),
       shotDirectionWords(shot, positions, wholeTake),
       ...cues,
       ...guides,
@@ -134931,17 +134932,17 @@ function cameraDrift(prompt, movement) {
     const predicate = imperative.test(s2) ? s2 : camera ? s2.slice(camera.index) : "";
     return predicate.split(/\s+(?:while|as|so that)\s+/i)[0];
   }).filter(Boolean);
-  const holds2 = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) camera\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
+  const holds = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) camera\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
   const moves = /\b(push(?:es|ing)?|pull(?:s|ing)?|dolly|dollies|truck(?:s|ing)?|track(?:s|ing)?|follow(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|crane(?:s)?|pedestal|orbit(?:s|ing)?|arc(?:s)?|circles?|approach(?:es)?|glides?|rises?|lowers?|handheld|body-mounted|whip|moves?|travels?|sweeps?|drifts?|recoils?|rides?|chases?|flies|swings?)\b/i;
   const negated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
-  const moving = said.filter((s2) => moves.test(s2) && !holds2(s2) && !negated.test(s2));
+  const moving = said.filter((s2) => moves.test(s2) && !holds(s2) && !negated.test(s2));
   if (heldMove.test(movement.trim())) return moving.length ? "contradicted" : null;
   const expected = directedMoves.find((re) => re.test(movement));
   if (expected && !moving.some((s2) => expected.test(s2)) && (moving.some((s2) => directedMoves.some((re) => re.test(s2))) || said.some((s2) => negated.test(s2) && expected.test(s2)))) return "contradicted";
   const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
   if (clauses.some((s2) => fixedFrame.test(s2) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s2))) return "contradicted";
   if (moving.length) return null;
-  return said.some(holds2) ? "contradicted" : "missing";
+  return said.some(holds) ? "contradicted" : "missing";
 }
 function shotVisualDirection(shot, concise = false) {
   const plan2 = object4(shot.shot), camera = object4(object4(shot.visual).camera);
@@ -136020,7 +136021,7 @@ function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options
   const ownsFrames = owner?.frames !== void 0 || owner?.speakers !== void 0;
   const modelPacedCuts = members.length > 1 && (options.sceneMode || options.profile?.writer === "seedance" || ownsFrames && !scene.audio && members.every((card, index) => !card.timeline && (index === 0 || !card.transition || card.transition === "cut")));
   const cutTiming = options.profile?.cutTiming;
-  const directedCuts = cutTiming === "time_ranges" || cutTiming === "action_beats";
+  const directedCuts = cutTiming === "action_beats";
   const concise = modelPacedCuts && (options.bindDialogue || directedCuts);
   const timeline = compileSceneTimeline(
     members,
@@ -136046,13 +136047,7 @@ function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options
   const complete = scenePromptText(directedScene, shared5, words, dialogue, scopedDialogue);
   const suffix = (value2) => [value2, options.suffix].filter(Boolean).join(" ");
   const prompt = suffix(openingPrompt(complete, scene.openingPositions));
-  const providerTiming = {
-    modelFacing: true,
-    modelPacedCuts,
-    cutTiming,
-    writer: options.profile?.writer,
-    wholeSecondShotRanges: options.profile?.wholeSecondShotRanges
-  };
+  const providerTiming = { modelFacing: true, modelPacedCuts, cutTiming, writer: options.profile?.writer };
   const providerTimeline = sceneTimelineWords(fitted, scene, {
     ...providerTiming,
     includeDialogue: !options.bindDialogue,
@@ -137581,9 +137576,8 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
   const shots = sceneTimelineWords({ ...timeline, audio: void 0 }, direction, {
     modelFacing: true,
     modelPacedCuts: true,
-    cutTiming: "time_ranges",
+    cutTiming: "action_beats",
     writer: "seedance",
-    wholeSecondShotRanges: true,
     describeDelivery: true,
     boundTurns: turns.map(
       (turn) => [
@@ -137957,7 +137951,7 @@ function sceneVideoTiming(board, episode, only) {
         frameRate: owner.videoDirection?.fps ?? video2?.frameRate ?? fps
       }, selection) : {};
       const pacing = tool2 === "astra_genai_scene" && selection.model === "minimax-h3" ? owner.videoDirection?.h3Pacing : void 0;
-      const requested = pacing ? Math.max(genaiSceneFrames(Math.ceil(pacing.seconds * fps), selection.model, true) / fps, sum) : sum;
+      const requested = pacing ? Math.max(genaiSceneFrames(Math.ceil(pacing.seconds * fps), selection.model, true) / fps, sum) : Math.max(owner.videoDirection?.durationSeconds ?? 0, sum);
       const exact = Math.round(requested * fps) / fps;
       const need = Math.abs(requested - exact) <= Number.EPSILON * Math.max(1, requested) * cards.length ? exact : requested;
       const fit = assessVideoDuration(tool2 ?? "", args, need > 0 ? need : void 0);
@@ -137977,7 +137971,7 @@ function sceneVideoTiming(board, episode, only) {
       }
       let status = fit.status;
       if (fit.status === "fits") {
-        if (!pacing && durations.some((n) => n === void 0)) status = "timing_unknown";
+        if (!pacing && !owner.videoDirection?.durationSeconds && durations.some((n) => n === void 0)) status = "timing_unknown";
         else if (cards.some((card) => card.visual?.reuse)) status = "mixed_media";
         else if (["astra-genai-desktop", LOCAL_DESKTOP_ENGINE].includes(selection.engine)) status = "limits_unknown";
       }
@@ -142542,7 +142536,7 @@ var storyShotSchema = external_exports.object({
     locationId: nonEmpty.optional(),
     summary: nonEmpty.describe("The story this shot tells, in one sentence"),
     referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
-    duration: external_exports.number().finite().positive().optional().describe("Target seconds for a model-paced shot. Use timeline instead for exact frame boundaries."),
+    duration: external_exports.number().finite().positive().optional().describe("Legacy edit duration. For new boards set the total on the scene or part."),
     timeline: shotTimelineSchema.optional()
   }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline")).min(1)
 }).strict();
@@ -153658,7 +153652,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "story_shot",
     title: "Write shot stories (story step 3 of 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: `Start a separate shot on each cut or change of speaker. Track a pan, dolly, zoom or entrance within the same take. Set duration for model-paced cuts or supply timeline for exact frame ranges and dialogue cues. Use referenceImage for an optional composition guide. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. A summary may cover several lines from one speaker and the listener\u2019s silent reactions. Keep them together while the framing holds. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
+    description: `Start a separate shot on each cut or change of speaker. Track a pan, dolly, zoom or entrance within the same take. Keep duration on the scene or part. Describe shots in order with action and cut cues. Use referenceImage for an optional composition guide. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. A summary may cover several lines from one speaker and the listener\u2019s silent reactions. Keep them together while the framing holds. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
 
 Use timeline.framing for video direction. For an incoming whip_pan or foreground_wipe, write timeline.transitionCue with the direction and landing or the occluding object and reveal. The model gets the cue as prose. Do NOT pass top-level characters, dialogue, narration, camera, visual fields or a title \u2014 the input refuses them; a shot's title is on-screen text, which a full_video cut never carries. Once every shot has its story, shot_characters and shot_dialogue come next, then shot_icons; on a board these tools started (STORY.authoring "story-first") storyboard_apply refuses a shot without scene and summary.
 

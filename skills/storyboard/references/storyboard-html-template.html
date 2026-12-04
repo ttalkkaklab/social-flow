@@ -4094,7 +4094,7 @@ window.STORYBOARD_READY = (async function () {
     var syl = narr.reduce(function (a, n) { return a + netLen(n.tts); }, 0);
     var rate = s.duration ? syl / s.duration : 0;
     var maxSent = narr.reduce(function (a, n) { return Math.max(a, netLen(n.tts)); }, 0);
-    var chips = [badge("", T.sec(Number.isFinite(s.duration) ? Math.round(s.duration * 1000) / 1000 : "?"))];
+    var chips = [];
     if (recOf(s)) {
       if (syl) {
         chips.push(badge("", T.chars(syl)));
@@ -4228,7 +4228,7 @@ window.STORYBOARD_READY = (async function () {
           flag("bad", T.shotCap(no), "motion background together with per-line illustrations — swapping the background per segment cannot work (scenes-schema)");
       }
     }
-    if (!(s.duration > 0) && s.type !== "outro")
+    if (s.duration !== undefined && !(s.duration > 0) && s.type !== "outro")
       flag("bad", T.shotCap(no), "duration is " + (s.duration === undefined ? "missing" : s.duration + "s") + " — write it as a positive number of seconds");
     narr.forEach(function (n, j) {
       if (!n.tts) flag("bad", T.shotCap(no), "line " + (j + 1) + " has no tts — the sentence to read out is empty");
@@ -5810,6 +5810,11 @@ window.STORYBOARD_READY = (async function () {
       coverage = window.SCENE_DIRECTION.resolve(sc || {}, grp.items.map(function (item) { return item.s; }));
       var soundRow = audiencePlan.scenes.find(function (row) { return row.no === grp.scene; });
       var scLen = grp.items.reduce(function (n, it) { return n === null || typeof it.s.duration !== "number" ? null : n + it.s.duration; }, 0);
+      if (sc && sc.videoDirection) {
+        var takes = [sc.videoDirection].concat((sc.parts || []).map(function (part) { return part.videoDirection; }));
+        var lengths = takes.map(function (take) { return take && (take.h3Pacing ? take.h3Pacing.seconds : take.durationSeconds); });
+        if (lengths.every(Number.isFinite)) scLen = lengths.reduce(function (a, b) { return a + b; }, 0);
+      }
       var scPlace = sc && sc.place ? ((window.SB_DOC && window.SB_DOC.locations) || []).filter(function (l) { return l && l.id === sc.place; })[0] : null;
       var place = scPlace && scPlace.name || sc && sc.place || "";
       var setting = [place, sc && sc.time].filter(Boolean).join(" / ");
@@ -5957,8 +5962,7 @@ window.STORYBOARD_READY = (async function () {
     if (mus.cue) h += '<span class="scene-beat beat-music">' + esc(T.musicCue(mus.cue)) + "</span>";
     if (mus.drop) h += '<span class="scene-beat beat-music">' + esc(T.musicDrop) + "</span>";
     else if (Array.isArray(mus.silence) && mus.silence.length) h += '<span class="scene-beat beat-music">' + esc(T.musicSilence) + "</span>";
-    var dur = Number.isFinite(s.duration) ? Math.round(s.duration * 1000) / 1000 : null;
-    h += '<span class="scene-dur"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/></svg>' + esc(T.sec(dur === null ? "?" : dur)) + "</span></div>";
+    h += '</div>';
     var directionAt = directionOrder.findIndex(function (o) { return o.i === i; });
     /* The shot's whole plan as legend icons, in reading order: render, size, angle, camera move
        (plus focus, which adds to a move), depth, then the join into the next shot. Each code value

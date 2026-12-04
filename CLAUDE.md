@@ -2,6 +2,10 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Storyboard timing
+
+Across channels and video models, write duration at scene or generation-part level. Describe each shot by its action, dialogue and cut cue. Omit per-shot durations and time ranges from authored boards and generation prompts. Preserve measured media timing for editing and playback.
+
 ## Episode numbers on uploads (owner directive, 2026-11-29)
 
 Every channel keeps its episode identifiers in internal storyboards, libraries

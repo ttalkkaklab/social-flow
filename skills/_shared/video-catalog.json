@@ -1097,7 +1097,7 @@
         "endingImage": true,
         "sceneAudio": false
       },
-      "sceneCutTiming": "approximate_holds",
+      "sceneCutTiming": "cut_order",
       "sceneWritingGuide": "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       "promptReference": "skills/generate-cut-videos/references/prompt-ltx-msr.md",
       "voice": {
@@ -1230,7 +1230,7 @@
         "endingImage": false,
         "sceneAudio": false
       },
-      "sceneCutTiming": "approximate_holds",
+      "sceneCutTiming": "cut_order",
       "sceneWritingGuide": "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       "promptReference": "skills/generate-cut-videos/references/prompt-ltx-msr.md",
       "voice": {
@@ -1286,7 +1286,7 @@
         "endingImage": false,
         "sceneAudio": false
       },
-      "sceneCutTiming": "approximate_holds",
+      "sceneCutTiming": "cut_order",
       "sceneWritingGuide": "Place each cast member at their opening landmark. Pair their face and voice with the same cast ID. Keep every turn with its action and show what the listener does.",
       "promptReference": "skills/generate-cut-videos/references/prompt-ltx-msr.md",
       "voice": {
@@ -2397,8 +2397,8 @@
         "endingImage": false,
         "sceneAudio": false
       },
-      "sceneCutTiming": "time_ranges",
-      "sceneWritingGuide": "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
         "postLipSync": false,
@@ -2524,8 +2524,8 @@
         "endingImage": true,
         "sceneAudio": false
       },
-      "sceneCutTiming": "time_ranges",
-      "sceneWritingGuide": "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
         "postLipSync": false,
@@ -2653,8 +2653,8 @@
         "endingImage": false,
         "sceneAudio": false
       },
-      "sceneCutTiming": "time_ranges",
-      "sceneWritingGuide": "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
         "postLipSync": false,
@@ -2781,8 +2781,8 @@
         "endingImage": false,
         "sceneAudio": false
       },
-      "sceneCutTiming": "time_ranges",
-      "sceneWritingGuide": "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
         "postLipSync": false,

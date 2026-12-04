@@ -198,9 +198,8 @@ export function composeHiggsfieldScene(episode, board, cards, direction, options
     const shots = sceneTimelineWords({ ...timeline, audio: undefined }, direction, {
         modelFacing: true,
         modelPacedCuts: true,
-        cutTiming: 'time_ranges',
+        cutTiming: 'action_beats',
         writer: 'seedance',
-        wholeSecondShotRanges: true,
         describeDelivery: true,
         boundTurns: turns.map((turn) => [
             turn.direction,

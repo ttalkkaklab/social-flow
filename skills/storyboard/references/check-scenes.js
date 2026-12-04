@@ -1291,7 +1291,7 @@ function check(win, fmt, opts) {
       if (!Number.isFinite(dur) || dur <= 0) {
         // A b-roll is a generated shot, so the engine is billed for a length it has to be given
         // (§cut length); scenePlan rejects the shot without one.
-        warn(where, 'no duration');
+        if (s.duration !== undefined || win.STORY?.version !== 'story-v2') warn(where, 'no duration');
       } else if (win.STORY?.version !== 'story-v2' && pacing.sceneMin && (dur < pacing.sceneMin || dur > pacing.sceneMax)) {
         warn(where, `duration ${dur}s — the ${fmt.label} band is ${pacing.sceneMin}~${pacing.sceneMax}s`);
       }

@@ -1832,7 +1832,7 @@ export const storyShotSchema = z.object({
         place: nonEmpty.optional(), locationId: nonEmpty.optional(),
         summary: nonEmpty.describe('The story this shot tells, in one sentence'),
         referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
-        duration: z.number().finite().positive().optional().describe('Target seconds for a model-paced shot. Use timeline instead for exact frame boundaries.'),
+        duration: z.number().finite().positive().optional().describe('Legacy edit duration. For new boards set the total on the scene or part.'),
         timeline: shotTimelineSchema.optional(),
     }).strict().refine(card => card.duration === undefined || !card.timeline, 'Choose duration or an exact timeline')).min(1),
 }).strict();

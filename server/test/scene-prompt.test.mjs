@@ -11,17 +11,14 @@ test('provider syntax preserves the shot, speaker and closing action with each q
       dialogue:[{speaker:'guest',delivery:'on_screen',text:'Look.'}], closingState:'Both hands clear the rail.'},
     {shotId:'s2', startFrame:36, endFrame:96, transition:'hard_cut', action:'The cart rolls.'},
   ]};
-  for (const [tool, expected] of [['veo_img2video','[0–1.5s]'],['astra_genai_msr','Hold this view for about 1.5 seconds.'],['seedance_reference','The guest holds the rail.']]) {
-    const words = sceneTimelineWords(timeline, {}, {modelFacing:true, modelPacedCuts:true, describeDelivery:true, cutTiming:scenePromptProfile(tool).cutTiming});
+  for (const tool of ['veo_img2video','astra_genai_msr','seedance_reference','higgsfield_scene','ltx_api_text2video']) {
+    const words = sceneTimelineWords(timeline, {}, {modelFacing:true, describeDelivery:true, ...scenePromptProfile(tool)});
     const [opening, reaction] = words.split('\n');
-    assert.ok(opening.startsWith(expected));
+    assert.doesNotMatch(words, /\d+(?:\.\d+)? seconds?|\[\d+–/);
     assert.match(opening, /The guest holds the rail\..*"Look\." End on Both hands clear the rail\.$/);
-    assert.match(reaction, /Then cut directly\..*The cart rolls\..*No foreground dialogue/);
+    assert.match(reaction, /cut directly\..*The cart rolls\..*No foreground dialogue/i);
     assert.equal(words.split('"Look."').length, 2);
   }
-  const explicitVeo = sceneTimelineWords(timeline, {}, {modelFacing:true, ...scenePromptProfile('veo_img2video')});
-  assert.match(explicitVeo, /^\[0–1.5s\]/);
-  assert.match(explicitVeo, /\[1.5–4s\].*The cart rolls/);
   assert.equal(referenceLabel('seedance_reference','image',2,'dreamina-seedance-2-5-flash-261115'),'@Image 2');
   assert.equal(referenceLabel('seedance_reference','audio',1,'dreamina-seedance-2-0-mini-260615'),'Audio 1');
 });
@@ -92,7 +89,7 @@ test('Seedance shots are numbered and an authored prompt keeps, drops or renumbe
   const timed = list => sceneTimelineWords({fps:24, images:[], shots:list}, {},
     {modelFacing:true, modelPacedCuts:true, writer:'seedance', cutTiming:'action_beats', wholeSecondShotRanges:true});
   assert.equal(timed([shots[0],transition]),words([shots[0],transition]));
-  assert.match(timed([{...shots[0],endFrame:48},{...transition,startFrame:48}]),/^Shot 2: \[2–4s\] Fade to the next view/m);
+  assert.match(timed([{...shots[0],endFrame:48},{...transition,startFrame:48}]),/^Shot 2: Fade to the next view/m);
   assert.equal(words(shots.slice(0,1)), 'Medium shot.');
   const lines = [{speaker:'hero', tts:'Look.', delivery:'on_screen'}], cast = [{speaker:'hero', name:'Hero'}];
   const composed = 'Shot 1: Medium shot. hero: "Look."\nShot 2: Close on the latch.';

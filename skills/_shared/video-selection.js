@@ -171,7 +171,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   const sourceCards = storedMembers.map(raw => Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw);
   const cast = scene && projectSceneCast(scene, sourceCards, board, path.join(root,'storyboard'), savedSelection.engine, speechRoute?.mode === 'conditioned', false, savedSelection.model);
   if (cast) scene = {...scene, videoDirection:cast.direction};
-  const members = (cast?.members ?? sourceCards).map(shotWithRefs => {
+  let members = (cast?.members ?? sourceCards).map(shotWithRefs => {
     const raw = Array.isArray(shotWithRefs.performance) ? {...shotWithRefs, performance:productionPerformance(shotWithRefs.performance)} : shotWithRefs;
     const seedance = savedSelection.engine === 'seedance';
     const keepCast = (selectionOnly && seedance) && !raw.visual?.characterInputs || genaiCast;
@@ -204,6 +204,23 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
         ...row, images:[...identities.values()].flatMap((ref, i) => ref.character === row.character ? [i + 1] : [])
       }))};
     }
+  }
+  const direction = scene?.videoDirection;
+  const sceneSeconds = direction?.h3Pacing?.seconds ?? direction?.durationSeconds;
+  if (sceneSeconds && members.some(card => card.duration === undefined)) {
+    // Allocate internal frame slots for untimed cards without writing them back to the board.
+    const fps = direction.fps ?? 24;
+    const missing = members.filter(card => card.duration === undefined).length;
+    const known = members.reduce((total, card) => total + (card.duration ?? 0), 0);
+    const frames = Math.round((sceneSeconds - known) * fps);
+    if (frames < missing) throw new Error('scene_video_timing: the scene duration cannot cover every shot');
+    let index = 0;
+    members = members.map(card => {
+      if (card.duration !== undefined) return card;
+      const start = Math.round(frames * index / missing);
+      const end = Math.round(frames * ++index / missing);
+      return {...card, duration:(end - start) / fps};
+    });
   }
   const first = members[0];
   let selection = speechRoute ? {...savedSelection,operation:speechRoute.operation} : selectOperation(savedSelection, members, scene);

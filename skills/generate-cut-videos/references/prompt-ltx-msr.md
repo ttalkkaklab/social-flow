@@ -41,7 +41,7 @@ limits here, so `promptGuidance.advice` stays empty.
 
 - Reference descriptions first (`Image N: …`, `Audio N: …'s voice, belongs only to Image N`),
   then the action, then each turn as `name (Image N, Audio N): "…"`.
-- Each shot says about how long its view holds, and `Then cut directly.` separates shots.
+- Each shot describes its action and cut cue, and `Then cut directly.` separates shots.
   The model paces the cuts (`scene_cut_timing_model_paced`).
 - The opening picture rides in the background slot. A later shot's composition picture
   that the operation cannot send is named in `shot_reference_omitted`.

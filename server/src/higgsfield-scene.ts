@@ -254,9 +254,8 @@ export function composeHiggsfieldScene(
   const shots = sceneTimelineWords({ ...timeline, audio: undefined }, direction, {
     modelFacing: true,
     modelPacedCuts: true,
-    cutTiming: 'time_ranges',
+    cutTiming: 'action_beats',
     writer: 'seedance',
-    wholeSecondShotRanges: true,
     describeDelivery: true,
     boundTurns: turns.map((turn) =>
       [

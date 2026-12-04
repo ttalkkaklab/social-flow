@@ -5,7 +5,7 @@ const authoring = {
     hostedH3: 'Identify the purpose of each supplied reference. Describe visual changes and attributed dialogue in chronological order. Place continuous ambience after the action.',
     fastH3: 'Assign picture, motion and voice references by role. Use the submitted slot map, including any audio carried by a video. Describe a new view at each cut.',
     gatewayH3: 'Use the opening and closing pictures as composition guides. Pair each specified camera path, pace and landing with its visible action and speaker. Leave the timing within each beat to H3.',
-    veo: 'Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.',
+    veo: 'Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.',
     seedance: 'Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.',
     heygen: 'Use a contained location and action. Anchor each speaking face and voice, describe restrained camera movement and place dialogue next to the speaker.',
 };
@@ -32,7 +32,7 @@ export function promptGuidance(tool, model) {
     const page = tool === 'astra_genai_img2video' || tool === 'astra_genai_scene' && model !== 'minimax-h3' ? pages.msr : profile.writer && pages[profile.writer];
     const series = profile.writer === 'seedance' ? seedanceSeries(model) : undefined;
     const note = series === '2.0' ? ' This series follows shot numbers and does not follow timestamps, so leave each shot\'s length to the model.'
-        : series === '2.5' ? ' This series reads shot numbers and whole-second ranges.' : '';
+        : series === '2.5' ? ' Use numbered shots with the version-specific reference labels.' : '';
     const recommended = series === '2.0' ? seedance20 : series === '2.5' ? seedance25 : tool === 'fasth3_omni_reference' ? fastH3 : undefined;
     return { guide: sceneWritingGuide(profile) + note, ...(page ? { reference: PAGES + page } : {}), ...(recommended ? { recommended } : {}) };
 }
@@ -63,12 +63,11 @@ const ordered = {
     referenceLabels: 'indexed',
     allowsGeneratedVoice: false,
 };
-const holds = { ...ordered, cutTiming: 'approximate_holds' };
-const veo = { ...ordered, writer: 'veo', cutTiming: 'time_ranges', allowsGeneratedVoice: true };
+const veo = { ...ordered, writer: 'veo', cutTiming: 'action_beats', allowsGeneratedVoice: true };
 const seedance = { ...ordered, writer: 'seedance', cutTiming: 'action_beats' };
 const pictureTags = { ...seedance, referenceLabels: 'picture_audio_tags' };
 const operations = {
-    higgsfield_scene: { ...seedance, referenceLabels: 'at_indexed', wholeSecondShotRanges: true, allowsGeneratedVoice: true },
+    higgsfield_scene: { ...seedance, referenceLabels: 'at_indexed', allowsGeneratedVoice: true },
     veo_text2video: veo,
     veo_img2video: veo,
     veo_reference: veo,
@@ -76,9 +75,9 @@ const operations = {
     seedance_text2video: seedance,
     seedance_img2video: { ...seedance, allowsGeneratedVoice: true },
     seedance_reference: seedance,
-    astra_genai_img2video: { ...holds, writer: 'ltx' },
+    astra_genai_img2video: { ...ordered, writer: 'ltx' },
     // A GenAI scene is composed as one LTX MSR render with an opening frame, as on the image lane.
-    astra_genai_scene: { ...holds, writer: 'ltx' },
+    astra_genai_scene: { ...ordered, writer: 'ltx' },
     astra_genai_text2video: { ...ordered, writer: 'ltx' },
     astra_genai_audio2video: { ...ordered, writer: 'recorded' },
     astra_genai_desktop_audio2video: { ...ordered, writer: 'recorded' },
@@ -91,7 +90,7 @@ const operations = {
     minimax_img2video: { ...ordered, writer: 'hostedH3' },
     heygen_img2video: { ...ordered, writer: 'heygen' },
     ltx_video_generate: { ...ordered, writer: 'ltx' },
-    astra_genai_msr: { ...holds, writer: 'msr' },
+    astra_genai_msr: { ...ordered, writer: 'msr' },
     minimax_reference: { ...ordered, writer: 'hostedH3', cutTiming: 'action_beats', referenceLabels: 'reference_indexed' },
     fasth3_omni_reference: { ...pictureTags, writer: 'fastH3' },
     heygen_reference: { ...pictureTags, writer: 'heygen' },
@@ -102,7 +101,7 @@ export function scenePromptProfile(tool, model) {
     const profile = operations[tool ?? ''] ?? ordered;
     // Seedance 2.5 added the @ prefix for multimodal reference inputs.
     if (profile.writer === 'seedance' && seedanceSeries(model) === '2.5')
-        return { ...profile, wholeSecondShotRanges: true, ...(tool === 'seedance_reference' ? { referenceLabels: 'at_indexed' } : {}) };
+        return { ...profile, ...(tool === 'seedance_reference' ? { referenceLabels: 'at_indexed' } : {}) };
     return profile;
 }
 export function usesGeneratedVoice(tool, dialogueVoice) {
