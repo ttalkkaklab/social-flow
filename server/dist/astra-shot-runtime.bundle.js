@@ -54539,9 +54539,12 @@ var load7 = createRequire7(import.meta.url);
 // src/h3-scene.ts
 var load8 = createRequire8(import.meta.url);
 var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
-var timeUnit = String.raw`(?:seconds?|secs?|s)`;
-var timeSpan = String.raw`(?:${timeValue}\s*${timeUnit}?\s*(?:[-–—]|to)\s*)?${timeValue}\s*${timeUnit}\b`;
-var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${timeSpan}(?:\s+into (?:this|the) (?:shot|scene|take))?|\b(?:at|by) frame \d+\b`, "gi");
+var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
+var shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
+var minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
+var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
+var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
+var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
 // src/video-routing.ts
 import { createRequire as createRequire12 } from "node:module";

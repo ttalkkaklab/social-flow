@@ -66,7 +66,8 @@
     } catch {
       // At the story stage the scene can have H3 pacing before a model snapshot exists.
       const scene = board.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
-      return Boolean(scene?.videoDirection?.h3Pacing || scene?.parts?.some(part => part.videoDirection?.h3Pacing));
+      return Boolean(scene?.videoDirection?.referenceContinuity || scene?.videoDirection?.h3Pacing ||
+        scene?.parts?.some(part => part.videoDirection?.h3Pacing));
     }
   }
   function sceneProductionPrompt(direction) {

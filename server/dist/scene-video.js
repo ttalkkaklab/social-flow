@@ -26,6 +26,7 @@ export function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene
 export function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCoverage(raw, scene, board), options = {}) {
     const { namedReferencesOnly, guideMode, guideLimit, concise = false, bindSingleShotDialogue, untimedH3 = false } = options;
     const render = load('../../skills/storyboard/references/render-routing.js');
+    const { shotCoverageSeconds } = load('../../skills/storyboard/references/structure-contract.js');
     const members = raw;
     const fps = scene.fps ?? 24;
     if (scene.oneTake && members.length !== 1)
@@ -49,7 +50,7 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
         const timeline = member.timeline && shotTimelineSchema.parse(member.timeline);
         // H3 can still read a legacy interval for its pictures and direction. An untimed
         // card adds no interval. Only the total duration is submitted for this route.
-        const sourceDuration = member.duration ?? (timeline && (timeline.endFrame - timeline.startFrame) / fps);
+        const sourceDuration = untimedH3 ? shotCoverageSeconds(member, fps) : member.duration;
         if (sourceDuration === undefined && !untimedH3)
             throw new Error('scene_video_timing: missing duration on ' + shotId);
         seconds += sourceDuration ?? 0;
@@ -178,7 +179,9 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
     const audio = scene.audio && { ...(scene.audio.mode ? { mode: scene.audio.mode } : {}), path: realpathSync(path.resolve(episode, 'storyboard', scene.audio.path)), startFrame: 0, endFrame: cursor, cues: scene.audio.cues ?? [] };
     if (audio?.cues.some(c => c.frame >= cursor))
         throw new Error('scene_audio_timing: cue outside the scene');
-    return { fps, frameCount: Math.round(seconds * fps), shotIds, shots, images, cuts, ...(guides.length ? { shotReferenceImages: guides } : {}), ...(audio ? { audio } : {}) };
+    const sourceFrames = seconds * fps;
+    const frameCount = untimedH3 ? Math.ceil(sourceFrames - Number.EPSILON * sourceFrames * members.length) : cursor;
+    return { fps, frameCount, shotIds, shots, images, cuts, ...(guides.length ? { shotReferenceImages: guides } : {}), ...(audio ? { audio } : {}) };
 }
 /** Older video references point to a registered cast panel but carry no cast ID. */
 export function bindRegisteredPanels(scene, episode, board) {

@@ -48,6 +48,7 @@ interface TimelineOptions {
 export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), options: TimelineOptions = {}) {
   const {namedReferencesOnly,guideMode,guideLimit,concise = false,bindSingleShotDialogue,untimedH3 = false} = options;
   const render = load('../../skills/storyboard/references/render-routing.js');
+  const {shotCoverageSeconds} = load('../../skills/storyboard/references/structure-contract.js') as {shotCoverageSeconds(card:Member, fps:number):number | undefined};
   const members = raw as unknown as Member[];
   const fps = scene.fps ?? 24;
   if (scene.oneTake && members.length !== 1) throw new Error('scene_one_take: an uninterrupted camera setup must have one shot');
@@ -66,7 +67,7 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     const timeline = member.timeline && shotTimelineSchema.parse(member.timeline);
     // H3 can still read a legacy interval for its pictures and direction. An untimed
     // card adds no interval. Only the total duration is submitted for this route.
-    const sourceDuration = member.duration ?? (timeline && (timeline.endFrame - timeline.startFrame) / fps);
+    const sourceDuration = untimedH3 ? shotCoverageSeconds(member, fps) : member.duration;
     if (sourceDuration === undefined && !untimedH3) throw new Error('scene_video_timing: missing duration on ' + shotId);
     seconds += sourceDuration ?? 0;
     const startFrame = untimedH3 && timeline ? timeline.startFrame : cursor;
@@ -183,7 +184,9 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     ({ from: shots[i].shotId, to: shotId, frame, transition, ...(transitionCue ? {transitionCue} : {}) }));
   const audio = scene.audio && { ...(scene.audio.mode ? {mode:scene.audio.mode} : {}), path: realpathSync(path.resolve(episode, 'storyboard', scene.audio.path)), startFrame: 0, endFrame: cursor, cues: scene.audio.cues ?? [] };
   if (audio?.cues.some(c => c.frame >= cursor)) throw new Error('scene_audio_timing: cue outside the scene');
-  return { fps, frameCount: Math.round(seconds * fps), shotIds, shots, images, cuts, ...(guides.length ? {shotReferenceImages:guides} : {}), ...(audio ? { audio } : {}) };
+  const sourceFrames = seconds * fps;
+  const frameCount = untimedH3 ? Math.ceil(sourceFrames - Number.EPSILON * sourceFrames * members.length) : cursor;
+  return { fps, frameCount, shotIds, shots, images, cuts, ...(guides.length ? {shotReferenceImages:guides} : {}), ...(audio ? { audio } : {}) };
 }
 export type SceneTimeline = ReturnType<typeof compileSceneTimeline>;
 export type SceneRequest<T = SceneTimeline> = T & { silentPicture?:true; sceneNo: number; prompt: string; modelPacedCuts?:boolean; sceneMode?:true; sceneDirection?: Pick<SceneVideoDirection, 'action'|'emotion'|'camera'|'sound'|'oneTake'> & {staging?:string} };

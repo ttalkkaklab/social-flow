@@ -34,18 +34,21 @@ function boardAction(card, fallback) {
 // Older direction can put a cut clock in prose as well as in a motion beat.
 // Preserve quoted dialogue and lettering, including numbers a viewer must hear or see.
 const timeValue = String.raw `(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
-const timeUnit = String.raw `(?:seconds?|secs?|s)`;
-const timeSpan = String.raw `(?:${timeValue}\s*${timeUnit}?\s*(?:[-–—]|to)\s*)?${timeValue}\s*${timeUnit}\b`;
-const shotClock = new RegExp(String.raw `\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${timeSpan}(?:\s+into (?:this|the) (?:shot|scene|take))?|\b(?:at|by) frame \d+\b`, 'gi');
-const shotRange = /\[\s*(?:\d+(?:\.\d+)?\s*s?\s*[-–—]\s*\d+(?:\.\d+)?\s*(?:s|sec(?:ond)?s?)|\d{1,2}:\d{2}(?:\s*[-–—]\s*\d{1,2}:\d{2})?)\s*\]/gi;
+// A bare "80s" is a decade and "[9:16]" is a picture aspect. H3 takes are under 15 seconds.
+const shotSeconds = String.raw `(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
+const shotSecondRange = String.raw `${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
+const minuteSecondCode = String.raw `0\d?:[0-5]\d(?:\.\d+)?`;
+const bracketedCode = String.raw `\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
+const shotTimeOffset = String.raw `(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
+const shotClock = new RegExp(String.raw `\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, 'gi');
 function withoutShotClocks(direction, lines = []) {
     return promptSpans(direction, lines).map(({ text, quoted }) => {
         if (quoted)
             return text;
-        const words = text.replace(shotClock, '').replace(shotRange, '');
+        const words = text.replace(shotClock, '');
         if (words === text)
             return text;
-        return words.replace(/^[ \t]*[:,][ \t]*/gm, '').replace(/[ \t]+([,.!?;:])/g, '$1').replace(/[ \t]{2,}/g, ' ');
+        return words.replace(/(^|[.!?][ \t]+)[ \t]*[:,][ \t]*/gm, '$1').replace(/[ \t]+([,.!?;:])/g, '$1').replace(/[ \t]{2,}/g, ' ');
     }).join('');
 }
 // Remove complete authored cues only. Two different actions can share prose up to an abbreviation.
@@ -421,11 +424,16 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         closingGuide: first === last ? 'text_only' : 'untimed_last_shot_composition',
         ...(payoff ? { payoff } : {}), shots: shotActions.map(row => ({ ...row,
             modelAction: resolveScenePrompt(withoutShotClocks(row.modelAction), labels), groupAction: resolveScenePrompt(withoutShotClocks(row.groupAction), labels) })) };
-    const scene = { timing: 'scene', fps: timeline.fps, frameCount: args.shots[0].frames, shotIds: timeline.shotIds, shotReferenceImages,
-        shots: timeline.shots.map(({ startFrame, endFrame, ...shot }, i) => ({ ...shot, action: withoutShotClocks(actions[i]), framing: withoutShotClocks(shot.framing),
-            ...(shot.transitionCue ? { transitionCue: withoutShotClocks(shot.transitionCue) } : {}),
-            ...(shot.closingState ? { closingState: withoutShotClocks(shot.closingState) } : {}) })),
-        cuts: timeline.cuts.map(({ frame, ...cut }) => cut),
+    const orderedShots = timeline.shots.map(({ startFrame, endFrame, ...shot }, i) => ({ ...shot,
+        action: withoutShotClocks(actions[i]), framing: withoutShotClocks(shot.framing),
+        ...(shot.transitionCue ? { transitionCue: withoutShotClocks(shot.transitionCue) } : {}),
+        ...(shot.closingState ? { closingState: withoutShotClocks(shot.closingState) } : {}),
+        ...(shot.blocking ? { blocking: withoutShotClocks(shot.blocking) } : {}),
+        ...(shot.sound ? { sound: withoutShotClocks(shot.sound) } : {}),
+        ...(shot.openingPositions ? { openingPositions: shot.openingPositions.map(mark => ({ ...mark, position: withoutShotClocks(mark.position) })) } : {}),
+        ...(shot.dialogue ? { dialogue: shot.dialogue.map(turn => turn.direction ? { ...turn, direction: withoutShotClocks(turn.direction) } : turn) } : {}) }));
+    const scene = { timing: 'scene', fps: timeline.fps, frameCount: args.shots[0].frames, shotIds: timeline.shotIds, shotReferenceImages, shots: orderedShots,
+        cuts: timeline.cuts.map(({ frame, ...cut }, i) => ({ ...cut, ...(cut.transitionCue ? { transitionCue: orderedShots[i + 1].transitionCue } : {}) })),
         images: timeline.images.map(({ frame, ...image }) => image) };
     return { args, timeline: scene, modelPrompt, labels, inputs, warnings, viewingIntent, voiceContinuity: castVoices.length ? continuityRecord('reference_voice', castVoices, [...new Set(warnings)], { turns }) : undefined };
 }

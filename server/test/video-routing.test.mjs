@@ -2671,6 +2671,20 @@ test('gateway H3 includes background music by default and scopes music overrides
  assert.throws(() => planVideo({episode:other.episode,sceneNo:1,requestId:'other-model',maxCostUsd:0}), /scene_native_music_unsupported/);
 });
 
+test('a silent H3 scene can use its shot picture as the only composition', async t => {
+ const f = fixture(t,{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'});
+ const scene = {no:1,videoDirection:{openingPositions:[],emotion:'Stillness.',h3Pacing:{seconds:5},referenceContinuity:{
+   opening:'A letter on the sill.',bridge:'A gust reaches the paper.',closing:'The sill is bare.',
+   groups:[{throughCard:1,action:'The letter blows out the window.'}]}}};
+ const card = {id:'s1',scene:1,referenceImage:'opening.png',shot:{render:{mode:'generated_video'}},visual:{action:'The letter lifts.'}};
+ f.board.STRUCTURE.scenes = [scene];
+ f.board.SCENES = [card]; f.save();
+ const plan = planVideo({episode:f.episode,sceneNo:1,requestId:'single-picture',maxCostUsd:0},false);
+ assert.deepEqual(plan.args.references.map(ref => ref.id),[card.id]);
+ assert.equal(plan.sceneRequest.shotReferenceImages[0].submitted,true);
+ assert.deepEqual(plan.sceneRequest.cuts,[]);
+});
+
 test('gateway H3 plans ordered shot pictures with only a whole-scene duration', async t => {
  const f = await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'});
  const [host, guest] = f.board.SCENES;
@@ -2679,7 +2693,8 @@ test('gateway H3 plans ordered shot pictures with only a whole-scene duration', 
  delete guest.duration;
  guest.referenceImage = 'guest.png';
  host.narration[0].tts = 'Wait for 2 seconds.';
- direction.referenceContinuity.bridge = 'Track the visitor for 1.4 seconds, then follow the hand.';
+ direction.referenceContinuity.bridge = 'Track the visitor for 1.4 seconds, then follow the hand. 0-3 seconds the door opens. At the 4-second mark, the lamp lights up. The latch clicks at [00:04].';
+ direction.emotion = 'Frame in [9:16] for 80s nostalgia.';
  guest.visual.action = 'By three seconds, her hand reaches a sign that reads "Open for 3 seconds".';
  const dir = path.join(f.episode,'storyboard');
  fs.copyFileSync(path.join(dir,'opening.png'),path.join(dir,'key.png'));
@@ -2709,16 +2724,25 @@ test('gateway H3 plans ordered shot pictures with only a whole-scene duration', 
  assert.match(sections[2], /composition guide[\s\S]*The key turns/);
  assert.match(sections[3], /her hand reaches a sign that reads "Open for 3 seconds"/i);
  assert.match(sections[0], /Track the visitor, then follow the hand/);
- assert.doesNotMatch(wire.prompt,/1\.4 seconds|by three seconds/i);
+ assert.match(sections[0], /the door opens.*the lamp lights up.*The latch clicks\./i);
+ assert.match(sections[0], /Frame in \[9:16\] for 80s nostalgia\./);
+ assert.doesNotMatch(wire.prompt,/1\.4 seconds|by three seconds|0-3 seconds|4-second mark|00:04/i);
  assert.equal(sceneVideoTiming(f.board,f.episode)[0].status,'fits');
  // An existing card may retain an editorial interval. It does not change this take.
  guest.duration = 4;
- guest.timeline = {startFrame:96,endFrame:192,transition:'hard_cut',framing:'Eye level.',action:guest.visual.action};
+ guest.timeline = {startFrame:96,endFrame:192,transition:'whip_pan',transitionCue:'At 2 seconds, pan to the lock.',framing:'Eye level.',action:guest.visual.action};
  f.save();
  const mixed = planVideo(input,false);
  assert.deepEqual(mixed.args.shots,plan.args.shots);
  assert.deepEqual(mixed.args.references,plan.args.references);
  assert.ok(mixed.sceneRequest.shots.every(shot => !('startFrame' in shot)));
+ assert.equal(mixed.sceneRequest.cuts.at(-1).transitionCue, 'pan to the lock.');
+ assert.equal(mixed.sceneRequest.shots.at(-1).transitionCue, mixed.sceneRequest.cuts.at(-1).transitionCue);
+ guest.timeline.endFrame = 496;
+ f.save();
+ assert.equal(sceneVideoTiming(f.board,f.episode)[0].status,'split_required');
+ assert.throws(() => planVideo(input,false),/scene_duration_exceeded/);
+ delete guest.timeline;
  delete insert.referenceImage;
  f.save();
  assert.throws(() => planVideo(input,false),/shot_image_required.*insert/);

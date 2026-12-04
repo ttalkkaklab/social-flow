@@ -95481,7 +95481,7 @@ var require_production_mode = __commonJS({
           return selection.engine === "astra-genai" && selection.model === "minimax-h3";
         } catch {
           const scene = board.STRUCTURE?.scenes?.find((row) => row.no === shot.scene);
-          return Boolean(scene?.videoDirection?.h3Pacing || scene?.parts?.some((part) => part.videoDirection?.h3Pacing));
+          return Boolean(scene?.videoDirection?.referenceContinuity || scene?.videoDirection?.h3Pacing || scene?.parts?.some((part) => part.videoDirection?.h3Pacing));
         }
       }
       function sceneProductionPrompt2(direction) {
@@ -103400,7 +103400,12 @@ var require_structure_contract = __commonJS({
       const imageRoute = (s2) => ["still_camera", "generated_video"].includes(s2.shot && s2.shot.render && s2.shot.render.mode);
       function frameOwner(win, shot) {
         if (shot.shot?.render?.mode !== "generated_video") return void 0;
-        return win.STRUCTURE?.scenes?.find((scene) => scene.no === shot.scene && (scene.frames !== void 0 || scene.speakers !== void 0));
+        const owner = win.STRUCTURE?.scenes?.find((scene) => scene.no === shot.scene);
+        if (owner && (owner.frames !== void 0 || owner.speakers !== void 0)) return owner;
+        if (owner?.videoDirection?.referenceContinuity && text4(shot.referenceImage)) {
+          const production = typeof module === "object" && module.exports ? require_production_mode() : root.PRODUCTION_MODE;
+          if (production?.usesH3ShotPictures(win, shot)) return owner;
+        }
       }
       function framePlan(shot) {
         const routing = typeof module === "object" && module.exports ? require_render_routing() : root.RENDER_ROUTING;
@@ -135895,6 +135900,7 @@ function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene) {
 function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCoverage(raw, scene, board), options = {}) {
   const { namedReferencesOnly, guideMode, guideLimit, concise = false, bindSingleShotDialogue, untimedH3 = false } = options;
   const render = load9("../../skills/storyboard/references/render-routing.js");
+  const { shotCoverageSeconds } = load9("../../skills/storyboard/references/structure-contract.js");
   const members = raw;
   const fps = scene.fps ?? 24;
   if (scene.oneTake && members.length !== 1) throw new Error("scene_one_take: an uninterrupted camera setup must have one shot");
@@ -135911,7 +135917,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
   const shots = members.map((member, index) => {
     const { id: shotId, visual } = member;
     const timeline = member.timeline && shotTimelineSchema.parse(member.timeline);
-    const sourceDuration = member.duration ?? (timeline && (timeline.endFrame - timeline.startFrame) / fps);
+    const sourceDuration = untimedH3 ? shotCoverageSeconds(member, fps) : member.duration;
     if (sourceDuration === void 0 && !untimedH3) throw new Error("scene_video_timing: missing duration on " + shotId);
     seconds2 += sourceDuration ?? 0;
     const startFrame = untimedH3 && timeline ? timeline.startFrame : cursor;
@@ -136033,7 +136039,9 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
   const cuts = shots.slice(1).map(({ shotId, startFrame: frame2, transition, transitionCue }, i2) => ({ from: shots[i2].shotId, to: shotId, frame: frame2, transition, ...transitionCue ? { transitionCue } : {} }));
   const audio = scene.audio && { ...scene.audio.mode ? { mode: scene.audio.mode } : {}, path: realpathSync7(path22.resolve(episode, "storyboard", scene.audio.path)), startFrame: 0, endFrame: cursor, cues: scene.audio.cues ?? [] };
   if (audio?.cues.some((c) => c.frame >= cursor)) throw new Error("scene_audio_timing: cue outside the scene");
-  return { fps, frameCount: Math.round(seconds2 * fps), shotIds, shots, images, cuts, ...guides.length ? { shotReferenceImages: guides } : {}, ...audio ? { audio } : {} };
+  const sourceFrames = seconds2 * fps;
+  const frameCount = untimedH3 ? Math.ceil(sourceFrames - Number.EPSILON * sourceFrames * members.length) : cursor;
+  return { fps, frameCount, shotIds, shots, images, cuts, ...guides.length ? { shotReferenceImages: guides } : {}, ...audio ? { audio } : {} };
 }
 function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options, mapInputs, board) {
   const coverage2 = sceneCoverage(members, scene, board, sceneNo);
@@ -136515,16 +136523,18 @@ function boardAction(card, fallback) {
   return written.join(" ") || typeof card.summary === "string" && card.summary.trim() || fallback;
 }
 var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
-var timeUnit = String.raw`(?:seconds?|secs?|s)`;
-var timeSpan = String.raw`(?:${timeValue}\s*${timeUnit}?\s*(?:[-–—]|to)\s*)?${timeValue}\s*${timeUnit}\b`;
-var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${timeSpan}(?:\s+into (?:this|the) (?:shot|scene|take))?|\b(?:at|by) frame \d+\b`, "gi");
-var shotRange = /\[\s*(?:\d+(?:\.\d+)?\s*s?\s*[-–—]\s*\d+(?:\.\d+)?\s*(?:s|sec(?:ond)?s?)|\d{1,2}:\d{2}(?:\s*[-–—]\s*\d{1,2}:\d{2})?)\s*\]/gi;
+var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
+var shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
+var minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
+var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
+var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
+var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 function withoutShotClocks(direction, lines = []) {
   return promptSpans(direction, lines).map(({ text: text4, quoted }) => {
     if (quoted) return text4;
-    const words = text4.replace(shotClock, "").replace(shotRange, "");
+    const words = text4.replace(shotClock, "");
     if (words === text4) return text4;
-    return words.replace(/^[ \t]*[:,][ \t]*/gm, "").replace(/[ \t]+([,.!?;:])/g, "$1").replace(/[ \t]{2,}/g, " ");
+    return words.replace(/(^|[.!?][ \t]+)[ \t]*[:,][ \t]*/gm, "$1").replace(/[ \t]+([,.!?;:])/g, "$1").replace(/[ \t]{2,}/g, " ");
   }).join("");
 }
 function additionalDirection(text4, covered) {
@@ -136868,20 +136878,25 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
       groupAction: resolveScenePrompt2(withoutShotClocks(row.groupAction), labels)
     }))
   };
+  const orderedShots = timeline.shots.map(({ startFrame, endFrame, ...shot }, i2) => ({
+    ...shot,
+    action: withoutShotClocks(actions[i2]),
+    framing: withoutShotClocks(shot.framing),
+    ...shot.transitionCue ? { transitionCue: withoutShotClocks(shot.transitionCue) } : {},
+    ...shot.closingState ? { closingState: withoutShotClocks(shot.closingState) } : {},
+    ...shot.blocking ? { blocking: withoutShotClocks(shot.blocking) } : {},
+    ...shot.sound ? { sound: withoutShotClocks(shot.sound) } : {},
+    ...shot.openingPositions ? { openingPositions: shot.openingPositions.map((mark) => ({ ...mark, position: withoutShotClocks(mark.position) })) } : {},
+    ...shot.dialogue ? { dialogue: shot.dialogue.map((turn) => turn.direction ? { ...turn, direction: withoutShotClocks(turn.direction) } : turn) } : {}
+  }));
   const scene = {
     timing: "scene",
     fps: timeline.fps,
     frameCount: args.shots[0].frames,
     shotIds: timeline.shotIds,
     shotReferenceImages,
-    shots: timeline.shots.map(({ startFrame, endFrame, ...shot }, i2) => ({
-      ...shot,
-      action: withoutShotClocks(actions[i2]),
-      framing: withoutShotClocks(shot.framing),
-      ...shot.transitionCue ? { transitionCue: withoutShotClocks(shot.transitionCue) } : {},
-      ...shot.closingState ? { closingState: withoutShotClocks(shot.closingState) } : {}
-    })),
-    cuts: timeline.cuts.map(({ frame: frame2, ...cut }) => cut),
+    shots: orderedShots,
+    cuts: timeline.cuts.map(({ frame: frame2, ...cut }, i2) => ({ ...cut, ...cut.transitionCue ? { transitionCue: orderedShots[i2 + 1].transitionCue } : {} })),
     images: timeline.images.map(({ frame: frame2, ...image2 }) => image2)
   };
   return { args, timeline: scene, modelPrompt, labels, inputs: inputs2, warnings, viewingIntent, voiceContinuity: castVoices.length ? continuityRecord("reference_voice", castVoices, [...new Set(warnings)], { turns }) : void 0 };
@@ -154049,7 +154064,7 @@ Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video 
         }, required: ["x", "y", "width", "height"] },
         preserve: { type: "string", description: "Details to preserve during editExisting, e.g. Keep the navy blazer." },
         location: { type: "string", description: "SB_DOC.locations id of the place (e.g. studio), for the start image; an earlier choice stays when omitted, and an end image keeps the start's place (refused there)" },
-        role: { type: "string", enum: ["shot_reference", "scene_start", "scene_end"], description: "Shot composition image, or the scene opening/ending from its first/last card. The opening also covers the first shot." },
+        role: { type: "string", enum: ["shot_reference", "scene_start", "scene_end"], description: "Use shot_reference for each gateway H3 composition, including the last shot. An existing scene opening also covers the first shot. Use scene_end for a route with a temporal ending." },
         bystanders: { type: "array", uniqueItems: true, items: { type: "string" }, description: "Additional cast IDs visible in the opening image. Their portraits condition only this still." },
         props: { type: "array", items: { type: "string" }, description: 'SB_DOC.props ids seen in the frame (e.g. ["cup"]); an earlier choice stays when omitted' },
         size: { type: "string", pattern: "^\\d{3,4}x\\d{3,4}$", description: "Output WIDTHxHEIGHT; default 1536x864 on a 16:9 board, 864x1536 otherwise; fixed-size GPT models use their supported preset with a warning" },
