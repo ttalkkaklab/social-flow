@@ -456,7 +456,7 @@ function recordScenePrompt(plan: VideoPlan) {
   const h3Scene = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
   const promptVersion=plan.selection.model==='minimax-h3' && plan.voiceContinuity ? '.voice-v2'
     : changedReferencePrompt ? '.reference-voice-v2' : '';
-  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v4' : '.h3-music-off-v4') : '');
+  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v4' : '.h3-music-off-v4') : '') + '.camera-path-v1';
   const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
   const digest = hash(plan.args.prompt);
   fs.mkdirSync(path.dirname(file), {recursive:true});

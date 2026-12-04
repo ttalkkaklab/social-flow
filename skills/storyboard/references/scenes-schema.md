@@ -1923,13 +1923,7 @@ the last second drifts. It is also the slot our own vendor reading asks for — 
 sub-formula is `opening frame composition + move + closing frame composition`, and `end` is that
 closing composition.
 
-**The video request composes the camera instruction** from the stored attributes in this order: `framing`, then
-`speed movement`, then `ending on end`; on a travelling move (pan, tilt, truck, pedestal,
-crane, dolly, zoom, dolly zoom) the span carries the two holds of L13–L14 — `framing, pauses,
-then speed movement, settling on end` — so the clip opens held on A and closes held on B, the
-handles the edit needs (a static camera, `handheld` and `aerial` keep the plain form):
-
-> `chest-up on the subject, pauses, then slow dolly in, settling on subject centred at mid-frame`
+The video request composes the opening view, movement, path and closing picture from the shot. A pan can open on the pointing hand and finish on the empty court. Save the trigger in `visual.camera.cue`, the route in `visual.camera.path` and the closing composition in `visual.camera.end`. Write an opening or closing pause in the path when the action needs one.
 
 A request can also compile the recorded camera attributes of an older board.
 

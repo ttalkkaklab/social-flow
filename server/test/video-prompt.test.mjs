@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
+import { cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
 
 test('MSR and frame video prompts keep the authored detail view instead of old portrait instructions', () => {
   const view = { subject: 'Mina’s fingers', crop: 'Only the fingers and the key fill the frame', reason: 'The grip reveals her fear', mode: 'profile-right' };
@@ -108,6 +108,29 @@ test('a movement written without its technique takes the catalogue sentence; an 
   assert.doesNotMatch(prompt, /Camera: /);
   assert.ok(!warnings.some(w => w.startsWith('camera_move_unset')));
   assert.ok(compileVideoPrompt({ shot: {}, visual: { frames: { mode: 'first' } } }, { action: 'x' }).warnings.some(w => w.startsWith('camera_move_unset')));
+});
+
+test('a crop copied into three fields appears once in the static shot framing', () => {
+  const crop = 'The hand and key fill the frame.';
+  const card = {shot:{size:'ecu',angle:'low'}, visual:{camera:{movement:'static',
+    view:{subject:'The key',subjectType:'detail',crop,mode:'front',reason:'See the cut edge'}}}};
+  const rows = {continuityChange:{value:crop,source:'shot'}};
+  const framing = shotVisualWords(card,rows,{},'',crop);
+  assert.equal(framing.split(crop).length - 1,1);
+  assert.match(framing,/low angle/i);
+  assert.match(shotVisualWords(card,rows,{},'','Tilt toward the door.'),/Tilt toward the door/);
+});
+
+test('the camera follows visible paths on cue and preserves deliberate holds', () => {
+  const legacy = {movement:'pan',purpose:'Follow his pointing hand to the empty place on the opposite court.'};
+  assert.equal(cameraMoveWords(legacy),'The camera pans. ' + legacy.purpose);
+  assert.equal(cameraMoveWords({...legacy,purpose:'Make the viewer feel lonely.'}),'The camera pans.');
+  assert.equal(cameraMoveWords({...legacy,movement:'static'}),'The camera holds a static frame.');
+  const move = cameraMoveWords({...legacy,movement:'dolly-in',target:'the gate',cue:'the latch lifting',path:'Pass the railing on the left. Pause at the hinge.'});
+  assert.equal(move,'Camera cue: the latch lifting. The camera pushes in toward the gate. Pass the railing on the left. Pause at the hinge.');
+  assert.doesNotMatch(cameraMoveWords({...legacy,path:'Pass the net post.'}),/Follow his/);
+  assert.equal(cameraMoveWords({movement:'arc shot',target:'Mina',path:'Keep her on the left third.'}),
+    'The camera arcs around Mina. Keep her on the left third.');
 });
 
 test('a prompt over the limit lets design notes, acting fields and expressions go before the camera, action or lines', () => {

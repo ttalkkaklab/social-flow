@@ -95093,6 +95093,8 @@ var require_film_techniques = __commonJS({
         "camera.impact-shake": "Impact shake: the frame jolts once on {cue} and settles completely still in between"
       };
       for (const [id2, prompt] of Object.entries(PROMPT)) byId[id2].prompt = prompt;
+      byId["camera.arc"].pathPrompt = "arcs around {target}";
+      byId["camera.follow"].pathPrompt = "follows behind {target}";
       const VALUES = {
         "size": {
           "ws": { "label": { "ko": "\uC640\uC774\uB4DC \uC0F7", "en": "Wide shot" }, "use": "\uB871\uC0F7(ls)\uACFC \uAC19\uC740 \uD06C\uAE30\uC758 \uC61B \uD0A4. \uC0C8 \uBCF4\uB4DC\uB294 ls\uB97C \uC4F4\uB2E4.", "avoid": "\uC57D\uC5B4 WS\uB294 \uD55C\uAD6D \uD604\uC7A5\uC5D0\uC11C \uC6E8\uC2A4\uD2B8 \uC0F7(\uD5C8\uB9AC \uC704)\uC73C\uB85C\uB3C4 \uC77D\uD78C\uB2E4.", "specify": "ls\uC640 \uAC19\uB2E4." },
@@ -95381,7 +95383,7 @@ var require_scene_direction = __commonJS({
           const selected = catalogue().selected(card);
           const technique = selected.find((t2) => t2.entry?.fields.movement);
           const inherited = defaults2.camera;
-          const qualified = text4(camera.target) || text4(camera.cue) || text4(camera.speed) || text4(camera.amplitude);
+          const qualified = text4(camera.path) || text4(camera.target) || text4(camera.cue) || text4(camera.speed) || text4(camera.amplitude);
           const move = camera.movement || technique?.entry.fields.movement || qualified && inherited?.id && movement(inherited.id);
           if (move) {
             const entry2 = technique?.entry.fields.movement === move ? technique.entry : catalogue().entries.find((e2) => e2.fields.movement === move);
@@ -95540,6 +95542,7 @@ var require_production_mode = __commonJS({
           preset: { type: "string", enum: Object.keys(CAMERA_PRESETS), description: "Optional shot preset. Omit on ordinary camera shots; drone-flythrough is continuous travel through a 3D location." },
           variant: { type: "string", enum: Object.keys(CAMERA_PRESETS["drone-flythrough"].variants), description: "cinematic keeps the horizon level; fpv uses authored bank at bends. Required with drone-flythrough." },
           purpose: { type: "string", description: "Shot-specific reason for this camera choice. Review context only; executable targets, focus order and timing belong in framing/end, not only here or in technique reasons." },
+          path: { type: "string", description: "Visible camera travel relative to the subject and background, in English. Specify any intentional hold here." },
           cue: { type: "string", description: "Action, sound or line that starts the shot move." },
           lensMm: { type: "number", exclusiveMinimum: 0 },
           fStop: { type: "number", exclusiveMinimum: 0 },
@@ -95547,8 +95550,8 @@ var require_production_mode = __commonJS({
           movement: { type: "string", description: "One camera move in vendor vocabulary, chosen from shot.feel (directing-grammar \xA74\u2013\xA75): static \xB7 dolly in/out \xB7 zoom in/out (lens only) \xB7 dolly zoom in/out \xB7 pan left/right \xB7 tilt up/down \xB7 whip pan \xB7 truck left/right \xB7 pedestal up/down \xB7 crane up/down \xB7 arc shot \xB7 tracking \xB7 handheld \xB7 aerial. Not push in, orbit, boom or a Korean word (storyboard_check enforces the vocabulary and the conditions below). A pan, tilt, truck, pedestal or dolly is a sentence from framing to end, so end must differ from framing. A whip pan needs the hit in sound.sfx or visual.audio. A dolly zoom needs shot.depth deep (the background that stretches), a stationary subject, with a scene-specific purpose. For drone shots copy the trajectory-derived value from drone-previz.js." },
           speed: { type: "string", description: "Movement pace as slow, steady or fast \u2014 never inside movement, never a word the viewer cannot see (very slow, subtle). Empty on static. Generated from the trajectory on drone shots." },
           backgroundView: { type: "string", enum: ["front", "back"], description: "Opening camera direction relative to the location sheet; front is the establishing view, back is the opposite view. Defaults to front." },
-          framing: { type: "string", description: "Opening composition \u2014 what the camera holds before the move starts (hold in). Generated from the trajectory on drone shots." },
-          end: { type: "string", description: "Closing composition \u2014 where the move settles and holds (hold out); on a pan, tilt, truck, pedestal or dolly it names a different picture from framing. Generated from the trajectory on drone shots." },
+          framing: { type: "string", description: "Opening composition \u2014 what is visible at the start, even if the camera is already moving. Generated from the trajectory on drone shots." },
+          end: { type: "string", description: "Closing composition \u2014 what is visible at the end; on a pan, tilt, truck, pedestal or dolly it names a different picture from framing. Generated from the trajectory on drone shots." },
           trajectory: {
             type: "object",
             additionalProperties: true,
@@ -95605,7 +95608,10 @@ var require_production_mode = __commonJS({
         for (const key of ["lensMm", "fStop", "focusDistanceM"]) {
           if (camera[key] !== void 0 && !(Number.isFinite(camera[key]) && camera[key] > 0)) errors.push(key + " must be a positive number");
         }
-        if (camera.cue !== void 0 && (typeof camera.cue !== "string" || !camera.cue.trim())) errors.push("cue must be nonempty text");
+        for (const key of ["cue", "path"]) {
+          if (camera[key] !== void 0 && (typeof camera[key] !== "string" || !camera[key].trim())) errors.push(key + " must be nonempty text");
+        }
+        if (camera.path && staticCamera(camera)) errors.push("path requires a moving camera");
         if (camera.backgroundView !== void 0 && !["front", "back"].includes(camera.backgroundView)) errors.push("backgroundView must be front or back");
         for (const slot2 of CAMERA_SLOTS) if (camera[slot2] !== void 0 && typeof camera[slot2] !== "string") errors.push(slot2 + " must be text");
         if (camera.preset !== void 0 && !Object.keys(CAMERA_PRESETS).includes(camera.preset)) errors.push("unknown camera preset");
@@ -95803,16 +95809,36 @@ var require_production_mode = __commonJS({
           for (const reason of written) {
             remember2(reasons, reason, index);
           }
+          if (!still && staticCamera(camera) && written.some((reason) => /^(?:follow|track) (?:the |his |her |their )|따라간다[.!]?$/i.test(String(reason).trim())))
+            notes.push(`[camera-hold-or-follow] shot ${index + 1}: the written reason calls for following the action, but the model will hold the camera. Choose a tracking path or describe what moves within the fixed frame`);
           const action2 = [scene.shot?.info, scene.visual?.action, scene.shot?.videoDesign?.action].filter(text4).map(normalize2);
           if (written.some((reason) => action2.includes(normalize2(reason))))
             notes.push(`[camera-purpose-action-copy] shot ${index + 1}: action text repeats as camera rationale; explain what the viewpoint, focus or movement makes noticeable`);
-          if (!still) remember2(endings, camera.end, index);
+          if (!still) {
+            remember2(endings, camera.end, index);
+            if (moveOf(camera) && !staticCamera(camera) && ![camera.path, camera.target, camera.end].some(text4))
+              notes.push(`[camera-path-missing] shot ${index + 1}: name what the camera follows, what crosses the frame or what the move reveals in the final picture`);
+          }
         }
         for (const shots of reasons.values()) {
           if (shots.size > 1) notes.push(`[camera-purpose-repeated] shots ${Array.from(shots).join(", ")}: repeated camera rationale component; review each beat and write what framing, focus or movement lets the viewer notice. Do not rotate effects to silence this advice`);
         }
         for (const shots of endings.values()) {
           if (shots.size >= 3) notes.push(`[camera-end-repeated] shots ${Array.from(shots).join(", ")}: same camera landing across several cuts; inspect whether it describes the actual final picture or copied hold text. Intentional repeated setups remain valid`);
+        }
+        const byScene = /* @__PURE__ */ new Map();
+        for (const { scene } of planned) {
+          if (scene.shot.render.mode !== "generated_video" || scene.scene == null) continue;
+          if (!byScene.has(scene.scene)) byScene.set(scene.scene, []);
+          byScene.get(scene.scene).push({ camera: scene.visual?.camera, angle: scene.shot.angle });
+        }
+        for (const [number3, shots] of byScene) {
+          if (shots.length < 3 || owners?.find((s2) => s2.no === number3)?.videoDirection?.oneTake) continue;
+          const { angle, camera } = shots[0];
+          if (!angle || !camera?.view?.mode || !shots.every((s2) => s2.angle === angle && s2.camera?.view?.mode === camera.view.mode)) continue;
+          const subjects = shots.map((s2) => s2.camera.view.subjectId || s2.camera.view.subject).filter(text4);
+          if (new Set(subjects).size > 1)
+            notes.push(`[camera-view-repeated] scene ${number3}: every opening uses ${angle} / ${camera.view.mode} as attention changes. Compare the observer, subject height and first visible detail before keeping that setup`);
         }
         const generatedShots = planned.filter(({ scene }) => scene.shot.render.mode === "generated_video");
         if (generatedShots.length > 1 && generatedShots.every(({ scene }) => staticCamera(scene.visual?.camera)))
@@ -96515,7 +96541,7 @@ var require_scene_acting = __commonJS({
         ...states,
         catalogue.instructions(directed),
         ...view ? [require_shot_view().instructions(view)] : [],
-        ...[...view ? [] : ["framing"], "movement", ...lock2 ? [] : ["speed"], "end"].filter((key) => camera[key]).map((key) => `Camera ${key}: ${camera[key]}`),
+        ...[...view ? [] : ["framing"], "movement", ...lock2 ? [] : ["speed", "cue", "target", "path"], "end"].filter((key) => camera[key]).map((key) => `Camera ${key}: ${camera[key]}`),
         ...lock2 ? [lock2] : []
       ].join("\n");
     }
@@ -134801,21 +134827,24 @@ function cameraMoveWords(camera) {
   const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
   if (!movement) return "";
   const cue = text(camera.cue);
-  if (cue) return sentence("On " + cue.replace(/[.!?]+$/, "") + ", " + cameraMoveWords({ ...camera, cue: void 0 }).replace(/^The camera/, "the camera"));
+  if (cue) return sentence("Camera cue: " + cue) + " " + cameraMoveWords({ ...camera, cue: void 0 });
   if (heldMove.test(movement)) return "The camera holds a static frame.";
   const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
-  const move = catalogue.entries.find((entry2) => entry2.fields.movement === movement.toLowerCase())?.prompt;
+  const name2 = movement.toLowerCase().replace(/-/g, " ");
+  const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
+  const entry2 = catalogue.entries.find((entry3) => entry3.fields.movement === name2);
+  const move = text(camera.path) && entry2?.pathPrompt || entry2?.prompt;
   const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
-  const travels = load6("../../skills/storyboard/references/production-mode.js").travels(camera);
   const extent = text(camera.amplitude);
   const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
-  const ends = travels ? ", with a short pause on the opening and closing pictures" : "";
-  if (move) {
-    const path43 = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
-    const words = move.replace("{target}", () => path43 || !target ? "the subject" : target);
-    return [sentence("The camera " + (pace ? pace + " " : "") + words + (speed && !pace ? " at a " + speed + " pace" : "") + range + ends), path43 && sentence(target)].filter(Boolean).join(" ");
-  }
-  return [sentence("Camera: " + [speed, movement].filter(Boolean).join(" ") + range + ends), target && sentence("Camera target: " + target)].filter(Boolean).join(" ");
+  const purpose = text(camera.purpose);
+  const legacyPath = !target && !camera.path && ["pan", "tracking"].includes(name2) && !nonEnglishOutsideQuotes(purpose) && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : "";
+  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
+  const subject2 = targetIsAction ? "" : target;
+  const verb = move?.replace("{target}", () => subject2 || "the subject") || simpleMoves[name2];
+  const direction = verb ? "The camera " + (pace ? pace + " " : "") + verb + (speed && !pace ? " at a " + speed + " pace" : "") : "Camera: " + [speed, movement].filter(Boolean).join(" ");
+  const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
+  return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
 }
 function sceneCameraDirection(members, explicit) {
   function mapped(instruction, value2) {
@@ -135004,15 +135033,17 @@ function sceneShotNotes(card, concise = false, productionOnly = false) {
 function shotVisualParts(shot, rows2, common7, end, framing, concise = false) {
   const dir = shotVisualDirection(shot, concise), visual = object4(shot.visual), camera = object4(visual.camera);
   const expression = expressionWords(shot);
+  const crop = text(object4(camera.view).crop).replace(/[.\s]+$/, "");
+  const repeatsCrop = (value2) => !!crop && text(value2).replace(/[.\s]+$/, "") === crop;
   const rowKind = (key) => key === "camera" ? "camera" : ["lighting", "shotLight", "attention"].includes(key) ? "design" : "space";
   const parts = [
-    { kind: "framing", text: framing },
+    { kind: "framing", text: repeatsCrop(framing) ? "" : framing },
     { kind: "framing", text: dir.framing },
     ...dir.openingView.map((text4) => ({ kind: "view", text: text4 })),
     { kind: "focus", text: dir.focusWords },
     { kind: "depth", text: dir.depthWords },
     ...dir.accentWords.map((text4) => ({ kind: "accent", text: text4 })),
-    ...Object.entries(rows2).filter(([key]) => key !== "soundPerspective" && !common7[key]).map(([key, row]) => ({ kind: rowKind(key), text: attributeWords(key, row, camera) })),
+    ...Object.entries(rows2).filter(([key, row]) => key !== "soundPerspective" && !common7[key] && !(key === "continuityChange" && heldMove.test(text(camera.movement)) && repeatsCrop(row.value))).map(([key, row]) => ({ kind: rowKind(key), text: attributeWords(key, row, camera) })),
     { kind: "settle", text: dir.settle && sentence("Closing frame: " + dir.settle) },
     { kind: "expression", text: expression && sentence("Expressions: " + expression) },
     { kind: "end", text: end && sentence("End on " + end) }
@@ -138161,7 +138192,7 @@ function recordScenePrompt(plan2) {
   const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
   const h3Scene = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
   const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
-  const revision = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v4" : ".h3-music-off-v4" : "");
+  const revision = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v4" : ".h3-music-off-v4" : "") + ".camera-path-v1";
   const file3 = path30.join(plan2.episode, ".work/video-routing/scene-prompts", takeKey(plan2.sceneNo, plan2.part), revision);
   const digest6 = hash3(plan2.args.prompt);
   fs19.mkdirSync(path30.dirname(file3), { recursive: true });
@@ -141018,6 +141049,8 @@ var compositionSchema = external_exports.record(external_exports.unknown());
 var eyelineSchema = external_exports.object({ matchShot: external_exports.number().int().positive().optional() }).passthrough();
 var depthSchema = external_exports.record(external_exports.unknown());
 var cameraSchema = external_exports.record(external_exports.unknown()).superRefine((value2, ctx) => {
+  if (typeof value2.path === "string" && nonEnglishOutsideQuotes(value2.path))
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "video_prompt_language: write visual.camera.path in English" });
   for (const message of cameraContract().cameraInputErrors(value2))
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
 });
@@ -143316,6 +143349,7 @@ var shotIconsSchema = external_exports.object({
       id: nonEmpty,
       reason: nonEmpty.optional(),
       target: nonEmpty.optional(),
+      path: nonEmpty.optional(),
       on: nonEmpty.optional(),
       end: nonEmpty.optional(),
       amplitude: external_exports.enum(["small", "medium", "large"]).optional(),
@@ -143363,7 +143397,7 @@ function writeShotIcons(args) {
     if (render && previous && previous !== render.mode) {
       if (render.mode === "still_camera") {
         if (Array.isArray(plan2.techniques)) plan2.techniques = plan2.techniques.filter((t2) => !field2(t2.id, "movement") && !field2(t2.id, "focus") && !field2(t2.id, "accent"));
-        const { movement: _movement, speed: _speed, amplitude: _amplitude, target: _target, cue: _cue, end: _end, ...camera } = visual.camera ?? {};
+        const { movement: _movement, speed: _speed, amplitude: _amplitude, target: _target, path: _path, purpose: _purpose, cue: _cue, end: _end, ...camera } = visual.camera ?? {};
         if (visual.camera) visual.camera = Object.keys(camera).length ? camera : void 0;
       } else if (previous === "still_camera") {
         delete routed.camera;
@@ -143435,6 +143469,7 @@ function writeShotIcons(args) {
       ["focus.from", focus?.from],
       ["focus.to", focus?.to],
       ["focus.on", focus?.on],
+      ["move.path", move?.path],
       ["move.on", move?.on],
       ["move.end", move?.end],
       ...(accents ?? []).map((accent) => ["accents.on", accent.on])
@@ -143444,12 +143479,14 @@ function writeShotIcons(args) {
     }
     let techniques = Array.isArray(plan2.techniques) ? plan2.techniques : [];
     if (move?.end && routed.mode === "still_camera") throw new Error("shot_icons: move.end sets the landing of a generated video shot");
+    if (move?.path && (routed.mode === "still_camera" || move.id === "camera.static"))
+      throw new Error("shot_icons: move.path describes the travel of a moving video camera");
     if (move?.amplitude && (routed.mode === "still_camera" || move.id === "camera.static"))
       throw new Error("shot_icons: amplitude describes the range of a moving video camera");
     if (move === null) {
       if (routed.mode === "still_camera") throw new Error("shot_icons: a still effect is authored on the shot");
       techniques = techniques.filter((t2) => !field2(t2.id, "movement"));
-      const { movement, speed, amplitude, target, cue, end, ...view2 } = visual.camera ?? {};
+      const { movement, speed, amplitude, target, path: path43, purpose, cue, end, ...view2 } = visual.camera ?? {};
       visual.camera = Object.keys(view2).length ? view2 : void 0;
     } else if (move && routed.mode === "still_camera") {
       if (!stillCameraEffectList().includes(move.id)) throw new Error(`shot_icons ${id2}: a still_camera move is one of ${stillCameraEffectList().join(", ")}`);
@@ -143471,16 +143508,20 @@ function writeShotIcons(args) {
       if (!movement) throw new Error(`shot_icons ${id2}: ${move.id} is not a camera move in the technique catalog`);
       if (move.speed && !VIDEO_SPEEDS.includes(move.speed)) throw new Error(`shot_icons ${id2}: a camera move's speed is ${VIDEO_SPEEDS.join(", ")}`);
       const prior = String(visual.camera?.movement ?? "").toLowerCase();
-      const same2 = techniques.some((t2) => t2.id === move.id) || !techniques.some((t2) => field2(t2.id, "movement")) && prior.startsWith(movement);
+      const priorId = techniques.find((t2) => field2(t2.id, "movement"))?.id ?? Object.keys(catalog2).find((id3) => field2(id3, "movement") === prior);
+      const same2 = priorId ? priorId === move.id : prior.startsWith(movement + " ");
       techniques = [...techniques.filter((t2) => !field2(t2.id, "movement")), { id: move.id, ...move.reason ? { reason: move.reason } : {} }];
-      const { speed: oldSpeed, target: oldTarget, cue: oldCue, amplitude: oldAmplitude, end: oldEnd, ...camera } = visual.camera ?? {};
+      const { speed: oldSpeed, target: oldTarget, path: oldPath, purpose: oldPurpose, cue: oldCue, amplitude: oldAmplitude, end: oldEnd, ...camera } = visual.camera ?? {};
       const speed = move.speed ?? (same2 ? oldSpeed : void 0) ?? field2(move.id, "speed");
       const target = move.target ?? (same2 ? oldTarget : void 0);
+      const path43 = move.path ?? (same2 ? oldPath : void 0);
       const end = move.end ?? (same2 ? oldEnd : void 0);
       const amplitude = move.amplitude ?? (same2 ? oldAmplitude : void 0);
       visual.camera = {
         ...camera,
-        movement: String(camera.movement ?? "").toLowerCase().startsWith(movement) ? camera.movement : movement,
+        movement: same2 && !move.path && prior.startsWith(movement) ? camera.movement : movement,
+        ...path43 ? { path: path43 } : {},
+        ...same2 && oldPurpose ? { purpose: oldPurpose } : {},
         ...end ? { end } : {},
         ...amplitude ? { amplitude } : {},
         ...speed !== void 0 ? { speed } : {},
@@ -153886,6 +153927,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
             reason: { type: "string", description: "Why the camera moves this way in this shot. Required for every move and still effect; camera.static may go without one" },
             on: { type: "string", description: "Action, sound or line that starts this camera move, in English" },
             end: { type: "string", description: "The landing of this video shot in English: what remains visible when its camera move ends." },
+            path: { type: "string", description: "English screen direction for this moving video shot. Describe camera travel relative to the subject, what stays framed and what slides past or comes into view. Use on for the initiating beat and end for the final composition." },
             amplitude: { type: "string", enum: ["small", "medium", "large"], description: "Extent of a moving video shot, independently of its speed. Omit when the target or landing already defines it." },
             target: { type: "string", description: 'What the move is aimed at, in English on a video cut: what it pushes toward or pans and tilts to, or the person it follows, circles or rises above \u2014 the prompt reads "pushes in toward <target>", "follows behind <target>". A blast pushback names the source of the blast, a weapon cam what the projectile flies toward, a relay one-take the fighter it starts with' },
             speed: { type: "string", enum: ["very slow", "slow", "steady", "fast", "very fast"], description: "Pace: slow, steady or fast on a video cut; very slow (default), slow, fast or very fast on a still effect" }

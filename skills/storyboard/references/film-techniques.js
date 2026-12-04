@@ -162,6 +162,9 @@
     'camera.impact-shake': 'Impact shake: the frame jolts once on {cue} and settles completely still in between'
   };
   for (const [id, prompt] of Object.entries(PROMPT)) byId[id].prompt = prompt;
+  // The authored path supplies the screen position or changing distance.
+  byId['camera.arc'].pathPrompt = 'arcs around {target}';
+  byId['camera.follow'].pathPrompt = 'follows behind {target}';
   // shot_icons values without a catalogue entry: composition sizes, ground/over angles, depth, still effects.
   const VALUES = {
     "size": {

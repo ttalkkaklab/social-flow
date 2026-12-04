@@ -52,14 +52,13 @@ observable scenes and before source-image prompts. Explicit content-only work de
    need none; the route and the frame plan take one where they are this shot's choice (a card
    in a full-video episode, a pinned end frame). It writes
    `shot.techniques` and keeps `visual.camera.movement` consistent. Then write the actual
-   move on that shot with `move.target`, `move.on`, `move.speed`, optional `move.amplitude` and
+   move on that shot with `move.target`, `move.path`, `move.on`, `move.speed`, optional `move.amplitude` and
    `move.end`. The opening crop belongs in `visual.camera.view`. Use
    `directionDefaults.cameraPolicy` for a rule that spans the scene and
    `directionDefaults.camera` for a movement that shots may inherit. An explicit move or
    hold applies only to its own shot. One scene request carries these beats in order. For rack focus name both subjects
    and the focus order in `framing`/`end`, including the action cue or focus timing.
-   `shot.techniques[].reason` and `camera.purpose` are review context; their prose is
-   not copied into provider prompts. A static camera can still direct attention through focus/blocking.
+   `shot.techniques[].reason` and `camera.purpose` explain the choice to the editor. Older plain pans and tracking shots may carry a literal “Follow … to …” path in the purpose. A static camera can still direct attention through focus/blocking.
 4. A hold on acting stands without a sentence. Where a hold is chosen against a move
    (step 2), its reason is what the move would have cost in that beat; text copied across
    held shots, or action text copied into purpose, is not a decision.
@@ -96,6 +95,25 @@ action copied into rationale and all-static plans as advice,
 including draft plans with camera fields. The HTML shows the same findings. Review them
 and repair generic choices before presenting a completed production plan; findings alone
 neither judge the art nor block tool execution. Do not invent image or motion review evidence.
+
+### Write the picture the audience needs
+
+Choose the fact the viewer should discover and the instant they should discover it. Put the opening height in `angle` and the side, subject and crop in `view`. Compose the source image from that same position. For a moving shot, give `move.path` one visible change in English. Use `move.on` for a cue and `move.end` for the last readable picture. The following examples adapt staging patterns from the Higgsfield community study. The wording is original.
+
+| What the viewer should understand | Opening angle and crop | Camera instruction the model can play |
+| --- | --- | --- |
+| A runner is gaining speed | Low frontal close-up, laces just above the bottom edge | Track backward at shoe height as the runner accelerates. Keep both shoes the same size while lane stripes sweep under the lens. Finish as the finish stripe passes under the leading toe. |
+| The player expected someone to be there | Over the player's shoulder, with the pointing hand and net in view | As the index finger straightens, pan right along its line past the net post. The hand leaves frame. End on the empty service box. |
+| The visitors are tiny beside the animal | Low wide view from behind the visitors | Hold the frame as the whale rises beyond the ridge. Keep the two silhouettes at the lower edge so its body can grow against a familiar scale. |
+| A fashion detail belongs to a particular setting | Oblique extreme close-up of a glasses hinge | Start already moving backward along the temple. The lens rim slips past the near edge and the dressing-room mirror comes into view. End with the wearer and mirror together. |
+| Someone silently accepts a gift | Side-on insert at wrist height, both hands visible | Hold until the receiver closes her fingers over the stem. Cut on release to a close-up at her eye level for the reaction. Author the reaction as a second shot. |
+| The audience discovers a clue with the character | Character POV, low shelf partly hidden by the jamb | Slide sideways past the jamb as the door opens. Its near edge slides out of frame and exposes the envelope on the shelf. End with its broken seal readable. |
+| A listener realizes who entered | Eye-level profile, listener near and doorway far | Keep the lens position fixed. When the latch clicks, rack focus from the listener's reflection to the visitor in the doorway. Keep both planes visible in the opening image. |
+| Two people walk together until one stays behind | Medium side view, both in profile, fence posts behind | Track parallel with the nearer walker. As the other stops, keep the walker on the left third while the gap widens. End with the other person beside the gate. |
+
+For a pan the lens turns in place. For lateral travel a nearby edge crosses a distant object. For reverse tracking the subject can hold its size while the ground travels. Use the visible cue that distinguishes the chosen move. A cut can change the observer instantly. A continuous move needs a route between the two positions. Describe an opening or closing pause only when the action calls for it.
+
+Example sources include [The Wes Anderson look](https://higgsfield.ai/ko/@ashokreddy/blogs/the-wes-anderson-look-10-ai-shots-and-the-free-skill-behind-them), [the fashion ad](https://higgsfield.ai/ko/@adilinthewildtempo/blogs/how-to-make-iman-gadzhi-s-fashion-ad), [Highland Days](https://higgsfield.ai/ko/@ai_nastasia/blogs/how-we-made-highland-days) and [Ogro without dialogue](https://higgsfield.ai/ko/@twomaryamstudio/blogs/how-we-made-ogro-work-without-dialogue).
 
 ## Map purpose to the existing camera fields
 

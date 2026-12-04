@@ -1910,7 +1910,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     const write = attrs => writeShotIcons({path:dir,shots:[{id:'s0001',...attrs}]});
     write({size:'ms',arrangement:'two',cutRole:'reaction',optics:{lensMm:50,fStop:2},soundPerspective:'full',
       depth:{mode:'shallow',reads:2,focus:'both faces at the same distance'},
-      move:{id:'camera.dolly-in',reason:'Follow the note',target:'the note',on:'the bell rings'},
+      move:{id:'camera.dolly-in',reason:'Follow the note',target:'the note',path:'Slide past the shoulder.',on:'the bell rings'},
       focus:{id:'camera.rack-focus',reason:'Reveal the note',from:'two faces',to:'the note',on:'the seal breaks'}});
     write({optics:{lensMm:35}});
     const card = readBoard(dir).win.SCENES[0];
@@ -1923,6 +1923,12 @@ describe('images and the video prompt follow the icon attributes', () => {
     }
     assert.throws(()=>applyStoryboard({path:dir,shotsById:[{id:card.id,shot:{...card,shot:{...card.shot,size:'ots'}}}]}),/shot_size/);
     assert.equal(shotIconsSchema.safeParse({path:dir,shots:[{id:card.id,size:'insert'}]}).success,false);
+    write({move:{id:'camera.dolly-in',reason:'Make the seal legible',speed:'slow'}});
+    assert.equal(readBoard(dir).win.SCENES[0].visual.camera.path,'Slide past the shoulder.');
+    assert.throws(()=>write({move:{id:'camera.static',path:'Slide past the shoulder.'}}),/move.path/);
+    assert.throws(()=>write({move:{id:'camera.dolly-in',reason:'Look closer',path:'어깨를 지나간다'}}),/video_prompt_language/);
+    write({move:{id:'camera.pan-right',reason:'Find the door'}});
+    assert.equal(readBoard(dir).win.SCENES[0].visual.camera.path,undefined);
     write({soundPerspective:null,optics:null,move:null});
     const cleared = readBoard(dir).win.SCENES[0];
     assert.deepEqual([cleared.sound?.perspective,cleared.visual.camera?.lensMm,cleared.visual.camera?.cue],[undefined,undefined,undefined]);

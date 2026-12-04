@@ -225,7 +225,7 @@ function sceneDirection(scene = {}, performance = []) {
     ...states,
     catalogue.instructions(directed),
     ...(view ? [require('../storyboard/references/shot-view.js').instructions(view)] : []),
-    ...[...(view ? [] : ['framing']),'movement',...(lock ? [] : ['speed']),'end'].filter(key => camera[key]).map(key => `Camera ${key}: ${camera[key]}`),
+    ...[...(view ? [] : ['framing']),'movement',...(lock ? [] : ['speed','cue','target','path']),'end'].filter(key => camera[key]).map(key => `Camera ${key}: ${camera[key]}`),
     ...(lock ? [lock] : []),
   ].join('\n');
 }
