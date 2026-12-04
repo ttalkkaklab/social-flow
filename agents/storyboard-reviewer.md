@@ -181,8 +181,9 @@ review, not a new gate or claim of measured audience engagement.
 Compare performance with planned shots, source/end states and generation directions:
 
 Read the board's video directions with `check-story.js storyboard/ --sent`: each shot's English
-action, closing state, sound and expressions, with the lines. Use the compiled prompt when
-available to check which cues the selected route carries. A beat, reason or time that exists
+action, closing state, sound and expressions, with the lines. Use a compiled prompt from the
+current scene revision to check which cues the selected route carries. Include dialogue or
+narration delivered on a separate soundtrack in the audience reading. A beat, reason or time that exists
 only in a story sentence or a card field (`scene.time`, `event`, `turn`) has not reached the
 picture. For every scene whose time differs from the scene before, name the cue a viewer sees
 or hears in that scene's first shot, or report that there is none.

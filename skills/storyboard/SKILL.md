@@ -769,8 +769,9 @@ prepare a reading for one fresh reader. Leave out the synopsis, scene cards and 
 node "${CLAUDE_PLUGIN_ROOT}/skills/storyboard/references/check-story.js" storyboard/ --sent
 ```
 
-`--sent` prints the board's video directions and lines. Where the selected route has already
-compiled a scene or part, use its outgoing prompt for that passage. Ask the reader to
+`--sent` prints the board's video directions and lines. Where a compiled plan matches the
+current scene or part, read its outgoing prompt alongside any lines the audience hears on
+a separate soundtrack. Keep those lines in playback order and include each line once. Ask the reader to
 retell the story from it: when each scene happens against the one before and what told them,
 why each decisive choice is made, what each line refers to, what the ending changes.
 For the key exchange, have them point to what the recipient noticed, what they chose to do
