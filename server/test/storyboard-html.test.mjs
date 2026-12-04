@@ -427,6 +427,28 @@ test('bound video displays before assembly, while explicit edit cuts retain thei
   }
 });
 
+test('a player for one scene part leaves the other part’s shot videos available', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
+  const partReader = template.slice(template.indexOf('  function scenePartsOf'), template.indexOf('  function sceneVideoPromptHtml'));
+  const players = template.slice(template.indexOf('      players = scenePartsOf'), template.indexOf('      h += sceneNotesHtml(grp'));
+  const shot = template.slice(template.indexOf('      var shotHasPlayer'), template.indexOf('      // The same note is not repeated'));
+  const items = ['first', 'second'].map(id => ({s:{id}}));
+  const window = {VIDEO_PRODUCTION_REVIEW:{
+    scenePlayback: (report, stored, scene, ids, part) => part === 'A' ? 'part-a.mp4' : undefined,
+    render: () => '',
+  }};
+  const render = () => runInNewContext(partReader + '\nvar h = "", players = [];\n' + players +
+    '\ngrp.items.forEach(({s}) => {' + shot + '}); h', {
+    sc:{parts:[{from:'second'}]}, grp:{scene:2,items}, DOC:{}, window, LANG:'en', CONTENT:{}, esc:String,
+    productionCutsHtml:s => '<video src="' + s.id + '.mp4"></video>',
+  });
+  assert.match(render(), /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
+  assert.doesNotMatch(render(), /src="first\.mp4"/);
+  window.VIDEO_PRODUCTION_REVIEW.scenePlayback = (report, stored, scene, ids, part) => part ? undefined : 'whole.mp4';
+  assert.match(render(), /src="whole\.mp4"/);
+  assert.doesNotMatch(render(), /src="(?:first|second)\.mp4"/);
+});
+
 test('music lanes show one anchored span across scenes and label the score-free opening', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
   const start = template.indexOf('  var cueAt = []');

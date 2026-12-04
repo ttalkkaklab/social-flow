@@ -177,6 +177,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   });
   const check=clip ? json(path.join(source.store,'voice-checks',plan.id+'.json')) : null;
   const voiceCheck=check && check.planId===plan.id && check.requestId===plan.requestId && check.delivered?.sha256===mediaSha256 ? check : null;
+  const dialogueChecks=(job?.dialogueChecks||[]).filter(check=>check.mediaSha256===mediaSha256);
   const track=args.audioPath;
   const suppliedTrack=plan.voiceContinuity?.strategy==='supplied_audio' && typeof track==='string' &&
     plan.inputs?.[track] && hash(track)===plan.inputs[track] ? path.relative(dir,track).split(path.sep).join('/') : null;
@@ -189,6 +190,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
    characterBindings:job?.characterBindings||plan.characterBindings,
    directionBindings:plan.directionBindings||[],voiceContinuity:speakers.length ? {strategy:plan.voiceContinuity?.strategy||'reference_voice',speakers,warnings:plan.voiceContinuity?.warnings||[]} : null,
    ...(typeof plan.h3BackgroundMusic === 'boolean' ? {h3BackgroundMusic:plan.h3BackgroundMusic} : {}),
+   ...(dialogueChecks.length?{dialogueChecks}:{}),
    dialogue:dialogue.map(({shotId,lineId,speaker,text})=>({shotId,lineId,speaker,text})),voiceCheck,suppliedTrack,mediaSha256:receiptMismatch?null:mediaSha256,pinned,
    nativeSpeechShotIds:[...new Set(dialogue.filter(l=>l.delivery!=='voiceover' && (args.model==='minimax-h3'
      ? legacyVoices.some(v=>v.speaker===l.speaker) : ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy))).map(l=>l.shotId))],
@@ -263,10 +265,10 @@ function write(episode) {
  const data=read(dir,undefined,{verifyInputs:false}),file=path.join(dir,'video-production-data.js'),tmp=file+'.'+process.pid+'.tmp';
  try {fs.writeFileSync(tmp,'window.VIDEO_PRODUCTION = '+JSON.stringify(data).replace(/</g,'\\u003c')+';\n',{mode:0o600});fs.renameSync(tmp,file);} finally {fs.rmSync(tmp,{force:true});}
 }
-function scenePlayback(report,stored,number,ids) {
+function scenePlayback(report,stored,number,ids,part) {
  const matches=members=>Array.isArray(members)&&members.length===ids.length&&members.every((id,i)=>id===ids[i]);
  const take=(report?.candidates||[]).findLast(c=>c.sceneNo===number&&!c.historicalScene&&c.selected&&c.status==='completed'&&matches(c.shotIds)&&safePath(c.clip));
- if(report?.pinnedTakes?.[number]) return take?.pinned ? take.clip : undefined;
+ if(report?.pinnedTakes?.[part ? number+'-'+part : number]) return take?.pinned ? take.clip : undefined;
  if(stored&&matches(stored.shots)&&safePath(stored.path)&&!report?.candidates?.some(c=>c.rejectedClip===stored.path)) {
   const sources=stored.requestIds;
   if(!take?.requestId||!Array.isArray(sources)||!sources.length||sources.includes(take.requestId))return stored.path;
@@ -337,6 +339,10 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
     h+='<details><summary>'+esc(voice.speaker)+' · '+t('목소리 비교','Compare voice')+'</summary>'+player(voice.sample,example)+
       player(previous?.clip,t('직전 선택 장면','Previous selected scene'))+player(c.clip,t('현재 후보','Current take'))+
       '<p>'+esc((c.dialogue||[]).filter(l=>l.speaker===voice.speaker).map(l=>l.text).join(' '))+'</p></details>';
+  }
+  if(c.dialogueChecks?.length) {
+   const differs=c.dialogueChecks.some(check=>check.insertions||check.deletions||check.substitutions);
+   h+='<p class="production-review">'+(differs?t('확인한 대사가 대본과 다릅니다.','The observed dialogue differs from the script.'):t('확인한 대사가 대본과 일치합니다.','The observed dialogue matches the script.'))+'</p>';
   }
   for(const [track,file] of [['delivered',c.clip],['native',c.nativeClip]]) {
     const check=c.voiceCheck?.[track];

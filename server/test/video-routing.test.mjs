@@ -411,6 +411,13 @@ test('five attempts belong to the scene number across revisions and shot moves',
  f.save();
  await assert.rejects(f.execute(f.plan('sixth', {}, secondShot.id), async () => assert.fail('sixth attempt dispatched')),
   /video_attempt_limit: scene 1/);
+ const sixth=f.plan('approved-sixth',{},secondShot.id);
+ assert.throws(()=>approveVideo({episode:f.episode,auto:true,extraAttempt:true,request:'Approve all'}));
+ approveVideo({episode:f.episode,planIds:[sixth.id],extraAttempt:true,request:'Authorize one extra take of this scene'});
+ await f.execute(sixth,async()=>result);
+ const seventh=f.plan('seventh',{},secondShot.id);
+ approveVideo({episode:f.episode,planIds:[seventh.id],extraAttempt:true,request:'One extra take'});
+ await assert.rejects(f.execute(seventh,async()=>assert.fail('seventh attempt dispatched')),/video_attempt_limit/);
  await f.execute(f.plan('other-scene', {}, firstShot.id), async () => result);
  assert.equal(f.state().jobs['other-scene'].status, 'completed');
 });
@@ -1017,6 +1024,17 @@ test('H3 revisions compare the exact baseline shot text and reference before any
  assert.equal(f.gateway.submitted.length,0);
 });
 
+test('H3 preserves a declared silent listener in a free picture slot without giving them a voice', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},[72,72]);
+ f.board.STRUCTURE.scenes[0].speakers=['hero'];
+ f.board.SCENES[1].visual.character=['guest'];
+ f.board.SCENES[1].referenceImage='guest.png';
+ f.board.SCENES[1].narration=[];
+ f.save();
+ const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'listener',maxCostUsd:0},false);
+ assert.deepEqual(plan.args.cast.map(person=>[person.id,Boolean(person.voicePath)]),[['hero',true],['guest',false]]);
+ assert.equal(plan.directionWarnings.some(w=>w.startsWith('scene_cast_unreferenced:')),false);
+});
 test('H3 binds each shot composition in its shot, keeps quoted prop words and never shortens an over-long board', async t => {
  const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
  const dir=path.join(f.episode,'storyboard'), direction=f.board.STRUCTURE.scenes[0].videoDirection;
@@ -1029,7 +1047,12 @@ test('H3 binds each shot composition in its shot, keeps quoted prop words and ne
  direction.referenceContinuity.closing='She whispers "came" once more.';
  f.save();
  const input={episode:f.episode,sceneNo:1,requestId:'take',maxCostUsd:0};
- const [header,,second,third]=planVideo(input,false).args.prompt.split(/\[Shot \d\]/);
+ f.board.SCENES[2].performance=[{kind:'action',text:'쪽지에 ‘신발 주인’이라고 쓴다.'}];
+ f.save();
+ const initial=planVideo(input,false);
+ assert.ok(initial.directionWarnings.some(w=>w.startsWith('scene_quoted_words_omitted: s3')));
+ assert.ok(initial.directionWarnings.some(w=>w.startsWith('scene_composition_differs: s3')));
+ const [header,,second,third]=initial.args.prompt.split(/\[Shot \d\]/);
  assert.match(second,/Use \{look\.image\} as the composition guide for this shot\./);
  assert.doesNotMatch(header,/look\.image/);
  // The last shot opens on its scene composition; its own reference keeps the scene-level sentence.
@@ -2508,6 +2531,10 @@ test('a remote H3 take retains voice versions, transcript errors and the selecte
  assert.equal(check.voiceReferenceCheck.delivered.status,'unmeasured');
  const choose={...request,action:'select_take',planId:plan.id};
  await assert.rejects(videoStatus({...choose,mediaSha256:'0'.repeat(64)}),/mismatch/);
+ await assert.rejects(videoStatus(choose),/scene_dialogue_mismatch/);
+ const beforeCorrection=await videoStatus({episode:f.episode});
+ assert.equal(beforeCorrection.candidates.find(c=>c.planId===plan.id).dialogueChecks[0].insertions,1);
+ await videoStatus({...request,action:'compare_dialogue',lineId:line.id,transcript:line.tts});
  assert.deepEqual((await videoStatus(choose)).selected.nativeSpeechShotIds,plan.shotIds);
  const newer=planVideo({episode:f.episode,sceneNo:1,requestId:'new',maxCostUsd:0},true);
  fs.copyFileSync(source,path.join(newer.args.outputPath,newer.args.filename)); completed(newer);
@@ -2538,10 +2565,10 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  fs.mkdirSync(lockDir,{recursive:true});
  const lockPrefix=path.join(lockDir,preview.contextRevision+'.voice-v2.h3-music-on-v');
  const archivedDigest=digest('previous compiler output');
- fs.writeFileSync(lockPrefix+'2',archivedDigest);
+ fs.writeFileSync(lockPrefix+'3',archivedDigest);
  const plan=planVideo(input,true);
- assert.equal(fs.readFileSync(lockPrefix+'2','utf8'),archivedDigest);
- assert.equal(fs.readFileSync(lockPrefix+'3','utf8'),digest(JSON.stringify(plan.args.prompt)));
+ assert.equal(fs.readFileSync(lockPrefix+'3','utf8'),archivedDigest);
+ assert.equal(fs.readFileSync(lockPrefix+'4','utf8'),digest(JSON.stringify(plan.args.prompt)));
  assert.equal(plan.args.prompt.split('{s1.image}').length-1,1);
  assert.match(plan.args.prompt,/Opening composition[^\n]*\nThe door is shut\.[\s\S]*opens the door[\s\S]*Closing state: The door is shut\./);
  const line=f.board.SCENES[0].narration[0],turn=plan.sceneRequest.shots[0].dialogue[0];

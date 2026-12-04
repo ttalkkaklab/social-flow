@@ -21,6 +21,7 @@ export interface VideoJob {
   providerId?: string;
   providerIds?: string[];
   result?: unknown;
+  dialogueChecks?: { mediaSha256: string; turns: number[]; insertions: number; deletions: number; substitutions: number; }[];
   evidence?: string;
   startedAt?: string;
   finishedAt?: string;

@@ -432,7 +432,7 @@ function recordScenePrompt(plan) {
     const h3Scene = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
     const promptVersion = plan.selection.model === 'minimax-h3' && plan.voiceContinuity ? '.voice-v2'
         : changedReferencePrompt ? '.reference-voice-v2' : '';
-    const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v3' : '.h3-music-off-v3') : '');
+    const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v4' : '.h3-music-off-v4') : '');
     const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
     const digest = hash(plan.args.prompt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1752,11 +1752,13 @@ function authorization(context) {
 }
 // Each shot's video waits for the user's yes to its plan, unless they approved every shot (user directive 2026-10-31).
 export const videoApproveSchema = z.object({
+    extraAttempt: z.literal(true).optional(),
     episode: z.string().min(1),
     planIds: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1).optional().describe('Video plans the user approved after seeing each shot\'s prompt, images and cost'),
     auto: z.boolean().optional().describe('true: the user approves every shot\'s video from now on; false: ask before each shot again'),
     request: z.string().trim().min(1).describe('The user\'s own words that gave this approval'),
-}).strict().refine(input => input.planIds !== undefined || input.auto !== undefined, 'name planIds or auto');
+}).strict().refine(input => input.planIds !== undefined || input.auto !== undefined, 'name planIds or auto')
+    .refine(input => !input.extraAttempt || (input.planIds?.length === 1 && input.auto === undefined), 'An extra attempt requires explicit approval for one plan.');
 const approvalsFile = (episode) => path.join(episode, '.work/video-routing/approvals.json');
 function readApprovals(episode) {
     return fs.existsSync(approvalsFile(episode)) ? JSON.parse(fs.readFileSync(approvalsFile(episode), 'utf8')) : { plans: {} };
@@ -1814,7 +1816,7 @@ export function approveVideo(raw) {
                 shown.characterBindings = plan.characterBindings;
         }
         shown.lines = context.lines;
-        approvals.plans[id] = { ...(plan.sceneNo === undefined ? {} : { sceneNo: plan.sceneNo }), ...(plan.part ? { part: plan.part } : {}), shotId: plan.shotId, requestId: plan.requestId, request: input.request, at, shown };
+        approvals.plans[id] = { ...(input.extraAttempt ? { extraAttempt: true } : {}), ...(plan.sceneNo === undefined ? {} : { sceneNo: plan.sceneNo }), ...(plan.part ? { part: plan.part } : {}), shotId: plan.shotId, requestId: plan.requestId, request: input.request, at, shown };
     }
     atomicJson(approvalsFile(episode), approvals);
     writeApprovalView(episode, approvals);
@@ -1933,8 +1935,9 @@ export async function executeVideo(raw, dispatch) {
             throw new Error('video_budget_exceeded');
         // Five attempts per model call: a part counts its own. Takes of the whole scene count toward part A, as a split's first scene kept them.
         const attempts = priorPlans.filter(previous => previous.sceneNo === plan.sceneNo && (previous.part ?? 'A') === (plan.part ?? 'A')).length;
-        if (attempts >= SCENE_VIDEO_ATTEMPT_LIMIT) {
-            throw new Error(`video_attempt_limit: scene ${takeKey(plan.sceneNo, plan.part)} has used all ${SCENE_VIDEO_ATTEMPT_LIMIT} attempts`);
+        const limit = SCENE_VIDEO_ATTEMPT_LIMIT + (approvals.plans[id]?.extraAttempt ? 1 : 0);
+        if (attempts >= limit) {
+            throw new Error(`video_attempt_limit: scene ${takeKey(plan.sceneNo, plan.part)} has used all ${limit} attempts`);
         }
         state.jobs[plan.requestId] = { planId: id, requestId: plan.requestId, shotId: plan.shotId, tool: plan.tool,
             status: 'submitting', reserveUsd: plan.quote.reserveUsd, startedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
@@ -2123,6 +2126,10 @@ export async function videoStatus(raw) {
             const file = fs.realpathSync(path.resolve(episode, 'storyboard', selected.clip));
             if (!file.startsWith(episode + path.sep) || mediaHash(file) !== selected.sha256)
                 throw new Error('scene_take_mismatch: selected file changed.');
+            const checks = state.jobs[requestId]?.planId === selected.planId
+                ? state.jobs[requestId].dialogueChecks ?? [] : candidate.dialogueChecks ?? [];
+            if (checks.some(check => check.mediaSha256 === selected.sha256 && (check.insertions || check.deletions || check.substitutions)))
+                throw new Error('scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.');
             (state.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate.part)] = selected;
         });
         return { selected };
@@ -2175,8 +2182,19 @@ export async function videoStatus(raw) {
                 throw new Error('Choose an unambiguous authored line or scene.');
             const expected = lines.map(l => l.text).join(' ');
             const lang = plan.voiceContinuity?.speakers.find(s => s.speaker === lines[0].speaker)?.tts.language;
+            const comparison = compareTranscript(expected, input.transcript, String(lang ?? ''));
+            const covered = lines.map(line => turns.indexOf(line));
+            videoTransaction(episode, state => {
+                const current = state.jobs[requestId];
+                if (current?.planId !== plan.id || current.status !== 'completed' || mediaHash(file) !== mediaSha256)
+                    throw new Error('scene_take_mismatch: the reviewed take changed.');
+                const previous = (current.dialogueChecks ?? []).filter(check => check.mediaSha256 === mediaSha256 &&
+                    !check.turns.every(turn => covered.includes(turn)));
+                current.dialogueChecks = [...previous, { mediaSha256, turns: covered, insertions: comparison.insertions,
+                        deletions: comparison.deletions, substitutions: comparison.substitutions }];
+            });
             return { requestId, mediaSha256, expected, observed: input.transcript, lines: lines.map(l => ({ speaker: l.speaker, lineId: l.lineId })),
-                ...compareTranscript(expected, input.transcript, String(lang ?? '')), review: 'not_reviewed' };
+                ...comparison, review: 'not_reviewed' };
         }
         const voiceReferenceCheck = recordVoiceCheck(plan);
         refreshVideoReview(episode);
