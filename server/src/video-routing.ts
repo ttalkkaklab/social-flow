@@ -90,6 +90,8 @@ export function routingContext(episode: string, shotId?: string, sceneNo?: numbe
   try { return reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part); }
   catch (error) {
     if (sceneNo === undefined || !(error instanceof reader.MissingSceneDirection)) throw error;
+    if (error.selection.engine === 'astra-genai' && error.selection.model === 'minimax-h3' &&
+        error.members.some(card => card.duration === undefined && !card.timeline)) throw error;
     // Older storyboards still have ordered cards. Show their inputs in the refusal
     // without inventing scene direction, approving a plan or rewriting the board.
     const timeline = compileSceneTimeline(error.members, {}, episode, error.board);
@@ -347,7 +349,7 @@ export interface VideoPlan {
     referenceChanges:{slot:string; before:string | null; after:string | null}[]};
   characterInputs?: CharacterVideoInput[];
   characterBindings?: SeedanceBinding[];
-  imageBindings?: ImageBinding[]; sceneRequest?: SceneRequest;
+  imageBindings?: ImageBinding[]; sceneRequest?: SceneRequest | SceneRequest<ReturnType<typeof composeH3Scene>['timeline']>;
   version: 1; id: string; episode: string; shotId: string; requestId: string; tool: string;
   args: Record<string, unknown>; selection: Selection; source: string; contextRevision: string;
   inputs: Record<string, string>; quote: VideoQuote; execution: 'server' | 'host_handoff';
@@ -456,7 +458,7 @@ function recordScenePrompt(plan: VideoPlan) {
   const h3Scene = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
   const promptVersion=plan.selection.model==='minimax-h3' && plan.voiceContinuity ? '.voice-v2'
     : changedReferencePrompt ? '.reference-voice-v2' : '';
-  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v4' : '.h3-music-off-v4') : '') + '.camera-path-v1';
+  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1';
   const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
   const digest = hash(plan.args.prompt);
   fs.mkdirSync(path.dirname(file), {recursive:true});
@@ -809,6 +811,7 @@ async function checkPlanDeployment(plan: VideoPlan) {
     const window = desktopAudioWindow(plan.args, source);
     seconds = Math.max(seconds, window.playbackSeconds, window.uploadSeconds);
   }
+  if (plan.sceneRequest && 'timing' in plan.sceneRequest) throw new Error('scene_video_timing: a Desktop request needs its storyboard timeline');
   await checkSceneDeployment(plan.sceneRequest, plan.tool, plan.args, seconds);
 }
 

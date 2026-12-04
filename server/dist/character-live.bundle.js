@@ -34673,7 +34673,7 @@ var scenePromptDrafts = external_exports.array(external_exports.object({
 );
 var h3PacingSchema = external_exports.object({
   seconds: external_exports.number().positive().max(345 / 24),
-  brief: external_exports.string().trim().min(1),
+  brief: external_exports.string().trim().min(1).optional().describe("English situation and mood when they differ from the scene direction."),
   endpoints: external_exports.object({
     openingSpeaker: external_exports.string().min(1).optional(),
     closingSpeaker: external_exports.string().min(1).optional(),
@@ -34696,7 +34696,7 @@ var referenceContinuitySchema = external_exports.object({
 var sceneVideoDirectionSchema = external_exports.object({
   referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
-  h3Pacing: h3PacingSchema.optional().describe("One director-selected H3 scene duration and an English situation and mood. The model paces untimed shot pictures."),
+  h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
   motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Ordered local motion reference videos for FastH3 or Seedance reference. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text) => !!text.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),

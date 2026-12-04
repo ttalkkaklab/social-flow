@@ -64,7 +64,7 @@ const scenePromptDrafts = z.array(z.object({
 
 export const h3PacingSchema = z.object({
   seconds:z.number().positive().max(345/24),
-  brief:z.string().trim().min(1),
+  brief:z.string().trim().min(1).optional().describe('English situation and mood when they differ from the scene direction.'),
   endpoints:z.object({
     openingSpeaker:z.string().min(1).optional(), closingSpeaker:z.string().min(1).optional(),
     speakerDescriptions:z.record(sceneText).optional().describe('Name the person speaking when the picture is shared, distant or shows the listener.'),
@@ -86,7 +86,7 @@ export const referenceContinuitySchema = z.object({
 export const sceneVideoDirectionSchema = z.object({
   referenceContinuity:referenceContinuitySchema.optional().describe('Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images.'),
   durationSeconds: z.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
-  h3Pacing:h3PacingSchema.optional().describe('One director-selected H3 scene duration and an English situation and mood. The model paces untimed shot pictures.'),
+  h3Pacing:h3PacingSchema.optional().describe('Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views.'),
   motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(3).optional().describe('Ordered local motion reference videos for FastH3 or Seedance reference. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
   prompt: z.string().min(1).max(32000).refine(text => !!text.trim(), 'Enter the complete scene prompt')
     .optional().describe('One production prompt covering every shot in this scene, in storyboard order.'),

@@ -10,7 +10,7 @@ const transitions = {
 };
 const transitionDirections = { l2r: 'left to right', r2l: 'right to left', u2d: 'top to bottom', d2u: 'bottom to top' };
 const numberedHeadings = (stage) => [...stage.matchAll(/^Shot (\d+):[ \t]*(\[\d+[–-]\d+s\])?[ \t]*/gmu)];
-const stageText = (prompt, lines) => spans(prompt, lines).map(span => span.quoted ? '\u0000' : span.text).join('');
+const stageText = (prompt, lines) => promptSpans(prompt, lines).map(span => span.quoted ? '\u0000' : span.text).join('');
 export function sceneTransitionWords(shot, prefix = '') {
     if (shot.transition === 'open')
         return '';
@@ -147,7 +147,7 @@ const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A label is its whole number: "Image 1" is not read inside "Image 10", "Image 1.5" or "KeyImage 1". */
 const labelPattern = (label) => new RegExp('(?<![\\p{L}\\p{N}])' + escaped(label) + '(?!\\d|\\.\\d)', 'gu');
 /** The text outside and inside quotation marks, in order. */
-const spans = (text, lines) => {
+export const promptSpans = (text, lines) => {
     const parts = [];
     let at = 0;
     for (const quote of quotedSegments(text, lines)) {
@@ -221,7 +221,7 @@ export function resolveScenePrompt(template, { slots, unlabeled, ambiguous }, ch
         }
     };
     const board = new Set(checks.composed?.match(TOKEN) ?? []);
-    const body = spans(template, checks.lines).map(span => {
+    const body = promptSpans(template, checks.lines).map(span => {
         // A number inside a spoken line is speech. Outside one it is a reference typed by hand.
         if (!span.quoted) {
             for (const match of span.text.matchAll(/(?<![\p{L}\p{N}_])(?:<(?:Picture|Audio|Video) \d+>|(?:reference |@)?(?:Image|Audio|Video) \d+)(?!\d|\.\d)/giu)) {
@@ -282,7 +282,7 @@ export function scenePromptTemplate(prompt, { slots }, header = '', lines) {
     const headed = Boolean(header) && prompt.startsWith(header);
     const longestFirst = [...names].sort((a, b) => b[0].length - a[0].length);
     // A spoken line keeps its words, so a number inside quotation marks is never turned into a name.
-    const promptTemplate = spans(headed ? prompt.slice(header.length) : prompt, lines).map(span => span.quoted ? span.text
+    const promptTemplate = promptSpans(headed ? prompt.slice(header.length) : prompt, lines).map(span => span.quoted ? span.text
         : longestFirst.reduce((text, [label, key]) => text.replace(labelPattern(label), '{' + key + '}'), span.text)).join('');
     return { promptTemplate, ...(headed ? { promptHeader: header } : {}) };
 }
@@ -290,7 +290,7 @@ export function scenePromptTemplate(prompt, { slots }, header = '', lines) {
 export function assertSceneDialogue(template, expected, cast, composed, nativeDialogue = true, storyboardDirections = false, modelPacedTurns = false) {
     const script = expected.flatMap(line => line.tts ? [line.tts] : []);
     const splitSentences = (text) => text.trimEnd().replace(/([:—–=])\s*\n\s*/gu, '$1 ').split(/(?:[.!?](?=\s|$)|\n)\s*/u);
-    const original = spans(composed, script);
+    const original = promptSpans(composed, script);
     const headings = numberedHeadings(stageText(composed, script));
     const numbered = headings.length > 0;
     const labels = numberedHeadings(stageText(template, script));
@@ -338,7 +338,7 @@ export function assertSceneDialogue(template, expected, cast, composed, nativeDi
     const grammar = new SceneEditGrammar(cast);
     let index = 0, currentShot = 0;
     let clause = '', wrappedClause = '', betweenTurns = '';
-    const parts = spans(template, script);
+    const parts = promptSpans(template, script);
     for (const [partIndex, span] of parts.entries()) {
         if (!span.quoted) {
             betweenTurns += span.text;

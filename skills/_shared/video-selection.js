@@ -206,7 +206,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     }
   }
   const direction = scene?.videoDirection;
-  const sceneSeconds = direction?.h3Pacing?.seconds ?? direction?.durationSeconds;
+  const sceneSeconds = savedSelection.engine === 'astra-genai' && savedSelection.model === 'minimax-h3' ? undefined : direction?.durationSeconds;
   if (sceneSeconds && members.some(card => card.duration === undefined)) {
     // Allocate internal frame slots for untimed cards without writing them back to the board.
     const fps = direction.fps ?? 24;
@@ -224,6 +224,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   }
   const first = members[0];
   let selection = speechRoute ? {...savedSelection,operation:speechRoute.operation} : selectOperation(savedSelection, members, scene);
+  const h3Scene = scene && selection.engine === 'astra-genai' && selection.model === 'minimax-h3';
   let shot = first;
   let timed = false;
   // Older single-card scenes retain their original camera and duration calculation.
@@ -236,8 +237,9 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
       throw new Error('scene_video_mixed_media: keep non-generated material on its authored edit route');
     if (members.some(s => JSON.stringify(choice(s).selection) !== JSON.stringify(savedSelection)))
       throw new Error('scene_video_selection_conflict: the scene members select different video models or operations');
-    if (members.some(s => !s.id || !Number.isFinite(s.duration) || s.duration <= 0))
-      throw new Error('scene_video_timing: each member needs a stable shot id and a positive duration');
+    if (members.some(s => !s.id)) throw new Error('scene_video_timing: each scene member needs a stable shot id');
+    if (members.some(s => !(h3Scene && s.duration === undefined) && (!Number.isFinite(s.duration) || s.duration <= 0)))
+      throw new Error('scene_video_timing: shot durations must be positive');
     if (!scene.videoDirection) throw new MissingSceneDirection(members, selection, board);
     const visual = first.visual ?? {};
     const positions = scene.videoDirection.openingPositions;
@@ -275,7 +277,9 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
       references.push({id:'scene-opening-frame',path:frames.start,role:'background',use:'video',purpose:'Opening composition and character positions.'});
     }
     shotId = first.id;
-    shot = { ...first, duration: members.reduce((seconds, s) => seconds + s.duration, 0),
+    const duration = h3Scene && scene.videoDirection.h3Pacing ? scene.videoDirection.h3Pacing.seconds
+      : members.every(s => Number.isFinite(s.duration)) ? members.reduce((seconds, s) => seconds + s.duration, 0) : undefined;
+    shot = { ...first, duration,
       narration: members.flatMap(require('../storyboard/references/scene-direction.js').orderedSpeech), performance: undefined, edit: undefined,
       visual: { ...visual, frames, ...(references.length || visual.references !== undefined || selection.operation !== 'text' && !(selection.engine === 'seedance' && selection.operation === 'reference') ? {references} : {}), lastImagePath: undefined, imagePair: undefined, video: { ...visual.video, lastImagePath: undefined, referenceImagePaths: undefined, promptSource: undefined, prompt: undefined,
         speakerBindings: undefined, openingPositions: positions, openingImageSha256: undefined } } };
@@ -296,7 +300,6 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   const media = selection.engine === 'seedance' ? seedanceMedia(shot,members) : {};
   const opening = scene?.frames !== undefined ? scene.frames.start : framePlan(first).start ||
     first.timeline?.images?.find(pin => pin.role === 'start' && pin.frame === 0)?.path;
-  const h3Scene = scene && selection.engine === 'astra-genai' && selection.model === 'minimax-h3';
   if (scene?.music?.decision === 'native' && !h3Scene && !selectionOnly)
     throw new Error('scene_native_music_unsupported: the native music decision requires gateway MiniMax H3. Choose a separate score or an unscored scene for this model.');
   const h3Music = h3Scene ? {h3BackgroundMusic: h3BackgroundMusic(board, scene, snapshot?.config.production?.h3BackgroundMusic)} : {};

@@ -1137,6 +1137,10 @@ one part is not chained into the next, and H3 native music is composed per part,
 change the music. Existing boards keep their scene numbers. A revised take reads its current
 storyboard prompt. Keep previous takes in the production history.
 
+## Gateway H3 shot pictures (owner directive, 2026-12-04)
+
+Author an ordered composition, action and any spoken turn for each shot. Choose one `h3Pacing.seconds` value for the scene or part. Leave shot durations, frame intervals and motion beat offsets empty. H3 uses the opening and closing shot compositions as untimed guides. Select an intermediate composition as a video reference when the shot needs it. A gesture, spoken turn or reaction can cue the next view. Keep legacy scene-length checks when reading an older timed board.
+
 ## What a scene take must keep (user directive, 2026-12-03)
 
 Scene 2 of `doorstep-running-shoes` came out with every line early, the wrong words on the

@@ -730,7 +730,7 @@ merge, split, dialogue, action, edit, model, resolution or fps change. The repor
 saved shot's `visual.video.frameRate` (or the adapter default); `video_plan` repeats the check
 with the actual request parameters. Pass that same fps to the request.
 
-A `timing_unknown` result needs a performance estimate. `limits_unknown` or `not_verified`
+For H3, resolve `timing_unknown` with one whole-scene estimate. Other routes may need an estimate for the individual performance. `limits_unknown` or `not_verified`
 is not permission to assume 5, 10 or 15 seconds: inspect the selected deployment's live
 catalog/contract (host tools use their actual schema), report the missing evidence and keep
 the timing provisional. Do not present that shot as ready for generation. Text-only work

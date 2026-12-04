@@ -1548,8 +1548,12 @@
   const imageRoute = s => ['still_camera', 'generated_video'].includes(s.shot && s.shot.render && s.shot.render.mode);
   function frameOwner(win, shot) {
     if (shot.shot?.render?.mode !== 'generated_video') return undefined;
-    return win.STRUCTURE?.scenes?.find(scene => scene.no === shot.scene &&
-      (scene.frames !== undefined || scene.speakers !== undefined));
+    const owner = win.STRUCTURE?.scenes?.find(scene => scene.no === shot.scene);
+    if (owner && (owner.frames !== undefined || owner.speakers !== undefined)) return owner;
+    if (owner?.videoDirection?.referenceContinuity && text(shot.referenceImage)) {
+      const production = typeof module === 'object' && module.exports ? require('./production-mode.js') : root.PRODUCTION_MODE;
+      if (production?.usesH3ShotPictures(win, shot)) return owner;
+    }
   }
   function framePlan(shot) {
     const routing = typeof module === 'object' && module.exports ? require('./render-routing.js') : root.RENDER_ROUTING;

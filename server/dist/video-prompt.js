@@ -242,9 +242,9 @@ export function attributeWords(key, row, camera = {}) {
 export function commonCameraWords(rows) {
     return [rows.cameraPolicy?.value, rows.camera && attributeWords('camera', rows.camera)].filter(Boolean).join(' ');
 }
-export function sceneShotNotes(card, concise = false, productionOnly = false) {
+export function sceneShotNotes(card, concise = false, productionOnly = false, untimed = false) {
     const english = (s) => s && !nonEnglishOutsideQuotes(s) ? s : '';
-    const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true, productionOnly);
+    const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
     const actions = notes.actions.map(english).filter(Boolean);
     return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking: english(notes.blocking),
         end: english(notes.end), beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };

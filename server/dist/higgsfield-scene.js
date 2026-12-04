@@ -26,7 +26,7 @@ export function composeHiggsfieldScene(episode, board, cards, direction, options
             }
     }
     const coverage = sceneCoverage(cards, direction, board);
-    const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, false, 'composition', undefined, false, true);
+    const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, { guideMode: 'composition', bindSingleShotDialogue: true });
     const durationSeconds = timeline.frameCount / timeline.fps;
     if (!Number.isInteger(durationSeconds) || durationSeconds < 4 || durationSeconds > 30)
         throw new Error('Higgsfield scenes require a whole duration of 4–30 seconds; revise the storyboard timing.');

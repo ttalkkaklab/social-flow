@@ -64,6 +64,14 @@ function board() {
     ...Object.fromEntries(['meaning','progression','payoff','grounding','character'].map(k => [k, { reason: 'Observed reciprocal care', refs: [ref(events[3])] }])) };
   return w;
 }
+test('a silent H3 action has a place in the story without an individual duration', () => {
+  const w = board(), card = w.SCENES[2];
+  delete card.duration;
+  w.PRODUCTION = {videoModel:{engine:'astra-genai',model:'minimax-h3'}};
+  assert.deepEqual(checkStory(w), []);
+  w.PRODUCTION.videoModel.model = 'ltx-2.5-22b-distilled';
+  assert.deepEqual(checkStory(w), []);
+});
 test('readers retain original indices through invalid slots and never invent unresolved speech', () => {
   const win = { STORY:{version:'story-v2'}, SCENES:[null,
     { narration:[null, {tts:'Actual line'}], performance:[null, {kind:'dialogue',group:2,character:'child'},
