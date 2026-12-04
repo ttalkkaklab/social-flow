@@ -774,7 +774,7 @@ current scene or part, read its outgoing prompt alongside any lines the audience
 a separate soundtrack. Keep those lines in playback order and include each line once. Ask the reader to
 retell the story from it: when each scene happens against the one before and what told them,
 why each decisive choice is made, what each line refers to, what the ending changes.
-For the key exchange, have them point to what the recipient noticed, what they chose to do
+If the story turns on an exchange, have them point to what the recipient noticed, what they chose to do
 and how the scene stood afterward. Compare the retelling with the intent and repair
 the action or the line where they differ; an edit
 to a card field changes nothing the viewer gets. Report what the reader could not
