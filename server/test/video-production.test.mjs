@@ -199,6 +199,10 @@ test('scene playback matches the complete ordered group and prefers its edited d
  assert.equal(review.scenePlayback({candidates:[{...revision,status:'queued'}]},edit,4,ids),edit.path);
  assert.equal(review.scenePlayback({candidates:[revision]},stored,4,ids),stored.path);
  assert.equal(review.scenePlayback(report,undefined,4,ids),take.clip);
+ const split={pinnedTakes:{'4-B':{}},candidates:[{...take,part:'B',pinned:false}]};
+ assert.equal(review.scenePlayback(split,null,4,ids,'B'),undefined);
+ split.candidates[0].pinned=true;
+ assert.equal(review.scenePlayback(split,null,4,ids,'B'),take.clip);
  assert.equal(review.scenePlayback(report,stored,4,['two','one']),undefined);
  assert.equal(review.scenePlayback({candidates:[{...take,historicalScene:true}]},null,4,ids),undefined);
 });

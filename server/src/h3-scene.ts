@@ -42,7 +42,7 @@ function boardAction(card: Record<string, unknown>, fallback: string) {
 function additionalDirection(text: string, covered: string[]): string {
   let rest = text.trim();
   for (const cue of [...new Set(covered.map(value => value.trim()))].sort((a,b) => b.length-a.length)) {
-    if (rest === cue) return '';
+    if (rest === cue || (rest && (' ' + cue + ' ').includes(' ' + rest + ' '))) return '';
     if (!cue || !rest.includes(cue) || !/[.!?]$/.test(cue)) continue;
     const literal = cue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     rest = rest.replace(new RegExp('(?:^|(?<=[.!?])\\s+)' + literal + '(?=\\s|$)', 'g'), '').trim();
@@ -128,7 +128,9 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     const owner = pin.character ?? pin.reference?.character;
     if (owner) {
       const member = cast.get(owner) ?? {id:owner, images:[]};
-      const role = pin.role === 'character' || pin.role === 'bystander' ? 'face' : pin.reference?.id.split('-').at(-1) || pin.role;
+      const panel = pin.reference?.id.split('-').at(-1);
+      const role = pin.role === 'character' || pin.role === 'bystander'
+        ? (panel === 'front' || panel === 'back' ? panel : 'face') : panel || pin.role;
       const existing = member.images.find(image => image.role === role);
       if (existing && existing.imagePath !== pin.path) throw new Error('scene_reference_owner: ' + owner + ' has different pictures for ' + role);
       if (!existing) member.images.push({role,imagePath:pin.path});
@@ -293,6 +295,25 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     }
     return rows.filter(Boolean).join('\n\n');
   });
+  for (const [index, card] of cards.entries()) {
+    const shotId = timeline.shotIds[index];
+    const start = timeline.images.find(pin => pin.shotId === shotId && pin.role === 'start');
+    const openingPath = start?.path ?? (typeof card.referenceImage === 'string' ? realpathSync(path.resolve(dir,card.referenceImage)) : undefined);
+    for (const id of shotGuides.get(shotId) ?? []) {
+      const guide = references.get(id)!;
+      if (openingPath && guide.imagePath !== openingPath)
+        warnings.push('scene_composition_differs: ' + shotId + ' opens on ' + path.relative(dir,openingPath) +
+          ' but also sends ' + path.relative(dir,guide.imagePath) + ' as a composition guide. Compare both pictures before rendering.');
+    }
+    const visible = (card.visual as {character?: unknown} | undefined)?.character;
+    for (const person of Array.isArray(visible) ? visible : []) {
+      if (typeof person === 'string' && !cast.has(person))
+        warnings.push('scene_cast_unreferenced: ' + shotId + ' shows ' + person + ' without a named appearance reference. Inspect the shot guide for continuity.');
+    }
+    const source = shotActions[index].sourceAction;
+    if (localizedStory && source && nonEnglishOutsideQuotes(source))
+      warnings.push('scene_action_translation: ' + shotId + ' has a source action in the storyboard language. Compare its final action and visible result with viewingIntent.shots before rendering.');
+  }
   const groupActionShots = shotActions.filter(row => row.usesGroupAction && row.sourceAction);
   if (groupActionShots.length) warnings.push('scene_group_action: ' + groupActionShots.map(row => row.shotId).join(', ') +
     ' use the English group action. Set shot_prompt.action for a distinct action on one of these shots.');
@@ -303,6 +324,15 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   // A quoted piece of a spoken line is a timing cue, not writing.
   const shownWords = [...quotedSegments(directionWords, [...spoken])].map(quote => quote[0].slice(1, -1))
     .some(words => !lines.some(line => line.tts.includes(words)));
+  for (const row of shotActions) {
+    // Curly delimiters can precede a grammatical particle in the board language.
+    const quotes = row.sourceAction.matchAll(/“([^”]+)”|‘([^’]+)’|「([^」]+)」|"([^"\n]+)"/gu);
+    for (const match of quotes) {
+      const words = match.slice(1).find(Boolean)!;
+      if (!directionWords.includes(words) && !lines.some(line => line.tts.includes(words)))
+        warnings.push('scene_quoted_words_omitted: ' + row.shotId + ' contains "' + words + '" only in the source action. If visible, quote the lettering in the shot direction.');
+    }
+  }
   const composed = [
     brief, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(shownWords),
     bridge && 'Spatial continuity: ' + bridge,

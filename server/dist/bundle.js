@@ -97585,7 +97585,7 @@ var require_scene_cast = __commonJS({
       }
     }
     var { castIds, personRoles, referenceOwners, sceneReferenceGroups, referenceConflict, MAX_SCENE_CHARACTER_IMAGES } = require_scene_references();
-    function projectSceneCast(scene, cards, board, boardDir, engine2, audioRoute = false, perShot = false) {
+    function projectSceneCast(scene, cards, board, boardDir, engine2, audioRoute = false, perShot = false, model3) {
       const registry2 = referenceOwners(board, boardDir);
       const { actors, voiceOnly, canonical: canonical5, owners, registeredOwner } = registry2;
       const speakers = sceneCast(scene, cards).filter((id2) => !voiceOnly.has(id2));
@@ -97595,7 +97595,8 @@ var require_scene_cast = __commonJS({
         throw new Error("scene_reference_owner: register the owner of every scene identity reference");
       if (declaredAll.some((ref) => voiceOnly.has(ref.character)))
         throw new Error("scene_reference_owner: a voice-only speaker has no visual identity in this scene");
-      const declaredRefs = ltx2 && !perShot ? declaredAll.filter((ref) => speakers.includes(ref.character)) : declaredAll;
+      const silent = model3 === "minimax-h3" ? declaredAll.filter((ref) => !speakers.includes(ref.character)).slice(0, Math.max(0, MAX_SCENE_CHARACTER_IMAGES - speakers.length)) : [];
+      const declaredRefs = ltx2 && !perShot ? declaredAll.filter((ref) => speakers.includes(ref.character) || silent.includes(ref)) : declaredAll;
       const identities = [.../* @__PURE__ */ new Set([...speakers, ...declaredRefs.map((ref) => ref.character)])];
       const ownerOf = (ref, card) => registry2.ownerOf(ref, card, speakers);
       const conditioning = audioRoute || scene.videoDirection?.audio && scene.videoDirection.audio.mode !== "mix";
@@ -97652,6 +97653,7 @@ var require_scene_cast = __commonJS({
           throw new Error("character_panel_missing: scene " + scene.no + " speaker " + character + " needs a registered face");
       }
       let sceneCastIds = [...groups[0]?.characters ?? []];
+      if (silent.length) sceneCastIds = [];
       let panels;
       if (sceneCastIds.length) {
         const body = cards.flatMap((card) => card.visual?.characterInputs ?? []).find((input) => input.bodyView)?.bodyView;
@@ -103958,7 +103960,7 @@ var require_video_selection = __commonJS({
       }
       const genaiCast = scene && savedSelection.engine === "astra-genai";
       const sourceCards = storedMembers.map((raw) => Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw);
-      const cast = scene && projectSceneCast(scene, sourceCards, board, path43.join(root, "storyboard"), savedSelection.engine, speechRoute?.mode === "conditioned", false);
+      const cast = scene && projectSceneCast(scene, sourceCards, board, path43.join(root, "storyboard"), savedSelection.engine, speechRoute?.mode === "conditioned", false, savedSelection.model);
       if (cast) scene = { ...scene, videoDirection: cast.direction };
       const members = (cast?.members ?? sourceCards).map((shotWithRefs) => {
         const raw = Array.isArray(shotWithRefs.performance) ? { ...shotWithRefs, performance: productionPerformance(shotWithRefs.performance) } : shotWithRefs;
@@ -131847,7 +131849,7 @@ var GENAI_TOOLS = [
   {
     name: "astra_genai_scene",
     title: "Generate one GenAI scene from its cast, shots and one prompt",
-    description: "Render a scene of 1..8 shots as one video through the GenAI gateway's scene mode (POST /v1/generations, mode scene). Configured episodes reach it through video_plan/video_execute, which compose the scene from the storyboard. Write one prompt for the whole scene and name each input with a placeholder ({cast.role}, {cast.image}, {cast.voice}, {reference.image}); the gateway numbers them and adds no sentence. Each shot has its frame count and may open on a picture: the first is the opening frame, a later one guides the model, and the model paces the cuts. Production scenes take pictures of at most two speaking people and two character pictures total; video_plan leaves silent people to the shot pictures. H3 renders a six-step 960\xD7544 or 544\xD7960 draft and takes two voices. Use astra_genai_h3_upscale when the user requests an upscale or delivery. LTX takes 1..4 subject images including objects, one background and two voices (a voice rides on its cast member's first picture), 361 frames at most. The scene is checked with POST /v1/generations/validate before it is submitted, rendered on the model\u2019s native frame grid and cut back to the shots' frames. Requires ASTRA_GENAI_API_KEY. Returns jobId, status, videoPath and receiptPath; recover with astra_genai_video_status.",
+    description: "Render a scene of 1..8 shots as one video through the GenAI gateway's scene mode (POST /v1/generations, mode scene). Configured episodes reach it through video_plan/video_execute, which compose the scene from the storyboard. Write one prompt for the whole scene and name each input with a placeholder ({cast.role}, {cast.image}, {cast.voice}, {reference.image}); the gateway numbers them and adds no sentence. Each shot has its frame count and may open on a picture: the first is the opening frame, a later one guides the model, and the model paces the cuts. Production scenes take pictures of at most two speaking people and two character pictures total; H3 can bind a declared silent face in a free character picture slot. H3 renders a six-step 960\xD7544 or 544\xD7960 draft and takes two voices. Use astra_genai_h3_upscale when the user requests an upscale or delivery. LTX takes 1..4 subject images including objects, one background and two voices (a voice rides on its cast member's first picture), 361 frames at most. The scene is checked with POST /v1/generations/validate before it is submitted, rendered on the model\u2019s native frame grid and cut back to the shots' frames. Requires ASTRA_GENAI_API_KEY. Returns jobId, status, videoPath and receiptPath; recover with astra_genai_video_status.",
     inputSchema: { ...zodToJsonSchema(genaiSceneSchema, { $refStrategy: "none" }), type: "object" },
     annotations: generation
   },
@@ -136472,7 +136474,7 @@ function boardAction(card, fallback) {
 function additionalDirection(text4, covered) {
   let rest = text4.trim();
   for (const cue of [...new Set(covered.map((value2) => value2.trim()))].sort((a, b) => b.length - a.length)) {
-    if (rest === cue) return "";
+    if (rest === cue || rest && (" " + cue + " ").includes(" " + rest + " ")) return "";
     if (!cue || !rest.includes(cue) || !/[.!?]$/.test(cue)) continue;
     const literal2 = cue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     rest = rest.replace(new RegExp("(?:^|(?<=[.!?])\\s+)" + literal2 + "(?=\\s|$)", "g"), "").trim();
@@ -136545,7 +136547,8 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     const owner = pin.character ?? pin.reference?.character;
     if (owner) {
       const member = cast.get(owner) ?? { id: owner, images: [] };
-      const role2 = pin.role === "character" || pin.role === "bystander" ? "face" : pin.reference?.id.split("-").at(-1) || pin.role;
+      const panel = pin.reference?.id.split("-").at(-1);
+      const role2 = pin.role === "character" || pin.role === "bystander" ? panel === "front" || panel === "back" ? panel : "face" : panel || pin.role;
       const existing = member.images.find((image2) => image2.role === role2);
       if (existing && existing.imagePath !== pin.path) throw new Error("scene_reference_owner: " + owner + " has different pictures for " + role2);
       if (!existing) member.images.push({ role: role2, imagePath: pin.path });
@@ -136721,12 +136724,38 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     }
     return rows2.filter(Boolean).join("\n\n");
   });
+  for (const [index, card] of cards.entries()) {
+    const shotId = timeline.shotIds[index];
+    const start2 = timeline.images.find((pin) => pin.shotId === shotId && pin.role === "start");
+    const openingPath = start2?.path ?? (typeof card.referenceImage === "string" ? realpathSync8(path23.resolve(dir, card.referenceImage)) : void 0);
+    for (const id3 of shotGuides.get(shotId) ?? []) {
+      const guide = references.get(id3);
+      if (openingPath && guide.imagePath !== openingPath)
+        warnings.push("scene_composition_differs: " + shotId + " opens on " + path23.relative(dir, openingPath) + " but also sends " + path23.relative(dir, guide.imagePath) + " as a composition guide. Compare both pictures before rendering.");
+    }
+    const visible = card.visual?.character;
+    for (const person of Array.isArray(visible) ? visible : []) {
+      if (typeof person === "string" && !cast.has(person))
+        warnings.push("scene_cast_unreferenced: " + shotId + " shows " + person + " without a named appearance reference. Inspect the shot guide for continuity.");
+    }
+    const source2 = shotActions[index].sourceAction;
+    if (localizedStory && source2 && nonEnglishOutsideQuotes(source2))
+      warnings.push("scene_action_translation: " + shotId + " has a source action in the storyboard language. Compare its final action and visible result with viewingIntent.shots before rendering.");
+  }
   const groupActionShots = shotActions.filter((row) => row.usesGroupAction && row.sourceAction);
   if (groupActionShots.length) warnings.push("scene_group_action: " + groupActionShots.map((row) => row.shotId).join(", ") + " use the English group action. Set shot_prompt.action for a distinct action on one of these shots.");
   const lines = turns.flat();
   const spoken = new Set(lines.map((line) => line.tts));
   const directionWords = [brief, bridge, ...sceneRules, sound, ...sharedBeats, ...beats].filter(Boolean).join("\n");
   const shownWords = [...quotedSegments(directionWords, [...spoken])].map((quote) => quote[0].slice(1, -1)).some((words) => !lines.some((line) => line.tts.includes(words)));
+  for (const row of shotActions) {
+    const quotes = row.sourceAction.matchAll(/“([^”]+)”|‘([^’]+)’|「([^」]+)」|"([^"\n]+)"/gu);
+    for (const match2 of quotes) {
+      const words = match2.slice(1).find(Boolean);
+      if (!directionWords.includes(words) && !lines.some((line) => line.tts.includes(words)))
+        warnings.push("scene_quoted_words_omitted: " + row.shotId + ' contains "' + words + '" only in the source action. If visible, quote the lettering in the shot direction.');
+    }
+  }
   const composed = [
     brief,
     direction.oneTake && "One uninterrupted take.",
@@ -138132,7 +138161,7 @@ function recordScenePrompt(plan2) {
   const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
   const h3Scene = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
   const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
-  const revision = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v3" : ".h3-music-off-v3" : "");
+  const revision = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v4" : ".h3-music-off-v4" : "");
   const file3 = path30.join(plan2.episode, ".work/video-routing/scene-prompts", takeKey(plan2.sceneNo, plan2.part), revision);
   const digest6 = hash3(plan2.args.prompt);
   fs19.mkdirSync(path30.dirname(file3), { recursive: true });
@@ -139533,11 +139562,12 @@ function authorization(context2) {
   return { maxUsd: external_exports.number().finite().nonnegative().parse(p.videoBudgetUsd), maxConcurrent: 1 };
 }
 var videoApproveSchema = external_exports.object({
+  extraAttempt: external_exports.literal(true).optional(),
   episode: external_exports.string().min(1),
   planIds: external_exports.array(external_exports.string().regex(/^[a-f0-9]{64}$/)).min(1).optional().describe("Video plans the user approved after seeing each shot's prompt, images and cost"),
   auto: external_exports.boolean().optional().describe("true: the user approves every shot's video from now on; false: ask before each shot again"),
   request: external_exports.string().trim().min(1).describe("The user's own words that gave this approval")
-}).strict().refine((input) => input.planIds !== void 0 || input.auto !== void 0, "name planIds or auto");
+}).strict().refine((input) => input.planIds !== void 0 || input.auto !== void 0, "name planIds or auto").refine((input) => !input.extraAttempt || input.planIds?.length === 1 && input.auto === void 0, "An extra attempt requires explicit approval for one plan.");
 var approvalsFile = (episode) => path30.join(episode, ".work/video-routing/approvals.json");
 function readApprovals(episode) {
   return fs19.existsSync(approvalsFile(episode)) ? JSON.parse(fs19.readFileSync(approvalsFile(episode), "utf8")) : { plans: {} };
@@ -139584,7 +139614,7 @@ function approveVideo(raw) {
       if (plan2.characterBindings) shown.characterBindings = plan2.characterBindings;
     }
     shown.lines = context2.lines;
-    approvals.plans[id2] = { ...plan2.sceneNo === void 0 ? {} : { sceneNo: plan2.sceneNo }, ...plan2.part ? { part: plan2.part } : {}, shotId: plan2.shotId, requestId: plan2.requestId, request: input.request, at, shown };
+    approvals.plans[id2] = { ...input.extraAttempt ? { extraAttempt: true } : {}, ...plan2.sceneNo === void 0 ? {} : { sceneNo: plan2.sceneNo }, ...plan2.part ? { part: plan2.part } : {}, shotId: plan2.shotId, requestId: plan2.requestId, request: input.request, at, shown };
   }
   atomicJson(approvalsFile(episode), approvals);
   writeApprovalView(episode, approvals);
@@ -139692,8 +139722,9 @@ async function executeVideo(raw, dispatch) {
     const used = jobs.reduce((sum, job) => sum + (job.settledUsd ?? job.reserveUsd), state.openingSpendUsd ?? 0);
     if (used + plan2.quote.reserveUsd > auth2.maxUsd + 1e-9) throw new Error("video_budget_exceeded");
     const attempts = priorPlans.filter((previous) => previous.sceneNo === plan2.sceneNo && (previous.part ?? "A") === (plan2.part ?? "A")).length;
-    if (attempts >= SCENE_VIDEO_ATTEMPT_LIMIT) {
-      throw new Error(`video_attempt_limit: scene ${takeKey(plan2.sceneNo, plan2.part)} has used all ${SCENE_VIDEO_ATTEMPT_LIMIT} attempts`);
+    const limit2 = SCENE_VIDEO_ATTEMPT_LIMIT + (approvals.plans[id2]?.extraAttempt ? 1 : 0);
+    if (attempts >= limit2) {
+      throw new Error(`video_attempt_limit: scene ${takeKey(plan2.sceneNo, plan2.part)} has used all ${limit2} attempts`);
     }
     state.jobs[plan2.requestId] = {
       planId: id2,
@@ -139892,6 +139923,9 @@ async function videoStatus(raw) {
     videoTransaction(episode, (state2) => {
       const file4 = fs19.realpathSync(path30.resolve(episode, "storyboard", selected.clip));
       if (!file4.startsWith(episode + path30.sep) || mediaHash(file4) !== selected.sha256) throw new Error("scene_take_mismatch: selected file changed.");
+      const checks = state2.jobs[requestId2]?.planId === selected.planId ? state2.jobs[requestId2].dialogueChecks ?? [] : candidate2.dialogueChecks ?? [];
+      if (checks.some((check2) => check2.mediaSha256 === selected.sha256 && (check2.insertions || check2.deletions || check2.substitutions)))
+        throw new Error("scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.");
       (state2.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate2.part)] = selected;
     });
     return { selected };
@@ -139933,13 +139967,28 @@ async function videoStatus(raw) {
       if (!lines.length || input.lineId && lines.length !== 1) throw new Error("Choose an unambiguous authored line or scene.");
       const expected = lines.map((l) => l.text).join(" ");
       const lang = plan2.voiceContinuity?.speakers.find((s2) => s2.speaker === lines[0].speaker)?.tts.language;
+      const comparison = compareTranscript(expected, input.transcript, String(lang ?? ""));
+      const covered = lines.map((line) => turns.indexOf(line));
+      videoTransaction(episode, (state2) => {
+        const current = state2.jobs[requestId2];
+        if (current?.planId !== plan2.id || current.status !== "completed" || mediaHash(file4) !== mediaSha256)
+          throw new Error("scene_take_mismatch: the reviewed take changed.");
+        const previous = (current.dialogueChecks ?? []).filter((check2) => check2.mediaSha256 === mediaSha256 && !check2.turns.every((turn) => covered.includes(turn)));
+        current.dialogueChecks = [...previous, {
+          mediaSha256,
+          turns: covered,
+          insertions: comparison.insertions,
+          deletions: comparison.deletions,
+          substitutions: comparison.substitutions
+        }];
+      });
       return {
         requestId: requestId2,
         mediaSha256,
         expected,
         observed: input.transcript,
         lines: lines.map((l) => ({ speaker: l.speaker, lineId: l.lineId })),
-        ...compareTranscript(expected, input.transcript, String(lang ?? "")),
+        ...comparison,
         review: "not_reviewed"
       };
     }
@@ -154126,7 +154175,7 @@ TOOLS.push(
   {
     name: "video_plan",
     title: "Plan a video with saved model settings",
-    description: "Plan one generated scene with episode, sceneNo and requestId. Every generated shot needs a storyboard image (shot_image_required). The first shot can use the scene opening. Compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote and a plan ID for video_approve and video_execute. For a revision, compare changed prompt lines and reference slots in revisionComparison before generation. Name the previous request or exact plan, or use purpose revision to compare the selected take in this production store. A plan carries the whole scene and returns its named promptTemplate. Save an edit on story_scene.videoDirection.prompt. Keep all original shots in one request, including in a production copy. A scene generated in parts (story_scene parts) is planned once per part with part (A for the first); each part is one request over its own shots, with its own five attempts, and keeps the scene number. On the GenAI engine the scene is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.",
+    description: "Plan one generated scene with episode, sceneNo and requestId. Every generated shot needs a storyboard image (shot_image_required). The first shot can use the scene opening. Compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote and a plan ID for video_approve and video_execute. For a revision, compare changed prompt lines and reference slots in revisionComparison before generation. Name the previous request or exact plan, or use purpose revision to compare the selected take in this production store. A plan carries the whole scene and returns its named promptTemplate. For gateway H3 edit shot directions and referenceContinuity. For routes accepting an authored prompt, edit story_scene.videoDirection.prompt. Keep all original shots in one request, including in a production copy. A scene generated in parts (story_scene parts) is planned once per part with part (A for the first); each part is one request over its own shots, with its own five attempts, and keeps the scene number. On the GenAI engine the scene is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.",
     inputSchema: { ...videoContextSchema, properties: {
       ...videoContextSchema.properties,
       wholeScene: { type: "boolean", enum: [true], description: "Storyboard authoring mode. Requires one native request for the complete scene. Refuses a route that would split it." },
@@ -154162,6 +154211,7 @@ Do NOT call it without the user's answer to that question: it is the record of t
 Returns: the approval record (auto and approved plans).`,
     inputSchema: { type: "object", additionalProperties: false, properties: {
       episode: { type: "string", description: "Absolute episode directory used by video_plan." },
+      extraAttempt: { type: "boolean", enum: [true], description: "Only when the user explicitly grants one additional attempt beyond the five for this scene or part. Applies to a single named plan, never auto approval." },
       planIds: { type: "array", minItems: 1, items: { type: "string", pattern: "^[a-f0-9]{64}$" }, description: "Plans the user approved after seeing each shot's prompt, images and cost" },
       auto: { type: "boolean", description: "true: the user approves every shot's video from now on; false: ask before each shot again" },
       request: { type: "string", description: "The user's own words that gave this approval" }
@@ -154172,7 +154222,7 @@ Returns: the approval record (auto and approved plans).`,
 TOOLS.push({
   name: "video_status",
   title: "Read a saved video request receipt",
-  description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to count insertions, deletions and substitutions. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to bind the chosen whole scene to assembly. clear_take releases that exact selection, including a stale one. Default action:read is local only. Use action:refresh after an interruption. For Higgsfield it checks the approved gateway quote, follows the original job and restores its verified output. ASTRA GenAI, Seedance, LTX, Veo and other supported adapters can also recover an existing delivery. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
+  description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to record insertions, deletions and substitutions. A recorded mismatch prevents selecting those media bytes until a new observation covers the affected dialogue. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to bind the chosen whole scene to assembly. clear_take releases that exact selection, including a stale one. Default action:read is local only. Use action:refresh after an interruption. For Higgsfield it checks the approved gateway quote, follows the original job and restores its verified output. ASTRA GenAI, Seedance, LTX, Veo and other supported adapters can also recover an existing delivery. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
   inputSchema: { type: "object", additionalProperties: false, properties: { episode: { type: "string", description: "Absolute episode directory." }, requestId: { type: "string", description: "Original logical request ID from video_plan." }, action: { type: "string", enum: ["read", "refresh", "reconcile", "check_voice", "compare_dialogue", "select_take", "clear_take"], default: "read", description: "read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence." }, transcript: { type: "string", description: "Observed transcript for compare_dialogue." }, lineId: { type: "string", description: "Compare only this authored line." }, shotId: { type: "string", description: "Compare dialogue on this shot." }, planId: { type: "string", description: "For select_take and clear_take, the candidate plan ID." }, mediaSha256: { type: "string", description: "For select_take, clear_take and compare_dialogue, the observed file SHA256." }, executorStopped: { type: "boolean", description: "Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal." }, evidence: { type: "string", description: "For reconcile: the provider's terminal status and billing evidence reference." }, spentUsd: { type: "number", minimum: 0, description: "For reconcile: verified total charge, including failed generation." } }, required: ["episode"] },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
 });
