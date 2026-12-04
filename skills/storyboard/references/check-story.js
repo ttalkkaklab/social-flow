@@ -12,8 +12,7 @@ try {
   if (!Array.isArray(win.SCENES)) throw new Error('window.SCENES must be an array');
   if (args.includes('--hash')) process.stdout.write(storyHash(win) + '\n');
   else if (args.includes('--sent')) {
-    // What the video model is told, shot by shot, with the lines: the layer a cold reader judges. The story
-    // sentence, scene.time, event, turn and every other card field stay out, since none of them reaches a frame.
+    // Read storyboard directions before a model-specific prompt has been compiled.
     const text = value => typeof value === 'string' && value.trim() ? value.trim() : '';
     const order = require('./shot-direction.js').playbackEntries(win.SCENES).filter(row => !row.unscheduled && !['broll', 'outro'].includes(row.s.type));
     const cards = new Map((win.STRUCTURE?.scenes || []).filter(Boolean).map(scene => [scene.no, scene]));
@@ -22,14 +21,14 @@ try {
     for (const { s, i } of order) {
       if (s.scene !== scene) {
         scene = s.scene;
-        out.push('', '— new scene: one video call —');
+        out.push('', '— new scene —');
         const authored = text(cards.get(scene)?.videoDirection?.prompt);
-        if (authored) out.push('authored scene prompt, sent as written (the shot actions below are not sent): ' + authored);
+        if (authored) out.push('authored scene prompt (use the compiled plan to verify which directions the selected model receives): ' + authored);
       }
       const action = [s.timeline?.action, s.shot?.videoDesign?.action, s.visual?.action].map(text).find(Boolean);
       const faces = Object.entries(s.visual?.expression || {}).filter(([, cue]) => text(cue)).map(([id, cue]) => id + ' — ' + cue.trim());
       out.push(`shot ${i + 1}${text(s.id) ? ' (' + s.id + ')' : ''}${Number.isFinite(s.duration) ? ' · ' + s.duration + ' s' : ''}`,
-        '  picture: ' + (action || '(no action written — nothing tells the model what happens here)'));
+        '  picture: ' + (action || '(no shot action written)'));
       if (text(s.shot?.videoDesign?.before)) out.splice(out.length - 1, 0, '  opens on: ' + s.shot.videoDesign.before.trim());
       if (text(s.shot?.videoDesign?.after)) out.push('  ends on: ' + s.shot.videoDesign.after.trim());
       if (text(s.sound?.diegetic)) out.push('  sound: ' + s.sound.diegetic.trim());

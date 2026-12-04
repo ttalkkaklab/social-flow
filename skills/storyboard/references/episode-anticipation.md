@@ -125,6 +125,22 @@ specific action. Necessary response is part of the payoff, not disposable epilog
 returning gesture can now have a different doer, intention or consequence. Stop when that
 change lands; a generic smile or a summary that they lived happily adds little by itself.
 
+### The recipient's choice
+
+Pick one or two exchanges that carry the relationship in this story. In the synopsis draft,
+try the first response that comes to mind. Then replay the same moment from the recipient's
+side. What did they notice? What do they want for themselves or for the other person now?
+Write one plausible action they could take and read through its immediate effect. Keep the
+version that reveals this person in this situation. Only the chosen version goes into the story.
+
+A father gives his child the last strawberry. He expects the child to eat it. The child
+sees his empty plate, cuts the berry in half and puts half on his plate. A smile alone
+would tell us the gift pleased the child. Sharing it tells us the child wants him to have
+some too. In a different story a quiet response might carry the whole choice: a friend
+waits at the door after an argument, and the person inside silently steps aside to let them in.
+Use the exchange where it belongs, including in the middle. Preserve a supplied ending and
+the evidence behind a factual account when trying alternatives.
+
 ## Claim-led episodes: one result promised, proof the viewer can check
 
 Use this when the episode's promise is a claim about the world: an explainer, a tutorial, a
