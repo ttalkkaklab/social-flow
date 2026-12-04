@@ -14,7 +14,6 @@ interface TimelineOptions {
   describeDelivery?: boolean;
   cutTiming?: ScenePromptProfile['cutTiming'];
   writer?: ScenePromptProfile['writer'];
-  wholeSecondShotRanges?: boolean;
 }
 
 const transitions: Record<string, string> = {
@@ -89,25 +88,15 @@ export function sceneTransitionWarnings(cuts: SceneTimeline['cuts'], authoredPro
 // The numbered label of a storyboard shot. Where the planner numbers shots, an author may keep, drop or renumber it.
 const shotLabel = /^Shot \d+:\s*/u;
 
-function shotHeading(shot: SceneShot, fps: number, options: TimelineOptions, number?: number): string {
+function shotHeading(shot: SceneShot, options: TimelineOptions, number?: number): string {
   const transition = shot.transition.replaceAll('_', ' ');
   if (!options.modelFacing) return `${shot.shotId} [${shot.startFrame}–${shot.endFrame - 1}] ${transition}.` +
     (shot.transitionCue ? ' ' + shot.transitionCue : '');
-  // Veo can use the storyboard's time ranges even when its shots have explicit frame bindings.
-  const veoRanges = options.writer === 'veo' && options.cutTiming === 'time_ranges' && number !== undefined;
-  if (!options.modelPacedCuts && !veoRanges)
-    return sceneTransitionWords(shot, `At ${Number((shot.startFrame / fps).toFixed(3))} seconds, `);
-  // The 2.0 guide recommends Shot 1, Shot 2 identifiers and calls precise timing unstable. The 2.5 guide reads either.
-  if (options.writer === 'seedance' && number) {
-    const range = options.wholeSecondShotRanges ? `[${shot.startFrame / fps}–${shot.endFrame / fps}s]` : '';
-    return [`Shot ${number}:`, range, sceneTransitionWords(shot)].filter(Boolean).join(' ');
-  }
+  if (options.writer === 'seedance' && number)
+    return [`Shot ${number}:`, sceneTransitionWords(shot)].filter(Boolean).join(' ');
   if (options.writer === 'fastH3' && shot.transition === 'hard_cut' && !shot.transitionCue) return 'Hard cut to the next camera setup.';
   if (options.writer === 'hostedH3' && shot.transition === 'hard_cut' && !shot.transitionCue) return 'Cut to the next view.';
-  const order = sceneTransitionWords(shot, 'Then ');
-  if (options.cutTiming !== 'time_ranges') return order;
-  const seconds = (frame: number) => Number((frame / fps).toFixed(2));
-  return [`[${seconds(shot.startFrame)}–${seconds(shot.endFrame)}s]`, order].filter(Boolean).join(' ');
+  return sceneTransitionWords(shot, 'Then ');
 }
 
 function deliveryDirection(lines: Dialogue): string {
@@ -131,9 +120,6 @@ export function sceneTimelineWords(timeline: SceneTimeline, scene: Partial<Scene
   const timing = (frame: number) => modelFacing ? `At ${Number((frame / timeline.fps).toFixed(3))} seconds` : `Frame ${frame}`;
   const wholeTake = new Set(timeline.shots.length === 1 ? [scene.camera, scene.action, scene.emotion] : []);
   const rows: string[] = [];
-  const headingOptions = options.wholeSecondShotRanges && timeline.shots.some(shot =>
-    shot.startFrame % timeline.fps || shot.endFrame % timeline.fps)
-    ? {...options, wholeSecondShotRanges:false} : options;
   if (!modelFacing) rows.push(`Scene at ${timeline.fps} fps. Frame numbers start at zero.`);
   let turnIndex = 0;
   for (const [index, shot] of timeline.shots.entries()) {
@@ -149,13 +135,10 @@ export function sceneTimelineWords(timeline: SceneTimeline, scene: Partial<Scene
           `${line.speaker} (${line.delivery}): "${line.text}"`].filter(Boolean).join(' '));
       }
     }
-    const duration = Number(((shot.endFrame - shot.startFrame) / timeline.fps).toFixed(2));
-    const hold = describeDelivery && options.cutTiming === 'approximate_holds' &&
-      `Hold this view for about ${duration} ${duration === 1 ? 'second' : 'seconds'}.`;
     const positions = (shot.openingPositions || []).filter(person => index !== 0 ||
       !scene.openingPositions?.some(initial => initial.character === person.character && initial.position === person.position));
     rows.push([
-      shotHeading(shot, timeline.fps, headingOptions, timeline.shots.length > 1 ? index + 1 : undefined), hold,
+      shotHeading(shot, options, timeline.shots.length > 1 ? index + 1 : undefined),
       shotDirectionWords(shot, positions, wholeTake),
       ...cues, ...guides, shot.sound && shot.sound !== scene.sound && 'Sound: ' + shot.sound,
       describeDelivery && deliveryDirection(lines), ...spoken,

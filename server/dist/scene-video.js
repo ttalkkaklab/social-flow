@@ -218,7 +218,7 @@ export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, 
     const modelPacedCuts = members.length > 1 && (options.sceneMode || options.profile?.writer === 'seedance' || ownsFrames &&
         !scene.audio && members.every((card, index) => !card.timeline && (index === 0 || !card.transition || card.transition === 'cut')));
     const cutTiming = options.profile?.cutTiming;
-    const directedCuts = cutTiming === 'time_ranges' || cutTiming === 'action_beats';
+    const directedCuts = cutTiming === 'action_beats';
     const concise = modelPacedCuts && (options.bindDialogue || directedCuts);
     const timeline = compileSceneTimeline(members, scene, episode, board, coverage, { ...options, concise });
     const fitStep = options.fitStep ?? 0;
@@ -234,8 +234,7 @@ export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, 
     const complete = scenePromptText(directedScene, shared, words, dialogue, scopedDialogue);
     const suffix = (value) => [value, options.suffix].filter(Boolean).join(' ');
     const prompt = suffix(openingPrompt(complete, scene.openingPositions));
-    const providerTiming = { modelFacing: true, modelPacedCuts, cutTiming, writer: options.profile?.writer,
-        wholeSecondShotRanges: options.profile?.wholeSecondShotRanges };
+    const providerTiming = { modelFacing: true, modelPacedCuts, cutTiming, writer: options.profile?.writer };
     const providerTimeline = sceneTimelineWords(fitted, scene, {
         ...providerTiming, includeDialogue: !options.bindDialogue,
         describeDelivery: modelPacedCuts && directedCuts && !options.bindDialogue && fitStep < 3,

@@ -50074,6 +50074,7 @@ var referenceContinuitySchema = external_exports.object({
 );
 var sceneVideoDirectionSchema = external_exports.object({
   referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
+  durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
   motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Ordered local motion reference videos for FastH3 or Seedance reference. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text2) => !!text2.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
@@ -50204,12 +50205,11 @@ var ordered = {
   referenceLabels: "indexed",
   allowsGeneratedVoice: false
 };
-var holds = { ...ordered, cutTiming: "approximate_holds" };
-var veo = { ...ordered, writer: "veo", cutTiming: "time_ranges", allowsGeneratedVoice: true };
+var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
 var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
 var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
 var operations = {
-  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", wholeSecondShotRanges: true, allowsGeneratedVoice: true },
+  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
   veo_text2video: veo,
   veo_img2video: veo,
   veo_reference: veo,
@@ -50217,9 +50217,9 @@ var operations = {
   seedance_text2video: seedance,
   seedance_img2video: { ...seedance, allowsGeneratedVoice: true },
   seedance_reference: seedance,
-  astra_genai_img2video: { ...holds, writer: "ltx" },
+  astra_genai_img2video: { ...ordered, writer: "ltx" },
   // A GenAI scene is composed as one LTX MSR render with an opening frame, as on the image lane.
-  astra_genai_scene: { ...holds, writer: "ltx" },
+  astra_genai_scene: { ...ordered, writer: "ltx" },
   astra_genai_text2video: { ...ordered, writer: "ltx" },
   astra_genai_audio2video: { ...ordered, writer: "recorded" },
   astra_genai_desktop_audio2video: { ...ordered, writer: "recorded" },
@@ -50232,7 +50232,7 @@ var operations = {
   minimax_img2video: { ...ordered, writer: "hostedH3" },
   heygen_img2video: { ...ordered, writer: "heygen" },
   ltx_video_generate: { ...ordered, writer: "ltx" },
-  astra_genai_msr: { ...holds, writer: "msr" },
+  astra_genai_msr: { ...ordered, writer: "msr" },
   minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
   fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
   heygen_reference: { ...pictureTags, writer: "heygen" }
@@ -50241,7 +50241,7 @@ function scenePromptProfile(tool, model3) {
   if (tool === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
   const profile = operations[tool ?? ""] ?? ordered;
   if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
-    return { ...profile, wholeSecondShotRanges: true, ...tool === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
+    return { ...profile, ...tool === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
   return profile;
 }
 function usesGeneratedVoice(tool, dialogueVoice) {
@@ -50585,17 +50585,17 @@ function cameraDrift(prompt, movement) {
     const predicate = imperative.test(s2) ? s2 : camera ? s2.slice(camera.index) : "";
     return predicate.split(/\s+(?:while|as|so that)\s+/i)[0];
   }).filter(Boolean);
-  const holds2 = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) camera\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
+  const holds = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) camera\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
   const moves = /\b(push(?:es|ing)?|pull(?:s|ing)?|dolly|dollies|truck(?:s|ing)?|track(?:s|ing)?|follow(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|crane(?:s)?|pedestal|orbit(?:s|ing)?|arc(?:s)?|circles?|approach(?:es)?|glides?|rises?|lowers?|handheld|body-mounted|whip|moves?|travels?|sweeps?|drifts?|recoils?|rides?|chases?|flies|swings?)\b/i;
   const negated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
-  const moving = said.filter((s2) => moves.test(s2) && !holds2(s2) && !negated.test(s2));
+  const moving = said.filter((s2) => moves.test(s2) && !holds(s2) && !negated.test(s2));
   if (heldMove.test(movement.trim())) return moving.length ? "contradicted" : null;
   const expected = directedMoves.find((re) => re.test(movement));
   if (expected && !moving.some((s2) => expected.test(s2)) && (moving.some((s2) => directedMoves.some((re) => re.test(s2))) || said.some((s2) => negated.test(s2) && expected.test(s2)))) return "contradicted";
   const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
   if (clauses.some((s2) => fixedFrame.test(s2) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s2))) return "contradicted";
   if (moving.length) return null;
-  return said.some(holds2) ? "contradicted" : "missing";
+  return said.some(holds) ? "contradicted" : "missing";
 }
 function shotVisualDirection(shot, concise = false) {
   const plan = object2(shot.shot), camera = object2(object2(shot.visual).camera);
@@ -55818,7 +55818,7 @@ var storyShotSchema = external_exports.object({
     locationId: nonEmpty.optional(),
     summary: nonEmpty.describe("The story this shot tells, in one sentence"),
     referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
-    duration: external_exports.number().finite().positive().optional().describe("Omit on gateway H3 shots. Set h3Pacing.seconds once on the scene or part. Other routes can use target seconds or a frame timeline."),
+    duration: external_exports.number().finite().positive().optional().describe("Legacy edit duration. For new boards set the total on the scene or part."),
     timeline: shotTimelineSchema.optional()
   }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline")).min(1)
 }).strict();

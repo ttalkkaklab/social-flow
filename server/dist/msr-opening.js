@@ -83,6 +83,7 @@ export const referenceContinuitySchema = z.object({
 }).strict().refine(value => value.groups.every((group, i) => !i || group.throughCard > value.groups[i - 1].throughCard), 'Reference continuity groups must end at increasing card numbers.');
 export const sceneVideoDirectionSchema = z.object({
     referenceContinuity: referenceContinuitySchema.optional().describe('Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images.'),
+    durationSeconds: z.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
     h3Pacing: h3PacingSchema.optional().describe('Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views.'),
     motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(3).optional().describe('Ordered local motion reference videos for FastH3 or Seedance reference. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
     prompt: z.string().min(1).max(32000).refine(text => !!text.trim(), 'Enter the complete scene prompt')

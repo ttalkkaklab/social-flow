@@ -178,7 +178,7 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
       // Frame-quantized input may add up a few ULPs above an exact legal endpoint.
       const pacing = tool === 'astra_genai_scene' && selection.model === 'minimax-h3' ? owner.videoDirection?.h3Pacing : undefined;
       // Pacing chooses the take's length. It never shortens what the board asks one request to hold.
-      const requested = pacing ? Math.max(genaiSceneFrames(Math.ceil(pacing.seconds * fps), selection.model, true) / fps, sum) : sum;
+      const requested = pacing ? Math.max(genaiSceneFrames(Math.ceil(pacing.seconds * fps), selection.model, true) / fps, sum) : Math.max(owner.videoDirection?.durationSeconds ?? 0, sum);
       const exact = Math.round(requested * fps) / fps;
       const need = Math.abs(requested - exact) <= Number.EPSILON * Math.max(1, requested) * cards.length ? exact : requested;
       const fit = assessVideoDuration(tool ?? '', args, need > 0 ? need : undefined);
@@ -199,7 +199,7 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
       }
       let status: string = fit.status;
       if (fit.status === 'fits') {
-        if (!pacing && durations.some(n => n === undefined)) status = 'timing_unknown';
+        if (!pacing && !owner.videoDirection?.durationSeconds && durations.some(n => n === undefined)) status = 'timing_unknown';
         else if (cards.some(card => card.visual?.reuse)) status = 'mixed_media';
         else if (['astra-genai-desktop', LOCAL_DESKTOP_ENGINE].includes(selection.engine)) status = 'limits_unknown';
       }

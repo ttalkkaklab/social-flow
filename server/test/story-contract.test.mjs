@@ -70,7 +70,7 @@ test('a silent H3 action has a place in the story without an individual duration
   w.PRODUCTION = {videoModel:{engine:'astra-genai',model:'minimax-h3'}};
   assert.deepEqual(checkStory(w), []);
   w.PRODUCTION.videoModel.model = 'ltx-2.5-22b-distilled';
-  assert.ok(checkStory(w).some(message => message.includes('silent performance shot requires a positive duration')));
+  assert.deepEqual(checkStory(w), []);
 });
 test('readers retain original indices through invalid slots and never invent unresolved speech', () => {
   const win = { STORY:{version:'story-v2'}, SCENES:[null,

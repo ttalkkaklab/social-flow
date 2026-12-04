@@ -2381,7 +2381,7 @@ test('model-paced MSR scenes keep bound dialogue inside the corresponding shot',
   f.board.STRUCTURE = {scenes:[{no:1,speakers:['speaker'],frames:{start:'opening.png'},
     speakerReferences:[{character:'speaker',path:'face.png'}],videoDirection:{emotion:'Hope.',openingPositions:[{character:'speaker',images:[1],position:'On the right.'}]}}]};
   const words = ['Will you marry me?', '', "It costs $&."];
-  f.board.SCENES = words.map((line,i) => ({id:'card'+i,scene:1,duration:[56,32,25][i]/24,
+  f.board.SCENES = words.map((line,i) => ({id:'card'+i,scene:1,
     shot:{size:'ms',angle:'eye'},visual:{action:['She proposes.','The listener lets go.','She opens the door.'][i]},
     narration:line?[{id:'line'+i,speaker:'speaker',delivery:'on_screen',tts:line}]:[]}));
   // Repeated words still belong to two distinct people in the correct shots.
@@ -2390,6 +2390,7 @@ test('model-paced MSR scenes keep bound dialogue inside the corresponding shot',
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=600:duration=1',secondVoice]);
   f.board.SB_DOC.characters.push({id:'guest',name:'Guest',tts,voiceReference:{path:secondVoice,tts,sha256:digest(fs.readFileSync(secondVoice)),imagePaths:[path.join(dir,'second.png')]}});
   const scene = f.board.STRUCTURE.scenes[0];
+  scene.videoDirection.durationSeconds = 113 / 24;
   scene.speakers.push('guest');
   scene.speakerReferences.push({character:'guest',path:'second.png'});
   scene.videoDirection.openingPositions.push({character:'guest',images:[2],position:'On the left.'});
@@ -2403,7 +2404,7 @@ test('model-paced MSR scenes keep bound dialogue inside the corresponding shot',
   assert.ok(ending.includes('guest (Image 2, Audio 2): "'+words[2]+'"'));
   assert.equal(prompt.split(words[0]).length,2);
   assert.equal(prompt.split(words[2]).length,2);
-  assert.match(opening,/Hold this view for about 2.33 seconds/);
+  assert.doesNotMatch(prompt,/Hold this view for about/);
   assert.match(opening,/Only the named on-screen speaker/);
   assert.match(reaction,/No foreground dialogue/);
   f.board.SCENES[2].narration[0].delivery = 'off_screen';
@@ -3161,7 +3162,7 @@ test('Seedance scene previews bind local motion to the selected model dialect', 
       const cut = planVideo({...input,requestId:'foreground-join'},false);
       assert.equal(cut.sceneRequest.modelPacedCuts,true);
       assert.match(cut.args.prompt, /Shot 2: (?:\[2–5s\] )?Cut to the next view while the foreground fills the frame\. The near cedar fills the frame, then clears to reveal the guest/);
-      assert.equal(cut.args.prompt.includes('[2–5s]'),Boolean(prefix));
+      assert.equal(cut.args.prompt.includes('[2–5s]'),false);
       assert.ok(cut.args.referenceImagePaths.some(file => file.endsWith('/cedar-reveal.png')));
       const untimed = cut.promptTemplate.replace(/^(Shot \d+: )\[\d+–\d+s\] /gm,'$1');
       assert.doesNotThrow(() => planVideo({...input,requestId:'older-template',prompt:untimed},false));
