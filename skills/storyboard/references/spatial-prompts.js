@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { readScenes } = require('../../autoproduce/references/cost-preview.js');
-const { droneSceneErrors, isDrone, full, MODES, STYLES, packPresets, motionErrors, missingCameraSlots, finalState, shotStyle, shotStyleErrors } = require('./production-mode.js');
+const { droneSceneErrors, isDrone, full, MODES, STYLES, packPresets, motionErrors, usesH3ShotPictures, missingCameraSlots, finalState, shotStyle, shotStyleErrors } = require('./production-mode.js');
 const { resolveStylePack } = require('./style-pack.js');
 const PROMPT = require('./assemble-bg-prompt.js');
 const sourceContext = require('./source-context.js');
@@ -111,7 +111,7 @@ function assemble(win, index, dir) {
   const droneProblems = droneSceneErrors(scene, {draft:true});
   if (droneProblems.length) throw new Error(droneProblems.join('; '));
   const isVideo = full(win.PRODUCTION) || !!v.video;
-  if (isVideo) warnings.push(...motionErrors(scene));
+  if (isVideo) warnings.push(...motionErrors(scene, usesH3ShotPictures(win, scene)));
   const after = finalState(d);
   warnings.push(...missing_({ 'videoDesign.before': d.before, 'videoDesign.action': d.action, 'videoDesign.after (or the last motion beat)': after,
     'videoDesign.continuity': d.continuity, 'style.world': style.world, 'style.materials': style.materials, 'style.palette': style.palette,

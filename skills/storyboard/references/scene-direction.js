@@ -64,7 +64,7 @@
   function closingState(card) {
     return text(card.shot?.videoDesign?.after) || text(card.visual?.frames?.endState) || text(card.visual?.video?.promptSource?.end);
   }
-  function notes(card, accept = Boolean, visualOnly = false, concise = false, scenePrompt = false, productionOnly = false) {
+  function notes(card, accept = Boolean, visualOnly = false, concise = false, scenePrompt = false, productionOnly = false, untimed = false) {
     const visual = card.visual || {}, video = visual.video || {}, source = video.promptSource || {};
     const design = card.shot?.videoDesign || {}, lines = card.narration || [];
     const spoken = lines.filter(line => line.delivery !== 'voiceover').map(line => text(line.tts)).filter(Boolean);
@@ -89,7 +89,8 @@
         delete acting.vocal; delete acting.direction; delete acting.tags;
       }
       const fields = actingFields(line.delivery === 'voiceover' ? {visual:acting.visual} : acting, line.delivery !== 'voiceover', new Set(), redact, accept);
-      const pauses = actingPauses(acting.leadInSeconds, acting.tailOutSeconds);
+      const pauses = untimed ? [acting.leadInSeconds && 'Pause before speaking.', acting.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ')
+        : actingPauses(acting.leadInSeconds, acting.tailOutSeconds);
       const to = line.delivery === 'voiceover' ? '' : text(event.to) || text(line.to);
       const listener = to && accept(redact(to)) ? redact(to) : '';
       const listenerInBeat = listener && scenePrompt && concise;
@@ -129,7 +130,7 @@
     if (!actions.length && text(source.action)) actions.push(text(source.action));
     const fallback = productionOnly ? [] : [card.summary].map(text).filter(Boolean);
     const motion = (design.motion?.beats || []).filter(beat => text(beat?.state))
-      .map(beat => (Number.isFinite(beat.at) ? 'At ' + beat.at + ' s into this shot: ' : '') + text(beat.state));
+      .map(beat => (!untimed && Number.isFinite(beat.at) ? 'At ' + beat.at + ' s into this shot: ' : '') + text(beat.state));
     return {actions:actions.length ? actions : fallback.slice(0,1), fallback, motion,
       blocking:text(design.before), sound:text(card.sound?.diegetic) || text(design.sound) || text(visual.audio) || text(source.sound),
       end:closingState(card), beats};

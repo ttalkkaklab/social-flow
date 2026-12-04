@@ -58,6 +58,18 @@
     }
     return { selection, source };
   }
+  function usesH3ShotPictures(board, shot) {
+    const production = board.PRODUCTION ?? {};
+    try {
+      const {selection} = resolveVideoChoice(production, shot, production.modelSettings?.models?.video);
+      return selection.engine === 'astra-genai' && selection.model === 'minimax-h3';
+    } catch {
+      // At the story stage the scene can have H3 pacing before a model snapshot exists.
+      const scene = board.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
+      return Boolean(scene?.videoDirection?.referenceContinuity || scene?.videoDirection?.h3Pacing ||
+        scene?.parts?.some(part => part.videoDirection?.h3Pacing));
+    }
+  }
   function sceneProductionPrompt(direction) {
     if (typeof direction?.prompt === 'string') return direction.prompt;
   }
@@ -595,7 +607,7 @@
           source: v.source, license: v.license, file: typeof v.clip === 'string' ? v.clip : undefined };
       }) });
   }
-  function motionErrors(scene) {
+  function motionErrors(scene, untimed = false) {
     const d = scene.shot?.videoDesign || {}, m = d.motion, errors = [];
     if (!m || !['subject_action', 'spatial_reveal', 'archive_hold'].includes(m.kind))
       return ['videoDesign.motion.kind must be subject_action, spatial_reveal or archive_hold'];
@@ -607,8 +619,9 @@
       errors.push('Character and interaction shots require subject_action, not a camera-only reveal');
     if (m.kind === 'subject_action') {
       const beats = m.beats;
-      if (!Array.isArray(beats) || beats.length < 2 || beats.some(b => !b || !Number.isFinite(b.at) || b.at < 0 || b.at > scene.duration || !text(b.state)) ||
-          beats.some((b, i) => i && b.at <= beats[i - 1].at) || new Set(beats.map(b => b.state?.trim())).size < 2)
+      if (!Array.isArray(beats) || beats.length < 2 || beats.some(b => !text(b?.state)) || new Set(beats.map(b => b.state.trim())).size < 2)
+        errors.push('Subject action needs distinct, ordered motion.beats with visible states');
+      else if (!untimed && beats.some((b,i) => !Number.isFinite(b.at) || b.at < 0 || b.at > scene.duration || i && b.at <= beats[i-1].at))
         errors.push('Subject action needs distinct, ordered motion.beats with seconds and visible states within the shot');
       else if (text(d.after) && normalize(d.after) !== normalize(beats[beats.length - 1].state))
         errors.push('videoDesign.after must be the last motion beat, written once; drop after or make the two identical');
@@ -791,7 +804,7 @@
       const shotPreset = shotStyle(win, i).preset;
       if (STYLES[shotPreset] && design.look !== 'archive' && !STYLES[shotPreset].looks.includes(design.look))
         warn('videoDesign.look conflicts with the selected ' + (shotPreset === style.preset ? 'episode' : 'per-shot') + ' style');
-      motionErrors(s).forEach(warn);
+      motionErrors(s, selectedEngine === 'astra-genai' && selected.selection.model === 'minimax-h3').forEach(warn);
       if (!Array.isArray(s.narration) || !s.narration.length) warn('a generated cut needs its approved narration');
       if (s.title || s.stat || (s.bullets || []).length || s.footnote || !['none', undefined].includes(v.overlay))
         bad('nothing goes over full-video footage; clear title, bullets, footnote and overlays (storyboard_apply; titles go to platform metadata)');
@@ -826,7 +839,7 @@
       // hook_only: the hook plus every imported clip — reuse is outside the count but still a slot.
       generatedVideoMax: production.mode === 'hook_only' ? 1 + scenes.filter(reused).length : RATIOS[production.mode] ? scenes.filter(eligible).length : Math.min(base.generatedVideoMax ?? 2, 2) };
   }
-  const api = { SCENE_VIDEO_ATTEMPT_LIMIT, sceneProductionPrompt, videoSlot, resolveVideoChoice, BANDS, ratioMode, ratioBounds, ratioErrors, videoRender, bandContract, CAMERA_INPUT_SCHEMA, cameraInputErrors, CAMERA_PRESETS, isDrone, droneErrors, droneSample, droneSlots, droneBinding, droneCameraKeys, droneSceneErrors, STYLES, MODES, CHOICES, CUT_TYPES, RATIOS, videoCap, newCut, generated, hookScene, coverageErrors, CAMERA_SLOTS, PREVIZ_RENDERERS, VIDEO_MODELS, ASTRA_RESOLUTION, ASTRA_WIDE_RESOLUTION, astraResolution, packPresets, ALL_LOOKS, shotStyle, shotStyleErrors, eligible, reused, reuseErrors, full, signature, check, policy, motionErrors, missingCameraSlots, cameraErrors, cameraWarnings, cameraDirectionWarnings, episodeMoveErrors, moveOf, travels, MOVES, staticCamera, finalState };
+  const api = { SCENE_VIDEO_ATTEMPT_LIMIT, sceneProductionPrompt, videoSlot, resolveVideoChoice, usesH3ShotPictures, BANDS, ratioMode, ratioBounds, ratioErrors, videoRender, bandContract, CAMERA_INPUT_SCHEMA, cameraInputErrors, CAMERA_PRESETS, isDrone, droneErrors, droneSample, droneSlots, droneBinding, droneCameraKeys, droneSceneErrors, STYLES, MODES, CHOICES, CUT_TYPES, RATIOS, videoCap, newCut, generated, hookScene, coverageErrors, CAMERA_SLOTS, PREVIZ_RENDERERS, VIDEO_MODELS, ASTRA_RESOLUTION, ASTRA_WIDE_RESOLUTION, astraResolution, packPresets, ALL_LOOKS, shotStyle, shotStyleErrors, eligible, reused, reuseErrors, full, signature, check, policy, motionErrors, missingCameraSlots, cameraErrors, cameraWarnings, cameraDirectionWarnings, episodeMoveErrors, moveOf, travels, MOVES, staticCamera, finalState };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.PRODUCTION_MODE = api;
 })(typeof window === 'object' ? window : globalThis);

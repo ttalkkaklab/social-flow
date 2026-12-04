@@ -50052,7 +50052,7 @@ var scenePromptDrafts = external_exports.array(external_exports.object({
 );
 var h3PacingSchema = external_exports.object({
   seconds: external_exports.number().positive().max(345 / 24),
-  brief: external_exports.string().trim().min(1),
+  brief: external_exports.string().trim().min(1).optional().describe("English situation and mood when they differ from the scene direction."),
   endpoints: external_exports.object({
     openingSpeaker: external_exports.string().min(1).optional(),
     closingSpeaker: external_exports.string().min(1).optional(),
@@ -50074,7 +50074,7 @@ var referenceContinuitySchema = external_exports.object({
 );
 var sceneVideoDirectionSchema = external_exports.object({
   referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
-  h3Pacing: h3PacingSchema.optional().describe("One director-selected H3 scene duration and an English situation and mood. The model paces untimed shot pictures."),
+  h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
   motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Ordered local motion reference videos for FastH3 or Seedance reference. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text2) => !!text2.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
@@ -50650,9 +50650,9 @@ function attributeWords(key, row, camera = {}) {
   if (key === "camera") return row.id || row.source === "shot" ? cameraMoveWords({ ...row.source === "shot" ? camera : {}, speed: row.speed, movement: row.source === "shot" ? row.value : directions().movement(row.id) }) : row.value;
   return nonEnglishOutsideQuotes(row.value) ? "" : sentence(directions().labels[key][1] + ": " + row.value);
 }
-function sceneShotNotes(card, concise = false, productionOnly = false) {
+function sceneShotNotes(card, concise = false, productionOnly = false, untimed = false) {
   const english = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
-  const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true, productionOnly);
+  const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
   const actions = notes.actions.map(english).filter(Boolean);
   return {
     action: actions.join(" ") || notes.fallback.map(english).find(Boolean) || "",
@@ -54538,6 +54538,13 @@ var load7 = createRequire7(import.meta.url);
 
 // src/h3-scene.ts
 var load8 = createRequire8(import.meta.url);
+var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
+var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
+var shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
+var minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
+var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
+var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
+var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
 // src/video-routing.ts
 import { createRequire as createRequire12 } from "node:module";
@@ -55811,7 +55818,7 @@ var storyShotSchema = external_exports.object({
     locationId: nonEmpty.optional(),
     summary: nonEmpty.describe("The story this shot tells, in one sentence"),
     referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
-    duration: external_exports.number().finite().positive().optional().describe("Target seconds for a model-paced shot. Use timeline instead for exact frame boundaries."),
+    duration: external_exports.number().finite().positive().optional().describe("Omit on gateway H3 shots. Set h3Pacing.seconds once on the scene or part. Other routes can use target seconds or a frame timeline."),
     timeline: shotTimelineSchema.optional()
   }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline")).min(1)
 }).strict();

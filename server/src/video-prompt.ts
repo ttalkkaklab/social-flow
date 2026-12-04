@@ -226,7 +226,7 @@ type ResolvedRows = Record<string, ResolvedAttribute>;
 const directions = () => load('../../skills/storyboard/references/scene-direction.js') as {
   framing(card:unknown): {size:string;angle:string;crop:string;cutRole:string;viewpoint:string}; framingTerms(card:unknown): string[]; opticsWords(camera:unknown): string;
   resolve(scene: unknown, cards: unknown[]): { defaults:ResolvedRows; common:ResolvedRows; shots:ResolvedRows[] };
-  notes(card: unknown, accept:(cue:string)=>boolean, visualOnly:boolean, concise?:boolean, scenePrompt?:boolean, productionOnly?:boolean): {actions:string[]; fallback:string[]; motion:string[]; blocking:string; sound:string; end:string; beats:string[]};
+  notes(card: unknown, accept:(cue:string)=>boolean, visualOnly:boolean, concise?:boolean, scenePrompt?:boolean, productionOnly?:boolean, untimed?:boolean): {actions:string[]; fallback:string[]; motion:string[]; blocking:string; sound:string; end:string; beats:string[]};
   withCameraDefaults(cards:Record<string,unknown>[], scenes:unknown): Record<string,unknown>[];
   labels:Record<string, [string,string]>; movement(id: string): string | undefined;
 };
@@ -261,9 +261,9 @@ export function attributeWords(key: string, row: ResolvedAttribute, camera: Reco
 export function commonCameraWords(rows: ResolvedRows) {
   return [rows.cameraPolicy?.value, rows.camera && attributeWords('camera',rows.camera)].filter(Boolean).join(' ');
 }
-export function sceneShotNotes(card: Record<string,unknown>, concise = false, productionOnly = false) {
+export function sceneShotNotes(card: Record<string,unknown>, concise = false, productionOnly = false, untimed = false) {
   const english = (s: string) => s && !nonEnglishOutsideQuotes(s) ? s : '';
-  const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true, productionOnly);
+  const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
   const actions = notes.actions.map(english).filter(Boolean);
   return { action:actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound:english(notes.sound), blocking:english(notes.blocking),
     end:english(notes.end), beats:[...notes.beats, ...notes.motion].map(english).filter(Boolean) };
