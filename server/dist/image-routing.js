@@ -1,4 +1,5 @@
 import { GENERATIONS_ROUTE, GenaiRequestError, astraGenaiBaseUrl } from './astra-genai-client.js';
+import { checkedAssetResearch, researchDirection } from './asset-research.js';
 import { requireReadyProject } from './project.js';
 import { buildNativeImageBody, isNativeH3Image, nativeImageRoute, recoverNativeImage } from './astra-genai-native-image.js';
 import { workflowEpisode } from './production-workflow.js';
@@ -106,6 +107,12 @@ export function planImage(raw) {
         tool = Object.keys(IMAGE_ADAPTERS).find(name => IMAGE_ADAPTERS[name].engine === selection.engine &&
             IMAGE_ADAPTERS[name].operation === (input.operation === 'variation' ? 'text' : input.operation));
     let args = { ...input.args }, outputFile;
+    const research = context.sheets.map(entry => checkedAssetResearch(entry, context.sheetDirectory)).filter(item => item !== undefined);
+    if (research.length) {
+        if (typeof args.prompt !== 'string' || !args.prompt.trim())
+            throw new Error('image_prompt_required: describe the requested picture');
+        args.prompt += ' ' + researchDirection(research);
+    }
     const nativeH3 = selection.engine === 'astra-genai-native' && isNativeH3Image(selection.model);
     if (selection.engine === 'host') {
         if (input.tool)
@@ -155,7 +162,7 @@ export function planImage(raw) {
     const route = nativeH3 ? nativeImageRoute(selection.model) : undefined;
     const body = { version: 1, directory: context.directory, assetId: input.assetId, requestId: input.requestId,
         tool: tool, args, sourceArgs: input.args, selection, source: context.source, contextRevision: context.revision,
-        inputs, ...(selection.engine === 'mlx' && mlxImageFamily(selection.model) === 'h3-image' ? { mlxEndpoint: mlxServeUrl(), mlxSize: h3ImageSize(args) } : {}),
+        inputs, ...(research.length ? { research } : {}), ...(selection.engine === 'mlx' && mlxImageFamily(selection.model) === 'h3-image' ? { mlxEndpoint: mlxServeUrl(), mlxSize: h3ImageSize(args) } : {}),
         ...(route ? { gateway: astraGenaiBaseUrl(route) } : {}), ...(route === GENERATIONS_ROUTE ? { gatewayRoute: route } : {}),
         ...(outputFile ? { outputFile } : {}), quote, execution: selection.engine === 'host' ? 'host_handoff' : 'server' };
     const plan = { ...body, id: routingHash(body) };
@@ -165,7 +172,10 @@ export function planImage(raw) {
 /** Do not send base64 source images back into the agent context. */
 export function imagePlanSummary(plan) {
     const { args, sourceArgs: _source, ...summary } = plan;
-    return { ...summary, fields: Object.keys(args), review: 'not_reviewed' };
+    const handoff = plan.execution === 'host_handoff' && plan.research?.length ? {
+        prompt: args.prompt, researchImages: plan.research.flatMap(item => item.pictures.map(picture => picture.file)),
+    } : undefined;
+    return { ...summary, ...(handoff ? { handoff } : {}), fields: Object.keys(args), review: 'not_reviewed' };
 }
 function imageExecutionResult(plan, status, receipt, output) {
     return { version: 1, status, outputPath: plan.outputFile ?? null, requestId: plan.requestId,

@@ -4,7 +4,7 @@ Follow [production order](../../_shared/production-workflow.md). Complete projec
 then character text/images before text storyboard authoring. Derive props from that text
 and complete their text/images, then backgrounds, before composing the image storyboard.
 Inspect and reuse existing sheets. Missing media or spending authorization is reported, never
-silently bypassed; it stops no other step except the episode cast's own panels (production-workflow.md).
+silently bypassed. Required real-object evidence must be ready before drawing the affected asset.
 
 - **Characters:** follow [character identity](../../channel/references/character-identity.md).
   Read/create `assets/characters/<id>/identity.md`, export the shared character sheet, and
@@ -22,7 +22,11 @@ silently bypassed; it stops no other step except the episode cast's own panels (
   For handled/transferred props, establish `propContinuity` initial ownership, custody,
   location and condition before adding shot events. Link appearances with `visual.props`.
   Do not create a second editable prop-sheet file.
-- **Backgrounds/locations:** write canonical `SB_DOC.locations` in `scenes.js`, including
+- **Backgrounds/locations:** first search and inspect real photos for visible signs,
+  posted documents and other locally recognizable fixtures. Save `researchRequired: true`
+  and `research: {query, sources: [{url, image}], observed}` on the location. Use its ID
+  for the panel plans and compare each visible fixture with the saved photos in both views.
+  Write canonical `SB_DOC.locations` in `scenes.js`, including
   one-off backgrounds and abstract stages. Each entry has `id`, `name`, `description`,
   `layout` (entrances, landmarks, actor/object positions and movement space), `lighting`
   (time/weather/light), `invariants` (what stays consistent), `panels: {front, back}`
@@ -61,7 +65,8 @@ silently bypassed; it stops no other step except the episode cast's own panels (
 - **Channel-shared backgrounds:** a place every episode returns to (a series set on one
   island, one house) may be written once at `assets/locations/<id>/background.json` — the
   same fields as an `SB_DOC.locations` entry, its paths relative to that folder, the folder
-  name as its `id`. The channel library lists these before episode sheets. An episode that
+  name as its `id`. Pass this folder as `image_plan.directory` for its panels, with the
+  reference pictures relative to the folder. The channel library lists these before episode sheets. An episode that
   uses the place still copies the entry into its own `SB_DOC.locations`, pointing `panels`
   at the shared files, so its board stays self-contained.
 

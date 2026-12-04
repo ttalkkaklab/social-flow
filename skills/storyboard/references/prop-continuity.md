@@ -40,8 +40,8 @@ after saving. Do not imply that a download saved the storyboard.
 
 `props[]`: stable `id`, optional `name`, `description`, `imageUrl`,
 `appearanceVersion`, `references: [{path,version,condition?}]`,
-`research` and `tracking: appearance | continuity`. `research` is what the look is based
-on ([prop research](prop-research.md)): `{sources: [{url, title?, image?, license?}], observed}`
+`researchRequired`, `research` and `tracking: appearance | continuity`. `research` is what the look is based
+on ([prop research](prop-research.md)): `{query, sources: [{url, title?, image?, license?}], observed}`
 — the pages opened, the saved picture of the real thing and, in English, what it shows —
 or `"none"` for a prop with nothing real to look up. A legacy `source` URL reads as one
 page without a saved picture. A physical duplicate has another id; damaged
@@ -106,7 +106,7 @@ and prompt generation. It computes snapshots without mutating input.
 story does not need it. It also names, in one line, the props with no `research`
 decision and those looked up without a saved picture; every board write prints the same
 line and `shot_image` warns `prop_research_missing` for an undecided prop in its frame.
-These report and never refuse.
+Drafts accept those warnings. Producing a required prop or background needs the image search record described in [prop research](prop-research.md).
 
 `shot_image` reads the same snapshot for the props a frame shows. A prop hidden in
 the shot (`visible:false`) stays out of the picture. Each other prop sends one

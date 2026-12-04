@@ -54,7 +54,19 @@ function readImageContext(directory, assetId) {
   settings.validateModels({ image: selection }, true);
   const authFile = path.join(root, '.social-flow/image-authorization.json');
   const authorization = production.imageAuthorization ?? (fs.existsSync(authFile) ? JSON.parse(fs.readFileSync(authFile, 'utf8')) : undefined);
-  return { directory: root, assetId, selection, source, authorization,
+  const doc = board.SB_DOC || {};
+  const props = Array.isArray(doc.props) ? doc.props : [];
+  const locations = Array.isArray(doc.locations) ? doc.locations : [];
+  const sheets = [...props.filter(p => p?.id === assetId), ...locations.filter(p => p?.id &&
+    [p.id, p.id + '-front', p.id + '-back'].includes(assetId))];
+  let sheetDirectory = path.dirname(boardFile);
+  const sharedFile = path.join(root, 'background.json'), sharedId = path.basename(root);
+  if (path.basename(path.dirname(root)) === 'locations' && path.basename(path.dirname(path.dirname(root))) === 'assets' &&
+      [sharedId, sharedId + '-front', sharedId + '-back'].includes(assetId) && fs.existsSync(sharedFile)) {
+    sheets.push({ ...JSON.parse(fs.readFileSync(sharedFile, 'utf8')), id: sharedId });
+    sheetDirectory = root;
+  }
+  return { directory: root, assetId, selection, source, authorization, sheets, sheetDirectory,
     revision: hash({ selection, source, snapshotRevision, authorization, overrides }) };
 }
 module.exports = { readImageContext, findImageWorkspace };
