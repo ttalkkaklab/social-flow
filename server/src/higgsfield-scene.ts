@@ -53,11 +53,7 @@ export function composeHiggsfieldScene(
     episode,
     board,
     coverage,
-    false,
-    'composition',
-    undefined,
-    false,
-    true,
+    {guideMode:'composition',bindSingleShotDialogue:true},
   );
   const durationSeconds = timeline.frameCount / timeline.fps;
   if (!Number.isInteger(durationSeconds) || durationSeconds < 4 || durationSeconds > 30)

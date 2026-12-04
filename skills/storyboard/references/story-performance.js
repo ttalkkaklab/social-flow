@@ -193,7 +193,12 @@ function checkPerformanceStory(win, { requireReview = false, hash } = {}) {
   if (story.expression === 'narration' && speech.some(e => e.kind === 'dialogue')) fail('narration expression cannot include dialogue');
   scenes.forEach((s, i) => {
     if (s && s.type !== 'outro' && !(s.narration || []).length && !(Array.isArray(story.transcripts) && story.transcripts.some(t => t?.shot === i + 1)) &&
-        (!Number.isFinite(s.duration) || s.duration <= 0)) fail('silent performance shot requires a positive duration');
+        (!Number.isFinite(s.duration) || s.duration <= 0)) {
+      const production = typeof module === 'object' && module.exports ? require('./production-mode.js') : root.PRODUCTION_MODE;
+      if (s.duration === undefined && !s.visual?.reuse && (!s.shot?.render?.mode || s.shot.render.mode === 'generated_video') &&
+          production?.usesH3ShotPictures(win, s)) return;
+      fail('silent performance shot requires a positive duration');
+    }
   });
   function ref(r, label) {
     const index = events.findIndex(e => e.shot === r?.shot && e.event === r?.event);

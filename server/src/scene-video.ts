@@ -24,7 +24,7 @@ type Timeline = z.infer<typeof shotTimelineSchema>;
 type Pin = NonNullable<Timeline['images']>[number];
 interface Reference { scope?: string; character?: string; id: string; path: string; role: string; use: string; purpose: string }
 interface Member {
-  id: string; duration: number; referenceImage?:string; timeline?: Timeline; transition?: string; summary?: string;
+  id: string; duration?: number; referenceImage?:string; timeline?: Timeline; transition?: string; summary?: string;
   narration?: { id?: string; speaker?: string; delivery?: string; voiceoverKind?: string; tts?: string; acting?: {direction?: string; vocal?:string; tags?:string[]} }[];
   shot?: { size?: string; angle?: string; videoDesign?: {before?: string; action?: string; sound?: string} };
   visual?: { action?: string; camera?: Record<string, unknown>; frames?: {
@@ -41,7 +41,12 @@ export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<
   return resolvedDirection({directionDefaults:owner?.directionDefaults, videoDirection:scene}, members);
 }
 
-export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode?:'composition'|'background', guideLimit?:number, concise = false, bindSingleShotDialogue = false, sharedSound?:string) {
+interface TimelineOptions {
+  namedReferencesOnly?:boolean; guideMode?:'composition'|'background'; guideLimit?:number;
+  concise?:boolean; bindSingleShotDialogue?:boolean; untimedH3?:boolean;
+}
+export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), options: TimelineOptions = {}) {
+  const {namedReferencesOnly,guideMode,guideLimit,concise = false,bindSingleShotDialogue,untimedH3 = false} = options;
   const render = load('../../skills/storyboard/references/render-routing.js');
   const members = raw as unknown as Member[];
   const fps = scene.fps ?? 24;
@@ -59,14 +64,19 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
   const shots = members.map((member, index) => {
     const { id: shotId, visual } = member;
     const timeline = member.timeline && shotTimelineSchema.parse(member.timeline);
-    seconds += member.duration;
-    const startFrame = cursor, endFrame = Math.round(seconds * fps);
+    // H3 can still read a legacy interval for its pictures and direction. An untimed
+    // card adds no interval. Only the total duration is submitted for this route.
+    const sourceDuration = member.duration ?? (timeline && (timeline.endFrame - timeline.startFrame) / fps);
+    if (sourceDuration === undefined && !untimedH3) throw new Error('scene_video_timing: missing duration on ' + shotId);
+    seconds += sourceDuration ?? 0;
+    const startFrame = untimedH3 && timeline ? timeline.startFrame : cursor;
+    const endFrame = untimedH3 && timeline ? timeline.endFrame : Math.round(seconds * fps);
     const incoming = member.transition && member.transition !== 'cut' ? member.transition : 'hard_cut';
     const transition = timeline?.transition ?? (index === 0 ? 'open' : incoming);
-    if (endFrame <= cursor || timeline && (timeline.startFrame !== startFrame || timeline.endFrame !== endFrame) ||
+    if (!untimedH3 && (endFrame <= cursor || timeline && (timeline.startFrame !== startFrame || timeline.endFrame !== endFrame)) ||
         (transition === 'open') !== (index === 0)) throw new Error('scene_video_timing: inconsistent frame range or transition on ' + shotId);
     cursor = endFrame;
-    const notes = sceneShotNotes(raw[index], concise);
+    const notes = sceneShotNotes(raw[index], concise, false, untimedH3);
     const shotFraming = shotVisualWords(raw[index], coverage.shots[index], coverage.common, concise ? '' : notes.end, timeline?.framing, concise);
     const framing = shotFraming || (coverage.common.camera ? attributeWords('camera', coverage.common.camera)
       : members.length === 1 ? 'Use the opening composition.' : '');
@@ -95,7 +105,7 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     const occupied = new Set<number>();
     const references: Reference[] = render.imageReferences(member).filter((r: Reference) => ['video','both'].includes(r.use));
     const add = (pin: Omit<SceneImage,'shotId'>) => {
-      if (!Number.isSafeInteger(pin.frame) || pin.frame < startFrame || pin.frame >= endFrame)
+      if (!untimedH3 && (!Number.isSafeInteger(pin.frame) || pin.frame < startFrame || pin.frame >= endFrame))
         throw new Error('scene_image_timing: ' + shotId + ' ' + pin.path + ' at ' + pin.frame);
       const image = { ...pin, shotId, path: realpathSync(path.resolve(episode, 'storyboard', pin.path)) };
       if (temporal(image)) {
@@ -143,7 +153,7 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     let positions = scoped ? timeline?.openingPositions ?? visual?.video?.openingPositions ?? (index === 0 ? scene.openingPositions : undefined) : undefined;
     const blocking = notes.blocking;
     const perspective = !coverage.common.soundPerspective && coverage.shots[index].soundPerspective;
-    const sound = [notes.sound !== sharedSound && notes.sound, perspective && attributeWords('soundPerspective', perspective)].filter(Boolean).join(' ');
+    const sound = [(!untimedH3 || notes.sound !== scene.sound) && notes.sound, perspective && attributeWords('soundPerspective', perspective)].filter(Boolean).join(' ');
     const ordered = load('../../skills/storyboard/references/scene-direction.js').orderedSpeech as (card:Member)=>NonNullable<Member['narration']>;
     const lines = scoped ? ordered(member).filter(line => line.tts?.trim()) : [];
     for (const cue of timeline?.dialogueCues ?? []) {
@@ -173,10 +183,10 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     ({ from: shots[i].shotId, to: shotId, frame, transition, ...(transitionCue ? {transitionCue} : {}) }));
   const audio = scene.audio && { ...(scene.audio.mode ? {mode:scene.audio.mode} : {}), path: realpathSync(path.resolve(episode, 'storyboard', scene.audio.path)), startFrame: 0, endFrame: cursor, cues: scene.audio.cues ?? [] };
   if (audio?.cues.some(c => c.frame >= cursor)) throw new Error('scene_audio_timing: cue outside the scene');
-  return { fps, frameCount: cursor, shotIds, shots, images, cuts, ...(guides.length ? {shotReferenceImages:guides} : {}), ...(audio ? { audio } : {}) };
+  return { fps, frameCount: Math.round(seconds * fps), shotIds, shots, images, cuts, ...(guides.length ? {shotReferenceImages:guides} : {}), ...(audio ? { audio } : {}) };
 }
 export type SceneTimeline = ReturnType<typeof compileSceneTimeline>;
-export type SceneRequest = SceneTimeline & { silentPicture?:true; sceneNo: number; prompt: string; modelPacedCuts?:boolean; sceneMode?:true; sceneDirection?: Pick<SceneVideoDirection, 'action'|'emotion'|'camera'|'sound'|'oneTake'> & {staging?:string} };
+export type SceneRequest<T = SceneTimeline> = T & { silentPicture?:true; sceneNo: number; prompt: string; modelPacedCuts?:boolean; sceneMode?:true; sceneDirection?: Pick<SceneVideoDirection, 'action'|'emotion'|'camera'|'sound'|'oneTake'> & {staging?:string} };
 
 /** Older video references point to a registered cast panel but carry no cast ID. */
 export function bindRegisteredPanels(scene: SceneRequest, episode: string, board: Record<string, unknown>) {
@@ -217,8 +227,7 @@ export function prepareSceneRequest<T>(
   const cutTiming = options.profile?.cutTiming;
   const directedCuts = cutTiming === 'time_ranges' || cutTiming === 'action_beats';
   const concise = modelPacedCuts && (options.bindDialogue || directedCuts);
-  const timeline = compileSceneTimeline(members, scene, episode, board, coverage,
-    options.namedReferencesOnly, options.guideMode, options.guideLimit, concise);
+  const timeline = compileSceneTimeline(members, scene, episode, board, coverage, {...options, concise});
   const fitStep = options.fitStep ?? 0;
   const fitted = fitStep ? fitSceneTimeline(timeline, members, scene, coverage, concise, fitStep) : timeline;
   const common = coverage.common;

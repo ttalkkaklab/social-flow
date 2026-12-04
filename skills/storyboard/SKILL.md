@@ -237,7 +237,7 @@ Stop at the requested artifact without bypassing required earlier stages.
 |---|---|
 | Episode and sequence | Format, language, visual style, cast and reusable assets, sequence purpose, question, payoff and scene order. |
 | Scene | Place, time, event, dramatic turn, attention and reveal order, shared geography, screen axis, motivated light, camera policy and optional default move, depth and lens intent, listening perspective, cast opening positions, sound bed and score decision. Use `story_scene.directionDefaults` for recurring direction. |
-| Shot | Subject and physical scale, crop, viewpoint, camera height, participant arrangement, editorial function, composition, gaze, blocking, local changes of light or continuity, move or hold, optical depth, focus subjects, optional lens/stop/distance, sound changes, cast, dialogue, duration, opening and closing states. Set the join on the incoming shot. |
+| Shot | Subject and physical scale, crop, viewpoint, camera height, participant arrangement, editorial function, composition, gaze, blocking, local changes of light or continuity, move or hold, optical depth, focus subjects, optional lens/stop/distance, sound changes, cast, dialogue, opening and closing states. Include duration only on routes that time individual shots. Set the join on the incoming shot. |
 | Within the shot | An action, sound or line can cue a move, focus pull, performance or audience effect. Use `move.on` and `focus.on` for triggers. Use the timeline for exact frames when necessary. |
 | Generation request | Model, operation, reference slots, output settings, compiled prompt, approval and receipt belong to the production plan. |
 
@@ -715,8 +715,7 @@ Read the stored performance and its timing with `storyboard_read`. Verify each a
 
 A scene is one place, one continuous stretch of time and one event, as on a shooting script. Start a new scene when the place changes, when the time breaks, or when the scene's value has turned and a second event begins in the same place. A new view, a new speaker or a model's length or voice limit never starts a scene: a long scene is generated in parts. Write each scene in one physical filming location. Record it in `story_scene.place` and in each picture shot’s `place`, or use the same `locationId` on the scene and shots. A reverse angle across the same table stays in the scene. Showing the other end of a phone call at the station starts another scene. A voice heard over the phone can stay on the café shot. Check that the actions and backgrounds in the prose agree with those declarations.
 
-Before finalizing boundaries, set each generated shot's finite estimated `duration` from the
-complete performance and read `storyboard_read.sceneVideoTiming` for the sum of the shots in each generated scene. Use `videoTiming` for individual shot details. The scene check resolves the episode snapshot
+For gateway MiniMax H3, give each shot a composition image, an action and any spoken turn. Omit shot `duration`, frame intervals and motion beat timestamps. Set `videoDirection.h3Pacing.seconds` once per scene or part from the whole performance. Cue changes of view with a gesture, line or reaction. For routes that time individual shots, estimate each generated shot’s `duration` from its complete performance. Read `storyboard_read.sceneVideoTiming` before finalizing boundaries. Use `videoTiming` for individual shot details. The scene check resolves the episode snapshot
 and scoped model overrides, reports the selected route's `maxSeconds`, frame grid, source
 coverage and the shortest covering request. A maximum is a ceiling, never a target length or
 a reason to pad a short scene. `fits` covers the authored timing only; native speech remains
@@ -731,7 +730,7 @@ merge, split, dialogue, action, edit, model, resolution or fps change. The repor
 saved shot's `visual.video.frameRate` (or the adapter default); `video_plan` repeats the check
 with the actual request parameters. Pass that same fps to the request.
 
-A `timing_unknown` result needs a performance estimate. `limits_unknown` or `not_verified`
+For H3, resolve `timing_unknown` with one whole-scene estimate. Other routes may need an estimate for the individual performance. `limits_unknown` or `not_verified`
 is not permission to assume 5, 10 or 15 seconds: inspect the selected deployment's live
 catalog/contract (host tools use their actual schema), report the missing evidence and keep
 the timing provisional. Do not present that shot as ready for generation. Text-only work
