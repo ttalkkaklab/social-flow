@@ -45,6 +45,8 @@ When the user asks to render a storyboard with Higgsfield, select the `higgsfiel
 
 ## Generate one scene
 
+Read the storyboard icon as the primary generation input (T2V, I2V, A2V or V2V). Check the saved request for the source clip, driving track or image inputs and any LTX MSR conditioning. A voice sample supplies timbre and a motion guide supplies movement.
+
 For ordinary H3 scene generation, render the 544-pixel-short-edge draft and retain its gateway receipt beside the selected take. Deliver the draft for review. Start the latent upscale only on an explicit upscale, upload or publication request.
 
 For a fight or choreographed action, plan the scene with `videoDirection.stagedAction: true`. Check `actionReferenceCoverage` on the plan. It counts distinct picture contents in the adapter inputs, lists the shot files the request carries and names silent leads whose registered face was unavailable. Inspect those leads in the composition or supply the missing face. Compare those files with the opening, main change and recovery. When a needed view remains on the board, fill an available reference slot or render an editable part using that view as its opening. Inspect host handoffs in the host before recording a submission. [Fight staging](../storyboard/references/action-direction.md#stage-a-fictional-fight)

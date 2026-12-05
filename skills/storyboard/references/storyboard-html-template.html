@@ -35,7 +35,7 @@
       band (with STRUCTURE scene.summary), and a sequence line opens each sequence.
       Identifier names (SCENES, scene-N.png) stay as they are.
     · The shot header carries the shot's summary and its icon row in reading order: render
-      route, size, angle, camera move (plus focus), depth, MSR when the call goes there, and
+      route, size, angle, camera move (plus focus), depth, primary video input, and
       the join into the next shot (stored on the next shot's transition — shot_icons next).
     · The shot body: on the left what the video call takes — the start image, the end image a
       first_last shot needs, and the reference slots of its video lane; on the right the
@@ -1058,7 +1058,7 @@
   }
   .scene-direction-icon:is([data-attribute="camera"],[data-attribute="axis"],[data-attribute="view"],[data-attribute="framing"],[data-attribute="landing"],[data-attribute="I2V"]),
   .size-ico:is(.f-wide,.a-cam,.r-photo,.d-depth,.c-turn,.t-move) { --tone: #295e83; --tint: #e2eff6; }
-  .scene-direction-icon:is([data-attribute="speakers"],[data-attribute="positions"],[data-attribute="blocking"],[data-attribute="MSR"],[data-attribute="reference"]),
+  .scene-direction-icon:is([data-attribute="speakers"],[data-attribute="positions"],[data-attribute="blocking"],[data-attribute="V2V"]),
   .size-ico:is(.f-group,.c-lens,.t-blend) { --tone: #634f80; --tint: #eee9f5; }
   .scene-direction-icon:is([data-attribute="emotion"],[data-attribute="expression"],[data-attribute="attention"]),
   .size-ico:is(.f-face,.r-video,.c-body,.c-accent) { --tone: #87455b; --tint: #f6e8ed; }
@@ -1069,6 +1069,8 @@
   .scene-direction-icon:is([data-attribute="story"],[data-attribute="end"],[data-attribute="continuity"],[data-attribute="T2V"]),
   .size-ico:is(.s-look,.c-travel) { --tone: #8a5039; --tint: #f6e9e2; }
   .scene-direction-icon > svg.size-ico { width: 24px; height: 24px; padding: 0; color: inherit; background: none; box-shadow: none; border-radius: 0; }
+  .scene-direction-icon:has(.generation-label) { display: inline-flex; align-items: center; gap: 4px; width: auto; }
+  .generation-label { font-size: var(--t-cap); font-weight: 700; }
   .scene-direction-icon:hover, .scene-direction-icon[aria-expanded="true"] { background: color-mix(in srgb, var(--tone) 12%, var(--tint)); border-color: var(--tone); }
   .scene-direction-icon:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
   .scene-direction-detail { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: max-content; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; overflow-wrap: anywhere; padding: 10px 13px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 5px 18px #0002; font-size: var(--t-cap); }
@@ -2867,7 +2869,6 @@ window.STORYBOARD_READY = (async function () {
       var name = tool || adapter.tool;
       return REF_LANES[name] || { name: name, slots: 0 };
     }
-    if (fp.mode === "reference" && !selection) return REF_LANES.astra_genai_msr;
     return { name: selection && selection.engine || (LANG === "ko" ? "이미지→영상" : "Image to video"), slots: 0 };
   }
   var REF_ROLE = { character: ["캐릭터", "Character"], prop: ["소품", "Prop"], background: ["배경", "Background"],
@@ -2955,22 +2956,25 @@ window.STORYBOARD_READY = (async function () {
       '</button><div class="scene-direction-detail' + (rich ? ' shot-content-detail' : '') + '" popover="manual" ' + attributes +
       ' id="' + id + '"><b>' + esc(label) + '</b>' + body + '</div>';
   }
-  function generationIcon(mode, id, source) {
+  function generationIcon(mode, id, source, msr) {
     var routes = {
-      MSR: ['M3 18v-2a4 4 0 0 1 8 0v2M7 6a3 3 0 1 0 .01 0M13 13a3 3 0 0 1 3 3v2M12 5a3 3 0 0 1 1 6M18 8l5 4-5 4z', '인물·피사체 참조로 영상 생성', 'Video from subject references'],
+      V2V: ['M2 5h13v14H2zM6 9l5 3-5 3zM17 8l5 4-5 4', '원본 영상으로 영상 생성', 'Video to video'],
       I2V: ['M2 4h15v16H2zM3 16l4-5 3 3 3-4 3 4M6 8h.1M19 8l4 4-4 4z', '이미지로 영상 생성', 'Image to video'],
       A2V: ['M2 10v4m3-7v10m3-13v16m3-12v8m3-6v4M17 7l6 5-6 5z', '오디오로 영상 생성', 'Audio to video'],
-      T2V: ['M2 5h13M2 10h10M2 15h8M2 20h6M16 7l7 5-7 5z', '텍스트로 영상 생성', 'Text to video'],
-      reference: ['M2 3h12v12H2zM6 19h12V7M19 12l4 3-4 3z', '참조 자료로 영상 생성', 'Reference to video']
+      T2V: ['M2 5h13M2 10h10M2 15h8M2 20h6M16 7l7 5-7 5z', '텍스트로 영상 생성', 'Text to video']
     };
     var route = routes[mode];
-    if (!route) return '';
-    var ko = LANG === 'ko', label = mode === 'reference' ? (ko ? '참조 영상 생성' : 'Reference to video') : mode;
+    if (!Object.hasOwn(routes, mode)) return '';
+    var ko = LANG === 'ko';
     var sourceLabel = source === 'total' ? (ko ? '씬 합계' : 'Scene total') :
       source === 'plan' ? (ko ? '저장된 요청 계획' : 'Saved request') : (ko ? '스토리보드 설정' : 'Storyboard setting');
-    var detail = route[ko ? 1 : 2] + ' · ' + sourceLabel;
-    var icon = '<svg class="size-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' + route[0] + '"/></svg>';
-    return detailControl(id, mode, label, icon, esc(detail));
+    var detail = [route[ko ? 1 : 2], msr ? (ko ? '피사체 참조 (MSR)' : 'Subject references (MSR)') : '', sourceLabel].filter(Boolean).join(' · ');
+    var icon = '<svg class="size-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' + route[0] + '"/></svg><span class="generation-label">' + mode + '</span>';
+    return detailControl(id, mode, mode, icon, esc(detail));
+  }
+  function requestGenerationIcon(plan, setting, id) {
+    return plan && plan.generationMode ? generationIcon(plan.generationMode, id, 'plan', plan.msrConditioning) :
+      generationIcon(setting, id, 'settings');
   }
   function directionAttributes(sc, rows, shot, still, shotNo) {
     var ko = LANG === 'ko', at = ko ? 0 : 1, content = [];
@@ -3213,9 +3217,8 @@ window.STORYBOARD_READY = (async function () {
       });
       if (media.length) settings += '<div class="scene-media">' + media.join('') + '</div>';
     }
-    var report = window.VIDEO_PRODUCTION || {}, plan = currentScenePlan(grp);
-    var mode = plan && plan.generationMode || (report.sceneModes || {})[grp.key || grp.scene];
-    if (mode) controls = generationIcon(mode, 'scene-mode-' + (grp.key || grp.scene), plan && plan.generationMode ? 'plan' : 'settings') + controls;
+    var key = grp.key || grp.scene;
+    controls = requestGenerationIcon(currentScenePlan(grp), window.VIDEO_PRODUCTION?.sceneModes?.[key], 'scene-mode-' + key) + controls;
     if (controls) settings = '<div class="scene-settings-controls">' + controls + '</div>' + settings;
     return '<div class="scene-settings">' + (settings || (ko ? '기록된 설정이 없습니다.' : 'No settings recorded.')) + '</div>';
   }
@@ -3329,7 +3332,7 @@ window.STORYBOARD_READY = (async function () {
     if (images && !sceneFrames) left += '<details class="production-review"><summary>' + (ko ? "이미지 제작 정보" : "Image generation details") + "</summary>" + images + "</details>";
     var lines = narr.length ? narr.map(function (line, j) { return speechHtml(line, j); }).join("") : '<div class="speech-silent">' + esc(T.speechSilent) + "</div>";
     var bindings = Array.isArray(video.speakerBindings) ? video.speakerBindings : [];
-    if (bindings.length) lines += fields([[ko ? "MSR 화자 위치" : "MSR speaker positions", bindings.map(function (b) {
+    if (bindings.length) lines += fields([[ko ? "화자 위치" : "Speaker positions", bindings.map(function (b) {
       return castName(b.speaker) + " — " + b.screenPosition + (b.description ? " (" + b.description + ")" : "");
     }).join("\n")]]);
     var none = function (t) { return '<div class="speech-silent">' + t + "</div>"; };
@@ -6176,8 +6179,7 @@ window.STORYBOARD_READY = (async function () {
     if (!hasSceneField && window.VIDEO_PRODUCTION_REVIEW && rmode === 'generated_video') {
       var report = window.VIDEO_PRODUCTION || {}, review = window.VIDEO_PRODUCTION_REVIEW;
       var plan = review.currentPlan(report.candidates, undefined, [s.id]);
-      var mode = plan && plan.generationMode || (report.shotModes || {})[s.id];
-      if (mode) chips += generationIcon(mode, 'shot-mode-' + no, plan && plan.generationMode ? 'plan' : 'settings');
+      chips += requestGenerationIcon(plan, report.shotModes?.[s.id], 'shot-mode-' + no);
     }
     // The join into the next shot — stored on the next shot's transition, which assembly reads (edit-plan.js).
     var nextShot = SCENES[i + 1];

@@ -8,16 +8,48 @@ import { createHash } from 'node:crypto';
 const require=createRequire(import.meta.url);
 const review=require('../../skills/storyboard/references/video-production.js');
 
-test('offline generation icons follow the request adapter and subject inputs', () => {
+test('generation icons follow the primary input of the saved request', () => {
  const adapters=require('../../skills/_shared/video-catalog.json').adapters;
- const mode=(tool,inputs)=>review.generationMode({engine:'astra-genai',operation:'text'},tool,inputs,adapters);
- assert.equal(mode('astra_genai_img2video',[{imagePath:'face.png'}]),'MSR');
- assert.equal(mode('astra_genai_img2video',[{imagePath:'place.png',background:true}]),'I2V');
- assert.equal(mode('astra_genai_msr',[]),'MSR');
- assert.equal(mode('astra_genai_audio2video',[]),'A2V');
- assert.equal(mode('astra_genai_text2video',[]),'T2V');
- assert.equal(mode('seedance_reference',[]),'reference');
- assert.equal(review.generationMode(null,null,[]),null);
+ const mode=(tool,args)=>review.generationMode({engine:'astra-genai',operation:'text'},tool,args,adapters);
+ const cast=[{id:'actor',images:[{imagePath:'face.png'}],voicePath:'sample.wav'}];
+ for(const [tool,args,expected] of [
+  ['astra_genai_scene',{model:'minimax-h3',cast},'I2V'],
+  ['astra_genai_scene',{model:'minimax-h3',cast,sourceVideoPath:'original.mp4'},'V2V'],
+  ['astra_genai_img2video',{imagePath:'start.png',references:[{imagePath:'face.png',audioPath:'voice.wav'}]},'I2V'],
+  ['astra_genai_msr',{references:[{imagePath:'face.png'}]},'I2V'],
+  ['astra_genai_audio2video',{audioPath:'performance.wav',imagePath:'start.png'},'A2V'],
+  ['astra_genai_text2video',{generateAudio:true},'T2V'],
+  ['seedance_reference',{omniReferenceTaskType:'edit',referenceVideoPaths:['clip.mp4'],referenceImagePaths:['face.png']},'V2V'],
+  ['seedance_reference',{referenceAudioPaths:['performance.wav']},'A2V'],
+  ['fasth3_omni_reference',{referenceVideoPaths:['motion.mp4'],referenceImagePaths:['face.png']},'I2V'],
+  ['veo_extend',{sourceVideoPath:'source.mp4'},'V2V'],
+  ['ltx_video_generate',{firstFrameImagePath:'start.png'},'I2V'],
+  ['higgsfield_scene',{medias:[{role:'start_image',sourcePath:'start.png'},{role:'video_references',sourcePath:'motion.mp4'}]},'I2V'],
+ ])assert.equal(mode(tool,args),expected,tool);
+ assert.equal(review.generationMode(null,'seedance_reference',{referenceAudioPaths:['sample.wav']},adapters,
+  [{audioIndex:1,reference:{path:'sample.wav'}}]),'T2V');
+ assert.equal(review.generationMode(null,null),null);
+});
+
+test('settings include an optional MLX starting image, a Seedance video guide and a gateway H3 edit', t => {
+ const episode=fs.mkdtempSync(path.join(os.tmpdir(),'offline-mode-settings-')),dir=path.join(episode,'storyboard');
+ t.after(()=>fs.rmSync(episode,{recursive:true,force:true}));
+ fs.mkdirSync(dir);
+ const shot={id:'s0001',duration:3,narration:[],shot:{render:{mode:'generated_video'}}};
+ function modes(videoModel,visual,scene) {
+  const card={...shot,visual,...(scene ? {scene:1} : {})};
+  const board={PRODUCTION:{videoModel},SCENES:[card],...(scene ? {STRUCTURE:{scenes:[scene]}} : {})};
+  fs.writeFileSync(path.join(dir,'scenes.js'),Object.entries(board).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
+  return review.read(dir,board);
+ }
+ const mlx={engine:'mlx',model:'ltx',operation:'text'};
+ assert.deepEqual(modes(mlx,{frames:{mode:'first',start:'start.png'}}).shotModes,{s0001:'I2V'});
+ assert.deepEqual(modes(mlx,{}).shotModes,{s0001:'T2V'});
+ const seedance={engine:'seedance',model:'dreamina-seedance-2-5-flash-261115',operation:'reference'};
+ assert.deepEqual(modes(seedance,{video:{referenceVideoPaths:['source.mp4']}}).shotModes,{s0001:'V2V'});
+ const h3={engine:'astra-genai',model:'minimax-h3',operation:'reference'};
+ const scene={no:1,speakers:[],frames:{start:'start.png'},videoDirection:{sourceVideoPath:'source.mp4'}};
+ assert.deepEqual(modes(h3,{frames:scene.frames},scene).sceneModes,{'1':'V2V'});
 });
 
 test('an ungrouped silent shot displays the canonical image route even in a reference project', t => {
@@ -29,7 +61,34 @@ test('an ungrouped silent shot displays the canonical image route even in a refe
   SCENES:[{id:'silent',duration:2,narration:[],shot:{render:{mode:'generated_video'}},visual:{frames:{mode:'first',start:'start.png'}}},
    {id:'old-quote',type:'quote',duration:2,narration:[{delivery:'on_screen',speaker:'actor',tts:'Hi'}],visual:{clip:{prompt:'A greeting.'}}}]};
  fs.writeFileSync(path.join(dir,'scenes.js'),Object.entries(board).map(([key,value])=>'window.'+key+'='+JSON.stringify(value)+';').join('\n'));
- assert.deepEqual(review.read(dir,board).shotModes,{silent:'I2V','old-quote':'MSR'});
+ assert.deepEqual(review.read(dir,board).shotModes,{silent:'I2V','old-quote':'I2V'});
+});
+
+test('offline plans identify LTX conditioning independently of H3 edits and voice samples', t => {
+ const episode=fs.mkdtempSync(path.join(os.tmpdir(),'offline-mode-plans-'));
+ t.after(()=>fs.rmSync(episode,{recursive:true,force:true}));
+ const dir=path.join(episode,'storyboard'),store=path.join(episode,'.work/video-routing/plans');
+ fs.mkdirSync(dir);fs.mkdirSync(store,{recursive:true});
+ const model='ltx-2.5-22b-distilled', refs=[{imagePath:'face.png',audioPath:'voice.wav'}];
+ const plans=[
+  ['astra_genai_msr',{references:refs},'I2V',true],
+  ['astra_genai_img2video',{model,references:refs},'I2V',true],
+  ['astra_genai_img2video',{model},'I2V',false],
+  ['astra_genai_scene',{model},'I2V',true],
+  ['astra_genai_scene',{model:'minimax-h3',cast:[{id:'a',voicePath:'sample.wav'}]},'I2V',false],
+  ['astra_genai_scene',{model:'minimax-h3',sourceVideoPath:'original.mp4'},'V2V',false],
+ ];
+ plans.forEach(([tool,args],i)=>{
+  const id=i.toString().padStart(64,'0');
+  fs.writeFileSync(path.join(store,id+'.json'),JSON.stringify({id,episode,tool,requestId:id,shotId:'s1',args:{...args,prompt:'Test.'}}));
+ });
+ const {candidates}=review.read(dir,{SCENES:[]});
+ for(const c of candidates) {
+  const [, , mode, msr]=plans[Number(c.planId)];
+  assert.equal(c.generationMode,mode);
+  assert.equal(Boolean(c.msrConditioning),msr);
+ }
+ assert.equal(candidates.length,plans.length);
 });
 
 test('local review preserves ambiguous jobs and strips provider secrets; export and rendering escape authored text',t=>{
