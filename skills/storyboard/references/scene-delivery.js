@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {execFileSync} = require('node:child_process');
-const {isFinishedTake} = require('../../produce/references/scene-takes.js');
+const {finishedTakeReceipt} = require('../../produce/references/scene-takes.js');
 
 const fingerprint = value => crypto.createHash('sha256').update(value).digest('hex');
 const digest = file => fingerprint(fs.readFileSync(file));
@@ -21,7 +21,10 @@ function atomic(file, value) {
 function variant(source,level) {
   const output = source.replace(/\.mp4$/i,level === 2 ? '.level1.level2.mp4' : '.level1.mp4');
   if (output === source || !fs.existsSync(source) || !fs.existsSync(output)) return;
-  try { if (isFinishedTake(fs.realpathSync(source),fs.realpathSync(output))) return output; }
+  try {
+    const receipt = finishedTakeReceipt(fs.realpathSync(source),fs.realpathSync(output));
+    if (receipt) return {file:output,sha256:receipt.sha256};
+  }
   catch (error) { if (!(error instanceof SyntaxError) && error.code !== 'ENOENT') throw error; }
 }
 
@@ -35,9 +38,9 @@ function conformPlan(board, row, level) {
       !recipe.sources.every((s,i)=>s?.generationId === row.sources[i].generationId)) return;
   const inputs = [];
   for (const [i,source] of row.sources.entries()) {
-    let file = variant(path.resolve(board,source.clip),level);
-    if (!file) return;
-    let sha256 = json(file + '.astra-genai.json').sha256;
+    const found = variant(path.resolve(board,source.clip),level);
+    if (!found) return;
+    let {file,sha256} = found;
     const prepared = recipe.sources[i].prepared;
     if (prepared) {
       const item = prepared[level];

@@ -52,28 +52,43 @@ function selectedSceneTakes(board, shots) {
 }
 
 // A finish must descend from the pinned take, including the level-1 hop to 4K.
-function isFinishedTake(original, candidate) {
-  const origin='https://genai.astravision.co.kr';
-  const read=file=>{
-    const json=file+'.astra-genai.json';
-    if(!fs.existsSync(json)) return null;
-    const r=JSON.parse(fs.readFileSync(json,'utf8'));
-    if(r.model!=='minimax-h3' || r.baseUrl!==origin || r.status!=='completed' ||
-       typeof r.videoPath!=='string' || !fs.existsSync(r.videoPath) || fs.realpathSync(r.videoPath)!==file || !r.jobId ||
-       createHash('sha256').update(fs.readFileSync(file)).digest('hex')!==r.sha256) return null;
-    return r;
-  };
-  let r=read(original), file=original;
-  if(!r || ![0,1].includes(r.h3Stage)) return false;
-  while(r.h3Stage<2) {
-    const level=r.h3Stage+1;
-    file=file.replace(/\.mp4$/i,'')+'.level'+level+'.mp4';
-    const child=read(file);
-    if(!child || child.operation!=='h3-upscale' || child.h3Stage!==level || child.sourceJobId!==r.jobId) return false;
-    if(file===candidate) return true;
-    r=child;
+function finishedTakeReceipt(original, candidate) {
+  function read(file, parent) {
+    const receiptFile = file + '.astra-genai.json';
+    if (!fs.existsSync(file) || !fs.existsSync(receiptFile)) return;
+    let receipt = JSON.parse(fs.readFileSync(receiptFile,'utf8'));
+    if (receipt.model !== 'minimax-h3' || receipt.baseUrl !== 'https://genai.astravision.co.kr' ||
+        typeof receipt.videoPath !== 'string' || !fs.existsSync(receipt.videoPath) ||
+        fs.realpathSync(receipt.videoPath) !== file || !receipt.jobId) return;
+    if (receipt.status !== 'completed') {
+      const recoveryFile = file + '.worker-recovery.json';
+      if (!parent || receipt.h3Stage !== 2 || receipt.operation !== 'h3-upscale' || !fs.existsSync(recoveryFile)) return;
+      const recovered = JSON.parse(fs.readFileSync(recoveryFile,'utf8')), worker = recovered.workerResult;
+      if (recovered.status !== 'completed' || recovered.gatewayStatus !== 'failed' ||
+          !recovered.gatewayReceipt || !fs.existsSync(recovered.gatewayReceipt) ||
+          fs.realpathSync(recovered.gatewayReceipt) !== fs.realpathSync(receiptFile) ||
+          !['jobId','sourceJobId','baseUrl','fingerprint','operation','h3Stage','model','videoPath'].every(k => recovered[k] === receipt[k]) ||
+          worker?.workerStatus !== 'succeeded' || worker.workflow !== 'upscale_4k' ||
+          !worker.upstreamId || !worker.parentUpstreamId || worker.parentSha256 !== parent.sha256 ||
+          !receipt.expected?.frames || worker.frames !== receipt.expected.frames || worker.sha256 !== recovered.sha256) return;
+      receipt = {...receipt, sha256:recovered.sha256};
+    }
+    if (createHash('sha256').update(fs.readFileSync(file)).digest('hex') === receipt.sha256) return receipt;
   }
-  return false;
+  let parent = read(original), file = original;
+  if (!parent || ![0,1].includes(parent.h3Stage)) return;
+  while (parent.h3Stage < 2) {
+    const level = parent.h3Stage + 1;
+    file = file.replace(/\.mp4$/i,'') + '.level' + level + '.mp4';
+    const child = read(file,parent);
+    if (!child || child.operation !== 'h3-upscale' || child.h3Stage !== level || child.sourceJobId !== parent.jobId) return;
+    if (file === candidate) return child;
+    parent = child;
+  }
+}
+
+function isFinishedTake(original, candidate) {
+  return Boolean(finishedTakeReceipt(original, candidate));
 }
 
 async function deliverySources(board, shots, level) {
@@ -85,6 +100,7 @@ async function deliverySources(board, shots, level) {
     const clip=shot.visual?.reuse?.clip || shot.visual?.video?.clip || shot.visual?.renderedFile || shot.visual?.clip;
     const pin=pins.get(shot.id);
     const source=pin?.source || (typeof clip==='string' && require('./check-production.js').assetPath(board,clip));
+    if(pin?.delivery?.level >= level) { files.set(source,source); continue; }
     if(pin?.delivery && !fs.existsSync(source+'.astra-genai.json')) {
       if(pin.delivery.level && pin.delivery.level<level)throw new Error('Rebuild the selected edit at delivery level '+level);
       files.set(source,source);continue;
@@ -95,7 +111,7 @@ async function deliverySources(board, shots, level) {
   return [...files].map(([selected,delivery])=>({selected,delivery,clip:path.relative(board,delivery)}));
 }
 
-module.exports={selectedSceneTakes,isFinishedTake,deliverySources};
+module.exports={selectedSceneTakes,finishedTakeReceipt,isFinishedTake,deliverySources};
 if(require.main===module) {
   (async()=>{
     const board=path.resolve(process.argv[2]);

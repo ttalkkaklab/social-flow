@@ -189,8 +189,9 @@ function sceneTakeCatalog(dir, board, units, report, local) {
    const {conformed,localFinishes}=require('./scene-delivery.js');
    const finishes=localFinishes(dir,path.resolve(dir,selection.clip),selection.sha256);
    for(const variant of upscales(selection.clip)) {
-    const receipt=JSON.parse(fs.readFileSync(path.resolve(dir,variant)+'.astra-genai.json','utf8'));
-    if(receipt.expected)finishes.push({clip:variant,level:receipt.h3Stage,sha256:receipt.sha256,width:receipt.expected.width,height:receipt.expected.height});
+    const {finishedTakeReceipt}=require('../../produce/references/scene-takes.js');
+    const receipt=finishedTakeReceipt(fs.realpathSync(path.resolve(dir,selection.clip)),fs.realpathSync(path.resolve(dir,variant)));
+    if(receipt?.expected)finishes.push({clip:variant,level:receipt.h3Stage,sha256:receipt.sha256,width:receipt.expected.width,height:receipt.expected.height});
    }
    for(const level of [2,1]) {
     const delivery=conformed(dir,selection,level);

@@ -31,3 +31,34 @@ test('a scene generated in parts plays one pinned take per part, in board order'
   write({scenes:[{no:1}]});
   assert.equal(selectedSceneTakes(board, shots).length, 1);
 });
+
+test('a recovered 4K worker output must match its gateway reservation and its verified parent', t => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'sf-worker-take-')));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const {finishedTakeReceipt} = require('../../skills/produce/references/scene-takes.js');
+  const make = (name,stage,sourceJobId) => {
+    const file = path.join(dir,name + '.mp4');
+    fs.writeFileSync(file,name);
+    const row = {model:'minimax-h3',baseUrl:'https://genai.astravision.co.kr',jobId:name,sourceJobId,
+      h3Stage:stage,operation:stage ? 'h3-upscale' : 'scene',status:'completed',videoPath:file,
+      sha256:createHash('sha256').update(name).digest('hex'),fingerprint:name,expected:{frames:12,width:3840,height:2176}};
+    fs.writeFileSync(file+'.astra-genai.json',JSON.stringify(row));
+    return row;
+  };
+  const base=make('clip',0), mid=make('clip.level1',1,base.jobId), top=make('clip.level1.level2',2,mid.jobId);
+  const gateway=top.videoPath+'.astra-genai.json', proof=top.videoPath+'.worker-recovery.json';
+  fs.writeFileSync(gateway,JSON.stringify({...top,status:'submitted',sha256:undefined}));
+  const recovered={...top,gatewayStatus:'failed',gatewayReceipt:gateway,workerResult:{workerStatus:'succeeded',
+    workflow:'upscale_4k',upstreamId:'worker-2',parentUpstreamId:'worker-1',parentSha256:mid.sha256,sha256:top.sha256,frames:12}};
+  const read=()=>finishedTakeReceipt(base.videoPath,top.videoPath)?.sha256;
+  assert.equal(read(),undefined);
+  fs.writeFileSync(proof,JSON.stringify(recovered));
+  assert.equal(read(),top.sha256);
+  fs.writeFileSync(proof,JSON.stringify({...recovered,sourceJobId:'other'}));
+  assert.equal(read(),undefined);
+  fs.writeFileSync(proof,JSON.stringify({...recovered,workerResult:{...recovered.workerResult,parentSha256:'wrong'}}));
+  assert.equal(read(),undefined);
+  fs.writeFileSync(proof,JSON.stringify(recovered));
+  fs.appendFileSync(top.videoPath,'changed');
+  assert.equal(read(),undefined);
+});
