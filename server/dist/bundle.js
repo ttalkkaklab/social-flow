@@ -102335,7 +102335,8 @@ var require_structure_contract = __commonJS({
       function joinOwner(scene, previous, shot) {
         if (!PLACED(shot)) return "card";
         if (previous && PLACED(previous) && previous.scene !== shot.scene) return "scene";
-        const generated = (card) => PLACED(card) && !card.visual?.reuse && card.visual?.source !== "recording" && (!card.shot?.render?.mode || card.shot.render.mode === "generated_video");
+        const routing = typeof module === "object" && module.exports ? require_render_routing() : root.RENDER_ROUTING;
+        const generated = (card) => PLACED(card) && !card.visual?.reuse && !routing?.exempt(card) && (!card.shot?.render?.mode || card.shot.render.mode === "generated_video");
         if (!generated(shot) || previous && !generated(previous)) return "card";
         if (Array.isArray(scene?.parts) && scene.parts.some((part) => part?.from === shot.id)) return "part";
         const oneRequest = scene && (scene.videoDirection || scene.frames || scene.speakers || scene.parts?.length || previous?.timeline || shot.timeline || shot.transitionCue);
