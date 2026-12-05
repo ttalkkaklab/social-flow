@@ -4846,8 +4846,8 @@ The default techniqueCatalog provides the four filmmaking elements and per-techn
 
 Use it before and after storyboard_apply. Choose level=outline to plan edits or level=full for raw shots.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
-level=direction returns {file,sha256,format,direction} with shot order, framing runs, lengths and hold reasons. held.copiedReason flags reasons copied from the shot. heldBeats shows the action, lines and framing at each end. Compare a hold with a dolly in for a decision, a dolly out for a reveal or tracking for travel.
-accentReview pairs actions and dialogue with speed ramps and impact shakes. Compare with normal motion and record the cue in shot_icons.shots[].accents.
+level=direction returns shot order, framing runs, lengths and hold reasons. held.copiedReason flags copied reasons. heldBeats shows action, lines and framing for comparing a hold with a dolly or tracking shot. movingBeats adds the chosen move, cue, path and landing.
+accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
 Do NOT use it to validate — storyboard_check runs the contract. A board with no window.STRUCTURE comes back with every shot under unplacedShots; write the structure with story_sequence and story_scene.
 
 For inspection, the default includeContext:true adds reviewContext.story (STORY), production (PRODUCTION) and document (SB_DOC: characters, props, setting and recorded reviews). shotId adds selectedShot with the raw shot, scene and previous/next shot IDs while preserving the whole flow. Referenced asset paths are authored locators, not proof the files exist or have been viewed. inspection.mediaViewed is always false; evidenceStatus is not_verified. Read assets and run their contract checks before declaring continuity or a current review pass.
@@ -5236,6 +5236,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
             id: { type: 'string', enum: [...cameraMoves, ...stillCameraEffects], description: 'A camera.* technique with a movement, or on a still_camera cut a still effect' },
             reason: { type: 'string', description: 'Why the camera moves this way in this shot. Required for every move and still effect; camera.static may go without one' },
             on: {type:'string',description:'Action, sound or line that starts this camera move, in English'},
+            dollyDirection: {type:'string',enum:['in','out'],description:'Physical camera travel for camera.dolly-zoom. In pairs a dolly in with a zoom out. Out pairs a dolly out with a zoom in.'},
             end: {type:'string',description:'The landing of this video shot in English: what remains visible when its camera move ends.'},
             path: {type:'string',description:'English screen direction for this moving video shot. Describe camera travel relative to the subject, what stays framed and what slides past or comes into view. Use on for the initiating beat and end for the final composition.'},
             amplitude: {type:'string',enum:['small','medium','large'],description:'Extent of a moving video shot, independently of its speed. Omit when the target or landing already defines it.'},

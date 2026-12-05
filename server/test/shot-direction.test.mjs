@@ -117,6 +117,16 @@ test('held beat review exposes actions and lines at any scale before references 
   assert.deepEqual(direction.facts(board).heldBeats.map(({id, action, dialogue}) => [id, action, dialogue]),
     [['a', 'She looks up.', ['Two moons?']]]);
   assert.ok(direction.digest(board).some(line => line.includes('direction.heldBeats')));
+  Object.assign(board.SCENES[2].visual.camera, { cue: 'on her question', path: 'back through the ferns', end: 'both moons' });
+  const [moving] = direction.facts(board).movingBeats;
+  assert.deepEqual([moving.id, moving.move, moving.cue, moving.path, moving.end],
+    ['c', 'camera.dolly-out', 'on her question', 'back through the ferns', 'both moons']);
+  assert.ok(direction.digest(board).some(line => line.includes('direction.movingBeats')));
+  delete board.SCENES[2].visual.camera.movement;
+  assert.equal(direction.facts(board).movingBeats[0].move, 'camera.dolly-out');
+  board.SCENES[2].shot.techniques = [];
+  board.SCENES[2].visual.camera.movement = 'tracking alongside the rider';
+  assert.equal(direction.facts(board).movingBeats[0].move, 'tracking alongside the rider');
   delete board.SCENES[0].shot.render;
   assert.equal(direction.facts(board).heldBeats[0].id, 'a');
   board.SCENES[0].shot.render = { mode: 'motion_html' };
@@ -171,4 +181,19 @@ test('review reads the saved timeline action, visual action and displayed title'
   assert.deepEqual(report.heldBeats.map(beat => [beat.action, beat.title]),
     [['She crosses the road.', undefined], ['The gap widens.', undefined], [undefined, 'Last in line']]);
   assert.equal(cameraDirectionWarnings(cards, []).filter(note => note.includes('camera-purpose-action-copy')).length, 3);
+});
+
+test('a copied hold receives one review cue even when an angle has its own rationale', () => {
+  const { cameraDirectionWarnings } = require('../../skills/storyboard/references/production-mode.js');
+  const shot = { shot: { editorialFraming: 'The silent reply', render: { mode: 'generated_video' },
+    techniques: [{ id: 'camera.high-angle', reason: 'See both palms from above.' }] },
+    visual: { camera: { movement: 'static', purpose: 'The silent reply.' } } };
+  const copied = () => cameraDirectionWarnings([shot], []).filter(note => note.includes('camera-purpose-action-copy'));
+  assert.equal(copied().length, 1);
+  assert.match(copied()[0], /preceding cue/);
+  delete shot.visual.camera.purpose;
+  shot.shot.techniques.push({ id: 'camera.static', reason: 'The silent reply.' });
+  assert.match(copied()[0], /preceding cue/);
+  shot.shot.techniques[1].reason = 'Keep both hands visible as she pockets the letter.';
+  assert.deepEqual(copied(), []);
 });

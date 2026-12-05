@@ -236,14 +236,21 @@
       if (!action && !dialogue.length && !text(s.title) && !accents.length) return [];
       return [{ index: i, id: s.id || String(i + 1), scene: s.scene, ...(text(s.title) ? { title: s.title } : {}), action, dialogue, accents }];
     });
-    const heldBeats = accentReview.flatMap(({ index, id, scene, title, action, dialogue }) => {
+    const heldBeats = [], movingBeats = [];
+    for (const { index, id, scene, title, action, dialogue } of accentReview) {
+      if (!action && !dialogue.length && !title) continue;
       const s = scenes[index], camera = cameraOf(s, 'en');
-      if (!['static', 'camera.static'].includes(camera.key) || (!action && !dialogue.length && !title)) return [];
-      if (s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason) && !directions().repeatsShotDescription(s, t.reason))) return [];
-      return [{ id, scene, size: crop(s), ...(title ? { title } : {}), action, dialogue,
+      const movement = catalogue()?.selected(s).find(t => t.entry?.fields.movement);
+      const isHeld = movement ? movement.id === 'camera.static' : ['static', 'camera.static'].includes(camera.key);
+      if (!isHeld && !movement && (!camera.raw || /^(static|fixed|locked)\b/i.test(camera.raw))) continue;
+      if (isHeld && s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason) && !directions().repeatsShotDescription(s, t.reason))) continue;
+      const beat = { id, scene, size: crop(s), ...(title ? { title } : {}), action, dialogue,
         opening: camera.camera.view?.crop || s.shot?.videoDesign?.before,
-        ending: s.shot?.videoDesign?.after || camera.camera.end, purpose: camera.camera.purpose }];
-    });
+        ending: s.shot?.videoDesign?.after || camera.camera.end, purpose: camera.camera.purpose };
+      if (isHeld) heldBeats.push(beat);
+      else movingBeats.push({ ...beat, move: movement?.id || camera.raw, movement: camera.raw, cue: camera.camera.cue,
+        target: camera.camera.target, path: camera.camera.path, end: camera.camera.end, reason: movement?.reason || camera.camera.purpose });
+    }
     return {
       note: 'Counts of the plan as written, for one reading of the whole board. Nothing here is a target.',
       shots: shots.length, seconds: round(timed.reduce((sum, x) => sum + x.seconds, 0)),
@@ -268,6 +275,7 @@
       },
       held: held(scenes),
       heldBeats,
+      movingBeats,
       accentReview: accentReview.map(({index, ...row}) => row),
       reasons: {
         copied: copiedReasons(scenes, 2),
@@ -299,6 +307,7 @@
     const copied = f.reasons.copied.filter(row => row.shots.length > 2).slice(0, 3);
     if (f.heldBeats.length) lines.push('Read direction.heldBeats for ' + f.heldBeats.length +
       ' held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.');
+    if (f.movingBeats.length) lines.push('Read direction.movingBeats to compare the chosen camera path with the action, reveal and landing.');
     if (copied.length) lines.push('one sentence as the reason on several shots: ' + copied.map(row => `${row.field} × ${row.shots.length}`).join(' · '));
     if (f.accentReview.some(row => text(row.action))) lines.push('Compare decisive timing and physical impacts in direction.accentReview with the action at normal speed. ' +
       f.accentReview.filter(row => row.accents.length).length + ' shots have an authored speed ramp or impact shake.');
