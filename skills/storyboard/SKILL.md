@@ -631,7 +631,9 @@ with static or copy one generic hold rationale, and never lay a slow approach ov
 close-up in its place: a changing face can be held or approached, and its beat decides which. Set the icon attributes — render route, size,
 angle, move, focus, depth and frame plan — with `shot_icons`, then persist the executable
 opening view and move path, cue and landing on each shot. Match the first image to the opening angle. Use the [worked camera examples](references/action-direction.md#write-the-picture-the-audience-needs) to choose the composition and visible motion for this beat, then review the sequence for purposeful holds and
-changes of attention. This is authoring work, not a moving-shot quota or approval gate.
+changes of attention. For a discovery or response to the previous line, compare the
+held cut with a slow zoom, crash zoom or dolly zoom as the beat warrants. Compose
+the opening before the decisive gesture if the camera should arrive with it.
 
 For each consequential action, make the following understandable in the actual plan:
 who can see or hear it; where people stand and look; who has the prop before and after;

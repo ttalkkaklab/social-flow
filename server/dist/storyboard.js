@@ -2933,6 +2933,7 @@ export const shotIconsSchema = z.object({
         view: shotViewSchema.optional().describe('Content-led opening subject, crop and viewpoint; saved as visual.camera.view'),
         move: z.object({
             id: nonEmpty, reason: nonEmpty.optional(), target: nonEmpty.optional(), path: nonEmpty.optional(), on: nonEmpty.optional(), end: nonEmpty.optional(),
+            dollyDirection: z.enum(['in', 'out']).optional(),
             amplitude: z.enum(['small', 'medium', 'large']).optional(),
             speed: z.enum(['very slow', 'slow', 'steady', 'fast', 'very fast']).optional(),
         }).strict()
@@ -3081,6 +3082,8 @@ export function writeShotIcons(args) {
         let techniques = (Array.isArray(plan.techniques) ? plan.techniques : []);
         if (move?.end && routed.mode === 'still_camera')
             throw new Error('shot_icons: move.end sets the landing of a generated video shot');
+        if (move?.dollyDirection && move.id !== 'camera.dolly-zoom')
+            throw new Error('shot_icons: dollyDirection sets the physical travel of a dolly zoom');
         if (move?.path && (routed.mode === 'still_camera' || move.id === 'camera.static'))
             throw new Error('shot_icons: move.path describes the travel of a moving video camera');
         if (move?.amplitude && (routed.mode === 'still_camera' || move.id === 'camera.static'))
@@ -3120,7 +3123,9 @@ export function writeShotIcons(args) {
             // The same move: its technique, or — before any move technique was recorded — the authored visual.camera move.
             const prior = String(visual.camera?.movement ?? '').toLowerCase();
             const priorId = techniques.find(t => field(t.id, 'movement'))?.id ?? Object.keys(catalog).find(id => field(id, 'movement') === prior);
-            const same = priorId ? priorId === move.id : prior.startsWith(movement + ' ');
+            const priorDollyDirection = /^dolly zoom (in|out)$/.exec(prior)?.[1];
+            const reversed = move.dollyDirection && priorDollyDirection && move.dollyDirection !== priorDollyDirection;
+            const same = !reversed && (priorId ? priorId === move.id : prior.startsWith(movement + ' '));
             techniques = [...techniques.filter((t) => !field(t.id, 'movement')), { id: move.id, ...(move.reason ? { reason: move.reason } : {}) }];
             // Keep qualifiers on a repeated move. A new camera path has its own trigger and landing.
             const { speed: oldSpeed, target: oldTarget, path: oldPath, purpose: oldPurpose, cue: oldCue, amplitude: oldAmplitude, end: oldEnd, ...camera } = (visual.camera ?? {});
@@ -3130,7 +3135,10 @@ export function writeShotIcons(args) {
             const end = move.end ?? (same ? oldEnd : undefined);
             const amplitude = move.amplitude ?? (same ? oldAmplitude : undefined);
             // film-techniques.js findings: visual.camera.movement starts with the technique's movement.
-            visual.camera = { ...camera, movement: same && !move.path && prior.startsWith(movement) ? camera.movement : movement,
+            let travel = same && prior.startsWith(movement) && (!move.path || priorDollyDirection) ? camera.movement : movement;
+            if (move.dollyDirection)
+                travel = movement + ' ' + move.dollyDirection;
+            visual.camera = { ...camera, movement: travel,
                 ...(path ? { path } : {}), ...(same && oldPurpose ? { purpose: oldPurpose } : {}),
                 ...(end ? { end } : {}), ...(amplitude ? { amplitude } : {}), ...(speed !== undefined ? { speed } : {}), ...(target !== undefined ? { target } : {}), ...((move.on || same && oldCue) ? { cue: move.on || oldCue } : {}) };
         }

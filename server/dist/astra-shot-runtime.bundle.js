@@ -50565,7 +50565,8 @@ function cameraMoveWords(camera) {
   const name2 = movement.toLowerCase().replace(/-/g, " ");
   const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
   const entry2 = catalogue.entries.find((entry3) => entry3.fields.movement?.replace(/-/g, " ") === name2);
-  const move = text(camera.path) && entry2?.pathPrompt || entry2?.prompt;
+  const dollyZoom = name2 === "dolly zoom in" ? "moves forward while zooming out, keeping {target} the same size as the background recedes" : name2 === "dolly zoom out" ? "moves back while zooming in, keeping {target} the same size as the background draws closer" : "";
+  const move = dollyZoom || text(camera.path) && entry2?.pathPrompt || entry2?.prompt;
   const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
   const extent = text(camera.amplitude);
   const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
@@ -50595,21 +50596,33 @@ function cameraDrift(prompt, movement) {
   if (!movement.trim()) return null;
   const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
   const clauses = prose.split(/[.!?;\n]+/).map((s2) => s2.trim());
+  const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
   const said = clauses.map((s2) => {
     const imperative = /^(?:(?:do not|never|slowly|steadily|quickly) )*(?:pan|dolly|push in|pull back|crane|tilt|zoom|truck|orbit|track|follow|whip pan)\b/i;
     const camera = /\b(?:(?:static|locked(?:[- ]off)?|fixed) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(s2);
     const predicate = imperative.test(s2) ? s2 : camera ? s2.slice(camera.index) : "";
-    return predicate.split(/\s+(?:while|as|so that)\s+/i)[0];
+    const boundary = dollyZoom ? /\s+(?:while|as|so that)\s+(?!(?:(?:the )?(?:lens|camera) )?(?:zoom(?:s|ing)?|dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?)\b)/i : /\s+(?:while|as|so that)\s+/i;
+    return predicate.split(boundary)[0];
   }).filter(Boolean);
   const holds = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) camera\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
   const moves = /\b(push(?:es|ing)?|pull(?:s|ing)?|dolly|dollies|truck(?:s|ing)?|track(?:s|ing)?|follow(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|crane(?:s)?|pedestal|orbit(?:s|ing)?|arc(?:s)?|circles?|approach(?:es)?|glides?|rises?|lowers?|handheld|body-mounted|whip|moves?|travels?|sweeps?|drifts?|recoils?|rides?|chases?|flies|swings?)\b/i;
   const negated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
   const moving = said.filter((s2) => moves.test(s2) && !holds(s2) && !negated.test(s2));
   if (heldMove.test(movement.trim())) return moving.length ? "contradicted" : null;
-  const expected = directedMoves.find((re) => re.test(movement));
-  if (expected && !moving.some((s2) => expected.test(s2)) && (moving.some((s2) => directedMoves.some((re) => re.test(s2))) || said.some((s2) => negated.test(s2) && expected.test(s2)))) return "contradicted";
   const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
   if (clauses.some((s2) => fixedFrame.test(s2) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s2))) return "contradicted";
+  if (dollyZoom) {
+    const inward = dollyZoom[1].toLowerCase() === "in";
+    const directions2 = moving.join(" ");
+    const named = /\bdolly[- ]zoom (in|out)\b/i.exec(directions2);
+    if (named) return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : "contradicted";
+    const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions2);
+    const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions2);
+    if (said.some(holds) || travel && /^(in|forwards?)$/i.test(travel[1]) !== inward || lens && lens[1].toLowerCase() === "out" !== inward) return "contradicted";
+    return travel && lens ? null : "missing";
+  }
+  const expected = directedMoves.find((re) => re.test(movement));
+  if (expected && !moving.some((s2) => expected.test(s2)) && (moving.some((s2) => directedMoves.some((re) => re.test(s2))) || said.some((s2) => negated.test(s2) && expected.test(s2)))) return "contradicted";
   if (moving.length) return null;
   return said.some(holds) ? "contradicted" : "missing";
 }
@@ -55993,6 +56006,7 @@ var shotIconsSchema = external_exports.object({
       path: nonEmpty.optional(),
       on: nonEmpty.optional(),
       end: nonEmpty.optional(),
+      dollyDirection: external_exports.enum(["in", "out"]).optional(),
       amplitude: external_exports.enum(["small", "medium", "large"]).optional(),
       speed: external_exports.enum(["very slow", "slow", "steady", "fast", "very fast"]).optional()
     }).strict().refine((v) => v.id === "camera.static" || !!v.reason, "a camera move carries its reason; only camera.static may go without one").nullable().optional().describe("A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold \u2026)"),

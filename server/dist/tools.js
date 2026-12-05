@@ -5011,6 +5011,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
                                     id: { type: 'string', enum: [...cameraMoves, ...stillCameraEffects], description: 'A camera.* technique with a movement, or on a still_camera cut a still effect' },
                                     reason: { type: 'string', description: 'Why the camera moves this way in this shot. Required for every move and still effect; camera.static may go without one' },
                                     on: { type: 'string', description: 'Action, sound or line that starts this camera move, in English' },
+                                    dollyDirection: { type: 'string', enum: ['in', 'out'], description: 'Physical camera travel for camera.dolly-zoom. In pairs a dolly in with a zoom out. Out pairs a dolly out with a zoom in.' },
                                     end: { type: 'string', description: 'The landing of this video shot in English: what remains visible when its camera move ends.' },
                                     path: { type: 'string', description: 'English screen direction for this moving video shot. Describe camera travel relative to the subject, what stays framed and what slides past or comes into view. Use on for the initiating beat and end for the final composition.' },
                                     amplitude: { type: 'string', enum: ['small', 'medium', 'large'], description: 'Extent of a moving video shot, independently of its speed. Omit when the target or landing already defines it.' },

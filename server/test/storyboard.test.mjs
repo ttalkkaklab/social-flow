@@ -1451,6 +1451,11 @@ describe('icon attributes come after every shot\'s characters', () => {
     const snapped = readBoard(dir).win.SCENES[0];
     assert.deepEqual(snapped.shot.techniques.map((t) => t.id), ['camera.crash-zoom']);
     assert.deepEqual(snapped.visual.camera, { movement: 'zoom in crash', speed: 'fast', target: 'the drone lens' });
+    writeShotIcons({ path: dir, shots: [{ id:'s0001', move:{id:'camera.dolly-zoom', reason:'The street opens behind her.', dollyDirection:'in'} }] });
+    writeShotIcons({ path: dir, shots: [{ id:'s0001', move:{id:'camera.dolly-zoom', reason:'The street opens behind her.', path:'Travel toward the runner.'} }] });
+    assert.equal(readBoard(dir).win.SCENES[0].visual.camera.movement, 'dolly zoom in');
+    writeShotIcons({ path: dir, shots: [{ id:'s0001', move:{id:'camera.dolly-zoom', reason:'The street closes in.', dollyDirection:'out'} }] });
+    assert.deepEqual(readBoard(dir).win.SCENES[0].visual.camera, {movement:'dolly zoom out'});
     assert.throws(() => writeShotIcons({ path: dir, shots: [{ id: 's0001', accents: [{ id: 'camera.dolly-in', reason: 'r' }] }] }), /not a beat accent/);
     assert.throws(() => writeShotIcons({ path: dir, shots: [{ id: 's0001', accents: [{ id: 'camera.speed-ramp', reason: 'r', on: '발차기' }] }] }), /video_prompt_language: shot_icons s0001 accents.on/);
     assert.throws(() => writeShotIcons({ path: dir, shots: [{ id: 's0002', accents: [{ id: 'camera.speed-ramp', reason: 'r' }] }] }), /still_camera cut takes no beat accent/);

@@ -437,8 +437,9 @@
         /^(?:follow|track) (?:the |his |her |their )|따라간다[.!]?$/i.test(String(reason).trim())))
         notes.push(`[camera-hold-or-follow] shot ${index + 1}: the written reason calls for following the action, but the model will hold the camera. Choose a tracking path or describe what moves within the fixed frame`);
       if (written.some(reason => resolver?.repeatsShotDescription(scene, reason))) {
-        const advice = !still && staticCamera(camera) && written.every(reason => resolver.repeatsShotDescription(scene, reason))
-          ? 'For a travelling subject, compare sharing the route, facing the response, and staying beside a changing gap. Keep a hold when it preserves the reveal.'
+        const holdReasons = [purpose, ...choices.filter(t => t.id === 'camera.static').map(t => t.reason)].filter(text);
+        const advice = !still && staticCamera(camera) && holdReasons.length && holdReasons.every(reason => resolver.repeatsShotDescription(scene, reason))
+          ? 'Compare the preceding cue with the landing. What does a held cut preserve, and what would the viewer discover during a zoom or a change of position? For a travelling subject, consider sharing the route, facing the response, or staying beside a changing gap.'
           : 'Explain what the viewpoint, focus or movement makes noticeable.';
         notes.push(`[camera-purpose-action-copy] shot ${index + 1} (${scene.id || index + 1}): the camera rationale repeats the shot description. ${advice}`);
       }
