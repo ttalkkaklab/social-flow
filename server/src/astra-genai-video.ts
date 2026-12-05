@@ -9,6 +9,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { refreshUpscaledReview } from './video-review.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { bareFilenameSchema, resolveOutputFile } from './media-utils.js';
 import { GENAI_SCENE_REPLAY_WINDOW_MS, GENERATIONS_ROUTE, GenaiRequestError, astraGenaiBaseUrl, downloadGenaiResult, generationSchema, pollGenaiJob, requestGenai, requireAstraGenaiKey, requestGenaiMedia, genaiImageUriSchema, genaiSourceUri, genaiAudioUri } from './astra-genai-client.js';
@@ -396,7 +397,7 @@ function checkOutput(file:string, expected?:MediaContract, counted = false) {
 
 // Receipts written before 2026-11-25 name provider routes and carry other fields; they stay readable.
 const receiptSchema = z.object({
-  version: z.literal(1), baseUrl: z.string(), operation: z.string(), fingerprint: z.string(),
+  version: z.literal(1), baseUrl: z.string(), operation: z.string(), fingerprint: z.string().optional(),
   expected: mediaContract.optional(), native: mediaContract.optional(),
   h3Stage: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
   sourceJobId: z.string().optional(),
@@ -404,7 +405,10 @@ const receiptSchema = z.object({
   videoPath: z.string(), jobId: z.string().min(1).optional(),
   status: z.enum(['submitting', 'submitted', 'completed']), sha256: z.string().optional(), nativeSha256: z.string().optional(), nativePath: z.string().optional(),
   conditioningAudioSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-}).passthrough();
+}).passthrough().refine(r => r.fingerprint !== undefined ||
+  (r.model === 'minimax-h3' && r.operation === 'scene' && r.h3Stage === 0 && r.status === 'completed' &&
+   !!r.jobId && !!r.native && !!r.expected && /^[a-f0-9]{64}$/.test(r.sha256 ?? '')),
+  'A request fingerprint is required except for a completed legacy H3 draft.');
 type Receipt = z.infer<typeof receiptSchema>;
 const STATUS = { queued: 'pending', running: 'processing', succeeded: 'completed', failed: 'failed', cancelled: 'cancelled' } as const;
 export const genaiVideoStatusSchema = z.object({ receiptPath: z.string().min(1), download: z.boolean().default(false) }).strict();
@@ -437,7 +441,7 @@ function deliverScene(native: string, expected: MediaContract, cut: string) {
 }
 
 export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatusSchema> & {onJobCompleted?: () => void}, planned?:MediaContract, binding?:{target:string; jobId?:string}): Promise<{
-  jobId:string; status:string; videoPath?:string; nativePath?:string; downloaded:boolean; review:'not_reviewed';
+  jobId:string; status:string; videoPath?:string; nativePath?:string; downloaded:boolean; review:'not_reviewed'; storyboardUpdate?:Awaited<ReturnType<typeof refreshUpscaledReview>>;
 }> {
   let receipt = receiptSchema.parse(JSON.parse(fs.readFileSync(input.receiptPath, 'utf8')));
   if (binding && (path.resolve(receipt.videoPath) !== path.resolve(binding.target) ||
@@ -452,6 +456,12 @@ export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatus
     if (binding?.jobId && binding.jobId !== receipt.jobId) throw new Error('GenAI recovery job ID mismatch');
   }
   const jobId = receipt.jobId!;
+  const completed = async () => {
+    const storyboardUpdate = input.download && receipt.operation==='h3-upscale' && receipt.h3Stage
+      ? await refreshUpscaledReview(receipt.videoPath.replace(receipt.h3Stage===2 ? /\.level1\.level2\.mp4$/i : /\.level1\.mp4$/i,'.mp4')) : undefined;
+    return {jobId,status:'completed',videoPath:receipt.videoPath,...(receipt.nativePath ? {nativePath:receipt.nativePath} : {}),
+      downloaded:true,review:'not_reviewed' as const,...(storyboardUpdate ? {storyboardUpdate} : {})};
+  };
   const counted = Boolean(receipt.native) || receipt.operation === 'msr';
   if (receipt.status === 'completed') {
     input.onJobCompleted?.();
@@ -461,7 +471,7 @@ export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatus
         !fs.existsSync(receipt.nativePath) || createHash('sha256').update(fs.readFileSync(receipt.nativePath)).digest('hex') !== receipt.nativeSha256))
       throw new Error('GenAI cached native output changed');
     if (receipt.expected || planned || counted) checkOutput(receipt.videoPath, receipt.expected ?? planned, true);
-    return { jobId, status: 'completed', videoPath: receipt.videoPath, ...(receipt.nativePath ? {nativePath:receipt.nativePath} : {}), downloaded: true, review: 'not_reviewed' };
+    return completed();
   }
   const job = generationSchema.parse(await requestGenai('GET', GENERATIONS_ROUTE + '/' + encodeURIComponent(jobId)));
   if (job.id !== jobId) throw new Error('GenAI status job ID mismatch');
@@ -515,7 +525,7 @@ export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatus
     receipt = {...receipt, status:'completed', sha256, ...(nativeSha256 ? {nativeSha256} : {}), ...(nativePath ? {nativePath} : {})};
     atomicJson(input.receiptPath, receipt);
   } finally { fs.rmSync(temp, { force: true }); fs.rmSync(cut, { force: true }); }
-  return { jobId, status: 'completed', videoPath: receipt.videoPath, ...(receipt.nativePath ? {nativePath:receipt.nativePath} : {}), downloaded: true, review: 'not_reviewed' };
+  return completed();
 }
 
 /** A fallback body above this is not sent: voice cannot be shrunk, and so large a body on a slow link meets the edge's 524 again. */
@@ -767,7 +777,7 @@ export async function upscaleH3Video(input: unknown) {
     throw new Error('Use the receipt of a staged H3 scene from this gateway.');
   const firstLevel = parent.h3Stage;
   if (firstLevel > level) throw new Error('The receipt is already above the requested level.');
-  await pollGenaiJob(() => getGenaiVideoStatus({receiptPath:current, download:true}),
+  let result=await pollGenaiJob(() => getGenaiVideoStatus({receiptPath:current, download:true}),
     'H3 source is still rendering. Resume with the same source receipt.', undefined, H3_STATUS_RETRIES);
   parent = receiptSchema.parse(JSON.parse(fs.readFileSync(current, 'utf8')));
   for (let next = firstLevel + 1; next <= level; next++) {
@@ -791,12 +801,13 @@ export async function upscaleH3Video(input: unknown) {
     if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl ||
         saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== 'h3-upscale')
       throw new Error('H3 upscale receipt belongs to a different source.');
-    await pollGenaiJob(() => getGenaiVideoStatus({receiptPath:current,download:true}),
+    result=await pollGenaiJob(() => getGenaiVideoStatus({receiptPath:current,download:true}),
       'H3 upscale is pending. Resume with the same source receipt.', undefined, H3_STATUS_RETRIES);
     parent = receiptSchema.parse(JSON.parse(fs.readFileSync(current,'utf8')));
   }
   return {status:parent.status, videoPath:parent.videoPath, jobId:parent.jobId, receiptPath:current,
-    level:parent.h3Stage, width:parent.expected?.width, height:parent.expected?.height, baseUrl:parent.baseUrl};
+    level:parent.h3Stage, width:parent.expected?.width, height:parent.expected?.height, baseUrl:parent.baseUrl,
+    ...(result.storyboardUpdate ? {storyboardUpdate:result.storyboardUpdate} : {})};
 }
 
 /** Resolve a selected standalone take before any platform begins its upload. */

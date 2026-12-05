@@ -674,6 +674,12 @@ test('a scene download must have the native 8k+1 frames and is cut back to the s
   assert.notEqual(done.sha256, done.nativeSha256);
   assert.deepEqual(fs.readFileSync(done.nativePath),native);
   assert.equal((await getGenaiVideoStatus({receiptPath,download:true})).nativePath,done.nativePath);
+  const legacy={...done,model:'minimax-h3',h3Stage:0};
+  delete legacy.fingerprint;
+  fs.writeFileSync(receiptPath,JSON.stringify({...legacy,status:'submitted'}));
+  await assert.rejects(getGenaiVideoStatus({receiptPath,download:true}),/fingerprint/);
+  fs.writeFileSync(receiptPath,JSON.stringify(legacy));
+  assert.equal((await getGenaiVideoStatus({receiptPath,download:true})).jobId,done.jobId);
   fs.writeFileSync(done.nativePath,'changed original');
   await assert.rejects(getGenaiVideoStatus({receiptPath,download:true}), /cached native output changed/);
 });

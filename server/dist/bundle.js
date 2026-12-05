@@ -59665,7 +59665,7 @@ var require_mock_interceptor = __commonJS({
 var require_mock_client = __commonJS({
   "node_modules/undici/lib/mock/mock-client.js"(exports, module) {
     "use strict";
-    var { promisify: promisify10 } = __require("node:util");
+    var { promisify: promisify11 } = __require("node:util");
     var Client = require_client();
     var { buildMockDispatch } = require_mock_utils();
     var {
@@ -59713,7 +59713,7 @@ var require_mock_client = __commonJS({
         this[kDispatches] = [];
       }
       async [kClose]() {
-        await promisify10(this[kOriginalClose])();
+        await promisify11(this[kOriginalClose])();
         this[kConnected] = 0;
         this[kMockAgent][Symbols.kClients].delete(this[kOrigin]);
       }
@@ -59926,7 +59926,7 @@ var require_mock_call_history = __commonJS({
 var require_mock_pool = __commonJS({
   "node_modules/undici/lib/mock/mock-pool.js"(exports, module) {
     "use strict";
-    var { promisify: promisify10 } = __require("node:util");
+    var { promisify: promisify11 } = __require("node:util");
     var Pool = require_pool();
     var { buildMockDispatch } = require_mock_utils();
     var {
@@ -59974,7 +59974,7 @@ var require_mock_pool = __commonJS({
         this[kDispatches] = [];
       }
       async [kClose]() {
-        await promisify10(this[kOriginalClose])();
+        await promisify11(this[kOriginalClose])();
         this[kConnected] = 0;
         this[kMockAgent][Symbols.kClients].delete(this[kOrigin]);
       }
@@ -81437,7 +81437,7 @@ var init_resource = __esm({
 function encodeURIPath(str8) {
   return str8.replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@]+/g, encodeURIComponent);
 }
-var EMPTY, createPathTagFunction, path14;
+var EMPTY, createPathTagFunction, path15;
 var init_path = __esm({
   "node_modules/openai/internal/utils/path.mjs"() {
     init_error();
@@ -81490,7 +81490,7 @@ ${underline}`);
       }
       return path44;
     };
-    path14 = /* @__PURE__ */ createPathTagFunction(encodeURIPath);
+    path15 = /* @__PURE__ */ createPathTagFunction(encodeURIPath);
   }
 });
 
@@ -81517,7 +81517,7 @@ var init_messages = __esm({
        * ```
        */
       list(completionID, query = {}, options) {
-        return this._client.getAPIList(path14`/chat/completions/${completionID}/messages`, CursorPage, { query, ...options, __security: { bearerAuth: true } });
+        return this._client.getAPIList(path15`/chat/completions/${completionID}/messages`, CursorPage, { query, ...options, __security: { bearerAuth: true } });
       }
     };
   }
@@ -83255,7 +83255,7 @@ var init_completions = __esm({
        * ```
        */
       retrieve(completionID, options) {
-        return this._client.get(path14`/chat/completions/${completionID}`, {
+        return this._client.get(path15`/chat/completions/${completionID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -83274,7 +83274,7 @@ var init_completions = __esm({
        * ```
        */
       update(completionID, body, options) {
-        return this._client.post(path14`/chat/completions/${completionID}`, {
+        return this._client.post(path15`/chat/completions/${completionID}`, {
           body,
           ...options,
           __security: { bearerAuth: true }
@@ -83310,7 +83310,7 @@ var init_completions = __esm({
        * ```
        */
       delete(completionID, options) {
-        return this._client.delete(path14`/chat/completions/${completionID}`, {
+        return this._client.delete(path15`/chat/completions/${completionID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -83420,7 +83420,7 @@ var init_admin_api_keys = __esm({
        * ```
        */
       retrieve(keyID, options) {
-        return this._client.get(path14`/organization/admin_api_keys/${keyID}`, {
+        return this._client.get(path15`/organization/admin_api_keys/${keyID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -83455,7 +83455,7 @@ var init_admin_api_keys = __esm({
        * ```
        */
       delete(keyID, options) {
-        return this._client.delete(path14`/organization/admin_api_keys/${keyID}`, {
+        return this._client.delete(path15`/organization/admin_api_keys/${keyID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -83536,7 +83536,7 @@ var init_certificates = __esm({
        * ```
        */
       retrieve(certificateID, query = {}, options) {
-        return this._client.get(path14`/organization/certificates/${certificateID}`, {
+        return this._client.get(path15`/organization/certificates/${certificateID}`, {
           query,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -83554,7 +83554,7 @@ var init_certificates = __esm({
        * ```
        */
       update(certificateID, body, options) {
-        return this._client.post(path14`/organization/certificates/${certificateID}`, {
+        return this._client.post(path15`/organization/certificates/${certificateID}`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -83588,7 +83588,7 @@ var init_certificates = __esm({
        * ```
        */
       delete(certificateID, options) {
-        return this._client.delete(path14`/organization/certificates/${certificateID}`, {
+        return this._client.delete(path15`/organization/certificates/${certificateID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -83721,7 +83721,7 @@ var init_invites = __esm({
        * ```
        */
       retrieve(inviteID, options) {
-        return this._client.get(path14`/organization/invites/${inviteID}`, {
+        return this._client.get(path15`/organization/invites/${inviteID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -83756,7 +83756,7 @@ var init_invites = __esm({
        * ```
        */
       delete(inviteID, options) {
-        return this._client.delete(path14`/organization/invites/${inviteID}`, {
+        return this._client.delete(path15`/organization/invites/${inviteID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -83802,7 +83802,7 @@ var init_roles = __esm({
        * ```
        */
       retrieve(roleID, options) {
-        return this._client.get(path14`/organization/roles/${roleID}`, {
+        return this._client.get(path15`/organization/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -83818,7 +83818,7 @@ var init_roles = __esm({
        * ```
        */
       update(roleID, body, options) {
-        return this._client.post(path14`/organization/roles/${roleID}`, {
+        return this._client.post(path15`/organization/roles/${roleID}`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -83853,7 +83853,7 @@ var init_roles = __esm({
        * ```
        */
       delete(roleID, options) {
-        return this._client.delete(path14`/organization/roles/${roleID}`, {
+        return this._client.delete(path15`/organization/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -83906,7 +83906,7 @@ var init_spend_alerts = __esm({
        * ```
        */
       retrieve(alertID, options) {
-        return this._client.get(path14`/organization/spend_alerts/${alertID}`, {
+        return this._client.get(path15`/organization/spend_alerts/${alertID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -83932,7 +83932,7 @@ var init_spend_alerts = __esm({
        * ```
        */
       update(alertID, body, options) {
-        return this._client.post(path14`/organization/spend_alerts/${alertID}`, {
+        return this._client.post(path15`/organization/spend_alerts/${alertID}`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -83964,7 +83964,7 @@ var init_spend_alerts = __esm({
        * ```
        */
       delete(alertID, options) {
-        return this._client.delete(path14`/organization/spend_alerts/${alertID}`, {
+        return this._client.delete(path15`/organization/spend_alerts/${alertID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84262,7 +84262,7 @@ var init_roles2 = __esm({
        * ```
        */
       create(groupID, body, options) {
-        return this._client.post(path14`/organization/groups/${groupID}/roles`, {
+        return this._client.post(path15`/organization/groups/${groupID}/roles`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -84282,7 +84282,7 @@ var init_roles2 = __esm({
        */
       retrieve(roleID, params, options) {
         const { group_id } = params;
-        return this._client.get(path14`/organization/groups/${group_id}/roles/${roleID}`, {
+        return this._client.get(path15`/organization/groups/${group_id}/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84301,7 +84301,7 @@ var init_roles2 = __esm({
        * ```
        */
       list(groupID, query = {}, options) {
-        return this._client.getAPIList(path14`/organization/groups/${groupID}/roles`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/groups/${groupID}/roles`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Unassigns an organization role from a group within the organization.
@@ -84317,7 +84317,7 @@ var init_roles2 = __esm({
        */
       delete(roleID, params, options) {
         const { group_id } = params;
-        return this._client.delete(path14`/organization/groups/${group_id}/roles/${roleID}`, {
+        return this._client.delete(path15`/organization/groups/${group_id}/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84347,7 +84347,7 @@ var init_users = __esm({
        * ```
        */
       create(groupID, body, options) {
-        return this._client.post(path14`/organization/groups/${groupID}/users`, {
+        return this._client.post(path15`/organization/groups/${groupID}/users`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -84367,7 +84367,7 @@ var init_users = __esm({
        */
       retrieve(userID, params, options) {
         const { group_id } = params;
-        return this._client.get(path14`/organization/groups/${group_id}/users/${userID}`, {
+        return this._client.get(path15`/organization/groups/${group_id}/users/${userID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84386,7 +84386,7 @@ var init_users = __esm({
        * ```
        */
       list(groupID, query = {}, options) {
-        return this._client.getAPIList(path14`/organization/groups/${groupID}/users`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/groups/${groupID}/users`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Removes a user from a group.
@@ -84402,7 +84402,7 @@ var init_users = __esm({
        */
       delete(userID, params, options) {
         const { group_id } = params;
-        return this._client.delete(path14`/organization/groups/${group_id}/users/${userID}`, {
+        return this._client.delete(path15`/organization/groups/${group_id}/users/${userID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84457,7 +84457,7 @@ var init_groups = __esm({
        * ```
        */
       retrieve(groupID, options) {
-        return this._client.get(path14`/organization/groups/${groupID}`, {
+        return this._client.get(path15`/organization/groups/${groupID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84474,7 +84474,7 @@ var init_groups = __esm({
        * ```
        */
       update(groupID, body, options) {
-        return this._client.post(path14`/organization/groups/${groupID}`, {
+        return this._client.post(path15`/organization/groups/${groupID}`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -84509,7 +84509,7 @@ var init_groups = __esm({
        * ```
        */
       delete(groupID, options) {
-        return this._client.delete(path14`/organization/groups/${groupID}`, {
+        return this._client.delete(path15`/organization/groups/${groupID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84542,7 +84542,7 @@ var init_api_keys = __esm({
        */
       retrieve(apiKeyID, params, options) {
         const { project_id } = params;
-        return this._client.get(path14`/organization/projects/${project_id}/api_keys/${apiKeyID}`, {
+        return this._client.get(path15`/organization/projects/${project_id}/api_keys/${apiKeyID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84561,7 +84561,7 @@ var init_api_keys = __esm({
        * ```
        */
       list(projectID, query = {}, options) {
-        return this._client.getAPIList(path14`/organization/projects/${projectID}/api_keys`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/projects/${projectID}/api_keys`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Deletes an API key from the project.
@@ -84580,7 +84580,7 @@ var init_api_keys = __esm({
        */
       delete(apiKeyID, params, options) {
         const { project_id } = params;
-        return this._client.delete(path14`/organization/projects/${project_id}/api_keys/${apiKeyID}`, {
+        return this._client.delete(path15`/organization/projects/${project_id}/api_keys/${apiKeyID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84611,7 +84611,7 @@ var init_certificates2 = __esm({
        * ```
        */
       list(projectID, query = {}, options) {
-        return this._client.getAPIList(path14`/organization/projects/${projectID}/certificates`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/projects/${projectID}/certificates`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Activate certificates at the project level.
@@ -84630,7 +84630,7 @@ var init_certificates2 = __esm({
        * ```
        */
       activate(projectID, body, options) {
-        return this._client.getAPIList(path14`/organization/projects/${projectID}/certificates/activate`, Page, { body, method: "post", ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/projects/${projectID}/certificates/activate`, Page, { body, method: "post", ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Deactivate certificates at the project level. You can atomically and
@@ -84648,7 +84648,7 @@ var init_certificates2 = __esm({
        * ```
        */
       deactivate(projectID, body, options) {
-        return this._client.getAPIList(path14`/organization/projects/${projectID}/certificates/deactivate`, Page, { body, method: "post", ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/projects/${projectID}/certificates/deactivate`, Page, { body, method: "post", ...options, __security: { adminAPIKeyAuth: true } });
       }
     };
   }
@@ -84673,7 +84673,7 @@ var init_data_retention2 = __esm({
        * ```
        */
       retrieve(projectID, options) {
-        return this._client.get(path14`/organization/projects/${projectID}/data_retention`, {
+        return this._client.get(path15`/organization/projects/${projectID}/data_retention`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84691,7 +84691,7 @@ var init_data_retention2 = __esm({
        * ```
        */
       update(projectID, body, options) {
-        return this._client.post(path14`/organization/projects/${projectID}/data_retention`, {
+        return this._client.post(path15`/organization/projects/${projectID}/data_retention`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -84720,7 +84720,7 @@ var init_hosted_tool_permissions = __esm({
        * ```
        */
       retrieve(projectID, options) {
-        return this._client.get(path14`/organization/projects/${projectID}/hosted_tool_permissions`, {
+        return this._client.get(path15`/organization/projects/${projectID}/hosted_tool_permissions`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84737,7 +84737,7 @@ var init_hosted_tool_permissions = __esm({
        * ```
        */
       update(projectID, body, options) {
-        return this._client.post(path14`/organization/projects/${projectID}/hosted_tool_permissions`, {
+        return this._client.post(path15`/organization/projects/${projectID}/hosted_tool_permissions`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -84766,7 +84766,7 @@ var init_model_permissions = __esm({
        * ```
        */
       retrieve(projectID, options) {
-        return this._client.get(path14`/organization/projects/${projectID}/model_permissions`, {
+        return this._client.get(path15`/organization/projects/${projectID}/model_permissions`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84784,7 +84784,7 @@ var init_model_permissions = __esm({
        * ```
        */
       update(projectID, body, options) {
-        return this._client.post(path14`/organization/projects/${projectID}/model_permissions`, {
+        return this._client.post(path15`/organization/projects/${projectID}/model_permissions`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -84802,7 +84802,7 @@ var init_model_permissions = __esm({
        * ```
        */
       delete(projectID, options) {
-        return this._client.delete(path14`/organization/projects/${projectID}/model_permissions`, {
+        return this._client.delete(path15`/organization/projects/${projectID}/model_permissions`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84833,7 +84833,7 @@ var init_rate_limits = __esm({
        * ```
        */
       listRateLimits(projectID, query = {}, options) {
-        return this._client.getAPIList(path14`/organization/projects/${projectID}/rate_limits`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/projects/${projectID}/rate_limits`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Updates a project rate limit.
@@ -84849,7 +84849,7 @@ var init_rate_limits = __esm({
        */
       updateRateLimit(rateLimitID, params, options) {
         const { project_id, ...body } = params;
-        return this._client.post(path14`/organization/projects/${project_id}/rate_limits/${rateLimitID}`, {
+        return this._client.post(path15`/organization/projects/${project_id}/rate_limits/${rateLimitID}`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -84880,7 +84880,7 @@ var init_roles3 = __esm({
        * ```
        */
       create(projectID, body, options) {
-        return this._client.post(path14`/projects/${projectID}/roles`, {
+        return this._client.post(path15`/projects/${projectID}/roles`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -84900,7 +84900,7 @@ var init_roles3 = __esm({
        */
       retrieve(roleID, params, options) {
         const { project_id } = params;
-        return this._client.get(path14`/projects/${project_id}/roles/${roleID}`, {
+        return this._client.get(path15`/projects/${project_id}/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84919,7 +84919,7 @@ var init_roles3 = __esm({
        */
       update(roleID, params, options) {
         const { project_id, ...body } = params;
-        return this._client.post(path14`/projects/${project_id}/roles/${roleID}`, {
+        return this._client.post(path15`/projects/${project_id}/roles/${roleID}`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -84939,7 +84939,7 @@ var init_roles3 = __esm({
        * ```
        */
       list(projectID, query = {}, options) {
-        return this._client.getAPIList(path14`/projects/${projectID}/roles`, NextCursorPage, {
+        return this._client.getAPIList(path15`/projects/${projectID}/roles`, NextCursorPage, {
           query,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -84959,7 +84959,7 @@ var init_roles3 = __esm({
        */
       delete(roleID, params, options) {
         const { project_id } = params;
-        return this._client.delete(path14`/projects/${project_id}/roles/${roleID}`, {
+        return this._client.delete(path15`/projects/${project_id}/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -84997,7 +84997,7 @@ var init_spend_alerts2 = __esm({
        * ```
        */
       create(projectID, body, options) {
-        return this._client.post(path14`/organization/projects/${projectID}/spend_alerts`, {
+        return this._client.post(path15`/organization/projects/${projectID}/spend_alerts`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85017,7 +85017,7 @@ var init_spend_alerts2 = __esm({
        */
       retrieve(alertID, params, options) {
         const { project_id } = params;
-        return this._client.get(path14`/organization/projects/${project_id}/spend_alerts/${alertID}`, {
+        return this._client.get(path15`/organization/projects/${project_id}/spend_alerts/${alertID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85045,7 +85045,7 @@ var init_spend_alerts2 = __esm({
        */
       update(alertID, params, options) {
         const { project_id, ...body } = params;
-        return this._client.post(path14`/organization/projects/${project_id}/spend_alerts/${alertID}`, {
+        return this._client.post(path15`/organization/projects/${project_id}/spend_alerts/${alertID}`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85065,7 +85065,7 @@ var init_spend_alerts2 = __esm({
        * ```
        */
       list(projectID, query = {}, options) {
-        return this._client.getAPIList(path14`/organization/projects/${projectID}/spend_alerts`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/projects/${projectID}/spend_alerts`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Deletes a project spend alert.
@@ -85081,7 +85081,7 @@ var init_spend_alerts2 = __esm({
        */
       delete(alertID, params, options) {
         const { project_id } = params;
-        return this._client.delete(path14`/organization/projects/${project_id}/spend_alerts/${alertID}`, {
+        return this._client.delete(path15`/organization/projects/${project_id}/spend_alerts/${alertID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85109,7 +85109,7 @@ var init_spend_limit2 = __esm({
        * ```
        */
       retrieve(projectID, options) {
-        return this._client.get(path14`/organization/projects/${projectID}/spend_limit`, {
+        return this._client.get(path15`/organization/projects/${projectID}/spend_limit`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85131,7 +85131,7 @@ var init_spend_limit2 = __esm({
        * ```
        */
       update(projectID, body, options) {
-        return this._client.post(path14`/organization/projects/${projectID}/spend_limit`, {
+        return this._client.post(path15`/organization/projects/${projectID}/spend_limit`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85149,7 +85149,7 @@ var init_spend_limit2 = __esm({
        * ```
        */
       delete(projectID, options) {
-        return this._client.delete(path14`/organization/projects/${projectID}/spend_limit`, {
+        return this._client.delete(path15`/organization/projects/${projectID}/spend_limit`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85180,7 +85180,7 @@ var init_roles4 = __esm({
        */
       create(groupID, params, options) {
         const { project_id, ...body } = params;
-        return this._client.post(path14`/projects/${project_id}/groups/${groupID}/roles`, {
+        return this._client.post(path15`/projects/${project_id}/groups/${groupID}/roles`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85200,7 +85200,7 @@ var init_roles4 = __esm({
        */
       retrieve(roleID, params, options) {
         const { project_id, group_id } = params;
-        return this._client.get(path14`/projects/${project_id}/groups/${group_id}/roles/${roleID}`, {
+        return this._client.get(path15`/projects/${project_id}/groups/${group_id}/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85221,7 +85221,7 @@ var init_roles4 = __esm({
        */
       list(groupID, params, options) {
         const { project_id, ...query } = params;
-        return this._client.getAPIList(path14`/projects/${project_id}/groups/${groupID}/roles`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/projects/${project_id}/groups/${groupID}/roles`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Unassigns a project role from a group within a project.
@@ -85237,7 +85237,7 @@ var init_roles4 = __esm({
        */
       delete(roleID, params, options) {
         const { project_id, group_id } = params;
-        return this._client.delete(path14`/projects/${project_id}/groups/${group_id}/roles/${roleID}`, {
+        return this._client.delete(path15`/projects/${project_id}/groups/${group_id}/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85273,7 +85273,7 @@ var init_groups2 = __esm({
        * ```
        */
       create(projectID, body, options) {
-        return this._client.post(path14`/organization/projects/${projectID}/groups`, {
+        return this._client.post(path15`/organization/projects/${projectID}/groups`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85293,7 +85293,7 @@ var init_groups2 = __esm({
        */
       retrieve(groupID, params, options) {
         const { project_id, ...query } = params;
-        return this._client.get(path14`/organization/projects/${project_id}/groups/${groupID}`, {
+        return this._client.get(path15`/organization/projects/${project_id}/groups/${groupID}`, {
           query,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85313,7 +85313,7 @@ var init_groups2 = __esm({
        * ```
        */
       list(projectID, query = {}, options) {
-        return this._client.getAPIList(path14`/organization/projects/${projectID}/groups`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/projects/${projectID}/groups`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Revokes a group's access to a project.
@@ -85329,7 +85329,7 @@ var init_groups2 = __esm({
        */
       delete(groupID, params, options) {
         const { project_id } = params;
-        return this._client.delete(path14`/organization/projects/${project_id}/groups/${groupID}`, {
+        return this._client.delete(path15`/organization/projects/${project_id}/groups/${groupID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85360,7 +85360,7 @@ var init_api_keys2 = __esm({
        */
       create(serviceAccountID, params, options) {
         const { project_id, ...body } = params;
-        return this._client.post(path14`/organization/projects/${project_id}/service_accounts/${serviceAccountID}/api_keys`, { body, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.post(path15`/organization/projects/${project_id}/service_accounts/${serviceAccountID}/api_keys`, { body, ...options, __security: { adminAPIKeyAuth: true } });
       }
     };
   }
@@ -85394,7 +85394,7 @@ var init_service_accounts = __esm({
        * ```
        */
       create(projectID, body, options) {
-        return this._client.post(path14`/organization/projects/${projectID}/service_accounts`, {
+        return this._client.post(path15`/organization/projects/${projectID}/service_accounts`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85414,7 +85414,7 @@ var init_service_accounts = __esm({
        */
       retrieve(serviceAccountID, params, options) {
         const { project_id } = params;
-        return this._client.get(path14`/organization/projects/${project_id}/service_accounts/${serviceAccountID}`, {
+        return this._client.get(path15`/organization/projects/${project_id}/service_accounts/${serviceAccountID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85433,7 +85433,7 @@ var init_service_accounts = __esm({
        */
       update(serviceAccountID, params, options) {
         const { project_id, ...body } = params;
-        return this._client.post(path14`/organization/projects/${project_id}/service_accounts/${serviceAccountID}`, { body, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.post(path15`/organization/projects/${project_id}/service_accounts/${serviceAccountID}`, { body, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Returns a list of service accounts in the project.
@@ -85449,7 +85449,7 @@ var init_service_accounts = __esm({
        * ```
        */
       list(projectID, query = {}, options) {
-        return this._client.getAPIList(path14`/organization/projects/${projectID}/service_accounts`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/projects/${projectID}/service_accounts`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Deletes a service account from the project.
@@ -85468,7 +85468,7 @@ var init_service_accounts = __esm({
        */
       delete(serviceAccountID, params, options) {
         const { project_id } = params;
-        return this._client.delete(path14`/organization/projects/${project_id}/service_accounts/${serviceAccountID}`, { ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.delete(path15`/organization/projects/${project_id}/service_accounts/${serviceAccountID}`, { ...options, __security: { adminAPIKeyAuth: true } });
       }
     };
     ServiceAccounts.APIKeys = APIKeys2;
@@ -85497,7 +85497,7 @@ var init_roles5 = __esm({
        */
       create(userID, params, options) {
         const { project_id, ...body } = params;
-        return this._client.post(path14`/projects/${project_id}/users/${userID}/roles`, {
+        return this._client.post(path15`/projects/${project_id}/users/${userID}/roles`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85517,7 +85517,7 @@ var init_roles5 = __esm({
        */
       retrieve(roleID, params, options) {
         const { project_id, user_id } = params;
-        return this._client.get(path14`/projects/${project_id}/users/${user_id}/roles/${roleID}`, {
+        return this._client.get(path15`/projects/${project_id}/users/${user_id}/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85538,7 +85538,7 @@ var init_roles5 = __esm({
        */
       list(userID, params, options) {
         const { project_id, ...query } = params;
-        return this._client.getAPIList(path14`/projects/${project_id}/users/${userID}/roles`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/projects/${project_id}/users/${userID}/roles`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Unassigns a project role from a user within a project.
@@ -85554,7 +85554,7 @@ var init_roles5 = __esm({
        */
       delete(roleID, params, options) {
         const { project_id, user_id } = params;
-        return this._client.delete(path14`/projects/${project_id}/users/${user_id}/roles/${roleID}`, {
+        return this._client.delete(path15`/projects/${project_id}/users/${user_id}/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85591,7 +85591,7 @@ var init_users2 = __esm({
        * ```
        */
       create(projectID, body, options) {
-        return this._client.post(path14`/organization/projects/${projectID}/users`, {
+        return this._client.post(path15`/organization/projects/${projectID}/users`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85611,7 +85611,7 @@ var init_users2 = __esm({
        */
       retrieve(userID, params, options) {
         const { project_id } = params;
-        return this._client.get(path14`/organization/projects/${project_id}/users/${userID}`, {
+        return this._client.get(path15`/organization/projects/${project_id}/users/${userID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85630,7 +85630,7 @@ var init_users2 = __esm({
        */
       update(userID, params, options) {
         const { project_id, ...body } = params;
-        return this._client.post(path14`/organization/projects/${project_id}/users/${userID}`, {
+        return this._client.post(path15`/organization/projects/${project_id}/users/${userID}`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85650,7 +85650,7 @@ var init_users2 = __esm({
        * ```
        */
       list(projectID, query = {}, options) {
-        return this._client.getAPIList(path14`/organization/projects/${projectID}/users`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/projects/${projectID}/users`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Deletes a user from the project.
@@ -85669,7 +85669,7 @@ var init_users2 = __esm({
        */
       delete(userID, params, options) {
         const { project_id } = params;
-        return this._client.delete(path14`/organization/projects/${project_id}/users/${userID}`, {
+        return this._client.delete(path15`/organization/projects/${project_id}/users/${userID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85757,7 +85757,7 @@ var init_projects = __esm({
        * ```
        */
       retrieve(projectID, options) {
-        return this._client.get(path14`/organization/projects/${projectID}`, {
+        return this._client.get(path15`/organization/projects/${projectID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85774,7 +85774,7 @@ var init_projects = __esm({
        * ```
        */
       update(projectID, body, options) {
-        return this._client.post(path14`/organization/projects/${projectID}`, {
+        return this._client.post(path15`/organization/projects/${projectID}`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85811,7 +85811,7 @@ var init_projects = __esm({
        * ```
        */
       archive(projectID, options) {
-        return this._client.post(path14`/organization/projects/${projectID}/archive`, {
+        return this._client.post(path15`/organization/projects/${projectID}/archive`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85853,7 +85853,7 @@ var init_roles6 = __esm({
        * ```
        */
       create(userID, body, options) {
-        return this._client.post(path14`/organization/users/${userID}/roles`, {
+        return this._client.post(path15`/organization/users/${userID}/roles`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85873,7 +85873,7 @@ var init_roles6 = __esm({
        */
       retrieve(roleID, params, options) {
         const { user_id } = params;
-        return this._client.get(path14`/organization/users/${user_id}/roles/${roleID}`, {
+        return this._client.get(path15`/organization/users/${user_id}/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85892,7 +85892,7 @@ var init_roles6 = __esm({
        * ```
        */
       list(userID, query = {}, options) {
-        return this._client.getAPIList(path14`/organization/users/${userID}/roles`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/organization/users/${userID}/roles`, NextCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * Unassigns an organization role from a user within the organization.
@@ -85908,7 +85908,7 @@ var init_roles6 = __esm({
        */
       delete(roleID, params, options) {
         const { user_id } = params;
-        return this._client.delete(path14`/organization/users/${user_id}/roles/${roleID}`, {
+        return this._client.delete(path15`/organization/users/${user_id}/roles/${roleID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85941,7 +85941,7 @@ var init_users3 = __esm({
        * ```
        */
       retrieve(userID, options) {
-        return this._client.get(path14`/organization/users/${userID}`, {
+        return this._client.get(path15`/organization/users/${userID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -85956,7 +85956,7 @@ var init_users3 = __esm({
        * ```
        */
       update(userID, body, options) {
-        return this._client.post(path14`/organization/users/${userID}`, {
+        return this._client.post(path15`/organization/users/${userID}`, {
           body,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -85991,7 +85991,7 @@ var init_users3 = __esm({
        * ```
        */
       delete(userID, options) {
-        return this._client.delete(path14`/organization/users/${userID}`, {
+        return this._client.delete(path15`/organization/users/${userID}`, {
           ...options,
           __security: { adminAPIKeyAuth: true }
         });
@@ -86193,7 +86193,7 @@ var init_batches = __esm({
        * Retrieves a batch.
        */
       retrieve(batchID, options) {
-        return this._client.get(path14`/batches/${batchID}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.get(path15`/batches/${batchID}`, { ...options, __security: { bearerAuth: true } });
       }
       /**
        * List your organization's batches.
@@ -86211,7 +86211,7 @@ var init_batches = __esm({
        * (if any) available in the output file.
        */
       cancel(batchID, options) {
-        return this._client.post(path14`/batches/${batchID}/cancel`, {
+        return this._client.post(path15`/batches/${batchID}/cancel`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -86248,7 +86248,7 @@ var init_assistants = __esm({
        * @deprecated
        */
       retrieve(assistantID, options) {
-        return this._client.get(path14`/assistants/${assistantID}`, {
+        return this._client.get(path15`/assistants/${assistantID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -86260,7 +86260,7 @@ var init_assistants = __esm({
        * @deprecated
        */
       update(assistantID, body, options) {
-        return this._client.post(path14`/assistants/${assistantID}`, {
+        return this._client.post(path15`/assistants/${assistantID}`, {
           body,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -86286,7 +86286,7 @@ var init_assistants = __esm({
        * @deprecated
        */
       delete(assistantID, options) {
-        return this._client.delete(path14`/assistants/${assistantID}`, {
+        return this._client.delete(path15`/assistants/${assistantID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -86425,7 +86425,7 @@ var init_sessions2 = __esm({
        * ```
        */
       cancel(sessionID, options) {
-        return this._client.post(path14`/chatkit/sessions/${sessionID}/cancel`, {
+        return this._client.post(path15`/chatkit/sessions/${sessionID}/cancel`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "chatkit_beta=v1" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -86454,7 +86454,7 @@ var init_threads = __esm({
        * ```
        */
       retrieve(threadID, options) {
-        return this._client.get(path14`/chatkit/threads/${threadID}`, {
+        return this._client.get(path15`/chatkit/threads/${threadID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "chatkit_beta=v1" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -86490,7 +86490,7 @@ var init_threads = __esm({
        * ```
        */
       delete(threadID, options) {
-        return this._client.delete(path14`/chatkit/threads/${threadID}`, {
+        return this._client.delete(path15`/chatkit/threads/${threadID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "chatkit_beta=v1" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -86510,7 +86510,7 @@ var init_threads = __esm({
        * ```
        */
       listItems(threadID, query = {}, options) {
-        return this._client.getAPIList(path14`/chatkit/threads/${threadID}/items`, ConversationCursorPage, {
+        return this._client.getAPIList(path15`/chatkit/threads/${threadID}/items`, ConversationCursorPage, {
           query,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "chatkit_beta=v1" }, options?.headers]),
@@ -86566,7 +86566,7 @@ var init_input_items = __esm({
        */
       list(responseID, params = {}, options) {
         const { betas, ...query } = params ?? {};
-        return this._client.getAPIList(path14`/responses/${responseID}/input_items?beta=true`, CursorPage, {
+        return this._client.getAPIList(path15`/responses/${responseID}/input_items?beta=true`, CursorPage, {
           query,
           ...options,
           headers: buildHeaders([
@@ -86647,7 +86647,7 @@ var init_responses = __esm({
       }
       retrieve(responseID, params = {}, options) {
         const { betas, ...query } = params ?? {};
-        return this._client.get(path14`/responses/${responseID}?beta=true`, {
+        return this._client.get(path15`/responses/${responseID}?beta=true`, {
           query,
           ...options,
           headers: buildHeaders([
@@ -86670,7 +86670,7 @@ var init_responses = __esm({
        */
       delete(responseID, params = {}, options) {
         const { betas } = params ?? {};
-        return this._client.delete(path14`/responses/${responseID}?beta=true`, {
+        return this._client.delete(path15`/responses/${responseID}?beta=true`, {
           ...options,
           headers: buildHeaders([
             { Accept: "*/*", ...betas?.toString() != null ? { "openai-beta": betas?.toString() } : void 0 },
@@ -86693,7 +86693,7 @@ var init_responses = __esm({
        */
       cancel(responseID, params = {}, options) {
         const { betas } = params ?? {};
-        return this._client.post(path14`/responses/${responseID}/cancel?beta=true`, {
+        return this._client.post(path15`/responses/${responseID}/cancel?beta=true`, {
           ...options,
           headers: buildHeaders([
             { ...betas?.toString() != null ? { "openai-beta": betas?.toString() } : void 0 },
@@ -86751,7 +86751,7 @@ var init_messages2 = __esm({
        * @deprecated The Assistants API is deprecated in favor of the Responses API
        */
       create(threadID, body, options) {
-        return this._client.post(path14`/threads/${threadID}/messages`, {
+        return this._client.post(path15`/threads/${threadID}/messages`, {
           body,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -86765,7 +86765,7 @@ var init_messages2 = __esm({
        */
       retrieve(messageID, params, options) {
         const { thread_id } = params;
-        return this._client.get(path14`/threads/${thread_id}/messages/${messageID}`, {
+        return this._client.get(path15`/threads/${thread_id}/messages/${messageID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -86778,7 +86778,7 @@ var init_messages2 = __esm({
        */
       update(messageID, params, options) {
         const { thread_id, ...body } = params;
-        return this._client.post(path14`/threads/${thread_id}/messages/${messageID}`, {
+        return this._client.post(path15`/threads/${thread_id}/messages/${messageID}`, {
           body,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -86791,7 +86791,7 @@ var init_messages2 = __esm({
        * @deprecated The Assistants API is deprecated in favor of the Responses API
        */
       list(threadID, query = {}, options) {
-        return this._client.getAPIList(path14`/threads/${threadID}/messages`, CursorPage, {
+        return this._client.getAPIList(path15`/threads/${threadID}/messages`, CursorPage, {
           query,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -86805,7 +86805,7 @@ var init_messages2 = __esm({
        */
       delete(messageID, params, options) {
         const { thread_id } = params;
-        return this._client.delete(path14`/threads/${thread_id}/messages/${messageID}`, {
+        return this._client.delete(path15`/threads/${thread_id}/messages/${messageID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -86831,7 +86831,7 @@ var init_steps = __esm({
        */
       retrieve(stepID, params, options) {
         const { thread_id, run_id, ...query } = params;
-        return this._client.get(path14`/threads/${thread_id}/runs/${run_id}/steps/${stepID}`, {
+        return this._client.get(path15`/threads/${thread_id}/runs/${run_id}/steps/${stepID}`, {
           query,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -86845,7 +86845,7 @@ var init_steps = __esm({
        */
       list(runID, params, options) {
         const { thread_id, ...query } = params;
-        return this._client.getAPIList(path14`/threads/${thread_id}/runs/${runID}/steps`, CursorPage, {
+        return this._client.getAPIList(path15`/threads/${thread_id}/runs/${runID}/steps`, CursorPage, {
           query,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -87434,7 +87434,7 @@ var init_runs = __esm({
       }
       create(threadID, params, options) {
         const { include, ...body } = params;
-        return this._client.post(path14`/threads/${threadID}/runs`, {
+        return this._client.post(path15`/threads/${threadID}/runs`, {
           query: { include },
           body,
           ...options,
@@ -87451,7 +87451,7 @@ var init_runs = __esm({
        */
       retrieve(runID, params, options) {
         const { thread_id } = params;
-        return this._client.get(path14`/threads/${thread_id}/runs/${runID}`, {
+        return this._client.get(path15`/threads/${thread_id}/runs/${runID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -87464,7 +87464,7 @@ var init_runs = __esm({
        */
       update(runID, params, options) {
         const { thread_id, ...body } = params;
-        return this._client.post(path14`/threads/${thread_id}/runs/${runID}`, {
+        return this._client.post(path15`/threads/${thread_id}/runs/${runID}`, {
           body,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -87477,7 +87477,7 @@ var init_runs = __esm({
        * @deprecated The Assistants API is deprecated in favor of the Responses API
        */
       list(threadID, query = {}, options) {
-        return this._client.getAPIList(path14`/threads/${threadID}/runs`, CursorPage, {
+        return this._client.getAPIList(path15`/threads/${threadID}/runs`, CursorPage, {
           query,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -87491,7 +87491,7 @@ var init_runs = __esm({
        */
       cancel(runID, params, options) {
         const { thread_id } = params;
-        return this._client.post(path14`/threads/${thread_id}/runs/${runID}/cancel`, {
+        return this._client.post(path15`/threads/${thread_id}/runs/${runID}/cancel`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -87570,7 +87570,7 @@ var init_runs = __esm({
       }
       submitToolOutputs(runID, params, options) {
         const { thread_id, ...body } = params;
-        return this._client.post(path14`/threads/${thread_id}/runs/${runID}/submit_tool_outputs`, {
+        return this._client.post(path15`/threads/${thread_id}/runs/${runID}/submit_tool_outputs`, {
           body,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -87638,7 +87638,7 @@ var init_threads2 = __esm({
        * @deprecated The Assistants API is deprecated in favor of the Responses API
        */
       retrieve(threadID, options) {
-        return this._client.get(path14`/threads/${threadID}`, {
+        return this._client.get(path15`/threads/${threadID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -87650,7 +87650,7 @@ var init_threads2 = __esm({
        * @deprecated The Assistants API is deprecated in favor of the Responses API
        */
       update(threadID, body, options) {
-        return this._client.post(path14`/threads/${threadID}`, {
+        return this._client.post(path15`/threads/${threadID}`, {
           body,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -87663,7 +87663,7 @@ var init_threads2 = __esm({
        * @deprecated The Assistants API is deprecated in favor of the Responses API
        */
       delete(threadID, options) {
-        return this._client.delete(path14`/threads/${threadID}`, {
+        return this._client.delete(path15`/threads/${threadID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -87764,7 +87764,7 @@ var init_content = __esm({
        */
       retrieve(fileID, params, options) {
         const { container_id } = params;
-        return this._client.get(path14`/containers/${container_id}/files/${fileID}/content`, {
+        return this._client.get(path15`/containers/${container_id}/files/${fileID}/content`, {
           ...options,
           headers: buildHeaders([{ Accept: "application/binary" }, options?.headers]),
           __security: { bearerAuth: true },
@@ -87798,14 +87798,14 @@ var init_files = __esm({
        * a JSON request with a file ID.
        */
       create(containerID, body, options) {
-        return this._client.post(path14`/containers/${containerID}/files`, maybeMultipartFormRequestOptions({ body, ...options, __security: { bearerAuth: true } }, this._client));
+        return this._client.post(path15`/containers/${containerID}/files`, maybeMultipartFormRequestOptions({ body, ...options, __security: { bearerAuth: true } }, this._client));
       }
       /**
        * Retrieve Container File
        */
       retrieve(fileID, params, options) {
         const { container_id } = params;
-        return this._client.get(path14`/containers/${container_id}/files/${fileID}`, {
+        return this._client.get(path15`/containers/${container_id}/files/${fileID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -87814,7 +87814,7 @@ var init_files = __esm({
        * List Container files
        */
       list(containerID, query = {}, options) {
-        return this._client.getAPIList(path14`/containers/${containerID}/files`, CursorPage, {
+        return this._client.getAPIList(path15`/containers/${containerID}/files`, CursorPage, {
           query,
           ...options,
           __security: { bearerAuth: true }
@@ -87825,7 +87825,7 @@ var init_files = __esm({
        */
       delete(fileID, params, options) {
         const { container_id } = params;
-        return this._client.delete(path14`/containers/${container_id}/files/${fileID}`, {
+        return this._client.delete(path15`/containers/${container_id}/files/${fileID}`, {
           ...options,
           headers: buildHeaders([{ Accept: "*/*" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -87861,7 +87861,7 @@ var init_containers = __esm({
        * Retrieve Container
        */
       retrieve(containerID, options) {
-        return this._client.get(path14`/containers/${containerID}`, {
+        return this._client.get(path15`/containers/${containerID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -87880,7 +87880,7 @@ var init_containers = __esm({
        * Delete Container
        */
       delete(containerID, options) {
-        return this._client.delete(path14`/containers/${containerID}`, {
+        return this._client.delete(path15`/containers/${containerID}`, {
           ...options,
           headers: buildHeaders([{ Accept: "*/*" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -87904,7 +87904,7 @@ var init_items = __esm({
        */
       create(conversationID, params, options) {
         const { include, ...body } = params;
-        return this._client.post(path14`/conversations/${conversationID}/items`, {
+        return this._client.post(path15`/conversations/${conversationID}/items`, {
           query: { include },
           body,
           ...options,
@@ -87916,7 +87916,7 @@ var init_items = __esm({
        */
       retrieve(itemID, params, options) {
         const { conversation_id, ...query } = params;
-        return this._client.get(path14`/conversations/${conversation_id}/items/${itemID}`, {
+        return this._client.get(path15`/conversations/${conversation_id}/items/${itemID}`, {
           query,
           ...options,
           __security: { bearerAuth: true }
@@ -87926,14 +87926,14 @@ var init_items = __esm({
        * List all items for a conversation with the given ID.
        */
       list(conversationID, query = {}, options) {
-        return this._client.getAPIList(path14`/conversations/${conversationID}/items`, ConversationCursorPage, { query, ...options, __security: { bearerAuth: true } });
+        return this._client.getAPIList(path15`/conversations/${conversationID}/items`, ConversationCursorPage, { query, ...options, __security: { bearerAuth: true } });
       }
       /**
        * Delete an item from a conversation with the given IDs.
        */
       delete(itemID, params, options) {
         const { conversation_id } = params;
-        return this._client.delete(path14`/conversations/${conversation_id}/items/${itemID}`, {
+        return this._client.delete(path15`/conversations/${conversation_id}/items/${itemID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -87965,7 +87965,7 @@ var init_conversations = __esm({
        * Get a conversation
        */
       retrieve(conversationID, options) {
-        return this._client.get(path14`/conversations/${conversationID}`, {
+        return this._client.get(path15`/conversations/${conversationID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -87974,7 +87974,7 @@ var init_conversations = __esm({
        * Update a conversation
        */
       update(conversationID, body, options) {
-        return this._client.post(path14`/conversations/${conversationID}`, {
+        return this._client.post(path15`/conversations/${conversationID}`, {
           body,
           ...options,
           __security: { bearerAuth: true }
@@ -87984,7 +87984,7 @@ var init_conversations = __esm({
        * Delete a conversation. Items in the conversation will not be deleted.
        */
       delete(conversationID, options) {
-        return this._client.delete(path14`/conversations/${conversationID}`, {
+        return this._client.delete(path15`/conversations/${conversationID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -88058,7 +88058,7 @@ var init_output_items = __esm({
        */
       retrieve(outputItemID, params, options) {
         const { eval_id, run_id } = params;
-        return this._client.get(path14`/evals/${eval_id}/runs/${run_id}/output_items/${outputItemID}`, {
+        return this._client.get(path15`/evals/${eval_id}/runs/${run_id}/output_items/${outputItemID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -88068,7 +88068,7 @@ var init_output_items = __esm({
        */
       list(runID, params, options) {
         const { eval_id, ...query } = params;
-        return this._client.getAPIList(path14`/evals/${eval_id}/runs/${runID}/output_items`, CursorPage, { query, ...options, __security: { bearerAuth: true } });
+        return this._client.getAPIList(path15`/evals/${eval_id}/runs/${runID}/output_items`, CursorPage, { query, ...options, __security: { bearerAuth: true } });
       }
     };
   }
@@ -88094,7 +88094,7 @@ var init_runs2 = __esm({
        * schema specified in the config of the evaluation.
        */
       create(evalID, body, options) {
-        return this._client.post(path14`/evals/${evalID}/runs`, {
+        return this._client.post(path15`/evals/${evalID}/runs`, {
           body,
           ...options,
           __security: { bearerAuth: true }
@@ -88105,7 +88105,7 @@ var init_runs2 = __esm({
        */
       retrieve(runID, params, options) {
         const { eval_id } = params;
-        return this._client.get(path14`/evals/${eval_id}/runs/${runID}`, {
+        return this._client.get(path15`/evals/${eval_id}/runs/${runID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -88114,7 +88114,7 @@ var init_runs2 = __esm({
        * Get a list of runs for an evaluation.
        */
       list(evalID, query = {}, options) {
-        return this._client.getAPIList(path14`/evals/${evalID}/runs`, CursorPage, {
+        return this._client.getAPIList(path15`/evals/${evalID}/runs`, CursorPage, {
           query,
           ...options,
           __security: { bearerAuth: true }
@@ -88125,7 +88125,7 @@ var init_runs2 = __esm({
        */
       delete(runID, params, options) {
         const { eval_id } = params;
-        return this._client.delete(path14`/evals/${eval_id}/runs/${runID}`, {
+        return this._client.delete(path15`/evals/${eval_id}/runs/${runID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -88135,7 +88135,7 @@ var init_runs2 = __esm({
        */
       cancel(runID, params, options) {
         const { eval_id } = params;
-        return this._client.post(path14`/evals/${eval_id}/runs/${runID}`, {
+        return this._client.post(path15`/evals/${eval_id}/runs/${runID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -88174,13 +88174,13 @@ var init_evals = __esm({
        * Get an evaluation by ID.
        */
       retrieve(evalID, options) {
-        return this._client.get(path14`/evals/${evalID}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.get(path15`/evals/${evalID}`, { ...options, __security: { bearerAuth: true } });
       }
       /**
        * Update certain properties of an evaluation.
        */
       update(evalID, body, options) {
-        return this._client.post(path14`/evals/${evalID}`, { body, ...options, __security: { bearerAuth: true } });
+        return this._client.post(path15`/evals/${evalID}`, { body, ...options, __security: { bearerAuth: true } });
       }
       /**
        * List evaluations for a project.
@@ -88196,7 +88196,7 @@ var init_evals = __esm({
        * Delete an evaluation.
        */
       delete(evalID, options) {
-        return this._client.delete(path14`/evals/${evalID}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.delete(path15`/evals/${evalID}`, { ...options, __security: { bearerAuth: true } });
       }
     };
     Evals.Runs = Runs2;
@@ -88251,7 +88251,7 @@ var init_files2 = __esm({
        * Returns information about a specific file.
        */
       retrieve(fileID, options) {
-        return this._client.get(path14`/files/${fileID}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.get(path15`/files/${fileID}`, { ...options, __security: { bearerAuth: true } });
       }
       /**
        * Returns a list of files.
@@ -88267,13 +88267,13 @@ var init_files2 = __esm({
        * Delete a file and remove it from all vector stores.
        */
       delete(fileID, options) {
-        return this._client.delete(path14`/files/${fileID}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.delete(path15`/files/${fileID}`, { ...options, __security: { bearerAuth: true } });
       }
       /**
        * Returns the contents of the specified file.
        */
       content(fileID, options) {
-        return this._client.get(path14`/files/${fileID}/content`, {
+        return this._client.get(path15`/files/${fileID}/content`, {
           ...options,
           headers: buildHeaders([{ Accept: "application/binary" }, options?.headers]),
           __security: { bearerAuth: true },
@@ -88413,7 +88413,7 @@ var init_permissions = __esm({
        * ```
        */
       create(fineTunedModelCheckpoint, body, options) {
-        return this._client.getAPIList(path14`/fine_tuning/checkpoints/${fineTunedModelCheckpoint}/permissions`, Page, { body, method: "post", ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/fine_tuning/checkpoints/${fineTunedModelCheckpoint}/permissions`, Page, { body, method: "post", ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * **NOTE:** This endpoint requires an [admin API key](../admin-api-keys).
@@ -88424,7 +88424,7 @@ var init_permissions = __esm({
        * @deprecated Retrieve is deprecated. Please swap to the paginated list method instead.
        */
       retrieve(fineTunedModelCheckpoint, query = {}, options) {
-        return this._client.get(path14`/fine_tuning/checkpoints/${fineTunedModelCheckpoint}/permissions`, {
+        return this._client.get(path15`/fine_tuning/checkpoints/${fineTunedModelCheckpoint}/permissions`, {
           query,
           ...options,
           __security: { adminAPIKeyAuth: true }
@@ -88447,7 +88447,7 @@ var init_permissions = __esm({
        * ```
        */
       list(fineTunedModelCheckpoint, query = {}, options) {
-        return this._client.getAPIList(path14`/fine_tuning/checkpoints/${fineTunedModelCheckpoint}/permissions`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.getAPIList(path15`/fine_tuning/checkpoints/${fineTunedModelCheckpoint}/permissions`, ConversationCursorPage, { query, ...options, __security: { adminAPIKeyAuth: true } });
       }
       /**
        * **NOTE:** This endpoint requires an [admin API key](../admin-api-keys).
@@ -88469,7 +88469,7 @@ var init_permissions = __esm({
        */
       delete(permissionID, params, options) {
         const { fine_tuned_model_checkpoint } = params;
-        return this._client.delete(path14`/fine_tuning/checkpoints/${fine_tuned_model_checkpoint}/permissions/${permissionID}`, { ...options, __security: { adminAPIKeyAuth: true } });
+        return this._client.delete(path15`/fine_tuning/checkpoints/${fine_tuned_model_checkpoint}/permissions/${permissionID}`, { ...options, __security: { adminAPIKeyAuth: true } });
       }
     };
   }
@@ -88514,7 +88514,7 @@ var init_checkpoints2 = __esm({
        * ```
        */
       list(fineTuningJobID, query = {}, options) {
-        return this._client.getAPIList(path14`/fine_tuning/jobs/${fineTuningJobID}/checkpoints`, CursorPage, { query, ...options, __security: { bearerAuth: true } });
+        return this._client.getAPIList(path15`/fine_tuning/jobs/${fineTuningJobID}/checkpoints`, CursorPage, { query, ...options, __security: { bearerAuth: true } });
       }
     };
   }
@@ -88567,7 +88567,7 @@ var init_jobs = __esm({
        * ```
        */
       retrieve(fineTuningJobID, options) {
-        return this._client.get(path14`/fine_tuning/jobs/${fineTuningJobID}`, {
+        return this._client.get(path15`/fine_tuning/jobs/${fineTuningJobID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -88601,7 +88601,7 @@ var init_jobs = __esm({
        * ```
        */
       cancel(fineTuningJobID, options) {
-        return this._client.post(path14`/fine_tuning/jobs/${fineTuningJobID}/cancel`, {
+        return this._client.post(path15`/fine_tuning/jobs/${fineTuningJobID}/cancel`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -88620,7 +88620,7 @@ var init_jobs = __esm({
        * ```
        */
       listEvents(fineTuningJobID, query = {}, options) {
-        return this._client.getAPIList(path14`/fine_tuning/jobs/${fineTuningJobID}/events`, CursorPage, { query, ...options, __security: { bearerAuth: true } });
+        return this._client.getAPIList(path15`/fine_tuning/jobs/${fineTuningJobID}/events`, CursorPage, { query, ...options, __security: { bearerAuth: true } });
       }
       /**
        * Pause a fine-tune job.
@@ -88633,7 +88633,7 @@ var init_jobs = __esm({
        * ```
        */
       pause(fineTuningJobID, options) {
-        return this._client.post(path14`/fine_tuning/jobs/${fineTuningJobID}/pause`, {
+        return this._client.post(path15`/fine_tuning/jobs/${fineTuningJobID}/pause`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -88649,7 +88649,7 @@ var init_jobs = __esm({
        * ```
        */
       resume(fineTuningJobID, options) {
-        return this._client.post(path14`/fine_tuning/jobs/${fineTuningJobID}/resume`, {
+        return this._client.post(path15`/fine_tuning/jobs/${fineTuningJobID}/resume`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -88763,7 +88763,7 @@ var init_models = __esm({
        * the owner and permissioning.
        */
       retrieve(model3, options) {
-        return this._client.get(path14`/models/${model3}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.get(path15`/models/${model3}`, { ...options, __security: { bearerAuth: true } });
       }
       /**
        * Lists the currently available models, and provides basic information about each
@@ -88777,7 +88777,7 @@ var init_models = __esm({
        * delete a model.
        */
       delete(model3, options) {
-        return this._client.delete(path14`/models/${model3}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.delete(path15`/models/${model3}`, { ...options, __security: { bearerAuth: true } });
       }
     };
   }
@@ -88820,7 +88820,7 @@ var init_calls = __esm({
        * ```
        */
       accept(callID, body, options) {
-        return this._client.post(path14`/realtime/calls/${callID}/accept`, {
+        return this._client.post(path15`/realtime/calls/${callID}/accept`, {
           body,
           ...options,
           headers: buildHeaders([{ Accept: "*/*" }, options?.headers]),
@@ -88836,7 +88836,7 @@ var init_calls = __esm({
        * ```
        */
       hangup(callID, options) {
-        return this._client.post(path14`/realtime/calls/${callID}/hangup`, {
+        return this._client.post(path15`/realtime/calls/${callID}/hangup`, {
           ...options,
           headers: buildHeaders([{ Accept: "*/*" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -88853,7 +88853,7 @@ var init_calls = __esm({
        * ```
        */
       refer(callID, body, options) {
-        return this._client.post(path14`/realtime/calls/${callID}/refer`, {
+        return this._client.post(path15`/realtime/calls/${callID}/refer`, {
           body,
           ...options,
           headers: buildHeaders([{ Accept: "*/*" }, options?.headers]),
@@ -88869,7 +88869,7 @@ var init_calls = __esm({
        * ```
        */
       reject(callID, body = {}, options) {
-        return this._client.post(path14`/realtime/calls/${callID}/reject`, {
+        return this._client.post(path15`/realtime/calls/${callID}/reject`, {
           body,
           ...options,
           headers: buildHeaders([{ Accept: "*/*" }, options?.headers]),
@@ -89688,7 +89688,7 @@ var init_input_items2 = __esm({
        * ```
        */
       list(responseID, query = {}, options) {
-        return this._client.getAPIList(path14`/responses/${responseID}/input_items`, CursorPage, { query, ...options, __security: { bearerAuth: true } });
+        return this._client.getAPIList(path15`/responses/${responseID}/input_items`, CursorPage, { query, ...options, __security: { bearerAuth: true } });
       }
     };
   }
@@ -89755,7 +89755,7 @@ var init_responses2 = __esm({
         });
       }
       retrieve(responseID, query = {}, options) {
-        return this._client.get(path14`/responses/${responseID}`, {
+        return this._client.get(path15`/responses/${responseID}`, {
           query,
           ...options,
           stream: query?.stream ?? false,
@@ -89778,7 +89778,7 @@ var init_responses2 = __esm({
        * ```
        */
       delete(responseID, options) {
-        return this._client.delete(path14`/responses/${responseID}`, {
+        return this._client.delete(path15`/responses/${responseID}`, {
           ...options,
           headers: buildHeaders([{ Accept: "*/*" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -89806,7 +89806,7 @@ var init_responses2 = __esm({
        * ```
        */
       cancel(responseID, options) {
-        return this._client.post(path14`/responses/${responseID}/cancel`, {
+        return this._client.post(path15`/responses/${responseID}/cancel`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -89847,7 +89847,7 @@ var init_content2 = __esm({
        * Download a skill zip bundle by its ID.
        */
       retrieve(skillID, options) {
-        return this._client.get(path14`/skills/${skillID}/content`, {
+        return this._client.get(path15`/skills/${skillID}/content`, {
           ...options,
           headers: buildHeaders([{ Accept: "application/binary" }, options?.headers]),
           __security: { bearerAuth: true },
@@ -89871,7 +89871,7 @@ var init_content3 = __esm({
        */
       retrieve(version2, params, options) {
         const { skill_id } = params;
-        return this._client.get(path14`/skills/${skill_id}/versions/${version2}/content`, {
+        return this._client.get(path15`/skills/${skill_id}/versions/${version2}/content`, {
           ...options,
           headers: buildHeaders([{ Accept: "application/binary" }, options?.headers]),
           __security: { bearerAuth: true },
@@ -89901,14 +89901,14 @@ var init_versions = __esm({
        * Create a new immutable skill version.
        */
       create(skillID, body = {}, options) {
-        return this._client.post(path14`/skills/${skillID}/versions`, maybeMultipartFormRequestOptions({ body, ...options, __security: { bearerAuth: true } }, this._client));
+        return this._client.post(path15`/skills/${skillID}/versions`, maybeMultipartFormRequestOptions({ body, ...options, __security: { bearerAuth: true } }, this._client));
       }
       /**
        * Get a specific skill version.
        */
       retrieve(version2, params, options) {
         const { skill_id } = params;
-        return this._client.get(path14`/skills/${skill_id}/versions/${version2}`, {
+        return this._client.get(path15`/skills/${skill_id}/versions/${version2}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -89917,7 +89917,7 @@ var init_versions = __esm({
        * List skill versions for a skill.
        */
       list(skillID, query = {}, options) {
-        return this._client.getAPIList(path14`/skills/${skillID}/versions`, CursorPage, {
+        return this._client.getAPIList(path15`/skills/${skillID}/versions`, CursorPage, {
           query,
           ...options,
           __security: { bearerAuth: true }
@@ -89928,7 +89928,7 @@ var init_versions = __esm({
        */
       delete(version2, params, options) {
         const { skill_id } = params;
-        return this._client.delete(path14`/skills/${skill_id}/versions/${version2}`, {
+        return this._client.delete(path15`/skills/${skill_id}/versions/${version2}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -89966,13 +89966,13 @@ var init_skills = __esm({
        * Get a skill by its ID.
        */
       retrieve(skillID, options) {
-        return this._client.get(path14`/skills/${skillID}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.get(path15`/skills/${skillID}`, { ...options, __security: { bearerAuth: true } });
       }
       /**
        * Update the default version pointer for a skill.
        */
       update(skillID, body, options) {
-        return this._client.post(path14`/skills/${skillID}`, {
+        return this._client.post(path15`/skills/${skillID}`, {
           body,
           ...options,
           __security: { bearerAuth: true }
@@ -89992,7 +89992,7 @@ var init_skills = __esm({
        * Delete a skill by its ID.
        */
       delete(skillID, options) {
-        return this._client.delete(path14`/skills/${skillID}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.delete(path15`/skills/${skillID}`, { ...options, __security: { bearerAuth: true } });
       }
     };
     Skills.Content = Content2;
@@ -90022,7 +90022,7 @@ var init_parts = __esm({
        * [complete the Upload](https://platform.openai.com/docs/api-reference/uploads/complete).
        */
       create(uploadID, body, options) {
-        return this._client.post(path14`/uploads/${uploadID}/parts`, multipartFormRequestOptions({ body, ...options, __security: { bearerAuth: true } }, this._client));
+        return this._client.post(path15`/uploads/${uploadID}/parts`, multipartFormRequestOptions({ body, ...options, __security: { bearerAuth: true } }, this._client));
       }
     };
   }
@@ -90073,7 +90073,7 @@ var init_uploads3 = __esm({
        * Returns the Upload object with status `cancelled`.
        */
       cancel(uploadID, options) {
-        return this._client.post(path14`/uploads/${uploadID}/cancel`, {
+        return this._client.post(path15`/uploads/${uploadID}/cancel`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -90096,7 +90096,7 @@ var init_uploads3 = __esm({
        * object.
        */
       complete(uploadID, body, options) {
-        return this._client.post(path14`/uploads/${uploadID}/complete`, {
+        return this._client.post(path15`/uploads/${uploadID}/complete`, {
           body,
           ...options,
           __security: { bearerAuth: true }
@@ -90146,7 +90146,7 @@ var init_file_batches = __esm({
        * Create a vector store file batch.
        */
       create(vectorStoreID, body, options) {
-        return this._client.post(path14`/vector_stores/${vectorStoreID}/file_batches`, {
+        return this._client.post(path15`/vector_stores/${vectorStoreID}/file_batches`, {
           body,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -90158,7 +90158,7 @@ var init_file_batches = __esm({
        */
       retrieve(batchID, params, options) {
         const { vector_store_id } = params;
-        return this._client.get(path14`/vector_stores/${vector_store_id}/file_batches/${batchID}`, {
+        return this._client.get(path15`/vector_stores/${vector_store_id}/file_batches/${batchID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -90170,7 +90170,7 @@ var init_file_batches = __esm({
        */
       cancel(batchID, params, options) {
         const { vector_store_id } = params;
-        return this._client.post(path14`/vector_stores/${vector_store_id}/file_batches/${batchID}/cancel`, {
+        return this._client.post(path15`/vector_stores/${vector_store_id}/file_batches/${batchID}/cancel`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -90188,7 +90188,7 @@ var init_file_batches = __esm({
        */
       listFiles(batchID, params, options) {
         const { vector_store_id, ...query } = params;
-        return this._client.getAPIList(path14`/vector_stores/${vector_store_id}/file_batches/${batchID}/files`, CursorPage, {
+        return this._client.getAPIList(path15`/vector_stores/${vector_store_id}/file_batches/${batchID}/files`, CursorPage, {
           query,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -90283,7 +90283,7 @@ var init_files3 = __esm({
        * [vector store](https://platform.openai.com/docs/api-reference/vector-stores/object).
        */
       create(vectorStoreID, body, options) {
-        return this._client.post(path14`/vector_stores/${vectorStoreID}/files`, {
+        return this._client.post(path15`/vector_stores/${vectorStoreID}/files`, {
           body,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -90295,7 +90295,7 @@ var init_files3 = __esm({
        */
       retrieve(fileID, params, options) {
         const { vector_store_id } = params;
-        return this._client.get(path14`/vector_stores/${vector_store_id}/files/${fileID}`, {
+        return this._client.get(path15`/vector_stores/${vector_store_id}/files/${fileID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -90306,7 +90306,7 @@ var init_files3 = __esm({
        */
       update(fileID, params, options) {
         const { vector_store_id, ...body } = params;
-        return this._client.post(path14`/vector_stores/${vector_store_id}/files/${fileID}`, {
+        return this._client.post(path15`/vector_stores/${vector_store_id}/files/${fileID}`, {
           body,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -90317,7 +90317,7 @@ var init_files3 = __esm({
        * Returns a list of vector store files.
        */
       list(vectorStoreID, query = {}, options) {
-        return this._client.getAPIList(path14`/vector_stores/${vectorStoreID}/files`, CursorPage, {
+        return this._client.getAPIList(path15`/vector_stores/${vectorStoreID}/files`, CursorPage, {
           query,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -90332,7 +90332,7 @@ var init_files3 = __esm({
        */
       delete(fileID, params, options) {
         const { vector_store_id } = params;
-        return this._client.delete(path14`/vector_stores/${vector_store_id}/files/${fileID}`, {
+        return this._client.delete(path15`/vector_stores/${vector_store_id}/files/${fileID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -90408,7 +90408,7 @@ var init_files3 = __esm({
        */
       content(fileID, params, options) {
         const { vector_store_id } = params;
-        return this._client.getAPIList(path14`/vector_stores/${vector_store_id}/files/${fileID}/content`, Page, {
+        return this._client.getAPIList(path15`/vector_stores/${vector_store_id}/files/${fileID}/content`, Page, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -90451,7 +90451,7 @@ var init_vector_stores = __esm({
        * Retrieves a vector store.
        */
       retrieve(vectorStoreID, options) {
-        return this._client.get(path14`/vector_stores/${vectorStoreID}`, {
+        return this._client.get(path15`/vector_stores/${vectorStoreID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -90461,7 +90461,7 @@ var init_vector_stores = __esm({
        * Modifies a vector store.
        */
       update(vectorStoreID, body, options) {
-        return this._client.post(path14`/vector_stores/${vectorStoreID}`, {
+        return this._client.post(path15`/vector_stores/${vectorStoreID}`, {
           body,
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
@@ -90483,7 +90483,7 @@ var init_vector_stores = __esm({
        * Delete a vector store.
        */
       delete(vectorStoreID, options) {
-        return this._client.delete(path14`/vector_stores/${vectorStoreID}`, {
+        return this._client.delete(path15`/vector_stores/${vectorStoreID}`, {
           ...options,
           headers: buildHeaders([{ "OpenAI-Beta": "assistants=v2" }, options?.headers]),
           __security: { bearerAuth: true }
@@ -90494,7 +90494,7 @@ var init_vector_stores = __esm({
        * filter.
        */
       search(vectorStoreID, body, options) {
-        return this._client.getAPIList(path14`/vector_stores/${vectorStoreID}/search`, Page, {
+        return this._client.getAPIList(path15`/vector_stores/${vectorStoreID}/search`, Page, {
           body,
           method: "post",
           ...options,
@@ -90528,7 +90528,7 @@ var init_videos = __esm({
        * Fetch the latest metadata for a generated video.
        */
       retrieve(videoID, options) {
-        return this._client.get(path14`/videos/${videoID}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.get(path15`/videos/${videoID}`, { ...options, __security: { bearerAuth: true } });
       }
       /**
        * List recently generated videos for the current project.
@@ -90544,7 +90544,7 @@ var init_videos = __esm({
        * Permanently delete a completed or failed video and its stored assets.
        */
       delete(videoID, options) {
-        return this._client.delete(path14`/videos/${videoID}`, { ...options, __security: { bearerAuth: true } });
+        return this._client.delete(path15`/videos/${videoID}`, { ...options, __security: { bearerAuth: true } });
       }
       /**
        * Create a character from an uploaded video.
@@ -90558,7 +90558,7 @@ var init_videos = __esm({
        * Streams the rendered video content for the specified video job.
        */
       downloadContent(videoID, query = {}, options) {
-        return this._client.get(path14`/videos/${videoID}/content`, {
+        return this._client.get(path15`/videos/${videoID}/content`, {
           query,
           ...options,
           headers: buildHeaders([{ Accept: "application/binary" }, options?.headers]),
@@ -90583,7 +90583,7 @@ var init_videos = __esm({
        * Fetch a character.
        */
       getCharacter(characterID, options) {
-        return this._client.get(path14`/videos/characters/${characterID}`, {
+        return this._client.get(path15`/videos/characters/${characterID}`, {
           ...options,
           __security: { bearerAuth: true }
         });
@@ -90592,7 +90592,7 @@ var init_videos = __esm({
        * Create a remix of a completed video using a refreshed prompt.
        */
       remix(videoID, body, options) {
-        return this._client.post(path14`/videos/${videoID}/remix`, maybeMultipartFormRequestOptions({ body, ...options, __security: { bearerAuth: true } }, this._client));
+        return this._client.post(path15`/videos/${videoID}/remix`, maybeMultipartFormRequestOptions({ body, ...options, __security: { bearerAuth: true } }, this._client));
       }
     };
   }
@@ -103569,318 +103569,209 @@ var require_structure_contract = __commonJS({
   }
 });
 
-// ../skills/storyboard/references/split-reference-scenes.js
-var require_split_reference_scenes = __commonJS({
-  "../skills/storyboard/references/split-reference-scenes.js"(exports, module) {
-    "use strict";
-    var path43 = __require("node:path");
-    var { referenceOwners, sceneReferenceGroups, referenceConflict, castIds } = require_scene_references();
-    var { readVideoSnapshot } = require_video_selection();
-    var { resolveVideoChoice } = require_production_mode();
-    var { orderedSpeech } = require_scene_direction();
-    var { framePlan } = require_render_routing();
-    var spoken = (cards) => [...new Set(cards.flatMap(orderedSpeech).filter((line) => line.tts?.trim()).map((line) => line.speaker).filter(Boolean))];
-    function localTimeline(timeline, offset, first) {
-      if (!timeline) return;
-      const shift = (rows2) => rows2.map((row) => ({ ...row, frame: row.frame - offset }));
-      return {
-        ...timeline,
-        startFrame: timeline.startFrame - offset,
-        endFrame: timeline.endFrame - offset,
-        transition: first ? "open" : timeline.transition,
-        ...timeline.images ? { images: shift(timeline.images) } : {},
-        ...timeline.dialogueCues ? { dialogueCues: shift(timeline.dialogueCues) } : {}
-      };
-    }
-    function rebaseStoryboardKeyframes(visual, shotStart, offset, fps) {
-      const frames = visual?.frames;
-      if (!frames?.storyboardKeyframes || frames.keyframes !== void 0) return visual;
-      const storyboardKeyframes = frames.storyboardKeyframes.map((pin) => {
-        if (pin.startFrame === void 0) return pin;
-        const frame2 = pin.startFrame < shotStart && pin.startSeconds !== void 0 ? shotStart + Math.round(pin.startSeconds * fps) : pin.startFrame;
-        return { ...pin, startFrame: frame2 - offset };
-      });
-      return { ...visual, frames: { ...frames, storyboardKeyframes } };
-    }
-    function splitOpening(card) {
-      return card.timeline?.images?.find((pin) => pin.role === "start")?.path ?? card.referenceImage ?? (framePlan(card).start || void 0);
-    }
-    function bindBoundaryFrame(part, card, role2, pin, sceneOwnsFrames) {
-      const images = card.timeline?.images ?? [];
-      const sameFrame = (image2) => image2.frame === pin.frame && ["start", "end", "keyframe"].includes(image2.role);
-      const previous = sceneOwnsFrames ? part.frames?.[role2] : framePlan(card)[role2];
-      if (previous && previous !== pin.path || images.some((image2) => sameFrame(image2) && image2.path !== pin.path))
-        throw new Error("scene_image_conflict: split " + role2 + " of " + card.id + " has two different pictures");
-      if (sceneOwnsFrames) {
-        part.frames ??= {};
-        part.frames[role2] = pin.path;
-      }
-      if (card.timeline && (!sceneOwnsFrames || images.some(sameFrame))) {
-        card.timeline = { ...card.timeline, images: [...images.filter((image2) => !sameFrame(image2)), { ...pin, role: role2 }] };
-      } else if (!sceneOwnsFrames) {
-        const frames = { ...card.visual?.frames, [role2]: pin.path };
-        frames.mode = role2 === "end" || framePlan(card).end ? "first_last" : frames.mode ?? "first";
-        card.visual = { ...card.visual, frames };
-      }
-    }
-    function assignGroups(scene, groups, cards, numbers) {
-      const fps = scene.videoDirection?.fps ?? 24;
-      const sceneOwnsFrames = scene.frames !== void 0 || scene.speakers !== void 0;
-      let seconds2 = 0;
-      const byId = new Map(cards.map((card) => {
-        const start = card.timeline?.startFrame ?? Math.round(seconds2 * fps);
-        seconds2 += card.duration ?? 0;
-        return [card.id, { card, start }];
-      }));
-      return groups.map((group, index) => {
-        const members = group.shotIds.map((id2) => byId.get(id2).card);
-        const first = members[0], offset = byId.get(first.id).start;
-        if (index && first.timeline?.transitionCue)
-          throw new Error("scene_split_transition: " + first.id + " needs its preceding shot for the authored transition cue.");
-        const nextId = groups[index + 1]?.shotIds[0], end = nextId ? byId.get(nextId).start : Infinity;
-        const last = index === groups.length - 1;
-        const no = numbers[index];
-        const part = { ...scene, no };
-        if (index) part.referenceSplitFrom = scene.referenceSplitFrom ?? scene.no;
-        if (!last) {
-          delete part.out;
-          delete part.turn;
-        }
-        const lines = spoken(members);
-        if (scene.speakers) part.speakers = [.../* @__PURE__ */ new Set([...scene.speakers.filter((id2) => lines.includes(id2)), ...lines])];
-        if (scene.speakerReferences) part.speakerReferences = scene.speakerReferences.filter((ref) => group.characters.includes(ref.character));
-        const start = index === 0 ? scene.frames?.start : splitOpening(first);
-        if (scene.frames !== void 0 || sceneOwnsFrames && start) part.frames = { ...start ? { start } : {}, ...last && scene.frames?.end ? { end: scene.frames.end } : {} };
-        if (index) delete part.videoOpeningSha256;
-        if (scene.videoDirection) {
-          const dir = { ...scene.videoDirection };
-          const marks = index ? first.timeline?.openingPositions ?? first.visual?.video?.openingPositions ?? [] : dir.openingPositions;
-          const staged = /* @__PURE__ */ new Set([...group.characters, ...castIds(first.visual?.bystanders)]);
-          dir.openingPositions = (marks ?? []).filter((row) => staged.has(row.character));
-          const interior = [];
-          for (const pin of dir.keyframes ?? []) {
-            if (pin.frame < offset || pin.frame >= end) continue;
-            if (index && pin.frame === offset) bindBoundaryFrame(part, first, "start", pin, sceneOwnsFrames);
-            else if (!last && pin.frame === end - 1) bindBoundaryFrame(part, members.at(-1), "end", pin, sceneOwnsFrames);
-            else interior.push({ ...pin, frame: pin.frame - offset });
-          }
-          if (interior.length) dir.keyframes = interior;
-          else delete dir.keyframes;
-          delete dir.promptDrafts;
-          part.videoDirection = dir;
-        }
-        for (const card of members) {
-          card.scene = no;
-          if (!index) continue;
-          if (card.timeline) card.timeline = localTimeline(card.timeline, offset, card === first);
-          const visual = rebaseStoryboardKeyframes(card.visual, byId.get(card.id).start, offset, fps);
-          if (visual !== card.visual) card.visual = visual;
-        }
-        return part;
-      });
-    }
-    function waitingForCast(scene, cards) {
-      return scene.speakerReferences?.length && cards.some((card) => card.visual?.character === void 0 && card.visual?.characters === void 0 && !card.timeline?.images?.some((pin) => pin.character) && !spoken([card]).length);
-    }
-    function usesGenai(board, cards, saved) {
-      return cards.length && cards.every((card) => {
-        if (card.shot?.render?.mode && card.shot.render.mode !== "generated_video") return false;
-        try {
-          return resolveVideoChoice(board.PRODUCTION ?? {}, card, saved).selection.engine === "astra-genai";
-        } catch {
-          return false;
-        }
-      });
-    }
-    function renumberSceneNotes(board, numbers) {
-      const globals = {};
-      if (board.SB_DOC) {
-        const notes = { ...board.SB_DOC };
-        for (const key of ["sceneNotes", "audioNotes", "privacy"]) {
-          const value2 = notes[key];
-          if (value2 && typeof value2 === "object" && !Array.isArray(value2))
-            notes[key] = Object.fromEntries(Object.entries(value2).map(([id2, entry2]) => [numbers.get(Number(id2)) ?? id2, entry2]));
-        }
-        if (JSON.stringify(notes) !== JSON.stringify(board.SB_DOC)) globals.SB_DOC = notes;
-      }
-      if (Array.isArray(board.CLICHES?.uses)) {
-        const uses = board.CLICHES.uses.map((use) => Array.isArray(use?.scenes) ? { ...use, scenes: use.scenes.map((no) => numbers.get(no) ?? no) } : use);
-        if (JSON.stringify(uses) !== JSON.stringify(board.CLICHES.uses)) globals.CLICHES = { ...board.CLICHES, uses };
-      }
-      return globals;
-    }
-    function splitReferenceScenes(board, previous, boardDir, includeExisting = false) {
-      if (!board.STRUCTURE?.scenes?.length || !board.SCENES?.length) return [];
-      const structure = board.STRUCTURE;
-      const saved = readVideoSnapshot(path43.dirname(boardDir))?.config.models.video;
-      const registry2 = referenceOwners(board, boardDir);
-      const { partView, sceneParts: sceneParts2, takeKey: takeKey2 } = require_scene_parts();
-      const findings = [];
-      const scenes = [];
-      const referenced = new Set(structure.scenes.map((scene) => scene.referenceSplitFrom).filter(Boolean));
-      for (const original of structure.scenes) {
-        const cards = board.SCENES.filter((card) => card.scene === original.no);
-        if (!usesGenai(board, cards, saved)) {
-          scenes.push(original);
-          continue;
-        }
-        let scene = original;
-        const prior = previous.STRUCTURE?.scenes?.find((row) => row.no === scene.no);
-        const before = (previous.SCENES ?? []).filter((card) => card.scene === scene.no);
-        if ((scene.referenceSplitFrom || referenced.has(scene.no)) && scene.speakers && JSON.stringify(spoken(before)) !== JSON.stringify(spoken(cards)))
-          scene = { ...scene, speakers: spoken(cards) };
-        scenes.push(scene);
-        if (!includeExisting && waitingForCast(scene, cards)) continue;
-        if (scene.parts?.length) {
-          let parts = [];
-          try {
-            parts = sceneParts2(scene, cards);
-          } catch {
-            continue;
-          }
-          for (const { letter } of parts) {
-            const view = partView({ ...board, STRUCTURE: { ...structure, scenes: structure.scenes.map((row) => row.no === scene.no ? scene : row) } }, scene.no, letter);
-            const own = view.STRUCTURE.scenes.find((row) => row.no === scene.no), members = view.SCENES.filter((card) => card.scene === scene.no);
-            const conflict2 = referenceConflict(own, sceneReferenceGroups(own, members, registry2));
-            if (conflict2) findings.push({
-              ...conflict2,
-              level: "warn",
-              where: "scene " + takeKey2(scene.no, letter),
-              what: conflict2.message.replace("scene " + scene.no, "scene " + takeKey2(scene.no, letter))
-            });
-          }
-          continue;
-        }
-        const groups = sceneReferenceGroups(scene, cards, registry2);
-        const conflict = referenceConflict(scene, groups);
-        if (!conflict) continue;
-        if (!includeExisting && prior && usesGenai(previous, before, saved) && !waitingForCast(prior, before) && JSON.stringify(groups) === JSON.stringify(sceneReferenceGroups(prior, before, referenceOwners(previous, boardDir))) && prior.videoDirection?.oneTake === scene.videoDirection?.oneTake) continue;
-        if (!conflict.splitBefore.length || scene.videoDirection?.audio) {
-          const message = scene.videoDirection?.audio ? conflict.message + " Divide the scene-length audio at the same cut and give each part its track." : conflict.message;
-          findings.push({ level: "bad", where: String(conflict.shotId), what: message, ...conflict });
-          continue;
-        }
-        if (!includeExisting) {
-          findings.push({
-            ...conflict,
-            level: "warn",
-            where: "scene " + scene.no,
-            what: "The selected model cannot voice this scene in one call. Generate it in parts: start part B at " + conflict.splitBefore.join(", ") + " with story_scene parts."
-          });
-          continue;
-        }
-        if (scene.videoDirection?.prompt?.trim()) {
-          findings.push({
-            ...conflict,
-            level: "bad",
-            code: "scene_split_prompts",
-            where: String(conflict.shotId),
-            what: "Start parts at " + conflict.splitBefore.join(", ") + " with story_scene parts and give part A (on the scene) and each later part its own prompt."
-          });
-          continue;
-        }
-        require_scene_cast().sceneCast(scene, cards);
-        scenes[scenes.length - 1] = { ...scene, parts: conflict.splitBefore.map((from) => ({ from })) };
-        findings.push({
-          level: "warn",
-          code: "scene_reference_split",
-          where: "scene " + scene.no,
-          what: "Generated in parts starting at " + conflict.splitBefore.join(", ") + " to keep two speaking characters per GenAI call. The scene keeps its number. Inspect each part's opening.",
-          groups: groups.map((group, i2) => ({ sceneNo: scene.no, part: String.fromCharCode(65 + i2), ...group }))
-        });
-      }
-      board.STRUCTURE = { ...structure, scenes };
-      return findings;
-    }
-    module.exports = { splitReferenceScenes, renumberSceneNotes, rebaseStoryboardKeyframes, splitOpening, assignGroups };
-  }
-});
-
 // ../skills/storyboard/references/scene-parts.js
 var require_scene_parts = __commonJS({
   "../skills/storyboard/references/scene-parts.js"(exports, module) {
-    "use strict";
-    var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    var TAKE_FIELDS = ["prompt", "promptDrafts", "durationSeconds", "audio", "referenceContinuity", "h3Pacing", "sourceVideoPath", "motionReferencePaths"];
-    var takeKey2 = (sceneNo, part) => part ? sceneNo + "-" + part : String(sceneNo);
-    var takeLabel = (sceneNo, part) => "scene " + takeKey2(sceneNo, part);
-    function sceneParts2(scene, cards) {
-      const starts = (scene?.parts ?? []).map((part) => part.from);
-      if (!starts.length) return [];
-      const ids = cards.map((card) => card.id);
-      const at = starts.map((id2) => ids.indexOf(id2));
-      at.forEach((index, i2) => {
-        if (index < 1) throw new Error(`scene_part_boundary: part ${LETTERS[i2 + 1]} of scene ${scene.no} must start at one of its shots after the first, not ${starts[i2]}`);
-        if (i2 && index <= at[i2 - 1]) throw new Error(`scene_part_boundary: the parts of scene ${scene.no} start at later shots in playback order`);
-      });
-      if (at.length >= LETTERS.length) throw new Error(`scene_part_boundary: scene ${scene.no} has more parts than letters`);
-      const edges = [0, ...at, ids.length];
-      return edges.slice(0, -1).map((start, i2) => ({ letter: LETTERS[i2], shotIds: ids.slice(start, edges[i2 + 1]) }));
-    }
-    function partProblems(scene, cards) {
-      if (!scene?.parts?.length) return [];
-      try {
-        sceneParts2(scene, cards);
-      } catch (error2) {
-        return [error2.message];
+    (function(root) {
+      "use strict";
+      const commonJS = typeof module === "object" && module.exports;
+      const { orderedSpeech } = commonJS ? require_scene_direction() : root.SCENE_DIRECTION;
+      const { framePlan } = commonJS ? require_render_routing() : root.RENDER_ROUTING;
+      const spoken = (cards) => [...new Set(cards.flatMap(orderedSpeech).filter((line) => line.tts?.trim()).map((line) => line.speaker).filter(Boolean))];
+      const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      const TAKE_FIELDS = ["prompt", "promptDrafts", "durationSeconds", "audio", "referenceContinuity", "h3Pacing", "sourceVideoPath", "motionReferencePaths"];
+      const takeKey2 = (sceneNo, part) => part ? sceneNo + "-" + part : String(sceneNo);
+      const takeLabel = (sceneNo, part) => "scene " + takeKey2(sceneNo, part);
+      function sceneParts2(scene, cards) {
+        const starts = (scene?.parts ?? []).map((part) => part.from);
+        if (!starts.length) return [];
+        const ids = cards.map((card) => card.id);
+        const at = starts.map((id2) => ids.indexOf(id2));
+        at.forEach((index, i2) => {
+          if (index < 1) throw new Error(`scene_part_boundary: part ${LETTERS[i2 + 1]} of scene ${scene.no} must start at one of its shots after the first, not ${starts[i2]}`);
+          if (i2 && index <= at[i2 - 1]) throw new Error(`scene_part_boundary: the parts of scene ${scene.no} start at later shots in playback order`);
+        });
+        if (at.length >= LETTERS.length) throw new Error(`scene_part_boundary: scene ${scene.no} has more parts than letters`);
+        const edges = [0, ...at, ids.length];
+        return edges.slice(0, -1).map((start, i2) => ({ letter: LETTERS[i2], shotIds: ids.slice(start, edges[i2 + 1]) }));
       }
-      const problems = [];
-      if (scene.videoDirection?.oneTake) problems.push(`scene_part_one_take: scene ${scene.no} is one uninterrupted take; it has no parts`);
-      for (const [i2, part] of scene.parts.entries()) {
-        const first = cards.find((card) => card.id === part.from);
-        if (first?.timeline?.transitionCue)
-          problems.push(`scene_part_transition: ${part.from} needs its preceding shot for the authored transition cue; start part ${LETTERS[i2 + 1]} at another shot`);
-        if (scene.videoDirection?.audio && (!part.videoDirection?.audio || part.videoDirection.audio.path === scene.videoDirection.audio.path))
-          problems.push(`scene_part_audio: scene ${scene.no} has a scene-length track; give part ${LETTERS[i2 + 1]} its own edited track, and the scene part A's`);
+      function partProblems(scene, cards) {
+        if (!scene?.parts?.length) return [];
+        try {
+          sceneParts2(scene, cards);
+        } catch (error2) {
+          return [error2.message];
+        }
+        const problems = [];
+        if (scene.videoDirection?.oneTake) problems.push(`scene_part_one_take: scene ${scene.no} is one uninterrupted take; it has no parts`);
+        for (const [i2, part] of scene.parts.entries()) {
+          const first = cards.find((card) => card.id === part.from);
+          if (first?.timeline?.transitionCue)
+            problems.push(`scene_part_transition: ${part.from} needs its preceding shot for the authored transition cue; start part ${LETTERS[i2 + 1]} at another shot`);
+          if (scene.videoDirection?.audio && (!part.videoDirection?.audio || part.videoDirection.audio.path === scene.videoDirection.audio.path))
+            problems.push(`scene_part_audio: scene ${scene.no} has a scene-length track; give part ${LETTERS[i2 + 1]} its own edited track, and the scene part A's`);
+        }
+        return problems;
       }
-      return problems;
-    }
-    var castIds = (value2) => [].concat(value2 || []).map((person) => typeof person === "string" ? person : person?.id).filter(Boolean);
-    function partView(board, sceneNo, letter) {
-      const scene = board.STRUCTURE?.scenes?.find((row) => row.no === sceneNo);
-      if (!scene) return board;
-      const cards = (board.SCENES ?? []).filter((card) => card.scene === sceneNo);
-      const parts = sceneParts2(scene, cards);
-      if (!parts.length) {
-        if (letter) throw new Error(`scene_part_unknown: scene ${sceneNo} is generated in one call; omit part`);
-        return board;
+      const castIds = (value2) => [].concat(value2 || []).map((person) => typeof person === "string" ? person : person?.id).filter(Boolean);
+      function localTimeline(timeline, offset, first) {
+        if (!timeline) return;
+        const shift = (rows2) => rows2.map((row) => ({ ...row, frame: row.frame - offset }));
+        return {
+          ...timeline,
+          startFrame: timeline.startFrame - offset,
+          endFrame: timeline.endFrame - offset,
+          transition: first ? "open" : timeline.transition,
+          ...timeline.images ? { images: shift(timeline.images) } : {},
+          ...timeline.dialogueCues ? { dialogueCues: shift(timeline.dialogueCues) } : {}
+        };
       }
-      const index = parts.findIndex((part) => part.letter === letter);
-      if (index < 0) throw new Error(`scene_part_required: scene ${sceneNo} is generated in parts ${parts.map((part) => part.letter).join(", ")}; plan each with part`);
-      const { orderedSpeech } = require_scene_direction();
-      const { assignGroups } = require_split_reference_scenes();
-      const copies = cards.map((card) => structuredClone(card));
-      const groups = parts.map((part) => {
-        const members2 = copies.filter((card) => part.shotIds.includes(card.id));
-        const speakers = members2.flatMap(orderedSpeech).filter((line) => line.tts?.trim()).map((line) => line.speaker);
-        const seen = members2.flatMap((card) => castIds(card.visual?.character ?? card.visual?.characters));
-        return { shotIds: part.shotIds, characters: [...new Set([...speakers, ...seen].filter(Boolean))] };
-      });
-      const { parts: _parts, ...whole } = scene;
-      const derived = assignGroups(structuredClone(whole), groups, copies, parts.map(() => sceneNo));
-      const view = derived[index];
-      if (index) {
-        const own = scene.parts[index - 1];
-        const shared5 = view.videoDirection && Object.fromEntries(Object.entries(view.videoDirection).filter(([key]) => !TAKE_FIELDS.includes(key)));
-        if (shared5 || own.videoDirection) view.videoDirection = { ...shared5, ...own.videoDirection };
-        if (own.frames) view.frames = { ...view.frames, ...own.frames };
-        view.referenceSplitFrom ??= sceneNo;
+      function rebaseStoryboardKeyframes(visual, shotStart, offset, fps) {
+        const frames = visual?.frames;
+        if (!frames?.storyboardKeyframes || frames.keyframes !== void 0) return visual;
+        const storyboardKeyframes = frames.storyboardKeyframes.map((pin) => {
+          if (pin.startFrame === void 0) return pin;
+          const frame2 = pin.startFrame < shotStart && pin.startSeconds !== void 0 ? shotStart + Math.round(pin.startSeconds * fps) : pin.startFrame;
+          return { ...pin, startFrame: frame2 - offset };
+        });
+        return { ...visual, frames: { ...frames, storyboardKeyframes } };
       }
-      view.part = letter;
-      const members = new Set(parts[index].shotIds);
-      return {
-        ...board,
-        STRUCTURE: { ...board.STRUCTURE, scenes: board.STRUCTURE.scenes.map((row) => row === scene ? view : row) },
-        SCENES: board.SCENES.map((card) => card.scene !== sceneNo ? card : members.has(card.id) ? copies.find((copy) => copy.id === card.id) : { ...card, scene: void 0 })
+      function splitOpening(card) {
+        return card.timeline?.images?.find((pin) => pin.role === "start")?.path ?? card.referenceImage ?? (framePlan(card).start || void 0);
+      }
+      function bindBoundaryFrame(part, card, role2, pin, sceneOwnsFrames) {
+        const images = card.timeline?.images ?? [];
+        const sameFrame = (image2) => image2.frame === pin.frame && ["start", "end", "keyframe"].includes(image2.role);
+        const previous = sceneOwnsFrames ? part.frames?.[role2] : framePlan(card)[role2];
+        if (previous && previous !== pin.path || images.some((image2) => sameFrame(image2) && image2.path !== pin.path))
+          throw new Error("scene_image_conflict: split " + role2 + " of " + card.id + " has two different pictures");
+        if (sceneOwnsFrames) {
+          part.frames ??= {};
+          part.frames[role2] = pin.path;
+        }
+        if (card.timeline && (!sceneOwnsFrames || images.some(sameFrame))) {
+          card.timeline = { ...card.timeline, images: [...images.filter((image2) => !sameFrame(image2)), { ...pin, role: role2 }] };
+        } else if (!sceneOwnsFrames) {
+          const frames = { ...card.visual?.frames, [role2]: pin.path };
+          frames.mode = role2 === "end" || framePlan(card).end ? "first_last" : frames.mode ?? "first";
+          card.visual = { ...card.visual, frames };
+        }
+      }
+      function assignGroups(scene, groups, cards, numbers) {
+        const fps = scene.videoDirection?.fps ?? 24;
+        const sceneOwnsFrames = scene.frames !== void 0 || scene.speakers !== void 0;
+        let seconds2 = 0;
+        const byId = new Map(cards.map((card) => {
+          const start = card.timeline?.startFrame ?? Math.round(seconds2 * fps);
+          seconds2 += card.duration ?? 0;
+          return [card.id, { card, start }];
+        }));
+        return groups.map((group, index) => {
+          const members = group.shotIds.map((id2) => byId.get(id2).card);
+          const first = members[0], offset = byId.get(first.id).start;
+          if (index && first.timeline?.transitionCue)
+            throw new Error("scene_split_transition: " + first.id + " needs its preceding shot for the authored transition cue.");
+          const nextId = groups[index + 1]?.shotIds[0], end = nextId ? byId.get(nextId).start : Infinity;
+          const last = index === groups.length - 1;
+          const no = numbers[index];
+          const part = { ...scene, no };
+          if (index) part.referenceSplitFrom = scene.referenceSplitFrom ?? scene.no;
+          if (!last) {
+            delete part.out;
+            delete part.turn;
+          }
+          const lines = spoken(members);
+          if (scene.speakers) part.speakers = [.../* @__PURE__ */ new Set([...scene.speakers.filter((id2) => lines.includes(id2)), ...lines])];
+          if (scene.speakerReferences) part.speakerReferences = scene.speakerReferences.filter((ref) => group.characters.includes(ref.character));
+          const start = index === 0 ? scene.frames?.start : splitOpening(first);
+          if (scene.frames !== void 0 || sceneOwnsFrames && start) part.frames = { ...start ? { start } : {}, ...last && scene.frames?.end ? { end: scene.frames.end } : {} };
+          if (index) delete part.videoOpeningSha256;
+          if (scene.videoDirection) {
+            const dir = { ...scene.videoDirection };
+            const marks = index ? first.timeline?.openingPositions ?? first.visual?.video?.openingPositions ?? [] : dir.openingPositions;
+            const staged = /* @__PURE__ */ new Set([...group.characters, ...castIds(first.visual?.bystanders)]);
+            dir.openingPositions = (marks ?? []).filter((row) => staged.has(row.character));
+            const interior = [];
+            for (const pin of dir.keyframes ?? []) {
+              if (pin.frame < offset || pin.frame >= end) continue;
+              if (index && pin.frame === offset) bindBoundaryFrame(part, first, "start", pin, sceneOwnsFrames);
+              else if (!last && pin.frame === end - 1) bindBoundaryFrame(part, members.at(-1), "end", pin, sceneOwnsFrames);
+              else interior.push({ ...pin, frame: pin.frame - offset });
+            }
+            if (interior.length) dir.keyframes = interior;
+            else delete dir.keyframes;
+            delete dir.promptDrafts;
+            part.videoDirection = dir;
+          }
+          for (const card of members) {
+            card.scene = no;
+            if (!index) continue;
+            if (card.timeline) card.timeline = localTimeline(card.timeline, offset, card === first);
+            const visual = rebaseStoryboardKeyframes(card.visual, byId.get(card.id).start, offset, fps);
+            if (visual !== card.visual) card.visual = visual;
+          }
+          return part;
+        });
+      }
+      function partView(board, sceneNo, letter) {
+        const scene = board.STRUCTURE?.scenes?.find((row) => row.no === sceneNo);
+        if (!scene) return board;
+        const cards = (board.SCENES ?? []).filter((card) => card.scene === sceneNo);
+        const parts = sceneParts2(scene, cards);
+        if (!parts.length) {
+          if (letter) throw new Error(`scene_part_unknown: scene ${sceneNo} is generated in one call; omit part`);
+          return board;
+        }
+        const index = parts.findIndex((part) => part.letter === letter);
+        if (index < 0) throw new Error(`scene_part_required: scene ${sceneNo} is generated in parts ${parts.map((part) => part.letter).join(", ")}; plan each with part`);
+        const copies = cards.map((card) => structuredClone(card));
+        const groups = parts.map((part) => {
+          const members2 = copies.filter((card) => part.shotIds.includes(card.id));
+          const speakers = members2.flatMap(orderedSpeech).filter((line) => line.tts?.trim()).map((line) => line.speaker);
+          const seen = members2.flatMap((card) => castIds(card.visual?.character ?? card.visual?.characters));
+          return { shotIds: part.shotIds, characters: [...new Set([...speakers, ...seen].filter(Boolean))] };
+        });
+        const { parts: _parts, ...whole } = scene;
+        const derived = assignGroups(structuredClone(whole), groups, copies, parts.map(() => sceneNo));
+        const view = derived[index];
+        if (index) {
+          const own = scene.parts[index - 1];
+          const shared5 = view.videoDirection && Object.fromEntries(Object.entries(view.videoDirection).filter(([key]) => !TAKE_FIELDS.includes(key)));
+          if (shared5 || own.videoDirection) view.videoDirection = { ...shared5, ...own.videoDirection };
+          if (own.frames) view.frames = { ...view.frames, ...own.frames };
+          view.referenceSplitFrom ??= sceneNo;
+        }
+        view.part = letter;
+        const members = new Set(parts[index].shotIds);
+        return {
+          ...board,
+          STRUCTURE: { ...board.STRUCTURE, scenes: board.STRUCTURE.scenes.map((row) => row === scene ? view : row) },
+          SCENES: board.SCENES.map((card) => card.scene !== sceneNo ? card : members.has(card.id) ? copies.find((copy) => copy.id === card.id) : { ...card, scene: void 0 })
+        };
+      }
+      function shotPart(board, shot) {
+        const scene = board.STRUCTURE?.scenes?.find((row) => row.no === shot?.scene);
+        if (!scene?.parts?.length) return;
+        const cards = (board.SCENES ?? []).filter((card) => card.scene === scene.no);
+        return sceneParts2(scene, cards).find((part) => part.shotIds.includes(shot.id))?.letter;
+      }
+      const api2 = {
+        LETTERS,
+        TAKE_FIELDS,
+        takeKey: takeKey2,
+        takeLabel,
+        sceneParts: sceneParts2,
+        partProblems,
+        partView,
+        shotPart,
+        spoken,
+        rebaseStoryboardKeyframes,
+        splitOpening,
+        assignGroups
       };
-    }
-    function shotPart(board, shot) {
-      const scene = board.STRUCTURE?.scenes?.find((row) => row.no === shot?.scene);
-      if (!scene?.parts?.length) return;
-      const cards = (board.SCENES ?? []).filter((card) => card.scene === scene.no);
-      return sceneParts2(scene, cards).find((part) => part.shotIds.includes(shot.id))?.letter;
-    }
-    module.exports = { LETTERS, TAKE_FIELDS, takeKey: takeKey2, takeLabel, sceneParts: sceneParts2, partProblems, partView, shotPart };
+      if (commonJS) module.exports = api2;
+      else root.SCENE_PARTS = api2;
+    })(typeof window === "object" ? window : globalThis);
   }
 });
 
@@ -125936,13 +125827,51 @@ function validateOpening(prompt, positions, references, issue2, maxChars = 2e3) 
 }
 
 // src/tiktok-client.ts
-import { execFile as execFile3 } from "node:child_process";
+import { execFile as execFile4 } from "node:child_process";
 import { createHash as createHash9, randomBytes, randomUUID as randomUUID7 } from "node:crypto";
 import { createReadStream as createReadStream2, existsSync as existsSync8 } from "node:fs";
 import { chmod, mkdir, open as open2, readFile, rename, rm, stat as stat3, writeFile as writeFile2 } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname as dirname7, extname as extname5, isAbsolute as isAbsolute2, join as join10 } from "node:path";
+import { promisify as promisify4 } from "node:util";
+
+// src/video-review.ts
+import { createRequire as createRequire5 } from "node:module";
+import path5 from "node:path";
+import { execFile as execFile3 } from "node:child_process";
 import { promisify as promisify3 } from "node:util";
+import { fileURLToPath } from "node:url";
+async function refreshUpscaledReview(source2, verification = []) {
+  const helper2 = fileURLToPath(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
+  try {
+    const { stdout } = await promisify3(execFile3)(process.execPath, [helper2, source2, ...verification]);
+    return { boards: JSON.parse(stdout) };
+  } catch (error2) {
+    return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error2 instanceof Error ? error2.message : String(error2)) };
+  }
+}
+var review = () => createRequire5(import.meta.url)("../../skills/storyboard/references/video-production.js");
+function higgsfieldDelivery(plan2, job) {
+  return review().higgsfieldDelivery(plan2, job);
+}
+function readVideoProduction(episode) {
+  return review().read(path5.join(episode, "storyboard"));
+}
+function refreshVideoReview(episode) {
+  try {
+    review().write(episode);
+  } catch {
+    process.stderr.write("Video review export needs a refresh; request receipts remain authoritative.\n");
+  }
+}
+function refreshAudienceReview(boardDirectory) {
+  try {
+    const data = createRequire5(import.meta.url)("../../skills/storyboard/references/audience-review-data.js");
+    data.refresh(boardDirectory);
+  } catch {
+    process.stderr.write("Audience audio preview needs a refresh.\n");
+  }
+}
 
 // src/video-events.ts
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -125958,7 +125887,7 @@ function recordVideoTokens(tokens) {
 import { execFileSync as execFileSync7 } from "node:child_process";
 import { createHash as createHash5, randomInt as randomInt2, randomUUID as randomUUID4 } from "node:crypto";
 import * as fs5 from "node:fs";
-import * as path5 from "node:path";
+import * as path6 from "node:path";
 
 // package.json
 var package_default = {
@@ -126743,7 +126672,7 @@ function upscaleGeometry(width, height, frames) {
   return { ...out, numFrames };
 }
 async function upscaleVideo(args) {
-  const source2 = path5.resolve(args.sourceVideoPath);
+  const source2 = path6.resolve(args.sourceVideoPath);
   const probe5 = JSON.parse(execFileSync7("ffprobe", [
     "-v",
     "error",
@@ -126759,6 +126688,7 @@ async function upscaleVideo(args) {
   const [num5, den] = String(video2.r_frame_rate).split("/").map(Number);
   const frames = Number(video2.nb_read_frames), hasAudio = probe5.streams.some((s2) => s2.codec_type === "audio");
   const geometry = upscaleGeometry(video2.width, video2.height, frames);
+  const sourceSha256 = createHash5("sha256").update(fs5.readFileSync(source2)).digest("hex");
   const result = await generateIcLora(astraIcLoraSchema.parse({
     prompt: args.prompt,
     adapter: "pixel-upscaler-x2",
@@ -126768,8 +126698,8 @@ async function upscaleVideo(args) {
     frameRate: num5 / (den || 1),
     seed: args.seed,
     generateAudio: false,
-    outputPath: args.outputPath ?? path5.dirname(source2),
-    filename: args.filename ?? `${path5.parse(source2).name}-x2.mp4`
+    outputPath: args.outputPath ?? path6.dirname(source2),
+    filename: args.filename ?? `${path6.parse(source2).name}-x2.mp4`
   }));
   if (hasAudio) {
     const muxed = `${result.videoPath}.${process.pid}.mux.mp4`;
@@ -126777,7 +126707,9 @@ async function upscaleVideo(args) {
     fs5.renameSync(muxed, result.videoPath);
     result.bytes = fs5.statSync(result.videoPath).size;
   }
-  return { ...result, source: { path: source2, width: video2.width, height: video2.height, frames }, droppedFrames: frames - geometry.numFrames, audio: hasAudio ? "source_remuxed" : "none" };
+  const droppedFrames = frames - geometry.numFrames;
+  const storyboardUpdate = droppedFrames ? { warning: "The upscale omits trailing frames. Playback keeps the complete take." } : await refreshUpscaledReview(source2, ["--verify-delivery", result.videoPath, sourceSha256]);
+  return { ...result, storyboardUpdate, source: { path: source2, width: video2.width, height: video2.height, frames }, droppedFrames, audio: hasAudio ? "source_remuxed" : "none" };
 }
 var ASTRA_VIDEO_SHORT_AUDIO_SLACK = 0.08;
 function checkAudioCoversVideo(usable, numFrames, frameRate, afterStart = false) {
@@ -126990,7 +126922,7 @@ var CONTENT_TYPE_BY_EXTENSION = {
   ".mp3": { contentType: "audio/mpeg", kind: "audio" }
 };
 function uploadContentType(filePath) {
-  const ext = path5.extname(filePath).toLowerCase();
+  const ext = path6.extname(filePath).toLowerCase();
   const found = CONTENT_TYPE_BY_EXTENSION[ext];
   if (!found) {
     throw new Error(
@@ -127000,17 +126932,17 @@ function uploadContentType(filePath) {
   return found;
 }
 async function uploadFile(filePath) {
-  const resolved = path5.resolve(filePath);
+  const resolved = path6.resolve(filePath);
   if (!fs5.existsSync(resolved)) throw new Error(`File not found: ${filePath}`);
   const { contentType, kind } = uploadContentType(resolved);
   const bytes = fs5.statSync(resolved).size;
   const limit2 = ASTRA_VIDEO_UPLOAD_LIMITS[kind];
   if (bytes > limit2) {
-    throw new Error(`${path5.basename(resolved)} is ${bytes} bytes; the ${kind} upload ceiling is ${limit2} bytes.`);
+    throw new Error(`${path6.basename(resolved)} is ${bytes} bytes; the ${kind} upload ceiling is ${limit2} bytes.`);
   }
   await waitForUploadSlot();
   const contents = fs5.readFileSync(resolved);
-  if (contents.length > limit2) throw new Error("File exceeds the upload ceiling: " + path5.basename(resolved));
+  if (contents.length > limit2) throw new Error("File exceeds the upload ceiling: " + path6.basename(resolved));
   const headers2 = authHeaders2();
   const result = await withBackoff("upload", async () => {
     try {
@@ -127026,7 +126958,7 @@ async function uploadFile(filePath) {
       return { ok: false, status: 502, body: `Upload unreachable: ${message}` };
     }
   });
-  if (!result.ok) throw redactedFailure(`upload of ${path5.basename(resolved)}`, result.status, result.body);
+  if (!result.ok) throw redactedFailure(`upload of ${path6.basename(resolved)}`, result.status, result.body);
   const parsed = JSON.parse(result.body);
   return {
     uploadId: parsed.upload_id,
@@ -127266,7 +127198,7 @@ async function retakeVideo(args) {
 // src/astra-genai-video.ts
 import { createHash as createHash8, randomUUID as randomUUID6 } from "node:crypto";
 import * as fs7 from "node:fs";
-import * as path8 from "node:path";
+import * as path9 from "node:path";
 import { execFileSync as execFileSync9 } from "node:child_process";
 import { setTimeout as sleep5 } from "node:timers/promises";
 
@@ -127473,10 +127405,10 @@ async function genaiJobs(input = {}) {
 
 // src/routing-files.ts
 import * as fs6 from "node:fs";
-import path6 from "node:path";
+import path7 from "node:path";
 import { createHash as createHash6, randomUUID as randomUUID5 } from "node:crypto";
 function atomicJson(file3, value2) {
-  fs6.mkdirSync(path6.dirname(file3), { recursive: true });
+  fs6.mkdirSync(path7.dirname(file3), { recursive: true });
   const temporary = file3 + "." + randomUUID5() + ".tmp";
   try {
     const fd = fs6.openSync(temporary, "wx", 384);
@@ -127499,13 +127431,13 @@ function stable(value2) {
 var routingHash = (value2) => createHash6("sha256").update(JSON.stringify(stable(value2))).digest("hex");
 function canonicalPath(file3) {
   if (fs6.existsSync(file3)) return fs6.realpathSync(file3);
-  const parent = path6.dirname(file3);
+  const parent = path7.dirname(file3);
   if (parent === file3) throw new Error("Cannot resolve path");
-  return path6.join(canonicalPath(parent), path6.basename(file3));
+  return path7.join(canonicalPath(parent), path7.basename(file3));
 }
 function withinDirectory(root, file3) {
-  const relative4 = path6.relative(root, file3);
-  return relative4 === "" || !relative4.startsWith(".." + path6.sep) && relative4 !== ".." && !path6.isAbsolute(relative4);
+  const relative4 = path7.relative(root, file3);
+  return relative4 === "" || !relative4.startsWith(".." + path7.sep) && relative4 !== ".." && !path7.isAbsolute(relative4);
 }
 
 // src/astra-genai-upload.ts
@@ -127633,7 +127565,7 @@ var genai_scene_limits_default = {
 };
 
 // src/genai-scene.ts
-import path7 from "node:path";
+import path8 from "node:path";
 
 // src/scene-edit-grammar.ts
 var actor = "\u24C8";
@@ -128268,7 +128200,7 @@ function checkSceneVoices(args) {
   for (const member of args.cast) {
     if (!member.voicePath) continue;
     let seconds2 = NaN;
-    const local3 = path7.resolve(member.voicePath);
+    const local3 = path8.resolve(member.voicePath);
     try {
       if (statSync7(local3).isFile())
         seconds2 = Number(execFileSync8("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", "file:" + local3], { encoding: "utf8", timeout: 15e3 }));
@@ -128873,7 +128805,7 @@ var receiptSchema = external_exports.object({
   version: external_exports.literal(1),
   baseUrl: external_exports.string(),
   operation: external_exports.string(),
-  fingerprint: external_exports.string(),
+  fingerprint: external_exports.string().optional(),
   expected: mediaContract.optional(),
   native: mediaContract.optional(),
   h3Stage: external_exports.union([external_exports.literal(0), external_exports.literal(1), external_exports.literal(2)]).optional(),
@@ -128888,7 +128820,10 @@ var receiptSchema = external_exports.object({
   nativeSha256: external_exports.string().optional(),
   nativePath: external_exports.string().optional(),
   conditioningAudioSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
-}).passthrough();
+}).passthrough().refine(
+  (r2) => r2.fingerprint !== void 0 || r2.model === "minimax-h3" && r2.operation === "scene" && r2.h3Stage === 0 && r2.status === "completed" && !!r2.jobId && !!r2.native && !!r2.expected && /^[a-f0-9]{64}$/.test(r2.sha256 ?? ""),
+  "A request fingerprint is required except for a completed legacy H3 draft."
+);
 var STATUS = { queued: "pending", running: "processing", succeeded: "completed", failed: "failed", cancelled: "cancelled" };
 var genaiVideoStatusSchema = external_exports.object({ receiptPath: external_exports.string().min(1), download: external_exports.boolean().default(false) }).strict();
 var SUBMIT_TIMEOUT_MS2 = 15 * 6e4;
@@ -128935,7 +128870,7 @@ function deliverScene(native, expected, cut) {
 }
 async function getGenaiVideoStatus(input, planned, binding) {
   let receipt = receiptSchema.parse(JSON.parse(fs7.readFileSync(input.receiptPath, "utf8")));
-  if (binding && (path8.resolve(receipt.videoPath) !== path8.resolve(binding.target) || binding.jobId && receipt.jobId && receipt.jobId !== binding.jobId))
+  if (binding && (path9.resolve(receipt.videoPath) !== path9.resolve(binding.target) || binding.jobId && receipt.jobId && receipt.jobId !== binding.jobId))
     throw new Error("GenAI receipt does not belong to the approved output or job");
   if (receipt.expected && planned && JSON.stringify(receipt.expected) !== JSON.stringify(planned))
     throw new Error("GenAI receipt conflicts with the approved media contract");
@@ -128946,6 +128881,18 @@ async function getGenaiVideoStatus(input, planned, binding) {
     if (binding?.jobId && binding.jobId !== receipt.jobId) throw new Error("GenAI recovery job ID mismatch");
   }
   const jobId = receipt.jobId;
+  const completed = async () => {
+    const storyboardUpdate = input.download && receipt.operation === "h3-upscale" && receipt.h3Stage ? await refreshUpscaledReview(receipt.videoPath.replace(receipt.h3Stage === 2 ? /\.level1\.level2\.mp4$/i : /\.level1\.mp4$/i, ".mp4")) : void 0;
+    return {
+      jobId,
+      status: "completed",
+      videoPath: receipt.videoPath,
+      ...receipt.nativePath ? { nativePath: receipt.nativePath } : {},
+      downloaded: true,
+      review: "not_reviewed",
+      ...storyboardUpdate ? { storyboardUpdate } : {}
+    };
+  };
   const counted = Boolean(receipt.native) || receipt.operation === "msr";
   if (receipt.status === "completed") {
     input.onJobCompleted?.();
@@ -128954,7 +128901,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
     if (receipt.nativePath && (receipt.nativePath !== receipt.videoPath + ".native.mp4" || !fs7.existsSync(receipt.nativePath) || createHash8("sha256").update(fs7.readFileSync(receipt.nativePath)).digest("hex") !== receipt.nativeSha256))
       throw new Error("GenAI cached native output changed");
     if (receipt.expected || planned || counted) checkOutput(receipt.videoPath, receipt.expected ?? planned, true);
-    return { jobId, status: "completed", videoPath: receipt.videoPath, ...receipt.nativePath ? { nativePath: receipt.nativePath } : {}, downloaded: true, review: "not_reviewed" };
+    return completed();
   }
   const job = generationSchema.parse(await requestGenai("GET", GENERATIONS_ROUTE + "/" + encodeURIComponent(jobId)));
   if (job.id !== jobId) throw new Error("GenAI status job ID mismatch");
@@ -129008,7 +128955,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
     fs7.rmSync(temp, { force: true });
     fs7.rmSync(cut, { force: true });
   }
-  return { jobId, status: "completed", videoPath: receipt.videoPath, ...receipt.nativePath ? { nativePath: receipt.nativePath } : {}, downloaded: true, review: "not_reviewed" };
+  return completed();
 }
 async function prepareGenaiSources(body) {
   let supported = true;
@@ -129184,7 +129131,7 @@ function localGenaiSceneBody(args) {
     if (fs7.statSync(file3).size > UPLOAD_MAX_BYTES) throw new Error("genai_edit_source: the uploaded MP4 must fit 32 MiB.");
     const bytes = fs7.readFileSync(file3);
     if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp")
-      throw new Error("genai_edit_source: provide a local MP4 video for " + path8.basename(file3));
+      throw new Error("genai_edit_source: provide a local MP4 video for " + path9.basename(file3));
     return "data:video/mp4;base64," + bytes.toString("base64");
   });
 }
@@ -129271,13 +129218,13 @@ var h3UpscaleSchema = external_exports.object({
 async function upscaleH3Video(input) {
   const { receiptPath: receiptPath2, level } = h3UpscaleSchema.parse(input);
   requireH3Origin();
-  let current = path8.resolve(receiptPath2);
+  let current = path9.resolve(receiptPath2);
   let parent = receiptSchema.parse(JSON.parse(fs7.readFileSync(current, "utf8")));
   if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== "minimax-h3" || !["scene", "h3-upscale"].includes(parent.operation) || !parent.native || !parent.expected || parent.h3Stage === void 0)
     throw new Error("Use the receipt of a staged H3 scene from this gateway.");
   const firstLevel = parent.h3Stage;
   if (firstLevel > level) throw new Error("The receipt is already above the requested level.");
-  await pollGenaiJob(
+  let result = await pollGenaiJob(
     () => getGenaiVideoStatus({ receiptPath: current, download: true }),
     "H3 source is still rendering. Resume with the same source receipt.",
     void 0,
@@ -129321,7 +129268,7 @@ async function upscaleH3Video(input) {
     const saved = receiptSchema.parse(JSON.parse(fs7.readFileSync(current, "utf8")));
     if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl || saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== "h3-upscale")
       throw new Error("H3 upscale receipt belongs to a different source.");
-    await pollGenaiJob(
+    result = await pollGenaiJob(
       () => getGenaiVideoStatus({ receiptPath: current, download: true }),
       "H3 upscale is pending. Resume with the same source receipt.",
       void 0,
@@ -129337,14 +129284,15 @@ async function upscaleH3Video(input) {
     level: parent.h3Stage,
     width: parent.expected?.width,
     height: parent.expected?.height,
-    baseUrl: parent.baseUrl
+    baseUrl: parent.baseUrl,
+    ...result.storyboardUpdate ? { storyboardUpdate: result.storyboardUpdate } : {}
   };
 }
 async function h3UploadPath(videoFilePath, level = 2) {
-  const receiptPath2 = path8.resolve(videoFilePath) + ".astra-genai.json";
+  const receiptPath2 = path9.resolve(videoFilePath) + ".astra-genai.json";
   if (!fs7.existsSync(receiptPath2)) {
-    const proofFile = path8.join(path8.dirname(videoFilePath), "delivery-proof.json");
-    if (path8.basename(videoFilePath) === "video.mp4" && fs7.existsSync(proofFile)) {
+    const proofFile = path9.join(path9.dirname(videoFilePath), "delivery-proof.json");
+    if (path9.basename(videoFilePath) === "video.mp4" && fs7.existsSync(proofFile)) {
       const proof = JSON.parse(fs7.readFileSync(proofFile, "utf8"));
       if (Array.isArray(proof.h3Sources) && proof.h3Sources.length) {
         if (proof.outputs?.["video.mp4"] !== createHash8("sha256").update(fs7.readFileSync(videoFilePath)).digest("hex"))
@@ -129662,7 +129610,7 @@ function tiktokChunkPlan(size) {
 async function probe3(file3) {
   let stdout;
   try {
-    ({ stdout } = await promisify3(execFile3)("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", file3], { timeout: 3e4, maxBuffer: 2e6 }));
+    ({ stdout } = await promisify4(execFile4)("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", file3], { timeout: 3e4, maxBuffer: 2e6 }));
   } catch {
     throw new Error("Cannot inspect TikTok video; install ffprobe and provide a readable video file.");
   }
@@ -129838,13 +129786,13 @@ var TIKTOK_TOOLS = definitions.map(({ schema: schema2, readOnly, ...tool2 }) => 
 
 // src/video-upscale.ts
 import fs8 from "node:fs";
-import path9 from "node:path";
+import path10 from "node:path";
 import os from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { createHash as createHash10 } from "node:crypto";
 import { execFileSync as execFileSync10, spawn } from "node:child_process";
-var home = () => path9.join(os.homedir(), ".local/share/social-flow/upscale-tools");
-var worker = fileURLToPath(new URL("./video-upscale-worker.py", import.meta.url));
+var home = () => path10.join(os.homedir(), ".local/share/social-flow/upscale-tools");
+var worker = fileURLToPath2(new URL("./video-upscale-worker.py", import.meta.url));
 var runtime = {
   pythonPath: external_exports.string().min(1).optional().describe("Python executable; e.g. /opt/upscale/venv/bin/python. Defaults to the managed upscale-tools venv, then python3."),
   modelsDirectory: external_exports.string().min(1).optional().describe("Directory holding the two official realesr-general x4v3 weights; e.g. /opt/upscale/models. Never downloaded automatically.")
@@ -129874,7 +129822,7 @@ function atomic(file3, value2) {
   fs8.renameSync(temp, file3);
 }
 function python(request) {
-  return request.pythonPath ?? (fs8.existsSync(path9.join(home(), "venv/bin/python")) ? path9.join(home(), "venv/bin/python") : "python3");
+  return request.pythonPath ?? (fs8.existsSync(path10.join(home(), "venv/bin/python")) ? path10.join(home(), "venv/bin/python") : "python3");
 }
 function alive(pid) {
   if (!Number.isSafeInteger(pid) || Number(pid) <= 0) return false;
@@ -129887,24 +129835,24 @@ function alive(pid) {
 }
 function upscaleCatalog(args = {}) {
   const parsed = catalogSchema.parse(args);
-  return JSON.parse(execFileSync10(python(parsed), [worker, "--catalog", parsed.modelsDirectory ?? path9.join(home(), "models")], { encoding: "utf8", timeout: 3e4 }));
+  return JSON.parse(execFileSync10(python(parsed), [worker, "--catalog", parsed.modelsDirectory ?? path10.join(home(), "models")], { encoding: "utf8", timeout: 3e4 }));
 }
 function upscaleStatus(jobDirectory) {
   const dir = fs8.realpathSync(jobDirectory);
-  const request = read2(path9.join(dir, "request.json"));
+  const request = read2(path10.join(dir, "request.json"));
   if (request.version !== 1 || request.jobDirectory !== dir) throw new Error("Not an upscale job directory");
-  const status = read2(path9.join(dir, "status.json"));
-  const processFile = path9.join(dir, "process.json");
+  const status = read2(path10.join(dir, "status.json"));
+  const processFile = path10.join(dir, "process.json");
   const processAlive = fs8.existsSync(processFile) && alive(read2(processFile).pid);
   const active = ["queued", "running"].includes(String(status.status));
   return { ...status, ...active && !processAlive ? { status: "interrupted" } : {}, processAlive, jobDirectory: dir };
 }
 function launch(dir, executable) {
-  const fd = fs8.openSync(path9.join(dir, "worker.log"), "a");
+  const fd = fs8.openSync(path10.join(dir, "worker.log"), "a");
   try {
-    const child = spawn(executable, [worker, "--job", dir], { detached: true, stdio: ["ignore", fd, fd] });
-    child.on("error", (error2) => atomic(path9.join(dir, "status.json"), { status: "failed", error: error2.message }));
-    atomic(path9.join(dir, "process.json"), { pid: child.pid ?? null, startedAt: (/* @__PURE__ */ new Date()).toISOString() });
+    const child = spawn(executable, [worker, "--job", dir], { detached: true, stdio: ["ignore", fd, fd], env: { ...process.env, SOCIAL_FLOW_NODE: process.execPath } });
+    child.on("error", (error2) => atomic(path10.join(dir, "status.json"), { status: "failed", error: error2.message }));
+    atomic(path10.join(dir, "process.json"), { pid: child.pid ?? null, startedAt: (/* @__PURE__ */ new Date()).toISOString() });
     child.unref();
   } finally {
     fs8.closeSync(fd);
@@ -129912,23 +129860,23 @@ function launch(dir, executable) {
 }
 function startUpscale(args) {
   const parsed = upscaleStartSchema.parse(args);
-  const output2 = path9.resolve(parsed.outputDirectory);
+  const output2 = path10.resolve(parsed.outputDirectory);
   fs8.mkdirSync(output2, { recursive: true });
   const outputDirectory = fs8.realpathSync(output2);
   const sources = parsed.sources.map((source2) => fs8.realpathSync(source2));
   if (new Set(sources).size !== sources.length) throw new Error("Duplicate source paths");
-  const request = { ...parsed, sources, outputDirectory, pythonPath: python(parsed), modelsDirectory: path9.resolve(parsed.modelsDirectory ?? path9.join(home(), "models")) };
+  const request = { ...parsed, sources, outputDirectory, pythonPath: python(parsed), modelsDirectory: path10.resolve(parsed.modelsDirectory ?? path10.join(home(), "models")) };
   const prepared = JSON.parse(execFileSync10(request.pythonPath, [worker, "--prepare"], { input: JSON.stringify(request), encoding: "utf8", timeout: 12e4, maxBuffer: 16 * 1024 * 1024 }));
   const fingerprint = createHash10("sha256").update(JSON.stringify(prepared)).digest("hex");
-  const dir = path9.join(outputDirectory, `job-${fingerprint.slice(0, 24)}`);
+  const dir = path10.join(outputDirectory, `job-${fingerprint.slice(0, 24)}`);
   try {
     fs8.mkdirSync(dir);
   } catch (error2) {
     if (error2.code !== "EEXIST") throw error2;
     return upscaleStatus(dir);
   }
-  atomic(path9.join(dir, "request.json"), { version: 1, ...prepared, fingerprint, jobDirectory: dir });
-  atomic(path9.join(dir, "status.json"), { status: "queued", completedClips: 0, totalClips: sources.length });
+  atomic(path10.join(dir, "request.json"), { version: 1, ...prepared, fingerprint, jobDirectory: dir });
+  atomic(path10.join(dir, "status.json"), { status: "queued", completedClips: 0, totalClips: sources.length });
   launch(dir, request.pythonPath);
   return { ...upscaleStatus(dir), fingerprint };
 }
@@ -129937,17 +129885,17 @@ function controlUpscale(args) {
   const status = upscaleStatus(dir);
   if (input.action === "status") return status;
   if (input.action === "cancel") {
-    if (["queued", "running"].includes(String(status.status))) fs8.writeFileSync(path9.join(dir, "cancel"), "requested\n");
-    return { ...status, cancellationRequested: fs8.existsSync(path9.join(dir, "cancel")) };
+    if (["queued", "running"].includes(String(status.status))) fs8.writeFileSync(path10.join(dir, "cancel"), "requested\n");
+    return { ...status, cancellationRequested: fs8.existsSync(path10.join(dir, "cancel")) };
   }
-  const lock2 = path9.join(dir, "resume.lock");
+  const lock2 = path10.join(dir, "resume.lock");
   fs8.mkdirSync(lock2);
   try {
     const latest = upscaleStatus(dir);
     if (latest.processAlive || latest.status === "completed") return latest;
-    const request = read2(path9.join(dir, "request.json"));
-    fs8.rmSync(path9.join(dir, "cancel"), { force: true });
-    atomic(path9.join(dir, "status.json"), { ...latest, status: "queued" });
+    const request = read2(path10.join(dir, "request.json"));
+    fs8.rmSync(path10.join(dir, "cancel"), { force: true });
+    atomic(path10.join(dir, "status.json"), { ...latest, status: "queued" });
     launch(dir, String(request.pythonPath));
     return upscaleStatus(dir);
   } finally {
@@ -129967,7 +129915,7 @@ var UPSCALE_TOOLS = [
     name: "video_upscale_start",
     title: "Start local video upscale",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: "Create a resumable local upscale job for one clip or an ordered batch.\nUse for requested upscale, 4K restoration, \uD574\uC0C1\uB3C4 \uC62C\uB9AC\uAE30 or whole-episode \uCEF7 \uC5C5\uC2A4\uCF00\uC77C. Requires FFmpeg and Python; realesrgan also needs PyTorch, Spandrel, Pillow and the two official x4v3 weights. No downloads, paid calls, character settings, frame interpolation, storyboard edits or assembly. Existing sources are never overwritten. Constant-rate SDR video only; original audio packets, frame count and timing are verified. Real-ESRGAN processes native frames at 4x before fitting the output; faces/details still need visual inspection. Do NOT use for status \u2014 use video_upscale_job; for generative LTX 2x use astra_video_upscale explicitly. Returns immediately after preflight with jobDirectory, status and clip counts. Identical requests reuse a job; resume interrupted/failed jobs with video_upscale_job. Final receipts contain paths, SHA-256 hashes, dimensions, fps, frame counts and audio verification; review stays not_reviewed.",
+    description: "Create a resumable local upscale job for one clip or an ordered batch.\nUse for requested upscale, 4K restoration, \uD574\uC0C1\uB3C4 \uC62C\uB9AC\uAE30 or whole-episode \uCEF7 \uC5C5\uC2A4\uCF00\uC77C. Requires FFmpeg and Python; realesrgan also needs PyTorch, Spandrel, Pillow and the two official x4v3 weights. No downloads, paid calls, character settings, frame interpolation or episode assembly. Verified outputs update the selected storyboard delivery. Existing sources are never overwritten. Constant-rate SDR video only; original audio packets, frame count and timing are verified. Real-ESRGAN processes native frames at 4x before fitting the output; faces/details still need visual inspection. Do NOT use for status \u2014 use video_upscale_job; for generative LTX 2x use astra_video_upscale explicitly. Returns immediately after preflight with jobDirectory, status and clip counts. Identical requests reuse a job; resume interrupted/failed jobs with video_upscale_job. Final receipts contain paths, SHA-256 hashes, dimensions, fps, frame counts and audio verification; review stays not_reviewed.",
     inputSchema: schema(upscaleStartSchema)
   },
   {
@@ -129980,16 +129928,16 @@ var UPSCALE_TOOLS = [
 ];
 
 // src/local-voxcpm2.ts
-import { execFile as execFile4 } from "node:child_process";
+import { execFile as execFile5 } from "node:child_process";
 import { createHash as createHash12 } from "node:crypto";
 import { accessSync as accessSync4, constants as constants4, copyFileSync, existsSync as existsSync11, mkdtempSync as mkdtempSync5, readFileSync as readFileSync14, rmSync as rmSync10, statSync as statSync10 } from "node:fs";
 import { homedir as homedir3, tmpdir as tmpdir5 } from "node:os";
 import { extname as extname7, isAbsolute as isAbsolute3, join as join13 } from "node:path";
-import { fileURLToPath as fileURLToPath3 } from "node:url";
+import { fileURLToPath as fileURLToPath4 } from "node:url";
 
 // src/astra-genai-speech.ts
 import * as fs9 from "node:fs";
-import path10 from "node:path";
+import path11 from "node:path";
 import { setTimeout as sleep6 } from "node:timers/promises";
 
 // src/tts-execution.ts
@@ -130000,8 +129948,8 @@ import { tmpdir as tmpdir4 } from "node:os";
 import { extname as extname6, join as join12, resolve as resolve7 } from "node:path";
 
 // src/tts-models.ts
-import { createRequire as createRequire5 } from "node:module";
-var shared = () => createRequire5(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire6 } from "node:module";
+var shared = () => createRequire6(import.meta.url)("../../skills/_shared/tts-models.js");
 function getTtsModels() {
   return shared().TTS_MODELS;
 }
@@ -130015,15 +129963,15 @@ function speechProvider(generator) {
 }
 
 // src/tts-execution.ts
-import { createRequire as createRequire7 } from "node:module";
+import { createRequire as createRequire8 } from "node:module";
 
 // src/project.ts
 import { existsSync as existsSync9, readFileSync as readFileSync12 } from "node:fs";
 import * as nodeModule2 from "node:module";
 import { dirname as dirname8, join as join11, resolve as resolve6 } from "node:path";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
 var loadFromHere = nodeModule2.createRequire(import.meta.url);
-var helper = resolve6(dirname8(fileURLToPath2(import.meta.url)), "../../skills/_shared/project-settings.js");
+var helper = resolve6(dirname8(fileURLToPath3(import.meta.url)), "../../skills/_shared/project-settings.js");
 function manageProject(args) {
   const project2 = loadFromHere(helper);
   return project2.manageProject(args);
@@ -130092,7 +130040,7 @@ function staleSlot(slot2) {
 function validateEpisodeSpeech(generator, args) {
   const context2 = args.speechContext;
   if (context2) requireReadyProject(context2.path);
-  createRequire7(import.meta.url)("../../skills/_shared/character-speech.js").validateSpeechContext(generator, args);
+  createRequire8(import.meta.url)("../../skills/_shared/character-speech.js").validateSpeechContext(generator, args);
 }
 async function executeSpeech(generator, args, run2) {
   validateEpisodeSpeech(generator, args);
@@ -130241,7 +130189,7 @@ async function generateGenaiSpeech(input) {
   const run2 = () => executeSpeech("tts_astra_genai", args, async (output2) => {
     const bytes = await synthesize(buildGenaiSpeechBody(args));
     validateSpeechAudio(bytes, args.outputFormat);
-    const audioPath = path10.join(output2.outputPath, output2.filename);
+    const audioPath = path11.join(output2.outputPath, output2.filename);
     fs9.writeFileSync(audioPath, bytes, { flag: "wx", mode: 384 });
     return { success: true, audioPath, review: "not_reviewed" };
   });
@@ -130318,7 +130266,7 @@ async function generateLocalVox(input) {
       modelDirectory: runtime2.model
     }, async (output2) => {
       const audioPath = join13(output2.outputPath, output2.filename);
-      const worker2 = fileURLToPath3(new URL("../../skills/_shared/voxcpm2-worker.py", import.meta.url));
+      const worker2 = fileURLToPath4(new URL("../../skills/_shared/voxcpm2-worker.py", import.meta.url));
       const payload = {
         text: args.text,
         output: audioPath,
@@ -130331,7 +130279,7 @@ async function generateLocalVox(input) {
         max_tokens: args.maxTokens
       };
       const reply = await new Promise((resolve17, reject) => {
-        const child = execFile4(runtime2.python, [worker2, runtime2.model], {
+        const child = execFile5(runtime2.python, [worker2, runtime2.model], {
           env: { ...process.env, HF_HUB_OFFLINE: "1" },
           timeout: 30 * 6e4,
           maxBuffer: 4 * 1024 * 1024
@@ -130961,7 +130909,7 @@ function saveNativeImage(imagePath, bytes, expected) {
 
 // src/astra-genai-desktop.ts
 import * as fs13 from "node:fs";
-import path13 from "node:path";
+import path14 from "node:path";
 import { tmpdir as tmpdir6 } from "node:os";
 import { createHash as createHash15 } from "node:crypto";
 import { execFileSync as execFileSync12 } from "node:child_process";
@@ -130971,7 +130919,7 @@ import { execFileSync as execFileSync11 } from "node:child_process";
 
 // src/vendor-video.ts
 import fs12 from "node:fs";
-import path11 from "node:path";
+import path12 from "node:path";
 import { randomUUID as randomUUID10 } from "node:crypto";
 var VendorHttpError = class extends Error {
   constructor(message, status, terminal) {
@@ -131006,14 +130954,14 @@ var MIME = {
   ".ogg": "audio/ogg"
 };
 function mediaType(file3, allowed) {
-  const ext = path11.extname(file3).toLowerCase();
-  if (!allowed.includes(ext) || !MIME[ext]) throw new Error(`Unsupported input ${path11.basename(file3)}; use ${allowed.join(", ")}`);
+  const ext = path12.extname(file3).toLowerCase();
+  if (!allowed.includes(ext) || !MIME[ext]) throw new Error(`Unsupported input ${path12.basename(file3)}; use ${allowed.join(", ")}`);
   return MIME[ext];
 }
 function dataUri(file3, allowed, maxBytes, measure = "file") {
   const type = mediaType(file3, allowed);
   const raw = fs12.statSync(file3).size, size = measure === "encoded" ? 4 * Math.ceil(raw / 3) : raw;
-  if (size > maxBytes) throw new Error(`${path11.basename(file3)} is ${(size / 1048576).toFixed(1)} MB${measure === "encoded" ? " once base64-encoded" : ""}; this vendor takes at most ${(maxBytes / 1048576).toFixed(0)} MB inline`);
+  if (size > maxBytes) throw new Error(`${path12.basename(file3)} is ${(size / 1048576).toFixed(1)} MB${measure === "encoded" ? " once base64-encoded" : ""}; this vendor takes at most ${(maxBytes / 1048576).toFixed(0)} MB inline`);
   return `data:${type};base64,${fs12.readFileSync(file3).toString("base64")}`;
 }
 var sleep7 = (ms) => new Promise((resolve17) => setTimeout(resolve17, ms));
@@ -131184,7 +131132,7 @@ async function generateLtxApiVideo(request) {
 
 // src/ltx-desktop-local.ts
 import { statSync as statSync11 } from "node:fs";
-import path12 from "node:path";
+import path13 from "node:path";
 var LOCAL_DESKTOP_ENGINE = "ltx-desktop-local";
 var modelId = external_exports.string().regex(/^ltx-[a-z0-9.-]+$/i);
 var aspect = external_exports.enum(["21:9", "16:9", "3:2", "4:3", "1:1", "4:5", "9:16"]);
@@ -131374,7 +131322,7 @@ async function generateLocalDesktop(args) {
     for (const [field2, role2] of assetFields) {
       const file3 = args[field2];
       if (typeof file3 === "string") {
-        const absolute = path12.resolve(file3);
+        const absolute = path13.resolve(file3);
         let assetId = registered.get(absolute);
         if (!assetId) {
           const asset2 = await (await callDesktop("/api/assets", { path: absolute })).json();
@@ -131555,8 +131503,8 @@ function desktopAudioBytes(file3, args) {
   const window2 = desktopAudioWindow(args, ltxApiAudioSeconds(file3));
   const filters = [`atrim=duration=${window2.seconds}`, "asetpts=PTS-STARTPTS"];
   if (window2.uploadSeconds > window2.seconds) filters.push("apad", `atrim=duration=${window2.uploadSeconds}`);
-  const dir = fs13.mkdtempSync(path13.join(tmpdir6(), "social-flow-a2v-"));
-  const target = path13.join(dir, "window.wav");
+  const dir = fs13.mkdtempSync(path14.join(tmpdir6(), "social-flow-a2v-"));
+  const target = path14.join(dir, "window.wav");
   try {
     execFileSync12(
       "ffmpeg",
@@ -131684,7 +131632,7 @@ async function generateDesktopVideo(operation, input) {
       const upload = windowed ? desktopAudioBytes(file3, args) : bytes;
       if (windowed && createHash15("sha256").update(fs13.readFileSync(file3)).digest("hex") !== hashes[file3]) throw new Error("Audio changed during decoding");
       const form = new FormData();
-      form.append("file", new Blob([new Uint8Array(upload)]), windowed ? "audio-window.wav" : path13.basename(file3));
+      form.append("file", new Blob([new Uint8Array(upload)]), windowed ? "audio-window.wav" : path14.basename(file3));
       assets[file3] = external_exports.object({ id: external_exports.string().min(1) }).parse(JSON.parse((await requestGenaiMedia(ROOT + "/assets", form)).toString())).id;
     }
     const body = buildDesktopBody(operation, args, assets);
@@ -132017,7 +131965,7 @@ var GENAI_TOOLS = [
   {
     name: "astra_genai_h3_upscale",
     title: "Refine an existing H3 scene",
-    description: "Upscale an approved H3 take from its local gateway receipt. Level 1 returns 1088p; level 2 continues through level 1 to 4K. Call only for an explicit upscale or upload request. Returns the verified video and receipt. Does not publish.",
+    description: "Upscale an approved H3 take from its local gateway receipt. Level 1 returns 1088p; level 2 continues through level 1 to 4K. Call only for an explicit upscale or upload request. Returns the verified video and receipt, and refreshes affected storyboard finals.",
     inputSchema: { ...zodToJsonSchema(h3UpscaleSchema, { $refStrategy: "none" }), type: "object" },
     annotations: generation
   },
@@ -132275,7 +132223,7 @@ function extractImage(response, prompt, meta) {
 }
 
 // src/zimage-client.ts
-import { execFile as execFile5 } from "node:child_process";
+import { execFile as execFile6 } from "node:child_process";
 import { existsSync as existsSync15 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
 import { join as join14 } from "node:path";
@@ -132351,7 +132299,7 @@ async function generateLocalImage(request) {
   const startedAt = Date.now();
   try {
     await new Promise((resolve17, reject) => {
-      execFile5(
+      execFile6(
         bin,
         cliArgs,
         {
@@ -132488,7 +132436,7 @@ function isManagedImageCall(tool2, args) {
 }
 
 // src/video-registry.ts
-import { createRequire as createRequire8 } from "node:module";
+import { createRequire as createRequire9 } from "node:module";
 
 // src/local-video-models.ts
 var LOCAL_VIDEO_MODELS = {
@@ -132523,17 +132471,17 @@ async function generateLocalVideo(tool2, input) {
 
 // src/seedance-client.ts
 import { createHash as createHash17 } from "node:crypto";
-import { execFile as execFile6 } from "node:child_process";
-import { promisify as promisify4 } from "node:util";
+import { execFile as execFile7 } from "node:child_process";
+import { promisify as promisify5 } from "node:util";
 import * as fs15 from "node:fs";
-import * as path17 from "node:path";
+import * as path18 from "node:path";
 
 // src/media-publish.ts
 import { spawn as spawn2 } from "node:child_process";
 import { randomBytes as randomBytes2 } from "node:crypto";
 import * as fs14 from "node:fs";
 import * as http3 from "node:http";
-import * as path15 from "node:path";
+import * as path16 from "node:path";
 var MIME2 = {
   ".mp4": "video/mp4",
   ".mov": "video/quicktime",
@@ -132575,13 +132523,13 @@ async function publishViaUpload(filePaths, config3) {
   for (const filePath of filePaths) {
     const response = await fetch(config3.endpoint, {
       method: "POST",
-      headers: { "x-api-key": config3.key, "Content-Type": MIME2[path15.extname(filePath).toLowerCase()] || "application/octet-stream" },
+      headers: { "x-api-key": config3.key, "Content-Type": MIME2[path16.extname(filePath).toLowerCase()] || "application/octet-stream" },
       body: fs14.readFileSync(filePath),
       signal: AbortSignal.timeout(config3.timeoutMs)
     });
     const body = await response.text();
     if (response.status !== 201) {
-      throw new Error(`media hosting refused ${path15.basename(filePath)}: HTTP ${response.status} \u2014 ${body.slice(0, 300)}`);
+      throw new Error(`media hosting refused ${path16.basename(filePath)}: HTTP ${response.status} \u2014 ${body.slice(0, 300)}`);
     }
     let url = "";
     try {
@@ -132596,7 +132544,7 @@ async function publishViaUpload(filePaths, config3) {
 }
 function serveLocally(filePaths) {
   const token = randomBytes2(16).toString("hex");
-  const routes = filePaths.map((p, i2) => `/${token}/${i2}/${encodeURIComponent(path15.basename(p))}`);
+  const routes = filePaths.map((p, i2) => `/${token}/${i2}/${encodeURIComponent(path16.basename(p))}`);
   const byRoute = new Map(routes.map((r2, i2) => [r2, filePaths[i2]]));
   const server2 = http3.createServer((req, res2) => {
     const file3 = byRoute.get((req.url || "").split("?")[0]);
@@ -132611,7 +132559,7 @@ function serveLocally(filePaths) {
       res2.writeHead(404).end();
       return;
     }
-    const type = MIME2[path15.extname(file3).toLowerCase()] || "application/octet-stream";
+    const type = MIME2[path16.extname(file3).toLowerCase()] || "application/octet-stream";
     const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
     let start = 0;
     let end = size - 1;
@@ -132732,7 +132680,7 @@ async function publishFiles(filePaths) {
 var import_proper_lockfile2 = __toESM(require_proper_lockfile(), 1);
 import { createHash as createHash16, createHmac, randomUUID as randomUUID11 } from "node:crypto";
 import { existsSync as existsSync17, statSync as statSync14, readFileSync as readFileSync19, realpathSync as realpathSync4, renameSync as renameSync5, rmSync as rmSync14, writeFileSync as writeFileSync13 } from "node:fs";
-import path16 from "node:path";
+import path17 from "node:path";
 var region = "ap-southeast-1";
 var host = "ark.ap-southeast-1.byteplusapi.com";
 var sha2 = (data) => createHash16("sha256").update(data).digest("hex");
@@ -132799,7 +132747,7 @@ function approvedPortrait(identityPath, panel, digest6) {
   if (!doc.modelArk?.libraries) throw new Error("modelark_asset_registration_required: no reviewed sheet asset");
   const { project: project2, scope } = libraryScope();
   const shelf = doc.modelArk.libraries[scope];
-  const row = shelf?.assets[path16.basename(portraitImage(identityPath, panel))];
+  const row = shelf?.assets[path17.basename(portraitImage(identityPath, panel))];
   if (!shelf?.groupId || shelf.project !== project2 || !row)
     throw new Error("modelark_asset_registration_required: no registration for this account, project and panel");
   if (row.sha256 !== digest6) throw new Error("modelark_asset_stale: registered sheet bytes changed");
@@ -132886,19 +132834,19 @@ function identityBlock(file3) {
   return { source: source2, start, end: start + block[1].length, doc: JSON.parse(block[1]) };
 }
 function sheetFile(input) {
-  const file3 = realpathSync4(input), folder = path16.dirname(file3);
-  if (path16.basename(file3) !== "identity.md" || path16.basename(path16.dirname(folder)) !== "characters" || path16.basename(path16.dirname(path16.dirname(folder))) !== "assets")
+  const file3 = realpathSync4(input), folder = path17.dirname(file3);
+  if (path17.basename(file3) !== "identity.md" || path17.basename(path17.dirname(folder)) !== "characters" || path17.basename(path17.dirname(path17.dirname(folder))) !== "assets")
     throw new Error("modelark_asset_sheet: use assets/characters/<id>/identity.md");
   return file3;
 }
 function portraitImage(identityPath, panel) {
-  const folder = path16.dirname(sheetFile(identityPath));
-  const manifest2 = JSON.parse(readFileSync19(path16.join(folder, "panels.json"), "utf8"));
+  const folder = path17.dirname(sheetFile(identityPath));
+  const manifest2 = JSON.parse(readFileSync19(path17.join(folder, "panels.json"), "utf8"));
   const name2 = manifest2.panels?.[panel]?.file ?? panel;
-  if (path16.basename(name2) !== name2 || !/\.(png|jpe?g|webp)$/i.test(name2))
+  if (path17.basename(name2) !== name2 || !/\.(png|jpe?g|webp)$/i.test(name2))
     throw new Error("modelark_asset_panel: select a sheet image");
-  const file3 = realpathSync4(path16.join(folder, name2));
-  if (path16.dirname(file3) !== folder) throw new Error("modelark_asset_panel: selected image escaped its sheet");
+  const file3 = realpathSync4(path17.join(folder, name2));
+  if (path17.dirname(file3) !== folder) throw new Error("modelark_asset_panel: selected image escaped its sheet");
   return file3;
 }
 async function ensurePortrait(raw, expectedSha256) {
@@ -132909,8 +132857,8 @@ async function ensurePortrait(raw, expectedSha256) {
   }
 }
 async function register(raw, expectedSha256) {
-  const args = portraitAssetSchema.parse(raw), identity = sheetFile(args.identityPath), folder = path16.dirname(identity);
-  const image2 = portraitImage(identity, args.panel), fileName = path16.basename(image2);
+  const args = portraitAssetSchema.parse(raw), identity = sheetFile(args.identityPath), folder = path17.dirname(identity);
+  const image2 = portraitImage(identity, args.panel), fileName = path17.basename(image2);
   if (statSync14(image2).size >= 30 * 1024 * 1024)
     throw new Error("modelark_asset_panel: the image must be smaller than 30 MB");
   const metadata = verifyImageFile(image2), digest6 = metadata.sha256, ratio = metadata.width / metadata.height;
@@ -132919,7 +132867,7 @@ async function register(raw, expectedSha256) {
   if (expectedSha256 && expectedSha256 !== digest6)
     throw new Error("modelark_asset_stale: the sheet no longer matches the approved image");
   const { project: project2, scope } = libraryScope();
-  const lock2 = path16.join(folder, ".modelark-portrait.lock");
+  const lock2 = path17.join(folder, ".modelark-portrait.lock");
   const release = await import_proper_lockfile2.default.lock(identity, { lockfilePath: lock2, stale: 12e4, update: 1e4, retries: 0 }).catch((error2) => {
     if (error2.code === "ELOCKED") throw new Error("modelark_asset_busy: another registration holds " + lock2);
     throw error2;
@@ -132944,7 +132892,7 @@ async function register(raw, expectedSha256) {
         kind: shelf.groupType,
         libraries: { ...doc.modelArk?.libraries, [scope]: shelf }
       };
-      const tmp = path16.join(folder, ".modelark-" + randomUUID11() + ".tmp");
+      const tmp = path17.join(folder, ".modelark-" + randomUUID11() + ".tmp");
       try {
         writeFileSync13(tmp, source2.slice(0, start) + JSON.stringify(doc, null, 2) + "\n" + source2.slice(end), {
           flag: "wx"
@@ -132954,7 +132902,7 @@ async function register(raw, expectedSha256) {
         rmSync14(tmp, { force: true });
       }
     };
-    const channel = path16.basename(path16.resolve(folder, "../../..")), character = path16.basename(folder);
+    const channel = path17.basename(path17.resolve(folder, "../../..")), character = path17.basename(folder);
     const groupName = "sf-" + character.slice(0, 35) + "-" + sha2(channel + "/" + character).slice(0, 12);
     if (!shelf.groupId) {
       if (shelf.groupType === "LivenessFace") {
@@ -133081,7 +133029,7 @@ function usesPortraitLibrary(identity, file3, faceDeclared) {
   const doc = identityBlock(identity).doc;
   const libraries = Object.values(doc.modelArk?.libraries ?? {});
   if (libraries.some((library) => Object.hasOwn(library.assets, file3))) return true;
-  const manifest2 = path16.join(path16.dirname(identity), "panels.json");
+  const manifest2 = path17.join(path17.dirname(identity), "panels.json");
   const panels = existsSync17(manifest2) ? JSON.parse(readFileSync19(manifest2, "utf8")).panels : {};
   const facePanel = [panels?.face?.file, panels?.msr?.file].includes(file3);
   if (!facePanel && [panels?.front?.file, panels?.back?.file].includes(file3)) return false;
@@ -133096,34 +133044,34 @@ function portraitForImage(file3, output2, faceDeclared) {
   }
 }
 function matchPortrait(file3, output2, faceDeclared) {
-  const image2 = realpathSync4(file3), folder = path16.dirname(image2);
-  if (path16.basename(path16.dirname(folder)) === "characters" && path16.basename(path16.dirname(path16.dirname(folder))) === "assets" && existsSync17(path16.join(folder, "identity.md"))) {
-    const identity = path16.join(folder, "identity.md"), filename = path16.basename(image2);
+  const image2 = realpathSync4(file3), folder = path17.dirname(image2);
+  if (path17.basename(path17.dirname(folder)) === "characters" && path17.basename(path17.dirname(path17.dirname(folder))) === "assets" && existsSync17(path17.join(folder, "identity.md"))) {
+    const identity = path17.join(folder, "identity.md"), filename = path17.basename(image2);
     return usesPortraitLibrary(identity, filename, faceDeclared) ? { identityPath: identity, panel: filename } : void 0;
   }
   if (!output2) return;
-  let dir = path16.resolve(output2);
-  while (!existsSync17(path16.join(dir, "storyboard", "cast.json"))) {
-    if (dir === path16.dirname(dir)) return;
-    dir = path16.dirname(dir);
+  let dir = path17.resolve(output2);
+  while (!existsSync17(path17.join(dir, "storyboard", "cast.json"))) {
+    if (dir === path17.dirname(dir)) return;
+    dir = path17.dirname(dir);
   }
-  const board = path16.join(dir, "storyboard"), cast = JSON.parse(readFileSync19(path16.join(board, "cast.json"), "utf8")).characters;
+  const board = path17.join(dir, "storyboard"), cast = JSON.parse(readFileSync19(path17.join(board, "cast.json"), "utf8")).characters;
   const characters = Array.isArray(cast) ? cast : Object.values(cast ?? {});
   const digest6 = sha2(readFileSync19(image2));
   const matches = [];
   for (const member of characters) {
     if (!member?.source || typeof member.source !== "string") continue;
-    const identity = sheetFile(path16.resolve(board, member.source));
-    if (path16.basename(path16.dirname(identity)) !== member.id)
+    const identity = sheetFile(path17.resolve(board, member.source));
+    if (path17.basename(path17.dirname(identity)) !== member.id)
       throw new Error("modelark_asset_cast: character does not own its sheet");
-    const manifest2 = path16.join(path16.dirname(identity), "panels.json");
+    const manifest2 = path17.join(path17.dirname(identity), "panels.json");
     if (!existsSync17(manifest2)) continue;
     const panels = JSON.parse(readFileSync19(manifest2, "utf8")).panels ?? {};
     for (const panel of Object.keys(panels)) {
       const entry2 = panels[panel];
-      if (typeof entry2?.file === "string" && !existsSync17(path16.join(path16.dirname(identity), entry2.file))) continue;
+      if (typeof entry2?.file === "string" && !existsSync17(path17.join(path17.dirname(identity), entry2.file))) continue;
       const source2 = portraitImage(identity, panel);
-      if (sha2(readFileSync19(source2)) === digest6 && usesPortraitLibrary(identity, path16.basename(source2), faceDeclared)) {
+      if (sha2(readFileSync19(source2)) === digest6 && usesPortraitLibrary(identity, path17.basename(source2), faceDeclared)) {
         matches.push({ identityPath: identity, panel });
         break;
       }
@@ -133342,12 +133290,12 @@ var seedanceReferenceSchema = external_exports.object({
       });
     }
     for (const filePath of data.referenceVideoPaths) {
-      const ext = path17.extname(filePath).toLowerCase();
+      const ext = path18.extname(filePath).toLowerCase();
       if (!SEEDANCE_REFERENCE_VIDEO_EXTENSIONS.includes(ext)) {
         ctx.addIssue({
           code: external_exports.ZodIssueCode.custom,
           path: ["referenceVideoPaths"],
-          message: `Reference video must be mp4 or mov (got "${ext}" in ${path17.basename(filePath)}).`
+          message: `Reference video must be mp4 or mov (got "${ext}" in ${path18.basename(filePath)}).`
         });
       }
     }
@@ -133376,12 +133324,12 @@ var seedanceReferenceSchema = external_exports.object({
     });
   }
   for (const filePath of data.referenceAudioPaths) {
-    const ext = path17.extname(filePath).toLowerCase();
+    const ext = path18.extname(filePath).toLowerCase();
     if (!SEEDANCE_REFERENCE_AUDIO_EXTENSIONS.includes(ext)) {
       ctx.addIssue({
         code: external_exports.ZodIssueCode.custom,
         path: ["referenceAudioPaths"],
-        message: `Reference audio must be wav or mp3 (got "${ext}" in ${path17.basename(filePath)}).`
+        message: `Reference audio must be wav or mp3 (got "${ext}" in ${path18.basename(filePath)}).`
       });
     }
   }
@@ -133437,7 +133385,7 @@ async function getTask(apiKey, taskId) {
   if (!task.status) throw new Error("ModelArk status response has no task state");
   return task;
 }
-var runProbe = promisify4(execFile6);
+var runProbe = promisify5(execFile7);
 async function inspectMedia(file3, decode3 = false) {
   try {
     const { stdout, stderr } = await runProbe("ffprobe", [
@@ -133455,7 +133403,7 @@ async function inspectMedia(file3, decode3 = false) {
     return media2;
   } catch (error2) {
     if (error2.code === "ENOENT") throw new Error("Seedance media validation requires ffprobe");
-    throw new Error("Unreadable Seedance media: " + path17.basename(file3));
+    throw new Error("Unreadable Seedance media: " + path18.basename(file3));
   }
 }
 function completeVideo(media2) {
@@ -133539,11 +133487,11 @@ function readImageDataUri(filePath) {
   const stats = fs15.statSync(filePath);
   if (stats.size >= MAX_INPUT_IMAGE_BYTES) {
     throw new Error(
-      `Input image too large: ${path17.basename(filePath)} (${(stats.size / 1024 / 1024).toFixed(1)}MB, limit 30MB)`
+      `Input image too large: ${path18.basename(filePath)} (${(stats.size / 1024 / 1024).toFixed(1)}MB, limit 30MB)`
     );
   }
   const buffer = fs15.readFileSync(filePath);
-  return `data:${path17.extname(filePath).toLowerCase() === ".bmp" ? "image/bmp" : mimeFromExtension(filePath, "image")};base64,${buffer.toString("base64")}`;
+  return `data:${path18.extname(filePath).toLowerCase() === ".bmp" ? "image/bmp" : mimeFromExtension(filePath, "image")};base64,${buffer.toString("base64")}`;
 }
 async function prepareImages(filePaths, output2, realFaceInput, hasPortraitVideo = false) {
   const inputs2 = [];
@@ -133551,11 +133499,11 @@ async function prepareImages(filePaths, output2, realFaceInput, hasPortraitVideo
     validateFilePath(filePath, { allowedExtensions: ALLOWED_EXTENSIONS.image });
     if (!fs15.existsSync(filePath)) throw new Error(`Image not found: ${filePath}`);
     const image2 = (await inspectMedia(filePath)).streams.find((stream) => stream.codec_type === "video");
-    const extension2 = path17.extname(filePath).slice(1).toLowerCase();
+    const extension2 = path18.extname(filePath).slice(1).toLowerCase();
     const codec = ["jpg", "jpeg"].includes(extension2) ? "mjpeg" : extension2;
     if (!image2?.width || !image2.height || image2.codec_name !== codec)
-      throw new Error("Invalid Seedance image format: " + path17.basename(filePath));
-    checkDimensions2(image2.width, image2.height, path17.basename(filePath));
+      throw new Error("Invalid Seedance image format: " + path18.basename(filePath));
+    checkDimensions2(image2.width, image2.height, path18.basename(filePath));
     const portrait = portraitForImage(filePath, output2, realFaceInput);
     if (portrait && new URL(arkBaseUrl()).hostname !== "ark.ap-southeast.bytepluses.com") throw new PortraitError(new Error("modelark_asset_region: select the Singapore inference endpoint for this asset"));
     inputs2.push(portrait ? { portrait, sha256: createHash17("sha256").update(fs15.readFileSync(filePath)).digest("hex") } : readImageDataUri(filePath));
@@ -133582,7 +133530,7 @@ async function resolvePortraits(inputs2) {
         continue;
       }
       const asset2 = approvedPortrait(input.portrait.identityPath, input.portrait.panel ?? "face", input.sha256);
-      if (input.sha256 !== binding.sha256 || asset2.assetId !== binding.asset.assetId || asset2.groupId !== binding.asset.groupId || asset2.scope !== binding.asset.scope || binding.character && path17.basename(path17.dirname(input.portrait.identityPath)) !== binding.character)
+      if (input.sha256 !== binding.sha256 || asset2.assetId !== binding.asset.assetId || asset2.groupId !== binding.asset.groupId || asset2.scope !== binding.asset.scope || binding.character && path18.basename(path18.dirname(input.portrait.identityPath)) !== binding.character)
         throw new Error("modelark_asset_stale: registered identity changed after approval");
       await verifyApprovedPortrait(asset2);
       uris.push("asset://" + asset2.assetId);
@@ -133603,7 +133551,7 @@ function assertRequestBudget(uris) {
   }
 }
 function audioMimeFromExtension(filePath) {
-  return path17.extname(filePath).toLowerCase() === ".mp3" ? "audio/mp3" : "audio/wav";
+  return path18.extname(filePath).toLowerCase() === ".mp3" ? "audio/mp3" : "audio/wav";
 }
 function loadReferenceAudio(filePaths) {
   return filePaths.map((filePath) => {
@@ -133612,7 +133560,7 @@ function loadReferenceAudio(filePaths) {
     const stats = fs15.statSync(filePath);
     if (stats.size > MAX_INPUT_AUDIO_BYTES) {
       throw new Error(
-        `Reference audio too large: ${path17.basename(filePath)} (${(stats.size / 1024 / 1024).toFixed(1)}MB, limit 15MB)`
+        `Reference audio too large: ${path18.basename(filePath)} (${(stats.size / 1024 / 1024).toFixed(1)}MB, limit 15MB)`
       );
     }
     return `data:${audioMimeFromExtension(filePath)};base64,${fs15.readFileSync(filePath).toString("base64")}`;
@@ -133649,14 +133597,14 @@ async function checkReferenceVideos(filePaths, spec, model3, edit2) {
   for (const filePath of filePaths) {
     validateFilePath(filePath, { allowedExtensions: SEEDANCE_REFERENCE_VIDEO_EXTENSIONS });
     if (!fs15.existsSync(filePath)) throw new Error(`Reference video not found: ${filePath}`);
-    const name2 = path17.basename(filePath);
+    const name2 = path18.basename(filePath);
     const stats = fs15.statSync(filePath);
     if (stats.size > MAX_INPUT_VIDEO_BYTES) {
       throw new Error(`Reference video too large: ${name2} (${(stats.size / 1024 / 1024).toFixed(1)}MB, limit 200MB)`);
     }
     const media2 = await inspectMedia(filePath, true);
     const stream = completeVideo(media2);
-    const mov = path17.extname(filePath).toLowerCase() === ".mov";
+    const mov = path18.extname(filePath).toLowerCase() === ".mov";
     const quickTime = media2.format.tags?.major_brand?.trim() === "qt";
     if (mov !== quickTime || !["h264", "hevc"].includes(stream.codec_name))
       throw new Error("Reference video must contain H.264 or H.265 in the matching MP4 or MOV container: " + name2);
@@ -133687,13 +133635,13 @@ async function checkReferenceAudioDurations(filePaths, spec, model3) {
   for (const filePath of filePaths) {
     const media2 = await inspectMedia(filePath, true);
     const audio = media2.streams.find((stream) => stream.codec_type === "audio");
-    const format = path17.extname(filePath).slice(1).toLowerCase();
+    const format = path18.extname(filePath).slice(1).toLowerCase();
     const seconds2 = Number(audio?.duration ?? media2.format.duration);
     if (!audio || !media2.format.format_name.split(",").includes(format) || !(Number(audio.nb_read_frames) > 0) || !Number.isFinite(seconds2))
-      throw new Error("Invalid reference audio: " + path17.basename(filePath));
+      throw new Error("Invalid reference audio: " + path18.basename(filePath));
     if (seconds2 < minSeconds || seconds2 > maxSeconds) {
       throw new Error(
-        `Reference audio ${path17.basename(filePath)} is ${seconds2.toFixed(1)}s \u2014 ${model3} accepts ${minSeconds}~${maxSeconds}s per clip.`
+        `Reference audio ${path18.basename(filePath)} is ${seconds2.toFixed(1)}s \u2014 ${model3} accepts ${minSeconds}~${maxSeconds}s per clip.`
       );
     }
     total += seconds2;
@@ -133946,7 +133894,7 @@ var receiptSchema3 = quoteSchema.extend({
 // src/veo-video.ts
 var import_google_auth_library2 = __toESM(require_src5(), 1);
 import fs16 from "node:fs";
-import path18 from "node:path";
+import path19 from "node:path";
 import { execFileSync as execFileSync13 } from "node:child_process";
 var VEO_MODELS = ["veo-3.1-generate-001", "veo-3.1-fast-generate-001", "veo-3.1-lite-generate-001"];
 var [standard, fast, lite] = VEO_MODELS;
@@ -133977,9 +133925,9 @@ function veoSubjectIssue(assets, model3 = standard, owners = [], registered) {
     if (asset2.character) subjects.add("character:" + asset2.character);
     const identities = registered?.get(asset2.path);
     for (const id2 of identities ?? []) subjects.add(id2);
-    const dir = path18.dirname(asset2.path);
-    if (path18.basename(path18.dirname(dir)) === "characters") subjects.add("character:" + path18.basename(dir));
-    else if (!identities?.size && fs16.existsSync(path18.join(dir, "panels.json"))) folders.add(dir);
+    const dir = path19.dirname(asset2.path);
+    if (path19.basename(path19.dirname(dir)) === "characters") subjects.add("character:" + path19.basename(dir));
+    else if (!identities?.size && fs16.existsSync(path19.join(dir, "panels.json"))) folders.add(dir);
   }
   if (subjects.size > 1 || folders.size > 1 || roles.size > 1) return "Veo asset references must show the same subject";
 }
@@ -134563,7 +134511,7 @@ function resolveVideoDuration(tool2, input) {
 }
 
 // src/video-registry.ts
-var load4 = createRequire8(import.meta.url);
+var load4 = createRequire9(import.meta.url);
 function requiredCharacters(shot) {
   return load4("../../skills/_shared/scene-cast.js").requiredCharacters(shot);
 }
@@ -134800,9 +134748,9 @@ function isManagedVideoCall(tool2, input) {
 
 // src/character-manage.ts
 import { existsSync as existsSync19, mkdirSync as mkdirSync5, readFileSync as readFileSync22, writeFileSync as writeFileSync14 } from "node:fs";
-import { createRequire as createRequire9 } from "node:module";
-import path19 from "node:path";
-var load5 = createRequire9(import.meta.url);
+import { createRequire as createRequire10 } from "node:module";
+import path20 from "node:path";
+var load5 = createRequire10(import.meta.url);
 var catalog = () => load5("../../skills/_shared/character-identity.js");
 var pending = external_exports.object({ status: external_exports.literal("pending"), reason: external_exports.string().trim().min(1).max(2e3) }).strict();
 var basic = external_exports.union([external_exports.string().trim().min(1).max(2e3), pending]);
@@ -134828,9 +134776,9 @@ var toField = (value2) => value2 !== null && typeof value2 === "object" && !Arra
 var JSON_BLOCK = /```json\s*\n([\s\S]*?)```/g;
 function manageCharacter(raw) {
   const args = characterManageSchema.parse(raw);
-  const file3 = path19.resolve(args.identityPath);
-  const folder = path19.dirname(file3), id2 = path19.basename(folder);
-  if (path19.basename(file3) !== "identity.md" || path19.basename(path19.dirname(folder)) !== "characters" || path19.basename(path19.dirname(path19.dirname(folder))) !== "assets")
+  const file3 = path20.resolve(args.identityPath);
+  const folder = path20.dirname(file3), id2 = path20.basename(folder);
+  if (path20.basename(file3) !== "identity.md" || path20.basename(path20.dirname(folder)) !== "characters" || path20.basename(path20.dirname(path20.dirname(folder))) !== "assets")
     throw new Error("character_path_invalid: identityPath must be <channel>/assets/characters/<id>/identity.md");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id2)) throw new Error("character_path_invalid: the character folder needs a kebab-case id");
   const { GROUPS, REQUIRED, identityErrors, headsTall } = catalog();
@@ -134888,11 +134836,11 @@ ${source2}`;
   } catch {
     voice = "invalid";
   }
-  const channel = path19.resolve(folder, "../../..");
+  const channel = path20.resolve(folder, "../../..");
   let sheet;
   try {
     const result = load5("../../skills/channel/references/review-library.js").exportChannel(channel);
-    sheet = { path: path19.join(folder, "index.html"), warnings: result.contentWarnings.filter((w) => w.characterId === id2).map((w) => w.message) };
+    sheet = { path: path20.join(folder, "index.html"), warnings: result.contentWarnings.filter((w) => w.characterId === id2).map((w) => w.message) };
   } catch (error2) {
     sheet = { error: error2.message };
   }
@@ -134930,18 +134878,18 @@ function characterFieldsProperty() {
 import { execFileSync as execFileSync17 } from "node:child_process";
 import { createHash as createHash20, randomUUID as randomUUID12 } from "node:crypto";
 import { existsSync as existsSync23, mkdirSync as mkdirSync6, realpathSync as realpathSync8, readFileSync as readFileSync25, renameSync as renameSync6, rmSync as rmSync15 } from "node:fs";
-import path23 from "node:path";
-import { createRequire as createRequire14 } from "node:module";
+import path24 from "node:path";
+import { createRequire as createRequire15 } from "node:module";
 
 // src/scene-video.ts
-import path22 from "node:path";
+import path23 from "node:path";
 import { execFileSync as execFileSync16 } from "node:child_process";
 import { existsSync as existsSync22, realpathSync as realpathSync7 } from "node:fs";
-import { createRequire as createRequire13 } from "node:module";
+import { createRequire as createRequire14 } from "node:module";
 
 // src/video-prompt.ts
-import { createRequire as createRequire10 } from "node:module";
-var load6 = createRequire10(import.meta.url);
+import { createRequire as createRequire11 } from "node:module";
+var load6 = createRequire11(import.meta.url);
 function referenceDescription(ref) {
   return [ref.purpose, load6("../../skills/storyboard/references/render-routing.js").referenceConstraints(ref)].filter(Boolean).join(" ");
 }
@@ -135288,14 +135236,14 @@ function compileVideoPrompt(shot, source2, names = {}, options = {}) {
 }
 
 // src/video-image-inputs.ts
-import path20 from "node:path";
+import path21 from "node:path";
 import { createHash as createHash18 } from "node:crypto";
 import { existsSync as existsSync20, realpathSync as realpathSync5, readFileSync as readFileSync23 } from "node:fs";
-import { createRequire as createRequire11 } from "node:module";
-import { fileURLToPath as fileURLToPath4 } from "node:url";
-var load7 = createRequire11(import.meta.url);
-var imageRouting = () => load7(fileURLToPath4(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
-var characterPanels = () => load7(fileURLToPath4(new URL("../../skills/channel/references/character-panels.js", import.meta.url)));
+import { createRequire as createRequire12 } from "node:module";
+import { fileURLToPath as fileURLToPath5 } from "node:url";
+var load7 = createRequire12(import.meta.url);
+var imageRouting = () => load7(fileURLToPath5(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
+var characterPanels = () => load7(fileURLToPath5(new URL("../../skills/channel/references/character-panels.js", import.meta.url)));
 function nearestRatio(width, height) {
   const ratios2 = ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
   const value2 = (ratio) => {
@@ -135312,23 +135260,23 @@ function msrPanelBinding(paths3, refs, compact5 = false, brief = false) {
     if (refs[i2].role === "background") return;
     let panels;
     try {
-      panels = JSON.parse(readFileSync23(path20.join(path20.dirname(file3), "panels.json"), "utf8")).panels ?? {};
+      panels = JSON.parse(readFileSync23(path21.join(path21.dirname(file3), "panels.json"), "utf8")).panels ?? {};
     } catch {
       return;
     }
-    const view = Object.entries(panels).find(([, panel]) => panel.file === path20.basename(file3))?.[0];
+    const view = Object.entries(panels).find(([, panel]) => panel.file === path21.basename(file3))?.[0];
     if (!view || !PANEL_VIEWS[view]) return;
-    const folder = path20.dirname(file3);
+    const folder = path21.dirname(file3);
     groups.set(folder, [...groups.get(folder) ?? [], `Image ${i2 + 1} (${PANEL_VIEWS[view]})`]);
     if (panels[view].wardrobe === "fitting") fitting.add(folder);
   });
-  if (brief) return [...groups].filter(([, items]) => items.length > 1).map(([folder, items]) => `${items.join(", ")}: one person, ${path20.basename(folder)}.`).join("\n");
-  return [...groups].filter(([, items]) => items.length > 1).map(([folder, items]) => compact5 ? `Images ${items.map((item) => item.replace(/Image (\d+) \(([^)]+)\)/, "$1($2)")).join(", ")}: ONE ${path20.basename(folder)}; head/hair only from face; ${fitting.has(folder) ? "physique from body, wardrobe from the scene" : "physique/clothes only from body"}; ignore face-panel clothing.` : `${items.join(", ")} show one character, ${path20.basename(folder)}: render one complete character with the head and hair from the face and ${fitting.has(folder) ? "physique from the body panels, dressed for the scene" : "the body and outfit from the headless panels"}. Ignore clothing visible in the face panel; never duplicate a person for separate panels.`).join("\n");
+  if (brief) return [...groups].filter(([, items]) => items.length > 1).map(([folder, items]) => `${items.join(", ")}: one person, ${path21.basename(folder)}.`).join("\n");
+  return [...groups].filter(([, items]) => items.length > 1).map(([folder, items]) => compact5 ? `Images ${items.map((item) => item.replace(/Image (\d+) \(([^)]+)\)/, "$1($2)")).join(", ")}: ONE ${path21.basename(folder)}; head/hair only from face; ${fitting.has(folder) ? "physique from body, wardrobe from the scene" : "physique/clothes only from body"}; ignore face-panel clothing.` : `${items.join(", ")} show one character, ${path21.basename(folder)}: render one complete character with the head and hair from the face and ${fitting.has(folder) ? "physique from the body panels, dressed for the scene" : "the body and outfit from the headless panels"}. Ignore clothing visible in the face panel; never duplicate a person for separate panels.`).join("\n");
 }
 function characterKey(file3) {
   try {
-    readFileSync23(path20.join(path20.dirname(file3), "panels.json"));
-    return path20.dirname(file3);
+    readFileSync23(path21.join(path21.dirname(file3), "panels.json"));
+    return path21.dirname(file3);
   } catch {
     return file3;
   }
@@ -135355,7 +135303,7 @@ function registeredVideoSubjects(board, episode, paths3) {
       const files3 = [row.imageUrl, ...Object.values(row.panels ?? {}), ...versions];
       for (const file3 of files3) {
         if (typeof file3 !== "string" || !file3) continue;
-        const local3 = path20.resolve(episode, "storyboard", file3);
+        const local3 = path21.resolve(episode, "storyboard", file3);
         if (!existsSync20(local3)) continue;
         const actual = realpathSync5(local3);
         if (!submitted.has(actual)) continue;
@@ -135385,7 +135333,7 @@ function bindOpeningPositions(input, visual, episode) {
   }
   if (visual.video?.openingImageSha256) {
     const start = visual.frames?.start;
-    if (!start || createHash18("sha256").update(readFileSync23(path20.resolve(episode, "storyboard", start))).digest("hex") !== visual.video.openingImageSha256)
+    if (!start || createHash18("sha256").update(readFileSync23(path21.resolve(episode, "storyboard", start))).digest("hex") !== visual.video.openingImageSha256)
       throw new Error("openingPositions stale: inspect the changed start image and update shot_prompt");
   }
   return positions;
@@ -135447,13 +135395,13 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
   if (errors.length) throw new Error("image_plan_invalid: " + errors.join("; "));
   let references = routing.imageReferences(shot);
   const rawCast = shot.visual?.character;
-  const canonicalMsr = !shot.visual?.sceneSpeakerReferences && !visual.characterInputs && tool2 === "astra_genai_msr" && frames.mode === "reference" && rawCast !== void 0 && existsSync20(path20.join(episode, "storyboard", "cast.json"));
+  const canonicalMsr = !shot.visual?.sceneSpeakerReferences && !visual.characterInputs && tool2 === "astra_genai_msr" && frames.mode === "reference" && rawCast !== void 0 && existsSync20(path21.join(episode, "storyboard", "cast.json"));
   if (canonicalMsr) {
     const ids = [].concat(rawCast ?? []).map((entry2) => typeof entry2 === "string" ? entry2 : entry2.id);
     if (visual.video?.referenceLayout !== void 0 && !["panels", "combined"].includes(visual.video.referenceLayout))
       throw new Error("image_plan_invalid: unknown MSR referenceLayout");
     const panels = characterPanels().canonicalReferences(
-      path20.join(episode, "storyboard"),
+      path21.join(episode, "storyboard"),
       String(shot.id ?? "shot"),
       ids,
       "both",
@@ -135461,7 +135409,7 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
     );
     references = [
       ...panels.map((panel) => {
-        const authored = references.find((ref) => ref.role === panel.role && ref.use !== "image" && path20.resolve(episode, "storyboard", ref.path) === path20.resolve(episode, "storyboard", panel.path));
+        const authored = references.find((ref) => ref.role === panel.role && ref.use !== "image" && path21.resolve(episode, "storyboard", ref.path) === path21.resolve(episode, "storyboard", panel.path));
         return authored ? { ...panel, purpose: authored.purpose, preserve: authored.preserve, avoid: authored.avoid } : panel;
       }),
       ...references.filter((ref) => ref.role !== "character")
@@ -135469,9 +135417,9 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
   }
   let videoRefs = references.filter((ref) => ["video", "both"].includes(ref.use));
   if (tool2 === "seedance_reference" && videoRefs.length && videoRefs.every((ref) => ref.resolvedPanel) && Array.isArray(input.referenceImagePaths)) {
-    const panels = new Map(videoRefs.map((ref) => [realpathSync5(path20.resolve(episode, "storyboard", ref.path)), ref]));
+    const panels = new Map(videoRefs.map((ref) => [realpathSync5(path21.resolve(episode, "storyboard", ref.path)), ref]));
     const prefix = input.referenceImagePaths.map((file3, index) => {
-      const absolute = realpathSync5(path20.resolve(episode, file3));
+      const absolute = realpathSync5(path21.resolve(episode, file3));
       const panel = panels.get(absolute);
       panels.delete(absolute);
       return panel ?? { id: "input-" + (index + 1), path: absolute, role: "continuity", use: "video", purpose: "Keep the authored prompt binding for this image." };
@@ -135490,8 +135438,8 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
   const args = { ...host2 ? input : resolveVideoDuration(tool2, input).args };
   const assigned = /* @__PURE__ */ new Set();
   const bindings = [];
-  const boardDir = path20.join(episode, "storyboard");
-  const resolve17 = (file3) => realpathSync5(path20.resolve(boardDir, file3));
+  const boardDir = path21.join(episode, "storyboard");
+  const resolve17 = (file3) => realpathSync5(path21.resolve(boardDir, file3));
   const bind = (id2, file3, role2, use, purpose, submitted) => {
     const absolute = resolve17(file3);
     const metadata = verifyImageFile(absolute);
@@ -135521,7 +135469,7 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
   }
   const equal = (a, b) => {
     if (typeof a === "string" && typeof b === "string" && b.startsWith("data:")) return a === b;
-    if (typeof a === "string" && typeof b === "string") return realpathSync5(path20.resolve(episode, a)) === b;
+    if (typeof a === "string" && typeof b === "string") return realpathSync5(path21.resolve(episode, a)) === b;
     if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i2) => equal(v, b[i2]));
     if (a && b && typeof a === "object" && typeof b === "object") {
       const left = a, right = b;
@@ -135550,7 +135498,7 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
     if (msr) put2("references", [...paths3.map((file3, i2) => msrReference(file3, sent[i2].role)), ...start ? [{ imagePath: start, background: true }] : []]);
     else {
       const caller = args.referenceImagePaths;
-      if (tool2 === "seedance_reference" && Array.isArray(caller) && caller.length < paths3.length && equal(caller, paths3.slice(0, caller.length)) && paths3.slice(caller.length).every((file3) => requiredCharacters(shot).some((person) => [person.face?.path, person.bodyPath].some((panel) => panel && realpathSync5(path20.resolve(episode, "storyboard", panel)) === file3))))
+      if (tool2 === "seedance_reference" && Array.isArray(caller) && caller.length < paths3.length && equal(caller, paths3.slice(0, caller.length)) && paths3.slice(caller.length).every((file3) => requiredCharacters(shot).some((person) => [person.face?.path, person.bodyPath].some((panel) => panel && realpathSync5(path21.resolve(episode, "storyboard", panel)) === file3))))
         delete args.referenceImagePaths;
       put2("referenceImagePaths", [...paths3, ...start ? [start] : []]);
     }
@@ -135677,14 +135625,14 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
 import { createHash as createHash19 } from "node:crypto";
 import { existsSync as existsSync21, readFileSync as readFileSync24, realpathSync as realpathSync6 } from "node:fs";
 import { execFileSync as execFileSync15 } from "node:child_process";
-import path21 from "node:path";
-import { createRequire as createRequire12 } from "node:module";
+import path22 from "node:path";
+import { createRequire as createRequire13 } from "node:module";
 var speakerBindingSchema = external_exports.object({
   speaker: external_exports.string().trim().min(1),
   screenPosition: external_exports.enum(["left", "center", "right"]),
   description: external_exports.string().trim().min(1)
 }).strict();
-var load8 = createRequire12(import.meta.url);
+var load8 = createRequire13(import.meta.url);
 var object5 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
 var text2 = (value2) => typeof value2 === "string" ? value2.trim() : "";
 var stable2 = (value2) => Array.isArray(value2) ? value2.map(stable2) : value2 && typeof value2 === "object" ? Object.fromEntries(Object.entries(value2).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => [key, stable2(v)])) : value2;
@@ -135718,10 +135666,10 @@ function sampleOverlapWarnings(speakers, lines) {
   return warnings;
 }
 function resolveCharacterVoice(character, context2, warnings) {
-  return load8("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path21.join(context2.episode, "storyboard"), context2.shot, warnings);
+  return load8("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path22.join(context2.episode, "storyboard"), context2.shot, warnings);
 }
 function voiceReference(character, context2, warnings) {
-  return load8("../../skills/_shared/scene-voice.js").voiceReference(character, path21.join(context2.episode, "storyboard"), warnings, context2.shot, object5(context2.board.STORY).language);
+  return load8("../../skills/_shared/scene-voice.js").voiceReference(character, path22.join(context2.episode, "storyboard"), warnings, context2.shot, object5(context2.board.STORY).language);
 }
 function currentSceneVoice(board, boardDir, shot, id2, warnings) {
   return load8("../../skills/_shared/scene-voice.js").currentSceneVoice(board, boardDir, shot, id2, warnings);
@@ -135733,21 +135681,21 @@ function msrSubject(character, refs, context2) {
   const visualReferences = object5(context2.shot.visual).references;
   const sceneFace = Array.isArray(visualReferences) && visualReferences.some((ref) => ref.scope === "scene" && ref.character === character.id);
   if (sceneFace || requiredCharacters(context2.shot).some((person) => person.character === character.id)) {
-    ownedPaths = owned.map((file3) => realpathSync6(path21.resolve(context2.episode, "storyboard", file3)));
-  } else if ((declared.includes(text2(character.id)) || context2.sceneDirection?.openingPositions.some((p) => p.character === character.id && p.images.length)) && existsSync21(path21.join(context2.episode, "storyboard", "cast.json"))) {
+    ownedPaths = owned.map((file3) => realpathSync6(path22.resolve(context2.episode, "storyboard", file3)));
+  } else if ((declared.includes(text2(character.id)) || context2.sceneDirection?.openingPositions.some((p) => p.character === character.id && p.images.length)) && existsSync21(path22.join(context2.episode, "storyboard", "cast.json"))) {
     const { sheetPanels, canonicalReferences } = load8("../../skills/channel/references/character-panels.js");
-    const dir = path21.join(context2.episode, "storyboard");
+    const dir = path22.join(context2.episode, "storyboard");
     const panels = sheetPanels(dir, [text2(character.id)]).get(text2(character.id));
     const combined = object5(object5(context2.shot.visual).video).referenceLayout === "combined";
     const files3 = combined ? canonicalReferences(dir, text2(context2.shot.id), [text2(character.id)], "video", { combined: true }).map((ref) => ref.path) : Object.values(panels);
-    ownedPaths = files3.map((file3) => realpathSync6(path21.resolve(dir, file3)));
-  } else ownedPaths = Array.isArray(owned) ? owned.map((value2) => realpathSync6(path21.resolve(context2.episode, "storyboard", String(value2)))) : [];
+    ownedPaths = files3.map((file3) => realpathSync6(path22.resolve(dir, file3)));
+  } else ownedPaths = Array.isArray(owned) ? owned.map((value2) => realpathSync6(path22.resolve(context2.episode, "storyboard", String(value2)))) : [];
   let subject2 = 0, index = -1, slot2 = 0;
   refs.forEach((ref, i2) => {
     if (ref.background) return;
     subject2 += 1;
     const file3 = text2(ref.imagePath);
-    if (index < 0 && file3 && ownedPaths.includes(realpathSync6(path21.resolve(context2.episode, file3)))) {
+    if (index < 0 && file3 && ownedPaths.includes(realpathSync6(path22.resolve(context2.episode, file3)))) {
       index = i2;
       slot2 = subject2;
     }
@@ -135805,9 +135753,9 @@ function prepareVideoVoice(tool2, input, context2) {
   const nativeLines = msr || vendor || nativeSlot || sceneDialogue ? physicalLines : physicalLines.filter((line) => line.delivery === "on_screen");
   const ids = [...new Set((native ? nativeLines : lines).map((line) => text2(line.speaker) || text2(doc.narratorCharacterId)))];
   const prompt = [];
-  const audioOffset = tool2 === "fasth3_omni_reference" && Array.isArray(args.referenceVideoPaths) ? fasth3VideoAudioCount(args.referenceVideoPaths.map((file3) => path21.resolve(context2.episode, String(file3)))) : 0;
-  const audioPaths = Array.isArray(args.referenceAudioPaths) ? args.referenceAudioPaths.map((value2) => realpathSync6(path21.resolve(context2.episode, String(value2)))) : [];
-  const imagePaths = Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.map((value2) => realpathSync6(path21.resolve(context2.episode, String(value2)))) : [];
+  const audioOffset = tool2 === "fasth3_omni_reference" && Array.isArray(args.referenceVideoPaths) ? fasth3VideoAudioCount(args.referenceVideoPaths.map((file3) => path22.resolve(context2.episode, String(file3)))) : 0;
+  const audioPaths = Array.isArray(args.referenceAudioPaths) ? args.referenceAudioPaths.map((value2) => realpathSync6(path22.resolve(context2.episode, String(value2)))) : [];
+  const imagePaths = Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.map((value2) => realpathSync6(path22.resolve(context2.episode, String(value2)))) : [];
   const msrRefs = msr && Array.isArray(args.references) ? args.references.map((ref) => ({ ...object5(ref) })) : [];
   const msrAudio = [];
   const screenBindings = msr ? external_exports.array(speakerBindingSchema).max(2).parse(object5(visual.video).speakerBindings ?? []) : [];
@@ -135826,7 +135774,7 @@ function prepareVideoVoice(tool2, input, context2) {
     throw new Error("video_speaker_binding_invalid: on-screen speakers need distinct screen positions");
   if (msr && screenBindings.length) {
     const start = text2(object5(visual.frames).start), expected = text2(object5(visual.video).speakerBindingImageSha256);
-    if (expected && (!start || fileHash(path21.resolve(context2.episode, "storyboard", start)) !== expected))
+    if (expected && (!start || fileHash(path22.resolve(context2.episode, "storyboard", start)) !== expected))
       throw new Error("video_speaker_binding_stale: the start image changed; inspect its positions and rewrite shot_prompt speakerBindings");
   }
   for (const id2 of ids) {
@@ -135871,7 +135819,7 @@ function prepareVideoVoice(tool2, input, context2) {
         }
         speaker.audioIndex = index + 1 + audioOffset;
         const owned = object5(character.voiceReference).imagePaths;
-        const ownedPaths = Array.isArray(owned) ? owned.map((value2) => realpathSync6(path21.resolve(context2.episode, "storyboard", String(value2)))) : [];
+        const ownedPaths = Array.isArray(owned) ? owned.map((value2) => realpathSync6(path22.resolve(context2.episode, "storyboard", String(value2)))) : [];
         speaker.imageIndices = imagePaths.flatMap((file3, i2) => ownedPaths.includes(file3) ? [i2 + 1] : []);
         if (imagePaths.length && !speaker.imageIndices.length) warnings.push(`${id2}: no explicit image ownership matched the request; add voiceReference.imagePaths to bind this speaker to the correct Image N.`);
         const images = speaker.imageIndices.map((i2) => referenceLabel(tool2, "image", i2, args.model)).join(", ");
@@ -136015,7 +135963,7 @@ function continuityRecord(strategy, speakers, warnings, basis) {
 }
 
 // src/scene-video.ts
-var load9 = createRequire13(import.meta.url);
+var load9 = createRequire14(import.meta.url);
 var temporal = (image2) => ["start", "keyframe", "end"].includes(image2.role) && !image2.reference;
 var english = (value2) => value2 && !nonEnglishOutsideQuotes(value2) ? value2 : "";
 function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene) {
@@ -136080,7 +136028,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
     const add = (pin) => {
       if (!untimedH3 && (!Number.isSafeInteger(pin.frame) || pin.frame < startFrame || pin.frame >= endFrame))
         throw new Error("scene_image_timing: " + shotId + " " + pin.path + " at " + pin.frame);
-      const image2 = { ...pin, shotId, path: realpathSync7(path22.resolve(episode, "storyboard", pin.path)) };
+      const image2 = { ...pin, shotId, path: realpathSync7(path23.resolve(episode, "storyboard", pin.path)) };
       if (temporal(image2)) {
         if (occupied.has(pin.frame)) throw new Error("scene_image_conflict: " + shotId + " has two temporal images at frame " + pin.frame);
         occupied.add(pin.frame);
@@ -136132,7 +136080,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
       const frame2 = timeline?.dialogueCues?.find((c) => c.lineId === line.id)?.frame;
       const warnings = [];
       const nativeVoice = line.delivery !== "voiceover" && (!scene.audio || scene.audio.mode === "mix") && scene.dialogueVoice !== "model_generated";
-      const voice = nativeVoice && currentSceneVoice(board, path22.join(episode, "storyboard"), raw[index], line.speaker, warnings);
+      const voice = nativeVoice && currentSceneVoice(board, path23.join(episode, "storyboard"), raw[index], line.speaker, warnings);
       const direction = sceneVoiceDirection(line.acting, line.tts);
       return {
         lineId: line.id,
@@ -136163,7 +136111,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
   if (scene.keyframes?.some((pin) => pin.frame <= 0 || pin.frame >= cursor - 1))
     throw new Error("scene_image_timing: scene keyframes must fall between the opening and ending frames");
   const cuts = shots.slice(1).map(({ shotId, startFrame: frame2, transition, transitionCue }, i2) => ({ from: shots[i2].shotId, to: shotId, frame: frame2, transition, ...transitionCue ? { transitionCue } : {} }));
-  const audio = scene.audio && { ...scene.audio.mode ? { mode: scene.audio.mode } : {}, path: realpathSync7(path22.resolve(episode, "storyboard", scene.audio.path)), startFrame: 0, endFrame: cursor, cues: scene.audio.cues ?? [] };
+  const audio = scene.audio && { ...scene.audio.mode ? { mode: scene.audio.mode } : {}, path: realpathSync7(path23.resolve(episode, "storyboard", scene.audio.path)), startFrame: 0, endFrame: cursor, cues: scene.audio.cues ?? [] };
   if (audio?.cues.some((c) => c.frame >= cursor)) throw new Error("scene_audio_timing: cue outside the scene");
   const sourceFrames = seconds2 * fps;
   const frameCount = untimedH3 ? Math.ceil(sourceFrames - Number.EPSILON * sourceFrames * members.length) : cursor;
@@ -136480,7 +136428,7 @@ function bindSceneAdapter(request, tool2, model3, shot, input, episode, resoluti
         throw new SceneInputError(tool2, request, [{ input: "audio", frame: 0, path: request.audio.path, reason: "The frame count of the complete track must fit the 8k+1 frame grid" }]);
       if (input.duration === void 0 && input.audioMaxDuration === void 0) args.numFrames = request.frameCount;
     }
-    if (input.audioUri || input.audioPath && realpathSync7(path22.resolve(episode, String(input.audioPath))) !== request.audio.path)
+    if (input.audioUri || input.audioPath && realpathSync7(path23.resolve(episode, String(input.audioPath))) !== request.audio.path)
       throw new Error("scene_audio_mismatch: use the storyboard scene track");
     const probe5 = JSON.parse(execFileSync16("ffprobe", [
       "-v",
@@ -136629,7 +136577,7 @@ async function checkSceneDeployment(request, tool2, args, requiredSeconds) {
 }
 
 // src/h3-scene.ts
-var load10 = createRequire14(import.meta.url);
+var load10 = createRequire15(import.meta.url);
 function scenePayoff(board, shotIds) {
   const story = board.STORY;
   const ref = story?.payoff, reveal = story?.reveal;
@@ -136707,11 +136655,11 @@ function mixDirection(text4, cues, scope = "") {
 function h3VoiceSample(root, source2) {
   const rate2 = execFileSync17("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source2.path], { encoding: "utf8", timeout: 15e3 }).trim();
   if (rate2 === "32000") return source2.path;
-  const folder = path23.join(root, ".work/video-routing/voices");
+  const folder = path24.join(root, ".work/video-routing/voices");
   mkdirSync6(folder, { recursive: true });
-  const target = path23.join(folder, source2.sha256 + "-32000.wav");
+  const target = path24.join(folder, source2.sha256 + "-32000.wav");
   if (!existsSync23(target)) {
-    const tmp = path23.join(folder, randomUUID12() + ".wav");
+    const tmp = path24.join(folder, randomUUID12() + ".wav");
     try {
       execFileSync17("ffmpeg", ["-nostdin", "-v", "error", "-i", "file:" + source2.path, "-map", "0:a:0", "-ac", "1", "-ar", "32000", "-c:a", "pcm_s16le", tmp], { timeout: 3e4 });
       renameSync6(tmp, target);
@@ -136733,7 +136681,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   if (!pacing && cards.some((card) => card.duration === void 0 && !card.timeline))
     throw new Error("scene_duration_required: set one duration for this H3 scene or part in videoDirection.h3Pacing.seconds or video_plan.args.pacing.seconds.");
   const timeline = compileSceneTimeline(cards, direction, episode, board, coverage2, { concise: true, untimedH3: true });
-  const dir = path23.join(episode, "storyboard");
+  const dir = path24.join(episode, "storyboard");
   if (timeline.images.some((pin) => pin.role === "end" || pin.role === "keyframe"))
     throw new Error("scene_inputs_unsupported: H3 takes shot pictures as untimed composition references.");
   if (timeline.frameCount > H3_FRAMES.max)
@@ -136827,9 +136775,9 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     if (i2 !== 0 && i2 !== cards.length - 1) return [];
     const start2 = timeline.images.find((pin) => pin.shotId === shot.shotId && pin.role === "start");
     const guide = cards[i2].referenceImage;
-    const composition2 = typeof guide === "string" ? realpathSync8(path23.resolve(dir, guide)) : void 0;
+    const composition2 = typeof guide === "string" ? realpathSync8(path24.resolve(dir, guide)) : void 0;
     if (start2 && composition2 && start2.path !== composition2) throw new Error("scene_inputs_unsupported: " + shot.shotId + " assigns different start and composition pictures to the same H3 shot.");
-    const imagePath = start2?.path ?? composition2 ?? (i2 === 0 && opening ? realpathSync8(path23.resolve(dir, opening)) : void 0);
+    const imagePath = start2?.path ?? composition2 ?? (i2 === 0 && opening ? realpathSync8(path24.resolve(dir, opening)) : void 0);
     if (!imagePath) throw new Error("shot_image_required: " + shot.shotId);
     return { id: shot.shotId, imagePath, ...start2?.strength === void 0 ? {} : { strength: start2.strength } };
   });
@@ -136864,7 +136812,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     for (const card of [...middle.filter((card2) => changes.has(card2)), ...middle.filter((card2) => !changes.has(card2))]) {
       const shotId = String(card.id);
       if (shotGuides.has(shotId)) continue;
-      const file3 = realpathSync8(path23.resolve(dir, String(card.referenceImage)));
+      const file3 = realpathSync8(path24.resolve(dir, String(card.referenceImage)));
       const existing = [...guidePictures, ...references.values()].find((ref) => ref.imagePath === file3);
       if (existing) {
         shotGuides.set(shotId, [existing.id]);
@@ -136967,7 +136915,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   for (const [index, card] of cards.entries()) {
     const shotId = timeline.shotIds[index];
     const start2 = timeline.images.find((pin) => pin.shotId === shotId && pin.role === "start");
-    const openingPath = start2?.path ?? (typeof card.referenceImage === "string" ? realpathSync8(path23.resolve(dir, card.referenceImage)) : void 0) ?? shots.find((shot) => shot.id === shotId)?.imagePath;
+    const openingPath = start2?.path ?? (typeof card.referenceImage === "string" ? realpathSync8(path24.resolve(dir, card.referenceImage)) : void 0) ?? shots.find((shot) => shot.id === shotId)?.imagePath;
     if (openingPath) {
       const submitted = shots.some((shot) => shot.id === shotId) || (shotGuides.get(shotId) ?? []).some((id3) => (references.get(id3) ?? guidePictures.find((ref) => ref.id === id3))?.imagePath === openingPath);
       const reason = shotGuides.has(shotId) ? "This shot uses a different composition reference." : direction.stagedAction && !endpoints ? "All available picture slots are already assigned." : "The storyboard picture was not selected as a video composition reference.";
@@ -136977,7 +136925,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     for (const id3 of shotGuides.get(shotId) ?? []) {
       const guide = references.get(id3) ?? guidePictures.find((ref) => ref.id === id3);
       if (openingPath && guide.imagePath !== openingPath)
-        warnings.push("scene_composition_differs: " + shotId + " opens on " + path23.relative(dir, openingPath) + " but also sends " + path23.relative(dir, guide.imagePath) + " as a composition guide. Compare both pictures before rendering.");
+        warnings.push("scene_composition_differs: " + shotId + " opens on " + path24.relative(dir, openingPath) + " but also sends " + path24.relative(dir, guide.imagePath) + " as a composition guide. Compare both pictures before rendering.");
     }
     const visible = card.visual?.character;
     for (const person of Array.isArray(visible) ? visible : []) {
@@ -137049,8 +136997,8 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     references: [...references.values(), ...guidePictures],
     shots: transport,
     fps: timeline.fps,
-    ...direction.sourceVideoPath ? { sourceVideoPath: realpathSync8(path23.resolve(dir, direction.sourceVideoPath)) } : {},
-    ...direction.motionReferencePaths ? { motionReferencePaths: direction.motionReferencePaths.map((file3) => realpathSync8(path23.resolve(dir, file3))) } : {}
+    ...direction.sourceVideoPath ? { sourceVideoPath: realpathSync8(path24.resolve(dir, direction.sourceVideoPath)) } : {},
+    ...direction.motionReferencePaths ? { motionReferencePaths: direction.motionReferencePaths.map((file3) => realpathSync8(path24.resolve(dir, file3))) } : {}
   });
   const labels = sceneLabels(args), modelPrompt = resolveScenePrompt2(prompt, labels);
   const payoff = scenePayoff(board, timeline.shotIds);
@@ -137095,19 +137043,19 @@ import * as fs19 from "node:fs";
 import { execFileSync as execFileSync20 } from "node:child_process";
 import path30 from "node:path";
 import { createRequire as createRequire17 } from "node:module";
-import { fileURLToPath as fileURLToPath7 } from "node:url";
+import { fileURLToPath as fileURLToPath8 } from "node:url";
 import { createHash as createHash24, randomUUID as randomUUID13 } from "node:crypto";
 
 // src/video-pricing.ts
 import { readFileSync as readFileSync26 } from "node:fs";
-import { fileURLToPath as fileURLToPath5 } from "node:url";
+import { fileURLToPath as fileURLToPath6 } from "node:url";
 import { createHash as createHash21 } from "node:crypto";
 
 // src/usage-ledger.ts
 import { execFileSync as execFileSync18 } from "node:child_process";
 import { appendFileSync, existsSync as existsSync24, mkdirSync as mkdirSync7 } from "node:fs";
-import path24 from "node:path";
-var EPISODE_MARKER = path24.join("storyboard", "scenes.js");
+import path25 from "node:path";
+var EPISODE_MARKER = path25.join("storyboard", "scenes.js");
 var MAX_WALK_UP = 6;
 function episodePathArg(args) {
   for (const name2 of ["outputPath", "savePath"]) {
@@ -137120,17 +137068,17 @@ function findEpisodeDir(outputPath) {
   if (!outputPath || typeof outputPath !== "string") return null;
   let dir;
   try {
-    dir = path24.resolve(outputPath);
+    dir = path25.resolve(outputPath);
   } catch {
     return null;
   }
   for (let i2 = 0; i2 <= MAX_WALK_UP; i2++) {
     try {
-      if (existsSync24(path24.join(dir, EPISODE_MARKER))) return dir;
+      if (existsSync24(path25.join(dir, EPISODE_MARKER))) return dir;
     } catch {
       return null;
     }
-    const parent = path24.dirname(dir);
+    const parent = path25.dirname(dir);
     if (parent === dir) return null;
     dir = parent;
   }
@@ -137139,8 +137087,8 @@ function findEpisodeDir(outputPath) {
 function recordUsage(outputPath, event) {
   const episodeDir = findEpisodeDir(outputPath);
   if (!episodeDir) return null;
-  const workDir = path24.join(episodeDir, ".work");
-  const file3 = path24.join(workDir, "events.jsonl");
+  const workDir = path25.join(episodeDir, ".work");
+  const file3 = path25.join(workDir, "events.jsonl");
   try {
     mkdirSync7(workDir, { recursive: true });
     appendFileSync(file3, JSON.stringify(event) + "\n", { encoding: "utf8", flag: "a" });
@@ -137343,7 +137291,7 @@ function isBillableTool(tool2) {
 }
 
 // src/video-pricing.ts
-var PRICE_FILE = fileURLToPath5(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
+var PRICE_FILE = fileURLToPath6(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
 var TOKEN_RATES = {
   "dreamina-seedance-2-5-260628": [10.7, 6.4, 11.7, 7, 4.7, 2.9],
   "dreamina-seedance-2-5-flash-261115": [7, 4.3],
@@ -137408,35 +137356,7 @@ function quoteVideo(tool2, args) {
 import * as fs17 from "node:fs";
 import os2 from "node:os";
 import path26 from "node:path";
-import { fileURLToPath as fileURLToPath6 } from "node:url";
-
-// src/video-review.ts
-import { createRequire as createRequire15 } from "node:module";
-import path25 from "node:path";
-var review = () => createRequire15(import.meta.url)("../../skills/storyboard/references/video-production.js");
-function higgsfieldDelivery(plan2, job) {
-  return review().higgsfieldDelivery(plan2, job);
-}
-function readVideoProduction(episode) {
-  return review().read(path25.join(episode, "storyboard"));
-}
-function refreshVideoReview(episode) {
-  try {
-    review().write(episode);
-  } catch {
-    process.stderr.write("Video review export needs a refresh; request receipts remain authoritative.\n");
-  }
-}
-function refreshAudienceReview(boardDirectory) {
-  try {
-    const data = createRequire15(import.meta.url)("../../skills/storyboard/references/audience-review-data.js");
-    data.refresh(boardDirectory);
-  } catch {
-    process.stderr.write("Audience audio preview needs a refresh.\n");
-  }
-}
-
-// src/video-state.ts
+import { fileURLToPath as fileURLToPath7 } from "node:url";
 function historicalSpend(episode) {
   const events = path26.join(episode, ".work/events.jsonl");
   const tally = path26.join(episode, ".work/cost-tally.tsv");
@@ -137444,7 +137364,7 @@ function historicalSpend(episode) {
     if (fs17.existsSync(tally) && fs17.readFileSync(tally, "utf8").trim()) throw new Error("Historical cost tally needs reconciliation before routing migration");
     return 0;
   }
-  const prices = new Map(fs17.readFileSync(fileURLToPath6(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url)), "utf8").split("\n").filter((line) => line && !line.startsWith("#")).map((line) => {
+  const prices = new Map(fs17.readFileSync(fileURLToPath7(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url)), "utf8").split("\n").filter((line) => line && !line.startsWith("#")).map((line) => {
     const cells = line.split("	");
     return [cells[0], Number(cells[2])];
   }));
@@ -138108,16 +138028,16 @@ async function executeHiggsfield(quote, args) {
 
 // src/video-routing.ts
 var load12 = createRequire17(import.meta.url);
-var shared2 = fileURLToPath7(new URL("../../skills/_shared/video-selection.js", import.meta.url));
+var shared2 = fileURLToPath8(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 function sceneProductionPrompt(direction, selection, operation) {
   return load12("../../skills/storyboard/references/production-mode.js").sceneProductionPrompt(direction, selection, operation);
 }
 function assertNoPostLipSync(value2) {
   load12("../../skills/_shared/speech-contract.js").assertNoPostLipSync(value2);
 }
-var modelSettings = fileURLToPath7(new URL("../../skills/_shared/model-settings.js", import.meta.url));
-var structurePath = fileURLToPath7(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
-var partsPath = fileURLToPath7(new URL("../../skills/storyboard/references/scene-parts.js", import.meta.url));
+var modelSettings = fileURLToPath8(new URL("../../skills/_shared/model-settings.js", import.meta.url));
+var structurePath = fileURLToPath8(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
+var partsPath = fileURLToPath8(new URL("../../skills/storyboard/references/scene-parts.js", import.meta.url));
 var sceneParts = () => load12(partsPath);
 var takeKey = (sceneNo, part) => sceneParts().takeKey(sceneNo, part);
 var CHANNEL_ASSET_RE = /^data\/[a-z0-9][a-z0-9-]*\/assets(\/|$)/;
@@ -138253,10 +138173,10 @@ function shotVideoTiming(context2, tool2, args) {
   if (context2.sceneDirection) {
     coverage2 = { requiredSeconds: Number(shot.duration) };
   } else if (shot.duration !== void 0) {
-    const edit2 = load12(fileURLToPath7(new URL("../../skills/produce/references/edit-plan.js", import.meta.url))).preview(context2.board.SCENES, { videoWarningsApproved: true });
+    const edit2 = load12(fileURLToPath8(new URL("../../skills/produce/references/edit-plan.js", import.meta.url))).preview(context2.board.SCENES, { videoWarningsApproved: true });
     const cards = context2.board.SCENES;
     const index = cards.findIndex((card) => String(card.id ?? card.shot?.id) === context2.shotId);
-    const timing2 = load12(fileURLToPath7(new URL("../../skills/_shared/video-duration.js", import.meta.url)));
+    const timing2 = load12(fileURLToPath8(new URL("../../skills/_shared/video-duration.js", import.meta.url)));
     const planned = edit2.find((entry2) => entry2.card === index);
     const ownVoice = shot.sound?.audioSource === "video";
     const owner = context2.board.STRUCTURE?.scenes?.find((row) => row.no === shot.scene);
@@ -138277,7 +138197,7 @@ function shotVideoTiming(context2, tool2, args) {
   };
 }
 function nativeSpeechTiming(shot, language) {
-  const acting = load12(fileURLToPath7(new URL("../../skills/_shared/scene-acting.js", import.meta.url)));
+  const acting = load12(fileURLToPath8(new URL("../../skills/_shared/scene-acting.js", import.meta.url)));
   let estimatedSeconds, unmeasuredRate = false;
   try {
     estimatedSeconds = acting.planScenePerformance(shot, (line) => {
@@ -138298,7 +138218,7 @@ function nativeSpeechFit(shot, requestedSeconds, limits, language) {
   const unmeasuredRate = speechRate === "uncalibrated";
   let shortest;
   try {
-    shortest = load12(fileURLToPath7(new URL("../../skills/_shared/video-duration.js", import.meta.url))).minimumDuration(estimatedSeconds, limits);
+    shortest = load12(fileURLToPath8(new URL("../../skills/_shared/video-duration.js", import.meta.url))).minimumDuration(estimatedSeconds, limits);
   } catch {
     return void 0;
   }
@@ -138828,6 +138748,7 @@ function recordBlockedPlan(input, report) {
 }
 async function planManagedVideo(raw) {
   const input = videoPlanSchema.parse(raw);
+  input.purpose ??= "final";
   try {
     return await prepareManagedPlan(input);
   } catch (error2) {
@@ -139872,7 +139793,7 @@ function authorization(context2) {
   }
   const approval = external_exports.object({ kind: external_exports.enum(["user", "standing"]), reference: external_exports.string().min(1), at: external_exports.string().min(1), quoteFingerprint: external_exports.string().min(1) }).passthrough().parse(p.approval);
   if (!Number.isFinite(Date.parse(approval.at))) throw new Error("Invalid spending approval date");
-  const helper2 = fileURLToPath7(new URL("../../skills/autoproduce/references/production-cost.js", import.meta.url));
+  const helper2 = fileURLToPath8(new URL("../../skills/autoproduce/references/production-cost.js", import.meta.url));
   const quote = load12(helper2).quote(context2.board);
   if (quote.quoteFingerprint !== approval.quoteFingerprint) throw new Error("Existing quote changed; spending authorization does not cover this plan");
   return { maxUsd: external_exports.number().finite().nonnegative().parse(p.videoBudgetUsd), maxConcurrent: 1 };
@@ -140226,6 +140147,7 @@ async function videoStatus(raw) {
     if (!candidate2?.sceneNo || !candidate2.clip || candidate2.historicalScene || candidate2.status !== "completed" || candidate2.mediaSha256 !== input.mediaSha256)
       throw new Error("scene_take_mismatch: select a current scene and matching completed file.");
     const selected = {
+      selectionKind: "user",
       sceneNo: candidate2.sceneNo,
       ...candidate2.part ? { part: candidate2.part } : {},
       shotIds: candidate2.shotIds,
@@ -140234,6 +140156,7 @@ async function videoStatus(raw) {
       clip: candidate2.clip,
       sha256: input.mediaSha256,
       nativeSpeechShotIds: candidate2.nativeSpeechShotIds ?? [],
+      ...candidate2.providerId ? { generationId: candidate2.providerId } : {},
       ...candidate2.h3BackgroundMusic === void 0 ? {} : { h3BackgroundMusic: candidate2.h3BackgroundMusic }
     };
     videoTransaction(episode, (state2) => {
@@ -140456,7 +140379,7 @@ async function videoStatus(raw) {
 import * as fs20 from "node:fs";
 import path31 from "node:path";
 import * as nodeModule3 from "node:module";
-import { fileURLToPath as fileURLToPath8 } from "node:url";
+import { fileURLToPath as fileURLToPath9 } from "node:url";
 import { createHash as createHash25 } from "node:crypto";
 var STAGES = [
   "characters",
@@ -140555,12 +140478,12 @@ function requireStoryOutline(episode) {
   const file3 = path31.join(episode, "storyboard/scenes.js");
   if (!fs20.existsSync(file3)) return;
   const load18 = nodeModule3.createRequire(import.meta.url);
-  const board = load18(fileURLToPath8(new URL("../../skills/_shared/scenes-vm.js", import.meta.url))).evaluateWindowScript(fs20.readFileSync(file3, "utf8"), { filename: file3 });
-  const hooks = load18(fileURLToPath8(new URL("../../skills/storyboard/references/opening-hook.js", import.meta.url)));
+  const board = load18(fileURLToPath9(new URL("../../skills/_shared/scenes-vm.js", import.meta.url))).evaluateWindowScript(fs20.readFileSync(file3, "utf8"), { filename: file3 });
+  const hooks = load18(fileURLToPath9(new URL("../../skills/storyboard/references/opening-hook.js", import.meta.url)));
   const violations = hooks.checkBoardHook(board, path31.dirname(file3));
   if (violations.length) throw new Error(violations.map((issue2) => issue2.what).join("; "));
   if (board.STORY?.version === "story-v2") {
-    const contract2 = load18(fileURLToPath8(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url)));
+    const contract2 = load18(fileURLToPath9(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url)));
     const conflicts = (board.STRUCTURE?.scenes ?? []).flatMap((scene) => contract2.sceneGeography(board, scene.no).findings).concat(sceneDurationFindings(board, episode));
     if (conflicts.length) throw new Error(conflicts.map((issue2) => issue2.what).join("; "));
     const gaps = [...contract2.outlineGaps(board), ...contract2.castGaps(board)];
@@ -140621,7 +140544,7 @@ import * as fs22 from "node:fs";
 import path33 from "node:path";
 import os3 from "node:os";
 import { createRequire as createRequire19 } from "node:module";
-import { fileURLToPath as fileURLToPath9 } from "node:url";
+import { fileURLToPath as fileURLToPath10 } from "node:url";
 
 // src/image-pricing.ts
 function imageQuote(engine2, model3, reserveUsd) {
@@ -140711,7 +140634,7 @@ function imageTransaction(directory3, openingSpendUsd, update) {
 
 // src/image-routing.ts
 var load13 = createRequire19(import.meta.url);
-var selectionHelper = fileURLToPath9(new URL("../../skills/_shared/image-selection.js", import.meta.url));
+var selectionHelper = fileURLToPath10(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var imageContext = (directory3, assetId) => load13(selectionHelper).readImageContext(directory3, assetId);
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -141163,13 +141086,13 @@ import { execFileSync as execFileSync21 } from "node:child_process";
 import { existsSync as existsSync30, mkdirSync as mkdirSync13, readFileSync as readFileSync33, renameSync as renameSync7, statSync as statSync22, unlinkSync as unlinkSync5, writeFileSync as writeFileSync17 } from "node:fs";
 import * as nodeModule4 from "node:module";
 import { basename as basename9, dirname as dirname10, join as join15, relative, resolve as resolve8 } from "node:path";
-import { fileURLToPath as fileURLToPath10 } from "node:url";
-var PLUGIN_ROOT = resolve8(dirname10(fileURLToPath10(import.meta.url)), "..", "..");
+import { fileURLToPath as fileURLToPath11 } from "node:url";
+var PLUGIN_ROOT = resolve8(dirname10(fileURLToPath11(import.meta.url)), "..", "..");
 var REFERENCES_DIR = join15(PLUGIN_ROOT, "skills", "storyboard", "references");
 var CONTRACT_FILE = join15(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join15(REFERENCES_DIR, "check-scenes.js");
 var CHECK_SCENARIO_FILE = join15(REFERENCES_DIR, "check-scenario.js");
-var runtimeFile = fileURLToPath10(import.meta.url);
+var runtimeFile = fileURLToPath11(import.meta.url);
 var runtimeModuleSha256 = createHash26("sha256").update(readFileSync33(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
 var loadFromHere2 = nodeModule4.createRequire(import.meta.url);
@@ -145664,11 +145587,11 @@ async function generateGemini38Speech(request) {
 
 // src/tts-quality.ts
 var import_tts_speed_policy = __toESM(require_tts_speed_policy(), 1);
-import { execFile as execFile7 } from "node:child_process";
+import { execFile as execFile8 } from "node:child_process";
 import { createHash as createHash28, randomUUID as randomUUID15 } from "node:crypto";
 import { closeSync as closeSync5, existsSync as existsSync32, mkdirSync as mkdirSync14, openSync as openSync5, readFileSync as readFileSync35, renameSync as renameSync8, rmSync as rmSync19, writeFileSync as writeFileSync20 } from "node:fs";
 import path35 from "node:path";
-import { promisify as promisify5 } from "node:util";
+import { promisify as promisify6 } from "node:util";
 
 // src/elevenlabs-client.ts
 import * as fs23 from "node:fs";
@@ -146511,7 +146434,7 @@ function respace(wavBuffer, alignment, segments, options) {
 }
 
 // src/tts-quality.ts
-var exec = promisify5(execFile7);
+var exec = promisify6(execFile8);
 var QUALITY_POLICY = "speech-quality-v1";
 var REVIEW_API_VERSION = process.env.SOCIAL_FLOW_TTS_REVIEW_API_VERSION?.trim() || "v1";
 var REVIEW_MODEL = process.env.SOCIAL_FLOW_TTS_REVIEW_MODEL?.trim() || "gemini-3.8-flash";
@@ -146879,7 +146802,7 @@ async function generateCheckedSpeech(input, dependencies) {
 }
 
 // src/qwen3-asr-client.ts
-import { execFile as execFile8 } from "node:child_process";
+import { execFile as execFile9 } from "node:child_process";
 import { existsSync as existsSync33, mkdirSync as mkdirSync15, mkdtempSync as mkdtempSync8, readFileSync as readFileSync36, renameSync as renameSync9, rmSync as rmSync20 } from "node:fs";
 import { homedir as homedir5 } from "node:os";
 import { basename as basename11, extname as extname11, join as join17 } from "node:path";
@@ -147010,7 +146933,7 @@ var qwen3AsrTranscribeSchema = external_exports.object({
 });
 function probeDurationSeconds(audioPath) {
   return new Promise((resolve17) => {
-    execFile8(
+    execFile9(
       "ffprobe",
       ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audioPath],
       { timeout: 15e3 },
@@ -147078,7 +147001,7 @@ async function transcribeLocal(request) {
   const startedAt = Date.now();
   try {
     await new Promise((resolve17, reject) => {
-      execFile8(
+      execFile9(
         bin,
         cliArgs,
         {
@@ -147138,7 +147061,7 @@ ${tail}` : ""}`));
 }
 
 // src/blender-bridge.ts
-import { execFile as execFile9 } from "node:child_process";
+import { execFile as execFile10 } from "node:child_process";
 import { existsSync as existsSync34, mkdtempSync as mkdtempSync9, readFileSync as readFileSync37, rmSync as rmSync21, writeFileSync as writeFileSync21 } from "node:fs";
 import { tmpdir as tmpdir7 } from "node:os";
 import { dirname as dirname11, extname as extname12, join as join18, resolve as resolve10 } from "node:path";
@@ -147449,7 +147372,7 @@ async function runBridgeUnlocked(job, timeoutMs) {
   writeFileSync21(jobPath, JSON.stringify({ ...job, resultPath }), "utf-8");
   try {
     const run2 = await new Promise((resolveRun) => {
-      execFile9(
+      execFile10(
         blender,
         ["--background", "--factory-startup", "--python", script, "--", jobPath],
         { timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, PYTHONIOENCODING: "utf-8" } },
@@ -154571,7 +154494,7 @@ TOOLS.push(
       engine: { type: "string", description: "Optional assertion of the saved video engine. A different saved engine refuses the plan (model_selection_mismatch); a plan never switches the selection." },
       model: { type: "string", description: "Optional assertion of the saved video model, checked the same way." },
       maxCostUsd: { type: "number", minimum: 0, description: "Maximum planned USD reservation for this request. Used as the gateway reservation when it has no published rate. Hosted quotes above this amount fail before approval." },
-      purpose: { type: "string", enum: ["draft", "final", "revision"], description: "Candidate purpose; does not change model, resolution or authorization." },
+      purpose: { type: "string", enum: ["draft", "final", "revision"], description: "Defaults to final. The latest verified final for this scene or part becomes its playback and assembly choice unless the user selected a take or approved an edit." },
       basedOnRequestId: { type: "string", description: "Earlier request for the same scene and ordered shots. Uses the submitted plan, or the unique saved plan for an unsubmitted request." },
       basedOnPlanId: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Exact baseline plan ID for comparison. Use when an earlier request has multiple unsubmitted plan versions." },
       changeNote: { type: "string", minLength: 1, maxLength: 1e3, description: "What changed for this candidate." },
@@ -154609,7 +154532,7 @@ Returns: the approval record (auto and approved plans).`,
 TOOLS.push({
   name: "video_status",
   title: "Read a saved video request receipt",
-  description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to record insertions, deletions and substitutions. A recorded mismatch prevents selecting those media bytes until a new observation covers the affected dialogue. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to bind the chosen whole scene to assembly. clear_take releases that exact selection, including a stale one. Default action:read is local only. Use action:refresh after an interruption. For Higgsfield it checks the approved gateway quote, follows the original job and restores its verified output. ASTRA GenAI, Seedance, LTX, Veo and other supported adapters can also recover an existing delivery. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
+  description: "Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to record insertions, deletions and substitutions. A recorded mismatch prevents selecting those media bytes until a new observation covers the affected dialogue. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to keep a user-selected scene or part for playback and assembly across later generations. Verified upscales follow that choice. clear_take releases the selection and restores the default. Default action:read is local only. Use action:refresh after an interruption. For Higgsfield it checks the approved gateway quote, follows the original job and restores its verified output. ASTRA GenAI, Seedance, LTX, Veo and other supported adapters can also recover an existing delivery. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.",
   inputSchema: { type: "object", additionalProperties: false, properties: { episode: { type: "string", description: "Absolute episode directory." }, requestId: { type: "string", description: "Original logical request ID from video_plan." }, action: { type: "string", enum: ["read", "refresh", "reconcile", "check_voice", "compare_dialogue", "select_take", "clear_take"], default: "read", description: "read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence." }, transcript: { type: "string", description: "Observed transcript for compare_dialogue." }, lineId: { type: "string", description: "Compare only this authored line." }, shotId: { type: "string", description: "Compare dialogue on this shot." }, planId: { type: "string", description: "For select_take and clear_take, the candidate plan ID." }, mediaSha256: { type: "string", description: "For select_take, clear_take and compare_dialogue, the observed file SHA256." }, executorStopped: { type: "boolean", description: "Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal." }, evidence: { type: "string", description: "For reconcile: the provider's terminal status and billing evidence reference." }, spentUsd: { type: "number", minimum: 0, description: "For reconcile: verified total charge, including failed generation." } }, required: ["episode"] },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
 });
@@ -154709,7 +154632,7 @@ import path37 from "node:path";
 import os4 from "node:os";
 import { execFileSync as execFileSync22 } from "node:child_process";
 import { createRequire as createRequire21 } from "node:module";
-import { fileURLToPath as fileURLToPath11 } from "node:url";
+import { fileURLToPath as fileURLToPath12 } from "node:url";
 
 // src/music-state.ts
 import * as fs24 from "node:fs";
@@ -154787,7 +154710,7 @@ function musicTransaction(directory3, openingSpendUsd, update) {
 
 // src/music-routing.ts
 var load14 = createRequire21(import.meta.url);
-var selectionHelper2 = fileURLToPath11(new URL("../../skills/_shared/music-selection.js", import.meta.url));
+var selectionHelper2 = fileURLToPath12(new URL("../../skills/_shared/music-selection.js", import.meta.url));
 function refreshAudienceOutput(directory3, file3) {
   if (path37.dirname(file3) === path37.join(directory3, ".work/music/audience")) refreshAudienceReview(path37.join(directory3, "storyboard"));
 }
@@ -155084,13 +155007,13 @@ function musicStatus(raw) {
 }
 
 // src/host-review.ts
-import { execFile as execFile10 } from "node:child_process";
-import { promisify as promisify6 } from "node:util";
+import { execFile as execFile11 } from "node:child_process";
+import { promisify as promisify7 } from "node:util";
 import { createHash as createHash30, randomUUID as randomUUID16 } from "node:crypto";
 import { createReadStream as createReadStream4, mkdirSync as mkdirSync17, realpathSync as realpathSync14, statSync as statSync25, writeFileSync as writeFileSync22 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
 import path38 from "node:path";
-var exec2 = promisify6(execFile10);
+var exec2 = promisify7(execFile11);
 var axis = external_exports.enum(["composition", "camera", "direction", "continuity", "physicalNaturalness", "facialNaturalness", "speechAccuracy", "voiceIdentity", "speakerAssignment", "vocalEmotion", "audioQuality", "lipSync"]);
 var hostReviewSchema = external_exports.object({
   action: external_exports.enum(["prepare", "record"]).default("prepare"),
@@ -157190,13 +157113,13 @@ function manageSpeech(args, options = {}) {
 }
 
 // src/acting-review.ts
-import { execFile as execFile11 } from "node:child_process";
+import { execFile as execFile12 } from "node:child_process";
 import { createHash as createHash35, randomUUID as randomUUID19 } from "node:crypto";
 import { existsSync as existsSync41, mkdirSync as mkdirSync22, readFileSync as readFileSync44, realpathSync as realpathSync16, renameSync as renameSync13, rmSync as rmSync24, statSync as statSync27, writeFileSync as writeFileSync27 } from "node:fs";
 import path39 from "node:path";
 import { homedir as homedir7 } from "node:os";
-import { promisify as promisify7 } from "node:util";
-var exec3 = promisify7(execFile11);
+import { promisify as promisify8 } from "node:util";
+var exec3 = promisify8(execFile12);
 var ACTING_REVIEW_MODEL = process.env.SOCIAL_FLOW_ACTING_REVIEW_MODEL?.trim() || "gemini-3.8-flash";
 var VISUAL_POLICY = "acting-review-v9";
 var AUDIO_POLICY = "acting-review-v8";
@@ -157647,7 +157570,7 @@ async function reviewActing2(input, deps) {
 import { createHash as createHash36, randomUUID as randomUUID20 } from "node:crypto";
 import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync23, readFileSync as readFileSync45, realpathSync as realpathSync17, renameSync as renameSync14, statSync as statSync28, writeFileSync as writeFileSync28 } from "node:fs";
 import { dirname as dirname15, join as join24, resolve as resolve15 } from "node:path";
-import { fileURLToPath as fileURLToPath12 } from "node:url";
+import { fileURLToPath as fileURLToPath13 } from "node:url";
 import { spawnSync as spawnSync3 } from "node:child_process";
 var nonempty = external_exports.string().trim().min(1);
 var channelSchema2 = external_exports.string().regex(CHANNEL_SLUG_RE);
@@ -157770,7 +157693,7 @@ function checkThreadsGate(input) {
     if (input.replyToId !== draft.replyToId) throw new Error("Draft reply target mismatch");
     const bodyHash = threadsBodyHash(input.caption, input.selfReply);
     if (bodyHash !== draft.bodyHash) throw new Error("Publish body hash mismatch");
-    const checker = resolve15(dirname15(fileURLToPath12(import.meta.url)), "../../skills/platform-guide/references/check-style.py");
+    const checker = resolve15(dirname15(fileURLToPath13(import.meta.url)), "../../skills/platform-guide/references/check-style.py");
     const styleWarnings = [];
     for (const [body, surface] of [[input.caption, input.replyToId ? "reply" : "threads"], [input.selfReply, "reply"]]) {
       if (!body) continue;
@@ -159111,9 +159034,9 @@ async function stockSearch(input) {
 }
 
 // src/sns-client.ts
-import { execFile as execFile12 } from "node:child_process";
+import { execFile as execFile13 } from "node:child_process";
 import { createHash as createHash37, randomUUID as randomUUID21 } from "node:crypto";
-import { promisify as promisify8 } from "node:util";
+import { promisify as promisify9 } from "node:util";
 import {
   existsSync as existsSync43,
   mkdirSync as nodeMkdirSync,
@@ -160032,7 +159955,7 @@ async function setYoutubeThumbnail(token, videoId, thumb) {
 }
 async function looksLikeShort(filePath) {
   try {
-    const { stdout } = await promisify8(execFile12)(
+    const { stdout } = await promisify9(execFile13)(
       "ffprobe",
       ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", filePath],
       { timeout: 3e4 }
@@ -161222,13 +161145,13 @@ async function checkAccounts(channel) {
 }
 
 // src/tts-final-quality.ts
-import { execFile as execFile13 } from "node:child_process";
+import { execFile as execFile14 } from "node:child_process";
 import { existsSync as existsSync44, mkdtempSync as mkdtempSync11, readFileSync as readFileSync46, rmSync as rmSync25, writeFileSync as writeFileSync29, renameSync as renameSync15, openSync as openSync8, closeSync as closeSync8 } from "node:fs";
 import { tmpdir as tmpdir10 } from "node:os";
 import path40 from "node:path";
-import { promisify as promisify9 } from "node:util";
+import { promisify as promisify10 } from "node:util";
 var chapters = __toESM(require_final_speech_chapters(), 1);
-var exec4 = promisify9(execFile13);
+var exec4 = promisify10(execFile14);
 var finalSpeechSchema = external_exports.object({
   mediaPath: external_exports.string().min(1),
   expectedText: external_exports.string().trim().min(1).max(12e3),
@@ -164262,7 +164185,8 @@ Conditioning mask: ${parsed.conditioningMaskPath}` : "")
 Source: ${result.source.path} (${result.source.width}x${result.source.height}, ${result.source.frames} frames)
 Dropped trailing frames: ${result.droppedFrames}
 Audio: ${result.audio}
-Review: not_reviewed \u2014 compare identity, mouths and props with the source`
+Review: not_reviewed \u2014 compare identity, mouths and props with the source` + (result.storyboardUpdate.warning ? `
+Storyboard: ${result.storyboardUpdate.warning}` : "")
     );
   },
   astra_video_retake: async (args) => {

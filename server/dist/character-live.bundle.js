@@ -13190,7 +13190,7 @@ var require_mock_interceptor = __commonJS({
 var require_mock_client = __commonJS({
   "node_modules/undici/lib/mock/mock-client.js"(exports, module) {
     "use strict";
-    var { promisify: promisify3 } = __require("node:util");
+    var { promisify: promisify4 } = __require("node:util");
     var Client = require_client();
     var { buildMockDispatch } = require_mock_utils();
     var {
@@ -13238,7 +13238,7 @@ var require_mock_client = __commonJS({
         this[kDispatches] = [];
       }
       async [kClose]() {
-        await promisify3(this[kOriginalClose])();
+        await promisify4(this[kOriginalClose])();
         this[kConnected] = 0;
         this[kMockAgent][Symbols.kClients].delete(this[kOrigin]);
       }
@@ -13451,7 +13451,7 @@ var require_mock_call_history = __commonJS({
 var require_mock_pool = __commonJS({
   "node_modules/undici/lib/mock/mock-pool.js"(exports, module) {
     "use strict";
-    var { promisify: promisify3 } = __require("node:util");
+    var { promisify: promisify4 } = __require("node:util");
     var Pool = require_pool();
     var { buildMockDispatch } = require_mock_utils();
     var {
@@ -13499,7 +13499,7 @@ var require_mock_pool = __commonJS({
         this[kDispatches] = [];
       }
       async [kClose]() {
-        await promisify3(this[kOriginalClose])();
+        await promisify4(this[kOriginalClose])();
         this[kConnected] = 0;
         this[kMockAgent][Symbols.kClients].delete(this[kOrigin]);
       }
@@ -34575,8 +34575,8 @@ async function encode(frames, archive, destinations, seconds, signal, pull, log,
 import { randomInt, randomUUID as randomUUID5, createHash as createHash6 } from "node:crypto";
 import { existsSync as existsSync4, mkdirSync as mkdirSync4, readFileSync as readFileSync5, renameSync as renameSync4, writeFileSync as writeFileSync6, rmSync as rmSync2 } from "node:fs";
 import { join as join4 } from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { execFile as execFile2 } from "node:child_process";
+import { promisify as promisify2 } from "node:util";
 
 // src/msr-opening.ts
 import { createRequire as createRequire2 } from "node:module";
@@ -34753,6 +34753,20 @@ function validateOpening(prompt, positions, references, issue, maxChars = 2e3) {
   });
   if ([...openingPrompt(prompt, positions)].length > maxChars)
     issue("The prompt including openingPositions exceeds " + maxChars + " characters; shorten the action or placement descriptions");
+}
+
+// src/video-review.ts
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+async function refreshUpscaledReview(source, verification = []) {
+  const helper = fileURLToPath(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
+  try {
+    const { stdout } = await promisify(execFile)(process.execPath, [helper, source, ...verification]);
+    return { boards: JSON.parse(stdout) };
+  } catch (error) {
+    return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
+  }
 }
 
 // src/video-events.ts
@@ -36223,7 +36237,7 @@ var receiptSchema = external_exports.object({
   version: external_exports.literal(1),
   baseUrl: external_exports.string(),
   operation: external_exports.string(),
-  fingerprint: external_exports.string(),
+  fingerprint: external_exports.string().optional(),
   expected: mediaContract.optional(),
   native: mediaContract.optional(),
   h3Stage: external_exports.union([external_exports.literal(0), external_exports.literal(1), external_exports.literal(2)]).optional(),
@@ -36238,7 +36252,10 @@ var receiptSchema = external_exports.object({
   nativeSha256: external_exports.string().optional(),
   nativePath: external_exports.string().optional(),
   conditioningAudioSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
-}).passthrough();
+}).passthrough().refine(
+  (r) => r.fingerprint !== void 0 || r.model === "minimax-h3" && r.operation === "scene" && r.h3Stage === 0 && r.status === "completed" && !!r.jobId && !!r.native && !!r.expected && /^[a-f0-9]{64}$/.test(r.sha256 ?? ""),
+  "A request fingerprint is required except for a completed legacy H3 draft."
+);
 var STATUS = { queued: "pending", running: "processing", succeeded: "completed", failed: "failed", cancelled: "cancelled" };
 var genaiVideoStatusSchema = external_exports.object({ receiptPath: external_exports.string().min(1), download: external_exports.boolean().default(false) }).strict();
 var SUBMIT_TIMEOUT_MS = 15 * 6e4;
@@ -36296,6 +36313,18 @@ async function getGenaiVideoStatus(input, planned, binding) {
     if (binding?.jobId && binding.jobId !== receipt.jobId) throw new Error("GenAI recovery job ID mismatch");
   }
   const jobId = receipt.jobId;
+  const completed = async () => {
+    const storyboardUpdate = input.download && receipt.operation === "h3-upscale" && receipt.h3Stage ? await refreshUpscaledReview(receipt.videoPath.replace(receipt.h3Stage === 2 ? /\.level1\.level2\.mp4$/i : /\.level1\.mp4$/i, ".mp4")) : void 0;
+    return {
+      jobId,
+      status: "completed",
+      videoPath: receipt.videoPath,
+      ...receipt.nativePath ? { nativePath: receipt.nativePath } : {},
+      downloaded: true,
+      review: "not_reviewed",
+      ...storyboardUpdate ? { storyboardUpdate } : {}
+    };
+  };
   const counted = Boolean(receipt.native) || receipt.operation === "msr";
   if (receipt.status === "completed") {
     input.onJobCompleted?.();
@@ -36304,7 +36333,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
     if (receipt.nativePath && (receipt.nativePath !== receipt.videoPath + ".native.mp4" || !fs3.existsSync(receipt.nativePath) || createHash5("sha256").update(fs3.readFileSync(receipt.nativePath)).digest("hex") !== receipt.nativeSha256))
       throw new Error("GenAI cached native output changed");
     if (receipt.expected || planned || counted) checkOutput(receipt.videoPath, receipt.expected ?? planned, true);
-    return { jobId, status: "completed", videoPath: receipt.videoPath, ...receipt.nativePath ? { nativePath: receipt.nativePath } : {}, downloaded: true, review: "not_reviewed" };
+    return completed();
   }
   const job = generationSchema.parse(await requestGenai("GET", GENERATIONS_ROUTE + "/" + encodeURIComponent(jobId)));
   if (job.id !== jobId) throw new Error("GenAI status job ID mismatch");
@@ -36358,7 +36387,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
     fs3.rmSync(temp, { force: true });
     fs3.rmSync(cut, { force: true });
   }
-  return { jobId, status: "completed", videoPath: receipt.videoPath, ...receipt.nativePath ? { nativePath: receipt.nativePath } : {}, downloaded: true, review: "not_reviewed" };
+  return completed();
 }
 async function prepareGenaiSources(body) {
   let supported2 = true;
@@ -36620,7 +36649,7 @@ var h3UpscaleSchema = external_exports.object({
 }).strict();
 
 // src/live-idle.ts
-var execute = promisify(execFile);
+var execute = promisify2(execFile2);
 var gestures = [
   "Blink once slowly, then rest.",
   "Breathe gently with relaxed shoulders.",
@@ -36865,13 +36894,13 @@ var IdleRotation = class {
 };
 
 // src/live-native.ts
-import { execFile as execFile2 } from "node:child_process";
+import { execFile as execFile3 } from "node:child_process";
 import { createHash as createHash7, randomUUID as randomUUID6 } from "node:crypto";
 import { existsSync as existsSync5, mkdirSync as mkdirSync5, mkdtempSync as mkdtempSync2, readFileSync as readFileSync6, rmSync as rmSync4 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as join5 } from "node:path";
 import { createRequire as createRequire3 } from "node:module";
-import { promisify as promisify2 } from "node:util";
+import { promisify as promisify3 } from "node:util";
 
 // src/live-motion.ts
 import {
@@ -37080,7 +37109,7 @@ var LiveProgram = class {
 };
 
 // src/live-native.ts
-var execute2 = promisify2(execFile2);
+var execute2 = promisify3(execFile3);
 var { estimateSpeechSeconds } = createRequire3(import.meta.url)("../../skills/_shared/scene-acting.js");
 var talkPrompt = "Locked chest-up portrait. The host faces the lens with relaxed shoulders. Keep the camera, light and background fixed.";
 function speechFrames(text, language) {
