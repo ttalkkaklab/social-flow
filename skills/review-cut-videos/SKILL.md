@@ -23,6 +23,8 @@ the answer away. For an action and consequence, trace the initiating action to i
 visible result. Review action timing, physical contact, camera path, focus, prop state,
 identity and continuity. Name each defect by time and consequence, with the smallest repair.
 
+For a fictional fight, apply the playback checks in [fight staging](../storyboard/references/action-direction.md#stage-a-fictional-fight). Compare the take with the actual input pictures at the opening, main pose change and final pose. Watch the last two seconds for the intended hold or continuing character motion. On the first pass, check whether the event and response read with the sound muted. Then listen for effects relative to the visible event and inspect both sides of each cut for direction, pose and state changes.
+
 Review the sequence's [attention and visible changes](../storyboard/references/shot-view.md#plan-attention-across-the-scene),
 not only individual faces. Check whether promised detail/POV/space views survived generation,
 whether an addressee was incorrectly pulled into an insert, and whether an unearned smile

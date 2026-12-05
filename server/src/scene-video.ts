@@ -7,12 +7,12 @@ import { existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { z } from 'zod';
 import { openingPrompt, shotTimelineSchema, type OpeningPosition, type SceneVideoDirection } from './msr-opening.js';
-import { resolvedDirection, attributeWords, commonCameraWords, sceneShotNotes, shotVisualParts, shotVisualWords, sceneCameraDirection, scenePromptText, sceneVoiceDirection, type VisualPartKind } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, resolvedDirection, attributeWords, commonCameraWords, sceneShotNotes, shotVisualParts, shotVisualWords, sceneCameraDirection, scenePromptText, sceneVoiceDirection, type VisualPartKind } from './video-prompt.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
 import { sceneTimelineWords } from './scene-prompt.js';
 import { formatReferenceLabel, type ScenePromptProfile } from './scene-prompt-profile.js';
 export { sceneTimelineWords } from './scene-prompt.js';
-import type { ImageBinding } from './video-image-inputs.js';
+import type { ImageBinding, ImageReference } from './video-image-inputs.js';
 import { verifyImageFile } from './image-media.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { astraGenaiBaseUrl, requestGenai } from './astra-genai-client.js';
@@ -22,7 +22,7 @@ import { currentSceneVoice } from './video-voice.js';
 const load = createRequire(import.meta.url);
 type Timeline = z.infer<typeof shotTimelineSchema>;
 type Pin = NonNullable<Timeline['images']>[number];
-interface Reference { scope?: string; character?: string; id: string; path: string; role: string; use: string; purpose: string }
+type Reference = ImageReference;
 interface Member {
   id: string; duration?: number; referenceImage?:string; timeline?: Timeline; transition?: string; summary?: string;
   narration?: { id?: string; speaker?: string; delivery?: string; voiceoverKind?: string; tts?: string; acting?: {direction?: string; vocal?:string; tags?:string[]} }[];
@@ -60,7 +60,8 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
   if (guideLimit !== undefined) for (const member of members) {
     for (const ref of render.imageReferences(member)) if (['both','video'].includes(ref.use)) requiredPaths.add(ref.path);
   }
-  let guideSlots = guideLimit === undefined ? Infinity : Math.max(0, guideLimit - requiredPaths.size - (render.framePlan(members[0]).start ? 1 : 0));
+  const endpoints = Number(Boolean(render.framePlan(members[0]).start)) + Number(Boolean(scene.stagedAction && render.framePlan(members[members.length-1]).end));
+  let guideSlots = guideLimit === undefined ? Infinity : Math.max(0, guideLimit - requiredPaths.size - endpoints);
   const guides: {shotId:string; path:string; submitted:boolean; reason?:string}[] = [];
   const shots = members.map((member, index) => {
     const { id: shotId, visual } = member;
@@ -523,8 +524,15 @@ export function bindSceneAdapter(request: SceneRequest, tool: string, model: str
     if (p.character && !positions.some(row => row.character === p.character && row.images.includes(i + 1)))
       throw new Error('scene_reference_owner: match ' + p.shotId + ' ' + p.role + ' reference ' + (i+1) + ' to ' + p.character + ' in openingPositions');
   }
-  const references = refs.map((p,i) => p.reference ?? { id:'subject-' + i, role:p.role === 'prop' ? 'prop' : 'character', use:'video', path:p.path,
-    purpose: [p.character,p.role].filter(Boolean).join(' ') + ' reference only. Use the shot action for entrance timing.' });
+  const references = refs.map((pin,i) => {
+    const ref = pin.reference;
+    if (!ref) return {id:'subject-' + i, role:pin.role === 'prop' ? 'prop' : 'character', use:'video', path:pin.path,
+      purpose:[pin.character,pin.role].filter(Boolean).join(' ') + ' reference only. Use the shot action for entrance timing.'};
+    const uses = request.images.filter(p => p.path === pin.path && p.role === pin.role && p.character === pin.character && p.reference)
+      .map(p => ({shotId:p.shotId, words:referenceDescription(p.reference!)}));
+    if (uses.every(use => use.words === referenceDescription(ref))) return ref;
+    return {...ref, purpose:referenceUsesByShot(uses,request.shotIds), preserve:undefined, avoid:undefined};
+  });
   // Subject assets go through the shot binder, which attaches the same ordered
   // reference descriptions and preserve/avoid instructions to the provider prompt.
   const projected = { ...visual, frames: { mode:assets || VIDEO_ADAPTERS[tool]?.voice === 'reference' ? 'reference' : end ? 'first_last' : 'first', start:start?.path, end:end?.path }, references,

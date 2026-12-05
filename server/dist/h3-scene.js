@@ -8,7 +8,7 @@ import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
-import { attributeWords, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, attributeWords, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 /** Use the board's own performance resolver for the episode-wide, one-based payoff reference. */
 function scenePayoff(board, shotIds) {
@@ -129,7 +129,9 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
         throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
     const coverage = sceneCoverage(cards, direction, board);
-    if (direction.motionReferencePaths?.length || direction.audio || direction.keyframes?.length ||
+    if (direction.motionReferencePaths?.length && !direction.sourceVideoPath)
+        throw new Error('scene_inputs_unsupported: gateway H3 scene mode accepts pictures. For an edit of a specific clip, set sourceVideoPath. For a new scene, use the clip to compose the shot pictures.');
+    if (direction.audio || direction.keyframes?.length ||
         cards.some(card => card.timeline?.dialogueCues?.length))
         throw new Error('scene_inputs_unsupported: H3 scene mode takes untimed reference pictures and voice samples. Revise unsupported inputs while preserving the original scene.');
     if (!pacing && cards.some(card => card.duration === undefined && !card.timeline))
@@ -144,8 +146,10 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const cast = new Map();
     const references = new Map();
     const shotGuides = new Map();
+    const referenceUses = new Map();
     for (const pin of timeline.images.filter(pin => pin.role !== 'start')) {
         const owner = pin.character ?? pin.reference?.character;
+        let key;
         if (owner) {
             const member = cast.get(owner) ?? { id: owner, images: [] };
             const panel = pin.reference?.id.split('-').at(-1);
@@ -157,6 +161,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             if (!existing)
                 member.images.push({ role, imagePath: pin.path });
             cast.set(owner, member);
+            key = owner + '.' + role;
         }
         else {
             const id = pin.reference?.id;
@@ -167,8 +172,14 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             if (existing && (existing.imagePath !== pin.path || existing.role !== role))
                 throw new Error('scene_reference_owner: different pictures share the reference ID ' + id);
             references.set(id, { id, role, imagePath: pin.path });
+            key = id + '.image';
             if (pin.reference?.role === 'composition')
                 shotGuides.set(pin.shotId, [...shotGuides.get(pin.shotId) ?? [], id]);
+        }
+        if (pin.reference) {
+            const uses = referenceUses.get(key) ?? [];
+            uses.push({ shotId: pin.shotId, words: referenceDescription(pin.reference) });
+            referenceUses.set(key, uses);
         }
     }
     const registry = board.SB_DOC?.characters;
@@ -241,6 +252,12 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const bound = new Set();
     function composition(shot, role, speaker) {
         if (!speaker) {
+            if (direction.stagedAction) {
+                const existing = shotGuides.get(shot.id)?.find(id => references.get(id)?.imagePath === shot.imagePath)
+                    ?? [...guidePictures, ...references.values()].find(ref => ref.imagePath === shot.imagePath)?.id;
+                if (existing)
+                    return '{' + existing + '.image}';
+            }
             guidePictures.push({ id: shot.id, role: 'object', imagePath: shot.imagePath });
             return '{' + shot.id + '.image}';
         }
@@ -255,6 +272,34 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const closingGuide = first === last ? openingGuide : composition(last, 'closing', endpoints?.closingSpeaker);
     if (endpoints && (cast.size !== bound.size || references.size || (first === last && endpoints.closingSpeaker)))
         throw new Error('scene_endpoint_inputs: bind all referenced speakers to available endpoint slots. Additional visual inputs require another input mode.');
+    if (direction.stagedAction && !endpoints) {
+        let free = 9 - [...cast.values()].reduce((count, member) => count + member.images.length, 0) - references.size - guidePictures.length;
+        if (direction.sourceVideoPath)
+            free = Math.min(free, 12 - (9 - free) - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0));
+        const middle = cards.slice(1, -1);
+        const changes = new Set(continuity.groups.map(group => cards[group.throughCard - 1]));
+        for (const card of [...middle.filter(card => changes.has(card)), ...middle.filter(card => !changes.has(card))]) {
+            const shotId = String(card.id);
+            if (shotGuides.has(shotId))
+                continue;
+            const file = realpathSync(path.resolve(dir, String(card.referenceImage)));
+            const existing = [...guidePictures, ...references.values()].find(ref => ref.imagePath === file);
+            if (existing) {
+                shotGuides.set(shotId, [existing.id]);
+                continue;
+            }
+            if (free <= 0)
+                continue;
+            const ids = new Set([...references.keys(), ...cast.keys(), ...guidePictures.map(ref => ref.id)]);
+            const base = shotId.slice(0, 48) + '-composition';
+            let id = base;
+            for (let n = 2; ids.has(id); n++)
+                id = base + '-' + n;
+            guidePictures.push({ id, role: 'object', imagePath: file });
+            shotGuides.set(shotId, [id]);
+            free--;
+        }
+    }
     const castVoices = [...cast.keys()].flatMap(id => voices.has(id) ? [voices.get(id)] : []);
     const guidance = castVoices.map((speaker, i) => {
         speaker.audioIndex = i + 1;
@@ -314,11 +359,15 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             else if (start === cards.length - 1)
                 paragraph.push('Use ' + closingGuide + ' as the composition guide for this shot.');
             if (start !== 0 && start !== cards.length - 1)
-                for (const id of shotGuides.get(shot.shotId) ?? [])
-                    if (!authored.includes('{' + id + '.image}') && !placed.has(id)) {
+                for (const id of shotGuides.get(shot.shotId) ?? []) {
+                    const label = '{' + id + '.image}';
+                    if (direction.stagedAction ? actions[start].includes(label) : authored.includes(label) || placed.has(id))
+                        continue;
+                    const uses = referenceUses.get(id + '.image') ?? [];
+                    if (uses.every(use => use.shotId === shot.shotId))
                         placed.add(id);
-                        paragraph.push('Use {' + id + '.image} as the composition guide for this shot.');
-                    }
+                    paragraph.push('Use ' + label + ' as the composition guide for this shot.', referenceUsesByShot(uses.filter(use => use.shotId === shot.shotId), timeline.shotIds));
+                }
             if (!shared && start === groupStart)
                 paragraph.push(groupWords);
             // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
@@ -349,11 +398,16 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             ?? shots.find(shot => shot.id === shotId)?.imagePath;
         if (openingPath) {
             const submitted = shots.some(shot => shot.id === shotId) ||
-                (shotGuides.get(shotId) ?? []).some(id => references.get(id)?.imagePath === openingPath);
-            shotReferenceImages.push({ shotId, path: openingPath, submitted, ...(submitted ? {} : { reason: 'The storyboard picture was not selected as a video composition reference.' }) });
+                (shotGuides.get(shotId) ?? []).some(id => (references.get(id) ?? guidePictures.find(ref => ref.id === id))?.imagePath === openingPath);
+            const reason = shotGuides.has(shotId) ? 'This shot uses a different composition reference.' :
+                direction.stagedAction && !endpoints ? 'All available picture slots are already assigned.' :
+                    'The storyboard picture was not selected as a video composition reference.';
+            shotReferenceImages.push({ shotId, path: openingPath, submitted, ...(submitted ? {} : { reason }) });
+            if (direction.stagedAction && !submitted)
+                warnings.push('shot_reference_omitted: ' + shotId + ' ' + reason);
         }
         for (const id of shotGuides.get(shotId) ?? []) {
-            const guide = references.get(id);
+            const guide = references.get(id) ?? guidePictures.find(ref => ref.id === id);
             if (openingPath && guide.imagePath !== openingPath)
                 warnings.push('scene_composition_differs: ' + shotId + ' opens on ' + path.relative(dir, openingPath) +
                     ' but also sends ' + path.relative(dir, guide.imagePath) + ' as a composition guide. Compare both pictures before rendering.');
@@ -389,10 +443,17 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     }
     const composed = [
         brief, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(shownWords),
+        direction.sourceVideoPath && 'Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence.',
+        ...(direction.motionReferencePaths ?? []).map((_, i) => '<Video ' + (i + 2) + '> guides camera movement and timing.'),
         bridge && 'Spatial continuity: ' + bridge,
         ...sceneRules,
         sound && 'Environmental sound: ' + sound,
-        ...[...references.values()].filter(ref => !placed.has(ref.id)).map(ref => '{' + ref.id + '.image} provides the ' + ref.role + ' reference for ' + ref.id + '.'),
+        ...[...referenceUses].filter(([key]) => !bound.has(key.split('.')[0]) && !placed.has(key.split('.')[0])).map(([key, uses]) => {
+            const ref = references.get(key.split('.')[0]);
+            const label = '{' + key + '}';
+            const introduction = ref ? label + ' provides the ' + ref.role + ' reference for ' + ref.id + '.' : label;
+            return introduction + ' ' + referenceUsesByShot(uses, timeline.shotIds);
+        }),
         'Follow the described camera movement and actions in order.',
         cards.length > 1 && 'Choose when to change views from the action, dialogue and reactions.',
         ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Let each line finish naturally. Keep each voice across changes in emotion.'] : []),
@@ -417,7 +478,9 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         id = 'duration-' + i;
     const frames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
     const transport = [{ id, frames: genaiSceneFrames(frames, 'minimax-h3', true) }];
-    const args = genaiSceneSchema.parse({ ...options, model: 'minimax-h3', prompt, cast: [...cast.values()], references: [...references.values(), ...guidePictures], shots: transport, fps: timeline.fps });
+    const args = genaiSceneSchema.parse({ ...options, model: 'minimax-h3', prompt, cast: [...cast.values()], references: [...references.values(), ...guidePictures], shots: transport, fps: timeline.fps,
+        ...(direction.sourceVideoPath ? { sourceVideoPath: realpathSync(path.resolve(dir, direction.sourceVideoPath)) } : {}),
+        ...(direction.motionReferencePaths ? { motionReferencePaths: direction.motionReferencePaths.map(file => realpathSync(path.resolve(dir, file))) } : {}) });
     const labels = sceneLabels(args), modelPrompt = resolveScenePrompt(prompt, labels);
     const payoff = scenePayoff(board, timeline.shotIds);
     const viewingIntent = { opening: withoutShotClocks(continuity.opening), bridge: withoutShotClocks(continuity.bridge), closing: withoutShotClocks(continuity.closing),

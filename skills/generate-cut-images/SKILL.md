@@ -17,6 +17,8 @@ Step 6 of [the production order](../_shared/production-workflow.md) (user direct
 2026-10-31): after every shot has its icon attributes and the props and backgrounds exist,
 compose the shot pictures with `shot_image`. On gateway MiniMax H3, use the existing opening or compose it with `role:"scene_start"`, including silent cast as `bystanders`. H3 receives that picture as an untimed composition. An opening without bystanders can also use `role:"shot_reference"`. Attach `role:"shot_reference"` to each later card, including the last. A single-shot H3 scene takes just its opening picture.
 
+For a staged action scene, compose each new shot from the approved identities, wardrobe, location and recurring props. Draw the opening distance and screen sides, the changed pose at the main action, and the outgoing pose used by the next shot. Use a distinct composition when the action, viewpoint or visible result changes. Attach each picture to the card it depicts. If the video model takes only an opening image, put both leads, their silhouettes and the landmark in that image. [Action direction](../storyboard/references/action-direction.md#stage-a-fictional-fight)
+
 On routes that support temporal endpoints, use `role:"scene_start"` for the opening and `role:"scene_end"` when the scene needs an end frame. The opening covers the first card. Attach a composition to every other generated shot. A still-camera card uses its own source image. Older boards may keep their per-shot frame plans. Check `storyboard_read.readiness.shotImageGaps` and inspect all shot cards before delivery. Read [still generation](../produce/references/still-generation.md)
 and [image routing](../_shared/image-routing.md).
 

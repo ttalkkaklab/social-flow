@@ -5,7 +5,7 @@ import path from 'node:path';
 import { compileSceneTimeline, sceneCoverage, sceneTimelineWords } from './scene-video.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptTemplate } from './scene-prompt.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
-import { attributeWords, videoTextPolicy } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, attributeWords, videoTextPolicy } from './video-prompt.js';
 import { requiredCharacters } from './video-registry.js';
 import {
   continuityRecord,
@@ -47,26 +47,27 @@ export function composeHiggsfieldScene(
     }
   }
   const coverage = sceneCoverage(cards, direction, board);
+  const spec = HIGGSFIELD_MODELS[options.model];
   const timeline = compileSceneTimeline(
     cards,
     direction,
     episode,
     board,
     coverage,
-    {guideMode:'composition',bindSingleShotDialogue:true},
+    {guideMode:'composition',bindSingleShotDialogue:true,...(direction.stagedAction ? {guideLimit:spec.imageLimit} : {})},
   );
   const durationSeconds = timeline.frameCount / timeline.fps;
   if (!Number.isInteger(durationSeconds) || durationSeconds < 4 || durationSeconds > 30)
     throw new Error('Higgsfield scenes require a whole duration of 4–30 seconds; revise the storyboard timing.');
   if (direction.audio && direction.audio.mode !== 'mix')
     throw new Error('Higgsfield takes voice references, not a synchronized dialogue track.');
-  const spec = HIGGSFIELD_MODELS[options.model];
   if (!spec.resolutions.includes(options.resolution))
     throw new Error('Unsupported Higgsfield resolution for ' + options.model + ': ' + options.resolution);
   const medias: HiggsfieldAsset[] = [];
   const labels = new Map<string, string>(),
     ambiguous = new Set<string>();
   const descriptions = new Set<string>();
+  const imageUses = new Map<string, {shotId:string; words:string}[]>();
   const labelFor = (role: HiggsfieldRole, file: string) => {
     let index = medias.filter((m) => m.role === role).findIndex((m) => m.sourcePath === file);
     if (index < 0) {
@@ -111,14 +112,12 @@ export function composeHiggsfieldScene(
     const shotNo = shotIndex + 1;
     if (!id && !owner && role === 'image_references' && image.role !== 'start' && image.role !== 'composition')
       name(image.shotId + '-' + image.role + '.image', label);
-    descriptions.add(
-      label +
-        ' provides ' +
-        (owner ? owner + ' ' : '') +
-        (image.reference?.purpose ?? image.role + ' composition for shot ' + shotNo) +
-        '.',
-    );
+    const purpose = image.reference ? referenceDescription(image.reference) : image.role + ' composition for shot ' + shotNo;
+    const uses = imageUses.get(label) ?? [];
+    uses.push({shotId:image.shotId, words:(owner ? owner + ' ' : '') + purpose.replace(/\.$/, '') + '.'});
+    imageUses.set(label, uses);
   }
+  for (const [label, uses] of imageUses) descriptions.add(label + ' provides ' + referenceUsesByShot(uses, timeline.shotIds));
   const { seedanceMedia } = load('../../skills/_shared/video-selection.js') as {
     seedanceMedia(card: Record<string, unknown>): {
       referenceVideoPaths?: string[];

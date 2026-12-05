@@ -84,10 +84,12 @@ export const referenceContinuitySchema = z.object({
   'Reference continuity groups must end at increasing card numbers.');
 
 export const sceneVideoDirectionSchema = z.object({
+  stagedAction:z.boolean().optional().describe('Set true for a fight, chase or choreographed action. Prepare a composition for each shot and use the available picture slots for the cast and changes in action.'),
   referenceContinuity:referenceContinuitySchema.optional().describe('Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images.'),
   durationSeconds: z.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing:h3PacingSchema.optional().describe('Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views.'),
-  motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(3).optional().describe('Ordered local motion reference videos for FastH3 or Seedance reference. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
+  sourceVideoPath:z.string().trim().min(1).optional().describe('Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation.'),
+  motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(3).optional().describe('Local clips for camera movement and timing on a compatible reference route. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
   prompt: z.string().min(1).max(32000).refine(text => !!text.trim(), 'Enter the complete scene prompt')
     .optional().describe('One production prompt covering every shot in this scene, in storyboard order.'),
   promptDrafts: scenePromptDrafts.optional().describe('Archived drafts on older boards. The video request is compiled from current attributes.'),
