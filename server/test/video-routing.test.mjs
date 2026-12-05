@@ -1183,7 +1183,7 @@ test('H3 binds each shot composition in its shot, keeps quoted prop words and ne
 });
 
 test('each part of a scene spends its own five attempts and pins its own take key', async t => {
- const f=fixture(t);
+ const f=fixture(t,selection,{maxUsd:50});
  for (const card of f.board.SCENES) card.scene=1;
  f.board.STRUCTURE={scenes:[{no:1,parts:[{from:'s2'}]}]};
  f.save();
@@ -1197,6 +1197,20 @@ test('each part of a scene spends its own five attempts and pins its own take ke
  approveVideo({episode:f.episode,planIds:[b.id],request:'Approve part B.'});
  const view=fs.readFileSync(path.join(f.episode,'storyboard/video-approvals.js'),'utf8');
  assert.match(view,/"1-B":\{"planId":"/);
+ for (let attempt=2; attempt<=5; attempt++) await f.execute(plan('b'+attempt,'B'),async()=>result);
+ for (const part of ['A','B']) {
+  const sixth=plan(part.toLowerCase()+'6',part);
+  approveVideo({episode:f.episode,planIds:[sixth.id],extraAttempt:true,request:'Permit this sixth take.'});
+  await f.execute(sixth,async()=>result);
+ }
+ const seventh=plan('b7','B');
+ approveVideo({episode:f.episode,planIds:[seventh.id],extraAttempt:7,request:'Permit only the seventh request for 1B.'});
+ const forbidden=async()=>assert.fail('Another request used the approval for b7');
+ await assert.rejects(f.execute(plan('a7','A'),forbidden),/video_attempt_limit: scene 1-A/);
+ await assert.rejects(f.execute(plan('another-b7','B'),forbidden),/video_attempt_limit: scene 1-B/);
+ await f.execute(seventh,async()=>result);
+ await f.execute(seventh,forbidden);
+ await assert.rejects(f.execute(plan('b8','B'),forbidden),/video_attempt_limit: scene 1-B/);
 });
 
 test('a scene longer than one call keeps its number and plans one request per part', async t => {
