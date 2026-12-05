@@ -95227,11 +95227,13 @@ var require_scene_direction = __commonJS({
         const normalize2 = (value2) => text4(value2).toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
         const key = normalize2(reason);
         const descriptions2 = [
+          card.title,
           card.summary,
           card.shot?.editorialFraming,
           card.shot?.info,
-          card.visual?.action,
+          card.timeline?.action,
           card.shot?.videoDesign?.action,
+          card.visual?.action,
           ...(Array.isArray(card.performance) ? card.performance : []).filter((event) => event?.kind === "action").map((event) => event.text)
         ];
         return !!key && descriptions2.some((value2) => normalize2(value2) === key);
@@ -101552,14 +101554,15 @@ var require_shot_direction = __commonJS({
           if (s2.shot?.techniques?.some((t2) => t2?.id === "camera.static" && text4(t2.reason) && !directions2().repeatsShotDescription(s2, t2.reason))) return [];
           const actions = (Array.isArray(s2.performance) ? s2.performance : []).filter((event) => event?.kind === "action" && text4(event.text)).map((event) => event.text);
           const dialogue = directions2().orderedSpeech(s2).map((n) => n?.tts).filter(text4);
-          const action2 = actions.length ? actions.join(" ") : s2.summary || s2.shot?.videoDesign?.action || s2.shot?.info;
-          if (!text4(action2) && !dialogue.length) return [];
+          const action2 = [actions.join(" "), s2.timeline?.action, s2.shot?.videoDesign?.action, s2.visual?.action, s2.summary, s2.shot?.info].find(text4);
+          if (!action2 && !dialogue.length && !text4(s2.title)) return [];
           return [{
             id: s2.id || String(i2 + 1),
             scene: s2.scene,
             size: crop(s2),
             action: action2,
             dialogue,
+            ...text4(s2.title) ? { title: s2.title } : {},
             opening: camera.camera.view?.crop || s2.shot?.videoDesign?.before,
             ending: s2.shot?.videoDesign?.after || camera.camera.end,
             purpose: camera.camera.purpose
@@ -101632,7 +101635,7 @@ var require_shot_direction = __commonJS({
           if (run2 && run2.shots > 2) lines.push(`longest run of one size: ${run2.value} \xD7 ${run2.shots} (${run2.from}\u2013${run2.to})`);
         }
         const copied = f3.reasons.copied.filter((row) => row.shots.length > 2).slice(0, 3);
-        if (f3.heldBeats.length) lines.push("Read direction.heldBeats for " + f3.heldBeats.length + " held video shots with story content and no independent hold reason. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.");
+        if (f3.heldBeats.length) lines.push("Read direction.heldBeats for " + f3.heldBeats.length + " held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.");
         if (copied.length) lines.push("one sentence as the reason on several shots: " + copied.map((row) => `${row.field} \xD7 ${row.shots.length}`).join(" \xB7 "));
         return lines;
       }

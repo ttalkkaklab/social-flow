@@ -140,3 +140,21 @@ test('a copied action or title does not justify a held camera across the directi
   assert.deepEqual(direction.held(cards).copiedReason, ['s1']);
   assert.deepEqual(direction.facts({ SCENES: cards }).heldBeats.map(beat => beat.id), ['s1']);
 });
+
+test('review reads the saved timeline action, visual action and displayed title', () => {
+  const { cameraDirectionWarnings } = require('../../skills/storyboard/references/production-mode.js');
+  const cards = [
+    { id: 'timed', timeline: { action: 'She crosses the road.' } },
+    { id: 'untimed', visual: { action: 'The gap widens.' } },
+    { id: 'titled', title: 'Last in line' }
+  ].map(card => {
+    const reason = card.timeline?.action || card.visual?.action || card.title;
+    return { ...card, shot: { size: 'ws', render: { mode: 'generated_video' }, techniques: [{ id: 'camera.static', reason }] },
+      visual: { ...card.visual, camera: { movement: 'static' } } };
+  });
+  const report = direction.facts({ SCENES: cards });
+  assert.deepEqual(report.held.copiedReason, ['timed', 'untimed', 'titled']);
+  assert.deepEqual(report.heldBeats.map(beat => [beat.action, beat.title]),
+    [['She crosses the road.', undefined], ['The gap widens.', undefined], [undefined, 'Last in line']]);
+  assert.equal(cameraDirectionWarnings(cards, []).filter(note => note.includes('camera-purpose-action-copy')).length, 3);
+});

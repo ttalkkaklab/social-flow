@@ -14,8 +14,8 @@
   function repeatsShotDescription(card, reason) {
     const normalize = value => text(value).toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
     const key = normalize(reason);
-    const descriptions = [card.summary, card.shot?.editorialFraming, card.shot?.info,
-      card.visual?.action, card.shot?.videoDesign?.action,
+    const descriptions = [card.title, card.summary, card.shot?.editorialFraming, card.shot?.info,
+      card.timeline?.action, card.shot?.videoDesign?.action, card.visual?.action,
       ...(Array.isArray(card.performance) ? card.performance : []).filter(event => event?.kind === 'action').map(event => event.text)];
     return !!key && descriptions.some(value => normalize(value) === key);
   }

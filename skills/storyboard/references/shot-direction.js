@@ -231,10 +231,10 @@
       if (s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason) && !directions().repeatsShotDescription(s, t.reason))) return [];
       const actions = (Array.isArray(s.performance) ? s.performance : []).filter(event => event?.kind === 'action' && text(event.text)).map(event => event.text);
       const dialogue = directions().orderedSpeech(s).map(n => n?.tts).filter(text);
-      const action = actions.length ? actions.join(' ') : s.summary || s.shot?.videoDesign?.action || s.shot?.info;
-      if (!text(action) && !dialogue.length) return [];
+      const action = [actions.join(' '), s.timeline?.action, s.shot?.videoDesign?.action, s.visual?.action, s.summary, s.shot?.info].find(text);
+      if (!action && !dialogue.length && !text(s.title)) return [];
       return [{ id: s.id || String(i + 1), scene: s.scene, size: crop(s), action, dialogue,
-        opening: camera.camera.view?.crop || s.shot?.videoDesign?.before,
+        ...(text(s.title) ? { title: s.title } : {}), opening: camera.camera.view?.crop || s.shot?.videoDesign?.before,
         ending: s.shot?.videoDesign?.after || camera.camera.end, purpose: camera.camera.purpose }];
     });
     return {
@@ -290,7 +290,7 @@
     }
     const copied = f.reasons.copied.filter(row => row.shots.length > 2).slice(0, 3);
     if (f.heldBeats.length) lines.push('Read direction.heldBeats for ' + f.heldBeats.length +
-      ' held video shots with story content and no independent hold reason. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.');
+      ' held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.');
     if (copied.length) lines.push('one sentence as the reason on several shots: ' + copied.map(row => `${row.field} × ${row.shots.length}`).join(' · '));
     return lines;
   }
