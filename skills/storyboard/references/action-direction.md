@@ -216,7 +216,7 @@ can earn a single frame jolt when the audience should feel its weight. Name
 the contact and where the vibration settles so the following reaction stays readable.
 Keep dialogue at its spoken pace and preserve the base camera move. If sound,
 acting or a cut already makes the moment clear, keep that version. When the action
-already describes the chosen effect, bind the same cue with `shot_icons.accents`;
+already describes the chosen effect, bind the same cue with `shot_icons.shots[].accents`;
 check that the submitted shot describes one event.
 
 | Purpose | Possible camera direction | What must be specified |
