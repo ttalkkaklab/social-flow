@@ -219,20 +219,26 @@
     const timed = shots.filter(x => x.seconds !== null), counts = {};
     timed.forEach(x => { counts[x.seconds] = (counts[x.seconds] || 0) + 1; });
     const sizes = [...new Set(timed.map(x => x.size))].sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99));
-    const heldBeats = entries.flatMap(({ s, i }) => {
+    const heldBeats = [], movingBeats = [];
+    for (const { s, i } of entries) {
       const mode = s.shot?.render?.mode;
-      if (mode && mode !== 'generated_video') return [];
+      if (mode && mode !== 'generated_video') continue;
       const camera = cameraOf(s, 'en');
-      if (!['static', 'camera.static'].includes(camera.key)) return [];
-      if (s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason))) return [];
+      const movement = catalogue().selected(s).find(t => t.entry?.fields.movement);
+      const held = movement ? movement.id === 'camera.static' : ['static', 'camera.static'].includes(camera.key);
+      if (held && s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason))) continue;
+      if (!held && !movement && (!camera.raw || /^(static|fixed|locked)\b/i.test(camera.raw))) continue;
       const actions = (Array.isArray(s.performance) ? s.performance : []).filter(event => event?.kind === 'action' && text(event.text)).map(event => event.text);
       const dialogue = directions().orderedSpeech(s).map(n => n?.tts).filter(text);
       const action = actions.length ? actions.join(' ') : s.summary || s.shot?.videoDesign?.action || s.shot?.info;
-      if (!text(action) && !dialogue.length) return [];
-      return [{ id: s.id || String(i + 1), scene: s.scene, size: crop(s), action, dialogue,
+      if (!text(action) && !dialogue.length) continue;
+      const beat = { id: s.id || String(i + 1), scene: s.scene, size: crop(s), action, dialogue,
         opening: camera.camera.view?.crop || s.shot?.videoDesign?.before,
-        ending: s.shot?.videoDesign?.after || camera.camera.end, purpose: camera.camera.purpose }];
-    });
+        ending: s.shot?.videoDesign?.after || camera.camera.end, purpose: camera.camera.purpose };
+      if (held) heldBeats.push(beat);
+      else movingBeats.push({ ...beat, move: movement?.id || camera.raw, movement: camera.raw, cue: camera.camera.cue,
+        target: camera.camera.target, path: camera.camera.path, end: camera.camera.end, reason: movement?.reason });
+    }
     return {
       note: 'Counts of the plan as written, for one reading of the whole board. Nothing here is a target.',
       shots: shots.length, seconds: round(timed.reduce((sum, x) => sum + x.seconds, 0)),
@@ -257,6 +263,7 @@
       },
       held: held(scenes),
       heldBeats,
+      movingBeats,
       reasons: {
         copied: copiedReasons(scenes, 2),
         sizeWithoutWhy: scenes.filter(s => s.shot?.size && !text(s.shot?.why)).map((s, i) => s.id || String(i + 1)),
@@ -287,6 +294,7 @@
     const copied = f.reasons.copied.filter(row => row.shots.length > 2).slice(0, 3);
     if (f.heldBeats.length) lines.push('Read direction.heldBeats for ' + f.heldBeats.length +
       ' held video shots with story content and no recorded hold reason. Compare the action and line with a push toward the reaction or a pull back to reveal context.');
+    if (f.movingBeats.length) lines.push('Read direction.movingBeats to compare the chosen camera path with the action, reveal and landing.');
     if (copied.length) lines.push('one sentence as the reason on several shots: ' + copied.map(row => `${row.field} × ${row.shots.length}`).join(' · '));
     return lines;
   }
