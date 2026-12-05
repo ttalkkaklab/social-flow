@@ -64,6 +64,13 @@ test('a generated take keeps its internal cuts and uses the scene exit only afte
   const {plan} = compile(board,manifest,{final:true});
   assert.deepEqual(plan.map(row => [row.enter,row.handle]), [['cut',0],['cut',0],['cut',.375],['dissolve',0]]);
   assert.equal(plan[1].in,.1);
+  const entry = {transition:'jcut', transitionSeconds:.25, reason:'Hear the guard over the listener.'};
+  board.STRUCTURE.scenes[0].parts[0].entryTransition = entry;
+  const changed = compile(board, manifest, {final:true}).plan;
+  assert.deepEqual(changed.map(row => [row.enter,row.handle]), [['cut',0],['cut',.25],['jcut',.375],['dissolve',0]]);
+  const {partView} = require(path.join(root,'skills/storyboard/references/scene-parts.js'));
+  assert.deepEqual(partView(board,1,'A').STRUCTURE.scenes[0].exitTransition, entry);
+  assert.equal(partView(board,1,'B').STRUCTURE.scenes[0].exitTransition.transition, 'dissolve');
   // Each of these is a separate source even on older generated_video cards.
   board.SCENES[1].transition = 'dip';
   for (const visual of [{reuse:{clip:'prior.mp4'}}, {source:'screencast'}, {picture:'recording'}]) {
