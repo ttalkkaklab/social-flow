@@ -126,6 +126,7 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
   const ltx = engine === 'astra-genai';
   const declaredAll = [...scene.speakerReferences ?? []];
   const sheets = new Map();
+  const unavailableActionFaces = [];
   const facePanel = id => require('../channel/references/character-panels.js').sheetPanels(boardDir,[id],new Map([[id,['face']]])).get(id);
   const multiSubject = ['seedance','mlx','minimax','heygen'].includes(engine) && operation === 'reference';
   if (scene.videoDirection?.stagedAction && !audioRoute &&
@@ -138,9 +139,15 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
           engine === 'seedance' && cards.some(card => card.visual?.characterInputs?.some(input => input.character === id && input.faceTaskId))) continue;
       const actor = actors.find(actor => actor.id === id);
       if (!actor) continue;
-      if (!actor.panels?.face && fs.existsSync(path.join(boardDir,'cast.json'))) sheets.set(id,facePanel(id));
+      if (!actor.panels?.face && fs.existsSync(path.join(boardDir,'cast.json'))) {
+        try { sheets.set(id,facePanel(id)); }
+        catch (error) {
+          if (!/character_(?:panel|sheet)_missing/.test(String(error))) throw error;
+        }
+      }
       const face = sheets.get(id)?.face ?? actor.panels?.face;
-      if (face) { declaredAll.push({character:id, path:face}); reserved.add(id); }
+      if (face && fs.existsSync(canonical(face))) { declaredAll.push({character:id, path:face}); reserved.add(id); }
+      else if (!speakers.includes(id)) unavailableActionFaces.push(id);
     }
   }
   if (declaredAll.some(ref => !actors.some(actor => actor.id === ref.character)))
@@ -173,7 +180,9 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
       sheets.set(character, panels);
       for (const file of Object.values(panels)) owners.set(canonical(file), character);
     } catch (error) {
-      if (engine === 'astra-genai' && !scene.videoDirection?.audio && !scene.speakerReferences?.some(ref => ref.character === character) && fs.existsSync(path.join(boardDir,'cast.json'))) throw error;
+      const stagedFace = scene.videoDirection?.stagedAction && !speakers.includes(character) && declaredRefs.some(ref => ref.character === character);
+      if (engine === 'astra-genai' && !scene.videoDirection?.audio && !stagedFace &&
+          !scene.speakerReferences?.some(ref => ref.character === character) && fs.existsSync(path.join(boardDir,'cast.json'))) throw error;
     }
   }
   const originals = new Map();
@@ -345,7 +354,7 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
     if (!used) throw new Error('scene_reference_owner: no render binds the requested visual reference for ' + ref.character);
   }
   const direction = scene.videoDirection && {...scene.videoDirection,openingPositions:positions(entering(scene.videoDirection.openingPositions), openingRefs)};
-  return {members, direction, speakers, identities};
+  return {members, direction, speakers, identities, unavailableActionFaces};
 }
 
 // Authored cards can reach scene preview before the sheet resolver supplies body paths.

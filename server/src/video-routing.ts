@@ -76,6 +76,7 @@ const CHANNEL_ASSET_RE = /^data\/[a-z0-9][a-z0-9-]*\/assets(\/|$)/;
 interface Selection { engine: string; model?: string; resolution?: string; host?: string; operation?: string }
 interface SpeechRoute {speakers:string[]; operation:string; mode:'conditioned'|'reference'|'generated'|'picture'; external:boolean; opening?:string}
 interface Context {
+  unavailableActionFaces?: string[];
   h3BackgroundMusic?: boolean;
   speechRoute?: SpeechRoute;
   sceneNo?: number; part?: string; sceneOwnsFrames?: boolean; timed?: boolean; shotIds?: string[]; sceneDirection?: SceneVideoDirection; sceneMembers?: Record<string, unknown>[];
@@ -324,7 +325,7 @@ export const videoPlanSchema = z.object({ episode: z.string().min(1), sceneNo: z
   operation: z.string().optional(), tool: z.string().optional(), args: z.record(z.unknown()).default({}) }).strict();
 export const videoExecuteSchema = z.object({ episode: z.string().min(1), planId: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 export interface VideoPlan {
-  actionReferenceCoverage?: {distinctInputPictures:number; shots:{shotId:string; path:string; fileInRequest:boolean}[]};
+  actionReferenceCoverage?: {distinctInputPictures:number; shots:{shotId:string; path:string; fileInRequest:boolean}[]; unavailableFaces?:string[]};
   h3BackgroundMusic?: boolean;
   viewingIntent?: ReturnType<typeof composeH3Scene>['viewingIntent'];
   higgsfieldQuote?: HiggsfieldQuote;
@@ -949,7 +950,7 @@ function withActionReferenceCoverage(plan: VideoPlan, context: Context): VideoPl
   const distinctInputPictures = new Set([...files].map(file => plan.inputs[file] ?? verifyImageFile(file).sha256)).size;
   if (!distinctInputPictures && plan.execution === 'server')
     throw new Error('action_image_input_required: this operation has no bound picture for the staged action. Plan a compatible image input on the selected model.');
-  const actionReferenceCoverage = {distinctInputPictures,shots};
+  const actionReferenceCoverage = {distinctInputPictures,shots,...(context.unavailableActionFaces ? {unavailableFaces:context.unavailableActionFaces} : {})};
   const {id:_id,...body} = planManifest(plan);
   return {...plan,actionReferenceCoverage,id:hash({...body,actionReferenceCoverage})};
 }

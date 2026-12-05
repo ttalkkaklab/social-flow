@@ -97633,6 +97633,7 @@ var require_scene_cast = __commonJS({
       const ltx2 = engine2 === "astra-genai";
       const declaredAll = [...scene.speakerReferences ?? []];
       const sheets = /* @__PURE__ */ new Map();
+      const unavailableActionFaces = [];
       const facePanel = (id2) => require_character_panels().sheetPanels(boardDir, [id2], /* @__PURE__ */ new Map([[id2, ["face"]]])).get(id2);
       const multiSubject = ["seedance", "mlx", "minimax", "heygen"].includes(engine2) && operation === "reference";
       if (scene.videoDirection?.stagedAction && !audioRoute && (ltx2 || engine2 === "higgsfield" || multiSubject)) {
@@ -97643,12 +97644,18 @@ var require_scene_cast = __commonJS({
           if (declaredAll.some((ref) => ref.character === id2) || voiceOnly.has(id2) || engine2 === "seedance" && cards.some((card) => card.visual?.characterInputs?.some((input) => input.character === id2 && input.faceTaskId))) continue;
           const actor2 = actors.find((actor3) => actor3.id === id2);
           if (!actor2) continue;
-          if (!actor2.panels?.face && fs26.existsSync(path43.join(boardDir, "cast.json"))) sheets.set(id2, facePanel(id2));
+          if (!actor2.panels?.face && fs26.existsSync(path43.join(boardDir, "cast.json"))) {
+            try {
+              sheets.set(id2, facePanel(id2));
+            } catch (error2) {
+              if (!/character_(?:panel|sheet)_missing/.test(String(error2))) throw error2;
+            }
+          }
           const face = sheets.get(id2)?.face ?? actor2.panels?.face;
-          if (face) {
+          if (face && fs26.existsSync(canonical5(face))) {
             declaredAll.push({ character: id2, path: face });
             reserved2.add(id2);
-          }
+          } else if (!speakers.includes(id2)) unavailableActionFaces.push(id2);
         }
       }
       if (declaredAll.some((ref) => !actors.some((actor2) => actor2.id === ref.character)))
@@ -97675,7 +97682,8 @@ var require_scene_cast = __commonJS({
           sheets.set(character, panels2);
           for (const file3 of Object.values(panels2)) owners.set(canonical5(file3), character);
         } catch (error2) {
-          if (engine2 === "astra-genai" && !scene.videoDirection?.audio && !scene.speakerReferences?.some((ref) => ref.character === character) && fs26.existsSync(path43.join(boardDir, "cast.json"))) throw error2;
+          const stagedFace = scene.videoDirection?.stagedAction && !speakers.includes(character) && declaredRefs.some((ref) => ref.character === character);
+          if (engine2 === "astra-genai" && !scene.videoDirection?.audio && !stagedFace && !scene.speakerReferences?.some((ref) => ref.character === character) && fs26.existsSync(path43.join(boardDir, "cast.json"))) throw error2;
         }
       }
       const originals = /* @__PURE__ */ new Map();
@@ -97859,7 +97867,7 @@ var require_scene_cast = __commonJS({
         if (!used) throw new Error("scene_reference_owner: no render binds the requested visual reference for " + ref.character);
       }
       const direction = scene.videoDirection && { ...scene.videoDirection, openingPositions: positions(entering(scene.videoDirection.openingPositions), openingRefs) };
-      return { members, direction, speakers, identities };
+      return { members, direction, speakers, identities, unavailableActionFaces };
     }
     function requiredCharacters2(shot) {
       const inputs2 = shot?.visual?.characterInputs;
@@ -104172,6 +104180,7 @@ var require_video_selection = __commonJS({
         selection,
         source: source2,
         ...h3Music,
+        ...cast?.unavailableActionFaces.length ? { unavailableActionFaces: cast.unavailableActionFaces } : {},
         ...speechRoute ? { speechRoute: { ...speechRoute, opening } } : {},
         snapshotRevision: snapshot?.revision || null,
         ...scene ? { sceneNo, ...scene.part ? { part: scene.part } : {}, sceneOwnsFrames: scene.frames !== void 0, timed, shotIds: members.map((s2) => s2.id), sceneDirection: scene.videoDirection, sceneMembers: members } : {},
@@ -138971,7 +138980,7 @@ function withActionReferenceCoverage(plan2, context2) {
   const distinctInputPictures = new Set([...files3].map((file3) => plan2.inputs[file3] ?? verifyImageFile(file3).sha256)).size;
   if (!distinctInputPictures && plan2.execution === "server")
     throw new Error("action_image_input_required: this operation has no bound picture for the staged action. Plan a compatible image input on the selected model.");
-  const actionReferenceCoverage = { distinctInputPictures, shots };
+  const actionReferenceCoverage = { distinctInputPictures, shots, ...context2.unavailableActionFaces ? { unavailableFaces: context2.unavailableActionFaces } : {} };
   const { id: _id, ...body } = planManifest(plan2);
   return { ...plan2, actionReferenceCoverage, id: hash3({ ...body, actionReferenceCoverage }) };
 }

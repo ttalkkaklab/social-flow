@@ -1054,6 +1054,14 @@ test('staged action binds both registered silent leads and keeps a shot-specific
    assert.match(text,/Shot 1: Identify the blue robot\. Preserve: round eyes\. Do not take from this reference: the backdrop\./);
    assert.match(text,/Shot 2: Show the closing expression\. Preserve: raised brow\./);
    assert.doesNotMatch(text,/(?:<Audio|Audio) \d/);
+   const dir=path.join(f.episode,'storyboard');
+   delete f.board.SB_DOC.characters[1].panels.face;
+   fs.writeFileSync(path.join(dir,'cast.json'),JSON.stringify({characters:[{id:'blue'},{id:'orange'}]}));
+   f.save();
+   const partial=planVideo({episode:f.episode,sceneNo:1,requestId:'available-poses',maxCostUsd:0},false);
+   assert.deepEqual(partial.actionReferenceCoverage.unavailableFaces,['orange']);
+   assert.deepEqual(partial.args.cast.map(member=>member.id),['blue']);
+   assert.ok(partial.actionReferenceCoverage.shots.every(row=>row.fileInRequest));
  });
 });
 

@@ -976,7 +976,7 @@ function withActionReferenceCoverage(plan, context) {
     const distinctInputPictures = new Set([...files].map(file => plan.inputs[file] ?? verifyImageFile(file).sha256)).size;
     if (!distinctInputPictures && plan.execution === 'server')
         throw new Error('action_image_input_required: this operation has no bound picture for the staged action. Plan a compatible image input on the selected model.');
-    const actionReferenceCoverage = { distinctInputPictures, shots };
+    const actionReferenceCoverage = { distinctInputPictures, shots, ...(context.unavailableActionFaces ? { unavailableFaces: context.unavailableActionFaces } : {}) };
     const { id: _id, ...body } = planManifest(plan);
     return { ...plan, actionReferenceCoverage, id: hash({ ...body, actionReferenceCoverage }) };
 }
