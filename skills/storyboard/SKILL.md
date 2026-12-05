@@ -571,6 +571,11 @@ choose its visible evidence, crop, horizontal viewpoint and camera height from t
 then save `shot_icons view` with size and angle. This is the common decision procedure for
 the start image and set camera; a monologue does not automatically mean a portrait.
 
+When someone travels, read the action, line and next reveal before looking at existing
+pictures. Compare who the viewer travels with and what becomes visible on the way.
+Use the [tracking choices](references/action-direction.md#tracking-a-story-beat) for this
+decision, then update the opening picture, shot action and scene or part continuity together.
+
 For narrated or mixed scenes, apply [narration and visual grounding](references/narration-visual-grounding.md)
 before writing any source-image prompt. Decide what the picture contributes to the line,
 then stage that contribution; shared character, prop and background sheets constrain
@@ -621,6 +626,9 @@ Before image prompts, perform the required camera-direction pass in
 At a reveal, compare what a held frame, a change of bearing and a change of height let
 the viewer discover. Pick the path, cue and stopping point that leave the following
 shot its own discovery. The same comparison applies when revising a saved move.
+Read the actions, dialogue and existing cues in `storyboard_read level:"direction"` → `direction.accentReview`.
+Compare the moment a result is decided and the moment a physical impact reaches the viewer with the same action played straight.
+Write a chosen speed ramp or impact shake on the shot with `shot_icons.shots[].accents`. Check its cue against the compiled shot prompt.
 Choose framing, angle, focus and movement from each beat; never initialize every shot
 with static or copy one generic hold rationale, and never lay a slow approach over every
 close-up in its place: a changing face can be held or approached, and its beat decides which. Set the icon attributes — render route, size,
@@ -765,6 +773,9 @@ wide ones held without a reason, lengths by size, the longest shots with their a
 and any sentence standing as the same reason on several shots.
 These are counts of what was written, not targets. Revisit the shots where the reading and
 the content disagree before exporting the review.
+Read `direction.heldBeats` against the story before using the shot images. Where the
+attention changes, compare staying still with moving on the decisive word or gesture.
+Save the chosen move's cue and landing, or the reason both subjects need to stay in view.
 
 ## 6. Validate and deliver the plan honestly
 

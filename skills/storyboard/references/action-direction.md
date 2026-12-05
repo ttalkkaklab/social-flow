@@ -88,6 +88,24 @@ Use these cases to check the workflow:
 | A location change with a previs clip | The next view re-establishes the characters against a landmark. The plan identifies the clip's motion or camera role if the selected route can send it. |
 | A returned take swaps the characters at a cut | Review names the first affected cut, proposes a repair for the affected interval and checks the adjoining cut after repair. |
 
+### Tracking a story beat
+
+Read the preceding clue, this action and the next reveal. Choose the observer before the
+opening composition. Try the relevant moving view against a hold on the same action.
+In the direction read, `held.copiedReason` identifies holds of any size whose only
+recorded explanation repeats the action or title. Read those beats in scene order.
+
+| What should the viewer discover? | Candidate | What the shot must show |
+| --- | --- | --- |
+| Where a character chooses to go with incomplete information | Follow from behind | Leave on the first step. Share the path until a landmark answers the question. Keep the next reveal beyond it. |
+| How an approaching person reacts or addresses someone | Reverse tracking | Face the walker and retreat with their stride. Keep the expression legible until the line ends or the distance closes. |
+| Who falls behind, catches up or chooses to stay alongside | Side tracking | Travel parallel at the pace of the person who anchors the comparison. Show both bodies and the changing gap against passing ground. |
+| What barrier slows the subject while the pursuer carries on | Pass-through | Establish who goes around the barrier and where the camera goes through. Preserve the first sight of whatever awaits beyond it. |
+
+If an existing picture or continuity paragraph fixes the old angle, revise it with the
+choice. Keep a stationary observer when a moving view would disclose the answer early.
+Put the reason in the move and the visible path, trigger and landing in the shot.
+
 ## Required camera-direction pass
 
 Complete this pass for every production storyboard, including unattended authors, after
@@ -153,6 +171,15 @@ observable scenes and before source-image prompts. Explicit content-only work de
    and unchanging focus where the subject, discovery or pressure changes. Keep intentional
    stillness. Never alternate moves by index, enforce a moving-shot percentage or add
    spectacle that obscures acting. Explain deliberate repeated setups with their actual beats.
+   Read `storyboard_read` at `level:"direction"` and examine `heldBeats` before consulting
+   the images. It pairs each fixed video shot lacking an explicit hold reason with its
+   action, lines and planned opening and ending, including medium and close shots.
+   For a decision, try approaching on the word or gesture that changes the character's
+   mind. For a discovery, try backing away and name what first becomes visible. Compare
+   the order in which the character and the audience learn it. If seeing both reactions
+   at once serves the scene, keep the hold and put that observation in the move's reason.
+   When an existing take changes, update its starting composition and the part's opening,
+   grouped action and ending so the compiled request gives the move room to happen.
 6. Carry these choices into image composition, motion prompts and any existing location/
    previz plan. Reassemble stale prompts after changes; do not retain `cameraFixed:true`
    for a travelling camera. Review actual footage for the intended attention shift.
@@ -191,6 +218,17 @@ For a pan the lens turns in place. For lateral travel a nearby edge crosses a di
 Example sources include [The Wes Anderson look](https://higgsfield.ai/ko/@ashokreddy/blogs/the-wes-anderson-look-10-ai-shots-and-the-free-skill-behind-them), [the fashion ad](https://higgsfield.ai/ko/@adilinthewildtempo/blogs/how-to-make-iman-gadzhi-s-fashion-ad), [Highland Days](https://higgsfield.ai/ko/@ai_nastasia/blogs/how-we-made-highland-days) and [Ogro without dialogue](https://higgsfield.ai/ko/@twomaryamstudio/blogs/how-we-made-ogro-work-without-dialogue).
 
 ## Map purpose to the existing camera fields
+
+During the camera pass, read each scene's ordered actions and lines in
+`direction.accentReview`. A late response, narrow catch or decisive contact can
+earn a speed ramp when the audience needs time to see what changed. Name the
+instant of deceleration and the return to real time. A landing or collision
+can earn a single frame jolt when the audience should feel its weight. Name
+the contact and where the vibration settles so the following reaction stays readable.
+Keep dialogue at its spoken pace and preserve the base camera move. If sound,
+acting or a cut already makes the moment clear, keep that version. When the action
+already describes the chosen effect, bind the same cue with `shot_icons.shots[].accents`;
+check that the submitted shot describes one event.
 
 | Purpose | Possible camera direction | What must be specified |
 | --- | --- | --- |

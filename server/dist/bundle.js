@@ -95223,6 +95223,21 @@ var require_scene_direction = __commonJS({
       };
       const movement = (id2) => catalogue().byId[id2]?.fields?.movement;
       const text4 = (value2) => typeof value2 === "string" ? value2.trim() : "";
+      function repeatsShotDescription(card, reason) {
+        const normalize2 = (value2) => text4(value2).toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
+        const key = normalize2(reason);
+        const descriptions2 = [
+          card.title,
+          card.summary,
+          card.shot?.editorialFraming,
+          card.shot?.info,
+          card.timeline?.action,
+          card.shot?.videoDesign?.action,
+          card.visual?.action,
+          ...(Array.isArray(card.performance) ? card.performance : []).filter((event) => event?.kind === "action").map((event) => event.text)
+        ];
+        return !!key && descriptions2.some((value2) => normalize2(value2) === key);
+      }
       const scales = ["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"];
       const arrangements = ["single", "two", "three", "group"];
       const cutRoles = ["insert", "reaction", "cutaway"];
@@ -95405,7 +95420,7 @@ var require_scene_direction = __commonJS({
         const common7 = Object.fromEntries(Object.entries(defaults2).filter(([key]) => shots.every((rows2) => rows2[key]?.source === "scene")));
         return { defaults: defaults2, common: common7, shots };
       }
-      const api2 = { labels, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, closingState, notes, base, resolve: resolve17, withCameraDefaults, actingFields, actingPauses, orderedSpeech };
+      const api2 = { labels, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, closingState, notes, base, resolve: resolve17, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription };
       if (typeof module === "object" && module.exports) module.exports = api2;
       else root.SCENE_DIRECTION = api2;
     })(typeof window === "object" ? window : globalThis);
@@ -95823,9 +95838,10 @@ var require_production_mode = __commonJS({
           }
           if (!still && staticCamera(camera) && written.some((reason) => /^(?:follow|track) (?:the |his |her |their )|따라간다[.!]?$/i.test(String(reason).trim())))
             notes.push(`[camera-hold-or-follow] shot ${index + 1}: the written reason calls for following the action, but the model will hold the camera. Choose a tracking path or describe what moves within the fixed frame`);
-          const action2 = [scene.shot?.info, scene.visual?.action, scene.shot?.videoDesign?.action].filter(text4).map(normalize2);
-          if (written.some((reason) => action2.includes(normalize2(reason))))
-            notes.push(`[camera-purpose-action-copy] shot ${index + 1}: action text repeats as camera rationale; explain what the viewpoint, focus or movement makes noticeable`);
+          if (written.some((reason) => resolver?.repeatsShotDescription(scene, reason))) {
+            const advice = !still && staticCamera(camera) && written.every((reason) => resolver.repeatsShotDescription(scene, reason)) ? "For a travelling subject, compare sharing the route, facing the response, and staying beside a changing gap. Keep a hold when it preserves the reveal." : "Explain what the viewpoint, focus or movement makes noticeable.";
+            notes.push(`[camera-purpose-action-copy] shot ${index + 1} (${scene.id || index + 1}): the camera rationale repeats the shot description. ${advice}`);
+          }
           if (!still) {
             remember2(endings, camera.end, index);
             if (moveOf(camera) && !staticCamera(camera) && ![camera.path, camera.target, camera.end].some(text4))
@@ -101466,20 +101482,25 @@ var require_shot_direction = __commonJS({
       const idsOf = (value2) => [].concat(value2 || []).map((x2) => typeof x2 === "string" ? x2 : x2 && x2.id).filter(text4);
       const WIDE = ["els", "ls", "ws", "fs"];
       function held(scenes) {
-        const sizes = {}, wideWithoutReason = [];
+        const sizes = {}, wideWithoutReason = [], copiedReason = [];
         (scenes || []).forEach((s2, i2) => {
           if (["broll", "outro"].includes(s2.type) || !["static", "still-hold"].includes(String(cameraOf(s2, "en").key).replace(/^camera\./, ""))) return;
           const size = crop(s2);
           sizes[size] = (sizes[size] || 0) + 1;
           const reasons = [...(s2.shot?.techniques || []).filter((t2) => t2?.id === "camera.static").map((t2) => t2.reason), s2.shot?.render?.camera?.reason, s2.visual?.camera?.purpose];
-          if (WIDE.includes(size) && !reasons.some(text4)) wideWithoutReason.push(s2.id || String(i2 + 1));
+          const written = reasons.filter(text4);
+          const copied = written.length > 0 && written.every((reason) => directions2().repeatsShotDescription(s2, reason));
+          const id2 = s2.id || String(i2 + 1);
+          if (copied) copiedReason.push(id2);
+          if (WIDE.includes(size) && (!written.length || copied)) wideWithoutReason.push(id2);
         });
-        return { sizes, wideWithoutReason };
+        return { sizes, wideWithoutReason, copiedReason };
       }
       function facts(win) {
         const resolver = typeof module === "object" && module.exports ? require_scene_direction() : root.SCENE_DIRECTION;
         const scenes = resolver ? resolver.withCameraDefaults(win.SCENES || [], win.STRUCTURE?.scenes) : win.SCENES || [];
-        const shots = playbackEntries(scenes).filter(({ s: s2 }) => !["broll", "outro"].includes(s2.type)).map(({ s: s2, i: i2 }) => {
+        const entries = playbackEntries(scenes).filter(({ s: s2 }) => !["broll", "outro"].includes(s2.type));
+        const shots = entries.map(({ s: s2, i: i2 }) => {
           const camera = cameraOf(s2, "en");
           return {
             id: s2.id || String(i2 + 1),
@@ -101525,6 +101546,32 @@ var require_shot_direction = __commonJS({
           counts[x2.seconds] = (counts[x2.seconds] || 0) + 1;
         });
         const sizes = [...new Set(timed.map((x2) => x2.size))].sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99));
+        const accentReview = entries.flatMap(({ s: s2, i: i2 }) => {
+          const mode = s2.shot?.render?.mode;
+          if (mode && mode !== "generated_video") return [];
+          const actions = (Array.isArray(s2.performance) ? s2.performance : []).filter((event) => event?.kind === "action" && text4(event.text)).map((event) => event.text);
+          const dialogue = directions2().orderedSpeech(s2).map((n) => n?.tts).filter(text4);
+          const action2 = [actions.join(" "), s2.timeline?.action, s2.shot?.videoDesign?.action, s2.visual?.action, s2.summary, s2.shot?.info].find(text4);
+          const accents = (s2.shot?.techniques || []).filter((t2) => catalogue()?.byId[t2?.id]?.fields?.accent).map(({ id: id2, on, reason }) => ({ id: id2, on, reason }));
+          if (!action2 && !dialogue.length && !text4(s2.title) && !accents.length) return [];
+          return [{ index: i2, id: s2.id || String(i2 + 1), scene: s2.scene, ...text4(s2.title) ? { title: s2.title } : {}, action: action2, dialogue, accents }];
+        });
+        const heldBeats = accentReview.flatMap(({ index, id: id2, scene, title, action: action2, dialogue }) => {
+          const s2 = scenes[index], camera = cameraOf(s2, "en");
+          if (!["static", "camera.static"].includes(camera.key) || !action2 && !dialogue.length && !title) return [];
+          if (s2.shot?.techniques?.some((t2) => t2?.id === "camera.static" && text4(t2.reason) && !directions2().repeatsShotDescription(s2, t2.reason))) return [];
+          return [{
+            id: id2,
+            scene,
+            size: crop(s2),
+            ...title ? { title } : {},
+            action: action2,
+            dialogue,
+            opening: camera.camera.view?.crop || s2.shot?.videoDesign?.before,
+            ending: s2.shot?.videoDesign?.after || camera.camera.end,
+            purpose: camera.camera.purpose
+          }];
+        });
         return {
           note: "Counts of the plan as written, for one reading of the whole board. Nothing here is a target.",
           shots: shots.length,
@@ -101565,6 +101612,8 @@ var require_shot_direction = __commonJS({
             longest: timed.slice().sort((a, b) => b.seconds - a.seconds).slice(0, 5).map((x2) => ({ id: x2.id, seconds: x2.seconds, actions: x2.actions, lines: x2.lines }))
           },
           held: held(scenes),
+          heldBeats,
+          accentReview: accentReview.map(({ index, ...row }) => row),
           reasons: {
             copied: copiedReasons(scenes, 2),
             sizeWithoutWhy: scenes.filter((s2) => s2.shot?.size && !text4(s2.shot?.why)).map((s2, i2) => s2.id || String(i2 + 1)),
@@ -101591,7 +101640,9 @@ var require_shot_direction = __commonJS({
           if (run2 && run2.shots > 2) lines.push(`longest run of one size: ${run2.value} \xD7 ${run2.shots} (${run2.from}\u2013${run2.to})`);
         }
         const copied = f3.reasons.copied.filter((row) => row.shots.length > 2).slice(0, 3);
+        if (f3.heldBeats.length) lines.push("Read direction.heldBeats for " + f3.heldBeats.length + " held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.");
         if (copied.length) lines.push("one sentence as the reason on several shots: " + copied.map((row) => `${row.field} \xD7 ${row.shots.length}`).join(" \xB7 "));
+        if (f3.accentReview.some((row) => text4(row.action))) lines.push("Compare decisive timing and physical impacts in direction.accentReview with the action at normal speed. " + f3.accentReview.filter((row) => row.accents.length).length + " shots have an authored speed ramp or impact shake.");
         return lines;
       }
       const api2 = { cameraOf, secondsOf, changedAxes, playbackEntries, summary: summary2, timeline, copiedReasons, held, facts, digest: digest6 };
@@ -141557,7 +141608,7 @@ function audienceSound() {
 var storyboardReadSchema = external_exports.object({
   path: external_exports.string().min(1).describe("The storyboard directory, or its scenes.js"),
   audienceEndFor: audienceEndForSchema.optional(),
-  level: readLevelSchema.default("shots").describe("outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots = every shot summarised under its scene \xB7 full = the raw shot objects too \xB7 direction = only the direction plan as counts"),
+  level: readLevelSchema.default("shots").describe("outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots = every shot summarised under its scene \xB7 full = the raw shot objects too \xB7 direction = camera choices and counts, with actions and dialogue for reviewing timing and impact"),
   shotId: external_exports.string().min(1).optional().describe("Stable shot ID to inspect, with its raw plan and neighboring shot IDs"),
   includeTechniques: external_exports.boolean().default(true).describe("Return canonical technique ids, purposes, icons and provider instructions"),
   includeContext: external_exports.boolean().default(true).describe("Include STORY, PRODUCTION and SB_DOC as unverified review context")
@@ -154050,7 +154101,8 @@ The default techniqueCatalog provides the four filmmaking elements and per-techn
 
 Use it before and after storyboard_apply. Choose level=outline to plan edits or level=full for raw shots.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
-level=direction returns only { file, sha256, format, direction }: each scene's shots in order (size, angle, move, length), the longest runs of one size and of held shots, held shots counted by size with the wide ones (els, ls, ws, fs) held without a reason, lengths by size and the most common lengths, the longest shots with their action and line counts, and reasons \u2014 sentences standing as the same reason on several shots, sizes without a why. Counts of the plan as written, not targets; read it once the icons and lengths are written.
+level=direction returns {file,sha256,format,direction} with shot order, framing runs, lengths and hold reasons. held.copiedReason flags reasons copied from the shot. heldBeats shows the action, lines and framing at each end. Compare a hold with a dolly in for a decision, a dolly out for a reveal or tracking for travel.
+accentReview pairs actions and dialogue with speed ramps and impact shakes. Compare with normal motion and record the cue in shot_icons.shots[].accents.
 Do NOT use it to validate \u2014 storyboard_check runs the contract. A board with no window.STRUCTURE comes back with every shot under unplacedShots; write the structure with story_sequence and story_scene.
 
 For inspection, the default includeContext:true adds reviewContext.story (STORY), production (PRODUCTION) and document (SB_DOC: characters, props, setting and recorded reviews). shotId adds selectedShot with the raw shot, scene and previous/next shot IDs while preserving the whole flow. Referenced asset paths are authored locators, not proof the files exist or have been viewed. inspection.mediaViewed is always false; evidenceStatus is not_verified. Read assets and run their contract checks before declaring continuity or a current review pass.
@@ -154067,7 +154119,7 @@ Returns: JSON \u2014 { file, mediaBaseDirectory, sha256, version, format, shots,
       type: "object",
       properties: {
         path: { type: "string", description: "The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js" },
-        level: { type: "string", enum: ["outline", "scenes", "shots", "full", "direction"], description: "outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots (default) = every shot summarised under its scene \xB7 full = raw shot objects too \xB7 direction = only the direction plan as counts" },
+        level: { type: "string", enum: ["outline", "scenes", "shots", "full", "direction"], description: "outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots (default) = every shot summarised under its scene \xB7 full = raw shot objects too \xB7 direction = camera choices and counts, with actions and dialogue for reviewing timing and impact" },
         shotId: { type: "string", description: "Stable shot ID; adds raw selectedShot with scene and neighboring IDs without removing the overall flow. Unknown or duplicate IDs fail." },
         audienceEndFor: zodToJsonSchema(audienceEndForSchema, { $refStrategy: "none" }),
         includeTechniques: { type: "boolean", description: "Default true: return canonical techniqueCatalog with ids, purposes, unique icons, provider instructions, decision notes (avoid, pair, specify, vertical), guides for the shot_icons values without an entry, current selections and conflicting-plan advice." },

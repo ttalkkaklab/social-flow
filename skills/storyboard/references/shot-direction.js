@@ -179,20 +179,25 @@
   // Held shots counted by size, and the wide ones whose hold carries no reason: there the board
   // does not show whether a move was compared. Counts and ids only; nothing here is refused.
   function held(scenes) {
-    const sizes = {}, wideWithoutReason = [];
+    const sizes = {}, wideWithoutReason = [], copiedReason = [];
     (scenes || []).forEach((s, i) => {
       if (['broll', 'outro'].includes(s.type) || !['static', 'still-hold'].includes(String(cameraOf(s, 'en').key).replace(/^camera\./, ''))) return;
       const size = crop(s);
       sizes[size] = (sizes[size] || 0) + 1;
       const reasons = [...(s.shot?.techniques || []).filter(t => t?.id === 'camera.static').map(t => t.reason), s.shot?.render?.camera?.reason, s.visual?.camera?.purpose];
-      if (WIDE.includes(size) && !reasons.some(text)) wideWithoutReason.push(s.id || String(i + 1));
+      const written = reasons.filter(text);
+      const copied = written.length > 0 && written.every(reason => directions().repeatsShotDescription(s, reason));
+      const id = s.id || String(i + 1);
+      if (copied) copiedReason.push(id);
+      if (WIDE.includes(size) && (!written.length || copied)) wideWithoutReason.push(id);
     });
-    return { sizes, wideWithoutReason };
+    return { sizes, wideWithoutReason, copiedReason };
   }
   function facts(win) {
     const resolver = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
     const scenes = resolver ? resolver.withCameraDefaults(win.SCENES || [], win.STRUCTURE?.scenes) : win.SCENES || [];
-    const shots = playbackEntries(scenes).filter(({ s }) => !['broll', 'outro'].includes(s.type)).map(({ s, i }) => {
+    const entries = playbackEntries(scenes).filter(({ s }) => !['broll', 'outro'].includes(s.type));
+    const shots = entries.map(({ s, i }) => {
       const camera = cameraOf(s, 'en');
       return { id: s.id || String(i + 1), scene: s.scene === undefined ? null : s.scene, size: crop(s), ...Object.fromEntries(Object.entries(directions().framing(s)).filter(([key,value]) => !['size','angle'].includes(key) && value)), angle: directions().framing(s).angle || '-',
         // A card or HTML cut has no camera to leave unchosen; a cut with no route yet still counts.
@@ -218,6 +223,27 @@
     const timed = shots.filter(x => x.seconds !== null), counts = {};
     timed.forEach(x => { counts[x.seconds] = (counts[x.seconds] || 0) + 1; });
     const sizes = [...new Set(timed.map(x => x.size))].sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99));
+    // Read the action and speech together in any story language. The author can compare
+    // motion at normal speed with an accent on a particular moment, even on a moving shot.
+    const accentReview = entries.flatMap(({ s, i }) => {
+      const mode = s.shot?.render?.mode;
+      if (mode && mode !== 'generated_video') return [];
+      const actions = (Array.isArray(s.performance) ? s.performance : []).filter(event => event?.kind === 'action' && text(event.text)).map(event => event.text);
+      const dialogue = directions().orderedSpeech(s).map(n => n?.tts).filter(text);
+      const action = [actions.join(' '), s.timeline?.action, s.shot?.videoDesign?.action, s.visual?.action, s.summary, s.shot?.info].find(text);
+      const accents = (s.shot?.techniques || []).filter(t => catalogue()?.byId[t?.id]?.fields?.accent)
+        .map(({id, on, reason}) => ({id, on, reason}));
+      if (!action && !dialogue.length && !text(s.title) && !accents.length) return [];
+      return [{ index: i, id: s.id || String(i + 1), scene: s.scene, ...(text(s.title) ? { title: s.title } : {}), action, dialogue, accents }];
+    });
+    const heldBeats = accentReview.flatMap(({ index, id, scene, title, action, dialogue }) => {
+      const s = scenes[index], camera = cameraOf(s, 'en');
+      if (!['static', 'camera.static'].includes(camera.key) || (!action && !dialogue.length && !title)) return [];
+      if (s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason) && !directions().repeatsShotDescription(s, t.reason))) return [];
+      return [{ id, scene, size: crop(s), ...(title ? { title } : {}), action, dialogue,
+        opening: camera.camera.view?.crop || s.shot?.videoDesign?.before,
+        ending: s.shot?.videoDesign?.after || camera.camera.end, purpose: camera.camera.purpose }];
+    });
     return {
       note: 'Counts of the plan as written, for one reading of the whole board. Nothing here is a target.',
       shots: shots.length, seconds: round(timed.reduce((sum, x) => sum + x.seconds, 0)),
@@ -241,6 +267,8 @@
         longest: timed.slice().sort((a, b) => b.seconds - a.seconds).slice(0, 5).map(x => ({ id: x.id, seconds: x.seconds, actions: x.actions, lines: x.lines })),
       },
       held: held(scenes),
+      heldBeats,
+      accentReview: accentReview.map(({index, ...row}) => row),
       reasons: {
         copied: copiedReasons(scenes, 2),
         sizeWithoutWhy: scenes.filter(s => s.shot?.size && !text(s.shot?.why)).map((s, i) => s.id || String(i + 1)),
@@ -269,7 +297,11 @@
       if (run && run.shots > 2) lines.push(`longest run of one size: ${run.value} × ${run.shots} (${run.from}–${run.to})`);
     }
     const copied = f.reasons.copied.filter(row => row.shots.length > 2).slice(0, 3);
+    if (f.heldBeats.length) lines.push('Read direction.heldBeats for ' + f.heldBeats.length +
+      ' held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.');
     if (copied.length) lines.push('one sentence as the reason on several shots: ' + copied.map(row => `${row.field} × ${row.shots.length}`).join(' · '));
+    if (f.accentReview.some(row => text(row.action))) lines.push('Compare decisive timing and physical impacts in direction.accentReview with the action at normal speed. ' +
+      f.accentReview.filter(row => row.accents.length).length + ' shots have an authored speed ramp or impact shake.');
     return lines;
   }
   const api = { cameraOf, secondsOf, changedAxes, playbackEntries, summary, timeline, copiedReasons, held, facts, digest };

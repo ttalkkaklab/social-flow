@@ -63,10 +63,10 @@ test('the direction plan reads as counts: scene order, runs, lengths by size and
   assert.deepEqual(direction.copiedReasons(win.SCENES.slice(0, 3)), []);
   assert.equal(direction.copiedReasons(win.SCENES)[0].shots.length, 3);
   // Held shots are counted by size; only a wide hold with no reason of its own is listed.
-  assert.deepEqual(facts.held, { sizes: { cu: 2, '-': 1 }, wideWithoutReason: [] });
+  assert.deepEqual(facts.held, { sizes: { cu: 2, '-': 1 }, wideWithoutReason: [], copiedReason: [] });
   const hold = (id, size, reason) => ({ id, shot: { size, techniques: [{ id: 'camera.static', ...(reason ? { reason } : {}) }] }, visual: { camera: { movement: 'static' } } });
   assert.deepEqual(direction.held([hold('s0001', 'ls'), hold('s0002', 'fs', 'the frame he walks out of'), hold('s0003', 'cu'), hold('s0004', 'els')]),
-    { sizes: { ls: 1, fs: 1, cu: 1, els: 1 }, wideWithoutReason: ['s0001', 's0004'] });
+    { sizes: { ls: 1, fs: 1, cu: 1, els: 1 }, wideWithoutReason: ['s0001', 's0004'], copiedReason: [] });
 });
 
 test('the board digest counts who is in frame, the widest shot of each scene and the shots that carry a line', () => {
@@ -105,4 +105,70 @@ test('review flags a fixed camera with a follow instruction and a repeated angle
   assert.ok(warnings.some(note => note.includes('camera-view-repeated')));
   cards[2].shot.angle = 'low';
   assert.ok(!cameraDirectionWarnings(cards,[]).some(note => note.includes('camera-view-repeated')));
+});
+
+test('held beat review exposes actions and lines at any scale before references are chosen', () => {
+  const card = (id, size, movement, reason) => ({ id, scene: 1, summary: 'She looks up.',
+    shot: { size, render: { mode: 'generated_video' }, techniques: [{ id: movement, reason }] },
+    visual: { camera: { movement: movement.replace('camera.', '').replace('-', ' '), purpose: 'Her gaze' } },
+    narration: [{ tts: 'Two moons?' }] });
+  const board = { SCENES: [card('a', 'mcu', 'camera.static'), card('b', 'ls', 'camera.static', 'Both witnesses react together.'),
+    card('c', 'ms', 'camera.dolly-out')] };
+  assert.deepEqual(direction.facts(board).heldBeats.map(({id, action, dialogue}) => [id, action, dialogue]),
+    [['a', 'She looks up.', ['Two moons?']]]);
+  assert.ok(direction.digest(board).some(line => line.includes('direction.heldBeats')));
+  delete board.SCENES[0].shot.render;
+  assert.equal(direction.facts(board).heldBeats[0].id, 'a');
+  board.SCENES[0].shot.render = { mode: 'motion_html' };
+  assert.deepEqual(direction.facts(board).heldBeats, []);
+});
+
+test('accent review keeps moving and held actions, named cues and surrounding speech in order', () => {
+  const accent = {id: 'camera.impact-shake', on: 'the crate landing', reason: 'Feel its weight.'};
+  const board = {SCENES: [
+    {id: 'a', scene: 1, summary: 'The hand arrives late.', shot: {techniques: [{id: 'camera.dolly-in'}]}},
+    {id: 'b', scene: 1, performance: [{kind: 'action', text: 'The crate lands.'}], narration: [{tts: 'Here.'}],
+      shot: {render: {mode: 'generated_video'}, techniques: [accent]}},
+    {id: 'c', summary: 'Title', shot: {render: {mode: 'motion_html'}}}
+  ]};
+  assert.deepEqual(direction.facts(board).accentReview, [
+    {id: 'a', scene: 1, action: 'The hand arrives late.', dialogue: [], accents: []},
+    {id: 'b', scene: 1, action: 'The crate lands.', dialogue: ['Here.'], accents: [accent]}
+  ]);
+});
+
+test('a copied action or title does not justify a held camera across the direction reports', () => {
+  const { cameraDirectionWarnings } = require('../../skills/storyboard/references/production-mode.js');
+  const cards = ['The last walker drops behind.', 'Meeting the guide'].map((purpose, i) => ({
+    id: 's' + i, scene: 1, shot: { size: 'ws', editorialFraming: 'Meeting the guide', render: { mode: 'generated_video' } },
+    performance: [{ kind: 'action', text: 'The last walker drops behind.' }],
+    visual: { camera: { movement: 'static', purpose } }
+  }));
+  assert.deepEqual(direction.held(cards).wideWithoutReason, ['s0', 's1']);
+  cards[1].shot.size = 'mcu';
+  assert.deepEqual(direction.facts({SCENES: cards}).held.copiedReason, ['s0', 's1']);
+  assert.equal(cameraDirectionWarnings(cards, []).filter(note => note.includes('camera-purpose-action-copy')).length, 2);
+  cards[0].shot.techniques = [{ id: 'camera.static', reason: cards[0].performance[0].text }];
+  assert.deepEqual(direction.facts({ SCENES: cards }).heldBeats.map(beat => beat.id), ['s0', 's1']);
+  cards[0].shot.techniques = [{ id: 'camera.static', reason: 'Both doorways remain visible until the walker clears the second one.' }];
+  assert.deepEqual(direction.held(cards).copiedReason, ['s1']);
+  assert.deepEqual(direction.facts({ SCENES: cards }).heldBeats.map(beat => beat.id), ['s1']);
+});
+
+test('review reads the saved timeline action, visual action and displayed title', () => {
+  const { cameraDirectionWarnings } = require('../../skills/storyboard/references/production-mode.js');
+  const cards = [
+    { id: 'timed', timeline: { action: 'She crosses the road.' } },
+    { id: 'untimed', visual: { action: 'The gap widens.' } },
+    { id: 'titled', title: 'Last in line' }
+  ].map(card => {
+    const reason = card.timeline?.action || card.visual?.action || card.title;
+    return { ...card, shot: { size: 'ws', render: { mode: 'generated_video' }, techniques: [{ id: 'camera.static', reason }] },
+      visual: { ...card.visual, camera: { movement: 'static' } } };
+  });
+  const report = direction.facts({ SCENES: cards });
+  assert.deepEqual(report.held.copiedReason, ['timed', 'untimed', 'titled']);
+  assert.deepEqual(report.heldBeats.map(beat => [beat.action, beat.title]),
+    [['She crosses the road.', undefined], ['The gap widens.', undefined], [undefined, 'Last in line']]);
+  assert.equal(cameraDirectionWarnings(cards, []).filter(note => note.includes('camera-purpose-action-copy')).length, 3);
 });
