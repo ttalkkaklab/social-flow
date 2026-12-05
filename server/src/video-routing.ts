@@ -1835,6 +1835,14 @@ function rebuildPlan(plan: VideoPlan) {
   return refreshed;
 }
 
+function requirePlanApproval(plan: VideoPlan) {
+  const approvals = readApprovals(plan.episode);
+  if (plan.tool === 'higgsfield_scene' && !approvals.plans[plan.id]) throw new Error('video_approval_required: approve this workspace credit quote by planId');
+  if (!approvals.auto && !approvals.plans[plan.id]) throw new Error(`video_approval_required: show the user shot ${plan.shotId}'s prompt, images and cost, ` +
+    `then record their yes with video_approve {planIds:["${plan.id}"]}, or auto:true once they approve every shot`);
+  return approvals.plans[plan.id];
+}
+
 export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promise<ToolResult> {
   const request = videoExecuteSchema.parse(raw), episode = fs.realpathSync(request.episode);
   requireReadyProject(episode, { allowVideoSnapshot: true });
@@ -1843,10 +1851,7 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
   if (id !== request.planId || hash(body) !== id || plan.episode !== episode) throw new Error('Invalid video plan');
   assertNoPostLipSync(plan);
   if (plan.execution === 'host_handoff') throw new Error('host_handoff_required: use the selected host CLI; no API substitution');
-  const approvals = readApprovals(episode);
-  if (plan.tool === 'higgsfield_scene' && !approvals.plans[id]) throw new Error('video_approval_required: approve this workspace credit quote by planId');
-  if (!approvals.auto && !approvals.plans[id]) throw new Error(`video_approval_required: show the user shot ${plan.shotId}'s prompt, images and cost, ` +
-    `then record their yes with video_approve {planIds:["${id}"]}, or auto:true once they approve every shot`);
+  requirePlanApproval(plan);
   if (plan.characterBindings) {
     const prior = await videoStatus({episode,requestId:plan.requestId});
     if (prior.status === 'submission_unknown' && prior.planId === id) {
@@ -1868,6 +1873,7 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
     SCENE_VIDEO_ATTEMPT_LIMIT: number;
   };
   const cached = videoTransaction(episode, state => {
+    const approval = requirePlanApproval(plan);
     const existing = state.jobs[plan.requestId];
     if (existing) {
       if (existing.planId !== id) throw new Error('request_id_conflict: same request ID has a different plan');
@@ -1894,7 +1900,6 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
     if (used + plan.quote.reserveUsd > auth.maxUsd + 1e-9) throw new Error('video_budget_exceeded');
     // Five attempts per model call: a part counts its own. Takes of the whole scene count toward part A, as a split's first scene kept them.
     const attempts = priorPlans.filter(previous => previous.sceneNo === plan.sceneNo && (previous.part ?? 'A') === (plan.part ?? 'A')).length;
-    const approval = approvals.plans[id];
     const limit = SCENE_VIDEO_ATTEMPT_LIMIT + (approval?.extraAttempt ? 1 : 0);
     const numberedAttempt = approval?.extraAttempt && approval.attemptNumber;
     if (numberedAttempt && numberedAttempt !== attempts + 1)
