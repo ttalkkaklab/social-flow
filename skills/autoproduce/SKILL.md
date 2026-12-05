@@ -126,7 +126,7 @@ receipt to the board author. With no selected file, choose the type on the first
    board, even if the synopsis passed. Reserve only the remaining shared revisions.
    Include an exhausted or incomplete review with the best available board and continue
    within the run's existing authorization.
-2. Invoke [generate-cut-images](../generate-cut-images/SKILL.md): attach each picture shot's image and the chosen scene endpoints with `shot_image`.
+2. Complete the new scene’s picture beats with `story_shot.completeScene` and inspect `storyboard_read.pictureCoverage` before generating media. Invoke [generate-cut-images](../generate-cut-images/SKILL.md): attach each picture shot's image and the chosen scene endpoints with `shot_image`.
 3. Invoke [generate-cut-videos](../generate-cut-videos/SKILL.md): one `story_scene.videoDirection` and one `video_plan` with `sceneNo` per generated scene. Execute each approved scene once and reuse the original request ID to recover a pending job.
 
 [review-context](../review-context/SKILL.md), [review-camera](../review-camera/SKILL.md),

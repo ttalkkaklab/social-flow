@@ -701,7 +701,7 @@ describe('story first, then characters and lines', () => {
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences });
     assert.equal(readBoard(dir).win.STORY.language, undefined);   // a board nobody named a language for reads as before
     writeStorySequences({ path: dir, language: 'ja', sequences });
-    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', scenePlaceVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
+    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', scenePlaceVersion: 1, pictureCoverageVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
     const other = writeStorySequences({ path: dir, language: 'en', sequences });
     assert.equal(readBoard(dir).win.STORY.language, 'ja');
     assert.ok(other.findings.some((f) => f.level === 'warn' && /^story_language/.test(f.what)));
@@ -1586,6 +1586,72 @@ describe('images and the video prompt follow the icon attributes', () => {
     recordShotImage(args, request);
     return request;
   };
+  it('fills only missing picture beats between existing cards and sends the visible evidence of each opening', () => {
+    const {dir} = pictureBoard(); icons(dir);
+    const pictureBeats = [
+      {key:'threat', summary:'추격을 발견한다.', opening:'Two travelers turn toward the approaching crowd.'},
+      {key:'failed', summary:'표시가 그대로다.', opening:'The white stripe on the stone still lines up with the root under both hands.'},
+      {key:'choice', summary:'새 도구를 찾는다.', opening:'A fallen branch lies within reach beside the striped stone.'},
+      {key:'result', summary:'무리가 돌아선다.', opening:'The approaching travelers recoil from the stone blocking the narrow trail.'},
+    ];
+    const scene = {sequence:'q1', no:1, place:'Room', time:'Day', event:'They clear the way.', summary:'r', pictureBeats};
+    const plan = () => writeStoryScenes(storySceneSchema.parse({path:dir, scenes:[scene]}));
+    const complete = shots => writeStoryShots(storyShotSchema.parse({path:dir, completeScene:1, shots}));
+    const read = () => readStoryboard({path:dir,level:'full',includeTechniques:false}).pictureCoverage[0];
+    assert.ok(plan().written);
+    assert.deepEqual(read().missing, pictureBeats.map(b => b.key));
+    const original = readBoard(dir);
+    assert.throws(() => complete([]), /picture_plan_unbound/);
+    assert.equal(readBoard(dir).sha256, original.sha256);
+    complete([{id:'s0001',scene:1,summary:'a',pictureBeat:'threat'}, {id:'s0002',scene:1,summary:'b',pictureBeat:'result'}]);
+    const ids = ['s0001','s0003','s0004','s0002'];
+    assert.deepEqual(read().beats.map(b => b.shotId), ids);
+    assert.deepEqual(read().missing, []);
+    const revised = readBoard(dir).win.SCENES;
+    assert.deepEqual(revised[3].narration, original.win.SCENES[1].narration);
+    assert.deepEqual(revised.slice(1,3).map(s => s.summary), pictureBeats.slice(1,3).map(b => b.summary));
+    complete([]); assert.deepEqual(readBoard(dir).win.SCENES.map(s => s.id), ids);
+    writeShotCharacters({path:dir, shots:[{id:'s0003',characters:[]},{id:'s0004',characters:[]}]});
+    writeShotIcons({path:dir,shots:['s0003','s0004'].map(id => ({id, render:{mode:'generated_video',reason:'insert'},size:'ms',angle:'eye',frames:{mode:'first_last',reason:'changes',endState:'A shadow crosses the stone.'}}))});
+    const req = make(dir, 's0003');
+    assert.ok(req.prompt.includes(pictureBeats[1].opening));
+    assert.ok(!req.prompt.includes(pictureBeats[2].opening));
+    const end = shotImageRequest({path:dir,id:'s0003',frame:'end',prompt:'A shadow crosses the stone.'});
+    assert.ok(!end.prompt.includes(pictureBeats[1].opening));
+    pictureBeats[1] = {...pictureBeats[1], opening:'Two empty hands hover beside the unmoved stripe.'};
+    plan();
+    assert.equal(readStoryboard({path:dir,level:'shots'}).imageFraming.find(row => row.id === 's0003').status, 'stale');
+    assert.ok(TOOLS.find(t => t.name === 'story_shot').inputSchema.properties.completeScene);
+    assert.ok(TOOLS.find(t => t.name === 'story_scene').inputSchema.properties.scenes.items.properties.pictureBeats);
+  });
+
+  it('respects a one-take, rejects ambiguous bindings, and reports shared compositions without inventing a cut', () => {
+    const {dir} = pictureBoard();
+    const scene = {sequence:'q1',no:1,place:'Room',time:'Night',event:'The box is gone.',summary:'r',
+      pictureBeats:[{key:'dusk',summary:'A sealed box.',opening:'Amber light falls on the sealed box.'},
+        {key:'dawn',summary:'The box is empty.',opening:'Cold light falls on the open empty box in the same spot.'}]};
+    const write = (shots, extra={}) => writeStoryShots(storyShotSchema.parse({path:dir, shots,...extra}));
+    const read = () => readStoryboard({path:dir,level:'shots',includeTechniques:false}).pictureCoverage[0];
+    assert.equal(read().planned,false);
+    assert.equal(storySceneSchema.safeParse({path:dir,scenes:[{...scene,pictureBeats:[scene.pictureBeats[0],scene.pictureBeats[0]]}]}).success,false);
+    writeStoryScenes({path:dir,scenes:[scene]});
+    const bind = (id,pictureBeat) => ({id,scene:1,summary:'same box',pictureBeat,referenceImage:'places/room.png'});
+    write([bind('s0001','dusk'),bind('s0002','dawn')],{completeScene:1});
+    assert.deepEqual(read().sharedPictures.map(row=>row.keys), [['dusk','dawn']]);
+    assert.deepEqual(read().missing,[]);
+    const hash = readBoard(dir).sha256;
+    assert.throws(()=>write([bind('s0002','dusk')]), /picture_plan_key/);
+    assert.equal(readBoard(dir).sha256,hash);
+    const one = {sequence:'q1',no:2,place:'Porch',time:'Morning',event:'A nod.',summary:'s',
+      videoDirection:{openingPositions:[],emotion:'A moment of recognition.',oneTake:true},pictureBeats:[{key:'nod',summary:'They both smile.',opening:'Two friends share a smile.'}]};
+    writeStoryScenes({path:dir,scenes:[one]});
+    write([],{completeScene:2});
+    assert.equal(readBoard(dir).win.SCENES.filter(s=>s.scene===2).length,1);
+    writeStoryScenes({path:dir,scenes:[{...one,pictureBeats:[...one.pictureBeats,...scene.pictureBeats]}]});
+    assert.throws(()=>write([],{completeScene:2}),/scene_one_take/);
+    assert.equal(readBoard(dir).win.SCENES.filter(s=>s.scene===2).length,1);
+  });
+
   it('applies early scene staging to shot images and marks the image stale after the lighting changes', () => {
     const {dir} = pictureBoard(); icons(dir);
     const scene = readBoard(dir).win.STRUCTURE.scenes[0];
