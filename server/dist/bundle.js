@@ -136748,9 +136748,10 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   const owner = board.STRUCTURE?.scenes?.find((scene2) => scene2.no === cards.at(-1)?.scene);
   const { exitHandleSeconds } = load10("../../skills/produce/references/edit-plan.js");
   const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
-  const bodyFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
+  const pacedFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
+  const bodyFrames = handleFrames ? Math.max(timeline.frameCount, pacedFrames) : pacedFrames;
   const renderFrames = genaiSceneFrames(bodyFrames + handleFrames, "minimax-h3", true);
-  if (handleFrames && genaiSceneFrames(Math.max(timeline.frameCount, bodyFrames) + handleFrames, "minimax-h3", true) > H3_FRAMES.max)
+  if (handleFrames && renderFrames > H3_FRAMES.max)
     throw new Error("scene_duration_exceeded: reserve " + handleFrames + " frames after the closing action for the scene exit. Shorten the take or split its final part before generating.");
   const cast = /* @__PURE__ */ new Map();
   const references = /* @__PURE__ */ new Map();

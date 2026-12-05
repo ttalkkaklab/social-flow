@@ -2796,6 +2796,10 @@ test('a silent H3 scene can use its shot picture as the only composition', async
  const exitPlan = planVideo({episode:f.episode,sceneNo:1,requestId:'exit-picture',maxCostUsd:0},false);
  assert.equal(exitPlan.sceneRequest.frameCount,141);
  assert.match(exitPlan.args.prompt,/keep filming the closing picture/);
+ card.duration = 10;
+ f.save();
+ const longerBody = planVideo({episode:f.episode,sceneNo:1,requestId:'longer-body',maxCostUsd:0},false);
+ assert.equal(longerBody.sceneRequest.frameCount,260);
  scene.videoDirection.h3Pacing.seconds = 14.3;
  f.save();
  assert.throws(() => planVideo({episode:f.episode,sceneNo:1,requestId:'exit-limit',maxCostUsd:0},false),/scene_duration_exceeded/);

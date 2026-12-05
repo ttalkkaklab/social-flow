@@ -149,9 +149,10 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const owner = (board.STRUCTURE as {scenes?:{no:number;exitTransition?:unknown}[]} | undefined)?.scenes?.find(scene => scene.no === cards.at(-1)?.scene);
   const {exitHandleSeconds} = load('../../skills/produce/references/edit-plan.js') as {exitHandleSeconds(exit: unknown): number};
   const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
-  const bodyFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
+  const pacedFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
+  const bodyFrames = handleFrames ? Math.max(timeline.frameCount, pacedFrames) : pacedFrames;
   const renderFrames = genaiSceneFrames(bodyFrames + handleFrames, 'minimax-h3', true);
-  if (handleFrames && genaiSceneFrames(Math.max(timeline.frameCount, bodyFrames) + handleFrames, 'minimax-h3', true) > H3_FRAMES.max)
+  if (handleFrames && renderFrames > H3_FRAMES.max)
     throw new Error('scene_duration_exceeded: reserve ' + handleFrames + ' frames after the closing action for the scene exit. Shorten the take or split its final part before generating.');
   const cast = new Map<string, GenaiSceneArgs['cast'][number]>();
   const references = new Map<string, GenaiSceneArgs['references'][number]>();
