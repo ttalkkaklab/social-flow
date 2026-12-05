@@ -117,6 +117,16 @@ test('held beat review exposes actions and lines at any scale before references 
   assert.deepEqual(direction.facts(board).heldBeats.map(({id, action, dialogue}) => [id, action, dialogue]),
     [['a', 'She looks up.', ['Two moons?']]]);
   assert.ok(direction.digest(board).some(line => line.includes('direction.heldBeats')));
+  Object.assign(board.SCENES[2].visual.camera, { cue: 'on her question', path: 'back through the ferns', end: 'both moons' });
+  const [moving] = direction.facts(board).movingBeats;
+  assert.deepEqual([moving.id, moving.move, moving.cue, moving.path, moving.end],
+    ['c', 'camera.dolly-out', 'on her question', 'back through the ferns', 'both moons']);
+  assert.ok(direction.digest(board).some(line => line.includes('direction.movingBeats')));
+  delete board.SCENES[2].visual.camera.movement;
+  assert.equal(direction.facts(board).movingBeats[0].move, 'camera.dolly-out');
+  board.SCENES[2].shot.techniques = [];
+  board.SCENES[2].visual.camera.movement = 'tracking alongside the rider';
+  assert.equal(direction.facts(board).movingBeats[0].move, 'tracking alongside the rider');
   delete board.SCENES[0].shot.render;
   assert.equal(direction.facts(board).heldBeats[0].id, 'a');
   board.SCENES[0].shot.render = { mode: 'motion_html' };

@@ -169,6 +169,14 @@ observable scenes and before source-image prompts. Explicit content-only work de
    at once serves the scene, keep the hold and put that observation in the move's reason.
    When an existing take changes, update its starting composition and the part's opening,
    grouped action and ending so the compiled request gives the move room to happen.
+   Read `direction.movingBeats` for the paths already assigned. A push toward a face
+   and a push past a shoulder reveal different subjects. An arc can keep both people
+   in frame as the space between them opens. Compare retreat at eye level with a
+   backward climb when the surroundings carry the reveal. At a drop, compare
+   following alongside the subject with travelling level to the lip and diving with
+   it. On impact, decide whether the viewpoint only jolts or actually moves away
+   from the source and ends on new ground. Record the decisive difference in the
+   selected move's reason. Preserve an upcoming reveal when choosing the landing.
 6. Carry these choices into image composition, motion prompts and any existing location/
    previz plan. Reassemble stale prompts after changes; do not retain `cameraFixed:true`
    for a travelling camera. Review actual footage for the intended attention shift.

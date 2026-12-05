@@ -773,6 +773,10 @@ the content disagree before exporting the review.
 Read `direction.heldBeats` against the story before using the shot images. Where the
 attention changes, compare staying still with moving on the decisive word or gesture.
 Save the chosen move's cue and landing, or the reason both subjects need to stay in view.
+Read `direction.movingBeats` beside those holds. Compare the current path with a
+plausible alternative when the camera passes a foreground subject, gains height,
+crosses a drop or recoils on impact. Use the cue, path and ending in the
+[camera-direction pass](references/action-direction.md#required-camera-direction-pass).
 
 ## 6. Validate and deliver the plan honestly
 

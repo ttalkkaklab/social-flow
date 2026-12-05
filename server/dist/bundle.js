@@ -101556,11 +101556,15 @@ var require_shot_direction = __commonJS({
           if (!action2 && !dialogue.length && !text4(s2.title) && !accents.length) return [];
           return [{ index: i2, id: s2.id || String(i2 + 1), scene: s2.scene, ...text4(s2.title) ? { title: s2.title } : {}, action: action2, dialogue, accents }];
         });
-        const heldBeats = accentReview.flatMap(({ index, id: id2, scene, title, action: action2, dialogue }) => {
+        const heldBeats = [], movingBeats = [];
+        for (const { index, id: id2, scene, title, action: action2, dialogue } of accentReview) {
+          if (!action2 && !dialogue.length && !title) continue;
           const s2 = scenes[index], camera = cameraOf(s2, "en");
-          if (!["static", "camera.static"].includes(camera.key) || !action2 && !dialogue.length && !title) return [];
-          if (s2.shot?.techniques?.some((t2) => t2?.id === "camera.static" && text4(t2.reason) && !directions2().repeatsShotDescription(s2, t2.reason))) return [];
-          return [{
+          const movement = catalogue()?.selected(s2).find((t2) => t2.entry?.fields.movement);
+          const isHeld = movement ? movement.id === "camera.static" : ["static", "camera.static"].includes(camera.key);
+          if (!isHeld && !movement && (!camera.raw || /^(static|fixed|locked)\b/i.test(camera.raw))) continue;
+          if (isHeld && s2.shot?.techniques?.some((t2) => t2?.id === "camera.static" && text4(t2.reason) && !directions2().repeatsShotDescription(s2, t2.reason))) continue;
+          const beat = {
             id: id2,
             scene,
             size: crop(s2),
@@ -101570,8 +101574,19 @@ var require_shot_direction = __commonJS({
             opening: camera.camera.view?.crop || s2.shot?.videoDesign?.before,
             ending: s2.shot?.videoDesign?.after || camera.camera.end,
             purpose: camera.camera.purpose
-          }];
-        });
+          };
+          if (isHeld) heldBeats.push(beat);
+          else movingBeats.push({
+            ...beat,
+            move: movement?.id || camera.raw,
+            movement: camera.raw,
+            cue: camera.camera.cue,
+            target: camera.camera.target,
+            path: camera.camera.path,
+            end: camera.camera.end,
+            reason: movement?.reason || camera.camera.purpose
+          });
+        }
         return {
           note: "Counts of the plan as written, for one reading of the whole board. Nothing here is a target.",
           shots: shots.length,
@@ -101613,6 +101628,7 @@ var require_shot_direction = __commonJS({
           },
           held: held(scenes),
           heldBeats,
+          movingBeats,
           accentReview: accentReview.map(({ index, ...row }) => row),
           reasons: {
             copied: copiedReasons(scenes, 2),
@@ -101641,6 +101657,7 @@ var require_shot_direction = __commonJS({
         }
         const copied = f3.reasons.copied.filter((row) => row.shots.length > 2).slice(0, 3);
         if (f3.heldBeats.length) lines.push("Read direction.heldBeats for " + f3.heldBeats.length + " held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.");
+        if (f3.movingBeats.length) lines.push("Read direction.movingBeats to compare the chosen camera path with the action, reveal and landing.");
         if (copied.length) lines.push("one sentence as the reason on several shots: " + copied.map((row) => `${row.field} \xD7 ${row.shots.length}`).join(" \xB7 "));
         if (f3.accentReview.some((row) => text4(row.action))) lines.push("Compare decisive timing and physical impacts in direction.accentReview with the action at normal speed. " + f3.accentReview.filter((row) => row.accents.length).length + " shots have an authored speed ramp or impact shake.");
         return lines;
@@ -154104,8 +154121,8 @@ The default techniqueCatalog provides the four filmmaking elements and per-techn
 
 Use it before and after storyboard_apply. Choose level=outline to plan edits or level=full for raw shots.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
-level=direction returns {file,sha256,format,direction} with shot order, framing runs, lengths and hold reasons. held.copiedReason flags reasons copied from the shot. heldBeats shows the action, lines and framing at each end. Compare a hold with a dolly in for a decision, a dolly out for a reveal or tracking for travel.
-accentReview pairs actions and dialogue with speed ramps and impact shakes. Compare with normal motion and record the cue in shot_icons.shots[].accents.
+level=direction returns shot order, framing runs, lengths and hold reasons. held.copiedReason flags copied reasons. heldBeats shows action, lines and framing for comparing a hold with a dolly or tracking shot. movingBeats adds the chosen move, cue, path and landing.
+accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
 Do NOT use it to validate \u2014 storyboard_check runs the contract. A board with no window.STRUCTURE comes back with every shot under unplacedShots; write the structure with story_sequence and story_scene.
 
 For inspection, the default includeContext:true adds reviewContext.story (STORY), production (PRODUCTION) and document (SB_DOC: characters, props, setting and recorded reviews). shotId adds selectedShot with the raw shot, scene and previous/next shot IDs while preserving the whole flow. Referenced asset paths are authored locators, not proof the files exist or have been viewed. inspection.mediaViewed is always false; evidenceStatus is not_verified. Read assets and run their contract checks before declaring continuity or a current review pass.
