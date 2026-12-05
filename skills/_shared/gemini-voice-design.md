@@ -1,6 +1,6 @@
 # Gemini character voice identity
 
-Use this workflow for character samples, age/voice corrections and custom casting.
+Use this workflow for existing Gemini voices or an explicit Gemini design request. New character sheets use [ElevenLabs casting](../channel/references/character-identity.md#generate-and-use).
 Ordinary dialogue keeps the selected voice ID and uses per-turn delivery directions.
 
 1. Read the character's confirmed age, vocal gender, timbre, accent and examples.

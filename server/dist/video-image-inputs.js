@@ -1,3 +1,4 @@
+import { referenceDescription } from './video-prompt.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { openingPositionsSchema } from './msr-opening.js';
 import path from 'node:path';
@@ -206,13 +207,14 @@ export function prepareVideoImages(tool, input, shot, episode, members, briefPan
         // Old combined pictures and omitted faces cannot redefine a declared principal's identity.
         if (visual.video?.referenceLayout !== undefined && !['panels', 'combined'].includes(visual.video.referenceLayout))
             throw new Error('image_plan_invalid: unknown MSR referenceLayout');
-        references = [...characterPanels().canonicalReferences(path.join(episode, 'storyboard'), String(shot.id ?? 'shot'), ids, 'both', { combined: visual.video?.referenceLayout === 'combined' }),
+        const panels = characterPanels().canonicalReferences(path.join(episode, 'storyboard'), String(shot.id ?? 'shot'), ids, 'both', { combined: visual.video?.referenceLayout === 'combined' });
+        references = [...panels.map(panel => {
+                const authored = references.find(ref => ref.role === panel.role && ref.use !== 'image' &&
+                    path.resolve(episode, 'storyboard', ref.path) === path.resolve(episode, 'storyboard', panel.path));
+                return authored ? { ...panel, purpose: authored.purpose, preserve: authored.preserve, avoid: authored.avoid } : panel;
+            }),
             ...references.filter(ref => ref.role !== 'character')];
     }
-    references = references.map(ref => {
-        const authored = visual.references?.find(item => item.id === ref.id || path.resolve(episode, 'storyboard', item.path) === path.resolve(episode, 'storyboard', ref.path));
-        return { ...ref, ...(authored?.preserve ? { preserve: authored.preserve } : {}), ...(authored?.avoid ? { avoid: authored.avoid } : {}) };
-    });
     let videoRefs = references.filter(ref => ['video', 'both'].includes(ref.use));
     if (tool === 'seedance_reference' && videoRefs.length && videoRefs.every(ref => ref.resolvedPanel) &&
         Array.isArray(input.referenceImagePaths)) {
@@ -329,13 +331,13 @@ export function prepareVideoImages(tool, input, shot, episode, members, briefPan
         if (msr) {
             // The model card describes each reference first ("Image 1: ..."), then the action.
             const binding = msrPanelBinding(paths, sent, canonicalMsr);
-            args.prompt = [...sent.map((ref, i) => `Image ${i + 1}: ${canonicalMsr && ref.role === 'character' ? '' : ref.role + ', '}${ref.purpose}${routing.referenceConstraints(ref) ? " " + routing.referenceConstraints(ref) : ""}`),
+            args.prompt = [...sent.map((ref, i) => `Image ${i + 1}: ${canonicalMsr && ref.role === 'character' ? '' : ref.role + ', '}${referenceDescription(ref)}`),
                 ...(start ? [`Image ${sent.length + 1}: ${canonicalMsr ? 'opening composition (people, place, props)' : 'the opening picture, the characters, place and props as the shot begins'}`] : []),
                 ...(binding ? [binding] : []), '', String(args.prompt ?? '')].join('\n');
         }
         else {
             const label = (i) => referenceLabel(tool, 'image', i, args.model);
-            const guidance = [...sent.map((ref, i) => `${label(i + 1)} (${ref.scope === 'shot_guide' ? ref.role : ref.id + ', ' + ref.role}): ${ref.purpose}${routing.referenceConstraints(ref) ? " " + routing.referenceConstraints(ref) : ""}`),
+            const guidance = [...sent.map((ref, i) => `${label(i + 1)} (${ref.scope === 'shot_guide' ? ref.role : ref.id + ', ' + ref.role}): ${referenceDescription(ref)}`),
                 ...(start ? [`${label(sent.length + 1)} (start, opening picture): the characters, place and props as the shot begins; open on this composition.`] : [])].join('\n');
             args.prompt = String(args.prompt ?? '') + '\nImage reference roles:\n' + guidance;
         }
@@ -412,7 +414,7 @@ export function prepareVideoImages(tool, input, shot, episode, members, briefPan
             if (ordered.filter(ref => ref.role !== 'background').length > 4)
                 throw new Error('msr_subject_limit: at most four subject images plus one background');
             put('references', paths.map((file, i) => msrReference(file, ordered[i].role)));
-            args.prompt = [...ordered.map((ref, i) => `Image ${i + 1}: ${ref.role}, ${ref.purpose}${routing.referenceConstraints(ref) ? " " + routing.referenceConstraints(ref) : ""}`),
+            args.prompt = [...ordered.map((ref, i) => `Image ${i + 1}: ${ref.role}, ${referenceDescription(ref)}`),
                 msrPanelBinding(paths, ordered, false, briefPanels), '', String(args.prompt ?? '')].filter(Boolean).join('\n');
         }
     }

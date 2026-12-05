@@ -4,8 +4,13 @@
 
 For a numbered story series, use its assigned episode number and the episode language.
 Save `titlePlan` alongside `primaryHookType` on the first `story_sequence`. The primary hook describes how the video starts. The title type describes the response the headline invites. The writer stores it in `STORY.titlePlan`.
-The public heading is **EP09 · Headline**. Enter only the words after the separator in
-`headline`. Pick one type from what viewers can see, hear or decide.
+
+Set `hookFactors` on a direct board or inherit the chosen scenario's selection. Use the [format-specific authoring instructions](hook-factor-authoring.md) to write the action, intermediate evidence and payoff in the shots.
+The internal heading is **EP09 · Headline**. For a separately numbered long-form
+series, set `episodePrefix: "EP-L"` to display **EP-L01 · Headline**. An
+`ep-l01-...` directory supplies the long-form prefix when omitted. Uploads
+use only `headline` on every channel and platform. Pick one type from what viewers
+can see, hear or decide.
 
 | Type | Title | Thumbnail cue |
 |---|---|---|
@@ -138,9 +143,11 @@ storyboard.md and script.md suffer is structurally impossible here.
 
 What the document shows:
 
+- **Scene heading** — Record each scene’s outgoing `exitTransition` with `story_scene` and check its icon on the scene heading. The last generation part carries the edit into the next scene.
+
 - **Shot card** — one `SCENES[]` entry ([storyboard-design.md](storyboard-design.md) is the
   current layout). The header carries the shot's summary, its beat on a story-v1 board, and the
-  icon row: render route, size, angle, camera move (plus focus), depth, MSR, and the join into
+  icon row: render route, size, angle, camera move (plus focus), depth, primary video input (T2V, I2V, A2V or V2V), and the join into
   the next shot. Entries sharing `scene` are grouped under a scene band (`S#1. location / time`).
 - **Audience-only psychological sound** — the scene band shows the decision and its reason,
   then links each cue to its starting shot. A cue can carry into the next scene. The shot shows

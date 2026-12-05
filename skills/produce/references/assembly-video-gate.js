@@ -35,7 +35,7 @@ function snapshot(work, board) {
   for(const file of Object.keys(require('./explicit-subtitles.js').media(work,win.SCENES)))files.add(file);
   return {dimensions,files:Object.fromEntries([...files].sort().map(file=>[file,fs.existsSync(file)?hash(fs.readFileSync(file)):null]))};
 }
-function assemblyWarnings(work, board, scenes, format) {
+function assemblyWarnings(work, board, scenes, format, sourceBoard) {
   const warnings=[];
   const envFile=path.join(work,'format.env');
   const env=fs.existsSync(envFile)?fs.readFileSync(envFile,'utf8'):'';
@@ -60,7 +60,7 @@ function assemblyWarnings(work, board, scenes, format) {
   }
   const cards=path.join(work,'cards.tsv');
   if(fs.existsSync(cards)) {
-    const plan=require('./edit-plan.js').compile(scenes,fs.readFileSync(cards,'utf8'),{videoWarningsApproved:true}).plan;
+    const plan=require('./edit-plan.js').compile(sourceBoard ?? scenes,fs.readFileSync(cards,'utf8'),{videoWarningsApproved:true}).plan;
     for(const p of plan) if(scenes[p.card].visual?.reuse!==undefined && (p.in!==0||p.handle!==0))
       warnings.push('Reused card '+p.card+' requests trimming or live handles; assembly will use the planned source offset and available frames');
   }
@@ -112,8 +112,8 @@ function check(work, board) {
   // Source/trim/clock errors are invalid inputs, never approvable quality warnings.
   win.SCENES.forEach(s=>require('./video-groups.js').declaration(s,{mode:win.PRODUCTION?.mode??null}));
   if(win.SCENES.some(s=>s.visual?.video?.groupPlan!==undefined))
-    require('./verify-build-plan.js').verifyManifest(work,board,win.SCENES,win.FORMAT,{videoWarningsApproved:true});
-  warnings.push(...assemblyWarnings(work,board,win.SCENES,win.FORMAT));
+    require('./verify-build-plan.js').verifyManifest(work,board,win.SCENES,win.FORMAT,{sourceBoard:win,videoWarningsApproved:true});
+  warnings.push(...assemblyWarnings(work,board,win.SCENES,win.FORMAT,win));
   production.reusedShots=win.SCENES.flatMap((s,i)=>s.visual?.reuse!==undefined?[i]:[]);
   fs.writeFileSync(path.join(work,'production-preflight.json'),JSON.stringify(production,null,2)+'\n');
   return decide(work,board,warnings,snapshot(work,board));

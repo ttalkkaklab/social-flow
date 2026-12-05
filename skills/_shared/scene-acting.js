@@ -102,6 +102,15 @@ function withThoughtClock(scene, owners) {
   if (!hasCuedThought(scene)) return scene;
   return {...scene,timelineFps:owners?.find(owner => owner.no === scene.scene)?.videoDirection?.fps ?? scene.timelineFps ?? 24};
 }
+// Viewer-facing names describe what the audience knows. Production uses the actual cast and action.
+function productionPerformance(events) {
+  if (!Array.isArray(events)) return events;
+  return events.map(event => {
+    if (!event || !Object.hasOwn(event, 'audience')) return event;
+    const {audience, ...production} = event;
+    return production;
+  });
+}
 // One performance timeline serves video prompts and audio composition. Drafts retain
 // unknown durations; production must supply measured speech and authored action timing.
 function planScenePerformance(input, measureAudio = () => null) {
@@ -110,7 +119,7 @@ function planScenePerformance(input, measureAudio = () => null) {
   const timedThought = hasCuedThought(scene);
   const fps = scene.timelineFps ?? 24;
   const explicit = Array.isArray(scene.performance) && scene.performance.length > 0;
-  const events = explicit ? scene.performance.map(event => ({...event}))
+  const events = explicit ? productionPerformance(scene.performance)
     : lines.map((line, index) => ({kind:line.delivery === 'voiceover' ? 'narration' : 'dialogue', character:line.speaker, group:index + 1}));
   const groups = new Set();
   for (const event of events) {
@@ -188,7 +197,7 @@ function planScenePerformance(input, measureAudio = () => null) {
   return {performance,durationSeconds:cursor,timing,warnings};
 }
 function scenePerformancePayload(scene) {
-  return {performance:scene.performance, narration:(scene.narration || []).map(line => ({id:line.id,speaker:line.speaker,tts:line.tts,delivery:line.delivery,acting:line.acting})),
+  return {performance:productionPerformance(scene.performance), narration:(scene.narration || []).map(line => ({id:line.id,speaker:line.speaker,tts:line.tts,delivery:line.delivery,acting:line.acting})),
     ...(hasCuedThought(scene) && {externalVoiceTiming:{fps:scene.timelineFps ?? 24,start:scene.timeline.startFrame,end:scene.timeline.endFrame,cues:scene.timeline.dialogueCues}}),
     videoDesign:scene.shot?.videoDesign,techniques:scene.shot?.techniques,camera:scene.visual?.camera,source:{bg:scene.visual?.bg,character:scene.visual?.character,location:scene.shot?.location}};
 }
@@ -216,11 +225,13 @@ function sceneDirection(scene = {}, performance = []) {
     ...states,
     catalogue.instructions(directed),
     ...(view ? [require('../storyboard/references/shot-view.js').instructions(view)] : []),
-    ...[...(view ? [] : ['framing']),'movement',...(lock ? [] : ['speed']),'end'].filter(key => camera[key]).map(key => `Camera ${key}: ${camera[key]}`),
+    ...[...(view ? [] : ['framing']),'movement',...(lock ? [] : ['speed','cue','target','path']),'end'].filter(key => camera[key]).map(key => `Camera ${key}: ${camera[key]}`),
     ...(lock ? [lock] : []),
   ].join('\n');
 }
 const VIDEO_TEXT_POLICY = 'Keep the entire video image text-free: no subtitles, captions, dialogue text, typography, letters, logos or watermarks, including during speech.';
+// A scene that quotes the words a prop displays keeps them, and nothing else, on that prop.
+const VIDEO_PROP_TEXT_POLICY = 'No subtitles, captions, dialogue text, logos or watermarks, including during speech. The only visible writing is the quoted words an object in the scene displays, written exactly as quoted on that object.';
 // Shared temporal instructions; native MSR dialogue is mapped to image/audio slots later.
 // A video model reads every sentence, so a beat says each thing once (2026-11-21: on mochi_bo the
 // line's context and visual repeated its action beat word for word, and 71% of compiled prompts
@@ -282,4 +293,4 @@ function sceneVideoPrompt(performance, mode, scene = {}) {
   const visualDirection = value => performance.filter(line => line.kind !== 'action' && line.text).reduce((text,line) => text.split(line.text).join('the supplied speech'), String(value));
   return ['A clean cinematic image with an unobstructed scene and text-free surfaces.', route, visualDirection(sceneDirection(scene, performance)), ...beats, VIDEO_TEXT_POLICY].join('\n');
 }
-module.exports={estimateSpeechSeconds,estimateSpeech,speechLanguage,actingErrors,resolvedStyle,directionSupport,speechRevisionPayload,VIDEO_TEXT_POLICY,sceneVideoPrompt,planScenePerformance,sceneDirection,scenePerformancePayload,cameraLock,performanceBeats,hasCuedThought,withThoughtClock};
+module.exports={estimateSpeechSeconds,estimateSpeech,speechLanguage,actingErrors,resolvedStyle,directionSupport,speechRevisionPayload,VIDEO_TEXT_POLICY,VIDEO_PROP_TEXT_POLICY,sceneVideoPrompt,planScenePerformance,sceneDirection,scenePerformancePayload,cameraLock,performanceBeats,hasCuedThought,withThoughtClock,productionPerformance};

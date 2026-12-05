@@ -12,7 +12,7 @@ export function manageProject(args: unknown): Record<string, unknown> {
   return project.manageProject(args);
 }
 
-type ReadyProject = { workspace: string; paths: { episodes: string } };
+type ReadyProject = { config?: {models?: {video?: {engine:string; model?:string; operation?:string; resolution?:string; host?:string}}}; workspace: string; paths: { episodes: string } };
 
 /** Resolve the work's own directory before writing a storyboard or starting production. */
 export function requireReadyProject(target: string, options?: { allowVideoSnapshot: boolean }): ReadyProject {
@@ -20,7 +20,7 @@ export function requireReadyProject(target: string, options?: { allowVideoSnapsh
   return project.requireReadyProject(resolve(target), undefined, options);
 }
 
-type Handoff = { FORMAT?: string; PRODUCTION?: Record<string, unknown>; LANGUAGES?: { speech?: string }; sns?: Record<string, { enabled?: boolean }> };
+type Handoff = { FORMAT?: string; PRODUCTION?: Record<string, unknown>; LANGUAGES?: { speech?: string }; hookFactors?: string[]; sns?: Record<string, { enabled?: boolean }> };
 /** The new-board handoff (FORMAT, PRODUCTION, LANGUAGES) from an episode's saved snapshot, or undefined when it has none. */
 export function episodeHandoff(episode: string): Handoff | undefined {
   const file = join(episode, '.work/model-settings.json');

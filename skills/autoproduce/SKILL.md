@@ -7,7 +7,8 @@ description: >
   plans shots and content-led timing, then produces the media within saved choices and
   spending limits. Storyboard stops at a plan; produce builds an existing approved board.
 argument-hint: "[episode-or-storyboard-path | channel topic]"
-allowed-tools: ["mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check", "mcp__social-flow__story_opening_review", "mcp__plugin_social-flow_social-flow__story_opening_review",
+allowed-tools: ["mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search",
+  "mcp__social-flow__episode_cover", "mcp__plugin_social-flow_social-flow__episode_cover", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check", "mcp__social-flow__story_opening_review", "mcp__plugin_social-flow_social-flow__story_opening_review",
   "mcp__social-flow__character_manage", "mcp__social-flow__character_panel", "mcp__plugin_social-flow_social-flow__character_manage", "mcp__plugin_social-flow_social-flow__character_panel", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__music_catalog", "mcp__plugin_social-flow_social-flow__music_catalog", "mcp__social-flow__music_plan", "mcp__plugin_social-flow_social-flow__music_plan", "mcp__social-flow__music_execute", "mcp__plugin_social-flow_social-flow__music_execute", "mcp__social-flow__music_status", "mcp__plugin_social-flow_social-flow__music_status", "mcp__social-flow__music_generate_song", "mcp__plugin_social-flow_social-flow__music_generate_song", "mcp__social-flow__music_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__music_elevenlabs_generate", "mcp__social-flow__suno_generate", "mcp__plugin_social-flow_social-flow__suno_generate", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status", "Read", "Write", "Edit", "Glob", "Bash", "AskUserQuestion", "Agent", "mcp__social-flow__astra_genai_catalog", "mcp__plugin_social-flow_social-flow__astra_genai_catalog", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__tts_route", "mcp__social-flow__tts_catalog", "mcp__social-flow__tts_plan", "mcp__social-flow__tts_execute", "mcp__social-flow__tts_status", "mcp__plugin_social-flow_social-flow__tts_route", "mcp__plugin_social-flow_social-flow__tts_catalog", "mcp__plugin_social-flow_social-flow__tts_plan", "mcp__plugin_social-flow_social-flow__tts_execute", "mcp__plugin_social-flow_social-flow__tts_status", "mcp__social-flow__tts_astra_genai", "mcp__plugin_social-flow_social-flow__tts_astra_genai", "mcp__social-flow__story_intensity_plan", "mcp__plugin_social-flow_social-flow__story_intensity_plan", "mcp__social-flow__story_catharsis_plan", "mcp__plugin_social-flow_social-flow__story_catharsis_plan",
   "WebSearch", "WebFetch",
   "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
@@ -55,6 +56,9 @@ ends are chosen on purpose. An unattended run records those choices in `scenario
 Apply [episode anticipation](../storyboard/references/episode-anticipation.md) during synopsis
 and storyboard authoring on every run: a concrete promise, evolving expectations, an earned
 payoff and a performed response. Repair inert joins in the scenes, not just the notes.
+Follow the viewer's question through changes inside a scene as well as between scenes.
+Use the performed event ranges and audience-only forward read in storyboard; keep
+production identities for the later source check.
 This author pass adds no automatic review or score gate and does not force a serial ending.
 
 Run the storyboard's [pressure and payoff pass](../storyboard/SKILL.md#pressure-and-payoff)
@@ -101,7 +105,7 @@ not inherit a publishing schedule or automatic queue authorization.
 ## Coordinate the steps
 
 Read [the production order](../_shared/production-workflow.md) (user directive 2026-10-31).
-The author validates each synopsis candidate with `scenario_check`, runs its reality
+The author reads the [selected hook factors](../storyboard/references/hook-factor-authoring.md) for the episode format before writing the synopsis. Carry them into the selected scenario and use the corresponding storyboard practices when writing the shots. The author validates each synopsis candidate with `scenario_check`, runs its reality
 check and completes the [opening review](../storyboard/references/opening-review.md).
 Set the combined policy before the first review. Hand the chosen type and current
 receipt to the board author. With no selected file, choose the type on the first sequence.
@@ -109,10 +113,10 @@ receipt to the board author. With no selected file, choose the type on the first
 1. Storyboard: the story (`story_sequence` → `story_scene` → `story_shot`), each shot's
    characters and lines (`shot_characters` → `shot_dialogue`), each scene's music decision
    (`story_music`), then its icon attributes (`shot_icons`). When writing each scene with
-   `story_scene`, give its `audienceSound` decision (`use` or `none`) and reason. Revisit it
+   `story_scene`, set its required `exitTransition` after the final shot (prefer `dip` for a new place or time, `end` for a direct ending), then give its `audienceSound` decision (`use` or `none`) and reason. Revisit it
    after the lines and music. Read `storyboard_read.audienceSpotting` and plan the selected
    cues with `storyboard_apply.audienceEffects`. Prepare props and backgrounds with their images,
-   each prop after looking up the real thing ([prop research](../storyboard/references/prop-research.md)).
+   after searching for and inspecting real pictures of each recognizable prop and background fixture, including signs and posted documents ([prop research](../storyboard/references/prop-research.md)).
    Record the cliché decision with `story_cliche` after the first `story_sequence`. On a
    drama, comedy or romance episode make the pass yourself and record the uses or `none`.
    On any other type an unattended run has no user to pick: record the candidates with
@@ -122,7 +126,7 @@ receipt to the board author. With no selected file, choose the type on the first
    board, even if the synopsis passed. Reserve only the remaining shared revisions.
    Include an exhausted or incomplete review with the best available board and continue
    within the run's existing authorization.
-2. Invoke [generate-cut-images](../generate-cut-images/SKILL.md): attach each picture shot's image and the chosen scene endpoints with `shot_image`.
+2. Complete the new scene’s picture beats with `story_shot.completeScene` and inspect `storyboard_read.pictureCoverage` before generating media. Invoke [generate-cut-images](../generate-cut-images/SKILL.md): attach each picture shot's image and the chosen scene endpoints with `shot_image`.
 3. Invoke [generate-cut-videos](../generate-cut-videos/SKILL.md): one `story_scene.videoDirection` and one `video_plan` with `sceneNo` per generated scene. Execute each approved scene once and reuse the original request ID to recover a pending job.
 
 [review-context](../review-context/SKILL.md), [review-camera](../review-camera/SKILL.md),

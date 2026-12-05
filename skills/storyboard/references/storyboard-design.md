@@ -12,6 +12,20 @@ Create or refresh the review with the bundled script:
 node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"
 ```
 
+When revising an existing board, apply the scene changes with `storyboard_apply` and read the
+saved SHA with `storyboard_read`. Use the installed plugin's [document revision command](revise-story-documents.js)
+before refreshing the HTML. Run `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/revise-story-documents.js" "<episodeDir>/storyboard" request.json`.
+The request has an `expectedStoryboardSha256` and a `documents` array. Each entry takes a `name`
+(`scenario.md`, `storyboard.md`, `script.md` or `review-localization.json`), its current
+`expectedSha256` (or `null` for a new document), and the full authored UTF-8 `content` as a string.
+Pass `-` for standard input or append `--dry-run` to preview. The receipt records the plugin version,
+board SHA and each file's before and after hashes. Repeating the same request preserves completed edits.
+
+When a companion document cites a still as the evidence for a reveal or response, resolve
+the active frame from its shot or scene and open that same image from the exported page.
+Check the visible cue in the chosen version. Label a previous take explicitly when showing
+it for comparison. A newer attachment can leave an older, working image link in the prose.
+
 Refresh preserves the title and metadata and copies the current runtime, CSS and
 bundled fonts and licenses. Fill the metadata after first creation, then refresh the library copy.
 To see whether a copy drifted from the bundled template, run:
@@ -45,7 +59,20 @@ regional Noto Sans, a 240px desktop navigation column and
 shot-first reading order. Below 1024px navigation moves above the document. Frames
 and dialogue precede camera details; checks and costs stay reachable from the audit
 shortcut. Print expands the review disclosures. Preserve all metadata, previews,
-checks and event handlers when changing layout.
+checks and event handlers when changing layout. The sticky navigator links to each scene and shows its shots grouped by generation part. Selecting a scene, part or shot opens its card. Scrolling updates the current scene and shot.
+
+Render every generation part as a full scene card at the same level. Keep the scene number and append the part letter, such as `3A` and `3B`. Put the heading, video previews and tabs for settings, audio and prompts inside one border. Show the selected final at its usual size on the left. Use its highest verified delivery. Until a final is available, show the latest playable take. The thumbnail strip on the right includes every recorded take for that part, newest first. Clicking either preview opens the same video dialog. Mark the final selection on its thumbnail. Show the actual playback width and height on the main preview, each thumbnail and the dialog. Include locally available H3 upscales in the strip when their receipts link them to a listed source. A historical whole-scene edit appears once in the first part's strip. For footage made outside the router, `SB_DOC.sceneTakeHistory` maps a scene or part key such as `"3-B"` to relative clip paths or records with `clip`, optional `label`, `createdAt`, `native` and original `shots`. Retain the shot IDs to keep archived takes on the correct card when a part boundary moves. A recorded completion or creation time takes precedence over the file modification time.
+
+Each card owns its cast, frames and shot list. Use the boundaries in
+`STRUCTURE.scenes[].parts` for the shots, prompt, takes and final video IDs.
+`video_status select_take` pins an individual take. For a confirmed edit made
+from multiple H3 originals, store its provenance on the matching
+`SB_DOC.partReviewTakes["3B"]` entry as `finalEdit: {sha256, sources}`.
+`sha256` identifies the displayed edit. Each source records `clip` relative to
+the storyboard directory, `generationId` from the original receipt's `jobId`,
+and its media `sha256`, in order of first use. If an existing pin supplied the
+edit, include its `basedOnPlanId` in `finalEdit`. An explicit user pin supersedes that edit. Clearing the pin restores the approved edit or the automatic final. The export checks the ordered shots, clip hashes and receipts before
+exposing the selected sources to the upscale workflow in `selected-part-videos.json`. The review card displays the selection badge and keeps generation IDs and receipt links in that file.
 
 Each spoken line shows its speaker's profile image and name, delivery label, and speech
 bubble in the existing reveal order. Prefer the explicit face panel, then an existing channel

@@ -6,7 +6,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { z } from 'zod';
 import { openingPrompt, shotTimelineSchema } from './msr-opening.js';
-import { resolvedDirection, attributeWords, commonCameraWords, sceneShotNotes, shotVisualParts, shotVisualWords, sceneCameraDirection, scenePromptText, sceneVoiceDirection } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, resolvedDirection, attributeWords, commonCameraWords, sceneShotNotes, shotVisualParts, shotVisualWords, sceneCameraDirection, scenePromptText, sceneVoiceDirection } from './video-prompt.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
 import { sceneTimelineWords } from './scene-prompt.js';
 import { formatReferenceLabel } from './scene-prompt-profile.js';
@@ -23,8 +23,10 @@ export function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene
     const owner = board?.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
     return resolvedDirection({ directionDefaults: owner?.directionDefaults, videoDirection: scene }, members);
 }
-export function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCoverage(raw, scene, board), namedReferencesOnly = false, guideMode, guideLimit, concise = false) {
+export function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCoverage(raw, scene, board), options = {}) {
+    const { namedReferencesOnly, guideMode, guideLimit, concise = false, bindSingleShotDialogue, untimedH3 = false } = options;
     const render = load('../../skills/storyboard/references/render-routing.js');
+    const { shotCoverageSeconds } = load('../../skills/storyboard/references/structure-contract.js');
     const members = raw;
     const fps = scene.fps ?? 24;
     if (scene.oneTake && members.length !== 1)
@@ -41,20 +43,27 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
                 if (['both', 'video'].includes(ref.use))
                     requiredPaths.add(ref.path);
         }
-    let guideSlots = guideLimit === undefined ? Infinity : Math.max(0, guideLimit - requiredPaths.size - (render.framePlan(members[0]).start ? 1 : 0));
+    const endpoints = Number(Boolean(render.framePlan(members[0]).start)) + Number(Boolean(scene.stagedAction && render.framePlan(members[members.length - 1]).end));
+    let guideSlots = guideLimit === undefined ? Infinity : Math.max(0, guideLimit - requiredPaths.size - endpoints);
     const guides = [];
     const shots = members.map((member, index) => {
         const { id: shotId, visual } = member;
         const timeline = member.timeline && shotTimelineSchema.parse(member.timeline);
-        seconds += member.duration;
-        const startFrame = cursor, endFrame = Math.round(seconds * fps);
+        // H3 can still read a legacy interval for its pictures and direction. An untimed
+        // card adds no interval. Only the total duration is submitted for this route.
+        const sourceDuration = untimedH3 ? shotCoverageSeconds(member, fps) : member.duration;
+        if (sourceDuration === undefined && !untimedH3)
+            throw new Error('scene_video_timing: missing duration on ' + shotId);
+        seconds += sourceDuration ?? 0;
+        const startFrame = untimedH3 && timeline ? timeline.startFrame : cursor;
+        const endFrame = untimedH3 && timeline ? timeline.endFrame : Math.round(seconds * fps);
         const incoming = member.transition && member.transition !== 'cut' ? member.transition : 'hard_cut';
         const transition = timeline?.transition ?? (index === 0 ? 'open' : incoming);
-        if (endFrame <= cursor || timeline && (timeline.startFrame !== startFrame || timeline.endFrame !== endFrame) ||
+        if (!untimedH3 && (endFrame <= cursor || timeline && (timeline.startFrame !== startFrame || timeline.endFrame !== endFrame)) ||
             (transition === 'open') !== (index === 0))
             throw new Error('scene_video_timing: inconsistent frame range or transition on ' + shotId);
         cursor = endFrame;
-        const notes = sceneShotNotes(raw[index], concise);
+        const notes = sceneShotNotes(raw[index], concise, false, untimedH3);
         const shotFraming = shotVisualWords(raw[index], coverage.shots[index], coverage.common, concise ? '' : notes.end, timeline?.framing, concise);
         const framing = shotFraming || (coverage.common.camera ? attributeWords('camera', coverage.common.camera)
             : members.length === 1 ? 'Use the opening composition.' : '');
@@ -89,7 +98,7 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
         const occupied = new Set();
         const references = render.imageReferences(member).filter((r) => ['video', 'both'].includes(r.use));
         const add = (pin) => {
-            if (!Number.isSafeInteger(pin.frame) || pin.frame < startFrame || pin.frame >= endFrame)
+            if (!untimedH3 && (!Number.isSafeInteger(pin.frame) || pin.frame < startFrame || pin.frame >= endFrame))
                 throw new Error('scene_image_timing: ' + shotId + ' ' + pin.path + ' at ' + pin.frame);
             const image = { ...pin, shotId, path: realpathSync(path.resolve(episode, 'storyboard', pin.path)) };
             if (temporal(image)) {
@@ -134,14 +143,14 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
         }
         // Older approved single-shot plans already bind their narration and voices in
         // the adapter. Preserve their manifest and hash unless a timeline adds a binding.
-        const scoped = members.length > 1 || timeline?.openingPositions || timeline?.dialogueCues?.length;
+        const scoped = bindSingleShotDialogue || members.length > 1 || timeline?.openingPositions || timeline?.dialogueCues?.length;
         if (members.length === 1 && timeline?.openingPositions && scene.openingPositions &&
             JSON.stringify(timeline.openingPositions) !== JSON.stringify(scene.openingPositions))
             throw new Error('scene_opening_positions: a single shot and its scene must have the same opening positions');
         let positions = scoped ? timeline?.openingPositions ?? visual?.video?.openingPositions ?? (index === 0 ? scene.openingPositions : undefined) : undefined;
         const blocking = notes.blocking;
         const perspective = !coverage.common.soundPerspective && coverage.shots[index].soundPerspective;
-        const sound = [notes.sound, perspective && attributeWords('soundPerspective', perspective)].filter(Boolean).join(' ');
+        const sound = [(!untimedH3 || notes.sound !== scene.sound) && notes.sound, perspective && attributeWords('soundPerspective', perspective)].filter(Boolean).join(' ');
         const ordered = load('../../skills/storyboard/references/scene-direction.js').orderedSpeech;
         const lines = scoped ? ordered(member).filter(line => line.tts?.trim()) : [];
         for (const cue of timeline?.dialogueCues ?? []) {
@@ -160,17 +169,20 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
                 ...(warnings.length ? { warnings } : {}) };
         });
         return { shotId, startFrame, endFrame, transition, framing, action,
+            ...(timeline?.transitionCue ? { transitionCue: timeline.transitionCue } : {}),
             ...(concise && notes.end ? { closingState: notes.end } : {}),
             ...(positions?.length ? { openingPositions: positions } : {}), ...(blocking ? { blocking } : {}),
             ...(sound ? { sound } : {}), ...(dialogue.length ? { dialogue } : {}) };
     });
     if (scene.keyframes?.some(pin => pin.frame <= 0 || pin.frame >= cursor - 1))
         throw new Error('scene_image_timing: scene keyframes must fall between the opening and ending frames');
-    const cuts = shots.slice(1).map(({ shotId, startFrame: frame, transition }, i) => ({ from: shots[i].shotId, to: shotId, frame, transition }));
+    const cuts = shots.slice(1).map(({ shotId, startFrame: frame, transition, transitionCue }, i) => ({ from: shots[i].shotId, to: shotId, frame, transition, ...(transitionCue ? { transitionCue } : {}) }));
     const audio = scene.audio && { ...(scene.audio.mode ? { mode: scene.audio.mode } : {}), path: realpathSync(path.resolve(episode, 'storyboard', scene.audio.path)), startFrame: 0, endFrame: cursor, cues: scene.audio.cues ?? [] };
     if (audio?.cues.some(c => c.frame >= cursor))
         throw new Error('scene_audio_timing: cue outside the scene');
-    return { fps, frameCount: cursor, shotIds, shots, images, cuts, ...(guides.length ? { shotReferenceImages: guides } : {}), ...(audio ? { audio } : {}) };
+    const sourceFrames = seconds * fps;
+    const frameCount = untimedH3 ? Math.ceil(sourceFrames - Number.EPSILON * sourceFrames * members.length) : cursor;
+    return { fps, frameCount, shotIds, shots, images, cuts, ...(guides.length ? { shotReferenceImages: guides } : {}), ...(audio ? { audio } : {}) };
 }
 /** Older video references point to a registered cast panel but carry no cast ID. */
 export function bindRegisteredPanels(scene, episode, board) {
@@ -203,13 +215,13 @@ export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, 
     const owner = board?.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
     load('../../skills/_shared/scene-cast.js').sceneCast(owner ?? { no: sceneNo }, members);
     const ownsFrames = owner?.frames !== undefined || owner?.speakers !== undefined;
-    // GenAI scene mode paces every cut itself, so a frame-addressed timeline becomes ordered shots with their lengths.
-    const modelPacedCuts = members.length > 1 && (options.sceneMode || ownsFrames &&
+    // GenAI and Seedance pace their own cuts. Frame intervals on the board guide the prompt.
+    const modelPacedCuts = members.length > 1 && (options.sceneMode || options.profile?.writer === 'seedance' || ownsFrames &&
         !scene.audio && members.every((card, index) => !card.timeline && (index === 0 || !card.transition || card.transition === 'cut')));
     const cutTiming = options.profile?.cutTiming;
-    const directedCuts = cutTiming === 'time_ranges' || cutTiming === 'action_beats';
+    const directedCuts = cutTiming === 'action_beats';
     const concise = modelPacedCuts && (options.bindDialogue || directedCuts);
-    const timeline = compileSceneTimeline(members, scene, episode, board, coverage, options.namedReferencesOnly, options.guideMode, options.guideLimit, concise);
+    const timeline = compileSceneTimeline(members, scene, episode, board, coverage, { ...options, concise });
     const fitStep = options.fitStep ?? 0;
     const fitted = fitStep ? fitSceneTimeline(timeline, members, scene, coverage, concise, fitStep) : timeline;
     const common = coverage.common;
@@ -259,30 +271,29 @@ export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, 
 }
 /**
  * A GenAI scene over its model's prompt cap is composed again with fewer optional words (user's choice 2026-11-25). Step 1
- * says each sentence once and shortens the panel sentence; 2 leaves out design notes (opening attention, crop and
- * viewpoint, depth, accents, lighting); 3 the timed acting beats and delivery direction; 4 expressions; 5 per-shot sound,
- * blocking, closing states, screen axis and continuity. Size, angle, camera move, focus, action and lines always stay.
+ * says each direction once and shortens the panel sentence; 2 leaves out depth and lighting notes; 3 vocal directions
+ * and delivery labels; 4 shot expressions; 5 per-shot sound. Opening evidence, composition, movement, blocking, action
+ * beats and closing states stay. If they cannot fit, the plan reports the prompt limit.
  */
-export const SCENE_FIT_STEPS = ['repeated sentences and the long panel sentence', 'design notes', 'timed acting beats and delivery direction',
-    'expressions', 'per-shot sound, blocking, closing states, axis and continuity'];
+export const SCENE_FIT_STEPS = ['repeated sentences and the long panel sentence', 'depth and lighting notes', 'vocal directions and delivery labels',
+    'shot expressions', 'per-shot sound'];
 function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
-    // A sentence whose words, after any short label, were already said adds nothing.
-    const body = (text) => text.replace(/^[^.:"]{1,40}:\s*/, '').replace(/[.\s]+$/, '').toLowerCase();
-    const drop = new Set([...(step >= 2 ? ['view', 'depth', 'accent', 'design'] : []),
-        ...(step >= 4 ? ['expression'] : []), ...(step >= 5 ? ['end', 'space'] : [])]);
+    // Match an entire direction. A phrase quoted or negated in another direction is a separate instruction.
+    const body = (text) => text.trim().replace(/[.\s]+$/, '');
+    const drop = new Set([...(step >= 2 ? ['depth', 'design'] : []),
+        ...(step >= 4 ? ['expression'] : [])]);
     return { ...timeline, shots: timeline.shots.map((shot, index) => {
-            const card = members[index], notes = sceneShotNotes(card, concise), said = [];
-            const keep = (text) => text && !said.some(earlier => earlier.toLowerCase().includes(body(text))) ? (said.push(text), text) : '';
+            const card = members[index], notes = sceneShotNotes(card, concise), said = new Set();
+            const keep = (text) => text && !said.has(body(text)) ? (said.add(body(text)), text) : '';
             const framing = shotVisualParts(card, coverage.shots[index], coverage.common, concise ? '' : notes.end, card.timeline?.framing, concise).filter(part => !drop.has(part.kind))
-                .flatMap(part => part.kind === 'view' ? part.text.split(/(?=Opening (?:attention|crop|viewpoint): )/).map(text => text.trim()) : [part.text])
-                .map(keep).filter(Boolean).join(' ');
-            const blocking = step >= 5 ? '' : keep(notes.blocking);
+                .map(part => keep(part.text)).filter(Boolean).join(' ');
+            const blocking = keep(notes.blocking);
             const action = [keep(notes.action || (members.length === 1 ? scene.action || scene.emotion : '')),
-                ...(step >= 3 ? [] : notes.beats.map(keep))].filter(Boolean).join(' ');
+                ...notes.beats.map(keep)].filter(Boolean).join(' ');
             const { blocking: _blocking, sound, closingState, ...rest } = shot;
             const dialogue = step >= 3 ? shot.dialogue?.map(({ direction: _direction, ...line }) => line) : shot.dialogue;
             return { ...rest, framing: framing || shot.framing, action, ...(dialogue ? { dialogue } : {}), ...(blocking ? { blocking } : {}),
-                ...(step < 5 && sound ? { sound } : {}), ...(step < 5 && closingState ? { closingState } : {}) };
+                ...(step < 5 && sound ? { sound } : {}), ...(closingState ? { closingState } : {}) };
         }) };
 }
 export class SceneInputError extends Error {
@@ -531,8 +542,17 @@ export function bindSceneAdapter(request, tool, model, shot, input, episode, res
         if (p.character && !positions.some(row => row.character === p.character && row.images.includes(i + 1)))
             throw new Error('scene_reference_owner: match ' + p.shotId + ' ' + p.role + ' reference ' + (i + 1) + ' to ' + p.character + ' in openingPositions');
     }
-    const references = refs.map((p, i) => p.reference ?? { id: 'subject-' + i, role: p.role === 'prop' ? 'prop' : 'character', use: 'video', path: p.path,
-        purpose: [p.character, p.role].filter(Boolean).join(' ') + ' reference only. Use the shot action for entrance timing.' });
+    const references = refs.map((pin, i) => {
+        const ref = pin.reference;
+        if (!ref)
+            return { id: 'subject-' + i, role: pin.role === 'prop' ? 'prop' : 'character', use: 'video', path: pin.path,
+                purpose: [pin.character, pin.role].filter(Boolean).join(' ') + ' reference only. Use the shot action for entrance timing.' };
+        const uses = request.images.filter(p => p.path === pin.path && p.role === pin.role && p.character === pin.character && p.reference)
+            .map(p => ({ shotId: p.shotId, words: referenceDescription(p.reference) }));
+        if (uses.every(use => use.words === referenceDescription(ref)))
+            return ref;
+        return { ...ref, purpose: referenceUsesByShot(uses, request.shotIds), preserve: undefined, avoid: undefined };
+    });
     // Subject assets go through the shot binder, which attaches the same ordered
     // reference descriptions and preserve/avoid instructions to the provider prompt.
     const projected = { ...visual, frames: { mode: assets || VIDEO_ADAPTERS[tool]?.voice === 'reference' ? 'reference' : end ? 'first_last' : 'first', start: start?.path, end: end?.path }, references,
@@ -554,8 +574,10 @@ export function bindSceneAdapter(request, tool, model, shot, input, episode, res
 }
 /** The v2 subject extension and Desktop device matrix can vary by deployment.
  * A static schema alone cannot authorize these combinations. Both calls are read-only. */
-export async function checkSceneDeployment(request, tool, args) {
+export async function checkSceneDeployment(request, tool, args, requiredSeconds) {
     const fail = (reason) => {
+        if (!request)
+            throw new Error('scene_inputs_unsupported: ' + tool + ': ' + reason);
         const pins = request.images.filter(p => tool !== 'astra_genai_img2video' || !temporal(p));
         const missing = [{ input: 'deployment', reason }, ...pins.map(p => ({
                 input: temporal(p) ? 'image' : 'reference', shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason,
@@ -582,11 +604,16 @@ export async function checkSceneDeployment(request, tool, args) {
     const matrix = operation === 'audio-to-video' ? model.audio_combinations : model.generation_combinations;
     const entry = matrix[String(args.resolution)];
     const durations = entry?.fps_to_durations[String(args.fps)];
-    const selection = { ...args, audio: false };
-    const excluded = model.excluded_aspect_combinations?.some(block => Object.entries(block)
-        .every(([key, value]) => selection[key] === value));
-    if (!durations?.length || args.aspectRatio !== 'auto' && !entry.aspect_ratios.includes(String(args.aspectRatio)) ||
-        typeof args.duration === 'number' && !durations.includes(args.duration) ||
-        excluded)
-        fail('Selected Desktop model does not offer this resolution, frame rate, duration and aspect ratio');
+    const audio = operation === 'audio-to-video';
+    const seconds = Math.max(requiredSeconds ?? 0, request ? request.frameCount / request.fps : 0);
+    // Audio requests have no duration field. The device must offer a window that covers the whole track.
+    const covers = durations?.some(duration => {
+        const selected = { ...args, audio, duration };
+        if (duration < seconds || typeof args.duration === 'number' && args.duration !== duration)
+            return false;
+        return !model.excluded_aspect_combinations?.some(block => Object.entries(block)
+            .every(([key, value]) => selected[key] === value));
+    });
+    if (!covers || args.aspectRatio !== 'auto' && !entry.aspect_ratios.includes(String(args.aspectRatio)))
+        fail('Selected Desktop model does not offer a duration covering the whole scene at this resolution, frame rate and aspect ratio');
 }

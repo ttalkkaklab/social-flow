@@ -12,6 +12,17 @@ const runtimeMode = require('../../skills/storyboard/references/production-mode.
 test('an authored opening view satisfies the framing slot without legacy prose', () => {
   assert.deepEqual(runtimeMode.missingCameraSlots({ movement:'static', view:{crop:'Only the hand and key'}, end:'The fingers release the key' }), []);
 });
+test('H3 shot design reviews the ordered motion states without requiring a clock', () => {
+  const win = fixture(1), card = win.SCENES[0];
+  delete card.duration;
+  for (const beat of card.shot.videoDesign.motion.beats) delete beat.at;
+  assert.ok(assemble(win,0).warnings.some(note => note.includes('with seconds')));
+  card.visual.video = {engine:'astra-genai',model:'minimax-h3'};
+  assert.ok(!assemble(win,0).warnings.some(note => note.includes('motion.beats')));
+  card.shot.videoDesign.motion.beats[1].state = card.shot.videoDesign.motion.beats[0].state;
+  assert.ok(assemble(win,0).warnings.some(note => note.includes('distinct, ordered motion.beats')));
+});
+
 // Existing policy cases inspect diagnostics, not whether automatic execution must stop.
 const mode = {...runtimeMode, cameraErrors:(scene)=>{const advice=[];return runtimeMode.cameraErrors(scene,{advice}).concat(advice);}, check:(win,options={})=>{const advice=[];return runtimeMode.check(win,{...options,advice}).concat(advice);}};
 const { quote, digest, comparisonResolution } = require('../../skills/autoproduce/references/production-cost.js');

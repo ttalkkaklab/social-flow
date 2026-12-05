@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
-const C=require('./location-contract.js');
+const C=require('./location-contract.js'),G=require('./location-guide.js');
 const digest=v=>crypto.createHash('sha256').update(typeof v==='string'||Buffer.isBuffer(v)?v:JSON.stringify(v)).digest('hex');
 const fileHash=p=>digest(fs.readFileSync(p));
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
@@ -12,24 +12,31 @@ function safe(root,relative){if(typeof relative!=='string'||!relative||path.isAb
 function load(manifestPath){
   const m=read(manifestPath);assert(C.validate(m));
   if(!m.assets)throw new Error('location has no built assets');
-  for(const k of ['blend','glb']){const a=m.assets[k];if(!a||fileHash(safe(path.dirname(manifestPath),a.path))!==a.sha256)throw new Error('changed location '+k+'; build a new revision');}
+  // A set built without Blender has no source.blend: its three.js guide and glb stand in.
+  for(const k of ['blend','glb']){const a=m.assets[k];if(!a&&k==='blend')continue;if(!a||fileHash(safe(path.dirname(manifestPath),a.path))!==a.sha256)throw new Error('changed location '+k+'; build a new revision');}
   return m;
 }
+const blenderBin=()=>process.env.BLENDER||'/Applications/Blender.app/Contents/MacOS/Blender';
 function blender(job){
   const jobFile=path.join(job.output,'job.json');write(jobFile,job);
-  const bin=process.env.BLENDER||'/Applications/Blender.app/Contents/MacOS/Blender';
+  const bin=blenderBin();
   try{execFileSync(bin,['--background','--python',path.join(__dirname,'location-blender.py'),'--',jobFile],{stdio:['ignore','pipe','pipe'],timeout:600000,maxBuffer:16*1024*1024});}
   catch(e){throw new Error('Blender location job failed: '+String(e.stderr||e.message).slice(-2500));}
   finally{fs.rmSync(jobFile,{force:true});}
 }
-function build({spec,root}){
+// Blender writes source.blend and preview.glb; with renderer threejs, or no Blender installed, three.js writes the glb alone.
+function build({spec,root,renderer}){
   const m=typeof spec==='string'?read(spec):structuredClone(spec);assert(C.validate(m));delete m.assets;
   const dir=path.join(path.resolve(root),m.id,'v'+m.revision);
   if(fs.existsSync(dir))throw new Error('immutable revision already exists: '+dir);
+  const withBlender=renderer!=='threejs'&&fs.existsSync(blenderBin());
   const tmp=dir+'.building-'+process.pid;fs.mkdirSync(tmp,{recursive:true});
-  try{blender({action:'build',manifest:m,output:tmp});m.assets={blend:{path:'source.blend',sha256:fileHash(path.join(tmp,'source.blend'))},glb:{path:'preview.glb',sha256:fileHash(path.join(tmp,'preview.glb'))}};write(path.join(tmp,'location.json'),m);fs.renameSync(tmp,dir);}
-  catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw e;}
-  return {manifest:path.join(dir,'location.json'),sha256:fileHash(path.join(dir,'location.json'))};
+  try{
+    if(withBlender)blender({action:'build',manifest:m,output:tmp});else G.glb(m,Object.keys(m.states)[0],path.join(tmp,'preview.glb'));
+    m.assets={...(withBlender?{blend:{path:'source.blend',sha256:fileHash(path.join(tmp,'source.blend'))}}:{}),glb:{path:'preview.glb',sha256:fileHash(path.join(tmp,'preview.glb'))}};
+    write(path.join(tmp,'location.json'),m);fs.renameSync(tmp,dir);
+  }catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw e;}
+  return {manifest:path.join(dir,'location.json'),sha256:fileHash(path.join(dir,'location.json')),renderer:withBlender?'blender':'threejs'};
 }
 function context(win,index,dir){
   const s=win.SCENES?.[index],b=s?.shot?.location;if(!b)return null;
@@ -94,6 +101,8 @@ function bind(win,index,dir,{manifest,stateId,endStateId,cameraId,mustShow=[],co
   const p=path.resolve(manifest),m=load(p),s=win.SCENES[index];if(!s)throw new Error('unknown shot');
   const b={id:m.id,revision:m.revision,manifest:path.relative(dir,p),manifestSha256:fileHash(p),stateId,cameraId,mustShow,...(continuityGroup!==undefined?{continuityGroup}:{}),...(endStateId!==undefined?{endStateId}:{}),...(continuityBreak!==undefined?{continuityBreak}:{}),...(blocking!==undefined?{blocking}:{})};assert(C.bindingErrors(b,m));
   const candidate={...win,SCENES:win.SCENES.map((item,i)=>i===index?{...item,shot:{...item.shot,location:b}}:item)};context(candidate,index,dir);
+  const conflict=require('./structure-contract.js').sceneGeography(candidate,s.scene).findings[0];
+  if(conflict)throw new Error(conflict.what);
   s.shot={...s.shot,location:b};if(s.visual)delete s.visual.location;return b;
 }
 function render(win,index,dir){
@@ -121,10 +130,12 @@ function render(win,index,dir){
   ctx.s.visual.location.compositionReceipt=receiptPath;
   return ctx.s.visual.location;
 }
-function renderJob(ctx){return {manifest:ctx.m,blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,blocking:ctx.b.blocking||null};}
+function renderJob(ctx){
+  if(!ctx.m.assets.blend)throw new Error('location_blender_required: '+ctx.m.id+' was built without Blender; render and previz need a Blender build, and shot images use its three.js guide');
+  return {manifest:ctx.m,blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,blocking:ctx.b.blocking||null};}
 function previz(win,index,dir,{seconds,fps=24}){
   const ctx=context(win,index,dir);if(!ctx)throw new Error('bind a location first');
-  if(win.PRODUCTION?.previz?.renderer&&win.PRODUCTION.previz.renderer!=='blender')throw new Error('location previz renders with Blender; with a three.js renderer plan the shared set with the previz template or stills');
+  if(win.PRODUCTION?.previz?.renderer&&win.PRODUCTION.previz.renderer!=='blender')throw new Error('location previz renders with Blender; with a three.js renderer use the previz template for motion, and shot images still get the set\'s three.js guide');
   if(!ctx.s.visual?.video||!ctx.s.visual?.camera?.movement)throw new Error('previz needs an existing video plan and camera movement');
   if(!Number.isInteger(fps)||fps<24||fps>60||!Number.isFinite(seconds)||seconds<=0||Math.abs(seconds*fps-Math.round(seconds*fps))>1e-6||seconds*fps>3000)throw new Error('previz needs 24..60 fps and a finite duration of 1..3000 whole frames');
   const prior=plan(win,index,dir);
@@ -172,13 +183,38 @@ function sheet({manifest,stateId,output,cameras={}}){
   }
   const all={...m.cameras,...standard,...added},tmp=out+'.rendering-'+process.pid;
   fs.rmSync(tmp,{recursive:true,force:true});
-  try{blender({action:'render',manifest:m,blend:safe(path.dirname(p),m.assets.blend.path),stateId,cameras:all,output:tmp});}catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw e;}
+  try{if(m.assets.blend)blender({action:'render',manifest:m,blend:safe(path.dirname(p),m.assets.blend.path),stateId,cameras:all,output:tmp});else G.render({manifest:m,stateId,cameras:all},tmp);}catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw e;}
   const result={manifestSha256:fileHash(p),stateId,added,frames:Object.fromEntries(Object.keys(all).map(k=>[k,{path:k+'.png',sha256:fileHash(path.join(tmp,k+'.png')),camera:all[k]}]))};
   write(path.join(tmp,'sheet.json'),result);fs.rmSync(out,{recursive:true,force:true});fs.renameSync(tmp,out);
   return {output:out,...result};
 }
 // A shot size as a person's visible span [bottom, top] in fractions of their height, after the crop lines in
 // film-techniques.js (fs head to toe, mfs mid-thigh, ms waist up, mcu mid-chest, cu face and shoulder tops), and its lens on the 36 mm sensor.
+// Where each shown person stands in a camera's frame, in words: side, height on screen, depth order and body turn.
+// Image models follow these words more than a grey guide (loop 044 pilot), so the set's own camera states them.
+function screenPlacement(camera,actors=[],ids=[]){
+  const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),norm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);};
+  const f=norm(sub(camera.target,camera.position)),r=norm([f[1],-f[0],0]),u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+  const tanH=18/camera.lensMm,tanV=tanH*camera.height/camera.width,deg=Math.PI/180;
+  const at=p=>{const v=sub(p,camera.position),z=dot(v,f);return z>.05?[dot(v,r)/z/tanH,dot(v,u)/z/tanV,z]:null;};
+  const clip=v=>Math.max(-1,Math.min(1,v)),pct=v=>Math.round((clip(v)+1)/2*100);
+  const people=ids.map(id=>actors.find(a=>a.id===id)).filter(Boolean).map(a=>{
+    const [x,y,z]=a.position,head=at([x,y,z+a.height*.91]),top=at([x,y,z+a.height]),feet=at([x,y,z]);
+    if(!head)return {id:a.id,behind:true};
+    const face=[Math.sin(a.rotationZDeg*deg),-Math.cos(a.rotationZDeg*deg)],toward=norm([camera.position[0]-x,camera.position[1]-y]);
+    const turn=Math.acos(Math.max(-1,Math.min(1,dot(face,toward))))/deg,side=dot(face,[r[0],r[1]])>=0?'screen-right':'screen-left';
+    const body=turn<30?'facing the camera':turn<65?`turned three-quarters toward the camera, facing ${side}`:turn<115?`in profile, facing ${side}`
+      :turn<150?`turned three-quarters away from the camera, facing ${side}`:'with the back to the camera';
+    const h=head[0]<-.6?'at the left edge':head[0]<-.2?'left of centre':head[0]<=.2?'in the centre':head[0]<=.6?'right of centre':'at the right edge';
+    const span=(clip(top?.[1]??1)-clip(feet?.[1]??-1))/2;
+    return {id:a.id,depth:head[2],outside:Math.abs(head[0])>1.05||Math.abs(head[1])>1.05,
+      words:`${a.id} is ${h} of the frame (head ${pct(head[0])}% across from the left, ${100-pct(head[1])}% down from the top), ${body}, ${span>.97?'filling the full frame height':'about '+Math.round(span*100)+'% of the frame height'}`};
+  });
+  const seen=people.filter(p=>!p.behind&&!p.outside).sort((a,b)=>a.depth-b.depth);
+  if(!seen.length)return '';
+  const order=seen.length>1?seen.map((p,i)=>p.words+(i===0?', nearest the camera':i===seen.length-1?', farthest from the camera':'')):seen.map(p=>p.words);
+  return 'Where each person is in this frame, measured from the set: '+order.join('; ')+'.';
+}
 const PERSON_SPAN={els:[-4.5,5.5],ls:[-.7,1.7],ws:[-.7,1.7],fs:[-.06,1.08],mfs:[.4,1.07],ms:[.55,1.06],mcu:[.7,1.04],cu:[.8,1.01],choker:[.86,.99],ecu:[.905,.955]};
 const SIZE_LENS={els:24,ls:24,ws:24,fs:28,mfs:35,ms:35,mcu:50,cu:65,choker:85,ecu:100};
 // With nobody blocked the frame holds this much of the standing set (or of the required landmark).
@@ -224,7 +260,10 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
   const sensorV=36*height/width,objects=C.resolvedObjects(m,stateId).filter(o=>o.visible!==false);
   const subject=view?.subjectId&&actors.find(x=>x.id===view.subjectId),objectSubject=view?.subjectId&&objects.find(x=>x.id===view.subjectId);
   if(view?.subjectId&&!subject&&!objectSubject)throw new Error('shot_view_subject_missing: '+view.subjectId+' is not blocked or visible in this set');
-  const people=subject?[subject]:objectSubject?[]:cast.map(id=>actors.find(a=>a.id===id)).filter(Boolean),unblocked=cast.filter(id=>!actors.some(a=>a.id===id));
+  // visual.character lists everyone the shot shows: a person view subject sets the bearing and attention, and the
+  // other blocked cast stay in frame with it (pov and ots keep their own observer rules).
+  const castPeople=cast.map(id=>actors.find(a=>a.id===id)).filter(Boolean),group=subject&&!['pov','ots'].includes(view.mode)&&!view.target&&!['insert','ecu'].includes(size);
+  const people=subject?[subject,...(group?castPeople.filter(x=>x!==subject):[])]:objectSubject?[]:castPeople,unblocked=cast.filter(id=>!actors.some(a=>a.id===id));
   // A pov looks from its observer: with nobody else staged it aims where the observer looks.
   if(view&&view.mode!=='pov'&&!view.target&&!objectSubject&&!people.length)throw new Error('shot_view_subject_missing: bind the opening subject before rendering its view');
   if(view&&(['insert','ecu'].includes(size)||view.subjectType==='detail')&&!view.target&&!objectSubject)throw new Error('shot_view_target_required: name the set object or give the body detail point and span from the opening blocking');
@@ -255,6 +294,7 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
     target=seen?[seen.position[0],seen.position[1],seen.position[2]+seen.height*.93]:object?object.position:[from[0]+facing(viewer)[0]*3,from[1]+facing(viewer)[1]*3,from[2]];
     const dir=unit(target.map((v,i)=>v-from[i]))||[0,-1,0];
     position=from.map((v,i)=>v+dir[i]*.3);lensMm=35;
+    if(!['eye','pov'].includes(a))warnings.push(`angle ${a} cannot change the observer's eye position in POV; the camera follows the authored gaze`);
   } else if((view?view.mode==='ots':size==='ots'||a==='over')&&(observer?people.length>=1:people.length>=2)){
     // Over the shoulder: past the second listed person's shoulder onto the first, on the reference camera's side of their line.
     const [far,near]=observer?[people[0],observer]:people,dir=unit([far.position[0]-near.position[0],far.position[1]-near.position[1]])||[0,1];
@@ -263,7 +303,34 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
     position=[near.position[0]-dir[0]*.55+lateral[0]*.32,near.position[1]-dir[1]*.55+lateral[1]*.32,near.position[2]+near.height*.95];
     const [lo,hi]=PERSON_SPAN[frame];
     target=[far.position[0],far.position[1],far.position[2]+(lo+hi)/2*far.height];
-    lensMm=fit(Math.hypot(...position.map((v,i)=>v-target[i])),(hi-lo)*far.height*1.25);
+    const fitSubject=p=>fit(Math.hypot(...p.map((v,i)=>v-target[i])),(hi-lo)*far.height*1.25);
+    if(a==='low'||a==='high'){
+      // Keep the same side of the line and aim above or below the far subject's framing point.
+      const shoulder=position[2], clearance=Math.max(.08,Math.min(.18,near.height*.08));
+      position[2]=a==='low'?Math.min(shoulder-clearance,target[2]-clearance):Math.max(shoulder+clearance,target[2]+clearance);
+      const minimumHeight=Math.min(floor,near.position[2])+.15;
+      if(position[2]<minimumHeight){
+        position[2]=minimumHeight;
+        warnings.push('The floor limits the low over-the-shoulder camera height.');
+      }
+      const shoulderAxis=[Math.cos(near.rotationZDeg*deg),Math.sin(near.rotationZDeg*deg)];
+      const armSide=dot(shoulderAxis,lateral)<0?-1:1;
+      const arm=[near.position[0]+shoulderAxis[0]*armSide*near.height*.2,
+        near.position[1]+shoulderAxis[1]*armSide*near.height*.2,near.position[2]+near.height*.76];
+      const keepsShoulder=p=>{
+        const delta=target.map((v,i)=>v-p[i]),forward=unit(delta),right=[...(unit([delta[1],-delta[0]])||lateral),0];
+        const up=[right[1]*forward[2],-right[0]*forward[2],right[0]*forward[1]-right[1]*forward[0]];
+        const offset=arm.map((v,i)=>v-p[i]),dot3=(v,w)=>v.reduce((sum,x,i)=>sum+x*w[i],0);
+        const depth=dot3(offset,forward),lens=fitSubject(p);
+        return depth>0&&Math.abs(dot3(offset,right))*lens<18*depth&&Math.abs(dot3(offset,up))*lens<sensorV/2*depth;
+      };
+      const adjusted=[0,.6,1.2,1.8].map(distance=>[
+        position[0]-dir[0]*distance,position[1]-dir[1]*distance,position[2],
+      ]).find(p=>keepsShoulder(p)&&!objects.some(o=>o.role==='wall'&&entersBox(p,target,o)!==null));
+      if(adjusted)position=adjusted;
+      else warnings.push('The requested angle and crop may push the foreground shoulder out of frame; check the set render.');
+    } else if(!['eye','over'].includes(a))warnings.push(`angle ${a} cannot be rendered while holding this over-the-shoulder setup; the set camera stays at shoulder height`);
+    lensMm=fitSubject(position);
   } else {
     if(size==='ots'||a==='over')warnings.push('over the shoulder needs two blocked people; the render frames the first from the front');
     if(view?.mode==='ots')throw new Error('shot_view_subject_missing: ots needs a blocked subject and observer');
@@ -303,6 +370,7 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
     if(view&&V.BEARINGS[view.mode]!==undefined){
       const f=people.length?facing(people[0]):[0,-1],r=V.BEARINGS[view.mode]*deg;
       u=[f[0]*Math.cos(r)-f[1]*Math.sin(r),f[0]*Math.sin(r)+f[1]*Math.cos(r)];
+      if(people.length>1){const across=people.map(x=>dot([-u[1],u[0]],x.position));spread=Math.max(...across)-Math.min(...across)+1;}
       if(objectSubject&&!view.target){
         const scale=size==='insert'?1.3:SET_SCALE[frame],e=objectSubject.size;
         span=e[2]*scale;spread=(Math.abs(u[1])*e[0]+Math.abs(u[0])*e[1])*scale;eye=target[2];
@@ -365,6 +433,15 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
     }
     if(best.lens<lensMm-.05)warnings.push(`the walls hold the camera ${Math.hypot(...best.p.map((x,i)=>x-target[i])).toFixed(1)} m from the subject, so the lens widens from ${lensMm} to ${best.lens.toFixed(0)} mm`);
     position=best.p;lensMm=best.lens;
+    // Everyone the shot shows keeps their whole head in frame: a person much nearer the lens than the framing point
+    // projects wider than the lateral fit assumes, so the lens widens until each head (the proxy's) sits inside.
+    if(people.length>1&&!view?.target){
+      const f3=unit(target.map((v,i)=>v-position[i])),r=unit([f3[1],-f3[0]])||[1,0];
+      const reach=Math.max(...people.map(x=>{const v=[x.position[0]-position[0],x.position[1]-position[1],x.position[2]+.91*x.height-position[2]];
+        const z=v[0]*f3[0]+v[1]*f3[1]+v[2]*f3[2];return z>.05?(Math.abs(v[0]*r[0]+v[1]*r[1])+.09*x.height)/z/(18/lensMm):0;}));
+      if(reach>.92){const wide=Math.max(12,lensMm*.92/reach);
+        if(lensMm-wide>=.5)warnings.push(`a shown person stands near the lens, so it widens from ${lensMm.toFixed(0)} to ${wide.toFixed(0)} mm to keep every shown head in frame`);lensMm=wide;}
+    }
   }
   if(background&&dot([position[0]-target[0],position[1]-target[1]],background)<-1e-6)
     throw new Error('background_view_conflict: the opening subject view faces the opposite background direction; correct backgroundView, the subject view or actor blocking before generating');
@@ -401,20 +478,68 @@ function shotFrame(win,index,dir,{manifest,cast=[],size,angle,width,height}){
   const endCamera=!moving?shot.camera:ref?.end?{...shot.camera,...ref.end,width:w,height:h}:null;
   if(endCamera)assert(C.cameraErrors(endCamera));
   else warnings.push('the moving shot has no numeric camera endpoint; its end image follows camera.end and the move in text, without a locked set end composition — author shot.location.camera.end for an exact Blender landing');
-  const manifestSha256=fileHash(p),fingerprint=digest({manifestSha256,stateId,endStateId,blocking,camera:shot.camera,endCamera});
+  // The three.js guide is the default: flat greys and coloured people, composition only. Blender renders the set's own
+  // colours when it is the saved previz renderer and the set has a Blender build.
+  const wantBlender=win.PRODUCTION?.previz?.renderer==='blender',renderer=wantBlender&&m.assets.blend?'blender':'threejs';
+  if(wantBlender&&!m.assets.blend)warnings.push(`the saved previz renderer is Blender, but the ${m.id} set was built without Blender, so its three.js guide frames the shot`);
+  const manifestSha256=fileHash(p),fingerprint=digest({manifestSha256,stateId,endStateId,blocking,camera:shot.camera,endCamera,renderer});
   const relative='locations/'+s.id+'-frame-'+fingerprint.slice(0,16),output=safe(dir,relative);
   if(!['start','end'].every(n=>fs.existsSync(path.join(output,n+'.png')))){
     const tmp=output+'.rendering-'+process.pid;fs.rmSync(tmp,{recursive:true,force:true});
-    try{blender({action:'render',manifest:m,blend:safe(path.dirname(p),m.assets.blend.path),stateId,endStateId,blocking,cameras:{start:shot.camera,end:endCamera||shot.camera},output:tmp,fingerprint});}
+    const cameras={start:shot.camera,end:endCamera||shot.camera};
+    try{
+      if(renderer==='blender')blender({action:'render',manifest:m,blend:safe(path.dirname(p),m.assets.blend.path),stateId,endStateId,blocking,cameras,output:tmp,fingerprint});
+      else G.render({manifest:m,stateId,endStateId,startActors:C.actorsAt(blocking,'start'),endActors:C.actorsAt(blocking,'end'),cameras},tmp);
+    }
     catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw new Error('location_render_failed: '+e.message);}
     fs.rmSync(output,{recursive:true,force:true});fs.renameSync(tmp,output);
   }
   const frame=n=>({path:relative+'/'+n+'.png',sha256:fileHash(path.join(output,n+'.png'))}),scope={stateId,endStateId,mustShow:bound?.mustShow||[],blocking};
+  // The three.js lane also keeps each person's silhouette (<frame>-mask.png) for the composition check after generation.
+  const masks=renderer==='threejs'?Object.fromEntries(['start','end'].filter(n=>fs.existsSync(path.join(output,n+'-mask.png'))).map(n=>[n,relative+'/'+n+'-mask.png'])):{};
+  const people=(blocking?.actors||[]).map(a=>({id:a.id,color:a.color}));
+  // Someone the shot shows whom the guide camera leaves out would be drawn where the words put them, not where the set does.
+  const boxes=path.join(output,'boxes.json'),framed=fs.existsSync(boxes)?new Set(read(boxes).start.map(b=>b.id)):null;
+  const outside=framed?cast.filter(id=>people.some(x=>x.id===id)&&!framed.has(id)):[];
+  if(outside.length)warnings.push(`guide_cast_outside: ${outside.join(' and ')} ${outside.length>1?'are':'is'} in the shot's cast but outside the ${m.id} guide camera; move the blocking or the view so the camera holds them, or take them off the shot's on-screen cast`);
   const unsaid=[[m.name,'name'],[m.states[stateId].label,'state label'],[m.states[endStateId].label,'end state label']].filter(([v])=>foreign(v)).map(([,k])=>k)
     .concat(C.resolvedObjects(m,stateId).some(o=>foreign(o.label))?['object labels']:[],m.invariants.some(foreign)?['invariants']:[]);
   if(unsaid.length)warnings.push(`the ${m.id} set's ${[...new Set(unsaid)].join(', ')} are not in English and stay out of the image prompt (the render still shows the set) — write them in English in the set spec`);
-  return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest:path.relative(dir,p),manifestSha256,stateId,endStateId,camera:shot.camera,endCamera,blocked:!!blocking,fingerprint,
+  const placement=blocking?screenPlacement(shot.camera,C.actorsAt(blocking,'start'),cast):'';
+  return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest:path.relative(dir,p),manifestSha256,stateId,endStateId,camera:shot.camera,endCamera,blocked:!!blocking,fingerprint,renderer,masks,people,placement,
     start:frame('start'),end:frame('end'),prompt:locationPrompt(m,scope,'start',true),endPrompt:locationPrompt(m,scope,'end',true,!!endCamera),warnings:[...warnings,...shot.warnings]};
+}
+// The location sheet's front and back panels against the set seen from the sheet's two cameras (panelCameras): a
+// guide for each view at the panel's size, and when the panel exists its alignment score and overlay. Cached by inputs
+// under locations/<id>-<view>-<fingerprint>/; the board is not written. Paint a missing or misaligned panel from its guide.
+function panelMatch(win,dir,locationId,views=['front','back']){
+  const entry=(win.SB_DOC?.locations||[]).find(l=>l?.id===locationId);
+  if(!entry)throw new Error('unknown location id: '+locationId);
+  if(typeof entry.manifest!=='string'||path.isAbsolute(entry.manifest))throw new Error(`location_set_missing: ${locationId} names no built set; build one with location_manage build and write its manifest, relative to the storyboard, on the sheet`);
+  const p=path.resolve(dir,entry.manifest),m=load(p),manifestSha256=fileHash(p),stateId=Object.keys(m.states)[0],wide=win.FORMAT==='youtube-long-16x9';
+  const slug=/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,54}$/.test(locationId)?locationId:digest(locationId).slice(0,16),result={location:locationId,manifest:entry.manifest,stateId,views:{}};
+  for(const view of views){
+    const panel=typeof entry.panels?.[view]==='string'&&entry.panels[view]?entry.panels[view]:null,file=panel&&path.resolve(dir,panel);
+    if(file&&!fs.existsSync(file))throw new Error(`location panel missing: ${panel}`);
+    const dims=file?G.size(file):wide?{width:1280,height:720}:{width:720,height:1280},k=Math.min(1,1280/Math.max(dims.width,dims.height));
+    const camera=G.panelCameras(m,{width:2*Math.round(dims.width*k/2),height:2*Math.round(dims.height*k/2)})[view];
+    const fingerprint=digest({manifestSha256,stateId,view,camera,panel:file?fileHash(file):null});
+    const relative='locations/'+slug+'-'+view+'-'+fingerprint.slice(0,16),output=safe(dir,relative),record=path.join(output,'match.json');
+    if(!fs.existsSync(record)){
+      const tmp=output+'.rendering-'+process.pid;fs.rmSync(tmp,{recursive:true,force:true});
+      try{
+        G.render({manifest:m,stateId,cameras:{[view]:camera}},tmp);
+        const check=file?G.compare(file,path.join(tmp,view+'.png'),{overlay:path.join(tmp,'overlay.png')}):null;
+        write(path.join(tmp,'match.json'),{view,fingerprint,manifestSha256,stateId,camera,guide:relative+'/'+view+'.png',panel,panelSha256:file?fileHash(file):null,
+          ...(check?{score:check.score,recall:check.recall,chance:check.chance,metric:check.metric,aspect:check.aspect,overlay:relative+'/overlay.png'}:{})});
+      }catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw new Error('location_match_failed: '+e.message);}
+      fs.rmSync(output,{recursive:true,force:true});fs.renameSync(tmp,output);
+    }
+    const r=read(record);
+    result.views[view]={...r,status:!panel?'panel_missing':r.score<G.WARN_BELOW?'misaligned':'aligned'};
+  }
+  result.next=Object.entries(result.views).filter(([,v])=>v.status!=='aligned').map(([view,v])=>`${view}: ${v.status==='panel_missing'?'no panel':'score '+v.score+' is under '+G.WARN_BELOW}; make the ${view} panel by editing ${v.guide} into the real place (keep its camera, horizon and every object where it stands; paint materials and light), save it as panels.${view} and run match again`);
+  return result;
 }
 function approve(win,index,dir,{reviewer,notes}){
   const p=plan(win,index,dir,{ready:true});if(!p||!reviewer?.trim()||!notes?.trim())throw new Error('actual reviewer and observed notes required');
@@ -506,10 +631,11 @@ async function run(args){
   else if(action==='receipt')result=receipt(win,index,dir,args);
   else if(action==='references')return references(win,index,dir);
   else if(action==='check')return check(win,dir,{ready:args.ready});
+  else if(action==='match')return panelMatch(win,dir,args.locationId,args.view?[args.view]:undefined);
   else if(action==='camera')result=applyCamera(win,typeof args.patch==='string'?read(args.patch):args.patch,dir);
   else throw new Error('unknown location action');
   saveBoard(p,win);return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={detailFilename,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={detailFilename,panelMatch,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});

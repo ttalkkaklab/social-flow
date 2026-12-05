@@ -52,7 +52,7 @@ and inspect actual source images together before video generation. Different cam
 labels or filenames do not establish different pictures.
 
 Choose boundaries when an action, discovery, relationship or emotional state changes.
-Cut to the next speaker when the change serves the scene; a view that holds the exchange keeps the reply on its card.
+Cut when a different character speaks. The new shot can show the listener or a shared action when that carries the reply.
 Consecutive lines by one character can play over one coherent action. Follow
 [dialogue coverage](dialogue-coverage.md): choose who speaks in each setup,
 then choose its size and angle. Use speaker-facing OTS/reverse when a face carries the change and keep
@@ -486,13 +486,7 @@ move while the other dials stayed at their defaults.
   engine file carries the per-model nuance (the default model teaches combinations; 2.0 asks
   for one) — the storyboard writes one unless a reason sits beside the second.
 - **Start a long take with one clear move.** Combine moves when the selected adapter and authored path support them; inspect the whole result.
-- **A move has a hold on each end** `[course]` (L13–L14). Hold in → ease in → the move → ease
-  out → hold out. `framing` is the held opening, `end` the held closing; the assembled span
-  reads `framing, pauses, then speed movement, settling on end` on every travelling move (pan,
-  tilt, truck, pedestal, crane, dolly, zoom, dolly zoom), and the previz clip keys the same two
-  holds (blender-previz §6.1). `arc shot`, `tracking`, `handheld` and `aerial` hold one framing while the world moves past, so they take neither the two-picture rule nor the hold phrase. Without them the cut attaches to nothing on either side. The
-  practice value is about 3 s per end on a filmed shot; on a 5 s generated clip it is the
-  eased first and last half-second.
+- **Choose when the move starts and ends.** A held opening can let the viewer notice a hand before a pan follows it. A tracking shot can open at running speed. Give the start and end compositions and specify a pause only when the beat calls for one. Blender previz has its own keyed handles (§6.1).
 - **A pan or tilt strobes before it blurs** `[course]`. At 24 fps a 90° pan in under 3–4 s
   starts to judder wherever the background carries vertical lines (posts, window frames,
   trees); 5–8 s reads; 10 s+ is a change the eye notices only afterwards. The lens sets the
@@ -666,9 +660,8 @@ what the audience is supposed to get.
     Hold one or two seconds first, and hold them in a shot of their own: a reused frame, a
     reaction, an insert. Packing the pause and the line into one cut removes the pause; the
     generated clip plays them as one breath. On our timeline that shot is often free — a frame
-    already generated for another scene, re-cut. The same split applies inside a scene whose
-    dialogue is dense: separate prompts per beat, then pick the best delivery of each line
-    across the batches rather than hunting for one take that nails all three.
+    already generated for another scene, re-cut. For dense dialogue, give each beat a shot and mark its pause in the scene prompt.
+    Review the timing and delivery across the complete take.
 14. **The payoff copies the plant's frame.** A plant-and-payoff pair (scenario-craft §3)
     shares `size`, `angle` and `space` — the viewer recognizes the object because they stand
     where they stood when it was planted, and no line has to say "remember this". Breaking
@@ -786,7 +779,7 @@ Warnings, not blocks — the reviewer and the person at the approval step weigh 
   and stationary-subject conditions, its once-per-episode budget, *Vertigo* · *Jaws* ·
   *Fellowship of the Ring*. In this file §4 rows and bullets, §5 rows, and the L13–L15 section;
   the machine form is `production-mode.js` (move vocabulary and per-move conditions),
-  `still-camera.js` (`pan`/`tilt` between two regions), the `pauses, then … settling on` span
+  `still-camera.js` (`pan`/`tilt` between two regions), the opening-to-closing span
   in `assemble-bg-prompt.js`, and the camera block `make-script.js` prints.
 - AI Astra, "AI 영화 제작 가이드 — AI 영상 퀄리티 3배 높여주는 8가지 비법" (YouTube
   `sHs0_iZJxHk`, 2026-08-21): camera prompts in four slots (movement · speed · framing · end);
@@ -857,8 +850,7 @@ Choose the subject or planes the audience should see sharply. Two faces on one p
 The move sits in `visual.camera.movement` in vendor vocabulary (§4 table; `production-mode.js`
 refuses `push in`, `orbit`, `boom`, a Korean word, or a pace word inside the move) and is
 chosen from `shot.feel` through §5. Three things the checker holds per shot: a travelling move
-names two different pictures (`framing` A, `end` B — the hold in and the hold out, spoken in
-the span as `pauses, then … settling on`); a whip pan lands on a sound (`sound.sfx` or
+names two different pictures (`framing` A, `end` B, with any pause authored for this beat); a whip pan lands on a sound (`sound.sfx` or
 `visual.audio`); a dolly zoom names its direction (`in` = isolation, `out` = cornered), carries
 `shot.depth` deep with the planes that stretch, keeps `shot.composition.movement` stationary,
 and appears once in the episode. Two are warnings: a dolly zoom over 5 s and a whip pan over

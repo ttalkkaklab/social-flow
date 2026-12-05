@@ -235,7 +235,7 @@ are its sheet panels from `panels.json`: the face close-up, the headless front a
 headless back. A slot is an input source, not a declared subject, so `video_plan` adds a
 sentence naming the panels that show one character and taking the head and hair from the
 face close-up.
-Episode scene mode selects at most two character pictures across two people. One person uses face and body; two use one face each and can bind both voice samples. The standalone shot adapter can use all three panels of one person. Props and clothing share the four subject slots. A cast member without a reference (`visual.bystanders`) and unnamed
+Episode scene mode selects up to two character pictures. Speakers take priority. H3 and staged LTX action scenes can use a free slot for a declared silent lead. One speaker uses face and body; two use one face each and can bind both voice samples. The standalone shot adapter can use all three panels of one person. Props and clothing share the four subject slots. A cast member without a reference (`visual.bystanders`) and unnamed
 extras (`visual.extras`) reach the clip through the start image and the prompt, never as a
 reference (user directive 2026-11-17); how well a clip holds a bystander's look is not measured yet. The shot's start image goes last, in the background slot. A test on 2026-10-31
 (Kardum, same prompt and seed) kept one complete orc with the sheet's outfit front and back
@@ -283,7 +283,9 @@ audio.
 
 **LTX project default (2026-10-30, user directive).** Choosing LTX at project setup
 saves `{engine:"astra-genai", model:"ltx-2.5-22b-distilled", operation:"reference",
-resolution:"1792x1024"}` (16:9; `1024x1792` for 9:16). `video_plan` uses the saved
+resolution:"1024x576"}` (16:9; `576x1024` for 9:16). The larger `1280x736` / `736x1280` is an
+explicit episode or shot override; see [model settings](model-settings.md) for the LTX grid and
+the H3 step budget at that size. `video_plan` uses the saved
 `operation` for physical dialogue when a call names none. Silent/voiceover-only
 shots resolve to image-to-video; thoughts use timed character TTS. A shot keeps the lines
 spoken in its view and one MSR render binds up to two pinned voices; set each camera setup's size and angle. A direct "LTX로 만들어줘"
@@ -394,8 +396,8 @@ signed result URLs. Existing outputs are not overwritten and cached hashes must 
 
 Contract: [gateway docs](https://genai.astravision.co.kr/docs) and the gateway's
 [common generation API](https://github.com/ASTRA-TECHNOLOGY-COMPANY-LIMITED/genai-gateway/blob/main/docs/COMMON_GENERATION_API.md).
-Video responses follow the common job envelope `id/status/outputs[].url`; images keep
-DashScope `request_id/output.choices/usage`.
+Video and queued H3 images use the common job envelope `id/status/outputs[].url`.
+DashScope images use `request_id/output.choices/usage`.
 Contract tests use synthetic media and mocked transport, not live GPU generation.
 
 ## Model-bound gateway (2026-10-25)
@@ -420,9 +422,9 @@ origin they used. Production may run without MLX.
 }
 ```
 
-This is a `models` fragment, not a complete project configuration. Replace aliases
-with `astra_genai_catalog kind:image/speech/video` results. `video` reads the general
-`/v1/models` catalog, including LTX/MSR. For the Desktop engine, use `kind:desktop_video`
+This is a `models` fragment. Read model IDs from `astra_genai_catalog`.
+`kind:common` reads `/v1/models`, including H3 image scenes and LTX/MSR.
+`kind:video` also reads that catalog. For the Desktop engine, use `kind:desktop_video`
 to read `/v1/ltx/desktop/models`; `loras` and `contracts` also require Desktop. Preserve project, SNS,
 style and production fields when updating; existing episode snapshots stay fixed.
 No example grants spending permission. `capability_status` checks credentials only.
@@ -434,6 +436,20 @@ No example grants spending permission. `capability_status` checks credentials on
   `loras:[{id,scale}]` uses registered IDs, maximum eight, scale 0–2; zero is kept.
   No masks, prompt expansion, arbitrary LoRA paths or reference dropping.
   Do not reuse DashScope step defaults: omit steps for the model's saved schedule.
+- For queued H3 images, select `{engine:"astra-genai-native",model:"minimax-h3-image"}`.
+  This model submits to `POST /v1/generations` with `kind:"image"` and `mode:"scene"`
+  on `ASTRA_GENAI_URL`. The receipt records the job ID for `GET /v1/generations/{id}`.
+  Download the signed PNG from the job without sending the gateway token. Use
+  `image_status action:refresh` to recover a managed request. If its acknowledgement
+  was lost, an explicit refresh uses the original idempotency key and unchanged body
+  within 23 hours. The gateway returns the existing job or accepts the first submission
+  if the request never arrived. After that window, check `astra_genai_jobs gateway:main`.
+  Edits keep the first source's dimensions by default. Specify a supported size
+  if the source falls outside the 256–2048 grid in multiples of 16. The first source
+  and ordered references must fit the seven-picture aspect-ratio budget. The prompt
+  can name them `{picture1.image}`, `{picture2.image}`, and so on.
+  Saved `h3-image` selections use this route when the image gateway is the main gateway.
+  A separate synchronous image gateway can still serve that legacy alias.
 - Plan speech with `tts_plan`, a stable `requestId` and generator `tts_astra_genai`. Pass the plan ID and directory to `tts_execute`. `text` becomes `input`, `maxTokens` becomes `max_tokens` and
   `outputFormat` becomes `response_format`. The plugin supports WAV/MP3; the model
   may support fewer. VoxCPM2 requires WAV and speed 1. `voice` is an operator's

@@ -301,6 +301,10 @@ as written by a person** (no AI tells), and **does it fit the context**
 
 ## Server publishing contract — draft, review record, publish
 
+For posts or replies about an episode, apply the [public episode title and media
+rules](../publish/SKILL.md) before registering the draft. Use the unnumbered
+headline and check the post, self-reply and attached media, including reused drafts.
+
 Run from the project root containing `data/`. The server keeps one operational
 contract: **the body that gets published is the body that was recorded and
 reviewed.** It keeps no score threshold, no required review per axis, no P0 veto

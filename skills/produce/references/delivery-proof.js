@@ -25,6 +25,28 @@ function record(work,speed){
     require('./verify-assembled.js').check(work,...(spliced?['reel-spliced.mp4','reel-sub-spliced.mp4','subs-spliced.srt']:['reel.mp4','reel-sub.mp4','subs.srt']));
     const source=JSON.parse(fs.readFileSync(sourceProof,'utf8'));
     provenance={kind:'storyboard',scenesSha256:source.scenesSha256,editCheckSha256:hash(path.join(work,'edit-check.json')),assembledSha256:hash(path.join(work,'assembled-check.json'))};
+    const h3Sources=[];
+    for(const [file,sha256] of Object.entries(source.videoSha256 || {})) {
+      const adjacent=file+'.astra-genai.json';
+      if(!fs.existsSync(adjacent)) {
+        const conformed=source.h3Deliveries?.[sha256];
+        if(conformed?.length) h3Sources.push(...conformed);
+        else if(/^.+-[a-f0-9]{16}-h3-[12]\.mp4$/i.test(path.basename(file)) &&
+          path.basename(path.dirname(file))==='deliveries') throw new Error('Recheck the assembly plan for the conformed H3 delivery: '+file);
+        continue;
+      }
+      let receipt=JSON.parse(fs.readFileSync(adjacent,'utf8'));
+      if(receipt.h3Stage===2 && receipt.status!=='completed' && fs.existsSync(file+'.worker-recovery.json')) {
+        const base=file.replace(/\.level1\.level2\.mp4$/i,'.mp4');
+        receipt=require('./scene-takes.js').finishedTakeReceipt(fs.realpathSync(base),fs.realpathSync(file)) || receipt;
+      }
+      if(receipt.h3Stage===undefined) continue;
+      if(receipt.model!=='minimax-h3' || receipt.baseUrl!=='https://genai.astravision.co.kr' ||
+         receipt.status!=='completed' || receipt.sha256!==sha256 || fs.realpathSync.native(receipt.videoPath)!==fs.realpathSync.native(file))
+        throw new Error('H3 receipt differs from the source used for assembly: '+file);
+      h3Sources.push({level:receipt.h3Stage,jobId:receipt.jobId,sha256});
+    }
+    if(h3Sources.length) provenance.h3Sources=h3Sources;
     const assembled=JSON.parse(fs.readFileSync(path.join(work,'assembled-check.json'),'utf8'));
     if (assembled.audienceSha256) {
       const cues=JSON.parse(fs.readFileSync(path.join(work,'work/audience-resolved.json'),'utf8'));

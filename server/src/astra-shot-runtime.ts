@@ -8,3 +8,5 @@ export { prepareVideoSound } from './video-sound.js';
 export { VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS } from './video-registry.js';
 
 export { usesGeneratedVoice } from './scene-prompt-profile.js';
+
+export { h3UploadPath } from './astra-genai-video.js';

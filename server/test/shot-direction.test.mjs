@@ -25,6 +25,9 @@ test('playback links keep original shot numbers when an outro precedes an interl
   const scenes = [{ type: 'cover', duration: 3 }, { type: 'outro' }, { type: 'points' }, { type: 'broll', after: 2 }];
   assert.deepEqual(direction.playbackEntries(scenes).map(entry => entry.i), [0, 2, 3, 1]);
   assert.deepEqual([...direction.timeline(scenes, 'en').matchAll(/href="#shot-(\d+)"/g)].map(m => +m[1]), [1, 3, 4, 2]);
+  scenes.push({type:'broll', after:2}, {type:'broll', after:100});
+  assert.deepEqual(direction.playbackEntries(scenes).map(e=>e.i), [0,2,3,4,5,1]);
+  assert.deepEqual(direction.playbackEntries(scenes).filter(e=>e.unscheduled).map(e=>e.i), [5]);
 });
 test('summary is read-only, escaped, visibly labeled and links to keyboard-accessible details', () => {
   const scene = Object.freeze({ duration: 4, transition: 'cut',
@@ -91,4 +94,15 @@ test('the digest counts video shots whose camera move was never chosen; a card h
   assert.deepEqual(direction.facts(win).moves, {static:1,'dolly-in':2,'-':1});
   const warnings = require('../../skills/storyboard/references/production-mode.js').cameraDirectionWarnings(win.SCENES,win.STRUCTURE.scenes);
   assert.ok(!warnings.some(w => /camera-plan-missing|camera-purpose-missing.*shot [23]/.test(w)));
+});
+
+test('review flags a fixed camera with a follow instruction and a repeated angle across different subjects', () => {
+  const {cameraDirectionWarnings} = require('../../skills/storyboard/references/production-mode.js');
+  const cards = ['runner','coach','shoes'].map(subject => ({scene:1, shot:{angle:'eye',render:{mode:'generated_video'}},
+    visual:{camera:{movement:'static',purpose:'Follow the runner to the line.',view:{subject,mode:'front'}}}}));
+  const warnings = cameraDirectionWarnings(cards,[]);
+  assert.ok(warnings.some(note => note.includes('camera-hold-or-follow')));
+  assert.ok(warnings.some(note => note.includes('camera-view-repeated')));
+  cards[2].shot.angle = 'low';
+  assert.ok(!cameraDirectionWarnings(cards,[]).some(note => note.includes('camera-view-repeated')));
 });

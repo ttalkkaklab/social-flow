@@ -1,15 +1,108 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, realpathSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { genaiSceneSchema, sceneLabels, resolveScenePrompt } from './genai-scene.js';
-import { nonEnglishOutsideQuotes } from './prompt-language.js';
-import { compileSceneTimeline } from './scene-video.js';
-import { assertSceneDialogue } from './scene-prompt.js';
-import { currentSceneVoice } from './video-voice.js';
-import { videoTextPolicy } from './video-prompt.js';
+import { genaiSceneFrames, genaiSceneSchema, H3_FRAMES, sceneLabels, resolveScenePrompt } from './genai-scene.js';
+import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
+import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
+import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
+import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
+import { referenceDescription, referenceUsesByShot, attributeWords, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
+/** Use the board's own performance resolver for the episode-wide, one-based payoff reference. */
+function scenePayoff(board, shotIds) {
+    const story = board.STORY;
+    const ref = story?.payoff, reveal = story?.reveal;
+    if (!ref || !reveal || !['held', 'upfront', 'none'].includes(reveal) || typeof ref.quote !== 'string' || !ref.quote.trim())
+        return;
+    const owner = Array.isArray(board.SCENES) && board.SCENES[ref.shot - 1]?.id;
+    if (!shotIds.includes(owner))
+        return;
+    const { storyPerformance, matchesEventQuote } = load('../../skills/storyboard/references/story-performance.js');
+    const event = storyPerformance(board, { audienceOnly: true }).find(e => e.shot === ref.shot && e.event === ref.event);
+    if (matchesEventQuote(event?.quote, ref.quote))
+        return { shotId: String(owner), event: ref.event, quote: ref.quote, reveal };
+}
+function boardAction(card, fallback) {
+    const visual = card.visual;
+    const performance = Array.isArray(card.performance) ? card.performance : [];
+    const cues = [visual?.action, ...performance.filter(event => event?.kind === 'action').map(event => event.text)];
+    const written = [...new Set(cues.filter((cue) => typeof cue === 'string' && !!cue.trim()))];
+    return written.join(' ') || (typeof card.summary === 'string' && card.summary.trim()) || fallback;
+}
+// Older direction can put a cut clock in prose as well as in a motion beat.
+// Preserve quoted dialogue and lettering, including numbers a viewer must hear or see.
+const timeValue = String.raw `(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
+// A bare "80s" is a decade and "[9:16]" is a picture aspect. H3 takes are under 15 seconds.
+const shotSeconds = String.raw `(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
+const shotSecondRange = String.raw `${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
+const minuteSecondCode = String.raw `0\d?:[0-5]\d(?:\.\d+)?`;
+const bracketedCode = String.raw `\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
+const shotTimeOffset = String.raw `(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
+const shotClock = new RegExp(String.raw `\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, 'gi');
+function withoutShotClocks(direction, lines = []) {
+    return promptSpans(direction, lines).map(({ text, quoted }) => {
+        if (quoted)
+            return text;
+        const words = text.replace(shotClock, '');
+        if (words === text)
+            return text;
+        return words.replace(/(^|[.!?][ \t]+)[ \t]*[:,][ \t]*/gm, '$1').replace(/[ \t]+([,.!?;:])/g, '$1').replace(/[ \t]{2,}/g, ' ');
+    }).join('');
+}
+// Remove complete authored cues only. Two different actions can share prose up to an abbreviation.
+function additionalDirection(text, covered) {
+    let rest = text.trim();
+    for (const cue of [...new Set(covered.map(value => value.trim()))].sort((a, b) => b.length - a.length)) {
+        if (rest === cue || (rest && (' ' + cue + ' ').includes(' ' + rest + ' ')))
+            return '';
+        if (!cue || !rest.includes(cue) || !/[.!?]$/.test(cue))
+            continue;
+        const literal = cue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        rest = rest.replace(new RegExp('(?:^|(?<=[.!?])\\s+)' + literal + '(?=\\s|$)', 'g'), '').trim();
+    }
+    return rest;
+}
+// Older scene briefs and sound fields sometimes carry the score decision alongside
+// picture and location-sound notes. Remove only explicit score cues from these fields.
+function mixDirection(text, cues, scope = '') {
+    if (!text || !/\b(?:music|score|bgm)\b/i.test(text))
+        return text ?? '';
+    const score = /^(?:music|score|background (?:music|score)|non[- ]diegetic (?:music|score)|musical score|bgm)$/i;
+    const quotes = [...quotedSegments(text)];
+    let end = 0;
+    return text.split(/(?<=[.!?;])\s+/).map(sentence => {
+        const start = text.indexOf(sentence, end);
+        end = start + sentence.length;
+        if (quotes.some(q => q.index < end && q.index + q[0].length > start))
+            return sentence;
+        const negative = /^(no|without)\s+(.+?)([.!?;]?)$/i.exec(sentence);
+        if (negative) {
+            const tail = /,\s*((?:only|just)\b.*)$/i.exec(negative[2]);
+            const exclusions = tail ? negative[2].slice(0, tail.index) : negative[2];
+            const ambience = tail?.[1];
+            const items = exclusions.split(/,\s*(?:(?:and|or)\s+)?|\s+(?:or|and)\s+/i)
+                .map(item => item.replace(/^no\s+/i, ''));
+            const kept = items.filter(item => !score.test(item));
+            if (kept.length !== items.length) {
+                const remaining = kept.length ? negative[1] + ' ' + kept.join(' or ') : '';
+                return [remaining, ambience].filter(Boolean).join(', ') + (remaining || ambience ? negative[3] : '');
+            }
+        }
+        if (/^(?:omit|exclude|avoid|do not (?:add|use|include|play))\s+(?:any\s+)?(?:background (?:music|score)|non[- ]diegetic (?:music|score)|music|bgm)[.!?;]?$/i.test(sentence))
+            return '';
+        // Only extract a dedicated score instruction. Speech, radio playback and other
+        // actions with a music source stay in their original shot.
+        const positive = /^(?:add|include|use|play)\s+(?:an?\s+)?(?:(?:audible|quiet|soft|subtle|instrumental|cinematic|orchestral|piano|tense)\s+)*(background (?:music|score)|non[- ]diegetic (?:music|score)|musical score|bgm)(?:\s+(?:at|after|before|when|until|during|as)\b[^.!?;]*)?[.!?;]?$/i.exec(sentence);
+        if (positive) {
+            const cue = /\binstrumental\b/i.test(sentence) ? sentence : sentence.replace(positive[1], 'instrumental ' + positive[1]);
+            cues.add(scope + cue);
+            return '';
+        }
+        return sentence.replace(/,\s*no (?:background (?:music|score)|music|bgm)([.!?;]?)$/i, '$1');
+    }).filter(Boolean).join(' ');
+}
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
 function h3VoiceSample(root, source) {
     const rate = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', 'file:' + source.path], { encoding: 'utf8', timeout: 15000 }).trim();
@@ -31,25 +124,52 @@ function h3VoiceSample(root, source) {
     return target;
 }
 /** A complete storyboard scene, including the shot pictures H3 numbers alongside its cast. */
-export function composeH3Scene(episode, board, cards, direction, options, savedPrompt, opening) {
-    const timeline = compileSceneTimeline(cards, direction, episode, board);
-    const dir = path.join(episode, 'storyboard');
-    if (direction.motionReferencePaths?.length || direction.audio || timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe') ||
+export function composeH3Scene(episode, board, cards, direction, backgroundMusic, options, savedPrompt, opening, pacing) {
+    const continuity = direction.referenceContinuity;
+    if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
+        throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
+    const coverage = sceneCoverage(cards, direction, board);
+    if (direction.motionReferencePaths?.length && !direction.sourceVideoPath)
+        throw new Error('scene_inputs_unsupported: gateway H3 scene mode accepts pictures. For an edit of a specific clip, set sourceVideoPath. For a new scene, use the clip to compose the shot pictures.');
+    if (direction.audio || direction.keyframes?.length ||
         cards.some(card => card.timeline?.dialogueCues?.length))
-        throw new Error('scene_inputs_unsupported: H3 scene mode takes untimed reference pictures and voice samples. Revise the scene or split it at an existing shot boundary.');
+        throw new Error('scene_inputs_unsupported: H3 scene mode takes untimed reference pictures and voice samples. Revise unsupported inputs while preserving the original scene.');
+    if (!pacing && cards.some(card => card.duration === undefined && !card.timeline))
+        throw new Error('scene_duration_required: set one duration for this H3 scene or part in videoDirection.h3Pacing.seconds or video_plan.args.pacing.seconds.');
+    const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, { concise: true, untimedH3: true });
+    const dir = path.join(episode, 'storyboard');
+    if (timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe'))
+        throw new Error('scene_inputs_unsupported: H3 takes shot pictures as untimed composition references.');
+    // h3Pacing sets the take's length; it never shortens the shots the board asks one request to hold.
+    if (timeline.frameCount > H3_FRAMES.max)
+        throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
+    const owner = board.STRUCTURE?.scenes?.find(scene => scene.no === cards.at(-1)?.scene);
+    const { exitHandleSeconds } = load('../../skills/produce/references/edit-plan.js');
+    const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
+    const pacedFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
+    const bodyFrames = handleFrames ? Math.max(timeline.frameCount, pacedFrames) : pacedFrames;
+    const renderFrames = genaiSceneFrames(bodyFrames + handleFrames, 'minimax-h3', true);
+    if (handleFrames && renderFrames > H3_FRAMES.max)
+        throw new Error('scene_duration_exceeded: reserve ' + handleFrames + ' frames after the closing action for the scene exit. Shorten the take or split its final part before generating.');
     const cast = new Map();
     const references = new Map();
+    const shotGuides = new Map();
+    const referenceUses = new Map();
     for (const pin of timeline.images.filter(pin => pin.role !== 'start')) {
         const owner = pin.character ?? pin.reference?.character;
+        let key;
         if (owner) {
             const member = cast.get(owner) ?? { id: owner, images: [] };
-            const role = pin.role === 'character' || pin.role === 'bystander' ? 'face' : pin.reference?.id.split('-').at(-1) || pin.role;
+            const panel = pin.reference?.id.split('-').at(-1);
+            const role = pin.role === 'character' || pin.role === 'bystander'
+                ? (panel === 'front' || panel === 'back' ? panel : 'face') : panel || pin.role;
             const existing = member.images.find(image => image.role === role);
             if (existing && existing.imagePath !== pin.path)
                 throw new Error('scene_reference_owner: ' + owner + ' has different pictures for ' + role);
             if (!existing)
                 member.images.push({ role, imagePath: pin.path });
             cast.set(owner, member);
+            key = owner + '.' + role;
         }
         else {
             const id = pin.reference?.id;
@@ -60,6 +180,14 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
             if (existing && (existing.imagePath !== pin.path || existing.role !== role))
                 throw new Error('scene_reference_owner: different pictures share the reference ID ' + id);
             references.set(id, { id, role, imagePath: pin.path });
+            key = id + '.image';
+            if (pin.reference?.role === 'composition')
+                shotGuides.set(pin.shotId, [...shotGuides.get(pin.shotId) ?? [], id]);
+        }
+        if (pin.reference) {
+            const uses = referenceUses.get(key) ?? [];
+            uses.push({ shotId: pin.shotId, words: referenceDescription(pin.reference) });
+            referenceUses.set(key, uses);
         }
     }
     const registry = board.SB_DOC?.characters;
@@ -67,6 +195,17 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
     const external = new Set(actors.filter(person => person.voiceOnly).map(person => person.id));
     const inputs = {};
     const warnings = [];
+    // Older boards keep editorial camera notes in the storyboard language next to English shot directions.
+    const sceneRules = ['cameraPolicy', 'camera', 'axis', 'continuity'].flatMap(key => {
+        const row = coverage.common[key];
+        if (!row)
+            return [];
+        if (!nonEnglishOutsideQuotes(row.value))
+            return [attributeWords(key, row)];
+        warnings.push('scene_direction_language: the scene ' + key + ' needs an English rendering to appear in the H3 prompt.');
+        return [];
+    });
+    const voices = new Map();
     const orderedSpeech = load('../../skills/storyboard/references/scene-direction.js').orderedSpeech;
     const turns = cards.map(card => orderedSpeech(card).filter(line => line.tts?.trim() && line.delivery !== 'voiceover' &&
         !(line.delivery === 'off_screen' && external.has(line.speaker) && line.audio?.path)));
@@ -75,17 +214,36 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
             const member = cast.get(line.speaker);
             if (!member)
                 throw new Error('scene_reference_owner: H3 needs a picture of speaker ' + line.speaker + ' on ' + String(cards[i].id));
-            if (member.voicePath)
-                continue;
             const voice = currentSceneVoice(board, dir, cards[i], line.speaker, warnings);
             if (!voice)
                 throw new Error('scene_speech_references: pin the approved voice for ' + line.speaker);
+            const prior = voices.get(line.speaker);
+            if (prior) {
+                if (prior.reference?.sha256 !== voice.sha256)
+                    throw new Error('scene_voice_revision_conflict: ' + line.speaker);
+                continue;
+            }
+            const actor = resolveCharacterVoice(actors.find(person => person.id === line.speaker), { board, episode, shot: cards[i] }, warnings);
             inputs[voice.path] = voice.sha256;
             member.voicePath = h3VoiceSample(episode, voice);
+            const submittedReference = { path: member.voicePath, sha256: createHash('sha256').update(readFileSync(member.voicePath)).digest('hex') };
+            voices.set(line.speaker, { speaker: line.speaker, name: String(actor.name || line.speaker), tts: (actor.tts ?? {}),
+                description: voiceDescription(actor), reference: voice, submittedReference, voiceRevision: voice.sha256 });
         }
+    // Store exactly what this adapter speaks, even on one untimed shot. External
+    // off-screen recordings were excluded when the provider turns were compiled.
+    timeline.shots.forEach((shot, i) => {
+        shot.dialogue = turns[i].map(line => {
+            const direction = sceneVoiceDirection(line.acting, line.tts);
+            return { lineId: line.id, speaker: line.speaker, delivery: line.delivery, text: line.tts,
+                voice: voices.get(line.speaker)?.reference, ...(direction ? { direction } : {}) };
+        });
+    });
     if (turns.some(lines => lines.length) && options.generateAudio === false)
         throw new Error('scene_dialogue_audio_required: H3 must render the spoken lines');
-    const shots = timeline.shots.map((shot, i) => {
+    const shots = timeline.shots.flatMap((shot, i) => {
+        if (i !== 0 && i !== cards.length - 1)
+            return [];
         const start = timeline.images.find(pin => pin.shotId === shot.shotId && pin.role === 'start');
         const guide = cards[i].referenceImage;
         const composition = typeof guide === 'string' ? realpathSync(path.resolve(dir, guide)) : undefined;
@@ -94,21 +252,260 @@ export function composeH3Scene(episode, board, cards, direction, options, savedP
         const imagePath = start?.path ?? composition ?? (i === 0 && opening ? realpathSync(path.resolve(dir, opening)) : undefined);
         if (!imagePath)
             throw new Error('shot_image_required: ' + shot.shotId);
-        return { id: shot.shotId, frames: shot.endFrame - shot.startFrame, imagePath, ...(start?.strength === undefined ? {} : { strength: start.strength }) };
+        return { id: shot.shotId, imagePath, ...(start?.strength === undefined ? {} : { strength: start.strength }) };
     });
-    const face = (id) => '{' + id + '.' + cast.get(id).images[0].role + '}';
-    const linePrompt = (line) => face(line.speaker) + ' speaks in the voice of {' + line.speaker + '.voice}: "' + line.tts + '"';
-    const composed = [direction.emotion, direction.action, direction.camera, direction.sound, videoTextPolicy(),
-        ...direction.openingPositions.map(row => (cast.has(row.character) ? face(row.character) : row.character) + ': ' + row.position),
-        ...timeline.shots.map((shot, i) => ['Follow {' + shot.shotId + '.image} for about ' + (shots[i].frames / timeline.fps).toFixed(2) + ' seconds.',
-            shot.framing, shot.action, shot.sound, ...turns[i].map(linePrompt)].filter(Boolean).join(' '))].filter(Boolean).join('\n');
-    const prompt = savedPrompt ?? composed;
+    const endpoints = pacing?.endpoints;
+    const first = shots[0], last = shots[shots.length - 1];
+    const guidePictures = [];
+    const bound = new Set();
+    function composition(shot, role, speaker) {
+        if (!speaker) {
+            if (direction.stagedAction) {
+                const existing = shotGuides.get(shot.id)?.find(id => references.get(id)?.imagePath === shot.imagePath)
+                    ?? [...guidePictures, ...references.values()].find(ref => ref.imagePath === shot.imagePath)?.id;
+                if (existing)
+                    return '{' + existing + '.image}';
+            }
+            guidePictures.push({ id: shot.id, role: 'object', imagePath: shot.imagePath });
+            return '{' + shot.id + '.image}';
+        }
+        const member = cast.get(speaker);
+        if (!member?.voicePath || bound.has(speaker))
+            throw new Error('scene_endpoint_inputs: each voice needs a separate picture slot.');
+        member.images = [{ role, imagePath: shot.imagePath }];
+        bound.add(speaker);
+        return '{' + speaker + '.' + role + '}';
+    }
+    const openingGuide = composition(first, 'opening', endpoints?.openingSpeaker);
+    const closingGuide = first === last ? openingGuide : composition(last, 'closing', endpoints?.closingSpeaker);
+    if (endpoints && (cast.size !== bound.size || references.size || (first === last && endpoints.closingSpeaker)))
+        throw new Error('scene_endpoint_inputs: bind all referenced speakers to available endpoint slots. Additional visual inputs require another input mode.');
+    if (direction.stagedAction && !endpoints) {
+        let free = 9 - [...cast.values()].reduce((count, member) => count + member.images.length, 0) - references.size - guidePictures.length;
+        if (direction.sourceVideoPath)
+            free = Math.min(free, 12 - (9 - free) - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0));
+        const middle = cards.slice(1, -1);
+        const changes = new Set(continuity.groups.map(group => cards[group.throughCard - 1]));
+        for (const card of [...middle.filter(card => changes.has(card)), ...middle.filter(card => !changes.has(card))]) {
+            const shotId = String(card.id);
+            if (shotGuides.has(shotId))
+                continue;
+            const file = realpathSync(path.resolve(dir, String(card.referenceImage)));
+            const existing = [...guidePictures, ...references.values()].find(ref => ref.imagePath === file);
+            if (existing) {
+                shotGuides.set(shotId, [existing.id]);
+                continue;
+            }
+            if (free <= 0)
+                continue;
+            const ids = new Set([...references.keys(), ...cast.keys(), ...guidePictures.map(ref => ref.id)]);
+            const base = shotId.slice(0, 48) + '-composition';
+            let id = base;
+            for (let n = 2; ids.has(id); n++)
+                id = base + '-' + n;
+            guidePictures.push({ id, role: 'object', imagePath: file });
+            shotGuides.set(shotId, [id]);
+            free--;
+        }
+    }
+    const castVoices = [...cast.keys()].flatMap(id => voices.has(id) ? [voices.get(id)] : []);
+    const guidance = castVoices.map((speaker, i) => {
+        speaker.audioIndex = i + 1;
+        const traits = speaker.description;
+        if (traits && nonEnglishOutsideQuotes(traits))
+            warnings.push(speaker.speaker + ': translate the authored voice description into English.');
+        return '{' + speaker.speaker + '.voice} guides speaker ' + (i + 1) + ' for timbre and accent only.' +
+            (traits && !nonEnglishOutsideQuotes(traits) ? ' ' + traits + '.' : '');
+    });
+    warnings.push(...sampleOverlapWarnings(castVoices, turns.flat()));
+    const linePrompt = (line, card) => {
+        const member = cast.get(line.speaker);
+        const subject = endpoints?.speakerDescriptions?.[line.speaker] ?? '{' + line.speaker + '.' + member.images[0].role + '}';
+        const acting = sceneVoiceDirection(line.acting, line.tts);
+        let visibility = '';
+        if (line.delivery === 'off_screen')
+            visibility = 'The speaker remains off screen. ';
+        if (line.delivery === 'on_screen' && framesSpeakingFace(card, line.speaker))
+            visibility = 'Keep the speaking face visible in this framing through the line. ';
+        return (acting ? acting + '\n' : '') + visibility +
+            subject + ' speaks in the voice of {' + line.speaker + '.voice}: "' + line.tts + '"';
+    };
+    const boardLanguage = board.STORY?.language;
+    const localizedStory = boardLanguage && !/^en(?:[-_]|$)/i.test(boardLanguage);
+    const actions = timeline.shots.map((shot, i) => {
+        const notes = localizedStory ? sceneShotNotes(cards[i], true, true, true) : undefined;
+        return notes ? [notes.action, ...notes.beats].filter(Boolean).join(' ') : shot.action;
+    });
+    const shotActions = [];
+    const shotCues = timeline.shots.map((shot, i) => [actions[i], shot.closingState ?? '']);
+    const bridge = additionalDirection(continuity.bridge, [...shotCues.flat(), continuity.opening, continuity.closing, ...continuity.groups.map(g => g.action)]);
+    const musicCues = new Set();
+    const brief = mixDirection(pacing?.brief ?? direction.emotion, musicCues);
+    const sound = mixDirection(direction.sound, musicCues);
+    const sharedBeats = [];
+    // A middle shot's own composition picture is named in that shot unless the author already placed it;
+    // the first and last shots already open on their scene compositions.
+    const authored = [JSON.stringify(continuity), ...actions].join('\n');
+    const placed = new Set();
+    let start = 0;
+    const beats = continuity.groups.map(group => {
+        const groupStart = start;
+        const groupWords = additionalDirection(group.action, shotCues.slice(start, group.throughCard).flat());
+        const shared = group.throughCard > groupStart + 1;
+        if (shared && groupWords)
+            sharedBeats.push(`Across shots ${groupStart + 1}–${group.throughCard}: ${groupWords}`);
+        const rows = [];
+        for (; start < group.throughCard; start++) {
+            const shot = timeline.shots[start];
+            shotActions.push({ shotId: shot.shotId, sourceAction: boardAction(cards[start], shot.action), modelAction: actions[start],
+                groupAction: group.action, usesGroupAction: !actions[start] });
+            const paragraph = [];
+            if (timeline.shots.length > 1)
+                paragraph.push('[Shot ' + (start + 1) + ']');
+            if (start === 0)
+                paragraph.push('Opening composition ' + openingGuide + '.', cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening, [actions[start], groupWords]));
+            else if (start === cards.length - 1)
+                paragraph.push('Use ' + closingGuide + ' as the composition guide for this shot.');
+            if (start !== 0 && start !== cards.length - 1)
+                for (const id of shotGuides.get(shot.shotId) ?? []) {
+                    const label = '{' + id + '.image}';
+                    if (direction.stagedAction ? actions[start].includes(label) : authored.includes(label) || placed.has(id))
+                        continue;
+                    const uses = referenceUses.get(id + '.image') ?? [];
+                    if (uses.every(use => use.shotId === shot.shotId))
+                        placed.add(id);
+                    paragraph.push('Use ' + label + ' as the composition guide for this shot.', referenceUsesByShot(uses.filter(use => use.shotId === shot.shotId), timeline.shotIds));
+                }
+            if (!shared && start === groupStart)
+                paragraph.push(groupWords);
+            // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
+            if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
+                paragraph.push(sceneTransitionWords(shot));
+            paragraph.push(shotDirectionWords({ ...shot, action: actions[start] }));
+            const shotSound = mixDirection(shot.sound, musicCues, `Shot ${start + 1} score: `);
+            if (shotSound)
+                paragraph.push('Sound: ' + shotSound);
+            paragraph.push(...turns[start].map(line => linePrompt(line, cards[start])));
+            if (shot.closingState)
+                paragraph.push('End on ' + shot.closingState);
+            if (start === cards.length - 1) {
+                const covered = start === 0 ? [shot.closingState ?? ''] : [...shotCues[start], groupWords];
+                const end = additionalDirection(continuity.closing, covered);
+                if (end)
+                    paragraph.push('Closing state: ' + end);
+            }
+            rows.push(paragraph.filter(Boolean).join('\n'));
+        }
+        return rows.filter(Boolean).join('\n\n');
+    });
+    const shotReferenceImages = [];
+    for (const [index, card] of cards.entries()) {
+        const shotId = timeline.shotIds[index];
+        const start = timeline.images.find(pin => pin.shotId === shotId && pin.role === 'start');
+        const openingPath = start?.path ?? (typeof card.referenceImage === 'string' ? realpathSync(path.resolve(dir, card.referenceImage)) : undefined)
+            ?? shots.find(shot => shot.id === shotId)?.imagePath;
+        if (openingPath) {
+            const submitted = shots.some(shot => shot.id === shotId) ||
+                (shotGuides.get(shotId) ?? []).some(id => (references.get(id) ?? guidePictures.find(ref => ref.id === id))?.imagePath === openingPath);
+            const reason = shotGuides.has(shotId) ? 'This shot uses a different composition reference.' :
+                direction.stagedAction && !endpoints ? 'All available picture slots are already assigned.' :
+                    'The storyboard picture was not selected as a video composition reference.';
+            shotReferenceImages.push({ shotId, path: openingPath, submitted, ...(submitted ? {} : { reason }) });
+            if (direction.stagedAction && !submitted)
+                warnings.push('shot_reference_omitted: ' + shotId + ' ' + reason);
+        }
+        for (const id of shotGuides.get(shotId) ?? []) {
+            const guide = references.get(id) ?? guidePictures.find(ref => ref.id === id);
+            if (openingPath && guide.imagePath !== openingPath)
+                warnings.push('scene_composition_differs: ' + shotId + ' opens on ' + path.relative(dir, openingPath) +
+                    ' but also sends ' + path.relative(dir, guide.imagePath) + ' as a composition guide. Compare both pictures before rendering.');
+        }
+        const visible = card.visual?.character;
+        for (const person of Array.isArray(visible) ? visible : []) {
+            if (typeof person === 'string' && !cast.has(person))
+                warnings.push('scene_cast_unreferenced: ' + shotId + ' shows ' + person + ' without a named appearance reference. Inspect the shot guide for continuity.');
+        }
+        const source = shotActions[index].sourceAction;
+        if (localizedStory && source && nonEnglishOutsideQuotes(source))
+            warnings.push('scene_action_translation: ' + shotId + ' has a source action in the storyboard language. Compare its final action and visible result with viewingIntent.shots before rendering.');
+    }
+    const groupActionShots = shotActions.filter(row => row.usesGroupAction && row.sourceAction);
+    if (groupActionShots.length)
+        warnings.push('scene_group_action: ' + groupActionShots.map(row => row.shotId).join(', ') +
+            ' use the English group action. Set shot_prompt.action for a distinct action on one of these shots.');
     const lines = turns.flat();
-    assertSceneDialogue(prompt, lines, [...cast.keys()].map(speaker => ({ speaker, name: speaker })), composed, true, savedPrompt === direction.prompt);
+    const spoken = new Set(lines.map(line => line.tts));
+    const directionWords = [brief, bridge, ...sceneRules, sound, ...sharedBeats, ...beats].filter(Boolean).join('\n');
+    // Words a prop displays ride in quotation marks; the text policy then allows exactly those on that object.
+    // A quoted piece of a spoken line is a timing cue, not writing.
+    const shownWords = [...quotedSegments(directionWords, [...spoken])].map(quote => quote[0].slice(1, -1))
+        .some(words => !lines.some(line => line.tts.includes(words)));
+    for (const row of shotActions) {
+        // Curly delimiters can precede a grammatical particle in the board language.
+        const quotes = row.sourceAction.matchAll(/“([^”]+)”|‘([^’]+)’|「([^」]+)」|"([^"\n]+)"/gu);
+        for (const match of quotes) {
+            const words = match.slice(1).find(Boolean);
+            if (!directionWords.includes(words) && !lines.some(line => line.tts.includes(words)))
+                warnings.push('scene_quoted_words_omitted: ' + row.shotId + ' contains "' + words + '" only in the source action. If visible, quote the lettering in the shot direction.');
+        }
+    }
+    const composed = [
+        brief, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(shownWords),
+        direction.sourceVideoPath && 'Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence.',
+        ...(direction.motionReferencePaths ?? []).map((_, i) => '<Video ' + (i + 2) + '> guides camera movement and timing.'),
+        bridge && 'Spatial continuity: ' + bridge,
+        ...sceneRules,
+        sound && 'Environmental sound: ' + sound,
+        ...[...referenceUses].filter(([key]) => !bound.has(key.split('.')[0]) && !placed.has(key.split('.')[0])).map(([key, uses]) => {
+            const ref = references.get(key.split('.')[0]);
+            const label = '{' + key + '}';
+            const introduction = ref ? label + ' provides the ' + ref.role + ' reference for ' + ref.id + '.' : label;
+            return introduction + ' ' + referenceUsesByShot(uses, timeline.shotIds);
+        }),
+        'Follow the described camera movement and actions in order.',
+        cards.length > 1 && 'Choose when to change views from the action, dialogue and reactions.',
+        ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Let each line finish naturally. Keep each voice across changes in emotion.'] : []),
+        ...sharedBeats, ...beats,
+        handleFrames && 'After the final line and action, keep filming the closing picture in motion without further speech. Stay in this setting through the last frame.',
+        owner?.exitTransition?.transition.startsWith('dip') && 'Hold the closing view at its normal exposure through the last frame.',
+        ...(backgroundMusic ? [
+            ...(musicCues.size ? musicCues : ['Include audible instrumental background music suited to the scene.']),
+            castVoices.length ? 'Keep dialogue and location sounds clear.' : 'Keep location sounds clear.',
+        ] : ['No background music. Preserve the sounds made within the scene.']),
+    ].filter(Boolean).join('\n');
+    const prompt = withoutShotClocks(composed, [...spoken]);
+    if (savedPrompt !== undefined && savedPrompt !== prompt)
+        throw new Error('scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.');
+    assertSceneDialogue(prompt, lines, [...cast.keys()].map(speaker => ({ speaker, name: speaker })), prompt, true, false, true);
     const foreign = nonEnglishOutsideQuotes(prompt, lines.map(line => line.tts));
     if (foreign)
         throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks. Write the video prompt in English; only dialogue, inside quotes, uses the video's language.`);
-    const args = genaiSceneSchema.parse({ ...options, model: 'minimax-h3', prompt, cast: [...cast.values()], references: [...references.values()], shots, fps: timeline.fps });
+    if (shots.some(shot => shot.strength !== undefined && shot.strength !== 1))
+        throw new Error('H3 untimed picture references take no strength.');
+    const ids = new Set([...references.keys(), ...cast.keys(), ...shots.map(shot => shot.id)]);
+    let id = 'duration';
+    for (let i = 1; ids.has(id); i++)
+        id = 'duration-' + i;
+    const transport = [{ id, frames: renderFrames }];
+    const args = genaiSceneSchema.parse({ ...options, model: 'minimax-h3', prompt, cast: [...cast.values()], references: [...references.values(), ...guidePictures], shots: transport, fps: timeline.fps,
+        ...(direction.sourceVideoPath ? { sourceVideoPath: realpathSync(path.resolve(dir, direction.sourceVideoPath)) } : {}),
+        ...(direction.motionReferencePaths ? { motionReferencePaths: direction.motionReferencePaths.map(file => realpathSync(path.resolve(dir, file))) } : {}) });
     const labels = sceneLabels(args), modelPrompt = resolveScenePrompt(prompt, labels);
-    return { args, timeline, modelPrompt, labels, inputs, warnings };
+    const payoff = scenePayoff(board, timeline.shotIds);
+    const viewingIntent = { opening: withoutShotClocks(continuity.opening), bridge: withoutShotClocks(continuity.bridge), closing: withoutShotClocks(continuity.closing),
+        closingGuide: first === last ? 'text_only' : 'untimed_last_shot_composition',
+        ...(payoff ? { payoff } : {}), shots: shotActions.map(row => ({ ...row,
+            modelAction: resolveScenePrompt(withoutShotClocks(row.modelAction), labels), groupAction: resolveScenePrompt(withoutShotClocks(row.groupAction), labels) })) };
+    const orderedShots = timeline.shots.map(({ startFrame, endFrame, ...shot }, i) => ({ ...shot,
+        action: withoutShotClocks(actions[i]), framing: withoutShotClocks(shot.framing),
+        ...(shot.transitionCue ? { transitionCue: withoutShotClocks(shot.transitionCue) } : {}),
+        ...(shot.closingState ? { closingState: withoutShotClocks(shot.closingState) } : {}),
+        ...(shot.blocking ? { blocking: withoutShotClocks(shot.blocking) } : {}),
+        ...(shot.sound ? { sound: withoutShotClocks(shot.sound) } : {}),
+        ...(shot.openingPositions ? { openingPositions: shot.openingPositions.map(mark => ({ ...mark, position: withoutShotClocks(mark.position) })) } : {}),
+        ...(shot.dialogue ? { dialogue: shot.dialogue.map(turn => turn.direction ? { ...turn, direction: withoutShotClocks(turn.direction) } : turn) } : {}) }));
+    const scene = { timing: 'scene', fps: timeline.fps, frameCount: args.shots[0].frames, shotIds: timeline.shotIds, shotReferenceImages, shots: orderedShots,
+        cuts: timeline.cuts.map(({ frame, ...cut }, i) => ({ ...cut, ...(cut.transitionCue ? { transitionCue: orderedShots[i + 1].transitionCue } : {}) })),
+        images: timeline.images.map(({ frame, ...image }) => image) };
+    return { args, timeline: scene, modelPrompt, labels, inputs, warnings, viewingIntent, voiceContinuity: castVoices.length ? continuityRecord('reference_voice', castVoices, [...new Set(warnings)], { turns }) : undefined };
 }

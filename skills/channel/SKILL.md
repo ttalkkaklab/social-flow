@@ -77,25 +77,17 @@ reused in two or more episodes; single-episode artifacts go in the topic's `.wor
    - Publish platforms (threads / instagram / facebook / youtube)
    - Fact-check policy (informational=research required / creative·daily-life=skip)
 
-3. **Assign the TTS voice** — use `tts_list_voices` for Gemini or
-   `tts_elevenlabs_voices` for the ElevenLabs account. Follow the saved speech model;
-   ElevenLabs permits `eleven_v4` only. For a local VoxCPM2 audition choose `mlx-audio/voxcpm2` with voice ID `default`. Pin the voice ID and
-   identity settings. Keep line-specific emotion in `narration[].acting`, not the
-   character's identity. Follow [acting prompts](../produce/references/acting-prompts.md).
-   Change the identity voice only when the user requests it.
-   A new character's voice is auditioned only when the user requests character work
-   (`character`, or an explicit voice request): generate real samples with distinct voices
-   (three is the usual audition), one shared Korean sample and the selected engine/model,
-   show the playable candidates, wait for the user's selection, then save the selected
-   voice settings/reference audio to the identity and sheet. During `add` and project-init
-   the voice stays pending and no sample is billed. Pending drafts must not label a
-   candidate as confirmed.
-
-
-   If the working directory already has [model settings](../_shared/model-settings.md),
-   use its speech engine/model when proposing a new voice instead of the default
-   above. Do not start full media-model setup for a channel-only request. Preserve
-   existing pinned voices; resolve conflicts when the user starts episode production.
+3. **Set up voices.** During channel setup or project-init, leave new character voices
+   pending. When creating a character sheet in any channel, generate its first
+   sample with ElevenLabs `eleven_v4`, even when the project's episode speech uses
+   another engine or is disabled. Look up the account's voices with
+   `tts_elevenlabs_voices` and choose one for the character's language, age and
+   delivery. Call `character_voice_audition` with one candidate and a natural line.
+   It sets the voice and sample together. For a requested comparison, generate
+   three voices reading the same line and pin the user's choice. If ElevenLabs is
+   unavailable, leave the sample pending and report the cause. Keep existing voice
+   pins during unrelated edits. Use [acting prompts](../produce/references/acting-prompts.md)
+   for line-specific delivery.
 
 4. **Fix the visual theme** — propose colors that fit the THEME contract of
    `video-template.html` (accent/accent2/ink/brand). The default is dark cinematic
@@ -238,7 +230,7 @@ Before the voice audition (requested character work), the draft keeps `tts: null
 substitute the following example as a confirmed voice. After selection, the block includes:
 
 ```json
-{"tts":{"engine":"gemini","model":"gemini-3.8-flash-tts","voiceId":"Charon","language":"ko","speed":1}}
+{"tts":{"engine":"elevenlabs","model":"eleven_v4","voiceId":"VOICE_ID_FROM_LOOKUP","language":"ko","speed":1}}
 ```
 
 This is an example, not a default for the cast. Choose and pin each character's
@@ -250,8 +242,8 @@ author dialogue or lip sync. Missing or invalid settings produce content diagnos
 prevent the sheet from displaying a review pass; template freshness is checked separately. Existing sheets need migration,
 not an invented voice.
 
-For a new character or a changed voice, generate `voice.wav` from a short Korean
-sample (or the explicitly selected language) using that exact configuration. Save
+For a new character, generate `voice.wav` from a short line in the character's
+language with the selected ElevenLabs voice. For a requested retake, use the pinned configuration. Save
 `sample.txt`, the generation request/result and the WAV SHA-256 next to the sheet.
 A failed or unavailable engine means the voice is pending, not ready. Do not silently
 substitute the channel narrator, another engine or a stock sample. Reuse an existing
@@ -326,7 +318,8 @@ when copying it to another machine. Design source and limits:
 
 ## Character voice age and identity changes
 
-For character samples or a request to sound older/younger, follow
+For a new sheet or an ElevenLabs recast, match the intended age and timbre using
+`tts_elevenlabs_voices`. For an existing Gemini voice, follow
 [Gemini voice design](../_shared/gemini-voice-design.md). Route sample-only edits
 to the character identity and sheet; do not rebuild episode media unless requested.
 Do not claim an age correction after changing only turn style with the same voice ID.

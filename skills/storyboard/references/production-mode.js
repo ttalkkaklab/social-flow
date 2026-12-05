@@ -9,6 +9,13 @@
     if (shot.type === 'quote' && v.clip && typeof v.clip === 'object') return v.clip;
     return v.video;
   }
+  function engineForModel(model) {
+    if (!text(model)) return undefined;
+    if (Object.hasOwn(higgsfieldModels, model)) return 'higgsfield';
+    if (model.includes('seedance')) return 'seedance';
+    if (model.startsWith('veo-')) return 'veo';
+    if (/^ltx-2-5-(pro|fast)$/.test(model)) return 'ltx-api';
+  }
   function resolveVideoChoice(production, shot, snapshotVideo) {
     const shotId = String(shot.id ?? shot.shot?.id);
     const object = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -17,8 +24,7 @@
     if (!selection) {
       const v = videoSlot(shot);
       const model = v?.model || production.videoModel?.model;
-      const engine = ['host', 'astra'].includes(production.videoProvider) ? production.videoProvider : v?.engine || production.videoModel?.engine || (
-        typeof model === 'string' && model.includes('seedance') ? 'seedance' : typeof model === 'string' && model.startsWith('veo-') ? 'veo' : /^ltx-2-5-(pro|fast)$/.test(model) ? 'ltx-api' : undefined);
+      const engine = ['host', 'astra'].includes(production.videoProvider) ? production.videoProvider : v?.engine || production.videoModel?.engine || engineForModel(model);
       if (!engine) throw new Error('Legacy board has no explicit video selection; do not inherit current workspace defaults');
       selection = { engine, ...(!['astra', 'host'].includes(engine) && model ? { model } : {}),
         ...(v?.operation || production.videoModel?.operation ? { operation: v?.operation || production.videoModel.operation } : {}),
@@ -29,7 +35,7 @@
       for (const [choice, origin] of [[production.videoModel, 'board_episode'], [videoSlot(shot), 'board_shot']]) {
         if (!choice || choice.model === 'mixed') continue;
         if (!choice.engine && !choice.model && !choice.resolution && !choice.operation) continue;
-        const engine = choice.engine || (choice.model?.includes('seedance') ? 'seedance' : choice.model?.startsWith('veo-') ? 'veo' : selection.engine);
+        const engine = choice.engine || (choice.model === selection.model ? selection.engine : engineForModel(choice.model) || selection.engine);
         const next = { ...(engine === selection.engine ? selection : {}), engine, ...Object.fromEntries(['engine','model','resolution','host','operation'].filter(k => choice[k] !== undefined).map(k => [k, choice[k]])) };
 
         if (next.engine === 'astra' && next.model === 'astra') delete next.model;
@@ -51,6 +57,18 @@
       }
     }
     return { selection, source };
+  }
+  function usesH3ShotPictures(board, shot) {
+    const production = board.PRODUCTION ?? {};
+    try {
+      const {selection} = resolveVideoChoice(production, shot, production.modelSettings?.models?.video);
+      return selection.engine === 'astra-genai' && selection.model === 'minimax-h3';
+    } catch {
+      // At the story stage the scene can have H3 pacing before a model snapshot exists.
+      const scene = board.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
+      return Boolean(scene?.videoDirection?.referenceContinuity || scene?.videoDirection?.h3Pacing ||
+        scene?.parts?.some(part => part.videoDirection?.h3Pacing));
+    }
   }
   function sceneProductionPrompt(direction) {
     if (typeof direction?.prompt === 'string') return direction.prompt;
@@ -108,6 +126,7 @@
   const catalogue = typeof module === 'object' && module.exports
     ? require('../../_shared/video-catalog.json') : { adapters: root.REVIEW_VIDEO_ADAPTERS || [] };
   const engines = new Set(['host', ...catalogue.adapters.map(adapter => adapter.engine)]);
+  const higgsfieldModels = catalogue.adapters.find(adapter => adapter.engine === 'higgsfield')?.modelConstraints || {};
   const seedanceContract = catalogue.adapters.find(adapter => adapter.tool === 'seedance_img2video');
   const VIDEO_MODELS = Object.fromEntries(Object.entries(seedanceContract?.modelConstraints || {})
     .map(([model, spec]) => [model, { label: model.replace(/^dreamina-seedance-/, 'Seedance ').replace(/-\d{6}$/, '').replace(/(\d)-(\d)/, '$1.$2').replace(/-/g, ' '), resolutions: spec.resolutions }]));
@@ -147,13 +166,14 @@
       preset: { type: 'string', enum: Object.keys(CAMERA_PRESETS), description: 'Optional shot preset. Omit on ordinary camera shots; drone-flythrough is continuous travel through a 3D location.' },
       variant: { type: 'string', enum: Object.keys(CAMERA_PRESETS['drone-flythrough'].variants), description: 'cinematic keeps the horizon level; fpv uses authored bank at bends. Required with drone-flythrough.' },
       purpose: { type: 'string', description: 'Shot-specific reason for this camera choice. Review context only; executable targets, focus order and timing belong in framing/end, not only here or in technique reasons.' },
+      path: {type:'string', description:'Visible camera travel relative to the subject and background, in English. Specify any intentional hold here.'},
       cue: {type:'string', description:'Action, sound or line that starts the shot move.'},
       lensMm:{type:'number', exclusiveMinimum:0}, fStop:{type:'number', exclusiveMinimum:0}, focusDistanceM:{type:'number', exclusiveMinimum:0},
       movement: { type: 'string', description: 'One camera move in vendor vocabulary, chosen from shot.feel (directing-grammar §4–§5): static · dolly in/out · zoom in/out (lens only) · dolly zoom in/out · pan left/right · tilt up/down · whip pan · truck left/right · pedestal up/down · crane up/down · arc shot · tracking · handheld · aerial. Not push in, orbit, boom or a Korean word (storyboard_check enforces the vocabulary and the conditions below). A pan, tilt, truck, pedestal or dolly is a sentence from framing to end, so end must differ from framing. A whip pan needs the hit in sound.sfx or visual.audio. A dolly zoom needs shot.depth deep (the background that stretches), a stationary subject, with a scene-specific purpose. For drone shots copy the trajectory-derived value from drone-previz.js.' },
       speed: { type: 'string', description: 'Movement pace as slow, steady or fast — never inside movement, never a word the viewer cannot see (very slow, subtle). Empty on static. Generated from the trajectory on drone shots.' },
       backgroundView: { type: 'string', enum: ['front', 'back'], description: 'Opening camera direction relative to the location sheet; front is the establishing view, back is the opposite view. Defaults to front.' },
-      framing: { type: 'string', description: 'Opening composition — what the camera holds before the move starts (hold in). Generated from the trajectory on drone shots.' },
-      end: { type: 'string', description: 'Closing composition — where the move settles and holds (hold out); on a pan, tilt, truck, pedestal or dolly it names a different picture from framing. Generated from the trajectory on drone shots.' },
+      framing: { type: 'string', description: 'Opening composition — what is visible at the start, even if the camera is already moving. Generated from the trajectory on drone shots.' },
+      end: { type: 'string', description: 'Closing composition — what is visible at the end; on a pan, tilt, truck, pedestal or dolly it names a different picture from framing. Generated from the trajectory on drone shots.' },
       trajectory: {
         type: 'object', additionalProperties: true,
         description: 'Drone flight plan. Keys cover zero through seconds in increasing order; positions move and targets remain distinct and nonvertical. Render and inspect the interpolated path before generation.',
@@ -204,7 +224,10 @@
     for (const key of ['lensMm','fStop','focusDistanceM']) {
       if (camera[key] !== undefined && !(Number.isFinite(camera[key]) && camera[key] > 0)) errors.push(key + ' must be a positive number');
     }
-    if (camera.cue !== undefined && (typeof camera.cue !== 'string' || !camera.cue.trim())) errors.push('cue must be nonempty text');
+    for (const key of ['cue','path']) {
+      if (camera[key] !== undefined && (typeof camera[key] !== 'string' || !camera[key].trim())) errors.push(key + ' must be nonempty text');
+    }
+    if (camera.path && staticCamera(camera)) errors.push('path requires a moving camera');
     if (camera.backgroundView !== undefined && !['front', 'back'].includes(camera.backgroundView)) errors.push('backgroundView must be front or back');
     for (const slot of CAMERA_SLOTS) if (camera[slot] !== undefined && typeof camera[slot] !== 'string') errors.push(slot + ' must be text');
     if (camera.preset !== undefined && !Object.keys(CAMERA_PRESETS).includes(camera.preset)) errors.push('unknown camera preset');
@@ -333,7 +356,7 @@
     [/트래킹|따라가/, 'tracking'], [/휩|스윕/, 'whip pan'], [/페데스탈|붐/, 'pedestal up/down'],
   ];
   const moveOf = camera => MOVES.find(m => m.re.test(String(camera?.movement || '').trim())) || null;
-  // Moves that travel from one picture to another — the ones that carry a hold on each end.
+  // Moves that travel from one picture to another.
   const TRAVELS = ['rotate', 'travel', 'height', 'lens', 'dollyzoom'];
   const travels = camera => { const m = moveOf(camera); return !!m && TRAVELS.includes(m.family); };
   function moveErrors(scene) {
@@ -410,16 +433,38 @@
       for (const reason of written) {
         remember(reasons, reason, index);
       }
+      if (!still && staticCamera(camera) && written.some(reason =>
+        /^(?:follow|track) (?:the |his |her |their )|따라간다[.!]?$/i.test(String(reason).trim())))
+        notes.push(`[camera-hold-or-follow] shot ${index + 1}: the written reason calls for following the action, but the model will hold the camera. Choose a tracking path or describe what moves within the fixed frame`);
       const action = [scene.shot?.info, scene.visual?.action, scene.shot?.videoDesign?.action].filter(text).map(normalize);
       if (written.some(reason => action.includes(normalize(reason))))
         notes.push(`[camera-purpose-action-copy] shot ${index + 1}: action text repeats as camera rationale; explain what the viewpoint, focus or movement makes noticeable`);
-      if (!still) remember(endings, camera.end, index);
+      if (!still) {
+        remember(endings, camera.end, index);
+        if (moveOf(camera) && !staticCamera(camera) && ![camera.path, camera.target, camera.end].some(text))
+          notes.push(`[camera-path-missing] shot ${index + 1}: name what the camera follows, what crosses the frame or what the move reveals in the final picture`);
+      }
     }
     for (const shots of reasons.values()) {
       if (shots.size > 1) notes.push(`[camera-purpose-repeated] shots ${Array.from(shots).join(', ')}: repeated camera rationale component; review each beat and write what framing, focus or movement lets the viewer notice. Do not rotate effects to silence this advice`);
     }
     for (const shots of endings.values()) {
       if (shots.size >= 3) notes.push(`[camera-end-repeated] shots ${Array.from(shots).join(', ')}: same camera landing across several cuts; inspect whether it describes the actual final picture or copied hold text. Intentional repeated setups remain valid`);
+    }
+    // A constant observer can serve dialogue. Flag repeated setups only when the object of attention changes.
+    const byScene = new Map();
+    for (const {scene} of planned) {
+      if (scene.shot.render.mode !== 'generated_video' || scene.scene == null) continue;
+      if (!byScene.has(scene.scene)) byScene.set(scene.scene, []);
+      byScene.get(scene.scene).push({camera:scene.visual?.camera, angle:scene.shot.angle});
+    }
+    for (const [number, shots] of byScene) {
+      if (shots.length < 3 || owners?.find(s => s.no === number)?.videoDirection?.oneTake) continue;
+      const {angle, camera} = shots[0];
+      if (!angle || !camera?.view?.mode || !shots.every(s => s.angle === angle && s.camera?.view?.mode === camera.view.mode)) continue;
+      const subjects = shots.map(s => s.camera.view.subjectId || s.camera.view.subject).filter(text);
+      if (new Set(subjects).size > 1)
+        notes.push(`[camera-view-repeated] scene ${number}: every opening uses ${angle} / ${camera.view.mode} as attention changes. Compare the observer, subject height and first visible detail before keeping that setup`);
     }
     const generatedShots = planned.filter(({scene}) => scene.shot.render.mode === 'generated_video');
     if (generatedShots.length > 1 && generatedShots.every(({scene}) => staticCamera(scene.visual?.camera)))
@@ -562,7 +607,7 @@
           source: v.source, license: v.license, file: typeof v.clip === 'string' ? v.clip : undefined };
       }) });
   }
-  function motionErrors(scene) {
+  function motionErrors(scene, untimed = false) {
     const d = scene.shot?.videoDesign || {}, m = d.motion, errors = [];
     if (!m || !['subject_action', 'spatial_reveal', 'archive_hold'].includes(m.kind))
       return ['videoDesign.motion.kind must be subject_action, spatial_reveal or archive_hold'];
@@ -574,8 +619,9 @@
       errors.push('Character and interaction shots require subject_action, not a camera-only reveal');
     if (m.kind === 'subject_action') {
       const beats = m.beats;
-      if (!Array.isArray(beats) || beats.length < 2 || beats.some(b => !b || !Number.isFinite(b.at) || b.at < 0 || b.at > scene.duration || !text(b.state)) ||
-          beats.some((b, i) => i && b.at <= beats[i - 1].at) || new Set(beats.map(b => b.state?.trim())).size < 2)
+      if (!Array.isArray(beats) || beats.length < 2 || beats.some(b => !text(b?.state)) || new Set(beats.map(b => b.state.trim())).size < 2)
+        errors.push('Subject action needs distinct, ordered motion.beats with visible states');
+      else if (!untimed && beats.some((b,i) => !Number.isFinite(b.at) || b.at < 0 || b.at > scene.duration || i && b.at <= beats[i-1].at))
         errors.push('Subject action needs distinct, ordered motion.beats with seconds and visible states within the shot');
       else if (text(d.after) && normalize(d.after) !== normalize(beats[beats.length - 1].state))
         errors.push('videoDesign.after must be the last motion beat, written once; drop after or make the two identical');
@@ -758,7 +804,7 @@
       const shotPreset = shotStyle(win, i).preset;
       if (STYLES[shotPreset] && design.look !== 'archive' && !STYLES[shotPreset].looks.includes(design.look))
         warn('videoDesign.look conflicts with the selected ' + (shotPreset === style.preset ? 'episode' : 'per-shot') + ' style');
-      motionErrors(s).forEach(warn);
+      motionErrors(s, selectedEngine === 'astra-genai' && selected.selection.model === 'minimax-h3').forEach(warn);
       if (!Array.isArray(s.narration) || !s.narration.length) warn('a generated cut needs its approved narration');
       if (s.title || s.stat || (s.bullets || []).length || s.footnote || !['none', undefined].includes(v.overlay))
         bad('nothing goes over full-video footage; clear title, bullets, footnote and overlays (storyboard_apply; titles go to platform metadata)');
@@ -793,7 +839,7 @@
       // hook_only: the hook plus every imported clip — reuse is outside the count but still a slot.
       generatedVideoMax: production.mode === 'hook_only' ? 1 + scenes.filter(reused).length : RATIOS[production.mode] ? scenes.filter(eligible).length : Math.min(base.generatedVideoMax ?? 2, 2) };
   }
-  const api = { SCENE_VIDEO_ATTEMPT_LIMIT, sceneProductionPrompt, videoSlot, resolveVideoChoice, BANDS, ratioMode, ratioBounds, ratioErrors, videoRender, bandContract, CAMERA_INPUT_SCHEMA, cameraInputErrors, CAMERA_PRESETS, isDrone, droneErrors, droneSample, droneSlots, droneBinding, droneCameraKeys, droneSceneErrors, STYLES, MODES, CHOICES, CUT_TYPES, RATIOS, videoCap, newCut, generated, hookScene, coverageErrors, CAMERA_SLOTS, PREVIZ_RENDERERS, VIDEO_MODELS, ASTRA_RESOLUTION, ASTRA_WIDE_RESOLUTION, astraResolution, packPresets, ALL_LOOKS, shotStyle, shotStyleErrors, eligible, reused, reuseErrors, full, signature, check, policy, motionErrors, missingCameraSlots, cameraErrors, cameraWarnings, cameraDirectionWarnings, episodeMoveErrors, moveOf, travels, MOVES, staticCamera, finalState };
+  const api = { SCENE_VIDEO_ATTEMPT_LIMIT, sceneProductionPrompt, videoSlot, resolveVideoChoice, usesH3ShotPictures, BANDS, ratioMode, ratioBounds, ratioErrors, videoRender, bandContract, CAMERA_INPUT_SCHEMA, cameraInputErrors, CAMERA_PRESETS, isDrone, droneErrors, droneSample, droneSlots, droneBinding, droneCameraKeys, droneSceneErrors, STYLES, MODES, CHOICES, CUT_TYPES, RATIOS, videoCap, newCut, generated, hookScene, coverageErrors, CAMERA_SLOTS, PREVIZ_RENDERERS, VIDEO_MODELS, ASTRA_RESOLUTION, ASTRA_WIDE_RESOLUTION, astraResolution, packPresets, ALL_LOOKS, shotStyle, shotStyleErrors, eligible, reused, reuseErrors, full, signature, check, policy, motionErrors, missingCameraSlots, cameraErrors, cameraWarnings, cameraDirectionWarnings, episodeMoveErrors, moveOf, travels, MOVES, staticCamera, finalState };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.PRODUCTION_MODE = api;
 })(typeof window === 'object' ? window : globalThis);

@@ -6,7 +6,7 @@ description: >
   Supports local Real-ESRGAN restoration, Lanczos comparison and opt-in generative LTX 2x.
   Does not generate new shots or change speech. Use produce for a requested integrated master.
 argument-hint: "<clip path or episode + shot ids>"
-allowed-tools: ["Read", "Bash", "mcp__social-flow__video_upscale_catalog", "mcp__plugin_social-flow_social-flow__video_upscale_catalog", "mcp__social-flow__video_upscale_start", "mcp__plugin_social-flow_social-flow__video_upscale_start", "mcp__social-flow__video_upscale_job", "mcp__plugin_social-flow_social-flow__video_upscale_job", "mcp__social-flow__astra_video_upscale", "mcp__plugin_social-flow_social-flow__astra_video_upscale", "mcp__social-flow__astra_video_capabilities", "mcp__plugin_social-flow_social-flow__astra_video_capabilities", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review"]
+allowed-tools: ["mcp__social-flow__astra_genai_h3_upscale", "mcp__plugin_social-flow_social-flow__astra_genai_h3_upscale", "Read", "Bash", "mcp__social-flow__video_upscale_catalog", "mcp__plugin_social-flow_social-flow__video_upscale_catalog", "mcp__social-flow__video_upscale_start", "mcp__plugin_social-flow_social-flow__video_upscale_start", "mcp__social-flow__video_upscale_job", "mcp__plugin_social-flow_social-flow__video_upscale_job", "mcp__social-flow__astra_video_upscale", "mcp__plugin_social-flow_social-flow__astra_video_upscale", "mcp__social-flow__astra_video_capabilities", "mcp__plugin_social-flow_social-flow__astra_video_capabilities", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review"]
 ---
 
 # Upscale Video
@@ -16,6 +16,14 @@ all productions. Reuse the user's accepted adapter and settings for an authorize
 A request for a sample stops at that sample. A request for the whole episode includes all
 selected clips without asking again at every shot. No character body settings, generation
 prompt or cast setup is needed for local post-processing.
+
+For a split scene, read `video_status {episode, action:"read"}` and look up its key (such as `3-B`) in `selectedPartVideos`. The storyboard export includes the same lookup in `selected-part-videos.json`. The offline command `node skills/produce/references/scene-takes.js "<episode>/storyboard" --for-upscale` returns the same entries under `parts`. Each selected part lists its ordered source clips, generation IDs and hashes. A staged H3 source also gives its verified `receiptPath`, relative to the storyboard directory. Resolve that path and pass it to `astra_genai_h3_upscale`. An edited part can use several sources. Refine each distinct generation once and retain the edit when conforming the results. Skip unselected or unverified parts. A request ID identifies a local plan and a generation ID identifies the provider's video.
+
+For a staged MiniMax H3 take, level 1 doubles the draft canvas. Level 2 runs any missing intermediate level, then doubles it again. Keep the returned clip and receipt together. Completing or recovering a verified H3 stage refreshes the storyboard. A completed local restoration of the exact selected edit also refreshes it. An LTX 2x delivery qualifies when it preserves every frame, the playback rate and the original audio packets. The highest verified delivery belongs to the selected take and appears on the left with its final badge. The original file, generation IDs and earlier resolutions remain in the history. A later render cannot replace a user-designated take.
+
+For an edited H3 part, keep the approved picture edit as `<clip>.conform.json` beside its original MP4. Use version 1, the approved file's `editSha256`, its ordered `sources` with `generationId`, and `segments` with zero-based source index, inclusive `inFrame`, exclusive `outFrame` and output `frames`. The conformer reapplies these ranges and speeds, center-crops to the approved aspect and copies the approved audio. A per-level prepared picture element can be bound in `sources[i].prepared[level]` with its storyboard-relative `clip`, `sha256` and upscaled `inputSha256`. An edit with additional effects needs its prepared elements or a verified upscale of the finished edit. Only the completed common level can replace the previous delivery. To reconcile an already downloaded H3 stage offline, run `node skills/storyboard/references/scene-delivery.js "<original-source.mp4>"`. Read the resulting `delivery` in `selected-part-videos.json`.
+
+An upscale request delivers the clip; only an upload or publication request proceeds to the platform.
 
 ## Choose the adapter
 
@@ -79,8 +87,7 @@ and render graphic slides cleanly. The common builder chooses the H.264 level fr
 canvas/rate. Run the canonical builder and speed pass; check master duration, frame count and
 sound against the approved edit. An already-approved final mix can be stream-copied when the
 visual timeline is identical, followed by fresh assembly and delivery proofs. Keep the earlier
-master and deliver a new version with a clickable file link. The local tools themselves do not
-rewrite a storyboard or assemble a master.
+master and deliver a new version with a clickable file link. Local completion refreshes the delivery reference. Episode assembly remains a separate action.
 
 ## Existing LTX route
 

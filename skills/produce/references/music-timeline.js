@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
+const { sceneCueLookup } = require('../../_shared/music-spotting.js');
 const { musicEnvelopeFindings, musicEnvelopeFilter } = require('./sound-mix-contract.js');
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const seconds = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && Number(value.toFixed(3)) === value;
@@ -44,29 +45,18 @@ function timelineFindings(music, shots) {
   return findings;
 }
 
-// Which scenes carry a music decision (STRUCTURE.scenes[].music, written by story_music) and
-// whether the timeline agrees. Silence nobody decided reads `undecided`, never `none`.
-// A report, so a hand-broken board yields fewer rows, never an exception.
+// Report each explicit music decision and whether its external cues agree.
 function spottingReport(board) {
-  const structure = record(board?.STRUCTURE) ? board.STRUCTURE : {}, shots = Array.isArray(board?.SCENES) ? board.SCENES : [];
+  const structure = record(board?.STRUCTURE) ? board.STRUCTURE : {};
   const sequences = (Array.isArray(structure.sequences) ? structure.sequences : []).filter(record);
   const planned = (Array.isArray(structure.scenes) ? structure.scenes : []).filter(record);
-  const spans = Array.isArray(board?.MUSIC?.$timeline) ? board.MUSIC.$timeline : [];
-  const at = id => shots.findIndex(shot => shot?.id === id);
-  const ranges = spans.flatMap(span => {
-    let first = at(span?.start?.shotId), last = at(span?.end?.shotId);
-    if (first < 0 || last < 0) return [];
-    if (span.start.atSeconds === 'end') first++;
-    if (span.end.atSeconds === 0) last--;
-    return [{ cue: span.cue, first, last }];
-  });
+  const cuesForScene = sceneCueLookup(board);
   const scenes = [];
   for (const sequence of sequences) for (const no of Array.isArray(sequence.scenes) ? sequence.scenes : []) {
     const scene = planned.find(item => item.no === no) || {};
-    const cards = shots.flatMap((shot, index) => shot?.scene === no ? [index] : []);
-    const cues = [...new Set(ranges.filter(range => cards.some(index => index >= range.first && index <= range.last)).map(range => range.cue))];
-    const decision = ['score', 'none'].includes(scene.music?.decision) ? scene.music.decision : 'undecided';
-    const mismatch = decision === 'none' && cues.length ? 'decided none, but a span plays here'
+    const cues = cuesForScene(no);
+    const decision = ['score', 'native', 'none'].includes(scene.music?.decision) ? scene.music.decision : 'undecided';
+    const mismatch = ['none', 'native'].includes(decision) && cues.length ? `decided ${decision}, but a span plays here`
       : decision === 'score' && !cues.length ? 'decided score, but no span plays here' : undefined;
     scenes.push({ scene: no, sequence: sequence.id, ...(sequence.payoff === no ? { payoff: true } : {}), ...(scene.turn ? { turn: true } : {}),
       decision, ...(scene.music?.reason ? { reason: scene.music.reason } : {}), cues, ...(mismatch ? { mismatch } : {}) });
@@ -204,7 +194,7 @@ if (require.main === module) {
     result.renderedClockSha256 = hash(clockBytes);
     result.bedSha256 = hash(fs.readFileSync(output));
     fs.writeFileSync(path.join(path.dirname(output), 'music-timeline-resolved.json'), JSON.stringify(result, null, 2) + '\n');
-    console.log(`Music timeline: ${result.spans.length} span(s) resolved against rendered shots; gaps retain no music`);
+    console.log(`Music timeline: ${result.spans.length} span(s) resolved against rendered shots; gaps add no separate music`);
     for (const warning of result.warnings) console.log(`⚠ music ${warning}`);
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

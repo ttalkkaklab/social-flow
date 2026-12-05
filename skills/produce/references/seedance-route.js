@@ -50,7 +50,7 @@ function scenePlan(scene, production) {
   // time, so a board only asks for it where nobody is waiting. Like `host` it takes none of the
   // Seedance planning fields.
   const engine = settings.engine || (settings.model?.startsWith('veo-') ? 'veo' : 'seedance');
-  if (['veo', 'ltx-api', 'ltx-desktop-local'].includes(engine)) return forecastHostedVideo({ scene, settings, engine, kind });
+  if (['veo', 'ltx-api', 'ltx-desktop-local', 'higgsfield'].includes(engine)) return forecastHostedVideo({ scene, settings, engine, kind });
   if (!['seedance', 'host', 'astra'].includes(engine)) throw new Error('unknown video engine: ' + engine);
   if (engine !== 'seedance') {
     const refs = Array.isArray(v.references) ? v.references.filter(ref => ['video', 'both'].includes(ref.use)) : [];
@@ -140,7 +140,7 @@ function scenePlan(scene, production) {
   const durationSeconds = Math.max(spec.duration[0], Math.ceil(used));
   if (scene.visual?.camera?.preset === 'drone-flythrough' && scene.visual.camera.trajectory?.seconds !== durationSeconds)
     throw new Error('drone trajectory.seconds must equal the resolved billed duration ' + durationSeconds);
-  if (durationSeconds > spec.duration[1]) throw new Error(model + ' takes at most ' + spec.duration[1] + ' seconds; shorten or split the scene');
+  if (durationSeconds > spec.duration[1]) throw new Error(model + ' takes at most ' + spec.duration[1] + ' seconds in one request');
   if (purpose === 'previz') {
     if (referencePreviz && !spec.videos) throw new Error(model + ' does not accept a reference video');
     if (previz.seconds !== durationSeconds) throw new Error('previz.seconds (' + previz.seconds + ') must equal the billed length ' + durationSeconds + 's — render the previz at the cut length');

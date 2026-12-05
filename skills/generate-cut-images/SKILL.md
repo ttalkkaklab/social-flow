@@ -3,20 +3,28 @@ name: generate-cut-images
 description: >
   Makes and attaches an image for each picture shot. Stops before video. Uses the character sheets, place and props to compose shot images and scene endpoints. Use when images are requested or the episode order reaches them.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
+allowed-tools: ["WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
+  "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Generate Cut Images
 
 For dialogue images, apply [dialogue coverage](../storyboard/references/dialogue-coverage.md).
-An OTS shows the speaking far face and the silent near listener; a two-speaker two-shot
-needs both mouths readable. Inspect the actual image, including portrait crops, before
+In an over-the-shoulder shot, keep the speaking face readable beyond the silent listener. In a two-shot, stage one person speaking and the other reacting. Inspect the actual image, including portrait crops, before
 handing it to video prompting. Correct the plan first if the intended coverage cannot fit.
 
 Step 6 of [the production order](../_shared/production-workflow.md) (user directive
 2026-10-31): after every shot has its icon attributes and the props and backgrounds exist,
-compose the chosen scene anchors with `shot_image`: set `role:"scene_start"` on its first card and `role:"scene_end"` on its last. Include silent cast as `bystanders` on the opening. The scene opening covers its first card. Attach a composition image with `role:"shot_reference"` to every other generated shot. If there is no scene opening, attach an image to the first card too. A still-camera card uses its own source image. Older boards may keep their per-shot frame plans. Check `storyboard_read.readiness.shotImageGaps` and inspect all shot cards before delivery. Read [still generation](../produce/references/still-generation.md)
+compose the shot pictures with `shot_image`. On gateway MiniMax H3, use the existing opening or compose it with `role:"scene_start"`, including silent cast as `bystanders`. H3 receives that picture as an untimed composition. An opening without bystanders can also use `role:"shot_reference"`. Attach `role:"shot_reference"` to each later card, including the last. A single-shot H3 scene takes just its opening picture.
+
+For a new story, read `storyboard_read.pictureCoverage` before the first image. Resolve missing or out-of-order picture beats with the storyboard author and continue the requested batch. Newly inserted cards need the usual cast, camera and action. For a saved board, apply a new plan only when its revision is in scope. Each start request carries that card’s English `pictureBeats[].opening`. Keep the decisive evidence inside the crop: the object, its holder, the sightline or the still-visible result that motivates this shot. Compare the source images in actual playback order after generation, with the scene text and captions hidden. At a change of time or place, check what viewers can carry across the cut. If recognizing the same object or exact camera position is the point of a match cut, register the prop reference and use the earlier inspected view as a camera-matched `shot_icons.backgroundPlate` when its geography still applies. Name the features to retain and the changed state in the new opening. Compare the actual fittings, landmark and side in both pictures. Inspect `sharedPictures` within a scene and `crossSceneSharedPictures` across scenes against the changed action on each card. A stale `imageFraming` entry with scope `picture_beat` means the saved opening depicts an earlier plan. Generate it from the current opening and inspect the result. Keep a deliberate match cut or hold when its shared state reads, and make a distinct picture when the reuse hides a change. Check the adjacent joins again after repair.
+
+For a staged action scene, compose each new shot from the approved identities, wardrobe, location and recurring props. Draw the opening distance and screen sides, the changed pose at the main action, and the outgoing pose used by the next shot. Use a distinct composition when the action, viewpoint or visible result changes. Attach each picture to the card it depicts. If the video model takes only an opening image, put both leads, their silhouettes and the landmark in that image. [Action direction](../storyboard/references/action-direction.md#stage-a-fictional-fight)
+
+On routes that support temporal endpoints, use `role:"scene_start"` for the opening and `role:"scene_end"` when the scene needs an end frame. The opening covers the first card. Attach a composition to every other generated shot. A still-camera card uses its own source image. Older boards may keep their per-shot frame plans. Check `storyboard_read.readiness.shotImageGaps` and inspect all shot cards before delivery. Read [still generation](../produce/references/still-generation.md)
 and [image routing](../_shared/image-routing.md).
+
+Read `storyboard_read.sceneVideoTiming` before making images. A location change needs its own scene. For a reverse angle, use the same location identity and locate the opposite subject against actual landmarks. Translate the scene axis, staging and fixed landmarks into the English shot prompt. Resolve any reported duration excess with the author before rendering.
 
 Before starting a multi-shot scene, use `story_scene.directionDefaults` to record its space.
 Put fixed seats, standing marks, actor facing, landmark placement and persistent prop relations
@@ -72,7 +80,7 @@ appears only at the end goes in the end call. Each prop goes in through the prop
 ([prop continuity](../storyboard/references/prop-continuity.md#production-and-review)):
 hidden ones stay out, the picture matches its condition at that end of the shot, and its
 description and state ride on its `Image N` line; a prop without a picture is a warning.
-A prop with no look-up of the real thing warns `prop_research_missing`: research it and make
+A required prop or background without a searched, inspected real image stops with `asset_research_required`. Other undecided props warn `prop_research_missing`. Research the subject and make
 its own picture first ([prop research](../storyboard/references/prop-research.md)), since a
 shot image cannot repair an imagined document. Compare each frame that shows a researched
 prop with its `research.observed` notes and saved real picture. Only `still_camera` and `generated_video` cuts
@@ -95,8 +103,15 @@ tool adds each character's head count from the sheet (`physical.proportions`, e.
 heads tall") as a sentence wherever the crop shows the body, and warns `head_count_missing`
 when the sheet has none: write it with `character_manage` rather than in `prompt`. After
 generation, look at the head against the shoulders and body; correct an oversized head
-with `editExisting` and a prompt that changes only the head size. The saved spatial frame,
-matching location view or built set supplies the composition reference.
+with `editExisting` and a prompt that changes only the head size. The saved spatial frame, matching location view or built set supplies the composition reference.
+A place two or more picture shots share gets a set first
+([location assets](../storyboard/references/location-assets.md#sets-for-shared-places-and-their-sheet-panels));
+on a set the shot's composition guide is Image 1 and the real place picture Image 2. After the
+picture is recorded, open its overlay (`visual.locationFrame.check.overlay`): each guide
+figure is outlined in its colour over the picture, so check each person against their outline there; the score
+reads the room's layout only. `composition_off_guide` means the camera or the room moved; remake the picture within
+the existing authorization when the overlay confirms it. Before generating, `guide_cast_outside` names a person the
+shot shows whom the guide camera leaves out: fix the blocking or the view first.
 A model that takes fewer pictures than the frame composes refuses
 (`image_references_unsupported`): report it and ask which model to use — gpt-image takes up
 to 16, astra-genai-native and an MLX Qwen-Image-2.1 pack up to 10, MLX FLUX.2 klein and
@@ -175,6 +190,11 @@ explicitly reapplies the saved opening composition and is only for a start image
 Use fitting panels for the character's build and proportions. Dress the character in
 the scene's wardrobe or the usual `physical.outfit`. For example, a chef drawn in
 a fitted T-shirt and shorts on the sheet can wear a chef's coat in the kitchen.
+A body panel registered without a `wardrobe` entry, or with `wardrobe:"character"`,
+carries its costume too ([panel registration](../channel/references/character-panels.md)),
+and `shot_image` asks the model to match that costume unless the scene changes the outfit.
+When the scene's wardrobe differs, write it in `prompt`; a picture of the garment can go
+in as a prop.
 Keep confirmed identity attributes in their original language when no faithful English
 translation is available. Do not delete clothing because its description mentions a
 head, hood or other body part. Describe the intended crop separately. Known Qwen edit

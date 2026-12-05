@@ -103,6 +103,7 @@ prices. A configured credential does not guarantee a successful generation.
 1. **Video model** (first-setup menu; a saved choice is never re-offered). Offer host video when exposed, Seedance 2.x API models and
    Google Cloud Veo 3.1, ASTRA or MLX when available. For Veo save e.g.
    `{"engine":"veo","model":"veo-3.1-fast-generate-001","resolution":"720p"}`. Omit the operation to select text, frames or subject references from each storyboard. Save an operation when the user selects one explicitly.
+   For a Higgsfield storyboard, save `{"engine":"higgsfield","model":"seedance_2_5","resolution":"720p"}` in the requested episode or project scope. Use the normal scene plan, approval and execution tools. [Higgsfield settings and credit quotes](video-routing.md#higgsfield-storyboard-scenes)
    For Seedance save e.g. `{"engine":"seedance","model":"dreamina-seedance-2-5-flash-261115","resolution":"720p"}`. An omitted operation follows the shot's text, frames, references or spoken dialogue. Standard 2.5 supports 4K; Flash supports 480p and 720p. Set `ARK_API_KEY` for the MCP server.
    Use the model-specific reference and resolution limits from `video_catalog`. Gemini Developer API Veo previews, Gemini Omni and Seedance 1.x left the plugin on
    2026-10-31 because none takes a voice reference. Include resolution and reference/audio support.
@@ -118,7 +119,16 @@ prices. A configured credential does not guarantee a successful generation.
    After Desktop restarts, refresh an expired backend credential and reconnect the MCP server. Keep secrets out of project settings.
    **LTX means MSR (2026-10-30).** When the user chooses LTX, save
    `{engine:"astra-genai", model:"ltx-2.5-22b-distilled", operation:"reference",
-   resolution:"1792x1024"}` for 16:9 (`1024x1792` for 9:16). Episode cuts then plan
+   resolution:"1024x576"}` for 16:9 (`576x1024` for 9:16); MiniMax H3 on the same gateway is
+   `{engine:"astra-genai", model:"minimax-h3", resolution:"576x1024"}`. GenAI canvas (user directive, 2026-11-27): save `576x1024` for 9:16 and `1024x576` for 16:9.
+   The larger `736x1280` / `1280x736` is an explicit choice for an episode or shot the user wants
+   sharper, recorded in `PRODUCTION.modelSettings.overrides`; a failed take never switches it.
+   H3 takes both sizes (sides in multiples of 32). LTX generates on a 64-pixel grid, so 736 is
+   not a native LTX side, and no LTX render at either size has been checked yet. At 736x1280 an
+   H3 scene of 345 frames ran about 66 s per sampling step on production (2026-11-27): keep
+   `numInferenceSteps` at about 18 or fewer to stay inside the backend's 1,800 s limit, since an
+   omitted value means the model default of 50.
+   Episode cuts then plan
    MSR with the dialogue in the prompt and each speaker's pinned voice sample when one
    exists ([GenAI MSR](astra-genai.md#msr-and-v2-video)); a speaker without a sample is
    voiced from the prompt.
@@ -153,7 +163,7 @@ prices. A configured credential does not guarantee a successful generation.
    display or preserve readable text require `gpt-image-2` under the scoped exception
    above. Reuse saved choices; this recommendation does not migrate existing projects.
 
-4. **TTS needed?** Ask whether this project needs separately generated speech.
+4. **Episode TTS needed?** Ask whether this project needs separately generated episode speech. Every channel uses [ElevenLabs for new character sheet samples](../channel/references/character-identity.md#generate-and-use), independently of this setting.
    If not, save `models.speech:{engine:"none"}` and skip speech model, voice and
    credential questions. This covers silence, supplied recordings and native video
    audio without a separate TTS call. Do not infer this choice from the genre.
@@ -169,6 +179,8 @@ prices. A configured credential does not guarantee a successful generation.
    designed with `tts_voice_design`; when the saved speech model is another family,
    using such a voice needs an explicit model exception recorded in
    `PRODUCTION.modelSettings.overrides`.
+
+**H3 background music.** Gateway H3 requests an instrumental score by default. Set `production.h3BackgroundMusic: false` to turn it off for new episodes. An existing episode can set `PRODUCTION.h3BackgroundMusic` on its board. Scene spotting and an explicit `video_plan.args.h3BackgroundMusic` take precedence, with the take setting last.
 
 **Music direction.** `production.musicDirection` keeps what the user has said about music
 on this channel: up to 20 dated one-sentence notes, e.g. `"2026-11-08 user: music under
@@ -267,7 +279,7 @@ through storyboard → produce → edit-speech. Apply choices before cost quotes
 |---|---|
 | Image | `PRODUCTION.imageProvider` is `host` for host, otherwise `api` (including local tools). `modelSettings.models.image` supplies the exact engine/model/quality for every new still and edit. |
 | Video | `PRODUCTION.videoProvider` is `host`, `astra`, or `api` for other engines. `PRODUCTION.videoModel` uses `model:'host'` / `model:'astra'` for those adapters, otherwise the selected model, plus resolution where supported. Record `selection:{kind:'standing',reference:<snapshot or source file>}` (an optional `note:'Directory model selection'`); `project_manage episode` fills `PRODUCTION.videoModel` with `kind` and `reference`. Populate each cut's existing engine/model/resolution fields from the selection using that adapter's contract. |
-| Speech | With `engine:"none"`, do not create TTS records, audition voices or call TTS tools. Use supplied/native audio or silence as planned. If separate synthesis becomes necessary, request an explicit speech choice and credentials before generation; never auto-enable TTS. Otherwise use `modelSettings.models.speech` when authoring new speaker `tts` records and resolve a compatible voice. Copy the selected model explicitly into `SB_DOC.characters[].tts` when selectable. Generate from those records with raw speech tools. |
+| Speech | With `engine:"none"`, skip episode TTS records and generation. New sheet samples follow the character casting instructions above. Use supplied/native audio or silence as planned. If separate synthesis becomes necessary, request an explicit speech choice and credentials before generation; never auto-enable TTS. Otherwise use `modelSettings.models.speech` when authoring new speaker `tts` records and resolve a compatible voice. Copy the selected model explicitly into `SB_DOC.characters[].tts` when selectable. Generate from those records with raw speech tools. |
 
 Do not send this config object as a tool payload. Translate it into the selected
 tool's actual arguments; fixed-model tools get no invented `model` argument.

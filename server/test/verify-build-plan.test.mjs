@@ -88,3 +88,44 @@ test('existing synchronized soundtrack tolerates incomplete cast metadata but st
   assert.match(result.stderr,/stale source soundtrack extraction/);
  } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('card assembly honors the selected scene once across observed source intervals',t=>{
+ const episode=mkdtempSync(path.join(tmpdir(),'selected-assembly-'));
+ t.after(()=>rmSync(episode,{recursive:true,force:true}));
+ const board=path.join(episode,'storyboard'),work=path.join(episode,'.work'),store=path.join(work,'video-routing');
+ mkdirSync(board);mkdirSync(store,{recursive:true});
+ const source=path.join(board,'chosen.mp4');
+ writeFileSync(source,'chosen bytes');writeFileSync(path.join(board,'later.mp4'),'new bytes');
+ const hash=groups.hash(source);
+ const shots=['a','b'].map((id,i)=>({id,scene:1,edit:{in:i,out:i+1},sound:{audioSource:'video'},visual:{video:{clip:'chosen.mp4'}}}));
+ const item={sceneNo:1,shotIds:['a','b'],requestId:'earlier',clip:'chosen.mp4',sha256:hash,nativeSpeechShotIds:['a']};
+ writeFileSync(path.join(store,'state.json'),JSON.stringify({selectedTakes:{1:item}}));
+ writeFileSync(path.join(work,'segs.tsv'),shots.map((_,i)=>[i,0,source,'',''].join('\t')).join('\n'));
+ assert.equal(verifyManifest(work,board,shots)[source],hash);
+ delete shots[0].sound;
+ assert.throws(()=>verifyManifest(work,board,shots),/scene_take_soundtrack/);
+ shots[0].sound={audioSource:'video'};
+ shots[0].visual={clip:'chosen.mp4',renderedFile:'later.mp4'};
+ const manifest=path.join(work,'segs.tsv'),rows=readFileSync(manifest,'utf8');
+ writeFileSync(manifest,rows.replace(source,path.join(board,'later.mp4')));
+ assert.throws(()=>verifyManifest(work,board,shots),/scene_take_mismatch/);
+ delete shots[0].visual.renderedFile;
+ writeFileSync(manifest,rows);
+ assert.equal(verifyManifest(work,board,shots)[source],hash);
+ shots[1].visual.video.clip='later.mp4';
+ assert.throws(()=>verifyManifest(work,board,shots),/scene_take_mismatch/);
+ const receipt=(file,level,jobId,parent)=>writeFileSync(file+'.astra-genai.json',JSON.stringify({
+   operation:level?'h3-upscale':'scene',model:'minimax-h3',baseUrl:'https://genai.astravision.co.kr',
+   videoPath:file,h3Stage:level,jobId,sourceJobId:parent,sha256:groups.hash(file),status:'completed'}));
+ const finish=path.join(board,'chosen.level1.mp4');
+ writeFileSync(finish,'finished bytes');receipt(source,0,'draft');
+ shots[1].visual.video.clip='chosen.level1.mp4';
+ writeFileSync(manifest,rows.split('\n').map((line,i)=>i===1?line.replace(source,finish):line).join('\n'));
+ receipt(finish,1,'upscale','another-draft');
+ assert.throws(()=>verifyManifest(work,board,shots),/scene_take_mismatch/);
+ receipt(finish,1,'upscale','draft');
+ assert.equal(verifyManifest(work,board,shots)[finish],groups.hash(finish));
+ writeFileSync(manifest,rows);
+ shots[1].visual.video.clip='chosen.mp4'; shots[1].edit.in=0;
+ assert.throws(()=>verifyManifest(work,board,shots),/scene_take_intervals/);
+});

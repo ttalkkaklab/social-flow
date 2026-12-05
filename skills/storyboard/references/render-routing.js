@@ -216,7 +216,7 @@
   if(r.mode==='character_html'&&(!Array.isArray(r.actors)||!r.actors.length||r.actors.some(a=>!text(a))))warn('character explanation needs actors who perform the action');
   if(r.mode==='object_html'&&Array.isArray(r.actors)&&r.actors.length)warn('object explanation must not add decorative actors');
   if(r.mode==='generated_video'){
-   if(fullVideo){if(!text(r.action))warn('full video needs a visible action or a spatial camera reveal');}
+   if(fullVideo){if(!text(r.action)&&![scene.timeline?.action,scene.shot?.videoDesign?.action,v.action].some(text))warn('full video needs a visible action or a spatial camera reveal');}
    else if(r.motionEssential!==true||!text(r.whyNotStill)||!text(r.action))warn('generated video needs essential continuous motion, action and whyNotStill');
   }
   if(r.mode==='stock_video'){

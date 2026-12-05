@@ -36,8 +36,9 @@ dramatic irony, rising conflict and an episode ending are all entries in that on
 - **One governing question per sequence.** It is specific and the story can answer it: who,
   why, how, or whether. Write it in `sequence.question` and name the scene that answers it in
   `sequence.payoff`. A short usually holds one; a long episode holds one per sequence.
-- **Small questions close fast.** A question a scene raises is answered in that scene or by
-  the next join. Only the governing question stays open across scenes.
+- **Track the questions that coexist.** A cue may settle one doubt, change the likely
+  answer to another and leave a motive unresolved over several scenes. Keep a thread
+  while the viewer receives evidence or a choice that matters. A scene break sets no deadline.
 - **The viewer can half-guess.** A puzzle with no context gives nothing to guess and a result
   shown whole leaves nothing to find out. Show enough that the viewer forms a guess and is
   not sure of it.
@@ -55,8 +56,8 @@ dramatic irony, rising conflict and an episode ending are all entries in that on
   question that stays open. A question nobody answers costs trust in the next episode.
 - **An answer hands over the next question.** When a scene closes a question, the answer
   itself raises the next one: the box is opened, and what is inside belongs to someone else.
-  Close one question at a time; two answers in one short stretch leave the next join with
-  little to want.
+  One discovery can pay several threads. Record what is settled, what can still be
+  reasonably guessed, and why the next choice matters. Let a completed ending land.
 
 **Read the ledger off the screen.** For every question counted as open or closed, every
 cost and every clock, point to the event that carries it. `time`, `turn`, notes and identity
@@ -101,8 +102,10 @@ build curiosity about how it came to that; told with a key fact left out they en
 hours earlier" card. Give each timeline its own visible code and keep it fixed: the state of
 a prop (the cup whole, the cup broken), the light or weather, the place. A costume change
 works only when the shot states it as scene state, since the character sheet pins the default
-outfit. Write the depicted time in `scene.time`, explain the break with `continuityBreak` on
-the first shot after it, and let a narrator or a line name the time when one is present. A
+outfit. Write the depicted time in `scene.time` and the code the viewer gets in
+`story_scene.timeCue`, show that code in the scene's first shot action, explain the break with
+`continuityBreak` on the first shot after it, and let a narrator or a line name the time when
+one is present. `scene.time` alone reaches no frame; board writes list the moves with no cue. A
 transition effect supports the code; alone it is not evidence that time moved. Limit a story
 to two timelines unless it is long enough to teach a third.
 

@@ -2,15 +2,17 @@ import { createRequire } from 'node:module';
 import { z } from 'zod';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 
+// The refusal is the one message every author reads, so it names the way to keep words the story needs verbatim.
+const QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "…"';
 export const openingPositionsSchema = z.array(z.object({
   character: z.string().trim().min(1).describe('Cast ID, or an English character name for a standalone render.'),
   images: z.array(z.number().int().positive()).describe('1-based subject image numbers for this person, including clothing panels. Use [] for a bystander without a reference.'),
-  position: z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Describe the opening position in English')
+  position: z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Describe the opening position in English' + QUOTED_WORDS)
     .describe('Where the viewer sees this person at the start: side, depth, posture or orientation, and a visible landmark. Describe an off-screen start explicitly.'),
 }).strict(), { required_error: 'openingPositions required: inspect the opening image and describe each character and its reference images' }).describe('Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.');
 export type OpeningPosition = z.infer<typeof openingPositionsSchema>[number];
 
-const sceneText = z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Write scene direction in English');
+const sceneText = z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Write scene direction in English' + QUOTED_WORDS);
 const load = createRequire(import.meta.url);
 export const sceneDefaultsSchema = z.object({
   camera: sceneText.refine(id => !!load('../../skills/storyboard/references/scene-direction.js').movement(id), 'Choose a movement ID from the camera catalogue').optional(),
@@ -22,7 +24,8 @@ export type SceneDefaults = z.infer<typeof sceneDefaultsSchema>;
 const frame = z.number().int().nonnegative();
 export const shotTimelineSchema = z.object({
   startFrame: frame, endFrame: frame.describe('Exclusive end, in zero-based scene frames.'),
-  transition: z.enum(['open', 'hard_cut', 'dissolve', 'fade']),
+  transition: z.enum(['open', 'hard_cut', 'dissolve', 'fade', 'whip_pan', 'foreground_wipe']),
+  transitionCue: sceneText.optional().describe('For a whip pan, name the direction and what the camera lands on. For a foreground wipe, name what fills the frame and what it reveals. Required for both transitions.'),
   framing: sceneText, action: sceneText,
   openingPositions: openingPositionsSchema.optional().describe('Positions at this shot opening. Image numbers refer to this shot’s subject references.'),
   dialogueCues: z.array(z.object({
@@ -36,6 +39,9 @@ export const shotTimelineSchema = z.object({
 }).strict().superRefine((shot, ctx) => {
   const issue = (message: string) => ctx.addIssue({ code: 'custom', message });
   if (shot.startFrame >= shot.endFrame) issue('Shot needs a positive frame interval');
+  if (['whip_pan', 'foreground_wipe'].includes(shot.transition) && !shot.transitionCue)
+    issue('Write a transitionCue for ' + shot.transition);
+  if (shot.transition === 'open' && shot.transitionCue) issue('An opening shot has no incoming transition');
   const lines = new Set<string>();
   for (const cue of shot.dialogueCues ?? []) {
     if (cue.frame < shot.startFrame || cue.frame >= shot.endFrame) issue('Dialogue cue outside its shot: ' + cue.lineId);
@@ -56,10 +62,36 @@ const scenePromptDrafts = z.array(z.object({
 }).strict()).refine(drafts => new Set(drafts.map(d => JSON.stringify([d.engine,d.model,d.operation]))).size === drafts.length,
   'Keep one edited scene prompt per engine, model and operation');
 
+export const h3PacingSchema = z.object({
+  seconds:z.number().positive().max(345/24),
+  brief:z.string().trim().min(1).optional().describe('English situation and mood when they differ from the scene direction.'),
+  endpoints:z.object({
+    openingSpeaker:z.string().min(1).optional(), closingSpeaker:z.string().min(1).optional(),
+    speakerDescriptions:z.record(sceneText).optional().describe('Name the person speaking when the picture is shared, distant or shows the listener.'),
+    beats:z.array(z.string().trim().min(1)).min(2).optional().describe('Older per-card notes. The compiler uses referenceContinuity.groups.'),
+  }).strict().optional().describe('Use only the opening and final compositions. Identify a distinct speaking person in each and describe each storyboard beat in order.'),
+}).strict();
+
+export const referenceContinuitySchema = z.object({
+  opening:sceneText.describe('What the opening picture establishes: identify the subjects and their screen positions or a fixed landmark.'),
+  bridge:sceneText.describe('The visible change connecting the two compositions, including travel or gaze direction when it changes.'),
+  closing:sceneText.describe('What the audience sees in the closing composition and where the subjects finish.'),
+  groups:z.array(z.object({
+    throughCard:z.number().int().positive().describe('Inclusive one-based position of the last story card in this dramatic beat.'),
+    action:sceneText.describe('The story event shared by these cards. Keep replies together while the situation holds.'),
+  }).strict()).min(1),
+}).strict().refine(value => value.groups.every((group,i) => !i || group.throughCard > value.groups[i-1].throughCard),
+  'Reference continuity groups must end at increasing card numbers.');
+
 export const sceneVideoDirectionSchema = z.object({
-  motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(3).optional().describe('Ordered local motion reference videos for FastH3 or Seedance reference. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
+  stagedAction:z.boolean().optional().describe('Set true for a fight, chase or choreographed action. Prepare a composition for each shot and use the available picture slots for the cast and changes in action.'),
+  referenceContinuity:referenceContinuitySchema.optional().describe('Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images.'),
+  durationSeconds: z.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
+  h3Pacing:h3PacingSchema.optional().describe('Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views.'),
+  sourceVideoPath:z.string().trim().min(1).optional().describe('Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation.'),
+  motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(3).optional().describe('Local clips for camera movement and timing on a compatible reference route. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
   prompt: z.string().min(1).max(32000).refine(text => !!text.trim(), 'Enter the complete scene prompt')
-    .optional().describe('One production prompt for every shot in this scene. Split the storyboard scene before authoring separate prompts.'),
+    .optional().describe('One production prompt covering every shot in this scene, in storyboard order.'),
   promptDrafts: scenePromptDrafts.optional().describe('Archived drafts on older boards. The video request is compiled from current attributes.'),
   openingPositions: openingPositionsSchema,
   dialogueVoice: z.literal('model_generated').optional().describe('Allow a synthesized speaking voice for this scene on Veo or on Seedance first-frame video. Omit when the performance requires the selected voice sample.'),

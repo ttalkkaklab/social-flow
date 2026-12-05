@@ -95,7 +95,7 @@
   const ENUM_RE = /^(첫|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s?번째|^(마지막|다음|끝으로|셋째|넷째|둘째)[은는으]/;
   const ASKED_RE = /\?|까요|나요|[을일ㄹ]까(?![^\s.!?,]*[지고])|까\s?싶|냐고|냐는|는지\b|을지\b|죠\s?\?/;
   const UMBRELLA_RE = /^(집|집\s?안|실내|실외|야외|바깥|현장|사무실|회사|학교|건물|도시|서울|마을|동네|나라|세상|어딘가|공간|매장|매장\s?안|가게|가게\s?안|방\s?안|편의점\s?(매장\s?)?안|[가-힣]+\s?겸\s?[가-힣]+)$/;
-  const ELAPSED_RE = /(뒤|후|지나|만에|이튿날|다음\s?날|째)/; const ELAPSED_CUE_RE = /날짜|달력|캘린더|시계|자막|카드|먼지|쌓인|바랜|시든|자란|변한|낡은|줄어든|늘어난|뒤|후/;
+  const ELAPSED_RE = /(뒤|후|지나|만에|이튿날|다음\s?날|째)/; const ELAPSED_CUE_RE = /날짜|달력|캘린더|시계|카드|먼지|쌓인|바랜|시든|자란|변한|낡은|줄어든|늘어난|뒤|후/;
   const PERSON_RE = /사람|인물|손님|남자|여자|아이|소년|소녀|남성|여성|주인|점원|딸깍맨|로봇|세종|신하|백성|화자|리더|팀원|직원|얼굴|손이|손을|손과/;
   const ASK_RE = /왜|어떻게|언제|어디|무엇|뭘|뭐|누가|누구|얼마나|어느|어떤/g;
   const CAMERA_RE = /(카메라|렌즈|화면)[^,.·]*?(향해|향한|향하|향함|바라봄|바라보\S*|보며|보고|본다|주시)|정면[을으]?로?\s?(향해|향한|향함|바라봄|바라보\S*|본다)/g;
@@ -382,8 +382,29 @@
     return 'Deep depth of field: sharp focus from ' + p[0] + ' in the foreground' + middle + ' to ' + p[p.length - 1] + ' in the background, all at once' + intent;
   }
 
+  // Slugline cues refer to the immediately preceding scene. Match the whole cue so a
+  // flashback or a time jump that merely mentions the conversation stays a separate event.
+  const CONTINUOUS_TIME = /^(?:continuous|immediately after(?:wards)?|same (?:moment|conversation)|바로 이어서|곧바로|직후|연속|같은 (?:순간|대화 중)|ngay (?:sau đó|lúc đó)|liên tục|continuación|en continu|続き|紧接着)$/u;
+  // A compound slugline ("같은 자리 · 바로 이어서") continues when one of its parts is a whole cue.
+  const continuesTime = value => String(value || '').split(/\s*[·,、/|]\s*|\s+[-–—]\s+/).some(part => CONTINUOUS_TIME.test(part.replace(/[.!。]$/, '').trim()));
+
+  function shotCoverageSeconds(card, fps) {
+    const interval = (card.timeline?.endFrame - card.timeline?.startFrame) / fps;
+    const seconds = Math.max(Number.isFinite(card.duration) ? card.duration : 0, Number.isFinite(interval) ? interval : 0);
+    return seconds > 0 ? seconds : undefined;
+  }
+
+  function boundaryAction(card, lines, closing) {
+    const events = Array.isArray(card?.performance) ? card.performance : [];
+    const event = closing ? events.at(-1) : events[0];
+    const line = event ? lines[event.group - 1] : lines.at(closing ? -1 : 0);
+    const performed = event?.kind === 'action' ? event.text : line?.tts || line?.sub || line?.text;
+    return [performed, card?.timeline?.action, card?.visual?.action, card?.summary].find(text);
+  }
+
   /** Adjacent scenes in sequence order, including outlines that have no shots yet. */
-  function sceneBoundaries(win) {
+  function sceneBoundaries(win, sceneTimings = []) {
+    const timings = new Map(sceneTimings.map(row => [row.sceneNo, row]));
     const structure = win.STRUCTURE;
     if (!Array.isArray(structure?.scenes) || !Array.isArray(structure.sequences)) return [];
     const normalize = (value) => typeof value === 'string' ? value.normalize().trim().replace(/\s+/g, ' ').toLowerCase() : '';
@@ -395,6 +416,7 @@
       const shots = source.filter(shot => PLACED(shot) && shot.scene === no);
       const declared = Array.isArray(scene?.speakers) && scene.speakers.every(text);
       const speakers = new Set(declared ? scene.speakers : []);
+      let firstAction, lastAction;
       let identified = declared || (scene?.speakers === undefined && shots.length > 0);
       for (const shot of shots) {
         const narration = Array.isArray(shot.narration) ? shot.narration : [];
@@ -405,6 +427,8 @@
         const recorded = Array.isArray(transcript?.groups) ? transcript.groups : null;
         const events = Array.isArray(shot.performance) ? shot.performance : [];
         const lines = narration.length ? narration : recorded || [];
+        if (shot === shots[0]) firstAction = boundaryAction(shot, lines, false);
+        if (shot === shots.at(-1)) lastAction = boundaryAction(shot, lines, true);
         if (!declared && (live && !recorded && !narration.length || !Array.isArray(shot.narration) && !recorded)) identified = false;
         lines.forEach((line, index) => {
           if (!text(line?.tts) && !text(line?.sub) && !text(line?.text)) return;
@@ -414,7 +438,14 @@
           else identified = false;
         });
       }
-      return { no, ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, event: scene?.event, turn: scene?.turn,
+      const geography = sceneGeography(win, no);
+      const locationConflict = geography.findings.some(f => f.code === 'scene_location_conflict');
+      const durations = shots.map(card => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24));
+      const seconds = durations.length && durations.every(Number.isFinite) ? durations.reduce((a, b) => a + b, 0) : null;
+      return { no, exitTransition:scene?.exitTransition, firstShot:source.indexOf(shots[0]), lastShot:source.indexOf(shots.at(-1)), ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, timeCue: scene?.timeCue, event: scene?.event, turn: scene?.turn,
+        locationId: geography.locationId ?? null, locationConflict,
+        firstAction: [firstAction, scene?.summary, scene?.event].find(text) ?? null,
+        lastAction: [lastAction, scene?.out, scene?.summary, scene?.event].find(text) ?? null, seconds,
         shotIds: shots.map(shot => shot.id ?? null), speakers: [...speakers], speakersKnown: identified };
     });
     return runs.slice(1).map((right, index) => {
@@ -425,17 +456,98 @@
       };
       const speakers = [...new Set([...left.speakers, ...right.speakers])];
       const referenceSplit = right.referenceSplitFrom && right.referenceSplitFrom === (left.referenceSplitFrom ?? left.no);
-      return { left, right, ...(referenceSplit ? {reason:'scene_character_reference_limit'} : {}), samePlace: same(left.place, right.place), sameTime: same(left.time, right.time),
+      const samePlace = left.locationConflict || right.locationConflict ? null :
+        left.locationId && right.locationId ? left.locationId === right.locationId : same(left.place, right.place);
+      const sameTime = same(left.time, right.time);
+      const timeContinues = continuesTime(normalize(right.time));
+      const leftTiming = timings.get(left.no), rightTiming = timings.get(right.no);
+      const comparable = row => row && ['fits', 'split_required', 'timing_unknown'].includes(row.status) && Number.isFinite(row.maxSeconds);
+      const sharedRoute = comparable(leftTiming) && comparable(rightTiming) &&
+        ['engine', 'model', 'resolution', 'tool', 'fps', 'maxSeconds'].every(key => leftTiming[key] === rightTiming[key]);
+      const combinedSeconds = left.seconds !== null && right.seconds !== null ? Number((left.seconds + right.seconds).toFixed(9)) : null;
+      const incoming = source[right.firstShot];
+      const exit = left.exitTransition || (text(incoming?.transition)
+        ? {transition:incoming.transition, reason:incoming.edit?.reason, continuity:incoming.edit?.continuity, transitionSeconds:incoming.edit?.transitionSeconds}
+        : {transition:samePlace === false || (sameTime === false && !timeContinues) ? 'dip' : 'cut'});
+      return { left, right, exitTransition:exit, samePlace, sameTime, timeContinues, combinedSeconds, maxSeconds: sharedRoute ? leftTiming.maxSeconds : null,
+        reviewCandidate: !!(samePlace && (sameTime || timeContinues) && !referenceSplit), ...(referenceSplit ? {reason:'scene_character_reference_limit'} : {}),
         speakers, speakersKnown: left.speakersKnown && right.speakersKnown };
     });
   }
 
-  function sceneBoundaryFindings(win) {
+  // A scene owns the edit after its final shot. Project that edit onto the next
+  // card for the existing renderer. Never change the source shots or their timelines.
+  function sceneExitPlan(win) {
+    const joins = sceneBoundaries(win);
+    const exits = new Map(), incoming = new Map();
+    for (const join of joins) {
+      const exit = join.exitTransition;
+      exits.set(join.left.no, exit);
+      if (join.right.firstShot >= 0 && join.left.lastShot >= 0)
+        incoming.set(join.right.firstShot, exit);
+    }
+    const structure = win.STRUCTURE;
+    const finalNo = Array.isArray(structure?.sequences) ? structure.sequences.flatMap(q => q?.scenes || []).at(-1) : undefined;
+    const finalScene = Array.isArray(structure?.scenes) && structure.scenes.find(sc => sc?.no === finalNo);
+    const ending = finalScene?.exitTransition || {transition:'end'};
+    if (finalScene) exits.set(finalNo, ending);
+    return {exits, incoming, ending, finalNo};
+  }
+  /** Scene joins where the depicted time moves, with what the incoming scene says the viewer sees or hears of it.
+      scene.time is a card field: it reaches no frame and no soundtrack, so a move with no cue is one only the author knows. */
+  function timeMoves(win) {
+    return sceneBoundaries(win).filter(join => join.sameTime === false && !join.timeContinues)
+      .map(join => ({ from: join.left.no, to: join.right.no, time: join.right.time, cue: text(join.right.timeCue) ? join.right.timeCue.trim() : null,
+        transition: join.exitTransition.transition }));
+  }
+  // The video model draws one moment, so words for elapsed time or habit in what it is told reach no frame.
+  const UNSEEN_TIME = /\b(?:(?:a|an|one|two|three|four|five|six|a few|few|some|several|\d+) (?:minutes?|hours?|days?|weeks?|months?|years?) (?:earlier|later|before|after|ago)|(?:minutes|hours|days|weeks|months|years) (?:later|earlier)|yesterday|tomorrow|last night|the night before|the day before|the next (?:day|morning)|for the first time|by habit|as usual|as always)\b/i;
+  function unseenTimeWords(win) {
+    return (win.SCENES || []).flatMap((card, index) => {
+      const design = card.shot?.videoDesign || {};
+      const said = [design.before, card.timeline?.action ?? design.action ?? card.visual?.action, design.after].filter(text).join(' ');
+      const hit = said.match(UNSEEN_TIME);
+      return hit ? [`${card.id ?? 'shot ' + (index + 1)} "${hit[0]}"`] : [];
+    });
+  }
+  /** timeMoves() and unseenTimeWords() as the lines a writing tool prints. Counts of the plan as written, never targets. */
+  function timeDigest(win) {
     if (win.STORY?.authoring !== 'story-first') return [];
-    return sceneBoundaries(win).filter(join => join.samePlace && join.sameTime && join.reason !== 'scene_character_reference_limit').map(join => ({
-      level: 'warn', code: 'scene_boundary_review', where: 'scene ' + join.right.no,
-      what: `scene_boundary_review: scenes ${join.left.no} and ${join.right.no} share the same place and time. ` +
-        'Check whether the second event completes the first. Keep its shots together when the action continues, or retain the boundary for a distinct event.' }));
+    const moves = timeMoves(win), words = unseenTimeWords(win), lines = [];
+    const bare = moves.filter(move => !move.cue);
+    if (moves.length) lines.push(`time moves at ${moves.length} of ${sceneBoundaries(win).length} scene joins (into scene ${moves.map(move => `${move.to} by ${move.transition}`).join(', ')})` +
+      (bare.length ? ` — no timeCue for scene ${bare.map(move => move.to).join(', ')}: the time field never reaches the screen, so story_scene timeCue names what the viewer sees or hears (a changed prop, light, clothes as scene state, a line)`
+        : ' — each names its cue'));
+    if (words.length) lines.push(`shot sentences name time the picture cannot show: ${words.join(' · ')} — the model draws one moment; show the change (light, clothes, a prop) or drop the words`);
+    const crowded = actionLoad(win).filter(shot => shot.seconds - shot.duration > 0.5);
+    if (crowded.length) lines.push(`shots whose action outruns their length: ${crowded.map(shot => `${shot.id} about ${shot.seconds} s of movement in ${shot.duration} s`).join(' · ')} — cut a beat, let the cut carry a walk, or lengthen the shot`);
+    return lines;
+  }
+  // ponytail: a verb count, not a motion model. 0.6 s a movement, another 0.6 s when it covers ground, 0.3 s a counted
+  // step; set where two cold readers called shots overfull on one board (learn_it bookshop-club-r2, 2026-12-03), never
+  // checked against a render. Parallel actions of two people still add up. Words that are as often a noun or an
+  // adjective (open, close, stop, drop, tip, rest, lift) count only in the -s form a third-person action uses.
+  const MOVEMENT = /\b(?:walks?|runs?|goes|comes|follows?|crosses|steps (?:in|out|back|across|closer|forward|away|toward|up|down|round|to)|turns?|takes?|pulls?|pushes|slides?|lifts|opens|closes|zips?|unzips?|reach(?:es)?|puts?|lays?|picks?|gives?|nods?|bows?|ducks?|waves?|blows?|squeezes?|glances?|stops|stares?|swallows?|rises?|backs (?:in|out|away|up|off)|leaves?|enters?|sits?|drops|hugs?|smooths?|flicks?|bites?|tips|presses?|pass(?:es)?|carries|draws?|brings?|rests|lets?|kneels?|crouches?|leans?|switch(?:es)?)\b/gi;
+  const COVERS_GROUND = /\b(?:walks?|runs?|goes|comes|follows?|crosses|steps (?:in|out|back|across|closer|forward|away|toward|up|down|round|to))\b/gi;
+  const COUNT = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+  function actionLoad(win) {
+    return (win.SCENES || []).flatMap((card, index) => {
+      const action = card.timeline?.action ?? card.shot?.videoDesign?.action ?? card.visual?.action;
+      if (!text(action) || typeof card.duration !== 'number') return [];
+      const counted = /\b(two|three|four|five|six|seven|eight|\d+) (?:quick )?steps?\b/gi;
+      const steps = [...action.matchAll(counted)].reduce((sum, hit) => sum + (COUNT[hit[1].toLowerCase()] || Number(hit[1])), 0);
+      const verbs = action.replace(counted, '');
+      const seconds = Math.round(((verbs.match(MOVEMENT) || []).length * 0.6 + (verbs.match(COVERS_GROUND) || []).length * 0.6 + steps * 0.3) * 10) / 10;
+      return [{ id: card.id ?? `shot ${index + 1}`, duration: card.duration, seconds }];
+    });
+  }
+
+  function sceneBoundaryFindings(win, sceneTimings) {
+    if (win.STORY?.authoring !== 'story-first') return [];
+    return sceneBoundaries(win, sceneTimings).filter(join => join.reviewCandidate).map(join => ({
+      level: 'warn', code: 'scene_boundary_review', where: 'scene ' + join.right.no, maxSeconds: join.maxSeconds,
+      what: `scene_boundary_review: scenes ${join.left.no} and ${join.right.no}. End: ${join.left.lastAction ?? 'unknown'} Opening: ${join.right.firstAction ?? 'unknown'} ` +
+        `Combined duration: ${join.combinedSeconds === null ? 'unknown' : join.combinedSeconds + 's'}. Same place and continuous time: is this one event? If so, merge the scenes and generate a long one in parts.` }));
   }
 
   function check(win, opts) {
@@ -445,7 +557,9 @@
     const warn = (where, what) => out.push({ level: 'warn', where, what });
     const cameraRule = opts && opts.draft ? later : bad;
     const performanceStory = win.STORY && win.STORY.version === 'story-v2';
-    const performedEvents = s => (Array.isArray(s.performance) ? s.performance : []).map(e => {
+    // A story-first shot with no authored performance reads from its action and lines (story-performance.js).
+    const shotEvents = ((typeof module === 'object' && module.exports ? require('./story-performance.js') : root.StoryPerformance) || {}).shotEvents;
+    const performedEvents = s => (shotEvents ? shotEvents(win, s) : Array.isArray(s.performance) ? s.performance : []).map(e => {
       if (!e || typeof e !== 'object') return '';
       if (e.kind === 'action') return e.text;
       if (!['dialogue', 'narration'].includes(e.kind) || !Number.isInteger(e.group) || e.group < 1) return '';
@@ -496,7 +610,7 @@
       else {
         if (CHARGES_OPEN.indexOf(ch.open) === -1) bad(where, 'scene.charge.open is "+" or "-"');
         if (CHARGES_CLOSE.indexOf(ch.close) === -1) bad(where, 'scene.charge.close is "+", "-", "++" (deeper into +) or "--" (deeper into −)');
-        else if (ch.open === ch.close)
+        else if (!performanceStory && ch.open === ch.close)
           warn(where, `charge ${ch.open} → ${ch.close}: the same value at both ends is a nonevent — flip it, deepen it ("${ch.open}${ch.open}"), or fold this scene into another (scenario-craft §2)`);
       }
       if (!text(sc.turn)) bad(where, 'scene.turn is empty — say what flipped between the open and the close');
@@ -512,7 +626,7 @@
       else if (text(sc.turn) && SUMMARY_RE.test(sc.turn.trim()))
         warn(where, `turn "${sc.turn.trim()}" ends on an awareness verb — name the value that flipped, not that something was revealed`);
     });
-    if (st.scenes.length >= 3 && st.scenes.every(sc => sc && sc.charge && typeof sc.charge === 'object')) {
+    if (!performanceStory && st.scenes.length >= 3 && st.scenes.every(sc => sc && sc.charge && typeof sc.charge === 'object')) {
       const tally = new Map();
       st.scenes.forEach(sc => { const k = sc.charge.open + '→' + sc.charge.close; tally.set(k, (tally.get(k) || 0) + 1); });
       const [topK, topN] = [...tally.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -546,7 +660,7 @@
       else if (PAIR_OBJ_RE.test(q.purpose))
         warn(where, `purpose "${q.purpose.trim()}" binds two objects with 와/과 — two things to deliver are two purposes; write the one value the stretch moves (rule 8, P0-4)`);
       if (q.question !== undefined && !text(q.question)) bad(where, 'sequence.question, when written, is the dramatic question this stretch opens');
-      else if (text(q.question) && ((q.question.match(ASK_RE) || []).length >= 2 || CHAIN_RE.test(q.question) || PARALLEL_RE.test(q.question)))
+      else if (!performanceStory && text(q.question) && ((q.question.match(ASK_RE) || []).length >= 2 || CHAIN_RE.test(q.question) || PARALLEL_RE.test(q.question)))
         warn(where, `question "${q.question.trim()}" asks two things — a sequence holds one question open and pays one; the other half is a second sequence's question, or a shot's info`);
       if (!Array.isArray(q.scenes) || !q.scenes.length) { bad(where, 'sequence.scenes lists the scene numbers it binds, in playback order'); return; }
       q.scenes.forEach(no => {
@@ -623,7 +737,7 @@
       if (st.sequences.length >= 2 && text(cq) && !st.sequences.some(q => text(q.question) && overlap(q.question, cq) >= 0.3))
         warn('structure', `COMPREHENSION.question "${String(cq).trim()}" is held by no sequence — on a long-form board one sequence's question is the episode's, the others are its branches (rule 8)`);
     }
-    out.push(...sceneBoundaryFindings(win));
+    out.push(...sceneBoundaryFindings(win, opts?.sceneTimings));
     order.forEach((no, i) => {
       if (win.STORY?.authoring === 'story-first') return;
       const prev = i ? byNo.get(order[i - 1]) : null, cur = byNo.get(no);
@@ -650,6 +764,8 @@
     if (!placed.length) return out;
 
     // The playback line groups shots by scene, and its scene order is the sequence order.
+    const storyFirst = win.STORY && win.STORY.authoring === 'story-first';
+    const timeMoved = new Map(storyFirst ? timeMoves(win).map(move => [move.to, move]) : []);
     const runs = [];
     shotScenes.forEach(no => { if (!runs.length || runs[runs.length - 1] !== no) runs.push(no); });
     const seen = new Set();
@@ -997,7 +1113,7 @@
         warn(where, `space.line is written on a later shot but not on shot ${peopled[0].no}, the first picture shot with a person — the line is fixed on the first shot that has them and kept (rule 10)`);
       if (gazes.length && !locked.length && pictured.length >= 2)
         warn(where, `shot ${gazes[0].no}'s facing has someone looking at something ("${String(gazes[0].s.shot.space.facing).trim()}") but no shot of the scene writes space.line — two people, or a person and what they look at, fix the 180° line on the scene's first shot (rule 10)`);
-      if (sc && sc.charge && feels.length) {
+      if (!performanceStory && sc && sc.charge && feels.length) {
         const first = signOf(feels[0]);
         if (first && first !== sc.charge.open)
           warn(where, `charge.open "${sc.charge.open}" but the first shot's feel reads "${feels[0]}" (${first}) — open is the value the scene's first shot says and feels, not the reverse of the last scene's close`);
@@ -1045,13 +1161,17 @@
         warn(where, `time "${sc.time.trim()}" is a span but no shot draws it — a span needs a shot that shows the repetition or the time passing (a montage, three tries, a date card); otherwise the shots are one moment and belong to the scene of that moment (rule 3)`);
       const prevNo = runs[runs.indexOf(no) - 1];
       const prevSc = prevNo !== undefined ? byNo.get(prevNo) : null;
-      if (sc && prevSc && text(sc.time) && text(prevSc.time) && compact(sc.place) === compact(prevSc.place) && compact(sc.time) !== compact(prevSc.time) && pictured.length) {
+      // A story-first scene says its own cue; the layout heuristics below read boards that carry space.layout.
+      const moved = storyFirst && timeMoved.get(no);
+      if (moved && !moved.cue)
+        warn(where, `time "${String(moved.time).trim()}" moves on from scene ${moved.from} but no timeCue says what the viewer sees or hears of it — a changed prop, light, clothes written as scene state or a line; the time field, a transition effect and drawn text reach nobody (rule 3)`);
+      if (!text(sc && sc.timeCue) && sc && prevSc && text(sc.time) && text(prevSc.time) && compact(sc.place) === compact(prevSc.place) && compact(sc.time) !== compact(prevSc.time) && pictured.length) {
         const lay = String(pictured[0].s.shot.space.layout) + ' ' + String(pictured[0].s.shot.space.frame || '');
         const t = sc.time.trim();
         if ((NIGHT_RE.test(t) && !NIGHT_CUE_RE.test(lay)) || (MORNING_RE.test(t) && !NIGHT_RE.test(t) && !MORNING_CUE_RE.test(lay)))
           warn(where, `time "${t}" breaks from scene ${prevNo}'s "${prevSc.time.trim()}" in the same place, but shot ${pictured[0].no}'s layout shows no time (a lamp, a dark window, morning light, a clock) — a transition effect is not evidence of time (rule 3)`);
       }
-      if (sc && text(sc.time) && ELAPSED_RE.test(sc.time) && pictured.length && !pictured.some(x => ELAPSED_CUE_RE.test(String(x.s.shot.space.layout) + ' ' + String(x.s.shot.space.frame || ''))))
+      if (sc && !text(sc.timeCue) && text(sc.time) && ELAPSED_RE.test(sc.time) && pictured.length && !pictured.some(x => ELAPSED_CUE_RE.test(String(x.s.shot.space.layout) + ' ' + String(x.s.shot.space.frame || ''))))
         warn(where, `time "${sc.time.trim()}" says time has passed but no picture layout of the scene shows it (a date card, a clock, dust, a changed object) — a retrospective line does not move the time (rule 3)`);
       if (sc && text(sc.place) && groups.size >= 2) {
         const mine = compact(sc.place);
@@ -1097,8 +1217,9 @@
     if (!performanceStory && String(win.FORMAT || '').indexOf('long') !== -1 && groups.size < 8 && placed.length >= 10)
       warn('structure', `${groups.size} scenes on a long-form board — a 10-minute long-form holds 8–15; a stretch that is one scene per chapter has not been cut at its turns (rule 9)`);
     if (!performanceStory && total && total <= 90 && groups.size >= 5)
-      warn('structure', `${groups.size} scenes in ${Math.round(total)}s — a 45–75s short holds two to four; when places outnumber the band, the band wins: room moves inside one stretch of time are shot moves, and place is where the stretch lives (rule 9)`);
-    // Three shots on one feel is a flat stretch (scenario-craft §2).
+      warn('structure', `${groups.size} scenes in ${Math.round(total)}s — a 45–75s short holds two to four; keep a separate scene for each filming location even when the episode needs more scenes`);
+    // Legacy narrated boards use a feel curve. On a performed board the same mood can carry new evidence.
+    if (performanceStory) return out;
     let run = 0, prev = '';
     placed.forEach(({ s, no }) => {
       const f = compact(s.shot && s.shot.feel);
@@ -1131,8 +1252,10 @@
 
   function episodeTitle(win) {
     const plan = win.STORY && win.STORY.titlePlan;
-    if (plan && Number.isSafeInteger(plan.episodeNumber) && plan.episodeNumber > 0 && typeof plan.headline === 'string' && plan.headline.trim())
-      return 'EP' + String(plan.episodeNumber).padStart(2, '0') + ' · ' + plan.headline.trim();
+    if (plan && Number.isSafeInteger(plan.episodeNumber) && plan.episodeNumber > 0 && typeof plan.headline === 'string' && plan.headline.trim()) {
+      const prefix = plan.episodePrefix === 'EP-L' ? 'EP-L' : 'EP';
+      return prefix + String(plan.episodeNumber).padStart(2, '0') + ' · ' + plan.headline.trim();
+    }
   }
 
   /** The board as a tree — sequences → scenes → shots. `level` trims what each shot carries. */
@@ -1197,8 +1320,132 @@
 
   }
 
-  // Authoring can proceed without editorial rationale, a review stamp or a camera
-  // grammar worksheet. These checks protect the data consumers actually address.
+  // Check a source card before scene planning flattens its lines across cuts.
+  function shotSpeakerFinding(win, shot, index) {
+    const speakers = new Set();
+    const events = Array.isArray(shot.performance) ? shot.performance : [];
+    const narration = Array.isArray(shot.narration) ? shot.narration : [];
+    const clip = shot.visual?.reuse?.clip || shot.visual?.clip;
+    const transcripts = Array.isArray(win.STORY?.transcripts) ? win.STORY.transcripts : [];
+    const groups = clip && transcripts.find(item => item?.shot === index + 1 && item.source === clip)?.groups;
+    const narrator = win.SB_DOC?.narratorCharacterId;
+    // A screenplay pasted into one tts field still assigns the labelled turns.
+    // Only parse explicit labels, so a mention of the listener in ordinary speech stays valid.
+    const labelledTexts = narration.flatMap(line => {
+      if (typeof line?.tts !== 'string') return [];
+      const words = line.tts.replace(/\*\*/gu, '').replace(/\[([^\[\]\r\n:：]+)\][ \t]*[:：]?/gu, ' $1: ');
+      return /[:：]/u.test(words) ? [words] : [];
+    });
+    if (labelledTexts.length) {
+      const registry = win.SB_DOC?.characters;
+      const cast = Array.isArray(registry) ? registry : Object.entries(registry || {}).map(([id, entry]) => ({...entry,id}));
+      const names = new Map();
+      for (const id of [...(castOf(shot) || []), ...narration.map(line => line?.speaker),
+        ...(win.STRUCTURE?.scenes?.find(scene => scene?.no === shot.scene)?.speakers || [])]) {
+        if (text(id)) names.set(id.toLowerCase(), id);
+      }
+      for (const actor of cast) {
+        if (!text(actor?.id)) continue;
+        names.set(actor.id.toLowerCase(), actor.id);
+        if (text(actor.name)) names.set(actor.name.toLowerCase(), actor.id);
+      }
+      for (const words of labelledTexts) {
+        const labels = [...words.matchAll(/(?:^|\n|[.!?。！？]\s+)\s*([\p{L}\p{N}_-]+(?: [\p{L}\p{N}_-]+){0,4})\s*[:：]/gu)];
+        for (const [, label] of labels) {
+          const id = names.get(label.toLowerCase());
+          if (id) speakers.add(id);
+        }
+        // Screenplay shorthand may put the reply directly after the previous
+        // words without punctuation. Only scan those suffixes in a labelled turn.
+        if (labels.some(match => names.has(match[1].toLowerCase()))) {
+          for (const prefix of words.toLowerCase().split(/[:：]/u).slice(0, -1)) {
+            const tail = prefix.trimEnd();
+            for (const [name, id] of names) {
+              if (tail === name || tail.endsWith(' ' + name) || tail.endsWith('\n' + name)) speakers.add(id);
+            }
+          }
+        }
+      }
+    }
+    for (const event of events) {
+      if (['dialogue', 'narration'].includes(event?.kind) && text(event.character)) speakers.add(event.character);
+    }
+    for (const lines of [narration, Array.isArray(groups) ? groups : []]) {
+      lines.forEach((line, i) => {
+        if (!line || !(text(line.tts) || text(line.text) || text(line.sub))) return;
+        const performer = events.find(event => event?.group === i + 1 && ['dialogue', 'narration'].includes(event.kind))?.character;
+        speakers.add(line.speaker || performer || narrator || null);
+      });
+    }
+    if (speakers.size <= 1) return;
+    const where = shot.id || 'shot ' + (index + 1);
+    const names = [...speakers].map(id => id || '(unassigned narrator)').join(', ');
+    return {level:'bad', code:'shot_multiple_speakers', where,
+      what:'shot_multiple_speakers: ' + where + ' has ' + names + '. Give each speaker turn its own shot in playback order. A one-take can have only one voice.'};
+  }
+
+  /** Location sheet IDs, set manifests and camera views describe the same physical set at different levels. */
+  function sceneGeography(win, no, proposed) {
+    const scenes = win.STRUCTURE?.scenes;
+    const scene = Array.isArray(scenes) && scenes.find(row => row?.no === no);
+    const findings = [];
+    if (!scene) return { findings };
+    const normalize = value => text(value) ? value.trim().normalize().toLowerCase() : '';
+    const sheets = Array.isArray(win.SB_DOC?.locations) ? win.SB_DOC.locations.filter(Boolean) : [];
+    const named = value => sheets.find(sheet => [sheet.id, sheet.name].some(key => text(key) && normalize(key) === value));
+    const place = normalize(scene.place);
+    const sheet = named(place);
+    const anchor = scene.locationId || sheet?.id;
+    const versioned = win.STORY?.scenePlaceVersion === 1;
+    const bad = (where, detail) => findings.push({level:'bad', code:'scene_location_conflict', where,
+      what:'scene_location_conflict: scene ' + no + ' (' + (scene.place || 'unnamed') + '): ' + detail + '. Give a different filming location its own scene.'});
+    const sceneLabel = 'scene ' + no;
+    if (versioned && !place) bad(sceneLabel, 'the scene needs a single filming place');
+    // An explicit transition changes the set even when someone gives the combined text a sheet.
+    const transfer = /(?:[→⇒➜]|->|\s(?:then|cut to|intercut with)[:\s]|^from\s+.+\s+to\s+.+|에서\s*.+(?:으로|로)(?:\s*(?:이동|전환))?$)/;
+    const places = place.split(/\s*[/／]\s*|\s+(?:and|to)\s+|\s*&\s*|(?<=[가-힣])(?:와|과)\s+/);
+    const setName = value => named(value) || /(?:\b(?:caf[eé]|station|platform|room|studio|house|office|street|kitchen|park|school|hall|shop|airport|lobby)|카페|승강장|정류장|식당|역|방|주방|공원|거리|학교|사무실)$/.test(value);
+    if (transfer.test(place) || !sheet && (/\s[/／]\s/.test(place) ||
+        places.length > 1 && places.every(setName)))
+      bad(sceneLabel, 'the slugline lists multiple places');
+    if (scene.locationId && sheet && scene.locationId !== sheet.id)
+      bad(sceneLabel, 'the slugline identifies ' + sheet.id + ' but the scene selects ' + scene.locationId);
+    let locationId = anchor, setId;
+    for (const card of Array.isArray(win.SCENES) ? win.SCENES : []) {
+      if (!card || card.scene !== no) continue;
+      const where = card.id || sceneLabel;
+      const declared = normalize(card.place);
+      // Screenplay location headings explicitly name what the camera shows. Quoted lines can mention other places.
+      for (const field of [card.summary, card.timeline?.framing, card.timeline?.action]) {
+        if (!text(field)) continue;
+        const directions = field.replace(/"[^"]*"|“[^”]*”/g, '');
+        for (const match of directions.matchAll(/(?:^|[.!?]\s+|\n)(?:cut to:\s*)?(?:int\.|ext\.)\s+([^.,!?:;\n—–]+?)(?=\s+-\s|[.,!?:;\n—–]|$)/gi)) {
+          const heading = normalize(match[1]);
+          if (place && heading !== place && !(anchor && named(heading)?.id === anchor))
+            bad(where, 'the shot heading names ' + match[1]);
+        }
+      }
+      const binding = card.shot?.location;
+      const sheetForSet = binding?.manifest && sheets.find(entry => entry.manifest === binding.manifest);
+      const ids = [card.locationId, card.visual?.locationId, sheetForSet?.id || (versioned || scene.locationId ? binding?.id : undefined), proposed && proposed.id === card.id && proposed.location].filter(text);
+      if (versioned && (PLACED(card) || card.shot?.render?.mode === 'generated_video' || card.shot?.render?.mode === 'still_camera') && !declared && !ids.some(id => id === anchor || normalize(id) === place))
+        findings.push({level:'bad', code:'shot_place_required', where, what:'shot_place_required: give ' + where + ' the filmed place or the scene locationId.'});
+      if (declared && place && declared !== place && !(anchor && named(declared)?.id === anchor))
+        bad(where, where + ' declares ' + card.place);
+      for (const id of ids) {
+        if (locationId && id !== locationId) bad(where, where + ' uses ' + id + ', expected ' + locationId);
+        else locationId = id;
+        if (versioned && !anchor && normalize(id) !== place)
+          bad(where, 'set locationId on the scene to bind ' + id + ' to its slugline');
+      }
+      if (text(binding?.id)) {
+        if (setId && binding.id !== setId) bad(where, where + ' binds set ' + binding.id + ', expected ' + setId);
+        else setId = binding.id;
+      }
+    }
+    return {locationId, findings};
+  }
+
   function executionCheck(win) {
     const out = [], bad = (where, what) => out.push({level: 'bad', where, what});
     if (!win || !Array.isArray(win.SCENES)) return [{level:'bad',where:'board',what:'SCENES must be an array'}];
@@ -1207,6 +1454,8 @@
     shots.forEach((s, i) => {
       const where = 'shot ' + (i + 1);
       if (!s || typeof s !== 'object' || Array.isArray(s)) { bad(where, 'shot must be an object'); return; }
+      const speakerIssue = shotSpeakerFinding(win, s, i);
+      if (speakerIssue) out.push(speakerIssue);
       if (s.id !== undefined) {
         if (typeof s.id !== 'string' || !/^s\d{4,}$/.test(s.id)) bad(where, 'id: expected s followed by at least four digits (for example s0001)');
         else if (ids.has(s.id)) bad(where, `id: duplicate ${s.id} (already used by shot ${ids.get(s.id)})`);
@@ -1244,11 +1493,18 @@
       bad('structure', 'STRUCTURE.scenes and STRUCTURE.sequences must be arrays'); return out;
     }
     const sceneNos = new Set(), sequences = new Set();
+    const lastScene = st.sequences.flatMap(q => Array.isArray(q?.scenes) ? q.scenes : []).at(-1);
     st.scenes.forEach(sc => {
       if (!sc || !posInt(sc.no)) bad('structure', 'scene.no must be a positive integer');
       else if (sceneNos.has(sc.no)) bad('structure', 'duplicate scene.no ' + sc.no);
       else sceneNos.add(sc.no);
+      if (sc?.exitTransition !== undefined) {
+        const effect = sc.exitTransition?.transition;
+        if (effect === 'end' && sc.no !== lastScene) bad('scene ' + sc.no, 'end is only valid after the final scene. Choose the edit into the next scene.');
+        else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition');
+      }
     });
+    for (const no of sceneNos) out.push(...sceneGeography(win, no).findings);
     st.sequences.forEach(q => {
       if (!q || !text(q.id) || !Array.isArray(q.scenes)) { bad('structure', 'sequence requires id and scene references'); return; }
       if (sequences.has(q.id)) bad('structure', 'duplicate sequence.id ' + q.id);
@@ -1316,8 +1572,12 @@
   const imageRoute = s => ['still_camera', 'generated_video'].includes(s.shot && s.shot.render && s.shot.render.mode);
   function frameOwner(win, shot) {
     if (shot.shot?.render?.mode !== 'generated_video') return undefined;
-    return win.STRUCTURE?.scenes?.find(scene => scene.no === shot.scene &&
-      (scene.frames !== undefined || scene.speakers !== undefined));
+    const owner = win.STRUCTURE?.scenes?.find(scene => scene.no === shot.scene);
+    if (owner && (owner.frames !== undefined || owner.speakers !== undefined)) return owner;
+    if (owner?.videoDirection?.referenceContinuity && text(shot.referenceImage)) {
+      const production = typeof module === 'object' && module.exports ? require('./production-mode.js') : root.PRODUCTION_MODE;
+      if (production?.usesH3ShotPictures(win, shot)) return owner;
+    }
   }
   function framePlan(shot) {
     const routing = typeof module === 'object' && module.exports ? require('./render-routing.js') : root.RENDER_ROUTING;
@@ -1397,7 +1657,7 @@
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sceneBoundaries, sceneBoundaryFindings, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sceneGeography, sceneBoundaries, sceneExitPlan, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);

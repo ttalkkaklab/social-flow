@@ -11,13 +11,15 @@ const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 
 function pricedRows(scenes, production) {
   const rows = cost.forecastRows(cost.videoSlots(scenes, production));
+  const priced = rows.filter(row => !row.liveQuoteRequired);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'production-cost-'));
   try {
     const file = path.join(dir, 'quote.tsv');
-    fs.writeFileSync(file, rows.map(r => [r.key, r.qty, r.memo].join('\t')).join('\n') + '\n');
-    const report = rows.length ? cost.runReport(file) : { exit: 0, total: 0, items: [], unresolved: [] };
+    fs.writeFileSync(file, priced.map(r => [r.key, r.qty, r.memo].join('\t')).join('\n') + '\n');
+    const report = priced.length ? cost.runReport(file) : { exit: 0, total: 0, items: [], unresolved: [] };
     if (report.exit) throw new Error('Price unavailable: ' + report.unresolved.join('; '));
     return { totalUsd: report.total, rows: rows.map(r => {
+      if (r.liveQuoteRequired) return {shot:r.slot.shot,sceneNo:r.slot.sceneNo,seconds:r.qty,key:null,unitUsd:null,usd:null,generation:r.slot.plan};
       const item = report.items.find(i => i.key === r.key);
       return { shot: r.slot.shot, seconds: r.qty, key: r.key, unitUsd: item.unitUsd,
         usd: +(item.unitUsd * r.qty).toFixed(6), generation: r.slot.plan || null };
@@ -62,6 +64,7 @@ function buildQuote(win, { krwPerUsd, legacy, attempts }) {
       : cutIndexes.slice(0, Math.ceil(cutIndexes.length * mode.RATIOS[key])).concat(brollIndexes).map(i => candidate[i]);
     const scenes = provisional ? planned : win.SCENES;
     const estimate = pricedRows(scenes, p);
+    const pendingCreditScenes = estimate.rows.filter(r=>r.generation?.liveQuoteRequired).map(r=>r.sceneNo);
     options[key] = { label: legacy ? ({full_video: '100% 이상', video_50: '50% 이상', video_30: '30% 이상', hook_only: '훅만 영상', hybrid: '혼합 제작 (기존 승인)'}[key]) : mode.MODES[key], provisional, clips: estimate.rows.length,
       ...(reusedClips ? { reusedClips } : {}),
       generatedSeconds: estimate.rows.reduce((sum, r) => sum + r.seconds, 0),
@@ -70,16 +73,18 @@ function buildQuote(win, { krwPerUsd, legacy, attempts }) {
       firstPassKrw: Math.round(estimate.totalUsd * krwPerUsd),
       retryLowKrw: Math.round(estimate.totalUsd * Math.min(2, attempts) * krwPerUsd),
       retryHighKrw: Math.round(estimate.totalUsd * attempts * krwPerUsd), rows: estimate.rows };
+    if (pendingCreditScenes.length) Object.assign(options[key], {pendingCreditScenes, knownUsdSubtotal:estimate.totalUsd,
+      firstPassUsd:null,retryLowUsd:null,retryHighUsd:null,firstPassKrw:null,retryLowKrw:null,retryHighKrw:null});
   }
   const result = { version: 1, selected: p.mode || null, videoProvider: hostVideo ? 'host' : astraVideo ? 'astra' : 'api', planSignature: mode.signature(win),
     priceDigest: digest(fs.readFileSync(PRICES)), krwPerUsd, exchangeRateIsAssumption: true,
     scope: 'Video API generation only; images, narration, music, editing, tax and payment fees excluded.',
     priceSource: 'skills/autoproduce/references/prices.tsv',
     vendorSource: 'https://docs.byteplus.com/docs/ModelArk/1099320', options };
-  const hostedEngines = new Set(Object.values(options).flatMap(option => option.rows.map(row => row.generation?.engine)).filter(engine => ['veo', 'ltx-api', 'ltx-desktop-local'].includes(engine)));
+  const hostedEngines = new Set(Object.values(options).flatMap(option => option.rows.map(row => row.generation?.engine)).filter(engine => ['veo', 'ltx-api', 'ltx-desktop-local','higgsfield'].includes(engine)));
   if (hostedEngines.size) {
     result.videoProvider = hostedEngines.size === 1 ? [...hostedEngines][0] : 'mixed';
-    result.vendorSource = [...hostedEngines].map(engine => engine === 'veo' ? 'https://cloud.google.com/model-garden/pricing' : engine === 'ltx-desktop-local' ? 'Local Desktop GPU' : 'https://docs.ltx.io/pricing').join(' ');
+    result.vendorSource = [...hostedEngines].map(engine => engine === 'higgsfield' ? 'Higgsfield MCP estimate_video_cost via video_plan' : engine === 'veo' ? 'https://cloud.google.com/model-garden/pricing' : engine === 'ltx-desktop-local' ? 'Local Desktop GPU' : 'https://docs.ltx.io/pricing').join(' ');
   }
   result.quoteFingerprint = digest(JSON.stringify(result));
   return result;
@@ -151,10 +156,16 @@ function main() {
     return g ? `${g.model} · ${g.resolution} · ${g.generateAudio ? '음성 포함' : '무음'}` : r.key;
   })))];
   console.log('생성 조건: ' + routes.join(' / '));
-  for (const option of Object.values(result.options)) console.log(
+  for (const option of Object.values(result.options)) {
+    if (option.pendingCreditScenes) {
+      console.log(option.label + ' · ' + option.generatedSeconds + 's · Higgsfield credit quote pending for scenes ' + option.pendingCreditScenes.join(', '));
+      continue;
+    }
+    console.log(
     `${option.label}: ${option.clips}개 / 생성 ${option.generatedSeconds}초 · 최초 $${option.firstPassUsd.toFixed(2)} (약 ${option.firstPassKrw.toLocaleString('ko-KR')}원)` +
     ` · 평균 ${Math.min(2, option.maxAttempts)}–${option.maxAttempts}회 시도 $${option.retryLowUsd.toFixed(2)}–$${option.retryHighUsd.toFixed(2)} (약 ${option.retryLowKrw.toLocaleString('ko-KR')}–${option.retryHighKrw.toLocaleString('ko-KR')}원)` +
     (option.provisional ? ' · 장면 확정 전 추산' : ' · 현재 장면 계획 기준'));
+  }
   console.log(`원화는 1달러=${result.krwPerUsd}원 가정. 모델·해상도·생성 시간은 --json의 rows에 표시합니다.`);
 }
 module.exports = { quote, pricedRows, digest, comparisonResolution };

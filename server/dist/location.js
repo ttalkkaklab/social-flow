@@ -19,7 +19,8 @@ const blockingSchema = z.object({
     axis: z.tuple([z.string().min(1), z.string().min(1)]).optional(),
 }).strict();
 export const locationSchema = z.object({
-    action: z.enum(['build', 'read', 'sheet', 'bind', 'render', 'previz', 'approve', 'references', 'camera', 'check', 'receipt', 'review']),
+    action: z.enum(['build', 'read', 'sheet', 'bind', 'render', 'previz', 'approve', 'references', 'camera', 'check', 'receipt', 'review', 'match']),
+    renderer: z.enum(['blender', 'threejs']).optional(), locationId: z.string().min(1).optional(), view: z.enum(['front', 'back']).optional(),
     verdict: z.enum(['pass', 'warning', 'fail']).optional(),
     provider: z.enum(['host', 'api', 'blender']).optional(), callId: z.string().optional(), referencePaths: z.array(z.string()).optional(),
     spec: z.union([z.string(), z.record(z.unknown())]).optional(),

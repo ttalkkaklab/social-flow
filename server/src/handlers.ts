@@ -52,13 +52,13 @@ import * as tts from './tts-client.js';
 import { checkedSpeechSchema, generateCheckedSpeech } from './tts-quality.js';
 import { finalSpeechSchema, reviewFinalSpeech } from './tts-final-quality.js';
 import * as astraVideo from './astra-video-client.js';
-import { generateGenaiVideo, getGenaiVideoStatus, genaiVideoStatusSchema } from './astra-genai-video.js';
+import { h3UploadPath, upscaleH3Video, generateGenaiVideo, getGenaiVideoStatus, genaiVideoStatusSchema } from './astra-genai-video.js';
 import { generateNativeImage } from './astra-genai-native-image.js';
 import { generateDesktopVideo, desktopVideoStatus } from './astra-genai-desktop.js';
 import { localVoxSchema } from './local-voxcpm2.js';
 import { genaiSpeechSchema } from './astra-genai-speech.js';
 import { randomUUID } from 'node:crypto';
-import { genaiCatalog, genaiJobs } from './astra-genai-client.js';
+import { genaiCatalog, genaiCatalogKind, genaiJobs } from './astra-genai-client.js';
 import { generateGenaiImage } from './astra-genai-image.js';
 import { contentFeedback } from './content-feedback.js';
 import { youtubeTopicScout } from './youtube-topic-scout.js';
@@ -598,6 +598,7 @@ const ytDescription = z
   }));
 
 const youtubePublishSchema = z.object({
+  h3DeliveryLevel: z.union([z.literal(1), z.literal(2)]).optional(),
   videoFilePath: z.string().min(1),
   title: z
     .string()
@@ -980,7 +981,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   //    Acceptance and result are separate calls, so the client polls; these routes only
   //    parse, call, and report. Failures arrive as thrown errors carrying the server's own
   //    message — never the request headers, which is where the key lives.
-  astra_genai_catalog: async args => text(JSON.stringify(await genaiCatalog(z.enum(['image','speech','video','desktop_video','loras','contracts']).parse((args as Record<string, unknown>).kind)))),
+  astra_genai_catalog: async args => text(JSON.stringify(await genaiCatalog(genaiCatalogKind.parse((args as Record<string, unknown>).kind)))),
   astra_genai_jobs: async args => text(JSON.stringify(await genaiJobs(args))),
   tts_local_voxcpm2: async args => {
     const generation = localVoxSchema.parse(args);
@@ -1006,6 +1007,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   astra_genai_img2video: async args => text(JSON.stringify(await generateGenaiVideo('image-to-video', args))),
   astra_genai_audio2video: async args => text(JSON.stringify(await generateGenaiVideo('audio-to-video', args))),
   astra_genai_msr: async args => text(JSON.stringify(await generateGenaiVideo('msr', args))),
+  astra_genai_h3_upscale: async args => text(JSON.stringify(await upscaleH3Video(args))),
   astra_genai_scene: async args => text(JSON.stringify(await generateGenaiVideo('scene', args))),
   astra_genai_edit: async args => {
     const result = await generateGenaiImage(args, 'edit');
@@ -1071,7 +1073,8 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     return text(
       `${astraVideoReport('Clip upscaled 2x through pixel-upscaler-x2 on the ASTRA video API', result)}` +
         `\nSource: ${result.source.path} (${result.source.width}x${result.source.height}, ${result.source.frames} frames)` +
-        `\nDropped trailing frames: ${result.droppedFrames}\nAudio: ${result.audio}\nReview: not_reviewed — compare identity, mouths and props with the source`,
+        `\nDropped trailing frames: ${result.droppedFrames}\nAudio: ${result.audio}\nReview: not_reviewed — compare identity, mouths and props with the source` +
+        (result.storyboardUpdate.warning ? `\nStoryboard: ${result.storyboardUpdate.warning}` : ''),
     );
   },
   astra_video_retake: async (args) => {
@@ -1559,7 +1562,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     const input = parseArgs(youtubePublishSchema, args);
     return fromApi(
       await sns.publishYoutube({
-        videoFilePath: input.videoFilePath,
+        videoFilePath: await h3UploadPath(input.videoFilePath, input.h3DeliveryLevel),
         title: input.title,
         description: input.caption,
         privacyStatus: input.privacyStatus,
@@ -1650,7 +1653,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   episode_cover: async (args) => {
     const { path, action, decision } = parseArgs(episodeCoverSchema, args);
     if (action === 'set') {
-      if (!decision) return text('episode_cover set needs a decision: reason, source and optional focus, copy, language, variants', true);
+      if (!decision) return text('episode_cover set needs a decision: reason, source and optional layout, focus, copy, language, variants', true);
       return text(JSON.stringify(setCover(path, decision), null, 2));
     }
     if (action === 'render') return text(JSON.stringify(await renderCover(path), null, 2));
@@ -1680,7 +1683,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
   storyboard_apply: async (args) => {
     storyboard.contract();
-    const r = storyboard.applyStoryboard(parseArgs(storyboard.storyboardApplySchema, args));
+    const r = storyboard.applyStoryboard(parseArgs(storyboard.storyboardApplySchema, args), {requireSceneExits:true});
     return text(r.changed ? JSON.stringify(r, null, 2) : storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
   },
   story_intensity_plan: async (args) => text(JSON.stringify(
@@ -1734,6 +1737,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     const r = storyboard.writeShotPrompt(parseArgs(storyboard.shotPromptSchema, args));
     return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
   },
+  composition_check: async args => text(JSON.stringify(storyboard.checkComposition(parseArgs(storyboard.compositionCheckSchema, args)))),
   storyboard_check: async (args) => {
     storyboard.contract();
     const r = storyboard.checkStoryboard(parseArgs(storyboard.storyboardCheckSchema, args));

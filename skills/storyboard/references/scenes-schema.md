@@ -286,7 +286,7 @@ One short is a book, a sequence is a paragraph, a scene is a sentence, a shot is
 A short is usually one sequence. A scene breaks when place or time changes, or a completed
 value turn gives way to a new event. Within it, keep a continuous exchange or action in one
 shot when its framing can show all relevant cues. Split when a new view changes what the
-viewer notices; a new sentence or a second speaker alone is not a cut reason.
+viewer notices; a new sentence can stay on the shot. A different speaker needs a new card.
 
 `type` (cover/points/quote/broll/outro) is the kind of screen. The **playback role** is `beat`.
 It's orthogonal to the grammar axis.
@@ -369,7 +369,9 @@ answer to each.
    to that moment's scene. A scene cut for a time break shows the time in its first shot's
    `space.layout` (a lamp, a dark window, a clock) — and a scene whose time says time has
    passed ("2주 후") shows that too (a date card, dust, a changed object); a transition effect
-   or a retrospective line is not evidence of time.
+   or a retrospective line is not evidence of time. On a story-first board the scene names
+   that evidence in `timeCue` (what the viewer sees or hears; never text drawn over video), and
+   a move in time without one is reported at every board write.
 4. **One place, many turns — cut at the turns.** A 40-second comedy in one pantry is not one
    scene: warning ignored (open −, close −−), button pressed and water sprayed (− → +, the
    laugh), towel and the line (+ → ++). Three scenes on one slugline, each with its own event
@@ -841,8 +843,10 @@ cast: {
 Write each `sheet` as one positive English appearance paragraph. Keep face, build, costume and
 personal props here. `check-scenes.js` rejects those details when they are copied into
 `videoDesign.before/action/after/continuity` or `shot.space.layout/facing`. A cast id matching
-the channel cast uses this episode entry first. The optional episode image also takes priority
-over channel panels.
+the channel cast uses this episode entry first, and the optional episode image goes into
+`spatial-prompts.js`'s source references. `shot_image` reads neither field: it sends the panels
+`panels.json` registers, and a story-first board takes its cast from `storyboard/cast.json`
+(`video-model-selection.md` §The character panels).
 
 Every generated still or video cut that has `visual.bg` declares `shot.cutType` after the
 episode opts in through `PRODUCTION.cast` or any cut type:
@@ -1101,9 +1105,9 @@ and `delivery: "voiceover" | "on_screen" | "off_screen"`. Narrator is a characte
 TTS settings. Omitted speakers are a legacy import convention only. Example:
 
 ```js
-narration: [
-  { id: "d-intro", speaker: "narrator", delivery: "voiceover", tts: "The door opened.", sub: "The door opened." },
-  { id: "d-warning", speaker: "mina", delivery: "on_screen", tts: "Stay here.", sub: "Stay here.", acting: { direction: "firm, reassuring", tags: [] } }
+SCENES: [
+  { id: "s0001", narration: [{ id: "d-intro", speaker: "narrator", delivery: "voiceover", tts: "The door opened.", sub: "The door opened." }] },
+  { id: "s0002", narration: [{ id: "d-warning", speaker: "mina", delivery: "on_screen", tts: "Stay here.", sub: "Stay here.", acting: { direction: "firm, reassuring", tags: [] } }] }
 ]
 ```
 
@@ -1128,17 +1132,16 @@ resolves supported generator arguments; `plan_video` carries the same acting con
 Legacy lines without `acting` keep baseline delivery. Neither the field nor a successful
 plan certifies the resulting expression or prosody. See the speech contract for examples.
 
-A shot may hold an exchange. When a render exceeds the selected model's pinned-voice capacity,
-split at an authored cut into consecutive shots preserving these line ids.
+A shot can hold several lines by one speaker. Start a new shot before a different character speaks. Preserve line IDs across the cut. Keep the shots together in one generation request. If their voices exceed the model’s capacity, generate the scene in parts (`story_scene` `parts`) at the shot where the next pair of speakers begins; the scene keeps its number.
 
 > The example and the character caps below are story-v1 guidance for resumed boards. A
 > `speechPlanVersion:1` board writes every entry in the shape above — `id`, `speaker`,
 > `delivery` — and takes its length from the performance (storyboard SKILL §5).
 
 ```js
-narration: [
-  { id: "d-fee", speaker: "mina", delivery: "on_screen", tts: "사천칠백만 동이 기준입니다.", sub: "4,700만 동이 기준입니다." },
-  { id: "d-fine", speaker: "narrator", delivery: "voiceover", tts: "안 내면 과태료가 붙습니다.", sub: "안 내면 과태료가 붙습니다." }
+SCENES: [
+  { id: "s0001", narration: [{ id: "d-fee", speaker: "mina", delivery: "on_screen", tts: "사천칠백만 동이 기준입니다.", sub: "4,700만 동이 기준입니다." }] },
+  { id: "s0002", narration: [{ id: "d-fine", speaker: "narrator", delivery: "voiceover", tts: "안 내면 과태료가 붙습니다.", sub: "안 내면 과태료가 붙습니다." }] }
 ]
 ```
 
@@ -1800,7 +1803,9 @@ the field appears only where there is a table to point at.
 }
 ```
 
-**Every shot after the first carries one.** The join is chosen from what happened between
+**Scene exits.** `story_scene` requires `exitTransition` on every outgoing scene in `STRUCTURE.scenes`. For example, `{"transition":"dip","reason":"The next scene begins at night."}` fades down at the end of this scene and back up in the next. Moving joins accept `transitionSeconds`. Keep one exit after the final generation part. The final scene can end directly (`end` or `cut`) or fade out (`dip` or `dip:white`). The scene heading shows this decision before shot cards exist. On older boards the editor keeps the next shot's stored transition. If it is missing, an established place or time change uses `dip` and a continuous boundary uses `cut`.
+
+**Within a scene every shot after the first carries a join.** The join is chosen from what happened between
 the two shots, one boundary at a time, and `check-scenes.js` reports a shot that has none (the
 field is written when the shots are staged — SKILL.md §4 — so `--draft` reports it as later);
 the builder assembles a missing transition as a `cut` (`edit-plan.js`). `shot_icons` sets it from the
@@ -1855,7 +1860,7 @@ post-roll is 0.12s; dip pre-roll is 0.30s. Sync footage keeps its original timin
 **Don't derive it from `scene` or `sceneSlug`.** The library uses them inconsistently —
 measured across every episode with the field, several give every single shot its own
 `scene` number, so "new scene → dissolve" would put one at every cut in half the channel.
-The transition is written where it is wanted, one at a time. `check-scenes.js` still warns
+Use the recorded scene exit at a group boundary. Within the group write each shot transition where it is wanted. `check-scenes.js` still warns
 on a `dissolve`, `dip`, `iris` or `blur` between two shots that share a `scene` number — the
 row for "same place and moment" is `jcut`, so either the join or the number is wrong there.
 
@@ -1877,7 +1882,7 @@ sides except for the dip's two halves:
 | `"dip"` / `"dip:white"` | `exit=black` (or `white`) on the card before **and** `enter=black` (or `white`) on this one |
 
 The builder compiles omitted `enter` and `exit` values from the storyboard and rejects
-contradictory explicit values. It never guesses a missing storyboard transition. Moving
+contradictory explicit values. A missing shot transition within one scene compiles as a cut. Moving
 handles occupy the incoming card's head while narration and subtitles retain their clock.
 The continuous music bed runs across the feature; do not fade it at every scene change.
 
@@ -1920,13 +1925,7 @@ the last second drifts. It is also the slot our own vendor reading asks for — 
 sub-formula is `opening frame composition + move + closing frame composition`, and `end` is that
 closing composition.
 
-**The video request composes the camera instruction** from the stored attributes in this order: `framing`, then
-`speed movement`, then `ending on end`; on a travelling move (pan, tilt, truck, pedestal,
-crane, dolly, zoom, dolly zoom) the span carries the two holds of L13–L14 — `framing, pauses,
-then speed movement, settling on end` — so the clip opens held on A and closes held on B, the
-handles the edit needs (a static camera, `handheld` and `aerial` keep the plain form):
-
-> `chest-up on the subject, pauses, then slow dolly in, settling on subject centred at mid-frame`
+The video request composes the opening view, movement, path and closing picture from the shot. A pan can open on the pointing hand and finish on the empty court. Save the trigger in `visual.camera.cue`, the route in `visual.camera.path` and the closing composition in `visual.camera.end`. Write an opening or closing pause in the path when the action needs one.
 
 A request can also compile the recorded camera attributes of an older board.
 
@@ -2179,7 +2178,7 @@ character: [                         // an entry may carry its jurisdiction inst
 
 `shot_characters` writes this field in the storyboard's second step, after every shot story.
 
-**Character reference slots.** `visual.character` accepts up to four cast IDs. Production GenAI scenes use two identities and two character images in total. The writer splits a third referenced person at the preceding cut. Clothing and prop references count toward the same four subject slots. Only subjects 1 and 2 can carry voice samples.
+**Character reference slots.** `visual.character` accepts up to four cast IDs. Production GenAI scenes reference only their speakers (a natively voiced line, not voice-over), at most two, with two character images in total; silent people listed here reach the clip through the shot pictures. The writer reports a third pinned speaker and keeps the scene together. Clothing and prop references count toward the same four subject slots. Only subjects 1 and 2 can carry voice samples.
 
 **People in the frame (user directive, 2026-11-17).** `shot_characters` also writes
 `visual.bystanders` — up to two cast ids seen without an on-screen line, four of the cast in a
@@ -2238,7 +2237,7 @@ What to write depends on whether the clip's own sound survives the build:
 
 ### Video prompts and generation requests
 
-The board records scene and shot attributes. When video is requested, `video_plan` reads the current board and composes the scene for the selected model and operation. Its request and approval retain the exact prompt. A matching saved request appears on the scene review. An older board can contain historical `visual.prompt`, `visual.video.prompt`, `visual.clip.prompt` or `videoDirection.promptDrafts`. Record reusable changes as attributes. Save an exact wording edit in `videoDirection.prompt`. Each scene supplies one production prompt. Use `story_scene.split` when two separate prompts must render.
+The board records scene and shot attributes. When video is requested, `video_plan` reads the current board and composes the scene for the selected model and operation. Its request and approval retain the exact prompt. A matching saved request appears on the scene review. An older board can contain historical `visual.prompt`, `visual.video.prompt`, `visual.clip.prompt` or `videoDirection.promptDrafts`. Record reusable changes as attributes. Save an exact wording edit in `videoDirection.prompt`. Each scene supplies one production prompt. Use `story_scene.split` only when the user requests a change to the story’s scene boundaries.
 
 ### Music cues (`window.MUSIC` · `sound`)
 
@@ -2246,7 +2245,7 @@ The board records scene and shot attributes. When video is requested, `video_pla
 the cue files, and add music after the picture edit has established the actual shot clock.
 `window.MUSIC.$timeline` is an explicit list of music spans. It replaces the opening default
 bed and shot-level `sound.cue` / `sound.musicGain`; omit it to retain the legacy path below.
-An empty list means no score, with dialogue, native sound and ambience still available.
+An empty list leaves the post-production music track empty. Dialogue, H3 background music and scene sounds can play in the selected footage.
 
 ```js
 window.MUSIC = {
@@ -2277,7 +2276,7 @@ of one motif in a later scene. A point that leaves less than half a second of th
 audio after that point than the span needs loops, and the build report says so.
 
 **Each scene's decision lives on the scene.** `story_music` writes
-`STRUCTURE.scenes[].music = { decision: "score" | "none", reason, span? }` together with the
+`STRUCTURE.scenes[].music = { decision: "score" | "native" | "none", reason, span? }` together with the
 span it describes, where `span` is the `$timeline` id. A scene on a story-first board without
 it is `undecided`: the review page, `storyboard_read.musicSpotting` and the
 build report name those scenes, and a scene whose decision the timeline contradicts is a
@@ -2464,7 +2463,7 @@ and glossaries ([research](https://github.com/ttalkkaklab/social-flow/blob/1eabc
 these as working practice, as in bgm-scoring §3. On a story-v2 board:
 
 - **On a board the story tools started, `story_music` records the decision.** Every scene gets
-  `score` or `none` with a reason (storyboard §3 Music spotting); the points below say where.
+  `score`, `native` (gateway H3) or `none` with a reason (storyboard §3 Music spotting); the points below say where.
 - **One cue per `story_sequence` by default.** Write the `sound.cue` on the sequence's first
   shot. A chase, montage or climax that runs across scenes stays on that one cue.
 - **Change or drop where the sequence's `question` turns.** That is the scene whose `turn` flips
@@ -2477,7 +2476,7 @@ these as working practice, as in bgm-scoring §3. On a story-v2 board:
   or a gap between lines covers the exit.
 - **Hit points.** A generated bed is not composed to picture, so there is no tempo map or click
   track. An accent on a cut is an effect at the cut or a `musicGain` swell after the line.
-- **Keep model music out of clips.** The requested video plan closes the `Audio:` sentence with "no music"
+- **Background music.** Gateway H3 requests instrumental background music by default. Use `native` to keep the score in the take, `score` to add a separate cue, or `none` to leave the scene unscored. The individual shot prompt closes the `Audio:` sentence with "no music"
   unless the sound names music on purpose, such as a radio in the scene.
 
 The review page draws the cue lane under each sequence and scene heading and marks the shots
@@ -2663,10 +2662,7 @@ either way (absolute rule 10); this is about words that live inside the picture.
   illustration (`visual.bg`) as the source.
 - Keep `duration` inside one clip — Seedance makes only as many seconds as you ask and bills that much, but
   the 2.0 grades take **4–15s** and 2.5 **4–30s** (server-validated), and the check strip warns past the
-  route's cap. A long performance can outrun that cap — the legacy estimate (characters / 4.5)
-  shows it early, the measured speech and action timing (storyboard SKILL §5) shows it exactly —
-  and a 13-second sentence on a motion background is a storyboard defect: trim the narration or
-  split the scene. A clip shorter than its scene loops, and the loop shows its seam.
+  route's cap. Measure the speech and action timing (storyboard SKILL §5). If the scene exceeds the route’s cap, report the required duration and any compatible whole-scene operation. A shorter background clip loops at playback.
 - The plan check is the same as b-roll's (absolute rule 13) — go through the rule's list
   yourself before calling the video adapter; the plan-mode delegation of 0.49 is not part of the flow.
 
@@ -3898,9 +3894,11 @@ Use a movement ID from the film technique catalogue. Leave a shot’s move unset
 
 The scene's narrative attention applies throughout. A shot separately records its sharp subject, any focus pull and its opening view. The closing-state icon and video request also read `visual.frames.endState` when the shot has no separate ending in its video direction.
 
+New story-first boards carry `STORY.scenePlaceVersion: 1`. Name one physical set in `STRUCTURE.scenes[].place`. Each picture shot names its filming `place` or shares the scene’s `locationId`. Two angles or front/back panels of one set can share a scene. Show another set in a separate scene. Earlier boards inherit the scene place and report conflicting shot bindings. `storyboard_read.sceneVideoTiming` sums the ordered generated shots against the selected API before images are made.
+
 Save `videoDirection` in `STRUCTURE.scenes[]` with `story_scene`. Its fields use English. Keep the original spoken text on the ordered shot cards.
 
-`videoDirection.prompt` holds the complete prompt for the current scene. To render two prompts, call `story_scene` with `split: {beforeShot}` and include both scene records with their complete prompts. Give the parts consecutive playback numbers. Later scenes, their shots and sequence payoff references move forward together. The moved shots retain their IDs, lines and durations. Their scene-frame intervals, image frames and dialogue cues start at the new scene origin. A new take reads the current board again.
+`videoDirection.prompt` holds the complete prompt for the current scene. When the user requests a new scene boundary, call `story_scene` with `split: {beforeShot}` and include both scene records with their complete prompts. Give the parts consecutive playback numbers. Later scenes, their shots and sequence payoff references move forward together. The moved shots retain their IDs, lines and durations. Their scene-frame intervals, image frames and dialogue cues start at the new scene origin. A new take reads the current board again.
 
 ```js
 videoDirection: {

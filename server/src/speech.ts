@@ -16,7 +16,7 @@ const characterSpeechContract = () => nodeModule.createRequire(import.meta.url)(
   verifiedSpeechGeneration(audioPath: string, proof: unknown, voice: unknown, line: unknown, options?: {required: boolean; referenceSha256?: string}): NonNullable<z.infer<typeof speechManageSchema>['generation']>;
   conditioningAudioSha256(videoPath: string): string | undefined;
 };
-import { readBoard, serializeBoard } from './storyboard.js';
+import { contract, readBoard, serializeBoard } from './storyboard.js';
 import { actingSchema, compileActing, type SpeechActing } from './speech-acting.js';
 import { resolveTtsModel } from './tts-models.js';
 import { ASTRA_VIDEO_MAX_PROMPT_CHARS } from './astra-video-client.js';
@@ -109,13 +109,12 @@ function syncProductionClip(scene: Record<string, unknown>, boardDir: string, vi
 
 // A source soundtrack uses the existing sync edit lane. Keep authored moving
 // joins, layered cuts and audio margins on their separate assembly audio.
-function bindGeneratedSoundtrack(scene: Record<string, unknown>, next: Record<string, unknown> | undefined, clipSeconds: number | undefined) {
+function bindGeneratedSoundtrack(scene: Record<string, unknown>, transition: string, nextTransition: string, clipSeconds: number | undefined) {
   const { carry } = nodeModule.createRequire(import.meta.url)('../../skills/produce/references/edit-plan.js') as { carry: RegExp };
   const edit = object(scene.edit);
   const visual = object(scene.visual);
-  const transition = String(scene.transition ?? 'cut');
   if (!clipSeconds || edit.pre || edit.post || visual.slide || visual.reuse !== undefined || object(visual.video).groupPlan ||
-      scene.type === 'broll' || scene.type === 'outro' || carry.test(transition) || carry.test(String(next?.transition)) ||
+      scene.type === 'broll' || scene.type === 'outro' || carry.test(transition) || carry.test(nextTransition) ||
       (transition.startsWith('dip') && edit.pre !== 0)) return false;
   const start = Number(edit.in ?? 0);
   const end = edit.out ?? (typeof scene.duration === 'number' ? start + scene.duration : clipSeconds);
@@ -217,6 +216,14 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
   const revision = hash(before);
   const mutates = ['prepare', 'update', 'attach_audio', 'attach_video', 'retime'].includes(args.action);
   if (mutates && args.expectedRevision !== revision) throw new Error('Read speech first and supply its current expectedRevision; the storyboard may have changed');
+  function checkSpeakers(targets: typeof win.SCENES) {
+    for (const shot of targets ?? []) {
+      const issue = contract().shotSpeakerFinding(win, shot, win.SCENES!.indexOf(shot));
+      if (issue) throw new Error(issue.what);
+    }
+  }
+  if (!['list', 'update', 'prepare'].includes(args.action))
+    checkSpeakers(win.SCENES?.filter(shot => !args.shotId || shot.id === args.shotId));
   const doc = object(win.SB_DOC);
   const rawCharacters = doc.characters;
   const voiceWarnings: string[] = [];
@@ -536,7 +543,9 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
             throw new Error('The replacement cannot cover edit.out; keep the current source or revise the authored trim before attaching it.');
         } else if (status === 'signal') {
           const next = scenes.slice(scenes.indexOf(scene) + 1).find(shot => shot.type !== 'broll' && shot.type !== 'outro');
-          if (!bindGeneratedSoundtrack(scene, next, boundSeconds))
+          const exits = contract().sceneExitPlan(win).incoming;
+          const transition = (shot: typeof scene | undefined) => shot ? String(exits.get(scenes.indexOf(shot))?.transition ?? shot.transition ?? 'cut') : '';
+          if (!bindGeneratedSoundtrack(scene, transition(scene), transition(next), boundSeconds))
             plan.warnings.push('This edit does not use the clip as sync footage. Carry its sound into the separate assembly audio or add post effects and ambience.');
         } else if (status === 'silent' || status === 'missing') {
           const reason = status === 'missing' ? 'has no audio stream' : 'has a silent audio stream';
@@ -554,6 +563,7 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
     }
   }
   if (args.action === 'plan_audio' && (!selected.length || selected.some(({line})=>!line.id || !line.speaker || !line.delivery))) throw new Error('Prepare explicit speech before planning audio');
+  if (changed && ['update','prepare'].includes(args.action)) checkSpeakers(scenes);
   if (changed) {
     const ids = new Set();
     for (const { scene, line } of all) {

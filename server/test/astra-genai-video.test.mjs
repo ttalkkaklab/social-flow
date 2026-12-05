@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { config } from '../dist/config.js';
 import { astraGenaiBaseUrl } from '../dist/astra-genai-client.js';
-import { genaiTextToVideoSchema, genaiImageToVideoSchema, buildGenaiVideoBody, generateGenaiVideo, getGenaiVideoStatus } from '../dist/astra-genai-video.js';
+import { genaiTextToVideoSchema, genaiImageToVideoSchema, buildGenaiVideoBody, generateGenaiVideo, getGenaiVideoStatus, h3UploadPath } from '../dist/astra-genai-video.js';
 import { parseVideoArgs, speechVideoCapabilities } from '../dist/video-registry.js';
 const base = { prompt: 'Clouds cross the sky.', model: 'ltx-2.5-22b-distilled', duration: 5, resolution: '1280x704', reserveUsd: 0 };
 function setup(t) {
@@ -20,6 +20,50 @@ const route = url => new URL(String(url)).pathname;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const heroOpening = [{ character: 'hero', images: [1], position: 'standing on the left by the desk' }];
 const pairOpening = [...heroOpening, { character: 'witness', images: [2], position: 'seated in the right foreground' }];
+
+test('H3 source edits require uploaded video and recover the same request on the production origin', async t => {
+  const dir = setup(t), source = path.join(dir,'motion.mp4'), opening = path.join(dir,'opening.png');
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=yellow:s=32x32:d=0.2','-c:v','libx264',source]);
+  execFileSync('ffmpeg',['-v','error','-i',source,'-frames:v','1',opening]);
+  const args = {model:'minimax-h3',resolution:'544x960',reserveUsd:0,outputPath:dir,filename:'edit.mp4',
+    sourceVideoPath:source,shots:[{id:'picture',frames:141,imagePath:opening}],prompt:'Edit <Video 1> with the doorway in {picture.image}.'};
+  const receiptPath = path.join(dir,'edit.mp4.astra-genai.json');
+  const posts = [], bodies = [];
+  let upload = false;
+  globalThis.fetch = async (url, options) => {
+    const endpoint = route(url);
+    assert.equal(new URL(url).origin,'https://genai.astravision.co.kr');
+    if (endpoint === '/v1/uploads') {
+      if (!upload) return new Response(null,{status:404});
+      const {sha256} = JSON.parse(options.body);
+      return Response.json({upload_id:sha256,chunk_size:65536,chunks:1});
+    }
+    if (endpoint.includes('/chunks/')) return Response.json({});
+    if (endpoint.endsWith('/complete')) {
+      const id = endpoint.split('/')[3];
+      return Response.json({file_id:id,uri:'genai-file://' + id});
+    }
+    if (endpoint.endsWith('/validate')) {
+      const request = JSON.parse(options.body);
+      assert.equal(request.mode,'video2video');
+      assert.equal(request.input.source_video.url,'genai-file://' + sha256(fs.readFileSync(source)));
+      return Response.json({resolved:{...request.parameters,model:args.model,mode:request.mode,source_video:'<Video 1>'},warnings:[]});
+    }
+    if (endpoint === '/v1/generations') {
+      posts.push(options.headers['X-Request-ID']); bodies.push(options.body);
+      return posts.length === 1 ? new Response(null,{status:503}) : Response.json({id:'edit-job'},{status:202});
+    }
+    return Response.json({id:'edit-job',status:'running'});
+  };
+  await assert.rejects(generateGenaiVideo('scene',args),/genai_edit_upload_required/);
+  assert.equal(fs.existsSync(receiptPath),false); assert.equal(posts.length,0);
+  upload = true;
+  await assert.rejects(generateGenaiVideo('scene',args),/503/);
+  const saved = JSON.parse(fs.readFileSync(receiptPath));
+  assert.deepEqual([saved.baseUrl,saved.operation,saved.h3Stage],['https://genai.astravision.co.kr','video2video',undefined]);
+  assert.equal((await getGenaiVideoStatus({receiptPath,download:false})).jobId,'edit-job');
+  assert.equal(posts.length,2); assert.equal(posts[0],posts[1]); assert.equal(bodies[0],bodies[1]);
+});
 
 test('image-to-video body follows the common schema and leaves automatic duration to the gateway', () => {
   const args = genaiImageToVideoSchema.parse({ ...base, duration: null, imageUri: 'https://example.com/start.png', lastFrameUri: null });
@@ -628,4 +672,30 @@ test('a scene download must have the native 8k+1 frames and is cut back to the s
   assert.equal(done.sha256, sha256(fs.readFileSync(target)));
   assert.equal(done.nativeSha256, sha256(native));
   assert.notEqual(done.sha256, done.nativeSha256);
+  assert.deepEqual(fs.readFileSync(done.nativePath),native);
+  assert.equal((await getGenaiVideoStatus({receiptPath,download:true})).nativePath,done.nativePath);
+  const legacy={...done,model:'minimax-h3',h3Stage:0};
+  delete legacy.fingerprint;
+  fs.writeFileSync(receiptPath,JSON.stringify({...legacy,status:'submitted'}));
+  await assert.rejects(getGenaiVideoStatus({receiptPath,download:true}),/fingerprint/);
+  fs.writeFileSync(receiptPath,JSON.stringify(legacy));
+  assert.equal((await getGenaiVideoStatus({receiptPath,download:true})).jobId,done.jobId);
+  fs.writeFileSync(done.nativePath,'changed original');
+  await assert.rejects(getGenaiVideoStatus({receiptPath,download:true}), /cached native output changed/);
+});
+
+test('a composite H3 upload requires a verified master at the requested level', async t => {
+  const dir=setup(t), file=path.join(dir,'video.mp4'), proof=path.join(dir,'delivery-proof.json');
+  fs.writeFileSync(file,'stand-in master');
+  const outputs={'video.mp4':sha256(fs.readFileSync(file))};
+  assert.equal(await h3UploadPath(file),file);
+  fs.writeFileSync(proof,JSON.stringify({outputs,h3Sources:[{level:0}]}));
+  await assert.rejects(h3UploadPath(file),/Rebuild the upload master/);
+  fs.writeFileSync(proof,JSON.stringify({outputs,h3Sources:[{level:1}]}));
+  assert.equal(await h3UploadPath(file,1),file);
+  await assert.rejects(h3UploadPath(file,2),/Rebuild the upload master/);
+  fs.writeFileSync(proof,JSON.stringify({outputs,h3Sources:[{level:2}]}));
+  assert.equal(await h3UploadPath(file),file);
+  fs.appendFileSync(file,'changed edit');
+  await assert.rejects(h3UploadPath(file),/differs from its H3 assembly proof/);
 });

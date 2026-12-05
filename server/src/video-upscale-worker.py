@@ -299,6 +299,14 @@ def run_job(directory):
         if (directory / 'cancel').exists():
             raise Cancelled('Cancelled by user')
 
+    def refresh_board(source, receipt):
+        helper = Path(__file__).resolve().parents[2] / 'skills/storyboard/references/scene-delivery.js'
+        try:
+            subprocess.run([os.environ.get('SOCIAL_FLOW_NODE', 'node'), str(helper), source['path'], str(receipt)],
+                           check=True, stdout=subprocess.DEVNULL)
+        except (OSError, subprocess.CalledProcessError) as error:
+            state.setdefault('storyboardWarnings', []).append(str(error))
+
     with open(directory / 'worker.lock', 'w') as lock, contextlib.ExitStack() as resources:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         try:
@@ -319,6 +327,7 @@ def run_job(directory):
                     if saved['fingerprint'] != request['fingerprint'] or saved['output']['sha256'] != digest(target):
                         raise ValueError('Completed output changed; preserve it and create a new job')
                     state['results'].append(saved)
+                    refresh_board(source, receipt)
                     update(completedClips=index + 1)
                     continue
                 if target.exists():
@@ -352,6 +361,7 @@ def run_job(directory):
                          'audio': 'source-packets-copied' if source['audioStreams'] else 'none',
                          'review': 'not_reviewed', 'device': getattr(adapter, 'device', None)}
                 atomic(receipt, saved)
+                refresh_board(source, receipt)
                 state['results'].append(saved)
                 update(completedClips=index + 1)
             update(status='completed')
@@ -368,9 +378,18 @@ def main():
     group.add_argument('--catalog')
     group.add_argument('--prepare', action='store_true')
     group.add_argument('--job')
+    group.add_argument('--verify-delivery', nargs=3, metavar=('SOURCE', 'OUTPUT', 'SOURCE_SHA256'))
     args = parser.parse_args()
     if args.catalog:
         print(json.dumps(catalog(args.catalog)))
+    elif args.verify_delivery:
+        original, result, expected_sha = args.verify_delivery
+        source = source_info(Path(original).resolve())
+        if source['sha256'] != expected_sha:
+            raise ValueError('Source changed during upscale')
+        output = verify(source, Path(result).resolve(), {'fit': 'contain'})
+        print(json.dumps({'source': source, 'output': output, 'adapter': 'pixel-upscaler-x2',
+                          'audioPacketsIdentical': bool(source['audioStreams'])}))
     elif args.prepare:
         print(json.dumps(prepare(json.load(sys.stdin))))
     else:

@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
 const catalog = require('./opening-hook-types.json');
+const factors = require('./hook-factors.js');
 const ids = catalog.map(row => row.id);
 const isDirection = value => typeof value === 'string' && /^D[1-9]\d*$/.test(value);
 const own = (object, key) => object != null && Object.hasOwn(object, key);
@@ -15,13 +16,13 @@ function selectionFinding(value, where = 'STORY.primaryHookType') {
   return ids.includes(value) ? null : bad('hook_type_invalid', where, 'expected one catalog ID');
 }
 
-function checkSynopses(options) {
+function checkSynopses(options, format) {
   const findings = [], directions = new Set();
   if (!Array.isArray(options) || !options.length)
     findings.push(bad('hook_type_required', 'synopses', 'provide at least one synopsis'));
   else options.forEach((option, index) => {
     const where = 'synopses[' + index + ']';
-    const allowed = ['direction', 'text', 'primaryHookType'];
+    const allowed = ['direction', 'text', 'primaryHookType', 'hookFactors'];
     for (const key of Object.keys(option || {})) {
       if (!allowed.includes(key)) findings.push(bad('synopsis_field', where + '.' + key, 'unknown synopsis field'));
     }
@@ -33,8 +34,14 @@ function checkSynopses(options) {
       findings.push(bad('synopsis_text', where + '.text', 'provide the complete synopsis prose'));
     const issue = selectionFinding(option?.primaryHookType, where + '.primaryHookType');
     if (issue) findings.push(issue);
+    const factorIssue = factors.finding(option?.hookFactors, where + '.hookFactors');
+    if (factorIssue) findings.push(factorIssue);
   });
-  return { files: [], findings, violations: findings.length, warnings: 0, ...(!findings.length ? { synopses: options.map(({direction, text, primaryHookType}) => ({direction, text, primaryHookType})) } : {}) };
+  const result = { files: [], findings, violations: findings.length, warnings: 0 };
+  if (findings.length) return result;
+  result.synopses = options;
+  if (format) result.hookPractices = Object.fromEntries(options.map(option => [option.direction, factors.practices(option.hookFactors || [], format)]));
+  return result;
 }
 
 function readSelected(directory) {
@@ -51,25 +58,27 @@ function readSelected(directory) {
     const { body, errors, meta } = require('./check-scenario.js').parseScenario(source);
     if (errors.length || meta.version !== 'scenario-v2' || !isDirection(meta.direction))
       throw Error(errors[0] || 'expected scenario-v2 frontmatter and its selected direction');
-    const { primaryHookType } = require('./scenario-v2.js').readContract(body);
-    const issue = selectionFinding(primaryHookType, 'scenario.md.primaryHookType');
-    return issue ? { hash, issue } : { hash, primaryHookType, direction: meta.direction };
+    const { primaryHookType, hookFactors } = require('./scenario-v2.js').readContract(body);
+    const issue = selectionFinding(primaryHookType, 'scenario.md.primaryHookType') || factors.finding(hookFactors, 'scenario.md.hookFactors');
+    return issue ? { hash, issue } : { hash, primaryHookType, hookFactors, direction: meta.direction };
   } catch (error) {
     return { hash, issue: bad('hook_type_invalid', 'scenario.md', error.message) };
   }
 }
 
 function boardFinding(story, selected) {
-  const issue = selectionFinding(story?.primaryHookType);
+  const issue = selectionFinding(story?.primaryHookType) || factors.finding(story?.hookFactors, 'STORY.hookFactors');
   if (issue || selected.issue) return issue || selected.issue;
   if (story.hookContractVersion !== 1) return bad('hook_type_invalid', 'STORY.hookContractVersion', 'expected version 1');
   if (selected.hash !== null && selected.primaryHookType !== story.primaryHookType)
     return bad('hook_type_conflict', 'scenario.md', 'the selected scenario and board have different opening hook types');
+  if (selected.hookFactors !== undefined && !isDeepStrictEqual(selected.hookFactors, story.hookFactors))
+    return bad('hook_factor_conflict', 'scenario.md', 'the selected scenario and board have different hook factors');
   return null;
 }
 
 function enrolled(story) {
-  return own(story, 'primaryHookType') || own(story, 'hookContractVersion');
+  return own(story, 'primaryHookType') || own(story, 'hookContractVersion') || own(story, 'hookFactors');
 }
 
 function hasReview(directory) {
@@ -171,7 +180,8 @@ function resolveBoardHook(before, after, patch, options = {}) {
   const idsBefore = new Set(list(before.SCENES).map(shot => shot?.id).filter(Boolean));
   const replaced = !marked && wasStory && (!isDeepStrictEqual(openingContent(before,idsBefore), openingContent(after,idsBefore)) ||
     (patch.set && !options.outline && !isDeepStrictEqual(before.SCENES?.map(s => s.summary), after.SCENES?.map(s => s.summary))));
-  if (!fresh && !marked && !replaced && !enrolled(next) && options.requested === undefined)
+  const selecting = options.requested !== undefined || options.hookFactors !== undefined;
+  if (!fresh && !marked && !replaced && !enrolled(next) && !selecting)
     return {};
   const selected = readSelected(options.directory);
   const output = { selectedHash: selected.hash };
@@ -197,6 +207,17 @@ function resolveBoardHook(before, after, patch, options = {}) {
   if (marked && type !== old?.primaryHookType && !explicitOld)
     return fail(bad('hook_type_conflict', 'STORY.primaryHookType', 'reselect with the current board SHA and previous ID'));
   const story = { ...next, primaryHookType: type, hookContractVersion: 1 };
+  if (marked && !isDeepStrictEqual(next?.hookFactors, old?.hookFactors))
+    return fail(bad('hook_factor_conflict', 'STORY.hookFactors', 'change saved factors with story_sequence and the current board SHA'));
+  const fromWrite = options.hookFactors !== undefined;
+  if (marked && fromWrite && !isDeepStrictEqual(options.hookFactors, old?.hookFactors) && !options.expectedSha256)
+    return fail(bad('hook_factor_conflict', 'hookFactors', 'changing a saved selection requires the current board SHA'));
+  let selection = options.hookFactors;
+  if (!fromWrite) {
+    selection = next?.hookFactors;
+    if (!marked && !own(next, 'hookFactors')) selection = selected.hookFactors ?? options.defaultFactors;
+  }
+  if (selection !== undefined) story.hookFactors = selection;
   const issue = boardFinding(story, selected);
   return issue ? fail(issue) : { ...output, story };
 }

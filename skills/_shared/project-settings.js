@@ -162,14 +162,16 @@ function handoff(snapshot) {
     videoType: c.videoType,
     modelSettings: { source: snapshot.source, revision: snapshot.revision, models: c.models },
     // Saved video selection → the board's episode default (production-mode.md §Persist). host/astra adapters carry the engine name as model.
-    ...(c.models?.video ? { videoModel: { model: ['host', 'astra'].includes(c.models.video.engine) ? c.models.video.engine : c.models.video.model, ...(c.models.video.resolution ? { resolution: c.models.video.resolution } : {}), selection } } : {}),
+    ...(c.models?.video ? { videoModel: { engine: c.models.video.engine, model: ['host', 'astra'].includes(c.models.video.engine) ? c.models.video.engine : c.models.video.model, ...(c.models.video.resolution ? { resolution: c.models.video.resolution } : {}), selection } } : {}),
     ...(c.style ? { style: { ...c.style, selection } } : {}),
     ...(c.production ? { mode: c.production.mode, renderRatioVersion: c.production.renderRatioVersion, selection } : {}),
     ...(c.production?.previzRenderer ? { previz: { renderer: c.production.previzRenderer, selection } } : {}),
+    ...(c.production?.h3BackgroundMusic !== undefined ? { h3BackgroundMusic: c.production.h3BackgroundMusic } : {}),
     ...(c.production?.clicheUse ? { clicheUse: c.production.clicheUse } : {}),
     projectSettings: { source: snapshot.source, revision: snapshot.revision, snapshot: snapshot.file },
   };
   return { FORMAT: c.production?.format, PRODUCTION: production, sns: c.sns,
+    ...(c.production?.hookFactors !== undefined ? { hookFactors: c.production.hookFactors } : {}),
     ...(c.languages ? { LANGUAGES: c.languages } : {}),
     episodeBudgetUsd: c.production?.episodeBudgetUsd,
     note: 'Copy into a NEW board only, then translate models into adapter fields using model-settings.md. Preserve explicit episode overrides. A saved preference is not a cost quote or publication approval.' };

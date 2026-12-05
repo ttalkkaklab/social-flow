@@ -2,6 +2,7 @@
 
 const { STYLES, CHOICES, MODES, BANDS, PREVIZ_RENDERERS } = require('../storyboard/references/production-mode.js');
 const { FORMATS } = require('../platform-guide/references/formats.js');
+const hookFactors = require('../storyboard/references/hook-factors.js');
 const PLATFORMS = ['threads', 'instagram', 'facebook', 'youtube', 'tiktok'];
 const TOKEN_FILES = { threads: 'threads_token', instagram: 'instagram_token', facebook: 'facebook_page_token', youtube: 'youtube-oauth-client.json', tiktok: 'tiktok-oauth.json' };
 const PROJECT_FIELDS = ['project', 'style', 'production', 'sns', 'languages'];
@@ -37,10 +38,13 @@ function validateProjectFields(config) {
     if (Object.values(config.style).some(value => !text(value))) throw new Error('Style values must be nonempty text');
   }
   if (config.production !== undefined) {
-    keys(config.production, ['mode', 'renderRatioVersion', 'format', 'previzRenderer', 'episodeBudgetUsd', 'musicDirection', 'clicheUse'], 'production');
+    keys(config.production, ['mode', 'renderRatioVersion', 'format', 'previzRenderer', 'episodeBudgetUsd', 'musicDirection', 'h3BackgroundMusic', 'clicheUse', 'hookFactors'], 'production');
     const p = config.production;
+    if (p.h3BackgroundMusic !== undefined && typeof p.h3BackgroundMusic !== 'boolean') throw new Error('production.h3BackgroundMusic must be a boolean');
     if (!CHOICES.includes(p.mode) || p.renderRatioVersion !== 1) throw new Error('Choose one of the six production modes and renderRatioVersion:1');
     if (!Object.hasOwn(FORMATS, p.format || '')) throw new Error('Choose a supported production.format');
+    const issue = hookFactors.finding(p.hookFactors, 'production.hookFactors');
+    if (issue) throw new Error(issue.where + ': ' + issue.what);
     if (p.previzRenderer !== undefined && !Object.hasOwn(PREVIZ_RENDERERS, p.previzRenderer)) throw new Error('Invalid production.previzRenderer');
     // What the user has said about music on this channel, one dated sentence each; story_music shows it at every spotting.
     if (p.musicDirection !== undefined && (!Array.isArray(p.musicDirection) || p.musicDirection.length > 20 ||
@@ -83,6 +87,7 @@ function options() {
     styles: Object.entries(STYLES).map(([id, value]) => ({ id, ...value })),
     productionModes: CHOICES.map(id => ({ id, label: MODES[id], percentBand: BANDS[id], upperExclusive: !['full_video', 'no_video'].includes(id) })),
     formats: Object.keys(FORMATS), previzRenderers: PREVIZ_RENDERERS, platforms: PLATFORMS,
+    hookFactors: hookFactors.catalog,
   };
 }
 

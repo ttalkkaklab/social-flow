@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { checkSceneValidation, checkSceneVoices, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, resolveScenePrompt, sceneArgsFromComposed, sceneLabels } from '../dist/genai-scene.js';
+import { videoCatalog } from '../dist/video-registry.js';
 
 const sceneArgs = (overrides = {}) => genaiSceneSchema.parse({ model:'ltx-2.5-22b-distilled', resolution:'576x1024', reserveUsd:0,
   prompt:'{hero.face} waves.', cast:[{id:'hero', images:[{role:'face', imagePath:'/tmp/hero.png'}]}],
@@ -95,16 +96,17 @@ test('H3 validates its own frame grid and numbers all shot pictures separately f
   const input=sceneArgs({model:'minimax-h3',cast,shots,prompt:'{s1.image} then {s2.image}. {b.face} with {b.voice}.'});
   const labels=sceneLabels(input),prompt='<Picture 3> then <Picture 4>. <Picture 2> with <Audio 2>.';
   assert.equal(resolveScenePrompt(input.prompt,labels),prompt);
-  assert.equal(checkSceneValidation(input,{resolved:{labels,prompt,num_frames:175,shots:[{id:'s1',start_frame:0},{id:'s2',start_frame:78}]}}).numFrames,175);
+  const draft={workflow:'draft_544',num_inference_steps:6,width:Number(input.resolution.split('x')[0]),height:Number(input.resolution.split('x')[1])};
+  assert.equal(checkSceneValidation(input,{resolved:{...draft,labels,prompt,num_frames:175,shots:[{id:'s1',start_frame:0},{id:'s2',start_frame:78}]}}).numFrames,175);
   const sized = {...input,referenceImageShortEdge:1536};
   const wire = args => genaiSceneBody(args, file=>file);
   assert.deepEqual(wire(sized).input, wire(input).input);
-  assert.deepEqual(wire(sized).parameters.model_options, {h3:{reference_image_short_edge:1536}});
-  assert.equal(wire(input).parameters.model_options, undefined);
-  assert.deepEqual(wire({...input,numInferenceSteps:24}).parameters.model_options,{h3:{num_inference_steps:24}});
+  assert.deepEqual(wire(sized).parameters.model_options, {h3:{workflow:"draft_544"}});
+  assert.deepEqual(wire(input).parameters.model_options,{h3:{workflow:"draft_544"}});
+  assert.deepEqual(wire({...input,numInferenceSteps:24}).parameters.model_options,{h3:{workflow:"draft_544"}});
   const resolved={labels,prompt,num_frames:175,shots:[{id:'s1',start_frame:0},{id:'s2',start_frame:78}]};
-  assert.throws(()=>checkSceneValidation(sized,{resolved}),/genai_scene_reference_size/);
-  assert.equal(checkSceneValidation(sized,{resolved:{...resolved,reference_image_short_edge:1536}}).referenceImageShortEdge,1536);
+  assert.throws(()=>checkSceneValidation(input,{resolved}),/genai_scene_draft/);
+  assert.throws(()=>checkSceneValidation(input,{resolved:{...resolved,...draft,width:432}}),/genai_scene_draft/);
   assert.equal(genaiSceneSchema.safeParse({...sized,referenceImageShortEdge:2049}).success,false);
   assert.equal(genaiSceneSchema.safeParse({...input,shots:[{id:'s1',frames:346}]}).success,false);
   assert.equal(genaiSceneSchema.safeParse({...input,shots:[{id:'s1',frames:60}]}).success,false);
@@ -112,6 +114,38 @@ test('H3 validates its own frame grid and numbers all shot pictures separately f
   assert.equal(short.shots[0].frames,78);
   assert.equal(wire(short).input.shots[0].seconds,124/24);
   const shortLabels=sceneLabels(short), shortPrompt='{s1.image}';
-  assert.equal(checkSceneValidation({...short,prompt:shortPrompt},{resolved:{labels:shortLabels,prompt:resolveScenePrompt(shortPrompt,shortLabels),num_frames:124,shots:[{id:'s1',start_frame:0}]}}).numFrames,124);
+  assert.equal(checkSceneValidation({...short,prompt:shortPrompt},{resolved:{...draft,labels:shortLabels,prompt:resolveScenePrompt(shortPrompt,shortLabels),num_frames:124,shots:[{id:'s1',start_frame:0}]}}).numFrames,124);
   assert.equal(genaiSceneSchema.safeParse({...input,cast:[...cast,{...cast[0],id:'d'}]}).success,false);
+});
+
+test('H3 drafts resolve portrait and landscape inputs to six fixed steps', () => {
+  const scene = videoCatalog().adapters.find(adapter => adapter.tool === 'astra_genai_scene');
+  assert.deepEqual(scene.voice.maxPinnedVoicesPerRender, {'ltx-2.5-22b-distilled':2, 'minimax-h3':2});
+  for (const [requested, resolved] of [['1080x1920','544x960'],['1920x1080','960x544']]) {
+    const args = sceneArgs({model:'minimax-h3',resolution:requested,numInferenceSteps:24,
+      shots:[{id:'s1',frames:124,imagePath:'/tmp/open.png'}]});
+    assert.equal(args.resolution,resolved);
+    assert.equal(args.numInferenceSteps,6);
+    assert.deepEqual(genaiSceneBody(args,file=>file).parameters.model_options,{h3:{workflow:'draft_544'}});
+  }
+});
+
+test('an explicit H3 edit numbers its source, pictures, motion guides and voices on the actual request', () => {
+  const args = sceneArgs({model:'minimax-h3',resolution:'544x960',shots:[{id:'duration',frames:141}],
+    sourceVideoPath:'source.mp4',motionReferencePaths:['camera.mp4'],seed:42,
+    cast:[{id:'blue',images:[{role:'face',imagePath:'blue.png'}],voicePath:'blue.wav'}],
+    references:[{id:'arch',role:'background',imagePath:'arch.png'}],
+    prompt:'Edit <Video 1>. Follow <Video 2> for timing. {blue.face} crosses {arch.image}. {blue.voice} guides the voice.'});
+  const body = genaiSceneBody(args, file => 'file-' + file);
+  assert.equal(body.mode,'video2video');
+  assert.deepEqual(body.input.source_video,{url:'file-source.mp4'});
+  assert.deepEqual(body.input.references.map(ref => [ref.type,ref.url]),
+    [['image','file-blue.png'],['audio','file-blue.wav'],['image','file-arch.png'],['video','file-camera.mp4']]);
+  assert.match(body.input.text,/<Picture 1> crosses <Picture 2>\. <Audio 1>/);
+  assert.deepEqual(body.parameters,{width:544,height:960,fps:24,num_frames:141,num_inference_steps:16,seed:42});
+  const resolved = {model:args.model,mode:body.mode,...body.parameters,source_video:'<Video 1>'};
+  assert.deepEqual(checkSceneValidation(args,{resolved}),{mode:'video2video',sourceVideo:'<Video 1>',numFrames:141,warnings:[]});
+  assert.throws(() => checkSceneValidation(args,{resolved:{...resolved,width:288}}),/genai_edit_validation/);
+  assert.equal(genaiSceneSchema.safeParse({...args,motionReferencePaths:['source.mp4']}).success,false);
+  assert.equal(genaiSceneSchema.safeParse({...args,model:'ltx-2.5-22b-distilled'}).success,false);
 });
