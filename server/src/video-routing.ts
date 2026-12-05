@@ -772,6 +772,7 @@ function recordBlockedPlan(input: {episode:string; requestId:string; sceneNo?:nu
 }
 export async function planManagedVideo(raw: unknown) {
   const input = videoPlanSchema.parse(raw);
+  input.purpose ??= 'final';
   try { return await prepareManagedPlan(input); }
   catch (error) {
     const report = (error as {report?: Record<string, unknown>})?.report;
@@ -823,6 +824,7 @@ async function checkPlanDeployment(plan: VideoPlan) {
 
 export function planVideo(raw: unknown, persist = true): VideoPlan {
   const input = videoPlanSchema.parse(raw);
+  input.purpose ??= 'final';
   const resolved = resolvePlanContext(input);
   return persist ? saveVideoPlan(storyboardPlan(input, resolved)) : buildFittedPlan(input, resolved, false);
 }
@@ -2051,11 +2053,12 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
   if (input.action==='select_take') {
     if (!input.planId || !input.mediaSha256) throw new Error('Provide the displayed planId and mediaSha256 for the chosen take.');
     const report = readVideoProduction(episode);
-    const candidate = (report.candidates as {planId:string; requestId:string; clip:string; status:string; historicalScene?:boolean; sceneNo?:number; part?:string; shotIds:string[]; mediaSha256?:string; dialogueChecks?:{mediaSha256:string;insertions:number;deletions:number;substitutions:number}[]; nativeSpeechShotIds?:string[]; h3BackgroundMusic?:boolean}[])
+    const candidate = (report.candidates as {planId:string; requestId:string; clip:string; providerId?:string; status:string; historicalScene?:boolean; sceneNo?:number; part?:string; shotIds:string[]; mediaSha256?:string; dialogueChecks?:{mediaSha256:string;insertions:number;deletions:number;substitutions:number}[]; nativeSpeechShotIds?:string[]; h3BackgroundMusic?:boolean}[])
       .find(c=>c.planId===input.planId && c.requestId===requestId);
     if (!candidate?.sceneNo || !candidate.clip || candidate.historicalScene || candidate.status!=='completed' || candidate.mediaSha256!==input.mediaSha256)
       throw new Error('scene_take_mismatch: select a current scene and matching completed file.');
-    const selected = {sceneNo:candidate.sceneNo,...(candidate.part ? {part:candidate.part} : {}),shotIds:candidate.shotIds,requestId,planId:input.planId,clip:candidate.clip,sha256:input.mediaSha256, nativeSpeechShotIds:candidate.nativeSpeechShotIds ?? [],
+    const selected = {selectionKind:'user' as const,sceneNo:candidate.sceneNo,...(candidate.part ? {part:candidate.part} : {}),shotIds:candidate.shotIds,requestId,planId:input.planId,clip:candidate.clip,sha256:input.mediaSha256, nativeSpeechShotIds:candidate.nativeSpeechShotIds ?? [],
+      ...(candidate.providerId ? {generationId:candidate.providerId} : {}),
       ...(candidate.h3BackgroundMusic === undefined ? {} : {h3BackgroundMusic:candidate.h3BackgroundMusic})};
     videoTransaction(episode,state=>{
       const file=fs.realpathSync(path.resolve(episode,'storyboard',selected.clip));

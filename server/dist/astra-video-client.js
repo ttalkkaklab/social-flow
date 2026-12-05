@@ -1,3 +1,4 @@
+import { refreshUpscaledReview } from './video-review.js';
 import { recordVideoSubmission } from './video-events.js';
 /**
  * ASTRA video API client — the self-hosted LTX lane next to the ASTRA GenAI gateway and Seedance.
@@ -773,6 +774,7 @@ export async function upscaleVideo(args) {
     const [num, den] = String(video.r_frame_rate).split('/').map(Number);
     const frames = Number(video.nb_read_frames), hasAudio = probe.streams.some((s) => s.codec_type === 'audio');
     const geometry = upscaleGeometry(video.width, video.height, frames);
+    const sourceSha256 = createHash('sha256').update(fs.readFileSync(source)).digest('hex');
     const result = await generateIcLora(astraIcLoraSchema.parse({
         prompt: args.prompt, adapter: 'pixel-upscaler-x2', referencePath: source, referenceStrength: args.referenceStrength,
         ...geometry, frameRate: num / (den || 1), seed: args.seed, generateAudio: false,
@@ -785,7 +787,10 @@ export async function upscaleVideo(args) {
         fs.renameSync(muxed, result.videoPath);
         result.bytes = fs.statSync(result.videoPath).size;
     }
-    return { ...result, source: { path: source, width: video.width, height: video.height, frames }, droppedFrames: frames - geometry.numFrames, audio: hasAudio ? 'source_remuxed' : 'none' };
+    const droppedFrames = frames - geometry.numFrames;
+    const storyboardUpdate = droppedFrames ? { warning: 'The upscale omits trailing frames. Playback keeps the complete take.' }
+        : await refreshUpscaledReview(source, ['--verify-delivery', result.videoPath, sourceSha256]);
+    return { ...result, storyboardUpdate, source: { path: source, width: video.width, height: video.height, frames }, droppedFrames, audio: hasAudio ? 'source_remuxed' : 'none' };
 }
 /** Validate audio metadata after upload, before consuming a job slot. */
 /** The server's D6 slack: audio up to 0.06s shorter than the video still renders, so only 0.08s+ is refused. */

@@ -101,6 +101,12 @@ function verify(work, board) {
   const editResult=require('./edit-plan.js').write(work,win,{videoWarningsApproved:videoGate.continueWithWarnings});
   const pins=require('./scene-takes.js').selectedSceneTakes(board,win.SCENES);
   const videoSha256=verifyManifest(work,board,win.SCENES,win.FORMAT,{sourceBoard:win,videoWarningsApproved:videoGate.continueWithWarnings,pins});
+  const h3Deliveries={};
+  for(const take of pins) {
+    const sources=take.delivery?.h3Sources;
+    if(sources?.length && Object.entries(videoSha256).some(([file,sha])=>sha===take.sha256 && fs.realpathSync(file)===take.source))
+      h3Deliveries[take.sha256]=sources;
+  }
   const h3MusicCards={};
   for(const take of pins.filter(t=>typeof t.h3BackgroundMusic==='boolean')) {
     for(const id of take.shotIds) {
@@ -119,7 +125,7 @@ function verify(work, board) {
     }
   });
   const plugin = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../.claude-plugin/plugin.json'),'utf8'));
-  fs.writeFileSync(path.join(work, 'build-plan-check.json'), JSON.stringify({videoGate,videoSha256,h3MusicCards,authoredBaseMusic:Boolean(win.MUSIC?.base),ttsGate:require('./check-tts-quality.js').lastReport(work),mediaSha256,groupPlans,version:plugin.version,storyboard:board,scenesSha256:hash(file),cardsSha256:hash(path.join(work,'cards.tsv')),segsSha256:hash(path.join(work,'segs.tsv')),resolvedCardsSha256:hash(path.join(work,'cards.resolved.tsv')),editPlanSha256:hash(path.join(work,'edit-plan.json')),checks:['check-scenes','check-slide','segment-inputs','edit-plan'],cards:expected},null,2)+'\n');
+  fs.writeFileSync(path.join(work, 'build-plan-check.json'), JSON.stringify({videoGate,videoSha256,h3Deliveries,h3MusicCards,authoredBaseMusic:Boolean(win.MUSIC?.base),ttsGate:require('./check-tts-quality.js').lastReport(work),mediaSha256,groupPlans,version:plugin.version,storyboard:board,scenesSha256:hash(file),cardsSha256:hash(path.join(work,'cards.tsv')),segsSha256:hash(path.join(work,'segs.tsv')),resolvedCardsSha256:hash(path.join(work,'cards.resolved.tsv')),editPlanSha256:hash(path.join(work,'edit-plan.json')),checks:['check-scenes','check-slide','segment-inputs','edit-plan'],cards:expected},null,2)+'\n');
 }
 // The assembly gate re-enters this module for grouped manifest checks during verify().
 // Publish the API before the CLI invokes it, just as a completed require() would.

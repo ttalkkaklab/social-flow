@@ -770,6 +770,7 @@ function recordBlockedPlan(input, report) {
 }
 export async function planManagedVideo(raw) {
     const input = videoPlanSchema.parse(raw);
+    input.purpose ??= 'final';
     try {
         return await prepareManagedPlan(input);
     }
@@ -826,6 +827,7 @@ async function checkPlanDeployment(plan) {
 }
 export function planVideo(raw, persist = true) {
     const input = videoPlanSchema.parse(raw);
+    input.purpose ??= 'final';
     const resolved = resolvePlanContext(input);
     return persist ? saveVideoPlan(storyboardPlan(input, resolved)) : buildFittedPlan(input, resolved, false);
 }
@@ -2178,7 +2180,8 @@ export async function videoStatus(raw) {
             .find(c => c.planId === input.planId && c.requestId === requestId);
         if (!candidate?.sceneNo || !candidate.clip || candidate.historicalScene || candidate.status !== 'completed' || candidate.mediaSha256 !== input.mediaSha256)
             throw new Error('scene_take_mismatch: select a current scene and matching completed file.');
-        const selected = { sceneNo: candidate.sceneNo, ...(candidate.part ? { part: candidate.part } : {}), shotIds: candidate.shotIds, requestId, planId: input.planId, clip: candidate.clip, sha256: input.mediaSha256, nativeSpeechShotIds: candidate.nativeSpeechShotIds ?? [],
+        const selected = { selectionKind: 'user', sceneNo: candidate.sceneNo, ...(candidate.part ? { part: candidate.part } : {}), shotIds: candidate.shotIds, requestId, planId: input.planId, clip: candidate.clip, sha256: input.mediaSha256, nativeSpeechShotIds: candidate.nativeSpeechShotIds ?? [],
+            ...(candidate.providerId ? { generationId: candidate.providerId } : {}),
             ...(candidate.h3BackgroundMusic === undefined ? {} : { h3BackgroundMusic: candidate.h3BackgroundMusic }) };
         videoTransaction(episode, state => {
             const file = fs.realpathSync(path.resolve(episode, 'storyboard', selected.clip));

@@ -1073,7 +1073,8 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     return text(
       `${astraVideoReport('Clip upscaled 2x through pixel-upscaler-x2 on the ASTRA video API', result)}` +
         `\nSource: ${result.source.path} (${result.source.width}x${result.source.height}, ${result.source.frames} frames)` +
-        `\nDropped trailing frames: ${result.droppedFrames}\nAudio: ${result.audio}\nReview: not_reviewed — compare identity, mouths and props with the source`,
+        `\nDropped trailing frames: ${result.droppedFrames}\nAudio: ${result.audio}\nReview: not_reviewed — compare identity, mouths and props with the source` +
+        (result.storyboardUpdate.warning ? `\nStoryboard: ${result.storyboardUpdate.warning}` : ''),
     );
   },
   astra_video_retake: async (args) => {

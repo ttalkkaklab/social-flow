@@ -31568,7 +31568,7 @@ var require_mock_interceptor = __commonJS({
 var require_mock_client = __commonJS({
   "node_modules/undici/lib/mock/mock-client.js"(exports, module) {
     "use strict";
-    var { promisify: promisify3 } = __require("node:util");
+    var { promisify: promisify4 } = __require("node:util");
     var Client = require_client();
     var { buildMockDispatch } = require_mock_utils();
     var {
@@ -31616,7 +31616,7 @@ var require_mock_client = __commonJS({
         this[kDispatches] = [];
       }
       async [kClose]() {
-        await promisify3(this[kOriginalClose])();
+        await promisify4(this[kOriginalClose])();
         this[kConnected] = 0;
         this[kMockAgent][Symbols.kClients].delete(this[kOrigin]);
       }
@@ -31829,7 +31829,7 @@ var require_mock_call_history = __commonJS({
 var require_mock_pool = __commonJS({
   "node_modules/undici/lib/mock/mock-pool.js"(exports, module) {
     "use strict";
-    var { promisify: promisify3 } = __require("node:util");
+    var { promisify: promisify4 } = __require("node:util");
     var Pool = require_pool();
     var { buildMockDispatch } = require_mock_utils();
     var {
@@ -31877,7 +31877,7 @@ var require_mock_pool = __commonJS({
         this[kDispatches] = [];
       }
       async [kClose]() {
-        await promisify3(this[kOriginalClose])();
+        await promisify4(this[kOriginalClose])();
         this[kConnected] = 0;
         this[kMockAgent][Symbols.kClients].delete(this[kOrigin]);
       }
@@ -50135,7 +50135,7 @@ function validateOpening(prompt, positions, references, issue, maxChars = 2e3) {
 }
 
 // src/h3-scene.ts
-import { createRequire as createRequire8 } from "node:module";
+import { createRequire as createRequire9 } from "node:module";
 
 // ../skills/_shared/genai-scene-limits.json
 var genai_scene_limits_default = {
@@ -50533,7 +50533,7 @@ function buildFasth3Body(raw) {
 }
 
 // src/scene-video.ts
-import { createRequire as createRequire7 } from "node:module";
+import { createRequire as createRequire8 } from "node:module";
 
 // src/video-prompt.ts
 import { createRequire as createRequire3 } from "node:module";
@@ -51978,7 +51978,7 @@ var HOSTED_VIDEO_ROUTES = {
 };
 
 // src/video-registry.ts
-import { createRequire as createRequire4 } from "node:module";
+import { createRequire as createRequire5 } from "node:module";
 
 // src/mlx-serve-client.ts
 import { existsSync as existsSync3, mkdtempSync as mkdtempSync2, readFileSync as readFileSync4, rmSync as rmSync2, writeFileSync as writeFileSync3 } from "node:fs";
@@ -52553,6 +52553,29 @@ var seedanceReferenceSchema = external_exports.object({
   }
 }).transform((data) => ({ ...data, durationSeconds: data.durationSeconds ?? (data.omniReferenceTaskType === "edit" ? -1 : DEFAULT_SEEDANCE_DURATION) }));
 var runProbe = promisify2(execFile);
+
+// src/video-review.ts
+import { createRequire as createRequire4 } from "node:module";
+import { execFile as execFile2 } from "node:child_process";
+import { promisify as promisify3 } from "node:util";
+import { fileURLToPath } from "node:url";
+async function refreshUpscaledReview(source, verification = []) {
+  const helper2 = fileURLToPath(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
+  try {
+    const { stdout } = await promisify3(execFile2)(process.execPath, [helper2, source, ...verification]);
+    return { boards: JSON.parse(stdout) };
+  } catch (error) {
+    return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
+  }
+}
+var review = () => createRequire4(import.meta.url)("../../skills/storyboard/references/video-production.js");
+function refreshVideoReview(episode) {
+  try {
+    review().write(episode);
+  } catch {
+    process.stderr.write("Video review export needs a refresh; request receipts remain authoritative.\n");
+  }
+}
 
 // src/astra-video-client.ts
 import { createHash as createHash3, randomInt, randomUUID as randomUUID3 } from "node:crypto";
@@ -53969,7 +53992,7 @@ var receiptSchema3 = external_exports.object({
   version: external_exports.literal(1),
   baseUrl: external_exports.string(),
   operation: external_exports.string(),
-  fingerprint: external_exports.string(),
+  fingerprint: external_exports.string().optional(),
   expected: mediaContract.optional(),
   native: mediaContract.optional(),
   h3Stage: external_exports.union([external_exports.literal(0), external_exports.literal(1), external_exports.literal(2)]).optional(),
@@ -53984,7 +54007,10 @@ var receiptSchema3 = external_exports.object({
   nativeSha256: external_exports.string().optional(),
   nativePath: external_exports.string().optional(),
   conditioningAudioSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
-}).passthrough();
+}).passthrough().refine(
+  (r2) => r2.fingerprint !== void 0 || r2.model === "minimax-h3" && r2.operation === "scene" && r2.h3Stage === 0 && r2.status === "completed" && !!r2.jobId && !!r2.native && !!r2.expected && /^[a-f0-9]{64}$/.test(r2.sha256 ?? ""),
+  "A request fingerprint is required except for a completed legacy H3 draft."
+);
 var STATUS = { queued: "pending", running: "processing", succeeded: "completed", failed: "failed", cancelled: "cancelled" };
 var genaiVideoStatusSchema = external_exports.object({ receiptPath: external_exports.string().min(1), download: external_exports.boolean().default(false) }).strict();
 var SUBMIT_TIMEOUT_MS2 = 15 * 6e4;
@@ -54042,6 +54068,18 @@ async function getGenaiVideoStatus(input, planned, binding) {
     if (binding?.jobId && binding.jobId !== receipt.jobId) throw new Error("GenAI recovery job ID mismatch");
   }
   const jobId = receipt.jobId;
+  const completed = async () => {
+    const storyboardUpdate = input.download && receipt.operation === "h3-upscale" && receipt.h3Stage ? await refreshUpscaledReview(receipt.videoPath.replace(receipt.h3Stage === 2 ? /\.level1\.level2\.mp4$/i : /\.level1\.mp4$/i, ".mp4")) : void 0;
+    return {
+      jobId,
+      status: "completed",
+      videoPath: receipt.videoPath,
+      ...receipt.nativePath ? { nativePath: receipt.nativePath } : {},
+      downloaded: true,
+      review: "not_reviewed",
+      ...storyboardUpdate ? { storyboardUpdate } : {}
+    };
+  };
   const counted = Boolean(receipt.native) || receipt.operation === "msr";
   if (receipt.status === "completed") {
     input.onJobCompleted?.();
@@ -54050,7 +54088,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
     if (receipt.nativePath && (receipt.nativePath !== receipt.videoPath + ".native.mp4" || !fs7.existsSync(receipt.nativePath) || createHash4("sha256").update(fs7.readFileSync(receipt.nativePath)).digest("hex") !== receipt.nativeSha256))
       throw new Error("GenAI cached native output changed");
     if (receipt.expected || planned || counted) checkOutput(receipt.videoPath, receipt.expected ?? planned, true);
-    return { jobId, status: "completed", videoPath: receipt.videoPath, ...receipt.nativePath ? { nativePath: receipt.nativePath } : {}, downloaded: true, review: "not_reviewed" };
+    return completed();
   }
   const job = generationSchema.parse(await requestGenai("GET", GENERATIONS_ROUTE + "/" + encodeURIComponent(jobId)));
   if (job.id !== jobId) throw new Error("GenAI status job ID mismatch");
@@ -54104,7 +54142,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
     fs7.rmSync(temp, { force: true });
     fs7.rmSync(cut, { force: true });
   }
-  return { jobId, status: "completed", videoPath: receipt.videoPath, ...receipt.nativePath ? { nativePath: receipt.nativePath } : {}, downloaded: true, review: "not_reviewed" };
+  return completed();
 }
 function claimReceipt(receiptPath, receipt) {
   const claim = receiptPath + "." + randomUUID4() + ".tmp";
@@ -54137,7 +54175,7 @@ async function upscaleH3Video(input) {
     throw new Error("Use the receipt of a staged H3 scene from this gateway.");
   const firstLevel = parent.h3Stage;
   if (firstLevel > level) throw new Error("The receipt is already above the requested level.");
-  await pollGenaiJob(
+  let result = await pollGenaiJob(
     () => getGenaiVideoStatus({ receiptPath: current, download: true }),
     "H3 source is still rendering. Resume with the same source receipt.",
     void 0,
@@ -54181,7 +54219,7 @@ async function upscaleH3Video(input) {
     const saved = receiptSchema3.parse(JSON.parse(fs7.readFileSync(current, "utf8")));
     if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl || saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== "h3-upscale")
       throw new Error("H3 upscale receipt belongs to a different source.");
-    await pollGenaiJob(
+    result = await pollGenaiJob(
       () => getGenaiVideoStatus({ receiptPath: current, download: true }),
       "H3 upscale is pending. Resume with the same source receipt.",
       void 0,
@@ -54197,7 +54235,8 @@ async function upscaleH3Video(input) {
     level: parent.h3Stage,
     width: parent.expected?.width,
     height: parent.expected?.height,
-    baseUrl: parent.baseUrl
+    baseUrl: parent.baseUrl,
+    ...result.storyboardUpdate ? { storyboardUpdate: result.storyboardUpdate } : {}
   };
 }
 async function h3UploadPath(videoFilePath, level = 2) {
@@ -54375,7 +54414,7 @@ function resolveVideoDuration(tool, input) {
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
 
 // src/video-registry.ts
-var load4 = createRequire4(import.meta.url);
+var load4 = createRequire5(import.meta.url);
 var entry = (engine, deployment, operation, schema, facts = {}) => ({ engine, deployment, operation, schema, voice: operation === "audio" ? "supplied" : "none", ...facts });
 var reference = (engine, deployment, schema, facts = {}) => ({ ...entry(engine, deployment, "reference", schema, facts), voice: "reference" });
 var SEEDANCE = { modelConstraints: SEEDANCE_MODEL_SPECS };
@@ -54526,32 +54565,32 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
 }
 
 // src/video-image-inputs.ts
-import { createRequire as createRequire5 } from "node:module";
-import { fileURLToPath } from "node:url";
-var load5 = createRequire5(import.meta.url);
-var imageRouting = () => load5(fileURLToPath(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
+import { createRequire as createRequire6 } from "node:module";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+var load5 = createRequire6(import.meta.url);
+var imageRouting = () => load5(fileURLToPath2(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
 function hasVideoSubjectReferences(shot) {
   return imageRouting().imageReferences(shot).some((ref) => ref.role !== "background" && ["video", "both"].includes(ref.use));
 }
 
 // src/video-voice.ts
 import path9 from "node:path";
-import { createRequire as createRequire6 } from "node:module";
+import { createRequire as createRequire7 } from "node:module";
 var speakerBindingSchema = external_exports.object({
   speaker: external_exports.string().trim().min(1),
   screenPosition: external_exports.enum(["left", "center", "right"]),
   description: external_exports.string().trim().min(1)
 }).strict();
-var load6 = createRequire6(import.meta.url);
+var load6 = createRequire7(import.meta.url);
 function resolveCharacterVoice(character, context, warnings) {
   return load6("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path9.join(context.episode, "storyboard"), context.shot, warnings);
 }
 
 // src/scene-video.ts
-var load7 = createRequire7(import.meta.url);
+var load7 = createRequire8(import.meta.url);
 
 // src/h3-scene.ts
-var load8 = createRequire8(import.meta.url);
+var load8 = createRequire9(import.meta.url);
 var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
 var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
 var shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
@@ -54562,10 +54601,10 @@ var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(
 
 // src/video-routing.ts
 import { createRequire as createRequire12 } from "node:module";
-import { fileURLToPath as fileURLToPath4 } from "node:url";
+import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // src/video-pricing.ts
-import { fileURLToPath as fileURLToPath2 } from "node:url";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
 
 // src/usage-ledger.ts
 import { execFileSync as execFileSync5 } from "node:child_process";
@@ -54751,25 +54790,14 @@ function charUnits(args) {
 }
 
 // src/video-pricing.ts
-var PRICE_FILE = fileURLToPath2(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
-
-// src/video-review.ts
-import { createRequire as createRequire9 } from "node:module";
-var review = () => createRequire9(import.meta.url)("../../skills/storyboard/references/video-production.js");
-function refreshVideoReview(episode) {
-  try {
-    review().write(episode);
-  } catch {
-    process.stderr.write("Video review export needs a refresh; request receipts remain authoritative.\n");
-  }
-}
+var PRICE_FILE = fileURLToPath3(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
 
 // src/project.ts
 import * as nodeModule from "node:module";
 import { dirname as dirname5, join as join5, resolve as resolve4 } from "node:path";
-import { fileURLToPath as fileURLToPath3 } from "node:url";
+import { fileURLToPath as fileURLToPath4 } from "node:url";
 var loadFromHere = nodeModule.createRequire(import.meta.url);
-var helper = resolve4(dirname5(fileURLToPath3(import.meta.url)), "../../skills/_shared/project-settings.js");
+var helper = resolve4(dirname5(fileURLToPath4(import.meta.url)), "../../skills/_shared/project-settings.js");
 
 // src/higgsfield-scene.ts
 import { createRequire as createRequire11 } from "node:module";
@@ -54777,10 +54805,10 @@ var load9 = createRequire11(import.meta.url);
 
 // src/video-routing.ts
 var load10 = createRequire12(import.meta.url);
-var shared = fileURLToPath4(new URL("../../skills/_shared/video-selection.js", import.meta.url));
-var modelSettings = fileURLToPath4(new URL("../../skills/_shared/model-settings.js", import.meta.url));
-var structurePath = fileURLToPath4(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
-var partsPath = fileURLToPath4(new URL("../../skills/storyboard/references/scene-parts.js", import.meta.url));
+var shared = fileURLToPath5(new URL("../../skills/_shared/video-selection.js", import.meta.url));
+var modelSettings = fileURLToPath5(new URL("../../skills/_shared/model-settings.js", import.meta.url));
+var structurePath = fileURLToPath5(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
+var partsPath = fileURLToPath5(new URL("../../skills/storyboard/references/scene-parts.js", import.meta.url));
 function selectedVideoTool(selection, operation = selection.operation) {
   if (operation === "image" && selection.engine === "mlx" && selection.model && localVideoStrategy("ltx_video_generate")?.acceptsModel(selection.model))
     return "ltx_video_generate";
@@ -55134,7 +55162,7 @@ var h3JobSchema = generationSchema.extend({
 
 // src/image-routing.ts
 import { createRequire as createRequire14 } from "node:module";
-import { fileURLToPath as fileURLToPath5 } from "node:url";
+import { fileURLToPath as fileURLToPath6 } from "node:url";
 
 // src/image-client.ts
 var VALID_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS;
@@ -55307,7 +55335,7 @@ var stateSchema2 = external_exports.object({ version: external_exports.literal(1
 
 // src/image-routing.ts
 var load12 = createRequire14(import.meta.url);
-var selectionHelper = fileURLToPath5(new URL("../../skills/_shared/image-selection.js", import.meta.url));
+var selectionHelper = fileURLToPath6(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
   directory: external_exports.string().min(1),
@@ -55334,13 +55362,13 @@ import { createHash as createHash5, randomUUID as randomUUID5 } from "node:crypt
 import { existsSync as existsSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync7, renameSync as renameSync3, statSync as statSync7, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
 import * as nodeModule3 from "node:module";
 import { basename as basename5, dirname as dirname6, join as join6, relative, resolve as resolve5 } from "node:path";
-import { fileURLToPath as fileURLToPath6 } from "node:url";
-var PLUGIN_ROOT = resolve5(dirname6(fileURLToPath6(import.meta.url)), "..", "..");
+import { fileURLToPath as fileURLToPath7 } from "node:url";
+var PLUGIN_ROOT = resolve5(dirname6(fileURLToPath7(import.meta.url)), "..", "..");
 var REFERENCES_DIR = join6(PLUGIN_ROOT, "skills", "storyboard", "references");
 var CONTRACT_FILE = join6(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join6(REFERENCES_DIR, "check-scenes.js");
 var CHECK_SCENARIO_FILE = join6(REFERENCES_DIR, "check-scenario.js");
-var runtimeFile = fileURLToPath6(import.meta.url);
+var runtimeFile = fileURLToPath7(import.meta.url);
 var runtimeModuleSha256 = createHash5("sha256").update(readFileSync7(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
 var loadFromHere2 = nodeModule3.createRequire(import.meta.url);
