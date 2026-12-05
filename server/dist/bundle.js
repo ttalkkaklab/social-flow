@@ -97656,7 +97656,8 @@ var require_scene_cast = __commonJS({
       if (declaredAll.some((ref) => voiceOnly.has(ref.character)))
         throw new Error("scene_reference_owner: a voice-only speaker has no visual identity in this scene");
       const offscreen = new Set(cards.flatMap((card) => orderedSpeech(card).filter((line) => line.tts?.trim() && ["off_screen", "voiceover"].includes(line.delivery)).map((line) => line.speaker)));
-      const silent = ltx2 && !audioRoute && (!scene.videoDirection?.audio || scene.videoDirection.audio.mode === "mix") ? declaredAll.filter((ref) => !speakers.includes(ref.character) && !offscreen.has(ref.character)).slice(0, Math.max(0, MAX_SCENE_CHARACTER_IMAGES - speakers.length)) : [];
+      const includeSilent = model3 === "minimax-h3" || scene.videoDirection?.stagedAction;
+      const silent = ltx2 && includeSilent && !audioRoute && (!scene.videoDirection?.audio || scene.videoDirection.audio.mode === "mix") ? declaredAll.filter((ref) => !speakers.includes(ref.character) && (model3 === "minimax-h3" || !offscreen.has(ref.character))).slice(0, Math.max(0, MAX_SCENE_CHARACTER_IMAGES - speakers.length)) : [];
       const declaredRefs = ltx2 && !perShot ? declaredAll.filter((ref) => speakers.includes(ref.character) || silent.includes(ref)) : declaredAll;
       const identities = [.../* @__PURE__ */ new Set([...speakers, ...declaredRefs.map((ref) => ref.character)])];
       const ownerOf = (ref, card) => registry2.ownerOf(ref, card, speakers);
@@ -136027,7 +136028,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
   if (guideLimit !== void 0) for (const member of members) {
     for (const ref of render.imageReferences(member)) if (["both", "video"].includes(ref.use)) requiredPaths.add(ref.path);
   }
-  const endpoints = Number(Boolean(render.framePlan(members[0]).start)) + Number(Boolean(render.framePlan(members[members.length - 1]).end));
+  const endpoints = Number(Boolean(render.framePlan(members[0]).start)) + Number(Boolean(scene.stagedAction && render.framePlan(members[members.length - 1]).end));
   let guideSlots = guideLimit === void 0 ? Infinity : Math.max(0, guideLimit - requiredPaths.size - endpoints);
   const guides = [];
   const shots = members.map((member, index) => {
@@ -136830,7 +136831,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   function composition(shot, role2, speaker) {
     if (!speaker) {
       if (direction.stagedAction) {
-        const existing = shotGuides.get(shot.id)?.find((id3) => references.get(id3)?.imagePath === shot.imagePath) ?? guidePictures.find((ref) => ref.imagePath === shot.imagePath)?.id;
+        const existing = shotGuides.get(shot.id)?.find((id3) => references.get(id3)?.imagePath === shot.imagePath) ?? [...guidePictures, ...references.values()].find((ref) => ref.imagePath === shot.imagePath)?.id;
         if (existing) return "{" + existing + ".image}";
       }
       guidePictures.push({ id: shot.id, role: "object", imagePath: shot.imagePath });
@@ -136855,7 +136856,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
       const shotId = String(card.id);
       if (shotGuides.has(shotId)) continue;
       const file3 = realpathSync8(path23.resolve(dir, String(card.referenceImage)));
-      const existing = guidePictures.find((ref) => ref.imagePath === file3);
+      const existing = [...guidePictures, ...references.values()].find((ref) => ref.imagePath === file3);
       if (existing) {
         shotGuides.set(shotId, [existing.id]);
         continue;
@@ -136926,14 +136927,15 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
         cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening, [actions[start], groupWords])
       );
       else if (start === cards.length - 1) paragraph.push("Use " + closingGuide + " as the composition guide for this shot.");
-      if (start !== 0 && start !== cards.length - 1) {
-        for (const id3 of shotGuides.get(shot.shotId) ?? []) if (!authored.includes("{" + id3 + ".image}") && !placed.has(id3)) {
-          placed.add(id3);
-          paragraph.push(
-            "Use {" + id3 + ".image} as the composition guide for this shot.",
-            referenceUsesByShot(referenceUses.get(id3 + ".image") ?? [], timeline.shotIds)
-          );
-        }
+      if (start !== 0 && start !== cards.length - 1) for (const id3 of shotGuides.get(shot.shotId) ?? []) {
+        const label = "{" + id3 + ".image}";
+        if (direction.stagedAction ? actions[start].includes(label) : authored.includes(label) || placed.has(id3)) continue;
+        const uses = referenceUses.get(id3 + ".image") ?? [];
+        if (uses.every((use) => use.shotId === shot.shotId)) placed.add(id3);
+        paragraph.push(
+          "Use " + label + " as the composition guide for this shot.",
+          referenceUsesByShot(uses.filter((use) => use.shotId === shot.shotId), timeline.shotIds)
+        );
       }
       if (!shared5 && start === groupStart) paragraph.push(groupWords);
       if (shot.transitionCue || !["open", "hard_cut"].includes(shot.transition))
@@ -139171,6 +139173,10 @@ function buildH3Plan(input, context2, persist) {
     code: "scene_prompt_not_sent",
     detail: "H3 composes its prompt from referenceContinuity, the shot cards and the lines. videoDirection.prompt stays on the board and is not sent; put its wording on those fields."
   }] : [];
+  if (args.sourceVideoPath) unsent.push({
+    code: "edit_reference_order_local",
+    detail: "The edit gateway validates the source slot, frame count, dimensions and sampling. Picture, voice and motion labels in this preview follow the submitted file order. The gateway does not echo those labels or the prompt."
+  });
   const plan2 = {
     ...body,
     id: hash3(body),

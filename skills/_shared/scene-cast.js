@@ -150,8 +150,9 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
   // Reserve pictures for visible dialogue first. An explicitly staged silent person can use a free slot.
   const offscreen = new Set(cards.flatMap(card => orderedSpeech(card).filter(line => line.tts?.trim() &&
     ['off_screen','voiceover'].includes(line.delivery)).map(line => line.speaker)));
-  const silent = ltx && !audioRoute && (!scene.videoDirection?.audio || scene.videoDirection.audio.mode === 'mix')
-    ? declaredAll.filter(ref => !speakers.includes(ref.character) && !offscreen.has(ref.character))
+  const includeSilent = model === 'minimax-h3' || scene.videoDirection?.stagedAction;
+  const silent = ltx && includeSilent && !audioRoute && (!scene.videoDirection?.audio || scene.videoDirection.audio.mode === 'mix')
+    ? declaredAll.filter(ref => !speakers.includes(ref.character) && (model === 'minimax-h3' || !offscreen.has(ref.character)))
     .slice(0, Math.max(0, MAX_SCENE_CHARACTER_IMAGES - speakers.length)) : [];
   const declaredRefs = ltx && !perShot ? declaredAll.filter(ref => speakers.includes(ref.character) || silent.includes(ref)) : declaredAll;
   const identities = [...new Set([...speakers, ...declaredRefs.map(ref => ref.character)])];

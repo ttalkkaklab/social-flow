@@ -1099,7 +1099,15 @@ test('staged action carries the shot pictures and their authored jobs across sce
      const edit=planVideo(input,false);
      assert.equal(edit.inputs[source],digest(fs.readFileSync(source)));
      assert.equal(genaiSceneBody(edit.args,file=>file).input.source_video.url,source);
+     assert.ok(edit.promptGuidance.advice.some(row=>row.code==='edit_reference_order_local'));
      delete direction.sourceVideoPath;
+     first.visual.references.push({id:'flash',role:'prop',use:'video',path:'middle.png',purpose:'Keep the blue flash.'});
+     f.save();
+     const reused=planVideo(input,false);
+     assert.equal(reused.args.references.filter(ref=>path.basename(ref.imagePath)==='middle.png').length,1);
+     assert.match(reused.args.prompt,/\{flash\.image\} provides the object reference for flash\. Keep the blue flash\./);
+     assert.match(reused.args.prompt,/\[Shot 2\][\s\S]*?Use \{flash\.image\} as the composition guide/);
+     first.visual.references.pop();
      for (let i=0; i<6; i++) {
        const prop='light-'+i+'.png';
        execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=0x00aa0'+i+':s=16x16','-frames:v','1',path.join(dir,prop)]);
@@ -2271,6 +2279,10 @@ test('a silent GenAI scene binds two declared faces and reports unbound pictures
   f.board.SCENES = [shot]; f.save();
   const input = {episode:f.episode,sceneNo:1,requestId:'silent-refs',args:{reserveUsd:0}};
   const omitted = plan => plan.directionWarnings.filter(warning => warning.startsWith('scene_reference_omitted')).map(warning => warning.split(' ').slice(1, 4).join(' '));
+  const legacy = planVideo(input,false);
+  assert.deepEqual(legacy.args.cast,[]);
+  assert.deepEqual(omitted(legacy),['scene 1 ada.png','scene 1 bo.png']);
+  f.board.STRUCTURE.scenes[0].videoDirection.stagedAction=true; f.save();
   const plan = planVideo(input,false);
   assert.deepEqual(plan.args.cast.map(({id,images,voicePath}) => [id,path.basename(images[0].imagePath),voicePath]),
     [['ada','ada.png',undefined],['bo','bo.png',undefined]]);
@@ -2280,6 +2292,9 @@ test('a silent GenAI scene binds two declared faces and reports unbound pictures
   shot.timeline.images.push({frame:0,path:'cy.png',role:'face',character:'cy'}); f.save();
   assert.deepEqual(omitted(planVideo(input,false)),['s0001 cy.png is']);
   f.board.STRUCTURE.scenes[0].speakerReferences = [];
+  f.save();
+  assert.deepEqual(planVideo(input,false).args.cast.map(member=>member.id),['ada','bo']);
+  delete f.board.STRUCTURE.scenes[0].videoDirection.stagedAction;
   f.save();
   assert.deepEqual(planVideo(input,false).args.cast,[]);
 });

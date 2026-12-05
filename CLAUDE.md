@@ -674,7 +674,7 @@ an `object` reference. A scene saved on `ltx-2.5-22b-dev`, a scene with a suppli
 and a line pinned to a frame are refused at planning (`scene_mode_model_unsupported`,
 `scene_mode_audio_unsupported`, `scene_inputs_unsupported`), and one GenAI scene binds at most
 two pinned voices across all its cuts. The production GPU budget (2026-11-26) allows two
-referenced people and two character images per scene, and reserves these slots for speakers first. A declared silent cast member can fill a free slot. The shot pictures carry other visible people. The planner uses a face
+referenced people and two character images per scene, and reserves these slots for speakers first. H3 and staged LTX action scenes can use a free slot for a declared silent cast member. The shot pictures carry other visible people. The planner uses a face
 and body panel for one speaker or one face each for two. Storyboard writes keep the shots together
 and report `scene_cast_exceeded` when the scene needs a third speaker; that scene is generated in
 parts (2026-12-03), with shot order and dialogue kept and each part's opening inspected.

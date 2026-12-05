@@ -13,7 +13,7 @@ Each shot has at most one speaking character across on-screen speech, off-screen
 
 A requested one-take can have one voice. If the script needs a reply, report the conflict and retain the lines until the author chooses cuts or revises the dialogue.
 
-The standalone LTX adapters can reference up to four visible principals. A GenAI scene reserves picture slots for speakers first and can use remaining slots for a declared silent lead. Use `bystanders` for listeners whose appearance comes from the opening picture and `extras` for unnamed people. A line belongs to the shot card whose view it is spoken in. The scene is generated once. Before allocating lines, choose the visible evidence for the complete scene
+The standalone LTX adapters can reference up to four visible principals. A GenAI scene reserves picture slots for speakers first. H3 and staged LTX action scenes can use a free slot for a declared silent lead. Use `bystanders` for listeners whose appearance comes from the opening picture and `extras` for unnamed people. A line belongs to the shot card whose view it is spoken in. The scene is generated once. Before allocating lines, choose the visible evidence for the complete scene
 using [shot-view](shot-view.md#plan-attention-across-the-scene). Then set size, angle and
 delivery for each unit. A reply may stay on a meaningful detail or listener reaction;
 it does not automatically need a reverse. Never ask one generated clip to invent cuts.

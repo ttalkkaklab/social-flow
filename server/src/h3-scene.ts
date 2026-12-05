@@ -243,7 +243,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     if (!speaker) {
       if (direction.stagedAction) {
         const existing = shotGuides.get(shot.id)?.find(id => references.get(id)?.imagePath === shot.imagePath)
-          ?? guidePictures.find(ref => ref.imagePath === shot.imagePath)?.id;
+          ?? [...guidePictures,...references.values()].find(ref => ref.imagePath === shot.imagePath)?.id;
         if (existing) return '{' + existing + '.image}';
       }
       guidePictures.push({id:shot.id,role:'object',imagePath:shot.imagePath});
@@ -268,7 +268,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       const shotId = String(card.id);
       if (shotGuides.has(shotId)) continue;
       const file = realpathSync(path.resolve(dir,String(card.referenceImage)));
-      const existing = guidePictures.find(ref => ref.imagePath === file);
+      const existing = [...guidePictures,...references.values()].find(ref => ref.imagePath === file);
       if (existing) { shotGuides.set(shotId,[existing.id]); continue; }
       if (free <= 0) continue;
       const ids = new Set([...references.keys(), ...cast.keys(), ...guidePictures.map(ref => ref.id)]);
@@ -333,10 +333,13 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       if (start === 0) paragraph.push('Opening composition ' + openingGuide + '.',
         cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening,[actions[start],groupWords]));
       else if (start === cards.length-1) paragraph.push('Use ' + closingGuide + ' as the composition guide for this shot.');
-      if (start !== 0 && start !== cards.length-1) for (const id of shotGuides.get(shot.shotId) ?? []) if (!authored.includes('{' + id + '.image}') && !placed.has(id)) {
-        placed.add(id);
-        paragraph.push('Use {' + id + '.image} as the composition guide for this shot.',
-          referenceUsesByShot(referenceUses.get(id + '.image') ?? [], timeline.shotIds));
+      if (start !== 0 && start !== cards.length-1) for (const id of shotGuides.get(shot.shotId) ?? []) {
+        const label = '{' + id + '.image}';
+        if (direction.stagedAction ? actions[start].includes(label) : authored.includes(label) || placed.has(id)) continue;
+        const uses = referenceUses.get(id + '.image') ?? [];
+        if (uses.every(use => use.shotId === shot.shotId)) placed.add(id);
+        paragraph.push('Use ' + label + ' as the composition guide for this shot.',
+          referenceUsesByShot(uses.filter(use => use.shotId === shot.shotId), timeline.shotIds));
       }
       if (!shared && start === groupStart) paragraph.push(groupWords);
       // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.

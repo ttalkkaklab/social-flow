@@ -43,7 +43,7 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
                 if (['both', 'video'].includes(ref.use))
                     requiredPaths.add(ref.path);
         }
-    const endpoints = Number(Boolean(render.framePlan(members[0]).start)) + Number(Boolean(render.framePlan(members[members.length - 1]).end));
+    const endpoints = Number(Boolean(render.framePlan(members[0]).start)) + Number(Boolean(scene.stagedAction && render.framePlan(members[members.length - 1]).end));
     let guideSlots = guideLimit === undefined ? Infinity : Math.max(0, guideLimit - requiredPaths.size - endpoints);
     const guides = [];
     const shots = members.map((member, index) => {

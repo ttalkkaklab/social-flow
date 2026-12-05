@@ -1095,6 +1095,8 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   // A stored prompt H3 does not send is advice, so it changes no plan id.
   const unsent = direction.prompt && direction.prompt.trim() !== args.prompt.trim() ? [{code:'scene_prompt_not_sent',
     detail:'H3 composes its prompt from referenceContinuity, the shot cards and the lines. videoDirection.prompt stays on the board and is not sent; put its wording on those fields.'}] : [];
+  if (args.sourceVideoPath) unsent.push({code:'edit_reference_order_local',
+    detail:'The edit gateway validates the source slot, frame count, dimensions and sampling. Picture, voice and motion labels in this preview follow the submitted file order. The gateway does not echo those labels or the prompt.'});
   const plan = {...body,id:hash(body),promptGuidance:{...promptGuidance('astra_genai_scene','minimax-h3'), advice:unsent},
     promptTemplate:args.prompt,promptSlots:Object.entries(labels).map(([key,label])=>({key,label}))};
   return persist ? saveVideoPlan(plan) : plan;
