@@ -163,6 +163,7 @@ function sceneTakeCatalog(dir, board, units, report, local) {
    const members=sceneUnits.flatMap(u=>u.ids);
    const current=scenePlayback(report,stored,no,members);
    if(current)add(current,{scope:part?'scene':'take'});
+   if(stored?.path && stored.path!==current)add(stored.path,{scope:part?'scene':'previous'});
    for(const [label,file] of doc.sceneReviewClips?.[no] || [])add(file,{label,scope:part?'scene':'take'});
   }
   const records=doc.partReviewTakes?.[String(no)+(part || '')] || [];
@@ -211,7 +212,7 @@ function sceneTakeCatalog(dir, board, units, report, local) {
  return catalog;
 }
 function read(directory, board, {verifyInputs=true} = {}) {
- const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+ const fs=require('node:fs'),path=require('node:path'),{fileDigest}=require('../../produce/references/scene-takes.js');
  const dir=path.resolve(directory),episode=path.dirname(dir),store=path.join(episode,'.work/video-routing');
  const warnings=[];
  const json=file=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch(error){if(error.code!=='ENOENT')warnings.push('Unreadable production record: '+path.basename(file));return null;}};
@@ -267,7 +268,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   return contexts.get(id);
  };
  const hash=file=>{
-  if(!hashes.has(file)) {try{hashes.set(file,crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'));}catch{hashes.set(file,null);}}
+  if(!hashes.has(file)) {try{hashes.set(file,fileDigest(file));}catch{hashes.set(file,null);}}
   return hashes.get(file);
  };
  const submittedText=(receipt,output,root=episode)=>{

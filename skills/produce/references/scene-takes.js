@@ -3,13 +3,27 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {createHash}=require('node:crypto');
 
+// Several parts can verify the same large source while listing the episode's history.
+const digests = new Map();
+function fileDigest(file) {
+  const identity = stat => [stat.dev,stat.ino,stat.size,stat.mtimeNs,stat.ctimeNs].join('/');
+  const key = identity(fs.statSync(file,{bigint:true}));
+  if (digests.has(key)) return digests.get(key);
+  const value = createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  if (key !== identity(fs.statSync(file,{bigint:true}))) throw new Error('Media changed while reading: '+file);
+  if (digests.size >= 2048) digests.delete(digests.keys().next().value);
+  digests.set(key,value);
+  return value;
+}
+
 // Whole-scene assemblers consume this array once, in board order. Card-based
 // assembly can use observed non-overlapping intervals from the same bound file.
-function selectedSceneTakes(board, shots) {
+function selectedSceneTakes(board, shots, {strict=true}={}) {
   const episode=fs.realpathSync(path.dirname(path.resolve(board)));
   const file=path.join(episode,'.work/video-routing/state.json');
   const {selectedTakes={}}=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
   const results=[];
+  const report=fs.existsSync(path.join(board,'scenes.js')) ? require('../../storyboard/references/video-production.js').read(board) : undefined;
   // A scene generated in parts pins one take per part (scene-parts.js); its shots come from the part boundaries.
   const {sceneParts,takeKey}=require('../../storyboard/references/scene-parts.js');
   let structure;
@@ -24,15 +38,19 @@ function selectedSceneTakes(board, shots) {
   for (const [key,pin] of Object.entries(selectedTakes)) {
     const parts=partsOf(pin.sceneNo);
     const ids=parts?.length ? parts.find(part=>part.letter===pin.part)?.shotIds ?? [] : pin.part || !parts ? [] : shots.filter(s=>s.scene===pin.sceneNo).map(s=>s.id);
-    if(takeKey(pin.sceneNo,pin.part)!==key || !ids.length || JSON.stringify(ids)!==JSON.stringify(pin.shotIds))
+    if(takeKey(pin.sceneNo,pin.part)!==key || !ids.length || JSON.stringify(ids)!==JSON.stringify(pin.shotIds)) {
+      // A saved plan can prove this pin was for an earlier cut. It has no claim on the new shot group.
+      const historical=report?.candidates.some(c=>c.historicalScene && c.planId===pin.planId && c.requestId===pin.requestId &&
+        JSON.stringify(c.shotIds)===JSON.stringify(pin.shotIds));
+      if(historical && (!strict || !report.selectedPartVideos[key] || report.selectedPartVideos[key].status==='selected'))continue;
       throw new Error('scene_take_stale: scene membership changed for '+key);
+    }
     const source=fs.realpathSync(path.resolve(board,pin.clip));
-    if(!source.startsWith(episode+path.sep) || createHash('sha256').update(fs.readFileSync(source)).digest('hex')!==pin.sha256)
+    if(!source.startsWith(episode+path.sep) || fileDigest(source)!==pin.sha256)
       throw new Error('scene_take_stale: selected file changed in scene '+key);
     results.push({...pin,source});
   }
-  if(fs.existsSync(path.join(board,'scenes.js'))) {
-    const report=require('../../storyboard/references/video-production.js').read(board);
+  if(report) {
     for(const [key,row] of Object.entries(report.selectedPartVideos)) {
       if(row.status!=='selected')continue;
       const [number,part]=key.split('-');
@@ -71,9 +89,9 @@ function finishedTakeReceipt(original, candidate) {
           worker?.workerStatus !== 'succeeded' || worker.workflow !== 'upscale_4k' ||
           !worker.upstreamId || !worker.parentUpstreamId || worker.parentSha256 !== parent.sha256 ||
           !receipt.expected?.frames || worker.frames !== receipt.expected.frames || worker.sha256 !== recovered.sha256) return;
-      receipt = {...receipt, sha256:recovered.sha256};
+      receipt = {...receipt, status:'completed', sha256:recovered.sha256};
     }
-    if (createHash('sha256').update(fs.readFileSync(file)).digest('hex') === receipt.sha256) return receipt;
+    if (fileDigest(file) === receipt.sha256) return receipt;
   }
   let parent = read(original), file = original;
   if (!parent || ![0,1].includes(parent.h3Stage)) return;
@@ -111,7 +129,7 @@ async function deliverySources(board, shots, level) {
   return [...files].map(([selected,delivery])=>({selected,delivery,clip:path.relative(board,delivery)}));
 }
 
-module.exports={selectedSceneTakes,finishedTakeReceipt,isFinishedTake,deliverySources};
+module.exports={fileDigest,selectedSceneTakes,finishedTakeReceipt,isFinishedTake,deliverySources};
 if(require.main===module) {
   (async()=>{
     const board=path.resolve(process.argv[2]);
@@ -123,7 +141,7 @@ if(require.main===module) {
     }
     const level=Number(process.argv[4] || 2);
     if(![1,2].includes(level)) throw new Error('Expected H3 delivery level 1 or 2.');
-    const result=process.argv[3]==='--for-upload' ? await deliverySources(board,win.SCENES,level) : selectedSceneTakes(board,win.SCENES);
+    const result=process.argv[3]==='--for-upload' ? await deliverySources(board,win.SCENES,level) : selectedSceneTakes(board,win.SCENES,{strict:false});
     console.log(JSON.stringify(result,null,2));
   })().catch(error=>{console.error(error.message);process.exitCode=1;});
 }

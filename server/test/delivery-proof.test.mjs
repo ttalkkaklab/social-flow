@@ -32,13 +32,20 @@ test('nested assembly directories record unreviewed speech from the explicit sou
   mkdirSync(board,{recursive:true});mkdirSync(work,{recursive:true});
   const source='window.SCENES=[{id:"s1",type:"points",narration:[{tts:"hello",sub:"hello"}]}];';
   writeFileSync(path.join(board,'scenes.js'),source);
-  writeFileSync(path.join(work,'build-plan-check.json'),JSON.stringify({storyboard:board,scenesSha256:hash(source)}));
+  const output = path.join(board,'video/deliveries','clip-abcdef1234567890-h3-1.mp4');
+  mkdirSync(path.dirname(output),{recursive:true}); writeFileSync(output,'checked media');
+  const clipHash = hash('checked media'), stage = {level:1,jobId:'stage-one',sha256:hash('source stage')};
+  const build = {storyboard:board,scenesSha256:hash(source),videoSha256:{[output]:clipHash}};
+  writeFileSync(path.join(work,'build-plan-check.json'),JSON.stringify(build));
   writeFileSync(path.join(work,'edit-check.json'),'{}');writeFileSync(path.join(work,'assembled-check.json'),'{}');
   writeFileSync(path.join(work,'reel-fast.mp4'),'checked master');
   // This regression tests board resolution, not the separately tested media verifier.
   assembled.check=()=>{};
+  assert.throws(()=>delivery.record(work,1), /Recheck the assembly plan/);
+  writeFileSync(path.join(work,'build-plan-check.json'),JSON.stringify({...build,h3Deliveries:{[clipHash]:[stage]}}));
   delivery.record(work,1);
   const proof=JSON.parse(require('node:fs').readFileSync(path.join(work,'delivery-proof.json'),'utf8'));
+  assert.deepEqual(proof.h3Sources,[stage]);
   assert.equal(proof.requiresFinalSpeech,true);
   assert.equal(proof.finalSpeech.policy,'speech-unreviewed-v1');
   assert.equal(proof.finalSpeech.mediaSha256,hash('checked master'));

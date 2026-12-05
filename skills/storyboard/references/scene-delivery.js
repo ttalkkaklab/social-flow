@@ -4,10 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {execFileSync} = require('node:child_process');
-const {finishedTakeReceipt} = require('../../produce/references/scene-takes.js');
+const {finishedTakeReceipt,fileDigest:digest} = require('../../produce/references/scene-takes.js');
 
 const fingerprint = value => crypto.createHash('sha256').update(value).digest('hex');
-const digest = file => fingerprint(fs.readFileSync(file));
 function json(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
@@ -23,7 +22,7 @@ function variant(source,level) {
   if (output === source || !fs.existsSync(source) || !fs.existsSync(output)) return;
   try {
     const receipt = finishedTakeReceipt(fs.realpathSync(source),fs.realpathSync(output));
-    if (receipt) return {file:output,sha256:receipt.sha256};
+    if (receipt) return {file:output,sha256:receipt.sha256,jobId:receipt.jobId};
   }
   catch (error) { if (!(error instanceof SyntaxError) && error.code !== 'ENOENT') throw error; }
 }
@@ -51,7 +50,7 @@ function conformPlan(board, row, level) {
       if (!file.startsWith(fs.realpathSync(board)+path.sep) || digest(file) !== item.sha256) return;
       sha256 = item.sha256;
     }
-    inputs.push({file,sha256});
+    inputs.push({file,sha256,delivery:{level,jobId:found.jobId,sha256:found.sha256}});
   }
   const id = fingerprint(JSON.stringify([recipe,level,inputs.map(s=>s.sha256)]));
   const name = path.parse(edit).name + '-' + id.slice(0,16) + '-h3-' + level + '.mp4';
@@ -68,7 +67,7 @@ function conformed(board,row,level,build=false) {
     proof=json(proofFile);
   }
   if (proof?.id===plan.id && fs.existsSync(plan.output) && digest(plan.output)===proof.sha256)
-    return {clip:path.relative(board,plan.output),sha256:proof.sha256,width:proof.width,height:proof.height,level};
+    return {clip:path.relative(board,plan.output),sha256:proof.sha256,width:proof.width,height:proof.height,level,h3Sources:plan.inputs.map(input=>input.delivery)};
 }
 // An offline export can discover a stage downloaded by an older version of the tool.
 function buildAvailable(board, rows) {
