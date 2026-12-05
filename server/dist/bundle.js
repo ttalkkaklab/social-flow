@@ -141317,6 +141317,11 @@ var sceneExitSchema = external_exports.object({
   (v) => ![...STILL_JOINS, "end"].includes(v.transition) || v.transitionSeconds === void 0,
   "Only moving scene exits take transitionSeconds"
 ).describe("Edit after the last shot of this scene. Prefer dip when the next place or time changes. For the final scene choose end, cut, dip or dip:white.");
+var pictureBeatsSchema = external_exports.array(external_exports.object({
+  key: nonEmpty.describe("Stable key inside this scene"),
+  summary: nonEmpty.describe("What the viewer sees here, in the story language"),
+  opening: nonEmpty.refine((value2) => !nonEnglishOutsideQuotes(value2), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out.")
+}).strict()).refine((beats) => new Set(beats.map((beat) => beat.key)).size === beats.length, "Use each picture beat key once");
 var sceneSchema = external_exports.object({
   no: external_exports.number().int().positive().describe("Scene number \u2014 the value shots point at with `scene`"),
   exitTransition: sceneExitSchema.optional(),
@@ -141334,6 +141339,7 @@ var sceneSchema = external_exports.object({
   speakers: sceneSpeakersSchema.optional(),
   speakerReferences: sceneSpeakerReferencesSchema.optional(),
   frames: sceneFramesSchema.optional(),
+  pictureBeats: pictureBeatsSchema.optional(),
   directionDefaults: sceneDefaultsSchema.optional(),
   videoDirection: sceneVideoDirectionSchema.optional(),
   parts: scenePartsSchema.optional(),
@@ -141387,6 +141393,8 @@ var visualSchema = external_exports.object({
 var shotIdSchema = external_exports.string().regex(/^s\d{4,}$/);
 var shotSchema = external_exports.object({
   id: shotIdSchema.optional(),
+  pictureBeat: nonEmpty.optional(),
+  pictureSources: external_exports.record(external_exports.object({ image: nonEmpty, opening: external_exports.string() }).strict()).optional(),
   place: nonEmpty.optional(),
   locationId: nonEmpty.optional(),
   referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
@@ -141758,6 +141766,26 @@ function readStoryboard(args) {
       return { shotId: shot.id, status: "not_verified", reason: error2.message };
     }
   });
+  const pictured = /* @__PURE__ */ new Map();
+  result.pictureCoverage = (win.STRUCTURE?.scenes ?? []).filter((scene) => scene.pictureBeats || win.STORY?.pictureCoverageVersion === 1).map((scene) => {
+    const coverage2 = pictureCoverage(scene, win.SCENES ?? []);
+    const paths3 = /* @__PURE__ */ new Map();
+    for (const beat of coverage2.beats) {
+      const card = beat.shotId && win.SCENES?.find((shot) => shot.id === beat.shotId);
+      const image2 = card && (contract().shotImage(win, card) || card.referenceImage);
+      if (image2 && beat.shotId) {
+        const key = resolve8(dirname10(file3), image2);
+        paths3.set(key, [...paths3.get(key) ?? [], beat.key]);
+        pictured.set(key, [...pictured.get(key) ?? [], { scene: scene.no, key: beat.key, shotId: beat.shotId }]);
+      }
+    }
+    return {
+      ...coverage2,
+      planned: Boolean(scene.pictureBeats?.length),
+      sharedPictures: [...paths3].filter(([, keys3]) => keys3.length > 1).map(([image2, keys3]) => ({ image: image2, keys: keys3 }))
+    };
+  });
+  result.crossSceneSharedPictures = [...pictured].filter(([, cards]) => new Set(cards.map((card) => card.scene)).size > 1).map(([image2, cards]) => ({ image: image2, cards }));
   result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings);
   if (args.includeTechniques !== false) result.techniqueCatalog = {
     version: techniqueContract().VERSION,
@@ -141780,7 +141808,27 @@ function readStoryboard(args) {
   const continuity = loadFromHere2(join15(REFERENCES_DIR, "shot-continuity.js"));
   result.continuityFindings = continuity.check(win, dirname10(file3));
   result.cameraDirectionFindings = cameraContract().cameraDirectionWarnings(win.SCENES, win.STRUCTURE?.scenes).map((what) => ({ level: "warn", where: "camera direction", what }));
-  result.imageFraming = (win.SCENES || []).filter((shot) => shot.visual?.frames?.start).map((shot) => imageFramingStatus(shot, win, dirname10(file3)));
+  const legacyFraming = (win.SCENES || []).filter((shot) => shot.visual?.frames?.start).map((shot) => imageFramingStatus(shot, win, dirname10(file3)));
+  const sceneFraming = (win.STRUCTURE?.scenes ?? []).flatMap((scene) => {
+    const cards = (win.SCENES ?? []).filter((shot) => shot.scene === scene.no);
+    return cards.flatMap((shot, i2) => {
+      if (!shot.pictureBeat && !shot.pictureSources) return [];
+      const sources = [
+        { role: "shot_reference", image: shot.referenceImage },
+        { role: "scene_start", image: i2 === 0 ? scene.frames?.start : void 0 }
+      ];
+      return sources.filter((source2) => source2.image).map(({ role: role2, image: image2 }) => ({
+        id: shot.id,
+        image: image2,
+        role: role2,
+        scope: "picture_beat",
+        status: beatImageStatus(shot, scene, role2, image2),
+        availability: existsSync30(resolve8(dirname10(file3), image2)) ? "present" : "missing",
+        visualReview: "not_reviewed"
+      }));
+    });
+  });
+  result.imageFraming = [...legacyFraming, ...sceneFraming];
   result.techniqueFindings = (win.SCENES || []).flatMap((scene, index) => techniqueContract().findings(scene).map((what) => ({ level: "warn", where: "shot " + (index + 1), what })));
   if (args.includeContext) result.reviewContext = {
     story: win.STORY || null,
@@ -142229,6 +142277,7 @@ function applyPatch(win, patch, opts = {}) {
   if (patch.scenes) scenes = upsertBy(scenes, patch.scenes.map((scene) => {
     const old = scenes.find((existing) => existing.no === scene.no);
     if (scene.referenceSplitFrom === void 0 && old?.referenceSplitFrom) scene = { ...scene, referenceSplitFrom: old.referenceSplitFrom };
+    if (scene.pictureBeats === void 0 && old?.pictureBeats) scene = { ...scene, pictureBeats: old.pictureBeats };
     if (scene.frames === void 0 && old?.frames) scene = { ...scene, frames: old.frames };
     if (scene.speakerReferences === void 0 && old?.speakerReferences) scene = { ...scene, speakerReferences: old.speakerReferences };
     if (scene.speakers === void 0 && old?.speakers) scene = { ...scene, speakers: old.speakers };
@@ -142722,7 +142771,7 @@ function applyStoryboard(args, opts = {}) {
     ...audienceResult,
     synced,
     findings,
-    board: [digest6, () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path43) => existsSync30(resolve8(dirname10(file3), path43)))].flatMap((read4) => {
+    board: [digest6, () => (st?.scenes ?? []).flatMap((scene) => picturePlanAdvice(scene, next)), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path43) => existsSync30(resolve8(dirname10(file3), path43)))].flatMap((read4) => {
       try {
         return read4();
       } catch {
@@ -142828,6 +142877,7 @@ var storySceneSchema = external_exports.object({
     speakers: sceneSpeakersSchema.optional(),
     speakerReferences: sceneSpeakerReferencesSchema.optional(),
     frames: sceneFramesSchema.optional(),
+    pictureBeats: pictureBeatsSchema.optional(),
     directionDefaults: sceneDefaultsSchema.optional(),
     videoDirection: sceneVideoDirectionSchema.optional(),
     parts: scenePartsSchema.nullable().optional().describe("Generate this scene in parts when it is longer than one model call or needs more voices than one call binds. List where parts B, C\u2026 start, each at a completed action, reaction or thought. The scene keeps its number, place, time, event and music. null generates it in one call again."),
@@ -142838,7 +142888,9 @@ var storySceneSchema = external_exports.object({
 }).strict();
 var storyShotSchema = external_exports.object({
   path: outlinePath,
+  completeScene: external_exports.number().int().positive().optional(),
   shots: external_exports.array(external_exports.object({
+    pictureBeat: nonEmpty.nullable().optional(),
     id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
     scene: external_exports.number().int().positive().describe("The scene number \u2014 written first with story_scene"),
     place: nonEmpty.optional(),
@@ -142847,8 +142899,8 @@ var storyShotSchema = external_exports.object({
     referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
     duration: external_exports.number().finite().positive().optional().describe("Legacy edit duration. For new boards set the total on the scene or part."),
     timeline: shotTimelineSchema.optional()
-  }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline")).min(1)
-}).strict();
+  }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline"))
+}).strict().refine((input) => input.shots.length > 0 || input.completeScene !== void 0, "Supply shot stories or complete a scene picture plan");
 var emptyStructure = () => ({ version: STRUCTURE_VERSION, sequences: [], scenes: [] });
 function readOutline(path43) {
   const file3 = scenesPath(path43);
@@ -142874,7 +142926,7 @@ function writeOutline(path43, sha2563, win, structure, shots, language, opening,
   const takesLanguage = !!language && story?.language === void 0 && !written;
   const editorial = { ...opening ? { opening } : {}, ...titlePlan ? { titlePlan } : {} };
   const globals = story ? takesLanguage || opening || titlePlan ? { STORY: { ...story, ...takesLanguage ? { language } : {}, ...editorial } } : void 0 : {
-    STORY: { version: "story-v2", authoring: "story-first", ...!written ? { scenePlaceVersion: 1 } : {}, ...speech ? { language: speech } : {}, ...editorial },
+    STORY: { version: "story-v2", authoring: "story-first", ...!written ? { scenePlaceVersion: 1, pictureCoverageVersion: 1 } : {}, ...speech ? { language: speech } : {}, ...editorial },
     ...handoff?.FORMAT && win.FORMAT === void 0 ? { FORMAT: handoff.FORMAT } : {},
     ...handoff?.PRODUCTION && win.PRODUCTION === void 0 ? { PRODUCTION: handoff.PRODUCTION } : {},
     // A type that applies clichés by default starts with an open record, so each write says it is undecided
@@ -142986,11 +143038,17 @@ function splitStoryScene(args, win, st) {
   const rightFrames = right.frames ?? { start: opening, ...source2.frames?.end ? { end: source2.frames.end } : {} };
   const parts = args.scenes.map((scene) => {
     if (scene !== left && scene !== right) return scene;
+    if (source2.pictureBeats?.length && scene.pictureBeats === void 0) {
+      const group = scene.no === leftNo ? members.slice(0, boundary) : members.slice(boundary);
+      if (source2.pictureBeats.some((beat) => !members.some((shot) => shot.pictureBeat === beat.key)))
+        throw new Error("picture_plan_split: assign outstanding picture beats to the two scene plans in this split");
+      scene = { ...scene, pictureBeats: source2.pictureBeats.filter((beat) => group.some((shot) => shot.pictureBeat === beat.key)) };
+    }
     const direction = scene.videoDirection;
-    const pins = scene === left ? keyframes2.filter((pin) => pin.frame < offset) : keyframes2.filter((pin) => pin.frame > offset).map((pin) => ({ ...pin, frame: pin.frame - offset }));
-    if (scene === right && keyframes2.some((pin) => pin.frame === offset && pin.path !== rightFrames.start))
+    const pins = scene.no === leftNo ? keyframes2.filter((pin) => pin.frame < offset) : keyframes2.filter((pin) => pin.frame > offset).map((pin) => ({ ...pin, frame: pin.frame - offset }));
+    if (scene.no === newSceneNo && keyframes2.some((pin) => pin.frame === offset && pin.path !== rightFrames.start))
       throw new Error("scene_split_timing: use the former boundary keyframe as the new scene opening");
-    return { ...scene, frames: scene === left ? leftFrames : rightFrames, videoDirection: {
+    return { ...scene, frames: scene.no === leftNo ? leftFrames : rightFrames, videoDirection: {
       ...direction,
       fps,
       ...!direction.keyframes && pins.length ? { keyframes: pins } : {}
@@ -143047,6 +143105,30 @@ function writeStoryScenes(args, requireSceneCast = false) {
   if (split) scenes.sort((a, b) => a.no - b.no);
   return writeOutline(args.path, sha2563, win, { ...st, sequences, scenes }, split?.shots, void 0, void 0, void 0, void 0, split?.globals);
 }
+function picturePlanAdvice(scene, win) {
+  if (!scene.pictureBeats?.length) {
+    return win.STORY?.pictureCoverageVersion === 1 ? [`Scene ${scene.no}: plan the visible moments in story_scene.pictureBeats before making its shot pictures.`] : [];
+  }
+  const { missing, issues } = pictureCoverage(scene, win.SCENES ?? []);
+  return [...issues, ...missing.length ? [`Scene ${scene.no} needs pictures for ${missing.join(", ")}. Bind existing cards or use story_shot.completeScene.`] : []];
+}
+function pictureCoverage(scene, shots) {
+  const beats = scene.pictureBeats ?? [];
+  const members = shots.filter((shot) => shot.scene === scene.no && shot.type !== "broll" && shot.type !== "outro");
+  const bound = members.filter((shot) => shot.pictureBeat);
+  const keys3 = beats.map((beat) => beat.key);
+  const issues = [];
+  let last = -1;
+  for (const shot of bound) {
+    const rank = keys3.indexOf(shot.pictureBeat);
+    if (rank < 0) issues.push(`Unknown picture beat ${shot.pictureBeat} on ${shot.id ?? "new shot"}`);
+    else if (rank <= last) issues.push(`Repeated or out-of-order picture beat ${shot.pictureBeat} on ${shot.id ?? "new shot"}`);
+    if (rank >= 0) last = rank;
+  }
+  const rows2 = beats.map((beat) => ({ ...beat, shotId: bound.find((shot) => shot.pictureBeat === beat.key)?.id ?? null }));
+  const missing = beats.filter((beat) => !bound.some((shot) => shot.pictureBeat === beat.key)).map((beat) => beat.key);
+  return { scene: scene.no, beats: rows2, missing, issues };
+}
 function writeStoryShots(args) {
   const { win, st, sha256: sha2563 } = readOutline(args.path);
   requireEpisodeCast(args.path, win);
@@ -143062,8 +143144,11 @@ function writeStoryShots(args) {
     return at;
   };
   const origin = /* @__PURE__ */ new Map();
-  for (const { id: id2, ...entry2 } of args.shots) {
-    const fps = st.scenes.find((scene) => scene.no === entry2.scene)?.videoDirection?.fps ?? 24;
+  for (const { id: id2, pictureBeat, ...entry2 } of args.shots) {
+    const owner = st.scenes.find((scene) => scene.no === entry2.scene);
+    if (pictureBeat && !owner?.pictureBeats?.some((beat) => beat.key === pictureBeat))
+      throw new Error(`picture_plan_key: scene ${entry2.scene} has no picture beat ${pictureBeat}`);
+    const fps = owner?.videoDirection?.fps ?? 24;
     const timeline = entry2.timeline;
     const story = timeline ? {
       ...entry2,
@@ -143071,17 +143156,65 @@ function writeStoryShots(args) {
       transition: { open: void 0, hard_cut: "cut", dissolve: "dissolve", fade: "dip", whip_pan: "cut", foreground_wipe: "cut" }[timeline.transition]
     } : entry2;
     if (!order.includes(story.scene)) throw new Error(`story_order: scene ${story.scene} is not in a sequence \u2014 write it with story_scene`);
-    if (id2) {
-      const index = shots.findIndex((shot) => shot.id === id2);
+    const boundIndex = pictureBeat ? shots.findIndex((shot) => shot.scene === entry2.scene && shot.pictureBeat === pictureBeat) : -1;
+    const index = id2 ? shots.findIndex((shot) => shot.id === id2) : boundIndex;
+    if (id2 || index >= 0) {
       if (index < 0) throw new Error(`story_shot: no shot with id ${id2} on this board`);
       const [old] = shots.splice(index, 1), revised = { ...old, ...story };
+      if (pictureBeat && ["broll", "outro"].includes(old.type))
+        throw new Error("picture_plan_key: bind a picture beat to a main shot in its scene");
+      if (pictureBeat && boundIndex >= 0 && index !== boundIndex)
+        throw new Error("picture_plan_key: this moment already belongs to another shot");
+      if (pictureBeat) revised.pictureBeat = pictureBeat;
+      else if (pictureBeat === null || old.scene !== story.scene) delete revised.pictureBeat;
       origin.set(revised, origin.get(old) ?? old);
       shots.splice(old.scene === story.scene ? index : endOf(story.scene), 0, revised);
       continue;
     }
-    shots.splice(endOf(story.scene), 0, { type: "points", ...story });
+    shots.splice(endOf(story.scene), 0, { type: "points", ...story, ...pictureBeat ? { pictureBeat } : {} });
+  }
+  if (args.completeScene !== void 0) {
+    const scene = st.scenes.find((row) => row.no === args.completeScene);
+    if (!scene?.pictureBeats?.length) throw new Error("picture_plan_missing: write the scene pictureBeats first");
+    const coverage2 = pictureCoverage(scene, shots);
+    if (coverage2.issues.length) throw new Error("picture_plan_order: " + coverage2.issues.join(". "));
+    if (!coverage2.missing.length && !args.shots.length) {
+      const result = applyStoryboard({ path: args.path, expectedSha256: sha2563, draft: true, dryRun: true });
+      result.board?.push(`Scene ${scene.no} already has every planned picture; kept the existing cards.`);
+      return result;
+    }
+    const members = shots.filter((shot) => shot.scene === scene.no && !["broll", "outro"].includes(shot.type));
+    if (coverage2.missing.length && members.length && !members.some((shot) => shot.pictureBeat))
+      throw new Error("picture_plan_unbound: bind the existing shots to the moments they already show before adding pictures");
+    let at = endOf(scene.no);
+    for (const beat of [...scene.pictureBeats].reverse()) {
+      const index = shots.findIndex((shot) => shot.scene === scene.no && shot.pictureBeat === beat.key && shot.type !== "broll" && shot.type !== "outro");
+      if (index >= 0) at = index;
+      else shots.splice(at, 0, {
+        type: "points",
+        scene: scene.no,
+        pictureBeat: beat.key,
+        summary: beat.summary,
+        ...scene.locationId ? { locationId: scene.locationId } : { place: scene.place }
+      });
+    }
   }
   for (const scene of st.scenes) {
+    if (scene.pictureBeats?.length && scene.frames) {
+      const before2 = (win.SCENES ?? []).filter((shot) => shot.scene === scene.no);
+      const after = shots.filter((shot) => shot.scene === scene.no);
+      if (scene.frames.start && before2[0]?.id && before2[0].id !== after[0]?.id) {
+        const previous = shots.findIndex((shot) => shot.id === before2[0].id);
+        if (previous >= 0 && !shots[previous].referenceImage) {
+          const card = shots[previous], source2 = card.pictureSources?.scene_start;
+          shots[previous] = { ...card, referenceImage: scene.frames.start, ...source2?.image === scene.frames.start ? { pictureSources: { ...card.pictureSources, shot_reference: source2 } } : {} };
+          origin.set(shots[previous], origin.get(card) ?? card);
+        }
+        delete scene.frames.start;
+        delete scene.videoOpeningSha256;
+      }
+      if (scene.frames.end && before2.at(-1)?.id !== after.at(-1)?.id) delete scene.frames.end;
+    }
     if (scene.videoDirection?.oneTake && shots.filter((shot) => shot.scene === scene.no).length > 1)
       throw new Error("scene_one_take: scene " + scene.no + " must keep a single uninterrupted shot");
   }
@@ -143927,10 +144060,20 @@ function imageDirections(win, shot) {
   const sceneCards = (win.SCENES ?? []).filter((card) => card.scene === shot.scene);
   return resolvedDirection(owner, sceneCards).shots[sceneCards.indexOf(shot)];
 }
-function sceneImageDirection(win, shot) {
+function sceneImageDirection(win, shot, frame2 = "start") {
   const spatial = imageDirections(win, shot);
-  if (!spatial) return "";
-  return ["axis", "continuity", "continuityChange", "lighting", "shotLight", "attention", "depthPolicy", "lensPolicy"].filter((key) => spatial[key]).map((key) => attributeWords(key, spatial[key])).join(" ");
+  const words = ["axis", "continuity", "continuityChange", "lighting", "shotLight", "attention", "depthPolicy", "lensPolicy"].flatMap((key) => spatial?.[key] ? [attributeWords(key, spatial[key])] : []);
+  const opening = frame2 === "start" && pictureOpening(shot, win.STRUCTURE?.scenes.find((scene) => scene.no === shot.scene));
+  if (opening) words.push("Visible in this opening picture: " + opening);
+  return words.join(" ");
+}
+function pictureOpening(shot, scene) {
+  return scene?.pictureBeats?.find((beat) => beat.key === shot.pictureBeat)?.opening ?? "";
+}
+function beatImageStatus(shot, scene, role2, image2) {
+  const source2 = shot.pictureSources?.[role2];
+  if (!source2 || source2.image !== image2) return "unknown";
+  return source2.opening === pictureOpening(shot, scene) ? "current" : "stale";
 }
 function sceneImageOpening(win, scene) {
   const first = win.SCENES?.find((shot) => shot.scene === scene.no);
@@ -144171,6 +144314,16 @@ function shotImageRequest(args) {
     stagingVersion: 2,
     ...role2 ? { sceneImageRole: role2, sceneNo: card.scene } : {}
   };
+  if (owner) for (const what of picturePlanAdvice(owner, win))
+    request.warnings.push({ level: "warn", code: "picture_coverage", where: `scene ${owner.no}`, what });
+  if (role2 === "scene_start" || role2 === "shot_reference") {
+    const opening = pictureOpening(card, owner);
+    const source2 = card.pictureSources?.[role2];
+    const image2 = role2 === "scene_start" ? owner?.frames?.start : card.referenceImage;
+    if (args.editExisting && !args.reframe) {
+      if (source2 && source2.image === image2) request.pictureOpening = source2.opening;
+    } else if (card.pictureBeat || source2) request.pictureOpening = opening;
+  }
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request);
   return { ...request, sourceBasis, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...request.inputs, ...request.originalInputs ?? []])].map((file3) => [file3, createHash26("sha256").update(readFileSync33(file3)).digest("hex")])) };
 }
@@ -144227,7 +144380,7 @@ function buildShotImageRequest(args) {
   if (args.preserve && !args.editExisting) throw new Error("image_edit_required: preserve requires editExisting");
   if (args.reframe && (!args.editExisting || args.frame !== "start")) throw new Error("image_edit_scope: reframe requires editExisting and frame:start");
   if (args.sourceCrop && !args.reframe) throw new Error("image_edit_scope: sourceCrop requires reframe");
-  const imageContextWords = sceneImageDirection(win, shot);
+  const imageContextWords = sceneImageDirection(win, shot, args.frame);
   if (args.editExisting) {
     if (args.location || args.props) throw new Error("image_edit_scope: update location and prop metadata before editing; omit location and props here");
     const source2 = frames[args.frame];
@@ -144256,8 +144409,11 @@ function buildShotImageRequest(args) {
       input = prepared;
     }
     const framing = args.reframe ? loadFromHere2(join15(REFERENCES_DIR, "assemble-bg-prompt.js")) : void 0;
+    const staleBeat = args.role && beatImageStatus(shot, owner, args.role, source2) === "stale";
+    const opening2 = pictureOpening(shot, owner);
     const prompt2 = [
       args.sourceCrop ? "Image 1 is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view." : args.reframe ? "Reframe Image 1 to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression." : "Edit Image 1. Change only: " + args.prompt,
+      staleBeat && opening2 && !args.reframe ? "Current story evidence for this opening: " + opening2 : "",
       framing ? framing.assemble({ ...framing.frameOptions(shot, "start"), scene: [imageContextWords, args.prompt].filter(Boolean).join(" "), noPerson: !cast.length }).prompt : "",
       args.reframe ? "Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input." : "Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.",
       args.preserve ? "Preserve explicitly: " + args.preserve : "",
@@ -144275,7 +144431,7 @@ function buildShotImageRequest(args) {
       what: "this frame edit"
     });
     const warnings2 = [];
-    if (imageFramingStatus(shot, win).status === "stale") warnings2.push({ level: "warn", where: args.id, what: "image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing" });
+    if (staleBeat || imageFramingStatus(shot, win).status === "stale") warnings2.push({ level: "warn", where: args.id, what: "image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing" });
     if (Math.abs(editWidth / editHeight - (wide ? 16 / 9 : 9 / 16)) > 1e-3)
       warnings2.push({ level: "warn", where: args.id, what: `image_aspect_mismatch: ${editWidth}x${editHeight} differs from the delivery aspect; inspect its final crop` });
     return {
@@ -144388,7 +144544,7 @@ function buildShotImageRequest(args) {
       path: place,
       role: "background",
       use: "image",
-      purpose: set ? `the real ${location2} location: its materials, colours, light and fixed details, not its viewpoint or framing` : `the ${location2} location${selected ? ` with ${plate ? "camera-matched" : backgroundView} directional geography` : ""}; use its appearance and the spatial relationships of visible landmarks, not its frame extent`
+      purpose: set ? `the real ${location2} location: its materials, colours, light and fixed details, not its viewpoint or framing` : `the ${location2 ? location2 + " " : ""}location${selected ? ` with ${plate ? "camera-matched" : backgroundView} directional geography` : ""}; use its appearance and the spatial relationships of visible landmarks, not its frame extent`
     }] : []
   ];
   for (const ref of refs) {
@@ -144671,6 +144827,12 @@ function recordShotImage(args, request) {
           ...sharedOpening ? { referenceImage: rel } : {},
           visual: { ...visual, ...staging, ...request.bystanders ? { bystanders: request.bystanders } : {} }
         };
+    }
+    if (request.pictureOpening !== void 0 && request.sceneImageRole !== "scene_end") {
+      const card = shots[index], pin = { image: rel, opening: request.pictureOpening };
+      const pictureSources = { ...card.pictureSources, [request.sceneImageRole]: pin };
+      if (request.sceneImageRole === "scene_start" && card.referenceImage === rel) pictureSources.shot_reference = pin;
+      shots[index] = { ...card, pictureSources };
     }
     const result2 = writeOutline(args.path, sha2563, win, st, shots);
     return { ...result2, findings: [...result2.findings, ...notes] };
@@ -153905,7 +154067,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: `Use it after story_sequence to upsert scenes by number into a sequence: place, time, the one event, and a one- or two-sentence summary of the scene's story. On story-led work also give turn, charge and out, so the scenes can be read in a row for pressure that changes and ends that hand over the next question (skills/storyboard/references/story-interest.md). A scene moved to another sequence leaves its old one. Refused (story_order) before any sequence exists or for an unknown sequence id, and on a story-first episode board by story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
 
-Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. A scene is one place, one continuous stretch of time and one event; a new view, speaker or model limit never starts one. Before images, read boundaryReview.sceneBoundaries for joins in the same place and continuous time and flag them on existing boards. A scene longer than one model call, or with more voices than one call binds, is generated in parts: parts names the shot where each later part starts (at a completed action, reaction or thought from the candidates scene_duration_exceeded names) with that part's own videoDirection (prompt, referenceContinuity, h3Pacing, audio); the scene keeps its number. parts:null removes them. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Gateway MiniMax H3 requires videoDirection.referenceContinuity at scene authoring: describe the opening layout, the visible bridge to the closing layout, and ordered groups of cards that share each dramatic beat. Before making shot images, set directionDefaults for a shared camera technique, axis, continuity, lighting and attention. A shot can choose its own move, side or light. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
+For a new story, write pictureBeats in viewing order before allocating time. Include the visible trigger, a choice and the observable result wherever the viewer would otherwise have to guess. Combine evidence visible in one picture. Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. A scene is one place, one continuous stretch of time and one event; a new view, speaker or model limit never starts one. Before images, read boundaryReview.sceneBoundaries for joins in the same place and continuous time and flag them on existing boards. A scene longer than one model call, or with more voices than one call binds, is generated in parts: parts names the shot where each later part starts (at a completed action, reaction or thought from the candidates scene_duration_exceeded names) with that part's own videoDirection (prompt, referenceContinuity, h3Pacing, audio); the scene keeps its number. parts:null removes them. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Gateway MiniMax H3 requires videoDirection.referenceContinuity at scene authoring: describe the opening layout, the visible bridge to the closing layout, and ordered groups of cards that share each dramatic beat. Before making shot images, set directionDefaults for a shared camera technique, axis, continuity, lighting and attention. A shot can choose its own move, side or light. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
 
 A new scene starts with audienceSound.decision undecided. Set use or none with the dramatic reason. For use, perspective identifies whose experience we hear. The shift names the line or action that reveals a change of feeling or expectation and how the cue follows it. The exit names the beat where it ends. All three notes are optional. Plan and time each chosen effect on its shot with storyboard_apply.audienceEffects.
 
@@ -153927,6 +154089,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
           sequence: { type: "string", description: "The sequence id this scene belongs to" },
           exitTransition: zodToJsonSchema(sceneExitSchema, { $refStrategy: "none" }),
           no: { type: "integer", minimum: 1, description: "Scene number, unique on the board" },
+          pictureBeats: zodToJsonSchema(pictureBeatsSchema, { $refStrategy: "none" }),
           place: { type: "string", description: "One physical filming location. A change of location starts a new scene." },
           locationId: { type: "string", description: "Location sheet ID shared by the scene\u2019s picture shots." },
           time: { type: "string", description: "One continuous stretch of time \u2014 \uB0AE \xB7 \uBC24 \xB7 \uC0C8\uBCBD. A card field: it reaches no frame and no soundtrack." },
@@ -153964,7 +154127,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "story_shot",
     title: "Write shot stories (story step 3 of 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: `Start a separate shot on each cut or change of speaker. Track a pan, dolly, zoom or entrance within the same take. Keep duration on the scene or part. Describe shots in order with action and cut cues. Use referenceImage for an optional composition guide. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. A summary may cover several lines from one speaker and the listener\u2019s silent reactions. Keep them together while the framing holds. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
+    description: `Use scene pictureBeats to plan the visible causes and changes a viewer needs. Bind existing cards with pictureBeat. With completeScene and shots:[] the writer inserts the missing moments in order and keeps existing cards. Inspect storyboard_read.pictureCoverage and the actual pictures. Start a separate shot on each cut or change of speaker. Track a pan, dolly, zoom or entrance within the same take. Keep duration on the scene or part. Describe shots in order with action and cut cues. Use referenceImage for an optional composition guide. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. A summary may cover several lines from one speaker and the listener\u2019s silent reactions. Keep them together while the framing holds. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
 
 Use shot_icons for untimed framing and camera moves. On a frame-timed route, use timeline.framing. For an incoming whip_pan or foreground_wipe, write timeline.transitionCue with the direction and landing or the occluding object and reveal. The model gets the cue as prose. Do NOT pass top-level characters, dialogue, narration, camera, visual fields or a title \u2014 the input refuses them; a shot's title is on-screen text, which a full_video cut never carries. Once every shot has its story, shot_characters and shot_dialogue come next, then shot_icons; on a board these tools started (STORY.authoring "story-first") storyboard_apply refuses a shot without scene and summary.
 
@@ -153974,7 +154137,9 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
       additionalProperties: false,
       properties: {
         path: { type: "string", description: "The storyboard directory or its scenes.js" },
-        shots: { type: "array", minItems: 1, description: "Shot stories in playback order", items: { type: "object", additionalProperties: false, required: ["scene", "summary"], properties: {
+        completeScene: { type: "integer", minimum: 1, description: "Fill missing pictureBeats of this scene after binding existing shots. Safe to repeat." },
+        shots: { type: "array", description: "Shot stories in playback order", items: { type: "object", additionalProperties: false, required: ["scene", "summary"], properties: {
+          pictureBeat: { type: ["string", "null"], description: "Stable key of the scene picture beat shown by this card. Null detaches it." },
           id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id to revise; omit to add a shot" },
           scene: { type: "integer", minimum: 1, description: "The scene number" },
           place: { type: "string", description: "Where the action is filmed. On new boards give each shot its place or locationId. A different place starts a scene." },

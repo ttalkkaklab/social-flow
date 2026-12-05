@@ -55514,6 +55514,11 @@ var sceneExitSchema = external_exports.object({
   (v) => ![...STILL_JOINS, "end"].includes(v.transition) || v.transitionSeconds === void 0,
   "Only moving scene exits take transitionSeconds"
 ).describe("Edit after the last shot of this scene. Prefer dip when the next place or time changes. For the final scene choose end, cut, dip or dip:white.");
+var pictureBeatsSchema = external_exports.array(external_exports.object({
+  key: nonEmpty.describe("Stable key inside this scene"),
+  summary: nonEmpty.describe("What the viewer sees here, in the story language"),
+  opening: nonEmpty.refine((value) => !nonEnglishOutsideQuotes(value), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out.")
+}).strict()).refine((beats) => new Set(beats.map((beat) => beat.key)).size === beats.length, "Use each picture beat key once");
 var sceneSchema = external_exports.object({
   no: external_exports.number().int().positive().describe("Scene number \u2014 the value shots point at with `scene`"),
   exitTransition: sceneExitSchema.optional(),
@@ -55531,6 +55536,7 @@ var sceneSchema = external_exports.object({
   speakers: sceneSpeakersSchema.optional(),
   speakerReferences: sceneSpeakerReferencesSchema.optional(),
   frames: sceneFramesSchema.optional(),
+  pictureBeats: pictureBeatsSchema.optional(),
   directionDefaults: sceneDefaultsSchema.optional(),
   videoDirection: sceneVideoDirectionSchema.optional(),
   parts: scenePartsSchema.optional(),
@@ -55584,6 +55590,8 @@ var visualSchema = external_exports.object({
 var shotIdSchema = external_exports.string().regex(/^s\d{4,}$/);
 var shotSchema = external_exports.object({
   id: shotIdSchema.optional(),
+  pictureBeat: nonEmpty.optional(),
+  pictureSources: external_exports.record(external_exports.object({ image: nonEmpty, opening: external_exports.string() }).strict()).optional(),
   place: nonEmpty.optional(),
   locationId: nonEmpty.optional(),
   referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
@@ -55856,6 +55864,7 @@ var storySceneSchema = external_exports.object({
     speakers: sceneSpeakersSchema.optional(),
     speakerReferences: sceneSpeakerReferencesSchema.optional(),
     frames: sceneFramesSchema.optional(),
+    pictureBeats: pictureBeatsSchema.optional(),
     directionDefaults: sceneDefaultsSchema.optional(),
     videoDirection: sceneVideoDirectionSchema.optional(),
     parts: scenePartsSchema.nullable().optional().describe("Generate this scene in parts when it is longer than one model call or needs more voices than one call binds. List where parts B, C\u2026 start, each at a completed action, reaction or thought. The scene keeps its number, place, time, event and music. null generates it in one call again."),
@@ -55866,7 +55875,9 @@ var storySceneSchema = external_exports.object({
 }).strict();
 var storyShotSchema = external_exports.object({
   path: outlinePath,
+  completeScene: external_exports.number().int().positive().optional(),
   shots: external_exports.array(external_exports.object({
+    pictureBeat: nonEmpty.nullable().optional(),
     id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
     scene: external_exports.number().int().positive().describe("The scene number \u2014 written first with story_scene"),
     place: nonEmpty.optional(),
@@ -55875,8 +55886,8 @@ var storyShotSchema = external_exports.object({
     referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
     duration: external_exports.number().finite().positive().optional().describe("Legacy edit duration. For new boards set the total on the scene or part."),
     timeline: shotTimelineSchema.optional()
-  }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline")).min(1)
-}).strict();
+  }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline"))
+}).strict().refine((input) => input.shots.length > 0 || input.completeScene !== void 0, "Supply shot stories or complete a scene picture plan");
 var musicSeconds = external_exports.number().finite().nonnegative();
 var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
 var storyMusicSchema = external_exports.object({
