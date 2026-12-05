@@ -618,6 +618,9 @@ for continuous dialogue, rapid action and an earned reaction cut.
 
 Before image prompts, perform the required camera-direction pass in
 [action direction](references/action-direction.md#required-camera-direction-pass).
+At a reveal, compare what a held frame, a change of bearing and a change of height let
+the viewer discover. Pick the path, cue and stopping point that leave the following
+shot its own discovery. The same comparison applies when revising a saved move.
 Choose framing, angle, focus and movement from each beat; never initialize every shot
 with static or copy one generic hold rationale, and never lay a slow approach over every
 close-up in its place: a changing face can be held or approached, and its beat decides which. Set the icon attributes — render route, size,
