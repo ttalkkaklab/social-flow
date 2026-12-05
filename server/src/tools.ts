@@ -5232,7 +5232,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           view: shotViewInput,
           backgroundPlate: { type: ['string','null'], description: 'Local, camera-matched background image for this shot. Pass null to return to the location sheet.' },
           backgroundView: { type: 'string', enum: ['front', 'back'], description: 'Opening direction relative to the location sheet: front is the establishing view, back is the opposite side. Saves visual.camera.backgroundView; omitted keeps the choice, initially front. Independent of the subject view.' },
-          move: { type: ['object', 'null'], additionalProperties: false, required: ['id'], description: 'Choose a shot move. On a video shot null clears the override and restores the scene camera default.', properties: {
+          move: { type: ['object', 'null'], additionalProperties: false, required: ['id'], description: 'For a reveal, compare a hold or straight pullback with a short arc past a shoulder or a rise over an obstruction. Name the cue, path and stopping view that leave the next shot its discovery. On a video shot null clears the override and restores the scene camera default.', properties: {
             id: { type: 'string', enum: [...cameraMoves, ...stillCameraEffects], description: 'A camera.* technique with a movement, or on a still_camera cut a still effect' },
             reason: { type: 'string', description: 'Why the camera moves this way in this shot. Required for every move and still effect; camera.static may go without one' },
             on: {type:'string',description:'Action, sound or line that starts this camera move, in English'},
@@ -5588,6 +5588,7 @@ Returns: the approval record (auto and approved plans).`,
     inputSchema: { type: 'object', additionalProperties: false, properties: {
       episode: { type: 'string', description: 'Absolute episode directory used by video_plan.' },
       extraAttempt: { anyOf: [{ type: 'boolean', enum: [true] }, { type: 'integer', enum: [7] }], description: 'Explicit exception for exactly one named plan. Use true for the sixth take or 7 for a separately authorized seventh take after six requests for that part.' },
+      attemptNumber: { type: 'integer', minimum: 1, description: 'Use with extraAttempt:true only when the user explicitly approves this numbered take. It must match the next attempt for this part at dispatch.' },
       planIds: { type: 'array', minItems: 1, items: { type: 'string', pattern: '^[a-f0-9]{64}$' }, description: 'Plans the user approved after seeing each shot\'s prompt, images and cost' },
       auto: { type: 'boolean', description: 'true: the user approves every shot\'s video from now on; false: ask before each shot again' },
       request: { type: 'string', description: 'The user\'s own words that gave this approval' } }, required: ['episode', 'request'] },

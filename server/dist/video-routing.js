@@ -1813,12 +1813,14 @@ function authorization(context) {
 // Each shot's video waits for the user's yes to its plan, unless they approved every shot (user directive 2026-10-31).
 export const videoApproveSchema = z.object({
     extraAttempt: z.union([z.literal(true), z.literal(7)]).optional(),
+    attemptNumber: z.number().int().positive().optional(),
     episode: z.string().min(1),
     planIds: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1).optional().describe('Video plans the user approved after seeing each shot\'s prompt, images and cost'),
     auto: z.boolean().optional().describe('true: the user approves every shot\'s video from now on; false: ask before each shot again'),
     request: z.string().trim().min(1).describe('The user\'s own words that gave this approval'),
 }).strict().refine(input => input.planIds !== undefined || input.auto !== undefined, 'name planIds or auto')
-    .refine(input => !input.extraAttempt || (input.planIds?.length === 1 && input.auto === undefined), 'An extra attempt requires explicit approval for one plan.');
+    .refine(input => !input.extraAttempt || (input.planIds?.length === 1 && input.auto === undefined), 'An extra attempt requires explicit approval for one plan.')
+    .refine(input => input.attemptNumber === undefined || input.extraAttempt === true, 'Use attemptNumber with extraAttempt:true for one named plan.');
 const approvalsFile = (episode) => path.join(episode, '.work/video-routing/approvals.json');
 function readApprovals(episode) {
     return fs.existsSync(approvalsFile(episode)) ? JSON.parse(fs.readFileSync(approvalsFile(episode), 'utf8')) : { plans: {} };
@@ -1876,7 +1878,7 @@ export function approveVideo(raw) {
                 shown.characterBindings = plan.characterBindings;
         }
         shown.lines = context.lines;
-        approvals.plans[id] = { ...(input.extraAttempt ? { extraAttempt: input.extraAttempt } : {}), ...(plan.sceneNo === undefined ? {} : { sceneNo: plan.sceneNo }), ...(plan.part ? { part: plan.part } : {}), shotId: plan.shotId, requestId: plan.requestId, request: input.request, at, shown };
+        approvals.plans[id] = { ...(input.extraAttempt ? { extraAttempt: input.extraAttempt, attemptNumber: input.attemptNumber } : {}), ...(plan.sceneNo === undefined ? {} : { sceneNo: plan.sceneNo }), ...(plan.part ? { part: plan.part } : {}), shotId: plan.shotId, requestId: plan.requestId, request: input.request, at, shown };
     }
     atomicJson(approvalsFile(episode), approvals);
     writeApprovalView(episode, approvals);
@@ -1926,6 +1928,15 @@ function rebuildPlan(plan) {
     }
     return refreshed;
 }
+function requirePlanApproval(plan) {
+    const approvals = readApprovals(plan.episode);
+    if (plan.tool === 'higgsfield_scene' && !approvals.plans[plan.id])
+        throw new Error('video_approval_required: approve this workspace credit quote by planId');
+    if (!approvals.auto && !approvals.plans[plan.id])
+        throw new Error(`video_approval_required: show the user shot ${plan.shotId}'s prompt, images and cost, ` +
+            `then record their yes with video_approve {planIds:["${plan.id}"]}, or auto:true once they approve every shot`);
+    return approvals.plans[plan.id];
+}
 export async function executeVideo(raw, dispatch) {
     const request = videoExecuteSchema.parse(raw), episode = fs.realpathSync(request.episode);
     requireReadyProject(episode, { allowVideoSnapshot: true });
@@ -1936,12 +1947,7 @@ export async function executeVideo(raw, dispatch) {
     assertNoPostLipSync(plan);
     if (plan.execution === 'host_handoff')
         throw new Error('host_handoff_required: use the selected host CLI; no API substitution');
-    const approvals = readApprovals(episode);
-    if (plan.tool === 'higgsfield_scene' && !approvals.plans[id])
-        throw new Error('video_approval_required: approve this workspace credit quote by planId');
-    if (!approvals.auto && !approvals.plans[id])
-        throw new Error(`video_approval_required: show the user shot ${plan.shotId}'s prompt, images and cost, ` +
-            `then record their yes with video_approve {planIds:["${id}"]}, or auto:true once they approve every shot`);
+    requirePlanApproval(plan);
     if (plan.characterBindings) {
         const prior = await videoStatus({ episode, requestId: plan.requestId });
         if (prior.status === 'submission_unknown' && prior.planId === id) {
@@ -1966,6 +1972,7 @@ export async function executeVideo(raw, dispatch) {
     const auth = authorization(context);
     const { SCENE_VIDEO_ATTEMPT_LIMIT } = load('../../skills/storyboard/references/production-mode.js');
     const cached = videoTransaction(episode, state => {
+        const approval = requirePlanApproval(plan);
         const existing = state.jobs[plan.requestId];
         if (existing) {
             if (existing.planId !== id)
@@ -1995,10 +2002,12 @@ export async function executeVideo(raw, dispatch) {
             throw new Error('video_budget_exceeded');
         // Five attempts per model call: a part counts its own. Takes of the whole scene count toward part A, as a split's first scene kept them.
         const attempts = priorPlans.filter(previous => previous.sceneNo === plan.sceneNo && (previous.part ?? 'A') === (plan.part ?? 'A')).length;
-        const exception = approvals.plans[id]?.extraAttempt;
         const ordinal = attempts + 1;
-        const allowedAttempt = exception === true ? SCENE_VIDEO_ATTEMPT_LIMIT + 1 : exception;
-        if ((exception === 7 || ordinal > SCENE_VIDEO_ATTEMPT_LIMIT) && ordinal !== allowedAttempt) {
+        const numberedAttempt = approval?.extraAttempt === 7 ? 7 : approval?.attemptNumber;
+        if (numberedAttempt !== undefined && numberedAttempt !== ordinal)
+            throw new Error(`video_attempt_limit: approved attempt ${numberedAttempt} differs from the next attempt ${ordinal}`);
+        const limit = SCENE_VIDEO_ATTEMPT_LIMIT + (approval?.extraAttempt === true ? 1 : 0);
+        if (numberedAttempt === undefined && ordinal > limit) {
             throw new Error(`video_attempt_limit: scene ${takeKey(plan.sceneNo, plan.part)} has no approval for attempt ${ordinal}`);
         }
         state.jobs[plan.requestId] = { planId: id, requestId: plan.requestId, shotId: plan.shotId, tool: plan.tool,

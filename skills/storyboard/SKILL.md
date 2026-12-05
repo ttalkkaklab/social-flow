@@ -623,6 +623,9 @@ for continuous dialogue, rapid action and an earned reaction cut.
 
 Before image prompts, perform the required camera-direction pass in
 [action direction](references/action-direction.md#required-camera-direction-pass).
+At a reveal, compare what a held frame, a change of bearing and a change of height let
+the viewer discover. Pick the path, cue and stopping point that leave the following
+shot its own discovery. The same comparison applies when revising a saved move.
 Read the actions, dialogue and existing cues in `storyboard_read level:"direction"` → `direction.accentReview`.
 Compare the moment a result is decided and the moment a physical impact reaches the viewer with the same action played straight.
 Write a chosen speed ramp or impact shake on the shot with `shot_icons.shots[].accents`. Check its cue against the compiled shot prompt.

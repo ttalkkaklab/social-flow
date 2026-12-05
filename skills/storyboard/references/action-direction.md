@@ -127,6 +127,17 @@ observable scenes and before source-image prompts. Explicit content-only work de
    the change — a reveal of scale, destruction, many people at once, a chase (the purpose
    table below) — compare a move that travels with the change and a wider size against the
    hold before choosing.
+   Compare the opening and closing sightlines when several moves could open the frame:
+   - If a character sizes up the people around them, try a short arc against a straight
+     pullback. Identify the foreground shoulder or other landmark that shifts against
+     the group. Stop when the intended faces can be read together. A locked two-shot
+     works when a glance through the gap already reveals the third person at the right time.
+   - If the action changes who can reach whom, try a low crane up against the ground-level
+     hold. Let the impact or spoken line finish before rising when it needs the close view.
+     Name what the lens clears, what lies on either side and what stays beyond sight
+     for the next shot. A tilt from the same spot works when following someone's upward gaze.
+   - For a discovery above a foreground obstruction, compare rising past it with pulling
+     back. Choose the one that lets the viewer see the evidence just before the reaction.
    Read the preceding shot before composing a discovery or reaction. Compare cutting
    straight to the result with letting the viewer catch the change. A clue emerging
    gradually can take a slow optical zoom: keep the surrounding evidence legible at
