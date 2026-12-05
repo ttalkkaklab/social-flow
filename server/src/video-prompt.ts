@@ -183,7 +183,7 @@ export function cameraDrift(prompt: string, movement: string): 'missing' | 'cont
     const camera = /\b(?:(?:static|locked(?:[- ]off)?|fixed) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(s);
     const predicate = imperative.test(s) ? s : camera ? s.slice(camera.index) : '';
     // The second half of a dolly zoom can follow "while" or "as".
-    const boundary = dollyZoom ? /\s+(?:while|as|so that)\s+(?!(?:(?:the )?(?:lens|camera) )?zoom(?:s|ing)?\b)/i : /\s+(?:while|as|so that)\s+/i;
+    const boundary = dollyZoom ? /\s+(?:while|as|so that)\s+(?!(?:(?:the )?(?:lens|camera) )?(?:zoom(?:s|ing)?|dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?)\b)/i : /\s+(?:while|as|so that)\s+/i;
     return predicate.split(boundary)[0];
   }).filter(Boolean);
   // A zoom "from a fixed position" still moves; "movements" of the actors is not a camera move.

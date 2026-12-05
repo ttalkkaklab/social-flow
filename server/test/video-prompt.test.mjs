@@ -10,6 +10,7 @@ test('a directed dolly zoom couples travel with opposite lens movement', () => {
     const movement = 'dolly zoom ' + move;
     assert.equal(cameraDrift(cameraMoveWords({movement, target}), movement), null);
     assert.equal(cameraDrift('The camera dollies ' + travel + ' while zooming ' + lens + '.', movement), null);
+    assert.equal(cameraDrift('The camera zooms ' + lens + ' while dollying ' + travel + '.', movement), null);
     assert.equal(cameraDrift('The camera dollies ' + lens + ' while zooming ' + travel + '.', movement), 'contradicted');
     assert.equal(cameraDrift('The camera dollies ' + travel + ' while zooming ' + travel + '.', movement), 'contradicted');
     assert.equal(cameraDrift('The camera dollies ' + travel + '.', movement), 'missing');
