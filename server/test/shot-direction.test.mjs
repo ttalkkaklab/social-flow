@@ -106,3 +106,15 @@ test('review flags a fixed camera with a follow instruction and a repeated angle
   cards[2].shot.angle = 'low';
   assert.ok(!cameraDirectionWarnings(cards,[]).some(note => note.includes('camera-view-repeated')));
 });
+
+test('held beat review exposes actions and lines at any scale before references are chosen', () => {
+  const card = (id, size, movement, reason) => ({ id, scene: 1, summary: 'She looks up.',
+    shot: { size, render: { mode: 'generated_video' }, techniques: [{ id: movement, reason }] },
+    visual: { camera: { movement: movement.replace('camera.', '').replace('-', ' '), purpose: 'Her gaze' } },
+    narration: [{ tts: 'Two moons?' }] });
+  const board = { SCENES: [card('a', 'mcu', 'camera.static'), card('b', 'ls', 'camera.static', 'Both witnesses react together.'),
+    card('c', 'ms', 'camera.dolly-out')] };
+  assert.deepEqual(direction.facts(board).heldBeats.map(({id, action, dialogue}) => [id, action, dialogue]),
+    [['a', 'She looks up.', ['Two moons?']]]);
+  assert.ok(direction.digest(board).some(line => line.includes('direction.heldBeats')));
+});

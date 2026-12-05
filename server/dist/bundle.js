@@ -101479,7 +101479,8 @@ var require_shot_direction = __commonJS({
       function facts(win) {
         const resolver = typeof module === "object" && module.exports ? require_scene_direction() : root.SCENE_DIRECTION;
         const scenes = resolver ? resolver.withCameraDefaults(win.SCENES || [], win.STRUCTURE?.scenes) : win.SCENES || [];
-        const shots = playbackEntries(scenes).filter(({ s: s2 }) => !["broll", "outro"].includes(s2.type)).map(({ s: s2, i: i2 }) => {
+        const entries = playbackEntries(scenes).filter(({ s: s2 }) => !["broll", "outro"].includes(s2.type));
+        const shots = entries.map(({ s: s2, i: i2 }) => {
           const camera = cameraOf(s2, "en");
           return {
             id: s2.id || String(i2 + 1),
@@ -101525,6 +101526,26 @@ var require_shot_direction = __commonJS({
           counts[x2.seconds] = (counts[x2.seconds] || 0) + 1;
         });
         const sizes = [...new Set(timed.map((x2) => x2.size))].sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99));
+        const heldBeats = entries.flatMap(({ s: s2, i: i2 }) => {
+          if (s2.shot?.render?.mode !== "generated_video") return [];
+          const camera = cameraOf(s2, "en");
+          if (!["static", "camera.static"].includes(camera.key)) return [];
+          if (s2.shot?.techniques?.some((t2) => t2?.id === "camera.static" && text4(t2.reason))) return [];
+          const actions = (s2.performance || []).filter((event) => event?.kind === "action" && text4(event.text)).map((event) => event.text);
+          const dialogue = directions2().orderedSpeech(s2).map((n) => n?.tts).filter(text4);
+          const action2 = actions.length ? actions.join(" ") : s2.summary || s2.shot?.videoDesign?.action || s2.shot?.info;
+          if (!text4(action2) && !dialogue.length) return [];
+          return [{
+            id: s2.id || String(i2 + 1),
+            scene: s2.scene,
+            size: crop(s2),
+            action: action2,
+            dialogue,
+            opening: camera.camera.view?.crop || s2.shot?.videoDesign?.before,
+            ending: s2.shot?.videoDesign?.after || camera.camera.end,
+            purpose: camera.camera.purpose
+          }];
+        });
         return {
           note: "Counts of the plan as written, for one reading of the whole board. Nothing here is a target.",
           shots: shots.length,
@@ -101565,6 +101586,7 @@ var require_shot_direction = __commonJS({
             longest: timed.slice().sort((a, b) => b.seconds - a.seconds).slice(0, 5).map((x2) => ({ id: x2.id, seconds: x2.seconds, actions: x2.actions, lines: x2.lines }))
           },
           held: held(scenes),
+          heldBeats,
           reasons: {
             copied: copiedReasons(scenes, 2),
             sizeWithoutWhy: scenes.filter((s2) => s2.shot?.size && !text4(s2.shot?.why)).map((s2, i2) => s2.id || String(i2 + 1)),
@@ -101591,6 +101613,7 @@ var require_shot_direction = __commonJS({
           if (run2 && run2.shots > 2) lines.push(`longest run of one size: ${run2.value} \xD7 ${run2.shots} (${run2.from}\u2013${run2.to})`);
         }
         const copied = f3.reasons.copied.filter((row) => row.shots.length > 2).slice(0, 3);
+        if (f3.heldBeats.length) lines.push("Read direction.heldBeats for " + f3.heldBeats.length + " held video shots with story content and no recorded hold reason. Compare the action and line with a push toward the reaction or a pull back to reveal context.");
         if (copied.length) lines.push("one sentence as the reason on several shots: " + copied.map((row) => `${row.field} \xD7 ${row.shots.length}`).join(" \xB7 "));
         return lines;
       }
@@ -154045,7 +154068,7 @@ The default techniqueCatalog provides the four filmmaking elements and per-techn
 
 Use it before and after storyboard_apply. Choose level=outline to plan edits or level=full for raw shots.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
-level=direction returns only { file, sha256, format, direction }: each scene's shots in order (size, angle, move, length), the longest runs of one size and of held shots, held shots counted by size with the wide ones (els, ls, ws, fs) held without a reason, lengths by size and the most common lengths, the longest shots with their action and line counts, and reasons \u2014 sentences standing as the same reason on several shots, sizes without a why. Counts of the plan as written, not targets; read it once the icons and lengths are written.
+level=direction returns {file,sha256,format,direction}: shots in order, runs of one size or hold, wide holds without reasons, lengths by size, longest shots, repeated or missing reasons. heldBeats pairs held shots across sizes with their action, lines, opening and ending. Before images, compare a hold with a dolly in on a decision or a dolly out for a reveal. Counts describe the plan.
 Do NOT use it to validate \u2014 storyboard_check runs the contract. A board with no window.STRUCTURE comes back with every shot under unplacedShots; write the structure with story_sequence and story_scene.
 
 For inspection, the default includeContext:true adds reviewContext.story (STORY), production (PRODUCTION) and document (SB_DOC: characters, props, setting and recorded reviews). shotId adds selectedShot with the raw shot, scene and previous/next shot IDs while preserving the whole flow. Referenced asset paths are authored locators, not proof the files exist or have been viewed. inspection.mediaViewed is always false; evidenceStatus is not_verified. Read assets and run their contract checks before declaring continuity or a current review pass.

@@ -142,6 +142,15 @@ observable scenes and before source-image prompts. Explicit content-only work de
    and unchanging focus where the subject, discovery or pressure changes. Keep intentional
    stillness. Never alternate moves by index, enforce a moving-shot percentage or add
    spectacle that obscures acting. Explain deliberate repeated setups with their actual beats.
+   Read `storyboard_read` at `level:"direction"` and examine `heldBeats` before consulting
+   the images. It pairs each fixed video shot lacking an explicit hold reason with its
+   action, lines and planned opening and ending, including medium and close shots.
+   For a decision, try approaching on the word or gesture that changes the character's
+   mind. For a discovery, try backing away and name what first becomes visible. Compare
+   the order in which the character and the audience learn it. If seeing both reactions
+   at once serves the scene, keep the hold and put that observation in the move's reason.
+   When an existing take changes, update its starting composition and the part's opening,
+   grouped action and ending so the compiled request gives the move room to happen.
 6. Carry these choices into image composition, motion prompts and any existing location/
    previz plan. Reassemble stale prompts after changes; do not retain `cameraFixed:true`
    for a travelling camera. Review actual footage for the intended attention shift.
