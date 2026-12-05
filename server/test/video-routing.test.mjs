@@ -2800,6 +2800,12 @@ test('a silent H3 scene can use its shot picture as the only composition', async
  f.save();
  const longerBody = planVideo({episode:f.episode,sceneNo:1,requestId:'longer-body',maxCostUsd:0},false);
  assert.equal(longerBody.sceneRequest.frameCount,260);
+ scene.exitTransition.transition = 'dip';
+ delete scene.exitTransition.transitionSeconds;
+ f.save();
+ const dip = planVideo({episode:f.episode,sceneNo:1,requestId:'dip-picture',maxCostUsd:0},false);
+ assert.match(dip.sceneRequest.prompt,/normal exposure through the last frame/);
+ scene.exitTransition = {transition:'dissolve',transitionSeconds:.375,reason:'The next room comes into view.'};
  scene.videoDirection.h3Pacing.seconds = 14.3;
  f.save();
  assert.throws(() => planVideo({episode:f.episode,sceneNo:1,requestId:'exit-limit',maxCostUsd:0},false),/scene_duration_exceeded/);
