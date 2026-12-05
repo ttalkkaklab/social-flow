@@ -762,6 +762,9 @@ wide ones held without a reason, lengths by size, the longest shots with their a
 and any sentence standing as the same reason on several shots.
 These are counts of what was written, not targets. Revisit the shots where the reading and
 the content disagree before exporting the review.
+Read `direction.heldBeats` against the story before using the shot images. Where the
+attention changes, compare staying still with moving on the decisive word or gesture.
+Save the chosen move's cue and landing, or the reason both subjects need to stay in view.
 
 ## 6. Validate and deliver the plan honestly
 
