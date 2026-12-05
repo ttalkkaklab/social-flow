@@ -4619,7 +4619,7 @@ The default techniqueCatalog provides the four filmmaking elements and per-techn
 
 Use it before and after storyboard_apply. Choose level=outline to plan edits or level=full for raw shots.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
-level=direction returns {file,sha256,format,direction}: shots in order, runs of one size or hold, wide holds without reasons, lengths by size, longest shots, repeated or missing reasons. heldBeats pairs held shots across sizes with their action, lines, opening and ending. Before images, compare a hold with a dolly in on a decision or a dolly out for a reveal. Counts describe the plan.
+level=direction returns {file,sha256,format,direction}: shots in order, runs of one size or hold, wide holds without reasons, lengths by size, longest shots, repeated or missing reasons. held.copiedReason lists holds whose only reason repeats the shot description. heldBeats pairs held shots with their action, lines, opening and ending. Before images, compare a hold with a dolly in on a decision, a dolly out for a reveal or a tracking shot when someone travels. Counts describe the plan.
 accentReview pairs actions and dialogue with speed ramps and impact shakes. Compare each cue with normal motion and save the choice with shot_icons.accents.
 Do NOT use it to validate — storyboard_check runs the contract. A board with no window.STRUCTURE comes back with every shot under unplacedShots; write the structure with story_sequence and story_scene.
 

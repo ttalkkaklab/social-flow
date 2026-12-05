@@ -571,6 +571,11 @@ choose its visible evidence, crop, horizontal viewpoint and camera height from t
 then save `shot_icons view` with size and angle. This is the common decision procedure for
 the start image and set camera; a monologue does not automatically mean a portrait.
 
+When someone travels, read the action, line and next reveal before looking at existing
+pictures. Compare who the viewer travels with and what becomes visible on the way.
+Use the [tracking choices](references/action-direction.md#tracking-a-story-beat) for this
+decision, then update the opening picture, shot action and scene or part continuity together.
+
 For narrated or mixed scenes, apply [narration and visual grounding](references/narration-visual-grounding.md)
 before writing any source-image prompt. Decide what the picture contributes to the line,
 then stage that contribution; shared character, prop and background sheets constrain
