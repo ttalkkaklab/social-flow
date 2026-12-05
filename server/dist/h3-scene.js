@@ -143,6 +143,13 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     // h3Pacing sets the take's length; it never shortens the shots the board asks one request to hold.
     if (timeline.frameCount > H3_FRAMES.max)
         throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
+    const owner = board.STRUCTURE?.scenes?.find(scene => scene.no === cards.at(-1)?.scene);
+    const { exitHandleSeconds } = load('../../skills/produce/references/edit-plan.js');
+    const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
+    const bodyFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
+    const renderFrames = genaiSceneFrames(bodyFrames + handleFrames, 'minimax-h3', true);
+    if (handleFrames && genaiSceneFrames(Math.max(timeline.frameCount, bodyFrames) + handleFrames, 'minimax-h3', true) > H3_FRAMES.max)
+        throw new Error('scene_duration_exceeded: reserve ' + handleFrames + ' frames after the closing action for the scene exit. Shorten the take or split its final part before generating.');
     const cast = new Map();
     const references = new Map();
     const shotGuides = new Map();
@@ -458,6 +465,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         cards.length > 1 && 'Choose when to change views from the action, dialogue and reactions.',
         ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Let each line finish naturally. Keep each voice across changes in emotion.'] : []),
         ...sharedBeats, ...beats,
+        handleFrames && 'After the final line and action, keep filming the closing picture in motion without further speech for the edit.',
         ...(backgroundMusic ? [
             ...(musicCues.size ? musicCues : ['Include audible instrumental background music suited to the scene.']),
             castVoices.length ? 'Keep dialogue and location sounds clear.' : 'Keep location sounds clear.',
@@ -476,8 +484,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     let id = 'duration';
     for (let i = 1; ids.has(id); i++)
         id = 'duration-' + i;
-    const frames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
-    const transport = [{ id, frames: genaiSceneFrames(frames, 'minimax-h3', true) }];
+    const transport = [{ id, frames: renderFrames }];
     const args = genaiSceneSchema.parse({ ...options, model: 'minimax-h3', prompt, cast: [...cast.values()], references: [...references.values(), ...guidePictures], shots: transport, fps: timeline.fps,
         ...(direction.sourceVideoPath ? { sourceVideoPath: realpathSync(path.resolve(dir, direction.sourceVideoPath)) } : {}),
         ...(direction.motionReferencePaths ? { motionReferencePaths: direction.motionReferencePaths.map(file => realpathSync(path.resolve(dir, file))) } : {}) });

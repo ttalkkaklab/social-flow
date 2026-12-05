@@ -103670,6 +103670,7 @@ var require_split_reference_scenes = __commonJS({
         if (!last) {
           delete part.out;
           delete part.turn;
+          if (part.exitTransition) part.exitTransition = { transition: "cut" };
         }
         const lines = spoken(members);
         if (scene.speakers) part.speakers = [.../* @__PURE__ */ new Set([...scene.speakers.filter((id2) => lines.includes(id2)), ...lines])];
@@ -107534,6 +107535,9 @@ var require_edit_plan = __commonJS({
     var { createHash: createHash38 } = __require("node:crypto");
     var carry = /^(jcut|dissolve|iris|blur|zoom|push:(l2r|r2l|u2d|d2u)|whip:(l2r|r2l|u2d|d2u))$/;
     var durations = { jcut: 0.24, dissolve: 0.4, iris: 0.4, blur: 0.4, zoom: 0.32, push: 0.32, whip: 0.24 };
+    function exitHandleSeconds(exit) {
+      return carry.test(exit?.transition) ? exit.transitionSeconds ?? durations[exit.transition.split(":")[0]] : 0;
+    }
     function seconds2(value2, fallback, label, max = 2) {
       const n = value2 === void 0 ? fallback : value2;
       if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > max) throw new Error(label + " must be seconds in 0.." + max);
@@ -107556,6 +107560,14 @@ var require_edit_plan = __commonJS({
       const exits = Array.isArray(board) ? void 0 : require_structure_contract().sceneExitPlan(board);
       const rows2 = text4.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("	"));
       const shots = scenes.map((s2, i2) => ({ s: s2, i: i2 })).filter(({ s: s2 }) => !["broll", "outro"].includes(s2.type));
+      const authored = board.STRUCTURE?.scenes?.some((scene) => scene?.exitTransition);
+      if (final && authored) {
+        const declared = [...exits.exits.keys()];
+        const playback = shots.map(({ s: s2 }) => s2.scene).filter((no, k) => !k || no !== shots[k - 1].s.scene);
+        if (declared.length !== playback.length || declared.some((no, k) => no !== playback[k]))
+          throw new Error("Scene exits need shots in declared scene order. Expected " + declared.join(", ") + ", found " + playback.join(", "));
+      }
+      const insertions = new Set(scenes.filter((s2) => s2.type === "broll").map((s2) => s2.after));
       if (rows2.length !== shots.length || rows2.some((r2, k) => r2[0] !== String(shots[k].i))) throw new Error("Edit plan card order differs from SCENES");
       const plan2 = shots.map(({ s: s2, i: i2 }, k) => {
         const opts = parseOptions(rows2[k][4]);
@@ -107568,7 +107580,7 @@ var require_edit_plan = __commonJS({
         if (!(carry.test(t2) || ["cut", "dip", "dip:white"].includes(t2))) throw new Error("shot " + (i2 + 1) + ': unknown transition "' + t2 + '"; choose a transition in scenes.js');
         if (k === 0 && carry.test(t2)) throw new Error("First shot cannot carry a previous picture");
         const enter = t2 === "dip" ? "black" : t2 === "dip:white" ? "white" : t2;
-        const join28 = seconds2(edit2.transitionSeconds, carry.test(t2) ? durations[t2.split(":")[0]] : 0, "transitionSeconds", 0.8);
+        const join28 = seconds2(edit2.transitionSeconds, exitHandleSeconds({ transition: t2 }), "transitionSeconds", 0.8);
         if (carry.test(t2) && join28 < 0.08) throw new Error("A moving transition needs at least 0.08 seconds");
         if (!carry.test(t2) && edit2.transitionSeconds !== void 0) throw new Error("transitionSeconds applies only to moving transitions");
         const start = seconds2(edit2.in, 0, "edit.in", 3600);
@@ -107582,7 +107594,7 @@ var require_edit_plan = __commonJS({
         const separateVoice = !ownVoice && opts.sync !== "1" && !s2.visual?.slide && !s2.visual?.reuse && !s2.visual?.video?.groupPlan && typeof clip2 === "string" && /\.(mp4|mov|m4v|webm)$/i.test(clip2);
         if (edit2.out !== void 0 && (!(ownVoice || separateVoice) || typeof edit2.out !== "number" || !Number.isFinite(edit2.out) || edit2.out <= start))
           throw new Error("shot " + (i2 + 1) + ": edit.out needs a source clip and must be later than edit.in");
-        if (opts.sync === "1" && (start && !ownVoice || pre || edit2.post > 0 || carry.test(t2))) throw new Error("Sync footage requires cut, in=0 and no audio margins");
+        if (opts.sync === "1" && (start && !ownVoice || pre || edit2.post > 0 || carry.test(t2) && s2.sound?.audioSource !== "video")) throw new Error("Sync footage requires cut, in=0 and no audio margins");
         return {
           card: i2,
           transition: t2,
@@ -107599,20 +107611,26 @@ var require_edit_plan = __commonJS({
           continuity: edit2.continuity || ""
         };
       });
+      const insertExits = {};
+      function fadeAfter(card, color) {
+        if (insertions.has(card.card)) insertExits[card.card] = color;
+        else card.exit = color;
+      }
       plan2.forEach((p, k) => {
         if (!k) return;
         const prev = plan2[k - 1];
         if (carry.test(p.transition)) {
-          if (shots[k - 1].i + 1 !== p.card) throw new Error("A moving carry cannot bridge an inserted recording; choose cut or dip");
-          if (prev.opts.sync === "1") throw new Error("Moving carry after sync footage needs a separately planned silent handle; use cut or dip");
+          if (insertions.has(prev.card)) throw new Error("A moving carry cannot bridge an inserted recording; choose cut or dip");
+          if (prev.opts.sync === "1" && !(shots[k - 1].s.sound?.audioSource === "video" && Number.isFinite(shots[k - 1].s.edit?.out)))
+            throw new Error("Moving carry after sync footage needs a native soundtrack with edit.out after the line and enough remaining picture for the handle; otherwise use cut or dip");
           prev.handle = p.join;
         }
-        if (p.enter === "black" || p.enter === "white") prev.exit = p.enter;
+        if (p.enter === "black" || p.enter === "white") fadeAfter(prev, p.enter);
       });
       const last = plan2.at(-1);
       if (last && exits?.finalNo !== void 0 && scenes[last.card].scene === exits.finalNo) {
         const closing = exits.ending.transition;
-        if (closing === "dip" || closing === "dip:white") last.exit = closing === "dip" ? "black" : "white";
+        if (closing === "dip" || closing === "dip:white") fadeAfter(last, closing === "dip" ? "black" : "white");
         else if (final && !["cut", "end"].includes(closing)) throw new Error("Final scene " + exits.finalNo + " needs end, cut, dip or dip:white");
       }
       plan2.forEach((p, k) => {
@@ -107629,21 +107647,21 @@ var require_edit_plan = __commonJS({
         }
         return [...rows2[k].slice(0, 4), Object.entries({ ...p.opts, ...expected }).map(([key, value2]) => key + "=" + value2).join(",")].join("	");
       }).join("\n") + "\n";
-      return { cards: resolved, ending: exits?.ending.transition ?? "end", plan: plan2.map(({ opts, ...p }) => p) };
+      return { cards: resolved, insertExits, ending: exits?.ending.transition ?? "end", plan: plan2.map(({ opts, ...p }) => p) };
     }
     function write(work, scenes, options) {
       const source2 = fs26.readFileSync(path43.join(work, "cards.tsv"), "utf8");
       const result = compile(scenes, source2, { ...options, final: true });
       fs26.writeFileSync(path43.join(work, "cards.resolved.tsv"), result.cards);
-      fs26.writeFileSync(path43.join(work, "edit-plan.json"), JSON.stringify({ version: 1, cardsSha256: createHash38("sha256").update(result.cards).digest("hex"), ending: result.ending, shots: result.plan }, null, 2) + "\n");
+      fs26.writeFileSync(path43.join(work, "edit-plan.json"), JSON.stringify({ version: 1, cardsSha256: createHash38("sha256").update(result.cards).digest("hex"), ending: result.ending, insertExits: result.insertExits, shots: result.plan }, null, 2) + "\n");
       return result;
     }
     function preview2(board, options) {
       const scenes = Array.isArray(board) ? board : board.SCENES;
-      const cards = scenes.flatMap((s2, i2) => ["broll", "outro"].includes(s2.type) ? [] : [`${i2}	voice.wav	0	none	${s2.visual?.sync === true ? "sync=1" : ""}`]).join("\n");
+      const cards = scenes.flatMap((s2, i2) => ["broll", "outro"].includes(s2.type) ? [] : [`${i2}	voice.wav	0	none	${s2.visual?.sync === true || s2.sound?.audioSource === "video" ? "sync=1" : ""}`]).join("\n");
       return compile(board, cards, options).plan;
     }
-    module.exports = { compile, write, carry, preview: preview2, parseOptions, narrationPre };
+    module.exports = { compile, write, carry, preview: preview2, parseOptions, narrationPre, exitHandleSeconds };
     if (__require.main === module) {
       try {
         const board = path43.resolve(process.argv[2] || "storyboard");
@@ -136779,22 +136797,29 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     throw new Error("scene_inputs_unsupported: H3 takes shot pictures as untimed composition references.");
   if (timeline.frameCount > H3_FRAMES.max)
     throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
+  const owner = board.STRUCTURE?.scenes?.find((scene2) => scene2.no === cards.at(-1)?.scene);
+  const { exitHandleSeconds } = load10("../../skills/produce/references/edit-plan.js");
+  const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
+  const bodyFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
+  const renderFrames = genaiSceneFrames(bodyFrames + handleFrames, "minimax-h3", true);
+  if (handleFrames && genaiSceneFrames(Math.max(timeline.frameCount, bodyFrames) + handleFrames, "minimax-h3", true) > H3_FRAMES.max)
+    throw new Error("scene_duration_exceeded: reserve " + handleFrames + " frames after the closing action for the scene exit. Shorten the take or split its final part before generating.");
   const cast = /* @__PURE__ */ new Map();
   const references = /* @__PURE__ */ new Map();
   const shotGuides = /* @__PURE__ */ new Map();
   const referenceUses = /* @__PURE__ */ new Map();
   for (const pin of timeline.images.filter((pin2) => pin2.role !== "start")) {
-    const owner = pin.character ?? pin.reference?.character;
+    const owner2 = pin.character ?? pin.reference?.character;
     let key;
-    if (owner) {
-      const member = cast.get(owner) ?? { id: owner, images: [] };
+    if (owner2) {
+      const member = cast.get(owner2) ?? { id: owner2, images: [] };
       const panel = pin.reference?.id.split("-").at(-1);
       const role2 = pin.role === "character" || pin.role === "bystander" ? panel === "front" || panel === "back" ? panel : "face" : panel || pin.role;
       const existing = member.images.find((image2) => image2.role === role2);
-      if (existing && existing.imagePath !== pin.path) throw new Error("scene_reference_owner: " + owner + " has different pictures for " + role2);
+      if (existing && existing.imagePath !== pin.path) throw new Error("scene_reference_owner: " + owner2 + " has different pictures for " + role2);
       if (!existing) member.images.push({ role: role2, imagePath: pin.path });
-      cast.set(owner, member);
-      key = owner + "." + role2;
+      cast.set(owner2, member);
+      key = owner2 + "." + role2;
     } else {
       const id3 = pin.reference?.id;
       if (!id3) throw new Error("scene_reference_owner: name the reference in " + pin.shotId);
@@ -137064,6 +137089,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     ...castVoices.length ? ["Speak only the written dialogue once. Let each line finish naturally. Keep each voice across changes in emotion."] : [],
     ...sharedBeats,
     ...beats,
+    handleFrames && "After the final line and action, keep filming the closing picture in motion without further speech for the edit.",
     ...backgroundMusic ? [
       ...musicCues.size ? musicCues : ["Include audible instrumental background music suited to the scene."],
       castVoices.length ? "Keep dialogue and location sounds clear." : "Keep location sounds clear."
@@ -137080,8 +137106,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   const ids = /* @__PURE__ */ new Set([...references.keys(), ...cast.keys(), ...shots.map((shot) => shot.id)]);
   let id2 = "duration";
   for (let i2 = 1; ids.has(id2); i2++) id2 = "duration-" + i2;
-  const frames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
-  const transport = [{ id: id2, frames: genaiSceneFrames(frames, "minimax-h3", true) }];
+  const transport = [{ id: id2, frames: renderFrames }];
   const args = genaiSceneSchema.parse({
     ...options,
     model: "minimax-h3",
@@ -138251,7 +138276,10 @@ function sceneVideoTiming(board, episode, only) {
         frameRate: owner.videoDirection?.fps ?? video2?.frameRate ?? fps
       }, selection) : {};
       const pacing = tool2 === "astra_genai_scene" && selection.model === "minimax-h3" ? owner.videoDirection?.h3Pacing : void 0;
-      const requested = pacing ? Math.max(genaiSceneFrames(Math.ceil(pacing.seconds * fps), selection.model, true) / fps, sum) : Math.max(owner.videoDirection?.durationSeconds ?? 0, sum);
+      const h3 = tool2 === "astra_genai_scene" && selection.model === "minimax-h3";
+      const handle = h3 ? load12("../../skills/produce/references/edit-plan.js").exitHandleSeconds(owner.exitTransition) : 0;
+      const body = Math.max(pacing?.seconds ?? owner.videoDirection?.durationSeconds ?? 0, sum);
+      const requested = h3 && (pacing || handle) ? genaiSceneFrames(Math.ceil(body * fps - 1e-6) + Math.ceil(handle * fps), selection.model, true) / fps : body;
       const exact = Math.round(requested * fps) / fps;
       const need = Math.abs(requested - exact) <= Number.EPSILON * Math.max(1, requested) * cards.length ? exact : requested;
       const fit = assessVideoDuration(tool2 ?? "", args, need > 0 ? need : void 0);
@@ -138266,7 +138294,7 @@ function sceneVideoTiming(board, episode, only) {
           level: "bad",
           code: "scene_duration_exceeded",
           where,
-          what: "scene_duration_exceeded: " + where + " (" + shotIds.join(", ") + ") needs at least " + knownSeconds + "s; " + (selection.model ?? selection.engine) + " allows " + fit.maxSeconds + "s for one request. " + (part ? "Move its part boundaries or add a part with story_scene parts." : "Generate it in parts: give story_scene parts the shot where part B starts, at a completed action, reaction or thought" + (starts.length ? ". Part A fits one call when B starts at " + starts.join(", ") + "." : "."))
+          what: "scene_duration_exceeded: " + where + " (" + shotIds.join(", ") + ") needs at least " + knownSeconds + "s" + (handle ? " plus " + handle + "s of outgoing picture" : "") + "; " + (selection.model ?? selection.engine) + " allows " + fit.maxSeconds + "s for one request. " + (part ? "Move its part boundaries or add a part with story_scene parts." : "Generate it in parts: give story_scene parts the shot where part B starts, at a completed action, reaction or thought" + (starts.length ? ". Part A fits one call when B starts at " + starts.join(", ") + "." : "."))
         };
       }
       let status = fit.status;
@@ -153956,7 +153984,7 @@ Keep an action with its immediate reaction and consequence across shot changes. 
 
 A new scene starts with audienceSound.decision undecided. Set use or none with the dramatic reason. For use, perspective identifies whose experience we hear. The shift names the line or action that reveals a change of feeling or expectation and how the cue follows it. The exit names the beat where it ends. All three notes are optional. Plan and time each chosen effect on its shot with storyboard_apply.audienceEffects.
 
-Set exitTransition on each outgoing scene, including the last. The review shows its icon and assembly applies it after the scene\u2019s last shot, across sequences too. Choose dip for a change of time or place unless another edit better serves the action. Choose end for an ordinary ending.
+Set exitTransition on each outgoing scene, including the last. The review shows its icon and reel assembly applies it after the scene\u2019s last shot, across sequences too. For a portrait screen-recording edit, choose cut between scenes and end on the last. For a moving exit after native dialogue, reserve moving picture beyond the final spoken line. Choose dip for a change of time or place unless another edit better serves the action. Choose end for an ordinary ending.
 
 Do NOT write shots or dialogue here \u2014 story_shot comes next.
 

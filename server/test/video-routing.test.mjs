@@ -2790,6 +2790,15 @@ test('a silent H3 scene can use its shot picture as the only composition', async
  assert.deepEqual(plan.args.references.map(ref => ref.id),[card.id]);
  assert.equal(plan.sceneRequest.shotReferenceImages[0].submitted,true);
  assert.deepEqual(plan.sceneRequest.cuts,[]);
+ scene.exitTransition = {transition:'dissolve',transitionSeconds:.375,reason:'The next room comes into view.'};
+ f.save();
+ const exitPlan = planVideo({episode:f.episode,sceneNo:1,requestId:'exit-picture',maxCostUsd:0},false);
+ assert.equal(exitPlan.sceneRequest.frameCount,141);
+ assert.match(exitPlan.args.prompt,/keep filming the closing picture/);
+ scene.videoDirection.h3Pacing.seconds = 14.3;
+ f.save();
+ assert.throws(() => planVideo({episode:f.episode,sceneNo:1,requestId:'exit-limit',maxCostUsd:0},false),/scene_duration_exceeded/);
+
 });
 
 test('gateway H3 plans ordered shot pictures with only a whole-scene duration', async t => {
@@ -3295,6 +3304,7 @@ test('a stored cast declaration cannot silently reverse the submitted face bindi
     return {id,source:path.relative(dir,path.join(sheet,'identity.md'))};
   });
   fs.writeFileSync(path.join(dir,'cast.json'),JSON.stringify({characters}));
+  f.board.STRUCTURE.scenes[0].exitTransition = {transition:'end'};
   f.board.STRUCTURE.version='structure-v1';
   f.board.STRUCTURE.sequences=[{id:'q1',title:'The visitor',purpose:'A reunion',scenes:[1]}];
   f.board.STORY = { ...f.board.STORY, primaryHookType: 'in_medias_res', hookContractVersion: 1 };

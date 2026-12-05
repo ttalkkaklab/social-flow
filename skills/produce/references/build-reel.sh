@@ -1692,10 +1692,11 @@ if outro_on; then
   case "$ENDING" in
     cut) BODY_FILTER=""; OUTRO_FILTER=""; BODY_AUDIO=""; OUTRO_AUDIO="" ;;
     dip|dip:white)
-      # The final card already carries the outgoing fade. Match its colour on the shared outro.
+      # The final picture (including a spliced recording) carries the outgoing fade.
       BODY_FILTER=""
       HALF=$(awk -v d="$SCENE_FADE" -v t="$OD" 'BEGIN{print (d<t/4?d:t/4)}')
-      OUTRO_FILTER="fade=t=in:st=0:d=$HALF:c=$PREVEXIT,"
+      OUTRO_COLOR=black; [ "$ENDING" != dip:white ] || OUTRO_COLOR=white
+      OUTRO_FILTER="fade=t=in:st=0:d=$HALF:c=$OUTRO_COLOR,"
       ;;
   esac
   AFMT="aformat=sample_fmts=s16:sample_rates=48000:channel_layouts=stereo"

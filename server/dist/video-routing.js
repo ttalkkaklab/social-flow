@@ -165,7 +165,10 @@ export function sceneVideoTiming(board, episode, only) {
             // Frame-quantized input may add up a few ULPs above an exact legal endpoint.
             const pacing = tool === 'astra_genai_scene' && selection.model === 'minimax-h3' ? owner.videoDirection?.h3Pacing : undefined;
             // Pacing chooses the take's length. It never shortens what the board asks one request to hold.
-            const requested = pacing ? Math.max(genaiSceneFrames(Math.ceil(pacing.seconds * fps), selection.model, true) / fps, sum) : Math.max(owner.videoDirection?.durationSeconds ?? 0, sum);
+            const h3 = tool === 'astra_genai_scene' && selection.model === 'minimax-h3';
+            const handle = h3 ? load('../../skills/produce/references/edit-plan.js').exitHandleSeconds(owner.exitTransition) : 0;
+            const body = Math.max(pacing?.seconds ?? owner.videoDirection?.durationSeconds ?? 0, sum);
+            const requested = h3 && (pacing || handle) ? genaiSceneFrames(Math.ceil(body * fps - 1e-6) + Math.ceil(handle * fps), selection.model, true) / fps : body;
             const exact = Math.round(requested * fps) / fps;
             const need = Math.abs(requested - exact) <= Number.EPSILON * Math.max(1, requested) * cards.length ? exact : requested;
             const fit = assessVideoDuration(tool ?? '', args, need > 0 ? need : undefined);
@@ -179,7 +182,7 @@ export function sceneVideoTiming(board, episode, only) {
                 });
                 finding = { level: 'bad', code: 'scene_duration_exceeded', where,
                     what: 'scene_duration_exceeded: ' + where + ' (' + shotIds.join(', ') + ') needs at least ' + knownSeconds +
-                        's; ' + (selection.model ?? selection.engine) + ' allows ' + fit.maxSeconds + 's for one request. ' +
+                        's' + (handle ? ' plus ' + handle + 's of outgoing picture' : '') + '; ' + (selection.model ?? selection.engine) + ' allows ' + fit.maxSeconds + 's for one request. ' +
                         (part ? 'Move its part boundaries or add a part with story_scene parts.'
                             : 'Generate it in parts: give story_scene parts the shot where part B starts, at a completed action, reaction or thought' +
                                 (starts.length ? '. Part A fits one call when B starts at ' + starts.join(', ') + '.' : '.')) };

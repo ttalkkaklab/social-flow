@@ -73,7 +73,10 @@ function assignGroups(scene, groups, cards, numbers) {
     const no = numbers[index];
     const part = {...scene, no};
     if (index) part.referenceSplitFrom = scene.referenceSplitFrom ?? scene.no;
-    if (!last) { delete part.out; delete part.turn; }
+    if (!last) {
+      delete part.out; delete part.turn;
+      if (part.exitTransition) part.exitTransition = {transition:'cut'};
+    }
     const lines = spoken(members);
     if (scene.speakers) part.speakers = [...new Set([...scene.speakers.filter(id => lines.includes(id)), ...lines])];
     if (scene.speakerReferences) part.speakerReferences = scene.speakerReferences.filter(ref => group.characters.includes(ref.character));

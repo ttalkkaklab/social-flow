@@ -3588,7 +3588,11 @@ window.STORYBOARD_READY = (async function () {
     var kind = t === "dip:white" ? t : String(t || "").split(":")[0], dir = String(t || "").split(":")[1];
     return (T.transitionNames[kind] || t) + (kind !== "dip:white" && T.transitionDirs[dir] ? " · " + T.transitionDirs[dir] : "");
   }
-  function sceneExitIcon(exit) {
+  function sceneExitIcon(group) {
+    var last = group.items.at(-1);
+    var next = last && SCENES.slice(last.i + 1).find(function (shot) { return shot.type !== 'broll' && shot.type !== 'outro'; });
+    if (next && next.scene === group.scene) return "";
+    var exit = sceneExitPlan.exits.get(group.scene) || {transition:next ? next.transition || 'cut' : 'end'};
     var effect = exit.transition;
     var label = effect === 'end' ? (LANG === 'ko' ? '그대로 끝내기' : 'End on this shot') : joinName(effect);
     var title = (LANG === 'ko' ? '씬 끝 · ' : 'Scene exit · ') + label;
@@ -5844,7 +5848,7 @@ window.STORYBOARD_READY = (async function () {
   var seqClose = function () { if (!seqOpen) return ""; seqOpen = false; return "</div></details>"; };
   if (stSeqs.length === 1 && !shotGroups.some(function (g) { return g.sequence; }))
     h += seqHead(stSeqs[0].title, stSeqs[0], shotGroups);
-  shotGroups.forEach(function (grp, groupIndex) {
+  shotGroups.forEach(function (grp) {
     if (grp.sequence && grp.sequence !== prevSeq) {
       h += seqClose() + seqHead(grp.sequence, stSeqs.filter(function (q) { return q.title === grp.sequence; })[0],
                                 shotGroups.filter(function (g) { return g.sequence === grp.sequence; }));
@@ -5873,8 +5877,7 @@ window.STORYBOARD_READY = (async function () {
            '<span class="scene-band-title">' + copy(scTitle) + "</span>" +
            (scTurn ? '<span class="scene-turn">' + copy(scTurn) + "</span>" : "") + clicheLane(grp.scene) +
            (scSummary ? '<p class="scene-band-synopsis">' + copy(scSummary) + "</p>" : "") +
-           sceneOutHtml(sc) + sceneExitIcon(sceneExitPlan.exits.get(grp.scene) ||
-             {transition:shotGroups[groupIndex + 1]?.items[0]?.s.transition || (groupIndex + 1 < shotGroups.length ? 'cut' : 'end')}) + "</span>" +
+           sceneOutHtml(sc) + sceneExitIcon(grp) + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + "</span>" +
            '</summary><div class="scene-band-body">';
       players = scenePartsOf(sc, grp).map(function (part) {

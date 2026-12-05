@@ -108,8 +108,10 @@ The incoming picture plays underneath the outgoing handle. Its opening is partly
 (and completely hidden for J-cut). Place essential new action after the join, use an earlier
 source in-point or choose a cut when the first frame must be seen. This preserves the audio
 clock, subtitle cues and full episode duration without pretending every visual onset is audible.
-Sync footage requires cut/dip; a moving handle with separate narration needs a separately
-planned silent source, not a lip-synced shot treated as silent B-roll.
+A clip with native dialogue can enter a moving join with its picture and sound starting together.
+On the outgoing clip, set the observed `edit.out` after the last word and leave at least the join duration of
+moving picture beyond it. H3 reserves that tail on the final part of the scene. Check the rendered source
+before binding the interval. A recording or conditioning WAV without that native trim uses a cut or dip.
 
 ## Assembly and verification
 

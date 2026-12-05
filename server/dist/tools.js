@@ -4714,7 +4714,7 @@ Keep an action with its immediate reaction and consequence across shot changes. 
 
 A new scene starts with audienceSound.decision undecided. Set use or none with the dramatic reason. For use, perspective identifies whose experience we hear. The shift names the line or action that reveals a change of feeling or expectation and how the cue follows it. The exit names the beat where it ends. All three notes are optional. Plan and time each chosen effect on its shot with storyboard_apply.audienceEffects.
 
-Set exitTransition on each outgoing scene, including the last. The review shows its icon and assembly applies it after the scene’s last shot, across sequences too. Choose dip for a change of time or place unless another edit better serves the action. Choose end for an ordinary ending.
+Set exitTransition on each outgoing scene, including the last. The review shows its icon and reel assembly applies it after the scene’s last shot, across sequences too. For a portrait screen-recording edit, choose cut between scenes and end on the last. For a moving exit after native dialogue, reserve moving picture beyond the final spoken line. Choose dip for a change of time or place unless another edit better serves the action. Choose end for an ordinary ending.
 
 Do NOT write shots or dialogue here — story_shot comes next.
 
