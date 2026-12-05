@@ -4,6 +4,41 @@ import { applyPatch, storyboardApplySchema } from '../dist/storyboard.js';
 import { TOOLS } from '../dist/tools.js';
 import structure from '../../skills/storyboard/references/structure-contract.js';
 
+test('performed evidence can advance within a sustained mood and sustain overlapping audience questions', () => {
+  const actions = ['A phone buzzes.', 'She uncovers a bare finger.', 'She stops the pen.'];
+  const win = {STORY:{version:'story-v2'}, FORMAT:'shorts-9x16',
+    STRUCTURE:{version:'structure-v1', sequences:[{id:'q1', title:'Letter', purpose:'Find its sender', scenes:[1], payoff:1, question:'누구나 본 편지를 숨긴 사람은 누구인가?'}],
+      scenes:[{no:1, place:'Hall', time:'Day', event:actions[2], summary:actions.join(' '), turn:'Checks the hand', charge:{open:'-',close:'-'}}]},
+    SCENES:actions.map(text => ({type:'points',scene:1,shot:{feel:'Anxious'},performance:[{kind:'action',text}]}))};
+  const wording = structure.guidedCheck(win, {draft:true}).map(f => f.what).join('\n');
+  assert.doesNotMatch(wording,/flat stretch|a nonevent|asks two things/);
+});
+
+test('a move in time needs a cue the viewer gets, and a compound slugline can continue', () => {
+  const scene = (no, time, extra = {}) => ({no, place:'책방', time, event:'e', summary:'s', ...extra});
+  const board = scenes => ({STORY:{version:'story-v2', authoring:'story-first'}, FORMAT:'shorts-9x16',
+    STRUCTURE:{version:'structure-v1', sequences:[{id:'q1', title:'t', purpose:'p', scenes:scenes.map(row => row.no)}], scenes},
+    SCENES:scenes.map(row => ({type:'points', scene:row.no, summary:'x'}))});
+  const win = board([scene(1,'목요일 오후'), scene(2,'일주일 전 오후'), scene(3,'같은 자리 · 바로 이어서'), scene(4,'다음 날 오후', {timeCue:'She wears her school uniform and the display holds a second book.'})]);
+  win.SCENES[3].transition = 'dissolve';
+  win.SCENES[1].shot = {videoDesign:{action:'The same shelf a week earlier, in sun.'}};
+  // Three movements, two covering ground, and six counted steps: 4.8 s of movement overfills 3 s and fits 6 s.
+  // A camera phrase and adjectives that share a verb's spelling are not movement.
+  Object.assign(win.SCENES[0], {duration:1, timeline:{action:'Close on the open front of her raincoat; a drop of rain at the tip of her hood.'}});
+  Object.assign(win.SCENES[2], {duration:3, timeline:{action:'She squeezes his shoulder, walks the six steps to the door, looks back and goes out.'}});
+  Object.assign(win.SCENES[3], {duration:6, timeline:{action:'She squeezes his shoulder, walks the six steps to the door, looks back and goes out.'}});
+  assert.deepEqual(structure.timeMoves(win).map(move => [move.to, !!move.cue, move.transition]), [[2,false,'dip'],[4,true,'dissolve']]);
+  assert.deepEqual(structure.sceneBoundaries(win).map(join => join.timeContinues), [false,true,false]);
+  const named = structure.guidedCheck(win, {draft:true}).filter(f => /no timeCue/.test(f.what));
+  assert.deepEqual(named.map(f => [f.level, f.where]), [['warn','scene 2']]);
+  const [moves, words, crowded] = structure.timeDigest(win);
+  assert.match(moves, /^time moves at 2 of 3 scene joins \(into scene 2 by dip, 4 by dissolve\) — no timeCue for scene 2:/);
+  assert.match(words, /^shot sentences name time the picture cannot show: shot 2 "a week earlier"/);
+  assert.match(crowded, /^shots whose action outruns their length: shot 3 about 4\.8 s of movement in 3 s —/);
+  // A board the story tools did not start keeps its older layout checks and gets no cue report.
+  assert.deepEqual(structure.timeDigest({...win, STORY:{version:'story-v2'}}), []);
+});
+
 describe('eyeline', () => {
   const eye = (extra = {}) => ({ mode: 'exchange', subject: 'A', target: 'B', horizontal: 'right', vertical: 'up', targetDistance: 'near', matchShot: 2, ...extra });
   const shot = (eyeline) => ({ type: 'points', scene: 1, shot: { size: 'mcu', space: { line: 'A left, B right' }, ...(eyeline === undefined ? {} : { eyeline }) } });
@@ -120,4 +155,34 @@ test('coverage checks respect frame scale, participant arrangement, viewpoint an
   assert.equal(cuts(), 1);
   shots[1].shot.coverage = {action:'She turns the page.'};
   assert.equal(cuts(), 0);
+});
+
+test('location identity follows the physical set across angles, sheet aliases and archive revisions', () => {
+  function board(place='Cafe', locationId='cafe') {
+    return {STRUCTURE:{scenes:[{no:1,place,locationId}]},STORY:{scenePlaceVersion:1},SCENES:[
+      {id:'s0001',type:'points',scene:1,place,shot:{location:{id:'station-set',manifest:'sets/station.json'}}}]};
+  }
+  const issues = value => structure.sceneGeography(value,1).findings.map(f => f.code);
+  const value = board();
+  assert.ok(issues(value).includes('scene_location_conflict'));
+  value.SB_DOC = {locations:[{id:'cafe',name:'Cafe',manifest:'sets/station.json'}]};
+  assert.deepEqual(issues(value),[]);
+  value.SCENES[0].summary='INT. CAFE - DAY. She reads "EXT. STATION - NIGHT" aloud.';
+  assert.deepEqual(issues(value),[]);
+  value.SCENES[0].summary='INT. CAFE - DAY. Cut to: EXT. STATION - NIGHT.';
+  assert.ok(issues(value).includes('scene_location_conflict'));
+  value.SCENES = [];
+  for (const place of ['From the café to the station','카페에서 역으로','카페와 승강장','Cafe and Station','Cafe/Station','Cafe → Station','Cafe to Station','Kitchen to Street']) {
+    value.STRUCTURE.scenes[0].place=place;
+    assert.ok(issues(value).includes('scene_location_conflict'),place);
+  }
+  for (const place of ['Arts and Crafts Studio','24/7 Diner','AC/DC Rehearsal Studio','Road to Hana']) {
+    value.STRUCTURE.scenes[0].place=place;
+    assert.deepEqual(issues(value),[],place);
+  }
+  delete value.STORY;
+  value.SCENES=[{type:'points',scene:1},{type:'points',scene:1}];
+  assert.deepEqual(issues(value),[]);
+  value.SCENES[1].visual={locationId:'station'};
+  assert.ok(issues(value).includes('scene_location_conflict'));
 });

@@ -1,15 +1,53 @@
 # Persistent locations (v1)
 
-A location is an immutable Blender set plus semantic JSON, not a collection of independently generated angles. Use the existing storyboard/produce skills; `location_manage` is the bundled local tool. It never calls paid providers. Location authoring and rendering run in Blender, so use this file when the saved previz renderer (`.social-flow/models.json` `production.previzRenderer`) is Blender and Blender is installed; with a three.js renderer or no Blender, plan recurring places with the three.js previz template or stills and say so in the plan.
+A location is an immutable 3D set plus semantic JSON, not a collection of independently generated angles. Use the existing storyboard/produce skills; `location_manage` is the bundled local tool. It never calls paid providers. `build` uses Blender when it is installed (`source.blend` and `preview.glb`), or three.js with `renderer:"threejs"` or without Blender (`preview.glb` alone). Either way `shot_image` frames each shot with the set's three.js composition guide; the per-shot `render` references and `previz` clips need a Blender build.
 
 ## Contents
 
+- [Sets for shared places and their sheet panels](#sets-for-shared-places-and-their-sheet-panels)
 - [Spatial planning before storyboard images](#spatial-planning-before-storyboard-images)
 - [Author and build](#author-and-build)
 - [Bind and render a shot](#bind-and-render-a-shot)
 - [Shot frames for shot_image](#shot-frames-for-shot_image)
 - [Interactive review and camera changes](#interactive-review-and-camera-changes)
 - [Checks and compatibility](#checks-and-compatibility)
+
+## Sets for shared places and their sheet panels
+
+A place two or more picture shots use gets a set before its shot images, in the backgrounds
+step of the production order. Without one each picture recomposes the room from its sheet panel
+and the prompt, and the camera and the people's places drift from shot to shot; `shot_image`
+says so with `location_set_recommended` and still generates. A place in one shot may keep its
+sheet picture alone.
+
+Before placing an identifiable sign, posted form or other real-world fixture in the set,
+use the location sheet's [real pictures and visual observations](prop-research.md).
+Use the pictures to place the fixture and its mounting in the model, then check its
+visible face, proportions and lettering in each painted panel.
+
+Author the spec from the location sheet (its description, `layout` and panels): walls, floor,
+openings, fixed furniture and the props people touch, in metres. Build it, write the manifest
+path on the sheet (`SB_DOC.locations[].manifest`, relative to the storyboard) and align its
+`cameras.front` with the sheet's establishing view.
+
+Then make the sheet's panels from the set, so the real pictures and the set agree:
+`location_manage {action:"match", board, locationId}` renders the set from the front camera
+and from the same camera turned 180° round its target (brought inside the wall it would stand
+behind), each at the panel's size. Edit each guide into the real place with the saved image
+model — keep its camera, horizon and every object where it stands; paint materials and light —
+save it as `panels.front` or `panels.back`, and run `match` again. For each view it returns the
+guide, the panel's score, an overlay and a status: `aligned`, `misaligned` (under 0.25) or
+`panel_missing`, with the next step in `next`. Results are cached by their inputs under
+`storyboard/locations/<id>-<view>-<fingerprint>/`; the board is not written. Before a shot
+image, `shot_image` reads the selected panel's match and warns `location_panel_missing` or
+`location_panel_misaligned`. Both report; neither refuses.
+
+The score is oriented edge recall beyond chance at 256 px: the share of the guide's edges that
+a picture edge of a similar direction meets within 2 px, less the share a random place would
+meet (0 is chance, 1 every guide edge met). It reads layout, not likeness or look; a busy
+picture or a deliberate crop change lowers it, and a picture whose camera moved a little can still pass while most of
+the room's edges meet, so inspect the overlay before acting on a number (loop 044 validity checks: the picture painted
+from the guide ranked first, 0.09 to 0.10 above the next picture).
 
 ## Spatial planning before storyboard images
 
@@ -66,8 +104,8 @@ the bound camera path, actor root movement and head gaze into a clean silent H.2
 start/middle/end PNGs and a local working `.blend`. Translation, body rotation and camera
 position/target/lens interpolate linearly between endpoints; gaze-target switches and
 visibility changes occur at the closing endpoint. Complex body action still needs the
-articulated Blender bridge. The operation renders with Blender — it refuses a board whose
-saved renderer is three.js — and does not select a new video model or spend on generation. Duration must contain whole
+articulated Blender bridge. The operation renders with Blender — it refuses a board whose saved renderer is three.js and a set built without
+Blender (`location_blender_required`) — and does not select a new video model or spend on generation. Duration must contain whole
 frames (at most 3000); ordinary video routes use whole seconds, while ASTRA matches its
 `numFrames/frameRate`. Width and height must be even for H.264.
 
@@ -86,7 +124,8 @@ Write a JSON spec with schemaVersion:1, safe `id`, positive `revision`, `name`, 
 Objects have permanent `id`, `label`, kind box/cylinder/sphere, position/size xyz in metres, optional rotation xyz degrees, hex color, optional role `wall`. Model recognizable assemblies (tabletop + legs, window frame + sill), not labelled boxes. Record inferred geometry in provenance.
 States map IDs to `{label,light:0..5,objects:{objectId:{position?,rotation?,visible?}}}`. Do not move fixed architecture for a state; publish a new revision. Cameras map IDs to `{position,target,lensMm,width,height,end?}`. `end` may supply a second position/target for a linear path. A 36mm horizontal sensor fixes projection across Blender and the web viewer.
 
-Call `location_manage` with `{action:"build",spec:"/absolute/spec.json",root:"/absolute/data/channel/assets/locations"}`. It creates `id/vN/location.json`, `source.blend`, `preview.glb` and hashes. Existing versions are never overwritten. Change the spec and increment revision for edits. GLB is the browser preview; Blender renders are the appearance authority. Do not edit generated files in place. Write the returned manifest path on the background sheet (`SB_DOC.locations[].manifest`, relative to the storyboard directory, through `storyboard_apply` globals) so the sheet's detail page opens the set; bump that path when a new revision replaces it.
+Call `location_manage` with `{action:"build",spec:"/absolute/spec.json",root:"/absolute/data/channel/assets/locations"}`. It creates `id/vN/location.json`, `preview.glb` and hashes, plus `source.blend` when Blender builds it. Existing versions are never overwritten. Change the spec and increment revision for edits. GLB is the browser preview. A Blender build's own renders are the appearance authority for `render`, `sheet` and
+`previz`; shot images take their composition from the set's guide and their look from the place picture. Do not edit generated files in place. Write the returned manifest path on the background sheet (`SB_DOC.locations[].manifest`, relative to the storyboard directory, through `storyboard_apply` globals) so the sheet's detail page opens the set; bump that path when a new revision replaces it.
 
 `{action:"sheet",manifest:".../location.json",stateId:"day"}` renders the set's angle sheet: every registered camera, eight compass angles (`orbit-n` … `orbit-nw`, named for the side the camera stands on, +Y being north) and a plan view (`top`), framed on the standing objects so a large ground plane does not push the cameras away. Without `output` it replaces `vN/angles/<stateId>/` with the PNGs and a `sheet.json` (manifest hash, camera of each frame, hashes); the storyboard's background card and the library detail page list those images. One state takes about 20–50 s locally. `cameras:{"view-1":{position,target,lensMm,width,height}}` adds an angle that later calls keep, and `null` removes one; the 3D viewer's "이 각도 내보내기" button downloads such a file from the angle being viewed. With `output` the call writes a one-off sheet into a new directory instead. Inspect these real images before committing to a set.
 
@@ -103,12 +142,18 @@ A generated video's grey motion previz and the location still share the same num
 ## Shot frames for shot_image
 
 When a background sheet names its built set (`SB_DOC.locations[].manifest`), `shot_image` does
-not send the sheet picture as the start image's composition. `shotFrame` renders the set in
-Blender from the camera the shot's own `size` and `angle` ask for and makes that render Image 1,
-the edit source. It runs locally at $0 and caches each render under
-`storyboard/locations/<shot>-frame-<fingerprint>/` (start and end poses); the same set, state,
-blocking and camera reuse it. A Blender failure stops with `location_render_failed` and never
-falls back to the sheet picture.
+not send the sheet picture as the start image's composition. `shotFrame` renders the set from
+the camera the shot's own `size` and `angle` ask for and makes that render Image 1, the edit
+source. By default the render is the set's composition guide, drawn by three.js in headless
+Chrome (`location-guide.js`, `--use-mock-keychain`): flat greys — walls light, floors dark,
+furniture between — and one coloured figure per blocked person, with the same 36 mm horizontal
+sensor and camera numbers as Blender, plus a people-only mask (`<frame>-mask.png`) and each
+person's screen box (`boxes.json`). It carries no look, so the real place comes from the sheet
+picture. Blender renders the set's own colours instead when `PRODUCTION.previz.renderer` is
+`blender` and the set has a Blender build. Each render runs locally at $0 and is cached under
+`storyboard/locations/<shot>-frame-<fingerprint>/` (start and end poses, the renderer in the
+fingerprint); the same set, state, blocking, camera and renderer reuse it. A render failure
+stops with `location_render_failed` and never falls back to the sheet picture.
 
 `shotCamera` builds the camera:
 
@@ -121,8 +166,13 @@ falls back to the sheet picture.
   direction, subject view or blocking. Do not mirror a panel or silently turn an actor.
   Directional shots keep their chosen bearing instead of orbiting to avoid an obstruction.
 
-- New shots use [the authored opening view](shot-view.md). Its subject, crop and mode drive
-  the prompt and set camera together. An explicit mode fixes the horizontal bearing relative
+- New shots use [the authored opening view](shot-view.md). Its subject, crop and mode drive the prompt and set camera together.
+  A person subject sets the bearing and the attention; the rest of the shot's on-screen cast (`visual.character`)
+  who are blocked stay in frame with them, since the cast lists everyone the shot shows (pov and ots keep their own
+  rules below). A shown person standing much nearer the lens than the framing point would be cut by the frame edge,
+  so the lens widens until every shown head (the proxy's) sits inside the frame, and says so; image models redraw a
+  head the guide cuts as a whole one, elsewhere (loop 044 pilot). Before an image, `guide_cast_outside` names anyone the shot shows whom the guide camera still leaves
+  out; fix the blocking or the view, or take them off the on-screen cast. An explicit mode fixes the horizontal bearing relative
   to the subject (front 0°, three-quarter ±45°, profile ±90°, rear 180°). A body insert/ecu
   uses the staged world point and crop span in `view.target`, not the default face height;
   an object uses its `subjectId`. Missing subjects, observers or detail targets report an
@@ -155,10 +205,16 @@ falls back to the sheet picture.
   0.25 m short of the wall, and the lens widens to keep the framing.
 - Aspect: the render has the output picture's aspect, at most 1280 px on the long side.
 
-The prompt says what each image controls: Image 1 the camera, lens, horizon, framing and where
-every object and coloured figure stands; the sheet panels the characters' appearance; the sheet
-picture, placed after the panels when the model has room, only materials, colours and light.
-Any flat dark area past the set's edge is to be painted as the place continuing. On a `dutch`
+The prompt says what each image controls: Image 1 the camera, lens, horizon, framing and where every object and coloured figure stands, and nothing of its look — on the guide lane it also holds the crop and each person's place on screen, and a sentence measured from the set
+camera says where each shown person is: side of the frame, head position in percent, body turn, share of the frame
+height and depth order (`screenPlacement`). The loop 044 pilot found the Codex image tool follows words over a grey
+guide, so the guide's layout is also given in words (the words put the people on their sides; the guide's camera
+distance and foreground framing were often not kept, which the overlay shows); the sheet picture right after
+it as Image 2, the place's materials, colours, light and fixed details but never its own camera
+or framing; then the character panels for appearance. A model that packs late references into
+one sheet (Codex) thus keeps the guide and the real place whole. When the saved model has no
+room, the characters' back panels give way first (unless the crop shows a back), then the
+sheet picture. Any flat dark area past the set's edge is to be painted as the place continuing. On a `dutch`
 shot the prompt drops the horizon from what Image 1 fixes and asks for the tilt, since the
 render is level.
 It adds the set inventory, invariants, state and which proxy colour is whom. Set names, state
@@ -174,7 +230,15 @@ The render rides as
 `role:"composition"`, `use:"image"`, so it never reaches a video call, and
 `visual.locationFrame` records the set, state, camera, fingerprint and render hashes.
 Without a manifest the sheet picture leads as before, with a warning that its angle is not the
-shot's.
+shot's (`location_set_recommended` when two or more shots use the place).
+
+When a start image made from a set is recorded — a server run, or a host image adopted with
+`shot_image` `action:"complete"` — it is compared with its guide by the score above, over the
+whole frame. `visual.locationFrame.check` keeps the score, the hashes and an overlay
+(`images/<request>.composition.png`: the picture dimmed, the guide's edges in yellow, each
+guide figure outlined in its colour). Under 0.25 it warns `composition_off_guide`; it never refuses, and a missing ffmpeg reads
+`composition_check_unavailable`. The score reads the room's layout, not people: check each person against their outline on the overlay. Open the
+overlay before remaking a picture.
 
 The image prompt also carries the shot's screen layout, facing, eyeline, composition
 (headroom and look room), camera framing, POV/rear flags and move-specific opening guidance.
@@ -185,7 +249,7 @@ instructions, not evidence that the image model followed them.
 
 ## Interactive review and camera changes
 
-Refresh with `storyboard-html.js`. Each storyboard shot presents the background + character references → shot image → video workflow. Separate background and character groups sit below the main shot image. The fresh Blender start composition is visible; an optional disclosure holds the end composition. Each linked character has one portrait, with details available on hover, keyboard activation or tap. Top/side review views stay in the background detail sheet. References are planned inputs, not proof of a provider call. Missing or stale captures show a render-needed message. The interactive GLB viewer lives in the background detail sheet, with orbit, shot camera, top view, wall visibility, object lookup, camera-path scrub, reference images, and a walk mode: the reviewer stands in the set at 1.6 m eye height, drags to look around and moves on the floor with WASD or arrow keys (Shift runs, Esc stops). Walking has no collision and never edits the shot. Review pages carry each set's GLB bytes (`LOCATION_GLB` in `location-review-data.js` and in each library detail page), so the viewer also opens from a file URL. All runtime assets are bundled; no CDN is required.
+Refresh with `storyboard-html.js`. Each storyboard shot presents the background + character references → shot image → video workflow. Separate background and character groups sit below the main shot image. The shot's fresh set render (`location_manage render`, on a Blender build) is visible; an optional disclosure holds the end composition. Each linked character has one portrait, with details available on hover, keyboard activation or tap. Top/side review views stay in the background detail sheet. References are planned inputs, not proof of a provider call. Missing or stale captures show a render-needed message. The interactive GLB viewer lives in the background detail sheet, with orbit, shot camera, top view, wall visibility, object lookup, camera-path scrub, reference images, and a walk mode: the reviewer stands in the set at 1.6 m eye height, drags to look around and moves on the floor with WASD or arrow keys (Shift runs, Esc stops). Walking has no collision and never edits the shot. Review pages carry each set's GLB bytes (`LOCATION_GLB` in `location-review-data.js` and in each library detail page), so the viewer also opens from a file URL. All runtime assets are bundled; no CDN is required.
 Exploration and wall hiding never write the set or the shot. `Export camera proposal` downloads a versioned JSON patch; apply with `{action:"camera",board:".../scenes.js",patch:"/downloaded/proposal.json"}`. It refuses a stale base fingerprint. Render, inspect, record the inspection and refresh afterward. This is an explicit proposal workflow, not a pretend save button on a read-only page. The shared local review shell is preserved.
 
 ## Checks and compatibility
@@ -225,7 +289,7 @@ and "3D 공간 돌려보기", which moves the page's one 3D viewer into that car
 context per page). The card links its library detail page. Refresh the channel with `review-library.js` after refreshing
 boards: background catalogue cards open individual detail pages with the same viewer,
 endpoint/top/side images, and downloadable spatial evidence. A sheet whose `manifest`
-points at a built set opens that whole Blender set first (first state, registered cameras,
+points at a built set opens that whole set (its GLB) first (first state, registered cameras,
 walk mode, no shot controls) even before any shot binds it; shot-bound views follow in the
 same selector. A sheet with neither keeps its text/image detail and says how to connect a
 set. No paid generation is involved.

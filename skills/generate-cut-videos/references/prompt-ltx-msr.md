@@ -31,7 +31,7 @@ limits here, so `promptGuidance.advice` stays empty.
 
 - A Lightricks maintainer, answering a repository issue on 4 November 2026, calls two
   subjects the practical number and suggests keeping two speaking subjects per shot and
-  covering a third with cuts or reverse shots.
+  covering a third with cuts or reverse shots. This describes upstream model capacity. Social Flow starts a new shot at every change of speaker.
 - The MSR paper names two failures: subjects with similar looks or clothes can blend, and a
   character's appearance can drift when they turn away or return to the frame.
 - Almost every training example carried two to five reference pictures: 20.35 percent had
@@ -41,7 +41,7 @@ limits here, so `promptGuidance.advice` stays empty.
 
 - Reference descriptions first (`Image N: …`, `Audio N: …'s voice, belongs only to Image N`),
   then the action, then each turn as `name (Image N, Audio N): "…"`.
-- Each shot says about how long its view holds, and `Then cut directly.` separates shots.
+- Each shot describes its action and cut cue, and `Then cut directly.` separates shots.
   The model paces the cuts (`scene_cut_timing_model_paced`).
 - The opening picture rides in the background slot. A later shot's composition picture
   that the operation cannot send is named in `shot_reference_omitted`.
@@ -50,7 +50,7 @@ limits here, so `promptGuidance.advice` stays empty.
 
 | What the take shows | Change on the board | Basis |
 |---|---|---|
-| A scene needs a third pinned voice | Split it into scenes of two speakers each: one GenAI scene-mode request binds two voices across all its cuts | the planner's `scene_render_voice_limit` |
+| A scene needs a third pinned voice | Report the two-voice limit and keep every shot in the authored scene | the planner's `scene_render_voice_limit` |
 | Two characters blend into one look | Give them clearly different clothes or hair on their sheets, then plan again | the paper names similar looks as a cause; the remedy is ours and is not measured |
 | A character looks different after turning away or returning | Keep the character in view, or end the shot before the turn and start the next on a face | the paper names the drift; the remedy is ours and is not measured |
 

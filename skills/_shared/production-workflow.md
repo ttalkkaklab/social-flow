@@ -59,13 +59,15 @@ input validation stay. Work in this order:
    Before a prop's description or picture, look up the real thing — the rule or form that
    makes it genuine and saved pictures of actual examples — and record `research` on its
    sheet ([prop research](../storyboard/references/prop-research.md), user directive
-   2026-11-21); draw the prop's own picture from the saved real picture.
+   2026-12-04). Apply this to signs and documents painted into a background as well.
+   Set `researchRequired: true` and save the query, source URL, viewed image and observations
+   on the prop or location. Use that evidence in its picture and both relevant background views.
    Backgrounds default to two separate opposing camera views in `panels.front` and
    `panels.back`; follow [asset sheets](../storyboard/references/asset-sheets.md).
    Set each shot's opening `shot_icons.backgroundView` against that layout before
    `shot_image` selects its matching panel (front by default).
-6. Generate and inspect the first card's image before composing the corresponding scene's other shots. Use `scene_start` for a temporal opening or `shot_reference` for a composition image. Later cards in the same space use the first image as a spatial reference with their own framing, actions and prop states. Use `scene_end` for a temporal ending. It uses the final shot's reference when available. Attach one composition image to every generated shot. A still-camera shot uses its own source image.
-7. Inspect the scene's first frame and save its `videoDirection` with `story_scene`. Keep opening positions, emotion and the continuous audio track on the scene. Record each shot’s interval, camera setup, action, dialogue, incoming transition and frame-addressed images on its card.
+6. Generate and inspect the first card's image before composing the corresponding scene's other shots. Use `scene_start` for a temporal opening or `shot_reference` for a composition image. Later cards in the same space use the first image as a spatial reference with their own framing, actions and prop states. An H3 opening with bystanders uses `scene_start` and reaches the model as an untimed composition. Each later H3 card uses `shot_reference`. Use `scene_end` on routes that take a temporal ending. It uses the final shot's reference when available. Attach one composition image to every generated shot. A still-camera shot uses its own source image.
+7. Inspect the scene's first frame and save its `videoDirection` with `story_scene`. Keep opening positions, emotion and the continuous audio track on the scene. Record each shot’s camera setup, action, dialogue and incoming transition on its card. For gateway H3, give the scene or part one `h3Pacing.seconds` value and keep its shot pictures in order. Add per-shot intervals and frame-addressed images on routes that use timed conditioning.
 8. Generate one video for each scene of generated shots with `video_plan {episode,sceneNo,requestId}` → `video_approve` → `video_execute`. The planner reports missing or unreadable shot images as `shot_image_required` and reports composition images the selected operation omits. Replan the complete scene after a shot correction.
 9. Assembly and delivery (produce). Place the planned audience cues against the accepted cuts
    and mix them with the scene's voice, room tone and music. [Audience cue placement](../produce/references/video-sound.md#audience-effects)
@@ -93,12 +95,11 @@ existing spending authorization, then records `visual.frames.start` and `visual.
 `frames.end`), `visual.references`, `locationId` and `props`. One character's references are
 its face, headless front and headless back panels; two characters take each face, then
 each front. The place is the edit's first input: when its sheet names a built set
-(`SB_DOC.locations[].manifest`), that set rendered in Blender from the shot's own camera — its size
-and angle, aimed at its cast where `location_manage bind` gave them blocking — and the sheet picture
-follows the panels as a look reference, or stays out with a warning when the model has no room;
+(`SB_DOC.locations[].manifest`), that set's composition guide (three.js, or Blender's render when Blender is the saved previz renderer) from the shot's own camera — its size
+and angle, aimed at its cast where `location_manage bind` gave them blocking — and the sheet picture follows it as Image 2, a look reference, and stays out with a warning only when the model has no room after the characters' back panels give way;
 without a set the sheet picture leads, with a warning (`location-assets.md`, Shot frames). The
 render rides as `role:"composition"`, `use:"image"`, never into a video call, and
-`visual.locationFrame` records its camera and fingerprint. The saved image model has to take every
+`visual.locationFrame` records its camera and fingerprint, and once the picture is recorded its composition check against the guide (score, overlay; a warning under 0.25, never a refusal). The saved image model has to take every
 picture the frame composes (gpt-image up to 16; astra-genai-native or an MLX Qwen-Image-2.1
 pack up to 10; MLX FLUX.2 klein or Mage-Flow Edit up to 4); otherwise — a one-picture model
 such as astra-genai `z-image-turbo` included — it refuses with `image_references_unsupported`,
@@ -125,8 +126,9 @@ the start image rides in the background slot, and the plain place picture stays 
 and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks for them.
 [generate-cut-images](../generate-cut-images/SKILL.md) is step 6 and
 [generate-cut-videos](../generate-cut-videos/SKILL.md) steps 7–8.
-[generate-cover](../generate-cover/SKILL.md) makes the cover once shots have pictures, any time
-before publishing; it is outside the numbered order. Autoproduce coordinates.
+For a new episode cover, use [generate-cover](../generate-cover/SKILL.md) once the shots have
+pictures and before publishing. Choose a moment and headline for the discovery surface, then
+inspect the phone tile beside the picture without copy. Autoproduce follows the same cover step.
 `storyboard_check` reports board integrity and editorial findings on request.
 Board writes protect story order, cast readiness and the saved primary hook.
 

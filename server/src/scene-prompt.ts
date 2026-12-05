@@ -18,25 +18,85 @@ interface TimelineOptions {
 
 const transitions: Record<string, string> = {
   hard_cut:'cut directly', dissolve:'dissolve to the next view', fade:'fade to the next view',
+  whip_pan:'whip-pan into the next view', foreground_wipe:'cut to the next view while the foreground fills the frame',
+  dip:'dip to black before the next view', 'dip:white':'dip to white before the next view',
+  jcut:'bring in sound from the next shot before cutting to its picture',
+  iris:'reveal the next view through a circular iris', blur:'blur into the next view', zoom:'zoom into the next view',
 };
+const transitionDirections: Record<string,string> = {l2r:'left to right', r2l:'right to left', u2d:'top to bottom', d2u:'bottom to top'};
+const numberedHeadings = (stage: string) => [...stage.matchAll(/^Shot (\d+):[ \t]*(\[\d+[–-]\d+s\])?[ \t]*/gmu)];
+const stageText = (prompt: string, lines?: readonly string[]) =>
+  promptSpans(prompt, lines).map(span => span.quoted ? '\u0000' : span.text).join('');
+
+export function sceneTransitionWords(shot: Pick<SceneShot,'transition'|'transitionCue'>, prefix = ''): string {
+  if (shot.transition === 'open') return '';
+  const [kind, side] = shot.transition.split(':');
+  const direction = transitionDirections[side];
+  const directional = direction && (kind === 'whip' || kind === 'push') &&
+    `${kind === 'whip' ? 'whip-pan' : 'push the frame'} ${direction} into the next view`;
+  const cut = transitions[shot.transition] ?? (directional || shot.transition.replaceAll('_', ' '));
+  const sentence = prefix ? prefix + cut : cut[0].toUpperCase() + cut.slice(1);
+  return sentence + '.' + (shot.transitionCue ? ' ' + shot.transitionCue.replace(/[.!?]+$/, '') + '.' : '');
+}
+
+// A wording edit must still cut between speakers. Match the directions the writers
+// emit as whole stage sentences, outside quotes, so spoken words cannot supply a cut.
+const cutSentences = new Set([...Object.values(transitions), 'hard cut to the next camera setup',
+  ...Object.values(transitionDirections).flatMap(side => ['whip-pan ', 'push the frame '].map(move => move + side + ' into the next view'))]);
+
+function hasShotBoundary(stage: string, numbered: boolean): boolean {
+  if (numbered && numberedHeadings(stage).length) return true;
+  return stage.split(/(?:[.!?](?=\s|$)|\n)\s*/u).some(sentence => {
+    const cue = sentence.trim().replace(/^Shot \d+:\s*/u, '').replace(/^\[[\d.]+[–-][\d.]+s\]\s*/u, '')
+      .replace(/^(?:Then |At [\d.]+ seconds, )/iu, '').toLowerCase();
+    return cutSentences.has(cue);
+  });
+}
+
+/** A saved prompt owns its wording. Surface a storyboard cue the author should check after an override. */
+export function sceneTransitionWarnings(cuts: SceneTimeline['cuts'], authoredPrompt: string | undefined, lines?: readonly string[]): string[] {
+  if (authoredPrompt === undefined) return [];
+  const sentences = (value: string) => value.split(/(?:[.!?](?=\s|$)|\n)\s*/u)
+    .map(part => part.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^(?:then |at [\d.]+ seconds, )/, ''))
+    .filter(Boolean);
+  const stage = stageText(authoredPrompt, lines);
+  const headings = numberedHeadings(stage);
+  const numbered = headings.length === cuts.length + 1 && headings.every((match, i) => !i || Number(match[1]) > Number(headings[i-1][1]));
+  const shotRows = stage.split('\n').flatMap(row => [...row.matchAll(/\bFollow \{([^{}.]+)\.image\}/gu)]
+    .map(match => ({id:match[1], row})));
+  const unnumbered = headings.length || shotRows.length ? [] : sentences(stage);
+  let next = 0;
+  return cuts.flatMap((cut, i) => {
+    if (cut.transition === 'hard_cut' && !cut.transitionCue) return [];
+    const words = sceneTransitionWords(cut);
+    const expected = sentences(words);
+    const heading = headings[i+1];
+    const h3Rows = shotRows.filter(row => row.id === cut.to);
+    const scoped = numbered || shotRows.length > 0;
+    const parts = numbered ? sentences(stage.slice(heading.index + heading[0].length, headings[i+2]?.index))
+      : h3Rows.length === 1 ? sentences(h3Rows[0].row) : unnumbered;
+    const at = parts.findIndex((_, index) => index >= (scoped ? 0 : next) &&
+      expected.every((sentence, offset) => sentence === parts[index+offset]));
+    if (at >= 0) {
+      next = at + expected.length;
+      return [];
+    }
+    return [`scene_transition_cue_unconfirmed: ${cut.to} (${cut.transition}) uses an authored prompt. Verify that it describes this storyboard direction: ${words}`];
+  });
+}
 
 // The numbered label of a storyboard shot. Where the planner numbers shots, an author may keep, drop or renumber it.
 const shotLabel = /^Shot \d+:\s*/u;
 
-function shotHeading(shot: SceneShot, fps: number, options: TimelineOptions, number?: number): string {
+function shotHeading(shot: SceneShot, options: TimelineOptions, number?: number): string {
   const transition = shot.transition.replaceAll('_', ' ');
-  if (!options.modelFacing) return `${shot.shotId} [${shot.startFrame}–${shot.endFrame - 1}] ${transition}.`;
-  const cut = transitions[shot.transition] ?? transition;
-  if (!options.modelPacedCuts)
-    return shot.transition === 'open' ? '' : `At ${Number((shot.startFrame / fps).toFixed(3))} seconds, ${cut}.`;
-  // The 2.0 guide recommends Shot 1, Shot 2 identifiers and calls precise timing unstable. The 2.5 guide reads either.
-  if (options.writer === 'seedance' && number) return `Shot ${number}:`;
-  if (options.writer === 'fastH3' && shot.transition === 'hard_cut') return 'Hard cut to the next camera setup.';
-  if (options.writer === 'hostedH3' && shot.transition === 'hard_cut') return 'Cut to the next view.';
-  const order = shot.transition === 'open' ? '' : `Then ${cut}.`;
-  if (options.cutTiming !== 'time_ranges') return order;
-  const seconds = (frame: number) => Number((frame / fps).toFixed(2));
-  return [`[${seconds(shot.startFrame)}–${seconds(shot.endFrame)}s]`, order].filter(Boolean).join(' ');
+  if (!options.modelFacing) return `${shot.shotId} [${shot.startFrame}–${shot.endFrame - 1}] ${transition}.` +
+    (shot.transitionCue ? ' ' + shot.transitionCue : '');
+  if (options.writer === 'seedance' && number)
+    return [`Shot ${number}:`, sceneTransitionWords(shot)].filter(Boolean).join(' ');
+  if (options.writer === 'fastH3' && shot.transition === 'hard_cut' && !shot.transitionCue) return 'Hard cut to the next camera setup.';
+  if (options.writer === 'hostedH3' && shot.transition === 'hard_cut' && !shot.transitionCue) return 'Cut to the next view.';
+  return sceneTransitionWords(shot, 'Then ');
 }
 
 function deliveryDirection(lines: Dialogue): string {
@@ -45,6 +105,13 @@ function deliveryDirection(lines: Dialogue): string {
   if (physical.every(line => line.delivery === 'off_screen')) return 'The voice stays off screen. Visible mouths stay closed.';
   if (physical.some(line => line.delivery === 'off_screen')) return 'Only on-screen speakers mouth their own lines. Visible mouths stay still for off-screen voices.';
   return 'Only the named on-screen speaker mouths each line. Listeners stay quiet.';
+}
+
+/** Place an authored camera setup, the people in it and their action in the same beat. */
+export function shotDirectionWords(shot: SceneShot, positions = shot.openingPositions ?? [], shared: ReadonlySet<string | undefined> = new Set()) {
+  const opening = positions.map(person => person.character + ': ' + person.position.replace(/[.!?]+$/, '') + '.').join(' ');
+  return [opening && 'At the start of this shot, ' + opening, shot.framing, shot.blocking, shot.action]
+    .filter(value => value && !shared.has(value)).join(' ');
 }
 
 /** Render the same ordered shots for the storyboard and the selected provider. Frame ends are exclusive. */
@@ -68,16 +135,11 @@ export function sceneTimelineWords(timeline: SceneTimeline, scene: Partial<Scene
           `${line.speaker} (${line.delivery}): "${line.text}"`].filter(Boolean).join(' '));
       }
     }
-    const duration = Number(((shot.endFrame - shot.startFrame) / timeline.fps).toFixed(2));
-    const hold = describeDelivery && options.cutTiming === 'approximate_holds' &&
-      `Hold this view for about ${duration} ${duration === 1 ? 'second' : 'seconds'}.`;
     const positions = (shot.openingPositions || []).filter(person => index !== 0 ||
       !scene.openingPositions?.some(initial => initial.character === person.character && initial.position === person.position));
-    const opening = positions.map(person => person.character + ': ' + person.position.replace(/[.!?]+$/, '') + '.').join(' ');
     rows.push([
-      shotHeading(shot, timeline.fps, options, timeline.shots.length > 1 ? index + 1 : undefined), hold,
-      opening && 'At the start of this shot, ' + opening,
-      ...[shot.framing, shot.blocking, shot.action].filter(value => value && !wholeTake.has(value)),
+      shotHeading(shot, options, timeline.shots.length > 1 ? index + 1 : undefined),
+      shotDirectionWords(shot, positions, wholeTake),
       ...cues, ...guides, shot.sound && shot.sound !== scene.sound && 'Sound: ' + shot.sound,
       describeDelivery && deliveryDirection(lines), ...spoken,
       shot.closingState && 'End on ' + shot.closingState,
@@ -110,7 +172,7 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A label is its whole number: "Image 1" is not read inside "Image 10", "Image 1.5" or "KeyImage 1". */
 const labelPattern = (label: string) => new RegExp('(?<![\\p{L}\\p{N}])' + escaped(label) + '(?!\\d|\\.\\d)', 'gu');
 /** The text outside and inside quotation marks, in order. */
-const spans = (text: string, lines?: readonly string[]) => {
+export const promptSpans = (text: string, lines?: readonly string[]) => {
   const parts: {text: string; quoted: boolean}[] = [];
   let at = 0;
   for (const quote of quotedSegments(text, lines)) {
@@ -174,7 +236,7 @@ export function resolveScenePrompt(template: string, {slots, unlabeled, ambiguou
     if (!reported.has(code + detail)) { reported.add(code + detail); issues.push({level, code, detail}); }
   };
   const board = new Set(checks.composed?.match(TOKEN) ?? []);
-  const body = spans(template, checks.lines).map(span => {
+  const body = promptSpans(template, checks.lines).map(span => {
     // A number inside a spoken line is speech. Outside one it is a reference typed by hand.
     if (!span.quoted) {
       for (const match of span.text.matchAll(/(?<![\p{L}\p{N}_])(?:<(?:Picture|Audio|Video) \d+>|(?:reference |@)?(?:Image|Audio|Video) \d+)(?!\d|\.\d)/giu)) {
@@ -224,19 +286,42 @@ export function scenePromptTemplate(prompt: string, {slots}: Pick<ReturnType<typ
   const headed = Boolean(header) && prompt.startsWith(header);
   const longestFirst = [...names].sort((a, b) => b[0].length - a[0].length);
   // A spoken line keeps its words, so a number inside quotation marks is never turned into a name.
-  const promptTemplate = spans(headed ? prompt.slice(header.length) : prompt, lines).map(span => span.quoted ? span.text
+  const promptTemplate = promptSpans(headed ? prompt.slice(header.length) : prompt, lines).map(span => span.quoted ? span.text
     : longestFirst.reduce((text, [label, key]) => text.replace(labelPattern(label), '{' + key + '}'), span.text)).join('');
   return {promptTemplate, ...(headed ? {promptHeader: header} : {})};
 }
 
 /** Check the ordered script before rendering the provider's numbered references. */
-export function assertSceneDialogue(template: string, expected: readonly {speaker?: string; tts?: string; delivery?: string}[],
-  cast: PromptCast, composed: string, nativeDialogue = true, storyboardDirections = false): void {
+export function assertSceneDialogue(template: string, expected: readonly {speaker?: string; tts?: string; delivery?: string; shotNumber?: number}[],
+  cast: PromptCast, composed: string, nativeDialogue = true, storyboardDirections = false, modelPacedTurns = false): void {
   const script = expected.flatMap(line => line.tts ? [line.tts] : []);
   const splitSentences = (text: string) => text.trimEnd().replace(/([:—–=])\s*\n\s*/gu,'$1 ').split(/(?:[.!?](?=\s|$)|\n)\s*/u);
-  const original = spans(composed,script);
-  const numbered = original.some(span => !span.quoted && /(?:^|\n)Shot \d+: /u.test(span.text));
-  const unlabel = (text: string) => numbered ? text.trim().replace(shotLabel,'') : text.trim();
+  const original = promptSpans(composed,script);
+  const headings = numberedHeadings(stageText(composed,script));
+  const numbered = headings.length > 0;
+  const labels = numberedHeadings(stageText(template,script));
+  const orderedShotLabels = labels.length === headings.length && labels.every((label, i) => label[1] === headings[i][1]);
+  const range = /^\[\d+–\d+s\]/u;
+  const approvedRanges = new Set(headings.flatMap(match => match[2] ? [match[2]] : []));
+  if (approvedRanges.size) {
+    const authored = numberedHeadings(stageText(template,script));
+    const ordered = authored.length === headings.length && authored.every((match, i) => !i || Number(match[1]) > Number(authored[i-1][1]));
+    let prior = -1;
+    for (const [i, match] of authored.entries()) {
+      if (!match[2]) continue;
+      const corresponding = ordered ? i : headings.findIndex(heading => heading[1] === match[1]);
+      if (corresponding <= prior || match[2] !== headings[corresponding]?.[2])
+        throw new Error('scene_direction_unverified: ' + match[0].trim() + ' changes the approved time range of this shot');
+      prior = corresponding;
+    }
+  }
+  const unlabel = (text: string) => {
+    const trimmed = text.trim();
+    if (!numbered || !shotLabel.test(trimmed)) return trimmed;
+    const body = trimmed.replace(shotLabel,'');
+    const timing = body.match(range)?.[0];
+    return timing && approvedRanges.has(timing) ? body.slice(timing.length).trimStart() : body;
+  };
   const approvedDirections = new Set(original.filter(span => !span.quoted)
     .flatMap(span => splitSentences(span.text)).map(unlabel));
   // A draft written before shots were numbered keeps the sentence the planner then wrote between them.
@@ -251,11 +336,14 @@ export function assertSceneDialogue(template: string, expected: readonly {speake
     else visualQuotes.push({words,lead});
   }
   const grammar = new SceneEditGrammar(cast);
-  let index = 0;
-  let clause = '', wrappedClause = '';
-  const parts = spans(template,script);
+  let index = 0, currentShot = 0;
+  let clause = '', wrappedClause = '', betweenTurns = '';
+  const parts = promptSpans(template,script);
   for (const [partIndex, span] of parts.entries()) {
     if (!span.quoted) {
+      betweenTurns += span.text;
+      const heading = numberedHeadings(span.text).at(-1);
+      if (heading) currentShot = Number(heading[1]);
       const sentences = splitSentences(span.text);
       wrappedClause = unlabel(span.text.trimEnd().split(/[.!?](?=\s|$)/u).at(-1) ?? '');
       clause = parts[partIndex+1]?.quoted ? unlabel(sentences.pop() ?? '') : '';
@@ -276,9 +364,16 @@ export function assertSceneDialogue(template: string, expected: readonly {speake
     const line = expected[index++];
     if (!line || line.tts !== words)
       throw new Error('scene_dialogue_mismatch: keep exactly the approved spoken lines in scene order');
+    if (line.shotNumber !== undefined && currentShot !== line.shotNumber)
+      throw new Error('scene_dialogue_shot: keep each spoken line in its approved shot ' + line.shotNumber);
     if (line.speaker && clause.trim() !== attributions[index - 1] && !grammar.ownsTurn(clause,line.speaker,line.delivery) &&
         (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause,line.speaker,line.delivery)))
       throw new Error('scene_dialogue_speaker: introduce the quote directly with its approved speaker. Put complex blocking in a preceding sentence');
+    const previous = expected[index - 2];
+    if (!modelPacedTurns && previous?.speaker && line.speaker && previous.speaker !== line.speaker &&
+        !hasShotBoundary(betweenTurns, numbered && orderedShotLabels))
+      throw new Error('shot_multiple_speakers: keep a shot boundary between different speakers in the scene prompt');
+    betweenTurns = '';
   }
   if (nativeDialogue && index !== expected.length)
     throw new Error('scene_dialogue_mismatch: preserve each approved spoken line verbatim in quotes');

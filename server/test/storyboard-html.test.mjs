@@ -13,12 +13,44 @@ const { FONT_ASSETS } = require('../../skills/channel/references/review-fonts.js
 const review = require('../../skills/storyboard/references/video-production.js');
 const { storyboardHtml } = require('../../skills/storyboard/references/storyboard-html.js');
 
+test('a beat crossing scenes links both performed events and appears once at its result', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
+  const window = {
+    StoryPerformance: require('../../skills/storyboard/references/story-performance.js'),
+    SCENES: [
+      {id: 'door', performance: [{kind: 'action', text: 'The latch lifts.'}]},
+      {id: 'visit', performance: [{kind: 'action', text: 'A child holds out the key.'}]},
+    ],
+    STORY: {beats: [{start: {shotId: 'door', event: 1}, end: {shot: 2, event: 1},
+      change: 'The owner hands over the key.', question: 'Will the child stay?'}]},
+  };
+  const setup = template.slice(template.indexOf('  var beatReader'), template.indexOf('  var seqNo'));
+  const context = {window, STORY_V2: true, LANG: 'en', copy: String, esc: String};
+  const notes = runInNewContext(setup + '\nbeatNotes', context);
+  assert.equal(notes({items: [{i: 0}]}), '');
+  const html = notes({items: [{i: 1}]});
+  assert.match(html, /href="#beat-event-1-1"/);
+  assert.match(html, /href="#beat-event-2-1"/);
+  assert.match(html, /Will the child stay\?/);
+  const eventRow = template.slice(template.indexOf('    var cues = publicEvents.filter'), template.indexOf('    if (!hasSceneField && firstOfScene) h += sceneDesignNotes'));
+  const target = runInNewContext('var h = "", no = 2;\n' + eventRow + '\nh', context);
+  assert.match(target, /id="beat-event-2-1">A child holds out the key\./);
+  window.SCENES[1].narration = [{tts:'Come in.', sub:'The accomplice calls.', delivery:'off_screen'}];
+  window.SCENES[1].performance[0].withGroup = 1;
+  window.SCENES[1].performance.push({kind:'dialogue',group:1,character:'accomplice',audience:{speaker:'Voice',listener:'Visitor'}});
+  context.T = {speechDelivery:{off_screen:'Off-screen dialogue'}};
+  const simultaneous = runInNewContext(setup + '\nvar h = "", no = 2;\n' + eventRow + '\nh', context);
+  assert.match(simultaneous, /Voice → Visitor · Off-screen dialogue · Simultaneous with 2\.2/);
+  assert.doesNotMatch(simultaneous, /accomplice/);
+});
+
 test('the offline opening review labels the selected hook and suppresses a verdict after the board changes', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'opening-board-'));
   t.after(() => rmSync(dir, {recursive: true, force: true}));
   const file = join(dir, 'scenes.js');
   const story = {primaryHookType: 'cause_mystery', language: 'en'};
   const shot = {id: 's0001', type: 'generated', scene: 1, duration: 3, shot: {videoDesign: {before: 'One dumpling has split.'}}};
+  story.hookFactors = ['visual_hook'];
   function save() {
     const src = 'window.STORY = ' + JSON.stringify(story) + ';\nwindow.SCENES = ' + JSON.stringify([shot]) + ';\n';
     writeFileSync(file, src);
@@ -49,6 +81,7 @@ test('the offline opening review labels the selected hook and suppresses a verdi
   for (const [index, lang] of ['en', 'ko'].entries()) {
     const html = await render(lang, strings[index]);
     assert.ok(html.includes(window.REVIEW_HOOK_LABELS.cause_mystery[lang]));
+    assert.ok(html.includes(window.REVIEW_HOOK_FACTOR_LABELS.visual_hook[lang]));
     assert.ok(html.includes(strings[index].pass) && html.includes(strings[index].editorial));
     assert.ok(html.includes(strings[index].ineligible));
     assert.match(html, /The promised cause never appears\./);
@@ -84,11 +117,14 @@ test('the offline header shows a numbered headline and its cue while legacy boar
   const html = readFileSync(join(dir, 'storyboard.html'), 'utf8');
   const header = html.slice(html.indexOf('  var numberedTitle'), html.indexOf('  if (THEME.motionGraphicTheme)', html.indexOf('  var numberedTitle')));
   const escape = value => String(value).replaceAll('<', '&lt;');
-  const render = () => runInNewContext(header + '\nh', { window, LANG: 'en', h: '', copy: escape, esc: escape, DOC: { displayTitle: 'Old title' } });
+  const render = (translations={}) => runInNewContext(header + '\nh', { window, LANG: 'en', h: '', copy: escape, esc: escape,
+    CONTENT:{text:s => translations[s] || s}, DOC: { displayTitle: 'Old title' } });
   assert.match(render(), />Old title</);
   window.STORY = { titlePlan: { episodeNumber: 11, headline: 'Ba Mochi?', type: 'reason', thumbnailCue: 'Show <Mochi>', searchTerm: 'phỏng vấn' } };
   const output = render();
   for (const text of ['EP11 · Ba Mochi?', 'Reason', 'Show &lt;Mochi>', 'phỏng vấn']) assert.ok(output.includes(text));
+  assert.match(render({'EP11 · Ba Mochi?':'EP11 · Is that Mochi?'}), />EP11 · Is that Mochi\?</);
+  assert.match(render({'Ba Mochi?':'Is that Mochi?'}), />EP11 · Is that Mochi\?</);
 });
 
 test('cast cards show the episode wardrobe and continuity when reusing a character sheet', () => {
@@ -106,6 +142,17 @@ test('cast cards show the episode wardrobe and continuity when reusing a charact
   assert.ok(!current.includes('Old uniform') && !current.includes('Flashback only'));
   const inherited = render({});
   assert.ok(inherited.includes('Old uniform') && inherited.includes('Flashback only'));
+});
+
+test('a story-first speaker portrait is the registered face panel; an older board keeps its PRODUCTION.cast image', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
+  const source = template.slice(template.indexOf('  function portraitOf(id) {'), template.indexOf('  function speechHtml('));
+  const portrait = (STORY, panels) => runInNewContext(source + '\nportraitOf("lead")', {
+    CAST: [{ id: 'lead', panels }], window: { STORY, PRODUCTION: { cast: { lead: { image: 'images/cast-lead.png' } } } },
+  });
+  assert.equal(portrait({ authoring: 'story-first' }, { face: 'face.png' }), 'face.png');
+  assert.equal(portrait({ authoring: 'story-first' }, {}), 'images/cast-lead.png');
+  assert.equal(portrait(undefined, { face: 'face.png' }), 'images/cast-lead.png');
 });
 
 test('offline review shows the selected Veo asset slots before and after a tool is recorded', t => {
@@ -147,12 +194,17 @@ test('a scene displays its requested video prompt only while the saved plan matc
   const render = expression => runInNewContext(functions + '\n' + expression, context);
   const scene = () => render('sceneVideoPromptHtml(sc, grp)');
   const drawings = new Set();
-  for (const mode of ['MSR','I2V','A2V','T2V']) {
+  for (const mode of ['V2V','I2V','A2V','T2V']) {
     const icon = render('generationIcon("'+mode+'", "scene-mode-1", "plan")');
     assert.ok(icon.includes('aria-label="'+mode+'"'));
+    assert.ok(icon.includes('class="generation-label">'+mode+'<'));
     drawings.add(icon.match(/<path d="([^"]+)"/)[1]);
   }
   assert.equal(drawings.size, 4);
+  assert.equal(render('generationIcon("MSR", "old", "plan")'), '');
+  assert.equal(render('generationIcon("reference", "old", "plan")'), '');
+  assert.match(render('requestGenerationIcon({generationMode:"I2V",msrConditioning:true}, "V2V", "mode")'), /Subject references \(MSR\).*Saved request/);
+  assert.doesNotMatch(render('requestGenerationIcon({generationMode:"V2V"}, "I2V", "mode")'), /MSR|aria-label="I2V"/);
   assert.match(scene(), /Saved request plan.*Request take-1<\/p><pre>Saved &lt;take><\/pre>/s);
   for (const candidate of [{ ...plan, stale: true }, { ...plan, stale: null }, { ...plan, shotIds: [second.id, first.id] }]) {
     context.window.VIDEO_PRODUCTION.candidates = [candidate];
@@ -200,6 +252,17 @@ test('a scene displays its requested video prompt only while the saved plan matc
   first.referenceImage = 'guide.png';
   assert.match(sceneCard(),/Shot reference.*guide.png/s);
   assert.doesNotMatch(sceneCard(),/shot-refs|opening.png/);
+  assert.match(sceneCard(), /class="shot-frames"/);
+  context.WIDE = true;
+  assert.match(sceneCard(), /class="shot-frames wide"/);
+  const settings = () => render('sceneSettingsHtml(sc, grp, {})');
+  context.window.SCENE_DIRECTION = require('../../skills/storyboard/references/scene-direction.js');
+  Object.assign(context, { castName: String, charsOf: () => [] });
+  context.sc = { frames: { start: 'opening.png', end: 'closing.png' }, speakerReferences: [{character: 'actor', path: 'portrait.png'}] };
+  const thumbnails = settings();
+  assert.match(thumbnails, /<figure class="landscape"><a href="opening\.png"/);
+  assert.match(thumbnails, /<figure class="landscape"><a href="closing\.png"/);
+  assert.match(thumbnails, /<figure><a href="portrait\.png"/);
 });
 
 test('offline direction icons identify inherited shots and show the middle override in both languages', () => {
@@ -248,6 +311,14 @@ test('offline direction icons identify inherited shots and show the middle overr
     assert.doesNotMatch(html[1],/Outdated archive/);
     assert.match(html[2],/The clerk/);
     assert.doesNotMatch(html[1],/camera.static/);
+    const inherited = {directionDefaults:{camera:'camera.dolly-in'}};
+    const camera = {path:'Slide past the near railing.'};
+    const qualified = {visual:{camera}};
+    Object.assign(context,{inherited,qualified});
+    const override = () => render('directionAttributes(inherited,window.SCENE_DIRECTION.resolve(inherited,[qualified]).shots[0],qualified,false,1)');
+    assert.ok(override().includes(lang==='ko'?'샷 예외':'Shot override'));
+    Object.assign(camera,{end:'Finish on the hinge.',amplitude:'small'});
+    assert.match(override(),/camera.dolly-in[^]*?small · Slide past the near railing\. · Finish on the hinge\./);
     const still = render('directionAttributes(sc,rows.shots[0],cards[0],true,1)');
     assert.match(still,/data-attribute="lighting"/);
     assert.doesNotMatch(still,/data-attribute="camera"/);
@@ -369,10 +440,58 @@ test('bound video displays before assembly, while explicit edit cuts retain thei
   }
 });
 
+test('a player for one scene part leaves the other part’s shot videos available', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
+  const exitIcons = template.slice(template.indexOf('  var JOIN_SECONDS'), template.indexOf('  function joinTitle'));
+  const partReader = template.slice(template.indexOf('  function sceneNoteHead'), template.indexOf('  function shotBodyHtml'));
+  const loop = template.slice(template.indexOf('    var parent = hasSceneField'),template.indexOf('    var narr =', template.indexOf('  function renderSceneCard')));
+  const shot = template.slice(template.indexOf('      var shotHasPlayer'), template.indexOf('      // The same note is not repeated'));
+  const cards = ['first', 'second'].map(id => ({id,scene:2}));
+  const grp = {scene:2,items:cards.map((s,i) => ({s,i,g:{scene:2}}))};
+  const sc = {no:2,place:'Desk',frames:{start:'first.png'},videoDirection:{prompt:'First draft'},
+    parts:[{from:'second',frames:{start:'second.png'},videoDirection:{prompt:'Second draft'}}]};
+  const window = {SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'),SCENE_DIRECTION:require('../../skills/storyboard/references/scene-direction.js'),
+    VIDEO_PRODUCTION:{sceneModes:{'2-A':'I2V','2-B':'V2V'},selectedPartVideos:{
+      '2-A':{shotIds:['first'],sources:[{generationId:'picked-A',receiptPath:'a.json',submittedPrompt:'First take only'}]},
+      '2-B':{shotIds:['other'],sources:[{generationId:'stale-B'}]},
+    }},VIDEO_PRODUCTION_REVIEW:{
+      scenePlayback: (report, stored, scene, ids, part) => part === 'A' ? 'part-a.mp4' : undefined, render: () => '',
+    }};
+  const render = () => runInNewContext(exitIcons + partReader + '\nvar h = ""; [grp].forEach(function (grp) {' + loop +
+    shot + '}); if (hasSceneField) h += "</div></details>"; } h', {
+    sc,grp,SCENES:cards,sceneExitPlan:{exits:new Map([[2,{transition:'end'}]])},stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,esc:String,copy:String,
+    safeSrc:v=>v||'',T:{shotsN:n=>n+' shots',sceneNamed:n=>'Scene '+n,sceneKicker:'Scene'},
+    castName:String,charsOf:()=>[],clicheLane:()=>'',sceneOutHtml:()=>'',sceneDesignNotes:()=>'',audiencePlan:{scenes:[]},
+    musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
+  });
+  const page = render();
+  assert.match(page, /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
+  assert.doesNotMatch(page, /src="first\.mp4"/);
+  const [first,second] = page.split('id="part-2B"');
+  assert.doesNotMatch(first, /class="scene-exit"/);
+  assert.match(second, /class="scene-exit" data-transition="end"[^>]*><svg[\s\S]*Scene exit · End on this shot/);
+  assert.match(first, /data-attribute="I2V"[^>]*aria-controls="scene-mode-2-A"/);
+  assert.match(second, /data-attribute="V2V"[^>]*aria-controls="scene-mode-2-B"/);
+  assert.match(first, /<details class="scene-band" open id="part-2A"><summary class="scene-band-head".*class="scene-band-body"><section class="scene-take-gallery".*Latest video.*data-take-src="part-a\.mp4".*All takes.*scene-notes-2-A-settings.*first\.png.*First take only/s);
+  assert.doesNotMatch(first, /picked-A|a\.json|Selected video ID/);
+  assert.doesNotMatch(first,/second\.png|Second draft/);
+  assert.match(second, /<summary class="scene-band-head".*scene-notes-2-B-settings.*second\.png.*Second draft/s);
+  assert.doesNotMatch(second, /first\.png|picked-A|stale-B|First draft|First take only/);
+  window.VIDEO_PRODUCTION_REVIEW.scenePlayback = (report, stored, scene, ids, part) => part ? undefined : 'whole.mp4';
+  assert.match(render(), /src="whole\.mp4"/);
+  assert.doesNotMatch(render(), /src="(?:first|second)\.mp4"/);
+  window.REVIEW_SCENE_TAKES={'2-A':{shotIds:['first'],takes:[
+    {clip:'new.mp4',scope:'take'},{clip:'picked.mp4',scope:'take',selected:true}
+  ]}};
+  const updated=render().split('id="part-2B"')[0];
+  assert.match(updated,/class="take-latest".*Final video.*data-take-src="picked.mp4".*class="take-history".*data-take-src="new.mp4".*data-take-src="picked.mp4".*Final selection/s);
+  assert.equal((updated.match(/data-take-src="picked.mp4"/g)||[]).length,2);
+});
+
 test('music lanes show one anchored span across scenes and label the score-free opening', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
   const start = template.indexOf('  var cueAt = []');
-  const source = template.slice(start, template.indexOf('  var seqNo =', start));
+  const source = template.slice(start, template.indexOf('  var beatReader', start));
   const SCENES = [1, 2, 3].map(i => ({ id: 's000' + i }));
   const context = { SCENES, copy: String, sceneNoteHead: (kind, title, status) => status || '', MUSIC: { $timeline: [{ cue: 'piano', start: { shotId: 's0002', atSeconds: 0.8 }, end: { shotId: 's0003', atSeconds: 'end' } }] },
     LANG: 'en', esc: value => String(value), T: {}, window: { STORY: { authoring: 'story-first' } } };
@@ -417,11 +536,14 @@ test('offline score players resolve the assigned catalog asset and episode recor
   writeFileSync(join(channel, 'assets/catalog.md'), '| bgm | original | music/score #1.mp3 | |\n');
   writeFileSync(join(channel, 'assets/music/score #1.mp3'), 'fixture');
   writeFileSync(join(episode, '.work/bgm-turn.wav'), 'fixture');
-  const board = { MUSIC: { theme:{asset:'original'}, turn:{prompt:'A piano note'}, missing:{asset:'absent'} } };
+  mkdirSync(join(dir, 'audio'));
+  writeFileSync(join(dir, 'audio/dance #1.wav'), 'fixture');
+  const board = { MUSIC: { theme:{asset:'original'}, turn:{prompt:'A piano note'}, dance:{asset:'audio/dance #1.wav'}, missing:{asset:'absent'} } };
   const {content} = require('../../skills/storyboard/references/audience-review-data.js').exportData(board, dir, true);
   const window = {}; runInNewContext(content, {window});
   assert.equal(window.REVIEW_SCORE_SOURCES.theme.href, '../../../assets/music/score%20%231.mp3');
   assert.equal(window.REVIEW_SCORE_SOURCES.turn.href, '../.work/bgm-turn.wav');
+  assert.equal(window.REVIEW_SCORE_SOURCES.dance.href, 'audio/dance%20%231.wav');
   assert.equal(window.REVIEW_SCORE_SOURCES.missing, undefined);
 });
 
@@ -557,7 +679,10 @@ test('HTML creation and refresh keep one design while preserving episode metadat
   const dir = mkdtempSync(join(tmpdir(), 'sf-board-html-'));
   try {
     // No scenes, credentials, or network are required to create the review shell.
-    assert.equal(storyboardHtml(dir).length, 28 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir).length, 31 + FONT_ASSETS.length);
+    assert.ok(existsSync(join(dir, 'scene-takes-data.js')));
+    assert.ok(existsSync(join(dir, 'story-performance.js')));
+    assert.ok(existsSync(join(dir, 'scene-parts.js')));
     assert.ok(existsSync(join(dir,'audience-review-data.js')));
     assert.ok(existsSync(join(dir, 'ttalkkak-story.svg')));
     const file = join(dir, 'storyboard.html');
@@ -587,7 +712,7 @@ test('check is read-only and malformed existing metadata is preserved for repair
   const root = mkdtempSync(join(tmpdir(), 'sf-board-html-check-'));
   try {
     const dir = join(root, 'storyboard');
-    assert.equal(storyboardHtml(dir, true).length, 28 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir, true).length, 31 + FONT_ASSETS.length);
     assert.equal(existsSync(dir), false);
     storyboardHtml(dir);
     const file = join(dir, 'storyboard.html');
@@ -633,10 +758,17 @@ test('exported review inserts outlined scenes in declared order before any shot 
     'JSON.stringify(shotGroups.map(g => [g.scene, g.items.length]))';
   const STRUCTURE = {scenes:[{no:1},{no:2},{no:3}], sequences:[{id:'q1',scenes:[2,1]},{id:'q2',scenes:[3]}]};
   for (const [SCENES, counts] of [[[],[0,0,0]], [[{scene:1},{scene:1}],[0,2,0]]]) {
-    const output = runInNewContext(source, {window:{STRUCTURE}, SCENES, grammarOf:s=>s, hasSceneField:true});
+    const directionOrder = require('../../skills/storyboard/references/shot-direction.js').playbackEntries(SCENES);
+    const output = runInNewContext(source, {window:{STRUCTURE}, SCENES, directionOrder, grammarOf:s=>s, hasSceneField:true});
     assert.deepEqual(JSON.parse(output), [2,1,3].map((n,i)=>[n,counts[i]]));
   }
   assert.doesNotMatch(html, /Storyboard draft/);
+  const SCENES=[{scene:1}, {scene:2}, {type:'broll',after:0}, {type:'broll',after:0}];
+  const directionOrder = require('../../skills/storyboard/references/shot-direction.js').playbackEntries(SCENES);
+  const groups = runInNewContext(section('  var shotGroups = [];','  var compositionPlanFindings') +
+    '\nJSON.stringify(shotGroups.map(g => [g.scene, g.items.map(item => item.i + 1)]))',
+    {SCENES, directionOrder, grammarOf:s=>({...s}), hasSceneField:true});
+  assert.deepEqual(JSON.parse(groups), [[1,[1,3,4]], [2,[2]]]);
 });
 
 test('the offline spatial checks use participant arrangement, viewpoint and cut role on photographic shots', () => {

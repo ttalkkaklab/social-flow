@@ -34,6 +34,18 @@ TIMEOUT=${MEDIA_UPLOAD_TIMEOUT:-${MELEON_UPLOAD_TIMEOUT:-60}}
   echo "MEDIA_UPLOAD_API_KEY unset — turning the image stage off" >&2; exit 78; }
 [ -f "$FILE" ] || { echo "file not found: $FILE" >&2; exit 66; }
 
+if [[ -f "$FILE.astra-genai.json" || ( "$(basename "$FILE")" == video.mp4 && -f "$(dirname "$FILE")/delivery-proof.json" ) ]]; then
+  RUNTIME="$(cd "$(dirname "$0")/../../.." && pwd)/server/dist/astra-shot-runtime.bundle.js"
+  FILE=$(node --input-type=module - "$RUNTIME" "$FILE" "${H3_DELIVERY_LEVEL:-2}" <<'JS'
+import {pathToFileURL} from 'node:url';
+const {h3UploadPath}=await import(pathToFileURL(process.argv[2]));
+const level=Number(process.argv[4]);
+if (![1,2].includes(level)) throw new Error('Expected H3_DELIVERY_LEVEL 1 or 2.');
+process.stdout.write(await h3UploadPath(process.argv[3],level));
+JS
+  )
+fi
+
 RES=$(curl -sS --max-time "$TIMEOUT" -w '\n%{http_code}' -X POST "$API" \
   -H "x-api-key: $KEY" \
   --data-binary @"$FILE")

@@ -2,6 +2,18 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Storyboard timing
+
+Across channels and video models, write duration at scene or generation-part level. Describe each shot by its action, dialogue and cut cue. Omit per-shot durations and time ranges from authored boards and generation prompts. Preserve measured media timing for editing and playback.
+
+## Episode numbers on uploads (owner directive, 2026-11-29)
+
+Every channel keeps its episode identifiers in internal storyboards, libraries
+and production logs. On every platform, use the unnumbered headline in upload
+fields. Omit episode identifiers in every language from titles, descriptions,
+captions, hashtags, first or pinned comments, covers, video, audio and subtitles.
+Check the actual media and platform copy before upload, including reused assets.
+
 ## Contribution language (user directive, 2026-11-22)
 
 Use English for repository contributions and GitHub communication, including
@@ -110,6 +122,29 @@ The opening incident may precede its causes without revealing a held motive or c
 Honor an explicitly requested time label as a scoped text exception; it does not authorize
 dialogue subtitles. This is writing guidance, not an automatic score or generation gate.
 
+## What the viewer can follow (user directive, 2026-12-03)
+
+A board made in `learn_it` moved in time at seven scene joins on hard cuts, kept the reasons for
+its choices in card fields and story sentences, and typed every line's length as its shot's
+length minus 0.4 s. Its author had read 19% of the storyboard skill, and a cold reader lost the
+thread at ten places. So a scene whose time differs from the scene before names what the viewer sees or
+hears in `story_scene.timeCue`, and every story-first board write prints the joins that move in
+time, the transition each comes in on, and those with no cue (`scene.time` reaches no frame), and
+names shot sentences that state a time the picture cannot show. The same writes print lines longer
+than their shot by the syllable rate, typed line lengths under it, and shots whose action holds more
+movement than their length by a rough verb and step count. A compound slugline
+("같은 자리 · 바로 이어서") continues for the boundary review. The skill opens with what a viewer
+needs before the model wiring, which moved to `references/scene-video-inputs.md`. Before
+delivery one fresh reader retells the story from `check-story.js --sent`, which prints what the
+video model is told for each shot with the lines, and the author repairs the action or line
+where the retelling differs. The story tools keep no performance record, so on such a board
+`check-story.js --text` reads each shot from that action and its lines, and `shot_prompt.start`
+holds the picture a shot opens on. `check-scenes.js` folds advice that names its shot into one line
+and passes an engine the registry plans. Each of these reports; none refuses, and the cold read
+is one read, not a score. The context review stays on request. An exchange longer than one model
+call stays one scene generated in parts (2026-12-03), and each part opens on the previous part's
+closing state.
+
 ## Promise and proof (user directive, 2026-11-18)
 
 Episode anticipation was written for acted stories; an episode that makes a claim (explainer,
@@ -154,6 +189,10 @@ opening, with at most five revision rounds shared by both stages and all candida
 Report the best valid version, its evidence and unresolved findings when the allowance
 runs out. Follow the [opening review](skills/storyboard/references/opening-review.md)
 for scoring, recovery and synopsis-only handoff.
+
+## Hook factors for short and long stories (user directive, 2026-12-01)
+
+At both authoring stages, use the [selected creative factors](skills/storyboard/references/hook-factor-authoring.md) for the episode's format. Carry them from the synopsis through the selected scenario into `STORY.hookFactors`. The eight factors can be combined with an existing primary hook. When the user requests a viewer-retention improvement loop, evaluate the full audience-facing material and revise to the stated target. Report editorial scores and measured viewing behavior with their own units.
 
 ## Dramatic pressure and payoff (user directive, 2026-11-20)
 
@@ -282,6 +321,18 @@ publishing that the user has not authorized. Prefer the skill's practical guidan
 over mandatory metadata and arbitrary checker thresholds.
 [README.md](README.md) is the source of truth for structure, skills, and the MCP tool list.
 
+## Character sheet voice samples (owner directive, 2026-12-01)
+
+Across all channels, use ElevenLabs `eleven_v4` for the first voice sample on
+each new character sheet, including projects with local, native or disabled
+episode speech. Look up voices with `tts_elevenlabs_voices` and cast one that suits
+the character and spoken language. Generate the character's own line with
+`character_voice_audition` and a single candidate. It saves the voice ID, WAV,
+sample text and audition record. Generate three choices when the user asks for a comparison.
+If ElevenLabs is unavailable, report the reason and leave the sample pending.
+Keep existing sheets and episode speech settings until the user requests a change.
+Channel setup alone generates no audio.
+
 ## Speech production (user directive, 2026-10-16)
 
 Generate speech without automatic listening/scoring/STT or human approval gates. Record
@@ -325,9 +376,19 @@ marks, and the prop's own picture is made from the saved real picture with the s
 particulars. Real logos, official seals and personal data stay out unless the user asks for that
 real one. Every board write prints the props with no decision and those looked up without a
 saved picture, `shot_image` warns `prop_research_missing`, and the review page shows the observed
-facts, sources and real pictures on each prop card. Each of these reports; none refuses, and
-existing prop pictures are not regenerated for this alone. Places and wardrobe deserve the same
-look-up and have no report yet. Follow `skills/storyboard/references/prop-research.md`.
+facts, sources and real pictures on each prop card. Drafts can still be saved with missing evidence.
+
+2026-12-04: Before depicting money, documents, signs or any object whose appearance depends
+on a real issuer, place or period, search for actual examples and inspect the saved image.
+This includes objects painted into a background. Mark the prop or location
+`researchRequired: true`. Record the search query, source page, viewed picture and concrete
+visual observations in its `research` field. Hold the affected image when evidence is missing.
+Use the observations for the prop or both location panels and check the result beside the source.
+Follow `skills/storyboard/references/prop-research.md`.
+
+## Character build across outfits (user directive, 2026-11-29)
+
+For outfit previews and shot images that show a character's body, use that character's current face and full-body panel as visual references. Read the confirmed build and height in `identity.md` and include them in the image request. For a group, pair each person's references and proportions with their name and position. Product photos guide the garment's cut and fabric. Fit it to the character's shoulders, bust, waist and hips, allowing for the ease and thickness of the clothes. Before showing the result, compare the visible proportions with the full-body panel and correct any mismatch.
 
 ## Head against body (user directive, 2026-11-21)
 
@@ -360,15 +421,9 @@ for a second or more of silence before a line. Each of these reports; none refus
 trim is applied without the author. Attaching other footage removes the old trim. Filmed sync
 footage keeps `in=0`. See `skills/produce/references/cinematic-edit.md`.
 
-## Dialogue coverage (user directive, 2026-11-09; speaker limit by model 2026-11-24)
+## Dialogue coverage (owner directive, 2026-11-28)
 
-One speaker per shot was a plugin rule; the models bind several pinned voices in one render.
-A shot keeps every line spoken in its view, replies included, and `shot_dialogue` no longer
-refuses a second speaker. The limit is the selected model's pinned voices per render (the
-scene), counted over natively voiced lines;
-`video_plan` reports a render over it (`scene_render_voice_limit`). Cut where the staging,
-the visible evidence or that capacity calls for another view. A visible listener without a
-line stays silent.
+Each shot has at most one speaking character across on-screen speech, off-screen speech, narration and inner thoughts. Start a new shot before a different character speaks, even in the same framing. Silent listeners may remain visible. A requested one-take can have one voice. If the script needs a reply, report the conflict and retain the lines until the author chooses cuts or revises the dialogue. Scene-level pinned-voice limits still apply across cuts.
 Choose the scene's visible evidence before cast/lines: speaker-facing OTS or close-ups
 when the face matters, purposeful off_screen speech over listener reactions, details,
 POVs or spatial views when those carry the change. Addressing a listener never requires
@@ -386,9 +441,7 @@ with native MSR thoughts. Existing usable clips do not require regeneration.
 
 ## MSR voice and LTX default (user directive, 2026-10-30; voice optional 2026-10-31)
 
-For two on-screen MSR speakers in a shot, bind both to the inspected
-start image by viewer-relative position and appearance with `shot_prompt.speakerBindings`;
-repeat the identity and image/audio mapping on compiled turns. Keep dialogue in
+For MSR, identify the speaking character in the inspected opening image. Keep dialogue in
 `shot_dialogue` and action in `shot_prompt`. Recompile saved action with current icons
 at video planning time and report each setting's delivery route. Experimental success
 is not a guarantee of model adherence, voice identity or subtitle absence.
@@ -443,8 +496,8 @@ time: `story_sequence` → `story_scene` → `story_shot` (one sentence per shot
 prompt, camera or dialogue work happens in it. The second step sets each shot's characters with
 `shot_characters` (at most two, or none), then each character's lines with `shot_dialogue`. The
 third sets the attributes the review's icon row shows with `shot_icons`: render route, size,
-angle, camera move, focus, depth, frame plan (`reference` is MSR) and the transition into the
-next shot (`next`, stored on that shot's `transition`, which assembly reads). Each tool refuses a layer
+angle, camera move, focus, depth, frame plan and the transition into the
+next shot (`next`, stored on that shot's `transition`, which assembly reads). The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
 whose parent is missing (`story_order`); `shot_characters` waits for a story with no gaps and
 `shot_icons` for every shot's characters. Inside an episode a new board starts with
 `story_sequence` — `storyboard_apply` does not create one — and carries
@@ -460,9 +513,9 @@ The fourth step makes each picture shot's start image with `shot_image`, from it
 sheet panels (one character: face, headless front, headless back; two: each face, then each
 front), its place and props, with a prompt built from its size, angle, depth and techniques,
 the episode style and an English description. When the place's sheet names a built set
-(`SB_DOC.locations[].manifest`), Image 1 is that set rendered in Blender from a camera the shot's
-size and angle set, aimed at its cast's blocking, and the sheet image only gives the look
-(2026-11-01); without a set the sheet image leads, with a warning. It runs
+(`SB_DOC.locations[].manifest`), Image 1 is that set's composition guide from a camera the shot's
+size and angle set, aimed at its cast's blocking, and the sheet image rides second for the look
+(2026-12-03, below); without a set the sheet image leads, with a warning. It runs
 `image_plan` → `image_execute` with the saved model. An end image follows only for a
 `first_last` shot (`frame:"end"`, edited from the start image). A model that takes one
 picture refuses (`image_references_unsupported`); the user chooses the replacement. The storyboard stores shot action, closing state and diegetic sound as attributes before or after shot images. A video request runs `video_plan` on the current scene and its ordered shots.
@@ -472,6 +525,30 @@ place picture stays out. Each shot's video then waits for the user's yes to its 
 (`video_approve {planIds}`), or their approval of every shot (`video_approve {auto:true}`);
 `video_execute` refuses otherwise (`video_approval_required`). The session never records an
 approval the user did not give.
+
+## Location composition from a set (user directive, 2026-12-03)
+
+Shot images kept moving the camera and the people: no channel had built a set (0 of 319 boards),
+so each picture recomposed the room from one sheet panel and the prompt, and the front and back
+panels were drawn as two different rooms. A place two or more picture shots share now gets a
+3D set in the backgrounds step, before its shot images. `location_manage build` makes it with
+Blender, or with three.js when Blender is absent or `renderer:"threejs"` is given. `shot_image`
+renders the set from each shot's own camera as a composition guide — flat greys and one
+coloured figure per blocked person, drawn by three.js in headless Chrome — and sends it as
+Image 1 with the real place picture as Image 2 for materials, colours and light only.
+Blender's own render replaces the guide when it is the saved previz renderer. `location_manage match`
+renders the sheet's front and back cameras so the panels are painted from the set, and scores
+existing panels against it. The guide camera holds everyone the shot shows (`visual.character`), seen from the view subject's bearing. On that
+lane Image 1 asks for the crop and each person's place on screen, and the prompt states the same placement in words
+measured from the set camera (side, head position, body turn, depth order). In the pilot the image model followed
+the words and the place picture over the grey guide: the words put the people on their sides of the frame, while the
+guide's camera distance and foreground framing were often not kept, so inspect the overlay for the camera too. After a picture is recorded its composition
+check (edge recall beyond chance against the guide) and an overlay with each guide figure outlined in its colour go
+into `visual.locationFrame.check`. `location_set_recommended`, `location_panel_missing`, `location_panel_misaligned`,
+`guide_cast_outside` and `composition_off_guide` report; none refuses. The score reads layout, not likeness or people,
+so check the people on the overlay. See
+[location assets](skills/storyboard/references/location-assets.md) and the pilot in
+[loop 044](docs/loops/044-location-composition/loop.md).
 
 ## Camera moves reach the video (user directive, 2026-11-21)
 
@@ -495,8 +572,7 @@ moving shots is asked for. These observations cover two clips. See
 
 Three episodes got their music at assembly, from files made for other episodes, and the
 user placed each cue by hand. So every scene on a story-first board gets a music decision
-once its lines are written: `story_music` records `score` with a cue or `none`, each with
-its reason, and writes the `$timeline` span. A scene nobody decided reads `undecided`;
+once its lines are written. Record the reason with `story_music`. Gateway H3 requests instrumental background music by default (2026-12-05). Use `native` for its score, `score` for a separate cue or `none` for an unscored scene. Only a separate cue gets a `$timeline` span. Set `production.h3BackgroundMusic` for the project or `video_plan.args.h3BackgroundMusic` for one take. A scene nobody decided reads `undecided`;
 `$timeline: []` without decisions is not a choice of silence. A `prompt` cue is generated
 for its episode after the user authorizes the spend, never filled with another episode's
 file, and the sound compiler reports a cue file with no `music_execute` receipt in the
@@ -516,7 +592,7 @@ its wording for a model. Every scene plan returns
 `story_scene.videoDirection.prompt` holds the edited copy. Use named references: `{castId.<role>}`,
 `{castId.image}` for a single picture, `{castId.voice}`, `{referenceId.image}`,
 `{shotId.image}` and the other names the plan lists in `promptSlots`. The planner fills in the
-numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present. Separate prompts require separate storyboard scenes. Archived model drafts remain readable.
+numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present, except on gateway H3, which composes its prompt from the board and reports a stored one as `scene_prompt_not_sent`. Separate prompts require separate storyboard scenes or parts. Archived model drafts remain readable.
 
 The edit is bounded where a scene has a cast or natively voiced dialogue. The planner's own
 sentences may be removed or reordered, and a new sentence must be one of the supported camera,
@@ -593,15 +669,15 @@ beside the receipt and posts it under an `X-Request-Id` derived from it, so `vid
 recovers a lost response by replaying that body within 23 hours, which returns the first job.
 The clip renders on the next 8k+1 frame count and is cut back to the storyboard's frames.
 
-Scene mode only (the user's choice). A scene without a cast picture also sends its opening as
+Storyboard generation uses scene mode. An explicit gateway H3 `videoDirection.sourceVideoPath` selects a video edit of that MP4. A motion guide alone keeps the selected operation. A scene without a cast picture also sends its opening as
 an `object` reference. A scene saved on `ltx-2.5-22b-dev`, a scene with a supplied soundtrack
 and a line pinned to a frame are refused at planning (`scene_mode_model_unsupported`,
 `scene_mode_audio_unsupported`, `scene_inputs_unsupported`), and one GenAI scene binds at most
 two pinned voices across all its cuts. The production GPU budget (2026-11-26) allows two
-referenced people and two character images per scene. The planner uses a face and body panel
-for one person or one face each for two. Storyboard writes split at the first authored cut
-that needs a third identity. Keep shot order and dialogue, inspect the new opening and
-rebase frame cues. A shot or requested one-take that needs three reports `scene_cast_exceeded`.
+referenced people and two character images per scene, and reserves these slots for speakers first. H3 and staged LTX action scenes can use a free slot for a declared silent cast member. The shot pictures carry other visible people. The planner uses a face
+and body panel for one speaker or one face each for two. Storyboard writes keep the shots together
+and report `scene_cast_exceeded` when the scene needs a third speaker; that scene is generated in
+parts (2026-12-03), with shot order and dialogue kept and each part's opening inspected.
 An ending or timed picture inside a
 shot, and a panel a shot named that the scene cast leaves out, are not sent and the plan names
 each (`scene_picture_omitted`, `scene_reference_omitted`) (user's choice, 2026-11-25). The gateway
@@ -650,9 +726,9 @@ with a non-Latin name by character id and report a non-English voice description
 
 ## LTX character references (user directive, 2026-11-21)
 
-The standalone MSR and distilled I2V adapters have four subject slots. Episode scenes use the two-person, two-picture production budget above. Each face or outfit image uses one subject slot. List unreferenced cast members in `visual.bystanders` and unnamed people in `visual.extras`.
+The standalone MSR and distilled I2V adapters have four subject slots. Episode scenes use the two-speaker, two-picture production budget above. Each face or outfit image uses one subject slot. List unreferenced cast members in `visual.bystanders` and unnamed people in `visual.extras`.
 Choosing LTX at project setup saves `{engine:"astra-genai", operation:"reference"}`
-with `resolution:"1792x1024"` for 16:9 (`1024x1792` for 9:16), and `video_plan` plans each
+with `resolution:"1024x576"` for 16:9 (`576x1024` for 9:16), and `video_plan` plans each
 scene as one GenAI scene-mode request. GenAI submissions wait up to 15 minutes for the
 gateway's acknowledgement. See `skills/_shared/astra-genai.md`.
 
@@ -662,7 +738,7 @@ An episode came out as fifty waist-up pictures of whoever was speaking: its shot
 per line, so none showed the place, the work a character does or the person a line lands on.
 Who speaks does not decide who is seen. `shot_characters` takes
 `bystanders` — cast members seen without an on-screen line — and `extras`, unnamed people
-described in English. `visual.character` still lists those the video call references. A shot
+described in English. `visual.character` lists the people the shot shows; a GenAI scene's video call references only those with a voiced line. A shot
 shows at most four of the cast. `shot_image` draws a bystander from their face and front
 panels and extras from the words; the video call references neither, since the start image
 carries them, and the video planner carries them into the requested scene. A bystander with an on-screen line is
@@ -1021,23 +1097,71 @@ Before committing or merging, check `git status` and recently modified files
 
 ## Scene video generation — owner directive, 2026-11-21
 
-Write one storyboard card per shot and compile one video request per scene. A cut to a new setup starts a shot. Continuous camera moves and entrances stay on the current card. An explicit one-take request uses one uninterrupted shot. Record each shot’s incoming transition, scene-frame interval, framing, action and image roles. Inspect the actual opening image. Describe each character’s position or off-screen starting place, their emotional change and the essential action at the visible landmark. Use the authored lines and the saved model selection, including distilled LTX first-frame and subject conditioning where supported. Scene audio spans the cuts once. Carry every designated input to the selected adapter or report its shot, role and frame before generation. See [scene generation](skills/generate-cut-videos/SKILL.md).
+Write one storyboard card per shot and compile one video request per scene, or per part of a scene generated in parts. A cut to a new setup starts a shot. Continuous camera moves and entrances stay on the current card. An explicit one-take request uses one uninterrupted shot. Record each shot’s incoming transition, scene-frame interval, framing, action and image roles. Inspect the actual opening image. Describe each character’s position or off-screen starting place, their emotional change and the essential action at the visible landmark. Use the authored lines and the saved model selection, including distilled LTX first-frame and subject conditioning where supported. Scene audio spans the cuts once. Carry every designated input to the selected adapter or report its shot, role and frame before generation. See [scene generation](skills/generate-cut-videos/SKILL.md).
 
 ## Scene production — owner directive, 2026-11-23
 
 Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`. The planner chooses an operation from the saved model and the authored inputs.
 
-Allow up to five video generation attempts per scene in an episode, including the first. Count managed jobs by their recorded `sceneNo`. Editing the scene's shots or prompt keeps its existing attempts.
+Allow up to five video generation attempts per scene in an episode, or per part of a scene generated in parts, including the first. Count managed jobs by their recorded `sceneNo` and `part`; takes of the whole scene count toward part A. Editing the scene's shots or prompt keeps its existing attempts. If the user explicitly grants one extra attempt, record the exception against that single plan with `video_approve.extraAttempt`. The ordinary limit and other plans keep their existing counts.
 
 Each generated shot needs a composition image before video planning. The scene opening can cover its first shot. For each later shot, attach `referenceImage` or a start image at the opening frame of its per-shot timeline. The selected operation determines which images the provider receives.
 
-- Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. Declare visual references for silent cast members whose appearance must carry through.
+- Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On gateway H3 and LTX an explicitly declared silent face can fill an available character picture slot. For other visible people on GenAI their look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it; GenAI scene mode renders its own soundtrack and refuses such a scene. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
-- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene references at most two people and two character pictures in total. One character can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Split before the shot that introduces a third referenced person. Restage a single shot that requires three and flag a requested one-take for a decision.
+- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character picture slots for its speakers first (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Author a new shot within the same scene when the speaker changes. If a requested one-take needs two voices, resolve the conflict before writing its dialogue. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request. Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
 
 Before generating images, save the scene's seats or standing marks, fixed landmarks, facing and camera axis in `story_scene.directionDefaults`. Compose and inspect the first shot before the other shots. `shot_image` uses the first available scene image for the physical layout of later shots in the same space. The authored shot still defines the current viewpoint, crop, expression, action phase and prop state. A built set with actor blocking takes precedence. See [scene image generation](skills/generate-cut-images/SKILL.md).
 
-## One production prompt per storyboard scene (owner directive, 2026-11-26)
+## Scenes by story, parts by model call (user directive, 2026-12-03)
 
-Each storyboard scene supplies one production prompt covering all its ordered shots. When two prompts must both render, split the storyboard at an existing shot before planning. Use `story_scene.split`, give both scenes their complete `videoDirection.prompt`, then plan each scene number separately. Number the parts consecutively and move later scenes forward in playback order. A revised take reads its current storyboard prompt. Keep previous takes in the production history.
+A storyboard scene follows the shooting script: one place, one continuous stretch of time and one
+event. A new scene starts when the place changes, the time breaks, or the scene's value has turned
+and a second event begins; a new view, a new speaker or a model limit never starts one. A scene
+longer than one model call, or with more voices than one call binds, is generated in parts, S#3-A
+and S#3-B: `story_scene` `parts` names the shot where each later part starts, and the scene keeps
+its number, place, time, event, music and notes. The author picks each start at a completed action,
+reaction or thought from the shots `scene_duration_exceeded` and `scene_cast_exceeded` name. Parts
+need no separate request; a new story boundary (`story_scene.split`) still needs the user's.
+
+The scene's own `videoDirection` and frames direct part A. A later part carries its own prompt,
+audio, `referenceContinuity`, `h3Pacing` and motion references on `parts[].videoDirection` and
+inherits the rest. `video_plan` `part` plans one part as one provider job over its shots, with
+timelines and keyframes counted from the part's first frame. Each part has its own five attempts
+(takes of the whole scene count toward part A), approval and selected take (key `3-B`), and
+`storyboard_apply` `splitReferenceScenes` writes parts instead of renumbering scenes. A part opens
+on its first shot's composition picture and the previous part's closing state; the last frame of
+one part is not chained into the next, and H3 native music is composed per part, so a seam can
+change the music. Existing boards keep their scene numbers. A revised take reads its current
+storyboard prompt. Keep previous takes in the production history.
+
+## Gateway H3 shot pictures (owner directive, 2026-12-04)
+
+Author an ordered composition, action and any spoken turn for each shot. Choose one `h3Pacing.seconds` value for the scene or part. Leave shot durations, frame intervals and motion beat offsets empty. H3 uses the opening and closing shot compositions as untimed guides. Select an intermediate composition as a video reference when the shot needs it. A gesture, spoken turn or reaction can cue the next view. Keep legacy scene-length checks when reading an older timed board.
+
+## What a scene take must keep (user directive, 2026-12-03)
+
+Scene 2 of `doorstep-running-shoes` came out with every line early, the wrong words on the
+note and a still frame spliced over its end. Its board held 19 s across five shots; `h3Pacing`
+asked H3 for 14.375 s, its one-request ceiling, and nothing reported the squeeze, because a
+paced scene's length was read from the pacing and not from the shots. The English check refused
+the note's words, so they left the prompt, and the text-free sentence banned all letters. The
+second take, a planned revision, sent the first take's request byte for byte: H3 does not send
+`videoDirection.prompt`, where the revision's wording had gone.
+
+So a board scene longer than H3's ceiling is treated at board writes as an unpaced one is
+(`scene_duration_exceeded`) and refused at `video_plan`, with or without `h3Pacing`; pacing sets
+the take's length and never shortens the shots. Shorten the shots or lines, or generate the scene
+in parts. Words a prop displays ride in quotation marks in the
+board's own language, and the refusal for non-English direction says so; a scene that quotes
+words outside its spoken lines gets a text sentence that allows exactly those words on their
+object and still bans subtitles and captions. H3 names each middle shot's own composition picture
+in that shot's paragraph unless the author already placed it, and reports a stored
+`videoDirection.prompt` that differs from the sent one as `scene_prompt_not_sent` advice, outside
+the plan id. A
+`purpose:"revision"` plan that names a base and sends the same prompt, references and settings is
+refused as `video_revision_unchanged`; a new take, or a final from a draft, still plans. The
+opening-position refusal asks where each person is in the opening picture and to write an
+off-screen start for anyone it does not show. These change no rendered take; none of the new
+prompts was rendered.

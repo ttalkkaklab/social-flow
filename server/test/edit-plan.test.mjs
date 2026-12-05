@@ -29,3 +29,66 @@ test('a card that plays its clip soundtrack trims with in and out; filmed sync f
  assert.throws(()=>compile([{edit:{out:4}},{}],cards),/edit\.out/);
  const short=own();short[0].edit.out=1;assert.throws(()=>compile(short,sync),/edit\.out/);
 });
+
+test('scene exits cross sequences once, override stale shot joins, and fade out the final shot', () => {
+  const board = {
+    STRUCTURE: {sequences:[{scenes:[7]}, {scenes:[2,5]}], scenes:[
+      {no:7, exitTransition:{transition:'dissolve', transitionSeconds:.375, reason:'The two doorways overlap'}},
+      {no:2, exitTransition:{transition:'dip', reason:'Night falls'}},
+      {no:5, exitTransition:{transition:'dip:white', reason:'The light fills the screen'}},
+    ]},
+    SCENES: [7,7,2,2,5].map(scene => ({scene, type:'points', transition:'cut'})),
+  };
+  const manifest = board.SCENES.map((_,i) => i+'\tvoice.wav\t0\tnone').join('\n');
+  const {plan} = compile(board, manifest, {final:true});
+  assert.deepEqual(plan.map(p => [p.enter,p.exit,p.handle]), [
+    ['cut','cut',0], ['cut','cut',.375], ['dissolve','cut',0], ['cut','black',0], ['black','white',0],
+  ]);
+  assert.equal(board.SCENES[2].transition,'cut');
+  board.STRUCTURE.scenes[2].exitTransition = {transition:'zoom',reason:'An unfinished plan'};
+  assert.throws(() => compile(board,manifest,{final:true}), /Final scene/);
+});
+
+test('final assembly requires each declared scene to play once in sequence order', () => {
+  const structure = {sequences:[{scenes:[1,2,3]}], scenes:[
+    {no:1,exitTransition:{transition:'dip'}}, {no:2,exitTransition:{transition:'cut'}}, {no:3,exitTransition:{transition:'dip:white'}},
+  ]};
+  for (const order of [[1,3], [1,2], [2,1,3], [1,2,1,3]]) {
+    const board = {STRUCTURE:structure, SCENES:order.map(scene => ({scene}))};
+    const manifest = order.map((_,i) => i+'\tvoice.wav\t0\tnone').join('\n');
+    assert.throws(() => compile(board,manifest,{final:true}), /shots in declared scene order/);
+    assert.doesNotThrow(() => compile(board,manifest));
+  }
+});
+
+test('a moving join uses the recorded insert placement in playback order', () => {
+  const board = {STRUCTURE:{sequences:[{scenes:[1,2]}],scenes:[
+    {no:1,exitTransition:{transition:'dissolve'}}, {no:2,exitTransition:{transition:'end'}},
+  ]},SCENES:[{scene:1},{scene:2},{type:'broll',after:0}]};
+  assert.throws(() => compile(board,cards,{final:true}), /inserted recording/);
+  board.SCENES = [{scene:1}, {type:'broll',after:2}, {scene:2}];
+  assert.equal(compile(board,cards.replace('1\t','2\t'),{final:true}).plan[0].handle,.4);
+});
+
+test('a native scene dissolve keeps the audio boundary and uses only picture after the observed out point', () => {
+  const structure = {sequences:[{scenes:[1,2]}],scenes:[
+    {no:1,exitTransition:{transition:'dissolve',transitionSeconds:.375}}, {no:2,exitTransition:{transition:'end'}},
+  ]};
+  const board = {STRUCTURE:structure,SCENES:[
+    {scene:1,edit:{in:2,out:5},sound:{audioSource:'video'}}, {scene:2,sound:{audioSource:'video'}},
+  ]};
+  const sync = cards.replaceAll('none\n','none\tsync=1\n');
+  const {plan} = compile(board,sync,{final:true});
+  assert.deepEqual(plan.map(p => [p.enter,p.handle,p.pre,p.post]),[['cut',.375,0,0],['dissolve',0,0,0]]);
+  delete board.SCENES[0].edit.out;
+  assert.throws(() => require(path.join(root,'skills/produce/references/edit-plan.js')).preview(board),/edit.out/);
+});
+
+test('an inserted recording owns the outgoing half of a dip at its playback position', () => {
+  const board = {STRUCTURE:{sequences:[{scenes:[1,2]}],scenes:[
+    {no:1,exitTransition:{transition:'dip'}}, {no:2,exitTransition:{transition:'dip:white'}},
+  ]},SCENES:[{scene:1},{scene:2},{type:'broll',after:0},{type:'broll',after:1}]};
+  const result = compile(board,cards,{final:true});
+  assert.deepEqual(result.insertExits,{0:'black',1:'white'});
+  assert.deepEqual(result.plan.map(p => [p.enter,p.exit]),[['cut','cut'],['black','cut']]);
+});

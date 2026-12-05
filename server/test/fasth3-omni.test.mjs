@@ -24,6 +24,11 @@ test('a re-encoded copy of the voice sample is flagged at its playback offset', 
   assert.ok(Math.abs(report.matches[0].startSeconds - 1.5) < 0.01);
   assert.equal(checkFasth3VoiceReplay(take,[references[0]]).status,'no_full_sample_match');
   assert.equal(checkFasth3VoiceReplay(take,[{...references[0],sha256:'changed'}]).status,'unmeasured');
+  const partial=join(folder,'partial.wav');
+  execFileSync('ffmpeg',['-v','error','-ss','0.4','-i',wav,'-t','1.0',partial]);
+  const excerpt=checkFasth3VoiceReplay(partial,references);
+  assert.equal(excerpt.matches[0].kind,'partial');
+  assert.equal(excerpt.matches[0].speaker,'speaker-1');
 });
 test('FastH3 validates its schedule, visual references and backend output budget', () => {
   assert.equal(fasth3RenderFrames(240), 243);

@@ -8,6 +8,17 @@ import { z } from 'zod';
 import { evaluateWindowScript } from './scenes-vm.js';
 import { validateSpeechAlignment, validateSpeechAudio } from './tts-audio.js';
 const load = nodeModule.createRequire(import.meta.url);
+export function hookFactorsContract() {
+    return load('../../skills/storyboard/references/hook-factors.js');
+}
+export const hookFactorIds = (() => { try {
+    return hookFactorsContract().ids;
+}
+catch {
+    return ['__contract-missing__'];
+} })();
+export const hookFactorsSchema = z.array(z.enum(hookFactorIds))
+    .refine(ids => new Set(ids).size === ids.length, 'Choose each hook factor once.');
 const name = z.string().trim().min(1);
 const percent = z.number().finite().min(0).max(100);
 const digest = z.string().regex(/^[\da-f]{64}$/);
@@ -18,7 +29,7 @@ const cueSchema = z.object({
     start: z.number().finite().nonnegative(), end: z.number().finite().nonnegative(), kind: kindSchema, text: name,
 }).strict();
 const synopsisSchema = z.object({
-    direction: directionId, text: name, primaryHookType: name, opening: z.array(cueSchema), payoff: name.optional(),
+    direction: directionId, text: name, primaryHookType: name, hookFactors: hookFactorsSchema.optional(), opening: z.array(cueSchema), payoff: name.optional(),
 }).strict();
 const policySchema = z.object({
     combined: z.boolean().default(false), editorialCeiling: percent.default(40),
@@ -142,7 +153,7 @@ function selectedScenario(path) {
             if (typeof index === 'number' && Number.isInteger(index) && index > 0)
                 endpoints.add(beats[index - 1]);
     }
-    const evidenceHash = hash({ direction: selected.direction, primaryHookType: selected.primaryHookType,
+    const evidenceHash = hash({ direction: selected.direction, primaryHookType: selected.primaryHookType, hookFactors: selected.hookFactors,
         endpoints: beats.filter(beat => endpoints.has(beat)).map(beat => rows(beat.events).map(event => fields(event, ['kind', 'character', 'to', 'text', 'claims', 'basis']))),
         setups: setups.map(setup => fields(setup, ['open', 'pay', 'detail', 'reinterpretation'])) });
     return { ...selected, evidenceHash };
@@ -480,10 +491,14 @@ function boardSource(path, ledger, direction, selected, expectedSha) {
     requireHook(story.primaryHookType);
     if (selected.hash !== null && selected.primaryHookType !== story.primaryHookType)
         fail('hook_type_conflict', 'The saved board and selected scenario have different hooks.');
+    const factorIssue = hookFactorsContract().finding(story.hookFactors, 'STORY.hookFactors');
+    if (factorIssue || (selected.hookFactors !== undefined && !same(selected.hookFactors, story.hookFactors ?? null)))
+        fail('hook_factor_conflict', factorIssue?.what ?? 'The saved board and selected scenario have different hook factors.');
     if (selected.direction && selected.direction !== direction)
         fail('direction', 'The saved scenario selects ' + selected.direction + ' but this review belongs to ' + direction + '.');
     const shots = rows(board.SCENES), owners = rows(structure.scenes);
     const contract = load('../../skills/storyboard/references/structure-contract.js');
+    const exits = contract.sceneExitPlan(board).incoming;
     const acting = load('../../skills/_shared/scene-acting.js');
     const ordered = contract.outline(board, 'outline').playback.map(({ no }) => shots[no - 1]);
     const editPlan = load('../../skills/produce/references/edit-plan.js');
@@ -557,6 +572,10 @@ function boardSource(path, ledger, direction, selected, expectedSha) {
         const sound = obj(shot.sound);
         const performances = rows(shot.performance), lines = rows(shot.narration);
         const shotNo = shots.indexOf(shot) + 1;
+        const incoming = exits.get(shotNo - 1);
+        const transition = String(incoming?.transition ?? shot.transition ?? 'cut');
+        if (incoming)
+            ownerEvidence.push({ shot: shotNo, sceneExit: incoming });
         const transcripts = recorded.filter(record => record.shot === shotNo);
         if (transcripts.length)
             ownerEvidence.push({ shot: shotNo, transcripts: transcripts.map(item => project(item, { ...keys('source', 'shot'), groups: keys('speaker', 'text', 'start', 'end') })) });
@@ -566,8 +585,8 @@ function boardSource(path, ledger, direction, selected, expectedSha) {
         let margin = 0, usableSpeechTiming = true;
         if ((lines.length || hasRecordedWords) && packet.playback !== 'muted') {
             try {
-                margin = editPlan.narrationPre(obj(shot.edit), String(shot.transition ?? 'cut'), sync);
-                if (margin && (sync || /^(jcut|dissolve|iris|blur|zoom|push:|whip:)/.test(String(shot.transition))))
+                margin = editPlan.narrationPre(obj(shot.edit), transition, sync);
+                if (margin && (sync || /^(jcut|dissolve|iris|blur|zoom|push:|whip:)/.test(transition)))
                     throw new Error('A synchronized or carried voice starts at the card boundary');
             }
             catch {
@@ -654,8 +673,8 @@ function boardSource(path, ledger, direction, selected, expectedSha) {
             .map(shot => project(shot, { ...keys('id', 'scene', 'summary'), performance: eventFields, narration: narrationFields,
             visual: keys('action'), timeline: keys('action'), shot: { videoDesign: keys('before', 'action', 'after') } })),
     };
-    const snapshot = { openingShots, primaryHookType: story.primaryHookType, sceneEvidence: ownerEvidence };
-    const basis = { direction, primaryHookType: story.primaryHookType, selectedScenario: selected.evidenceHash,
+    const snapshot = { openingShots, primaryHookType: story.primaryHookType, hookFactors: story.hookFactors, sceneEvidence: ownerEvidence };
+    const basis = { direction, primaryHookType: story.primaryHookType, hookFactors: story.hookFactors, selectedScenario: selected.evidenceHash,
         format: board.FORMAT, language: story.language, openingShots, ownerEvidence, payoff };
     return source(direction, packet, missing, snapshot, basis);
 }
@@ -739,6 +758,10 @@ function prepare(args, ledger, selected) {
         const synopsis = currentEntry(ledger, 'synopsis', direction);
         if (synopsis && obj(synopsis.snapshot.synopsis).primaryHookType !== sources[0].snapshot.primaryHookType)
             fail('hook_type_conflict', 'The selected synopsis and board use different hooks.');
+        const expectedFactors = obj(synopsis?.snapshot.synopsis).hookFactors;
+        const firstBoard = !currentEntry(ledger, 'storyboard', direction);
+        if (firstBoard && expectedFactors !== undefined && !same(expectedFactors, sources[0].snapshot.hookFactors ?? null))
+            fail('hook_factor_conflict', 'The selected synopsis and board use different hook factors.');
     }
     else {
         if (!args.synopses?.length)
@@ -809,8 +832,13 @@ function score(args, ledger, entry) {
     return { status: metric.value > metric.ceiling ? 'high' : 'pass', metric, editorial, findings, verdicts, observation,
         eligibleForRestore: args.eligibleForRestore !== false, editorialFinding: args.editorialFinding, requestDigest };
 }
-function bestEntry(ledger, stage, direction) {
-    const eligible = ledger.entries.filter(e => e.stage === stage && e.direction === direction && e.assessment?.eligibleForRestore && e.assessment.metric);
+function bestEntry(ledger, stage, source) {
+    if (!source)
+        return undefined;
+    const selectionOf = (item) => fields(stage === 'synopsis' ? obj(item.snapshot.synopsis) : item.snapshot, ['primaryHookType', 'hookFactors']);
+    const selected = selectionOf(source);
+    const eligible = ledger.entries.filter(entry => entry.stage === stage && entry.direction === source.direction &&
+        entry.assessment?.eligibleForRestore && entry.assessment.metric && same(selectionOf(entry), selected));
     const pool = eligible.some(entry => entry.assessment.status === 'pass')
         ? eligible.filter(entry => entry.assessment.status === 'pass') : eligible;
     const leaders = new Map();
@@ -883,7 +911,7 @@ function editorialEvidence(assessment) {
         findings: [...new Map(findings.map(f => [JSON.stringify([f.at, f.cue]), f])).values()] };
 }
 function summary(ledger, stage, direction, entry) {
-    const verdict = entry?.assessment, best = bestEntry(ledger, stage, direction), used = ledger.reservations.length;
+    const verdict = entry?.assessment, best = bestEntry(ledger, stage, entry), used = ledger.reservations.length;
     const pending = ledger.reservations.find(row => row.stage === stage && !row.usedBy.includes(direction) &&
         row.candidates.some(candidate => candidate.direction === direction && candidate.sourceRevision === entry?.sourceRevision));
     const status = verdict?.status === 'high' && !pending && used >= limitFor(ledger, stage) ? 'limit_reached' :
@@ -902,7 +930,7 @@ function record(args, ledger) {
     if (entry.assessment && entry.assessment.status !== 'incomplete' && result.requestDigest !== entry.assessment.requestDigest)
         fail('conflict', 'A completed blind assessment is immutable.');
     entry.assessment = result;
-    const best = bestEntry(ledger, args.stage, args.direction);
+    const best = bestEntry(ledger, args.stage, entry);
     return { ...summary(ledger, args.stage, args.direction, entry), bestDraft: recover(best, entry) };
 }
 function reserve(args, ledger) {
@@ -930,8 +958,8 @@ function reserve(args, ledger) {
     const used = ledger.reservations.length;
     if (used >= limitFor(ledger, args.stage)) {
         const bestDrafts = keys.map(c => {
-            const best = bestEntry(ledger, args.stage, c.direction);
-            return { direction: c.direction, ...recover(best, currentEntry(ledger, args.stage, c.direction)) };
+            const latest = currentEntry(ledger, args.stage, c.direction);
+            return { direction: c.direction, ...recover(bestEntry(ledger, args.stage, latest), latest) };
         });
         return { status: 'limit_reached', bestDrafts };
     }
@@ -1030,16 +1058,15 @@ export function readOpeningReviewSummary(path) {
             return { stage: 'storyboard', status: 'not_reviewed', ...editorialEvidence() };
         const direction = ledger.boardDirection, entry = currentEntry(ledger, 'storyboard', direction);
         const selected = selectedScenario(path);
-        const result = summary(ledger, 'storyboard', direction, entry);
         if (selected.direction && selected.direction !== direction)
-            return { ...result, status: 'stale', metric: undefined, ...editorialEvidence(), findings: [{ at: 'scenario.md', cue: 'The selected direction changed to ' + selected.direction + '.' }] };
+            return { ...summary(ledger, 'storyboard', direction), status: 'stale', findings: [{ at: 'scenario.md', cue: 'The selected direction changed to ' + selected.direction + '.' }] };
         const actual = boardSource(path, ledger, direction, selected);
         if (entry?.sourceRevision === actual.sourceRevision)
-            return result;
+            return summary(ledger, 'storyboard', direction, entry);
         const restored = findEntry(ledger, 'storyboard', direction, actual.sourceRevision);
         if (restored?.assessment?.eligibleForRestore)
             return summary(ledger, 'storyboard', direction, restored);
-        return { ...result, status: 'stale', metric: undefined, ...editorialEvidence(), findings: [], sourceRevision: actual.sourceRevision };
+        return { ...summary(ledger, 'storyboard', direction, { ...actual, stage: 'storyboard' }), status: 'stale' };
     }
     catch (error) {
         return { stage: 'storyboard', status: 'incomplete', ...editorialEvidence(), findings: [{ at: '0–3 s', cue: error.message }] };

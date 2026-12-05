@@ -1,0 +1,19 @@
+## Target verification report for iteration 5
+
+**94/100. The 95-point target was missed. No critical defects.** I verified Social Flow `708dff0` and gateway `38d431f`. Two temporary storyboard fixtures reached a mocked credit quote and local plan approval with authored visual actions missing from the provider request. Neither fixture submitted a job.
+
+| Criterion | Score | Evidence and refutation |
+|---|---:|---|
+| Functional completeness | 36/40 | A two-shot scene retained its order, endpoint roles and separate composition reference. The normal flow binds the quote, checks approval and verifies downloaded output. Two cases lost storyboard direction before quoting. `server/src/higgsfield-scene.ts:254`, `server/src/higgsfield-scene.ts:305`, `server/src/video-routing.ts:737`, `server/src/video-routing.ts:1688`, `server/src/higgsfield-video.ts:169` |
+| Objective verification | 25/25 | Social Flow passed 1,510 tests. Its installed MCP listed all three models and its distribution matched the committed build. Gateway passed 1,586 tests with 193 skipped. I independently reran the three Higgsfield routing tests and the 17-rule skill lint. Both commands exited zero. `/tmp/kokanee-hf5-js.log:2024`, `/tmp/kokanee-hf5-dist.log:37`, `/tmp/kokanee-hf5-installed.log:1`, `/tmp/kokanee-hf5-py.log:26` |
+| Regression coverage | 14/15 | Tests exercise credit ceilings, changed voices, lost acknowledgements, output replacement, concurrent submits, account isolation and expired quotes. The two accepted omissions below have no regression coverage. `server/test/video-routing.test.mjs:3069`, `server/test/video-routing.test.mjs:3122`, `server/test/video-routing.test.mjs:3151`, `tests/test_higgsfield.py:161`, `tests/test_higgsfield.py:227` |
+| Project conventions | 9/10 | The distributable uses the documented Social Flow tool path. Both repositories passed `git diff --check`. The managed plan omitted the documented `promptProfile` and `promptGuidance` fields in both fixtures. `skills/generate-cut-videos/SKILL.md:35`, `skills/_shared/video-routing.md:266`, `server/src/video-routing.ts:977` |
+| Scope and safety | 10/10 | The client checks the remote gateway origin and exact quote identity. The gateway checks the delegated workspace, claims the quote before submission, and submits the stored provider reference once. The concurrency test verifies one upstream call. `server/src/higgsfield-contract.ts:60`, `server/src/higgsfield-video.ts:92`, `gateway/higgsfield.py:351`, `gateway/higgsfield.py:361`, `tests/test_higgsfield.py:224` |
+
+### Findings and fixes
+
+1. **P1. A timed visual reaction on an external mix track disappears.** In a six-second scene, the board instructed the actor to duck on a bell at frame 48. `sceneRequest.audio.cues` retained the instruction, while the quoted provider prompt omitted it. Preserve the action and its timing in the prompt, or identify the unsupported cue before quoting. The external audio can remain on the assembly track. `server/src/scene-video.ts:174`, `server/src/scene-prompt.ts:169`, `server/src/higgsfield-scene.ts:254`
+2. **P1. Empty shot headings can pass as a complete silent scene.** A board showed an actor tying a shoe and then boarding a bus. Its saved prompt contained only `Shot 1:` and `Shot 2:`. The managed planner supplied the image-role descriptions and obtained a quote with both actions absent. Require a visual direction in each authored shot section or retain its compiled storyboard direction. `server/src/higgsfield-scene.ts:299`, `server/src/higgsfield-scene.ts:305`, `server/src/higgsfield-scene.ts:329`
+3. **P2. Return the model-writing guidance documented for `video_plan`.** The adapter has a prompt profile, but the Higgsfield plan returns only the template and slots alongside its manifest. `server/src/scene-prompt-profile.ts:102`, `server/src/video-routing.ts:977`, `skills/_shared/video-routing.md:266`
+
+ASTRA_LOOP_RESULT: score=94 verdict=FAIL p0=0 iter=5

@@ -166,8 +166,7 @@ note the episode's starting/resulting state in storyboard.md when useful, not in
 identity schema. Unapproved alternatives do not establish series history.
 
 Allow a scene to hold multiple lines, multiple speakers and silence. Cut only after the
-scene reads coherently. The first speaker's line, second speaker's answer and listener's
-response can share a shot. Set dialogue `to` to the actual addressee; `audience` means a real
+scene reads coherently. Give the second speaker’s answer its own shot. A listener can react silently during either shot. Set dialogue `to` to the actual addressee; `audience` means a real
 address to the viewer, not a placeholder for unknown blocking. A narrator-only explanation
 and a silent visual story are valid expressions.
 Use `to: unidentified` only for an in-world listener whose identity is unknown, such as a
@@ -212,7 +211,7 @@ directions as the decision needs), and
 `frozen:` (empty until board authoring). One fenced `scenario-json` object is the canonical
 candidate. Render its actual beats and events for the user; do not maintain another script.
 Record one `primaryHookType` from the [opening hook catalog](opening-hook-types.json)
-inside this object on each new candidate. Carry the chosen candidate's ID into the
+inside this object on each new candidate. Keep the candidate's ordered `hookFactors` here too. Apply the [writing practices](hook-factor-authoring.md) to the performed beats. Carry the chosen candidate's ID into the
 selected file and the board. `engine` and `reveal` still describe the larger story.
 
 Object fields. `check-scenario.js` requires readable data shapes: `kind`, `engine`, `expression`,
@@ -227,13 +226,24 @@ order are warnings too. The rest below is recommended:
 - `premise`, `viewerExperience`, `message` (intended meaning, not a mandatory closing line),
   `endingReason`, `difference`; optional `cta` can describe a desired ask.
 - `cast: [{id, role, want, voice, reason}]` from cast.json.
-- `beats: [{item, expectation, change, necessity, events}]`, with suggested items
-  `훅`, `전개 #1`, `전개 #2`, `전개 #3`, `마무리` (`hook`, `development #1`–`#3`, `ending` in a
-  scenario that is not Korean). A CTA row is optional and may be empty
+- `beats: [{item, expectation, change, necessity, events}]`. Name and count the beats
+  from the performed changes. Existing hook/development/ending labels remain readable.
+  A CTA row is optional and may be empty
   or appear where it serves the story; no CTA reason or prescribed position is required.
-- `events: [{kind, character, text, basis, to?, claims?}]`: kind is action, dialogue or
-  narration; character is a cast ID; dialogue `to` is another ID, self, audience or unidentified. `text`
-  describes observable action or actual spoken words. `basis` is fact, interpretation or
+- `events: [{kind, character?, text, basis, to?, claims?}]`: kind is action, dialogue or
+  narration. Give the performer's cast ID when known. An environmental action such as a
+  light going out can leave the actor undisclosed. Dialogue `to` names another ID,
+  self, audience or unidentified. `text`
+  describes observable action or actual spoken words. An optional event `audience` label
+  can identify a speaker or listener the viewer knows by this point. Use
+  `check-scenario.js scenario.md --text --through=N` for the first read.
+  Include `delivery` on speech when hearing an off-screen voice, on-screen speaker
+  or voiceover changes what the viewer can infer. Use the same delivery on the board.
+  If an action changes what a line means while it is spoken, give the line a positive
+  `group` within that beat and the action a matching `withGroup`. A prefix read
+  then presents both together, including when the action is stored earlier in the list.
+  Keep that moment together when placing a beat boundary on the board.
+  `basis` is fact, interpretation or
   invented; fact/interpretation requires `claims: [N]` pointing to Verified rows.
 - `setups: [{open, pay, detail, reinterpretation}]`, 1-based beat indices, open before pay
   (use the actual beat positions). Empty is valid without a held reveal.
@@ -273,9 +283,7 @@ delivery and `SB_DOC.speechPlanVersion:1` before review. Set
 `SB_DOC.performanceTimingVersion:1` on new boards so production requires finite timing for
 independent actions. Unknown action durations are valid draft findings; older unversioned
 timing retains its compatibility path and an explicit warning, not a fabricated duration. Keep each speaker’s lines and audio
-receipts separate. A shot may contain several speakers: the speech composer joins their
-attached takes in performance order, including anticipation, independent actions and reactions. Split
-shots when the staging calls for a cut and update performance group references.
+receipts separate. The speech composer joins one speaker’s takes per shot in performance order. Reconcile performance group references when splitting at a change of speaker.
 
 Translate the dramatic situation into optional per-line `acting` before production:
 `context`, `intent`, `emotion`, `vocal`, `visual`, `leadInSeconds` and `tailOutSeconds`.
@@ -322,7 +330,11 @@ scene. `shot.videoDesign` before/action/after/motion and camera directions must 
 the performance; a text field alone is not proof of an executable or rendered action.
 
 Estimate shot time only after laying out words and actions. Per-line `acting.visual`
-happens with speech; an independent action or response may need its own interval. Do not
+happens with speech. Write the concurrent observable cue as a `performance` action
+with the matching `withGroup`. If technical staging differs from the public wording,
+put the matching staging sentence in the action's `videoDirection` and its public
+description in `text`. Keep an earlier action in its original interval and remove
+a duplicate instruction on the later line. An independent action or response may need its own interval. Do not
 use a universal speech-plus-padding formula. Match later measured audio and clip timing to
 this plan. After writing all lines, revisit provisional shot boundaries: merge a continuing
 performance before comparing its total source coverage with `storyboard_read.videoTiming`.
@@ -346,7 +358,15 @@ and unsupported event plans still need correction. Action metadata describes a p
 proof that an image or animation renders it; preserve the production-plan and media checks.
 
 Set STORY.version to story-v2. Keep viewerNeed, thesis, basis, endingReason, kind, expression,
-reveal, cta, cast and beats (one change/necessity per performance shot). Opening, payoff, ending,
+reveal, cta, cast and beats. Give a meaningful change its inclusive `start` and `end` event
+references in playback order. Each endpoint uses a stable `shotId` or a 1-based `shot`, plus
+a 1-based `event`. Several beats may share a shot, and reaction shots can belong to one beat.
+Existing `{shot, change, necessity}` rows describe the whole shot. Leave room for holds.
+An optional `question` records what the writer expects the viewer to wonder after a beat.
+Use `performance[].audience.speaker` and `listener` only for identities the viewer can
+recognize at that moment. Keep an unidentified caller anonymous until the disclosure.
+Write only perceivable material in action text; the initial reader sees it verbatim.
+Opening, payoff, ending,
 optional ask, and review refs use `{shot, event, quote}` against the actual performance event.
 The thesis is author intent and need not occur verbatim in speech. Adapted adds adaptationBoundary.
 
@@ -375,8 +395,9 @@ window.STORY = {
   ending:  { shot: 5, event: 1, quote: "leaves the coin on the counter" },
   cta: "none",                     // optional: ask: { shot, event, quote }
   beats: [
-    { shot: 1, change: "The viewer expects a refusal", necessity: "Without it the key means nothing" }
-    // one row per performance shot
+    { start: { shot: 1, event: 1 }, end: { shot: 2, event: 1 },
+      change: "She locks the till but leaves the key on the stranger's side.",
+      question: "Will he risk taking it?", necessity: "He can now act without her permission." }
   ],
   review: {                        // written only after an actual read
     hash: "<node check-story.js storyboard/ --hash>",

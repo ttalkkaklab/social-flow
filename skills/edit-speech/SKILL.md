@@ -108,7 +108,7 @@ normal production continues without scoring or listening approval.
 
 ## Character voice age and identity changes
 
-For character samples or a request to sound older/younger, follow
+For a new sheet sample or an ElevenLabs recast, use the [character casting instructions](../channel/references/character-identity.md#generate-and-use). For an existing Gemini voice, follow
 [Gemini voice design](../_shared/gemini-voice-design.md). Route sample-only edits
 to the character identity and sheet; do not rebuild episode media unless requested.
 Do not claim an age correction after changing only turn style with the same voice ID.

@@ -1097,7 +1097,7 @@
         "endingImage": true,
         "sceneAudio": false
       },
-      "sceneCutTiming": "approximate_holds",
+      "sceneCutTiming": "cut_order",
       "sceneWritingGuide": "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       "promptReference": "skills/generate-cut-videos/references/prompt-ltx-msr.md",
       "voice": {
@@ -1230,13 +1230,13 @@
         "endingImage": false,
         "sceneAudio": false
       },
-      "sceneCutTiming": "approximate_holds",
+      "sceneCutTiming": "cut_order",
       "sceneWritingGuide": "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       "promptReference": "skills/generate-cut-videos/references/prompt-ltx-msr.md",
       "voice": {
         "maxPinnedVoicesPerRender": {
           "ltx-2.5-22b-distilled": 2,
-          "minimax-h3": 3
+          "minimax-h3": 2
         },
         "postLipSync": false,
         "lane": "conditional_reference",
@@ -1251,6 +1251,8 @@
         "prompt",
         "cast",
         "references",
+        "sourceVideoPath",
+        "motionReferencePaths",
         "shots",
         "resolution",
         "fps",
@@ -1268,7 +1270,7 @@
           "ltx-2.5-22b-distilled",
           "minimax-h3"
         ],
-        "note": "One POST /v1/generations mode:\"scene\" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Production: at most two people and two character images total. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames."
+        "note": "One POST /v1/generations mode:\"scene\" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Production: pictures of at most two speaking people and two character images total; a silent person reaches the clip through the shot pictures. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames."
       }
     },
     {
@@ -1286,7 +1288,7 @@
         "endingImage": false,
         "sceneAudio": false
       },
-      "sceneCutTiming": "approximate_holds",
+      "sceneCutTiming": "cut_order",
       "sceneWritingGuide": "Place each cast member at their opening landmark. Pair their face and voice with the same cast ID. Keep every turn with its action and show what the listener does.",
       "promptReference": "skills/generate-cut-videos/references/prompt-ltx-msr.md",
       "voice": {
@@ -1780,6 +1782,79 @@
           "frameRate": 24
         },
         "note": "LTX 8k+1 frames; MLX-Serve backend."
+      }
+    },
+    {
+      "tool": "higgsfield_scene",
+      "engine": "higgsfield",
+      "deployment": "genai-gateway-higgsfield-mcp",
+      "operation": "reference",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": true,
+        "endingImage": true,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-seedance.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": {
+          "seedance_2_5": 10,
+          "seedance_2_5_flash": 5,
+          "magi_2": 5
+        },
+        "postLipSync": false,
+        "lane": "reference",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "supported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "fields": [
+        "model",
+        "resolution",
+        "aspectRatio",
+        "generateAudio",
+        "maxCredits",
+        "reserveUsd",
+        "outputPath",
+        "filename"
+      ],
+      "modelConstraints": {
+        "seedance_2_5": {
+          "resolutions": [
+            "480p",
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "imageLimit": 30,
+          "audioLimit": 10,
+          "videoLimit": 10
+        },
+        "seedance_2_5_flash": {
+          "resolutions": [
+            "480p",
+            "720p"
+          ],
+          "imageLimit": 10,
+          "audioLimit": 5,
+          "videoLimit": 5
+        },
+        "magi_2": {
+          "resolutions": [
+            "1080p"
+          ],
+          "imageLimit": 10,
+          "audioLimit": 5,
+          "videoLimit": 5
+        }
       }
     },
     {
@@ -2324,8 +2399,8 @@
         "endingImage": false,
         "sceneAudio": false
       },
-      "sceneCutTiming": "time_ranges",
-      "sceneWritingGuide": "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
         "postLipSync": false,
@@ -2451,8 +2526,8 @@
         "endingImage": true,
         "sceneAudio": false
       },
-      "sceneCutTiming": "time_ranges",
-      "sceneWritingGuide": "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
         "postLipSync": false,
@@ -2580,8 +2655,8 @@
         "endingImage": false,
         "sceneAudio": false
       },
-      "sceneCutTiming": "time_ranges",
-      "sceneWritingGuide": "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
         "postLipSync": false,
@@ -2708,8 +2783,8 @@
         "endingImage": false,
         "sceneAudio": false
       },
-      "sceneCutTiming": "time_ranges",
-      "sceneWritingGuide": "Open with the framing and subject. Use timed beats for a sequence, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
         "postLipSync": false,
@@ -2961,7 +3036,7 @@
         "models": [
           "heygen-video-1"
         ],
-        "note": "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned."
+        "note": "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned."
       }
     },
     {
@@ -2986,7 +3061,7 @@
         "postLipSync": false,
         "lane": "reference",
         "dialogue": "allowed",
-        "voiceReference": "backend_dependent",
+        "voiceReference": "supported",
         "suppliedSpeech": "unsupported",
         "exactAudioPreservation": false,
         "review": "not_reviewed"
@@ -3007,7 +3082,7 @@
         "models": [
           "heygen-video-1"
         ],
-        "note": "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned."
+        "note": "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned."
       }
     }
   ],

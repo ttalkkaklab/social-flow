@@ -31,6 +31,20 @@ WORKDIR="${1:?usage: build-screencast.sh <workdir>}"
 cd "$WORKDIR"
 node "$HERE/../../_shared/project-settings.js" require-ready "$(pwd -P)" >/dev/null
 
+# The aligned recording route cuts between source intervals and uses the channel's ending.
+if [ -f scenes.js ]; then
+  node - "$HERE" <<'JS'
+const {readScenes} = require(process.argv[2] + '/../../autoproduce/references/cost-preview.js');
+const {STRUCTURE} = readScenes('scenes.js');
+const last = STRUCTURE?.sequences?.flatMap(sequence => sequence.scenes).at(-1);
+for (const scene of STRUCTURE?.scenes || []) {
+  const required = scene.no === last ? 'end' : 'cut';
+  if (scene.exitTransition && scene.exitTransition.transition !== required)
+    throw new Error('Screen recording scene ' + scene.no + ' needs exitTransition ' + required + ' for this edit route.');
+}
+JS
+fi
+
 # Format preset — same contract as build-reel.sh. Read **before** the inline defaults.
 [ -f format.env ] && . ./format.env
 

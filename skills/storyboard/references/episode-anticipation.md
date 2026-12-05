@@ -45,7 +45,8 @@ choosing the opening and distinguish the incident from the explanation of its mo
 - **Orient the rewind.** Work out the real chronology first. An “eight hours earlier”
   transition must agree with the time of day, place, props and subsequent return. A time
   label is allowed only when the user/channel authorizes on-screen text; otherwise use a
-  legible change of setting, prop state or sound. An authorized time label does not permit
+  legible change of setting, prop state or sound, named in `story_scene.timeCue` and shown in
+  the first shot after the jump and again at the return. An authorized time label does not permit
   dialogue subtitles or other overlays. Do not silently choose a different wording or
   a vague recollection when the user requested a specific earlier situation.
 - **Dramatize the context.** Show the behavior that makes the opening surprising: a strict
@@ -93,6 +94,13 @@ progress on their own. Give a partial answer, earned closeness, a useful clue, a
 prediction or a consequence before asking for more patience. Small rewards need not settle
 the central question.
 
+In a synopsis, remove the proposed clue or choice and read the next action again.
+What plausible guess, cost, remaining opportunity or reason to act goes missing?
+Name the first change the audience could notice. A second camera angle on the same
+evidence should preserve that reading. A quiet response may belong to the same beat.
+Carry the actual event, partial answer and any outstanding question into the scenario.
+An unanswered secondary question can cross scenes while the evidence keeps changing.
+
 If the audience already knows the outcome, ask how the characters will reach it and show
 what makes that route uncertain or worth seeing. Knowing both people are in love is valid;
 watching them repeat the same avoidance without a changing choice is weak. Do not add a
@@ -116,6 +124,22 @@ After the discovery, show its recipient accepting, refusing, reciprocating or ch
 specific action. Necessary response is part of the payoff, not disposable epilogue. A
 returning gesture can now have a different doer, intention or consequence. Stop when that
 change lands; a generic smile or a summary that they lived happily adds little by itself.
+
+### The recipient's choice
+
+Pick one or two exchanges that carry the relationship in this story. In the synopsis draft,
+try the first response that comes to mind. Then replay the same moment from the recipient's
+side. What did they notice? What do they want for themselves or for the other person now?
+Write one plausible action they could take and read through its immediate effect. Keep the
+version that reveals this person in this situation. Only the chosen version goes into the story.
+
+A father gives his child the last strawberry. He expects the child to eat it. The child
+sees his empty plate, cuts the berry in half and puts half on his plate. A smile alone
+would tell us the gift pleased the child. Sharing it tells us the child wants him to have
+some too. In a different story a quiet response might carry the whole choice: a friend
+waits at the door after an argument, and the person inside silently steps aside to let them in.
+Use the exchange where it belongs, including in the middle. Preserve a supplied ending and
+the evidence behind a factual account when trying alternatives.
 
 ## Claim-led episodes: one result promised, proof the viewer can check
 
@@ -195,7 +219,21 @@ check whether uncertainty, progress or emotional investment has changed. If neit
 compress the repetition or change the choice and consequence. Do not solve it by merely
 speeding up speech, shortening cuts or decorating the same exchange.
 
+On the board, a dramatic beat can cross several shots or end halfway through a take.
+Read the public performance in order with the next event hidden. At each change, log
+what you want to find out, your best guess, and the cue that supports it. Record
+"nothing yet" or "same question, higher cost" when appropriate. Compare the first
+read against the author's intended question afterwards. A question about an absent
+object or a character's unspoken knowledge needs a performed cue.
+Keep a simultaneous action with its speech. A first-read prefix shows both if the
+requested stop falls inside that group. Read the production cast map afterwards.
+
 Check that the ending answers the opening promise and includes the consequential response.
+Identify the exact first event that rules out a plausible alternative. A clue may
+establish a condition without explaining its cause. Point the main payoff at the
+evidence that answers the original question, then show what the recipient does with
+that knowledge. Check that the same clue survives the intended framing, sound and
+language; a prompt excluding all lettering can erase an essential in-world message.
 For a hook-and-rewind draft, also read the opening through the catch-up without author notes:
 can the viewer locate the time jump, see why the earlier behavior makes the opening unusual,
 and get a new development after catching up? Identify a missing reaction, a mismatched elapsed

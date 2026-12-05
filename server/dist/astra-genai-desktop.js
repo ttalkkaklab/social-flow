@@ -10,10 +10,11 @@ import { ltxApiAudioSeconds } from './ltx-api-video.js';
 import { bareFilenameSchema, resolveOutputFile } from './media-utils.js';
 import { atomicJson } from './routing-files.js';
 import { recordVideoSubmission } from './video-events.js';
+import { DESKTOP_SECONDS } from './ltx-desktop-local.js';
 const ROOT = '/v1/ltx/desktop';
 const model = z.enum(['ltx-2.3-fast', 'ltx-2.5-fast']);
 const resolution = z.enum(['270p', '360p', '540p', '720p', '1080p', '1440p', '2160p']);
-const duration = z.number().int().refine(n => [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20].includes(n));
+const duration = z.number().int().refine(n => DESKTOP_SECONDS.includes(n));
 const aspect = z.enum(['21:9', '16:9', '3:2', '4:3', '1:1', '4:5', '9:16']);
 const loras = z.array(z.object({ ref: z.string().min(1), scale: z.number().finite().min(0).max(4).default(1) }).strict()).min(1)
     .refine(rows => new Set(rows.map(r => r.ref)).size === rows.length, 'Duplicate LoRA refs');

@@ -4,6 +4,28 @@ Run this authoring pass after `shot_dialogue` and again after camera/blocking or
 changes, before new shot images. It is part of writing, not a separate reviewer call,
 approval, score or execution gate. Requested `review-camera` adds an independent review.
 
+## Contents
+
+- [Read across adjacent scenes before making images](#read-across-adjacent-scenes-before-making-images)
+- [Compare the uninterrupted performance first](#compare-the-uninterrupted-performance-first)
+- [Preserve the performance when changing boundaries](#preserve-the-performance-when-changing-boundaries)
+- [Adversarial cases](#adversarial-cases)
+
+## Read across adjacent scenes before making images
+
+At every join in `boundaryReview.sceneBoundaries`, read `left.lastAction` and
+`right.firstAction` aloud together. For example, the wife reaches toward the
+departing husband and straightens his collar at the same door. Two seven-second
+lyric cues can play over that one farewell. His arrival alone in the park begins
+a new scene. On a draft, keep a question with its immediate answer and an action
+with its consequence. On an existing board report the candidate and preserve its
+scene numbers unless the user requests an edit.
+
+Compare `combinedSeconds` with `maxSeconds` after grouping. The latter is the
+ceiling shared by the two current routes. A null value means that comparison
+is unavailable. Recheck the speakers, inputs and whole-scene timing before
+generation. A real time jump or new event can earn a cut in the same room.
+
 ## Compare the uninterrupted performance first
 
 1. Read each complete scene's ordered speech and physical actions without its proposed
@@ -13,12 +35,12 @@ approval, score or execution gate. Requested `review-camera` adds an independent
    It includes every join, not just suspected mistakes. `no` is a storage locator,
    not a stable id; use `id` for edits and `playbackPosition` for order. Missing or duplicate
    ids must be resolved before an id-addressed change. Review silent actions and readable
-   two-person exchanges too. Keep replies on one card while one view holds the exchange. Set framing for each speaker's coverage where it cuts.
+   two-person exchanges too. Start a new card for the next speaker. Set framing for each speaker's coverage where it cuts.
 3. For each join compare three options: hold the current frame, motivate a move/reframe,
    or cut. Choose the simplest option that carries the whole performance. Do not replace
    every cut with a complicated camera move. State what the viewer must see that the
    current frame cannot convey, or the time/place change or verified generation limit.
-   Check [dialogue coverage](dialogue-coverage.md): a reply stays on the card while its view holds the exchange and gets its own shot, in the same scene request, when the evidence needs another view. That shot's attention subject may be a meaningful action, listener, detail or space instead
+   Check [dialogue coverage](dialogue-coverage.md): a different speaker’s reply starts a new shot in the same scene request. That shot's attention subject may be a meaningful action, listener, detail or space instead
    of the speaker's face. Choose a reverse when the face carries the change; never force a two-shot or
    relabel a visible hidden-mouth speaker as offscreen merely to reduce cuts.
    A glance, pause, new sentence or hand movement alone is insufficient. Intentional
@@ -96,12 +118,12 @@ keep a cut when its removal loses information, geography, performance or feasibl
 | One student introduces a report, then announces entry in the same locked camera | One performance through the head turn; cut when the newly noticed person is shown. |
 | Refusing a question, then stating a condition, same speaker and listener | Keep the complete answer unless the next view reveals evidence the current frame cannot. |
 | Boss confirms identity, grants permission and sends regards | One sustained performance can include pauses and departure; do not allocate a shot to each clause. |
-| Two people exchange several lines in a readable two-shot | Keep the replies on the card while the view holds the exchange, a requested one-take included; cut where the evidence needs another view. |
+| Two people exchange several lines in a readable two-shot | Cut at each speaker change. For an explicit one-take, resolve the script conflict before authoring. |
 | Same face/size but an offscreen sound changes its meaning | Keep an earned reaction cut when timing/viewpoint supports it; matching metadata does not mandate merging. |
 | Block then counterattack, adjacent silent beats | Prefer continuous readable action; keep an insert/reverse only for a concrete contact or geography need. |
 | Opposing OTS views have identical size and cast | Compare viewer/subject, axis, reveal and reaction; size/cast equality does not mean the same frame. |
 | Explicit time jump at the same location and with the same cast | Retain the time transition; do not merge on repeated identity. |
-| Continuous performance exceeds the selected adapter limit | Recompute overlapping action timing, then report the limit with the requested duration. Keep an explicit one-take intact. |
+| Continuous performance exceeds the selected adapter limit | Recompute overlapping action timing, then generate the scene in parts (`story_scene` `parts`) at a completed action. Keep an explicit one-take intact and report its limit with the requested duration. |
 | Several short shots each fit, proposed merge has unknown timing | No merged-fit claim from adding separate `fits` results. |
 | Missing scene, cast, framing or timing | Read original scene and supply missing evidence; do not treat nulls as equality or a pass. |
 | B-roll inserted between two stored dialogue shots | Inspect actual three-way playback and audio timing; those dialogue shots are not adjacent. |

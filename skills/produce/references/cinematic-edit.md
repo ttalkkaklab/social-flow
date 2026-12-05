@@ -15,16 +15,17 @@ picture continues moving. Dip also fits a chapter break; whip, iris and zoom nee
 specific narrative or camera motivation. Do not cycle effects or assign `cut` to every
 shot merely because production mode is full video.
 
-On a story-first board set the join with `shot_icons` `next` on the outgoing shot; it lands on
+For a scene boundary, set `exitTransition` on the scene that ends. Its last shot supplies the outgoing picture, and the next scene's first shot receives the incoming half. The final scene can fade out or end directly.
+
+Inside a scene set the join with `shot_icons` `next` on the outgoing shot; it lands on
 the following shot's `transition`. To patch effects without replacing shots, call `storyboard_apply` with
-`transitions: [{no: 3, transition: "dip", reason: "The next scene begins at night"}]`.
+`transitions: [{no: 3, transition: "dip", reason: "The light clicks off before the next shot"}]`.
 `no` is the incoming shot's 1-based position after removals and inserts. This writes
 `transition` and `edit.reason` into the source plan; switching to dip removes an old
 moving-join duration. Dip uses up to 0.30 seconds on each side, not
 `edit.transitionSeconds`. The approval page displays the effect below each shot.
 
-For every new boundary, write `transition`; a join other than a plain cut also carries
-`edit.reason`. In `edit.continuity`, name
+For a new cut within a scene, write `transition` on the incoming shot. Give a non-cut join its `edit.reason`. In `edit.continuity`, name
 what carries across the join: subject position, gaze, motion direction, framing, light,
 colour or a sound. Explain an intentional discontinuity. Match neighbouring source images
 before generating video; an effect cannot repair a different face or inconsistent geography.
@@ -63,8 +64,9 @@ and picture and sound move together. `pre` and `post` stay zero there. Use it fo
 acting MSR leaves around a line: `speech_manage attach_video` returns the measured line span
 and a suggested range, and assembly prints a `⚠` for a card with a second or more of silence
 before its line. Set the shot `duration` to the trimmed length; times inside the shot
-(`sound.effects[].atSeconds`, music starts) count from the trimmed start. `edit.out` is
-refused on any other card, and user-filmed sync footage keeps `in=0`.
+(`sound.effects[].atSeconds`, music starts) count from the trimmed start. A plain video
+card with external narration can also set `edit.out`. The voice and its lead-in must fit
+inside the selected picture interval. User-filmed sync footage keeps `in=0`.
 
 When every spoken card retains its source video soundtrack, incomplete character identity
 or generation voice settings are recorded in `source-voice-warnings.json` rather than
@@ -105,8 +107,10 @@ The incoming picture plays underneath the outgoing handle. Its opening is partly
 (and completely hidden for J-cut). Place essential new action after the join, use an earlier
 source in-point or choose a cut when the first frame must be seen. This preserves the audio
 clock, subtitle cues and full episode duration without pretending every visual onset is audible.
-Sync footage requires cut/dip; a moving handle with separate narration needs a separately
-planned silent source, not a lip-synced shot treated as silent B-roll.
+A clip with native dialogue can enter a moving join with its picture and sound starting together.
+On the outgoing clip, set the observed `edit.out` after the last word and leave at least the join duration of
+moving picture beyond it. H3 reserves that tail on the final part of the scene. Check the rendered source
+before binding the interval. A recording or conditioning WAV without that native trim uses a cut or dip.
 
 ## Assembly and verification
 

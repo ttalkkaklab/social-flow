@@ -1,0 +1,72 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Stacked headline</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; background: #10171b; }
+#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; color: white; font-family: CoverFace, sans-serif; -webkit-font-smoothing: antialiased; }
+#bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+h1, h2 { margin: 0; text-align: center; font-weight: 850; }
+h1 { position: absolute; top: 284px; left: 24px; right: 24px; line-height: 1.06; white-space: nowrap; }
+#lead, #hook { display: block; paint-order: stroke fill; -webkit-text-stroke: 11px #0f1113; text-shadow: 0 6px 6px rgba(0,0,0,.65); }
+#lead { font-size: 98px; letter-spacing: -.045em; line-height: 1.2; }
+#hook { font-size: 151px; font-weight: 850; letter-spacing: -.055em; margin-top: 10px; line-height: 1.12; }
+#accent { color: #ffd400; }
+#caption { position: absolute; top: 74.4%; left: 46px; right: 46px; font-size: 60px; letter-spacing: -.045em; color: #fff8eb; line-height: 1.16; white-space: nowrap; paint-order: stroke fill; -webkit-text-stroke: 7px rgba(29,23,20,.95); text-shadow: 0 2px 6px #241b15; }
+</style></head><body>
+<div id="stage"><img id="bg" alt=""><h1><span id="lead"></span><strong id="hook"><span id="accent"></span><span id="tail"></span></strong></h1><h2 id="caption"></h2></div>
+<script type="application/json" id="measure">{}</script>
+<script>
+const CONFIG = /*COVER_CONFIG*/null;
+(async () => {
+  const byId = id => document.getElementById(id);
+  const report = { width: CONFIG.width, height: CONFIG.height, copy: null };
+  const bg = byId('bg');
+  await new Promise((ok, fail) => { bg.onload = ok; bg.onerror = () => fail(Error('Missing cover background')); bg.src = CONFIG.background; });
+  if (CONFIG.text) {
+    const face = new FontFace('CoverFace', 'url("' + CONFIG.font.url + '")', { weight: '100 900' });
+    document.fonts.add(await face.load());
+    const at = CONFIG.emphasis ? CONFIG.text.indexOf(CONFIG.emphasis) : -1;
+    byId('lead').textContent = (at < 0 ? CONFIG.text : CONFIG.text.slice(0, at)).trim();
+    if (at >= 0) {
+      byId('accent').textContent = CONFIG.emphasis;
+      byId('tail').textContent = CONFIG.text.slice(at + CONFIG.emphasis.length);
+    }
+    byId('caption').textContent = CONFIG.caption || '';
+    const rows = ['lead', 'hook', 'caption'].map(byId).filter(el => el.textContent);
+    const bounds = [];
+    const sizes = [];
+    let fits = true;
+    for (const row of rows) {
+      const range = document.createRange();
+      range.selectNodeContents(row);
+      let size = parseFloat(getComputedStyle(row).fontSize);
+      const floor = Math.min(60, size);
+      while (size > floor && range.getBoundingClientRect().width > row.clientWidth) {
+        row.style.fontSize = --size + 'px';
+      }
+      const ink = range.getBoundingClientRect();
+      fits = fits && ink.width <= row.clientWidth;
+      bounds.push(ink);
+      sizes.push(size);
+    }
+    const inkRows = rows.map((row, i) => {
+      const ink = bounds[i];
+      const fills = row.id === 'hook' ? [[255, 212, 0]] : row.id === 'caption' ? [[255, 248, 235]] : [[255, 255, 255]];
+      if (row.id === 'hook' && byId('tail').textContent.trim()) fills.push([255, 255, 255]);
+      return { box: { x0: ink.left / CONFIG.width, y0: ink.top / CONFIG.height,
+        x1: ink.right / CONFIG.width, y1: ink.bottom / CONFIG.height }, fills };
+    });
+    report.copy = { fontPx: Math.min(...sizes), lines: rows.length, fits, inkRows, box: {
+      x0: Math.min(...bounds.map(b => b.left)) / CONFIG.width,
+      y0: Math.min(...bounds.map(b => b.top)) / CONFIG.height,
+      x1: Math.max(...bounds.map(b => b.right)) / CONFIG.width,
+      y1: Math.max(...bounds.map(b => b.bottom)) / CONFIG.height
+    } };
+  }
+  byId('measure').textContent = JSON.stringify(report);
+  document.title = 'ready';
+})().catch(error => {
+  document.getElementById('measure').textContent = JSON.stringify({error: String(error)});
+  document.title = 'failed';
+});
+</script></body></html>

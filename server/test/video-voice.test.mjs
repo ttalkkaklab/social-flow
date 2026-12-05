@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { prepareVideoVoice, resolveCharacterVoice } from '../dist/video-voice.js';
 import { videoVoiceCapabilities } from '../dist/video-registry.js';
+import { plannedDialogue } from '../../skills/_shared/voice-transcript.js';
 import { currentSceneVoice } from '../../skills/_shared/scene-voice.js';
 
 const tts = { engine:'gemini', model:'gemini-2.5-flash-preview-tts', voiceId:'Kore', language:'ko', speed:1, voiceDirection:'Low dry voice, Seoul accent.' };
@@ -42,7 +43,23 @@ test('Seedance maps speakers to existing audio order and explicit image ownershi
   assert.equal(result.voiceContinuity.strategy,'reference_voice');
   assert.equal(result.voiceContinuity.review.voiceIdentity,'not_reviewed');
   assert.equal(result.voiceContinuity.speakers[0].tts.voiceId,'Kore');
+  const turns=plannedDialogue({args:result.args,sceneRequest:{shots:[{shotId:'s1'}]},voiceContinuity:result.voiceContinuity});
+  assert.deepEqual(turns.map(l=>[l.shotId,l.lineId,l.speaker,l.text]),[['s1','line-hero','hero','Hello hero'],['s1','line-friend','friend','Hello friend']]);
   assert.doesNotMatch(result.args.prompt,/voice ID.*Kore|voice.*Puck/);
+});
+test('hosted reference models preserve the same speaker when the submitted audio order changes',t=>{
+  const ctx=fixture(t), [hero,friend]=ctx.board.SB_DOC.characters;
+  for(const tool of ['seedance_reference','minimax_reference','heygen_reference']) {
+    const request={generateAudio:true,prompt:'The friends meet.',referenceAudioPaths:[friend.voiceReference.path],
+      referenceImagePaths:[hero.voiceReference.imagePaths[0],friend.voiceReference.imagePaths[0]]};
+    const {args,voiceContinuity}=prepareVideoVoice(tool,request,ctx);
+    assert.deepEqual(args.referenceAudioPaths,[friend.voiceReference.path,hero.voiceReference.path]);
+    assert.deepEqual(voiceContinuity.speakers.map(s=>[s.speaker,s.audioIndex,s.voiceRevision]),[
+      ['hero',2,hero.voiceReference.sha256],['friend',1,friend.voiceReference.sha256]]);
+    assert.match(args.prompt,/voice timbre/);
+    if(tool==='seedance_reference') assert.match(args.prompt,/intonation from the reference recordings/);
+  }
+  assert.equal(videoVoiceCapabilities('heygen_reference').voiceReference,'supported');
 });
 test('changed sample bytes and episode voice overrides cannot silently reuse a different voice',t=>{
   const ctx=fixture(t),input={model:'dreamina-seedance-2-5-260628',prompt:'Act.',generateAudio:true};
@@ -117,6 +134,10 @@ test('missing selected audition evidence warns without substituting an older sam
 test('FastH3 native voices use Picture and Audio labels without exact lip-sync claims', t => {
   const ctx=fixture(t), [hero,friend]=ctx.board.SB_DOC.characters;
   ctx.board.STORY = {language:'vi'};
+  for (const character of [hero,friend]) {
+    character.tts={...character.tts,language:'vi'};
+    character.voiceReference.tts=character.tts;
+  }
   const result=prepareVideoVoice('fasth3_omni_reference', {prompt:'Act.', referenceImagePaths:[hero.voiceReference.imagePaths[0],friend.voiceReference.imagePaths[0]]},ctx);
   assert.equal(result.voiceContinuity.strategy,'reference_voice');
   assert.match(result.args.prompt,/hero.*<Picture 1>.*<Audio 1>/);
@@ -329,4 +350,18 @@ test('id-only voice-only speakers resolve pinned speech with pending body detail
  assert.equal(selected().provenance,'pinned_settings_and_bytes');
  fs.writeFileSync(sample,'second caller sample');
  assert.throws(selected,/voice_reference_stale/);
+});
+
+test('native video checks the language of the sample with matching audition bytes', t => {
+  const ctx=fixture(t), actor=ctx.board.SB_DOC.characters[0], shot=ctx.shot;
+  shot.narration[0].language='vi-VN';
+  assert.throws(()=>currentSceneVoice(ctx.board,ctx.episode,shot,'hero',[]),/voice_reference_language_mismatch.*vi.*ko/);
+  actor.tts={...actor.tts,language:'vi'};
+  actor.voiceReference.tts=actor.tts;
+  const candidate={tts:{language:'ko'},audioSha256:actor.voiceReference.sha256};
+  fs.writeFileSync(path.join(ctx.episode,'audition.json'),JSON.stringify({candidates:[candidate]}));
+  assert.throws(()=>currentSceneVoice(ctx.board,ctx.episode,shot,'hero',[]),/voice_reference_language_mismatch/);
+  candidate.audioSha256='unrelated';
+  fs.writeFileSync(path.join(ctx.episode,'audition.json'),JSON.stringify({candidates:[candidate]}));
+  assert.equal(currentSceneVoice(ctx.board,ctx.episode,shot,'hero',[]).sha256,actor.voiceReference.sha256);
 });

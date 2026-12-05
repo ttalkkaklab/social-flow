@@ -24,7 +24,7 @@ const SEEDANCE = { modelConstraints: seedance.SEEDANCE_MODEL_SPECS };
 const SEEDANCE_VOICES = Object.fromEntries(Object.entries(seedance.SEEDANCE_MODEL_SPECS).map(([model, spec]) => [model, spec.referenceAudio.maxClips]));
 const DESKTOP = { modelConstraints: { discovery: 'astra_genai_catalog', note: 'Gateway /models and /contracts specify installed matrices. I2V: start/end only; A2V: audio and optional start; keyframes: 1..10. LoRA only on text/keyframes; audio truncation defaults false.' } };
 const MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note: 'MiniMax H3 open platform. 4-15 s (Max 5-15), 24 fps, native stereo audio on unless generateAudio is false. First/last frames and references never share a request: the reference lane sends the start image as its last picture, unpinned. Up to 9 pictures and 3 voice samples (2-15 s each, 15 s total); 5 pictures free (Max 2). No seed.' } };
-const HEYGEN = { modelConstraints: { models: ['heygen-video-1'], note: 'HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference voice behaviour comes from secondary sources only; the start image rides as the last picture, unpinned.' } };
+const HEYGEN = { modelConstraints: { models: ['heygen-video-1'], note: 'HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned.' } };
 const LOCAL_NOTES = {
     ltx_video_generate: 'LTX 8k+1 frames; MLX-Serve backend.',
     fasth3_omni_reference: '8 steps; 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation.',
@@ -71,9 +71,9 @@ export const VIDEO_ADAPTERS = Object.freeze({
         modelConstraints: { models: ['ltx-2.5-22b-dev', 'ltx-2.5-22b-distilled'],
             note: 'Up to eight temporal images including endpoints on gateways with keyframes support. Length equals the audio, at most 361 frames per fps. Mono/stereo wav, mp3, m4a or ogg; 3+ channels 422. Sample rate kept: AAC standard 7350-96000 Hz only, others 422. Data URI at most 15,000,000 base64 characters.' } }),
     // A storyboard scene on the GenAI engine: one scene-mode request through the common API (user directive 2026-11-25).
-    astra_genai_scene: reference('astra-genai', 'genai-generations', genaiSceneSchema, { pinnedVoices: { 'ltx-2.5-22b-distilled': 2, 'minimax-h3': 3 }, voiceOnSubjects: true, modelConstraints: {
+    astra_genai_scene: reference('astra-genai', 'genai-generations', genaiSceneSchema, { pinnedVoices: { 'ltx-2.5-22b-distilled': 2, 'minimax-h3': 2 }, voiceOnSubjects: true, modelConstraints: {
             models: GENAI_SCENE_MODELS,
-            note: 'One POST /v1/generations mode:"scene" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Production: at most two people and two character images total. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.'
+            note: 'One POST /v1/generations mode:"scene" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Production: pictures of at most two speaking people and two character images total; a silent person reaches the clip through the shot pictures. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.'
         } }),
     astra_genai_msr: reference('astra-genai', 'genai-generations', genaiMsrSchema, { pinnedVoices: 2, voiceByBackend: true, modelConstraints: {
             note: 'Server-selected MSR deployment; no model parameter. 1..5 PNG/JPEG references: up to four subjects plus one background. Width/height multiples of 64; 8k+1 frames in 25..361. Speech and effects are rendered natively; an optional character voice sample on subject 1 or 2 sets the timbre of that speaker, and the dialogue goes in the prompt.'
@@ -95,7 +95,7 @@ export const VIDEO_ADAPTERS = Object.freeze({
     minimax_img2video: entry('minimax', 'minimax-open-platform-v2', 'image', minimaxImg2VideoSchema, MINIMAX),
     minimax_reference: reference('minimax', 'minimax-open-platform-v2', minimaxReferenceSchema, MINIMAX),
     heygen_img2video: entry('heygen', 'heygen-v3', 'image', heygenImg2VideoSchema, HEYGEN),
-    heygen_reference: reference('heygen', 'heygen-v3', heygenReferenceSchema, { ...HEYGEN, voiceByBackend: true }),
+    heygen_reference: reference('heygen', 'heygen-v3', heygenReferenceSchema, HEYGEN),
 });
 /**
  * Hosted reference lanes that take a spoken shot the way MSR does: the cast's sheet panels and the
@@ -162,7 +162,7 @@ export function sceneInputCapabilities(tool) {
         fpsField: schemaFields.includes('frameRate') ? 'frameRate' : schemaFields.includes('fps') ? 'fps' : null,
         frameAccurateCuts: false, timedImages: Boolean(adapter?.timedImages),
         shotScopedReferences: false, frameAddressedNativeDialogue: false,
-        openingImage: Boolean(fields), endingImage: Boolean(fields?.[1]),
+        openingImage: Boolean(fields) || tool === 'higgsfield_scene', endingImage: Boolean(fields?.[1]) || tool === 'higgsfield_scene',
         sceneAudio: adapter?.operation === 'audio',
     };
 }
@@ -207,7 +207,7 @@ export function speechVideoCapabilities(provider, model, operation, subjectRefer
             evidence: 'The scene opts into dialogue synthesized in the clip soundtrack. Review the words and speaker assignment.' };
     // MSR voices the dialogue written in its prompt; no line audio goes in (2026-10-31).
     const localReference = provider === 'mlx' && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model);
-    if (operation === 'reference' && (localReference || ['minimax', 'heygen'].includes(provider)))
+    if (operation === 'reference' && (localReference || ['minimax', 'heygen', 'higgsfield'].includes(provider)))
         return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: 'Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio' };
     if (provider === 'astra-genai' && (operation === 'reference' || (operation === 'image' && model === 'ltx-2.5-22b-distilled' && subjectReferences)))
         return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: 'MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio' };

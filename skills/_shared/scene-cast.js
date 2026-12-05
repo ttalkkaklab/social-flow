@@ -58,8 +58,13 @@ function sceneCast(scene, cards) {
   return sceneSpeech(scene, cards).physical;
 }
 
-function sceneSpeechRoute(scene, cards, selection) {
-  const {physical, visible} = sceneSpeech(scene, cards, true);
+function sceneSpeechRoute(scene, cards, selection, planning = true) {
+  let {physical, visible} = sceneSpeech(scene, cards, planning);
+  // During outline writing the scene can already own an audio track while its dialogue is still unwritten.
+  if (!planning && (scene.videoDirection?.audio || selection.operation === 'audio') && scene.speakers?.length && !cards.some(card => orderedSpeech(card).some(line => line.tts?.trim()))) {
+    physical = scene.speakers;
+    visible = true;
+  }
   const speakers = visible ? physical : [];
   const direction = scene.videoDirection || {};
   const track = direction.audio && direction.audio.mode !== 'mix';
@@ -72,7 +77,10 @@ function sceneSpeechRoute(scene, cards, selection) {
   let operation = 'image';
   if (mode === 'conditioned') operation = 'audio';
   else if (mode === 'reference') operation = distilled && selection.operation !== 'reference' ? 'image' : 'reference';
+  else if (mode === 'picture' && direction.stagedAction && (selection.engine === 'seedance' && !selection.operation ||
+    selection.operation === 'reference' && ['seedance','mlx','minimax','heygen','veo'].includes(selection.engine))) operation = 'reference';
   else if (mode === 'generated' && selection.engine === 'veo' && selection.operation === 'reference') operation = 'reference';
+  if (selection.engine === 'higgsfield' && mode !== 'conditioned') operation = 'reference';
   const cutVoiceover = cards.some(card => {
     const lines = orderedSpeech(card).filter(line => line.tts?.trim());
     return lines.length && lines.every(line => line.delivery === 'voiceover');
@@ -111,21 +119,52 @@ const {castIds, personRoles, referenceOwners, sceneReferenceGroups, referenceCon
 
 // A scene owns the identity sources. Each adapter still receives its own wire grammar.
 // `perShot` reads a clip the gateway's retired per-shot route made, where each card was its own render with its own cast.
-function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = false, perShot = false, model) {
+function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = false, perShot = false, model, operation) {
   const registry = referenceOwners(board, boardDir);
   const {actors, voiceOnly, canonical, owners, registeredOwner} = registry;
   const speakers = sceneCast(scene, cards).filter(id => !voiceOnly.has(id));
-  const declaredRefs = scene.speakerReferences ?? [];
-  const h3 = engine === 'astra-genai' && model === 'minimax-h3';
-  const visibleH3 = h3 && !declaredRefs.length ? cards.flatMap(card => castIds(card.visual?.character ?? card.visual?.characters)).filter(id => !voiceOnly.has(id)) : [];
-  const identities = [...new Set([...speakers, ...declaredRefs.map(ref => ref.character), ...visibleH3])];
-  if (declaredRefs.some(ref => !actors.some(actor => actor.id === ref.character)))
+  const ltx = engine === 'astra-genai';
+  const declaredAll = [...scene.speakerReferences ?? []];
+  const sheets = new Map();
+  const unavailableActionFaces = [];
+  const facePanel = id => require('../channel/references/character-panels.js').sheetPanels(boardDir,[id],new Map([[id,['face']]])).get(id);
+  const multiSubject = ['seedance','mlx','minimax','heygen'].includes(engine) && operation === 'reference';
+  if (scene.videoDirection?.stagedAction && !audioRoute &&
+      (ltx || engine === 'higgsfield' || multiSubject)) {
+    const leads = new Set(cards.flatMap(card => castIds(card.visual?.character ?? card.visual?.characters)));
+    const reserved = new Set([...speakers,...declaredAll.map(ref => ref.character)]);
+    for (const id of leads) {
+      if (!reserved.has(id) && (ltx || ['minimax','heygen'].includes(engine)) && reserved.size >= MAX_SCENE_CHARACTER_IMAGES) continue;
+      if (declaredAll.some(ref => ref.character === id) || voiceOnly.has(id) ||
+          engine === 'seedance' && cards.some(card => card.visual?.characterInputs?.some(input => input.character === id && input.faceTaskId))) continue;
+      const actor = actors.find(actor => actor.id === id);
+      if (!actor) continue;
+      if (!actor.panels?.face && fs.existsSync(path.join(boardDir,'cast.json'))) {
+        try { sheets.set(id,facePanel(id)); }
+        catch (error) {
+          if (!/character_(?:panel|sheet)_missing/.test(String(error))) throw error;
+        }
+      }
+      const face = sheets.get(id)?.face ?? actor.panels?.face;
+      if (face && fs.existsSync(canonical(face))) { declaredAll.push({character:id, path:face}); reserved.add(id); }
+      else if (!speakers.includes(id)) unavailableActionFaces.push(id);
+    }
+  }
+  if (declaredAll.some(ref => !actors.some(actor => actor.id === ref.character)))
     throw new Error('scene_reference_owner: register the owner of every scene identity reference');
-  if (scene.speakerReferences?.some(ref => voiceOnly.has(ref.character)))
+  if (declaredAll.some(ref => voiceOnly.has(ref.character)))
     throw new Error('scene_reference_owner: a voice-only speaker has no visual identity in this scene');
+  // Reserve pictures for visible dialogue first. An explicitly staged silent person can use a free slot.
+  const offscreen = new Set(cards.flatMap(card => orderedSpeech(card).filter(line => line.tts?.trim() &&
+    ['off_screen','voiceover'].includes(line.delivery)).map(line => line.speaker)));
+  const includeSilent = model === 'minimax-h3' || scene.videoDirection?.stagedAction;
+  const silent = ltx && includeSilent && !audioRoute && (!scene.videoDirection?.audio || scene.videoDirection.audio.mode === 'mix')
+    ? declaredAll.filter(ref => !speakers.includes(ref.character) && (model === 'minimax-h3' || !offscreen.has(ref.character)))
+    .slice(0, Math.max(0, MAX_SCENE_CHARACTER_IMAGES - speakers.length)) : [];
+  const declaredRefs = ltx && !perShot ? declaredAll.filter(ref => speakers.includes(ref.character) || silent.includes(ref)) : declaredAll;
+  const identities = [...new Set([...speakers, ...declaredRefs.map(ref => ref.character)])];
   const ownerOf = (ref, card) => registry.ownerOf(ref, card, speakers);
   const conditioning = audioRoute || scene.videoDirection?.audio && scene.videoDirection.audio.mode !== 'mix';
-  const ltx = engine === 'astra-genai';
   const groups = ltx && !perShot && !conditioning ? sceneReferenceGroups(scene, cards, registry) : [];
   const conflict = referenceConflict(scene, groups);
   if (conflict) throw Object.assign(new Error(conflict.message), {report:conflict});
@@ -134,15 +173,16 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
     cards = cards.map(card => card.visual?.characterInputs?.length
       ? resolveShotCharacterInputs(card, boardDir, false, board.SB_DOC?.characters) : card);
   }
-  const sheets = new Map();
   for (const character of identities) {
     // Resolve the same registered source used by the engine-specific character binder.
     try {
-      const panels = require('../channel/references/character-panels.js').sheetPanels(boardDir,[character],new Map([[character,['face']]])).get(character);
+      const panels = sheets.get(character) ?? facePanel(character);
       sheets.set(character, panels);
       for (const file of Object.values(panels)) owners.set(canonical(file), character);
     } catch (error) {
-      if (engine === 'astra-genai' && !scene.videoDirection?.audio && !scene.speakerReferences?.some(ref => ref.character === character) && fs.existsSync(path.join(boardDir,'cast.json'))) throw error;
+      const stagedFace = scene.videoDirection?.stagedAction && !speakers.includes(character) && declaredRefs.some(ref => ref.character === character);
+      if (engine === 'astra-genai' && !scene.videoDirection?.audio && !stagedFace &&
+          !scene.speakerReferences?.some(ref => ref.character === character) && fs.existsSync(path.join(boardDir,'cast.json'))) throw error;
     }
   }
   const originals = new Map();
@@ -162,7 +202,7 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
       ...(card.timeline?.images ?? []).filter(p => p.role === 'face' && p.character === character),
       ...(card.visual?.references ?? []).filter(r => r.role === 'character' && ownerOf(r,card) === character && !/-(?:front|back)$/.test(r.id)),
     ]);
-    const custom = scene.speakerReferences?.find(ref => ref.character === character);
+    const custom = declaredRefs.find(ref => ref.character === character);
     if (ltx && conditioning && custom)
       throw new Error('scene_inputs_unsupported: the audio-conditioned operation cannot attach the requested face for ' + character);
     if (originals.has(character)) {
@@ -182,6 +222,8 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
       throw new Error('character_panel_missing: scene ' + scene.no + ' speaker ' + character + ' needs a registered face');
   }
   let sceneCastIds = [...(groups[0]?.characters ?? [])];
+  // A second named face takes the free picture slot ahead of a speaker's body panel.
+  if (silent.length) sceneCastIds = [];
   let panels;
   if (sceneCastIds.length) {
     const body = cards.flatMap(card => card.visual?.characterInputs ?? []).find(input => input.bodyView)?.bodyView;
@@ -239,6 +281,8 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
       if (ref.use === 'image') return true;
       if (localRefs.some(item => canonical(item.path) === canonical(ref.path))) return false;
       if (sceneCastIds.length && personRoles.has(ref.role) && sceneCastIds.includes(ownerOf(ref, card))) return false;
+      // A silent person's own picture stays out of a GenAI scene; the planner reports it as omitted.
+      if (ltx && !perShot && personRoles.has(ref.role) && !identities.includes(ownerOf(ref, card))) return false;
       if (!ref.legacy && personRoles.has(ref.role)) return true;
       const identity = ownerOf(ref,card);
       if (identity && !speakers.includes(identity) && !declaredRefs.some(item => item.character === identity)) return !ref.legacy;
@@ -250,7 +294,11 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
       const character = ownerOf(ref, card);
       return personRoles.has(ref.role) && character ? {...ref, character, role:ref.role === 'bystander' ? 'character' : ref.role} : ref;
     });
-    const subjectRefs = useSceneRefs ? localRefs : [];
+    const subjectRefs = useSceneRefs ? localRefs.map(ref => {
+      const authored = visual.references?.find(item => ['both','video'].includes(item.use) && personRoles.has(item.role) &&
+        ownerOf(item, card) === ref.character && canonical(item.path) === canonical(ref.path));
+      return authored ? {...ref, purpose:authored.purpose, preserve:authored.preserve, avoid:authored.avoid} : ref;
+    }) : [];
     const pins = card.timeline?.images?.filter(pin => !personRoles.has(pin.role) || keep(pin)) ?? [];
     const slots = [...pins.filter(pin => !['start','end','keyframe','location','background'].includes(pin.role)),
       ...[...subjectRefs,...kept].filter(ref => ref.use !== 'image' && !['location','background'].includes(ref.role) && !pins.some(pin => pin.path === ref.path))];
@@ -280,9 +328,10 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
       const start = index === 0 ? scene.frames.start : undefined;
       const end = index === cards.length-1 ? scene.frames.end : undefined;
       const {keyframes, storyboardKeyframes} = visual.frames ?? {};
+      const keepShotKeyframes = ltx || engine === 'higgsfield';
       updated.frames = {mode:end ? 'first_last' : start ? 'first' : 'reference', start, end,
-        ...(engine === 'astra-genai' && keyframes !== undefined ? {keyframes} : {}),
-        ...(engine === 'astra-genai' && storyboardKeyframes !== undefined ? {storyboardKeyframes} : {})};
+        ...(keepShotKeyframes && keyframes !== undefined ? {keyframes} : {}),
+        ...(keepShotKeyframes && storyboardKeyframes !== undefined ? {storyboardKeyframes} : {})};
       delete updated.bg;
       delete updated.src;
       delete updated.imagePair;
@@ -305,7 +354,7 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
     if (!used) throw new Error('scene_reference_owner: no render binds the requested visual reference for ' + ref.character);
   }
   const direction = scene.videoDirection && {...scene.videoDirection,openingPositions:positions(entering(scene.videoDirection.openingPositions), openingRefs)};
-  return {members, direction, speakers, identities};
+  return {members, direction, speakers, identities, unavailableActionFaces};
 }
 
 // Authored cards can reach scene preview before the sheet resolver supplies body paths.

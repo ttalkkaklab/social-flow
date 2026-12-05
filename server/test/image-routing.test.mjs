@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
-import { planImage, executeImage, imageStatus, routeLegacyImage } from '../dist/image-routing.js';
+import { planImage, imagePlanSummary, executeImage, imageStatus, routeLegacyImage } from '../dist/image-routing.js';
 import { imageTransaction } from '../dist/image-state.js';
 import { config } from '../dist/config.js';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
@@ -27,6 +27,54 @@ function output(args) {
   fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, png);
   return { content: [{ type: 'text', text: 'ok' }] };
 }
+
+test('recognized sheet images require searched visual evidence and pass the observations to the selected engine', async t => {
+  const f = fixture(t), dir = path.join(f.dir, 'storyboard');
+  const sheet = { id: 'shop', layout: 'A neon sign above the doorway.', research: 'none' };
+  const board = path.join(dir, 'scenes.js');
+  const save = () => { f.write(); fs.appendFileSync(board, ';window.SB_DOC=' + JSON.stringify({
+    locations: [sheet], props: [{id: 'cash-1'}, {id: 'p2', name: '계약서'}, {id: 'custom', researchRequired: true}]
+  })); };
+  const plan = assetId => f.plan('attempt-1', {}, {assetId});
+  save();
+  for (const id of ['cash-1', 'p2', 'custom', 'shop', 'shop-front', 'shop-back'])
+    assert.throws(() => plan(id), /asset_research_required/);
+  assert.doesNotThrow(() => plan('another-asset'));
+  sheet.researchRequired = false;
+  for (const layout of ['A blank wall without signage.', '간판이 없는 벽']) {
+    sheet.layout = layout; save();
+    assert.doesNotThrow(() => plan('shop-front'));
+  }
+  sheet.layout = 'A blank wall without signage. A neon sign above the opposite doorway.'; save();
+  assert.throws(() => plan('shop-front'), /asset_research_required/);
+  const source = {url: 'https://example.test/shop', image: 'real.png'};
+  const observed = 'A narrow board on two brackets above the doorway.';
+  sheet.research = {query: 'Seoul shop sign brackets', sources: [source]};
+  save(); assert.throws(() => plan('shop-front'), /visual observations/);
+  sheet.research.observed = observed; save();
+  assert.throws(() => plan('shop-back'), /decodable/);
+  fs.writeFileSync(path.join(dir, source.image), 'a page returned by the image host');
+  assert.throws(() => plan('shop-back'), /decodable/);
+  fs.writeFileSync(path.join(dir, source.image), png);
+  const front = plan('shop-front'), back = plan('shop-back');
+  assert.ok(front.args.prompt.includes(observed) && back.args.prompt.includes(observed));
+  assert.equal(front.research[0].pictures[0].file, fs.realpathSync(path.join(dir, source.image)));
+  const host = fixture(t, {engine:'host',host:'codex',model:'host-managed'});
+  const hostBoard = path.join(host.dir, 'storyboard');
+  fs.appendFileSync(path.join(hostBoard, 'scenes.js'), ';window.SB_DOC=' + JSON.stringify({locations:[sheet]}));
+  fs.writeFileSync(path.join(hostBoard, source.image), png);
+  const handoff = imagePlanSummary(host.plan('back', {}, {assetId:'shop-back'})).handoff;
+  assert.ok(handoff.prompt.includes(observed));
+  assert.deepEqual(handoff.researchImages, [fs.realpathSync(path.join(hostBoard, source.image))]);
+  sheet.research.sources[0].url = 'https://example.test/corrected'; save();
+  await assert.rejects(f.run(front, () => assert.fail('must not dispatch')), /plan_stale/);
+  const folder = path.join(f.dir, 'assets/locations/shop');
+  fs.mkdirSync(folder, {recursive:true});
+  fs.writeFileSync(path.join(folder, 'background.json'), JSON.stringify(sheet));
+  assert.throws(() => planImage({directory:folder, assetId:'shop-back', requestId:'back', operation:'text', args:{prompt:'Reverse view.'}}), /decodable/);
+  fs.writeFileSync(path.join(folder, source.image), png);
+  assert.equal(planImage({directory:folder, assetId:'shop-back', requestId:'back', operation:'text', args:{prompt:'Reverse view.'}}).research[0].pictures[0].file, fs.realpathSync(path.join(folder, source.image)));
+});
 
 test('managed success verifies actual image and reuses one receipt without another dispatch', async t => {
   const f = fixture(t); const p = f.plan(); let calls = 0;
@@ -190,6 +238,54 @@ test('native gateway selection routes model-bound edits with hashed references a
   assert.equal(p.tool,'astra_genai_image_edit');assert.equal(p.args.model,'qwen-image-fast');assert.equal(Object.keys(p.inputs).length,1);
   const key=config.astraGenaiApiKey;config.astraGenaiApiKey='fixture';t.after(()=>{config.astraGenaiApiKey=key;});
   await f.run(p,async(tool,args)=>{assert.equal(tool,p.tool);assert.equal(args.refImagePaths[0],path.join(f.dir,'source.png'));return output(args);});
+});
+
+test('refresh of an interrupted H3 request releases concurrency on terminal worker or delivery failure', async t => {
+  const { generateNativeImage } = await import('../dist/astra-genai-native-image.js');
+  const model = 'minimax-h3-image';
+  const f = fixture(t, { engine: 'astra-genai-native', model }, { reference: 'test', maxUsd: 1 });
+  const originalFetch = globalThis.fetch;
+  const key = config.astraGenaiApiKey;
+  config.astraGenaiApiKey = 'fixture';
+  t.after(() => { globalThis.fetch = originalFetch; config.astraGenaiApiKey = key; });
+  const job = { id: 'c'.repeat(32), kind: 'image', model, mode: 'scene',
+    status: 'queued', created_at: '2026-11-26T10:00:00Z', outputs: [] };
+  let terminal;
+  let submissions = 0;
+  globalThis.fetch = async (url, options) => {
+    if (options.method === 'POST') {
+      submissions++;
+      return Response.json(job, { status: 202 });
+    }
+    if (!terminal) throw new Error('interrupted before status');
+    if (String(url).includes('/v1/files/')) throw new Error('interrupted during download');
+    return Response.json({ ...job, ...terminal });
+  };
+  const plan = f.plan('h3', {}, { reserveUsd: 0.1 });
+  assert.equal(plan.gatewayRoute, '/v1/generations');
+  const result = await f.run(plan, async (_tool, args) => generateNativeImage(args));
+  assert.equal(result.structuredContent.status, 'submission_unknown');
+  terminal = { status: 'failed', error: { code: 'generation_failed', message: 'worker failed' } };
+  const refreshed = await imageStatus({ directory: f.dir, requestId: plan.requestId, action: 'refresh' });
+  assert.equal(refreshed.status, 'failed');
+  assert.equal(refreshed.reserveUsd, 0.1);
+  assert.equal(refreshed.spentUsd, undefined);
+  assert.equal(submissions, 1);
+
+  terminal = undefined;
+  const next = f.plan('h3-delivery', {}, { reserveUsd: 0.1 });
+  const interrupted = await f.run(next, async (_tool, args) => generateNativeImage(args));
+  assert.equal(interrupted.structuredContent.status, 'submission_unknown');
+  terminal = { status: 'succeeded', outputs: [{ kind: 'image', mime_type: 'image/png',
+    authentication: 'signed_url', url: '/v1/files/' + job.id + '.png?exp=12&sig=signed' }],
+    usage: { quantity: 1, unit: 'image' } };
+  const undelivered = await imageStatus({ directory: f.dir, requestId: next.requestId, action: 'refresh' });
+  assert.equal(undelivered.status, 'failed');
+  assert.equal(undelivered.providerId, job.id);
+  assert.deepEqual(undelivered.usage, terminal.usage);
+  assert.equal(undelivered.reserveUsd, 0.1);
+  assert.equal(submissions, 2);
+  assert.equal((await f.run(f.plan('next', {}, { reserveUsd: 0.1 }), async (_tool, args) => output(args))).structuredContent.status, 'completed');
 });
 
 test('a billed image whose save failed is kept from the returned bytes', async t => {

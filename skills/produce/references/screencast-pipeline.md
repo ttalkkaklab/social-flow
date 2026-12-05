@@ -60,7 +60,7 @@ The same structure as `recording/alignment.json` (the ingest alignment output) p
   proper nouns in original notation)** — the sentence after §4 correction, not raw whisper
   output. The builder strips `{}`, `\`, and tabs, so escaping isn't a concern.
 - Odd `crop` coordinates are snapped to even by the builder (yuv420p chroma alignment).
-- Scene-to-scene transitions are **hard cuts** — the user stopped talking and switched screens
+- Set the outgoing scene’s `exitTransition` to `cut` at each join and `end` for the final scene. Scene-to-scene transitions are **hard cuts** — the user stopped talking and switched screens
   at each scene boundary, so the cut feels natural. Place cut points inside silence (never
   mid-speech).
 

@@ -377,6 +377,9 @@ Pre-publish checks:
 4. `curl -sI <URL>` to **confirm 200 and a video MIME**. On failure, don't
    publish and report the reason (the file isn't on the hosting yet — a human
    handles it).
+5. Apply the [public episode title and media rules](../publish/SKILL.md) to the
+   queued caption, first comment, cover and hosted reel, including its audio.
+   Correct any visible, written or spoken episode number before publishing.
 
 `instagram_publish(channel, videoUrl, caption)`. On success:
 

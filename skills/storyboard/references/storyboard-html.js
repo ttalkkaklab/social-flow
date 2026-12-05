@@ -7,11 +7,11 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 
-const HELPERS = ['video-production.js', 'source-context.js', 'render-routing.js', 'motion-graphics.js', 'production-mode.js', 'structure-contract.js', 'style-samples.js', 'film-techniques.js', 'shot-direction.js', 'scene-direction.js', 'review-layout.js', 'prop-continuity.js', 'prop-sheet.js', 'location-contract.js', 'location-review-runtime.js', 'location-review.css'];
+const HELPERS = ['video-production.js', 'source-context.js', 'render-routing.js', 'motion-graphics.js', 'production-mode.js', 'structure-contract.js', 'style-samples.js', 'film-techniques.js', 'shot-direction.js', 'scene-direction.js', 'scene-parts.js', 'review-layout.js', 'prop-continuity.js', 'prop-sheet.js', 'location-contract.js', 'location-review-runtime.js', 'location-review.css'];
 const REVIEW_ASSETS = path.join(__dirname, '..', '..', 'channel', 'references', 'review-assets');
 const { FONT_ASSETS } = require('../../channel/references/review-fonts.js');
 const ASSETS = ['design-system.css', 'review.css', 'ttalkkak-story.svg', ...FONT_ASSETS];
-HELPERS.push('review-localization.js', 'audience-spotting.js', 'score-player.js');
+HELPERS.push('review-localization.js', 'audience-spotting.js', 'score-player.js', 'story-performance.js');
 const TITLE = /<title>[^]*?<\/title>/g;
 const METADATA = /\/\* ✎ SB_DOC BEGIN[^]*?\/\* ✎ SB_DOC END \*\//g;
 
@@ -75,6 +75,7 @@ function storyboardHtml(directory, check = false) {
   const portraits = {};
   const typeLabels = Object.fromEntries(require('../../_shared/video-types.json').types.map(type => [type.id, type.label]));
   const hookLabels = Object.fromEntries(require('./opening-hook-types.json').map(({id, en, ko}) => [id, {en, ko}]));
+  const factorLabels = Object.fromEntries(require('./hook-factors.js').catalog.map(({id, en, ko}) => [id, {en, ko}]));
   const characters = win?.SB_DOC?.characters || [];
   const ids = Array.isArray(characters) ? characters.map(c => c?.id) : Object.keys(characters);
   for (const id of ids) {
@@ -93,11 +94,12 @@ function storyboardHtml(directory, check = false) {
   const videoAdapters = require('../../_shared/video-catalog.json').adapters.map(({engine, tool, operation, modelConstraints}) => ({
     engine, tool, operation,
     ...(tool === 'seedance_reference' ? { referenceLimits: Object.fromEntries(Object.entries(modelConstraints).map(([id, spec]) => [id, spec.referenceImages[1]])) } : {}),
-    ...(tool === 'seedance_img2video' ? { modelConstraints } : {}),
+    ...(tool === 'seedance_img2video' || tool === 'higgsfield_scene' ? { modelConstraints } : {}),
     ...(tool === 'veo_reference' ? { assetLimits: Object.fromEntries(Object.entries(modelConstraints).map(([model, spec]) => [model, spec.maxAssetImages])) } : {}),
   }));
   const reviewData = 'window.REVIEW_LOCALIZATION = ' + JSON.stringify(translations).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_HOOK_LABELS = ' + JSON.stringify(hookLabels).replace(/</g, '\\u003c') + ';\n' +
+    'window.REVIEW_HOOK_FACTOR_LABELS = ' + JSON.stringify(factorLabels).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_OPENING = ' + JSON.stringify(openingReview).replace(/</g, '\\u003c') + ';\n' +
     'window.LOCATION_DETAIL_LINKS = '+JSON.stringify(locationLinks).replace(/</g,'\\u003c')+';\n' +
     'window.REVIEW_PANEL_FINDINGS = ' + JSON.stringify(panelFindings).replace(/</g, '\\u003c') + ';\n' +
@@ -107,8 +109,12 @@ function storyboardHtml(directory, check = false) {
     'window.REVIEW_CHARACTER_PORTRAITS = ' + JSON.stringify(portraits).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_VIDEO_TYPES = ' + JSON.stringify(typeLabels).replace(/</g, '\\u003c') + ';\n';
   const catalogue = require('./film-techniques.js');
-  const production = require('./video-production.js').read(dir, win || {});
-  const files = [['audience-review-data.js', previews.content], ['video-production-data.js', 'window.VIDEO_PRODUCTION = ' + JSON.stringify(production).replace(/</g, '\\u003c') + ';\n'], ['film-techniques.json', JSON.stringify({version:catalogue.VERSION, entries:catalogue.entries}, null, 2) + '\n'], ['location-review-data.js', 'window.LOCATION_REVIEW = ' + JSON.stringify(locationData).replace(/</g, '\\u003c') + ';\nwindow.LOCATION_GLB = ' + JSON.stringify(glbs) + ';\n'], ['storyboard.html', html], ['review-files.js', reviewData], ...HELPERS.map(name => [name, fs.readFileSync(path.join(__dirname, name))]),
+  const videoReview = require('./video-production.js');
+  let production = videoReview.read(dir, win || {});
+  if (!check && require('./scene-delivery.js').buildAvailable(dir, Object.values(production.selectedPartVideos))) {
+    production = videoReview.read(dir, win || {});
+  }
+  const files = [['audience-review-data.js', previews.content], ...videoReview.exportFiles(dir, production), ['film-techniques.json', JSON.stringify({version:catalogue.VERSION, entries:catalogue.entries}, null, 2) + '\n'], ['location-review-data.js', 'window.LOCATION_REVIEW = ' + JSON.stringify(locationData).replace(/</g, '\\u003c') + ';\nwindow.LOCATION_GLB = ' + JSON.stringify(glbs) + ';\n'], ['storyboard.html', html], ['review-files.js', reviewData], ...HELPERS.map(name => [name, fs.readFileSync(path.join(__dirname, name))]),
     ...ASSETS.map(name => [name, fs.readFileSync(path.join(REVIEW_ASSETS, name))])];
   const changed = files.filter(([name, content]) => {
     const file = path.join(dir, name);
@@ -126,10 +132,10 @@ function storyboardHtml(directory, check = false) {
 if (require.main === module) {
   const args = process.argv.slice(2);
   try {
-    if (!args[0] || args[0].startsWith('--') || args.length > 2 || (args[1] && args[1] !== '--check')) {
-      throw new Error('Usage: storyboard-html.js <storyboard directory> [--check]');
+    if (!args[0] || args[0].startsWith('--') || args.slice(1).some(a => !['--check','--episode-only'].includes(a))) {
+      throw new Error('Usage: storyboard-html.js <storyboard directory> [--check] [--episode-only]');
     }
-    const check = args[1] === '--check';
+    const check = args.includes('--check');
     const changed = storyboardHtml(args[0], check);
     console.log(check
       ? changed.length ? `FAIL — refresh shared design: ${changed.join(', ')}` : 'PASS — shared storyboard template and helpers match'
@@ -138,7 +144,8 @@ if (require.main === module) {
     const directory = path.resolve(args[0]);
     if (path.basename(directory) === 'storyboard' && path.basename(path.dirname(path.dirname(directory))) === 'episodes') {
       const { exportChannel } = require('../../channel/references/review-library.js');
-      const result = exportChannel(path.resolve(directory, '../../..'), { check });
+      const onlyBoard = args.includes('--episode-only') ? path.basename(path.dirname(directory)) : undefined;
+      const result = exportChannel(path.resolve(directory, '../../..'), { check, onlyBoard });
       console.log(`Library: ${result.characters} characters, ${result.episodes} episodes, ${result.changed.length} changed files`);
       for (const warning of result.structuralWarnings) console.warn('Library structure: ' + warning);
       for (const warning of result.contentWarnings) console.warn('Content readiness [' + warning.domain + ']: ' + warning.message);

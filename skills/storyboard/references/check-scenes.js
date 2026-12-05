@@ -47,6 +47,15 @@ const FORMAT_RESOLVE = path.resolve(SELF_DIR, '..', '..', 'platform-guide', 'ref
    checker and the assembler can never disagree about what a seedance prompt may say. */
 const PROMPT = require(path.join(SELF_DIR, 'assemble-bg-prompt.js'));
 const { scenePlan } = require('../../produce/references/seedance-route.js');
+let engineNames;
+/** Engines some registry adapter carries (the committed projection of server/src/video-registry.ts). */
+function registryEngines() {
+  if (!engineNames) {
+    try { engineNames = new Set(require('../../_shared/video-catalog.json').adapters.map(row => row.engine)); }
+    catch { engineNames = new Set(); }
+  }
+  return engineNames;
+}
 const { mixFindings, musicEnvelopeFindings, hasClipSound } = require('../../produce/references/sound-mix-contract.js');
 const { timelineFindings } = require('../../produce/references/music-timeline.js');
 const { assemble: assembleSpatialPrompt } = require('./spatial-prompts.js');
@@ -903,10 +912,11 @@ function check(win, fmt, opts) {
      and `jcut` is that choice when the two shots are one continuous moment. There is no count
      budget: a join that fits its boundary is never one too many, and a join that does not fit
      is wrong at any count. The field is written in 4b, so in --draft it is reported as later. */
+  const sceneEntries = require('./structure-contract.js').sceneExitPlan(win).incoming;
   const firstMain = scenes.findIndex((s) => s.type !== 'broll' && s.type !== 'outro');
   scenes.forEach((s, i) => {
     if (s.type === 'broll' || s.type === 'outro') return;
-    const parsed = parseTransition(s.transition);
+    const parsed = parseTransition(sceneEntries.get(i)?.transition ?? s.transition);
     const where = 'shot ' + (i + 1);
     if (!parsed) {
       bad(where, `transition "${s.transition}" — ${JOIN_VOCAB} (jcut = the continuity cut, sound leads; cut = smash)`);
@@ -933,7 +943,7 @@ function check(win, fmt, opts) {
   // Validate authored edit fields before assets; incomplete draft transitions are handled above.
   if (scenes.some(s => s.edit !== undefined) && scenes.every((s,i) =>
       i === firstMain || ['broll','outro'].includes(s.type) || s.transition !== undefined)) {
-    try { require('../../produce/references/edit-plan.js').preview(scenes); }
+    try { require('../../produce/references/edit-plan.js').preview(win); }
     catch (e) { bad('edit plan', e.message); }
   }
 
@@ -1282,7 +1292,7 @@ function check(win, fmt, opts) {
       if (!Number.isFinite(dur) || dur <= 0) {
         // A b-roll is a generated shot, so the engine is billed for a length it has to be given
         // (§cut length); scenePlan rejects the shot without one.
-        warn(where, 'no duration');
+        if (s.duration !== undefined || win.STORY?.version !== 'story-v2') warn(where, 'no duration');
       } else if (win.STORY?.version !== 'story-v2' && pacing.sceneMin && (dur < pacing.sceneMin || dur > pacing.sceneMax)) {
         warn(where, `duration ${dur}s — the ${fmt.label} band is ${pacing.sceneMin}~${pacing.sceneMax}s`);
       }
@@ -1323,7 +1333,12 @@ function check(win, fmt, opts) {
     if (generatedVideo(s) && v.reuse === undefined) {
       const owner = Array.isArray(win.STRUCTURE?.scenes) && win.STRUCTURE.scenes.find(scene => scene?.no === s.scene);
       const current = owner ? require('./scene-direction.js').withCameraDefaults([s], [owner])[0] : s;
-      try { scenePlan(s); } catch (e) { machine(where, e.message); }
+      // The legacy forecast knows a few engines. An engine the registry plans through video_plan has no
+      // forecast here and is no finding; a name no adapter carries still is.
+      try { scenePlan(s); } catch (e) {
+        const named = /^unknown video engine: (.+)$/.exec(e.message);
+        if (!named || !registryEngines().has(named[1])) machine(where, e.message);
+      }
       // The slot rule lives in production-mode.js (shared with the approval page): a static
       // camera has no speed to state, so that one slot may stay empty (§camera).
       productionMode.missingCameraSlots(current.visual?.camera).forEach((slot) => {
@@ -3212,11 +3227,14 @@ function main() {
   } else {
     // One episode-wide mistake shows up once per shot, and printing it 25 times buries
     // everything else. Same finding, same level → one line naming the shots it hit.
+    // Episode-level advice names its shot inside the message ("shot 5: …"); the shot moves to the list.
     const groups = new Map();
     bad.concat(warn).forEach((f) => {
-      const key = f.level + '\0' + f.what;
-      const g = groups.get(key) || { level: f.level, what: f.what, wheres: [] };
-      g.wheres.push(f.where);
+      const named = /^(shot \d+): (.+)$/s.exec(f.what);
+      const what = named ? named[2] : f.what;
+      const key = f.level + '\0' + what;
+      const g = groups.get(key) || { level: f.level, what, wheres: [] };
+      g.wheres.push(named ? named[1] : f.where);
       groups.set(key, g);
     });
     groups.forEach((g) => {

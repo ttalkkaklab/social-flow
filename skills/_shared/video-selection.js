@@ -1,12 +1,15 @@
 'use strict';
+
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const settings = require('./model-settings.js');
+const { h3BackgroundMusic } = require('./music-spotting.js');
 const { evaluateWindowScript } = require('./scenes-vm.js');
 const { videoSlot, resolveVideoChoice } = require('../storyboard/references/production-mode.js');
-const { videoLines } = require('../storyboard/references/structure-contract.js');
+const { videoLines, shotSpeakerFinding } = require('../storyboard/references/structure-contract.js');
 const { projectSceneCast, sceneSpeechRoute } = require('./scene-cast.js');
+const { productionPerformance } = require('./scene-acting.js');
 const { framePlan, imageReferences, previzHandoff } = require('../storyboard/references/render-routing.js');
 
 // Read image and performance intent before choosing any provider parameter names.
@@ -50,6 +53,7 @@ function seedanceMedia(shot, members = [shot]) {
 }
 
 const operationFor = {
+  higgsfield: () => 'reference',
   seedance: input => input.spoken || input.reference ? 'reference' : input.frames ? 'image' : input.guide ? 'reference' : 'text',
   veo: input => input.frames ? 'image' : input.reference ? 'reference' : 'text',
   'ltx-desktop-local': input => input.audio || input.spoken ? 'audio' : input.frames || input.opening ? 'image' : 'text',
@@ -105,6 +109,12 @@ function readVideoSnapshot(root) {
 
 // Speech preparation can run before any scene artwork exists.
 function speechRenderSelection(board, shot, episode, fallback) {
+  // A scene generated in parts takes its speech route from the part the shot plays in.
+  const parts = require('../storyboard/references/scene-parts.js'), letter = parts.shotPart(board, shot);
+  if (letter) {
+    board = parts.partView(board, shot.scene, letter);
+    shot = board.SCENES.find(card => card.id === shot.id) ?? shot;
+  }
   const snapshot = episode && readVideoSnapshot(episode);
   const production = board.PRODUCTION ?? {}, slot = videoSlot(shot);
   const authored = snapshot || slot?.engine || slot?.model || production.videoModel || production.videoProvider;
@@ -123,11 +133,16 @@ function speechRenderSelection(board, shot, episode, fallback) {
   return {saved, selection, route, owner, cards};
 }
 
-function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
+function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = undefined) {
   const { resolveShotCharacterInputs } = require('../channel/references/character-panels.js');
   const root = fs.realpathSync(episode);
   const boardFile = path.join(root, 'storyboard/scenes.js');
-  const board = fs.existsSync(boardFile) ? evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile }) : {};
+  const stored = fs.existsSync(boardFile) ? evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile }) : {};
+  // One model call sees one part of a scene generated in parts (scene-parts.js).
+  const parts = require('../storyboard/references/scene-parts.js');
+  const shotOwner = sceneNo === undefined && (stored.SCENES || []).find(s => String(s.id ?? s.shot?.id) === shotId);
+  const board = sceneNo !== undefined ? parts.partView(stored, sceneNo, part)
+    : shotOwner && parts.shotPart(stored, shotOwner) ? parts.partView(stored, shotOwner.scene, parts.shotPart(stored, shotOwner)) : stored;
   const production = board.PRODUCTION || {};
   const snapshot = readVideoSnapshot(root);
   const scenes = board.SCENES || [];
@@ -137,6 +152,10 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
   let scene = sceneNo === undefined ? undefined : board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
   if (scene?.speakers !== undefined && scene.frames === undefined && !storedMembers.some(card => card.timeline?.images?.some(pin => pin.role === 'start'))) scene = {...scene,frames:{}};
   if (sceneNo !== undefined && (!scene || !storedMembers.length)) throw new Error('sceneNo must identify a storyboard scene with shots');
+  for (const card of storedMembers) {
+    const issue = shotSpeakerFinding(board, card, scenes.indexOf(card));
+    if (issue) throw new Error(issue.what);
+  }
   const choice = s => resolveVideoChoice(production, s, snapshot?.config.models.video);
   const { selection: savedSelection, source } = choice(storedMembers[0]);
   const owner = scene ?? (selectionOnly && board.STRUCTURE?.scenes?.find(s => s.no === storedMembers[0].scene));
@@ -149,11 +168,19 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
         line.delivery === 'off_screen' ? {...line,delivery:'voiceover'} : line)};
   }
   const genaiCast = scene && savedSelection.engine === 'astra-genai';
-  const sourceCards = storedMembers.map(raw => Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw);
-  const cast = scene && projectSceneCast(scene, sourceCards, board, path.join(root,'storyboard'), savedSelection.engine, speechRoute?.mode === 'conditioned', false, savedSelection.model);
+  const sourceCards = storedMembers.map((raw, index) => {
+    const card = Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw;
+    if (!scene?.videoDirection?.stagedAction) return card;
+    const picture = card.referenceImage || (!index && scene.frames?.start) || framePlan(card).start ||
+      card.timeline?.images?.find(pin => pin.role === 'start')?.path ||
+      imageReferences(card).find(ref => ref.role === 'composition' && ['video','both'].includes(ref.use))?.path;
+    if (!picture) throw new Error('action_composition_required: prepare the opening or changed pose for ' + card.id + ' with shot_image before rendering.');
+    return {...card, referenceImage:picture};
+  });
+  const cast = scene && projectSceneCast(scene, sourceCards, board, path.join(root,'storyboard'), savedSelection.engine, speechRoute?.mode === 'conditioned', false, savedSelection.model, speechRoute?.operation);
   if (cast) scene = {...scene, videoDirection:cast.direction};
-  const members = (cast?.members ?? sourceCards).map(shotWithRefs => {
-    const raw = shotWithRefs;
+  let members = (cast?.members ?? sourceCards).map(shotWithRefs => {
+    const raw = Array.isArray(shotWithRefs.performance) ? {...shotWithRefs, performance:productionPerformance(shotWithRefs.performance)} : shotWithRefs;
     const seedance = savedSelection.engine === 'seedance';
     const keepCast = (selectionOnly && seedance) && !raw.visual?.characterInputs || genaiCast;
     let shot = keepCast ? raw : resolveShotCharacterInputs(raw, path.join(root, 'storyboard'), seedance, board.SB_DOC?.characters, cast?.identities);
@@ -164,7 +191,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
     const frames = shot.visual?.frames;
     if (scene && frames?.start && !frames.end && frames.mode === 'reference' && speechRoute.operation !== 'reference')
       shot = {...shot, visual:{...shot.visual,frames:{...frames,mode:'first'}}};
-    if (scene && scene.frames === undefined && !raw.timeline && frames?.start && !frames.end && frames.mode !== 'reference' && speechRoute.operation === 'reference')
+    if (scene && savedSelection.engine !== 'higgsfield' && scene.frames === undefined && !raw.timeline && frames?.start && !frames.end && frames.mode !== 'reference' && speechRoute.operation === 'reference')
       shot = {...shot, visual:{...shot.visual,frames:{...frames,mode:'reference'}}};
     return shot;
   });
@@ -178,7 +205,10 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
     }
     for (const member of members) {
       const local = (member.visual?.references ?? []).filter(ref => !ref.character || ref.use === 'image');
-      member.visual = {...member.visual, references:[...identities.values(), ...local]};
+      const own = new Map((member.visual?.references ?? []).filter(ref => ref.character && ref.use !== 'image')
+        .map(ref => [path.resolve(root,'storyboard',ref.path),ref]));
+      const shared = [...identities].map(([file,ref]) => own.has(file) ? {...own.get(file),scope:'scene'} : ref);
+      member.visual = {...member.visual, references:[...shared, ...local]};
     }
     if (scene.videoDirection) {
       scene.videoDirection = {...scene.videoDirection, openingPositions:scene.videoDirection.openingPositions.map(row => ({
@@ -186,24 +216,45 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
       }))};
     }
   }
+  const direction = scene?.videoDirection;
+  const sceneSeconds = savedSelection.engine === 'astra-genai' && savedSelection.model === 'minimax-h3' ? undefined : direction?.durationSeconds;
+  if (sceneSeconds && members.some(card => card.duration === undefined)) {
+    // Allocate internal frame slots for untimed cards without writing them back to the board.
+    const fps = direction.fps ?? 24;
+    const missing = members.filter(card => card.duration === undefined).length;
+    const known = members.reduce((total, card) => total + (card.duration ?? 0), 0);
+    const frames = Math.round((sceneSeconds - known) * fps);
+    if (frames < missing) throw new Error('scene_video_timing: the scene duration cannot cover every shot');
+    let index = 0;
+    members = members.map(card => {
+      if (card.duration !== undefined) return card;
+      const start = Math.round(frames * index / missing);
+      const end = Math.round(frames * ++index / missing);
+      return {...card, duration:(end - start) / fps};
+    });
+  }
   const first = members[0];
   let selection = speechRoute ? {...savedSelection,operation:speechRoute.operation} : selectOperation(savedSelection, members, scene);
+  const h3Scene = scene && selection.engine === 'astra-genai' && selection.model === 'minimax-h3';
   let shot = first;
   let timed = false;
   // Older single-card scenes retain their original camera and duration calculation.
   const legacyCard = scene && !scene.videoDirection && scene.speakers === undefined && !board.STORY?.authoring &&
     members.length === 1 && !first.timeline && !first.visual?.frames?.keyframes && !first.visual?.frames?.storyboardKeyframes;
+  if (scene && storedMembers.some(card => card.visual?.reuse))
+    throw new Error('scene_video_mixed_media: keep reused footage on its authored edit route');
   if (scene && !legacyCard) {
     if (members.some(s => s.shot?.render?.mode && s.shot.render.mode !== 'generated_video'))
       throw new Error('scene_video_mixed_media: keep non-generated material on its authored edit route');
     if (members.some(s => JSON.stringify(choice(s).selection) !== JSON.stringify(savedSelection)))
       throw new Error('scene_video_selection_conflict: the scene members select different video models or operations');
-    if (members.some(s => !s.id || !Number.isFinite(s.duration) || s.duration <= 0))
-      throw new Error('scene_video_timing: each member needs a stable shot id and a positive duration');
+    if (members.some(s => !s.id)) throw new Error('scene_video_timing: each scene member needs a stable shot id');
+    if (members.some(s => !(h3Scene && s.duration === undefined) && (!Number.isFinite(s.duration) || s.duration <= 0)))
+      throw new Error('scene_video_timing: shot durations must be positive');
     if (!scene.videoDirection) throw new MissingSceneDirection(members, selection, board);
     const visual = first.visual ?? {};
     const positions = scene.videoDirection.openingPositions;
-    if (!Array.isArray(positions)) throw new Error('openingPositions: describe each character in the opening frame');
+    if (!Array.isArray(positions)) throw new Error('openingPositions: look at the opening picture and say where each person is in it. For a person it does not show, write that they start off screen and where they enter');
     const people = [...new Set(members.flatMap(s => [s.visual?.character ?? [], s.visual?.bystanders ?? []].flat()
       .map(c => typeof c === 'string' ? c : c.id)))];
     for (const id of (scene.frames !== undefined ? cast.speakers : people)) if (!positions.some(p => p.character === id))
@@ -214,7 +265,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
       ['reference','image',undefined].includes(selection.operation);
     const authoredFrames = framePlan(first);
     const opening = scene.frames?.start ?? first.timeline?.images?.find(p => p.role === 'start')?.path ?? authoredFrames.start;
-    if (!timed && !opening && !['text','audio'].includes(selection.operation) && !(['veo', 'seedance'].includes(selection.engine) && selection.operation === 'reference')) throw new Error('scene_video_opening_required: select the first member’s opening image');
+    if (!timed && !opening && !['text','audio'].includes(selection.operation) && !(['veo', 'seedance', 'higgsfield'].includes(selection.engine) && selection.operation === 'reference')) throw new Error('scene_video_opening_required: select the first member’s opening image');
     if (scene.videoOpeningSha256 && (opening || scene.frames === undefined)) {
       if (!opening) throw new Error('openingPositions stale: the legacy scene opening is missing');
       const bytes = fs.readFileSync(path.resolve(root, 'storyboard', opening));
@@ -232,12 +283,14 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
         references.push({id:'scene-opening-background',path:frames.start,role:'background',use:'video',purpose:'Opening setting and landmark positions.'});
       }
     }
-    if (frames?.mode === 'reference' && frames.start && !['astra-genai', 'minimax', 'heygen', 'veo', 'seedance'].includes(selection.engine) &&
+    if (frames?.mode === 'reference' && frames.start && !['astra-genai', 'minimax', 'heygen', 'veo', 'seedance', 'higgsfield'].includes(selection.engine) &&
         !references.some(ref => ref.path === frames.start && ['video', 'both'].includes(ref.use))) {
       references.push({id:'scene-opening-frame',path:frames.start,role:'background',use:'video',purpose:'Opening composition and character positions.'});
     }
     shotId = first.id;
-    shot = { ...first, duration: members.reduce((seconds, s) => seconds + s.duration, 0),
+    const duration = h3Scene && scene.videoDirection.h3Pacing ? scene.videoDirection.h3Pacing.seconds
+      : members.every(s => Number.isFinite(s.duration)) ? members.reduce((seconds, s) => seconds + s.duration, 0) : undefined;
+    shot = { ...first, duration,
       narration: members.flatMap(require('../storyboard/references/scene-direction.js').orderedSpeech), performance: undefined, edit: undefined,
       visual: { ...visual, frames, ...(references.length || visual.references !== undefined || selection.operation !== 'text' && !(selection.engine === 'seedance' && selection.operation === 'reference') ? {references} : {}), lastImagePath: undefined, imagePair: undefined, video: { ...visual.video, lastImagePath: undefined, referenceImagePaths: undefined, promptSource: undefined, prompt: undefined,
         speakerBindings: undefined, openingPositions: positions, openingImageSha256: undefined } } };
@@ -258,10 +311,14 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false) {
   const media = selection.engine === 'seedance' ? seedanceMedia(shot,members) : {};
   const opening = scene?.frames !== undefined ? scene.frames.start : framePlan(first).start ||
     first.timeline?.images?.find(pin => pin.role === 'start' && pin.frame === 0)?.path;
-  return { episode: root, shotId, selection, source, ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
-    ...(scene ? {sceneNo, sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
-    revision: hash({ ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
-      budget: production.videoBudgetUsd, approval: production.approval, maxAttempts: production.maxAttempts }),
+  if (scene?.music?.decision === 'native' && !h3Scene && !selectionOnly)
+    throw new Error('scene_native_music_unsupported: the native music decision requires gateway MiniMax H3. Choose a separate score or an unscored scene for this model.');
+  const h3Music = h3Scene ? {h3BackgroundMusic: h3BackgroundMusic(board, scene, snapshot?.config.production?.h3BackgroundMusic)} : {};
+  return { episode: root, shotId, selection, source, ...h3Music, ...(cast?.unavailableActionFaces.length ? {unavailableActionFaces:cast.unavailableActionFaces} : {}),
+    ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
+    ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
+    revision: hash({ ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
+      ...h3Music, budget: production.videoBudgetUsd, approval: production.approval, maxAttempts: production.maxAttempts }),
     lines: videoLines(shot), production, board, shot };
 }
 module.exports = { readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };

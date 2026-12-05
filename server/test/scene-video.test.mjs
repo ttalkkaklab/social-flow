@@ -155,7 +155,7 @@ function pinnedActor(dir, id, face, frequency) {
   return {id, panels:{face}, tts, voiceReference:{path:sample,tts,sha256}};
 }
 
-test('a GenAI scene counts a scene-wide silent face alongside pinned speakers', async t => {
+test('a GenAI scene counts its speakers and leaves a scene-wide silent face out', async t => {
   const f = busking(t);
   delete f.scene.audio;
   const cast = ['seorin','mai-an','tu-vi'].map((id,i)=>pinnedActor(f.dir,id,'images/'+['solo','duo','trio'][i]+'.png',400+i*150));
@@ -165,7 +165,6 @@ test('a GenAI scene counts a scene-wide silent face alongside pinned speakers', 
     shot.timeline.openingPositions = f.scene.openingPositions;
     shot.narration = [line(cast[i].id,shot.id+'-l1')];
   }
-  f.members[0].narration.push(line(cast[1].id,'reply'));
   const listener = {id:'listener',panels:{face:'images/listener.png'}};
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=red:s=16x16','-frames:v','1',path.join(f.dir,listener.panels.face)]);
   cast.push(listener);
@@ -177,13 +176,14 @@ test('a GenAI scene counts a scene-wide silent face alongside pinned speakers', 
       '; window.STRUCTURE.scenes[0].speakerReferences='+JSON.stringify([{character:listener.id,path:listener.panels.face}])+';');
   };
   save();
-  // The silent witness also uses one of the two referenced identities.
-  assert.throws(()=>planVideo(f.input,false),e=>e.report?.code==='scene_cast_exceeded' && e.report.characters.includes('listener'));
+  // Three speakers exceed the two referenced identities; the silent witness is not one of them.
+  assert.throws(()=>planVideo(f.input,false),e=>e.report?.code==='scene_cast_exceeded' &&
+    e.report.characters.join()==='seorin,mai-an,tu-vi' && e.report.splitBefore.join()===f.members[2].id);
   f.members.splice(1);
   f.scene.oneTake = true;
   f.members[0].narration.push(line('tu-vi','third'));
   save();
-  assert.throws(()=>planVideo(f.input,false),e=>e.report?.shotId==='s0001' && !e.report.splitBefore.length);
+  assert.throws(()=>planVideo(f.input,false),/shot_multiple_speakers: s0001/);
 });
 
 test('a refused GenAI scene reads what scene mode takes from the common catalog without submitting media',async t=>{
@@ -221,7 +221,7 @@ test('Desktop keyframes receive each asset index only on an active compatible de
    assert.equal(options.method,'GET');
    assert.ok(String(url).endsWith('/v1/ltx/desktop/models'));
    return Response.json({active_model:'ltx-2.5-fast',data:enabled?[{
-     id:'ltx-2.5-fast',features:['keyframes'],audio_combinations:{},
+     id:'ltx-2.5-fast',features:['keyframes','audio-to-video'],audio_combinations:{'720p':{fps_to_durations:{24:[2,4,6]},aspect_ratios:['16:9']}},
      generation_combinations:{'720p':{fps_to_durations:{24:[4]},aspect_ratios:['16:9']}},
    }]:[]});
  };
@@ -234,6 +234,13 @@ test('Desktop keyframes receive each asset index only on an active compatible de
  await assert.rejects(checkSceneDeployment(request,tool,args),e=>e.missing[0].input==='deployment');
  enabled=true;
  await checkSceneDeployment(request,tool,args);
+ const audioArgs = {...args,audioPath:'dialogue.wav'};
+ delete audioArgs.duration;
+ const audioRequest = {...request,frameCount:144,fps:24,audio:{path:'dialogue.wav'}};
+ await checkSceneDeployment(audioRequest,'astra_genai_desktop_audio2video',audioArgs);
+ await assert.rejects(checkSceneDeployment(undefined,'astra_genai_desktop_audio2video',audioArgs,6.01),/duration covering the whole scene/);
+ await assert.rejects(checkSceneDeployment({...audioRequest,frameCount:145},'astra_genai_desktop_audio2video',audioArgs),
+   /does not offer a duration covering the whole scene/);
  const ids=Object.fromEntries(args.keyframes.map(pin=>[pin.imagePath,path.basename(pin.imagePath)]));
  const body=buildDesktopBody('keyframes',args,ids);
  assert.deepEqual(body.keyframes.map(p=>[p.assetId,p.frameIndex]),[['opening.png',0],['play-contact.png',42],['ending.png',83]]);
@@ -261,7 +268,7 @@ test('a distilled GenAI scene keeps a prop separate from the opening image and s
  assert.throws(()=>planVideo(f.input,false), /scene_inputs_unsupported/);
 });
 
-test('a 25-frame silent one-take retains two authored faces and refuses a third', t => {
+test('a 25-frame silent one-take sends none of the faces its shot names and names each of them', t => {
   const f = busking(t), shot = f.members[0];
   delete f.scene.audio;
   f.scene.oneTake = true;
@@ -274,15 +281,14 @@ test('a 25-frame silent one-take retains two authored faces and refuses a third'
     shot.timeline.images.push({role:'face',character:owner.character,frame:0,path:'images/'+['solo','duo','trio'][i]+'.png'});
   }
   f.save();
-  assert.throws(()=>planVideo(f.input,false), e=>e.report?.code==='scene_cast_exceeded' && e.report.characters.length===3);
-  shot.timeline.images.pop();
-  f.scene.openingPositions[2].images = [];
-  f.save();
+  // Nobody speaks, so three faces neither split the one-take nor reach the gateway; the opening carries the people.
   const image = planVideo({...f.input,operation:'image'});
   assert.equal(image.tool,'astra_genai_scene');
   assert.deepEqual(image.args.shots.map(shot=>shot.frames),[25]);
-  assert.deepEqual(image.args.cast.flatMap(member=>member.images.map(picture=>path.basename(picture.imagePath))),['solo.png','duo.png']);
-  assert.ok(image.args.cast.every(member=>!member.voicePath));
+  assert.deepEqual(image.args.cast,[]);
+  assert.deepEqual(image.args.references.map(ref=>ref.role),['object']);
+  assert.deepEqual(image.directionWarnings.filter(w=>w.startsWith('scene_reference_omitted')).map(w=>w.split(' ').slice(1,3).join(' ')),
+    ['s0001 images/solo.png','s0001 images/duo.png','s0001 images/trio.png']);
   shot.timeline.images = [];
   for (const owner of f.scene.openingPositions) owner.images = [];
   f.save();
@@ -362,10 +368,21 @@ test('scene camera returns to its default after the insert and every shot cue re
   cards[1].performance = [{kind:'action',text:'Tap the brass bell twice.',durationSeconds:1}];
   cards[1].shot = {size:'cu',angle:'eye',techniques:[{id:'camera.rack-focus',from:'the seal',to:'the lamp'}], space:{light:'A passing shadow.'},
     videoDesign:{motion:{beats:[{at:0.5,state:'A hairline crack opens in the wax.'}]}}};
-  const build = list => prepareSceneRequest(1,list,scene,'/unused',[],{bindDialogue:false,bindOpening:false,suffix:''},()=>null,board);
+  const build = (list, profile) => prepareSceneRequest(1,list,scene,'/unused',[],{bindDialogue:false,bindOpening:false,suffix:'',profile},()=>null,board);
   // What the scene compiles for each shot: the framing and action its part of the one scene prompt is written from.
   const shotText = (compiled, i) => [compiled.shots[i].framing, compiled.shots[i].action].join(' ');
   const {request,providerPrompt} = build(cards);
+  const {scenePromptProfile} = await import('../dist/scene-prompt-profile.js');
+  for (const [tool,model] of [['veo_img2video'],['seedance_reference','dreamina-seedance-2-5-flash-261115'],['astra_genai_scene','ltx-2.5-22b-distilled'],['fasth3_omni_reference']]) {
+    const {providerPrompt: body} = build(cards, scenePromptProfile(tool,model));
+    const shots = body.split('\n').filter(row => /Open the letter|Read the seal|Lower the letter/.test(row));
+    assert.equal(shots.length,3,tool);
+    assert.match(shots[0],/static frame/);
+    assert.match(shots[1],/slowly pushes.*broken seal/);
+    assert.match(shots[2],/static frame/);
+    assert.doesNotMatch(shots[0] + shots[2],/broken seal/);
+    assert.doesNotMatch(shots[1],/static frame/);
+  }
   assert.match(providerPrompt,/window side/);
   for (const i of [0,2]) {
     assert.match(shotText(request,i),/static frame/);

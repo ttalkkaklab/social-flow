@@ -4,7 +4,21 @@ import { createRequire } from 'node:module';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
 
 const load = createRequire(import.meta.url);
-export const videoTextPolicy = () => String(load('../../skills/_shared/scene-acting.js').VIDEO_TEXT_POLICY);
+export function referenceDescription(ref: {purpose:string; preserve?:string[]; avoid?:string[]}): string {
+  return [ref.purpose, load('../../skills/storyboard/references/render-routing.js').referenceConstraints(ref)].filter(Boolean).join(' ');
+}
+/** A slot can span several shots even when the board gives that picture a different job after a cut. */
+export function referenceUsesByShot(uses: {shotId:string; words:string}[], shotIds: readonly string[]): string {
+  const groups = new Map<string, Set<number>>();
+  for (const {shotId, words} of uses) {
+    const shots = groups.get(words) ?? new Set<number>();
+    shots.add(shotIds.indexOf(shotId) + 1);
+    groups.set(words, shots);
+  }
+  if (groups.size === 1) return uses[0].words;
+  return [...groups].map(([words, shots]) => (shots.size === 1 ? 'Shot ' : 'Shots ') + [...shots].join(', ') + ': ' + words).join(' ');
+}
+export const videoTextPolicy = (shownWords = false) => String(load('../../skills/_shared/scene-acting.js')[shownWords ? 'VIDEO_PROP_TEXT_POLICY' : 'VIDEO_TEXT_POLICY']);
 const object = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 export interface VideoPromptSource { action: string; end?: string; sound?: string }
@@ -48,23 +62,30 @@ export function cameraMoveWords(camera: Record<string, unknown>): string {
   const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
   if (!movement) return '';
   const cue = text(camera.cue);
-  if (cue) return sentence('On ' + cue.replace(/[.!?]+$/, '') + ', ' + cameraMoveWords({...camera, cue:undefined}).replace(/^The camera/, 'the camera'));
+  if (cue) return sentence('Camera cue: ' + cue) + ' ' + cameraMoveWords({...camera, cue:undefined});
   if (heldMove.test(movement)) return 'The camera holds a static frame.';
   const catalogue = load('../../skills/storyboard/references/film-techniques.js') as {
-    entries: { fields: { movement?: string }; prompt?: string }[];
+    entries: { fields: { movement?: string }; prompt?: string; pathPrompt?: string }[];
   };
-  const move = catalogue.entries.find(entry => entry.fields.movement === movement.toLowerCase())?.prompt;
+  const name = movement.toLowerCase().replace(/-/g, ' ');
+  const simpleMoves: Record<string, string> = { pan: 'pans', tilt: 'tilts', tracking: 'tracks' };
+  const entry = catalogue.entries.find(entry => entry.fields.movement?.replace(/-/g, ' ') === name);
+  const move = (text(camera.path) && entry?.pathPrompt) || entry?.prompt;
   const pace = ({ slow: 'slowly', steady: 'steadily', fast: 'quickly' } as Record<string, string>)[speed];
-  const travels = load('../../skills/storyboard/references/production-mode.js').travels(camera);
-  const ends = travels ? ', with a short pause on the opening and closing pictures' : '';
-  if (move) {
-    // Some existing targets contain full blocking instructions ("Follow Mochi ...; settle on the bed").
-    const path = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
-    const words = move.replace('{target}', () => path || !target ? 'the subject' : target);
-    return [sentence('The camera ' + (pace ? pace + ' ' : '') + words +
-      (speed && !pace ? ' at a ' + speed + ' pace' : '') + ends), path && sentence(target)].filter(Boolean).join(' ');
-  }
-  return [sentence('Camera: ' + [speed, movement].filter(Boolean).join(' ') + ends), target && sentence('Camera target: ' + target)].filter(Boolean).join(' ');
+  const extent = text(camera.amplitude);
+  const range = ['small', 'medium', 'large'].includes(extent) ? ' with ' + extent + ' amplitude' : '';
+  // Older boards sometimes put a literal follow instruction in the purpose of a plain pan or tracking shot.
+  const purpose = text(camera.purpose);
+  const legacyPath = !target && !camera.path && ['pan', 'tracking'].includes(name) && !nonEnglishOutsideQuotes(purpose)
+    && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : '';
+  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
+  const subject = targetIsAction ? '' : target;
+  const verb = move?.replace('{target}', () => subject || 'the subject') || simpleMoves[name];
+  const direction = verb ? 'The camera ' + (pace ? pace + ' ' : '') + verb + (speed && !pace ? ' at a ' + speed + ' pace' : '') :
+    'Camera: ' + [speed, movement].filter(Boolean).join(' ');
+  const otherTarget = target && !targetIsAction && !move?.includes('{target}') ? 'Camera target: ' + target : '';
+  return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath]
+    .filter(Boolean).map(sentence))].join(' ');
 }
 
 /** Shot cards are editorial beats. Scope a lone move to its beat and leave conflicting coverage to the scene author. */
@@ -180,6 +201,8 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
   const words = load('../../skills/storyboard/references/assemble-bg-prompt.js') as { frameSizeWords(size:string, camera:unknown, noPerson:boolean, cutRole:string):string; ANGLE_WORDS: Record<string, string> };
   const views = load('../../skills/storyboard/references/shot-view.js') as { instructions(view: unknown): string; withoutPeople(card:unknown):boolean; openingFraming(timeline:string):string; framingConflicts(size:string, view:unknown, scene:string, noPerson:boolean):string[] };
   const viewWords = camera.view === undefined ? '' : views.instructions(camera.view);
+  if (viewWords && nonEnglishOutsideQuotes(viewWords))
+    throw new Error(`video_prompt_language: ${shot.id || 'shot'} view.subject, view.crop and viewerId must be English`);
   const catalogue = load('../../skills/storyboard/references/film-techniques.js') as { byId: Record<string, { category: string; fields: Record<string, string>; prompt?: string; instruction: string; label: { en: string } }> };
   const contract = load('../../skills/storyboard/references/structure-contract.js');
   const frame = directions().framing(shot);
@@ -215,13 +238,30 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
 type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id?: string; speed?:string };
 type ResolvedRows = Record<string, ResolvedAttribute>;
 const directions = () => load('../../skills/storyboard/references/scene-direction.js') as {
-  framing(card:unknown): {size:string;angle:string;crop:string;cutRole:string}; framingTerms(card:unknown): string[]; opticsWords(camera:unknown): string;
+  framing(card:unknown): {size:string;angle:string;crop:string;cutRole:string;viewpoint:string}; framingTerms(card:unknown): string[]; opticsWords(camera:unknown): string;
   resolve(scene: unknown, cards: unknown[]): { defaults:ResolvedRows; common:ResolvedRows; shots:ResolvedRows[] };
-  notes(card: unknown, accept:(cue:string)=>boolean, visualOnly:boolean, concise?:boolean, scenePrompt?:boolean): {actions:string[]; fallback:string[]; motion:string[]; blocking:string; sound:string; end:string; beats:string[]};
+  notes(card: unknown, accept:(cue:string)=>boolean, visualOnly:boolean, concise?:boolean, scenePrompt?:boolean, productionOnly?:boolean, untimed?:boolean): {actions:string[]; fallback:string[]; motion:string[]; blocking:string; sound:string; end:string; beats:string[]};
   withCameraDefaults(cards:Record<string,unknown>[], scenes:unknown): Record<string,unknown>[];
   labels:Record<string, [string,string]>; movement(id: string): string | undefined;
 };
 export function resolvedDirection(scene: unknown, cards: unknown[]) { return directions().resolve(scene, cards); }
+export function framesSpeakingFace(card: Record<string,unknown>, speaker: string): boolean {
+  const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);
+  const frame = directions().framing(card), composition = object(plan.composition);
+  const views = load('../../skills/storyboard/references/shot-view.js');
+  if (frame.cutRole || frame.viewpoint === 'rear' || view.viewerId === speaker ||
+      (view.subjectId && view.subjectId !== speaker) || (composition.subject && composition.subject !== speaker)) return false;
+  if (!camera.view) {
+    if (!frame.size && frame.crop && !composition.subjectKind) return false;
+    if (frame.viewpoint === 'ots' && composition.subject !== speaker) return false;
+    const techniques = Array.isArray(plan.techniques) ? plan.techniques.map(item => object(item).id) : [];
+    if (camera.rear || camera.pov || techniques.includes('camera.rear') || techniques.includes('camera.pov')) return false;
+  }
+  if (frame.viewpoint === 'pov' && view.subjectId !== speaker) return false;
+  if (composition.subjectKind && composition.subjectKind !== 'face') return false;
+  const noPerson = !composition.subjectKind && view.subjectId !== speaker && views.withoutPeople(card);
+  return views.subjectKind(camera.view, frame.size, noPerson, frame.cutRole) === 'person';
+}
 export function withSceneCamera(shot:Record<string,unknown>, scenes:unknown) {
   return load('../../skills/_shared/scene-acting.js').withThoughtClock(directions().withCameraDefaults([shot], scenes)[0], scenes);
 }
@@ -235,9 +275,9 @@ export function attributeWords(key: string, row: ResolvedAttribute, camera: Reco
 export function commonCameraWords(rows: ResolvedRows) {
   return [rows.cameraPolicy?.value, rows.camera && attributeWords('camera',rows.camera)].filter(Boolean).join(' ');
 }
-export function sceneShotNotes(card: Record<string,unknown>, concise = false) {
+export function sceneShotNotes(card: Record<string,unknown>, concise = false, productionOnly = false, untimed = false) {
   const english = (s: string) => s && !nonEnglishOutsideQuotes(s) ? s : '';
-  const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true);
+  const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
   const actions = notes.actions.map(english).filter(Boolean);
   return { action:actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound:english(notes.sound), blocking:english(notes.blocking),
     end:english(notes.end), beats:[...notes.beats, ...notes.motion].map(english).filter(Boolean) };
@@ -247,12 +287,16 @@ export type VisualPartKind = 'framing' | 'view' | 'focus' | 'depth' | 'accent' |
 export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false) {
   const dir = shotVisualDirection(shot, concise), visual = object(shot.visual), camera = object(visual.camera);
   const expression = expressionWords(shot);
+  // Keep an authored opening once if the timeline and structured view describe the identical crop.
+  const crop = text(object(camera.view).crop).replace(/[.\s]+$/, '');
+  const repeatsCrop = (value: unknown) => !!crop && text(value).replace(/[.\s]+$/, '') === crop;
   // Lighting and attention are design notes; the screen axis and continuity keep the space.
   const rowKind = (key: string): VisualPartKind => key === 'camera' ? 'camera' : ['lighting', 'shotLight', 'attention'].includes(key) ? 'design' : 'space';
-  const parts: {kind: VisualPartKind; text: unknown}[] = [{kind:'framing', text:framing}, {kind:'framing', text:dir.framing},
+  const parts: {kind: VisualPartKind; text: unknown}[] = [{kind:'framing', text:repeatsCrop(framing) ? '' : framing}, {kind:'framing', text:dir.framing},
     ...dir.openingView.map(text => ({kind:'view' as const, text})), {kind:'focus', text:dir.focusWords}, {kind:'depth', text:dir.depthWords},
     ...dir.accentWords.map(text => ({kind:'accent' as const, text})),
-    ...Object.entries(rows).filter(([key]) => key !== 'soundPerspective' && !common[key]).map(([key,row]) => ({kind:rowKind(key), text:attributeWords(key,row,camera)})),
+    ...Object.entries(rows).filter(([key, row]) => key !== 'soundPerspective' && !common[key] &&
+      !(key === 'continuityChange' && heldMove.test(text(camera.movement)) && repeatsCrop(row.value))).map(([key,row]) => ({kind:rowKind(key), text:attributeWords(key,row,camera)})),
     {kind:'settle', text:dir.settle && sentence('Closing frame: ' + dir.settle)}, {kind:'expression', text:expression && sentence('Expressions: ' + expression)},
     {kind:'end', text:end && sentence('End on ' + end)}];
   const seen = new Set<string>();

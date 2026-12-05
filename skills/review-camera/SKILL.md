@@ -3,20 +3,20 @@ name: review-camera
 description: >
   Reviews and improves cut direction; stops before images. Use only when the user asks for a camera review.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply"]
+allowed-tools: ["mcp__social-flow__composition_check", "mcp__plugin_social-flow_social-flow__composition_check", "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply"]
 ---
 
 # Review Camera
 
 Runs only when the user asks for it (user directive 2026-10-31); no other step waits on it.
+Use `composition_check` for the current shot and its incoming cut. Follow [composition review](../review-composition/SKILL.md) for evidence and scope.
 Follow [the production order](../_shared/production-workflow.md).
 
 Read
 [action direction](../storyboard/references/action-direction.md) and
 [shot continuity](../storyboard/references/shot-continuity.md) and
 [dialogue coverage](../storyboard/references/dialogue-coverage.md). Test its worked cases
-against each speaking shot: an exchange one view holds, a reply whose evidence needs another
-view and two faces that both read. Challenge a profile two-shot whose speaking mouth cannot be read. Inspect the whole sequence
+against each speaking shot: a single speaker across several lines, a reply on the next shot and a silent listener in a two-shot. Challenge a profile two-shot whose speaking mouth cannot be read. Inspect the whole sequence
 for speech ownership, eyelines and preserved lines; these findings are guidance, not gates.
 
 Apply [scene attention](../storyboard/references/shot-view.md#plan-attention-across-the-scene).

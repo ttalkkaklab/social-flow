@@ -465,11 +465,15 @@ repo already uses.
 
 ### The character panels — how a channel cast is stored
 
-An episode may override a channel character with `PRODUCTION.cast[id]`. Its required `sheet`
-supplies the same appearance sentence to every people cut. When the entry also has an `image`,
-that episode-relative file is the appearance reference and takes priority over channel panels.
-Without an episode image, resolve the same id from the channel directory below. Document, map
-and scenery cuts omit episode cast image references even if `visual.character` was filled by mistake.
+A story-first board takes its people from `storyboard/cast.json`: each member's `source` names
+`assets/characters/<id>/identity.md`, and its pictures are the panels the `panels.json` beside it
+registers (`character-panels.js` `canonicalReferences`). `shot_image` sends these panels on every
+board and never reads `PRODUCTION.cast`. An older board that opts into cut types may still carry
+`PRODUCTION.cast[id]`: its `sheet` gives every people cut the same appearance sentence, and its
+optional episode-relative `image` goes into `spatial-prompts.js`'s `sourceImageArgs`. That helper
+does not look up channel panels, so without an episode image the author resolves the id from the
+channel directory below. Document, map and scenery cuts omit episode cast image references even
+if `visual.character` was filled by mistake.
 
 The rule above says *don't hand the model one sheet with several angles drawn on it*. It does
 not say keep only one picture. Store the angles as **separate files**, one subject per file, and
@@ -477,24 +481,42 @@ hand over the two or three the shot actually needs:
 
 ```
 data/<channel>/assets/characters/<id>/
-  identity.md   # the canonical description — look, marks, expression, voice
-  face.png      # face close-up — neutral, minimal shoulders, plain background. The headshot the vendor asks for
-  body.png      # the headless front panel (panels.json slot "front") shows the build
-  costume.png   # optional wardrobe variant; baseline front/back already omit the head
-  back.png      # matching headless rear mannequin (slot "back") — required for every new reference set
-  panels.json   # registers the face, front and back slots and their files (character-panels.md)
-  voice.wav     # the fixed voice sample — 5–10 s of speech in the character's register, no music or effects. Reference audio for cuts the model voices
+  identity.md        # the canonical description — look, marks, expression, voice
+  <id>-face-v1.png   # face close-up — neutral, minimal shoulders, plain background. The headshot the vendor asks for
+  <id>-front-v1.png  # the headless front panel (slot "front") shows the build, and the costume unless it is a fitting panel
+  <id>-back-v1.png   # matching headless rear panel (slot "back") — required for every new reference set
+  panels.json        # registers each slot's file and each body panel's wardrobe (character-panels.md)
+  voice.wav          # the fixed voice sample — 5–10 s of speech in the character's register, no music or effects. Reference audio for cuts the model voices
 ```
+
+`character_panel` saves each panel as `<id>-<view>-vN.png` and records it in `panels.json`.
+Older sheets keep their own file names (`face.png`, `body.png`); the slot's registered `file`
+is the one read. A costume has no file of its own here: it is either on the body panels or
+in the shot (below).
 
 **Reference set: the registered face, front and back panels, in that order.** One character
 sends all three; two characters send each face, then each front (`character-panels.js`
 `canonicalReferences`, the still-image layout). The face supplies the complete
-head. The headless panels supply the build. Match the wardrobe in the opening
-picture, especially when the sheet uses fitting clothes. A missing panel is reported (`character_panel_missing`), never replaced by a body-only
+head. The headless panels supply the build. A missing panel is reported (`character_panel_missing`), never replaced by a body-only
 picture.
 Keep body, back and face reference images locally. All three must be stored before
 a new character reference set is complete; optional extra images serve specific poses/details. Never build a combined sheet out of the panels — the moment two
 angles share one image, this whole section's warning applies again.
+
+**The body panel's `wardrobe` entry decides whether it carries the costume.** A `fitting`
+panel gives the build only: the picture wears the scene's wardrobe, else the confirmed
+`physical.outfit`, which `shot_image` writes as `<id> normally wears …`. A `character` panel,
+or one registered before the entry existed, carries the costume too, and both `shot_image` and
+the video references ask the model to match it unless the scene changes the outfit.
+
+**An outfit the sheet does not show goes into the shot.** Write it in `shot_image`'s `prompt`
+and give the garment a picture as a prop ([cut images](../../generate-cut-images/SKILL.md));
+a photo of the user's own product is the prop's picture as it is ([prop research
+§4](../../storyboard/references/prop-research.md#4-draw-the-prop-from-the-real-picture)). The
+product photo sets the cut and fabric. The face and front panels and the confirmed build and
+height in `identity.md` set the body it is fitted to, at the shoulders, bust, waist and hips
+with room for the cloth's ease and thickness. Compare the visible proportions with the front
+panel before showing the picture.
 
 **Baseline and adapter inputs are separate.** The shared front panel follows
 `../../channel/references/character-panels.md`: front and back omit the head;
@@ -512,15 +534,18 @@ mid-grey seamless background (never white), the same light across all panels. Wh
 the face in shadow, a hot rim on the hair, the whole panel underexposed. Ask for the grey
 background by name — a background with nothing in it raises the hit rate on its own.
 
-**A wardrobe or body change mid-episode needs its own sheet** `[course]`. When something about
+**A wardrobe or body change mid-episode needs its own picture** `[course]`. When something about
 the character changes inside the story — torn trousers after a claw swipe, a uniform put on, an
 age jump — the model has no picture of the new state and quietly restores the old one (the
-trousers sew themselves back up a beat later). Generate a second sheet for the changed state
-(`<id>-torn`, `<id>-kid`) and hand it over from the cut where the change happens. The same goes
+trousers sew themselves back up a beat later). `shot_image` sends only a cast member's
+registered panels, so the new state needs a picture of its own. A changed garment is a prop
+with one reference per condition (intact, torn), and the prop ledger picks the condition each
+shot reaches. A changed body reaches the picture only as its own cast member: `<id>-kid` in
+`cast.json`, with its own `assets/characters/<id>-kid/` folder, `identity.md` and panels. The same goes
 the other way for a flashback: age the character, the location and the props together, or the
 flashback reads as a costume instead of a memory.
 
-**Character reference selection.** Use the saved adapter. With Seedance, pass a portrait from the character's sheet in its authored reference slot. Production GenAI scenes use a face and body for one character or one face per person for a pair. Split before a third identity enters. Still-image composition keeps the sheet layout above.
+**Character reference selection.** Use the saved adapter. With Seedance, pass a portrait from the character's sheet in its authored reference slot. Production GenAI scenes reference only their speakers: a face and body for one speaker or one face per speaker for a pair. Start a new part of the scene (`story_scene` `parts`) where a third pinned speaker enters. Silent people come from the shot pictures. Still-image composition keeps the sheet layout above.
 
 ---
 

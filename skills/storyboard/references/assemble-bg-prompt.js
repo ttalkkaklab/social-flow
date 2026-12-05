@@ -237,13 +237,8 @@ function clipAssemble(opts) {
   if (opts.propPrompt) parts.push(opts.propPrompt);
   if (scene) parts.push(dot(scene));
   const move = isStatic ? "static camera" : ((cam.speed || "").trim() + " " + (cam.movement || "").trim()).trim();
-  // A pan, tilt, truck, pedestal, dolly or zoom is a sentence from A to B, and the sentence has a
-  // hold on each end (L13–L14): the camera pauses on the opening picture, moves, then settles on
-  // the closing one — the handles the edit needs, and the rhythm the previz clip renders too.
-  // ("pauses", not "holds": the lock verbs LOCK_RE reads are the scene's, never the camera's.)
-  const travels = require("./production-mode.js").travels(cam);
-  const span = [(cam.framing || "").trim(), travels ? "pauses, then " + move : move,
-                cam.end ? (travels ? "settling on " : "ending on ") + String(cam.end).trim() : ""]
+  const span = [(cam.framing || "").trim(), cam.cue ? "on " + cam.cue + ", " + move : move,
+                !isStatic && cam.path, cam.end ? "ending on " + String(cam.end).trim() : ""]
     .filter(Boolean).join(", ");
   if (span) parts.push(dot(span));
   const cameraInvariant = require('../../_shared/scene-acting.js').cameraLock(cam);
@@ -621,9 +616,9 @@ function selftest() {
   const c1 = clipAssemble({ camera: camA, engine: "seedance",
     motion: "steam curling off the cup", locks: "the notepad's three lines stay identical in every frame",
     audio: "quiet room tone, no music, no speech" });
-  eq("clip: the produce §3 recipe — framing, pauses, then speed movement, settling on end",
+  eq("clip: the produce §3 recipe — framing, speed movement, ending on end",
     c1.prompt,
-    "chest-up on the subject, pauses, then very slow dolly in, settling on subject centred at mid-frame. steam curling off the cup. the notepad's three lines stay identical in every frame. Audio: quiet room tone, no music, no speech.");
+    "chest-up on the subject, very slow dolly in, ending on subject centred at mid-frame. steam curling off the cup. the notepad's three lines stay identical in every frame. Audio: quiet room tone, no music, no speech.");
   ok("clip: a move that does not travel (handheld) keeps the plain span",
     clipAssemble({ camera: { movement: "handheld", speed: "steady", framing: "chest-up", end: "the same" }, engine: "seedance" })
       .prompt.startsWith("chest-up, steady handheld, ending on the same."));

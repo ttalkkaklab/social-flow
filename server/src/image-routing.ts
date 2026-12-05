@@ -1,7 +1,7 @@
-import { astraGenaiBaseUrl } from './astra-genai-client.js';
+import { GENERATIONS_ROUTE, GenaiRequestError, astraGenaiBaseUrl } from './astra-genai-client.js';
+import { checkedAssetResearch, researchDirection, type SheetAsset } from './asset-research.js';
 import { requireReadyProject } from './project.js';
-import { buildNativeImageBody, recoverNativeImage } from './astra-genai-native-image.js';
-import { GenaiRequestError } from './astra-genai-client.js';
+import { buildNativeImageBody, isNativeH3Image, nativeImageRoute, recoverNativeImage } from './astra-genai-native-image.js';
 import { workflowEpisode } from './production-workflow.js';
 import * as fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,7 @@ import { GenaiImageOutputError, recoverGenaiImage, buildGenaiImageBody, genaiIma
 
 const load = createRequire(import.meta.url);
 interface Selection { engine: string; model?: string; quality?: string; host?: string }
-interface Context { directory: string; assetId: string; selection: Selection; source: string; revision: string; authorization?: unknown }
+interface Context { sheets: SheetAsset[]; sheetDirectory: string; directory: string; assetId: string; selection: Selection; source: string; revision: string; authorization?: unknown }
 const selectionHelper = fileURLToPath(new URL('../../skills/_shared/image-selection.js', import.meta.url));
 export const imageContext = (directory: string, assetId: string): Context =>
   (load(selectionHelper) as { readImageContext(directory: string, assetId: string): Context }).readImageContext(directory, assetId);
@@ -41,6 +41,8 @@ export interface ImagePlan {
   version: 1; id: string; directory: string; assetId: string; requestId: string; tool: string;
   args: Record<string, unknown>; sourceArgs: Record<string, unknown>; selection: Selection; source: string;
   contextRevision: string; inputs: Record<string, string>; outputFile?: string; mlxEndpoint?: string; mlxSize?: {width:number; height:number};
+  gateway?: string; gatewayRoute?: string;
+  research?: NonNullable<ReturnType<typeof checkedAssetResearch>>[];
   quote: ReturnType<typeof imageQuote>; execution: 'server' | 'host_handoff';
 }
 function gate(tool: string): void {
@@ -103,6 +105,12 @@ export function planImage(raw: unknown): ImagePlan {
   if (!tool) tool = Object.keys(IMAGE_ADAPTERS).find(name => IMAGE_ADAPTERS[name].engine === selection.engine &&
     IMAGE_ADAPTERS[name].operation === (input.operation === 'variation' ? 'text' : input.operation));
   let args = { ...input.args }, outputFile: string | undefined;
+  const research = context.sheets.map(entry => checkedAssetResearch(entry, context.sheetDirectory)).filter(item => item !== undefined);
+  if (research.length) {
+    if (typeof args.prompt !== 'string' || !args.prompt.trim()) throw new Error('image_prompt_required: describe the requested picture');
+    args.prompt += ' ' + researchDirection(research);
+  }
+  const nativeH3 = selection.engine === 'astra-genai-native' && isNativeH3Image(selection.model);
   if (selection.engine === 'host') {
     if (input.tool) throw new Error('image_selection_mismatch: host has no MCP adapter');
     tool = 'host_external';
@@ -111,7 +119,7 @@ export function planImage(raw: unknown): ImagePlan {
     gate(tool);
     const expected = IMAGE_ADAPTERS[tool]?.operation;
     if (input.operation && expected !== (input.operation === 'variation' ? 'text' : input.operation)) throw new Error('image_operation_mismatch');
-    if (selection.engine === 'astra-genai-native' && selection.model === 'h3-image') {
+    if (nativeH3) {
       if (args.requestId !== undefined && args.requestId !== input.requestId) throw new Error('image_request_id_conflict');
       args.requestId = input.requestId;
     }
@@ -136,9 +144,12 @@ export function planImage(raw: unknown): ImagePlan {
     buildGenaiImageBody((tool === 'astra_genai_edit' ? genaiImageEditSchema : genaiImageSchema).parse(args));
   if (outputFile && Object.hasOwn(inputs, outputFile)) throw new Error('image_output_overwrites_input');
   const quote = imageQuote(selection.engine, selection.model, input.reserveUsd);
+  const route = nativeH3 ? nativeImageRoute(selection.model) : undefined;
   const body = { version: 1 as const, directory: context.directory, assetId: input.assetId, requestId: input.requestId,
     tool: tool as string, args, sourceArgs: input.args, selection, source: context.source, contextRevision: context.revision,
-    inputs, ...(selection.engine === 'mlx' && mlxImageFamily(selection.model) === 'h3-image' ? {mlxEndpoint:mlxServeUrl(), mlxSize:h3ImageSize(args)} : {}), ...(selection.engine === 'astra-genai-native' && selection.model === 'h3-image' ? {gateway:astraGenaiBaseUrl('/v1/images/')} : {}), ...(outputFile ? { outputFile } : {}), quote, execution: selection.engine === 'host' ? 'host_handoff' as const : 'server' as const };
+    inputs, ...(research.length ? { research } : {}), ...(selection.engine === 'mlx' && mlxImageFamily(selection.model) === 'h3-image' ? {mlxEndpoint:mlxServeUrl(), mlxSize:h3ImageSize(args)} : {}),
+    ...(route ? { gateway: astraGenaiBaseUrl(route) } : {}), ...(route === GENERATIONS_ROUTE ? { gatewayRoute: route } : {}),
+    ...(outputFile ? { outputFile } : {}), quote, execution: selection.engine === 'host' ? 'host_handoff' as const : 'server' as const };
   const plan = { ...body, id: routingHash(body) };
   atomicJson(path.join(context.directory, '.work/image-routing/plans', plan.id + '.json'), plan);
   return plan;
@@ -146,7 +157,10 @@ export function planImage(raw: unknown): ImagePlan {
 /** Do not send base64 source images back into the agent context. */
 export function imagePlanSummary(plan: ImagePlan) {
   const { args, sourceArgs: _source, ...summary } = plan;
-  return { ...summary, fields: Object.keys(args), review: 'not_reviewed' };
+  const handoff = plan.execution === 'host_handoff' && plan.research?.length ? {
+    prompt: args.prompt, researchImages: plan.research.flatMap(item => item.pictures.map(picture => picture.file)),
+  } : undefined;
+  return { ...summary, ...(handoff ? { handoff } : {}), fields: Object.keys(args), review: 'not_reviewed' };
 }
 function imageExecutionResult(plan: ImagePlan, status: string, receipt?: { usage?: unknown; requestId?: string }, output?: unknown) {
   return { version: 1, status, outputPath: plan.outputFile ?? null, requestId: plan.requestId,
@@ -348,7 +362,26 @@ async function refreshGenaiImage(directory: string, requestId: string) {
     deliverMlxImage(plan);
     return readImageState(directory)!.jobs[requestId];
   }
-  const receipt = await (job.tool.startsWith('astra_genai_image_') ? recoverNativeImage : recoverGenaiImage)(job.outputFile + '.astra-genai.json');
+  const receiptPath = job.outputFile + '.astra-genai.json';
+  let receipt;
+  try {
+    receipt = job.tool.startsWith('astra_genai_image_')
+      ? await recoverNativeImage(receiptPath, { imagePath: job.outputFile, requestId,
+        replayUnknown: ['submitting', 'submission_unknown'].includes(job.status) })
+      : await recoverGenaiImage(receiptPath);
+  } catch (error) {
+    // Only confirmed terminal job evidence settles the concurrency slot during a refresh.
+    const deliveryFailure = error instanceof GenaiImageOutputError;
+    if (!deliveryFailure && !(error instanceof GenaiRequestError && error.terminal && error.httpStatus === 200)) throw error;
+    imageTransaction(directory, undefined, current => {
+      const pending = current.jobs[requestId];
+      if (pending.status === 'completed') return;
+      if (['submitting', 'submission_unknown'].includes(pending.status))
+        Object.assign(pending, { status: 'failed', evidence: error.message, updatedAt: new Date().toISOString() });
+      if (deliveryFailure) Object.assign(pending, { providerId: error.requestId, usage: error.usage });
+    });
+    return readImageState(directory)!.jobs[requestId];
+  }
   if (receipt.imagePath !== job.outputFile) throw new Error('image_recovery_output_mismatch');
   const result: ToolResult = { content: [{ type: 'text', text: JSON.stringify(receipt) }], imageReceipt: receipt,
     structuredContent: imageExecutionResult(plan, 'completed', receipt, receipt.output) };

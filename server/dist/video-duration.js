@@ -1,3 +1,6 @@
+import sceneLimits from '../../skills/_shared/genai-scene-limits.json' with { type: 'json' };
+import { DESKTOP_SECONDS } from './ltx-desktop-local.js';
+import { ltxApiAudioMax } from './ltx-api-video.js';
 import { GENAI_MSR_FRAMES } from './astra-genai-video.js';
 import { FASTH3_MAX_RGB_BYTES } from './fasth3-omni.js';
 import { localVideoStrategy } from './local-video-models.js';
@@ -7,6 +10,7 @@ import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { MINIMAX_MODELS, MINIMAX_MAX_SECONDS } from './minimax-video.js';
 import { HEYGEN_SECONDS } from './heygen-video.js';
 import { ASTRA_VIDEO_FRAME_LIMITS, ASTRA_VIDEO_FRAME_STEP, ASTRA_VIDEO_MIN_FRAMES } from './astra-video-client.js';
+const H3_FRAMES = sceneLimits.h3Frames;
 export const DURATION_TOOLS = [
     'seedance_text2video', 'seedance_img2video', 'seedance_reference',
     'astra_text2video', 'astra_img2video', 'astra_keyframe_video', 'astra_audio2video',
@@ -22,6 +26,12 @@ export function videoDurationLimits(tool, input = {}) {
         if (!spec)
             throw new Error('Unknown Seedance model: ' + String(model));
         limits = { min: spec.duration[0], max: spec.duration[1] };
+    }
+    else if (['astra_genai_desktop_text2video', 'astra_genai_desktop_img2video', 'astra_genai_desktop_keyframes'].includes(tool)) {
+        limits = { seconds: DESKTOP_SECONDS };
+    }
+    else if (tool === 'ltx_api_audio2video') {
+        limits = { min: 2, max: ltxApiAudioMax(String(input.model), String(input.resolution ?? '1920x1080')) };
     }
     else if (HOSTED_VIDEO_ROUTES[tool]?.seconds) {
         limits = { seconds: HOSTED_VIDEO_ROUTES[tool].seconds(input) };
@@ -39,8 +49,11 @@ export function videoDurationLimits(tool, input = {}) {
         limits = { ...GENAI_MSR_FRAMES, frameRate: input.frameRate ?? GENAI_MSR_FRAMES.frameRate };
     }
     else if (tool === 'astra_genai_scene') {
-        // A GenAI scene renders on the same LTX grid and is cut back to the storyboard's frames.
-        limits = { ...GENAI_MSR_FRAMES, frameRate: input.fps ?? GENAI_MSR_FRAMES.frameRate };
+        if (input.model === 'minimax-h3' && input.fps !== undefined && input.fps !== H3_FRAMES.fps)
+            throw new Error('scene_video_fps: GenAI MiniMax H3 renders at ' + H3_FRAMES.fps + ' fps');
+        limits = input.model === 'minimax-h3'
+            ? { min: H3_FRAMES.min, max: H3_FRAMES.max, step: H3_FRAMES.step, frameOffset: H3_FRAMES.offset, frameRate: H3_FRAMES.fps }
+            : { ...GENAI_MSR_FRAMES, frameRate: input.fps ?? GENAI_MSR_FRAMES.frameRate };
     }
     else if (DURATION_TOOLS.includes(tool) && tool.startsWith('astra_')) {
         const mode = tool === 'astra_audio2video' ? 'audio2video' : tool === 'astra_keyframe_video' ? 'keyframe'

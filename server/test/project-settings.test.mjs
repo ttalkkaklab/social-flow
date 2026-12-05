@@ -56,6 +56,19 @@ test('initial setup records every preference and creates reusable directories wi
   assert.equal(fs.existsSync(path.join(root, 'data/history/assets/branding')), false);
 });
 
+test('H3 music preference survives the episode snapshot and board handoff', t => {
+  const root = workspace(t);
+  const project = init(root);
+  assert.equal(call(root, 'episode', { topic: 'before' }).handoff.PRODUCTION.h3BackgroundMusic, undefined);
+  const update = value => call(root, 'update', { expectedRevision: project.revision, request: 'Change H3 background music',
+    settings: { production: { ...project.config.production, h3BackgroundMusic: value } } });
+  assert.throws(() => update('false'), /h3BackgroundMusic must be a boolean/);
+  update(false);
+  const episode = call(root, 'episode', { topic: 'after' });
+  assert.equal(episode.snapshot.config.production.h3BackgroundMusic, false);
+  assert.equal(episode.handoff.PRODUCTION.h3BackgroundMusic, false);
+});
+
 test('the selected directory persists before setup and copied settings need their own selection', t => {
   const root = path.join(workspace(t), 'new project');
   assert.throws(() => manageProject({ action: 'select' }), /project_setup_required: workspace/);
