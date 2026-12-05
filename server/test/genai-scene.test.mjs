@@ -129,3 +129,23 @@ test('H3 drafts resolve portrait and landscape inputs to six fixed steps', () =>
     assert.deepEqual(genaiSceneBody(args,file=>file).parameters.model_options,{h3:{workflow:'draft_544'}});
   }
 });
+
+test('an explicit H3 edit numbers its source, pictures, motion guides and voices on the actual request', () => {
+  const args = sceneArgs({model:'minimax-h3',resolution:'544x960',shots:[{id:'duration',frames:141}],
+    sourceVideoPath:'source.mp4',motionReferencePaths:['camera.mp4'],seed:42,
+    cast:[{id:'blue',images:[{role:'face',imagePath:'blue.png'}],voicePath:'blue.wav'}],
+    references:[{id:'arch',role:'background',imagePath:'arch.png'}],
+    prompt:'Edit <Video 1>. Follow <Video 2> for timing. {blue.face} crosses {arch.image}. {blue.voice} guides the voice.'});
+  const body = genaiSceneBody(args, file => 'file-' + file);
+  assert.equal(body.mode,'video2video');
+  assert.deepEqual(body.input.source_video,{url:'file-source.mp4'});
+  assert.deepEqual(body.input.references.map(ref => [ref.type,ref.url]),
+    [['image','file-blue.png'],['audio','file-blue.wav'],['image','file-arch.png'],['video','file-camera.mp4']]);
+  assert.match(body.input.text,/<Picture 1> crosses <Picture 2>\. <Audio 1>/);
+  assert.deepEqual(body.parameters,{width:544,height:960,fps:24,num_frames:141,num_inference_steps:16,seed:42});
+  const resolved = {model:args.model,mode:body.mode,...body.parameters,source_video:'<Video 1>'};
+  assert.deepEqual(checkSceneValidation(args,{resolved}),{mode:'video2video',sourceVideo:'<Video 1>',numFrames:141,warnings:[]});
+  assert.throws(() => checkSceneValidation(args,{resolved:{...resolved,width:288}}),/genai_edit_validation/);
+  assert.equal(genaiSceneSchema.safeParse({...args,motionReferencePaths:['source.mp4']}).success,false);
+  assert.equal(genaiSceneSchema.safeParse({...args,model:'ltx-2.5-22b-distilled'}).success,false);
+});

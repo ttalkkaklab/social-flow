@@ -34694,10 +34694,12 @@ var referenceContinuitySchema = external_exports.object({
   "Reference continuity groups must end at increasing card numbers."
 );
 var sceneVideoDirectionSchema = external_exports.object({
+  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase or choreographed action. Prepare a composition for each shot and use the available picture slots for the cast and changes in action."),
   referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
-  motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Ordered local motion reference videos for FastH3 or Seedance reference. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
+  sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
+  motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Local clips for camera movement and timing on a compatible reference route. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text) => !!text.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
   openingPositions: openingPositionsSchema,
@@ -35593,8 +35595,8 @@ var LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
 var id = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
 var role = id.refine((value) => !["voice", "image"].includes(value), "voice and image name other inputs");
 var file = external_exports.string().min(1);
-var h3InferenceSteps = external_exports.number().int().min(6).max(50).describe("Legacy scene setting. The H3 draft workflow resolves sampling to six steps.");
-var h3ReferenceImageShortEdge = external_exports.number().int().min(256).max(2048).describe("Legacy H3 reference sizing. The staged scene workflow determines the reference size.");
+var h3InferenceSteps = external_exports.number().int().min(6).max(50).describe("H3 scene drafts use six steps. Source video edits take 8..50 steps and default to 16.");
+var h3ReferenceImageShortEdge = external_exports.number().int().min(256).max(2048).describe("Reference image short edge for an H3 source video edit. A scene draft determines its own reference size.");
 var resolution = external_exports.string().regex(/^[1-9]\d*x[1-9]\d*$/);
 var genaiSceneSchema = external_exports.object({
   model: external_exports.enum(GENAI_SCENE_MODELS),
@@ -35605,6 +35607,8 @@ var genaiSceneSchema = external_exports.object({
     voicePath: file.optional().describe("Pinned voice sample; it rides on the member's first picture.")
   }).strict()).max(genai_scene_limits_default.maxReferencedCharacters, "scene_cast_exceeded: the model supports at most two speaking people in the scene").default([]),
   references: external_exports.array(external_exports.object({ id, role: external_exports.enum(["background", "object"]), imagePath: file }).strict()).max(9).default([]),
+  sourceVideoPath: file.optional(),
+  motionReferencePaths: external_exports.array(file).min(1).max(2).optional(),
   shots: external_exports.array(external_exports.object({
     id,
     frames: external_exports.number().int().positive(),
@@ -35632,9 +35636,19 @@ var genaiSceneSchema = external_exports.object({
   if (characterImages > genai_scene_limits_default.maxCharacterImages) issue("scene_character_image_limit: select at most two character pictures across the scene; use one per person for a pair");
   const subjects = characterImages + args.references.filter((r) => r.role === "object").length;
   const [width, height] = args.resolution.split("x").map(Number);
+  if (args.motionReferencePaths && !args.sourceVideoPath) issue("Motion clips on gateway H3 require an explicit source video edit.");
+  if (args.sourceVideoPath && args.model !== "minimax-h3") issue("The selected GenAI scene model does not support source video edits.");
   if (args.model === "minimax-h3") {
     const pictures = characterImages + args.references.length + args.shots.filter((shot) => shot.imagePath).length;
     if (pictures < 1 || pictures > 9) issue("H3 scene mode takes 1..9 pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.");
+    if (args.sourceVideoPath) {
+      const clips = [args.sourceVideoPath, ...args.motionReferencePaths ?? []];
+      if (new Set(clips).size !== clips.length) issue("Use distinct source and motion clips.");
+      if (clips.length + pictures + args.cast.filter((member) => member.voicePath).length > 12) issue("H3 edits take at most 12 inputs including the source clip.");
+      if (args.numInferenceSteps !== void 0 && args.numInferenceSteps < 8) issue("H3 edits take 8..50 inference steps.");
+      if ([width, height].some((side) => side < 256 || side > 2048 || side % 32) || width * height > 1032192)
+        issue("H3 edits need sides in 256..2048 on a 32-pixel grid and at most 1032192 pixels.");
+    }
     if (args.cast.filter((member) => member.voicePath).length > 2) issue("H3 scene mode takes two voices. This scene exceeds the model voice limit.");
     if (args.fps !== 24 || width === height)
       issue("H3 drafts use 24 fps and a landscape or portrait canvas.");
@@ -35650,7 +35664,7 @@ var genaiSceneSchema = external_exports.object({
   if (args.references.filter((r) => r.role === "background").length > LIMITS.backgrounds) issue("LTX scene mode takes one background");
   if (args.cast.filter((m) => m.voicePath).length > LIMITS.voices) issue(`LTX scene mode takes ${LIMITS.voices} voices`);
   if (genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration) > GENAI_SCENE_FRAMES.max) issue(`The scene runs past ${GENAI_SCENE_FRAMES.max} frames`);
-}).transform((args) => args.model === "minimax-h3" ? { ...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: 6, referenceImageShortEdge: void 0 } : args);
+}).transform((args) => args.model === "minimax-h3" && !args.sourceVideoPath ? { ...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: 6, referenceImageShortEdge: void 0 } : args);
 function h3DraftResolution(resolution2) {
   const [width, height] = resolution2.split("x").map(Number);
   if (width === height) throw new Error("H3 drafts require a landscape or portrait canvas");
@@ -35712,6 +35726,31 @@ function resolveScenePrompt(prompt, labels) {
 }
 function genaiSceneBody(args, uri) {
   const [width, height] = args.resolution.split("x").map(Number);
+  if (args.sourceVideoPath) {
+    const asset2 = (file2, type) => ({ type, url: uri(file2, type) });
+    const references = [
+      ...args.cast.flatMap((member) => [
+        ...member.images.map((image) => asset2(image.imagePath, "image")),
+        ...member.voicePath ? [asset2(member.voicePath, "audio")] : []
+      ]),
+      ...args.references.map((ref) => asset2(ref.imagePath, "image")),
+      ...args.shots.flatMap((shot) => shot.imagePath ? [asset2(shot.imagePath, "image")] : []),
+      ...(args.motionReferencePaths ?? []).map((file2) => asset2(file2, "video"))
+    ];
+    return { kind: "video", model: args.model, mode: "video2video", input: {
+      text: resolveScenePrompt(args.prompt, sceneLabels(args)),
+      source_video: { url: uri(args.sourceVideoPath, "video") },
+      references
+    }, parameters: {
+      width,
+      height,
+      fps: args.fps,
+      num_frames: genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration),
+      num_inference_steps: args.numInferenceSteps ?? 16,
+      ...args.seed === void 0 ? {} : { seed: args.seed },
+      ...args.referenceImageShortEdge === void 0 ? {} : { model_options: { h3: { reference_image_short_edge: args.referenceImageShortEdge } } }
+    } };
+  }
   const tail = args.model === "minimax-h3" && args.holdToMinDuration ? Math.max(0, H3_FRAMES.min - sceneFrames(args)) : 0;
   return {
     kind: "video",
@@ -35751,6 +35790,24 @@ var sceneValidationSchema = external_exports.object({
   warnings: external_exports.array(external_exports.object({ code: external_exports.string() }).passthrough()).default([])
 });
 function checkSceneValidation(args, result) {
+  if (args.sourceVideoPath) {
+    const { resolved: resolved2, warnings: warnings2 } = external_exports.object({
+      resolved: external_exports.object({
+        model: external_exports.literal("minimax-h3"),
+        mode: external_exports.literal("video2video"),
+        fps: external_exports.literal(24),
+        num_frames: external_exports.number().int(),
+        width: external_exports.number().int(),
+        height: external_exports.number().int(),
+        num_inference_steps: external_exports.number().int(),
+        source_video: external_exports.literal("<Video 1>")
+      }),
+      warnings: sceneValidationSchema.shape.warnings
+    }).parse(result);
+    if (resolved2.num_frames !== genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration) || args.resolution !== resolved2.width + "x" + resolved2.height || resolved2.num_inference_steps !== (args.numInferenceSteps ?? 16))
+      throw new Error("genai_edit_validation: the gateway changed the planned edit dimensions, duration or sampling.");
+    return { mode: resolved2.mode, numFrames: resolved2.num_frames, sourceVideo: resolved2.source_video, warnings: warnings2 };
+  }
   const { resolved, warnings } = sceneValidationSchema.parse(result);
   const expected = resolveScenePrompt(args.prompt, sceneLabels(args));
   let start = 0;
@@ -36234,7 +36291,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
     throw new Error("GenAI receipt conflicts with the approved media contract");
   if (receipt.baseUrl !== astraGenaiBaseUrl()) throw new Error("GenAI receipt belongs to a different server; restore ASTRA_GENAI_URL before recovery.");
   if (!receipt.jobId) {
-    if (receipt.operation !== "scene" && receipt.operation !== "h3-upscale") throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
+    if (!["scene", "video2video", "h3-upscale"].includes(receipt.operation)) throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
     receipt = await replayScene(receipt, input.receiptPath);
     if (binding?.jobId && binding.jobId !== receipt.jobId) throw new Error("GenAI recovery job ID mismatch");
   }
@@ -36264,7 +36321,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
       throw new Error("Invalid private GenAI video URL; retain receipt");
     bytes = await requestGenaiMedia(url.pathname, void 0, GENERATIONS_ROUTE);
   } else {
-    if (receipt.h3Stage !== void 0 && new URL(output.url, receipt.baseUrl).origin !== receipt.baseUrl)
+    if ((receipt.h3Stage !== void 0 || receipt.operation === "video2video") && new URL(output.url, receipt.baseUrl).origin !== receipt.baseUrl)
       throw new Error("H3 result belongs to another gateway origin.");
     bytes = await downloadGenaiResult(output.url);
   }
@@ -36305,12 +36362,15 @@ async function getGenaiVideoStatus(input, planned, binding) {
 }
 async function prepareGenaiSources(body) {
   let supported2 = true;
+  const edit = body.mode === "video2video";
   const send = async (uri) => {
     const match = /^data:([^;,]+);base64,(.*)$/s.exec(uri);
     if (!match) return uri;
     const bytes2 = Buffer.from(match[2], "base64");
     const uploadable = supported2 && genaiUploadable(bytes2, match[1]);
     const id2 = uploadable ? await uploadGenaiFile(bytes2, match[1]) : void 0;
+    if (edit && !id2 && /^(audio|video)\//.test(match[1]))
+      throw new Error("genai_edit_upload_required: the gateway must accept the video and audio files before the edit can render.");
     if (uploadable && id2 === void 0) supported2 = false;
     return id2 ?? `data:${match[1]};base64,${bytes2.toString("base64")}`;
   };
@@ -36466,11 +36526,23 @@ async function generateGenaiVideo(operation, input, signal, polling = {}) {
   recordVideoSubmission(jobId);
   return finish();
 }
+function localGenaiSceneBody(args) {
+  if (args.sourceVideoPath) requireH3Origin();
+  return genaiSceneBody(args, (file2, kind) => {
+    if (kind === "image") return genaiSourceUri(void 0, file2);
+    if (kind === "audio") return genaiAudioUri(void 0, file2);
+    if (fs3.statSync(file2).size > UPLOAD_MAX_BYTES) throw new Error("genai_edit_source: the uploaded MP4 must fit 32 MiB.");
+    const bytes = fs3.readFileSync(file2);
+    if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp")
+      throw new Error("genai_edit_source: provide a local MP4 video for " + path6.basename(file2));
+    return "data:video/mp4;base64," + bytes.toString("base64");
+  });
+}
 async function generateGenaiScene(args, signal, polling = {}) {
   requireAstraGenaiKey();
   if (args.model === "minimax-h3") requireH3Origin();
   checkSceneVoices(args);
-  const local = genaiSceneBody(args, (file2, kind) => kind === "image" ? genaiSourceUri(void 0, file2) : genaiAudioUri(void 0, file2));
+  const local = localGenaiSceneBody(args);
   const fingerprint = createHash5("sha256").update(JSON.stringify(local)).digest("hex");
   const videoPath = resolveOutputFile(args.outputPath || process.cwd(), args.filename || `genai-${Date.now()}.mp4`, "video");
   const receiptPath = videoPath + ".astra-genai.json";
@@ -36486,7 +36558,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
   };
   if (fs3.existsSync(receiptPath)) {
     const previous = receiptSchema.parse(JSON.parse(fs3.readFileSync(receiptPath, "utf8")));
-    if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== "scene" || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
+    if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== local.mode || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
       throw new Error("GenAI output receipt conflicts with this request; use a distinct output path.");
     return finish();
   }
@@ -36508,11 +36580,11 @@ async function generateGenaiScene(args, signal, polling = {}) {
   const receipt = {
     version: 1,
     baseUrl: astraGenaiBaseUrl(),
-    operation: "scene",
+    operation: local.mode,
     fingerprint,
     videoPath,
     expected,
-    ...args.model === "minimax-h3" ? { model: args.model, h3Stage: 0 } : {},
+    ...args.model === "minimax-h3" ? { model: args.model, ...args.sourceVideoPath ? {} : { h3Stage: 0 } } : {},
     native: sceneNativeContract(args),
     requestId,
     requestPath,
@@ -36807,7 +36879,7 @@ import {
   openSync as openSync2,
   closeSync as closeSync2,
   readSync,
-  statSync as statSync4,
+  statSync as statSync5,
   rmSync as rmSync3,
   realpathSync as realpathSync4
 } from "node:fs";
@@ -36817,7 +36889,7 @@ var MotionFrames = class {
     this.path = path7;
     this.remove = remove;
     this.frameBytes = frameBytes;
-    this.count = statSync4(path7).size / this.frameBytes;
+    this.count = statSync5(path7).size / this.frameBytes;
     if (!Number.isInteger(this.count) || this.count < 1) throw Error("Incomplete motion frame data");
     this.file = openSync2(path7, "r");
   }

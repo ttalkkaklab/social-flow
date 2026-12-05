@@ -31,8 +31,8 @@ const LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Use 1-64 characters of A-Z, a-z, 0-9, _ and -');
 const role = id.refine(value => !['voice', 'image'].includes(value), 'voice and image name other inputs');
 const file = z.string().min(1);
-export const h3InferenceSteps = z.number().int().min(6).max(50).describe('Legacy scene setting. The H3 draft workflow resolves sampling to six steps.');
-export const h3ReferenceImageShortEdge = z.number().int().min(256).max(2048).describe('Legacy H3 reference sizing. The staged scene workflow determines the reference size.');
+export const h3InferenceSteps = z.number().int().min(6).max(50).describe('H3 scene drafts use six steps. Source video edits take 8..50 steps and default to 16.');
+export const h3ReferenceImageShortEdge = z.number().int().min(256).max(2048).describe('Reference image short edge for an H3 source video edit. A scene draft determines its own reference size.');
 const resolution = z.string().regex(/^[1-9]\d*x[1-9]\d*$/);
 export const genaiSceneSchema = z.object({
     model: z.enum(GENAI_SCENE_MODELS),
@@ -43,6 +43,8 @@ export const genaiSceneSchema = z.object({
         voicePath: file.optional().describe('Pinned voice sample; it rides on the member\'s first picture.'),
     }).strict()).max(sceneLimits.maxReferencedCharacters, 'scene_cast_exceeded: the model supports at most two speaking people in the scene').default([]),
     references: z.array(z.object({ id, role: z.enum(['background', 'object']), imagePath: file }).strict()).max(9).default([]),
+    sourceVideoPath: file.optional(),
+    motionReferencePaths: z.array(file).min(1).max(2).optional(),
     shots: z.array(z.object({
         id, frames: z.number().int().positive(),
         imagePath: file.optional().describe('The picture the shot opens on. The first is the opening frame; a later one guides the model.'),
@@ -72,10 +74,25 @@ export const genaiSceneSchema = z.object({
         issue('scene_character_image_limit: select at most two character pictures across the scene; use one per person for a pair');
     const subjects = characterImages + args.references.filter(r => r.role === 'object').length;
     const [width, height] = args.resolution.split('x').map(Number);
+    if (args.motionReferencePaths && !args.sourceVideoPath)
+        issue('Motion clips on gateway H3 require an explicit source video edit.');
+    if (args.sourceVideoPath && args.model !== 'minimax-h3')
+        issue('The selected GenAI scene model does not support source video edits.');
     if (args.model === 'minimax-h3') {
         const pictures = characterImages + args.references.length + args.shots.filter(shot => shot.imagePath).length;
         if (pictures < 1 || pictures > 9)
             issue('H3 scene mode takes 1..9 pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.');
+        if (args.sourceVideoPath) {
+            const clips = [args.sourceVideoPath, ...args.motionReferencePaths ?? []];
+            if (new Set(clips).size !== clips.length)
+                issue('Use distinct source and motion clips.');
+            if (clips.length + pictures + args.cast.filter(member => member.voicePath).length > 12)
+                issue('H3 edits take at most 12 inputs including the source clip.');
+            if (args.numInferenceSteps !== undefined && args.numInferenceSteps < 8)
+                issue('H3 edits take 8..50 inference steps.');
+            if ([width, height].some(side => side < 256 || side > 2048 || side % 32) || width * height > 1032192)
+                issue('H3 edits need sides in 256..2048 on a 32-pixel grid and at most 1032192 pixels.');
+        }
         if (args.cast.filter(member => member.voicePath).length > 2)
             issue('H3 scene mode takes two voices. This scene exceeds the model voice limit.');
         if (args.fps !== 24 || width === height)
@@ -98,7 +115,7 @@ export const genaiSceneSchema = z.object({
         issue(`LTX scene mode takes ${LIMITS.voices} voices`);
     if (genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration) > GENAI_SCENE_FRAMES.max)
         issue(`The scene runs past ${GENAI_SCENE_FRAMES.max} frames`);
-}).transform(args => args.model === 'minimax-h3'
+}).transform(args => args.model === 'minimax-h3' && !args.sourceVideoPath
     ? { ...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: 6, referenceImageShortEdge: undefined }
     : args);
 export function h3DraftResolution(resolution) {
@@ -182,6 +199,21 @@ export function resolveScenePrompt(prompt, labels) {
 /** The common body. `uri` turns a local file into the URI the request carries. */
 export function genaiSceneBody(args, uri) {
     const [width, height] = args.resolution.split('x').map(Number);
+    if (args.sourceVideoPath) {
+        const asset = (file, type) => ({ type, url: uri(file, type) });
+        const references = [
+            ...args.cast.flatMap(member => [...member.images.map(image => asset(image.imagePath, 'image')),
+                ...(member.voicePath ? [asset(member.voicePath, 'audio')] : [])]),
+            ...args.references.map(ref => asset(ref.imagePath, 'image')),
+            ...args.shots.flatMap(shot => shot.imagePath ? [asset(shot.imagePath, 'image')] : []),
+            ...(args.motionReferencePaths ?? []).map(file => asset(file, 'video')),
+        ];
+        return { kind: 'video', model: args.model, mode: 'video2video', input: {
+                text: resolveScenePrompt(args.prompt, sceneLabels(args)), source_video: { url: uri(args.sourceVideoPath, 'video') }, references,
+            }, parameters: { width, height, fps: args.fps, num_frames: genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration),
+                num_inference_steps: args.numInferenceSteps ?? 16, ...(args.seed === undefined ? {} : { seed: args.seed }),
+                ...(args.referenceImageShortEdge === undefined ? {} : { model_options: { h3: { reference_image_short_edge: args.referenceImageShortEdge } } }) } };
+    }
     const tail = args.model === 'minimax-h3' && args.holdToMinDuration ? Math.max(0, H3_FRAMES.min - sceneFrames(args)) : 0;
     return {
         kind: 'video', model: args.model, mode: 'scene',
@@ -206,6 +238,17 @@ export const sceneValidationSchema = z.object({
 });
 /** Refuse a compilation that differs from the plan: other labels, another clip length or other cut frames. */
 export function checkSceneValidation(args, result) {
+    if (args.sourceVideoPath) {
+        const { resolved, warnings } = z.object({
+            resolved: z.object({ model: z.literal('minimax-h3'), mode: z.literal('video2video'), fps: z.literal(24),
+                num_frames: z.number().int(), width: z.number().int(), height: z.number().int(), num_inference_steps: z.number().int(), source_video: z.literal('<Video 1>') }),
+            warnings: sceneValidationSchema.shape.warnings,
+        }).parse(result);
+        if (resolved.num_frames !== genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration) ||
+            args.resolution !== resolved.width + 'x' + resolved.height || resolved.num_inference_steps !== (args.numInferenceSteps ?? 16))
+            throw new Error('genai_edit_validation: the gateway changed the planned edit dimensions, duration or sampling.');
+        return { mode: resolved.mode, numFrames: resolved.num_frames, sourceVideo: resolved.source_video, warnings };
+    }
     const { resolved, warnings } = sceneValidationSchema.parse(result);
     const expected = resolveScenePrompt(args.prompt, sceneLabels(args));
     let start = 0;

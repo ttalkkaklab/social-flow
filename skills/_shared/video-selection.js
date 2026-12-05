@@ -168,8 +168,16 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
         line.delivery === 'off_screen' ? {...line,delivery:'voiceover'} : line)};
   }
   const genaiCast = scene && savedSelection.engine === 'astra-genai';
-  const sourceCards = storedMembers.map(raw => Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw);
-  const cast = scene && projectSceneCast(scene, sourceCards, board, path.join(root,'storyboard'), savedSelection.engine, speechRoute?.mode === 'conditioned', false, savedSelection.model);
+  const sourceCards = storedMembers.map((raw, index) => {
+    const card = Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw;
+    if (!scene?.videoDirection?.stagedAction) return card;
+    const picture = card.referenceImage || (!index && scene.frames?.start) || framePlan(card).start ||
+      card.timeline?.images?.find(pin => pin.role === 'start')?.path ||
+      imageReferences(card).find(ref => ref.role === 'composition' && ['video','both'].includes(ref.use))?.path;
+    if (!picture) throw new Error('action_composition_required: prepare the opening or changed pose for ' + card.id + ' with shot_image before rendering.');
+    return {...card, referenceImage:picture};
+  });
+  const cast = scene && projectSceneCast(scene, sourceCards, board, path.join(root,'storyboard'), savedSelection.engine, speechRoute?.mode === 'conditioned', false, savedSelection.model, speechRoute?.operation);
   if (cast) scene = {...scene, videoDirection:cast.direction};
   let members = (cast?.members ?? sourceCards).map(shotWithRefs => {
     const raw = Array.isArray(shotWithRefs.performance) ? {...shotWithRefs, performance:productionPerformance(shotWithRefs.performance)} : shotWithRefs;
@@ -197,7 +205,10 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     }
     for (const member of members) {
       const local = (member.visual?.references ?? []).filter(ref => !ref.character || ref.use === 'image');
-      member.visual = {...member.visual, references:[...identities.values(), ...local]};
+      const own = new Map((member.visual?.references ?? []).filter(ref => ref.character && ref.use !== 'image')
+        .map(ref => [path.resolve(root,'storyboard',ref.path),ref]));
+      const shared = [...identities].map(([file,ref]) => own.has(file) ? {...own.get(file),scope:'scene'} : ref);
+      member.visual = {...member.visual, references:[...shared, ...local]};
     }
     if (scene.videoDirection) {
       scene.videoDirection = {...scene.videoDirection, openingPositions:scene.videoDirection.openingPositions.map(row => ({

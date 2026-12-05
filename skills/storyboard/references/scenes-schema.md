@@ -2474,7 +2474,7 @@ these as working practice, as in bgm-scoring §3. On a story-v2 board:
   or a gap between lines covers the exit.
 - **Hit points.** A generated bed is not composed to picture, so there is no tempo map or click
   track. An accent on a cut is an effect at the cut or a `musicGain` swell after the line.
-- **Background music.** Gateway H3 includes its own score by default. Use `native` to keep it, `score` to add a separate cue, or `none` to leave the scene unscored. The individual shot prompt closes the `Audio:` sentence with "no music"
+- **Background music.** Gateway H3 leaves room for a separate score by default. Use `native` to request a score in the take, `score` to add a separate cue, or `none` to leave the scene unscored. The individual shot prompt closes the `Audio:` sentence with "no music"
   unless the sound names music on purpose, such as a radio in the scene.
 
 The review page draws the cue lane under each sequence and scene heading and marks the shots

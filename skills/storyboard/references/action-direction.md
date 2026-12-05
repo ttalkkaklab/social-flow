@@ -27,7 +27,7 @@ explain a choice. Scene state does not rewrite the baseline character identity.
 
 ## Stage a fictional fight
 
-1. Start with the geography. For a new exchange, show both characters and enough
+1. Set `videoDirection.stagedAction: true` on a fight, chase or choreographed action. Start with the geography. For a new exchange, show both characters and enough
    of the floor to read their separation. Give each character a distinct silhouette
    and an opening position relative to a set landmark. Carry screen direction, gaze,
    costume and visible prop state across cuts. When the camera crosses the action
@@ -43,27 +43,38 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    on routes that support it. Make the references agree on identity, wardrobe,
    light and geography. For overlapping characters, location changes or difficult
    camera movement, consider a simple 3D previsualization of positions and camera.
-   Assign the clip only the role it demonstrates.
-4. Keep the episode's scene boundaries. In gateway H3, write the starting positions
-   in `referenceContinuity.opening` and the event linking the views in
-   `referenceContinuity.bridge`. Put each visible change and its result on its shot.
-   Use one scene or part duration and action cues for cuts. The opening and closing
-   compositions are untimed guides. Inspect the compiled directions and the actual
-   reference roles before sending. Use separately editable parts when a cut must
-   land exactly or the scene exceeds the route's limits.
+   Assign the clip only the role it demonstrates. For an edit of a specific source MP4 on gateway H3, set `videoDirection.sourceVideoPath`. The source guides the performance throughout that edit. Other reference routes can take `motionReferencePaths` for camera movement and timing. On a picture-only route, draw the needed pose from the clip into the composition.
+4. Use the same shot fields on every model. In `shot_prompt`, describe the initial
+   pose and positions in `start`, the visible change and camera cue in `action`,
+   the resulting pose or continuing motion in `end`, and the sound at its visible
+   source in `sound`. One way to stage a stylized impact is anticipation, contact,
+   a brief held pose, release, reaction and recovery. Pick the beats the shot needs.
+   A short hold can reveal the silhouette before a flash or dust obscures it.
+   Let the style guide the effect, such as a smear in animation or settling cloth
+   in live action. Set duration once for the scene or part and cue cuts by the event.
+5. Give each picture a `purpose` and list the details to `preserve` or `avoid`.
+   For two silent leads, declare their visual references and stage both figures
+   relative to the same landmark. A speaker needs their own voice slot only for
+   authored speech. On a first-frame route, establish both silhouettes and their
+   wardrobe in the opening picture. On a reference route, compare each label in
+   the compiled prompt with the file the adapter will send. On gateway H3 also use
+   `referenceContinuity.opening` and `bridge` for the spatial link between views.
+   Spot a separate score on the music timeline when the scene calls for one.
 
 For example, open wide on two color-coded robots with a floor stripe between them.
 In a closer view from the same side, a flash pushes the orange robot beyond the
 stripe. Hold on the orange robot looking down at the stripe, then looking back up.
 The stripe ties the views together and the last shot shows the consequence.
 
-Judge the first playback for clarity before looking at the plan. On replay, check
-identity, direction, body intersections, floor contact and the order of the event
-and reaction. At each cut, compare the outgoing and incoming state. If a failure is
-local, repair the smallest editable interval, then recheck both joins and sound.
-For an authorized comparison, keep the board and settings fixed, change one reference
-choice and track usable footage and retries. A single published comparison cannot
-rank models across scenes.
+Watch once muted. Track the two silhouettes from their first poses through the
+event and reaction. Replay with sound and compare the onset of the effect with
+the visible flash or contact. In the last two seconds, follow the characters
+themselves. Verify the intended movement or held pose even when dust or the camera
+keeps moving. Compare the outgoing and incoming pose, screen side and momentum
+at each join. Repair the smallest editable interval and recheck both joins.
+For an authorized comparison, keep the board, duration and seed fixed where
+supported. Change one reference or effect and compare usable footage. Recheck the
+chosen moment once the delivery-resolution take is ready.
 
 [MiniMax H3 reference workflow](https://design.minimax.io/tools/minimax-h3-comfyui) ·
 [MagicFight research](https://arxiv.org/abs/2601.02107) ·

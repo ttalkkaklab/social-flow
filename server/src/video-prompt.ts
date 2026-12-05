@@ -4,6 +4,20 @@ import { createRequire } from 'node:module';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
 
 const load = createRequire(import.meta.url);
+export function referenceDescription(ref: {purpose:string; preserve?:string[]; avoid?:string[]}): string {
+  return [ref.purpose, load('../../skills/storyboard/references/render-routing.js').referenceConstraints(ref)].filter(Boolean).join(' ');
+}
+/** A slot can span several shots even when the board gives that picture a different job after a cut. */
+export function referenceUsesByShot(uses: {shotId:string; words:string}[], shotIds: readonly string[]): string {
+  const groups = new Map<string, Set<number>>();
+  for (const {shotId, words} of uses) {
+    const shots = groups.get(words) ?? new Set<number>();
+    shots.add(shotIds.indexOf(shotId) + 1);
+    groups.set(words, shots);
+  }
+  if (groups.size === 1) return uses[0].words;
+  return [...groups].map(([words, shots]) => (shots.size === 1 ? 'Shot ' : 'Shots ') + [...shots].join(', ') + ': ' + words).join(' ');
+}
 export const videoTextPolicy = (shownWords = false) => String(load('../../skills/_shared/scene-acting.js')[shownWords ? 'VIDEO_PROP_TEXT_POLICY' : 'VIDEO_TEXT_POLICY']);
 const object = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';

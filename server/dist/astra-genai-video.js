@@ -13,7 +13,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { bareFilenameSchema, resolveOutputFile } from './media-utils.js';
 import { GENAI_SCENE_REPLAY_WINDOW_MS, GENERATIONS_ROUTE, GenaiRequestError, astraGenaiBaseUrl, downloadGenaiResult, generationSchema, pollGenaiJob, requestGenai, requireAstraGenaiKey, requestGenaiMedia, genaiImageUriSchema, genaiSourceUri, genaiAudioUri } from './astra-genai-client.js';
 import { atomicJson } from './routing-files.js';
-import { GENAI_MSR_INLINE_MAX_BYTES, GENAI_FILE_GONE, GENAI_FILE_SCHEME, forgetGenaiUploads, genaiUploadable, uploadGenaiFile } from './astra-genai-upload.js';
+import { GENAI_MSR_INLINE_MAX_BYTES, GENAI_FILE_GONE, GENAI_FILE_SCHEME, UPLOAD_MAX_BYTES, forgetGenaiUploads, genaiUploadable, uploadGenaiFile } from './astra-genai-upload.js';
 import { recordVideoSubmission } from './video-events.js';
 import { checkSceneValidation, checkSceneVoices, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, sceneFrames } from './genai-scene.js';
 export { GENERATIONS_ROUTE };
@@ -440,7 +440,7 @@ export async function getGenaiVideoStatus(input, planned, binding) {
     if (receipt.baseUrl !== astraGenaiBaseUrl())
         throw new Error('GenAI receipt belongs to a different server; restore ASTRA_GENAI_URL before recovery.');
     if (!receipt.jobId) {
-        if (receipt.operation !== 'scene' && receipt.operation !== 'h3-upscale')
+        if (!['scene', 'video2video', 'h3-upscale'].includes(receipt.operation))
             throw new Error('GenAI submission identity is unknown; inspect server usage before retrying.');
         receipt = await replayScene(receipt, input.receiptPath);
         if (binding?.jobId && binding.jobId !== receipt.jobId)
@@ -484,7 +484,7 @@ export async function getGenaiVideoStatus(input, planned, binding) {
         bytes = await requestGenaiMedia(url.pathname, undefined, GENERATIONS_ROUTE);
     }
     else {
-        if (receipt.h3Stage !== undefined && new URL(output.url, receipt.baseUrl).origin !== receipt.baseUrl)
+        if ((receipt.h3Stage !== undefined || receipt.operation === 'video2video') && new URL(output.url, receipt.baseUrl).origin !== receipt.baseUrl)
             throw new Error('H3 result belongs to another gateway origin.');
         bytes = await downloadGenaiResult(output.url);
     }
@@ -537,6 +537,7 @@ export { GENAI_MSR_INLINE_MAX_BYTES } from './astra-genai-upload.js';
  * A supplied A2V track stays inline as before. */
 export async function prepareGenaiSources(body) {
     let supported = true;
+    const edit = body.mode === 'video2video';
     const send = async (uri) => {
         const match = /^data:([^;,]+);base64,(.*)$/s.exec(uri);
         if (!match)
@@ -545,6 +546,8 @@ export async function prepareGenaiSources(body) {
         // Only a gateway answer (no upload API, a limit, a full disk) stops later uploads; a type it does not take goes inline alone.
         const uploadable = supported && genaiUploadable(bytes, match[1]);
         const id = uploadable ? await uploadGenaiFile(bytes, match[1]) : undefined;
+        if (edit && !id && /^(audio|video)\//.test(match[1]))
+            throw new Error('genai_edit_upload_required: the gateway must accept the video and audio files before the edit can render.');
         if (uploadable && id === undefined)
             supported = false;
         return id ?? `data:${match[1]};base64,${bytes.toString('base64')}`;
@@ -710,14 +713,30 @@ export async function generateGenaiVideo(operation, input, signal, polling = {})
     recordVideoSubmission(jobId);
     return finish();
 }
-/** One storyboard scene as one scene-mode job. The exact body is kept beside the receipt and travels with an X-Request-Id
+export function localGenaiSceneBody(args) {
+    if (args.sourceVideoPath)
+        requireH3Origin();
+    return genaiSceneBody(args, (file, kind) => {
+        if (kind === 'image')
+            return genaiSourceUri(undefined, file);
+        if (kind === 'audio')
+            return genaiAudioUri(undefined, file);
+        if (fs.statSync(file).size > UPLOAD_MAX_BYTES)
+            throw new Error('genai_edit_source: the uploaded MP4 must fit 32 MiB.');
+        const bytes = fs.readFileSync(file);
+        if (bytes.length < 12 || bytes.toString('ascii', 4, 8) !== 'ftyp')
+            throw new Error('genai_edit_source: provide a local MP4 video for ' + path.basename(file));
+        return 'data:video/mp4;base64,' + bytes.toString('base64');
+    });
+}
+/** One storyboard scene or explicit source edit per job. The exact body is kept beside the receipt and travels with an X-Request-Id
  * derived from it, so a lost response is recovered by replaying it (see `replayScene`). */
 async function generateGenaiScene(args, signal, polling = {}) {
     requireAstraGenaiKey();
     if (args.model === 'minimax-h3')
         requireH3Origin();
     checkSceneVoices(args);
-    const local = genaiSceneBody(args, (file, kind) => kind === 'image' ? genaiSourceUri(undefined, file) : genaiAudioUri(undefined, file));
+    const local = localGenaiSceneBody(args);
     const fingerprint = createHash('sha256').update(JSON.stringify(local)).digest('hex');
     const videoPath = resolveOutputFile(args.outputPath || process.cwd(), args.filename || `genai-${Date.now()}.mp4`, 'video');
     const receiptPath = videoPath + '.astra-genai.json';
@@ -728,7 +747,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
     };
     if (fs.existsSync(receiptPath)) {
         const previous = receiptSchema.parse(JSON.parse(fs.readFileSync(receiptPath, 'utf8')));
-        if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== 'scene' || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
+        if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== local.mode || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
             throw new Error('GenAI output receipt conflicts with this request; use a distinct output path.');
         return finish();
     }
@@ -749,8 +768,8 @@ async function generateGenaiScene(args, signal, polling = {}) {
     // The ID names this output as well as the body. The gateway ties an ID to its first job even after that job fails, so a
     // new plan of the same scene (a retry, under a new request and filename) must not share it.
     const requestId = 'scene-' + createHash('sha256').update(fingerprint + '\n' + videoPath).digest('hex');
-    const receipt = { version: 1, baseUrl: astraGenaiBaseUrl(), operation: 'scene', fingerprint, videoPath, expected,
-        ...(args.model === 'minimax-h3' ? { model: args.model, h3Stage: 0 } : {}),
+    const receipt = { version: 1, baseUrl: astraGenaiBaseUrl(), operation: local.mode, fingerprint, videoPath, expected,
+        ...(args.model === 'minimax-h3' ? { model: args.model, ...(args.sourceVideoPath ? {} : { h3Stage: 0 }) } : {}),
         native: sceneNativeContract(args), requestId, requestPath, submittedAt: new Date().toISOString(), status: 'submitting' };
     signal?.throwIfAborted();
     if (!claimReceipt(receiptPath, receipt)) {

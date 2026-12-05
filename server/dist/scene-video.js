@@ -6,7 +6,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { z } from 'zod';
 import { openingPrompt, shotTimelineSchema } from './msr-opening.js';
-import { resolvedDirection, attributeWords, commonCameraWords, sceneShotNotes, shotVisualParts, shotVisualWords, sceneCameraDirection, scenePromptText, sceneVoiceDirection } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, resolvedDirection, attributeWords, commonCameraWords, sceneShotNotes, shotVisualParts, shotVisualWords, sceneCameraDirection, scenePromptText, sceneVoiceDirection } from './video-prompt.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
 import { sceneTimelineWords } from './scene-prompt.js';
 import { formatReferenceLabel } from './scene-prompt-profile.js';
@@ -43,7 +43,8 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
                 if (['both', 'video'].includes(ref.use))
                     requiredPaths.add(ref.path);
         }
-    let guideSlots = guideLimit === undefined ? Infinity : Math.max(0, guideLimit - requiredPaths.size - (render.framePlan(members[0]).start ? 1 : 0));
+    const endpoints = Number(Boolean(render.framePlan(members[0]).start)) + Number(Boolean(render.framePlan(members[members.length - 1]).end));
+    let guideSlots = guideLimit === undefined ? Infinity : Math.max(0, guideLimit - requiredPaths.size - endpoints);
     const guides = [];
     const shots = members.map((member, index) => {
         const { id: shotId, visual } = member;
@@ -541,8 +542,17 @@ export function bindSceneAdapter(request, tool, model, shot, input, episode, res
         if (p.character && !positions.some(row => row.character === p.character && row.images.includes(i + 1)))
             throw new Error('scene_reference_owner: match ' + p.shotId + ' ' + p.role + ' reference ' + (i + 1) + ' to ' + p.character + ' in openingPositions');
     }
-    const references = refs.map((p, i) => p.reference ?? { id: 'subject-' + i, role: p.role === 'prop' ? 'prop' : 'character', use: 'video', path: p.path,
-        purpose: [p.character, p.role].filter(Boolean).join(' ') + ' reference only. Use the shot action for entrance timing.' });
+    const references = refs.map((pin, i) => {
+        const ref = pin.reference;
+        if (!ref)
+            return { id: 'subject-' + i, role: pin.role === 'prop' ? 'prop' : 'character', use: 'video', path: pin.path,
+                purpose: [pin.character, pin.role].filter(Boolean).join(' ') + ' reference only. Use the shot action for entrance timing.' };
+        const uses = request.images.filter(p => p.path === pin.path && p.role === pin.role && p.character === pin.character && p.reference)
+            .map(p => ({ shotId: p.shotId, words: referenceDescription(p.reference) }));
+        if (uses.every(use => use.words === referenceDescription(ref)))
+            return ref;
+        return { ...ref, purpose: referenceUsesByShot(uses, request.shotIds), preserve: undefined, avoid: undefined };
+    });
     // Subject assets go through the shot binder, which attaches the same ordered
     // reference descriptions and preserve/avoid instructions to the provider prompt.
     const projected = { ...visual, frames: { mode: assets || VIDEO_ADAPTERS[tool]?.voice === 'reference' ? 'reference' : end ? 'first_last' : 'first', start: start?.path, end: end?.path }, references,

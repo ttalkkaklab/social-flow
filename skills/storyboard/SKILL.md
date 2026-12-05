@@ -202,7 +202,7 @@ The coordinator relays the preview to the user before detailed work continues an
 the deliverables. `storyboard-reviewer` is read-only; it is not the author.
 
 Save episode files under `data/<channel>/episodes/<topic>/`.
-For character action and camera planning, use [action direction](references/action-direction.md).
+For a fight, chase or other choreographed action, set `videoDirection.stagedAction: true` on the scene. Apply [fight staging](references/action-direction.md#stage-a-fictional-fight) when planning the action, reference pictures and camera.
 The review derives camera icons, cut connections and planned length bars from existing shot fields.
 For related cuts, use [shot continuity](references/shot-continuity.md): stage concrete
 opening/closing poses and shared blocking before choosing source images. Keep dependent

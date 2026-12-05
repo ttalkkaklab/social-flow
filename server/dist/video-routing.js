@@ -1,6 +1,6 @@
 import { composeH3Scene } from './h3-scene.js';
 import { prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords } from './scene-video.js';
-import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
+import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
 import { desktopGatewayKey } from './astra-genai-client.js';
 import { h3PacingSchema, openingPositionsSchema, openingPrompt, sceneCastProse, sceneVideoDirectionSchema } from './msr-opening.js';
 import { buildFasth3Body, checkFasth3VoiceReplay, fasth3RenderFrames, fasth3OmniSchema, fasth3VideoAudioCount } from './fasth3-omni.js';
@@ -30,14 +30,14 @@ import { atomicJson, videoTransaction } from './video-state.js';
 import { checkRegisteredBindings, seedanceBindings } from './seedance-bindings.js';
 import { priceOf, recordUsage } from './usage-ledger.js';
 import { videoEvents } from './video-events.js';
-import { msrOutputContract, genaiScenePromptLimit, checkGenaiVideoOptions, getGenaiVideoStatus, genaiMsrSchema, buildGenaiMsrBody, buildGenaiAudioBody, genaiAudioToVideoSchema, genaiSceneVoices, refreshGenaiVideoCatalog, genaiV2Resolution, prepareGenaiSources, GENERATIONS_ROUTE } from './astra-genai-video.js';
-import { GenaiRequestError, genaiAudioUri, genaiSourceUri, requestGenai } from './astra-genai-client.js';
+import { msrOutputContract, genaiScenePromptLimit, checkGenaiVideoOptions, getGenaiVideoStatus, genaiMsrSchema, buildGenaiMsrBody, buildGenaiAudioBody, genaiAudioToVideoSchema, genaiSceneVoices, refreshGenaiVideoCatalog, genaiV2Resolution, localGenaiSceneBody, prepareGenaiSources, GENERATIONS_ROUTE } from './astra-genai-video.js';
+import { GenaiRequestError, requestGenai } from './astra-genai-client.js';
 import { hasSubjectInput, hasVideoSubjectReferences, prepareVideoImages, registeredVideoSubjects } from './video-image-inputs.js';
 import { readImageMetadata } from './image-media.js';
 import { formatReferenceLabel, promptGuidance, referenceAdvice, scenePromptProfile, usesGeneratedVoice } from './scene-prompt-profile.js';
 import { prepareVideoVoice, sampleSeconds } from './video-voice.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
+import { referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
@@ -47,6 +47,7 @@ import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.
 import { composeHiggsfieldScene } from './higgsfield-scene.js';
 import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOutput, verifyHiggsfieldOutput } from './higgsfield-video.js';
 import { higgsfieldOptions, model as higgsfieldModel } from './higgsfield-contract.js';
+import { verifyImageFile } from './image-media.js';
 const load = createRequire(import.meta.url);
 const shared = fileURLToPath(new URL('../../skills/_shared/video-selection.js', import.meta.url));
 function sceneProductionPrompt(direction, selection, operation) {
@@ -435,7 +436,7 @@ function recordScenePrompt(plan) {
     const h3Scene = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
     const promptVersion = plan.selection.model === 'minimax-h3' && plan.voiceContinuity ? '.voice-v2'
         : changedReferencePrompt ? '.reference-voice-v2' : '';
-    const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1';
+    const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1';
     const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
     const digest = hash(plan.args.prompt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -664,7 +665,7 @@ async function checkCompletedMedia(plan, jobId) {
  * and nothing is metered. A scene the gateway numbers, times or cuts differently from the plan is refused here. */
 async function validateGenaiScenePlan(plan) {
     const args = genaiSceneSchema.parse(plan.args);
-    const body = await prepareGenaiSources(genaiSceneBody(args, (file, kind) => kind === 'image' ? genaiSourceUri(undefined, file) : genaiAudioUri(undefined, file)));
+    const body = await prepareGenaiSources(localGenaiSceneBody(args));
     return checkSceneValidation(args, await requestGenai('POST', GENERATIONS_ROUTE + '/validate', body, 120_000));
 }
 function requireSpeechSignal(file, code) {
@@ -932,16 +933,52 @@ function bindRevision(plan, explicitId) {
 function buildFittedPlan(input, resolved, persist, historical = false) {
     for (let step = 0;; step++) {
         try {
-            const plan = buildVideoPlan(input, resolved, persist, step);
+            let plan = buildVideoPlan(input, resolved, persist, step);
+            if (resolved.context.sceneDirection?.stagedAction)
+                plan = withActionReferenceCoverage(plan, resolved.context);
             // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
             return historical && !input.basedOnPlanId ? plan : bindRevision(plan, input.basedOnPlanId);
         }
         catch (error) {
-            if (!resolved.sceneTool || input.prompt !== undefined || step >= SCENE_FIT_STEPS.length ||
+            if (!resolved.sceneTool || input.prompt !== undefined || step >= SCENE_FIT_STEPS.length - (resolved.context.sceneDirection?.stagedAction ? 1 : 0) ||
                 !(error instanceof Error) || !error.message.startsWith('scene_prompt_too_long'))
                 throw error;
         }
     }
+}
+function withActionReferenceCoverage(plan, context) {
+    const files = new Set();
+    if (plan.tool === 'astra_genai_scene') {
+        const args = genaiSceneSchema.parse(plan.args);
+        for (const member of args.cast)
+            for (const image of member.images)
+                files.add(image.imagePath);
+        for (const ref of args.references)
+            files.add(ref.imagePath);
+        for (const shot of args.shots)
+            if (shot.imagePath)
+                files.add(shot.imagePath);
+    }
+    else if (plan.tool === 'higgsfield_scene') {
+        for (const media of plan.args.medias)
+            if (['start_image', 'end_image', 'image_references'].includes(media.role))
+                files.add(media.sourcePath);
+    }
+    else
+        for (const ref of plan.imageBindings ?? [])
+            if (ref.submitted)
+                files.add(ref.path);
+    const shots = (context.sceneMembers ?? []).map(card => {
+        const file = fs.realpathSync(path.resolve(context.episode, 'storyboard', String(card.referenceImage)));
+        verifyImageFile(file);
+        return { shotId: String(card.id), path: file, fileInRequest: files.has(file) };
+    });
+    const distinctInputPictures = new Set([...files].map(file => plan.inputs[file] ?? verifyImageFile(file).sha256)).size;
+    if (!distinctInputPictures && plan.execution === 'server')
+        throw new Error('action_image_input_required: this operation has no bound picture for the staged action. Plan a compatible image input on the selected model.');
+    const actionReferenceCoverage = { distinctInputPictures, shots };
+    const { id: _id, ...body } = planManifest(plan);
+    return { ...plan, actionReferenceCoverage, id: hash({ ...body, actionReferenceCoverage }) };
 }
 /** Hand a scene composed as one LTX MSR render to the GenAI scene adapter: the references become a cast and references
  * named after what they show, each shot opens on its own picture, and the numbered prompt names its inputs. Anything the
@@ -1063,7 +1100,7 @@ function buildH3Plan(input, context, persist) {
     const direction = sceneVideoDirectionSchema.parse({ ...context.sceneDirection,
         sound: typeof sound === 'string' && !sound.trim() ? undefined : sound });
     const pacing = takePacing ?? direction.h3Pacing;
-    const h3BackgroundMusic = options.generateAudio !== false && (takeMusic ?? context.h3BackgroundMusic ?? true);
+    const h3BackgroundMusic = options.generateAudio !== false && (takeMusic ?? context.h3BackgroundMusic ?? false);
     const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
     const h3 = composeH3Scene(context.episode, context.board, context.sceneMembers, direction, h3BackgroundMusic, {
         ...options, resolution: selection.resolution ?? options.resolution, reserveUsd: options.reserveUsd ?? input.maxCostUsd,
@@ -1130,6 +1167,8 @@ function buildHiggsfieldPlan(input, context) {
     return { ...body, id: hash(body), promptTemplate: composed.template, promptSlots: composed.slots };
 }
 function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 0) {
+    if (context.sceneDirection?.sourceVideoPath && !(sceneTool && context.selection.model === 'minimax-h3'))
+        throw new Error('scene_inputs_unsupported: the selected scene adapter cannot edit a source video. Use compatible motion references or compose the action in the shot pictures.');
     if (tool === 'higgsfield_scene')
         return buildHiggsfieldPlan(input, context);
     if (sceneTool && context.selection.model === 'minimax-h3')
@@ -1523,12 +1562,13 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
                 mediaSlots.push({ name: path.parse(String(file)).name, role: 'soundtrack', index: slot });
         }
     }
-    const promptSlots = scenePromptSlots(promptProfile.referenceLabels, numberedImages(voice.args, imageBindings, voice.voiceContinuity?.speakers, cast, context.episode, String(context.sceneMembers?.[0]?.id ?? shot.id ?? '')), voice.voiceContinuity?.speakers, mediaSlots);
-    if (motionReferences?.length) {
-        const labels = motionReferences.map((_, i) => formatReferenceLabel(promptProfile.referenceLabels, 'video', i + 1));
-        voice = { ...voice, args: { ...voice.args, prompt: String(voice.args.prompt) + '\nUse ' + labels.join(', ') +
-                    ' for camera movement and motion timing. Keep the cast, setting and dialogue from the storyboard.' } };
-    }
+    const numbered = numberedImages(voice.args, imageBindings, voice.voiceContinuity?.speakers, cast, context.episode, String(context.sceneMembers?.[0]?.id ?? shot.id ?? ''));
+    const promptSlots = scenePromptSlots(promptProfile.referenceLabels, numbered, voice.voiceContinuity?.speakers, mediaSlots);
+    const motionLabels = motionReferences?.map((_, i) => formatReferenceLabel(promptProfile.referenceLabels, 'video', i + 1));
+    const motionDirection = motionLabels?.length ? 'Use ' + motionLabels.join(', ') +
+        ' for camera movement and motion timing. Keep the cast, setting and dialogue from the storyboard.' : '';
+    if (motionDirection)
+        voice = { ...voice, args: { ...voice.args, prompt: String(voice.args.prompt) + '\n' + motionDirection } };
     const script = lines.flatMap(line => line.tts ? [line.tts] : []);
     const authored = input.prompt !== undefined;
     let promptIssues;
@@ -1561,7 +1601,14 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate, lines.filter(line => line.delivery !== 'voiceover'), Array.from(sceneCast, ([speaker, name]) => ({ speaker, name })), scenePromptTemplate(validationText(composed), promptSlots, '', script).promptTemplate, ['reference_voice', 'model_generated'].includes(voice.voiceContinuity?.strategy ?? ''));
         promptIssues = resolved.issues;
         // The adapter validates the author's text as it would its own, then the header is put ahead of it below.
-        voice = { ...voice, args: { ...voice.args, prompt: resolved.body, ...(positions ? { openingPositions: positions } : {}) } };
+        const roles = (imageBindings ?? []).filter(ref => ref.submitted).flatMap((ref, index) => {
+            const number = numbered[index]?.number;
+            if (!number || !(scene?.stagedAction || ref.preserve?.length || ref.avoid?.length))
+                return [];
+            return [formatReferenceLabel(promptProfile.referenceLabels, 'image', number) + ': ' + referenceDescription(ref)];
+        });
+        const required = [...roles, motionDirection].filter(line => line && !resolved.body.includes(line));
+        voice = { ...voice, args: { ...voice.args, prompt: [...required, resolved.body].join('\n'), ...(positions ? { openingPositions: positions } : {}) } };
     }
     let args;
     // A scene with no speaker can carry only its background on the image lane; scene mode then sends the opening as its

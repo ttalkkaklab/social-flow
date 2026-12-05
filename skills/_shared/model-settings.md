@@ -180,7 +180,7 @@ prices. A configured credential does not guarantee a successful generation.
    using such a voice needs an explicit model exception recorded in
    `PRODUCTION.modelSettings.overrides`.
 
-**H3 background music.** Gateway H3 includes its own background music by default. Save `production.h3BackgroundMusic: false` with `project_manage update` to change the default for new episodes. An existing episode can set `PRODUCTION.h3BackgroundMusic` on its board. Scene spotting and an explicit `video_plan.args.h3BackgroundMusic` take precedence, with the take setting last.
+**H3 background music.** Gateway H3 keeps speech and scene sounds in the take and leaves room for a separately spotted score. An existing project can opt into a native score with `production.h3BackgroundMusic: true`. An existing episode can set `PRODUCTION.h3BackgroundMusic` on its board. Scene spotting and an explicit `video_plan.args.h3BackgroundMusic` take precedence, with the take setting last.
 
 **Music direction.** `production.musicDirection` keeps what the user has said about music
 on this channel: up to 20 dated one-sentence notes, e.g. `"2026-11-08 user: music under

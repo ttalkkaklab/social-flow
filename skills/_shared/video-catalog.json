@@ -1251,6 +1251,8 @@
         "prompt",
         "cast",
         "references",
+        "sourceVideoPath",
+        "motionReferencePaths",
         "shots",
         "resolution",
         "fps",

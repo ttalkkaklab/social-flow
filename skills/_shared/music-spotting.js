@@ -18,7 +18,7 @@ function sceneCueLookup(board) {
   };
 }
 
-function h3BackgroundMusic(board, scene, projectDefault = true) {
+function h3BackgroundMusic(board, scene, projectDefault = false) {
   const { h3BackgroundMusic: preference = projectDefault } = board.PRODUCTION ?? {};
   if (typeof preference !== 'boolean') throw new Error('PRODUCTION.h3BackgroundMusic must be a boolean');
   if (scene.music?.decision) return scene.music.decision === 'native';

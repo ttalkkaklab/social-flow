@@ -572,7 +572,7 @@ moving shots is asked for. These observations cover two clips. See
 
 Three episodes got their music at assembly, from files made for other episodes, and the
 user placed each cue by hand. So every scene on a story-first board gets a music decision
-once its lines are written. Record the reason with `story_music`. Gateway H3 includes background music by default (2026-12-02). Use `native` for its score, `score` for a separate cue or `none` for an unscored scene. Only a separate cue gets a `$timeline` span. Set `production.h3BackgroundMusic` for the project or `video_plan.args.h3BackgroundMusic` for one take. A scene nobody decided reads `undecided`;
+once its lines are written. Record the reason with `story_music`. Gateway H3 leaves room for a separate score by default (2026-12-05). Use `native` for its score, `score` for a separate cue or `none` for an unscored scene. Only a separate cue gets a `$timeline` span. Set `production.h3BackgroundMusic` for the project or `video_plan.args.h3BackgroundMusic` for one take. A scene nobody decided reads `undecided`;
 `$timeline: []` without decisions is not a choice of silence. A `prompt` cue is generated
 for its episode after the user authorizes the spend, never filled with another episode's
 file, and the sound compiler reports a cue file with no `music_execute` receipt in the
@@ -669,13 +669,12 @@ beside the receipt and posts it under an `X-Request-Id` derived from it, so `vid
 recovers a lost response by replaying that body within 23 hours, which returns the first job.
 The clip renders on the next 8k+1 frame count and is cut back to the storyboard's frames.
 
-Scene mode only (the user's choice). A scene without a cast picture also sends its opening as
+Storyboard generation uses scene mode. An explicit gateway H3 `videoDirection.sourceVideoPath` selects a video edit of that MP4. A motion guide alone keeps the selected operation. A scene without a cast picture also sends its opening as
 an `object` reference. A scene saved on `ltx-2.5-22b-dev`, a scene with a supplied soundtrack
 and a line pinned to a frame are refused at planning (`scene_mode_model_unsupported`,
 `scene_mode_audio_unsupported`, `scene_inputs_unsupported`), and one GenAI scene binds at most
 two pinned voices across all its cuts. The production GPU budget (2026-11-26) allows two
-referenced people and two character images per scene, and those people are the scene's speakers
-(2026-11-27): a silent person reaches the clip through the shot pictures. The planner uses a face
+referenced people and two character images per scene, and reserves these slots for speakers first. A declared silent cast member can fill a free slot. The shot pictures carry other visible people. The planner uses a face
 and body panel for one speaker or one face each for two. Storyboard writes keep the shots together
 and report `scene_cast_exceeded` when the scene needs a third speaker; that scene is generated in
 parts (2026-12-03), with shot order and dialogue kept and each part's opening inspected.
@@ -1108,7 +1107,7 @@ Allow up to five video generation attempts per scene in an episode, or per part 
 
 Each generated shot needs a composition image before video planning. The scene opening can cover its first shot. For each later shot, attach `referenceImage` or a start image at the opening frame of its per-shot timeline. The selected operation determines which images the provider receives.
 
-- Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On gateway H3 an explicitly declared silent face can fill an available character picture slot. Otherwise on GenAI a silent cast member's look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). On other engines declare visual references for silent cast members whose appearance must carry through.
+- Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On gateway H3 and LTX an explicitly declared silent face can fill an available character picture slot. For other visible people on GenAI their look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it; GenAI scene mode renders its own soundtrack and refuses such a scene. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
 - For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character picture slots for its speakers first (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Author a new shot within the same scene when the speaker changes. If a requested one-take needs two voices, resolve the conflict before writing its dialogue. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request. Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
