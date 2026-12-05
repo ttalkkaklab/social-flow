@@ -370,6 +370,8 @@ behavior in these summaries before choosing the cast; do not reduce every unit t
 "A says / B answers". Revisit boundaries after the lines are written. No
 image, speech, prompt, camera or dialogue work happens in this step.
 
+Set `exitTransition` on **each scene** in `story_scene`. It describes the edit after this scene's last shot, including joins across sequences. Review the scene-exit icon on the outgoing scene heading. Prefer `dip` when the next scene changes place or time. Choose a motivated alternative (for example, a `dissolve` across two related views) and give its reason. Use `{"transition":"end"}` when the final picture ends directly, or `dip` / `dip:white` to fade it out. Use `shot_icons.next` for cuts within the scene. Generating a scene in parts keeps one exit after its final part. For a portrait recording edited from alignment.json, choose cut between scenes and end on the last. For a moving exit after native dialogue, leave moving picture after the final line. For a camera or foreground transition within one generated take, write the incoming shot’s `timeline.transition` and `transitionCue`. At a scene exit, give the two takes their matching action or framing and leave the optical blend to assembly.
+
 When writing each scene with `story_scene`, decide what the viewer should hear at its turn.
 Set `scene.audienceSound` to `{decision:"use",reason}` or `{decision:"none",reason}`.
 Work from the action. Whose experience should the viewer share? What changes before the

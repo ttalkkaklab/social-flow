@@ -92,13 +92,12 @@ function syncProductionClip(scene, boardDir, videoPath, oldClip, warnings) {
 }
 // A source soundtrack uses the existing sync edit lane. Keep authored moving
 // joins, layered cuts and audio margins on their separate assembly audio.
-function bindGeneratedSoundtrack(scene, next, clipSeconds) {
+function bindGeneratedSoundtrack(scene, transition, nextTransition, clipSeconds) {
     const { carry } = nodeModule.createRequire(import.meta.url)('../../skills/produce/references/edit-plan.js');
     const edit = object(scene.edit);
     const visual = object(scene.visual);
-    const transition = String(scene.transition ?? 'cut');
     if (!clipSeconds || edit.pre || edit.post || visual.slide || visual.reuse !== undefined || object(visual.video).groupPlan ||
-        scene.type === 'broll' || scene.type === 'outro' || carry.test(transition) || carry.test(String(next?.transition)) ||
+        scene.type === 'broll' || scene.type === 'outro' || carry.test(transition) || carry.test(nextTransition) ||
         (transition.startsWith('dip') && edit.pre !== 0))
         return false;
     const start = Number(edit.in ?? 0);
@@ -603,7 +602,9 @@ export function manageSpeech(args, options = {}) {
                 }
                 else if (status === 'signal') {
                     const next = scenes.slice(scenes.indexOf(scene) + 1).find(shot => shot.type !== 'broll' && shot.type !== 'outro');
-                    if (!bindGeneratedSoundtrack(scene, next, boundSeconds))
+                    const exits = contract().sceneExitPlan(win).incoming;
+                    const transition = (shot) => shot ? String(exits.get(scenes.indexOf(shot))?.transition ?? shot.transition ?? 'cut') : '';
+                    if (!bindGeneratedSoundtrack(scene, transition(scene), transition(next), boundSeconds))
                         plan.warnings.push('This edit does not use the clip as sync footage. Carry its sound into the separate assembly audio or add post effects and ambience.');
                 }
                 else if (status === 'silent' || status === 'missing') {

@@ -267,7 +267,7 @@ function check(storyboard, { requireSelection = false, ready = false, beforeCall
       const matches = (reviews.shots || []).filter(r => r.shot === index + 1), review = matches[0] || {};
       if(scene.visual?.video?.groupPlan!==undefined){
         try {
-          const edit=require('./edit-plan.js').preview(win.SCENES,{videoWarningsApproved:true}).find(e=>e.card===index);
+          const edit=require('./edit-plan.js').preview(win,{videoWarningsApproved:true}).find(e=>e.card===index);
           const p=scene.visual.video.groupPlan;
           const plan=require('./video-groups.js').compile(scene,storyboard,{mode:win.PRODUCTION?.mode,handleFrames:Math.ceil(edit.handle*p.fps-1e-6)});
           if(matches.length!==1||!accepted(win,index,storyboard,review))warn('group video review is missing or stale; inspect every current trimmed source');
@@ -323,7 +323,7 @@ function check(storyboard, { requireSelection = false, ready = false, beforeCall
       if (card.length !== 1 || card[0][3] !== 'none' || !segs.length) errors.push('Plain-video manifest needs one zoom=none card with segments for shot ' + (index + 1));
       if(win.SCENES[index].visual?.video?.groupPlan!==undefined){
         try {
-          const edit=require('./edit-plan.js').preview(win.SCENES,{videoWarningsApproved:true}).find(e=>e.card===index);
+          const edit=require('./edit-plan.js').preview(win,{videoWarningsApproved:true}).find(e=>e.card===index);
           const p=win.SCENES[index].visual.video.groupPlan;
           require('./video-groups.js').checkManifest(win.SCENES[index],storyboard,work,segs,{mode:win.PRODUCTION?.mode,handleFrames:Math.ceil(edit.handle*p.fps-1e-6)});
         }catch(e){errors.push('shot '+(index+1)+': '+e.message);}

@@ -849,7 +849,7 @@ camera (`KB_EASE=linear` restores the old ramp). `auto` alternates in/out card t
 
 Read [cinematic-edit.md](references/cinematic-edit.md) before preparing video assets or
 assembling an episode. It defines source in-points, moving handles, narration margins and
-boundary review. `transition` and `edit` in scenes.js own the edit. The builder automatically
+boundary review. Assembly reads each scene's outgoing `exitTransition` from scenes.js. Within the scene, `transition` and `edit` on the incoming shot own the edit. The builder automatically
 compiles them into `cards.resolved.tsv`; a contradictory explicit card option blocks assembly.
 Do not hand-copy joins or use a separate concatenation exporter for delivery.
 

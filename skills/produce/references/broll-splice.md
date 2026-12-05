@@ -15,7 +15,11 @@ than the body — measured at mean −18 to −22dB on person sources):
 ```bash
 BED=${CLAUDE_PLUGIN_ROOT}/skills/produce/references/bgm-bed.sh
 mix_broll() {           # mix_broll <after> <used length in seconds> [cue file]
-  local A=$1 USE=$2 SRC=${3:-bgm.wav}
+  local A=$1 USE=$2 SRC=${3:-bgm.wav} COLOR FILTER=null
+  COLOR=$(node -p "require('./.work/edit-plan.json').insertExits?.[Number(process.argv[1])] || ''" "$A")
+  if [ -n "$COLOR" ]; then
+    FILTER=$(awk -v t="$USE" -v d="${SCENE_FADE:-0.30}" -v c="$COLOR" 'BEGIN{if(d>t/4)d=t/4;printf "fade=t=out:st=%.6f:d=%.6f:c=%s",t-d,d,c}')
+  fi
   # Same conditioning the feature gets: the clip's own voice is normalized to -20, so the bed is
   # measured and set 10 LU under that. A raw multiplier here would put the b-roll's music at a
   # different distance from the voice than the rest of the episode, on the same bed file.
@@ -25,7 +29,7 @@ mix_broll() {           # mix_broll <after> <used length in seconds> [cue file]
     -filter_complex "[0:a]loudnorm=I=-20:TP=-2:LRA=7[va];
       [1:a]afade=t=in:st=0:d=0.4,afade=t=out:st=$((USE-1)):d=1[bg];
       [va][bg]amix=inputs=2:duration=first:normalize=0[a]" \
-    -map 0:v -map "[a]" -r 30 -c:v libx264 -profile:v high -level 4.1 -pix_fmt yuv420p \
+    -t "$USE" -vf "$FILTER" -map 0:v -map "[a]" -r 30 -c:v libx264 -profile:v high -level 4.1 -pix_fmt yuv420p \
     -c:a aac -ar 48000 -ac 2 -b:a 192k .work/broll/broll-a$A-mixed.mp4
 }
 mix_broll 0 4          # pass the broll scene's after and duration from scenes.js as they are

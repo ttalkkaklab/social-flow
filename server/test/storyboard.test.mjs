@@ -808,7 +808,7 @@ describe('story first, then characters and lines', () => {
     assert.deepEqual(readStoryboard(storyboardReadSchema.parse({ path: dir })).playback.map((row) => row.summary), ['a2', 'a3', 'b', 'a1 moved']);
   });
   it('splits a scene and writes both prompts atomically at an existing shot', () => {
-    const dir=tmp(), scene={sequence:'q1',no:1,place:'Workshop',time:'Day',event:'A handover',summary:'The key changes hands.',speakers:[]};
+    const dir=tmp(), scene={exitTransition:{transition:'cut'}, sequence:'q1',no:1,place:'Workshop',time:'Day',event:'A handover',summary:'The key changes hands.',speakers:[]};
     writeStorySequences({path:dir,primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'The handover',purpose:'Unlock the door'},{id:'q2',title:'Inside',purpose:'Find the room'}]});
     writeStoryScenes({path:dir,scenes:[scene,{...scene,no:2},{...scene,no:3,sequence:'q2'}]});
     const timeline=(start,end)=>({startFrame:start,endFrame:end,transition:start?'hard_cut':'open',framing:'Medium shot.',action:'Turn the key.'});
@@ -848,7 +848,7 @@ describe('story first, then characters and lines', () => {
     const dir=mkdtempSync(join(tmpdir(),'sb-h3-')); dirs.push(dir);
     setupProject(dir,{video:{engine:'astra-genai',model:'minimax-h3',resolution:'576x1024'}});
     writeStorySequences({path:dir,primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'Gate',purpose:'Wait for the rider.'}]});
-    const entry={sequence:'q1',no:1,place:'Gate',time:'Dawn',event:'A rider passes.',summary:'She misses the rider.'};
+    const entry={exitTransition:{transition:'cut'}, sequence:'q1',no:1,place:'Gate',time:'Dawn',event:'A rider passes.',summary:'She misses the rider.'};
     assert.throws(()=>writeStoryScenes({path:dir,scenes:[entry]}),/scene_reference_continuity/);
     const referenceContinuity={opening:'She stands to the left of the gate.',bridge:'The rider passes through the gate.',
       closing:'The rider recedes beyond her.',groups:[{throughCard:2,action:'She calls to the rider.'}]};
@@ -858,7 +858,7 @@ describe('story first, then characters and lines', () => {
   it('story_scene writes the scene charge and refuses a sign the contract does not read', () => {
     const dir = tmp();
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
-    const scene = { sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬', turn: '믿음이 깨진다' };
+    const scene = { exitTransition:{transition:'cut'}, sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬', turn: '믿음이 깨진다' };
     writeStoryScenes(storySceneSchema.parse({ path: dir, scenes: [{ ...scene, charge: { open: '-', close: '--' } }] }));
     assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].charge, { open: '-', close: '--' });
     const direction = { openingPositions: [], emotion: 'The empty courtroom falls quiet.' };
@@ -890,7 +890,7 @@ describe('story first, then characters and lines', () => {
     const dir = tmp(), speakers = ['ada', 'bo', 'cy'], actors = [...speakers, 'dee'];
     castFile(dir, actors);
     writeStorySequences({path:dir, primaryHookType: 'in_medias_res', sequences:[{id:'q1',title:'The vote',purpose:'Reach a decision'}]});
-    const scene = {sequence:'q1', no:1, place:'Office', time:'Day', event:'The vote begins', summary:'Three members vote while Dee watches.',
+    const scene = {exitTransition:{transition:'cut'}, sequence:'q1', no:1, place:'Office', time:'Day', event:'The vote begins', summary:'Three members vote while Dee watches.',
       speakers, speakerReferences:actors.map(character => ({character, path:`assets/characters/${character}/face.png`}))};
     writeStoryScenes(storySceneSchema.parse({path:dir, scenes:[scene]}), true);
     writeFileSync(join(dir, 'opening.png'), png);
@@ -1589,7 +1589,7 @@ describe('images and the video prompt follow the icon attributes', () => {
   it('applies early scene staging to shot images and marks the image stale after the lighting changes', () => {
     const {dir} = pictureBoard(); icons(dir);
     const scene = readBoard(dir).win.STRUCTURE.scenes[0];
-    const input = {sequence:'q1', no:scene.no, place:scene.place, time:scene.time, event:scene.event, summary:scene.summary};
+    const input = {exitTransition:{transition:'cut'}, sequence:'q1', no:scene.no, place:scene.place, time:scene.time, event:scene.event, summary:scene.summary};
     const defaults = {camera:'camera.static', axis:'Stay on the door side.', lighting:'Amber light from the window.'};
     function write(directionDefaults) {
       writeStoryScenes(storySceneSchema.parse({path:dir,scenes:[{...input,directionDefaults}]}));
@@ -3110,7 +3110,7 @@ describe('edit impact and uninterrupted scene evidence', () => {
 
 it('keeps scene sound decisions through story and structure writes without marking old boards', () => {
   const dir = tmp(), sequences = [{ id: 'q1', title: 'The visit', purpose: 'Find the letter' }];
-  const scenes = [1, 2].map(no => ({ ...scene(no), sequence: 'q1', summary: 'A hand reaches for the envelope.' }));
+  const scenes = [1, 2].map(no => ({ ...scene(no), exitTransition:{transition:'cut'}, sequence: 'q1', summary: 'A hand reaches for the envelope.' }));
   const use = { decision: 'use', reason: 'A sustained tone carries the suspicion.' };
   const none = { decision: 'none', reason: 'Her answer lands in the room tone.' };
   const read = () => readStoryboard({ path: dir, level: 'outline', includeTechniques: false }).audienceSpotting;
@@ -3141,7 +3141,7 @@ it('keeps scene sound decisions through story and structure writes without marki
 });
 
 it('round-trips perspective, shift and exit only while the scene uses audience sound', () => {
-  const dir = tmp(), story = { ...scene(1), sequence: 'q1', summary: 'She recognises the handwriting.' };
+  const dir = tmp(), story = { ...scene(1), exitTransition:{transition:'cut'}, sequence: 'q1', summary: 'She recognises the handwriting.' };
   const use = { decision: 'use', reason: 'Share her growing suspicion.', perspective: 'The reader of the letter',
     shift: 'Room tone thins as she reads her own name.', exit: 'The envelope slips from her hand.' };
   const save = audienceSound => writeStoryScenes(storySceneSchema.parse({ path: dir, scenes: [{ ...story, audienceSound }] }));
@@ -3318,4 +3318,21 @@ it('refuses other sets and overlength scene totals atomically before image gener
     shot:{render:{mode:'generated_video'}},summary:'The station entrance across town.'}]}]});
   assert.ok(insert.findings.some(f => f.code === 'shot_place_required'));
   assert.equal(readBoard(dir).sha256,before);
+});
+
+it('requires a named outgoing scene edit in the public tool and keeps it through a partial scene edit', () => {
+  const dir = tmp();
+  const record = {sequence:'q', no:1, place:'Dock', time:'Dawn', event:'The ferry leaves.', summary:'A passenger waits.'};
+  const parse = scene => storySceneSchema.parse({path:dir, scenes:[scene]});
+  const tool = TOOLS.find(t => t.name === 'story_scene');
+  assert.ok(tool.inputSchema.properties.scenes.items.required.includes('exitTransition'));
+  assert.throws(() => parse(record), /exitTransition/);
+  assert.throws(() => parse({...record,exitTransition:{transition:'spin'}}));
+  writeStorySequences({path:dir,primaryHookType:'in_medias_res',sequences:[{id:'q',title:'Crossing',purpose:'Catch the ferry'}]});
+  const exitTransition = {transition:'dip',reason:'The lights go out.'};
+  writeStoryScenes(parse({...record,exitTransition}));
+  writeStoryShots({path:dir,shots:[{scene:1,place:'Dock',summary:'The passenger waits.'}]});
+  const {sequence,...edit} = record;
+  applyStoryboard({path:dir,scenes:[{...edit,summary:'A bell rings.'}]});
+  assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].exitTransition,exitTransition);
 });

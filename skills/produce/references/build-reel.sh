@@ -1684,10 +1684,25 @@ if outro_on; then
   OD=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUTRO_ASSET")
   FO=$(awk -v t="$VT" -v x="$XFADE" 'BEGIN{printf "%.6f", t-x}')
   VDUR=$(awk -v t="$VT" -v o="$OD" 'BEGIN{printf "%.6f", t+o}')
+  ENDING=$(node -p "require('./edit-plan.json').ending || 'end'")
+  BODY_FILTER="fade=t=out:st=$FO:d=$XFADE,"
+  OUTRO_FILTER="fade=t=in:st=0:d=$XFADE,"
+  BODY_AUDIO="afade=t=out:st=$FO:d=$XFADE,"
+  OUTRO_AUDIO="afade=t=in:st=0:d=$XFADE,"
+  case "$ENDING" in
+    cut) BODY_FILTER=""; OUTRO_FILTER=""; BODY_AUDIO=""; OUTRO_AUDIO="" ;;
+    dip|dip:white)
+      # The final picture (including a spliced recording) carries the outgoing fade.
+      BODY_FILTER=""
+      HALF=$(awk -v d="$SCENE_FADE" -v t="$OD" 'BEGIN{print (d<t/4?d:t/4)}')
+      OUTRO_COLOR=black; [ "$ENDING" != dip:white ] || OUTRO_COLOR=white
+      OUTRO_FILTER="fade=t=in:st=0:d=$HALF:c=$OUTRO_COLOR,"
+      ;;
+  esac
   AFMT="aformat=sample_fmts=s16:sample_rates=48000:channel_layouts=stereo"
   ffmpeg -y -v error -i work/mix.wav -i "$OUTRO_ASSET" -filter_complex "
-    [0:a]afade=t=out:st=$FO:d=$XFADE,$AFMT[ab];
-    [1:a]afade=t=in:st=0:d=$XFADE,$AFMT[ao];
+    [0:a]${BODY_AUDIO}$AFMT[ab];
+    [1:a]${OUTRO_AUDIO}$AFMT[ao];
     [ab][ao]concat=n=2:v=0:a=1[a]
   " -map "[a]" -c:a pcm_s16le work/asplice.wav
   AUDSRC="work/asplice.wav"
@@ -1696,7 +1711,7 @@ fi
 # Render the faded outro once for the clean master.
 if outro_on; then
   ffmpeg -y -v error -i "$OUTRO_ASSET" \
-    -vf "fade=t=in:st=0:d=$XFADE,setsar=1,format=yuv420p" -an "${VENC[@]}" work/outro-fade.mp4
+    -vf "${OUTRO_FILTER}setsar=1,format=yuv420p" -an "${VENC[@]}" work/outro-fade.mp4
 fi
 
 render() {                          # $1=clean output file; subtitles stay separate
@@ -1704,7 +1719,7 @@ render() {                          # $1=clean output file; subtitles stay separ
   if outro_on; then
     # Both pieces get the same VENC so the concat demuxer can stream-copy them.
     ffmpeg -y -v error -i work/video.mp4 \
-      -vf "fade=t=out:st=$FO:d=$XFADE,setsar=1,format=yuv420p" \
+      -vf "${BODY_FILTER}setsar=1,format=yuv420p" \
       -an "${VENC[@]}" "work/body-$(basename "$OUT" .mp4).mp4"
     printf "file '%s'\nfile '%s'\n" "body-$(basename "$OUT" .mp4).mp4" "outro-fade.mp4" \
       > "work/join-$(basename "$OUT" .mp4).txt"
@@ -1716,7 +1731,8 @@ render() {                          # $1=clean output file; subtitles stay separ
 }
 
 render reel.mp4
-if outro_on; then say "── outro splice: black fade ${XFADE}s @ ${FO}s → total ${VDUR}s"
+if outro_on && [ "$ENDING" != "end" ]; then say "── outro splice: scene exit $ENDING → total ${VDUR}s"
+elif outro_on; then say "── outro splice: black fade ${XFADE}s @ ${FO}s → total ${VDUR}s"
 else say "── no outro (OUTRO=0, the channel ships without one): muxing the main part alone"; fi
 
 rm -f reel-sub.mp4
@@ -1761,7 +1777,7 @@ avgate() {    # $1=file $2=role
   #       whole fade window, which keeps every count right while the logo hard-cuts in out
   #       of a frozen black (measured 2026-08-19). Sample brightness across the window and
   #       require it to move.
-  if outro_on; then
+  if outro_on && [ "$ENDING" != "cut" ]; then
     local SPREAD
     SPREAD=$(ffmpeg -v info -nostats -ss "$FO" -t "$(awk -v x="$XFADE" 'BEGIN{printf "%.3f", x*3}')" \
         -i "$F" -vf "signalstats,metadata=print:key=lavfi.signalstats.YAVG" -f null - 2>&1 \

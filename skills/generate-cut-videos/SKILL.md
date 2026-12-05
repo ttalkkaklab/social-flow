@@ -102,6 +102,8 @@ See [shot speech](../produce/references/shot-speech.md).
 
 **Prompt.** On a video request, let `video_plan` compile the current attributes for the selected model. Keep dialogue, expressions, actions, camera choices and closing states on their existing shot cards. For reference voice, pair the speaking character's face and sample. On audio-to-video, time visible action to the approved recording. Include ambience in the scene sound and keep audience cues in post. Inspect `video_plan`'s complete `args.prompt`, named `promptTemplate` and reference bindings. Change the board attributes for a lasting correction. For an exact wording edit on a route that accepts an authored prompt, save it in `story_scene.videoDirection.prompt`. H3 uses the shot directions and reference continuity. Keep all performance cues in that scene prompt.
 
+For a transition inside one generated take, check the incoming shot in the model-facing prompt. A `timeline.transition` of `foreground_wipe` needs a `transitionCue` naming what covers the lens and what appears afterwards. For `whip_pan`, give the direction and the subject where the camera lands. For separate scene renders, describe the outgoing gesture or eyeline and the next opening composition in their respective takes. The editor applies the scene’s `exitTransition`. Keep both source pictures clean for a dissolve or dip and reserve the moving tail on the last part.
+
 **Approval.** Show the scene prompt, planned attachments, dialogue and cost. Record the user's approval with `video_approve` and execute that scene plan once. When inputs change, replan and show the updated scene under the existing approval policy.
 
 **Length.** `video_plan` returns `speechFit` on a natively voiced shot. When it carries a

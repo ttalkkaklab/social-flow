@@ -20,7 +20,7 @@ async function plan(target, { shotId, tool, args = {}, audioPath, performanceSec
     audioSeconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path.resolve(audioPath)], { encoding: 'utf8', timeout: 15000 }).trim());
     if (!Number.isFinite(audioSeconds) || audioSeconds <= 0) throw new Error('Audio must have a measurable positive duration');
   }
-  const edit = preview(win.SCENES, { videoWarningsApproved: true }).find(row => row.card === index) || scene.edit || {};
+  const edit = preview(win, { videoWarningsApproved: true }).find(row => row.card === index) || scene.edit || {};
   const coverage = shotTiming(scene, { audioSeconds, performanceSeconds, edit });
   const resolved = runtime.resolveVideoDuration(tool, { ...args, requiredSeconds: coverage.requiredSeconds });
   return { shotId, tool, coverage, timing: resolved.timing, quote: runtime.priceOf(tool, resolved.args), arguments: resolved.args,

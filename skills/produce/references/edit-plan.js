@@ -5,6 +5,9 @@ const path = require('node:path');
 const {createHash} = require('node:crypto');
 const carry = /^(jcut|dissolve|iris|blur|zoom|push:(l2r|r2l|u2d|d2u)|whip:(l2r|r2l|u2d|d2u))$/;
 const durations = {jcut:.24, dissolve:.40, iris:.40, blur:.40, zoom:.32, push:.32, whip:.24};
+function exitHandleSeconds(exit) {
+  return carry.test(exit?.transition) ? exit.transitionSeconds ?? durations[exit.transition.split(':')[0]] : 0;
+}
 function seconds(value, fallback, label, max=2) {
   const n = value === undefined ? fallback : value;
   if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > max) throw new Error(label + ' must be seconds in 0..' + max);
@@ -23,20 +26,32 @@ function parseOptions(text) {
   }
   return out;
 }
-function compile(scenes, text, {videoWarningsApproved=false}={}) {
+function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
+  const scenes = Array.isArray(board) ? board : board.SCENES;
+  const exits = Array.isArray(board) ? undefined : require('../../storyboard/references/structure-contract.js').sceneExitPlan(board);
   const rows = text.split(/\r?\n/).filter(l=>l.trim()&&!l.startsWith('#')).map(l=>l.split('\t'));
   const shots = scenes.map((s,i)=>({s,i})).filter(({s})=>!['broll','outro'].includes(s.type));
+  const authored = board.STRUCTURE?.scenes?.some(scene => scene?.exitTransition);
+  if (final && authored) {
+    const declared = [...exits.exits.keys()];
+    const playback = shots.map(({s}) => s.scene).filter((no,k) => !k || no !== shots[k-1].s.scene);
+    if (declared.length !== playback.length || declared.some((no,k) => no !== playback[k]))
+      throw new Error('Scene exits need shots in declared scene order. Expected ' + declared.join(', ') + ', found ' + playback.join(', '));
+  }
+  const insertions = new Set(scenes.filter(s => s.type === 'broll').map(s => s.after));
   if (rows.length !== shots.length || rows.some((r,k)=>r[0]!==String(shots[k].i))) throw new Error('Edit plan card order differs from SCENES');
   const plan = shots.map(({s,i},k)=>{
-    const opts = parseOptions(rows[k][4]), edit = s.edit === undefined ? {} : s.edit;
+    const opts = parseOptions(rows[k][4]);
+    const exit = exits?.incoming.get(i);
+    let edit = s.edit === undefined ? {} : s.edit;
     if (!edit || typeof edit !== 'object' || Array.isArray(edit)) throw new Error('shot '+(i+1)+': edit must be an object');
     for (const key of Object.keys(edit)) if (!['in','out','pre','post','transitionSeconds','reason','continuity'].includes(key)) throw new Error('Unknown edit field: '+key);
-    // A missing transition is a cut on every shot (check-scenes.js reports the omission at plan time).
-    const t = s.transition === undefined ? 'cut' : s.transition;
+    if (exit) edit = {...edit, reason:exit.reason, continuity:exit.continuity ?? edit.continuity, transitionSeconds:exit.transitionSeconds};
+    const t = exit?.transition ?? s.transition ?? 'cut';
     if (!(carry.test(t) || ['cut','dip','dip:white'].includes(t))) throw new Error('shot '+(i+1)+': unknown transition "'+t+'"; choose a transition in scenes.js');
     if (k===0 && carry.test(t)) throw new Error('First shot cannot carry a previous picture');
     const enter = t==='dip'?'black':t==='dip:white'?'white':t;
-    const join = seconds(edit.transitionSeconds, carry.test(t)?durations[t.split(':')[0]]:0, 'transitionSeconds', .8);
+    const join = seconds(edit.transitionSeconds, exitHandleSeconds({transition:t}), 'transitionSeconds', .8);
     if (carry.test(t) && join<.08) throw new Error('A moving transition needs at least 0.08 seconds');
     if (!carry.test(t) && edit.transitionSeconds!==undefined) throw new Error('transitionSeconds applies only to moving transitions');
     const start = seconds(edit.in,0,'edit.in',3600);
@@ -53,20 +68,32 @@ function compile(scenes, text, {videoWarningsApproved=false}={}) {
       typeof clip==='string' && /\.(mp4|mov|m4v|webm)$/i.test(clip);
     if (edit.out!==undefined && (!(ownVoice || separateVoice) || typeof edit.out!=='number' || !Number.isFinite(edit.out) || edit.out<=start))
       throw new Error('shot '+(i+1)+': edit.out needs a source clip and must be later than edit.in');
-    if (opts.sync==='1' && ((start && !ownVoice) || pre || edit.post>0 || carry.test(t))) throw new Error('Sync footage requires cut, in=0 and no audio margins');
+    if (opts.sync==='1' && ((start && !ownVoice) || pre || edit.post>0 || (carry.test(t) && s.sound?.audioSource!=='video'))) throw new Error('Sync footage requires cut, in=0 and no audio margins');
     return {card:i, transition:t, enter, join, handle:0, in:start, ...(separateVoice && edit.out!==undefined ? {out:edit.out} : {}), pre:opts.sync==='1'?0:pre, post:opts.sync==='1'?0:post, exit:'cut', opts,
       reason:edit.reason||'', continuity:edit.continuity||''};
   });
+  const insertExits = {};
+  function fadeAfter(card, color) {
+    if (insertions.has(card.card)) insertExits[card.card] = color;
+    else card.exit = color;
+  }
   plan.forEach((p,k)=>{
     if (!k) return;
     const prev=plan[k-1];
     if (carry.test(p.transition)) {
-      if (shots[k-1].i+1!==p.card) throw new Error('A moving carry cannot bridge an inserted recording; choose cut or dip');
-      if (prev.opts.sync==='1') throw new Error('Moving carry after sync footage needs a separately planned silent handle; use cut or dip');
+      if (insertions.has(prev.card)) throw new Error('A moving carry cannot bridge an inserted recording; choose cut or dip');
+      if (prev.opts.sync==='1' && !(shots[k-1].s.sound?.audioSource==='video' && Number.isFinite(shots[k-1].s.edit?.out)))
+        throw new Error('Moving carry after sync footage needs a native soundtrack with edit.out after the line and enough remaining picture for the handle; otherwise use cut or dip');
       prev.handle=p.join;
     }
-    if (p.enter==='black'||p.enter==='white') prev.exit=p.enter;
+    if (p.enter==='black'||p.enter==='white') fadeAfter(prev,p.enter);
   });
+  const last = plan.at(-1);
+  if (last && exits?.finalNo !== undefined && scenes[last.card].scene === exits.finalNo) {
+    const closing = exits.ending.transition;
+    if (closing === 'dip' || closing === 'dip:white') fadeAfter(last, closing === 'dip' ? 'black' : 'white');
+    else if (final && !['cut','end'].includes(closing)) throw new Error('Final scene ' + exits.finalNo + ' needs end, cut, dip or dip:white');
+  }
   plan.forEach((p,k)=>{
     if (!videoWarningsApproved && shots[k].s.visual?.reuse !== undefined && (p.in !== 0 || p.handle !== 0))
       throw new Error('Reused clips cannot use edit.in or outgoing live handles; supply the complete trimmed file and use cut or dip after it');
@@ -81,22 +108,23 @@ function compile(scenes, text, {videoWarningsApproved=false}={}) {
     }
     return [...rows[k].slice(0,4),Object.entries({...p.opts,...expected}).map(([key,value])=>key+'='+value).join(',')].join('\t');
   }).join('\n')+'\n';
-  return {cards:resolved, plan:plan.map(({opts,...p})=>p)};
+  return {cards:resolved, insertExits, ending:exits?.ending.transition ?? 'end', plan:plan.map(({opts,...p})=>p)};
 }
 function write(work, scenes, options) {
   const source=fs.readFileSync(path.join(work,'cards.tsv'),'utf8');
-  const result=compile(scenes,source,options);
+  const result=compile(scenes,source,{...options,final:true});
   fs.writeFileSync(path.join(work,'cards.resolved.tsv'),result.cards);
-  fs.writeFileSync(path.join(work,'edit-plan.json'),JSON.stringify({version:1, cardsSha256:createHash('sha256').update(result.cards).digest('hex'), shots:result.plan},null,2)+'\n');
+  fs.writeFileSync(path.join(work,'edit-plan.json'),JSON.stringify({version:1, cardsSha256:createHash('sha256').update(result.cards).digest('hex'), ending:result.ending, insertExits:result.insertExits, shots:result.plan},null,2)+'\n');
   return result;
 }
-function preview(scenes, options) {
-  const cards=scenes.flatMap((s,i)=>['broll','outro'].includes(s.type)?[]:[`${i}\tvoice.wav\t0\tnone\t${s.visual?.sync===true?'sync=1':''}`]).join('\n');
-  return compile(scenes,cards,options).plan;
+function preview(board, options) {
+  const scenes = Array.isArray(board) ? board : board.SCENES;
+  const cards=scenes.flatMap((s,i)=>['broll','outro'].includes(s.type)?[]:[`${i}\tvoice.wav\t0\tnone\t${s.visual?.sync===true || s.sound?.audioSource==='video'?'sync=1':''}`]).join('\n');
+  return compile(board,cards,options).plan;
 }
-module.exports={compile,write,carry,preview,parseOptions,narrationPre};
+module.exports={compile,write,carry,preview,parseOptions,narrationPre,exitHandleSeconds};
 if(require.main===module){try{
   const board=path.resolve(process.argv[2]||'storyboard');
   const win=require('../../autoproduce/references/cost-preview.js').readScenes(path.join(board,'scenes.js'));
-  console.log(JSON.stringify(preview(win.SCENES),null,2));
+  console.log(JSON.stringify(preview(win),null,2));
 }catch(e){console.error('edit plan: '+e.message);process.exitCode=1;}}
