@@ -437,6 +437,7 @@ test('bound video displays before assembly, while explicit edit cuts retain thei
 
 test('a player for one scene part leaves the other part’s shot videos available', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
+  const exitIcons = template.slice(template.indexOf('  var JOIN_SECONDS'), template.indexOf('  function joinTitle'));
   const partReader = template.slice(template.indexOf('  function sceneNoteHead'), template.indexOf('  function shotBodyHtml'));
   const loop = template.slice(template.indexOf('    var parent = hasSceneField'),template.indexOf('    var narr =', template.indexOf('  function renderSceneCard')));
   const shot = template.slice(template.indexOf('      var shotHasPlayer'), template.indexOf('      // The same note is not repeated'));
@@ -451,9 +452,9 @@ test('a player for one scene part leaves the other part’s shot videos availabl
     }},VIDEO_PRODUCTION_REVIEW:{
       scenePlayback: (report, stored, scene, ids, part) => part === 'A' ? 'part-a.mp4' : undefined, render: () => '',
     }};
-  const render = () => runInNewContext(partReader + '\nvar h = ""; [grp].forEach(function (grp) {' + loop +
+  const render = () => runInNewContext(exitIcons + partReader + '\nvar h = ""; [grp].forEach(function (grp) {' + loop +
     shot + '}); if (hasSceneField) h += "</div></details>"; } h', {
-    sc,grp,stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,esc:String,copy:String,
+    sc,grp,SCENES:cards,sceneExitPlan:{exits:new Map([[2,{transition:'end'}]])},stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,esc:String,copy:String,
     safeSrc:v=>v||'',T:{shotsN:n=>n+' shots',sceneNamed:n=>'Scene '+n,sceneKicker:'Scene'},
     castName:String,charsOf:()=>[],clicheLane:()=>'',sceneOutHtml:()=>'',sceneDesignNotes:()=>'',audiencePlan:{scenes:[]},
     musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
@@ -462,6 +463,8 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   assert.match(page, /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
   assert.doesNotMatch(page, /src="first\.mp4"/);
   const [first,second] = page.split('id="part-2B"');
+  assert.doesNotMatch(first, /class="scene-exit"/);
+  assert.match(second, /class="scene-exit" data-transition="end"[^>]*><svg[\s\S]*Scene exit · End on this shot/);
   assert.match(first, /<details class="scene-band" open id="part-2A"><summary class="scene-band-head".*class="scene-band-body"><section class="scene-take-gallery".*Latest video.*data-take-src="part-a\.mp4".*All takes.*scene-notes-2-A-settings.*first\.png.*First take only/s);
   assert.doesNotMatch(first, /picked-A|a\.json|Selected video ID/);
   assert.doesNotMatch(first,/second\.png|Second draft/);

@@ -19,14 +19,13 @@ For a scene boundary, set `exitTransition` on the scene that ends. Its last shot
 
 Inside a scene set the join with `shot_icons` `next` on the outgoing shot; it lands on
 the following shot's `transition`. To patch effects without replacing shots, call `storyboard_apply` with
-`transitions: [{no: 3, transition: "dip", reason: "The next scene begins at night"}]`.
+`transitions: [{no: 3, transition: "dip", reason: "The light clicks off before the next shot"}]`.
 `no` is the incoming shot's 1-based position after removals and inserts. This writes
 `transition` and `edit.reason` into the source plan; switching to dip removes an old
 moving-join duration. Dip uses up to 0.30 seconds on each side, not
 `edit.transitionSeconds`. The approval page displays the effect below each shot.
 
-For every new boundary, write `transition`; a join other than a plain cut also carries
-`edit.reason`. In `edit.continuity`, name
+For a new cut within a scene, write `transition` on the incoming shot. Give a non-cut join its `edit.reason`. In `edit.continuity`, name
 what carries across the join: subject position, gaze, motion direction, framing, light,
 colour or a sound. Explain an intentional discontinuity. Match neighbouring source images
 before generating video; an effect cannot repair a different face or inconsistent geography.
