@@ -101546,23 +101546,27 @@ var require_shot_direction = __commonJS({
           counts[x2.seconds] = (counts[x2.seconds] || 0) + 1;
         });
         const sizes = [...new Set(timed.map((x2) => x2.size))].sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99));
-        const heldBeats = entries.flatMap(({ s: s2, i: i2 }) => {
+        const accentReview = entries.flatMap(({ s: s2, i: i2 }) => {
           const mode = s2.shot?.render?.mode;
           if (mode && mode !== "generated_video") return [];
-          const camera = cameraOf(s2, "en");
-          if (!["static", "camera.static"].includes(camera.key)) return [];
-          if (s2.shot?.techniques?.some((t2) => t2?.id === "camera.static" && text4(t2.reason) && !directions2().repeatsShotDescription(s2, t2.reason))) return [];
           const actions = (Array.isArray(s2.performance) ? s2.performance : []).filter((event) => event?.kind === "action" && text4(event.text)).map((event) => event.text);
           const dialogue = directions2().orderedSpeech(s2).map((n) => n?.tts).filter(text4);
           const action2 = [actions.join(" "), s2.timeline?.action, s2.shot?.videoDesign?.action, s2.visual?.action, s2.summary, s2.shot?.info].find(text4);
-          if (!action2 && !dialogue.length && !text4(s2.title)) return [];
+          const accents = (s2.shot?.techniques || []).filter((t2) => catalogue()?.byId[t2?.id]?.fields?.accent).map(({ id: id2, on, reason }) => ({ id: id2, on, reason }));
+          if (!action2 && !dialogue.length && !text4(s2.title) && !accents.length) return [];
+          return [{ index: i2, id: s2.id || String(i2 + 1), scene: s2.scene, ...text4(s2.title) ? { title: s2.title } : {}, action: action2, dialogue, accents }];
+        });
+        const heldBeats = accentReview.flatMap(({ index, id: id2, scene, title, action: action2, dialogue }) => {
+          const s2 = scenes[index], camera = cameraOf(s2, "en");
+          if (!["static", "camera.static"].includes(camera.key) || !action2 && !dialogue.length && !title) return [];
+          if (s2.shot?.techniques?.some((t2) => t2?.id === "camera.static" && text4(t2.reason) && !directions2().repeatsShotDescription(s2, t2.reason))) return [];
           return [{
-            id: s2.id || String(i2 + 1),
-            scene: s2.scene,
+            id: id2,
+            scene,
             size: crop(s2),
+            ...title ? { title } : {},
             action: action2,
             dialogue,
-            ...text4(s2.title) ? { title: s2.title } : {},
             opening: camera.camera.view?.crop || s2.shot?.videoDesign?.before,
             ending: s2.shot?.videoDesign?.after || camera.camera.end,
             purpose: camera.camera.purpose
@@ -101609,6 +101613,7 @@ var require_shot_direction = __commonJS({
           },
           held: held(scenes),
           heldBeats,
+          accentReview: accentReview.map(({ index, ...row }) => row),
           reasons: {
             copied: copiedReasons(scenes, 2),
             sizeWithoutWhy: scenes.filter((s2) => s2.shot?.size && !text4(s2.shot?.why)).map((s2, i2) => s2.id || String(i2 + 1)),
@@ -101637,6 +101642,7 @@ var require_shot_direction = __commonJS({
         const copied = f3.reasons.copied.filter((row) => row.shots.length > 2).slice(0, 3);
         if (f3.heldBeats.length) lines.push("Read direction.heldBeats for " + f3.heldBeats.length + " held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.");
         if (copied.length) lines.push("one sentence as the reason on several shots: " + copied.map((row) => `${row.field} \xD7 ${row.shots.length}`).join(" \xB7 "));
+        if (f3.accentReview.some((row) => text4(row.action))) lines.push("Compare decisive timing and physical impacts in direction.accentReview with the action at normal speed. " + f3.accentReview.filter((row) => row.accents.length).length + " shots have an authored speed ramp or impact shake.");
         return lines;
       }
       const api2 = { cameraOf, secondsOf, changedAxes, playbackEntries, summary: summary2, timeline, copiedReasons, held, facts, digest: digest6 };
@@ -141597,7 +141603,7 @@ function audienceSound() {
 var storyboardReadSchema = external_exports.object({
   path: external_exports.string().min(1).describe("The storyboard directory, or its scenes.js"),
   audienceEndFor: audienceEndForSchema.optional(),
-  level: readLevelSchema.default("shots").describe("outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots = every shot summarised under its scene \xB7 full = the raw shot objects too \xB7 direction = only the direction plan as counts"),
+  level: readLevelSchema.default("shots").describe("outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots = every shot summarised under its scene \xB7 full = the raw shot objects too \xB7 direction = camera choices and counts, with actions and dialogue for reviewing timing and impact"),
   shotId: external_exports.string().min(1).optional().describe("Stable shot ID to inspect, with its raw plan and neighboring shot IDs"),
   includeTechniques: external_exports.boolean().default(true).describe("Return canonical technique ids, purposes, icons and provider instructions"),
   includeContext: external_exports.boolean().default(true).describe("Include STORY, PRODUCTION and SB_DOC as unverified review context")
@@ -154090,7 +154096,8 @@ The default techniqueCatalog provides the four filmmaking elements and per-techn
 
 Use it before and after storyboard_apply. Choose level=outline to plan edits or level=full for raw shots.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
-level=direction returns {file,sha256,format,direction}: shots in order, runs of one size or hold, wide holds without reasons, lengths by size, longest shots, repeated or missing reasons. held.copiedReason lists holds whose only reason repeats the shot description. heldBeats pairs held shots with their action, lines, opening and ending. Before images, compare a hold with a dolly in on a decision, a dolly out for a reveal or a tracking shot when someone travels. Counts describe the plan.
+level=direction returns {file,sha256,format,direction} with shot order, framing runs, lengths and hold reasons. held.copiedReason flags reasons copied from the shot. heldBeats shows the action, lines and framing at each end. Compare a hold with a dolly in for a decision, a dolly out for a reveal or tracking for travel.
+accentReview pairs actions and dialogue with speed ramps and impact shakes. Compare with normal motion and record the cue in shot_icons.shots[].accents.
 Do NOT use it to validate \u2014 storyboard_check runs the contract. A board with no window.STRUCTURE comes back with every shot under unplacedShots; write the structure with story_sequence and story_scene.
 
 For inspection, the default includeContext:true adds reviewContext.story (STORY), production (PRODUCTION) and document (SB_DOC: characters, props, setting and recorded reviews). shotId adds selectedShot with the raw shot, scene and previous/next shot IDs while preserving the whole flow. Referenced asset paths are authored locators, not proof the files exist or have been viewed. inspection.mediaViewed is always false; evidenceStatus is not_verified. Read assets and run their contract checks before declaring continuity or a current review pass.
@@ -154107,7 +154114,7 @@ Returns: JSON \u2014 { file, mediaBaseDirectory, sha256, version, format, shots,
       type: "object",
       properties: {
         path: { type: "string", description: "The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js" },
-        level: { type: "string", enum: ["outline", "scenes", "shots", "full", "direction"], description: "outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots (default) = every shot summarised under its scene \xB7 full = raw shot objects too \xB7 direction = only the direction plan as counts" },
+        level: { type: "string", enum: ["outline", "scenes", "shots", "full", "direction"], description: "outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots (default) = every shot summarised under its scene \xB7 full = raw shot objects too \xB7 direction = camera choices and counts, with actions and dialogue for reviewing timing and impact" },
         shotId: { type: "string", description: "Stable shot ID; adds raw selectedShot with scene and neighboring IDs without removing the overall flow. Unknown or duplicate IDs fail." },
         audienceEndFor: zodToJsonSchema(audienceEndForSchema, { $refStrategy: "none" }),
         includeTechniques: { type: "boolean", description: "Default true: return canonical techniqueCatalog with ids, purposes, unique icons, provider instructions, decision notes (avoid, pair, specify, vertical), guides for the shot_icons values without an entry, current selections and conflicting-plan advice." },

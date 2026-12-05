@@ -223,18 +223,25 @@
     const timed = shots.filter(x => x.seconds !== null), counts = {};
     timed.forEach(x => { counts[x.seconds] = (counts[x.seconds] || 0) + 1; });
     const sizes = [...new Set(timed.map(x => x.size))].sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99));
-    const heldBeats = entries.flatMap(({ s, i }) => {
+    // Read the action and speech together in any story language. The author can compare
+    // motion at normal speed with an accent on a particular moment, even on a moving shot.
+    const accentReview = entries.flatMap(({ s, i }) => {
       const mode = s.shot?.render?.mode;
       if (mode && mode !== 'generated_video') return [];
-      const camera = cameraOf(s, 'en');
-      if (!['static', 'camera.static'].includes(camera.key)) return [];
-      if (s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason) && !directions().repeatsShotDescription(s, t.reason))) return [];
       const actions = (Array.isArray(s.performance) ? s.performance : []).filter(event => event?.kind === 'action' && text(event.text)).map(event => event.text);
       const dialogue = directions().orderedSpeech(s).map(n => n?.tts).filter(text);
       const action = [actions.join(' '), s.timeline?.action, s.shot?.videoDesign?.action, s.visual?.action, s.summary, s.shot?.info].find(text);
-      if (!action && !dialogue.length && !text(s.title)) return [];
-      return [{ id: s.id || String(i + 1), scene: s.scene, size: crop(s), action, dialogue,
-        ...(text(s.title) ? { title: s.title } : {}), opening: camera.camera.view?.crop || s.shot?.videoDesign?.before,
+      const accents = (s.shot?.techniques || []).filter(t => catalogue()?.byId[t?.id]?.fields?.accent)
+        .map(({id, on, reason}) => ({id, on, reason}));
+      if (!action && !dialogue.length && !text(s.title) && !accents.length) return [];
+      return [{ index: i, id: s.id || String(i + 1), scene: s.scene, ...(text(s.title) ? { title: s.title } : {}), action, dialogue, accents }];
+    });
+    const heldBeats = accentReview.flatMap(({ index, id, scene, title, action, dialogue }) => {
+      const s = scenes[index], camera = cameraOf(s, 'en');
+      if (!['static', 'camera.static'].includes(camera.key) || (!action && !dialogue.length && !title)) return [];
+      if (s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason) && !directions().repeatsShotDescription(s, t.reason))) return [];
+      return [{ id, scene, size: crop(s), ...(title ? { title } : {}), action, dialogue,
+        opening: camera.camera.view?.crop || s.shot?.videoDesign?.before,
         ending: s.shot?.videoDesign?.after || camera.camera.end, purpose: camera.camera.purpose }];
     });
     return {
@@ -261,6 +268,7 @@
       },
       held: held(scenes),
       heldBeats,
+      accentReview: accentReview.map(({index, ...row}) => row),
       reasons: {
         copied: copiedReasons(scenes, 2),
         sizeWithoutWhy: scenes.filter(s => s.shot?.size && !text(s.shot?.why)).map((s, i) => s.id || String(i + 1)),
@@ -292,6 +300,8 @@
     if (f.heldBeats.length) lines.push('Read direction.heldBeats for ' + f.heldBeats.length +
       ' held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.');
     if (copied.length) lines.push('one sentence as the reason on several shots: ' + copied.map(row => `${row.field} × ${row.shots.length}`).join(' · '));
+    if (f.accentReview.some(row => text(row.action))) lines.push('Compare decisive timing and physical impacts in direction.accentReview with the action at normal speed. ' +
+      f.accentReview.filter(row => row.accents.length).length + ' shots have an authored speed ramp or impact shake.');
     return lines;
   }
   const api = { cameraOf, secondsOf, changedAxes, playbackEntries, summary, timeline, copiedReasons, held, facts, digest };

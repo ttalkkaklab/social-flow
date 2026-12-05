@@ -123,6 +123,20 @@ test('held beat review exposes actions and lines at any scale before references 
   assert.deepEqual(direction.facts(board).heldBeats, []);
 });
 
+test('accent review keeps moving and held actions, named cues and surrounding speech in order', () => {
+  const accent = {id: 'camera.impact-shake', on: 'the crate landing', reason: 'Feel its weight.'};
+  const board = {SCENES: [
+    {id: 'a', scene: 1, summary: 'The hand arrives late.', shot: {techniques: [{id: 'camera.dolly-in'}]}},
+    {id: 'b', scene: 1, performance: [{kind: 'action', text: 'The crate lands.'}], narration: [{tts: 'Here.'}],
+      shot: {render: {mode: 'generated_video'}, techniques: [accent]}},
+    {id: 'c', summary: 'Title', shot: {render: {mode: 'motion_html'}}}
+  ]};
+  assert.deepEqual(direction.facts(board).accentReview, [
+    {id: 'a', scene: 1, action: 'The hand arrives late.', dialogue: [], accents: []},
+    {id: 'b', scene: 1, action: 'The crate lands.', dialogue: ['Here.'], accents: [accent]}
+  ]);
+});
+
 test('a copied action or title does not justify a held camera across the direction reports', () => {
   const { cameraDirectionWarnings } = require('../../skills/storyboard/references/production-mode.js');
   const cards = ['The last walker drops behind.', 'Meeting the guide'].map((purpose, i) => ({
