@@ -8,8 +8,7 @@ const {createHash}=require('node:crypto');
 function selectedSceneTakes(board, shots) {
   const episode=fs.realpathSync(path.dirname(path.resolve(board)));
   const file=path.join(episode,'.work/video-routing/state.json');
-  if(!fs.existsSync(file)) return [];
-  const {selectedTakes={}}=JSON.parse(fs.readFileSync(file,'utf8'));
+  const {selectedTakes={}}=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
   const results=[];
   // A scene generated in parts pins one take per part (scene-parts.js); its shots come from the part boundaries.
   const {sceneParts,takeKey}=require('../../storyboard/references/scene-parts.js');
@@ -31,6 +30,23 @@ function selectedSceneTakes(board, shots) {
     if(!source.startsWith(episode+path.sep) || createHash('sha256').update(fs.readFileSync(source)).digest('hex')!==pin.sha256)
       throw new Error('scene_take_stale: selected file changed in scene '+key);
     results.push({...pin,source});
+  }
+  if(fs.existsSync(path.join(board,'scenes.js'))) {
+    const report=require('../../storyboard/references/video-production.js').read(board);
+    for(const [key,row] of Object.entries(report.selectedPartVideos)) {
+      if(row.status!=='selected')continue;
+      const [number,part]=key.split('-');
+      const index=results.findIndex(pin=>takeKey(pin.sceneNo,pin.part)===key);
+      const candidate=report.candidates.find(c=>c.planId===row.planId);
+      const media=row.delivery || row;
+      const entry={...(index<0?{}:results[index]),sceneNo:Number(number),...(part?{part}:{}),shotIds:row.shotIds,
+        clip:media.clip,source:fs.realpathSync(path.resolve(board,media.clip)),sha256:media.sha256,selection:row.selection,
+        requestId:candidate?.requestId || row.sources[0]?.requestId || row.sources[0]?.generationId,
+        ...(row.planId?{planId:row.planId}:{}),...(row.delivery?{delivery:row.delivery}:{}),
+        ...(candidate?{nativeSpeechShotIds:candidate.nativeSpeechShotIds,h3BackgroundMusic:candidate.h3BackgroundMusic}:{})};
+      if(index<0)results.push(entry);
+      else results[index]=entry;
+    }
   }
   return results.sort((a,b)=>shots.findIndex(s=>s.id===a.shotIds[0])-shots.findIndex(s=>s.id===b.shotIds[0]));
 }
@@ -63,11 +79,16 @@ function isFinishedTake(original, candidate) {
 async function deliverySources(board, shots, level) {
   const {h3UploadPath}=await import('../../../server/dist/astra-shot-runtime.bundle.js');
   const selected=selectedSceneTakes(board,shots);
-  const pins=new Map(selected.flatMap(t=>t.shotIds.map(id=>[id,t.source])));
+  const pins=new Map(selected.flatMap(t=>t.shotIds.map(id=>[id,t])));
   const files=new Map();
   for(const shot of shots) {
     const clip=shot.visual?.reuse?.clip || shot.visual?.video?.clip || shot.visual?.renderedFile || shot.visual?.clip;
-    const source=pins.get(shot.id) || (typeof clip==='string' && require('./check-production.js').assetPath(board,clip));
+    const pin=pins.get(shot.id);
+    const source=pin?.source || (typeof clip==='string' && require('./check-production.js').assetPath(board,clip));
+    if(pin?.delivery && !fs.existsSync(source+'.astra-genai.json')) {
+      if(pin.delivery.level && pin.delivery.level<level)throw new Error('Rebuild the selected edit at delivery level '+level);
+      files.set(source,source);continue;
+    }
     if(!source || !fs.existsSync(source+'.astra-genai.json')) continue;
     if(!files.has(source)) files.set(source,await h3UploadPath(source,level));
   }
@@ -79,6 +100,11 @@ if(require.main===module) {
   (async()=>{
     const board=path.resolve(process.argv[2]);
     const win=require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(path.join(board,'scenes.js'),'utf8'));
+    if(process.argv[3]==='--for-upscale') {
+      const report=require('../../storyboard/references/video-production.js').read(board,win,{verifyInputs:false});
+      console.log(JSON.stringify({storyboardPath:board,parts:report.selectedPartVideos},null,2));
+      return;
+    }
     const level=Number(process.argv[4] || 2);
     if(![1,2].includes(level)) throw new Error('Expected H3 delivery level 1 or 2.');
     const result=process.argv[3]==='--for-upload' ? await deliverySources(board,win.SCENES,level) : selectedSceneTakes(board,win.SCENES);

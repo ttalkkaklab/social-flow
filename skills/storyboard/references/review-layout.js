@@ -132,6 +132,7 @@
     try { id = decodeURIComponent(hash.replace(/^#/, '')); } catch (_) { return; }
     var target = document.getElementById(id); if (!target) return;
     if (target.tagName === 'DETAILS') target.open = true;
+    else if (/^scene-\d+$/.test(id)) target.querySelector('details.scene-band')?.setAttribute('open', '');
     var ancestor = target.parentElement;
     while (ancestor) { if (ancestor.tagName === 'DETAILS') ancestor.open = true; ancestor = ancestor.parentElement; }
     target.scrollIntoView();

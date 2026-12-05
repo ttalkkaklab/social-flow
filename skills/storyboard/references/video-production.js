@@ -47,6 +47,168 @@ function higgsfieldDelivery(plan, job) {
    meta.gatewayOrigin===quote.gateway_origin && /^[a-f0-9]{64}$/.test(meta.sha256) ? meta : null;
  }catch{return null;}
 }
+// An approved edit can use several original generations. Keep their ordered IDs and receipts
+// together; a review clip or a later candidate by itself is not a selection.
+function selectedPartVideos(units, records, pins, candidates, sourceFor, editMatches, inputsMatch) {
+ const result={};
+ for(const {no,part,ids} of units) {
+  const key=part ? no+'-'+part : String(no), pin=pins[key];
+  const row=result[key]={shotIds:ids,status:'unselected',sources:[]};
+  const sameShots=shots=>Array.isArray(shots)&&shots.length===ids.length&&shots.every((id,i)=>id===ids[i]);
+  const edits=(records?.[String(no)+(part || '')] || []).filter(t=>pin?.selectionKind!=='user' && t.finalEdit && sameShots(t.shots) &&
+    (!pin || t.finalEdit.basedOnPlanId===pin.planId));
+  if(edits.length) {
+   row.status='unverified';
+   if(edits.length!==1)continue;
+   const {clip,finalEdit}=edits[0];
+   if(!editMatches(clip,finalEdit.sha256) || !Array.isArray(finalEdit.sources) || !finalEdit.sources.length)continue;
+   const sources=finalEdit.sources.map(sourceFor);
+   if(sources.some(source=>!source))continue;
+   Object.assign(row,{status:'selected',clip,sha256:finalEdit.sha256,sources});
+   row.selection='edit';
+  } else {
+   const eligible=candidates.filter(c=>!c.historicalScene && c.sceneNo===no && c.part===part && sameShots(c.shotIds) &&
+     c.status==='completed' && c.clip && c.mediaSha256 && !c.dialogueChecks?.some(check=>check.insertions||check.deletions||check.substitutions));
+   let take;
+   if(pin) {
+    row.status='unverified';
+    take=eligible.find(c=>c.pinned && sameShots(pin.shotIds) && c.planId===pin.planId && c.requestId===pin.requestId &&
+      (!pin.generationId || pin.generationId===c.providerId));
+   } else {
+    const finished=eligible.filter(c=>c.boardMatches!==false && c.stale!==true && c.purpose!=='draft')
+      .sort((a,b)=>(a.finishedAt || a.updatedAt || a.createdAt).localeCompare(b.finishedAt || b.updatedAt || b.createdAt));
+    take=finished.findLast(c=>c.purpose==='final' && inputsMatch(c)) || finished.findLast(inputsMatch);
+   }
+   if(!take)continue;
+   const source={clip:take.clip,sha256:take.mediaSha256,generationId:take.providerId,requestId:take.requestId};
+   const staged=sourceFor(source);
+   Object.assign(row,{status:'selected',selection:pin?'user':'automatic',clip:take.clip,sha256:take.mediaSha256,planId:take.planId,sources:[staged || source]});
+  }
+ }
+ return result;
+}
+// Scenes can outlive several shot lists. File history is for playback only; it never pins a take.
+function sceneTakeCatalog(dir, board, units, report, local) {
+ const fs=require('node:fs'),path=require('node:path');
+ const doc=board.SB_DOC || {}, catalog={};
+ const rejected=new Set(report.candidates.map(c=>c.rejectedClip).filter(Boolean));
+ const statCache=new Map(),upscaleCache=new Map();
+ function upscales(clip) {
+  if(upscaleCache.has(clip))return upscaleCache.get(clip);
+  const variants=[];
+  let next=clip;
+  for(const level of [1,2]) {
+   next=next.replace(/\.mp4$/i,'.level'+level+'.mp4');
+   if(next===clip || !local(next))break;
+   try {
+    const {isFinishedTake}=require('../../produce/references/scene-takes.js');
+    if(!isFinishedTake(fs.realpathSync(path.resolve(dir,clip)),fs.realpathSync(path.resolve(dir,next))))break;
+    variants.push(next);
+   } catch { break; } // A missing or incomplete receipt leaves the source available.
+  }
+  upscaleCache.set(clip,variants);
+  return variants;
+ }
+ for(const unit of units) {
+  const {no,part,ids}=unit, key=part ? no+'-'+part : String(no);
+  const sceneUnits=units.filter(u=>u.no===no), first=sceneUnits[0]===unit;
+  function previousUnit(letter,shots) {
+   const original=sceneUnits.find(u=>u.part===letter);
+   const overlaps=Array.isArray(shots)?sceneUnits.filter(u=>u.ids.some(id=>shots.includes(id))):[];
+   return overlaps.length===1 ? overlaps[0] : original || overlaps[0] || sceneUnits[0];
+  }
+  const files=new Map();
+  function add(file,{label,at,scope='take',selected=false,verified=false}={}) {
+   const clip=verified ? file : local(file);
+   if(!clip || rejected.has(clip) || !/\.(?:mp4|mov|webm|m4v|ogv)$/i.test(clip))return;
+   if(!statCache.has(clip)) {
+    const stat=fs.statSync(path.resolve(dir,clip));
+    statCache.set(clip,stat.isFile() && stat.size>0 ? stat.mtimeMs : 0);
+   }
+   if(!statCache.get(clip))return;
+   const old=files.get(clip);
+   if(old && (old.scope==='take' && scope!=='take' || ['source','native'].includes(scope)))return;
+   files.set(clip,{clip,label:label || old?.label || '',scope,
+    at:Date.parse(at) || old?.at || statCache.get(clip),selected:selected || old?.selected || false});
+  }
+  for(const c of report.candidates) {
+   if(!c.clip)continue;
+   let scope='take';
+   if(c.sceneNo===undefined) {
+    if(!ids.includes(c.shotId))continue;
+    if(ids.length>1)scope='shot';
+   } else {
+    if(c.sceneNo!==no)continue;
+    if(c.historicalScene) {
+     if(c.submittedPart ? previousUnit(c.submittedPart,c.shotIds)!==unit : !first)continue;
+     scope=c.submittedPart ? 'previous' : 'scene';
+    } else if(c.part!==part)continue;
+   }
+   const at=c.finishedAt || c.startedAt || c.createdAt;
+   add(c.clip,{at,scope});
+   if(c.nativeClip && c.nativeClip!==c.clip)add(c.nativeClip,{at,scope:'native'});
+  }
+  for(const [owner,entries] of Object.entries(doc.sceneTakeHistory || {})) {
+   const [number,letter]=owner.split('-');
+   if(number!==String(no) || !Array.isArray(entries))continue;
+   for(const entry of entries) {
+    if(letter ? previousUnit(letter,entry?.shots)!==unit : !first)continue;
+    const scope=part && !letter?'scene':'previous';
+    if(typeof entry==='string')add(entry,{scope});
+    else if(entry)add(entry.clip,{label:entry.label,at:entry.createdAt,scope:entry.native && scope!=='scene'?'native':scope});
+   }
+  }
+  if(first) {
+   const stored=doc.scenePlayback?.[no];
+   const members=sceneUnits.flatMap(u=>u.ids);
+   const current=scenePlayback(report,stored,no,members);
+   if(current)add(current,{scope:part?'scene':'take'});
+   for(const [label,file] of doc.sceneReviewClips?.[no] || [])add(file,{label,scope:part?'scene':'take'});
+  }
+  const records=doc.partReviewTakes?.[String(no)+(part || '')] || [];
+  for(const rec of records) {
+   const current=JSON.stringify(rec.shots)===JSON.stringify(ids);
+   add(rec.clip,{label:rec.label,at:rec.createdAt,scope:current?'take':'previous'});
+  }
+  for(const id of ids) {
+   const review=doc.shotReviewClips?.[id];
+   if(Array.isArray(review))add(review[1],{label:review[0],scope:'shot'});
+   const shot=board.SCENES.find(s=>s.id===id);
+   add(shot?.visual?.video?.clip || shot?.visual?.clip,{scope:ids.length===1?'take':'shot'});
+   for(const cut of shot?.productionPlan?.cuts || [])add(cut?.path,{scope:'shot'});
+  }
+  const selection=report.selectedPartVideos[key];
+  if(selection?.status==='selected') {
+   for(const source of selection.sources)add(source.clip,{scope:'source'});
+   add(selection.clip,{selected:true});
+  }
+  for(const take of [...files.values()]) {
+   for(const variant of upscales(take.clip))add(variant,{scope:take.scope==='take' || take.scope==='previous'?'upscale':'sourceUpscale'});
+  }
+  if(selection?.status==='selected') {
+   const {conformed,localFinishes}=require('./scene-delivery.js');
+   const finishes=localFinishes(dir,path.resolve(dir,selection.clip),selection.sha256);
+   for(const variant of upscales(selection.clip)) {
+    const receipt=JSON.parse(fs.readFileSync(path.resolve(dir,variant)+'.astra-genai.json','utf8'));
+    if(receipt.expected)finishes.push({clip:variant,level:receipt.h3Stage,sha256:receipt.sha256,width:receipt.expected.width,height:receipt.expected.height});
+   }
+   for(const level of [2,1]) {
+    const delivery=conformed(dir,selection,level);
+    if(delivery)finishes.push(delivery);
+   }
+   for(const delivery of finishes)add(delivery.clip,{scope:'upscale',verified:true});
+   const best=finishes.sort((a,b)=>b.width*b.height-a.width*a.height || a.clip.localeCompare(b.clip))[0];
+   if(best)selection.delivery=best;
+   const chosen=best?.clip || selection.clip;
+   for(const take of files.values()) {
+    take.selected=take.clip===chosen;
+    if(take.selected)take.selection=selection.selection;
+   }
+  }
+  catalog[key]={shotIds:ids,takes:[...files.values()].sort((a,b)=>b.at-a.at || a.clip.localeCompare(b.clip))};
+ }
+ return catalog;
+}
 function read(directory, board, {verifyInputs=true} = {}) {
  const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
  const dir=path.resolve(directory),episode=path.dirname(dir),store=path.join(episode,'.work/video-routing');
@@ -83,13 +245,13 @@ function read(directory, board, {verifyInputs=true} = {}) {
  const sceneNumbers=new Map(takeUnits.map(({no,ids})=>[JSON.stringify(ids),no]));
  const sceneParts_=new Map(takeUnits.filter(unit=>unit.part).map(({part,ids})=>[JSON.stringify(ids),part]));
  const approvedPlans=obj(json(path.join(store,'approvals.json'))?.plans),sceneApprovals={};
- const local=file=>{
+ const local=(file,root=episode)=>{
   if(typeof file!=='string'||!file||/^[a-z][a-z0-9+.-]*:/i.test(file))return null;
   const absolute=path.resolve(dir,file), relative=path.relative(dir,absolute).split(path.sep).join('/');
   // Only episode output files are published as playable candidates. Reference paths are display text.
-  const within=path.relative(episode,absolute);
+  const within=path.relative(root,absolute);
   if(within==='..'||within.startsWith('..'+path.sep)||path.isAbsolute(within)||!safePath(relative)||!fs.existsSync(absolute))return null;
-  const real=path.relative(fs.realpathSync(episode),fs.realpathSync(absolute));
+  const real=path.relative(fs.realpathSync(root),fs.realpathSync(absolute));
   return real==='..'||real.startsWith('..'+path.sep)||path.isAbsolute(real)?null:relative;
  };
  const adapters=require('../../_shared/video-catalog.json').adapters;
@@ -106,6 +268,14 @@ function read(directory, board, {verifyInputs=true} = {}) {
  const hash=file=>{
   if(!hashes.has(file)) {try{hashes.set(file,crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'));}catch{hashes.set(file,null);}}
   return hashes.get(file);
+ };
+ const submittedText=(receipt,output,root=episode)=>{
+  const request=receipt?.requestPath && local(receipt.requestPath,root);
+  if(!request || !request.endsWith('.generation.json') ||
+     !path.basename(request).startsWith(path.basename(output)+'.') ||
+     fs.realpathSync.native(path.dirname(path.resolve(dir,request)))!==fs.realpathSync.native(path.dirname(output)))return;
+  const prompt=json(path.resolve(dir,request))?.input?.prompt;
+  if(typeof prompt==='string')return prompt;
  };
  const blockedDir=path.join(store,'blocked');
  const blocked=fs.existsSync(blockedDir)?fs.readdirSync(blockedDir).filter(f=>f.endsWith('.json')).map(f=>json(path.join(blockedDir,f))).filter(Boolean):[];
@@ -159,21 +329,16 @@ function read(directory, board, {verifyInputs=true} = {}) {
     return typeof file==='string' && path.resolve(dir,file)===path.resolve(dir,clip);
    })));
   const pin=pinnedTakes[key];
-  const mediaSha256=clip && (!verifyInputs && pin?.planId!==plan.id && receipt?.sha256 ? receipt.sha256 : hash(output));
-  const receiptMismatch=Boolean(receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256);
+  const mediaSha256=clip && hash(output);
+  const receiptMismatch=Boolean(receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256 ||
+    receipt?.jobId && job?.providerId && receipt.jobId!==job.providerId);
   const pinned=Boolean(!receiptMismatch && pin && !historicalScene && pin.sceneNo===sceneNo && (pin.part||undefined)===part && pin.planId===plan.id && pin.requestId===plan.requestId &&
     pin.clip===clip && mediaSha256 && pin.sha256===mediaSha256 && JSON.stringify(pin.shotIds)===JSON.stringify(plan.shotIds));
   // A reused output filename can have receipts from several takes. Read only the
   // adjacent request identified by this completed job and matching media.
   let submittedPrompt;
-  if(clip && !receiptMismatch && receipt?.jobId && job?.providerId===receipt.jobId &&
-     receipt.sha256===mediaSha256 && typeof receipt.requestPath==='string' &&
-     path.dirname(receipt.requestPath)===path.dirname(output) &&
-     path.basename(receipt.requestPath).startsWith(path.basename(output)+'.') &&
-     receipt.requestPath.endsWith('.generation.json')) {
-   const sent=json(receipt.requestPath)?.input;
-   if(typeof sent?.prompt==='string')submittedPrompt=sent.prompt;
-  }
+  if(clip && !receiptMismatch && receipt?.jobId && job?.providerId===receipt.jobId && receipt.sha256===mediaSha256)
+   submittedPrompt=submittedText(receipt,output);
   const selected=!receiptMismatch && (pin ? pinned : attachedToCards);
   const dialogue=require('../../_shared/voice-transcript.js').plannedDialogue(plan,boardMatches ? shot : undefined);
   const legacyVoices=args.model==='minimax-h3' ? (args.cast||[]).filter(c=>c.voicePath).map((c,i)=>({speaker:c.id,audioIndex:i+1,
@@ -193,7 +358,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const suppliedTrack=plan.voiceContinuity?.strategy==='supplied_audio' && typeof track==='string' &&
     plan.inputs?.[track] && hash(track)===plan.inputs[track] ? path.relative(dir,track).split(path.sep).join('/') : null;
   candidates.push({...(plan.sceneNo ? {sceneNo:sceneNo ?? plan.sceneNo,...(part?{part}:{}),shotIds:plan.shotIds,
-    ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
+    ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
    status:job?.status||'planned',providerStatus:job?.providerStatus||null,observedAt:job?.observedAt||null,providerId:job?.providerId||receipt?.jobId||null,endpoint,
    selection:plan.selection,generationMode:generationMode(plan.selection,plan.tool,args.references,adapters),settings,...(submittedPrompt?{submittedPrompt}:{}),prompt:typeof args.prompt==='string'?args.prompt:'',sourcePrompt:plan.sourcePrompt||'',currentPrompt:video.prompt||'',
@@ -242,6 +407,22 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(shot.id&&attached&&!candidates.some(c=>c.rejectedClip===attached)&&Array.isArray(cuts)&&cuts.some(c=>c?.kind==='generated_video'&&local(c.path)))attachedIds.add(shot.id);
  }
  const sceneModes={},shotModes={};
+ // An edit may reuse a source from a sibling episode of the same channel.
+ const episodes=path.dirname(episode), sourceRoot=path.basename(episodes)==='episodes' ? episodes : episode;
+ const selectedVideos=selectedPartVideos(takeUnits,win.SB_DOC?.partReviewTakes,pinnedTakes,candidates,source=>{
+  if(!source || !safePath(source.clip) || !source.generationId || !/^[a-f0-9]{64}$/.test(source.sha256))return null;
+  const clip=local(source.clip,sourceRoot), receiptPath=clip && local(clip+'.astra-genai.json',sourceRoot);
+  const receipt=receiptPath && json(path.resolve(dir,receiptPath));
+  if(!receipt || receipt.baseUrl!=='https://genai.astravision.co.kr' || receipt.model!=='minimax-h3' ||
+     receipt.operation!=='scene' || receipt.h3Stage!==0 || receipt.status!=='completed' || !receipt.expected || !receipt.native ||
+     receipt.jobId!==source.generationId || receipt.sha256!==source.sha256 || hash(path.resolve(dir,clip))!==source.sha256 ||
+     typeof receipt.videoPath!=='string' || !fs.existsSync(receipt.videoPath) ||
+     fs.realpathSync.native(receipt.videoPath)!==fs.realpathSync.native(path.resolve(dir,clip)))return null;
+  const submittedPrompt=submittedText(receipt,path.resolve(dir,clip),sourceRoot);
+  return {clip,sha256:source.sha256,generationId:receipt.jobId,receiptPath,
+    ...(source.requestId?{requestId:source.requestId}:{}),...(submittedPrompt?{submittedPrompt}:{})};
+ },(clip,sha)=>Boolean(local(clip) && /^[a-f0-9]{64}$/.test(sha) && hash(path.resolve(dir,clip))===sha),
+ candidate=>candidate.inputs.every(input=>input.changed===false || input.changed===null && hash(path.resolve(dir,input.path))===input.sha256));
  for(const {no,part,ids} of takeUnits) {
   if(!win.STRUCTURE?.scenes?.some(scene=>scene.no===no))continue;
   const members=ids.map(id=>shots.find(shot=>shot.id===id));
@@ -255,7 +436,8 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const mode=currentPlan(candidates,undefined,[shot.id])?.generationMode || current(shot.id)?.mode;
   if(mode)shotModes[shot.id]=mode;
  }
- return {version:1,episode,storyboardPath:dir,pinnedTakes,sceneModes,shotModes,sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
+ const sceneTakes=sceneTakeCatalog(dir,win,takeUnits,{candidates,pinnedTakes,selectedPartVideos:selectedVideos},local);
+ return {version:1,episode,storyboardPath:dir,pinnedTakes,selectedPartVideos:selectedVideos,sceneTakes,sceneModes,shotModes,sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
   summary:{plannedShots:unique(()=>true),completedShots:unique(c=>c.status==='completed'&&!!c.clip),attachedShots:attachedIds.size,reviewedShots:candidates.some(c=>c.review==='unverified')?null:unique(c=>c.selected&&c.review==='pass'),
    pendingRequests:jobList.filter(j=>!['completed','failed'].includes(j.status)).length,unknownRequests:jobList.filter(j=>displayStatus(j)==='submission_unknown').length,
    reservedOrSpentUsd:jobList.reduce((n,j)=>n+(j.settledUsd??j.reserveUsd??0),state.openingSpendUsd||0)},candidates,blocked,warnings,repairs};
@@ -273,11 +455,28 @@ function write(episode) {
      try {fs.writeFileSync(tmp,current);fs.renameSync(tmp,helper);} finally {fs.rmSync(tmp,{force:true});}
    }
  }
- const data=read(dir,undefined,{verifyInputs:false}),file=path.join(dir,'video-production-data.js'),tmp=file+'.'+process.pid+'.tmp';
- try {fs.writeFileSync(tmp,'window.VIDEO_PRODUCTION = '+JSON.stringify(data).replace(/</g,'\\u003c')+';\n',{mode:0o600});fs.renameSync(tmp,file);} finally {fs.rmSync(tmp,{force:true});}
+ const report=read(dir,undefined,{verifyInputs:false});
+ for(const [name,content] of exportFiles(dir,report)) {
+  const file=path.join(dir,name),tmp=file+'.'+require('node:crypto').randomUUID()+'.tmp';
+  try {fs.writeFileSync(tmp,content,{mode:0o600});fs.renameSync(tmp,file);} finally {fs.rmSync(tmp,{force:true});}
+ }
 }
+function exportFiles(dir,report) {
+ const {sceneTakes,...production}=report;
+ const script=(name,data)=>'window.'+name+' = '+JSON.stringify(data).replace(/</g,'\\u003c')+';\n';
+ const files=[['video-production-data.js',script('VIDEO_PRODUCTION',production)],['scene-takes-data.js',script('REVIEW_SCENE_TAKES',sceneTakes)]];
+ const name='selected-part-videos.json';
+ if(Object.keys(report.selectedPartVideos).length || require('node:fs').existsSync(require('node:path').join(dir,name))) {
+  files.push([name,JSON.stringify({storyboardPath:dir,parts:report.selectedPartVideos},null,2)+'\n']);
+ }
+ return files;
+}
+
 function scenePlayback(report,stored,number,ids,part) {
  const matches=members=>Array.isArray(members)&&members.length===ids.length&&members.every((id,i)=>id===ids[i]);
+ const selection=report?.selectedPartVideos?.[part ? number+'-'+part : number];
+ if(selection?.status==='selected' && matches(selection.shotIds))
+  return selection.delivery?.clip || selection.clip;
  const take=(report?.candidates||[]).findLast(c=>c.sceneNo===number&&!c.historicalScene&&c.selected&&c.status==='completed'&&matches(c.shotIds)&&safePath(c.clip));
  if(report?.pinnedTakes?.[part ? number+'-'+part : number]) return take?.pinned ? take.clip : undefined;
  if(stored&&matches(stored.shots)&&safePath(stored.path)&&!report?.candidates?.some(c=>c.rejectedClip===stored.path)) {
@@ -319,9 +518,10 @@ function renderViewingIntent(intent,t) {
      'This single shot describes its closing state in text. Check the final composition in playback.')+'</p>':'')+
    (question?'<p>'+question+'</p>':'')+'<ol>'+shots+'</ol></details>';
 }
-function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attachedRequestIds) {
- const ko=language==='ko',t=(a,b)=>ko?a:b,items=(report?.candidates||[]).filter(c=>!c.historicalScene && (sceneNo === undefined ? !c.sceneNo && c.shotId===shotId : c.sceneNo===sceneNo));
- const problems=(report?.blocked||[]).filter(p=>sceneNo===undefined?p.shotId===shotId:p.sceneNo===sceneNo)
+function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attachedRequestIds,part) {
+ const ko=language==='ko',t=(a,b)=>ko?a:b,items=(report?.candidates||[]).filter(c=>!c.historicalScene && (sceneNo === undefined ? !c.sceneNo && c.shotId===shotId : c.sceneNo===sceneNo) &&
+  (!part || JSON.stringify(c.shotIds)===JSON.stringify(part.ids)));
+ const problems=(report?.blocked||[]).filter(p=>(sceneNo===undefined?p.shotId===shotId:p.sceneNo===sceneNo) && (!part || part.ids.includes(p.shotId)))
   .map(p=>'<p class="production-review">'+esc([p.shotId,p.character,p.role,p.code].filter(Boolean).join(' · '))+'<br>'+esc(p.message)+'</p>').join('');
  if(!items.length)return problems;
  const labels={planned:t('계획만 저장','Planned'),submitting:t('제출 중','Submitting'),submitted:t('제출됨','Submitted'),queued:t('서버 대기 중','Queued by provider'),running:t('서버에서 생성 중','Generating on provider'),submission_unknown:t('결과 확인 필요','Outcome unknown'),completed:t('생성 완료','Completed'),failed:t('실패','Failed')};
@@ -367,7 +567,8 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
   if(c.sceneNo && c.clip && c.mediaSha256) h+='<details><summary>'+t('이 장면 테이크 선택','Select this scene take')+'</summary><pre>'+
     esc(JSON.stringify({tool:'video_status',action:'select_take',episode:report.episode,requestId:c.requestId,planId:c.planId,mediaSha256:c.mediaSha256},null,2))+'</pre></details>';
   if(c.recovery)h+='<p>'+esc(t('재제출하지 말고 같은 요청을 조회하세요.','Inspect the same request without resubmitting.'))+'</p><pre>'+esc(JSON.stringify(c.recovery,null,2))+'</pre>';
-  h+='<details><summary>'+t('실제 요청과 참조 자료','Actual request and references')+'</summary><p>'+t('보드에 작성한 프롬프트','Authored prompt')+'</p><pre>'+esc(c.sourcePrompt)+'</pre><p>'+t('모델에 전달하는 프롬프트','Adapter prompt')+'</p><pre>'+esc(c.prompt)+'</pre><h5>'+t('참조 자료','References')+'</h5><ul>'+c.imageBindings.map(b=>'<li><b>'+esc(b.id)+'</b> · '+esc(b.role)+' · '+esc(b.submitted?t('요청에 포함','Included'):t('직접 전송 안 함','Not sent directly'))+'<br>'+esc(b.purpose)+'<br>'+esc(t('유지: ','Preserve: ')+(b.preserve||[]).join('; '))+'<br>'+esc(t('제외: ','Exclude: ')+(b.avoid||[]).join('; '))+'</li>').join('')+'</ul>'+
+  h+='<details><summary>'+t('실제 요청과 참조 자료','Actual request and references')+'</summary><p>'+t('보드에 작성한 프롬프트','Authored prompt')+'</p><pre>'+esc(c.sourcePrompt)+'</pre><p>'+t('모델에 전달하는 프롬프트','Adapter prompt')+'</p><pre>'+esc(c.prompt)+'</pre>'+
+   (c.submittedPrompt?'<p>'+t('전송 원문','Submitted prompt')+'</p><pre>'+esc(c.submittedPrompt)+'</pre>':'')+'<h5>'+t('참조 자료','References')+'</h5><ul>'+c.imageBindings.map(b=>'<li><b>'+esc(b.id)+'</b> · '+esc(b.role)+' · '+esc(b.submitted?t('요청에 포함','Included'):t('직접 전송 안 함','Not sent directly'))+'<br>'+esc(b.purpose)+'<br>'+esc(t('유지: ','Preserve: ')+(b.preserve||[]).join('; '))+'<br>'+esc(t('제외: ','Exclude: ')+(b.avoid||[]).join('; '))+'</li>').join('')+'</ul>'+
    '<h5>'+t('행동·대사 시간표','Performance timeline')+'</h5><p>'+esc(c.performance?.timing||t('시간표 없음','No timeline'))+'</p><ol>'+(c.performance?.performance||[]).map(b=>'<li>'+esc((b.startSeconds??'?')+'–'+(b.endSeconds??'?')+'s · '+(b.character||b.speaker||'')+' · '+(b.videoDirection||b.text||''))+'</li>').join('')+'</ol>'+
    '<details><summary>'+t('설정 전달 경로·음성 연결','Direction and voice mappings')+'</summary><pre>'+esc(JSON.stringify({direction:c.directionBindings,voice:c.voiceContinuity,warnings:c.warnings},null,2))+'</pre></details></details>'+
    (c.clip&&!(c.shotIds?.length>1)?'<details><summary>'+t('에이전트에 전달할 연결 요청','Attachment request for the agent')+'</summary><pre>'+esc(JSON.stringify({tool:'speech_manage',path:report.storyboardPath,action:'attach_video',shotId:c.shotId,videoPath:c.clip},null,2))+'</pre></details>':'')+'</article>';
@@ -386,6 +587,6 @@ function renderSummary(report,language) {
      :'Generated '+s.completedShots+' shots · Attached '+s.attachedShots+' · Reviewed '+(s.reviewedShots===null?'unverified':s.reviewedShots)+' · Pending '+s.pendingRequests+' requests · Unknown '+s.unknownRequests)+
   '</p><p>'+(ko?'저장된 상태 기준: ':'Snapshot: ')+esc(report.asOf||'—')+'</p>'+report.warnings.map(w=>'<p>'+esc(w)+'</p>').join('')+'</section>';
 }
-const api={read,write,render,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,higgsfieldDelivery};
+const api={read,write,exportFiles,render,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,higgsfieldDelivery};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.VIDEO_PRODUCTION_REVIEW=api;
 })(typeof window==='object'?window:globalThis);

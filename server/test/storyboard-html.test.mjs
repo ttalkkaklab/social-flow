@@ -437,24 +437,45 @@ test('bound video displays before assembly, while explicit edit cuts retain thei
 
 test('a player for one scene part leaves the other part’s shot videos available', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
-  const partReader = template.slice(template.indexOf('  function scenePartsOf'), template.indexOf('  function sceneVideoPromptHtml'));
-  const players = template.slice(template.indexOf('      players = scenePartsOf'), template.indexOf('      h += sceneNotesHtml(grp'));
+  const partReader = template.slice(template.indexOf('  function sceneNoteHead'), template.indexOf('  function shotBodyHtml'));
+  const loop = template.slice(template.indexOf('    var parent = hasSceneField'),template.indexOf('    var narr =', template.indexOf('  function renderSceneCard')));
   const shot = template.slice(template.indexOf('      var shotHasPlayer'), template.indexOf('      // The same note is not repeated'));
-  const items = ['first', 'second'].map(id => ({s:{id}}));
-  const window = {VIDEO_PRODUCTION_REVIEW:{
-    scenePlayback: (report, stored, scene, ids, part) => part === 'A' ? 'part-a.mp4' : undefined,
-    render: () => '',
-  }};
-  const render = () => runInNewContext(partReader + '\nvar h = "", players = [];\n' + players +
-    '\nscenePartsOf(sc, grp).forEach(part => { h += partReviewHtml(grp, part, players); }); grp.items.forEach(({s}) => {' + shot + '}); h', {
-    sc:{parts:[{from:'second'}]}, grp:{scene:2,items}, DOC:{}, window, LANG:'en', CONTENT:{}, esc:String, safeSrc:String,
-    productionCutsHtml:s => '<video src="' + s.id + '.mp4"></video>',
+  const cards = ['first', 'second'].map(id => ({id,scene:2}));
+  const grp = {scene:2,items:cards.map((s,i) => ({s,i,g:{scene:2}}))};
+  const sc = {no:2,place:'Desk',frames:{start:'first.png'},videoDirection:{prompt:'First draft'},
+    parts:[{from:'second',frames:{start:'second.png'},videoDirection:{prompt:'Second draft'}}]};
+  const window = {SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'),SCENE_DIRECTION:require('../../skills/storyboard/references/scene-direction.js'),
+    VIDEO_PRODUCTION:{selectedPartVideos:{
+      '2-A':{shotIds:['first'],sources:[{generationId:'picked-A',receiptPath:'a.json',submittedPrompt:'First take only'}]},
+      '2-B':{shotIds:['other'],sources:[{generationId:'stale-B'}]},
+    }},VIDEO_PRODUCTION_REVIEW:{
+      scenePlayback: (report, stored, scene, ids, part) => part === 'A' ? 'part-a.mp4' : undefined, render: () => '',
+    }};
+  const render = () => runInNewContext(partReader + '\nvar h = ""; [grp].forEach(function (grp) {' + loop +
+    shot + '}); if (hasSceneField) h += "</div></details>"; } h', {
+    sc,grp,stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,esc:String,copy:String,
+    safeSrc:v=>v||'',T:{shotsN:n=>n+' shots',sceneNamed:n=>'Scene '+n,sceneKicker:'Scene'},
+    castName:String,charsOf:()=>[],clicheLane:()=>'',sceneOutHtml:()=>'',sceneDesignNotes:()=>'',audiencePlan:{scenes:[]},
+    musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
   });
-  assert.match(render(), /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
-  assert.doesNotMatch(render(), /src="first\.mp4"/);
+  const page = render();
+  assert.match(page, /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
+  assert.doesNotMatch(page, /src="first\.mp4"/);
+  const [first,second] = page.split('id="part-2B"');
+  assert.match(first, /<details class="scene-band" open id="part-2A"><summary class="scene-band-head".*class="scene-band-body"><section class="scene-take-gallery".*Latest video.*data-take-src="part-a\.mp4".*All takes.*scene-notes-2-A-settings.*first\.png.*First take only/s);
+  assert.doesNotMatch(first, /picked-A|a\.json|Selected video ID/);
+  assert.doesNotMatch(first,/second\.png|Second draft/);
+  assert.match(second, /<summary class="scene-band-head".*scene-notes-2-B-settings.*second\.png.*Second draft/s);
+  assert.doesNotMatch(second, /first\.png|picked-A|stale-B|First draft|First take only/);
   window.VIDEO_PRODUCTION_REVIEW.scenePlayback = (report, stored, scene, ids, part) => part ? undefined : 'whole.mp4';
   assert.match(render(), /src="whole\.mp4"/);
   assert.doesNotMatch(render(), /src="(?:first|second)\.mp4"/);
+  window.REVIEW_SCENE_TAKES={'2-A':{shotIds:['first'],takes:[
+    {clip:'new.mp4',scope:'take'},{clip:'picked.mp4',scope:'take',selected:true}
+  ]}};
+  const updated=render().split('id="part-2B"')[0];
+  assert.match(updated,/class="take-latest".*Final video.*data-take-src="picked.mp4".*class="take-history".*data-take-src="new.mp4".*data-take-src="picked.mp4".*Final selection/s);
+  assert.equal((updated.match(/data-take-src="picked.mp4"/g)||[]).length,2);
 });
 
 test('music lanes show one anchored span across scenes and label the score-free opening', () => {
@@ -648,8 +669,10 @@ test('HTML creation and refresh keep one design while preserving episode metadat
   const dir = mkdtempSync(join(tmpdir(), 'sf-board-html-'));
   try {
     // No scenes, credentials, or network are required to create the review shell.
-    assert.equal(storyboardHtml(dir).length, 29 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir).length, 31 + FONT_ASSETS.length);
+    assert.ok(existsSync(join(dir, 'scene-takes-data.js')));
     assert.ok(existsSync(join(dir, 'story-performance.js')));
+    assert.ok(existsSync(join(dir, 'scene-parts.js')));
     assert.ok(existsSync(join(dir,'audience-review-data.js')));
     assert.ok(existsSync(join(dir, 'ttalkkak-story.svg')));
     const file = join(dir, 'storyboard.html');
@@ -679,7 +702,7 @@ test('check is read-only and malformed existing metadata is preserved for repair
   const root = mkdtempSync(join(tmpdir(), 'sf-board-html-check-'));
   try {
     const dir = join(root, 'storyboard');
-    assert.equal(storyboardHtml(dir, true).length, 29 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir, true).length, 31 + FONT_ASSETS.length);
     assert.equal(existsSync(dir), false);
     storyboardHtml(dir);
     const file = join(dir, 'storyboard.html');

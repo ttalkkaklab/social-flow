@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { startUpscale, controlUpscale, upscaleCatalog, upscaleStartSchema, upscaleStatus } from '../dist/video-upscale.js';
 
 const pythonPath = execFileSync('which', ['python3'], { encoding: 'utf8' }).trim();
@@ -59,6 +60,22 @@ test('real worker preserves frames/audio, reuses completed clips, and refuses mo
     assert.match(upscaleStatus(job).error, /Source or model changed/);
     assert.equal(fs.statSync(result.output.path).size, stat.size);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a 2x delivery must preserve the selected source bytes, frame count and soundtrack', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'upscale-delivery-'));
+  t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
+  const source = fixture(dir), output = path.join(dir,'larger.mp4');
+  const sha = createHash('sha256').update(fs.readFileSync(source)).digest('hex');
+  const verify = hash => JSON.parse(execFileSync(pythonPath, [worker,'--verify-delivery',source,output,hash], {encoding:'utf8',stdio:'pipe'}));
+  const encode = options => execFileSync('ffmpeg', ['-v','error','-y','-i',source,'-vf','scale=128:96','-c:v','libx264','-threads','1',...options,output]);
+  encode(['-c:a','copy']);
+  assert.equal(verify(sha).audioPacketsIdentical, true);
+  assert.throws(() => verify('0'.repeat(64)), /Source changed/);
+  encode(['-c:a','copy','-frames:v','8']);
+  assert.throws(() => verify(sha), /frame count/);
+  encode(['-an']);
+  assert.throws(() => verify(sha), /audio stream count/);
 });
 
 test('start is idempotent and cancellation does not signal unrelated processes', async () => {

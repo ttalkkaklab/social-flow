@@ -2653,7 +2653,7 @@ test('a remote H3 take retains voice versions, transcript errors and the selecte
  assert.equal((await videoStatus({episode:f.episode})).candidates.filter(c=>c.selected).length,0);
  await assert.rejects(videoStatus({...choose,action:'clear_take',mediaSha256:'0'.repeat(64)}),/scene_take_mismatch/);
  assert.equal((await videoStatus({...choose,action:'clear_take'})).cleared.planId,plan.id);
- assert.deepEqual(readTakes(board,f.board.SCENES),[]);
+ assert.deepEqual(readTakes(board,f.board.SCENES).map(take=>[take.requestId,take.selection]),[['new','automatic']]);
 });
 
 test('one untimed H3 shot preserves its spoken words, speaker and original soundtrack',async t=>{
@@ -2683,13 +2683,14 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=64x64:r=24:d=1','-f','lavfi','-i','sine=d=1','-c:v','libx264','-c:a','aac','-shortest',source]);
  const sha=digest(fs.readFileSync(source));
  fs.writeFileSync(source+'.astra-genai.json',JSON.stringify({sha256:sha}));
- const completed=(id,requestId)=>videoTransaction(f.episode,state=>{state.jobs[requestId]={planId:id,tool:plan.tool,requestId,shotId:plan.shotId,status:'completed',reserveUsd:0};});
+ const completed=(id,requestId)=>videoTransaction(f.episode,state=>{state.jobs[requestId]={planId:id,tool:plan.tool,requestId,shotId:plan.shotId,providerId:'gateway-'+requestId,status:'completed',reserveUsd:0};});
  completed(plan.id,input.requestId);
  const request={episode:f.episode,requestId:input.requestId,mediaSha256:sha};
  const compare={...request,action:'compare_dialogue',transcript:line.tts,lineId:line.id};
  const comparison=await videoStatus(compare);
  assert.deepEqual([comparison.insertions,comparison.deletions,comparison.substitutions],[0,0,0]);
  const {selected} = await videoStatus({...request,action:'select_take',planId:plan.id});
+ assert.equal(selected.generationId,'gateway-'+request.requestId);
  assert.deepEqual(selected.nativeSpeechShotIds,[plan.shotId]);
  assert.equal(selected.h3BackgroundMusic,true);
  const shot={...f.board.SCENES[0],visual:{clip:source}};
