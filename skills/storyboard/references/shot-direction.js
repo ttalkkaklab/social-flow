@@ -179,15 +179,19 @@
   // Held shots counted by size, and the wide ones whose hold carries no reason: there the board
   // does not show whether a move was compared. Counts and ids only; nothing here is refused.
   function held(scenes) {
-    const sizes = {}, wideWithoutReason = [];
+    const sizes = {}, wideWithoutReason = [], copiedReason = [];
     (scenes || []).forEach((s, i) => {
       if (['broll', 'outro'].includes(s.type) || !['static', 'still-hold'].includes(String(cameraOf(s, 'en').key).replace(/^camera\./, ''))) return;
       const size = crop(s);
       sizes[size] = (sizes[size] || 0) + 1;
       const reasons = [...(s.shot?.techniques || []).filter(t => t?.id === 'camera.static').map(t => t.reason), s.shot?.render?.camera?.reason, s.visual?.camera?.purpose];
-      if (WIDE.includes(size) && !reasons.some(text)) wideWithoutReason.push(s.id || String(i + 1));
+      const written = reasons.filter(text);
+      const copied = written.length > 0 && written.every(reason => directions().repeatsShotDescription(s, reason));
+      const id = s.id || String(i + 1);
+      if (copied) copiedReason.push(id);
+      if (WIDE.includes(size) && (!written.length || copied)) wideWithoutReason.push(id);
     });
-    return { sizes, wideWithoutReason };
+    return { sizes, wideWithoutReason, copiedReason };
   }
   function facts(win) {
     const resolver = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
@@ -219,25 +223,33 @@
     const timed = shots.filter(x => x.seconds !== null), counts = {};
     timed.forEach(x => { counts[x.seconds] = (counts[x.seconds] || 0) + 1; });
     const sizes = [...new Set(timed.map(x => x.size))].sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99));
-    const heldBeats = [], movingBeats = [];
-    for (const { s, i } of entries) {
+    // Read the action and speech together in any story language. The author can compare
+    // motion at normal speed with an accent on a particular moment, even on a moving shot.
+    const accentReview = entries.flatMap(({ s, i }) => {
       const mode = s.shot?.render?.mode;
-      if (mode && mode !== 'generated_video') continue;
-      const camera = cameraOf(s, 'en');
-      const movement = catalogue().selected(s).find(t => t.entry?.fields.movement);
-      const held = movement ? movement.id === 'camera.static' : ['static', 'camera.static'].includes(camera.key);
-      if (held && s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason))) continue;
-      if (!held && !movement && (!camera.raw || /^(static|fixed|locked)\b/i.test(camera.raw))) continue;
+      if (mode && mode !== 'generated_video') return [];
       const actions = (Array.isArray(s.performance) ? s.performance : []).filter(event => event?.kind === 'action' && text(event.text)).map(event => event.text);
       const dialogue = directions().orderedSpeech(s).map(n => n?.tts).filter(text);
-      const action = actions.length ? actions.join(' ') : s.summary || s.shot?.videoDesign?.action || s.shot?.info;
-      if (!text(action) && !dialogue.length) continue;
-      const beat = { id: s.id || String(i + 1), scene: s.scene, size: crop(s), action, dialogue,
+      const action = [actions.join(' '), s.timeline?.action, s.shot?.videoDesign?.action, s.visual?.action, s.summary, s.shot?.info].find(text);
+      const accents = (s.shot?.techniques || []).filter(t => catalogue()?.byId[t?.id]?.fields?.accent)
+        .map(({id, on, reason}) => ({id, on, reason}));
+      if (!action && !dialogue.length && !text(s.title) && !accents.length) return [];
+      return [{ index: i, id: s.id || String(i + 1), scene: s.scene, ...(text(s.title) ? { title: s.title } : {}), action, dialogue, accents }];
+    });
+    const heldBeats = [], movingBeats = [];
+    for (const { index, id, scene, title, action, dialogue } of accentReview) {
+      if (!action && !dialogue.length && !title) continue;
+      const s = scenes[index], camera = cameraOf(s, 'en');
+      const movement = catalogue()?.selected(s).find(t => t.entry?.fields.movement);
+      const isHeld = movement ? movement.id === 'camera.static' : ['static', 'camera.static'].includes(camera.key);
+      if (!isHeld && !movement && (!camera.raw || /^(static|fixed|locked)\b/i.test(camera.raw))) continue;
+      if (isHeld && s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason) && !directions().repeatsShotDescription(s, t.reason))) continue;
+      const beat = { id, scene, size: crop(s), ...(title ? { title } : {}), action, dialogue,
         opening: camera.camera.view?.crop || s.shot?.videoDesign?.before,
         ending: s.shot?.videoDesign?.after || camera.camera.end, purpose: camera.camera.purpose };
-      if (held) heldBeats.push(beat);
+      if (isHeld) heldBeats.push(beat);
       else movingBeats.push({ ...beat, move: movement?.id || camera.raw, movement: camera.raw, cue: camera.camera.cue,
-        target: camera.camera.target, path: camera.camera.path, end: camera.camera.end, reason: movement?.reason });
+        target: camera.camera.target, path: camera.camera.path, end: camera.camera.end, reason: movement?.reason || camera.camera.purpose });
     }
     return {
       note: 'Counts of the plan as written, for one reading of the whole board. Nothing here is a target.',
@@ -264,6 +276,7 @@
       held: held(scenes),
       heldBeats,
       movingBeats,
+      accentReview: accentReview.map(({index, ...row}) => row),
       reasons: {
         copied: copiedReasons(scenes, 2),
         sizeWithoutWhy: scenes.filter(s => s.shot?.size && !text(s.shot?.why)).map((s, i) => s.id || String(i + 1)),
@@ -293,9 +306,11 @@
     }
     const copied = f.reasons.copied.filter(row => row.shots.length > 2).slice(0, 3);
     if (f.heldBeats.length) lines.push('Read direction.heldBeats for ' + f.heldBeats.length +
-      ' held video shots with story content and no recorded hold reason. Compare the action and line with a push toward the reaction or a pull back to reveal context.');
+      ' held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.');
     if (f.movingBeats.length) lines.push('Read direction.movingBeats to compare the chosen camera path with the action, reveal and landing.');
     if (copied.length) lines.push('one sentence as the reason on several shots: ' + copied.map(row => `${row.field} × ${row.shots.length}`).join(' · '));
+    if (f.accentReview.some(row => text(row.action))) lines.push('Compare decisive timing and physical impacts in direction.accentReview with the action at normal speed. ' +
+      f.accentReview.filter(row => row.accents.length).length + ' shots have an authored speed ramp or impact shake.');
     return lines;
   }
   const api = { cameraOf, secondsOf, changedAxes, playbackEntries, summary, timeline, copiedReasons, held, facts, digest };
