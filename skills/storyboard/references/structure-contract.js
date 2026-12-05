@@ -477,13 +477,16 @@
 
   // The editor joins separate clips. Two views generated in one request already share a cut.
   function joinOwner(scene, previous, shot) {
-    if (!PLACED(previous) || !PLACED(shot)) return 'card';
-    if (previous.scene !== shot.scene) return 'scene';
+    if (!PLACED(shot)) return 'card';
+    if (previous && PLACED(previous) && previous.scene !== shot.scene) return 'scene';
+    const generated = card => PLACED(card) && !card.visual?.reuse && card.visual?.source !== 'recording' &&
+      (!card.shot?.render?.mode || card.shot.render.mode === 'generated_video');
+    if (!generated(shot) || previous && !generated(previous)) return 'card';
     if (Array.isArray(scene?.parts) && scene.parts.some(part => part?.from === shot.id)) return 'part';
-    const generated = card => !card.shot?.render?.mode || card.shot.render.mode === 'generated_video';
     const oneRequest = scene && (scene.videoDirection || scene.frames || scene.speakers || scene.parts?.length ||
-      previous.timeline || shot.timeline || shot.transitionCue);
-    return oneRequest && generated(previous) && generated(shot) ? 'model' : 'card';
+      previous?.timeline || shot.timeline || shot.transitionCue);
+    if (!oneRequest) return 'card';
+    return previous ? 'model' : 'opening';
   }
 
   // Timed boards and older untimed boards keep their authored model direction.

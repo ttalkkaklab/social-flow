@@ -102333,12 +102333,14 @@ var require_structure_contract = __commonJS({
         });
       }
       function joinOwner(scene, previous, shot) {
-        if (!PLACED(previous) || !PLACED(shot)) return "card";
-        if (previous.scene !== shot.scene) return "scene";
+        if (!PLACED(shot)) return "card";
+        if (previous && PLACED(previous) && previous.scene !== shot.scene) return "scene";
+        const generated = (card) => PLACED(card) && !card.visual?.reuse && card.visual?.source !== "recording" && (!card.shot?.render?.mode || card.shot.render.mode === "generated_video");
+        if (!generated(shot) || previous && !generated(previous)) return "card";
         if (Array.isArray(scene?.parts) && scene.parts.some((part) => part?.from === shot.id)) return "part";
-        const generated = (card) => !card.shot?.render?.mode || card.shot.render.mode === "generated_video";
-        const oneRequest = scene && (scene.videoDirection || scene.frames || scene.speakers || scene.parts?.length || previous.timeline || shot.timeline || shot.transitionCue);
-        return oneRequest && generated(previous) && generated(shot) ? "model" : "card";
+        const oneRequest = scene && (scene.videoDirection || scene.frames || scene.speakers || scene.parts?.length || previous?.timeline || shot.timeline || shot.transitionCue);
+        if (!oneRequest) return "card";
+        return previous ? "model" : "opening";
       }
       function modelJoin(shot) {
         if (shot.timeline) return { transition: shot.timeline.transition, transitionCue: shot.timeline.transitionCue };
@@ -107494,7 +107496,7 @@ var require_edit_plan = __commonJS({
         if (exit) edit2 = { ...edit2, reason: exit.reason, continuity: exit.continuity ?? edit2.continuity, transitionSeconds: exit.transitionSeconds };
         const scene = board.STRUCTURE?.scenes?.find((row) => row.no === s2.scene);
         const owner = joinOwner(scene, shots[k - 1]?.s, s2);
-        const plainJoin = owner === "model" || owner === "part";
+        const plainJoin = ["opening", "model", "part"].includes(owner);
         if (plainJoin) edit2 = { ...edit2, transitionSeconds: void 0, reason: void 0, continuity: void 0 };
         const t2 = exit?.transition ?? (plainJoin ? "cut" : s2.transition) ?? "cut";
         if (!(carry.test(t2) || ["cut", "dip", "dip:white"].includes(t2))) throw new Error("shot " + (i2 + 1) + ': unknown transition "' + t2 + '"; choose a transition in scenes.js');
@@ -141932,6 +141934,7 @@ function applyTransition(shots, at, change, scenes) {
   const priorScene = shots[at - 1]?.scene;
   const owner = scenes.find((scene) => scene.no === source2.scene);
   const scope = contract().joinOwner(owner, shots[at - 1], source2);
+  if (scope === "opening") throw new Error("The opening shot of a generated take has no incoming edit");
   if (scope === "model") throw new Error("Use story_shot.transitionCue for a cut within a generated take, or timeline.transitionCue on a timed shot");
   if (scope === "part") throw new Error("Parts of one scene join with a straight cut. Set exitTransition on the scene for the edit after its final part");
   if (scope === "scene" && scenes.some((scene) => scene.no === priorScene))
@@ -142483,7 +142486,13 @@ function applyPatch(win, patch, opts = {}) {
   const priorById = new Map(originalShots.map((shot) => [shot.id, shot]));
   shots = shots.map((shot, i2) => {
     const prior = priorById.get(shot.id);
-    if (!prior || !shot.transition || transitionTargets.has(i2 + 1) || shot.transition !== prior.transition || before.get(shot.id) === after.get(shot.id)) return shot;
+    if (!prior || before.get(shot.id) === after.get(shot.id)) return shot;
+    if (shot.transitionCue && shot.transitionCue === prior.transitionCue) {
+      const { transitionCue: _oldCue, ...rest2 } = shot;
+      shot = rest2;
+      joinNotes.push({ level: "warn", where: String(shot.id), what: "The previous shot changed. Revisit this incoming model cue." });
+    }
+    if (!shot.transition || transitionTargets.has(i2 + 1) || shot.transition !== prior.transition) return shot;
     const { transition, edit: oldEdit, ...rest } = shot;
     const { reason: _reason, continuity: _continuity, transitionSeconds: _seconds, ...edit2 } = oldEdit ?? {};
     joinNotes.push({ level: "warn", where: String(shot.id), what: `the shot before it changed, so its join (${transition}) was cleared \u2014 set it again with shot_icons next on the shot that now precedes it` });
@@ -142503,12 +142512,13 @@ function applyPatch(win, patch, opts = {}) {
   }
   for (const [index, shot] of next.SCENES.entries()) {
     const original = priorById.get(shot.id) ?? (!originalShots[index]?.id ? originalShots[index] : void 0);
-    if (shot.transition && shot.transition !== original?.transition && original) {
+    if (shot.transition && shot.transition !== original?.transition) {
       const previous = next.SCENES[index - 1];
       const scope = contract().joinOwner(scenes.find((scene) => scene.no === shot.scene), previous, shot);
+      if (scope === "opening") throw new Error("The opening shot of a generated take has no incoming edit");
       if (scope === "model") throw new Error("Use transitionCue on the incoming generated shot");
       if (scope === "part") throw new Error("Parts join with a straight cut");
-      if (scope === "scene") throw new Error("Use sceneExits to edit the outgoing scene");
+      if (scope === "scene" && (original || scenes.find((row) => row.no === previous.scene)?.exitTransition)) throw new Error("Use sceneExits to edit the outgoing scene");
     }
     const plan2 = shot.shot;
     if (plan2?.size && plan2.size !== original?.shot?.size && V.SIZES.includes(plan2.size) && !V.SCALES.includes(plan2.size))

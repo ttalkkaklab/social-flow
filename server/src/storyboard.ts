@@ -87,7 +87,7 @@ interface Contract {
   };
   check(win: Board, opts?: { draft?: boolean }): Finding[];
   sceneGeography(win: Board, no: number | undefined, proposed?: {id: string; location?: string}): {locationId?: string; findings: Finding[]};
-  joinOwner(scene: Scene | undefined, previous: Shot | undefined, shot: Shot): 'model' | 'part' | 'scene' | 'card';
+  joinOwner(scene: Scene | undefined, previous: Shot | undefined, shot: Shot): 'model' | 'part' | 'scene' | 'card' | 'opening';
   modelJoin(shot: Shot): {transition: string; transitionCue?: string};
   sceneExitPlan(win: Board): {exits: Map<number, z.infer<typeof sceneExitSchema>>; incoming: Map<number, z.infer<typeof sceneExitSchema>>};
   sceneBoundaries(win: Board, sceneTimings?: SceneTimings): Array<Record<string, unknown>>;
@@ -817,6 +817,7 @@ function applyTransition(shots: Shot[], at: number, change: TransitionChange, sc
   const priorScene = shots[at - 1]?.scene;
   const owner = scenes.find(scene => scene.no === source.scene);
   const scope = contract().joinOwner(owner, shots[at - 1], source);
+  if (scope === 'opening') throw new Error('The opening shot of a generated take has no incoming edit');
   if (scope === 'model') throw new Error('Use story_shot.transitionCue for a cut within a generated take, or timeline.transitionCue on a timed shot');
   if (scope === 'part') throw new Error('Parts of one scene join with a straight cut. Set exitTransition on the scene for the edit after its final part');
   if (scope === 'scene' && scenes.some(scene => scene.no === priorScene))
@@ -1447,8 +1448,13 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
   const priorById = new Map(originalShots.map((shot) => [shot.id, shot]));
   shots = shots.map((shot, i) => {
     const prior = priorById.get(shot.id);
-    if (!prior || !shot.transition || transitionTargets.has(i + 1) || shot.transition !== prior.transition
-      || before.get(shot.id) === after.get(shot.id)) return shot;
+    if (!prior || before.get(shot.id) === after.get(shot.id)) return shot;
+    if (shot.transitionCue && shot.transitionCue === prior.transitionCue) {
+      const {transitionCue: _oldCue, ...rest} = shot;
+      shot = rest;
+      joinNotes.push({level:'warn', where:String(shot.id), what:'The previous shot changed. Revisit this incoming model cue.'});
+    }
+    if (!shot.transition || transitionTargets.has(i + 1) || shot.transition !== prior.transition) return shot;
     const { transition, edit: oldEdit, ...rest } = shot;
     const { reason: _reason, continuity: _continuity, transitionSeconds: _seconds, ...edit } = (oldEdit as Record<string, unknown> | undefined) ?? {};
     joinNotes.push({ level: 'warn', where: String(shot.id), what: `the shot before it changed, so its join (${transition}) was cleared — set it again with shot_icons next on the shot that now precedes it` });
@@ -1465,12 +1471,13 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
   }
   for (const [index, shot] of next.SCENES.entries()) {
     const original = priorById.get(shot.id) ?? (!originalShots[index]?.id ? originalShots[index] : undefined);
-    if (shot.transition && shot.transition !== original?.transition && original) {
+    if (shot.transition && shot.transition !== original?.transition) {
       const previous = next.SCENES[index - 1];
       const scope = contract().joinOwner(scenes.find(scene => scene.no === shot.scene), previous, shot);
+      if (scope === 'opening') throw new Error('The opening shot of a generated take has no incoming edit');
       if (scope === 'model') throw new Error('Use transitionCue on the incoming generated shot');
       if (scope === 'part') throw new Error('Parts join with a straight cut');
-      if (scope === 'scene') throw new Error('Use sceneExits to edit the outgoing scene');
+      if (scope === 'scene' && (original || scenes.find(row => row.no === previous.scene)?.exitTransition)) throw new Error('Use sceneExits to edit the outgoing scene');
     }
     const plan = shot.shot;
     if (plan?.size && plan.size !== original?.shot?.size && V.SIZES.includes(plan.size) && !V.SCALES.includes(plan.size))

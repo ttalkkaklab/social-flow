@@ -51,7 +51,7 @@ function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
     const scene = board.STRUCTURE?.scenes?.find(row => row.no === s.scene);
     const owner = joinOwner(scene, shots[k - 1]?.s, s);
     // A card trim of a generated take already contains its model-directed cut.
-    const plainJoin = owner === 'model' || owner === 'part';
+    const plainJoin = ['opening','model','part'].includes(owner);
     if (plainJoin) edit = {...edit, transitionSeconds:undefined, reason:undefined, continuity:undefined};
     const t = exit?.transition ?? (plainJoin ? 'cut' : s.transition) ?? 'cut';
     if (!(carry.test(t) || ['cut','dip','dip:white'].includes(t))) throw new Error('shot '+(i+1)+': unknown transition "'+t+'"; choose a transition in scenes.js');

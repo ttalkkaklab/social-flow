@@ -913,7 +913,7 @@ function check(win, fmt, opts) {
   const firstMain = scenes.findIndex((s) => s.type !== 'broll' && s.type !== 'outro');
   scenes.forEach((s, i) => {
     if (s.type === 'broll' || s.type === 'outro') return;
-    if (['model','part'].includes(scope(s, i))) return;
+    if (['opening','model','part'].includes(scope(s, i))) return;
     const parsed = parseTransition(sceneEntries.get(i)?.transition ?? s.transition);
     const where = 'shot ' + (i + 1);
     if (!parsed) {

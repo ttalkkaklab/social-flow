@@ -499,6 +499,13 @@ describe('applyPatch', () => {
     const edit = no => patch({transitions:[{no,transition:'cut'}]});
     assert.throws(() => edit(2), /transitionCue/);
     assert.throws(() => edit(3), /exitTransition/);
+    const extra = {...cards[1], id:'s0099', transition:'dissolve'};
+    assert.throws(() => patch({insertShots:[{afterId:cards[0].id, shots:[extra]}]}), /transitionCue/);
+    const cue = 'Cut on the second strike.';
+    cards[1].transitionCue = cue;
+    const moved = patch({removeShotIds:[cards[0].id]});
+    assert.equal(moved.win.SCENES[0].transitionCue, undefined);
+    assert.equal(cards[1].transitionCue, cue);
     win.STRUCTURE.scenes[0].parts = [{from:'s0002'}];
     assert.throws(() => edit(2), /Parts/);
   });

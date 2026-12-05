@@ -64,6 +64,15 @@ test('a generated take keeps its internal cuts and uses the scene exit only afte
   const {plan} = compile(board,manifest,{final:true});
   assert.deepEqual(plan.map(row => [row.enter,row.handle]), [['cut',0],['cut',0],['cut',.375],['dissolve',0]]);
   assert.equal(plan[1].in,.1);
+  // Reused clips remain separate edit sources even when their stored render mode is generated_video.
+  for (const card of board.SCENES.slice(0,2)) {
+    card.visual = {reuse:{clip:card.id + '.mp4'}};
+    card.shot = {render:{mode:'generated_video'}};
+    card.edit = {};
+  }
+  board.SCENES[1].transition = 'dip';
+  const reused = compile(board,manifest,{final:true}).plan;
+  assert.deepEqual([reused[0].exit,reused[1].enter],['black','black']);
 });
 
 test('final assembly requires each declared scene to play once in sequence order', () => {
