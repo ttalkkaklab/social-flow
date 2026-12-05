@@ -46,7 +46,8 @@ generation. A real time jump or new event can earn a cut in the same room.
    A glance, pause, new sentence or hand movement alone is insufficient. Intentional
    reaction shots, reveals, POVs and spatial clarification can earn a cut even with the
    same speaker and framing.
-4. Set the join through `shot_icons.next` on the outgoing shot; the tool stores it on the
+4. Read `transitionOwner` for each boundary. At a scene boundary set the outgoing scene’s `exitTransition`. Parts join with a straight cut. Inside a generated take write the incoming shot’s `transitionCue` or its timed timeline.
+   For separately assembled cards, set the join through `shot_icons.next` on the outgoing card. The tool stores it on the
    **following** shot. A plain cut needs no sentence. Any other join carries its reason in
    `edit.reason`: “continue the action”, “change attention” and a repeated camera adjective
    do not explain a boundary.

@@ -237,7 +237,7 @@ the selected model's minimum is trimmed from a longer take in the edit (`edit.in
 the minimum is a transport limit and never a reason to lengthen the cut. Changing size, angle
 and movement together is optional, not a quota or a quality score.
 
-Use `transition` for the join entering a shot. Use `edit.reason` for the purpose of a join
+Inside a generated take, put the visible cue in the incoming shot’s `transitionCue`. Put the scene edit in `story_scene.exitTransition`. Use `transition` for edits between separately assembled cards. Use `edit.reason` for the purpose of a join
 other than a plain cut and `edit.continuity` for what crosses the boundary: action, screen direction, gaze,
 prop state or sound. Camera `whip pan` and edit `whip:left` are different operations.
 Use the shot-continuity workflow for concrete start/end poses, observed endpoint capture

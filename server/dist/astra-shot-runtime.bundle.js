@@ -50003,6 +50003,7 @@ var sceneDefaultsSchema = external_exports.object({
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Set camera for an inherited movement ID, axis for the initial screen side and soundPerspective for the default listening perspective. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
+var transitionCueSchema = sceneText.describe("Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.");
 var shotTimelineSchema = external_exports.object({
   startFrame: frame,
   endFrame: frame.describe("Exclusive end, in zero-based scene frames."),
@@ -50258,6 +50259,7 @@ function formatReferenceLabel(style, kind, index) {
 
 // src/scene-prompt.ts
 var transitions = {
+  on_cue: "change view on the following cue",
   hard_cut: "cut directly",
   dissolve: "dissolve to the next view",
   fade: "fade to the next view",
@@ -55595,6 +55597,7 @@ var shotSchema = external_exports.object({
   place: nonEmpty.optional(),
   locationId: nonEmpty.optional(),
   referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
+  transitionCue: transitionCueSchema.optional(),
   timeline: shotTimelineSchema.optional(),
   type: tuple(V.TYPES),
   title: external_exports.string().optional(),
@@ -55749,6 +55752,7 @@ var storyboardApplySchema = external_exports.object({
   structure: structureSchema.optional().describe("Replace window.STRUCTURE only"),
   sequences: external_exports.array(sequenceSchema).optional().describe("Upsert sequences by id"),
   scenes: external_exports.array(sceneSchema).optional().describe("Upsert scenes by no"),
+  sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
   shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
   insertShots: external_exports.array(external_exports.object({
@@ -55756,7 +55760,7 @@ var storyboardApplySchema = external_exports.object({
     afterId: shotIdSchema.optional(),
     shots: external_exports.array(shotSchema).min(1)
   }).refine((e2) => e2.after === void 0 !== (e2.afterId === void 0), { message: "give exactly one of after (position) or afterId (shot id)" })).optional().describe("Insert shots after a 1-based position (0 = at the start) or after the shot with afterId. Later positions shift"),
-  transitions: external_exports.array(transitionPatchSchema).min(1).optional().describe("Change only incoming transitions; dip fades through black. Keeps narration and visuals intact"),
+  transitions: external_exports.array(transitionPatchSchema).min(1).optional().describe("Patch joins between separately edited cards. Use sceneExits for scene edits and story_shot.transitionCue inside a generated take."),
   removeShots: external_exports.array(external_exports.number().int().positive()).optional().describe("1-based positions to drop, resolved before the insert"),
   removeShotIds: external_exports.array(shotIdSchema).min(1).optional().describe("Shot ids to drop, resolved before the insert"),
   removeScenes: external_exports.array(external_exports.number().int().positive()).optional(),
@@ -55885,6 +55889,7 @@ var storyShotSchema = external_exports.object({
     summary: nonEmpty.describe("The story this shot tells, in one sentence"),
     referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
     duration: external_exports.number().finite().positive().optional().describe("Legacy edit duration. For new boards set the total on the scene or part."),
+    transitionCue: transitionCueSchema.nullable().optional(),
     timeline: shotTimelineSchema.optional()
   }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline"))
 }).strict().refine((input) => input.shots.length > 0 || input.completeScene !== void 0, "Supply shot stories or complete a scene picture plan");
@@ -55993,7 +55998,7 @@ var shotIconsSchema = external_exports.object({
     accents: external_exports.array(choice.extend({ on: nonEmpty.optional() }).strict()).optional().describe("Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them"),
     depth: depthSchema.optional(),
     frames: external_exports.object({ mode: external_exports.enum(["first", "first_last", "reference"]), reason: nonEmpty.optional(), endState: nonEmpty.optional() }).strict().optional().describe("Frame plan: reference is MSR (subject images + start image)"),
-    next: nextTransitionSchema.optional().describe("The join from this shot into the next one, written on the next shot's transition")
+    next: nextTransitionSchema.optional().describe("Edit between separate cards. For generated takes use story_shot.transitionCue inside a take and story_scene.exitTransition between scenes.")
   }).strict()).min(1)
 }).strict();
 var shotImageSchema = external_exports.object({

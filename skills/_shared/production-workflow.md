@@ -49,7 +49,7 @@ input validation stay. Work in this order:
    Check `storyboard_read.audienceSpotting` against the lines and music. Plan each audience cue
    with `storyboard_apply.audienceEffects`, naming its trigger and release.
 4. Each shot's icon attributes (`shot_icons`): render route, size, angle, camera move,
-   focus, depth, frame plan (`reference` is MSR) and the transition into the next shot (`next`).
+   focus, depth, frame plan (`reference` is MSR) and any edit between separately assembled cards (`next`). Within a generated take, write `story_shot.transitionCue` for the model. Put the edit between scenes on the outgoing scene’s `exitTransition`.
    After lines and provisional camera staging, compare the uncut scene with every join
    using [shot boundary decisions](../storyboard/references/shot-boundaries.md). Read
    `storyboard_read.boundaryReview` and `videoTiming`, revise unnecessary boundaries, and

@@ -448,9 +448,9 @@ describe('storyboard schemas', () => {
 
 describe('applyPatch', () => {
   it('patches only the incoming effect, clears stale duration and preserves source objects', () => {
-    const shots = board();
+    const shots = board().map(shot => ({...shot, scene:1}));
     shots[2].edit = { transitionSeconds: .4, in: .2, post: .12, continuity: 'Same subject' };
-    const win = { STRUCTURE: structure([scene(1), scene(2)]), SCENES: shots };
+    const win = { STRUCTURE: structure([scene(1)]), SCENES: shots };
     const patch = storyboardApplySchema.parse({ path: 'x', transitions: [{ no: 3, transition: 'dip', reason: 'Night begins' }] });
     const r = applyPatch(win, patch);
     assert.equal(r.findings.filter(f => f.level === 'bad').length, 0);
@@ -469,12 +469,12 @@ describe('applyPatch', () => {
   it('refuses moving joins across reused, inserted and sync footage before saving', () => {
     const parse = transition => storyboardApplySchema.parse({ path: 'x', transitions: [{ no: 3, transition, reason: 'Scene changes' }] });
     for (const fixture of ['reuse', 'broll', 'syncBefore', 'syncAfter']) {
-      const shots = board().map(s => ({ ...s, transition: 'cut' }));
+      const shots = board().map(s => ({ ...s, scene:1, transition: 'cut' }));
       if (fixture === 'reuse') shots[1].visual = { reuse: { clip: 'old.mp4' } };
       if (fixture === 'broll') shots[1].type = 'broll';
       if (fixture === 'syncBefore') shots[1].visual = { sync: true };
       if (fixture === 'syncAfter') shots[2].visual = { sync: true };
-      const win = { STRUCTURE: structure([scene(1), scene(2)]), SCENES: shots };
+      const win = { STRUCTURE: structure([scene(1)]), SCENES: shots };
       assert.throws(() => applyPatch(win, parse('dissolve')), /carry|handles/, fixture);
       assert.equal(shots[2].transition, 'cut', 'a rejected patch leaves the source intact');
       if (fixture !== 'broll') {
@@ -485,6 +485,22 @@ describe('applyPatch', () => {
         assert.equal(plan[2].enter, 'black');
       }
     }
+  });
+  it('routes edits on structured scenes to the scene and model cues to the incoming shot', () => {
+    const cards = board().map((s, i) => ({...s, id:'s000'+(i+1)}));
+    const win = {STRUCTURE:structure([scene(1,{videoDirection:{}, exitTransition:{transition:'dip',reason:'Night'}}),scene(2)]), SCENES:cards};
+    const patch = changes => applyPatch(win, storyboardApplySchema.parse({path:'x', ...changes}));
+    const entry = {no:1, exitTransition:{transition:'cut'}};
+    const result = patch({sceneExits:[entry]});
+    assert.deepEqual(result.win.STRUCTURE.scenes[0], {...win.STRUCTURE.scenes[0], exitTransition:entry.exitTransition});
+    assert.deepEqual(result.win.SCENES.map(s => s.transition), cards.map(s => s.transition));
+    assert.equal(win.STRUCTURE.scenes[0].exitTransition.transition,'dip');
+    assert.throws(() => patch({sceneExits:[entry,{...entry,no:99}]}), /no surviving scene/);
+    const edit = no => patch({transitions:[{no,transition:'cut'}]});
+    assert.throws(() => edit(2), /transitionCue/);
+    assert.throws(() => edit(3), /exitTransition/);
+    win.STRUCTURE.scenes[0].parts = [{from:'s0002'}];
+    assert.throws(() => edit(2), /Parts/);
   });
   it('rejects ambiguous or invalid transition patches', () => {
     const parse = transitions => storyboardApplySchema.parse({ path: 'x', transitions });

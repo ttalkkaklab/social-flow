@@ -24,7 +24,7 @@ type Timeline = z.infer<typeof shotTimelineSchema>;
 type Pin = NonNullable<Timeline['images']>[number];
 type Reference = ImageReference;
 interface Member {
-  id: string; duration?: number; referenceImage?:string; timeline?: Timeline; transition?: string; summary?: string;
+  id: string; duration?: number; referenceImage?:string; timeline?: Timeline; transition?: string; transitionCue?:string; summary?: string;
   narration?: { id?: string; speaker?: string; delivery?: string; voiceoverKind?: string; tts?: string; acting?: {direction?: string; vocal?:string; tags?:string[]} }[];
   shot?: { size?: string; angle?: string; videoDesign?: {before?: string; action?: string; sound?: string} };
   visual?: { action?: string; camera?: Record<string, unknown>; frames?: {
@@ -48,7 +48,7 @@ interface TimelineOptions {
 export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), options: TimelineOptions = {}) {
   const {namedReferencesOnly,guideMode,guideLimit,concise = false,bindSingleShotDialogue,untimedH3 = false} = options;
   const render = load('../../skills/storyboard/references/render-routing.js');
-  const {shotCoverageSeconds} = load('../../skills/storyboard/references/structure-contract.js') as {shotCoverageSeconds(card:Member, fps:number):number | undefined};
+  const {shotCoverageSeconds, modelJoin} = load('../../skills/storyboard/references/structure-contract.js') as {shotCoverageSeconds(card:Member, fps:number):number | undefined; modelJoin(card: Member):{transition:string; transitionCue?:string}};
   const members = raw as unknown as Member[];
   const fps = scene.fps ?? 24;
   if (scene.oneTake && members.length !== 1) throw new Error('scene_one_take: an uninterrupted camera setup must have one shot');
@@ -73,8 +73,9 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     seconds += sourceDuration ?? 0;
     const startFrame = untimedH3 && timeline ? timeline.startFrame : cursor;
     const endFrame = untimedH3 && timeline ? timeline.endFrame : Math.round(seconds * fps);
-    const incoming = member.transition && member.transition !== 'cut' ? member.transition : 'hard_cut';
-    const transition = timeline?.transition ?? (index === 0 ? 'open' : incoming);
+    const incoming = modelJoin(member);
+    if (index === 0 && incoming.transitionCue) throw new Error('scene_video_timing: an opening shot has no incoming transition cue on ' + shotId);
+    const transition = index === 0 ? timeline?.transition ?? 'open' : incoming.transition;
     if (!untimedH3 && (endFrame <= cursor || timeline && (timeline.startFrame !== startFrame || timeline.endFrame !== endFrame)) ||
         (transition === 'open') !== (index === 0)) throw new Error('scene_video_timing: inconsistent frame range or transition on ' + shotId);
     cursor = endFrame;
@@ -174,7 +175,7 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
         ...(warnings.length ? {warnings} : {}) };
     });
     return { shotId, startFrame, endFrame, transition, framing, action,
-      ...(timeline?.transitionCue ? {transitionCue:timeline.transitionCue} : {}),
+      ...(incoming.transitionCue ? {transitionCue:incoming.transitionCue} : {}),
       ...(concise && notes.end ? {closingState:notes.end} : {}),
       ...(positions?.length ? {openingPositions:positions} : {}), ...(blocking ? {blocking} : {}),
       ...(sound ? {sound} : {}), ...(dialogue.length ? {dialogue} : {}) };

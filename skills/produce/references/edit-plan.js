@@ -28,7 +28,8 @@ function parseOptions(text) {
 }
 function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
   const scenes = Array.isArray(board) ? board : board.SCENES;
-  const exits = Array.isArray(board) ? undefined : require('../../storyboard/references/structure-contract.js').sceneExitPlan(board);
+  const {sceneExitPlan, joinOwner} = require('../../storyboard/references/structure-contract.js');
+  const exits = Array.isArray(board) ? undefined : sceneExitPlan(board);
   const rows = text.split(/\r?\n/).filter(l=>l.trim()&&!l.startsWith('#')).map(l=>l.split('\t'));
   const shots = scenes.map((s,i)=>({s,i})).filter(({s})=>!['broll','outro'].includes(s.type));
   const authored = board.STRUCTURE?.scenes?.some(scene => scene?.exitTransition);
@@ -47,7 +48,12 @@ function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
     if (!edit || typeof edit !== 'object' || Array.isArray(edit)) throw new Error('shot '+(i+1)+': edit must be an object');
     for (const key of Object.keys(edit)) if (!['in','out','pre','post','transitionSeconds','reason','continuity'].includes(key)) throw new Error('Unknown edit field: '+key);
     if (exit) edit = {...edit, reason:exit.reason, continuity:exit.continuity ?? edit.continuity, transitionSeconds:exit.transitionSeconds};
-    const t = exit?.transition ?? s.transition ?? 'cut';
+    const scene = board.STRUCTURE?.scenes?.find(row => row.no === s.scene);
+    const owner = joinOwner(scene, shots[k - 1]?.s, s);
+    // A card trim of a generated take already contains its model-directed cut.
+    const plainJoin = owner === 'model' || owner === 'part';
+    if (plainJoin) edit = {...edit, transitionSeconds:undefined, reason:undefined, continuity:undefined};
+    const t = exit?.transition ?? (plainJoin ? 'cut' : s.transition) ?? 'cut';
     if (!(carry.test(t) || ['cut','dip','dip:white'].includes(t))) throw new Error('shot '+(i+1)+': unknown transition "'+t+'"; choose a transition in scenes.js');
     if (k===0 && carry.test(t)) throw new Error('First shot cannot carry a previous picture');
     const enter = t==='dip'?'black':t==='dip:white'?'white':t;

@@ -2,7 +2,7 @@ import { SceneEditGrammar } from './scene-edit-grammar.js';
 import { quotedSegments } from './prompt-language.js';
 import { formatReferenceLabel } from './scene-prompt-profile.js';
 const transitions = {
-    hard_cut: 'cut directly', dissolve: 'dissolve to the next view', fade: 'fade to the next view',
+    on_cue: 'change view on the following cue', hard_cut: 'cut directly', dissolve: 'dissolve to the next view', fade: 'fade to the next view',
     whip_pan: 'whip-pan into the next view', foreground_wipe: 'cut to the next view while the foreground fills the frame',
     dip: 'dip to black before the next view', 'dip:white': 'dip to white before the next view',
     jcut: 'bring in sound from the next shot before cutting to its picture',

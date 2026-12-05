@@ -98,7 +98,7 @@ report missing mappings; they do not certify the scene's artistic quality.
   - [points — one message per screen](#points-one-message-per-screen)
   - [quote — speech / quotation](#quote-speech-quotation)
   - [Claim traceability (`claim`) — which research entry a sentence rests on](#claim-traceability-claim-which-research-entry-a-sentence-rests-on)
-  - [Scene transition (`transition`) — the boundary before this shot](#scene-transition-transition-the-boundary-before-this-shot)
+  - [Scene exits and cuts within a take](#scene-exits-and-cuts-within-a-take)
   - [Camera — the four slots (`visual.camera`)](#camera-the-four-slots-visualcamera)
   - [Frame space (`shot.space`)](#frame-space-shotspace)
   - [Character reference (`visual.character`)](#character-reference-visualcharacter)
@@ -1005,7 +1005,8 @@ and `camera-slide-template.html`; its image and effect parameters come from scen
 | `scene` | recommended | Grammar scene number. Same value for the same place and time. Without it the renderer assumes one scene per entry |
 | `sceneSlug` | recommended when `scene` is set | `"place / time"` — e.g. `"salon chair / day"` |
 | `sequence` | optional | Sequence name. Only when one episode has two purposes |
-| `transition` | required after the first shot | the boundary **before this shot**, chosen from what happened between the two shots. `"jcut"` is the continuity cut (the sound leads); `"cut"` is a smash; `"dissolve"` · `"dip"` · `"dip:white"` · `"iris"` · `"blur"` · `"zoom"` · `"push:<dir>"` · `"whip:<dir>"` each say what moved. See §scene transition |
+| `transitionCue` | optional inside a generated take | English action or sound that cues the incoming shot. Timed shots use `timeline.transition` and `timeline.transitionCue`. |
+| `transition` | separately assembled cards | Incoming card edit. The outgoing scene owns cross-scene edits in `exitTransition`. |
 | `beat` | optional on long-form, required on a short | short: `hook` \| `drip` \| `cta`. long-form: `hook` \| `hooking` \| `result` \| `body` \| `turn` \| `cta` (`turn` on the story arc only). See §playback order above |
 | `arc` | long-form cover only | `answer-first` (default) \| `story` — which playback order a long-form episode walks. Ignored on a short. See §playback order above |
 | `shot` | recommended | `{ feel, size, angle, why, info, infoType, share, shareType, space }` — below. `feel` and `infoType` are written **before** `size`·`angle`·`space`·`camera` are chosen (directing-grammar §5) |
@@ -1792,28 +1793,21 @@ sentences cite nothing at all.
 **Channels whose profile skips research have no `claim` anywhere**, and nothing checks it —
 the field appears only where there is a table to point at.
 
-### Scene transition (`transition`) — the boundary before this shot
+### Scene exits and cuts within a take
 
 ```js
-{
-  type: "points",
-  transition: "dissolve",     // jcut | cut | dissolve | dip | dip:white | iris | blur | zoom
-                              //      | push:<l2r|r2l|u2d|d2u> | whip:<l2r|r2l|u2d|d2u>
-  …
-}
+// On the scene that ends
+exitTransition: { transition: "dissolve", transitionSeconds: 0.375, reason: "The two doorways overlap." }
+
+// On the incoming untimed shot inside a generated take
+transitionCue: "As the hoof strikes the puddle, cut to the guard."
 ```
 
 **Scene exits.** `story_scene` requires `exitTransition` on every outgoing scene in `STRUCTURE.scenes`. For example, `{"transition":"dip","reason":"The next scene begins at night."}` fades down at the end of this scene and back up in the next. Moving joins accept `transitionSeconds`. Keep one exit after the final generation part. The final scene can end directly (`end` or `cut`) or fade out (`dip` or `dip:white`). The scene heading shows this decision before shot cards exist. On older boards the editor keeps the next shot's stored transition. If it is missing, an established place or time change uses `dip` and a continuous boundary uses `cut`.
 
-**Within a scene every shot after the first carries a join.** The join is chosen from what happened between
-the two shots, one boundary at a time, and `check-scenes.js` reports a shot that has none (the
-field is written when the shots are staged — SKILL.md §4 — so `--draft` reports it as later);
-the builder assembles a missing transition as a `cut` (`edit-plan.js`). `shot_icons` sets it from the
-shot before (`next`), and the review shows it as the last icon of that shot's row; `storyboard_apply
-transitions` sets it by the incoming shot's number. There is no count budget and no
-boundary where a visible join is forbidden: a join that fits its boundary is never one too
-many, and one that does not fit is wrong at any count. The first shot has nothing in front of
-it, so it takes `"dip"` (it opens out of black), `"cut"`, or nothing.
+**Inside a generated take.** Write the incoming shot’s English `transitionCue` for a motivated change of view. A timed shot uses `timeline.transition` and `timeline.transitionCue`. The model renders the change within the clip. Each part starts on its own opening picture and joins the preceding part with a straight cut.
+
+**Separately assembled cards.** `shot_icons.next` writes the edit on the incoming card. `storyboard_apply.transitions` addresses that card by number. A missing card edit compiles as a straight cut.
 
 **For a new scene with a changed place or time, prefer `dip`: fade the previous
 picture to black, then fade in the next picture. Use another effect when the story
@@ -1860,7 +1854,7 @@ post-roll is 0.12s; dip pre-roll is 0.30s. Sync footage keeps its original timin
 **Don't derive it from `scene` or `sceneSlug`.** The library uses them inconsistently —
 measured across every episode with the field, several give every single shot its own
 `scene` number, so "new scene → dissolve" would put one at every cut in half the channel.
-Use the recorded scene exit at a group boundary. Within the group write each shot transition where it is wanted. `check-scenes.js` still warns
+Use the recorded scene exit at a group boundary. Within the group write card edits only for separately assembled cards. `check-scenes.js` still warns
 on a `dissolve`, `dip`, `iris` or `blur` between two shots that share a `scene` number — the
 row for "same place and moment" is `jcut`, so either the join or the number is wrong there.
 
@@ -3575,10 +3569,9 @@ strip says no violations.
       scene that moves to a new place or time names its palette in three colours rather than a
       mood word (directing-grammar §3.5). A shot that follows a hard cut, a flashback, or the
       `turn` gets its own beat to land in before the next line (§6 rule 13)
-- [ ] **Each join is a decision** — every shot after the first carries `transition`, chosen
-      from the ordered table in §scene transition, never from the `scene` number: `jcut`
-      only when the two shots are one continuous moment, `cut` only for a smash. Consecutive
-      stills in one scene change size by two steps or the angle (directing-grammar §6 rule 16)
+- [ ] Each scene has an outgoing `exitTransition`. The last part carries that edit. Inside a
+      generated take the incoming shot carries any required model cue. Choose a card edit
+      from the transition table when the editor joins separate cards.
 - [ ] **When reviewing a requested clip, check its positive locks** — what has to hold in every
       frame, written as positive sentences, with each reference given its scope in
       `visual.character` (`{ id, scope }` — "controls the helmet and body only", "appears only in

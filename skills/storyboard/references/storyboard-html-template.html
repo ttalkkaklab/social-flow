@@ -36,7 +36,7 @@
       Identifier names (SCENES, scene-N.png) stay as they are.
     · The shot header carries the shot's summary and its icon row in reading order: render
       route, size, angle, camera move (plus focus), depth, primary video input, and
-      the join into the next shot (stored on the next shot's transition — shot_icons next).
+      the incoming video-model direction. The scene heading carries the outgoing edit.
     · The shot body: on the left what the video call takes — the start image, the end image a
       first_last shot needs, and the reference slots of its video lane; on the right the
       shot's lines, speaker by speaker.
@@ -2099,7 +2099,7 @@ window.STORYBOARD_READY = (async function () {
       promptMotion: "Movement prompt", promptSpeechClip: "Speech-clip prompt",
       promptBg: "Background prompt", metaSlide: "Slide", promptSlidePlan: "Slide plan",
       privacyNote: "Avoiding private detail — ",
-      transitionKey: "transition · into the next shot",
+      transitionKey: "Editor · transitions between clips",
       transitionNames: { cut: "Straight cut", dip: "Fade through black", "dip:white": "Fade through white", jcut: "Sound leads, then picture cuts", dissolve: "Cross dissolve", iris: "Circle reveal", blur: "Blur dissolve", zoom: "Zoom fade", push: "Slide reveal", whip: "Whip pan" },
       transitionHint: {
         cut: "Picture and sound change together, no added pre-roll. For a cut on action, an eyeline or composition match, or a reveal that lands on the new frame.",
@@ -2115,8 +2115,6 @@ window.STORYBOARD_READY = (async function () {
       },
       transitionDirs: { l2r: "left → right", r2l: "right → left", u2d: "top → bottom", d2u: "bottom → top" },
       transitionDirKey: "direction: left→right · right→left · top→bottom · bottom→top",
-      transitionMissing: "Join to the next shot not set",
-      transitionNext: "into the next shot",
       transitionReason: "Reason",
       transitionContinuity: "Continuity",
 
@@ -2469,7 +2467,7 @@ window.STORYBOARD_READY = (async function () {
       promptMotion: "움직임 프롬프트", promptSpeechClip: "말하는 클립 프롬프트",
       promptBg: "배경 프롬프트", metaSlide: "슬라이드", promptSlidePlan: "슬라이드 구성",
       privacyNote: "사생활 피하기 — ",
-      transitionKey: "전환 효과 · 다음 샷으로 넘어갈 때",
+      transitionKey: "편집 · 클립 사이 전환 효과",
       transitionNames: { cut: "바로 전환", dip: "검정 페이드", "dip:white": "흰색 페이드", jcut: "다음 목소리 먼저, 화면은 뒤에 전환", dissolve: "화면 겹치며 전환", iris: "원이 열리며 전환", blur: "흐려지며 전환", zoom: "확대하며 전환", push: "밀어내며 전환", whip: "빠르게 휘돌며 전환" },
       transitionHint: {
         cut: "그림과 소리가 함께 바뀝니다. 동작 연결, 시선·구도 맞춤, 새 화면에서 드러나는 공개에 씁니다.",
@@ -2485,8 +2483,6 @@ window.STORYBOARD_READY = (async function () {
       },
       transitionDirs: { l2r: "왼쪽 → 오른쪽", r2l: "오른쪽 → 왼쪽", u2d: "위 → 아래", d2u: "아래 → 위" },
       transitionDirKey: "방향: 왼→오 · 오→왼 · 위→아래 · 아래→위",
-      transitionMissing: "다음 샷 전환 미지정",
-      transitionNext: "다음 샷으로",
       transitionReason: "선택 이유",
       transitionContinuity: "두 화면의 연결",
 
@@ -3251,7 +3247,7 @@ window.STORYBOARD_READY = (async function () {
     return '<div class="scene-workbench"><div class="scene-tab-bar"><div class="scene-tab-list" role="tablist" aria-label="' +
       esc(T.sceneNamed(grp.label || grp.scene)) + '">' + buttons + '</div></div>' + panels + '</div>';
   }
-  function shotBodyHtml(s, narr, grouped, shotNo, directionIcons, board) {
+  function shotBodyHtml(s, narr, grouped, shotNo, directionIcons, board, modelDirection) {
     board = board || window;
     var RR = window.RENDER_ROUTING, ko = LANG === "ko", fp = RR ? RR.framePlan(s) : { mode: "first" }, lane = refLane(s, fp);
     var refs = (RR ? RR.imageReferences(s) : []).filter(function (r) { return r && r.use !== "image"; });
@@ -3340,7 +3336,7 @@ window.STORYBOARD_READY = (async function () {
     }).join("\n")]]);
     var none = function (t) { return '<div class="speech-silent">' + t + "</div>"; };
     var direction = fields([[ko ? "구도" : "Framing", tl.framing], [ko ? "동작" : "Action", tl.action || (s.shot?.videoDesign || {}).action || vis.action || (video.promptSource || {}).action],
-      [ko ? "화면 전환" : "Transition", [tl.transition || s.transition, tl.transitionCue].filter(Boolean).join(" · ")]]);
+      [ko ? "샷 전환 · 영상 모델" : "Shot transition · video model", modelDirection?.transitionCue]]);
     var legacy = grouped ? "" : fields([[ko ? "영상 프롬프트" : "Video prompt", video.prompt || (video.speechBinding || {}).videoPrompt],
       [ko ? "말하는 클립 프롬프트" : "Speech-clip prompt", (vis.clip || {}).prompt]]);
     function shotControl(key, label, drawing, body) {
@@ -3716,8 +3712,9 @@ window.STORYBOARD_READY = (async function () {
     var exit = sceneExitPlan.exits.get(group.scene) || {transition:next ? next.transition || 'cut' : 'end'};
     var effect = exit.transition;
     var label = effect === 'end' ? (LANG === 'ko' ? '그대로 끝내기' : 'End on this shot') : joinName(effect);
-    var title = (LANG === 'ko' ? '씬 끝 · ' : 'Scene exit · ') + label;
-    return '<span class="scene-exit" data-transition="' + esc(effect) + '" title="' + esc(exit.reason || title) + '">' +
+    var title = (LANG === 'ko' ? '씬 전환 · 편집 · ' : 'Scene exit · edit · ') + label;
+    if (exit.transitionSeconds !== undefined) title += ' · ' + exit.transitionSeconds + (LANG === 'ko' ? '초' : 's');
+    return '<span class="scene-exit" data-transition="' + esc(effect) + '" title="' + esc([title, exit.reason, exit.continuity].filter(Boolean).join(' · ')) + '">' +
       joinIcon(effect) + '<span>' + esc(title) + '</span></span>';
   }
   function joinTitle(kind) {
@@ -6019,7 +6016,8 @@ window.STORYBOARD_READY = (async function () {
            '<span class="scene-band-title">' + copy(scTitle) + "</span>" +
            (scTurn ? '<span class="scene-turn">' + copy(scTurn) + "</span>" : "") + clicheLane(grp.scene) +
            (scSummary ? '<p class="scene-band-synopsis">' + copy(scSummary) + "</p>" : "") +
-           sceneOutHtml(sc) + (lastPart ? sceneExitIcon(grp) : "") + "</span>" +
+           sceneOutHtml(sc) + (lastPart ? sceneExitIcon(grp) : '<span class="scene-exit part-join" data-part-join="cut">' + joinIcon('cut') +
+             (LANG === 'ko' ? '다음 파트 연결 · 편집 · 바로 전환' : 'Next part · edit · straight cut') + '</span>') + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + "</span>" +
            '</summary><div class="scene-band-body">';
       var takes = sceneCardTakes(grp, players, firstPart);
@@ -6196,17 +6194,23 @@ window.STORYBOARD_READY = (async function () {
       var plan = review.currentPlan(report.candidates, undefined, [s.id]);
       chips += requestGenerationIcon(plan, report.shotModes?.[s.id], 'shot-mode-' + no);
     }
-    // The join into the next shot — stored on the next shot's transition, which assembly reads (edit-plan.js).
-    var nextShot = SCENES[i + 1];
-    if (s.type !== "broll" && s.type !== "outro" && nextShot && nextShot.type !== "broll" && nextShot.type !== "outro") {
-      var sceneJoin = sceneExitPlan.incoming.get(i + 1);
-      var nj = sceneJoin ? sceneJoin.transition : typeof nextShot.transition === "string" ? nextShot.transition : "";
-      var ne = sceneJoin || nextShot.edit || {}, nk = nj === "dip:white" ? nj : nj.split(":")[0];
+    var previous = SCENES[i - 1];
+    var joinScope = cc.joinOwner(parent, previous, s);
+    var modelDirection;
+    if (joinScope === 'model') modelDirection = cc.modelJoin(s);
+    if (modelDirection && (modelDirection.transitionCue || modelDirection.transition !== 'hard_cut')) {
+      var modelLabel = (LANG === 'ko' ? '샷 전환 · 영상 모델' : 'Shot transition · video model');
+      var modelKind = {on_cue:'', hard_cut:'', whip_pan:LANG === 'ko' ? '휩 팬' : 'Whip pan',
+        foreground_wipe:LANG === 'ko' ? '전경 와이프' : 'Foreground wipe', fade:LANG === 'ko' ? '페이드' : 'Fade'}[modelDirection.transition] ?? joinName(modelDirection.transition);
+      chips += '<span data-model-join="' + esc(modelDirection.transition) + '">' +
+        chip('', [modelLabel, modelKind].filter(Boolean).join(' · '), [modelLabel, modelKind, modelDirection.transitionCue].filter(Boolean).join(' · ')) + '</span>';
+    } else if (joinScope === 'card' && previous && s.transition && !['broll','outro'].includes(s.type)) {
+      var nj = s.transition;
+      var ne = s.edit || {}, nk = nj === "dip:white" ? nj : nj.split(":")[0];
       var nsec = nk === "cut" ? 0 : nk === "dip" || nk === "dip:white" ? null : ne.transitionSeconds !== undefined ? ne.transitionSeconds : JOIN_SECONDS[nk];
-      chips += nj ? chip(joinIcon(nj), joinName(nj), joinName(nj) + " · " + T.transitionNext + (nsec !== null && nsec !== undefined ? " · " + nsec + "s" : "") +
+      chips += chip(joinIcon(nj), joinName(nj), joinName(nj) + " · " + (LANG === 'ko' ? '편집 · 이 카드로' : 'Edit into this card') + (nsec !== null && nsec !== undefined ? " · " + nsec + "s" : "") +
           "\n" + (T.transitionHint[nk] || nj) + (ne.reason ? "\n\n" + T.transitionReason + " — " + ne.reason : "") +
-          (ne.continuity ? "\n" + T.transitionContinuity + " — " + ne.continuity : ""))
-        : chip(joinIcon(""), T.transitionMissing, T.transitionMissing);
+          (ne.continuity ? "\n" + T.transitionContinuity + " — " + ne.continuity : ""));
     }
     // The direction-join line (시작 / 전환 미설정 …) under the row is dropped
     h += summaryHtml.replace(/<div class="direction-join">[\s\S]*$/, "").replace(/<div class="direction-summary"[\s\S]*?<\/div>/, function () {
@@ -6238,7 +6242,7 @@ window.STORYBOARD_READY = (async function () {
       var vis = s.visual || {};
       var states = revealsOf(s);
 
-      h += shotBodyHtml(s, narr, hasSceneField, no, directionIcons, grp.board);
+      h += shotBodyHtml(s, narr, hasSceneField, no, directionIcons, grp.board, modelDirection);
       var shotHasPlayer = players.some(function (player) { return player.ids.includes(s.id); });
       if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,shotHasPlayer);
 

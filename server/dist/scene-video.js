@@ -26,7 +26,7 @@ export function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene
 export function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCoverage(raw, scene, board), options = {}) {
     const { namedReferencesOnly, guideMode, guideLimit, concise = false, bindSingleShotDialogue, untimedH3 = false } = options;
     const render = load('../../skills/storyboard/references/render-routing.js');
-    const { shotCoverageSeconds } = load('../../skills/storyboard/references/structure-contract.js');
+    const { shotCoverageSeconds, modelJoin } = load('../../skills/storyboard/references/structure-contract.js');
     const members = raw;
     const fps = scene.fps ?? 24;
     if (scene.oneTake && members.length !== 1)
@@ -57,8 +57,10 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
         seconds += sourceDuration ?? 0;
         const startFrame = untimedH3 && timeline ? timeline.startFrame : cursor;
         const endFrame = untimedH3 && timeline ? timeline.endFrame : Math.round(seconds * fps);
-        const incoming = member.transition && member.transition !== 'cut' ? member.transition : 'hard_cut';
-        const transition = timeline?.transition ?? (index === 0 ? 'open' : incoming);
+        const incoming = modelJoin(member);
+        if (index === 0 && incoming.transitionCue)
+            throw new Error('scene_video_timing: an opening shot has no incoming transition cue on ' + shotId);
+        const transition = index === 0 ? timeline?.transition ?? 'open' : incoming.transition;
         if (!untimedH3 && (endFrame <= cursor || timeline && (timeline.startFrame !== startFrame || timeline.endFrame !== endFrame)) ||
             (transition === 'open') !== (index === 0))
             throw new Error('scene_video_timing: inconsistent frame range or transition on ' + shotId);
@@ -169,7 +171,7 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
                 ...(warnings.length ? { warnings } : {}) };
         });
         return { shotId, startFrame, endFrame, transition, framing, action,
-            ...(timeline?.transitionCue ? { transitionCue: timeline.transitionCue } : {}),
+            ...(incoming.transitionCue ? { transitionCue: incoming.transitionCue } : {}),
             ...(concise && notes.end ? { closingState: notes.end } : {}),
             ...(positions?.length ? { openingPositions: positions } : {}), ...(blocking ? { blocking } : {}),
             ...(sound ? { sound } : {}), ...(dialogue.length ? { dialogue } : {}) };
