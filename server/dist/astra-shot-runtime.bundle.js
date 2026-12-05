@@ -54849,11 +54849,12 @@ function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateA
 }
 var videoApproveSchema = external_exports.object({
   extraAttempt: external_exports.literal(true).optional(),
+  attemptNumber: external_exports.number().int().positive().optional(),
   episode: external_exports.string().min(1),
   planIds: external_exports.array(external_exports.string().regex(/^[a-f0-9]{64}$/)).min(1).optional().describe("Video plans the user approved after seeing each shot's prompt, images and cost"),
   auto: external_exports.boolean().optional().describe("true: the user approves every shot's video from now on; false: ask before each shot again"),
   request: external_exports.string().trim().min(1).describe("The user's own words that gave this approval")
-}).strict().refine((input) => input.planIds !== void 0 || input.auto !== void 0, "name planIds or auto").refine((input) => !input.extraAttempt || input.planIds?.length === 1 && input.auto === void 0, "An extra attempt requires explicit approval for one plan.");
+}).strict().refine((input) => input.planIds !== void 0 || input.auto !== void 0, "name planIds or auto").refine((input) => !input.extraAttempt || input.planIds?.length === 1 && input.auto === void 0, "An extra attempt requires explicit approval for one plan.").refine((input) => input.attemptNumber === void 0 || input.extraAttempt, "A numbered attempt requires explicit extra-attempt approval.");
 
 // src/opening-review.ts
 import * as nodeModule2 from "node:module";

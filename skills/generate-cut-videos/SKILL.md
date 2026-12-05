@@ -82,7 +82,7 @@ Plan each scene for one model call: the plan returns its named `promptTemplate`.
 
 ## Correcting a scene take
 
-Change the relevant beat, dialogue or image on the storyboard. Regenerate the complete scene using its selected model and one reviewed request. Each scene has up to five generation attempts, including its first take. An explicit user exception for a sixth attempt is recorded with `video_approve {planIds:[id],extraAttempt:true,request}` for that single plan. For a host handoff, apply the same limit to the host's scene requests. Retain the previous candidate until the new take has been reviewed.
+Change the relevant beat, dialogue or image on the storyboard. Regenerate the complete scene using its selected model and one reviewed request. Each scene has up to five generation attempts, including its first take. An explicit user exception for a sixth attempt is recorded with `video_approve {planIds:[id],extraAttempt:true,request}` for that single plan. When the user explicitly names a later attempt number, pass that exact number as `attemptNumber` with the plan-specific approval. Dispatch checks it against the part’s recorded attempts. For a host handoff, apply the same limit to the host's scene requests. Retain the previous candidate until the new take has been reviewed.
 
 For dialogue, read [dialogue coverage](../storyboard/references/dialogue-coverage.md)
 before writing prompts. Confirm the visible speaking face and silent foreground listener

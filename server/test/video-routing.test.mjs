@@ -418,6 +418,12 @@ test('five attempts belong to the scene number across revisions and shot moves',
  const seventh=f.plan('seventh',{},secondShot.id);
  approveVideo({episode:f.episode,planIds:[seventh.id],extraAttempt:true,request:'One extra take'});
  await assert.rejects(f.execute(seventh,async()=>assert.fail('seventh attempt dispatched')),/video_attempt_limit/);
+ assert.throws(()=>approveVideo({episode:f.episode,planIds:[seventh.id],attemptNumber:7,request:'Seven'}));
+ approveVideo({episode:f.episode,planIds:[seventh.id],extraAttempt:true,attemptNumber:8,request:'Only attempt eight'});
+ await assert.rejects(f.execute(seventh,async()=>assert.fail('wrong numbered attempt dispatched')),/next attempt 7/);
+ approveVideo({episode:f.episode,planIds:[seventh.id],extraAttempt:true,attemptNumber:7,request:'Approve this seventh take'});
+ await f.execute(seventh,async()=>result);
+ await assert.rejects(f.execute(f.plan('eighth',{},secondShot.id),async()=>assert.fail('approval carried forward')),/video_attempt_limit/);
  await f.execute(f.plan('other-scene', {}, firstShot.id), async () => result);
  assert.equal(f.state().jobs['other-scene'].status, 'completed');
 });

@@ -139906,11 +139906,12 @@ function authorization(context2) {
 }
 var videoApproveSchema = external_exports.object({
   extraAttempt: external_exports.literal(true).optional(),
+  attemptNumber: external_exports.number().int().positive().optional(),
   episode: external_exports.string().min(1),
   planIds: external_exports.array(external_exports.string().regex(/^[a-f0-9]{64}$/)).min(1).optional().describe("Video plans the user approved after seeing each shot's prompt, images and cost"),
   auto: external_exports.boolean().optional().describe("true: the user approves every shot's video from now on; false: ask before each shot again"),
   request: external_exports.string().trim().min(1).describe("The user's own words that gave this approval")
-}).strict().refine((input) => input.planIds !== void 0 || input.auto !== void 0, "name planIds or auto").refine((input) => !input.extraAttempt || input.planIds?.length === 1 && input.auto === void 0, "An extra attempt requires explicit approval for one plan.");
+}).strict().refine((input) => input.planIds !== void 0 || input.auto !== void 0, "name planIds or auto").refine((input) => !input.extraAttempt || input.planIds?.length === 1 && input.auto === void 0, "An extra attempt requires explicit approval for one plan.").refine((input) => input.attemptNumber === void 0 || input.extraAttempt, "A numbered attempt requires explicit extra-attempt approval.");
 var approvalsFile = (episode) => path30.join(episode, ".work/video-routing/approvals.json");
 function readApprovals(episode) {
   return fs19.existsSync(approvalsFile(episode)) ? JSON.parse(fs19.readFileSync(approvalsFile(episode), "utf8")) : { plans: {} };
@@ -139957,7 +139958,7 @@ function approveVideo(raw) {
       if (plan2.characterBindings) shown.characterBindings = plan2.characterBindings;
     }
     shown.lines = context2.lines;
-    approvals.plans[id2] = { ...input.extraAttempt ? { extraAttempt: true } : {}, ...plan2.sceneNo === void 0 ? {} : { sceneNo: plan2.sceneNo }, ...plan2.part ? { part: plan2.part } : {}, shotId: plan2.shotId, requestId: plan2.requestId, request: input.request, at, shown };
+    approvals.plans[id2] = { ...input.extraAttempt ? { extraAttempt: true, attemptNumber: input.attemptNumber } : {}, ...plan2.sceneNo === void 0 ? {} : { sceneNo: plan2.sceneNo }, ...plan2.part ? { part: plan2.part } : {}, shotId: plan2.shotId, requestId: plan2.requestId, request: input.request, at, shown };
   }
   atomicJson(approvalsFile(episode), approvals);
   writeApprovalView(episode, approvals);
@@ -140065,8 +140066,12 @@ async function executeVideo(raw, dispatch) {
     const used = jobs.reduce((sum, job) => sum + (job.settledUsd ?? job.reserveUsd), state.openingSpendUsd ?? 0);
     if (used + plan2.quote.reserveUsd > auth2.maxUsd + 1e-9) throw new Error("video_budget_exceeded");
     const attempts = priorPlans.filter((previous) => previous.sceneNo === plan2.sceneNo && (previous.part ?? "A") === (plan2.part ?? "A")).length;
-    const limit2 = SCENE_VIDEO_ATTEMPT_LIMIT + (approvals.plans[id2]?.extraAttempt ? 1 : 0);
-    if (attempts >= limit2) {
+    const approval = approvals.plans[id2];
+    const limit2 = SCENE_VIDEO_ATTEMPT_LIMIT + (approval?.extraAttempt ? 1 : 0);
+    const numberedAttempt = approval?.extraAttempt && approval.attemptNumber;
+    if (numberedAttempt && numberedAttempt !== attempts + 1)
+      throw new Error(`video_attempt_limit: approved attempt ${numberedAttempt} differs from the next attempt ${attempts + 1}`);
+    if (!numberedAttempt && attempts >= limit2) {
       throw new Error(`video_attempt_limit: scene ${takeKey(plan2.sceneNo, plan2.part)} has used all ${limit2} attempts`);
     }
     state.jobs[plan2.requestId] = {
@@ -154865,6 +154870,7 @@ Returns: the approval record (auto and approved plans).`,
     inputSchema: { type: "object", additionalProperties: false, properties: {
       episode: { type: "string", description: "Absolute episode directory used by video_plan." },
       extraAttempt: { type: "boolean", enum: [true], description: "Only when the user explicitly grants one additional attempt beyond the five for this scene or part. Applies to a single named plan, never auto approval." },
+      attemptNumber: { type: "integer", minimum: 1, description: "Use with extraAttempt only when the user explicitly approves this numbered take. It must match the next attempt for this part at dispatch." },
       planIds: { type: "array", minItems: 1, items: { type: "string", pattern: "^[a-f0-9]{64}$" }, description: "Plans the user approved after seeing each shot's prompt, images and cost" },
       auto: { type: "boolean", description: "true: the user approves every shot's video from now on; false: ask before each shot again" },
       request: { type: "string", description: "The user's own words that gave this approval" }

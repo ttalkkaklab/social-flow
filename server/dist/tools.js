@@ -5347,6 +5347,7 @@ Returns: the approval record (auto and approved plans).`,
     inputSchema: { type: 'object', additionalProperties: false, properties: {
             episode: { type: 'string', description: 'Absolute episode directory used by video_plan.' },
             extraAttempt: { type: 'boolean', enum: [true], description: 'Only when the user explicitly grants one additional attempt beyond the five for this scene or part. Applies to a single named plan, never auto approval.' },
+            attemptNumber: { type: 'integer', minimum: 1, description: 'Use with extraAttempt only when the user explicitly approves this numbered take. It must match the next attempt for this part at dispatch.' },
             planIds: { type: 'array', minItems: 1, items: { type: 'string', pattern: '^[a-f0-9]{64}$' }, description: 'Plans the user approved after seeing each shot\'s prompt, images and cost' },
             auto: { type: 'boolean', description: 'true: the user approves every shot\'s video from now on; false: ask before each shot again' },
             request: { type: 'string', description: 'The user\'s own words that gave this approval' }
