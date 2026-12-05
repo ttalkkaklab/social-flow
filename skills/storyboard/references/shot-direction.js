@@ -220,11 +220,12 @@
     timed.forEach(x => { counts[x.seconds] = (counts[x.seconds] || 0) + 1; });
     const sizes = [...new Set(timed.map(x => x.size))].sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99));
     const heldBeats = entries.flatMap(({ s, i }) => {
-      if (s.shot?.render?.mode !== 'generated_video') return [];
+      const mode = s.shot?.render?.mode;
+      if (mode && mode !== 'generated_video') return [];
       const camera = cameraOf(s, 'en');
       if (!['static', 'camera.static'].includes(camera.key)) return [];
       if (s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason))) return [];
-      const actions = (s.performance || []).filter(event => event?.kind === 'action' && text(event.text)).map(event => event.text);
+      const actions = (Array.isArray(s.performance) ? s.performance : []).filter(event => event?.kind === 'action' && text(event.text)).map(event => event.text);
       const dialogue = directions().orderedSpeech(s).map(n => n?.tts).filter(text);
       const action = actions.length ? actions.join(' ') : s.summary || s.shot?.videoDesign?.action || s.shot?.info;
       if (!text(action) && !dialogue.length) return [];

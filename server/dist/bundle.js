@@ -101527,11 +101527,12 @@ var require_shot_direction = __commonJS({
         });
         const sizes = [...new Set(timed.map((x2) => x2.size))].sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99));
         const heldBeats = entries.flatMap(({ s: s2, i: i2 }) => {
-          if (s2.shot?.render?.mode !== "generated_video") return [];
+          const mode = s2.shot?.render?.mode;
+          if (mode && mode !== "generated_video") return [];
           const camera = cameraOf(s2, "en");
           if (!["static", "camera.static"].includes(camera.key)) return [];
           if (s2.shot?.techniques?.some((t2) => t2?.id === "camera.static" && text4(t2.reason))) return [];
-          const actions = (s2.performance || []).filter((event) => event?.kind === "action" && text4(event.text)).map((event) => event.text);
+          const actions = (Array.isArray(s2.performance) ? s2.performance : []).filter((event) => event?.kind === "action" && text4(event.text)).map((event) => event.text);
           const dialogue = directions2().orderedSpeech(s2).map((n) => n?.tts).filter(text4);
           const action2 = actions.length ? actions.join(" ") : s2.summary || s2.shot?.videoDesign?.action || s2.shot?.info;
           if (!text4(action2) && !dialogue.length) return [];
