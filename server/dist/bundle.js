@@ -101246,7 +101246,7 @@ var require_music_spotting = __commonJS({
         return [...new Set(ranges.filter((range) => cards.some((index) => index >= range.first && index <= range.last)).map((range) => range.cue))];
       };
     }
-    function h3BackgroundMusic(board, scene, projectDefault = false) {
+    function h3BackgroundMusic(board, scene, projectDefault = true) {
       const { h3BackgroundMusic: preference = projectDefault } = board.PRODUCTION ?? {};
       if (typeof preference !== "boolean") throw new Error("PRODUCTION.h3BackgroundMusic must be a boolean");
       if (scene.music?.decision) return scene.music.decision === "native";
@@ -139114,7 +139114,7 @@ function buildH3Plan(input, context2, persist) {
     sound: typeof sound === "string" && !sound.trim() ? void 0 : sound
   });
   const pacing = takePacing ?? direction.h3Pacing;
-  const h3BackgroundMusic = options.generateAudio !== false && (takeMusic ?? context2.h3BackgroundMusic ?? false);
+  const h3BackgroundMusic = options.generateAudio !== false && (takeMusic ?? context2.h3BackgroundMusic ?? true);
   const outputPath = episodeOutputPath(context2.episode, options.outputPath ?? "storyboard/video");
   const h3 = composeH3Scene(context2.episode, context2.board, context2.sceneMembers, direction, h3BackgroundMusic, {
     ...options,
@@ -152891,7 +152891,7 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
               renderRatioVersion: { type: "integer", enum: [1], description: "Ratio contract version, always 1 for new settings." },
               format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "Output format, e.g. shorts-9x16." },
               musicDirection: { type: "array", maxItems: 20, items: { type: "string", minLength: 1, maxLength: 300 }, description: "Saved music direction for the channel. Preserve these notes when updating production settings." },
-              h3BackgroundMusic: { type: "boolean", default: false, description: "Request a native instrumental score for gateway H3 scenes. Explicit scene music decisions take precedence." },
+              h3BackgroundMusic: { type: "boolean", default: true, description: "Include an instrumental score in gateway H3 scenes by default. Explicit scene music decisions take precedence." },
               hookFactors: hookFactorsProperty,
               previzRenderer: { type: "string", enum: ["blender", "threejs"], description: "Optional saved previz choice; e.g. blender. Ask only when needed and missing." },
               episodeBudgetUsd: { type: "number", minimum: 0, description: "Optional per-episode USD ceiling, e.g. 5. Does not replace an actual quote and spending authorization." },
