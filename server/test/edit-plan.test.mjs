@@ -49,6 +49,34 @@ test('scene exits cross sequences once, override stale shot joins, and fade out 
   assert.throws(() => compile(board,manifest,{final:true}), /Final scene/);
 });
 
+test('a generated take keeps its internal cuts and uses the scene exit only after its final part', () => {
+  const board = {
+    STRUCTURE:{sequences:[{scenes:[1,2]}], scenes:[
+      {no:1, parts:[{from:'s0003'}], exitTransition:{transition:'dissolve',transitionSeconds:.375}},
+      {no:2, exitTransition:{transition:'end'}},
+    ]},
+    SCENES:['cut','dissolve','dip','cut'].map((transition, i) => ({
+      id:'s000'+(i+1), scene:i === 3 ? 2 : 1, type:'points', transition,
+      edit:i === 1 ? {in:.1, transitionSeconds:.4} : {},
+    })),
+  };
+  const manifest = board.SCENES.map((_,i) => i+'\tvoice.wav\t0\tnone').join('\n');
+  const {plan} = compile(board,manifest,{final:true});
+  assert.deepEqual(plan.map(row => [row.enter,row.handle]), [['cut',0],['cut',0],['cut',.375],['dissolve',0]]);
+  assert.equal(plan[1].in,.1);
+  // Each of these is a separate source even on older generated_video cards.
+  board.SCENES[1].transition = 'dip';
+  for (const visual of [{reuse:{clip:'prior.mp4'}}, {source:'screencast'}, {picture:'recording'}]) {
+    for (const card of board.SCENES.slice(0,2)) {
+      card.visual = visual;
+      card.shot = {render:{mode:'generated_video'}};
+      card.edit = {};
+    }
+    const edited = compile(board,manifest,{final:true}).plan;
+    assert.deepEqual([edited[0].exit,edited[1].enter],['black','black']);
+  }
+});
+
 test('final assembly requires each declared scene to play once in sequence order', () => {
   const structure = {sequences:[{scenes:[1,2,3]}], scenes:[
     {no:1,exitTransition:{transition:'dip'}}, {no:2,exitTransition:{transition:'cut'}}, {no:3,exitTransition:{transition:'dip:white'}},

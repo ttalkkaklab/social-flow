@@ -496,8 +496,7 @@ time: `story_sequence` → `story_scene` → `story_shot` (one sentence per shot
 prompt, camera or dialogue work happens in it. The second step sets each shot's characters with
 `shot_characters` (at most two, or none), then each character's lines with `shot_dialogue`. The
 third sets the attributes the review's icon row shows with `shot_icons`: render route, size,
-angle, camera move, focus, depth, frame plan and the transition into the
-next shot (`next`, stored on that shot's `transition`, which assembly reads). The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
+angle, camera move, focus, depth and frame plan. Use `next` for separately assembled cards. Inside a generated take the incoming shot’s `transitionCue` directs the video model. The scene’s `exitTransition` directs the editor once after the last part. The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
 whose parent is missing (`story_order`); `shot_characters` waits for a story with no gaps and
 `shot_icons` for every shot's characters. Inside an episode a new board starts with
 `story_sequence` — `storyboard_apply` does not create one — and carries
@@ -1097,7 +1096,7 @@ Before committing or merging, check `git status` and recently modified files
 
 ## Scene video generation — owner directive, 2026-11-21
 
-Write one storyboard card per shot and compile one video request per scene, or per part of a scene generated in parts. A cut to a new setup starts a shot. Continuous camera moves and entrances stay on the current card. An explicit one-take request uses one uninterrupted shot. Record each shot’s incoming transition, scene-frame interval, framing, action and image roles. Inspect the actual opening image. Describe each character’s position or off-screen starting place, their emotional change and the essential action at the visible landmark. Use the authored lines and the saved model selection, including distilled LTX first-frame and subject conditioning where supported. Scene audio spans the cuts once. Carry every designated input to the selected adapter or report its shot, role and frame before generation. See [scene generation](skills/generate-cut-videos/SKILL.md).
+Write one storyboard card per shot and compile one video request per scene, or per part of a scene generated in parts. A cut to a new setup starts a shot. Continuous camera moves and entrances stay on the current card. An explicit one-take request uses one uninterrupted shot. Record each shot’s scene-frame interval, framing, action and image roles. When a cut inside the take needs specific timing or motion, give the incoming shot a transition cue. Set the edit after the scene on its exitTransition. Inspect the actual opening image. Describe each character’s position or off-screen starting place, their emotional change and the essential action at the visible landmark. Use the authored lines and the saved model selection, including distilled LTX first-frame and subject conditioning where supported. Scene audio spans the cuts once. Carry every designated input to the selected adapter or report its shot, role and frame before generation. See [scene generation](skills/generate-cut-videos/SKILL.md).
 
 ## Scene production — owner directive, 2026-11-23
 

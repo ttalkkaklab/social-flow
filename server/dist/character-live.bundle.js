@@ -34624,6 +34624,7 @@ var sceneDefaultsSchema = external_exports.object({
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Set camera for an inherited movement ID, axis for the initial screen side and soundPerspective for the default listening perspective. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
+var transitionCueSchema = sceneText.describe("Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.");
 var shotTimelineSchema = external_exports.object({
   startFrame: frame,
   endFrame: frame.describe("Exclusive end, in zero-based scene frames."),
@@ -35575,6 +35576,7 @@ var operations = {
 
 // src/scene-prompt.ts
 var transitions = {
+  on_cue: "change view on the following cue",
   hard_cut: "cut directly",
   dissolve: "dissolve to the next view",
   fade: "fade to the next view",

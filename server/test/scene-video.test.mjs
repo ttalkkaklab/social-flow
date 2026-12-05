@@ -349,6 +349,15 @@ test('declaring the scene cast without endpoint images still allows model-paced 
   const options = {bindDialogue:false, bindOpening:false, suffix:''};
   const compile = () => prepareSceneRequest(1,cards,scene,'/unused',[],options,()=>null,board).request;
   assert.equal(compile().modelPacedCuts, true);
+  const cue = 'Follow the wheel into the puddle as the cart stops.';
+  cards[1].transitionCue = cue;
+  const plan = prepareSceneRequest(1,cards,scene,'/unused',[],options,()=>null,board);
+  assert.equal(plan.request.cuts[0].transitionCue, cue);
+  assert.ok(plan.providerPrompt.includes(cue));
+  cards[0].transitionCue = cue;
+  assert.throws(compile, /opening shot/);
+  delete cards[0].transitionCue;
+  delete cards[1].transitionCue;
   cards[1].timeline = {startFrame:24,endFrame:48,transition:'hard_cut',framing:'Close up.',action:'The wheel stops.'};
   assert.equal(compile().modelPacedCuts, undefined);
 });

@@ -113,7 +113,7 @@ receipt to the board author. With no selected file, choose the type on the first
 1. Storyboard: the story (`story_sequence` → `story_scene` → `story_shot`), each shot's
    characters and lines (`shot_characters` → `shot_dialogue`), each scene's music decision
    (`story_music`), then its icon attributes (`shot_icons`). When writing each scene with
-   `story_scene`, set its required `exitTransition` after the final shot (prefer `dip` for a new place or time, `end` for a direct ending), then give its `audienceSound` decision (`use` or `none`) and reason. Revisit it
+   `story_scene`, set its required `exitTransition` once after the final generation part. Within each take write any model cut cue on the incoming shot (`story_shot.transitionCue`). For the scene exit prefer `dip` for a new place or time, `end` for a direct ending. Then give its `audienceSound` decision (`use` or `none`) and reason. Revisit it
    after the lines and music. Read `storyboard_read.audienceSpotting` and plan the selected
    cues with `storyboard_apply.audienceEffects`. Prepare props and backgrounds with their images,
    after searching for and inspecting real pictures of each recognizable prop and background fixture, including signs and posted documents ([prop research](../storyboard/references/prop-research.md)).

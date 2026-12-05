@@ -376,7 +376,7 @@ behavior in these summaries before choosing the cast; do not reduce every unit t
 "A says / B answers". Revisit boundaries after the lines are written. No
 image, speech, prompt, camera or dialogue work happens in this step.
 
-Set `exitTransition` on **each scene** in `story_scene`. It describes the edit after this scene's last shot, including joins across sequences. Review the scene-exit icon on the outgoing scene heading. Prefer `dip` when the next scene changes place or time. Choose a motivated alternative (for example, a `dissolve` across two related views) and give its reason. Use `{"transition":"end"}` when the final picture ends directly, or `dip` / `dip:white` to fade it out. Use `shot_icons.next` for cuts within the scene. Generating a scene in parts keeps one exit after its final part. For a portrait recording edited from alignment.json, choose cut between scenes and end on the last. For a moving exit after native dialogue, leave moving picture after the final line. For a camera or foreground transition within one generated take, write the incoming shot’s `timeline.transition` and `transitionCue`. At a scene exit, give the two takes their matching action or framing and leave the optical blend to assembly.
+Set `exitTransition` on **each scene** in `story_scene`. It describes the edit after this scene's last shot, including joins across sequences. Review the scene exit on the outgoing scene heading. To change just this edit, pass `sceneExits: [{no: 2, exitTransition: {transition: "dissolve", transitionSeconds: 0.375, reason: "The two doorways overlap."}}]` to `storyboard_apply`. Prefer `dip` when the next scene changes place or time. Choose a motivated alternative (for example, a `dissolve` across two related views) and give its reason. Use `{"transition":"end"}` when the final picture ends directly, or `dip` / `dip:white` to fade it out. For a generated take, write an optional English `story_shot.transitionCue` on the incoming shot, e.g. “As the hoof hits the puddle, turn to the guard.” The model renders this cut. The first shot of each take opens directly. Join successive parts with a straight cut and apply the scene exit once after the final part. Use `shot_icons.next` only when assembling separate cards. For a portrait recording edited from alignment.json, choose cut between scenes and end on the last. For a moving exit after native dialogue, leave moving picture after the final line. For a camera or foreground transition within one generated take, write the incoming shot’s `timeline.transition` and `transitionCue`. At a scene exit, give the two takes their matching action or framing and leave the optical blend to assembly.
 
 When writing each scene with `story_scene`, decide what the viewer should hear at its turn.
 Set `scene.audienceSound` to `{decision:"use",reason}` or `{decision:"none",reason}`.
@@ -426,8 +426,8 @@ action or the next shot. `shot_image` stages the image and the scene writer carr
 When a character leaves a shot later, `shot_characters` keeps their lines
 as `off_screen` and warns, and it warns when the start image shows the old cast; revise them
 with `shot_dialogue` and `shot_image`. The third step, once every shot has its characters, sets what the review's
-icon row shows with `shot_icons` (§4): render route, size, angle, camera move, focus, depth,
-frame plan and `next`, the transition into the following shot (scenes-schema §scene transition). Camera endpoints and blocking then go through `storyboard_apply`. The fourth step,
+icon row shows with `shot_icons` (§4): render route, size, angle, camera move, focus, depth
+and frame plan. The incoming generated shot carries its model cue. The outgoing scene carries its edit. Camera endpoints and blocking then go through `storyboard_apply`. The fourth step,
 once every shot has its icon attributes and the props and backgrounds exist, makes each
 picture shot's start image with `shot_image` from its characters' sheet panels, place and
 props — and its end image only for a `first_last` shot. A place two or more picture shots share gets a 3D set before its shot images
@@ -621,7 +621,7 @@ Before image prompts, perform the required camera-direction pass in
 Choose framing, angle, focus and movement from each beat; never initialize every shot
 with static or copy one generic hold rationale, and never lay a slow approach over every
 close-up in its place: a changing face can be held or approached, and its beat decides which. Set the icon attributes — render route, size,
-angle, move, focus, depth, frame plan, transition to the next shot — with `shot_icons`, then persist the executable
+angle, move, focus, depth and frame plan — with `shot_icons`, then persist the executable
 opening view and move path, cue and landing on each shot. Match the first image to the opening angle. Use the [worked camera examples](references/action-direction.md#write-the-picture-the-audience-needs) to choose the composition and visible motion for this beat, then review the sequence for purposeful holds and
 changes of attention. This is authoring work, not a moving-shot quota or approval gate.
 

@@ -906,16 +906,14 @@ function check(win, fmt, opts) {
     }
   }
 
-  /* ── Scene transitions — one decision per boundary ──
-     Every shot after the first carries a `transition`: the join is chosen from what happens
-     between the two shots (scenes-schema §scene transition — the table is an ordered decision),
-     and `jcut` is that choice when the two shots are one continuous moment. There is no count
-     budget: a join that fits its boundary is never one too many, and a join that does not fit
-     is wrong at any count. The field is written in 4b, so in --draft it is reported as later. */
-  const sceneEntries = require('./structure-contract.js').sceneExitPlan(win).incoming;
+  // Scene exits are editorial. Model-directed cuts inside a take need no card edit.
+  const {sceneExitPlan, joinOwner} = require('./structure-contract.js');
+  const sceneEntries = sceneExitPlan(win).incoming;
+  const scope = (s, i) => joinOwner(win.STRUCTURE?.scenes?.find(scene => scene.no === s.scene), scenes[i - 1], s);
   const firstMain = scenes.findIndex((s) => s.type !== 'broll' && s.type !== 'outro');
   scenes.forEach((s, i) => {
     if (s.type === 'broll' || s.type === 'outro') return;
+    if (['opening','model','part'].includes(scope(s, i))) return;
     const parsed = parseTransition(sceneEntries.get(i)?.transition ?? s.transition);
     const where = 'shot ' + (i + 1);
     if (!parsed) {
@@ -942,7 +940,7 @@ function check(win, fmt, opts) {
 
   // Validate authored edit fields before assets; incomplete draft transitions are handled above.
   if (scenes.some(s => s.edit !== undefined) && scenes.every((s,i) =>
-      i === firstMain || ['broll','outro'].includes(s.type) || s.transition !== undefined)) {
+      i === firstMain || ['broll','outro'].includes(s.type) || sceneEntries.has(i) || scope(s, i) !== 'card' || s.transition !== undefined)) {
     try { require('../../produce/references/edit-plan.js').preview(win); }
     catch (e) { bad('edit plan', e.message); }
   }

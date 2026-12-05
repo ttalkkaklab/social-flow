@@ -102332,6 +102332,22 @@ var require_structure_contract = __commonJS({
           };
         });
       }
+      function joinOwner(scene, previous, shot) {
+        if (!PLACED(shot)) return "card";
+        if (previous && PLACED(previous) && previous.scene !== shot.scene) return "scene";
+        const routing = typeof module === "object" && module.exports ? require_render_routing() : root.RENDER_ROUTING;
+        const generated = (card) => PLACED(card) && !card.visual?.reuse && !routing?.exempt(card) && (!card.shot?.render?.mode || card.shot.render.mode === "generated_video");
+        if (!generated(shot) || previous && !generated(previous)) return "card";
+        if (Array.isArray(scene?.parts) && scene.parts.some((part) => part?.from === shot.id)) return "part";
+        const oneRequest = scene && (scene.videoDirection || scene.frames || scene.speakers || scene.parts?.length || previous?.timeline || shot.timeline || shot.transitionCue);
+        if (!oneRequest) return "card";
+        return previous ? "model" : "opening";
+      }
+      function modelJoin(shot) {
+        if (shot.timeline) return { transition: shot.timeline.transition, transitionCue: shot.timeline.transitionCue };
+        if (shot.transitionCue) return { transition: "on_cue", transitionCue: shot.transitionCue };
+        return { transition: shot.transition && shot.transition !== "cut" ? shot.transition : "hard_cut" };
+      }
       function sceneExitPlan(win) {
         const joins = sceneBoundaries(win);
         const exits = /* @__PURE__ */ new Map(), incoming = /* @__PURE__ */ new Map();
@@ -103152,7 +103168,10 @@ var require_structure_contract = __commonJS({
             propUsage: visual.propUsage || []
           };
           row.media = visual;
-          if (s2.transition) row.transition = s2.transition;
+          const scene = Array.isArray(st.scenes) && st.scenes.find((row2) => row2?.no === s2.scene);
+          const owner = joinOwner(scene, shots[i2 - 1], s2);
+          if (owner === "model") row.modelTransition = modelJoin(s2);
+          else if (owner === "card" && s2.transition) row.transition = s2.transition;
           if (s2.timeline) row.timeline = s2.timeline;
           if (full) row.raw = s2;
           return row;
@@ -103324,6 +103343,12 @@ var require_structure_contract = __commonJS({
         const shots = win.SCENES, ids = /* @__PURE__ */ new Map();
         if (!shots.length) bad("board", "the board has no shots");
         shots.forEach((s2, i2) => {
+          if (s2?.transitionCue) {
+            const scene = Array.isArray(win.STRUCTURE?.scenes) && win.STRUCTURE.scenes.find((row) => row?.no === s2.scene);
+            if (s2.timeline) bad("shot " + (i2 + 1), "Use timeline.transitionCue on a timed shot");
+            if (joinOwner(scene, shots[i2 - 1], s2) !== "model")
+              bad("shot " + (i2 + 1), "transitionCue needs a preceding shot in the same generated take");
+          }
           const where = "shot " + (i2 + 1);
           if (!s2 || typeof s2 !== "object" || Array.isArray(s2)) {
             bad(where, "shot must be an object");
@@ -103565,6 +103590,8 @@ var require_structure_contract = __commonJS({
         check: check2,
         sceneGeography,
         sceneBoundaries,
+        joinOwner,
+        modelJoin,
         sceneExitPlan,
         sceneBoundaryFindings,
         timeMoves,
@@ -103631,7 +103658,7 @@ var require_scene_parts = __commonJS({
         if (scene.videoDirection?.oneTake) problems.push(`scene_part_one_take: scene ${scene.no} is one uninterrupted take; it has no parts`);
         for (const [i2, part] of scene.parts.entries()) {
           const first = cards.find((card) => card.id === part.from);
-          if (first?.timeline?.transitionCue)
+          if (first?.timeline?.transitionCue || first?.transitionCue)
             problems.push(`scene_part_transition: ${part.from} needs its preceding shot for the authored transition cue; start part ${LETTERS[i2 + 1]} at another shot`);
           if (scene.videoDirection?.audio && (!part.videoDirection?.audio || part.videoDirection.audio.path === scene.videoDirection.audio.path))
             problems.push(`scene_part_audio: scene ${scene.no} has a scene-length track; give part ${LETTERS[i2 + 1]} its own edited track, and the scene part A's`);
@@ -103694,7 +103721,7 @@ var require_scene_parts = __commonJS({
         return groups.map((group, index) => {
           const members = group.shotIds.map((id2) => byId.get(id2).card);
           const first = members[0], offset = byId.get(first.id).start;
-          if (index && first.timeline?.transitionCue)
+          if (index && (first.timeline?.transitionCue || first.transitionCue))
             throw new Error("scene_split_transition: " + first.id + " needs its preceding shot for the authored transition cue.");
           const nextId = groups[index + 1]?.shotIds[0], end = nextId ? byId.get(nextId).start : Infinity;
           const last = index === groups.length - 1;
@@ -107448,7 +107475,8 @@ var require_edit_plan = __commonJS({
     }
     function compile(board, text4, { videoWarningsApproved = false, final = false } = {}) {
       const scenes = Array.isArray(board) ? board : board.SCENES;
-      const exits = Array.isArray(board) ? void 0 : require_structure_contract().sceneExitPlan(board);
+      const { sceneExitPlan, joinOwner } = require_structure_contract();
+      const exits = Array.isArray(board) ? void 0 : sceneExitPlan(board);
       const rows2 = text4.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.split("	"));
       const shots = scenes.map((s2, i2) => ({ s: s2, i: i2 })).filter(({ s: s2 }) => !["broll", "outro"].includes(s2.type));
       const authored = board.STRUCTURE?.scenes?.some((scene) => scene?.exitTransition);
@@ -107467,7 +107495,11 @@ var require_edit_plan = __commonJS({
         if (!edit2 || typeof edit2 !== "object" || Array.isArray(edit2)) throw new Error("shot " + (i2 + 1) + ": edit must be an object");
         for (const key of Object.keys(edit2)) if (!["in", "out", "pre", "post", "transitionSeconds", "reason", "continuity"].includes(key)) throw new Error("Unknown edit field: " + key);
         if (exit) edit2 = { ...edit2, reason: exit.reason, continuity: exit.continuity ?? edit2.continuity, transitionSeconds: exit.transitionSeconds };
-        const t2 = exit?.transition ?? s2.transition ?? "cut";
+        const scene = board.STRUCTURE?.scenes?.find((row) => row.no === s2.scene);
+        const owner = joinOwner(scene, shots[k - 1]?.s, s2);
+        const plainJoin = ["opening", "model", "part"].includes(owner);
+        if (plainJoin) edit2 = { ...edit2, transitionSeconds: void 0, reason: void 0, continuity: void 0 };
+        const t2 = exit?.transition ?? (plainJoin ? "cut" : s2.transition) ?? "cut";
         if (!(carry.test(t2) || ["cut", "dip", "dip:white"].includes(t2))) throw new Error("shot " + (i2 + 1) + ': unknown transition "' + t2 + '"; choose a transition in scenes.js');
         if (k === 0 && carry.test(t2)) throw new Error("First shot cannot carry a previous picture");
         const enter = t2 === "dip" ? "black" : t2 === "dip:white" ? "white" : t2;
@@ -125744,6 +125776,7 @@ var sceneDefaultsSchema = external_exports.object({
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Set camera for an inherited movement ID, axis for the initial screen side and soundPerspective for the default listening perspective. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
+var transitionCueSchema = sceneText.describe("Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.");
 var shotTimelineSchema = external_exports.object({
   startFrame: frame,
   endFrame: frame.describe("Exclusive end, in zero-based scene frames."),
@@ -127843,6 +127876,7 @@ function formatReferenceLabel(style, kind, index) {
 
 // src/scene-prompt.ts
 var transitions = {
+  on_cue: "change view on the following cue",
   hard_cut: "cut directly",
   dissolve: "dissolve to the next view",
   fade: "fade to the next view",
@@ -136032,7 +136066,7 @@ function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene) {
 function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCoverage(raw, scene, board), options = {}) {
   const { namedReferencesOnly, guideMode, guideLimit, concise = false, bindSingleShotDialogue, untimedH3 = false } = options;
   const render = load9("../../skills/storyboard/references/render-routing.js");
-  const { shotCoverageSeconds } = load9("../../skills/storyboard/references/structure-contract.js");
+  const { shotCoverageSeconds, modelJoin } = load9("../../skills/storyboard/references/structure-contract.js");
   const members = raw;
   const fps = scene.fps ?? 24;
   if (scene.oneTake && members.length !== 1) throw new Error("scene_one_take: an uninterrupted camera setup must have one shot");
@@ -136055,8 +136089,9 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
     seconds2 += sourceDuration ?? 0;
     const startFrame = untimedH3 && timeline ? timeline.startFrame : cursor;
     const endFrame = untimedH3 && timeline ? timeline.endFrame : Math.round(seconds2 * fps);
-    const incoming = member.transition && member.transition !== "cut" ? member.transition : "hard_cut";
-    const transition = timeline?.transition ?? (index === 0 ? "open" : incoming);
+    const incoming = modelJoin(member);
+    if (index === 0 && incoming.transitionCue) throw new Error("scene_video_timing: an opening shot has no incoming transition cue on " + shotId);
+    const transition = index === 0 ? timeline?.transition ?? "open" : incoming.transition;
     if (!untimedH3 && (endFrame <= cursor || timeline && (timeline.startFrame !== startFrame || timeline.endFrame !== endFrame)) || transition === "open" !== (index === 0)) throw new Error("scene_video_timing: inconsistent frame range or transition on " + shotId);
     cursor = endFrame;
     const notes = sceneShotNotes(raw[index], concise, false, untimedH3);
@@ -136159,7 +136194,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
       transition,
       framing,
       action: action2,
-      ...timeline?.transitionCue ? { transitionCue: timeline.transitionCue } : {},
+      ...incoming.transitionCue ? { transitionCue: incoming.transitionCue } : {},
       ...concise && notes.end ? { closingState: notes.end } : {},
       ...positions?.length ? { openingPositions: positions } : {},
       ...blocking ? { blocking } : {},
@@ -141398,6 +141433,7 @@ var shotSchema = external_exports.object({
   place: nonEmpty.optional(),
   locationId: nonEmpty.optional(),
   referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
+  transitionCue: transitionCueSchema.optional(),
   timeline: shotTimelineSchema.optional(),
   type: tuple(V.TYPES),
   title: external_exports.string().optional(),
@@ -141668,7 +141704,10 @@ function boundaryReview(win, playback, videoTiming, sceneTimings) {
       const silentAction = (shot) => Array.isArray(shot.narration) && shot.narration.length === 0 && (shot.action !== null || Array.isArray(shot.performance) && shot.performance.some((beat) => record4(beat).kind === "action"));
       if (silentAction(left) && silentAction(right)) signals.push("consecutive_silent_actions");
     }
-    const incoming = sceneExits.incoming.get(right.no - 1) ?? right.storedIncoming;
+    const card = source2[right.no - 1];
+    const scene = Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes.find((row) => row?.no === right.scene) : void 0;
+    const owner = contract().joinOwner(scene, source2[left.no - 1], card);
+    const incoming = owner === "model" ? { ...contract().modelJoin(card), reason: null } : owner === "part" ? { transition: "cut", reason: null } : sceneExits.incoming.get(right.no - 1) ?? right.storedIncoming;
     const reason = incoming.reason;
     if (!spliced && reason && reasons.filter((value2) => value2 === reason).length >= 3) signals.push("repeated_reason");
     return {
@@ -141681,6 +141720,7 @@ function boundaryReview(win, playback, videoTiming, sceneTimings) {
       signals,
       // Inserted footage has its own edit scheduling. A raw-array join is not proof of its playback join.
       incoming: spliced ? null : incoming,
+      transitionOwner: spliced ? null : owner,
       joinEvidence: spliced ? "inspect_splice_edit" : "authored_not_verified",
       question: sameScene === false ? "What time, place or event change motivates this boundary?" : "What would a continuous held or motivated moving frame lose here? Preserve an earned reveal, reaction or viewpoint.",
       decision: "needs_editorial_review"
@@ -141893,8 +141933,13 @@ function applyTransition(shots, at, change, scenes) {
   const source2 = shots[at];
   if (["broll", "outro"].includes(source2.type)) throw new Error("Spliced shots use their own assembly transition");
   const priorScene = shots[at - 1]?.scene;
-  if (priorScene !== source2.scene && scenes.some((scene) => scene.no === priorScene && scene.exitTransition))
-    throw new Error("Set exitTransition on outgoing scene " + priorScene + " with story_scene");
+  const owner = scenes.find((scene) => scene.no === source2.scene);
+  const scope = contract().joinOwner(owner, shots[at - 1], source2);
+  if (scope === "opening") throw new Error("The opening shot of a generated take has no incoming edit");
+  if (scope === "model") throw new Error("Use story_shot.transitionCue for a cut within a generated take, or timeline.transitionCue on a timed shot");
+  if (scope === "part") throw new Error("Parts of one scene join with a straight cut. Set exitTransition on the scene for the edit after its final part");
+  if (scope === "scene" && scenes.some((scene) => scene.no === priorScene))
+    throw new Error("Set exitTransition on outgoing scene " + priorScene + " with story_scene or storyboard_apply.sceneExits");
   const moving = !STILL_JOINS.includes(change.transition);
   if (moving && !shots.slice(0, at).some((s2) => !["broll", "outro"].includes(s2.type)))
     throw new Error("First shot cannot carry a previous picture");
@@ -141924,6 +141969,7 @@ var storyboardApplySchema = external_exports.object({
   structure: structureSchema.optional().describe("Replace window.STRUCTURE only"),
   sequences: external_exports.array(sequenceSchema).optional().describe("Upsert sequences by id"),
   scenes: external_exports.array(sceneSchema).optional().describe("Upsert scenes by no"),
+  sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
   shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
   insertShots: external_exports.array(external_exports.object({
@@ -141931,7 +141977,7 @@ var storyboardApplySchema = external_exports.object({
     afterId: shotIdSchema.optional(),
     shots: external_exports.array(shotSchema).min(1)
   }).refine((e2) => e2.after === void 0 !== (e2.afterId === void 0), { message: "give exactly one of after (position) or afterId (shot id)" })).optional().describe("Insert shots after a 1-based position (0 = at the start) or after the shot with afterId. Later positions shift"),
-  transitions: external_exports.array(transitionPatchSchema).min(1).optional().describe("Change only incoming transitions; dip fades through black. Keeps narration and visuals intact"),
+  transitions: external_exports.array(transitionPatchSchema).min(1).optional().describe("Patch joins between separately edited cards. Use sceneExits for scene edits and story_shot.transitionCue inside a generated take."),
   removeShots: external_exports.array(external_exports.number().int().positive()).optional().describe("1-based positions to drop, resolved before the insert"),
   removeShotIds: external_exports.array(shotIdSchema).min(1).optional().describe("Shot ids to drop, resolved before the insert"),
   removeScenes: external_exports.array(external_exports.number().int().positive()).optional(),
@@ -142284,6 +142330,14 @@ function applyPatch(win, patch, opts = {}) {
     const kept = old?.music;
     return kept && !("music" in scene) ? { ...scene, music: kept } : scene;
   }), "no");
+  const changedExits = /* @__PURE__ */ new Set();
+  for (const { no, exitTransition } of patch.sceneExits ?? []) {
+    const index = scenes.findIndex((scene) => scene.no === no);
+    if (index < 0 || patch.removeScenes?.includes(no)) throw new Error("sceneExits: no surviving scene " + no);
+    if (changedExits.has(no)) throw new Error("sceneExits: duplicate scene " + no);
+    changedExits.add(no);
+    scenes[index] = { ...scenes[index], exitTransition };
+  }
   const tracked = next.STORY?.audienceSoundVersion === 1;
   const oldScenes = Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes : [];
   const priorDecisions = new Map(oldScenes.filter((scene) => scene?.audienceSound).map((scene) => [scene.no, scene.audienceSound]));
@@ -142433,7 +142487,13 @@ function applyPatch(win, patch, opts = {}) {
   const priorById = new Map(originalShots.map((shot) => [shot.id, shot]));
   shots = shots.map((shot, i2) => {
     const prior = priorById.get(shot.id);
-    if (!prior || !shot.transition || transitionTargets.has(i2 + 1) || shot.transition !== prior.transition || before.get(shot.id) === after.get(shot.id)) return shot;
+    if (!prior || before.get(shot.id) === after.get(shot.id)) return shot;
+    if (shot.transitionCue && shot.transitionCue === prior.transitionCue) {
+      const { transitionCue: _oldCue, ...rest2 } = shot;
+      shot = rest2;
+      joinNotes.push({ level: "warn", where: String(shot.id), what: "The previous shot changed. Revisit this incoming model cue." });
+    }
+    if (!shot.transition || transitionTargets.has(i2 + 1) || shot.transition !== prior.transition) return shot;
     const { transition, edit: oldEdit, ...rest } = shot;
     const { reason: _reason, continuity: _continuity, transitionSeconds: _seconds, ...edit2 } = oldEdit ?? {};
     joinNotes.push({ level: "warn", where: String(shot.id), what: `the shot before it changed, so its join (${transition}) was cleared \u2014 set it again with shot_icons next on the shot that now precedes it` });
@@ -142453,6 +142513,14 @@ function applyPatch(win, patch, opts = {}) {
   }
   for (const [index, shot] of next.SCENES.entries()) {
     const original = priorById.get(shot.id) ?? (!originalShots[index]?.id ? originalShots[index] : void 0);
+    if (shot.transition && shot.transition !== original?.transition) {
+      const previous = next.SCENES[index - 1];
+      const scope = contract().joinOwner(scenes.find((scene) => scene.no === shot.scene), previous, shot);
+      if (scope === "opening") throw new Error("The opening shot of a generated take has no incoming edit");
+      if (scope === "model") throw new Error("Use transitionCue on the incoming generated shot");
+      if (scope === "part") throw new Error("Parts join with a straight cut");
+      if (scope === "scene" && (original || scenes.find((row) => row.no === previous.scene)?.exitTransition)) throw new Error("Use sceneExits to edit the outgoing scene");
+    }
     const plan2 = shot.shot;
     if (plan2?.size && plan2.size !== original?.shot?.size && V.SIZES.includes(plan2.size) && !V.SCALES.includes(plan2.size))
       throw new Error("shot_size: use a physical scale for size and set viewpoint, arrangement and cutRole independently");
@@ -142898,6 +142966,7 @@ var storyShotSchema = external_exports.object({
     summary: nonEmpty.describe("The story this shot tells, in one sentence"),
     referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
     duration: external_exports.number().finite().positive().optional().describe("Legacy edit duration. For new boards set the total on the scene or part."),
+    transitionCue: transitionCueSchema.nullable().optional(),
     timeline: shotTimelineSchema.optional()
   }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline"))
 }).strict().refine((input) => input.shots.length > 0 || input.completeScene !== void 0, "Supply shot stories or complete a scene picture plan");
@@ -142991,7 +143060,7 @@ function splitStoryScene(args, win, st) {
     throw new Error("scene_split_number: use " + newSceneNo + " for the second part; later scenes move forward in playback order");
   const numbers = new Map(order.map((no, i2) => [no, i2 + (i2 > index ? 2 : 1)]));
   const members = shots.filter((shot) => shot.scene === source2.no), boundary = members.indexOf(first);
-  if (first.timeline?.transitionCue)
+  if (first.timeline?.transitionCue || first.transitionCue)
     throw new Error("scene_split_transition: " + first.id + " needs its preceding shot for the authored transition cue. Choose another boundary.");
   const sequence = st.sequences.find((sequence2) => sequence2.scenes.includes(source2.no));
   const left = args.scenes.find((scene) => scene.no === leftNo), right = args.scenes.find((scene) => scene.no === newSceneNo);
@@ -143144,17 +143213,18 @@ function writeStoryShots(args) {
     return at;
   };
   const origin = /* @__PURE__ */ new Map();
-  for (const { id: id2, pictureBeat, ...entry2 } of args.shots) {
+  for (const { id: id2, pictureBeat, transitionCue, ...entry2 } of args.shots) {
     const owner = st.scenes.find((scene) => scene.no === entry2.scene);
     if (pictureBeat && !owner?.pictureBeats?.some((beat) => beat.key === pictureBeat))
       throw new Error(`picture_plan_key: scene ${entry2.scene} has no picture beat ${pictureBeat}`);
     const fps = owner?.videoDirection?.fps ?? 24;
     const timeline = entry2.timeline;
-    const story = timeline ? {
+    if (timeline && transitionCue) throw new Error("Use timeline.transitionCue on a timed shot");
+    const story = {
       ...entry2,
-      duration: (timeline.endFrame - timeline.startFrame) / fps,
-      transition: { open: void 0, hard_cut: "cut", dissolve: "dissolve", fade: "dip", whip_pan: "cut", foreground_wipe: "cut" }[timeline.transition]
-    } : entry2;
+      ...transitionCue !== void 0 ? { transitionCue: transitionCue ?? void 0 } : {},
+      ...timeline ? { duration: (timeline.endFrame - timeline.startFrame) / fps, transitionCue: void 0 } : {}
+    };
     if (!order.includes(story.scene)) throw new Error(`story_order: scene ${story.scene} is not in a sequence \u2014 write it with story_scene`);
     const boundIndex = pictureBeat ? shots.findIndex((shot) => shot.scene === entry2.scene && shot.pictureBeat === pictureBeat) : -1;
     const index = id2 ? shots.findIndex((shot) => shot.id === id2) : boundIndex;
@@ -143795,7 +143865,7 @@ var shotIconsSchema = external_exports.object({
     accents: external_exports.array(choice.extend({ on: nonEmpty.optional() }).strict()).optional().describe("Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them"),
     depth: depthSchema.optional(),
     frames: external_exports.object({ mode: external_exports.enum(["first", "first_last", "reference"]), reason: nonEmpty.optional(), endState: nonEmpty.optional() }).strict().optional().describe("Frame plan: reference is MSR (subject images + start image)"),
-    next: nextTransitionSchema.optional().describe("The join from this shot into the next one, written on the next shot's transition")
+    next: nextTransitionSchema.optional().describe("Edit between separate cards. For generated takes use story_shot.transitionCue inside a take and story_scene.exitTransition between scenes.")
   }).strict()).min(1)
 }).strict();
 function writeShotIcons(args) {
@@ -154129,7 +154199,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     description: `Use scene pictureBeats to plan the visible causes and changes a viewer needs. Bind existing cards with pictureBeat. With completeScene and shots:[] the writer inserts the missing moments in order and keeps existing cards. Inspect storyboard_read.pictureCoverage and the actual pictures. Start a separate shot on each cut or change of speaker. Track a pan, dolly, zoom or entrance within the same take. Keep duration on the scene or part. Describe shots in order with action and cut cues. Use referenceImage for an optional composition guide. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. A summary may cover several lines from one speaker and the listener\u2019s silent reactions. Keep them together while the framing holds. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
 
-Use shot_icons for untimed framing and camera moves. On a frame-timed route, use timeline.framing. For an incoming whip_pan or foreground_wipe, write timeline.transitionCue with the direction and landing or the occluding object and reveal. The model gets the cue as prose. Do NOT pass top-level characters, dialogue, narration, camera, visual fields or a title \u2014 the input refuses them; a shot's title is on-screen text, which a full_video cut never carries. Once every shot has its story, shot_characters and shot_dialogue come next, then shot_icons; on a board these tools started (STORY.authoring "story-first") storyboard_apply refuses a shot without scene and summary.
+Use transitionCue on an incoming untimed shot for a model-directed cut within one take. Keep the opening shot of each scene or part free of a cut cue. Use shot_icons for untimed framing and camera moves. On a frame-timed route, use timeline.framing. For an incoming whip_pan or foreground_wipe, write timeline.transitionCue with the direction and landing or the occluding object and reveal. The model gets the cue as prose. Do NOT pass top-level characters, dialogue, narration, camera, visual fields or a title \u2014 the input refuses them; a shot's title is on-screen text, which a full_video cut never carries. Once every shot has its story, shot_characters and shot_dialogue come next, then shot_icons; on a board these tools started (STORY.authoring "story-first") storyboard_apply refuses a shot without scene and summary.
 
 Returns: the file written or not, counts, and findings (! violation \xB7 warning).`,
     inputSchema: {
@@ -154147,6 +154217,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
           summary: { type: "string", description: "The story this shot tells, in one sentence" },
           duration: { type: "number", exclusiveMinimum: 0, description: "Omit for gateway H3. Use h3Pacing.seconds on the scene or part. Set a shot duration or timeline for routes with timed shots." },
           referenceImage: { type: "string", description: "Shot composition image, relative to the storyboard. On gateway H3, the scene opening can supply the first shot\u2019s picture." },
+          transitionCue: zodToJsonSchema(transitionCueSchema.nullable(), { $refStrategy: "none" }),
           timeline: zodToJsonSchema(shotTimelineSchema, { $refStrategy: "none" })
         } } }
       },
@@ -154356,7 +154427,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "shot_icons",
     title: "Set each shot's icon attributes (step 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it after every shot has its story and characters (story_shot \u2192 shot_characters), normally after shot_dialogue, set its render route, size, angle, opening view, move, focus, depth, frame plan and next transition. Local file only; generates no media. Do NOT generate images or video here.
+    description: `Use it after every shot has its story and characters (story_shot \u2192 shot_characters), normally after shot_dialogue, set its render route, size, angle, opening view, move, focus, depth, frame plan and any edit between separate cards. Local file only; generates no media. Do NOT generate images or video here.
 
 Read shot-view.md and storyboard_read.techniqueCatalog for the visible subject, crop, viewpoint and reason.
 
@@ -154366,7 +154437,7 @@ Size is distance (els \u2026 ecu). Record single/two/three/group in arrangement 
 
 On still_camera, move is a still effect stored in shot.render.camera; other routes use a camera technique and synchronize visual.camera.movement. Route changes drop the old route's movement. A different move replaces its speed, extent, target, cue and landing. Reapplying the same move keeps the supplied details. Video moves take slow/steady/fast and an English target; rack focus takes English from/to subjects. accents lays camera.speed-ramp or camera.impact-shake over the move, each with the English moment it fires on; they reach the video prompt as one sentence each, and a hero landing is camera.static + angle ground + an impact shake on the landing. A new size without why drops the old why. A still hold is deliberate, not an unset move.
 
-A reason belongs to a choice: size (why), view and a camera move take this shot's reason; a hold (camera.static), a plain cut, the episode's own route and a first or reference frame plan need none, and a new route or frame mode given without a reason drops the old one. Frame reference means MSR. Changing away from first_last removes the end-image binding; switching to/from reference updates panel use. Camera/view/size/depth/focus changes warn to remake existing images; video_plan compiles current attributes when video is requested. next sets the transition into the following shot, with the same checks as storyboard_apply, and is refused on the last shot. Omitted attributes stay unchanged.
+A reason belongs to a choice: size (why), view and a camera move take this shot's reason; a hold (camera.static), a plain cut, the episode's own route and a first or reference frame plan need none, and a new route or frame mode given without a reason drops the old one. Frame reference means MSR. Changing away from first_last removes the end-image binding; switching to/from reference updates panel use. Camera/view/size/depth/focus changes warn to remake existing images; video_plan compiles current attributes when video is requested. Use next only for separately assembled cards. Use story_scene.exitTransition for the outgoing scene edit and story_shot.transitionCue inside a generated take. Omitted attributes stay unchanged.
 
 storyboard_read level:"direction" counts the plan.
 
@@ -154421,7 +154492,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
             reason: { type: "string", description: "Optional. first follows from a silent shot and reference from an on-screen line, so neither needs a sentence; give the reason when the plan is a choice \u2014 first_last says what the pinned end frame controls" },
             endState: { type: "string", description: "first_last: the visible final state" }
           } },
-          next: { type: "object", additionalProperties: false, required: ["transition"], description: "Within a scene, the join from this shot into the next one. Use story_scene.exitTransition for scene boundaries. Stored on the next shot's transition (the field the assembly builder reads)", properties: {
+          next: { type: "object", additionalProperties: false, required: ["transition"], description: "Edit between separately assembled cards. For a scene use story_scene.exitTransition. Within one generated take use story_shot.transitionCue.", properties: {
             transition: { type: "string", enum: ["cut", "dip", "dip:white", "jcut", "dissolve", "iris", "blur", "zoom", "push:l2r", "push:r2l", "push:u2d", "push:d2u", "whip:l2r", "whip:r2l", "whip:u2d", "whip:d2u"], description: "scenes-schema \xA7scene transition: what moved between the two shots picks the join" },
             transitionSeconds: { type: "number", minimum: 0.08, maximum: 0.8, description: "Moving joins only; omit for cut, dip and dip:white" },
             reason: { type: "string", minLength: 1, description: "Why this boundary uses this effect; a plain cut needs none, any other join carries one" },
@@ -154540,6 +154611,15 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
         structure: { type: "object", description: "Replace window.STRUCTURE only" },
         sequences: { type: "array", items: { type: "object", description: "{ id, title, purpose, question?, payoff?, scenes }" }, description: "Upsert sequences by id" },
         scenes: { type: "array", items: zodToJsonSchema(sceneSchema, { $refStrategy: "none" }), description: "Upsert scenes by no. Set exitTransition on each new scene. Omit music or audienceSound to keep its existing decision. Supplying audienceSound replaces the whole plan, including its optional perspective, shift and exit." },
+        sceneExits: { type: "array", minItems: 1, description: "Change just the outgoing scene edit by scene number, after its last generation part. Keeps its shots, parts and other scene settings.", items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["no", "exitTransition"],
+          properties: {
+            no: { type: "integer", minimum: 1 },
+            exitTransition: zodToJsonSchema(sceneExitSchema, { $refStrategy: "none" })
+          }
+        } },
         shots: { type: "array", items: { type: "object", description: "One positional upsert", properties: { no: { type: "number", description: "1-based position" }, shot: storyboardShotInput }, required: ["no", "shot"] }, description: "Upsert shots by 1-based position; no = length + 1 appends. Not with the id fields in the same patch" },
         audienceEffects: zodToJsonSchema(audienceEffectsSchema, { $refStrategy: "none" }),
         sfxEntries: zodToJsonSchema(sfxEntriesSchema, { $refStrategy: "none" }),
@@ -154548,7 +154628,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
         transitions: {
           type: "array",
           minItems: 1,
-          description: 'Patch incoming transitions only, by final shot position after inserts/removals. Prefer dip for a gradual fade through black when place or time changes. Same-scene shots keep their chosen join. Example: [{no:3,transition:"dip",reason:"The next scene begins at night"}].',
+          description: "Patch incoming edits between separately assembled cards by final shot position. Use sceneExits to change the outgoing scene edit. Use story_shot.transitionCue for the video model within a take.",
           items: { type: "object", additionalProperties: false, properties: {
             no: { type: "integer", minimum: 1, description: "Incoming shot, 1-based" },
             transition: { type: "string", enum: ["cut", "dip", "dip:white", "jcut", "dissolve", "iris", "blur", "zoom", "push:l2r", "push:r2l", "push:u2d", "push:d2u", "whip:l2r", "whip:r2l", "whip:u2d", "whip:d2u"], description: "dip = previous picture fades to black, then this picture fades in (up to 0.30s each). dissolve blends pictures without black. jcut leads with sound, then cuts." },

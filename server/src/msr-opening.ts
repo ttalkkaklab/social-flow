@@ -22,6 +22,7 @@ export const sceneDefaultsSchema = z.object({
 }).strict().describe('Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Set camera for an inherited movement ID, axis for the initial screen side and soundPerspective for the default listening perspective. Local focus, framing and state changes coexist with scene rules.');
 export type SceneDefaults = z.infer<typeof sceneDefaultsSchema>;
 const frame = z.number().int().nonnegative();
+export const transitionCueSchema = sceneText.describe('Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.');
 export const shotTimelineSchema = z.object({
   startFrame: frame, endFrame: frame.describe('Exclusive end, in zero-based scene frames.'),
   transition: z.enum(['open', 'hard_cut', 'dissolve', 'fade', 'whip_pan', 'foreground_wipe']),

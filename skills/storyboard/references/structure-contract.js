@@ -475,6 +475,28 @@
     });
   }
 
+  // The editor joins separate clips. Two views generated in one request already share a cut.
+  function joinOwner(scene, previous, shot) {
+    if (!PLACED(shot)) return 'card';
+    if (previous && PLACED(previous) && previous.scene !== shot.scene) return 'scene';
+    const routing = typeof module === 'object' && module.exports ? require('./render-routing.js') : root.RENDER_ROUTING;
+    const generated = card => PLACED(card) && !card.visual?.reuse && !routing?.exempt(card) &&
+      (!card.shot?.render?.mode || card.shot.render.mode === 'generated_video');
+    if (!generated(shot) || previous && !generated(previous)) return 'card';
+    if (Array.isArray(scene?.parts) && scene.parts.some(part => part?.from === shot.id)) return 'part';
+    const oneRequest = scene && (scene.videoDirection || scene.frames || scene.speakers || scene.parts?.length ||
+      previous?.timeline || shot.timeline || shot.transitionCue);
+    if (!oneRequest) return 'card';
+    return previous ? 'model' : 'opening';
+  }
+
+  // Timed boards and older untimed boards keep their authored model direction.
+  function modelJoin(shot) {
+    if (shot.timeline) return {transition:shot.timeline.transition, transitionCue:shot.timeline.transitionCue};
+    if (shot.transitionCue) return {transition:'on_cue', transitionCue:shot.transitionCue};
+    return {transition:shot.transition && shot.transition !== 'cut' ? shot.transition : 'hard_cut'};
+  }
+
   // A scene owns the edit after its final shot. Project that edit onto the next
   // card for the existing renderer. Never change the source shots or their timelines.
   function sceneExitPlan(win) {
@@ -1287,7 +1309,10 @@
       row.references = { characters: visual.character || [], location: s.shot && s.shot.location || visual.locationId,
         props: visual.props || [], propUsage: visual.propUsage || [] };
       row.media = visual;
-      if (s.transition) row.transition = s.transition;
+      const scene = Array.isArray(st.scenes) && st.scenes.find(row => row?.no === s.scene);
+      const owner = joinOwner(scene, shots[i - 1], s);
+      if (owner === 'model') row.modelTransition = modelJoin(s);
+      else if (owner === 'card' && s.transition) row.transition = s.transition;
       if (s.timeline) row.timeline = s.timeline;
       if (full) row.raw = s;
       return row;
@@ -1452,6 +1477,12 @@
     const shots = win.SCENES, ids = new Map();
     if (!shots.length) bad('board', 'the board has no shots');
     shots.forEach((s, i) => {
+      if (s?.transitionCue) {
+        const scene = Array.isArray(win.STRUCTURE?.scenes) && win.STRUCTURE.scenes.find(row => row?.no === s.scene);
+        if (s.timeline) bad('shot ' + (i + 1), 'Use timeline.transitionCue on a timed shot');
+        if (joinOwner(scene, shots[i - 1], s) !== 'model')
+          bad('shot ' + (i + 1), 'transitionCue needs a preceding shot in the same generated take');
+      }
       const where = 'shot ' + (i + 1);
       if (!s || typeof s !== 'object' || Array.isArray(s)) { bad(where, 'shot must be an object'); return; }
       const speakerIssue = shotSpeakerFinding(win, s, i);
@@ -1657,7 +1688,7 @@
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sceneGeography, sceneBoundaries, sceneExitPlan, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);
