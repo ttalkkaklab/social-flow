@@ -3,6 +3,7 @@
 ## Contents
 
 - [Choose the event](#choose-the-event-before-the-technique)
+- [Stage a fictional fight](#stage-a-fictional-fight)
 - [Required camera-direction pass](#required-camera-direction-pass)
 - [Camera fields](#map-purpose-to-the-existing-camera-fields)
 - [Cutting](#cut-on-a-meaningful-change)
@@ -23,6 +24,58 @@ Write the action and reaction before choosing the camera. Use `shot.info` for th
 new information, `shot.feel` for intended experience and existing `shot.cutType` for
 action, reaction or insert. Keep motivation in the scenario; a smile icon cannot
 explain a choice. Scene state does not rewrite the baseline character identity.
+
+## Stage a fictional fight
+
+1. Start with the geography. For a new exchange, show both characters and enough
+   of the floor to read their separation. Give each character a distinct silhouette
+   and an opening position relative to a set landmark. Carry screen direction, gaze,
+   costume and visible prop state across cuts. When the camera crosses the action
+   axis, show the crossing or re-establish both positions in a wider view.
+2. Write the visible cause, response and resulting state in the existing shot
+   directions. Give each shot one main change for the viewer to read. Keep exchanges
+   together when the same view makes cause and response clear. Favor a held frame or
+   simple tracking while the characters move quickly. Give a reaction shot time to
+   show what changed. For stylized effects, preserve a readable pose before the
+   effect and a clear outcome after it.
+3. Use each reference for a specific job. Use identity images for appearance, shot
+   compositions for blocking and camera, and a motion clip for timing or movement
+   on routes that support it. Make the references agree on identity, wardrobe,
+   light and geography. For overlapping characters, location changes or difficult
+   camera movement, consider a simple 3D previsualization of positions and camera.
+   Assign the clip only the role it demonstrates.
+4. Keep the episode's scene boundaries. In gateway H3, write the starting positions
+   in `referenceContinuity.opening` and the event linking the views in
+   `referenceContinuity.bridge`. Put each visible change and its result on its shot.
+   Use one scene or part duration and action cues for cuts. The opening and closing
+   compositions are untimed guides. Inspect the compiled directions and the actual
+   reference roles before sending. Use separately editable parts when a cut must
+   land exactly or the scene exceeds the route's limits.
+
+For example, open wide on two color-coded robots with a floor stripe between them.
+In a closer view from the same side, a flash pushes the orange robot beyond the
+stripe. Hold on the orange robot looking down at the stripe, then looking back up.
+The stripe ties the views together and the last shot shows the consequence.
+
+Judge the first playback for clarity before looking at the plan. On replay, check
+identity, direction, body intersections, floor contact and the order of the event
+and reaction. At each cut, compare the outgoing and incoming state. If a failure is
+local, repair the smallest editable interval, then recheck both joins and sound.
+For an authorized comparison, keep the board and settings fixed, change one reference
+choice and track usable footage and retries. A single published comparison cannot
+rank models across scenes.
+
+[MiniMax H3 reference workflow](https://design.minimax.io/tools/minimax-h3-comfyui) ·
+[MagicFight research](https://arxiv.org/abs/2601.02107) ·
+[Blender previs and frame repair case study](https://karasukami.com/en/news/ez-fight-scene-workflow/)
+
+Use these cases to check the workflow:
+
+| Case | Expected evidence |
+| --- | --- |
+| The two-robot example on gateway H3 | The compiled prompt has both starting positions, the flash and the retreat, then the look back. The plan uses one scene duration and untimed composition guides. |
+| A location change with a previs clip | The next view re-establishes the characters against a landmark. The plan identifies the clip's motion or camera role if the selected route can send it. |
+| A returned take swaps the characters at a cut | Review names the first affected cut, proposes a repair for the affected interval and checks the adjoining cut after repair. |
 
 ## Required camera-direction pass
 
