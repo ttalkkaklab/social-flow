@@ -4864,7 +4864,7 @@ Returns: JSON — { file, mediaBaseDirectory, sha256, version, format, shots, se
       type: 'object',
       properties: {
         path: { type: 'string', description: 'The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js' },
-        level: { type: 'string', enum: ['outline', 'scenes', 'shots', 'full', 'direction'], description: 'outline = sequences with scene numbers · scenes = scene cards with shot numbers · shots (default) = every shot summarised under its scene · full = raw shot objects too · direction = only the direction plan as counts' },
+        level: { type: 'string', enum: ['outline', 'scenes', 'shots', 'full', 'direction'], description: 'outline = sequences with scene numbers · scenes = scene cards with shot numbers · shots (default) = every shot summarised under its scene · full = raw shot objects too · direction = camera choices and counts, with actions and dialogue for reviewing timing and impact' },
         shotId: { type: 'string', description: 'Stable shot ID; adds raw selectedShot with scene and neighboring IDs without removing the overall flow. Unknown or duplicate IDs fail.' },
         audienceEndFor: zodToJsonSchema(audienceEndForSchema, { $refStrategy: 'none' }),
         includeTechniques: { type: 'boolean', description: 'Default true: return canonical techniqueCatalog with ids, purposes, unique icons, provider instructions, decision notes (avoid, pair, specify, vertical), guides for the shot_icons values without an entry, current selections and conflicting-plan advice.' },
