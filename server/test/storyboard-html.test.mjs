@@ -446,8 +446,8 @@ test('a player for one scene part leaves the other part’s shot videos availabl
     render: () => '',
   }};
   const render = () => runInNewContext(partReader + '\nvar h = "", players = [];\n' + players +
-    '\ngrp.items.forEach(({s}) => {' + shot + '}); h', {
-    sc:{parts:[{from:'second'}]}, grp:{scene:2,items}, DOC:{}, window, LANG:'en', CONTENT:{}, esc:String,
+    '\nscenePartsOf(sc, grp).forEach(part => { h += partReviewHtml(grp, part, players); }); grp.items.forEach(({s}) => {' + shot + '}); h', {
+    sc:{parts:[{from:'second'}]}, grp:{scene:2,items}, DOC:{}, window, LANG:'en', CONTENT:{}, esc:String, safeSrc:String,
     productionCutsHtml:s => '<video src="' + s.id + '.mp4"></video>',
   });
   assert.match(render(), /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);

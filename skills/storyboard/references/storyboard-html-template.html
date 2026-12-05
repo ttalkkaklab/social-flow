@@ -3008,6 +3008,39 @@ window.STORYBOARD_READY = (async function () {
         prompt:(i ? sc.parts[i - 1].videoDirection || {} : sc.videoDirection || {}).prompt};
     });
   }
+  function partReviewHtml(grp, part, players) {
+    var ko = LANG === 'ko', label = String(grp.scene) + part.letter;
+    var records = (DOC.partReviewTakes?.[label] || []).filter(function (take) {
+      return JSON.stringify(take.shots) === JSON.stringify(part.ids);
+    });
+    var candidates = (window.VIDEO_PRODUCTION?.candidates || []).filter(function (take) {
+      return !take.historicalScene && take.sceneNo === grp.scene && JSON.stringify(take.shotIds) === JSON.stringify(part.ids);
+    });
+    var h = '<h3>' + esc((ko ? '씬 ' : 'Scene ') + label) + '</h3>';
+    var clips = new Set();
+    function media(path, name) {
+      if (!safeSrc(path) || clips.has(path)) return '';
+      clips.add(path);
+      return '<section class="scene-final-video"><p>' + esc(name) + '</p><video controls playsinline preload="metadata" aria-label="' + esc(name) + '" src="' + esc(path) + '"></video></section>';
+    }
+    function prompt(name, text) {
+      return text ? '<details class="scene-note scene-video-prompt"><summary>' + esc(name) + '</summary><pre>' + esc(text) + '</pre></details>' : '';
+    }
+    records.forEach(function (take) {
+      h += media(take.clip, take.label) + prompt(take.label + ' · ' + take.provenance, take.prompt);
+    });
+    players.filter(function (player) { return player.label === grp.scene + '-' + part.letter; })
+      .forEach(function (player) { h += media(player.clip, label); });
+    h += prompt(ko ? '스토리보드 초안' : 'Authored part prompt', part.prompt);
+    candidates.forEach(function (take) {
+      var name = take.requestId + ' · ' + take.status;
+      var history = prompt(ko ? '요청 계획' : 'Request plan', take.prompt) +
+        prompt(ko ? '전송 원문' : 'Submitted prompt', take.submittedPrompt);
+      if (safeSrc(take.clip)) history += '<a href="' + esc(take.clip) + '">' + esc(ko ? '이 테이크 재생' : 'Play this take') + '</a>';
+      if (history) h += '<details class="scene-note"><summary>' + esc(name) + '</summary>' + history + '</details>';
+    });
+    return h;
+  }
   function sceneVideoPromptHtml(sc, grp) {
     var parts = scenePartsOf(sc, grp);
     if (parts.length) return parts.map(function (part) {
@@ -5841,13 +5874,13 @@ window.STORYBOARD_READY = (async function () {
           DOC.scenePlayback?.[grp.scene],grp.scene,ids);
         if (whole) players.push({clip:whole, ids:ids, label:String(grp.scene)});
       }
-      players.forEach(function (player) {
+      players.filter(function (player) { return player.label === String(grp.scene); }).forEach(function (player) {
         var label = (LANG === 'ko' ? '씬 ' : 'Scene ') + player.label;
         h += '<section class="scene-final-video">' + (player.label.indexOf('-') >= 0 ? '<p>' + esc(label) + '</p>' : '') +
           '<video controls playsinline preload="metadata" aria-label="' + esc(label) + '" src="' + esc(player.clip) + '"></video></section>';
       });
       h += sceneNotesHtml(grp, sceneSettingsHtml(sc, grp, coverage.defaults) + sceneDesignNotes(grp.scene),
-        musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow) + (DOC.audioNotes && DOC.audioNotes[grp.scene] ? '<div class="note">' + copy(DOC.audioNotes[grp.scene]) + '</div>' : ''), sceneVideoPromptHtml(sc, grp));
+        musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow) + (DOC.audioNotes && DOC.audioNotes[grp.scene] ? '<div class="note">' + copy(DOC.audioNotes[grp.scene]) + '</div>' : ''), scenePartsOf(sc, grp).length ? '' : sceneVideoPromptHtml(sc, grp));
       if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG, grp.scene, CONTENT.language,players.length > 0,DOC.scenePlayback?.[grp.scene]?.requestIds);
     }
     h += beatNotes(grp);
@@ -5856,6 +5889,10 @@ window.STORYBOARD_READY = (async function () {
     // sceneNotes · audioNotes · privacy are keyed by scene number, not shot number.
     // Ungrouped historical cards use their original number.
     var sceneKey = g.scene, firstOfScene = item === grp.items[0];
+    var reviewPart = scenePartsOf(sc, grp).find(function (part) { return part.ids.includes(s.id); });
+    if (reviewPart && reviewPart.ids[0] === s.id) {
+      h += '<section class="story-part" id="part-' + grp.scene + reviewPart.letter + '">' + partReviewHtml(grp, reviewPart, players);
+    }
     var narr = s.narration || [];
     h += '<article class="scene" id="shot-' + no + '"><div class="scene-head">';
     h += '<span class="scene-no" title="' + esc(T.shotCap(no) + " · " + (T.type[s.type] || s.type)) + '"><small>' + (LANG === "ko" ? "샷" : "SHOT") + "</small><b>" + (no < 10 ? "0" : "") + no + "</b></span>";
@@ -6089,6 +6126,7 @@ window.STORYBOARD_READY = (async function () {
       }).join('') + '</ol></details>';
     if (!hasSceneField && firstOfScene) h += sceneDesignNotes(sceneKey);
     h += "</article>";
+    if (reviewPart && reviewPart.ids[reviewPart.ids.length - 1] === s.id) h += "</section>";
     });
     if (hasSceneField) h += "</div></details>";
   });
