@@ -154250,8 +154250,8 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
             on: { type: "string", description: 'The moment it fires on, in English: "the moment the kick lands", "each footfall of the golem"' }
           } } },
           depth: depthInput,
-          frames: { type: "object", additionalProperties: false, required: ["mode"], description: "Frame plan; reference = MSR (subject images + start image), which shows the MSR icon", properties: {
-            mode: { type: "string", enum: ["first", "first_last", "reference"], description: "first = start image \xB7 first_last = start and end images \xB7 reference = MSR" },
+          frames: { type: "object", additionalProperties: false, required: ["mode"], description: "Plan how the model receives images. The review derives T2V, I2V, A2V or V2V from the primary generation input.", properties: {
+            mode: { type: "string", enum: ["first", "first_last", "reference"], description: "first = start image \xB7 first_last = start and end images \xB7 reference = images supplied as references" },
             reason: { type: "string", description: "Optional. first follows from a silent shot and reference from an on-screen line, so neither needs a sentence; give the reason when the plan is a choice \u2014 first_last says what the pinned end frame controls" },
             endState: { type: "string", description: "first_last: the visible final state" }
           } },

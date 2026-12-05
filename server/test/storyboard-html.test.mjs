@@ -194,12 +194,17 @@ test('a scene displays its requested video prompt only while the saved plan matc
   const render = expression => runInNewContext(functions + '\n' + expression, context);
   const scene = () => render('sceneVideoPromptHtml(sc, grp)');
   const drawings = new Set();
-  for (const mode of ['MSR','I2V','A2V','T2V']) {
+  for (const mode of ['V2V','I2V','A2V','T2V']) {
     const icon = render('generationIcon("'+mode+'", "scene-mode-1", "plan")');
     assert.ok(icon.includes('aria-label="'+mode+'"'));
+    assert.ok(icon.includes('class="generation-label">'+mode+'<'));
     drawings.add(icon.match(/<path d="([^"]+)"/)[1]);
   }
   assert.equal(drawings.size, 4);
+  assert.equal(render('generationIcon("MSR", "old", "plan")'), '');
+  assert.equal(render('generationIcon("reference", "old", "plan")'), '');
+  assert.match(render('requestGenerationIcon({generationMode:"I2V",msrConditioning:true}, "V2V", "mode")'), /Subject references \(MSR\).*Saved request/);
+  assert.doesNotMatch(render('requestGenerationIcon({generationMode:"V2V"}, "I2V", "mode")'), /MSR|aria-label="I2V"/);
   assert.match(scene(), /Saved request plan.*Request take-1<\/p><pre>Saved &lt;take><\/pre>/s);
   for (const candidate of [{ ...plan, stale: true }, { ...plan, stale: null }, { ...plan, shotIds: [second.id, first.id] }]) {
     context.window.VIDEO_PRODUCTION.candidates = [candidate];
@@ -446,7 +451,7 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   const sc = {no:2,place:'Desk',frames:{start:'first.png'},videoDirection:{prompt:'First draft'},
     parts:[{from:'second',frames:{start:'second.png'},videoDirection:{prompt:'Second draft'}}]};
   const window = {SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'),SCENE_DIRECTION:require('../../skills/storyboard/references/scene-direction.js'),
-    VIDEO_PRODUCTION:{selectedPartVideos:{
+    VIDEO_PRODUCTION:{sceneModes:{'2-A':'I2V','2-B':'V2V'},selectedPartVideos:{
       '2-A':{shotIds:['first'],sources:[{generationId:'picked-A',receiptPath:'a.json',submittedPrompt:'First take only'}]},
       '2-B':{shotIds:['other'],sources:[{generationId:'stale-B'}]},
     }},VIDEO_PRODUCTION_REVIEW:{
@@ -465,6 +470,8 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   const [first,second] = page.split('id="part-2B"');
   assert.doesNotMatch(first, /class="scene-exit"/);
   assert.match(second, /class="scene-exit" data-transition="end"[^>]*><svg[\s\S]*Scene exit · End on this shot/);
+  assert.match(first, /data-attribute="I2V"[^>]*aria-controls="scene-mode-2-A"/);
+  assert.match(second, /data-attribute="V2V"[^>]*aria-controls="scene-mode-2-B"/);
   assert.match(first, /<details class="scene-band" open id="part-2A"><summary class="scene-band-head".*class="scene-band-body"><section class="scene-take-gallery".*Latest video.*data-take-src="part-a\.mp4".*All takes.*scene-notes-2-A-settings.*first\.png.*First take only/s);
   assert.doesNotMatch(first, /picked-A|a\.json|Selected video ID/);
   assert.doesNotMatch(first,/second\.png|Second draft/);

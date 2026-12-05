@@ -20,14 +20,59 @@ function changes(before, after) {
  if (!before) return [];
  return ['prompt','selection','settings','inputs','performance'].filter(key=>JSON.stringify(before[key])!==JSON.stringify(after[key]));
 }
-// Use the actual adapter when a saved request overrides the board operation.
-function generationMode(selection, tool, references, adapters) {
+// A saved adapter can override the storyboard operation. Voice samples and motion
+// guides accompany the primary input; they do not turn a picture into an edit.
+function generationMode(selection, tool, args = {}, adapters, speakers = []) {
  const adapter=tool && adapters?.find(row=>row.tool===tool);
- const engine=adapter?.engine || selection?.engine, operation=adapter?.operation || selection?.operation;
- if(tool==='astra_genai_msr' || engine==='astra-genai' && operation==='reference')return 'MSR';
- if(engine==='astra-genai' && operation==='image' && Array.isArray(references) && references.some(ref=>
-  ref && (ref.role ? ref.role!=='background' && ['video','both'].includes(ref.use) : !ref.background)))return 'MSR';
- return ({image:'I2V',audio:'A2V',text:'T2V',reference:'reference'})[operation] || null;
+ const engine=adapter?.engine || selection?.engine;
+ const operation=adapter?.operation || selection?.operation;
+ if(args.sourceVideoPath || ['edit','extend','retake'].includes(operation) ||
+    ['edit','extend'].includes(args.omniReferenceTaskType))return 'V2V';
+ if(operation==='audio')return 'A2V';
+ if(operation==='control') {
+  if(/\.mp4$/i.test(args.referencePath))return 'V2V';
+  if(/\.(png|jpe?g)$/i.test(args.referencePath))return 'I2V';
+  return null;
+ }
+ if(args.firstFrameImagePath || args.lastFrameImagePath || ['image','keyframe'].includes(operation))return 'I2V';
+ if(operation==='text')return 'T2V';
+ if(operation!=='reference')return null;
+ // Higgsfield's scene planner requires at least one picture, including scenes with motion and sound guides.
+ if(engine==='higgsfield' || args.referenceImagePaths?.length || args.referenceImageUrls?.length)return 'I2V';
+ if(args.referenceVideoPaths?.length || args.referenceVideoUrls?.length || args.referenceVideoTaskIds?.length)return 'V2V';
+ if(engine==='seedance') {
+  const audio=args.referenceAudioPaths || [];
+  const voices=new Set(speakers.filter(s=>s.audioIndex).flatMap(s=>[s.reference?.path,s.submittedReference?.path]));
+  if(audio.length)return audio.some(file=>!voices.has(file)) ? 'A2V' : 'T2V';
+  return null;
+ }
+ return 'I2V';
+}
+function usesMsr(plan) {
+ const {tool,args,selection}=plan;
+ const model=args?.model || selection?.model;
+ if(tool==='astra_genai_msr')return true;
+ if(model!=='ltx-2.5-22b-distilled')return false;
+ return tool==='astra_genai_scene' || tool==='astra_genai_img2video' && args?.references?.some(ref=>!ref.background);
+}
+function settingsMode(selection, shot, direction, cards = [shot]) {
+ const {videoSlot}=require('./production-mode.js');
+ const {framePlan,imageReferences}=require('./render-routing.js');
+ const media={...videoSlot(shot)};
+ if(selection.engine==='mlx' && selection.operation==='text') {
+  const frames=framePlan(shot);
+  media.firstFrameImagePath=frames.start || media.firstFrameImagePath;
+  media.lastFrameImagePath=frames.end || media.lastFrameImagePath;
+ }
+ if(selection.engine==='astra-genai' && selection.model==='minimax-h3')media.sourceVideoPath=direction?.sourceVideoPath;
+ if(selection.engine==='seedance')Object.assign(media,require('../../_shared/video-selection.js').seedanceMedia(shot,cards));
+ if(selection.operation==='reference') {
+  const pictures=cards.flatMap(card=>[card.referenceImage, framePlan(card).start,
+   ...(card.timeline?.images || []).map(image=>image.path)]);
+  const references=imageReferences(shot).filter(ref=>['video','both'].includes(ref.use));
+  media.referenceImagePaths=[...(media.referenceImagePaths || []), ...pictures.filter(Boolean), ...references.map(ref=>ref.path)];
+ }
+ return generationMode(selection,null,media);
 }
 function currentPlan(candidates, sceneNo, ids) {
  const matches=(candidates || []).filter(c=>{
@@ -262,8 +307,15 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(!contexts.has(id)) {
    try {
     const context=require('../../_shared/video-selection.js').readVideoContext(episode,shotId,sceneNo,false,part);
-    contexts.set(id,{revision:context.revision,mode:generationMode(context.selection,null,context.shot?.visual?.references,adapters)});
-   }catch{contexts.set(id,null);}
+    contexts.set(id,{revision:context.revision,mode:settingsMode(context.selection,context.shot,context.sceneDirection,context.sceneMembers)});
+   }catch{
+    // The primary input can be known before the scene is ready for generation.
+    const shot=shots.find(card=>card.id===shotId);
+    try {
+     const route=require('../../_shared/video-selection.js').speechRenderSelection(win,shot,episode);
+     contexts.set(id,route ? {mode:settingsMode(route.selection,shot,route.owner?.videoDirection,route.cards)} : null);
+    }catch{contexts.set(id,null);}
+   }
   }
   return contexts.get(id);
  };
@@ -363,7 +415,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
     ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
    status:job?.status||'planned',providerStatus:job?.providerStatus||null,observedAt:job?.observedAt||null,providerId:job?.providerId||receipt?.jobId||null,endpoint,
-   selection:plan.selection,generationMode:generationMode(plan.selection,plan.tool,args.references,adapters),settings,...(submittedPrompt?{submittedPrompt}:{}),prompt:typeof args.prompt==='string'?args.prompt:'',sourcePrompt:plan.sourcePrompt||'',currentPrompt:video.prompt||'',
+   selection:plan.selection,generationMode:generationMode(plan.selection,plan.tool,args,adapters,plan.voiceContinuity?.speakers),...(usesMsr(plan)?{msrConditioning:true}:{}),settings,...(submittedPrompt?{submittedPrompt}:{}),prompt:typeof args.prompt==='string'?args.prompt:'',sourcePrompt:plan.sourcePrompt||'',currentPrompt:video.prompt||'',
    inputs,imageBindings:(plan.imageBindings||[]).map(b=>({id:b.id,path:path.relative(dir,b.path).split(path.sep).join('/'),role:b.role,purpose:b.purpose,preserve:b.preserve,avoid:b.avoid,submitted:b.submitted})),
    characterBindings:job?.characterBindings||plan.characterBindings,
    directionBindings:plan.directionBindings||[],voiceContinuity:speakers.length ? {strategy:plan.voiceContinuity?.strategy||'reference_voice',speakers,warnings:plan.voiceContinuity?.warnings||[]} : null,
