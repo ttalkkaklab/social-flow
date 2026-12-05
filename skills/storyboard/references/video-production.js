@@ -163,6 +163,17 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const receiptMismatch=Boolean(receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256);
   const pinned=Boolean(!receiptMismatch && pin && !historicalScene && pin.sceneNo===sceneNo && (pin.part||undefined)===part && pin.planId===plan.id && pin.requestId===plan.requestId &&
     pin.clip===clip && mediaSha256 && pin.sha256===mediaSha256 && JSON.stringify(pin.shotIds)===JSON.stringify(plan.shotIds));
+  // A reused output filename can have receipts from several takes. Read only the
+  // adjacent request identified by this completed job and matching media.
+  let submittedPrompt;
+  if(clip && !receiptMismatch && receipt?.jobId && job?.providerId===receipt.jobId &&
+     receipt.sha256===mediaSha256 && typeof receipt.requestPath==='string' &&
+     path.dirname(receipt.requestPath)===path.dirname(output) &&
+     path.basename(receipt.requestPath).startsWith(path.basename(output)+'.') &&
+     receipt.requestPath.endsWith('.generation.json')) {
+   const sent=json(receipt.requestPath)?.input;
+   if(typeof sent?.prompt==='string')submittedPrompt=sent.prompt;
+  }
   const selected=!receiptMismatch && (pin ? pinned : attachedToCards);
   const dialogue=require('../../_shared/voice-transcript.js').plannedDialogue(plan,boardMatches ? shot : undefined);
   const legacyVoices=args.model==='minimax-h3' ? (args.cast||[]).filter(c=>c.voicePath).map((c,i)=>({speaker:c.id,audioIndex:i+1,
@@ -185,7 +196,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
     ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
    status:job?.status||'planned',providerStatus:job?.providerStatus||null,observedAt:job?.observedAt||null,providerId:job?.providerId||receipt?.jobId||null,endpoint,
-   selection:plan.selection,generationMode:generationMode(plan.selection,plan.tool,args.references,adapters),settings,prompt:typeof args.prompt==='string'?args.prompt:'',sourcePrompt:plan.sourcePrompt||'',currentPrompt:video.prompt||'',
+   selection:plan.selection,generationMode:generationMode(plan.selection,plan.tool,args.references,adapters),settings,...(submittedPrompt?{submittedPrompt}:{}),prompt:typeof args.prompt==='string'?args.prompt:'',sourcePrompt:plan.sourcePrompt||'',currentPrompt:video.prompt||'',
    inputs,imageBindings:(plan.imageBindings||[]).map(b=>({id:b.id,path:path.relative(dir,b.path).split(path.sep).join('/'),role:b.role,purpose:b.purpose,preserve:b.preserve,avoid:b.avoid,submitted:b.submitted})),
    characterBindings:job?.characterBindings||plan.characterBindings,
    directionBindings:plan.directionBindings||[],voiceContinuity:speakers.length ? {strategy:plan.voiceContinuity?.strategy||'reference_voice',speakers,warnings:plan.voiceContinuity?.warnings||[]} : null,

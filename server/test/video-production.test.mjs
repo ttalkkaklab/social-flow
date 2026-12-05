@@ -74,6 +74,16 @@ test('local review preserves ambiguous jobs and strips provider secrets; export 
  state.jobs.a.status='failed';
  fs.writeFileSync(stateFile,JSON.stringify(state));
  assert.match(review.render(review.read(board),'s0001','en'),/ · Failed<\/h4>/);
+ const requestPath=output+'.one.generation.json';
+ fs.writeFileSync(output,'rendered media');
+ fs.writeFileSync(requestPath,JSON.stringify({input:{prompt:'Exact submitted text.'}}));
+ const receipt={jobId:'provider-job',requestPath,sha256:createHash('sha256').update('rendered media').digest('hex')};
+ fs.writeFileSync(output+'.astra-genai.json',JSON.stringify(receipt));
+ state.jobs.a.status='completed';
+ fs.writeFileSync(stateFile,JSON.stringify(state));
+ assert.equal(review.read(board).candidates[0].submittedPrompt,'Exact submitted text.');
+ fs.writeFileSync(output+'.astra-genai.json',JSON.stringify({...receipt,jobId:'another-take'}));
+ assert.equal(review.read(board).candidates[0].submittedPrompt,undefined);
 });
 
 test('the board shows shot direction and compares a revision against its exact saved plan',t=>{
