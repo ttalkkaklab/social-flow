@@ -1803,7 +1803,9 @@ the field appears only where there is a table to point at.
 }
 ```
 
-**Every shot after the first carries one.** The join is chosen from what happened between
+**Scene exits.** `story_scene` requires `exitTransition` on every outgoing scene in `STRUCTURE.scenes`. For example, `{"transition":"dip","reason":"The next scene begins at night."}` fades down at the end of this scene and back up in the next. Moving joins accept `transitionSeconds`. Keep one exit after the final generation part. The final scene can end directly (`end` or `cut`) or fade out (`dip` or `dip:white`). The scene heading shows this decision before shot cards exist. On older boards the editor keeps the next shot's stored transition. If it is missing, an established place or time change uses `dip` and a continuous boundary uses `cut`.
+
+**Within a scene every shot after the first carries a join.** The join is chosen from what happened between
 the two shots, one boundary at a time, and `check-scenes.js` reports a shot that has none (the
 field is written when the shots are staged — SKILL.md §4 — so `--draft` reports it as later);
 the builder assembles a missing transition as a `cut` (`edit-plan.js`). `shot_icons` sets it from the
@@ -1858,7 +1860,7 @@ post-roll is 0.12s; dip pre-roll is 0.30s. Sync footage keeps its original timin
 **Don't derive it from `scene` or `sceneSlug`.** The library uses them inconsistently —
 measured across every episode with the field, several give every single shot its own
 `scene` number, so "new scene → dissolve" would put one at every cut in half the channel.
-The transition is written where it is wanted, one at a time. `check-scenes.js` still warns
+Use the recorded scene exit at a group boundary. Within the group write each shot transition where it is wanted. `check-scenes.js` still warns
 on a `dissolve`, `dip`, `iris` or `blur` between two shots that share a `scene` number — the
 row for "same place and moment" is `jcut`, so either the join or the number is wrong there.
 
@@ -1880,7 +1882,7 @@ sides except for the dip's two halves:
 | `"dip"` / `"dip:white"` | `exit=black` (or `white`) on the card before **and** `enter=black` (or `white`) on this one |
 
 The builder compiles omitted `enter` and `exit` values from the storyboard and rejects
-contradictory explicit values. It never guesses a missing storyboard transition. Moving
+contradictory explicit values. A missing shot transition within one scene compiles as a cut. Moving
 handles occupy the incoming card's head while narration and subtitles retain their clock.
 The continuous music bed runs across the feature; do not fade it at every scene change.
 

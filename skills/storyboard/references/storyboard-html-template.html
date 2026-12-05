@@ -623,6 +623,9 @@
   }
   .scene-band-head .sn small { font-size: 9px; font-weight: 700; letter-spacing: .08em; opacity: .7; }
   .scene-band-head .sn b { margin-top: 2px; font-size: 1.0625rem; font-weight: 750; letter-spacing: -.02em; }
+  .scene-exit { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; margin-top: 4px;
+    color: var(--accent-ink); font-size: var(--t-cap); font-weight: 600; }
+  .scene-exit .size-ico { width: 22px; height: 22px; flex: none; }
   .scene-band-main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
   .scene-band-kicker { display: flex; align-items: center; gap: 5px; font-size: var(--t-micro); font-weight: 600; color: var(--faint); }
   .scene-band-kicker svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
@@ -3556,6 +3559,7 @@ window.STORYBOARD_READY = (async function () {
                       iris: "t-move", zoom: "t-move", push: "t-move", whip: "t-move" };
   var JOIN_TURN = { l2r: 0, u2d: 90, r2l: 180, d2u: 270 };
   var JOIN_ICON = {
+    end: '<path d="M5 16h14m-5-5 5 5-5 5"/><rect x="22" y="7" width="4" height="18" rx="1" class="ico-fill"/>',
     cut: '<rect x="3.5" y="9" width="10" height="14" rx="2"/><rect x="18.5" y="9" width="10" height="14" rx="2" class="ico-fill"/><path d="M16 5v22"/>',
     jcut: '<path d="M4 10h11"/><path d="M17 10h11" stroke-width="4"/><path d="M16 6v8" class="ico-dim"/>' +
           '<path d="M4 22h5"/><path d="M11 22h17" stroke-width="4"/><path d="M10 18v8" class="ico-dim"/>',
@@ -3578,11 +3582,18 @@ window.STORYBOARD_READY = (async function () {
     var kind = t === "dip:white" ? t : String(t || "").split(":")[0], d = JOIN_ICON[kind], dir = String(t || "").split(":")[1];
     if (!d) return '<svg class="size-ico d-unset" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="9" width="24" height="14" rx="2" stroke-dasharray="3 3"/><path d="M16 5v22" class="ico-dim"/></svg>';
     if ((kind === "push" || kind === "whip") && JOIN_TURN[dir]) d = '<g transform="rotate(' + JOIN_TURN[dir] + ' 16 16)">' + d + "</g>";
-    return '<svg class="size-ico ' + JOIN_FAMILY[kind] + '" viewBox="0 0 32 32" aria-hidden="true">' + d + "</svg>";
+    return '<svg class="size-ico ' + (JOIN_FAMILY[kind] || 't-cut') + '" viewBox="0 0 32 32" aria-hidden="true">' + d + "</svg>";
   }
   function joinName(t) {
     var kind = t === "dip:white" ? t : String(t || "").split(":")[0], dir = String(t || "").split(":")[1];
     return (T.transitionNames[kind] || t) + (kind !== "dip:white" && T.transitionDirs[dir] ? " · " + T.transitionDirs[dir] : "");
+  }
+  function sceneExitIcon(exit) {
+    var effect = exit.transition;
+    var label = effect === 'end' ? (LANG === 'ko' ? '그대로 끝내기' : 'End on this shot') : joinName(effect);
+    var title = (LANG === 'ko' ? '씬 끝 · ' : 'Scene exit · ') + label;
+    return '<span class="scene-exit" data-transition="' + esc(effect) + '" title="' + esc(exit.reason || title) + '">' +
+      joinIcon(effect) + '<span>' + esc(title) + '</span></span>';
   }
   function joinTitle(kind) {
     return (T.transitionNames[kind] || kind) + " — " + (T.transitionHint[kind] || "") +
@@ -5575,6 +5586,7 @@ window.STORYBOARD_READY = (async function () {
        sizeKey() + "</div></details>";
   h += clicheStrip();
 
+  var sceneExitPlan = window.STRUCTURE_CONTRACT?.sceneExitPlan?.(window) || {exits:new Map(), incoming:new Map()};
   var shotGroups = [];
   directionOrder.forEach(function (entry) {
     var s = entry.s, i = entry.i, g = grammarOf(s, i);
@@ -5832,7 +5844,7 @@ window.STORYBOARD_READY = (async function () {
   var seqClose = function () { if (!seqOpen) return ""; seqOpen = false; return "</div></details>"; };
   if (stSeqs.length === 1 && !shotGroups.some(function (g) { return g.sequence; }))
     h += seqHead(stSeqs[0].title, stSeqs[0], shotGroups);
-  shotGroups.forEach(function (grp) {
+  shotGroups.forEach(function (grp, groupIndex) {
     if (grp.sequence && grp.sequence !== prevSeq) {
       h += seqClose() + seqHead(grp.sequence, stSeqs.filter(function (q) { return q.title === grp.sequence; })[0],
                                 shotGroups.filter(function (g) { return g.sequence === grp.sequence; }));
@@ -5861,7 +5873,8 @@ window.STORYBOARD_READY = (async function () {
            '<span class="scene-band-title">' + copy(scTitle) + "</span>" +
            (scTurn ? '<span class="scene-turn">' + copy(scTurn) + "</span>" : "") + clicheLane(grp.scene) +
            (scSummary ? '<p class="scene-band-synopsis">' + copy(scSummary) + "</p>" : "") +
-           sceneOutHtml(sc) + "</span>" +
+           sceneOutHtml(sc) + sceneExitIcon(sceneExitPlan.exits.get(grp.scene) ||
+             {transition:shotGroups[groupIndex + 1]?.items[0]?.s.transition || (groupIndex + 1 < shotGroups.length ? 'cut' : 'end')}) + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + "</span>" +
            '</summary><div class="scene-band-body">';
       players = scenePartsOf(sc, grp).map(function (part) {
@@ -6056,7 +6069,9 @@ window.STORYBOARD_READY = (async function () {
     // The join into the next shot — stored on the next shot's transition, which assembly reads (edit-plan.js).
     var nextShot = SCENES[i + 1];
     if (s.type !== "broll" && s.type !== "outro" && nextShot && nextShot.type !== "broll" && nextShot.type !== "outro") {
-      var nj = typeof nextShot.transition === "string" ? nextShot.transition : "", ne = nextShot.edit || {}, nk = nj === "dip:white" ? nj : nj.split(":")[0];
+      var sceneJoin = sceneExitPlan.incoming.get(i + 1);
+      var nj = sceneJoin ? sceneJoin.transition : typeof nextShot.transition === "string" ? nextShot.transition : "";
+      var ne = sceneJoin || nextShot.edit || {}, nk = nj === "dip:white" ? nj : nj.split(":")[0];
       var nsec = nk === "cut" ? 0 : nk === "dip" || nk === "dip:white" ? null : ne.transitionSeconds !== undefined ? ne.transitionSeconds : JOIN_SECONDS[nk];
       chips += nj ? chip(joinIcon(nj), joinName(nj), joinName(nj) + " · " + T.transitionNext + (nsec !== null && nsec !== undefined ? " · " + nsec + "s" : "") +
           "\n" + (T.transitionHint[nk] || nj) + (ne.reason ? "\n\n" + T.transitionReason + " — " + ne.reason : "") +

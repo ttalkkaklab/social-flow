@@ -442,7 +442,7 @@
       const locationConflict = geography.findings.some(f => f.code === 'scene_location_conflict');
       const durations = shots.map(card => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24));
       const seconds = durations.length && durations.every(Number.isFinite) ? durations.reduce((a, b) => a + b, 0) : null;
-      return { no, ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, timeCue: scene?.timeCue, event: scene?.event, turn: scene?.turn,
+      return { no, exitTransition:scene?.exitTransition, firstShot:source.indexOf(shots[0]), lastShot:source.indexOf(shots.at(-1)), ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, timeCue: scene?.timeCue, event: scene?.event, turn: scene?.turn,
         locationId: geography.locationId ?? null, locationConflict,
         firstAction: [firstAction, scene?.summary, scene?.event].find(text) ?? null,
         lastAction: [lastAction, scene?.out, scene?.summary, scene?.event].find(text) ?? null, seconds,
@@ -465,22 +465,40 @@
       const sharedRoute = comparable(leftTiming) && comparable(rightTiming) &&
         ['engine', 'model', 'resolution', 'tool', 'fps', 'maxSeconds'].every(key => leftTiming[key] === rightTiming[key]);
       const combinedSeconds = left.seconds !== null && right.seconds !== null ? Number((left.seconds + right.seconds).toFixed(9)) : null;
-      return { left, right, samePlace, sameTime, timeContinues, combinedSeconds, maxSeconds: sharedRoute ? leftTiming.maxSeconds : null,
+      const incoming = source[right.firstShot];
+      const exit = left.exitTransition || (text(incoming?.transition)
+        ? {transition:incoming.transition, reason:incoming.edit?.reason, continuity:incoming.edit?.continuity, transitionSeconds:incoming.edit?.transitionSeconds}
+        : {transition:samePlace === false || (sameTime === false && !timeContinues) ? 'dip' : 'cut'});
+      return { left, right, exitTransition:exit, samePlace, sameTime, timeContinues, combinedSeconds, maxSeconds: sharedRoute ? leftTiming.maxSeconds : null,
         reviewCandidate: !!(samePlace && (sameTime || timeContinues) && !referenceSplit), ...(referenceSplit ? {reason:'scene_character_reference_limit'} : {}),
         speakers, speakersKnown: left.speakersKnown && right.speakersKnown };
     });
   }
 
+  // A scene owns the edit after its final shot. Project that edit onto the next
+  // card for the existing renderer. Never change the source shots or their timelines.
+  function sceneExitPlan(win) {
+    const joins = sceneBoundaries(win);
+    const exits = new Map(), incoming = new Map();
+    for (const join of joins) {
+      const exit = join.exitTransition;
+      exits.set(join.left.no, exit);
+      if (join.right.firstShot >= 0 && join.left.lastShot >= 0)
+        incoming.set(join.right.firstShot, exit);
+    }
+    const structure = win.STRUCTURE;
+    const finalNo = Array.isArray(structure?.sequences) ? structure.sequences.flatMap(q => q?.scenes || []).at(-1) : undefined;
+    const finalScene = Array.isArray(structure?.scenes) && structure.scenes.find(sc => sc?.no === finalNo);
+    const ending = finalScene?.exitTransition || {transition:'end'};
+    if (finalScene) exits.set(finalNo, ending);
+    return {exits, incoming, ending, finalNo};
+  }
   /** Scene joins where the depicted time moves, with what the incoming scene says the viewer sees or hears of it.
       scene.time is a card field: it reaches no frame and no soundtrack, so a move with no cue is one only the author knows. */
   function timeMoves(win) {
-    const joinedBy = no => {
-      const transition = (win.SCENES || []).find(card => card.scene === no)?.transition;
-      return (typeof transition === 'string' ? transition : transition?.type) || 'cut';
-    };
     return sceneBoundaries(win).filter(join => join.sameTime === false && !join.timeContinues)
       .map(join => ({ from: join.left.no, to: join.right.no, time: join.right.time, cue: text(join.right.timeCue) ? join.right.timeCue.trim() : null,
-        transition: joinedBy(join.right.no) }));
+        transition: join.exitTransition.transition }));
   }
   // The video model draws one moment, so words for elapsed time or habit in what it is told reach no frame.
   const UNSEEN_TIME = /\b(?:(?:a|an|one|two|three|four|five|six|a few|few|some|several|\d+) (?:minutes?|hours?|days?|weeks?|months?|years?) (?:earlier|later|before|after|ago)|(?:minutes|hours|days|weeks|months|years) (?:later|earlier)|yesterday|tomorrow|last night|the night before|the day before|the next (?:day|morning)|for the first time|by habit|as usual|as always)\b/i;
@@ -1475,10 +1493,16 @@
       bad('structure', 'STRUCTURE.scenes and STRUCTURE.sequences must be arrays'); return out;
     }
     const sceneNos = new Set(), sequences = new Set();
+    const lastScene = st.sequences.flatMap(q => Array.isArray(q?.scenes) ? q.scenes : []).at(-1);
     st.scenes.forEach(sc => {
       if (!sc || !posInt(sc.no)) bad('structure', 'scene.no must be a positive integer');
       else if (sceneNos.has(sc.no)) bad('structure', 'duplicate scene.no ' + sc.no);
       else sceneNos.add(sc.no);
+      if (sc?.exitTransition !== undefined) {
+        const effect = sc.exitTransition?.transition;
+        if (effect === 'end' && sc.no !== lastScene) bad('scene ' + sc.no, 'end is only valid after the final scene. Choose the edit into the next scene.');
+        else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition');
+      }
     });
     for (const no of sceneNos) out.push(...sceneGeography(win, no).findings);
     st.sequences.forEach(q => {
@@ -1633,7 +1657,7 @@
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sceneGeography, sceneBoundaries, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sceneGeography, sceneBoundaries, sceneExitPlan, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);

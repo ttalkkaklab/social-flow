@@ -143,6 +143,8 @@ storyboard.md and script.md suffer is structurally impossible here.
 
 What the document shows:
 
+- **Scene heading** — Record each scene’s outgoing `exitTransition` with `story_scene` and check its icon on the scene heading. The last generation part carries the edit into the next scene.
+
 - **Shot card** — one `SCENES[]` entry ([storyboard-design.md](storyboard-design.md) is the
   current layout). The header carries the shot's summary, its beat on a story-v1 board, and the
   icon row: render route, size, angle, camera move (plus focus), depth, MSR, and the join into

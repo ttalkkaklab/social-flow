@@ -7,7 +7,7 @@ const {evaluateWindowScript}=require('../../_shared/scenes-vm.js');
 const {createHash} = require('node:crypto');
 const {verifyClip}=require('./slide-render-proof.js');
 
-function verifyManifest(work,board,scenes,format,{videoWarningsApproved=false,pins=require('./scene-takes.js').selectedSceneTakes(board,scenes)}={}){
+function verifyManifest(work,board,scenes,format,{sourceBoard,videoWarningsApproved=false,pins=require('./scene-takes.js').selectedSceneTakes(board,scenes)}={}){
   const media={};
   const remember=file=>{media[file]=createHash('sha256').update(fs.readFileSync(file)).digest('hex')};
   const lines=fs.readFileSync(path.join(work,'segs.tsv'),'utf8').split(/\r?\n/).filter(l=>l.trim()&&!l.startsWith('#')).map(l=>l.split('\t'));
@@ -28,7 +28,7 @@ function verifyManifest(work,board,scenes,format,{videoWarningsApproved=false,pi
   }
   const expected=[];
   const grouped=scenes.some(s=>s.visual?.video?.groupPlan!==undefined);
-  const edits=grouped?require('./edit-plan.js').preview(scenes,{videoWarningsApproved}):[];
+  const edits=grouped?require('./edit-plan.js').preview(sourceBoard ?? scenes,{videoWarningsApproved}):[];
   const checkedGroups=new Set();
   scenes.forEach((s,i)=>{
     if(['broll','outro'].includes(s.type))return;
@@ -98,9 +98,9 @@ function verify(work, board) {
   const cards = fs.readFileSync(path.join(work, 'cards.tsv'), 'utf8').split(/\r?\n/).filter(l=>l.trim()&&!l.startsWith('#'));
   const ids = cards.map(l=>l.split('\t')[0]);
   if (JSON.stringify(ids)!==JSON.stringify(expected.map(String))) throw new Error('cards.tsv does not match SCENES order; no unplanned opening, missing card or duplicate card is allowed');
-  const editResult=require('./edit-plan.js').write(work,win.SCENES,{videoWarningsApproved:videoGate.continueWithWarnings});
+  const editResult=require('./edit-plan.js').write(work,win,{videoWarningsApproved:videoGate.continueWithWarnings});
   const pins=require('./scene-takes.js').selectedSceneTakes(board,win.SCENES);
-  const videoSha256=verifyManifest(work,board,win.SCENES,win.FORMAT,{videoWarningsApproved:videoGate.continueWithWarnings,pins});
+  const videoSha256=verifyManifest(work,board,win.SCENES,win.FORMAT,{sourceBoard:win,videoWarningsApproved:videoGate.continueWithWarnings,pins});
   const h3MusicCards={};
   for(const take of pins.filter(t=>typeof t.h3BackgroundMusic==='boolean')) {
     for(const id of take.shotIds) {

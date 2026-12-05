@@ -912,10 +912,11 @@ function check(win, fmt, opts) {
      and `jcut` is that choice when the two shots are one continuous moment. There is no count
      budget: a join that fits its boundary is never one too many, and a join that does not fit
      is wrong at any count. The field is written in 4b, so in --draft it is reported as later. */
+  const sceneEntries = require('./structure-contract.js').sceneExitPlan(win).incoming;
   const firstMain = scenes.findIndex((s) => s.type !== 'broll' && s.type !== 'outro');
   scenes.forEach((s, i) => {
     if (s.type === 'broll' || s.type === 'outro') return;
-    const parsed = parseTransition(s.transition);
+    const parsed = parseTransition(sceneEntries.get(i)?.transition ?? s.transition);
     const where = 'shot ' + (i + 1);
     if (!parsed) {
       bad(where, `transition "${s.transition}" — ${JOIN_VOCAB} (jcut = the continuity cut, sound leads; cut = smash)`);
@@ -942,7 +943,7 @@ function check(win, fmt, opts) {
   // Validate authored edit fields before assets; incomplete draft transitions are handled above.
   if (scenes.some(s => s.edit !== undefined) && scenes.every((s,i) =>
       i === firstMain || ['broll','outro'].includes(s.type) || s.transition !== undefined)) {
-    try { require('../../produce/references/edit-plan.js').preview(scenes); }
+    try { require('../../produce/references/edit-plan.js').preview(win); }
     catch (e) { bad('edit plan', e.message); }
   }
 

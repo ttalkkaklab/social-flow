@@ -27,12 +27,12 @@ test('a move in time needs a cue the viewer gets, and a compound slugline can co
   Object.assign(win.SCENES[0], {duration:1, timeline:{action:'Close on the open front of her raincoat; a drop of rain at the tip of her hood.'}});
   Object.assign(win.SCENES[2], {duration:3, timeline:{action:'She squeezes his shoulder, walks the six steps to the door, looks back and goes out.'}});
   Object.assign(win.SCENES[3], {duration:6, timeline:{action:'She squeezes his shoulder, walks the six steps to the door, looks back and goes out.'}});
-  assert.deepEqual(structure.timeMoves(win).map(move => [move.to, !!move.cue, move.transition]), [[2,false,'cut'],[4,true,'dissolve']]);
+  assert.deepEqual(structure.timeMoves(win).map(move => [move.to, !!move.cue, move.transition]), [[2,false,'dip'],[4,true,'dissolve']]);
   assert.deepEqual(structure.sceneBoundaries(win).map(join => join.timeContinues), [false,true,false]);
   const named = structure.guidedCheck(win, {draft:true}).filter(f => /no timeCue/.test(f.what));
   assert.deepEqual(named.map(f => [f.level, f.where]), [['warn','scene 2']]);
   const [moves, words, crowded] = structure.timeDigest(win);
-  assert.match(moves, /^time moves at 2 of 3 scene joins \(into scene 2 by cut, 4 by dissolve\) — no timeCue for scene 2:/);
+  assert.match(moves, /^time moves at 2 of 3 scene joins \(into scene 2 by dip, 4 by dissolve\) — no timeCue for scene 2:/);
   assert.match(words, /^shot sentences name time the picture cannot show: shot 2 "a week earlier"/);
   assert.match(crowded, /^shots whose action outruns their length: shot 3 about 4\.8 s of movement in 3 s —/);
   // A board the story tools did not start keeps its older layout checks and gets no cue report.

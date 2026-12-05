@@ -12,7 +12,7 @@ import { IMAGE_ADAPTERS } from './image-registry.js';
 import { VIDEO_ADAPTERS } from './video-registry.js';
 import { DURATION_TOOLS } from './video-duration.js';
 import { characterFieldsProperty } from './character-manage.js';
-import { titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, renderPurposes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, sceneExitSchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, renderPurposes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema } from './opening-review.js';
@@ -4714,6 +4714,8 @@ Keep an action with its immediate reaction and consequence across shot changes. 
 
 A new scene starts with audienceSound.decision undecided. Set use or none with the dramatic reason. For use, perspective identifies whose experience we hear. The shift names the line or action that reveals a change of feeling or expectation and how the cue follows it. The exit names the beat where it ends. All three notes are optional. Plan and time each chosen effect on its shot with storyboard_apply.audienceEffects.
 
+Set exitTransition on each outgoing scene, including the last. The review shows its icon and assembly applies it after the scene’s last shot, across sequences too. Choose dip for a change of time or place unless another edit better serves the action. Choose end for an ordinary ending.
+
 Do NOT write shots or dialogue here — story_shot comes next.
 
 Returns: the file written or not, counts, and findings (! violation · warning).`,
@@ -4724,8 +4726,9 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                 split: { type: 'object', additionalProperties: false, required: ['beforeShot'], properties: {
                         beforeShot: { type: 'string', pattern: '^s[0-9]{4,}$' }, newSceneNo: { type: 'integer', minimum: 1 }
                     }, description: 'When the user requests a new story boundary (a new place, time or event), split at an existing shot. Include both scene records and their complete videoDirection.prompt in scenes. Use the two consecutive playback numbers for the scene records. All following scenes shift forward; shots retain their IDs. A model limit is not a story boundary: generate that scene in parts instead.' },
-                scenes: { type: 'array', minItems: 1, description: 'Scenes in playback order', items: { type: 'object', additionalProperties: false, required: ['sequence', 'no', 'place', 'time', 'event', 'summary'], properties: {
+                scenes: { type: 'array', minItems: 1, description: 'Scenes in playback order', items: { type: 'object', additionalProperties: false, required: ['sequence', 'no', 'place', 'time', 'event', 'summary', 'exitTransition'], properties: {
                             sequence: { type: 'string', description: 'The sequence id this scene belongs to' },
+                            exitTransition: zodToJsonSchema(sceneExitSchema, { $refStrategy: 'none' }),
                             no: { type: 'integer', minimum: 1, description: 'Scene number, unique on the board' },
                             place: { type: 'string', description: 'One physical filming location. A change of location starts a new scene.' },
                             locationId: { type: 'string', description: 'Location sheet ID shared by the scene’s picture shots.' },
@@ -5025,7 +5028,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
                                     reason: { type: 'string', description: 'Optional. first follows from a silent shot and reference from an on-screen line, so neither needs a sentence; give the reason when the plan is a choice — first_last says what the pinned end frame controls' },
                                     endState: { type: 'string', description: 'first_last: the visible final state' },
                                 } },
-                            next: { type: 'object', additionalProperties: false, required: ['transition'], description: 'Transition icon: the join from this shot into the next one, stored on the next shot\'s transition (the field the assembly builder reads)', properties: {
+                            next: { type: 'object', additionalProperties: false, required: ['transition'], description: 'Within a scene, the join from this shot into the next one. Use story_scene.exitTransition for scene boundaries. Stored on the next shot\'s transition (the field the assembly builder reads)', properties: {
                                     transition: { type: 'string', enum: ['cut', 'dip', 'dip:white', 'jcut', 'dissolve', 'iris', 'blur', 'zoom', 'push:l2r', 'push:r2l', 'push:u2d', 'push:d2u', 'whip:l2r', 'whip:r2l', 'whip:u2d', 'whip:d2u'], description: 'scenes-schema §scene transition: what moved between the two shots picks the join' },
                                     transitionSeconds: { type: 'number', minimum: 0.08, maximum: 0.8, description: 'Moving joins only; omit for cut, dip and dip:white' },
                                     reason: { type: 'string', minLength: 1, description: 'Why this boundary uses this effect; a plain cut needs none, any other join carries one' },
@@ -5136,7 +5139,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                 },
                 structure: { type: 'object', description: 'Replace window.STRUCTURE only' },
                 sequences: { type: 'array', items: { type: 'object', description: '{ id, title, purpose, question?, payoff?, scenes }' }, description: 'Upsert sequences by id' },
-                scenes: { type: 'array', items: zodToJsonSchema(sceneSchema, { $refStrategy: 'none' }), description: 'Upsert scenes by no. Omit music or audienceSound to keep its existing decision. Supplying audienceSound replaces the whole plan, including its optional perspective, shift and exit.' },
+                scenes: { type: 'array', items: zodToJsonSchema(sceneSchema, { $refStrategy: 'none' }), description: 'Upsert scenes by no. Set exitTransition on each new scene. Omit music or audienceSound to keep its existing decision. Supplying audienceSound replaces the whole plan, including its optional perspective, shift and exit.' },
                 shots: { type: 'array', items: { type: 'object', description: 'One positional upsert', properties: { no: { type: 'number', description: '1-based position' }, shot: storyboardShotInput }, required: ['no', 'shot'] }, description: 'Upsert shots by 1-based position; no = length + 1 appends. Not with the id fields in the same patch' },
                 audienceEffects: zodToJsonSchema(audienceEffectsSchema, { $refStrategy: 'none' }),
                 sfxEntries: zodToJsonSchema(sfxEntriesSchema, { $refStrategy: 'none' }),

@@ -55446,8 +55446,49 @@ var scenePartsSchema = external_exports.array(external_exports.object({
   videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
   frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image")
 }).strict()).min(1).describe("Parts B, C\u2026 of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
+var shotTransition = external_exports.enum([
+  "cut",
+  "dip",
+  "dip:white",
+  "jcut",
+  "dissolve",
+  "iris",
+  "blur",
+  "zoom",
+  "push:l2r",
+  "push:r2l",
+  "push:u2d",
+  "push:d2u",
+  "whip:l2r",
+  "whip:r2l",
+  "whip:u2d",
+  "whip:d2u"
+]);
+var transitionFields = {
+  transition: shotTransition,
+  transitionSeconds: external_exports.number().finite().min(0.08).max(0.8).optional(),
+  reason: nonEmpty.optional(),
+  continuity: nonEmpty.optional()
+};
+var reasonOnChosenJoins = [(v) => v.transition === "cut" || !!v.reason, "a join other than a plain cut carries its reason"];
+var STILL_JOINS = ["cut", "dip", "dip:white"];
+var secondsOnMovingJoins = [
+  (v) => !STILL_JOINS.includes(v.transition) || v.transitionSeconds === void 0,
+  "cut and dip do not accept transitionSeconds; dip fades each side for up to 0.30 seconds"
+];
+var sceneExitSchema = external_exports.object({
+  ...transitionFields,
+  transition: external_exports.enum([...shotTransition.options, "end"])
+}).strict().refine(
+  (v) => v.transition === "end" || v.transition === "cut" || !!v.reason,
+  "Give the story reason for this scene exit"
+).refine(
+  (v) => ![...STILL_JOINS, "end"].includes(v.transition) || v.transitionSeconds === void 0,
+  "Only moving scene exits take transitionSeconds"
+).describe("Edit after the last shot of this scene. Prefer dip when the next place or time changes. For the final scene choose end, cut, dip or dip:white.");
 var sceneSchema = external_exports.object({
   no: external_exports.number().int().positive().describe("Scene number \u2014 the value shots point at with `scene`"),
+  exitTransition: sceneExitSchema.optional(),
   referenceSplitFrom: external_exports.number().int().positive().optional().describe("Original scene number of a GenAI character-reference split"),
   locationId: nonEmpty.optional(),
   place: external_exports.string().optional().describe("One place \u2014 the slugline location"),
@@ -55659,35 +55700,6 @@ var globalsSchema = external_exports.record(external_exports.string().regex(/^[A
   const parsed = productionSchema.safeParse(value.PRODUCTION);
   if (!parsed.success) for (const issue of parsed.error.issues) ctx.addIssue({ ...issue, path: ["PRODUCTION", ...issue.path] });
 });
-var transitionFields = {
-  transition: external_exports.enum([
-    "cut",
-    "dip",
-    "dip:white",
-    "jcut",
-    "dissolve",
-    "iris",
-    "blur",
-    "zoom",
-    "push:l2r",
-    "push:r2l",
-    "push:u2d",
-    "push:d2u",
-    "whip:l2r",
-    "whip:r2l",
-    "whip:u2d",
-    "whip:d2u"
-  ]),
-  transitionSeconds: external_exports.number().finite().min(0.08).max(0.8).optional(),
-  reason: nonEmpty.optional(),
-  continuity: nonEmpty.optional()
-};
-var reasonOnChosenJoins = [(v) => v.transition === "cut" || !!v.reason, "a join other than a plain cut carries its reason"];
-var STILL_JOINS = ["cut", "dip", "dip:white"];
-var secondsOnMovingJoins = [
-  (v) => !STILL_JOINS.includes(v.transition) || v.transitionSeconds === void 0,
-  "cut and dip do not accept transitionSeconds; dip fades each side for up to 0.30 seconds"
-];
 var transitionPatchSchema = external_exports.object({
   no: external_exports.number().int().positive().describe("Incoming shot number, 1-based, after removals and inserts"),
   ...transitionFields
@@ -55807,6 +55819,7 @@ var storySceneSchema = external_exports.object({
     place: nonEmpty,
     time: nonEmpty,
     locationId: nonEmpty.optional(),
+    exitTransition: sceneExitSchema,
     timeCue: nonEmpty.nullable().optional().describe("When the time differs from the scene before: what the viewer sees or hears that tells them \u2014 a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs."),
     event: nonEmpty.describe("The one thing that happens in this scene"),
     summary: nonEmpty.describe("The scene's story in one sentence"),
@@ -56106,12 +56119,11 @@ function syncProductionClip(scene, boardDir, videoPath, oldClip, warnings) {
     warnings.push("Could not measure the bound video stream; production cuts were not changed.");
   }
 }
-function bindGeneratedSoundtrack(scene, next, clipSeconds) {
+function bindGeneratedSoundtrack(scene, transition, nextTransition, clipSeconds) {
   const { carry } = nodeModule5.createRequire(import.meta.url)("../../skills/produce/references/edit-plan.js");
   const edit2 = object3(scene.edit);
   const visual = object3(scene.visual);
-  const transition = String(scene.transition ?? "cut");
-  if (!clipSeconds || edit2.pre || edit2.post || visual.slide || visual.reuse !== void 0 || object3(visual.video).groupPlan || scene.type === "broll" || scene.type === "outro" || carry.test(transition) || carry.test(String(next?.transition)) || transition.startsWith("dip") && edit2.pre !== 0) return false;
+  if (!clipSeconds || edit2.pre || edit2.post || visual.slide || visual.reuse !== void 0 || object3(visual.video).groupPlan || scene.type === "broll" || scene.type === "outro" || carry.test(transition) || carry.test(nextTransition) || transition.startsWith("dip") && edit2.pre !== 0) return false;
   const start = Number(edit2.in ?? 0);
   const end = edit2.out ?? (typeof scene.duration === "number" ? start + scene.duration : clipSeconds);
   if (typeof end !== "number" || !Number.isFinite(end) || end <= start || end > clipSeconds + 1e-3) return false;
@@ -56606,7 +56618,9 @@ function manageSpeech(args, options = {}) {
             throw new Error("The replacement cannot cover edit.out; keep the current source or revise the authored trim before attaching it.");
         } else if (status === "signal") {
           const next = scenes.slice(scenes.indexOf(scene) + 1).find((shot) => shot.type !== "broll" && shot.type !== "outro");
-          if (!bindGeneratedSoundtrack(scene, next, boundSeconds))
+          const exits = contract().sceneExitPlan(win).incoming;
+          const transition = (shot) => shot ? String(exits.get(scenes.indexOf(shot))?.transition ?? shot.transition ?? "cut") : "";
+          if (!bindGeneratedSoundtrack(scene, transition(scene), transition(next), boundSeconds))
             plan.warnings.push("This edit does not use the clip as sync footage. Carry its sound into the separate assembly audio or add post effects and ambience.");
         } else if (status === "silent" || status === "missing") {
           const reason = status === "missing" ? "has no audio stream" : "has a silent audio stream";

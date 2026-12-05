@@ -1682,7 +1682,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
   storyboard_apply: async (args) => {
     storyboard.contract();
-    const r = storyboard.applyStoryboard(parseArgs(storyboard.storyboardApplySchema, args));
+    const r = storyboard.applyStoryboard(parseArgs(storyboard.storyboardApplySchema, args), {requireSceneExits:true});
     return text(r.changed ? JSON.stringify(r, null, 2) : storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
   },
   story_intensity_plan: async (args) => text(JSON.stringify(

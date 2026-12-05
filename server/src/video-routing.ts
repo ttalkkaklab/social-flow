@@ -227,7 +227,7 @@ function shotVideoTiming(context: Context, tool: string, args: Record<string, un
   if (context.sceneDirection) {
     coverage = { requiredSeconds: Number(shot.duration) };
   } else if (shot.duration !== undefined) {
-    const edit = load(fileURLToPath(new URL('../../skills/produce/references/edit-plan.js', import.meta.url))).preview(context.board.SCENES, { videoWarningsApproved: true });
+    const edit = load(fileURLToPath(new URL('../../skills/produce/references/edit-plan.js', import.meta.url))).preview(context.board, { videoWarningsApproved: true });
     const cards = context.board.SCENES as {id?: string; shot?: {id?: string}}[];
     const index = cards.findIndex(card => String(card.id ?? card.shot?.id) === context.shotId);
     const timing = load(fileURLToPath(new URL('../../skills/_shared/video-duration.js', import.meta.url)));

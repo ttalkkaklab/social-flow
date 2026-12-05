@@ -475,7 +475,8 @@ function boardSource(path: string, ledger: Ledger, direction: string, selected: 
   if (selected.direction && selected.direction !== direction)
     fail('direction','The saved scenario selects '+selected.direction+' but this review belongs to '+direction+'.');
   const shots = rows(board.SCENES), owners = rows(structure.scenes);
-  const contract = load('../../skills/storyboard/references/structure-contract.js') as {outline(board: Obj, level: string): {playback: {no:number}[]}};
+  const contract = load('../../skills/storyboard/references/structure-contract.js') as {outline(board: Obj, level: string): {playback: {no:number}[]}; sceneExitPlan(board: Obj): {incoming: Map<number,Obj>}};
+  const exits = contract.sceneExitPlan(board).incoming;
   const acting = load('../../skills/_shared/scene-acting.js') as {
     planScenePerformance(shot: Obj, time: (line: Obj) => number | null): {performance: Obj[]};
     estimateSpeech(text: unknown, language: unknown): {seconds:number} | null;
@@ -542,6 +543,9 @@ function boardSource(path: string, ledger: Ledger, direction: string, selected: 
     const sound = obj(shot.sound);
     const performances = rows(shot.performance), lines = rows(shot.narration);
     const shotNo = shots.indexOf(shot) + 1;
+    const incoming = exits.get(shotNo - 1);
+    const transition = String(incoming?.transition ?? shot.transition ?? 'cut');
+    if (incoming) ownerEvidence.push({shot:shotNo, sceneExit:incoming});
     const transcripts = recorded.filter(record => record.shot === shotNo);
     if (transcripts.length) ownerEvidence.push({shot:shotNo, transcripts:transcripts.map(item => project(item,{...keys('source','shot'),groups:keys('speaker','text','start','end')}))});
     const live = visual.source === 'recording' || !!visual.reuse;
@@ -550,8 +554,8 @@ function boardSource(path: string, ledger: Ledger, direction: string, selected: 
     let margin = 0, usableSpeechTiming = true;
     if ((lines.length || hasRecordedWords) && packet.playback !== 'muted') {
       try {
-        margin = editPlan.narrationPre(obj(shot.edit), String(shot.transition ?? 'cut'), sync);
-        if (margin && (sync || /^(jcut|dissolve|iris|blur|zoom|push:|whip:)/.test(String(shot.transition))))
+        margin = editPlan.narrationPre(obj(shot.edit), transition, sync);
+        if (margin && (sync || /^(jcut|dissolve|iris|blur|zoom|push:|whip:)/.test(transition)))
           throw new Error('A synchronized or carried voice starts at the card boundary');
       } catch {
         usableSpeechTiming = false;

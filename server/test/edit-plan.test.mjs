@@ -29,3 +29,22 @@ test('a card that plays its clip soundtrack trims with in and out; filmed sync f
  assert.throws(()=>compile([{edit:{out:4}},{}],cards),/edit\.out/);
  const short=own();short[0].edit.out=1;assert.throws(()=>compile(short,sync),/edit\.out/);
 });
+
+test('scene exits cross sequences once, override stale shot joins, and fade out the final shot', () => {
+  const board = {
+    STRUCTURE: {sequences:[{scenes:[7]}, {scenes:[2,5]}], scenes:[
+      {no:7, exitTransition:{transition:'dissolve', transitionSeconds:.375, reason:'The two doorways overlap'}},
+      {no:2, exitTransition:{transition:'dip', reason:'Night falls'}},
+      {no:5, exitTransition:{transition:'dip:white', reason:'The light fills the screen'}},
+    ]},
+    SCENES: [7,7,2,2,5].map(scene => ({scene, type:'points', transition:'cut'})),
+  };
+  const manifest = board.SCENES.map((_,i) => i+'\tvoice.wav\t0\tnone').join('\n');
+  const {plan} = compile(board, manifest, {final:true});
+  assert.deepEqual(plan.map(p => [p.enter,p.exit,p.handle]), [
+    ['cut','cut',0], ['cut','cut',.375], ['dissolve','cut',0], ['cut','black',0], ['black','white',0],
+  ]);
+  assert.equal(board.SCENES[2].transition,'cut');
+  board.STRUCTURE.scenes[2].exitTransition = {transition:'zoom',reason:'An unfinished plan'};
+  assert.throws(() => compile(board,manifest,{final:true}), /Final scene/);
+});

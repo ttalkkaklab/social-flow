@@ -210,7 +210,7 @@ async function prepare(target, options) {
   const neededSeconds = Math.max(seconds, audioSeconds || 0, plan.durationSeconds || 0);
   if (requestedSeconds + 1e-6 < neededSeconds)
     throw new Error('Requested frames would truncate the planned action or composed audio; lengthen or recut the shot explicitly');
-  const edit = require('./edit-plan.js').preview(win.SCENES, { videoWarningsApproved: true })
+  const edit = require('./edit-plan.js').preview(win, { videoWarningsApproved: true })
     .find(row => row.card === win.SCENES.indexOf(scene)) || scene.edit || {};
   if (onScreen && (edit.in || edit.pre))
     throw new Error('audio2video requires edit.in=0 and pre=0 so source trimming cannot remove supplied speech; replan the aligned shot explicitly');

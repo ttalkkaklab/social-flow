@@ -15,7 +15,9 @@ picture continues moving. Dip also fits a chapter break; whip, iris and zoom nee
 specific narrative or camera motivation. Do not cycle effects or assign `cut` to every
 shot merely because production mode is full video.
 
-On a story-first board set the join with `shot_icons` `next` on the outgoing shot; it lands on
+For a scene boundary, set `exitTransition` on the scene that ends. Its last shot supplies the outgoing picture, and the next scene's first shot receives the incoming half. The final scene can fade out or end directly.
+
+Inside a scene set the join with `shot_icons` `next` on the outgoing shot; it lands on
 the following shot's `transition`. To patch effects without replacing shots, call `storyboard_apply` with
 `transitions: [{no: 3, transition: "dip", reason: "The next scene begins at night"}]`.
 `no` is the incoming shot's 1-based position after removals and inserts. This writes
