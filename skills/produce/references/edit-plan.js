@@ -43,16 +43,17 @@ function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
   if (rows.length !== shots.length || rows.some((r,k)=>r[0]!==String(shots[k].i))) throw new Error('Edit plan card order differs from SCENES');
   const plan = shots.map(({s,i},k)=>{
     const opts = parseOptions(rows[k][4]);
-    const exit = exits?.incoming.get(i);
+    const scene = board.STRUCTURE?.scenes?.find(row => row.no === s.scene);
+    const owner = joinOwner(scene, shots[k - 1]?.s, s);
+    const entry = owner === 'part' && scene.parts.find(part => part.from === s.id)?.entryTransition;
+    const exit = exits?.incoming.get(i) ?? (entry || undefined);
     let edit = s.edit === undefined ? {} : s.edit;
     if (!edit || typeof edit !== 'object' || Array.isArray(edit)) throw new Error('shot '+(i+1)+': edit must be an object');
     for (const key of Object.keys(edit)) if (!['in','out','pre','post','transitionSeconds','reason','continuity'].includes(key)) throw new Error('Unknown edit field: '+key);
     if (exit) edit = {...edit, reason:exit.reason, continuity:exit.continuity ?? edit.continuity, transitionSeconds:exit.transitionSeconds};
-    const scene = board.STRUCTURE?.scenes?.find(row => row.no === s.scene);
-    const owner = joinOwner(scene, shots[k - 1]?.s, s);
     // A card trim of a generated take already contains its model-directed cut.
     const plainJoin = ['opening','model','part'].includes(owner);
-    if (plainJoin) edit = {...edit, transitionSeconds:undefined, reason:undefined, continuity:undefined};
+    if (plainJoin && !exit) edit = {...edit, transitionSeconds:undefined, reason:undefined, continuity:undefined};
     const t = exit?.transition ?? (plainJoin ? 'cut' : s.transition) ?? 'cut';
     if (!(carry.test(t) || ['cut','dip','dip:white'].includes(t))) throw new Error('shot '+(i+1)+': unknown transition "'+t+'"; choose a transition in scenes.js');
     if (k===0 && carry.test(t)) throw new Error('First shot cannot carry a previous picture');

@@ -12,7 +12,7 @@ import { IMAGE_ADAPTERS } from './image-registry.js';
 import { VIDEO_ADAPTERS } from './video-registry.js';
 import { DURATION_TOOLS } from './video-duration.js';
 import { characterFieldsProperty } from './character-manage.js';
-import { pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, sceneExitSchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, renderPurposes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, renderPurposes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema } from './opening-review.js';
@@ -4715,7 +4715,7 @@ For a new story, write pictureBeats in viewing order before allocating time. Inc
 
 A new scene starts with audienceSound.decision undecided. Set use or none with the dramatic reason. For use, perspective identifies whose experience we hear. The shift names the line or action that reveals a change of feeling or expectation and how the cue follows it. The exit names the beat where it ends. All three notes are optional. Plan and time each chosen effect on its shot with storyboard_apply.audienceEffects.
 
-Set exitTransition on each outgoing scene, including the last. The review shows its icon and reel assembly applies it after the scene’s last shot, across sequences too. For a portrait screen-recording edit, choose cut between scenes and end on the last. For a moving exit after native dialogue, reserve moving picture beyond the final spoken line. Choose dip for a change of time or place unless another edit better serves the action. Choose end for an ordinary ending.
+Set exitTransition on each outgoing scene, including the last. The review shows its icon and reel assembly applies it after the scene’s last shot, across sequences too. For a portrait screen-recording edit, choose cut between scenes and end on the last. For a moving exit after native dialogue, reserve moving picture beyond the final spoken line. Read the final action into the next opening. Cut for an immediate answer or reaction, dissolve to carry an impression, and fade when the story closes or skips an interval. A generated part can enter with an explicit entryTransition, for example a jcut from a listener to a new speaker. Choose end for an ordinary ending.
 
 Do NOT write shots or dialogue here — story_shot comes next.
 
@@ -4747,6 +4747,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             parts: { type: ['array', 'null'], minItems: 1, description: "Generate this scene in parts when it runs longer than one model call or needs more voices than one call binds (scene_duration_exceeded, scene_cast_exceeded name where part B can start). List where parts B, C… start, each at a completed action, reaction or thought. The scene keeps its number, place, time, event and music; the scene's own videoDirection and frames direct part A. Give a later part its own prompt, audio, referenceContinuity or h3Pacing on its videoDirection; it inherits the scene's other direction. null generates the scene in one call again.",
                                 items: { type: 'object', additionalProperties: false, required: ['from'], properties: {
                                         from: { type: 'string', pattern: '^s[0-9]{4,}$', description: "First shot of this part: one of the scene's shots after its first, later than the previous part's" },
+                                        entryTransition: zodToJsonSchema(partEntrySchema, { $refStrategy: 'none' }),
                                         videoDirection: zodToJsonSchema(sceneVideoDirectionSchema.omit({ promptDrafts: true }).partial(), { $refStrategy: 'none' }),
                                         frames: zodToJsonSchema(sceneFramesSchema, { $refStrategy: 'none' }),
                                     } } },
@@ -5347,8 +5348,8 @@ Do NOT call it without the user's answer to that question: it is the record of t
 Returns: the approval record (auto and approved plans).`,
     inputSchema: { type: 'object', additionalProperties: false, properties: {
             episode: { type: 'string', description: 'Absolute episode directory used by video_plan.' },
-            extraAttempt: { type: 'boolean', enum: [true], description: 'Only when the user explicitly grants one additional attempt beyond the five for this scene or part. Applies to a single named plan, never auto approval.' },
-            attemptNumber: { type: 'integer', minimum: 1, description: 'Use with extraAttempt only when the user explicitly approves this numbered take. It must match the next attempt for this part at dispatch.' },
+            extraAttempt: { anyOf: [{ type: 'boolean', enum: [true] }, { type: 'integer', enum: [7] }], description: 'Explicit exception for exactly one named plan. Use true for the sixth take or 7 for a separately authorized seventh take after six requests for that part.' },
+            attemptNumber: { type: 'integer', minimum: 1, description: 'Use with extraAttempt:true only when the user explicitly approves this numbered take. It must match the next attempt for this part at dispatch.' },
             planIds: { type: 'array', minItems: 1, items: { type: 'string', pattern: '^[a-f0-9]{64}$' }, description: 'Plans the user approved after seeing each shot\'s prompt, images and cost' },
             auto: { type: 'boolean', description: 'true: the user approves every shot\'s video from now on; false: ask before each shot again' },
             request: { type: 'string', description: 'The user\'s own words that gave this approval' }

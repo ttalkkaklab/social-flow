@@ -156,12 +156,6 @@ export const sceneSpeakerReferencesSchema = z.array(z.object({ character: nonEmp
     .describe('Optional scene-wide face images. Identify the registered cast member who owns each image. A GenAI scene sends faces only for its speakers and names any other as omitted; other engines also use the face of a silent character.');
 export const sceneSpeakersSchema = z.array(nonEmpty).refine(ids => new Set(ids).size === ids.length, 'List each scene speaker once')
     .describe('Ordered episode cast IDs of everyone who speaks in this scene, including off-screen dialogue and voiceover. Use [] for a silent scene.');
-// shotIdSchema is declared below; a part's first shot uses the same pattern.
-export const scenePartsSchema = z.array(z.object({
-    from: z.string().regex(/^s\d{4,}$/).describe("First shot of this part: one of the scene's shots after its first, later than the previous part's"),
-    videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
-    frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image"),
-}).strict()).min(1).describe("Parts B, C… of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
 const shotTransition = z.enum(['cut', 'dip', 'dip:white', 'jcut', 'dissolve', 'iris', 'blur', 'zoom',
     'push:l2r', 'push:r2l', 'push:u2d', 'push:d2u', 'whip:l2r', 'whip:r2l', 'whip:u2d', 'whip:d2u']);
 const transitionFields = {
@@ -177,7 +171,17 @@ const secondsOnMovingJoins = [(v) => !STILL_JOINS.includes(v.transition) || v.tr
     'cut and dip do not accept transitionSeconds; dip fades each side for up to 0.30 seconds'];
 export const sceneExitSchema = z.object({
     ...transitionFields, transition: z.enum([...shotTransition.options, 'end']),
-}).strict().refine(v => v.transition === 'end' || v.transition === 'cut' || !!v.reason, 'Give the story reason for this scene exit').refine(v => ![...STILL_JOINS, 'end'].includes(v.transition) || v.transitionSeconds === undefined, 'Only moving scene exits take transitionSeconds').describe('Edit after the last shot of this scene. Prefer dip when the next place or time changes. For the final scene choose end, cut, dip or dip:white.');
+}).strict().refine(v => v.transition === 'end' || v.transition === 'cut' || !!v.reason, 'Give the story reason for this scene exit').refine(v => ![...STILL_JOINS, 'end'].includes(v.transition) || v.transitionSeconds === undefined, 'Only moving scene exits take transitionSeconds').describe('Edit after the last shot of this scene. Choose the exit from the outgoing action and the next opening. For the final scene choose end, cut, dip or dip:white.');
+export const partEntrySchema = z.object(transitionFields).strict()
+    .refine(...reasonOnChosenJoins).refine(...secondsOnMovingJoins)
+    .describe('Edit from the preceding generated part. Omit for a straight cut.');
+// shotIdSchema is declared below; a part's first shot uses the same pattern.
+export const scenePartsSchema = z.array(z.object({
+    from: z.string().regex(/^s\d{4,}$/).describe("First shot of this part: one of the scene's shots after its first, later than the previous part's"),
+    entryTransition: partEntrySchema.optional(),
+    videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
+    frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image"),
+}).strict()).min(1).describe("Parts B, C… of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
 // The scene names the visible moments first, before a provider or a shot count is chosen.
 export const pictureBeatsSchema = z.array(z.object({
     key: nonEmpty.describe('Stable key inside this scene'),
@@ -522,8 +526,9 @@ function boundaryReview(win, playback, videoTiming, sceneTimings) {
         const card = source[right.no - 1];
         const scene = Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes.find(row => row?.no === right.scene) : undefined;
         const owner = contract().joinOwner(scene, source[left.no - 1], card);
+        const partEntry = owner === 'part' ? scene?.parts?.find(part => part.from === card.id)?.entryTransition : undefined;
         const incoming = owner === 'model' ? { ...contract().modelJoin(card), reason: null }
-            : owner === 'part' ? { transition: 'cut', reason: null }
+            : owner === 'part' ? { transition: 'cut', reason: null, ...partEntry }
                 : sceneExits.incoming.get(right.no - 1) ?? right.storedIncoming;
         const reason = incoming.reason;
         if (!spliced && reason && reasons.filter(value => value === reason).length >= 3)
@@ -731,7 +736,7 @@ function applyTransition(shots, at, change, scenes) {
     if (scope === 'model')
         throw new Error('Use story_shot.transitionCue for a cut within a generated take, or timeline.transitionCue on a timed shot');
     if (scope === 'part')
-        throw new Error('Parts of one scene join with a straight cut. Set exitTransition on the scene for the edit after its final part');
+        throw new Error('Use entryTransition on the incoming scene part. Set exitTransition on the scene for the edit after its final part');
     if (scope === 'scene' && scenes.some(scene => scene.no === priorScene))
         throw new Error('Set exitTransition on outgoing scene ' + priorScene + ' with story_scene or storyboard_apply.sceneExits');
     const moving = !STILL_JOINS.includes(change.transition);
@@ -1429,7 +1434,7 @@ export function applyPatch(win, patch, opts = {}) {
             if (scope === 'model')
                 throw new Error('Use transitionCue on the incoming generated shot');
             if (scope === 'part')
-                throw new Error('Parts join with a straight cut');
+                throw new Error('Set entryTransition on the incoming scene part');
             if (scope === 'scene' && (original || scenes.find(row => row.no === previous.scene)?.exitTransition))
                 throw new Error('Use sceneExits to edit the outgoing scene');
         }

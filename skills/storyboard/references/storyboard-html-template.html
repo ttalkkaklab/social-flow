@@ -5994,6 +5994,8 @@ window.STORYBOARD_READY = (async function () {
     if (parts.length) h += "</div>";
   });
   function renderSceneCard(grp, parent, players, firstPart, lastPart) {
+    var entry = !lastPart && parent?.parts?.[grp.letter.charCodeAt(0) - 65]?.entryTransition;
+    var partJoin = entry?.transition || 'cut';
     var sc = grp.scope || parent, coverage;
     if (hasSceneField) {
       coverage = window.SCENE_DIRECTION.resolve(sc || {}, grp.items.map(function (item) { return item.s; }));
@@ -6016,8 +6018,8 @@ window.STORYBOARD_READY = (async function () {
            '<span class="scene-band-title">' + copy(scTitle) + "</span>" +
            (scTurn ? '<span class="scene-turn">' + copy(scTurn) + "</span>" : "") + clicheLane(grp.scene) +
            (scSummary ? '<p class="scene-band-synopsis">' + copy(scSummary) + "</p>" : "") +
-           sceneOutHtml(sc) + (lastPart ? sceneExitIcon(grp) : '<span class="scene-exit part-join" data-part-join="cut">' + joinIcon('cut') +
-             (LANG === 'ko' ? '다음 파트 연결 · 편집 · 바로 전환' : 'Next part · edit · straight cut') + '</span>') + "</span>" +
+           sceneOutHtml(sc) + (lastPart ? sceneExitIcon(grp) : '<span class="scene-exit part-join" data-part-join="' + esc(partJoin) + '" title="' + esc(entry?.reason || '') + '">' + joinIcon(partJoin) +
+             (LANG === 'ko' ? '다음 파트 연결 · 편집 · ' : 'Next part · edit · ') + esc(entry ? joinName(partJoin) : (LANG === 'ko' ? '바로 전환' : 'straight cut')) + '</span>') + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + "</span>" +
            '</summary><div class="scene-band-body">';
       var takes = sceneCardTakes(grp, players, firstPart);

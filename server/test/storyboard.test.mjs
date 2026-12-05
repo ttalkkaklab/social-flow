@@ -507,7 +507,7 @@ describe('applyPatch', () => {
     assert.equal(moved.win.SCENES[0].transitionCue, undefined);
     assert.equal(cards[1].transitionCue, cue);
     win.STRUCTURE.scenes[0].parts = [{from:'s0002'}];
-    assert.throws(() => edit(2), /Parts/);
+    assert.throws(() => edit(2), /entryTransition/);
   });
   it('rejects ambiguous or invalid transition patches', () => {
     const parse = transitions => storyboardApplySchema.parse({ path: 'x', transitions });
