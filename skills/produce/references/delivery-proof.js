@@ -42,7 +42,7 @@ function record(work,speed){
       }
       if(receipt.h3Stage===undefined) continue;
       if(receipt.model!=='minimax-h3' || receipt.baseUrl!=='https://genai.astravision.co.kr' ||
-         receipt.status!=='completed' || receipt.sha256!==sha256 || fs.realpathSync(receipt.videoPath)!==fs.realpathSync(file))
+         receipt.status!=='completed' || receipt.sha256!==sha256 || fs.realpathSync.native(receipt.videoPath)!==fs.realpathSync.native(file))
         throw new Error('H3 receipt differs from the source used for assembly: '+file);
       h3Sources.push({level:receipt.h3Stage,jobId:receipt.jobId,sha256});
     }

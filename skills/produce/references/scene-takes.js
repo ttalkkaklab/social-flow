@@ -77,14 +77,14 @@ function finishedTakeReceipt(original, candidate) {
     let receipt = JSON.parse(fs.readFileSync(receiptFile,'utf8'));
     if (receipt.model !== 'minimax-h3' || receipt.baseUrl !== 'https://genai.astravision.co.kr' ||
         typeof receipt.videoPath !== 'string' || !fs.existsSync(receipt.videoPath) ||
-        fs.realpathSync(receipt.videoPath) !== file || !receipt.jobId) return;
+        fs.realpathSync.native(receipt.videoPath) !== fs.realpathSync.native(file) || !receipt.jobId) return;
     if (receipt.status !== 'completed') {
       const recoveryFile = file + '.worker-recovery.json';
       if (!parent || receipt.h3Stage !== 2 || receipt.operation !== 'h3-upscale' || !fs.existsSync(recoveryFile)) return;
       const recovered = JSON.parse(fs.readFileSync(recoveryFile,'utf8')), worker = recovered.workerResult;
       if (recovered.status !== 'completed' || recovered.gatewayStatus !== 'failed' ||
           !recovered.gatewayReceipt || !fs.existsSync(recovered.gatewayReceipt) ||
-          fs.realpathSync(recovered.gatewayReceipt) !== fs.realpathSync(receiptFile) ||
+          fs.realpathSync.native(recovered.gatewayReceipt) !== fs.realpathSync.native(receiptFile) ||
           !['jobId','sourceJobId','baseUrl','fingerprint','operation','h3Stage','model','videoPath'].every(k => recovered[k] === receipt[k]) ||
           worker?.workerStatus !== 'succeeded' || worker.workflow !== 'upscale_4k' ||
           !worker.upstreamId || !worker.parentUpstreamId || worker.parentSha256 !== parent.sha256 ||
@@ -100,7 +100,7 @@ function finishedTakeReceipt(original, candidate) {
     file = file.replace(/\.mp4$/i,'') + '.level' + level + '.mp4';
     const child = read(file,parent);
     if (!child || child.operation !== 'h3-upscale' || child.h3Stage !== level || child.sourceJobId !== parent.jobId) return;
-    if (file === candidate) return child;
+    if (fs.existsSync(candidate) && fs.realpathSync.native(file) === fs.realpathSync.native(candidate)) return child;
     parent = child;
   }
 }

@@ -62,3 +62,19 @@ test('a recovered 4K worker output must match its gateway reservation and its ve
   fs.appendFileSync(top.videoPath,'changed');
   assert.equal(read(),undefined);
 });
+
+test('receipts can name the same file using decomposed Hangul on a normalizing filesystem', t=>{
+  const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'sf-take-paths-')));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const file=path.join(dir,'장면.mp4');
+  fs.writeFileSync(file,'source');
+  if(!fs.existsSync(file.normalize('NFD'))) return t.skip('Filesystem distinguishes Unicode forms');
+  const larger=file.replace('.mp4','.level1.mp4');
+  fs.writeFileSync(larger,'finish');
+  const receipt=(name,extra)=>fs.writeFileSync(name+'.astra-genai.json',JSON.stringify({
+    model:'minimax-h3',baseUrl:'https://genai.astravision.co.kr',status:'completed',videoPath:name.normalize('NFD'),
+    sha256:createHash('sha256').update(fs.readFileSync(name)).digest('hex'),...extra}));
+  receipt(file,{jobId:'source',h3Stage:0});
+  receipt(larger,{jobId:'finish',sourceJobId:'source',operation:'h3-upscale',h3Stage:1});
+  assert.equal(require('../../skills/produce/references/scene-takes.js').finishedTakeReceipt(file,larger).jobId,'finish');
+});
