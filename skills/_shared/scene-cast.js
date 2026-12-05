@@ -125,13 +125,22 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
   const speakers = sceneCast(scene, cards).filter(id => !voiceOnly.has(id));
   const ltx = engine === 'astra-genai';
   const declaredAll = [...scene.speakerReferences ?? []];
+  const sheets = new Map();
+  const facePanel = id => require('../channel/references/character-panels.js').sheetPanels(boardDir,[id],new Map([[id,['face']]])).get(id);
+  const multiSubject = ['seedance','mlx','minimax','heygen'].includes(engine) && operation === 'reference';
   if (scene.videoDirection?.stagedAction && !audioRoute &&
-      (ltx || engine === 'higgsfield' || engine === 'seedance' && operation === 'reference')) {
+      (ltx || engine === 'higgsfield' || multiSubject)) {
     const leads = new Set(cards.flatMap(card => castIds(card.visual?.character ?? card.visual?.characters)));
+    const reserved = new Set([...speakers,...declaredAll.map(ref => ref.character)]);
     for (const id of leads) {
-      if (declaredAll.some(ref => ref.character === id) || voiceOnly.has(id)) continue;
-      const face = actors.find(actor => actor.id === id)?.panels?.face;
-      if (face) declaredAll.push({character:id, path:face});
+      if (!reserved.has(id) && (ltx || ['minimax','heygen'].includes(engine)) && reserved.size >= MAX_SCENE_CHARACTER_IMAGES) continue;
+      if (declaredAll.some(ref => ref.character === id) || voiceOnly.has(id) ||
+          engine === 'seedance' && cards.some(card => card.visual?.characterInputs?.some(input => input.character === id && input.faceTaskId))) continue;
+      const actor = actors.find(actor => actor.id === id);
+      if (!actor) continue;
+      if (!actor.panels?.face && fs.existsSync(path.join(boardDir,'cast.json'))) sheets.set(id,facePanel(id));
+      const face = sheets.get(id)?.face ?? actor.panels?.face;
+      if (face) { declaredAll.push({character:id, path:face}); reserved.add(id); }
     }
   }
   if (declaredAll.some(ref => !actors.some(actor => actor.id === ref.character)))
@@ -156,11 +165,10 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
     cards = cards.map(card => card.visual?.characterInputs?.length
       ? resolveShotCharacterInputs(card, boardDir, false, board.SB_DOC?.characters) : card);
   }
-  const sheets = new Map();
   for (const character of identities) {
     // Resolve the same registered source used by the engine-specific character binder.
     try {
-      const panels = require('../channel/references/character-panels.js').sheetPanels(boardDir,[character],new Map([[character,['face']]])).get(character);
+      const panels = sheets.get(character) ?? facePanel(character);
       sheets.set(character, panels);
       for (const file of Object.values(panels)) owners.set(canonical(file), character);
     } catch (error) {

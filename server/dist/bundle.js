@@ -97632,12 +97632,23 @@ var require_scene_cast = __commonJS({
       const speakers = sceneCast(scene, cards).filter((id2) => !voiceOnly.has(id2));
       const ltx2 = engine2 === "astra-genai";
       const declaredAll = [...scene.speakerReferences ?? []];
-      if (scene.videoDirection?.stagedAction && !audioRoute && (ltx2 || engine2 === "higgsfield" || engine2 === "seedance" && operation === "reference")) {
+      const sheets = /* @__PURE__ */ new Map();
+      const facePanel = (id2) => require_character_panels().sheetPanels(boardDir, [id2], /* @__PURE__ */ new Map([[id2, ["face"]]])).get(id2);
+      const multiSubject = ["seedance", "mlx", "minimax", "heygen"].includes(engine2) && operation === "reference";
+      if (scene.videoDirection?.stagedAction && !audioRoute && (ltx2 || engine2 === "higgsfield" || multiSubject)) {
         const leads = new Set(cards.flatMap((card) => castIds(card.visual?.character ?? card.visual?.characters)));
+        const reserved2 = /* @__PURE__ */ new Set([...speakers, ...declaredAll.map((ref) => ref.character)]);
         for (const id2 of leads) {
-          if (declaredAll.some((ref) => ref.character === id2) || voiceOnly.has(id2)) continue;
-          const face = actors.find((actor2) => actor2.id === id2)?.panels?.face;
-          if (face) declaredAll.push({ character: id2, path: face });
+          if (!reserved2.has(id2) && (ltx2 || ["minimax", "heygen"].includes(engine2)) && reserved2.size >= MAX_SCENE_CHARACTER_IMAGES) continue;
+          if (declaredAll.some((ref) => ref.character === id2) || voiceOnly.has(id2) || engine2 === "seedance" && cards.some((card) => card.visual?.characterInputs?.some((input) => input.character === id2 && input.faceTaskId))) continue;
+          const actor2 = actors.find((actor3) => actor3.id === id2);
+          if (!actor2) continue;
+          if (!actor2.panels?.face && fs26.existsSync(path43.join(boardDir, "cast.json"))) sheets.set(id2, facePanel(id2));
+          const face = sheets.get(id2)?.face ?? actor2.panels?.face;
+          if (face) {
+            declaredAll.push({ character: id2, path: face });
+            reserved2.add(id2);
+          }
         }
       }
       if (declaredAll.some((ref) => !actors.some((actor2) => actor2.id === ref.character)))
@@ -97657,10 +97668,9 @@ var require_scene_cast = __commonJS({
         const { resolveShotCharacterInputs } = require_character_panels();
         cards = cards.map((card) => card.visual?.characterInputs?.length ? resolveShotCharacterInputs(card, boardDir, false, board.SB_DOC?.characters) : card);
       }
-      const sheets = /* @__PURE__ */ new Map();
       for (const character of identities) {
         try {
-          const panels2 = require_character_panels().sheetPanels(boardDir, [character], /* @__PURE__ */ new Map([[character, ["face"]]])).get(character);
+          const panels2 = sheets.get(character) ?? facePanel(character);
           sheets.set(character, panels2);
           for (const file3 of Object.values(panels2)) owners.set(canonical5(file3), character);
         } catch (error2) {
