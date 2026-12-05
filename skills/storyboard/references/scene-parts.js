@@ -1,4 +1,9 @@
+(function (root) {
 'use strict';
+const commonJS = typeof module === 'object' && module.exports;
+const { orderedSpeech } = commonJS ? require('./scene-direction.js') : root.SCENE_DIRECTION;
+const { framePlan } = commonJS ? require('./render-routing.js') : root.RENDER_ROUTING;
+const spoken = cards => [...new Set(cards.flatMap(orderedSpeech).filter(line => line.tts?.trim()).map(line => line.speaker).filter(Boolean))];
 
 // A storyboard scene is one place, one continuous stretch of time and one event (user directive
 // 2026-12-03). One model call has its own length and voice limits, so a scene longer than one
@@ -46,6 +51,106 @@ function partProblems(scene, cards) {
 
 const castIds = value => [].concat(value || []).map(person => typeof person === 'string' ? person : person?.id).filter(Boolean);
 
+function localTimeline(timeline, offset, first) {
+  if (!timeline) return;
+  const shift = rows => rows.map(row => ({...row, frame:row.frame - offset}));
+  return {...timeline, startFrame:timeline.startFrame - offset, endFrame:timeline.endFrame - offset,
+    transition:first ? 'open' : timeline.transition,
+    ...(timeline.images ? {images:shift(timeline.images)} : {}),
+    ...(timeline.dialogueCues ? {dialogueCues:shift(timeline.dialogueCues)} : {})};
+}
+
+function rebaseStoryboardKeyframes(visual, shotStart, offset, fps) {
+  const frames = visual?.frames;
+  if (!frames?.storyboardKeyframes || frames.keyframes !== undefined) return visual;
+  const storyboardKeyframes = frames.storyboardKeyframes.map(pin => {
+    if (pin.startFrame === undefined) return pin;
+    const frame = pin.startFrame < shotStart && pin.startSeconds !== undefined
+      ? shotStart + Math.round(pin.startSeconds * fps) : pin.startFrame;
+    return {...pin, startFrame:frame - offset};
+  });
+  return {...visual, frames:{...frames, storyboardKeyframes}};
+}
+
+function splitOpening(card) {
+  return card.timeline?.images?.find(pin => pin.role === 'start')?.path ?? card.referenceImage ??
+    (framePlan(card).start || undefined);
+}
+
+function bindBoundaryFrame(part, card, role, pin, sceneOwnsFrames) {
+  const images = card.timeline?.images ?? [];
+  const sameFrame = image => image.frame === pin.frame && ['start','end','keyframe'].includes(image.role);
+  const previous = sceneOwnsFrames ? part.frames?.[role] : framePlan(card)[role];
+  if (previous && previous !== pin.path || images.some(image => sameFrame(image) && image.path !== pin.path))
+    throw new Error('scene_image_conflict: split ' + role + ' of ' + card.id + ' has two different pictures');
+  if (sceneOwnsFrames) {
+    part.frames ??= {};
+    part.frames[role] = pin.path;
+  }
+  if (card.timeline && (!sceneOwnsFrames || images.some(sameFrame))) {
+    card.timeline = {...card.timeline, images:[...images.filter(image => !sameFrame(image)), {...pin, role}]};
+  } else if (!sceneOwnsFrames) {
+    const frames = {...card.visual?.frames, [role]:pin.path};
+    frames.mode = role === 'end' || framePlan(card).end ? 'first_last' : frames.mode ?? 'first';
+    card.visual = {...card.visual, frames};
+  }
+}
+
+function assignGroups(scene, groups, cards, numbers) {
+  const fps = scene.videoDirection?.fps ?? 24;
+  const sceneOwnsFrames = scene.frames !== undefined || scene.speakers !== undefined;
+  let seconds = 0;
+  const byId = new Map(cards.map(card => {
+    const start = card.timeline?.startFrame ?? Math.round(seconds * fps);
+    seconds += card.duration ?? 0;
+    return [card.id, {card, start}];
+  }));
+  return groups.map((group, index) => {
+    const members = group.shotIds.map(id => byId.get(id).card);
+    const first = members[0], offset = byId.get(first.id).start;
+    if (index && first.timeline?.transitionCue)
+      throw new Error('scene_split_transition: ' + first.id + ' needs its preceding shot for the authored transition cue.');
+    const nextId = groups[index + 1]?.shotIds[0], end = nextId ? byId.get(nextId).start : Infinity;
+    const last = index === groups.length - 1;
+    const no = numbers[index];
+    const part = {...scene, no};
+    if (index) part.referenceSplitFrom = scene.referenceSplitFrom ?? scene.no;
+    if (!last) { delete part.out; delete part.turn; }
+    const lines = spoken(members);
+    if (scene.speakers) part.speakers = [...new Set([...scene.speakers.filter(id => lines.includes(id)), ...lines])];
+    if (scene.speakerReferences) part.speakerReferences = scene.speakerReferences.filter(ref => group.characters.includes(ref.character));
+    const start = index === 0 ? scene.frames?.start : splitOpening(first);
+    if (scene.frames !== undefined || sceneOwnsFrames && start) part.frames = {...(start ? {start} : {}), ...(last && scene.frames?.end ? {end:scene.frames.end} : {})};
+    if (index) delete part.videoOpeningSha256;
+    if (scene.videoDirection) {
+      const dir = {...scene.videoDirection};
+      // A shot's own blocking describes its opening. Positions from the original scene can only describe its first frame.
+      const marks = index ? first.timeline?.openingPositions ?? first.visual?.video?.openingPositions ?? [] : dir.openingPositions;
+      const staged = new Set([...group.characters, ...castIds(first.visual?.bystanders)]);
+      dir.openingPositions = (marks ?? []).filter(row => staged.has(row.character));
+      const interior = [];
+      for (const pin of dir.keyframes ?? []) {
+        if (pin.frame < offset || pin.frame >= end) continue;
+        if (index && pin.frame === offset) bindBoundaryFrame(part, first, 'start', pin, sceneOwnsFrames);
+        else if (!last && pin.frame === end - 1) bindBoundaryFrame(part, members.at(-1), 'end', pin, sceneOwnsFrames);
+        else interior.push({...pin, frame:pin.frame - offset});
+      }
+      if (interior.length) dir.keyframes = interior;
+      else delete dir.keyframes;
+      delete dir.promptDrafts;
+      part.videoDirection = dir;
+    }
+    for (const card of members) {
+      card.scene = no;
+      if (!index) continue;
+      if (card.timeline) card.timeline = localTimeline(card.timeline, offset, card === first);
+      const visual = rebaseStoryboardKeyframes(card.visual, byId.get(card.id).start, offset, fps);
+      if (visual !== card.visual) card.visual = visual;
+    }
+    return part;
+  });
+}
+
 /**
  * The board as one model call sees a part: the scene record carries the part's direction, opening
  * and speakers, its shots keep the scene number with timelines counted from the part's first frame,
@@ -62,8 +167,6 @@ function partView(board, sceneNo, letter) {
   }
   const index = parts.findIndex(part => part.letter === letter);
   if (index < 0) throw new Error(`scene_part_required: scene ${sceneNo} is generated in parts ${parts.map(part => part.letter).join(', ')}; plan each with part`);
-  const { orderedSpeech } = require('./scene-direction.js');
-  const { assignGroups } = require('./split-reference-scenes.js');
   const copies = cards.map(card => structuredClone(card));
   const groups = parts.map(part => {
     const members = copies.filter(card => part.shotIds.includes(card.id));
@@ -98,4 +201,8 @@ function shotPart(board, shot) {
   return sceneParts(scene, cards).find(part => part.shotIds.includes(shot.id))?.letter;
 }
 
-module.exports = {LETTERS, TAKE_FIELDS, takeKey, takeLabel, sceneParts, partProblems, partView, shotPart};
+const api = {LETTERS, TAKE_FIELDS, takeKey, takeLabel, sceneParts, partProblems, partView, shotPart,
+  spoken, rebaseStoryboardKeyframes, splitOpening, assignGroups};
+if (commonJS) module.exports = api;
+else root.SCENE_PARTS = api;
+})(typeof window === 'object' ? window : globalThis);

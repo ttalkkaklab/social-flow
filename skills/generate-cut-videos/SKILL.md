@@ -8,6 +8,9 @@ allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "AskUserQuestion", "mc
 
 # Generate Cut Videos
 
+New scene and part plans default to `purpose:"final"`. Use `purpose:"draft"` for a sample. Each scene or part displays the latest completed current final take, with the latest eligible revision or legacy unlabelled take as a fallback. A completed draft remains in the take history. An approved edited cut stays selected. When the user picks a specific generated take, call `video_status action:"select_take"` with the displayed request ID, plan ID and media hash. This choice supersedes the prior edit or automatic choice and survives later renders. Use `clear_take` when the user asks to return to the default. Read `selectedPartVideos[key].delivery.clip` for the finished upscale when present, otherwise use `clip`. Keys are scene numbers or scene-part keys such as `1-B`.
+
+
 Generate one take per original storyboard scene, with all its shot IDs in playback order, or one take per part of a scene generated in parts (`video_plan` `part`). A production copy must preserve the original scene number and its complete membership. Keep multiple setups, silent reactions and off-screen voices in the scene. If a single call cannot fit the model’s duration or voice limit, give the scene `parts` at a completed action, reaction or thought; the scene keeps its number. Only an explicitly requested editorial change may redefine its story boundaries.
 
 Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`. The planner chooses an operation from the saved model and the authored inputs.

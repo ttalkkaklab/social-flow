@@ -3,14 +3,27 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {createHash}=require('node:crypto');
 
+// Several parts can verify the same large source while listing the episode's history.
+const digests = new Map();
+function fileDigest(file) {
+  const identity = stat => [stat.dev,stat.ino,stat.size,stat.mtimeNs,stat.ctimeNs].join('/');
+  const key = identity(fs.statSync(file,{bigint:true}));
+  if (digests.has(key)) return digests.get(key);
+  const value = createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  if (key !== identity(fs.statSync(file,{bigint:true}))) throw new Error('Media changed while reading: '+file);
+  if (digests.size >= 2048) digests.delete(digests.keys().next().value);
+  digests.set(key,value);
+  return value;
+}
+
 // Whole-scene assemblers consume this array once, in board order. Card-based
 // assembly can use observed non-overlapping intervals from the same bound file.
-function selectedSceneTakes(board, shots) {
+function selectedSceneTakes(board, shots, {strict=true}={}) {
   const episode=fs.realpathSync(path.dirname(path.resolve(board)));
   const file=path.join(episode,'.work/video-routing/state.json');
-  if(!fs.existsSync(file)) return [];
-  const {selectedTakes={}}=JSON.parse(fs.readFileSync(file,'utf8'));
+  const {selectedTakes={}}=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
   const results=[];
+  const report=fs.existsSync(path.join(board,'scenes.js')) ? require('../../storyboard/references/video-production.js').read(board) : undefined;
   // A scene generated in parts pins one take per part (scene-parts.js); its shots come from the part boundaries.
   const {sceneParts,takeKey}=require('../../storyboard/references/scene-parts.js');
   let structure;
@@ -25,63 +38,110 @@ function selectedSceneTakes(board, shots) {
   for (const [key,pin] of Object.entries(selectedTakes)) {
     const parts=partsOf(pin.sceneNo);
     const ids=parts?.length ? parts.find(part=>part.letter===pin.part)?.shotIds ?? [] : pin.part || !parts ? [] : shots.filter(s=>s.scene===pin.sceneNo).map(s=>s.id);
-    if(takeKey(pin.sceneNo,pin.part)!==key || !ids.length || JSON.stringify(ids)!==JSON.stringify(pin.shotIds))
+    if(takeKey(pin.sceneNo,pin.part)!==key || !ids.length || JSON.stringify(ids)!==JSON.stringify(pin.shotIds)) {
+      // A saved plan can prove this pin was for an earlier cut. It has no claim on the new shot group.
+      const historical=report?.candidates.some(c=>c.historicalScene && c.planId===pin.planId && c.requestId===pin.requestId &&
+        JSON.stringify(c.shotIds)===JSON.stringify(pin.shotIds));
+      if(historical && (!strict || !report.selectedPartVideos[key] || report.selectedPartVideos[key].status==='selected'))continue;
       throw new Error('scene_take_stale: scene membership changed for '+key);
+    }
     const source=fs.realpathSync(path.resolve(board,pin.clip));
-    if(!source.startsWith(episode+path.sep) || createHash('sha256').update(fs.readFileSync(source)).digest('hex')!==pin.sha256)
+    if(!source.startsWith(episode+path.sep) || fileDigest(source)!==pin.sha256)
       throw new Error('scene_take_stale: selected file changed in scene '+key);
     results.push({...pin,source});
+  }
+  if(report) {
+    for(const [key,row] of Object.entries(report.selectedPartVideos)) {
+      if(row.status!=='selected')continue;
+      const [number,part]=key.split('-');
+      const index=results.findIndex(pin=>takeKey(pin.sceneNo,pin.part)===key);
+      const candidate=report.candidates.find(c=>c.planId===row.planId);
+      const media=row.delivery || row;
+      const entry={...(index<0?{}:results[index]),sceneNo:Number(number),...(part?{part}:{}),shotIds:row.shotIds,
+        clip:media.clip,source:fs.realpathSync(path.resolve(board,media.clip)),sha256:media.sha256,selection:row.selection,
+        requestId:candidate?.requestId || row.sources[0]?.requestId || row.sources[0]?.generationId,
+        ...(row.planId?{planId:row.planId}:{}),...(row.delivery?{delivery:row.delivery}:{}),
+        ...(candidate?{nativeSpeechShotIds:candidate.nativeSpeechShotIds,h3BackgroundMusic:candidate.h3BackgroundMusic}:{})};
+      if(index<0)results.push(entry);
+      else results[index]=entry;
+    }
   }
   return results.sort((a,b)=>shots.findIndex(s=>s.id===a.shotIds[0])-shots.findIndex(s=>s.id===b.shotIds[0]));
 }
 
 // A finish must descend from the pinned take, including the level-1 hop to 4K.
-function isFinishedTake(original, candidate) {
-  const origin='https://genai.astravision.co.kr';
-  const read=file=>{
-    const json=file+'.astra-genai.json';
-    if(!fs.existsSync(json)) return null;
-    const r=JSON.parse(fs.readFileSync(json,'utf8'));
-    if(r.model!=='minimax-h3' || r.baseUrl!==origin || r.status!=='completed' ||
-       typeof r.videoPath!=='string' || !fs.existsSync(r.videoPath) || fs.realpathSync(r.videoPath)!==file || !r.jobId ||
-       createHash('sha256').update(fs.readFileSync(file)).digest('hex')!==r.sha256) return null;
-    return r;
-  };
-  let r=read(original), file=original;
-  if(!r || ![0,1].includes(r.h3Stage)) return false;
-  while(r.h3Stage<2) {
-    const level=r.h3Stage+1;
-    file=file.replace(/\.mp4$/i,'')+'.level'+level+'.mp4';
-    const child=read(file);
-    if(!child || child.operation!=='h3-upscale' || child.h3Stage!==level || child.sourceJobId!==r.jobId) return false;
-    if(file===candidate) return true;
-    r=child;
+function finishedTakeReceipt(original, candidate) {
+  function read(file, parent) {
+    const receiptFile = file + '.astra-genai.json';
+    if (!fs.existsSync(file) || !fs.existsSync(receiptFile)) return;
+    let receipt = JSON.parse(fs.readFileSync(receiptFile,'utf8'));
+    if (receipt.model !== 'minimax-h3' || receipt.baseUrl !== 'https://genai.astravision.co.kr' ||
+        typeof receipt.videoPath !== 'string' || !fs.existsSync(receipt.videoPath) ||
+        fs.realpathSync.native(receipt.videoPath) !== fs.realpathSync.native(file) || !receipt.jobId) return;
+    if (receipt.status !== 'completed') {
+      const recoveryFile = file + '.worker-recovery.json';
+      if (!parent || receipt.h3Stage !== 2 || receipt.operation !== 'h3-upscale' || !fs.existsSync(recoveryFile)) return;
+      const recovered = JSON.parse(fs.readFileSync(recoveryFile,'utf8')), worker = recovered.workerResult;
+      if (recovered.status !== 'completed' || recovered.gatewayStatus !== 'failed' ||
+          !recovered.gatewayReceipt || !fs.existsSync(recovered.gatewayReceipt) ||
+          fs.realpathSync.native(recovered.gatewayReceipt) !== fs.realpathSync.native(receiptFile) ||
+          !['jobId','sourceJobId','baseUrl','fingerprint','operation','h3Stage','model','videoPath'].every(k => recovered[k] === receipt[k]) ||
+          worker?.workerStatus !== 'succeeded' || worker.workflow !== 'upscale_4k' ||
+          !worker.upstreamId || !worker.parentUpstreamId || worker.parentSha256 !== parent.sha256 ||
+          !receipt.expected?.frames || worker.frames !== receipt.expected.frames || worker.sha256 !== recovered.sha256) return;
+      receipt = {...receipt, status:'completed', sha256:recovered.sha256};
+    }
+    if (fileDigest(file) === receipt.sha256) return receipt;
   }
-  return false;
+  let parent = read(original), file = original;
+  if (!parent || ![0,1].includes(parent.h3Stage)) return;
+  while (parent.h3Stage < 2) {
+    const level = parent.h3Stage + 1;
+    file = file.replace(/\.mp4$/i,'') + '.level' + level + '.mp4';
+    const child = read(file,parent);
+    if (!child || child.operation !== 'h3-upscale' || child.h3Stage !== level || child.sourceJobId !== parent.jobId) return;
+    if (fs.existsSync(candidate) && fs.realpathSync.native(file) === fs.realpathSync.native(candidate)) return child;
+    parent = child;
+  }
+}
+
+function isFinishedTake(original, candidate) {
+  return Boolean(finishedTakeReceipt(original, candidate));
 }
 
 async function deliverySources(board, shots, level) {
   const {h3UploadPath}=await import('../../../server/dist/astra-shot-runtime.bundle.js');
   const selected=selectedSceneTakes(board,shots);
-  const pins=new Map(selected.flatMap(t=>t.shotIds.map(id=>[id,t.source])));
+  const pins=new Map(selected.flatMap(t=>t.shotIds.map(id=>[id,t])));
   const files=new Map();
   for(const shot of shots) {
     const clip=shot.visual?.reuse?.clip || shot.visual?.video?.clip || shot.visual?.renderedFile || shot.visual?.clip;
-    const source=pins.get(shot.id) || (typeof clip==='string' && require('./check-production.js').assetPath(board,clip));
+    const pin=pins.get(shot.id);
+    const source=pin?.source || (typeof clip==='string' && require('./check-production.js').assetPath(board,clip));
+    if(pin?.delivery?.level >= level) { files.set(source,source); continue; }
+    if(pin?.delivery && !fs.existsSync(source+'.astra-genai.json')) {
+      if(pin.delivery.level && pin.delivery.level<level)throw new Error('Rebuild the selected edit at delivery level '+level);
+      files.set(source,source);continue;
+    }
     if(!source || !fs.existsSync(source+'.astra-genai.json')) continue;
     if(!files.has(source)) files.set(source,await h3UploadPath(source,level));
   }
   return [...files].map(([selected,delivery])=>({selected,delivery,clip:path.relative(board,delivery)}));
 }
 
-module.exports={selectedSceneTakes,isFinishedTake,deliverySources};
+module.exports={fileDigest,selectedSceneTakes,finishedTakeReceipt,isFinishedTake,deliverySources};
 if(require.main===module) {
   (async()=>{
     const board=path.resolve(process.argv[2]);
     const win=require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(path.join(board,'scenes.js'),'utf8'));
+    if(process.argv[3]==='--for-upscale') {
+      const report=require('../../storyboard/references/video-production.js').read(board,win,{verifyInputs:false});
+      console.log(JSON.stringify({storyboardPath:board,parts:report.selectedPartVideos},null,2));
+      return;
+    }
     const level=Number(process.argv[4] || 2);
     if(![1,2].includes(level)) throw new Error('Expected H3 delivery level 1 or 2.');
-    const result=process.argv[3]==='--for-upload' ? await deliverySources(board,win.SCENES,level) : selectedSceneTakes(board,win.SCENES);
+    const result=process.argv[3]==='--for-upload' ? await deliverySources(board,win.SCENES,level) : selectedSceneTakes(board,win.SCENES,{strict:false});
     console.log(JSON.stringify(result,null,2));
   })().catch(error=>{console.error(error.message);process.exitCode=1;});
 }
