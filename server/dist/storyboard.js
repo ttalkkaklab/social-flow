@@ -267,6 +267,7 @@ export const shotSchema = z
     .object({
     id: shotIdSchema.optional(),
     pictureBeat: nonEmpty.optional(),
+    pictureSources: z.record(z.object({ image: nonEmpty, opening: z.string() }).strict()).optional(),
     place: nonEmpty.optional(), locationId: nonEmpty.optional(),
     referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
     timeline: shotTimelineSchema.optional(),
@@ -601,6 +602,7 @@ export function readStoryboard(args) {
             return { shotId: shot.id, status: 'not_verified', reason: error.message };
         }
     });
+    const pictured = new Map();
     result.pictureCoverage = (win.STRUCTURE?.scenes ?? []).filter(scene => scene.pictureBeats ||
         win.STORY?.pictureCoverageVersion === 1).map(scene => {
         const coverage = pictureCoverage(scene, win.SCENES ?? []);
@@ -608,14 +610,17 @@ export function readStoryboard(args) {
         for (const beat of coverage.beats) {
             const card = beat.shotId && win.SCENES?.find(shot => shot.id === beat.shotId);
             const image = card && (contract().shotImage(win, card) || card.referenceImage);
-            if (image) {
+            if (image && beat.shotId) {
                 const key = resolve(dirname(file), image);
                 paths.set(key, [...(paths.get(key) ?? []), beat.key]);
+                pictured.set(key, [...(pictured.get(key) ?? []), { scene: scene.no, key: beat.key, shotId: beat.shotId }]);
             }
         }
         return { ...coverage, planned: Boolean(scene.pictureBeats?.length),
             sharedPictures: [...paths].filter(([, keys]) => keys.length > 1).map(([image, keys]) => ({ image, keys })) };
     });
+    result.crossSceneSharedPictures = [...pictured].filter(([, cards]) => new Set(cards.map(card => card.scene)).size > 1)
+        .map(([image, cards]) => ({ image, cards }));
     result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings);
     if (args.includeTechniques !== false)
         result.techniqueCatalog = {
@@ -631,8 +636,24 @@ export function readStoryboard(args) {
     const continuity = loadFromHere(join(REFERENCES_DIR, 'shot-continuity.js'));
     result.continuityFindings = continuity.check(win, dirname(file));
     result.cameraDirectionFindings = cameraContract().cameraDirectionWarnings(win.SCENES, win.STRUCTURE?.scenes).map(what => ({ level: 'warn', where: 'camera direction', what }));
-    result.imageFraming = (win.SCENES || []).filter(shot => shot.visual?.frames?.start)
+    const legacyFraming = (win.SCENES || []).filter(shot => shot.visual?.frames?.start)
         .map(shot => imageFramingStatus(shot, win, dirname(file)));
+    const sceneFraming = (win.STRUCTURE?.scenes ?? []).flatMap(scene => {
+        const cards = (win.SCENES ?? []).filter(shot => shot.scene === scene.no);
+        return cards.flatMap((shot, i) => {
+            if (!shot.pictureBeat && !shot.pictureSources)
+                return [];
+            const sources = [
+                { role: 'shot_reference', image: shot.referenceImage },
+                { role: 'scene_start', image: i === 0 ? scene.frames?.start : undefined },
+            ];
+            return sources.filter(source => source.image).map(({ role, image }) => ({
+                id: shot.id, image, role, scope: 'picture_beat', status: beatImageStatus(shot, scene, role, image),
+                availability: existsSync(resolve(dirname(file), image)) ? 'present' : 'missing', visualReview: 'not_reviewed',
+            }));
+        });
+    });
+    result.imageFraming = [...legacyFraming, ...sceneFraming];
     result.techniqueFindings = (win.SCENES || []).flatMap((scene, index) => techniqueContract().findings(scene).map(what => ({ level: 'warn', where: 'shot ' + (index + 1), what })));
     if (args.includeContext)
         result.reviewContext = {
@@ -2200,6 +2221,23 @@ export function writeStoryShots(args) {
         }
     }
     for (const scene of st.scenes) {
+        if (scene.pictureBeats?.length && scene.frames) {
+            const before = (win.SCENES ?? []).filter(shot => shot.scene === scene.no);
+            const after = shots.filter(shot => shot.scene === scene.no);
+            if (scene.frames.start && before[0]?.id && before[0].id !== after[0]?.id) {
+                const previous = shots.findIndex(shot => shot.id === before[0].id);
+                if (previous >= 0 && !shots[previous].referenceImage) {
+                    const card = shots[previous], source = card.pictureSources?.scene_start;
+                    shots[previous] = { ...card, referenceImage: scene.frames.start, ...(source?.image === scene.frames.start ?
+                            { pictureSources: { ...card.pictureSources, shot_reference: source } } : {}) };
+                    origin.set(shots[previous], origin.get(card) ?? card);
+                }
+                delete scene.frames.start;
+                delete scene.videoOpeningSha256;
+            }
+            if (scene.frames.end && before.at(-1)?.id !== after.at(-1)?.id)
+                delete scene.frames.end;
+        }
         if (scene.videoDirection?.oneTake && shots.filter(shot => shot.scene === scene.no).length > 1)
             throw new Error('scene_one_take: scene ' + scene.no + ' must keep a single uninterrupted shot');
     }
@@ -3172,11 +3210,19 @@ function sceneImageDirection(win, shot, frame = 'start') {
     const spatial = imageDirections(win, shot);
     const words = ['axis', 'continuity', 'continuityChange', 'lighting', 'shotLight', 'attention', 'depthPolicy', 'lensPolicy']
         .flatMap(key => spatial?.[key] ? [attributeWords(key, spatial[key])] : []);
-    const beat = frame === 'start' && shot.pictureBeat && win.STRUCTURE?.scenes.find(scene => scene.no === shot.scene)
-        ?.pictureBeats?.find(beat => beat.key === shot.pictureBeat);
-    if (beat)
-        words.push('Visible in this opening picture: ' + beat.opening);
+    const opening = frame === 'start' && pictureOpening(shot, win.STRUCTURE?.scenes.find(scene => scene.no === shot.scene));
+    if (opening)
+        words.push('Visible in this opening picture: ' + opening);
     return words.join(' ');
+}
+function pictureOpening(shot, scene) {
+    return scene?.pictureBeats?.find(beat => beat.key === shot.pictureBeat)?.opening ?? '';
+}
+function beatImageStatus(shot, scene, role, image) {
+    const source = shot.pictureSources?.[role];
+    if (!source || source.image !== image)
+        return 'unknown';
+    return source.opening === pictureOpening(shot, scene) ? 'current' : 'stale';
 }
 function sceneImageOpening(win, scene) {
     const first = win.SCENES?.find(shot => shot.scene === scene.no);
@@ -3406,6 +3452,17 @@ export function shotImageRequest(args) {
     if (owner)
         for (const what of picturePlanAdvice(owner, win))
             request.warnings.push({ level: 'warn', code: 'picture_coverage', where: `scene ${owner.no}`, what });
+    if (role === 'scene_start' || role === 'shot_reference') {
+        const opening = pictureOpening(card, owner);
+        const source = card.pictureSources?.[role];
+        const image = role === 'scene_start' ? owner?.frames?.start : card.referenceImage;
+        if (args.editExisting && !args.reframe) {
+            if (source && source.image === image)
+                request.pictureOpening = source.opening;
+        }
+        else if (card.pictureBeat || source)
+            request.pictureOpening = opening;
+    }
     const sourceBasis = shotImageSourceBasis(args.path, args.id, request);
     return { ...request, sourceBasis, inputHashes: Object.fromEntries([...new Set([...request.inputs, ...(request.originalInputs ?? [])])].map(file => [file, createHash('sha256').update(readFileSync(file)).digest('hex')])) };
 }
@@ -3515,15 +3572,18 @@ function buildShotImageRequest(args) {
             input = prepared;
         }
         const framing = args.reframe ? loadFromHere(join(REFERENCES_DIR, 'assemble-bg-prompt.js')) : undefined;
+        const staleBeat = args.role && beatImageStatus(shot, owner, args.role, source) === 'stale';
+        const opening = pictureOpening(shot, owner);
         const prompt = [args.sourceCrop ? 'Image 1 is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view.'
                 : args.reframe ? 'Reframe Image 1 to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.' : 'Edit Image 1. Change only: ' + args.prompt,
+            staleBeat && opening && !args.reframe ? 'Current story evidence for this opening: ' + opening : '',
             framing ? framing.assemble({ ...framing.frameOptions(shot, 'start'), scene: [imageContextWords, args.prompt].filter(Boolean).join(' '), noPerson: !cast.length }).prompt : '',
             args.reframe ? 'Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input.' : 'Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.',
             args.preserve ? 'Preserve explicitly: ' + args.preserve : '', research].filter(Boolean).join('\n');
         const call = imageCall({ directory: episode, assetId: args.id, inputs: [input], prompt,
             width: editWidth, height: editHeight, outDir: join(boardDir, 'images'), stem: `${args.id}-${args.role ?? args.frame}`, what: 'this frame edit' });
         const warnings = [];
-        if (imageFramingStatus(shot, win).status === 'stale')
+        if (staleBeat || imageFramingStatus(shot, win).status === 'stale')
             warnings.push({ level: 'warn', where: args.id, what: 'image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing' });
         if (Math.abs(editWidth / editHeight - (wide ? 16 / 9 : 9 / 16)) > 0.001)
             warnings.push({ level: 'warn', where: args.id, what: `image_aspect_mismatch: ${editWidth}x${editHeight} differs from the delivery aspect; inspect its final crop` });
@@ -3910,6 +3970,13 @@ export function recordShotImage(args, request) {
             if (opening && (sharedOpening || request.location || request.bystanders))
                 shots[index] = { ...shots[index], ...(sharedOpening ? { referenceImage: rel } : {}),
                     visual: { ...visual, ...staging, ...(request.bystanders ? { bystanders: request.bystanders } : {}) } };
+        }
+        if (request.pictureOpening !== undefined && request.sceneImageRole !== 'scene_end') {
+            const card = shots[index], pin = { image: rel, opening: request.pictureOpening };
+            const pictureSources = { ...card.pictureSources, [request.sceneImageRole]: pin };
+            if (request.sceneImageRole === 'scene_start' && card.referenceImage === rel)
+                pictureSources.shot_reference = pin;
+            shots[index] = { ...card, pictureSources };
         }
         const result = writeOutline(args.path, sha256, win, st, shots);
         return { ...result, findings: [...result.findings, ...notes] };
