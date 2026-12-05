@@ -122,3 +122,17 @@ test('held beat review exposes actions and lines at any scale before references 
   board.SCENES[0].shot.render = { mode: 'motion_html' };
   assert.deepEqual(direction.facts(board).heldBeats, []);
 });
+
+test('accent review keeps moving and held actions, named cues and surrounding speech in order', () => {
+  const accent = {id: 'camera.impact-shake', on: 'the crate landing', reason: 'Feel its weight.'};
+  const board = {SCENES: [
+    {id: 'a', scene: 1, summary: 'The hand arrives late.', shot: {techniques: [{id: 'camera.dolly-in'}]}},
+    {id: 'b', scene: 1, performance: [{kind: 'action', text: 'The crate lands.'}], narration: [{tts: 'Here.'}],
+      shot: {render: {mode: 'generated_video'}, techniques: [accent]}},
+    {id: 'c', summary: 'Title', shot: {render: {mode: 'motion_html'}}}
+  ]};
+  assert.deepEqual(direction.facts(board).accentReview, [
+    {id: 'a', scene: 1, action: 'The hand arrives late.', dialogue: [], accents: []},
+    {id: 'b', scene: 1, action: 'The crate lands.', dialogue: ['Here.'], accents: [accent]}
+  ]);
+});
