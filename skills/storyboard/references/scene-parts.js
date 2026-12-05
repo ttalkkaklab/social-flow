@@ -180,6 +180,8 @@ function partView(board, sceneNo, letter) {
   const {parts:_parts, ...whole} = scene;
   const derived = assignGroups(structuredClone(whole), groups, copies, parts.map(() => sceneNo));
   const view = derived[index];
+  const nextEntry = scene.parts[index]?.entryTransition;
+  if (nextEntry) view.exitTransition = {...nextEntry};
   if (index) {
     const own = scene.parts[index - 1];
     const shared = view.videoDirection && Object.fromEntries(Object.entries(view.videoDirection).filter(([key]) => !TAKE_FIELDS.includes(key)));

@@ -244,13 +244,6 @@ export const sceneSpeakerReferencesSchema = z.array(z.object({character:nonEmpty
 export const sceneSpeakersSchema = z.array(nonEmpty).refine(ids => new Set(ids).size === ids.length, 'List each scene speaker once')
   .describe('Ordered episode cast IDs of everyone who speaks in this scene, including off-screen dialogue and voiceover. Use [] for a silent scene.');
 
-// shotIdSchema is declared below; a part's first shot uses the same pattern.
-export const scenePartsSchema = z.array(z.object({
-  from: z.string().regex(/^s\d{4,}$/).describe("First shot of this part: one of the scene's shots after its first, later than the previous part's"),
-  videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
-  frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image"),
-}).strict()).min(1).describe("Parts B, C… of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
-
 const shotTransition = z.enum(['cut', 'dip', 'dip:white', 'jcut', 'dissolve', 'iris', 'blur', 'zoom',
     'push:l2r', 'push:r2l', 'push:u2d', 'push:d2u', 'whip:l2r', 'whip:r2l', 'whip:u2d', 'whip:d2u']);
 const transitionFields = {
@@ -270,7 +263,19 @@ export const sceneExitSchema = z.object({
 }).strict().refine(v => v.transition === 'end' || v.transition === 'cut' || !!v.reason,
   'Give the story reason for this scene exit').refine(v =>
   ![...STILL_JOINS, 'end'].includes(v.transition) || v.transitionSeconds === undefined,
-  'Only moving scene exits take transitionSeconds').describe('Edit after the last shot of this scene. Prefer dip when the next place or time changes. For the final scene choose end, cut, dip or dip:white.');
+  'Only moving scene exits take transitionSeconds').describe('Edit after the last shot of this scene. Choose the exit from the outgoing action and the next opening. For the final scene choose end, cut, dip or dip:white.');
+
+export const partEntrySchema = z.object(transitionFields).strict()
+  .refine(...reasonOnChosenJoins).refine(...secondsOnMovingJoins)
+  .describe('Edit from the preceding generated part. Omit for a straight cut.');
+
+// shotIdSchema is declared below; a part's first shot uses the same pattern.
+export const scenePartsSchema = z.array(z.object({
+  from: z.string().regex(/^s\d{4,}$/).describe("First shot of this part: one of the scene's shots after its first, later than the previous part's"),
+  entryTransition: partEntrySchema.optional(),
+  videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
+  frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image"),
+}).strict()).min(1).describe("Parts B, C… of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
 
 // The scene names the visible moments first, before a provider or a shot count is chosen.
 export const pictureBeatsSchema = z.array(z.object({
@@ -618,8 +623,9 @@ function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming
     const card = source[right.no - 1];
     const scene = Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes.find(row => row?.no === right.scene) : undefined;
     const owner = contract().joinOwner(scene, source[left.no - 1], card);
+    const partEntry = owner === 'part' ? scene?.parts?.find(part => part.from === card.id)?.entryTransition : undefined;
     const incoming = owner === 'model' ? {...contract().modelJoin(card), reason:null}
-      : owner === 'part' ? {transition:'cut', reason:null}
+      : owner === 'part' ? {transition:'cut', reason:null, ...partEntry}
       : sceneExits.incoming.get(right.no - 1) ?? right.storedIncoming;
     const reason = incoming.reason;
     if (!spliced && reason && reasons.filter(value => value === reason).length >= 3) signals.push('repeated_reason');
@@ -819,7 +825,7 @@ function applyTransition(shots: Shot[], at: number, change: TransitionChange, sc
   const scope = contract().joinOwner(owner, shots[at - 1], source);
   if (scope === 'opening') throw new Error('The opening shot of a generated take has no incoming edit');
   if (scope === 'model') throw new Error('Use story_shot.transitionCue for a cut within a generated take, or timeline.transitionCue on a timed shot');
-  if (scope === 'part') throw new Error('Parts of one scene join with a straight cut. Set exitTransition on the scene for the edit after its final part');
+  if (scope === 'part') throw new Error('Use entryTransition on the incoming scene part. Set exitTransition on the scene for the edit after its final part');
   if (scope === 'scene' && scenes.some(scene => scene.no === priorScene))
     throw new Error('Set exitTransition on outgoing scene ' + priorScene + ' with story_scene or storyboard_apply.sceneExits');
   const moving = !STILL_JOINS.includes(change.transition);
@@ -1476,7 +1482,7 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
       const scope = contract().joinOwner(scenes.find(scene => scene.no === shot.scene), previous, shot);
       if (scope === 'opening') throw new Error('The opening shot of a generated take has no incoming edit');
       if (scope === 'model') throw new Error('Use transitionCue on the incoming generated shot');
-      if (scope === 'part') throw new Error('Parts join with a straight cut');
+      if (scope === 'part') throw new Error('Set entryTransition on the incoming scene part');
       if (scope === 'scene' && (original || scenes.find(row => row.no === previous.scene)?.exitTransition)) throw new Error('Use sceneExits to edit the outgoing scene');
     }
     const plan = shot.shot;

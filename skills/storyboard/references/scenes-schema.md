@@ -1805,13 +1805,13 @@ transitionCue: "As the hoof strikes the puddle, cut to the guard."
 
 **Scene exits.** `story_scene` requires `exitTransition` on every outgoing scene in `STRUCTURE.scenes`. For example, `{"transition":"dip","reason":"The next scene begins at night."}` fades down at the end of this scene and back up in the next. Moving joins accept `transitionSeconds`. Keep one exit after the final generation part. The final scene can end directly (`end` or `cut`) or fade out (`dip` or `dip:white`). The scene heading shows this decision before shot cards exist. On older boards the editor keeps the next shot's stored transition. If it is missing, an established place or time change uses `dip` and a continuous boundary uses `cut`.
 
-**Inside a generated take.** Write the incoming shot’s English `transitionCue` for a motivated change of view. A timed shot uses `timeline.transition` and `timeline.transitionCue`. The model renders the change within the clip. Each part starts on its own opening picture and joins the preceding part with a straight cut.
+**Inside a generated take.** Write the incoming shot’s English `transitionCue` for a motivated change of view. A timed shot uses `timeline.transition` and `timeline.transitionCue`. The model renders the change within the clip. Each part starts on its own opening picture. By default it joins the preceding part with a straight cut. Set an incoming part’s `entryTransition` (transition, reason, optional continuity and moving duration) for a motivated edit across two takes. A J-cut keeps the outgoing moving reaction over the incoming native line.
 
 **Separately assembled cards.** `shot_icons.next` writes the edit on the incoming card. `storyboard_apply.transitions` addresses that card by number. A missing card edit compiles as a straight cut.
 
-**For a new scene with a changed place or time, prefer `dip`: fade the previous
-picture to black, then fade in the next picture. Use another effect when the story
-calls for it, and keep same-scene cuts chosen by action and continuity.**
+**Read the outgoing action into the next opening. Cut for an immediate answer,
+dissolve across elapsed travel or related images, and fade through black for a
+chapter break or an interval withheld from the viewer.**
 The table below explains those choices. One home;
 directing-grammar §6 rule 16 points here. What the audience sees is what the builder draws
 (`../produce/references/build-reel.sh` §7.4).
@@ -1827,6 +1827,16 @@ directing-grammar §6 rule 16 points here. What the audience sees is what the bu
 | a list, a comparison, "meanwhile" — siblings, not a before and after | `"push:<l2r\|r2l\|u2d\|d2u>"` | the old shot slides off and uncovers the new one (0.32 s) |
 | time passed or the place changed, and the pictures should blend without black | `"dissolve"` | the new shot melts up **through** the old one for 0.40 s |
 | the same place and the same moment — two shots of one scene, size or angle changed | `"jcut"` | a cut with the sound leading: the next line starts on the continuing outgoing footage (0.24 s), then the picture cuts |
+
+Choose what the viewer should still see or hear at the boundary. For example:
+
+- When a clue becomes evidence, cut from the character’s prediction to its result. A transition that masks the first frame can obscure the answer.
+- Let the next speaker start on a listener’s silent face when the line changes the expression. Record the next line once in the incoming take’s own soundtrack. Keep a live, silent reaction on the outgoing take. An outgoing line continuing over the next picture is an L-cut.
+- A cross dissolve keeps both pictures visible through the overlap. Use a dip when the missing interval or the end of a chapter should register. A white midpoint can suggest a flash of light; the incident should support that reading.
+- An iris reveals the new picture from the center. Place the discovery there. A zoom advances into an already visible subject; leave enough context on arrival to read its meaning.
+- A push sets two comparable views beside one another in sequence. A whip follows a sudden look or an object’s travel; establish its departure and landing. The blur dissolve smears the outgoing picture horizontally and can suggest a shift in perception.
+
+The [Oklahoma State film editing chapter](https://open.library.okstate.edu/introfilmtv/part/editing/) illustrates cuts, dissolves and fades. [Adobe’s split-edit guide](https://www.adobe.com/uk/creativecloud/video/discover/j-cut-and-l-cut.html) explains the audio lead. [Columbia’s iris glossary](https://filmglossary.ccnmtl.columbia.edu/term/iris-shot/) illustrates selective revelation. [StudioBinder’s whip-pan examples](https://www.studiobinder.com/blog/swish-pan-whip-pan-definition-film/) show how the direction of travel connects the two subjects.
 
 `jcut` is the last row on purpose. It is the right join only when nothing moved between the two
 shots except the camera; on every other boundary something did move — time, place, attention,

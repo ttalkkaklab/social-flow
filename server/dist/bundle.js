@@ -103838,6 +103838,8 @@ var require_scene_parts = __commonJS({
         const { parts: _parts, ...whole } = scene;
         const derived = assignGroups(structuredClone(whole), groups, copies, parts.map(() => sceneNo));
         const view = derived[index];
+        const nextEntry = scene.parts[index]?.entryTransition;
+        if (nextEntry) view.exitTransition = { ...nextEntry };
         if (index) {
           const own = scene.parts[index - 1];
           const shared5 = view.videoDirection && Object.fromEntries(Object.entries(view.videoDirection).filter(([key]) => !TAKE_FIELDS.includes(key)));
@@ -107541,15 +107543,16 @@ var require_edit_plan = __commonJS({
       if (rows2.length !== shots.length || rows2.some((r2, k) => r2[0] !== String(shots[k].i))) throw new Error("Edit plan card order differs from SCENES");
       const plan2 = shots.map(({ s: s2, i: i2 }, k) => {
         const opts = parseOptions(rows2[k][4]);
-        const exit = exits?.incoming.get(i2);
+        const scene = board.STRUCTURE?.scenes?.find((row) => row.no === s2.scene);
+        const owner = joinOwner(scene, shots[k - 1]?.s, s2);
+        const entry2 = owner === "part" && scene.parts.find((part) => part.from === s2.id)?.entryTransition;
+        const exit = exits?.incoming.get(i2) ?? (entry2 || void 0);
         let edit2 = s2.edit === void 0 ? {} : s2.edit;
         if (!edit2 || typeof edit2 !== "object" || Array.isArray(edit2)) throw new Error("shot " + (i2 + 1) + ": edit must be an object");
         for (const key of Object.keys(edit2)) if (!["in", "out", "pre", "post", "transitionSeconds", "reason", "continuity"].includes(key)) throw new Error("Unknown edit field: " + key);
         if (exit) edit2 = { ...edit2, reason: exit.reason, continuity: exit.continuity ?? edit2.continuity, transitionSeconds: exit.transitionSeconds };
-        const scene = board.STRUCTURE?.scenes?.find((row) => row.no === s2.scene);
-        const owner = joinOwner(scene, shots[k - 1]?.s, s2);
         const plainJoin = ["opening", "model", "part"].includes(owner);
-        if (plainJoin) edit2 = { ...edit2, transitionSeconds: void 0, reason: void 0, continuity: void 0 };
+        if (plainJoin && !exit) edit2 = { ...edit2, transitionSeconds: void 0, reason: void 0, continuity: void 0 };
         const t2 = exit?.transition ?? (plainJoin ? "cut" : s2.transition) ?? "cut";
         if (!(carry.test(t2) || ["cut", "dip", "dip:white"].includes(t2))) throw new Error("shot " + (i2 + 1) + ': unknown transition "' + t2 + '"; choose a transition in scenes.js');
         if (k === 0 && carry.test(t2)) throw new Error("First shot cannot carry a previous picture");
@@ -139956,7 +139959,7 @@ function authorization(context2) {
   return { maxUsd: external_exports.number().finite().nonnegative().parse(p.videoBudgetUsd), maxConcurrent: 1 };
 }
 var videoApproveSchema = external_exports.object({
-  extraAttempt: external_exports.literal(true).optional(),
+  extraAttempt: external_exports.union([external_exports.literal(true), external_exports.literal(7)]).optional(),
   episode: external_exports.string().min(1),
   planIds: external_exports.array(external_exports.string().regex(/^[a-f0-9]{64}$/)).min(1).optional().describe("Video plans the user approved after seeing each shot's prompt, images and cost"),
   auto: external_exports.boolean().optional().describe("true: the user approves every shot's video from now on; false: ask before each shot again"),
@@ -140008,7 +140011,7 @@ function approveVideo(raw) {
       if (plan2.characterBindings) shown.characterBindings = plan2.characterBindings;
     }
     shown.lines = context2.lines;
-    approvals.plans[id2] = { ...input.extraAttempt ? { extraAttempt: true } : {}, ...plan2.sceneNo === void 0 ? {} : { sceneNo: plan2.sceneNo }, ...plan2.part ? { part: plan2.part } : {}, shotId: plan2.shotId, requestId: plan2.requestId, request: input.request, at, shown };
+    approvals.plans[id2] = { ...input.extraAttempt ? { extraAttempt: input.extraAttempt } : {}, ...plan2.sceneNo === void 0 ? {} : { sceneNo: plan2.sceneNo }, ...plan2.part ? { part: plan2.part } : {}, shotId: plan2.shotId, requestId: plan2.requestId, request: input.request, at, shown };
   }
   atomicJson(approvalsFile(episode), approvals);
   writeApprovalView(episode, approvals);
@@ -140116,9 +140119,11 @@ async function executeVideo(raw, dispatch) {
     const used = jobs.reduce((sum, job) => sum + (job.settledUsd ?? job.reserveUsd), state.openingSpendUsd ?? 0);
     if (used + plan2.quote.reserveUsd > auth2.maxUsd + 1e-9) throw new Error("video_budget_exceeded");
     const attempts = priorPlans.filter((previous) => previous.sceneNo === plan2.sceneNo && (previous.part ?? "A") === (plan2.part ?? "A")).length;
-    const limit2 = SCENE_VIDEO_ATTEMPT_LIMIT + (approvals.plans[id2]?.extraAttempt ? 1 : 0);
-    if (attempts >= limit2) {
-      throw new Error(`video_attempt_limit: scene ${takeKey(plan2.sceneNo, plan2.part)} has used all ${limit2} attempts`);
+    const exception = approvals.plans[id2]?.extraAttempt;
+    const ordinal = attempts + 1;
+    const allowedAttempt = exception === true ? SCENE_VIDEO_ATTEMPT_LIMIT + 1 : exception;
+    if ((exception === 7 || ordinal > SCENE_VIDEO_ATTEMPT_LIMIT) && ordinal !== allowedAttempt) {
+      throw new Error(`video_attempt_limit: scene ${takeKey(plan2.sceneNo, plan2.part)} has no approval for attempt ${ordinal}`);
     }
     state.jobs[plan2.requestId] = {
       planId: id2,
@@ -141358,11 +141363,6 @@ var audienceDecisionSchema = external_exports.discriminatedUnion("decision", [
 var sceneFramesSchema = external_exports.object({ start: nonEmpty.optional(), end: nonEmpty.optional() }).strict().describe("Temporal anchors for the complete scene, relative to the storyboard. An empty object selects no anchors.");
 var sceneSpeakerReferencesSchema = external_exports.array(external_exports.object({ character: nonEmpty, path: nonEmpty }).strict()).describe("Optional scene-wide face images. Identify the registered cast member who owns each image. A GenAI scene sends faces only for its speakers and names any other as omitted; other engines also use the face of a silent character.");
 var sceneSpeakersSchema = external_exports.array(nonEmpty).refine((ids) => new Set(ids).size === ids.length, "List each scene speaker once").describe("Ordered episode cast IDs of everyone who speaks in this scene, including off-screen dialogue and voiceover. Use [] for a silent scene.");
-var scenePartsSchema = external_exports.array(external_exports.object({
-  from: external_exports.string().regex(/^s\d{4,}$/).describe("First shot of this part: one of the scene's shots after its first, later than the previous part's"),
-  videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
-  frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image")
-}).strict()).min(1).describe("Parts B, C\u2026 of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
 var shotTransition = external_exports.enum([
   "cut",
   "dip",
@@ -141402,7 +141402,14 @@ var sceneExitSchema = external_exports.object({
 ).refine(
   (v) => ![...STILL_JOINS, "end"].includes(v.transition) || v.transitionSeconds === void 0,
   "Only moving scene exits take transitionSeconds"
-).describe("Edit after the last shot of this scene. Prefer dip when the next place or time changes. For the final scene choose end, cut, dip or dip:white.");
+).describe("Edit after the last shot of this scene. Choose the exit from the outgoing action and the next opening. For the final scene choose end, cut, dip or dip:white.");
+var partEntrySchema = external_exports.object(transitionFields).strict().refine(...reasonOnChosenJoins).refine(...secondsOnMovingJoins).describe("Edit from the preceding generated part. Omit for a straight cut.");
+var scenePartsSchema = external_exports.array(external_exports.object({
+  from: external_exports.string().regex(/^s\d{4,}$/).describe("First shot of this part: one of the scene's shots after its first, later than the previous part's"),
+  entryTransition: partEntrySchema.optional(),
+  videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
+  frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image")
+}).strict()).min(1).describe("Parts B, C\u2026 of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
 var pictureBeatsSchema = external_exports.array(external_exports.object({
   key: nonEmpty.describe("Stable key inside this scene"),
   summary: nonEmpty.describe("What the viewer sees here, in the story language"),
@@ -141758,7 +141765,8 @@ function boundaryReview(win, playback, videoTiming, sceneTimings) {
     const card = source2[right.no - 1];
     const scene = Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes.find((row) => row?.no === right.scene) : void 0;
     const owner = contract().joinOwner(scene, source2[left.no - 1], card);
-    const incoming = owner === "model" ? { ...contract().modelJoin(card), reason: null } : owner === "part" ? { transition: "cut", reason: null } : sceneExits.incoming.get(right.no - 1) ?? right.storedIncoming;
+    const partEntry = owner === "part" ? scene?.parts?.find((part) => part.from === card.id)?.entryTransition : void 0;
+    const incoming = owner === "model" ? { ...contract().modelJoin(card), reason: null } : owner === "part" ? { transition: "cut", reason: null, ...partEntry } : sceneExits.incoming.get(right.no - 1) ?? right.storedIncoming;
     const reason = incoming.reason;
     if (!spliced && reason && reasons.filter((value2) => value2 === reason).length >= 3) signals.push("repeated_reason");
     return {
@@ -141988,7 +141996,7 @@ function applyTransition(shots, at, change, scenes) {
   const scope = contract().joinOwner(owner, shots[at - 1], source2);
   if (scope === "opening") throw new Error("The opening shot of a generated take has no incoming edit");
   if (scope === "model") throw new Error("Use story_shot.transitionCue for a cut within a generated take, or timeline.transitionCue on a timed shot");
-  if (scope === "part") throw new Error("Parts of one scene join with a straight cut. Set exitTransition on the scene for the edit after its final part");
+  if (scope === "part") throw new Error("Use entryTransition on the incoming scene part. Set exitTransition on the scene for the edit after its final part");
   if (scope === "scene" && scenes.some((scene) => scene.no === priorScene))
     throw new Error("Set exitTransition on outgoing scene " + priorScene + " with story_scene or storyboard_apply.sceneExits");
   const moving = !STILL_JOINS.includes(change.transition);
@@ -142569,7 +142577,7 @@ function applyPatch(win, patch, opts = {}) {
       const scope = contract().joinOwner(scenes.find((scene) => scene.no === shot.scene), previous, shot);
       if (scope === "opening") throw new Error("The opening shot of a generated take has no incoming edit");
       if (scope === "model") throw new Error("Use transitionCue on the incoming generated shot");
-      if (scope === "part") throw new Error("Parts join with a straight cut");
+      if (scope === "part") throw new Error("Set entryTransition on the incoming scene part");
       if (scope === "scene" && (original || scenes.find((row) => row.no === previous.scene)?.exitTransition)) throw new Error("Use sceneExits to edit the outgoing scene");
     }
     const plan2 = shot.shot;
@@ -154193,7 +154201,7 @@ For a new story, write pictureBeats in viewing order before allocating time. Inc
 
 A new scene starts with audienceSound.decision undecided. Set use or none with the dramatic reason. For use, perspective identifies whose experience we hear. The shift names the line or action that reveals a change of feeling or expectation and how the cue follows it. The exit names the beat where it ends. All three notes are optional. Plan and time each chosen effect on its shot with storyboard_apply.audienceEffects.
 
-Set exitTransition on each outgoing scene, including the last. The review shows its icon and reel assembly applies it after the scene\u2019s last shot, across sequences too. For a portrait screen-recording edit, choose cut between scenes and end on the last. For a moving exit after native dialogue, reserve moving picture beyond the final spoken line. Choose dip for a change of time or place unless another edit better serves the action. Choose end for an ordinary ending.
+Set exitTransition on each outgoing scene, including the last. The review shows its icon and reel assembly applies it after the scene\u2019s last shot, across sequences too. For a portrait screen-recording edit, choose cut between scenes and end on the last. For a moving exit after native dialogue, reserve moving picture beyond the final spoken line. Read the final action into the next opening. Cut for an immediate answer or reaction, dissolve to carry an impression, and fade when the story closes or skips an interval. A generated part can enter with an explicit entryTransition, for example a jcut from a listener to a new speaker. Choose end for an ordinary ending.
 
 Do NOT write shots or dialogue here \u2014 story_shot comes next.
 
@@ -154230,6 +154238,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
             description: "Generate this scene in parts when it runs longer than one model call or needs more voices than one call binds (scene_duration_exceeded, scene_cast_exceeded name where part B can start). List where parts B, C\u2026 start, each at a completed action, reaction or thought. The scene keeps its number, place, time, event and music; the scene's own videoDirection and frames direct part A. Give a later part its own prompt, audio, referenceContinuity or h3Pacing on its videoDirection; it inherits the scene's other direction. null generates the scene in one call again.",
             items: { type: "object", additionalProperties: false, required: ["from"], properties: {
               from: { type: "string", pattern: "^s[0-9]{4,}$", description: "First shot of this part: one of the scene's shots after its first, later than the previous part's" },
+              entryTransition: zodToJsonSchema(partEntrySchema, { $refStrategy: "none" }),
               videoDirection: zodToJsonSchema(sceneVideoDirectionSchema.omit({ promptDrafts: true }).partial(), { $refStrategy: "none" }),
               frames: zodToJsonSchema(sceneFramesSchema, { $refStrategy: "none" })
             } }
@@ -154916,7 +154925,7 @@ Do NOT call it without the user's answer to that question: it is the record of t
 Returns: the approval record (auto and approved plans).`,
     inputSchema: { type: "object", additionalProperties: false, properties: {
       episode: { type: "string", description: "Absolute episode directory used by video_plan." },
-      extraAttempt: { type: "boolean", enum: [true], description: "Only when the user explicitly grants one additional attempt beyond the five for this scene or part. Applies to a single named plan, never auto approval." },
+      extraAttempt: { anyOf: [{ type: "boolean", enum: [true] }, { type: "integer", enum: [7] }], description: "Explicit exception for exactly one named plan. Use true for the sixth take or 7 for a separately authorized seventh take after six requests for that part." },
       planIds: { type: "array", minItems: 1, items: { type: "string", pattern: "^[a-f0-9]{64}$" }, description: "Plans the user approved after seeing each shot's prompt, images and cost" },
       auto: { type: "boolean", description: "true: the user approves every shot's video from now on; false: ask before each shot again" },
       request: { type: "string", description: "The user's own words that gave this approval" }

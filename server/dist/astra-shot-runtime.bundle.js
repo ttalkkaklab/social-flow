@@ -54848,7 +54848,7 @@ function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateA
   });
 }
 var videoApproveSchema = external_exports.object({
-  extraAttempt: external_exports.literal(true).optional(),
+  extraAttempt: external_exports.union([external_exports.literal(true), external_exports.literal(7)]).optional(),
   episode: external_exports.string().min(1),
   planIds: external_exports.array(external_exports.string().regex(/^[a-f0-9]{64}$/)).min(1).optional().describe("Video plans the user approved after seeing each shot's prompt, images and cost"),
   auto: external_exports.boolean().optional().describe("true: the user approves every shot's video from now on; false: ask before each shot again"),
@@ -55471,11 +55471,6 @@ var audienceDecisionSchema = external_exports.discriminatedUnion("decision", [
 var sceneFramesSchema = external_exports.object({ start: nonEmpty.optional(), end: nonEmpty.optional() }).strict().describe("Temporal anchors for the complete scene, relative to the storyboard. An empty object selects no anchors.");
 var sceneSpeakerReferencesSchema = external_exports.array(external_exports.object({ character: nonEmpty, path: nonEmpty }).strict()).describe("Optional scene-wide face images. Identify the registered cast member who owns each image. A GenAI scene sends faces only for its speakers and names any other as omitted; other engines also use the face of a silent character.");
 var sceneSpeakersSchema = external_exports.array(nonEmpty).refine((ids) => new Set(ids).size === ids.length, "List each scene speaker once").describe("Ordered episode cast IDs of everyone who speaks in this scene, including off-screen dialogue and voiceover. Use [] for a silent scene.");
-var scenePartsSchema = external_exports.array(external_exports.object({
-  from: external_exports.string().regex(/^s\d{4,}$/).describe("First shot of this part: one of the scene's shots after its first, later than the previous part's"),
-  videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
-  frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image")
-}).strict()).min(1).describe("Parts B, C\u2026 of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
 var shotTransition = external_exports.enum([
   "cut",
   "dip",
@@ -55515,7 +55510,14 @@ var sceneExitSchema = external_exports.object({
 ).refine(
   (v) => ![...STILL_JOINS, "end"].includes(v.transition) || v.transitionSeconds === void 0,
   "Only moving scene exits take transitionSeconds"
-).describe("Edit after the last shot of this scene. Prefer dip when the next place or time changes. For the final scene choose end, cut, dip or dip:white.");
+).describe("Edit after the last shot of this scene. Choose the exit from the outgoing action and the next opening. For the final scene choose end, cut, dip or dip:white.");
+var partEntrySchema = external_exports.object(transitionFields).strict().refine(...reasonOnChosenJoins).refine(...secondsOnMovingJoins).describe("Edit from the preceding generated part. Omit for a straight cut.");
+var scenePartsSchema = external_exports.array(external_exports.object({
+  from: external_exports.string().regex(/^s\d{4,}$/).describe("First shot of this part: one of the scene's shots after its first, later than the previous part's"),
+  entryTransition: partEntrySchema.optional(),
+  videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
+  frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image")
+}).strict()).min(1).describe("Parts B, C\u2026 of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
 var pictureBeatsSchema = external_exports.array(external_exports.object({
   key: nonEmpty.describe("Stable key inside this scene"),
   summary: nonEmpty.describe("What the viewer sees here, in the story language"),

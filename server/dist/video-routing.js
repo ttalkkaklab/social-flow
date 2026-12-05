@@ -1812,7 +1812,7 @@ function authorization(context) {
 }
 // Each shot's video waits for the user's yes to its plan, unless they approved every shot (user directive 2026-10-31).
 export const videoApproveSchema = z.object({
-    extraAttempt: z.literal(true).optional(),
+    extraAttempt: z.union([z.literal(true), z.literal(7)]).optional(),
     episode: z.string().min(1),
     planIds: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1).optional().describe('Video plans the user approved after seeing each shot\'s prompt, images and cost'),
     auto: z.boolean().optional().describe('true: the user approves every shot\'s video from now on; false: ask before each shot again'),
@@ -1876,7 +1876,7 @@ export function approveVideo(raw) {
                 shown.characterBindings = plan.characterBindings;
         }
         shown.lines = context.lines;
-        approvals.plans[id] = { ...(input.extraAttempt ? { extraAttempt: true } : {}), ...(plan.sceneNo === undefined ? {} : { sceneNo: plan.sceneNo }), ...(plan.part ? { part: plan.part } : {}), shotId: plan.shotId, requestId: plan.requestId, request: input.request, at, shown };
+        approvals.plans[id] = { ...(input.extraAttempt ? { extraAttempt: input.extraAttempt } : {}), ...(plan.sceneNo === undefined ? {} : { sceneNo: plan.sceneNo }), ...(plan.part ? { part: plan.part } : {}), shotId: plan.shotId, requestId: plan.requestId, request: input.request, at, shown };
     }
     atomicJson(approvalsFile(episode), approvals);
     writeApprovalView(episode, approvals);
@@ -1995,9 +1995,11 @@ export async function executeVideo(raw, dispatch) {
             throw new Error('video_budget_exceeded');
         // Five attempts per model call: a part counts its own. Takes of the whole scene count toward part A, as a split's first scene kept them.
         const attempts = priorPlans.filter(previous => previous.sceneNo === plan.sceneNo && (previous.part ?? 'A') === (plan.part ?? 'A')).length;
-        const limit = SCENE_VIDEO_ATTEMPT_LIMIT + (approvals.plans[id]?.extraAttempt ? 1 : 0);
-        if (attempts >= limit) {
-            throw new Error(`video_attempt_limit: scene ${takeKey(plan.sceneNo, plan.part)} has used all ${limit} attempts`);
+        const exception = approvals.plans[id]?.extraAttempt;
+        const ordinal = attempts + 1;
+        const allowedAttempt = exception === true ? SCENE_VIDEO_ATTEMPT_LIMIT + 1 : exception;
+        if ((exception === 7 || ordinal > SCENE_VIDEO_ATTEMPT_LIMIT) && ordinal !== allowedAttempt) {
+            throw new Error(`video_attempt_limit: scene ${takeKey(plan.sceneNo, plan.part)} has no approval for attempt ${ordinal}`);
         }
         state.jobs[plan.requestId] = { planId: id, requestId: plan.requestId, shotId: plan.shotId, tool: plan.tool,
             status: 'submitting', reserveUsd: plan.quote.reserveUsd, startedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
