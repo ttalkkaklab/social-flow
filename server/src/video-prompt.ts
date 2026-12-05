@@ -70,7 +70,9 @@ export function cameraMoveWords(camera: Record<string, unknown>): string {
   const name = movement.toLowerCase().replace(/-/g, ' ');
   const simpleMoves: Record<string, string> = { pan: 'pans', tilt: 'tilts', tracking: 'tracks' };
   const entry = catalogue.entries.find(entry => entry.fields.movement?.replace(/-/g, ' ') === name);
-  const move = (text(camera.path) && entry?.pathPrompt) || entry?.prompt;
+  const dollyZoom = name === 'dolly zoom in' ? 'moves forward while zooming out, keeping {target} the same size as the background recedes'
+    : name === 'dolly zoom out' ? 'moves back while zooming in, keeping {target} the same size as the background draws closer' : '';
+  const move = dollyZoom || (text(camera.path) && entry?.pathPrompt) || entry?.prompt;
   const pace = ({ slow: 'slowly', steady: 'steadily', fast: 'quickly' } as Record<string, string>)[speed];
   const extent = text(camera.amplitude);
   const range = ['small', 'medium', 'large'].includes(extent) ? ' with ' + extent + ' amplitude' : '';
@@ -175,11 +177,14 @@ export function cameraDrift(prompt: string, movement: string): 'missing' | 'cont
   const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' ');
   const clauses = prose.split(/[.!?;\n]+/).map(s => s.trim());
   // Read the camera's predicate. Someone approaching or pushing a cart toward the camera is actor motion.
+  const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
   const said = clauses.map(s => {
     const imperative = /^(?:(?:do not|never|slowly|steadily|quickly) )*(?:pan|dolly|push in|pull back|crane|tilt|zoom|truck|orbit|track|follow|whip pan)\b/i;
     const camera = /\b(?:(?:static|locked(?:[- ]off)?|fixed) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(s);
     const predicate = imperative.test(s) ? s : camera ? s.slice(camera.index) : '';
-    return predicate.split(/\s+(?:while|as|so that)\s+/i)[0];
+    // The second half of a dolly zoom can follow "while" or "as".
+    const boundary = dollyZoom ? /\s+(?:while|as|so that)\s+(?!(?:(?:the )?(?:lens|camera) )?zoom(?:s|ing)?\b)/i : /\s+(?:while|as|so that)\s+/i;
+    return predicate.split(boundary)[0];
   }).filter(Boolean);
   // A zoom "from a fixed position" still moves; "movements" of the actors is not a camera move.
   const holds = (s: string) => !/\bzoom/i.test(s) && /^(?:static|locked(?:[- ]off)?|fixed) camera\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s);
@@ -187,11 +192,22 @@ export function cameraDrift(prompt: string, movement: string): 'missing' | 'cont
   const negated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
   const moving = said.filter(s => moves.test(s) && !holds(s) && !negated.test(s));
   if (heldMove.test(movement.trim())) return moving.length ? 'contradicted' : null;
+  const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
+  if (clauses.some(s => fixedFrame.test(s) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s))) return 'contradicted';
+  if (dollyZoom) {
+    const inward = dollyZoom[1].toLowerCase() === 'in';
+    const directions = moving.join(' ');
+    const named = /\bdolly[- ]zoom (in|out)\b/i.exec(directions);
+    if (named) return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : 'contradicted';
+    const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions);
+    const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions);
+    if (said.some(holds) || (travel && /^(in|forwards?)$/i.test(travel[1]) !== inward) ||
+        (lens && (lens[1].toLowerCase() === 'out') !== inward)) return 'contradicted';
+    return travel && lens ? null : 'missing';
+  }
   const expected = directedMoves.find(re => re.test(movement));
   if (expected && !moving.some(s => expected.test(s)) &&
     (moving.some(s => directedMoves.some(re => re.test(s))) || said.some(s => negated.test(s) && expected.test(s)))) return 'contradicted';
-  const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
-  if (clauses.some(s => fixedFrame.test(s) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s))) return 'contradicted';
   if (moving.length) return null;
   return said.some(holds) ? 'contradicted' : 'missing';
 }

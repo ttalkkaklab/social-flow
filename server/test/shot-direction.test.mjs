@@ -172,3 +172,18 @@ test('review reads the saved timeline action, visual action and displayed title'
     [['She crosses the road.', undefined], ['The gap widens.', undefined], [undefined, 'Last in line']]);
   assert.equal(cameraDirectionWarnings(cards, []).filter(note => note.includes('camera-purpose-action-copy')).length, 3);
 });
+
+test('a copied hold receives one review cue even when an angle has its own rationale', () => {
+  const { cameraDirectionWarnings } = require('../../skills/storyboard/references/production-mode.js');
+  const shot = { shot: { editorialFraming: 'The silent reply', render: { mode: 'generated_video' },
+    techniques: [{ id: 'camera.high-angle', reason: 'See both palms from above.' }] },
+    visual: { camera: { movement: 'static', purpose: 'The silent reply.' } } };
+  const copied = () => cameraDirectionWarnings([shot], []).filter(note => note.includes('camera-purpose-action-copy'));
+  assert.equal(copied().length, 1);
+  assert.match(copied()[0], /preceding cue/);
+  delete shot.visual.camera.purpose;
+  shot.shot.techniques.push({ id: 'camera.static', reason: 'The silent reply.' });
+  assert.match(copied()[0], /preceding cue/);
+  shot.shot.techniques[1].reason = 'Keep both hands visible as she pockets the letter.';
+  assert.deepEqual(copied(), []);
+});

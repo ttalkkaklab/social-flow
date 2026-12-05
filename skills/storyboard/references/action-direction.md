@@ -127,6 +127,18 @@ observable scenes and before source-image prompts. Explicit content-only work de
    the change — a reveal of scale, destruction, many people at once, a chase (the purpose
    table below) — compare a move that travels with the change and a wider size against the
    hold before choosing.
+   Read the preceding shot before composing a discovery or reaction. Compare cutting
+   straight to the result with letting the viewer catch the change. A clue emerging
+   gradually can take a slow optical zoom: keep the surrounding evidence legible at
+   the landing. A comic reaction can take a crash zoom: open before the gesture and
+   land when the gesture answers the previous line. If a character's sense of space
+   changes, compare a dolly zoom on the character with holding on the performance.
+   Name a stationary subject and a background plane. Set `move.dollyDirection` to
+   `in` for a background that recedes or `out` for one that closes in.
+   Preserve a hold when the cut, acting or dialogue already delivers the turn.
+   For these comparisons put the reason in the existing move reason and the cue and
+   landing in the shot direction. A source picture showing the landing needs a new
+   opening if the audience should see the change happen.
 3. Set the choice with `shot_icons` — `view` (subject, reason, crop, mode and any set target),
    size, angle, camera move or still effect, focus,
    depth, render route and frame plan. Size, view and a camera move each take this beat's own
