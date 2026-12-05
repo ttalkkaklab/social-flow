@@ -204,7 +204,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard } = {}) {
   const channel = listChannels(root).find(c => c.slug === slug);
   if (!channel) throw new Error('Not a channel: ' + dir);
   const chars = listCharacters(root, slug);
-  const boards = listStoryboards(root, slug);
+  const boards = listStoryboards(root, slug, onlyBoard);
   const outputs = new Map();
   const boardAliases = new Map();
   const warnings = [];
@@ -271,7 +271,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard } = {}) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, outputs.get(file));
     }
-    return { checkScope: 'template freshness and media diagnostics; visual identity and framing require inspection', visualReview: 'not_reviewed', changed, warnings, contentWarnings, structuralWarnings, characters: chars.length, episodes: boards.length };
+    return { checkScope: 'template freshness and media diagnostics; visual identity and framing require inspection', visualReview: 'not_reviewed', changed, warnings, contentWarnings, structuralWarnings, characters: chars.length, episodes: channel.storyboards };
   }
   if (onlyBoard !== undefined) {
     if (!boards.some(board => board.topic === onlyBoard) || path.basename(onlyBoard) !== onlyBoard)
