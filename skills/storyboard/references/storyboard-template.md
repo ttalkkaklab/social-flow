@@ -145,7 +145,7 @@ What the document shows:
 
 - **Shot card** — one `SCENES[]` entry ([storyboard-design.md](storyboard-design.md) is the
   current layout). The header carries the shot's summary, its beat on a story-v1 board, and the
-  icon row: render route, size, angle, camera move (plus focus), depth, MSR, and the join into
+  icon row: render route, size, angle, camera move (plus focus), depth, primary video input (T2V, I2V, A2V or V2V), and the join into
   the next shot. Entries sharing `scene` are grouped under a scene band (`S#1. location / time`).
 - **Audience-only psychological sound** — the scene band shows the decision and its reason,
   then links each cue to its starting shot. A cue can carry into the next scene. The shot shows

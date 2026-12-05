@@ -194,12 +194,17 @@ test('a scene displays its requested video prompt only while the saved plan matc
   const render = expression => runInNewContext(functions + '\n' + expression, context);
   const scene = () => render('sceneVideoPromptHtml(sc, grp)');
   const drawings = new Set();
-  for (const mode of ['MSR','I2V','A2V','T2V']) {
+  for (const mode of ['V2V','I2V','A2V','T2V']) {
     const icon = render('generationIcon("'+mode+'", "scene-mode-1", "plan")');
     assert.ok(icon.includes('aria-label="'+mode+'"'));
+    assert.ok(icon.includes('class="generation-label">'+mode+'<'));
     drawings.add(icon.match(/<path d="([^"]+)"/)[1]);
   }
   assert.equal(drawings.size, 4);
+  assert.equal(render('generationIcon("MSR", "old", "plan")'), '');
+  assert.equal(render('generationIcon("reference", "old", "plan")'), '');
+  assert.match(render('requestGenerationIcon({generationMode:"I2V",msrConditioning:true}, "V2V", "mode")'), /Subject references \(MSR\).*Saved request/);
+  assert.doesNotMatch(render('requestGenerationIcon({generationMode:"V2V"}, "I2V", "mode")'), /MSR|aria-label="I2V"/);
   assert.match(scene(), /Saved request plan.*Request take-1<\/p><pre>Saved &lt;take><\/pre>/s);
   for (const candidate of [{ ...plan, stale: true }, { ...plan, stale: null }, { ...plan, shotIds: [second.id, first.id] }]) {
     context.window.VIDEO_PRODUCTION.candidates = [candidate];
@@ -437,11 +442,11 @@ test('bound video displays before assembly, while explicit edit cuts retain thei
 
 test('a player for one scene part leaves the other part’s shot videos available', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
-  const partReader = template.slice(template.indexOf('  function scenePartsOf'), template.indexOf('  function sceneVideoPromptHtml'));
+  const partReader = template.slice(template.indexOf('  function detailControl'), template.indexOf('  function sceneVideoPromptHtml'));
   const players = template.slice(template.indexOf('      players = scenePartsOf'), template.indexOf('      h += sceneNotesHtml(grp'));
   const shot = template.slice(template.indexOf('      var shotHasPlayer'), template.indexOf('      // The same note is not repeated'));
   const items = ['first', 'second'].map(id => ({s:{id}}));
-  const window = {VIDEO_PRODUCTION_REVIEW:{
+  const window = {VIDEO_PRODUCTION:{sceneModes:{'2-A':'I2V','2-B':'V2V'}},VIDEO_PRODUCTION_REVIEW:{
     scenePlayback: (report, stored, scene, ids, part) => part === 'A' ? 'part-a.mp4' : undefined,
     render: () => '',
   }};
@@ -451,6 +456,8 @@ test('a player for one scene part leaves the other part’s shot videos availabl
     productionCutsHtml:s => '<video src="' + s.id + '.mp4"></video>',
   });
   assert.match(render(), /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
+  assert.match(render(), /data-attribute="I2V"[^>]*aria-controls="scene-mode-2-A"/);
+  assert.match(render(), /data-attribute="V2V"[^>]*aria-controls="scene-mode-2-B"/);
   assert.doesNotMatch(render(), /src="first\.mp4"/);
   window.VIDEO_PRODUCTION_REVIEW.scenePlayback = (report, stored, scene, ids, part) => part ? undefined : 'whole.mp4';
   assert.match(render(), /src="whole\.mp4"/);

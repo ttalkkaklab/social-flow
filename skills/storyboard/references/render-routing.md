@@ -203,7 +203,7 @@ in [blender-previz.md](blender-previz.md) §6.
 ## Start and end frame planning
 
 For every newly authored image-to-video shot, set `visual.frames.mode` to `first` or
-`first_last` (`shot_icons` `frames`; `reference` plans MSR and shows its icon). `first` follows
+`first_last` in `shot_icons.frames`. Use `reference` for images that guide the subject or composition. `first` follows
 from a silent shot and `reference` from an on-screen line, so neither takes a `reason`; a
 `first_last` plan is a choice and says in `reason` what its pinned end frame controls. Use `first_last` when the final position, a camera destination,
 opening/closing, assembly, removal or another visible state change must be controlled. Write
