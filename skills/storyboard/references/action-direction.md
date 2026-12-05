@@ -88,6 +88,24 @@ Use these cases to check the workflow:
 | A location change with a previs clip | The next view re-establishes the characters against a landmark. The plan identifies the clip's motion or camera role if the selected route can send it. |
 | A returned take swaps the characters at a cut | Review names the first affected cut, proposes a repair for the affected interval and checks the adjoining cut after repair. |
 
+### Tracking a story beat
+
+Read the preceding clue, this action and the next reveal. Choose the observer before the
+opening composition. Try the relevant moving view against a hold on the same action.
+In the direction read, `held.copiedReason` identifies holds of any size whose only
+recorded explanation repeats the action or title. Read those beats in scene order.
+
+| What should the viewer discover? | Candidate | What the shot must show |
+| --- | --- | --- |
+| Where a character chooses to go with incomplete information | Follow from behind | Leave on the first step. Share the path until a landmark answers the question. Keep the next reveal beyond it. |
+| How an approaching person reacts or addresses someone | Reverse tracking | Face the walker and retreat with their stride. Keep the expression legible until the line ends or the distance closes. |
+| Who falls behind, catches up or chooses to stay alongside | Side tracking | Travel parallel at the pace of the person who anchors the comparison. Show both bodies and the changing gap against passing ground. |
+| What barrier slows the subject while the pursuer carries on | Pass-through | Establish who goes around the barrier and where the camera goes through. Preserve the first sight of whatever awaits beyond it. |
+
+If an existing picture or continuity paragraph fixes the old angle, revise it with the
+choice. Keep a stationary observer when a moving view would disclose the answer early.
+Put the reason in the move and the visible path, trigger and landing in the shot.
+
 ## Required camera-direction pass
 
 Complete this pass for every production storyboard, including unattended authors, after

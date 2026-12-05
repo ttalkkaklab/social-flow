@@ -11,6 +11,14 @@
   };
   const movement = id => catalogue().byId[id]?.fields?.movement;
   const text = value => typeof value === 'string' ? value.trim() : '';
+  function repeatsShotDescription(card, reason) {
+    const normalize = value => text(value).toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+    const key = normalize(reason);
+    const descriptions = [card.summary, card.shot?.editorialFraming, card.shot?.info,
+      card.visual?.action, card.shot?.videoDesign?.action,
+      ...(Array.isArray(card.performance) ? card.performance : []).filter(event => event?.kind === 'action').map(event => event.text)];
+    return !!key && descriptions.some(value => normalize(value) === key);
+  }
   const scales = ['els','ls','ws','fs','mfs','ms','mcu','cu','choker','ecu'];
   const arrangements = ['single','two','three','group'];
   const cutRoles = ['insert','reaction','cutaway'];
@@ -189,7 +197,7 @@
     const common = Object.fromEntries(Object.entries(defaults).filter(([key]) => shots.every(rows => rows[key]?.source === 'scene')));
     return {defaults, common, shots};
   }
-  const api = {labels, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, closingState, notes, base, resolve, withCameraDefaults, actingFields, actingPauses, orderedSpeech};
+  const api = {labels, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, closingState, notes, base, resolve, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SCENE_DIRECTION = api;
 })(typeof window === 'object' ? window : globalThis);

@@ -179,15 +179,19 @@
   // Held shots counted by size, and the wide ones whose hold carries no reason: there the board
   // does not show whether a move was compared. Counts and ids only; nothing here is refused.
   function held(scenes) {
-    const sizes = {}, wideWithoutReason = [];
+    const sizes = {}, wideWithoutReason = [], copiedReason = [];
     (scenes || []).forEach((s, i) => {
       if (['broll', 'outro'].includes(s.type) || !['static', 'still-hold'].includes(String(cameraOf(s, 'en').key).replace(/^camera\./, ''))) return;
       const size = crop(s);
       sizes[size] = (sizes[size] || 0) + 1;
       const reasons = [...(s.shot?.techniques || []).filter(t => t?.id === 'camera.static').map(t => t.reason), s.shot?.render?.camera?.reason, s.visual?.camera?.purpose];
-      if (WIDE.includes(size) && !reasons.some(text)) wideWithoutReason.push(s.id || String(i + 1));
+      const written = reasons.filter(text);
+      const copied = written.length > 0 && written.every(reason => directions().repeatsShotDescription(s, reason));
+      const id = s.id || String(i + 1);
+      if (copied) copiedReason.push(id);
+      if (WIDE.includes(size) && (!written.length || copied)) wideWithoutReason.push(id);
     });
-    return { sizes, wideWithoutReason };
+    return { sizes, wideWithoutReason, copiedReason };
   }
   function facts(win) {
     const resolver = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
@@ -224,7 +228,7 @@
       if (mode && mode !== 'generated_video') return [];
       const camera = cameraOf(s, 'en');
       if (!['static', 'camera.static'].includes(camera.key)) return [];
-      if (s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason))) return [];
+      if (s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason) && !directions().repeatsShotDescription(s, t.reason))) return [];
       const actions = (Array.isArray(s.performance) ? s.performance : []).filter(event => event?.kind === 'action' && text(event.text)).map(event => event.text);
       const dialogue = directions().orderedSpeech(s).map(n => n?.tts).filter(text);
       const action = actions.length ? actions.join(' ') : s.summary || s.shot?.videoDesign?.action || s.shot?.info;
@@ -286,7 +290,7 @@
     }
     const copied = f.reasons.copied.filter(row => row.shots.length > 2).slice(0, 3);
     if (f.heldBeats.length) lines.push('Read direction.heldBeats for ' + f.heldBeats.length +
-      ' held video shots with story content and no recorded hold reason. Compare the action and line with a push toward the reaction or a pull back to reveal context.');
+      ' held video shots with story content and no independent hold reason. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.');
     if (copied.length) lines.push('one sentence as the reason on several shots: ' + copied.map(row => `${row.field} × ${row.shots.length}`).join(' · '));
     return lines;
   }

@@ -436,9 +436,12 @@
       if (!still && staticCamera(camera) && written.some(reason =>
         /^(?:follow|track) (?:the |his |her |their )|따라간다[.!]?$/i.test(String(reason).trim())))
         notes.push(`[camera-hold-or-follow] shot ${index + 1}: the written reason calls for following the action, but the model will hold the camera. Choose a tracking path or describe what moves within the fixed frame`);
-      const action = [scene.shot?.info, scene.visual?.action, scene.shot?.videoDesign?.action].filter(text).map(normalize);
-      if (written.some(reason => action.includes(normalize(reason))))
-        notes.push(`[camera-purpose-action-copy] shot ${index + 1}: action text repeats as camera rationale; explain what the viewpoint, focus or movement makes noticeable`);
+      if (written.some(reason => resolver?.repeatsShotDescription(scene, reason))) {
+        const advice = !still && staticCamera(camera) && written.every(reason => resolver.repeatsShotDescription(scene, reason))
+          ? 'For a travelling subject, compare sharing the route, facing the response, and staying beside a changing gap. Keep a hold when it preserves the reveal.'
+          : 'Explain what the viewpoint, focus or movement makes noticeable.';
+        notes.push(`[camera-purpose-action-copy] shot ${index + 1} (${scene.id || index + 1}): the camera rationale repeats the shot description. ${advice}`);
+      }
       if (!still) {
         remember(endings, camera.end, index);
         if (moveOf(camera) && !staticCamera(camera) && ![camera.path, camera.target, camera.end].some(text))
