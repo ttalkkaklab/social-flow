@@ -2711,7 +2711,7 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  await assert.rejects(videoStatus({...compare,requestId:old.requestId}),/unambiguous/);
 });
 
-test('gateway H3 leaves room for a separate score and scopes native music overrides to the requested take', async t => {
+test('gateway H3 requests background music by default and scopes music overrides to the requested take', async t => {
  const f = await pinnedSpeakerScene(t, 'reference', ['hero'], {engine:'astra-genai',model:'minimax-h3',resolution:'288x512'}, [144]);
  const scene = f.board.STRUCTURE.scenes[0];
  scene.videoDirection.emotion = 'Reunion in a quiet room. No captions, titles or background music.';
@@ -2720,15 +2720,16 @@ test('gateway H3 leaves room for a separate score and scopes native music overri
  const plan = (requestId, args = {}) => planVideo({episode:f.episode,sceneNo:1,requestId,maxCostUsd:0,args}, true);
  const wire = plan => genaiSceneBody(plan.args, file => 'asset://' + path.basename(file)).input.prompt;
  const first = plan('default');
- const native = plan('with-score', {h3BackgroundMusic:true});
- const dry = first;
+ const dry = plan('without-score', {h3BackgroundMusic:false});
+ assert.equal(first.h3BackgroundMusic, true);
+ assert.equal(dry.h3BackgroundMusic, false);
  assert.match(wire(first), /No captions or titles\./);
  assert.equal(wire(first).match(/background (?:music|score)/gi)?.length,1);
- assert.match(wire(native), /quiet instrumental background score after the door closes/);
- assert.doesNotMatch(wire(native), /no score|(?:no|or) background music|overrides earlier/i);
+ assert.match(wire(first), /quiet instrumental background score after the door closes/);
+ assert.doesNotMatch(wire(first), /no score|(?:no|or) background music|overrides earlier/i);
  assert.match(wire(dry), /No background music/);
  assert.doesNotMatch(wire(dry), /no score|instrumental background score|include audible instrumental background music/i);
- for (const take of [native, dry]) {
+ for (const take of [first, dry]) {
    assert.match(wire(take), /Rain patters on the roof/);
    assert.match(wire(take), /Music plays from the radio/);
    assert.match(wire(take), /Let each line finish naturally/);
@@ -2737,9 +2738,9 @@ test('gateway H3 leaves room for a separate score and scopes native music overri
    assert.equal(take.args.h3BackgroundMusic, undefined);
  }
  assert.equal(plan('default').id, first.id);
- f.board.PRODUCTION.h3BackgroundMusic = true;
+ f.board.PRODUCTION.h3BackgroundMusic = false;
  f.save();
- assert.equal(plan('from-board').h3BackgroundMusic, true);
+ assert.equal(plan('from-board').h3BackgroundMusic, false);
  assert.throws(() => approveVideo({episode:f.episode,planIds:[first.id],request:'Use this take.'}), /video_plan_stale/);
  scene.music = {decision:'native',reason:'Music follows the action.'};
  f.save();
