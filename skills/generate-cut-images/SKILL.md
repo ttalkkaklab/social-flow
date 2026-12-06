@@ -1,7 +1,7 @@
 ---
 name: generate-cut-images
 description: >
-  Makes and attaches an image for each picture shot. Stops before video. Uses the character sheets, place and props to compose shot images and scene endpoints. Use when images are requested or the episode order reaches them.
+  Makes or corrects shot images with character sheets. Stops before video. Uses the character sheets, place and props to compose shot images and scene endpoints. Use when images are requested or the episode order reaches them.
 argument-hint: "[episode-or-storyboard-path]"
 allowed-tools: ["WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
   "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
@@ -13,6 +13,8 @@ Before starting a new story's image batch, read `storyboard_read.scenarioContinu
 For each consequential response, locate the shot where its actor sees or hears
 the evidence. If either event has no picture or plays too late, correct the plan
 before rendering that sequence. A single take can carry the evidence and response.
+
+Start each requested storyboard image, including an inserted shot or a likeness correction, with `shot_image`. For a host model, use its image tool after receiving the handoff.
 
 For dialogue images, apply [dialogue coverage](../storyboard/references/dialogue-coverage.md).
 In an over-the-shoulder shot, keep the speaking face readable beyond the silent listener. In a two-shot, stage one person speaking and the other reacting. Inspect the actual image, including portrait crops, before
@@ -123,8 +125,8 @@ to 16, astra-genai-native and an MLX Qwen-Image-2.1 pack up to 10, MLX FLUX.2 kl
 Mage-Flow Edit up to 4; never switch silently. GPT Image takes one format per request, so a
 mixed PNG/JPEG set goes up as PNG copies in `storyboard/images/inputs/`. A host selection
 returns the inputs, save path and `requestId` without replacing the active frame. Generate
-with the selected host tool, save the exact requested file, inspect it, then call
-`shot_image {path, id, frame, action:"complete", requestId}` without generation options.
+with the selected host tool. For Codex pass the ordered inputs to `referenced_image_paths`, including any packed reference sheet. Save the exact requested file, inspect it, then call
+`shot_image {path, id, frame, action:"complete", requestId, usedReferenceImages}`. Copy the paths from the actual host call in order. If they differ from the handoff, regenerate with the required inputs.
 Completion decodes the output and verifies that the saved request still matches its inputs;
 it does not generate or charge again. If the request is stale, retain the candidate file
 and plan from the current shot. A failed or unfinished generation keeps the old frames.
@@ -186,7 +188,7 @@ fit a rectangle. Do not guess coordinates without viewing the actual source.
 
 For a correction to an existing frame, call `shot_image` with `editExisting:true`.
 Write only the requested change in `prompt`; use `preserve` for explicit invariants.
-The saved frame is the sole image input, its dimensions are reused unless `size` is
+For facial identity or character likeness corrections, also pass `faceCharacter` with the visible character ID. The model receives the saved frame first and the registered face panel second. Keep the frame’s wardrobe and composition. For a new shot, compose with the cast panels even when the previous shot supplies continuity. For other targeted edits the saved frame is the sole image input. Its dimensions are reused unless `size` is
 specified, and the output is a new version. Omit `location` and `props`; update their
 storyboard metadata first if the revision changes them. A start revision still makes
 its old end image stale. A plain edit does not reassemble the scene; `reframe:true`

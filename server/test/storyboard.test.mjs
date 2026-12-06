@@ -2019,7 +2019,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     storyboardImages.deferShotImage(args, next);
     assert.notEqual(next.file, request.file);
     assert.equal(readFileSync(join(dir, 'scenes.js'), 'utf8'), before);
-    const complete = { path: dir, id: args.id, frame: args.frame, action: 'complete', requestId: request.requestId };
+    const complete = { path: dir, id: args.id, frame: args.frame, action: 'complete', usedReferenceImages: request.inputs, requestId: request.requestId };
     assert.throws(() => storyboardImages.completeShotImage(complete), /shot_image_output_missing/);
     writeFileSync(request.file, png);
     assert.equal(storyboardImages.completeShotImage(complete).written, true);
@@ -2045,7 +2045,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     // An unrelated asset change must not discard this valid pending output.
     const doc = readBoard(dir).win.SB_DOC;
     applyStoryboard({ path: dir, draft: true, globals: { SB_DOC: { ...doc, locations: [...doc.locations, { id: 'elsewhere', name: 'Other' }] } } });
-    const completed = await ROUTES.shot_image({ path: dir, id: args.id, action: 'complete', requestId });
+    const usedReferenceImages = [...text.matchAll(/^  Image \d+: (.+)$/gm)].map(match => match[1]);
+    const completed = await ROUTES.shot_image({ path: dir, id: args.id, action: 'complete', requestId, usedReferenceImages });
     assert.equal(completed.isError, false);
     assert.equal(readBoard(dir).win.SCENES[0].visual.frames.start, 'images/' + requestId + '.png');
   });
@@ -2055,12 +2056,12 @@ describe('images and the video prompt follow the icon attributes', () => {
     const request = shotImageRequest(args);
     storyboardImages.deferShotImage(args, request); writeFileSync(request.file, png);
     writeShotIcons({ path: dir, shots: [{ id: args.id, size: 'cu' }] });
-    const complete = { path: dir, id: args.id, frame: args.frame, action: 'complete', requestId: request.requestId };
+    const complete = { path: dir, id: args.id, frame: args.frame, action: 'complete', usedReferenceImages: request.inputs, requestId: request.requestId };
     assert.throws(() => storyboardImages.completeShotImage(complete), /request_stale/);
     const current = shotImageRequest(args);
     storyboardImages.deferShotImage(args, current); writeFileSync(current.file, png);
     writeFileSync(current.inputs[0], Buffer.concat([png, Buffer.from('changed')]));
-    assert.throws(() => storyboardImages.completeShotImage({ ...complete, requestId: current.requestId }), /input_changed/);
+    assert.throws(() => storyboardImages.completeShotImage({ ...complete, requestId: current.requestId, usedReferenceImages: current.inputs }), /input_changed/);
     assert.throws(() => storyboardImages.completeShotImage({ ...complete, requestId: '../outside' }), /request_required/);
     assert.throws(() => storyboardImages.completeShotImage({ ...complete, prompt: 'different' }), /completion_scope/);
   });
@@ -2078,13 +2079,13 @@ describe('images and the video prompt follow the icon attributes', () => {
     panels.panels.face.file = 'new-face.png';
     writeFileSync(registry, JSON.stringify(panels));
     assert.ok(shotImageRequest(args).inputs.includes(join(panelDir, 'new-face.png')));
-    assert.throws(() => storyboardImages.completeShotImage({ path: dir, id: args.id, frame: args.frame, action: 'complete', requestId: request.requestId }), /request_stale/);
+    assert.throws(() => storyboardImages.completeShotImage({ path: dir, id: args.id, frame: args.frame, action: 'complete', usedReferenceImages: request.inputs, requestId: request.requestId }), /request_stale/);
     assert.equal(readFileSync(join(dir, 'scenes.js'), 'utf8'), before);
     const edit = shotImageRequest({ ...args, editExisting: true, prompt: 'Make the coat blue.' });
     storyboardImages.deferShotImage(args, edit); writeFileSync(edit.file, png);
     panels.panels.face.file = 'face.png';
     writeFileSync(registry, JSON.stringify(panels));
-    assert.equal(storyboardImages.completeShotImage({ path: dir, id: args.id, frame: args.frame, action: 'complete', requestId: edit.requestId }).written, true);
+    assert.equal(storyboardImages.completeShotImage({ path: dir, id: args.id, frame: args.frame, action: 'complete', usedReferenceImages: edit.inputs, requestId: edit.requestId }).written, true);
   });
   it('rejects completion after the effective production style changes', () => {
     const { dir } = pictureBoard(); icons(dir);
@@ -2093,7 +2094,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     storyboardImages.deferShotImage(args, request); writeFileSync(request.file, png);
     const production = readBoard(dir).win.PRODUCTION ?? {};
     applyStoryboard({ path: dir, draft: true, globals: { PRODUCTION: { ...production, style: { ...production.style, preset: 'cinematic' } } } });
-    assert.throws(() => storyboardImages.completeShotImage({ path: dir, id: args.id, frame: args.frame, action: 'complete', requestId: request.requestId }), /request_stale/);
+    assert.throws(() => storyboardImages.completeShotImage({ path: dir, id: args.id, frame: args.frame, action: 'complete', usedReferenceImages: request.inputs, requestId: request.requestId }), /request_stale/);
   });
   it('checks the visible prop and background research when composing or editing a frame', () => {
     const {dir} = pictureBoard(); icons(dir);
@@ -2416,6 +2417,36 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(fixed.args.size, '1536x1024');
     assert.ok(fixed.warnings.some(f => /image_aspect_mismatch/.test(f.what)));
   });
+  it('adopts host requests saved before attachment reporting was introduced', () => {
+    const { dir } = pictureBoard(); icons(dir);
+    const args = { path: dir, id: 's0001', frame: 'start', prompt: 'Mina waits.' };
+    const request = shotImageRequest(args);
+    storyboardImages.deferShotImage(args, request);
+    const file = join(dir, 'images', request.requestId + '.pending.json');
+    const legacy = JSON.parse(readFileSync(file, 'utf8'));
+    delete legacy.requireInputReport;
+    writeFileSync(file, JSON.stringify(legacy));
+    writeFileSync(request.file, png);
+    assert.equal(storyboardImages.completeShotImage({ path: dir, id: args.id, frame: 'start', action: 'complete', requestId: request.requestId }).written, true);
+  });
+  it('checks host attachments and restores a selected face without importing the sheet outfit', () => {
+    const { dir, root } = pictureBoard(); icons(dir);
+    const start = make(dir, 's0001');
+    const args = { path: dir, id: 's0001', frame: 'start', editExisting: true, faceCharacter: 'mina', prompt: 'Correct her likeness.' };
+    const request = shotImageRequest(args);
+    const face = join(root, 'data/c/assets/characters/mina/face.png');
+    assert.deepEqual(request.inputs, [start.file, face]);
+    assert.match(request.prompt, /Image 2 is the registered face of mina/);
+    assert.throws(() => shotImageRequest({ ...args, faceCharacter: 'unknown' }), /image_face_scope/);
+    storyboardImages.deferShotImage(args, request);
+    writeFileSync(request.file, png);
+    const complete = { path: dir, id: args.id, frame: 'start', action: 'complete', requestId: request.requestId };
+    for (const usedReferenceImages of [undefined, [start.file], [face, start.file]]) {
+      assert.throws(() => storyboardImages.completeShotImage({ ...complete, usedReferenceImages }), /shot_image_reference_mismatch/);
+    }
+    assert.equal(readBoard(dir).win.SCENES[0].visual.frames.start, relative(dir, start.file));
+    assert.equal(storyboardImages.completeShotImage({ ...complete, usedReferenceImages: request.inputs }).written, true);
+  });
   it('targeted edits use the saved frame and preserve its metadata without rebuilding the scene', () => {
     const { dir } = pictureBoard();
     icons(dir);
@@ -2457,7 +2488,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.throws(() => shotImageRequest({ ...args, sourceCrop: { ...args.sourceCrop, width: 20 } }), /image_crop_aspect/);
     storyboardImages.deferShotImage(args, request); writeFileSync(request.file, png);
     writeFileSync(start.file, Buffer.concat([original, Buffer.from('changed')]));
-    assert.throws(() => storyboardImages.completeShotImage({ path: dir, id: args.id, frame: args.frame, action: 'complete', requestId: request.requestId }), /input_changed/);
+    assert.throws(() => storyboardImages.completeShotImage({ path: dir, id: args.id, frame: args.frame, action: 'complete', usedReferenceImages: request.inputs, requestId: request.requestId }), /input_changed/);
   });
   it('a sheet panel missing from panels.json or disk stops the frame instead of being dropped', () => {
     const { root, dir } = pictureBoard();
@@ -2568,7 +2599,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     storyboardImages.deferShotImage(next, reverse);
     writeFileSync(reverse.file,png);
     make(dir,'s0001','start',{role:'shot_reference',location:'room'});
-    const completion = {path:dir,id:next.id,frame:'start',action:'complete',requestId:reverse.requestId};
+    const completion = {path:dir,id:next.id,frame:'start',action:'complete',usedReferenceImages:reverse.inputs,requestId:reverse.requestId};
     assert.throws(()=>storyboardImages.completeShotImage(completion),/shot_image_request_stale/);
     const finalOpening = make(dir,'s0002','start',{role:'shot_reference',location:'room'});
     const finalImage = make(dir,'s0002','end',{role:'scene_end'});
