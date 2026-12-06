@@ -16,6 +16,21 @@ function fileDigest(file) {
   return value;
 }
 
+// An approved edit may combine generations with different score instructions.
+function editedMusic(sources, candidates) {
+  const settings = sources.map(source => {
+    const take = candidates.find(c => c.mediaSha256 === source.sha256 && c.providerId === source.generationId);
+    if (typeof take?.h3BackgroundMusic === 'boolean') return take.h3BackgroundMusic;
+    // Read explicit producer directives only. Dialogue or source music is not a score receipt.
+    const lines = (source.submittedPrompt ?? '').split(/(?<=[.!?])\s+|\n/).map(s=>s.trim());
+    const dry = lines.some(line=>/^No background music[.!]?$/i.test(line));
+    const scored = lines.some(line=>/^(?:Include|Use|Add|Play) (?:an? )?(?:[\w-]+ ){0,6}background (?:music|score)\b/i.test(line));
+    if (scored) return true;
+    return dry ? false : null;
+  });
+  return settings.includes(true) ? true : settings.length && settings.every(value => value === false) ? false : null;
+}
+
 // Whole-scene assemblers consume this array once, in board order. Card-based
 // assembly can use observed non-overlapping intervals from the same bound file.
 function selectedSceneTakes(board, shots, {strict=true}={}) {
@@ -62,6 +77,7 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
         requestId:candidate?.requestId || row.sources[0]?.requestId || row.sources[0]?.generationId,
         ...(row.planId?{planId:row.planId}:{}),...(row.delivery?{delivery:row.delivery}:{}),
         ...(candidate?{nativeSpeechShotIds:candidate.nativeSpeechShotIds,h3BackgroundMusic:candidate.h3BackgroundMusic}:{})};
+      if(row.selection==='edit') entry.h3BackgroundMusic = editedMusic(row.sources, report.candidates);
       if(index<0)results.push(entry);
       else results[index]=entry;
     }
@@ -172,7 +188,7 @@ async function deliverySources(board, shots, level) {
   return [...files].map(([selected,delivery])=>({selected,delivery,clip:path.relative(board,delivery)}));
 }
 
-module.exports={fileDigest,selectedSceneTakes,selectedNativeSpeech,finishedTakeReceipt,isFinishedTake,deliverySources};
+module.exports={editedMusic,fileDigest,selectedSceneTakes,selectedNativeSpeech,finishedTakeReceipt,isFinishedTake,deliverySources};
 if(require.main===module) {
   (async()=>{
     const board=path.resolve(process.argv[2]);

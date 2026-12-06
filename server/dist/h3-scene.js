@@ -94,7 +94,7 @@ function mixDirection(text, cues, scope = '') {
             return '';
         // Only extract a dedicated score instruction. Speech, radio playback and other
         // actions with a music source stay in their original shot.
-        const positive = /^(?:add|include|use|play)\s+(?:an?\s+)?(?:(?:audible|quiet|soft|subtle|instrumental|cinematic|orchestral|piano|tense)\s+)*(background (?:music|score)|non[- ]diegetic (?:music|score)|musical score|bgm)(?:\s+(?:at|after|before|when|until|during|as)\b[^.!?;]*)?[.!?;]?$/i.exec(sentence);
+        const positive = /^(?:add|include|use|play)\s+(?:an?\s+)?(?:(?:audible|quiet|soft|subtle|instrumental|cinematic|orchestral|piano|tense)\s+)*(background (?:music|score)|non[- ]diegetic (?:music|score)|musical score|bgm)(?:\s+(?:at|after|before|when|until|during|as|suited to)\b[^.!?;]*)?[.!?;]?$/i.exec(sentence);
         if (positive) {
             const cue = /\binstrumental\b/i.test(sentence) ? sentence : sentence.replace(positive[1], 'instrumental ' + positive[1]);
             cues.add(scope + cue);
@@ -102,6 +102,45 @@ function mixDirection(text, cues, scope = '') {
         }
         return sentence.replace(/,\s*no (?:background (?:music|score)|music|bgm)([.!?;]?)$/i, '$1');
     }).filter(Boolean).join(' ');
+}
+// Check the actual wire text, including stored prompts, shot actions and scene
+// briefs. Recognize the music role regardless of which verb introduces it.
+function assertUnscoredPrompt(prompt, lines) {
+    const direction = promptSpans(prompt, lines).map(span => span.quoted ? ' ' : span.text).join('')
+        .replace(/\{[\w-]+\.soundtrack\}/gi, ' ');
+    const role = /\b(?:background (?:music|score|soundtrack)|non[- ]?diegetic (?:music|score|soundtrack|theme|cue)|(?:cinematic|film|instrumental|musical|orchestral) (?:music|score|soundtrack|cue|theme|sting)|underscore|bgm|music|score|soundtrack)\b/gi;
+    const source = /\b(?:radio|speakers?|television|tv|phone|headphones|stereo|jukebox|sound system|band|orchestra|choir|musicians?|buskers?|singers?|\w+ists?|piano|violin|guitar|flute|organ|drums?|music box)\b/i;
+    // In scoring notes the instrument often stands for the cue: "strings rise beneath her last words".
+    const layer = /\b(?:strings|violins?|cellos?|brass|woodwinds?|piano|percussion|synths?|melody|ostinato|chords?)\b(?=\s+(?:(?:should|will|slowly|gently|gradually)\s+)*(?:(?:rises?|swells?|builds?|plays?|enters?|fades?(?: in| out)?)\s+)?(?:under(?:neath)?|beneath|over|behind)\s+(?:[\w'’-]+\s+){0,4}(?:words?|lines?|dialogue|reveal|scene|speech|voice|credits)\b)/gi;
+    for (const clause of direction.split(/[.!?;\n]/)) {
+        for (const match of [...clause.matchAll(role), ...clause.matchAll(layer)]) {
+            const before = clause.slice(0, match.index), after = clause.slice(match.index + match[0].length);
+            // Allow an explicit dry direction, unless it introduces a later entrance.
+            const negative = /\b(?:no|without|omit|exclude|avoid|do not (?:use|add|include|generate|play))\s+(?:(?:any|added|separate|instrumental|new|additional)\s+)*$/i.test(before)
+                || /\bno\s+(?:(?:captions?|titles?|subtitles?|text)\s*(?:,\s*|and\s+|or\s+))+$/i.test(before)
+                || /^\s*(?::|=|is|stays|remains|should be|must be)\s*(?:off|none|absent|muted|silent|disabled|not allowed)\b/i.test(after);
+            if (negative && !/\b(?:until|except|unless|then)\b/i.test(after))
+                continue;
+            // Keep a located source or live performer. A second music direction in
+            // the same sentence is evaluated independently.
+            const origin = /^\s+(?:(?:is playing|(?:is|can be) heard|plays|comes|coming|playing|drifts|spills|emanates|filters)\s+)?(?:from|on|through)\s+((?:[\w-]+\s+){0,3}[\w-]+)/i.exec(after);
+            const player = /([\w -]+?)\s+(?:plays?|is playing|emits?|broadcasts?|performs?)\s+(?:(?!(?:and|or|then|with)\b)[\w-]+\s+){0,3}$/i.exec(before);
+            if ((origin && source.test(origin[1])) || (player && source.test(player[1].trim().split(/\s+/).slice(-2).join(' '))))
+                continue;
+            if (/(?:['’]s\s+)$/i.test(before) && source.test(before.trim().split(/\s+/).at(-1) ?? ''))
+                continue;
+            if (/^music$/i.test(match[0]) && /\b(?:radio|television|tv|stereo|jukebox)\s+$/i.test(before))
+                continue;
+            // These words also name objects, sports actions and source-media slots.
+            if (/^music$/i.test(match[0]) && (/^\s+(?:box|stand|sheets?|room|teacher|class|lesson|store|shop)\b/i.test(after) || /\bsheet\s+$/i.test(before)))
+                continue;
+            if (/^score$/i.test(match[0]) && (/^\s+(?:a goal|a point|the winner|board|sheets?)\b/i.test(after) || /\b(?:game|match|test|exam|final|team|tied|check(?:s|ed)? the)\s+$/i.test(before) || /^\s*(?:is|reads|shows|reaches|:)\s*\d/i.test(after)))
+                continue;
+            if (/^soundtrack$/i.test(match[0]) && /\b(?:native|source|original|scene|continuous)\s+$/i.test(before))
+                continue;
+            throw new Error('scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from ACE');
+        }
+    }
 }
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
 function h3VoiceSample(root, source) {
@@ -517,9 +556,11 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const music = backgroundMusic ? 'Include audible instrumental background music suited to the scene.' : 'No background music. Preserve the sounds made within the scene.';
     const added = stored === undefined ? [] : [
         ...(stored.includes(policy) ? [] : [policy]),
-        ...((backgroundMusic ? /background music/i : /no background music/i).test(stored) ? [] : [music]),
+        ...(stored.split('\n').some(line => line.trim() === music) ? [] : [music]),
     ];
     const prompt = stored === undefined ? composedPrompt : [stored, ...added].join('\n');
+    if (!backgroundMusic)
+        assertUnscoredPrompt(prompt, [...spoken]);
     if (stored !== undefined) {
         for (const member of cast.values())
             if (!prompt.includes('{' + member.id + '.'))

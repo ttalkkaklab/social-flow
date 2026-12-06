@@ -64,6 +64,35 @@ window.SCENES=[{id:"s0001",type:"points",scene:1},{id:"s0002",type:"points",scen
     assert.match(warnings[0], /no music decision/);
   });
 
+  it('rejects another cue from this episode and binds the chosen ACE take to its downloaded bytes', () => {
+    const p=room(), file=join(p.work,'bgm-threat.wav'), sha256=createHash('sha256').update('farewell').digest('hex');
+    const anchor={shotId:'s0001',atSeconds:0}, music={threat:{direction:{mood:'dread'}},$timeline:[
+      {id:'approach',cue:'threat',start:anchor,end:{...anchor,atSeconds:'end'}}]};
+    const save=()=>writeFileSync(join(p.board,'scenes.js'),'window.SCENES=[{id:"s0001",scene:1}];window.MUSIC='+JSON.stringify(music)+';');
+    writeFileSync(file,'farewell'); mkdirSync(join(p.work,'music-routing'));
+    writeFileSync(join(p.work,'music-routing/state.json'),JSON.stringify({jobs:{a:{assetId:'farewell',status:'completed',output:{sha256}}}}));
+    save(); assert.match(run(p).stderr,/registered to farewell/);
+    writeFileSync(join(p.board,'chosen.flac'),'threat');
+    music.threat.recording={songId:'so_threat',file:'chosen.flac',sha256:createHash('sha256').update('threat').digest('hex')};
+    save(); const ok=run(p);assert.equal(ok.status,0,ok.stderr);
+    const [used]=JSON.parse(readFileSync(join(p.work,'music-timeline.json'))).spans;
+    assert.equal(used.songId,'so_threat');assert.equal(realpathSync(used.file),realpathSync(join(p.board,'chosen.flac')));
+    writeFileSync(join(p.board,'chosen.flac'),'farewell');assert.match(run(p).stderr,/Selected ACE file changed/);
+  });
+
+  it('never fills an undecided story with a default bed and refuses spans that contradict an explicit dry scene', () => {
+    const p=room(), save=music=>writeFileSync(join(p.board,'scenes.js'),
+      'window.STORY={authoring:"story-first"};window.SCENES=[{scene:1,id:"s0001"}];'+
+      'window.STRUCTURE={sequences:[{scenes:[1]}],scenes:[{no:1'+(music?',music:{decision:"none"}':'')+'}]};'+(music?'window.MUSIC='+JSON.stringify(music)+';':''));
+    save(); const ok=run(p);assert.equal(ok.status,0,ok.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(join(p.work,'music-timeline.json'))).spans,[]);
+    writeFileSync(join(p.board,'scenes.js'),'window.STORY={authoring:"story-first"};window.SCENES=[{id:"s0001",scene:1}];');
+    assert.equal(run(p).status,0);
+    assert.deepEqual(JSON.parse(readFileSync(join(p.work,'music-timeline.json'))).spans,[]);
+    save({noise:{},$timeline:[{id:'game',cue:'noise',start:{shotId:'s0001',atSeconds:0},end:{shotId:'s0001',atSeconds:'end'}}]});
+    const conflict=run(p);assert.notEqual(conflict.status,0);assert.match(conflict.stderr,/disagrees/);
+  });
+
   it('keeps markerless legacy manifests byte-identical', () => {
     const p = room();
     writeFileSync(join(p.board, 'scenes.js'), 'window.SCENES=[{type:"cover"}];\n');

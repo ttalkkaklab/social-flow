@@ -571,17 +571,27 @@ moving shots is asked for. These observations cover two clips. See
 
 Three episodes got their music at assembly, from files made for other episodes, and the
 user placed each cue by hand. So every scene on a story-first board gets a music decision
-once its lines are written. Record the reason with `story_music`. Gateway H3 requests instrumental background music by default (2026-12-05). Use `native` for its score, `score` for a separate cue or `none` for an unscored scene. Only a separate cue gets a `$timeline` span. Set `production.h3BackgroundMusic` for the project or `video_plan.args.h3BackgroundMusic` for one take. A scene nobody decided reads `undecided`;
+once its lines are written. Record the reason with `story_music`. For new H3 takes use native speech and scene sound. Generate new score only with ACE, attach the downloaded audio and retain its song ID. Historical native-score takes and their saved settings remain readable. A scene nobody decided reads `undecided`;
 `$timeline: []` without decisions is not a choice of silence. A `prompt` cue is generated
 for its episode after the user authorizes the spend, never filled with another episode's
 file, and the sound compiler reports a cue file with no `music_execute` receipt in the
 episode. The user's music feedback is saved as dated notes in `production.musicDirection`
 and shown at every spotting. A span can start later in its file (`sourceStartSeconds`), and
-a span resting more than `maximumSeparationLu` (20) under the speech is reported. Each of
-these reports; none refuses a write or a build, except input the tools cannot use: an unknown
-cue, scenes that do not follow each other, or an offset that leaves no cue to play. The
+a span resting more than `maximumSeparationLu` (20) under the speech is reported. An open decision or a quiet cue is advisory. Assembly rejects contradictory playback
+or a recording explicitly owned by a different cue. Unknown cues, discontinuous scene
+groups and out-of-range source offsets are invalid. The
 receipt check reads cues the board names, so a channel bed copied in as the legacy `bgm.wav`
 is outside it. See `skills/storyboard/SKILL.md` §3.
+
+### Scene music decisions (owner directive, 2026-12-06)
+
+Start with the dry scene. Spot only the changes in perspective or feeling that benefit
+from music. Leave room for speech and location sound. Follow the user's music provider.
+An undecided story-first scene stays dry during production until spotted. A separate
+score or explicit dry decision rules out a scored H3 take. Bind the auditioned recording
+and place each beat against the observed action or spoken line. Compare music on/off in
+the same accepted picture and carry the resolved intervals into delivery evidence.
+Treat feedback about this cut as episode-specific unless the user extends it.
 
 ## Authored scene prompts (user directive, 2026-11-24; bounded edits 2026-11-25)
 

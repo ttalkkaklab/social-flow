@@ -16,6 +16,29 @@ function audienceDelivery(events, segments, speed) {
     ...(segments?.length ? {deliveryStartSeconds:convert(bodyStartSeconds,false),deliveryEndSeconds:convert(bodyEndSeconds,true)} : {}),
     listening:'not_reviewed'}));
 }
+// A splice interrupts the body score. Two pieces of the same cue must not
+// claim the inserted footage between them, even when both use the same file.
+function deliveryScore(spans, segments, speed, muted = []) {
+  return spans.map(span => {
+    let bodyRanges = [{start:span.startSeconds,end:span.endSeconds}];
+    for (const [from,to] of muted) {
+      bodyRanges = bodyRanges.flatMap(({start,end}) => {
+        if (to <= start || from >= end) return [{start,end}];
+        return [{start,end:from},{start:to,end}].filter(piece => piece.end > piece.start);
+      });
+    }
+    const ranges = (segments ?? []).flatMap((seg,i) => bodyRanges.flatMap(piece => {
+      const start = Math.max(piece.start, seg.bodyStart);
+      const end = Math.min(piece.end, segments[i+1]?.bodyStart ?? Infinity);
+      if (end <= start) return [];
+      return [{startSeconds:(seg.splicedStart + start - seg.bodyStart)/speed,
+        endSeconds:(seg.splicedStart + end - seg.bodyStart)/speed}];
+    }));
+    const {id, cue, songId, sourceSha256, sourceStartSeconds = 0, startSeconds, endSeconds} = span;
+    return {id, cue, songId, sourceSha256, sourceStartSeconds, bodyStartSeconds:startSeconds, bodyEndSeconds:endSeconds,
+      ...(segments ? {deliveryRanges:ranges} : {}), listening:'not_reviewed'};
+  });
+}
 function record(work,speed){
   if(!Number.isFinite(speed)||speed<=0)throw new Error('Invalid delivery speed');
   let provenance;
@@ -48,6 +71,15 @@ function record(work,speed){
     }
     if(h3Sources.length) provenance.h3Sources=h3Sources;
     const assembled=JSON.parse(fs.readFileSync(path.join(work,'assembled-check.json'),'utf8'));
+    if (assembled.silentFilm) provenance.music = [];
+    if (assembled.musicSha256) {
+      const score = JSON.parse(fs.readFileSync(path.join(work,'work/music-timeline-resolved.json'),'utf8'));
+      const segments = spliced ? JSON.parse(fs.readFileSync(path.join(work,'splice-check.json'),'utf8')).deliverySegments : [{bodyStart:0,splicedStart:0}];
+      const muted = fs.readFileSync(path.join(work,'work/bgmgate.list'),'utf8').trim().split('\n').filter(Boolean)
+        .map(line => line.split('\t').map(Number));
+      provenance.music = deliveryScore(score.spans,segments,speed,muted);
+      provenance.mixedScoreSha256 = assembled.mixedScoreSha256;
+    }
     if (assembled.audienceSha256) {
       const cues=JSON.parse(fs.readFileSync(path.join(work,'work/audience-resolved.json'),'utf8'));
       const segments=spliced ? JSON.parse(fs.readFileSync(path.join(work,'splice-check.json'),'utf8')).deliverySegments : [{bodyStart:0,splicedStart:0}];
@@ -93,6 +125,13 @@ function check(episode){
     if(proof.finalSpeech?.policy==='final-speech-chapters-v1'&&!fs.existsSync(board))throw new Error('chapter speech proof requires the complete source narration');
     if(proof.requiresFinalSpeech&&!proof.finalSpeech)throw new Error('required final speech evidence missing');
     if(fs.existsSync(board)){
+      const win = require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(board,'utf8'));
+      if (Array.isArray(win.MUSIC?.$timeline)) {
+        if (!Array.isArray(proof.music)) throw new Error('missing final score evidence; rebuild from the storyboard');
+        const actual = proof.music;
+        const findings = require('./music-timeline.js').comparePlaybackScore(win.MUSIC,actual);
+        if (findings.length) throw new Error(findings.join('; '));
+      }
       const gate=require('./check-final-tts.js'),n=gate.narration(board);
       if(n.generated||proof.requiresFinalSpeech){
         if(!proof.finalSpeech||proof.finalSpeech.mediaSha256!==proof.outputs['video.mp4'])throw new Error('missing final speech proof');
@@ -106,5 +145,5 @@ function check(episode){
     return null;
   }catch(e){return 'Delivery has no current assembly proof: '+e.message+'; rebuild through build-reel.sh and speedup.sh, then copy delivery-proof.json with the final files';}
 }
-module.exports={record,check,audienceDelivery};
+module.exports={record,check,audienceDelivery,deliveryScore};
 if(require.main===module){try{record(path.resolve(process.argv[2]||'.'),Number(process.argv[3]||1));}catch(e){console.error(e.message);process.exitCode=1;}}

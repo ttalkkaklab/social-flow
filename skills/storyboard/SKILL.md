@@ -445,9 +445,13 @@ and lines say.
 **Music spotting (user directive, 2026-11-14).** Once the lines are written and during storyboard planning, decide each scene's music with `story_music`. Start with `story_music {path}`:
 its report lists the scenes still undecided, payoff and turn scenes marked, and `direction`,
 the notes saved from what the user has said about music on this channel. Follow those notes
-before your own taste. Then give every scene one decision with its reason:
+before your own taste. Start with the dry scene: what already reads in the performance, dialogue,
+game audio or room? Name the change in the viewer's understanding or feeling that a cue earns.
+If the dry scene does the job, record `none`. Treat a request to clear one episode as scoped to
+that episode. Then give every scene one decision with its reason:
 
-- `native` for gateway MiniMax H3 to include instrumental music with the scene. Use this by default on H3 when the project includes native background music. Write the reason and keep the post-production timeline free of a second bed for that scene. Choose `score` for a specific track or music that continues across scene requests.
+- `native` describes an already generated H3 take whose score the edit intentionally retains.
+  For new takes, keep the scene soundtrack dry and choose a separate ACE recording or `none`.
 - `score` with a cue, where the story needs it: the scene that turns the sequence's question,
   the answer, a stretch without lines that carries feeling or motion. Scenes that follow each
   other on one feeling share one spot, so the music runs unbroken across them.
@@ -459,10 +463,12 @@ another episode is not a cue for this one. A cue whose opening is quiet starts l
 `sourceStartSeconds`, and one motif serves several scenes by starting each span at a different
 point of the same file. `start` and `end` move the entrance and exit inside a shot. Gain curves
 and overlapping spans go through `storyboard_apply` on `window.MUSIC.$timeline` afterwards
-(scenes-schema §Music cues). Plan the dramatic trigger now and confirm its offset against the
-accepted footage.
+(scenes-schema §Music cues). For separate beats in one scene use one `spots[].id` per beat with its `trigger`, measured
+start/end and optional span-relative `gain` curve. Reusing the id revises only that beat.
+An unnamed spot replaces the scene decision. Plan the trigger in words first and measure its
+offset in the accepted take. [Choosing and auditioning the excerpt](../produce/references/bgm-scoring.md#spotting-and-auditioning-a-scene).
 
-When the user corrects the music (too much, wrong mood, where it belongs), save the correction
+When the user gives a channel-wide preference (too much, wrong mood, where it belongs), save the correction
 in the same turn as a dated line in `production.musicDirection` with `project_manage update`
 ([model settings](../_shared/model-settings.md)), so the next episode starts from it. Nothing
 waits for this step and no tool refuses a board without it; `storyboard_read.musicSpotting`,

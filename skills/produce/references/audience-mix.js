@@ -40,16 +40,27 @@ function main([mode, rate, seconds, boardFile, from, to]) {
     fs.writeFileSync('work/audience-resolved.json', JSON.stringify(resolved, null, 2) + '\n');
     return;
   }
-  if (mode !== 'compare') throw new Error('expected resolve or compare');
+  const music = mode === 'compare-music';
+  if (!music && mode !== 'compare') throw new Error('expected resolve or compare');
   const board = evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'));
   const ordered = board.SCENES, a = ordered.findIndex(s => s.id === from), b = ordered.findIndex(s => s.id === to);
   if (a < 0 || b < a || ordered.slice(a,b+1).some(s => ['broll','outro'].includes(s.type))) throw new Error('Choose continuous body shots in playback order');
+  if (music) {
+    const plan = JSON.parse(fs.readFileSync('build-plan-check.json','utf8'));
+    const takes = plan.h3MusicCards;
+    if (ordered.slice(a,b+1).some(s => plan.unknownScoreCards?.includes(s.id)))
+      throw new Error('The selected edit has unknown native music. Supply a verified dry take for music comparison.');
+    const nativeScenes = new Set((board.STRUCTURE?.scenes ?? []).filter(s => s.music?.decision === 'native').map(s => s.no));
+    if (ordered.slice(a,b+1).some((s,i) => nativeScenes.has(s.scene) || takes?.[a+i]?.nativeScore))
+      throw new Error('Music comparison needs an unscored source take; its native score cannot be isolated from its dialogue.');
+  }
   const shots = board.SCENES.map((s,card) => ({id:s.id,card}));
   const clock = renderedClock({version:1,spans:[],shots},rows,fps,length);
   const start = clock.anchorTime({shotId:from,atSeconds:0}), end = clock.anchorTime({shotId:to,atSeconds:'end'});
   // Float PCM retains identical base samples, including headroom above 0 dBFS. Use one
   // shared playback gain for both previews, measured over the actual selected region.
-  const sources = ['work/audience-base.wav','work/audience-on.wav'];
+  const label = music ? 'music' : 'audience';
+  const sources = [music ? 'work/music-off.wav' : 'work/audience-base.wav','work/audience-on.wav'];
   const clip = ['-ss', String(start), '-t', String(end-start)];
   const peaks = sources.map(file => {
     const child = require('node:child_process').spawnSync('ffmpeg',['-hide_banner','-nostats',...clip,'-i',file,'-af','astats=metadata=0','-f','null','-'], { encoding:'utf8' });
@@ -65,8 +76,8 @@ function main([mode, rate, seconds, boardFile, from, to]) {
       execFileSync('ffmpeg',['-y','-v','error',...clip,'-i','work/video.mp4',...clip,'-i',sources[i],
         '-map','0:v:0','-map','1:a:0','-af','volume='+gain+'dB','-c:v','libx264','-crf','15','-c:a','pcm_s24le',out]);
     }
-    for (const name of ['off','on']) fs.renameSync(path.join(tmp,name+'.mov'),'audience-'+name+'.mov');
+    for (const name of ['off','on']) fs.renameSync(path.join(tmp,name+'.mov'),label+'-'+name+'.mov');
   } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
-  console.log(JSON.stringify({ from,to,bodyStartSeconds:start,bodyEndSeconds:end,gainDb:gain,files:['audience-off.mov','audience-on.mov'],listening:'not_reviewed' }));
+  console.log(JSON.stringify({ from,to,bodyStartSeconds:start,bodyEndSeconds:end,gainDb:gain,files:[label+'-off.mov',label+'-on.mov'],listening:'not_reviewed' }));
 }
 if (require.main === module) { try { main(process.argv.slice(2)); } catch(e) {console.error(e.message);process.exitCode=1;} }

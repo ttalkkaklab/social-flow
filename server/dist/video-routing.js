@@ -1104,7 +1104,11 @@ function buildH3Plan(input, context, persist) {
     const direction = sceneVideoDirectionSchema.parse({ ...context.sceneDirection,
         sound: typeof sound === 'string' && !sound.trim() ? undefined : sound });
     const pacing = takePacing ?? direction.h3Pacing;
-    const h3BackgroundMusic = options.generateAudio !== false && (takeMusic ?? context.h3BackgroundMusic ?? true);
+    // Keep historical native-score receipts readable. New scene soundtracks carry
+    // dialogue and diegetic sound; the selected ACE recording is mixed in post.
+    const h3BackgroundMusic = false;
+    if (options.generateAudio !== false && (takeMusic === true || context.sceneMusicDecision === 'native'))
+        throw new Error('scene_music_conflict: native score is for existing takes; use an ACE recording or no score for a new take');
     const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
     const h3 = composeH3Scene(context.episode, context.board, context.sceneMembers, direction, h3BackgroundMusic, {
         ...options, resolution: selection.resolution ?? options.resolution, reserveUsd: options.reserveUsd ?? input.maxCostUsd,

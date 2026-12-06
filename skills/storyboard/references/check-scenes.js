@@ -1595,6 +1595,8 @@ function check(win, fmt, opts) {
   if (win.MUSIC && typeof win.MUSIC === 'object') {
     const mix = win.MUSIC.$mix;
     for (const finding of mixFindings(mix)) bad('window.MUSIC.$mix', finding);
+    for (const finding of require('../../produce/references/music-timeline.js').spottingReport(win,opts?.boardDir).playbackFindings)
+      warn('SB_DOC.playback.scoreCues', finding);
     for (const finding of timelineFindings(win.MUSIC, scenes)) bad('window.MUSIC.$timeline', finding);
     Object.keys(win.MUSIC).filter((name) => name !== '$mix' && name !== '$timeline').forEach((name) => {
       const c = win.MUSIC[name];
@@ -3151,7 +3153,7 @@ function main() {
   // The episode's saved video selection (.work/model-settings.json beside storyboard/), as video_plan reads it.
   let snapshotVideo;
   try { snapshotVideo = JSON.parse(fs.readFileSync(path.join(path.dirname(scenesPath), '..', '.work', 'model-settings.json'), 'utf8')).config.models.video; } catch { /* none */ }
-  let findings = check(win, fmt, { draft, policy: effectivePolicy, requireRenderPlan: true, snapshotVideo,
+  let findings = check(win, fmt, { draft, boardDir:path.dirname(scenesPath), policy: effectivePolicy, requireRenderPlan: true, snapshotVideo,
                                      channelDir: profilePath ? path.dirname(profilePath) : null });
   require('./location-assets.js').check(win, path.dirname(scenesPath), {ready: !draft}).forEach(f => findings.push(f));
   require('../../channel/references/character-sheet.js').sourceErrors(win, path.dirname(scenesPath)).forEach(what =>

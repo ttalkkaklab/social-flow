@@ -2757,7 +2757,7 @@ test('a remote H3 take retains voice versions, transcript errors and the selecte
 test('one untimed H3 shot preserves its spoken words, speaker and original soundtrack',async t=>{
  const f=await pinnedSpeakerScene(t,'reference',['hero'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72]);
  const board=path.join(f.episode,'storyboard'),work=path.join(f.episode,'.work'),store=path.join(work,'video-routing');
- const input={episode:f.episode,sceneNo:1,requestId:'one-voice',maxCostUsd:0,args:{h3BackgroundMusic:true}};
+ const input={episode:f.episode,sceneNo:1,requestId:'one-voice',maxCostUsd:0,args:{h3BackgroundMusic:false}};
  const continuity=f.board.STRUCTURE.scenes[0].videoDirection.referenceContinuity;
  continuity.opening='The door is shut.';
  continuity.closing='The door is shut.';
@@ -2766,12 +2766,12 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  const preview=planVideo(input,false);
  const lockDir=path.join(store,'scene-prompts','1');
  fs.mkdirSync(lockDir,{recursive:true});
- const lockPrefix=path.join(lockDir,preview.contextRevision+'.voice-v2.h3-music-on-v');
+ const lockPrefix=path.join(lockDir,preview.contextRevision+'.voice-v2.h3-music-');
  const archivedDigest=digest('previous compiler output');
- fs.writeFileSync(lockPrefix+'4.camera-path-v1',archivedDigest);
+ fs.writeFileSync(lockPrefix+'on-v4.camera-path-v1',archivedDigest);
  const plan=planVideo(input,true);
- assert.equal(fs.readFileSync(lockPrefix+'4.camera-path-v1','utf8'),archivedDigest);
- assert.equal(fs.readFileSync(lockPrefix+'5.camera-path-v1.reference-roles-v1','utf8'),digest(JSON.stringify(plan.args.prompt)));
+ assert.equal(fs.readFileSync(lockPrefix+'on-v4.camera-path-v1','utf8'),archivedDigest);
+ assert.equal(fs.readFileSync(lockPrefix+'off-v5.camera-path-v1.reference-roles-v1','utf8'),digest(JSON.stringify(plan.args.prompt)));
  assert.equal(plan.args.prompt.split('{s1.image}').length-1,1);
  assert.match(plan.args.prompt,/Opening composition[^\n]*\nThe door is shut\.[\s\S]*opens the door[\s\S]*Closing state: The door is shut\./);
  const line=f.board.SCENES[0].narration[0],turn=plan.sceneRequest.shots[0].dialogue[0];
@@ -2790,7 +2790,7 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  const {selected} = await videoStatus({...request,action:'select_take',planId:plan.id});
  assert.equal(selected.generationId,'gateway-'+request.requestId);
  assert.deepEqual(selected.nativeSpeechShotIds,[plan.shotId]);
- assert.equal(selected.h3BackgroundMusic,true);
+ assert.equal(selected.h3BackgroundMusic,false);
  const shot={...f.board.SCENES[0],visual:{clip:source}};
  fs.writeFileSync(path.join(work,'segs.tsv'),['0','0',source,line.tts,line.tts].join('\t')+'\n');
  const verify=require('../../skills/produce/references/verify-build-plan.js').verifyManifest;
@@ -2809,68 +2809,65 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  await assert.rejects(videoStatus({...compare,requestId:old.requestId}),/unambiguous/);
 });
 
-test('gateway H3 requests background music by default and scopes music overrides to the requested take', async t => {
+test('new H3 takes preserve speech and source music while all new score goes to ACE', async t => {
  const f = await pinnedSpeakerScene(t, 'reference', ['hero'], {engine:'astra-genai',model:'minimax-h3',resolution:'288x512'}, [144]);
- const scene = f.board.STRUCTURE.scenes[0];
+ const scene=f.board.STRUCTURE.scenes[0];
  scene.videoDirection.emotion = 'Reunion in a quiet room. No captions, titles or background music.';
- scene.videoDirection.sound = 'Rain patters on the roof. No score. Use a quiet instrumental background score after the door closes. Music plays from the radio.';
- f.save();
- const plan = (requestId, args = {}) => planVideo({episode:f.episode,sceneNo:1,requestId,maxCostUsd:0,args}, true);
- const wire = plan => genaiSceneBody(plan.args, file => 'asset://' + path.basename(file)).input.prompt;
- const first = plan('default');
- const dry = plan('without-score', {h3BackgroundMusic:false});
- assert.equal(first.h3BackgroundMusic, true);
- assert.equal(dry.h3BackgroundMusic, false);
- assert.match(wire(first), /No captions or titles\./);
- assert.equal(wire(first).match(/background (?:music|score)/gi)?.length,1);
- assert.match(wire(first), /quiet instrumental background score after the door closes/);
- assert.doesNotMatch(wire(first), /no score|(?:no|or) background music|overrides earlier/i);
- assert.match(wire(dry), /No background music/);
- assert.doesNotMatch(wire(dry), /no score|instrumental background score|include audible instrumental background music/i);
- for (const take of [first, dry]) {
-   assert.match(wire(take), /Rain patters on the roof/);
-   assert.match(wire(take), /Music plays from the radio/);
-   assert.match(wire(take), /Let each line finish naturally/);
-   assert.match(wire(take), /You came/);
-   assert.equal(take.args.generateAudio, true);
-   assert.equal(take.args.h3BackgroundMusic, undefined);
+ scene.videoDirection.sound = 'Rain patters on the roof. Use a quiet instrumental background score after the door closes. Music plays from the radio.';
+ f.board.PRODUCTION.h3BackgroundMusic=true; f.save();
+ const plan=(requestId,args={})=>planVideo({episode:f.episode,sceneNo:1,requestId,maxCostUsd:0,args},true);
+ const wire=plan=>genaiSceneBody(plan.args,file=>'asset://'+path.basename(file)).input.prompt;
+ const first=plan('default');
+ assert.equal(first.h3BackgroundMusic,false);
+ assert.equal(first.args.generateAudio,true);
+ assert.match(wire(first),/No background music/);
+ assert.match(wire(first),/Rain patters on the roof/);
+ assert.match(wire(first),/Music plays from the radio/);
+ assert.match(wire(first),/You came/);
+ assert.doesNotMatch(wire(first),/quiet instrumental background score/);
+ assert.equal(plan('default').id,first.id);
+ assert.throws(()=>plan('take-override',{h3BackgroundMusic:true}),/scene_music_conflict/);
+ assert.throws(()=>plan('invalid',{h3BackgroundMusic:'false'}),/boolean/);
+ f.board.STORY={...f.board.STORY,authoring:'story-first'};
+ for(const projectPreference of [true,false]) {
+   f.board.PRODUCTION.h3BackgroundMusic=projectPreference;
+   scene.music={decision:'native',reason:'Historical native take'};f.save();
+   assert.throws(()=>plan('new-native-'+projectPreference),/ACE recording/);
+   for(const decision of ['none','score',undefined]) {
+     if(decision)scene.music={decision,reason:'Only native dialogue'};else delete scene.music;
+     f.save();assert.equal(plan('dry-'+projectPreference+'-'+decision).h3BackgroundMusic,false);
+     assert.throws(()=>plan('force-'+decision,{h3BackgroundMusic:true}),/scene_music_conflict/);
+   }
  }
- assert.equal(plan('default').id, first.id);
- f.board.PRODUCTION.h3BackgroundMusic = false;
- f.save();
- assert.equal(plan('from-board').h3BackgroundMusic, false);
- assert.throws(() => approveVideo({episode:f.episode,planIds:[first.id],request:'Use this take.'}), /video_plan_stale/);
- scene.music = {decision:'native',reason:'Music follows the action.'};
- f.save();
- assert.equal(plan('spotted').h3BackgroundMusic, true);
- delete f.board.PRODUCTION.h3BackgroundMusic;
- for (const decision of ['score','none']) {
-   scene.music = {decision,reason:'Use the planned mix.'};
-   f.save();
-   assert.equal(plan('spotted-' + decision).h3BackgroundMusic, false);
+ scene.videoDirection.prompt=first.promptTemplate.replace('No background music. Preserve the sounds made within the scene.',
+   'Include audible instrumental background music suited to the scene.');
+ f.save();assert.throws(()=>plan('stale-scored-prompt'),/scene_music_conflict/);
+ for(const instruction of ['Generate instrumental background music during the reveal.',
+   'An orchestral score swells as the door opens.', 'No background music until the reveal.',
+   'Add music for the reveal.', 'No music until the reveal.', 'Music: soft strings under the dialogue.',
+   'A driving soundtrack builds under the chase.', 'Compose a melancholic score for the reveal.',
+   'The score should swell under the dialogue.', 'Music: none until the reveal.',
+   'The radio plays music and add a cinematic cue under the dialogue.', 'Add a piano score.',
+   'Soft strings rise beneath her last words.', 'Fade in a piano underneath the dialogue.']) {
+   scene.videoDirection.prompt=first.promptTemplate+'\n'+instruction; f.save();
+   assert.throws(()=>plan('conflicting-direction'),/scene_music_conflict/);
  }
- delete scene.music;
- const shotId = f.board.SCENES[0].id;
- f.board.MUSIC = {$timeline:[{id:'bed',cue:'piano',start:{shotId,atSeconds:0},end:{shotId,atSeconds:'end'}}]};
- f.save();
- assert.equal(plan('post-span').h3BackgroundMusic, false);
- assert.match(wire(plan('take-override', {h3BackgroundMusic:true})), /quiet instrumental background score after the door closes/);
- assert.throws(() => plan('invalid', {h3BackgroundMusic:'false'}), /boolean/);
- scene.videoDirection.sound = 'No background music, only the wind and the radio.';
- scene.videoDirection.emotion = 'She reads the message "Be still. No music. Come back."';
- f.save();
- const generic = wire(plan('no-score-style',{h3BackgroundMusic:true}));
- assert.match(generic,/Include audible instrumental background music/);
- assert.match(generic,/Environmental sound: only the wind and the radio\./i);
- assert.ok(generic.includes('"Be still. No music. Come back."'));
- f.board.SCENES[0].narration = [];
- scene.speakers = [];
- f.save();
- const silent = plan('silent', {generateAudio:false,h3BackgroundMusic:true});
- assert.equal(silent.args.generateAudio, false);
- assert.equal(silent.h3BackgroundMusic, false);
- assert.doesNotMatch(wire(silent), /let each line finish|speak only the written dialogue|include audible instrumental/i);
-
+ const localSound='Background music: none. Background music plays from the radio. Music is heard from the radio. The radio music cuts out when she pulls the plug. The violinist plays orchestral music in the square. She opens a music box. He checks the score.';
+ scene.videoDirection.prompt=first.promptTemplate+'\n'+localSound;f.save();
+ assert.ok(wire(plan('diegetic-radio')).includes(localSound));
+ scene.videoDirection.prompt=first.promptTemplate.replace('No background music. Preserve the sounds made within the scene.','She reads the label "No background music".');f.save();
+ assert.match(wire(plan('quoted-music-guard')),/No background music\. Preserve the sounds made within the scene\./);
+ delete scene.videoDirection.prompt;
+ scene.videoDirection.sound='Generate instrumental background music during the reveal.';f.save();
+ assert.throws(()=>plan('conflicting-scene-sound'),/scene_music_conflict/);
+ scene.videoDirection.sound='No background music, only the wind and the radio.';
+ scene.videoDirection.emotion='She reads the message "Be still. No music. Come back."'; f.save();
+ assert.match(wire(plan('radio')),/Environmental sound: only the wind and the radio\./i);
+ assert.ok(wire(plan('quotation')).includes('"Be still. No music. Come back."'));
+ f.board.SCENES[0].narration=[];scene.speakers=[];f.save();
+ const silent=plan('silent',{generateAudio:false});
+ assert.equal(silent.args.generateAudio,false);
+ assert.equal(silent.h3BackgroundMusic,false);
  const other = fixture(t, {engine:'astra-genai',model:'ltx-2.5-22b-distilled',resolution:'576x1024'});
  other.board.STRUCTURE.scenes[0].music = {decision:'native',reason:'Use H3 audio.'};
  other.save();

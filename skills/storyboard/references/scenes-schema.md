@@ -2280,11 +2280,12 @@ of one motif in a later scene. A point that leaves less than half a second of th
 audio after that point than the span needs loops, and the build report says so.
 
 **Each scene's decision lives on the scene.** `story_music` writes
-`STRUCTURE.scenes[].music = { decision: "score" | "native" | "none", reason, span? }` together with the
+`STRUCTURE.scenes[].music = { decision: "score" | "native" | "none", reason, span?, spans? }` together with the
 span it describes, where `span` is the `$timeline` id. A scene on a story-first board without
 it is `undecided`: the review page, `storyboard_read.musicSpotting` and the
 build report name those scenes, and a scene whose decision the timeline contradicts is a
-`mismatch`. These are reports; the build goes on.
+`mismatch`. Undecided scenes without a cue are reported and remain dry. Assembly refuses
+a score that contradicts a scene decision.
 
 `compile-sound-plan.js` writes `music-timeline.json` with resolved cue files. After picture
 assembly, `music-timeline.js` resolves anchors against `work/edit-timeline.tsv` at the actual
@@ -2297,6 +2298,11 @@ do not consume this contract. Plan music after those insertions only when their 
 route gains an explicit final clock. Never claim their timing is covered by this renderer.
 Cues shorter than the span use the existing seamless-loop renderer; prepare sufficient
 music or an intentional loop, and do not silently generate another paid take.
+A named beat from `story_music` stores its trigger and reason on the span and its ID in
+`scene.music.spans`. Its measured entry and release may leave most of the scene dry.
+A selected ACE recording binds `songId`, the storyboard-relative `file` and its
+`sha256` to that cue. Review the chosen excerpt over picture and dialogue before delivery.
+
 
 One bed under the whole episode is the default and a perfectly good design. This is for when the
 episode changes what it is doing and the music should say so.
@@ -2480,7 +2486,7 @@ these as working practice, as in bgm-scoring §3. On a story-v2 board:
   or a gap between lines covers the exit.
 - **Hit points.** A generated bed is not composed to picture, so there is no tempo map or click
   track. An accent on a cut is an effect at the cut or a `musicGain` swell after the line.
-- **Background music.** Gateway H3 requests instrumental background music by default. Use `native` to keep the score in the take, `score` to add a separate cue, or `none` to leave the scene unscored. The individual shot prompt closes the `Audio:` sentence with "no music"
+- **Background music.** New H3 soundtracks carry native speech and location sound. Use `score` for a separate ACE cue or `none` to leave the scene dry. A scene may use `native` to keep music in a previously generated take.
   unless the sound names music on purpose, such as a radio in the scene.
 
 The review page draws the cue lane under each sequence and scene heading and marks the shots
