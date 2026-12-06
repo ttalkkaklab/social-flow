@@ -136849,15 +136849,17 @@ function assertUnscoredPrompt(prompt, lines) {
   const direction = promptSpans(prompt, lines).map((span) => span.quoted ? " " : span.text).join("").replace(/\{[\w-]+\.soundtrack\}/gi, " ");
   const role2 = /\b(?:background (?:music|score|soundtrack)|non[- ]?diegetic (?:music|score|soundtrack|theme|cue)|(?:cinematic|film|instrumental|musical|orchestral) (?:music|score|soundtrack|cue|theme|sting)|underscore|bgm|music|score|soundtrack)\b/gi;
   const source2 = /\b(?:radio|speakers?|television|tv|phone|headphones|stereo|jukebox|sound system|band|orchestra|choir|musicians?|buskers?|singers?|\w+ists?|piano|violin|guitar|flute|organ|drums?|music box)\b/i;
+  const layer = /\b(?:strings|violins?|cellos?|brass|woodwinds?|piano|percussion|synths?|melody|ostinato|chords?)\b(?=\s+(?:(?:should|will|slowly|gently|gradually)\s+)*(?:(?:rises?|swells?|builds?|plays?|enters?|fades?(?: in| out)?)\s+)?(?:under(?:neath)?|beneath|over|behind)\s+(?:[\w'’-]+\s+){0,4}(?:words?|lines?|dialogue|reveal|scene|speech|voice|credits)\b)/gi;
   for (const clause of direction.split(/[.!?;\n]/)) {
-    for (const match2 of clause.matchAll(role2)) {
+    for (const match2 of [...clause.matchAll(role2), ...clause.matchAll(layer)]) {
       const before = clause.slice(0, match2.index), after = clause.slice(match2.index + match2[0].length);
       const negative = /\b(?:no|without|omit|exclude|avoid|do not (?:use|add|include|generate|play))\s+(?:(?:any|added|separate|instrumental|new|additional)\s+)*$/i.test(before) || /\bno\s+(?:(?:captions?|titles?|subtitles?|text)\s*(?:,\s*|and\s+|or\s+))+$/i.test(before) || /^\s*(?::|=|is|stays|remains|should be|must be)\s*(?:off|none|absent|muted|silent|disabled|not allowed)\b/i.test(after);
       if (negative && !/\b(?:until|except|unless|then)\b/i.test(after)) continue;
-      const origin = /^\s+(?:(?:is playing|plays|comes|coming|playing|drifts|spills|emanates|filters)\s+)?(?:from|on|through)\s+((?:[\w-]+\s+){0,3}[\w-]+)/i.exec(after);
+      const origin = /^\s+(?:(?:is playing|(?:is|can be) heard|plays|comes|coming|playing|drifts|spills|emanates|filters)\s+)?(?:from|on|through)\s+((?:[\w-]+\s+){0,3}[\w-]+)/i.exec(after);
       const player = /([\w -]+?)\s+(?:plays?|is playing|emits?|broadcasts?|performs?)\s+(?:(?!(?:and|or|then|with)\b)[\w-]+\s+){0,3}$/i.exec(before);
       if (origin && source2.test(origin[1]) || player && source2.test(player[1].trim().split(/\s+/).slice(-2).join(" "))) continue;
       if (/(?:['’]s\s+)$/i.test(before) && source2.test(before.trim().split(/\s+/).at(-1) ?? "")) continue;
+      if (/^music$/i.test(match2[0]) && /\b(?:radio|television|tv|stereo|jukebox)\s+$/i.test(before)) continue;
       if (/^music$/i.test(match2[0]) && (/^\s+(?:box|stand|sheets?|room|teacher|class|lesson|store|shop)\b/i.test(after) || /\bsheet\s+$/i.test(before))) continue;
       if (/^score$/i.test(match2[0]) && (/^\s+(?:a goal|a point|the winner|board|sheets?)\b/i.test(after) || /\b(?:game|match|test|exam|final|team|tied|check(?:s|ed)? the)\s+$/i.test(before) || /^\s*(?:is|reads|shows|reaches|:)\s*\d/i.test(after))) continue;
       if (/^soundtrack$/i.test(match2[0]) && /\b(?:native|source|original|scene|continuous)\s+$/i.test(before)) continue;

@@ -110,8 +110,10 @@ function assertUnscoredPrompt(prompt, lines) {
         .replace(/\{[\w-]+\.soundtrack\}/gi, ' ');
     const role = /\b(?:background (?:music|score|soundtrack)|non[- ]?diegetic (?:music|score|soundtrack|theme|cue)|(?:cinematic|film|instrumental|musical|orchestral) (?:music|score|soundtrack|cue|theme|sting)|underscore|bgm|music|score|soundtrack)\b/gi;
     const source = /\b(?:radio|speakers?|television|tv|phone|headphones|stereo|jukebox|sound system|band|orchestra|choir|musicians?|buskers?|singers?|\w+ists?|piano|violin|guitar|flute|organ|drums?|music box)\b/i;
+    // In scoring notes the instrument often stands for the cue: "strings rise beneath her last words".
+    const layer = /\b(?:strings|violins?|cellos?|brass|woodwinds?|piano|percussion|synths?|melody|ostinato|chords?)\b(?=\s+(?:(?:should|will|slowly|gently|gradually)\s+)*(?:(?:rises?|swells?|builds?|plays?|enters?|fades?(?: in| out)?)\s+)?(?:under(?:neath)?|beneath|over|behind)\s+(?:[\w'’-]+\s+){0,4}(?:words?|lines?|dialogue|reveal|scene|speech|voice|credits)\b)/gi;
     for (const clause of direction.split(/[.!?;\n]/)) {
-        for (const match of clause.matchAll(role)) {
+        for (const match of [...clause.matchAll(role), ...clause.matchAll(layer)]) {
             const before = clause.slice(0, match.index), after = clause.slice(match.index + match[0].length);
             // Allow an explicit dry direction, unless it introduces a later entrance.
             const negative = /\b(?:no|without|omit|exclude|avoid|do not (?:use|add|include|generate|play))\s+(?:(?:any|added|separate|instrumental|new|additional)\s+)*$/i.test(before)
@@ -121,11 +123,13 @@ function assertUnscoredPrompt(prompt, lines) {
                 continue;
             // Keep a located source or live performer. A second music direction in
             // the same sentence is evaluated independently.
-            const origin = /^\s+(?:(?:is playing|plays|comes|coming|playing|drifts|spills|emanates|filters)\s+)?(?:from|on|through)\s+((?:[\w-]+\s+){0,3}[\w-]+)/i.exec(after);
+            const origin = /^\s+(?:(?:is playing|(?:is|can be) heard|plays|comes|coming|playing|drifts|spills|emanates|filters)\s+)?(?:from|on|through)\s+((?:[\w-]+\s+){0,3}[\w-]+)/i.exec(after);
             const player = /([\w -]+?)\s+(?:plays?|is playing|emits?|broadcasts?|performs?)\s+(?:(?!(?:and|or|then|with)\b)[\w-]+\s+){0,3}$/i.exec(before);
             if ((origin && source.test(origin[1])) || (player && source.test(player[1].trim().split(/\s+/).slice(-2).join(' '))))
                 continue;
             if (/(?:['’]s\s+)$/i.test(before) && source.test(before.trim().split(/\s+/).at(-1) ?? ''))
+                continue;
+            if (/^music$/i.test(match[0]) && /\b(?:radio|television|tv|stereo|jukebox)\s+$/i.test(before))
                 continue;
             // These words also name objects, sports actions and source-media slots.
             if (/^music$/i.test(match[0]) && (/^\s+(?:box|stand|sheets?|room|teacher|class|lesson|store|shop)\b/i.test(after) || /\bsheet\s+$/i.test(before)))

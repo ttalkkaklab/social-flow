@@ -2847,11 +2847,12 @@ test('new H3 takes preserve speech and source music while all new score goes to 
    'Add music for the reveal.', 'No music until the reveal.', 'Music: soft strings under the dialogue.',
    'A driving soundtrack builds under the chase.', 'Compose a melancholic score for the reveal.',
    'The score should swell under the dialogue.', 'Music: none until the reveal.',
-   'The radio plays music and add a cinematic cue under the dialogue.', 'Add a piano score.']) {
+   'The radio plays music and add a cinematic cue under the dialogue.', 'Add a piano score.',
+   'Soft strings rise beneath her last words.', 'Fade in a piano underneath the dialogue.']) {
    scene.videoDirection.prompt=first.promptTemplate+'\n'+instruction; f.save();
    assert.throws(()=>plan('conflicting-direction'),/scene_music_conflict/);
  }
- const localSound='Background music: none. Background music plays from the radio. The violinist plays orchestral music in the square. She opens a music box. He checks the score.';
+ const localSound='Background music: none. Background music plays from the radio. Music is heard from the radio. The radio music cuts out when she pulls the plug. The violinist plays orchestral music in the square. She opens a music box. He checks the score.';
  scene.videoDirection.prompt=first.promptTemplate+'\n'+localSound;f.save();
  assert.ok(wire(plan('diegetic-radio')).includes(localSound));
  scene.videoDirection.prompt=first.promptTemplate.replace('No background music. Preserve the sounds made within the scene.','She reads the label "No background music".');f.save();
