@@ -6,6 +6,16 @@ Channel-based short-form/long-form content pipeline Claude Code plugin.
 
 Across channels and video models, write duration at scene or generation-part level. Describe each shot by its action, dialogue and cut cue. Omit per-shot durations and time ranges from authored boards and generation prompts. Preserve measured media timing for editing and playback.
 
+## Isekai Minimap channel branding (owner directive, 2026-12-06)
+
+For `isekai-minimap`, use the illustrated Jinsu and Princess Elia wordmark
+registered as `logo / master` in the channel asset catalog. Use the approved
+`outro / default` clip once at the end of each episode. Elia taps for the
+subscription request and makes a two-hand heart for the like request. The clip
+already includes the wordmark in the upper left. Both assets live under the
+channel's `assets/outro/` directory as `isekai-minimap-logo.png` and
+`default.mp4`.
+
 ## Episode numbers on uploads (owner directive, 2026-11-29)
 
 Every channel keeps its episode identifiers in internal storyboards, libraries
