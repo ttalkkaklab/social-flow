@@ -154,6 +154,41 @@ they do have. Compare this chain with each selected identity's priorities and bo
 
 ## Complete scenes before shots
 
+On the first draft, pause at a choice whose reason a viewer could miss. Read only
+the performance up to it with `scenario_check {path, throughEvent: N}`. Trace the
+evidence from the acting character's position. When a witness is the only person
+who saw something, stage how the information reaches the person making the choice.
+When a promise crosses a cut, show its fulfillment, refusal or a consequence that
+lets the viewer understand what happened as soon as the story relies on it.
+
+Name the important performed events in the selected scenario before outlining shots.
+For example, two events in `beats[].events` can read:
+
+```json
+[
+  {"kind":"action","key":"payment-refused","text":"The king pockets the promised ring and sends the gatekeeper away empty-handed.","basis":"invented"},
+  {"kind":"dialogue","key":"ring-recognized","requires":["payment-refused"],"character":"gatekeeper","to":"traveler","text":"He kept it. How did you get it?","basis":"invented"}
+]
+```
+
+The first picture might open on the king holding out the ring, then show him
+pocket it in the action. Bind `scenarioEvents:["payment-refused"]` there. Bind
+`["ring-recognized"]` where the gatekeeper sees the ring again and speaks. A
+continuous take can carry both keys in order. If the ring changes hands offscreen
+and its new owner matters here, write the evidence for that transfer too. Keep
+these keys when moving a scene or replacing a shot. Label the first delivery
+only. Give a later discovery its own key when another person learns the fact.
+For a self-contained event, an explicit `requires:[]` records that the author
+found no earlier evidence it relies on. An older scenario can have no record.
+The [continuity reader](scenario-continuity.js) returns the scenario event, the
+planned opening and the shot's written performance side by side. For a keyed line,
+it checks the words, speaker, and any specified delivery. For a line addressed to
+another character, name the listener in the shot's performance event (`to`).
+A private thought reaches the thinker and the audience. A repeated call needs
+another spoken occurrence. Several responses can rely on the same call by citing
+its original event key. Read the action and staging to
+judge whether a viewer and the character could actually see or hear the evidence.
+
 After selecting the causal direction, write the scene sequence as observable performance.
 For each scene establish enough place/time and starting situation to follow who wants what,
 what interferes, the choice they make and what changes. Keep the audience's necessary

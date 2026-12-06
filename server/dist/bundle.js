@@ -141543,7 +141543,8 @@ var scenePartsSchema = external_exports.array(external_exports.object({
 var pictureBeatsSchema = external_exports.array(external_exports.object({
   key: nonEmpty.describe("Stable key inside this scene"),
   summary: nonEmpty.describe("What the viewer sees here, in the story language"),
-  opening: nonEmpty.refine((value2) => !nonEnglishOutsideQuotes(value2), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out.")
+  opening: nonEmpty.refine((value2) => !nonEnglishOutsideQuotes(value2), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out."),
+  scenarioEvents: external_exports.array(nonEmpty).optional().describe("Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.")
 }).strict()).refine((beats) => new Set(beats.map((beat) => beat.key)).size === beats.length, "Use each picture beat key once");
 var sceneSchema = external_exports.object({
   no: external_exports.number().int().positive().describe("Scene number \u2014 the value shots point at with `scene`"),
@@ -141953,7 +141954,7 @@ function readStoryboard(args) {
     loadedAt: runtimeLoadedAt,
     loadedModuleSha256: runtimeModuleSha256,
     diskModuleSha256: createHash26("sha256").update(readFileSync33(runtimeFile)).digest("hex"),
-    features: ["boundaryReview", "sceneVideoTiming", "videoTiming", "imageFraming", "editImpact"],
+    features: ["boundaryReview", "sceneVideoTiming", "videoTiming", "imageFraming", "editImpact", "scenarioContinuity"],
     referenceModules: "not_verified; module hashes exclude runtime-loaded skills and their require cache",
     note: "Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating."
   };
@@ -142015,6 +142016,7 @@ function readStoryboard(args) {
     };
   });
   result.crossSceneSharedPictures = [...pictured].filter(([, cards]) => new Set(cards.map((card) => card.scene)).size > 1).map(([image2, cards]) => ({ image: image2, cards }));
+  result.scenarioContinuity = scenarioContinuity(file3, win);
   result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings);
   if (args.includeTechniques !== false) result.techniqueCatalog = {
     version: techniqueContract().VERSION,
@@ -142104,6 +142106,7 @@ var storyboardCheckSchema = external_exports.object({
 });
 var scenarioCheckSchema = external_exports.union([
   external_exports.object({ path: external_exports.string().min(1), authoring: external_exports.boolean().optional() }).strict(),
+  external_exports.object({ path: external_exports.string().min(1), throughEvent: external_exports.number().int().positive() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.
   external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
 ]);
@@ -143028,7 +143031,7 @@ function applyStoryboard(args, opts = {}) {
     ...audienceResult,
     synced,
     findings,
-    board: [digest6, () => (st?.scenes ?? []).flatMap((scene) => picturePlanAdvice(scene, next)), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path43) => existsSync30(resolve8(dirname10(file3), path43)))].flatMap((read4) => {
+    board: [digest6, () => scenarioContinuity(file3, next).findings.map((f3) => f3.what), () => (st?.scenes ?? []).flatMap((scene) => picturePlanAdvice(scene, next)), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path43) => existsSync30(resolve8(dirname10(file3), path43)))].flatMap((read4) => {
       try {
         return read4();
       } catch {
@@ -143184,7 +143187,7 @@ function writeOutline(path43, sha2563, win, structure, shots, language, opening,
   const takesLanguage = !!language && story?.language === void 0 && !written;
   const editorial = { ...opening ? { opening } : {}, ...titlePlan ? { titlePlan } : {} };
   const globals = story ? takesLanguage || opening || titlePlan ? { STORY: { ...story, ...takesLanguage ? { language } : {}, ...editorial } } : void 0 : {
-    STORY: { version: "story-v2", authoring: "story-first", ...!written ? { scenePlaceVersion: 1, pictureCoverageVersion: 1 } : {}, ...speech ? { language: speech } : {}, ...editorial },
+    STORY: { version: "story-v2", authoring: "story-first", ...!written ? { scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1 } : {}, ...speech ? { language: speech } : {}, ...editorial },
     ...handoff?.FORMAT && win.FORMAT === void 0 ? { FORMAT: handoff.FORMAT } : {},
     ...handoff?.PRODUCTION && win.PRODUCTION === void 0 ? { PRODUCTION: handoff.PRODUCTION } : {},
     // A type that applies clichés by default starts with an open record, so each write says it is undecided
@@ -143362,6 +143365,10 @@ function writeStoryScenes(args, requireSceneCast = false) {
   }
   if (split) scenes.sort((a, b) => a.no - b.no);
   return writeOutline(args.path, sha2563, win, { ...st, sequences, scenes }, split?.shots, void 0, void 0, void 0, void 0, split?.globals);
+}
+function scenarioContinuity(file3, win) {
+  const reader = loadFromHere2(join15(REFERENCES_DIR, "scenario-continuity.js"));
+  return reader.readScenarioContinuity(dirname10(file3), win);
 }
 function picturePlanAdvice(scene, win) {
   if (!scene.pictureBeats?.length) {
@@ -144606,6 +144613,8 @@ function shotImageRequest(args) {
   };
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request.warnings.push({ level: "warn", code: "picture_coverage", where: `scene ${owner.no}`, what });
+  const continuity = scenarioContinuity(scenesPath(args.path), win);
+  request.warnings.push(...continuity.findings.filter((f3) => !f3.scenes.length || owner && f3.scenes.includes(owner.no)));
   if (role2 === "scene_start" || role2 === "shot_reference") {
     const opening = pictureOpening(card, owner);
     const source2 = card.pictureSources?.[role2];
@@ -145272,9 +145281,11 @@ var scenarioCheckResultSchema = external_exports.object({
 });
 function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
   if ("synopses" in args) return hookContract().checkSynopses(args.synopses, args.format);
+  const prefix = "throughEvent" in args;
+  const flags = prefix ? ["--text", "--through=" + args.throughEvent] : ["--json", ...args.authoring ? ["--authoring"] : []];
   let raw = "";
   try {
-    raw = execFileSync21(process.execPath, [checkFile, args.path, "--json", ...args.authoring ? ["--authoring"] : []], {
+    raw = execFileSync21(process.execPath, [checkFile, args.path, ...flags], {
       encoding: "utf8",
       timeout: 6e4,
       stdio: ["ignore", "pipe", "pipe"]
@@ -145282,10 +145293,11 @@ function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
   } catch (e2) {
     const err4 = e2;
     raw = err4.stdout || "";
-    if (err4.status !== 1 || !raw.trim()) {
+    if (prefix || err4.status !== 1 || !raw.trim()) {
       throw new Error(`check-scenario.js failed: ${(err4.stderr || err4.message).trim()}`);
     }
   }
+  if (prefix) return { audienceText: raw.trimEnd() };
   let parsed;
   try {
     parsed = JSON.parse(raw);
@@ -154293,11 +154305,12 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
     name: "storyboard_read",
     title: "Read a storyboard as sequences \u2192 scenes \u2192 shots",
     annotations: HINT.local,
-    description: `Read an episode's scenes.js and return it as a tree: sequences (purpose \xB7 question \xB7 payoff) \u2192 scenes (place \xB7 time \xB7 event \xB7 charge \xB7 turn \xB7 out) \u2192 shots (stable id \xB7 ordered actions and attributed speech \xB7 feel \xB7 info \xB7 render \xB7 character/location/prop references \xB7 media plan). Reads the file only; no API call.
+    description: `Read the local scenes.js as sequences, scenes and shots with stable IDs, story turns, ordered actions and speech, asset references and media plans.
 
 The default techniqueCatalog provides the four filmmaking elements and per-technique selection guidance. Store intentional choices as shot.techniques:[{id,reason}] and keep existing camera/size/angle fields consistent.
 
 Use it before and after storyboard_apply. Choose level=outline to plan edits or level=full for raw shots.
+Before the first image, compare scenarioContinuity and pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
 level=direction returns shot order, framing runs, lengths and hold reasons. held.copiedReason flags copied reasons. heldBeats shows action, lines and framing for comparing a hold with a dolly or tracking shot. movingBeats adds the chosen move, cue, path and landing.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
@@ -154390,7 +154403,9 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "story_scene",
     title: "Write storyboard scenes (story step 2 of 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it after story_sequence to upsert scenes by number into a sequence: place, time, the one event, and a one- or two-sentence summary of the scene's story. On story-led work also give turn, charge and out, so the scenes can be read in a row for pressure that changes and ends that hand over the next question (skills/storyboard/references/story-interest.md). A scene moved to another sequence leaves its old one. Refused (story_order) before any sequence exists or for an unknown sequence id, and on a story-first episode board by story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
+    description: `Use it after story_sequence to upsert scenes by number with place, time, event and summary. Before choosing pictures, read up to the decision with scenario_check throughEvent. Bind its cause and response using pictureBeats[].scenarioEvents. Read storyboard_read.scenarioContinuity across scenes.
+
+For story-led scenes add turn, charge and out (skills/storyboard/references/story-interest.md). Moving a scene removes it from its old sequence. An unknown sequence raises story_order. Story-first boards share story_sequence's cast checks (cast_required, cast_source_missing, character_panel_missing). Local file only.
 
 For a new story, write pictureBeats in viewing order before allocating time. Include the visible trigger, a choice and the observable result wherever the viewer would otherwise have to guess. Combine evidence visible in one picture. Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. A scene is one place, one continuous stretch of time and one event; a new view, speaker or model limit never starts one. Before images, read boundaryReview.sceneBoundaries for joins in the same place and continuous time and flag them on existing boards. A scene longer than one model call, or with more voices than one call binds, is generated in parts: parts names the shot where each later part starts (at a completed action, reaction or thought from the candidates scene_duration_exceeded names) with that part's own videoDirection (prompt, referenceContinuity, h3Pacing, audio); the scene keeps its number. parts:null removes them. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Gateway MiniMax H3 requires videoDirection.referenceContinuity at scene authoring: describe the opening layout, the visible bridge to the closing layout, and ordered groups of cards that share each dramatic beat. Before making shot images, set directionDefaults for a shared camera technique, axis, continuity, lighting and attention. A shot can choose its own move, side or light. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
 
@@ -154973,12 +154988,13 @@ Returns: counts (violations \xB7 warnings \xB7 deferred) and two lists \u2014 st
     name: "scenario_check",
     title: "Check synopsis options or a selected scenario",
     annotations: HINT.local,
-    description: `Use it to validate inline synopsis options before presenting them, or a local candidate directory or selected scenario.md. Each newly authored candidate chooses one catalog ID. Use authoring for new and rewritten files. Do NOT use it to score first-three-second exit risk; call story_opening_review with the checked prose. Archival reads keep older files readable. File checks also verify scenario structure and applicable cast and research references. Returns: checked options or local file findings and violation counts. Read violations before advancing.`,
+    description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. Each inline synopsis option chooses one catalog ID. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         path: { type: "string", minLength: 1, description: "Local candidates directory or its selected scenario.md. Use exactly one of path and synopses." },
+        throughEvent: { type: "integer", minimum: 1, description: "Audience-only read through this 1-based performance event in a single scenario.md, including simultaneous action. Use with path alone." },
         authoring: { type: "boolean", description: "Require a primary hook on each newly authored or rewritten scenario file." },
         format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "For inline synopses, return writing and shot practices for each selected hook factor in this format." },
         synopses: { type: "array", minItems: 1, description: "Synopsis-only options. Validation reads no files.", items: {

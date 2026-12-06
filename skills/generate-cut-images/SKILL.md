@@ -9,6 +9,11 @@ allowed-tools: ["WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp_
 
 # Generate Cut Images
 
+Before starting a new story's image batch, read `storyboard_read.scenarioContinuity`.
+For each consequential response, locate the shot where its actor sees or hears
+the evidence. If either event has no picture or plays too late, correct the plan
+before rendering that sequence. A single take can carry the evidence and response.
+
 For dialogue images, apply [dialogue coverage](../storyboard/references/dialogue-coverage.md).
 In an over-the-shoulder shot, keep the speaking face readable beyond the silent listener. In a two-shot, stage one person speaking and the other reacting. Inspect the actual image, including portrait crops, before
 handing it to video prompting. Correct the plan first if the intended coverage cannot fit.

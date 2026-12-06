@@ -283,6 +283,7 @@ export const pictureBeatsSchema = z.array(z.object({
   summary: nonEmpty.describe('What the viewer sees here, in the story language'),
   opening: nonEmpty.refine(value => !nonEnglishOutsideQuotes(value), 'Write the visible opening in English')
     .describe('One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out.'),
+  scenarioEvents: z.array(nonEmpty).optional().describe('Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.'),
 }).strict()).refine(beats => new Set(beats.map(beat => beat.key)).size === beats.length, 'Use each picture beat key once');
 
 export const sceneSchema = z
@@ -672,7 +673,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     contract: 'storyboard-integrity-v1', modulePath: runtimeFile,
     loadedAt: runtimeLoadedAt, loadedModuleSha256: runtimeModuleSha256,
     diskModuleSha256: createHash('sha256').update(readFileSync(runtimeFile)).digest('hex'),
-    features: ['boundaryReview', 'sceneVideoTiming', 'videoTiming', 'imageFraming', 'editImpact'],
+    features: ['boundaryReview', 'sceneVideoTiming', 'videoTiming', 'imageFraming', 'editImpact', 'scenarioContinuity'],
     referenceModules: 'not_verified; module hashes exclude runtime-loaded skills and their require cache',
     note: 'Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating.',
   };
@@ -720,6 +721,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   });
   result.crossSceneSharedPictures = [...pictured].filter(([,cards]) => new Set(cards.map(card => card.scene)).size > 1)
     .map(([image, cards]) => ({image, cards}));
+  result.scenarioContinuity = scenarioContinuity(file, win);
   result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming, sceneTimings);
   if (args.includeTechniques !== false) result.techniqueCatalog = {
     version: techniqueContract().VERSION, entries: techniqueContract().entries, guides: techniqueContract().VALUES,
@@ -798,6 +800,7 @@ export const storyboardCheckSchema = z.object({
 
 export const scenarioCheckSchema = z.union([
   z.object({ path: z.string().min(1), authoring: z.boolean().optional() }).strict(),
+  z.object({ path: z.string().min(1), throughEvent: z.number().int().positive() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.
   z.object({ synopses: z.array(z.unknown()), format: z.enum(['shorts-9x16', 'youtube-long-16x9']).optional() }).strict(),
 ]);
@@ -1842,7 +1845,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { outline?: boo
   const result: ApplyResult = {
     file, written: false, created: !exists, approvalDropped: header.some((h) => /^\/\/\s*approved:/.test(h)),
     shots: (next.SCENES ?? []).length, scenes: st?.scenes?.length ?? 0, sequences: st?.sequences?.length ?? 0,
-    ...audienceResult, synced, findings, board: [digest, () => (st?.scenes ?? []).flatMap(scene => picturePlanAdvice(scene, next)), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
+    ...audienceResult, synced, findings, board: [digest, () => scenarioContinuity(file, next).findings.map(f => f.what), () => (st?.scenes ?? []).flatMap(scene => picturePlanAdvice(scene, next)), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
       .flatMap((read) => { try { return read(); } catch { return []; } }),
   };
   const audienceOnly = audienceEdit && Object.keys(args).every(k =>
@@ -1997,7 +2000,7 @@ function writeOutline(path: string, sha256: string, win: Board, structure: Struc
   const takesLanguage = !!language && story?.language === undefined && !written;
   const editorial = { ...(opening ? { opening } : {}), ...(titlePlan ? { titlePlan } : {}) };
   const globals = story ? (takesLanguage || opening || titlePlan ? { STORY: { ...story, ...(takesLanguage ? { language } : {}), ...editorial } } : undefined) : {
-    STORY: { version: 'story-v2', authoring: 'story-first', ...(!written ? {scenePlaceVersion:1, pictureCoverageVersion:1} : {}), ...(speech ? { language: speech } : {}), ...editorial },
+    STORY: { version: 'story-v2', authoring: 'story-first', ...(!written ? {scenePlaceVersion:1, pictureCoverageVersion:1, scenarioContinuityVersion:1} : {}), ...(speech ? { language: speech } : {}), ...editorial },
     ...(handoff?.FORMAT && win.FORMAT === undefined ? { FORMAT: handoff.FORMAT } : {}),
     ...(handoff?.PRODUCTION && win.PRODUCTION === undefined ? { PRODUCTION: handoff.PRODUCTION } : {}),
     // A type that applies clichés by default starts with an open record, so each write says it is undecided
@@ -2169,6 +2172,13 @@ export function writeStoryScenes(args: z.infer<typeof storySceneSchema>, require
   }
   if (split) scenes.sort((a,b) => a.no - b.no);
   return writeOutline(args.path, sha256, win, { ...st, sequences, scenes }, split?.shots, undefined, undefined, undefined, undefined, split?.globals);
+}
+
+function scenarioContinuity(file: string, win: Board) {
+  const reader = loadFromHere(join(REFERENCES_DIR, 'scenario-continuity.js')) as {
+    readScenarioContinuity(directory: string, board: Board): {source:string; status:string; links:unknown[]; findings:Array<Finding & {scenes:number[]}>};
+  };
+  return reader.readScenarioContinuity(dirname(file), win);
 }
 
 function picturePlanAdvice(scene: Scene, win: Board): string[] {
@@ -3449,6 +3459,8 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
     ...(role ? {sceneImageRole:role,sceneNo:card.scene} : {})};
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request.warnings.push({level:'warn', code:'picture_coverage', where:`scene ${owner.no}`, what});
+  const continuity = scenarioContinuity(scenesPath(args.path), win);
+  request.warnings.push(...continuity.findings.filter(f => !f.scenes.length || owner && f.scenes.includes(owner.no)));
   if (role === 'scene_start' || role === 'shot_reference') {
     const opening = pictureOpening(card,owner);
     const source = card.pictureSources?.[role];
@@ -4105,20 +4117,23 @@ const scenarioCheckResultSchema = z.object({
 export function checkScenario(
   args: z.infer<typeof scenarioCheckSchema>,
   checkFile = CHECK_SCENARIO_FILE,
-): ScenarioCheckResult {
+): ScenarioCheckResult | {audienceText: string} {
   if ('synopses' in args) return hookContract().checkSynopses(args.synopses, args.format);
+  const prefix = 'throughEvent' in args;
+  const flags = prefix ? ['--text', '--through=' + args.throughEvent] : ['--json', ...(args.authoring ? ['--authoring'] : [])];
   let raw = '';
   try {
-    raw = execFileSync(process.execPath, [checkFile, args.path, '--json', ...(args.authoring ? ['--authoring'] : [])], {
+    raw = execFileSync(process.execPath, [checkFile, args.path, ...flags], {
       encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (e) {
     const err = e as { status?: number; stdout?: string; stderr?: string; message: string };
     raw = err.stdout || '';
-    if (err.status !== 1 || !raw.trim()) {
+    if (prefix || err.status !== 1 || !raw.trim()) {
       throw new Error(`check-scenario.js failed: ${(err.stderr || err.message).trim()}`);
     }
   }
+  if (prefix) return {audienceText: raw.trimEnd()};
   let parsed: unknown;
   try { parsed = JSON.parse(raw); }
   catch { throw new Error(`check-scenario.js returned no JSON: ${raw.slice(0, 400)}`); }
