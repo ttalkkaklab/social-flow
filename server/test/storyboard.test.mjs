@@ -1193,7 +1193,7 @@ describe('music is decided scene by scene', () => {
     assert.equal(readBoard(dir).win.MUSIC, undefined, 'a refused call writes nothing');
     // A hand-broken STRUCTURE: the report still answers, and a write says what is wrong instead of a TypeError.
     writeFileSync(join(dir, 'scenes.js'), 'window.STRUCTURE={version:"structure-v1",sequences:{},scenes:[null]};window.SCENES=[{id:"s0001",type:"points",scene:1}];');
-    assert.deepEqual(writeStoryMusic({ path: dir }).spotting.undecided, []);
+    assert.deepEqual(writeStoryMusic({ path: dir }).spotting.undecided, [1], 'the surviving shot still needs a music decision');
     assert.throws(() => writeStoryMusic({ path: dir, spots: [{ scenes: [1], decision: 'none', reason: 'r' }] }), /story_music: STRUCTURE\.sequences and STRUCTURE\.scenes are arrays of objects/);
   });
 
