@@ -90,6 +90,24 @@ export function cameraMoveWords(camera: Record<string, unknown>): string {
     .filter(Boolean).map(sentence))].join(' ');
 }
 
+/** Names cameraMoveWords expands. Any other movement becomes "Camera: <speed> <movement>", which leaves the move to the model. */
+export function cameraMoveUnknown(movement: string): boolean {
+  const value = movement.trim(), name = value.toLowerCase().replace(/-/g, ' ');
+  if (!name || heldMove.test(value) || ['pan', 'tilt', 'tracking', 'dolly zoom in', 'dolly zoom out'].includes(name)) return false;
+  const catalogue = load('../../skills/storyboard/references/film-techniques.js') as { entries: { fields: { movement?: string } }[] };
+  return !catalogue.entries.some(entry => entry.fields.movement?.replace(/-/g, ' ') === name);
+}
+export function cameraMoveUnknownWarning(movement: string): string {
+  return `camera_move_unknown: "${movement.trim()}" is not a camera catalogue move, so the prompt says "Camera: …" and the video model picks the move. Choose a catalogue move with shot_icons.`;
+}
+/** Warnings for shot cards whose stored camera move the prompt cannot express. */
+export function cameraMoveUnknownWarnings(cards: Record<string, unknown>[]): string[] {
+  return cards.flatMap(card => {
+    const movement = text(object(object(card.visual).camera).movement);
+    return movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [];
+  });
+}
+
 /** Shot cards are editorial beats. Scope a lone move to its beat and leave conflicting coverage to the scene author. */
 export function sceneCameraDirection(members: Record<string, unknown>[], explicit?: string) {
   function mapped(instruction: string, value: unknown) {
@@ -407,6 +425,7 @@ export function compileVideoPrompt(shot: Record<string, unknown>, source: VideoP
       ? ['camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera.'] : []),
     // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
     ...(movement ? [] : ['camera_move_unset: no camera move is chosen, so the video model decides the camera — set shot_icons move (camera.static for a deliberate hold)']),
+    ...(movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : []),
     ...bindings.filter(b => b.value !== undefined && b.via === 'unmapped' && b.attribute !== 'move').map(b => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
     ...(rack && !(rack.from && rack.to) ? ['the rack focus names no subjects — give focus.from and focus.to in shot_icons'] : []),
   ] };

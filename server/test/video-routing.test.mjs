@@ -1215,12 +1215,17 @@ test('H3 binds each shot composition in its shot, keeps quoted prop words and ne
  // A quoted piece of a spoken line is a cue, not writing.
  assert.match(header,/text-free/);
  direction.referenceContinuity.closing='Both stand under a sign reading "어서 오세요".';
+ // The stored prompt is sent as written. A stored prompt that drops an approved line refuses, since H3 takes the lines only from the prompt.
  direction.prompt='The sign reads "어서 오세요".';
  f.save();
+ assert.throws(()=>planVideo(input,false),/scene_dialogue_mismatch/);
+ delete direction.prompt; f.save();
+ const composedPrompt=planVideo(input,false).args.prompt;
+ direction.prompt='The camera slowly pushes in. The sign reads "어서 오세요".\n'+composedPrompt;
+ f.save();
  const shown=planVideo(input,false);
- assert.match(shown.args.prompt,/The only visible writing is the quoted words/);
- assert.doesNotMatch(shown.args.prompt,/text-free/);
- assert.ok(shown.promptGuidance.advice.some(a=>a.code==='scene_prompt_not_sent'));
+ assert.ok(shown.args.prompt.startsWith('The camera slowly pushes in. The sign reads "어서 오세요".\n'));
+ assert.equal(shown.promptGuidance.advice.some(a=>a.code==='scene_prompt_not_sent'),false);
  // 400 board frames do not fit one 345-frame request, however short the chosen take.
  for (const card of f.board.SCENES) card.duration=150/24;
  direction.h3Pacing={seconds:9,brief:'A reunion.'};
@@ -3071,7 +3076,8 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  direction.prompt='{hero.face} speaks in the voice of {hero.voice}: "You came."\nCut directly. {guest.face} speaks in the voice of {guest.voice}: "I stayed."';
  f.save();
  const p=planVideo(input);
- assert.equal(p.args.prompt,auto.args.prompt);
+ assert.match(p.args.prompt,/"You came\."[\s\S]*"I stayed\."/);
+ assert.doesNotMatch(p.args.prompt,/Spatial continuity/);
  assert.deepEqual(p.args.references.map(ref=>ref.id),p.shotIds);
  assert.deepEqual(p.args.cast.map(c=>c.id),['hero','guest']);
  assert.ok(p.args.cast.every(c=>c.voicePath.endsWith('-32000.wav')));

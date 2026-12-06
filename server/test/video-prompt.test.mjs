@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraDrift, cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
+import { cameraDrift, cameraMoveUnknown, cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
 
 test('a directed dolly zoom couples travel with opposite lens movement', () => {
   const target = 'the witness';
@@ -202,4 +202,11 @@ test('scene camera preserves shared direction, a single deliberate hold and unsp
   const foreign = sceneCameraDirection([card('a', { movement:'pan left', end:'창문' })]);
   assert.equal(foreign.instruction, '');
   assert.match(foreign.warnings[0], /scene_camera_unresolved.*a \(pan left\)/);
+});
+
+test('a camera move outside the catalogue is named; catalogue names and holds are not', () => {
+  for (const movement of ['dolly in', 'pan left', 'tracking', 'dolly zoom in', 'static', 'arc shot']) assert.equal(cameraMoveUnknown(movement), false, movement);
+  assert.equal(cameraMoveUnknown('orbit'), true);
+  const shot = { shot: {}, visual: { frames: { mode: 'first' }, camera: { movement: 'orbit', speed: 'slow', target: 'the gate' } } };
+  assert.ok(compileVideoPrompt(shot, { action: 'She stops.' }).warnings.some(w => w.startsWith('camera_move_unknown')));
 });
