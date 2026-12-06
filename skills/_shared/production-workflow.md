@@ -31,7 +31,12 @@ input validation stay. Work in this order:
    then the episode cast in `storyboard/cast.json`:
    `{"characters":[{"id":"mina","source":"../../../assets/characters/mina/identity.md"}]}`.
    A narrator who is never seen takes `"voiceOnly": true` and needs no panels.
-2. Story, one layer at a time: `story_sequence` → `story_scene` → `story_shot`. After the
+2. Write the selected scenario's actions and spoken words first. At each pivotal
+   response, read through that event with `scenario_check {path, throughEvent: N}`.
+   Include the evidence its actor could see or hear. Record that dependency in
+   the [scenario events](../storyboard/references/character-scenarios.md#complete-scenes-before-shots)
+   and carry the event keys into the scene's picture beats. Then write the story
+   one layer at a time: `story_sequence` → `story_scene` → `story_shot`. After the
    first `story_sequence`, record the cliché decision with `story_cliche` (user directive
    2026-11-18): the researched clichés the story uses, or `none` with its reason, on drama,
    comedy and romance; on other types the candidates as `offered`, applied only when the

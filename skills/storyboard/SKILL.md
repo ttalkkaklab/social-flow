@@ -29,6 +29,23 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 # Storyboard: make the story understandable, then plan its images
 
+Start a new episode with the selected scenario, including when the same request asks
+for every shot image. Tell the story in actions and actual words before choosing
+the pictures. At each change of trust, knowledge, possession or intention that
+matters to the next scene, stop reading at the decision. Use
+`scenario_check {path, throughEvent: N}` to read what an audience has seen or heard
+by that event. Ask what the character could know there, and what the audience is
+still waiting to learn. Carry that question across the scene break.
+
+If the answer requires an unseen event, write that action or line into the scenario
+first. For a consequential choice, give the evidence and response stable event
+keys and put the evidence key in the response's `requires`. For example, a
+traveler hears a voice from a sword while alone. Later, a princess whispers two
+phrases beside the sword with the traveler out of earshot. He touches it and
+repeats only the last phrase. She now has a reason to join his plan to leave a
+message on the seal.
+An intentional mystery can stay open until the scene that uses its answer.
+
 ## The viewer follows only what a frame shows or a voice says
 
 Card fields are for the author. `scene.time`, `event`, `turn`, `STORY.*` and the
@@ -67,6 +84,15 @@ the lines. Hold the board to these before detail work and again before delivery:
 Write the necessary distinct opening pictures in viewing order as `story_scene.scenes[].pictureBeats`. Each has a stable scene-local `key`, a `summary` in the story language and an English `opening` that can be photographed in one instant. For example, a jammed clock already running after a cut skips the discovery that motivated the repair. Show the stopped hands, the loose battery visible as the owner opens the back, then the hands moving again with the battery seated. A clock shown ticking over an intentional overnight cut needs only the time cue. Choose the pictures for this story without a minimum count.
 
 Call `story_shot` with `{"path":"…","completeScene":1,"shots":[]}` to create the planned cards in order. On a partial outline first bind existing cards by ID and `pictureBeat` in `shots` in that same call; only missing moments are inserted. Give the new cards their cast, lines, camera and action in the normal authoring steps. Read `storyboard_read.pictureCoverage`. Look at the opening pictures in order with summaries and dialogue hidden. For an unseen reveal, name only what the audience can know yet. Where a fresh viewer has to invent a cause, add the missing moment to the scene plan and complete the scene again. If one picture can show the evidence, improve that composition. Keep the scene and make another production part when the pictures exceed a model call.
+
+Carry each keyed action or line into `pictureBeats[].scenarioEvents` on the picture
+where the audience first sees or hears it. Keep actions that play in one take
+together in performance order. Before the first shot image, read
+`storyboard_read.scenarioContinuity` alongside `pictureCoverage`. Follow each
+prerequisite to its planned picture and shot. Check the shot's actual action or
+spoken words with the summaries hidden. If a reason exists only in the notes,
+stage it in the shot. If the scenario itself skips the reason, repair it there
+before adding a picture. See the [scenario event example](references/character-scenarios.md#complete-scenes-before-shots).
 
 Before delivery, give one fresh reader the [cold read](#6-validate-and-deliver-the-plan-honestly).
 

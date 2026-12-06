@@ -29,6 +29,22 @@ test('a scenario in another language names the suggested beats in English', () =
   ['Hook', 'development #1', 'development #2', 'development #3', 'ending'].forEach((item, i) => { c.beats[i].item = item; });
   assert.deepEqual(run(c), []);
 });
+test('scenario prerequisites follow performed events, including an action simultaneous with speech', () => {
+  const c = candidate();
+  const proof = {kind:'dialogue', key:'private-words', character:'child', to:'father', group:1, text:'The blue stitch.', basis:'invented'};
+  const choice = {kind:'action', key:'trust', requires:['private-words'], withGroup:1, character:'father', text:'He hands over the seal.', basis:'invented'};
+  c.beats[0].events = [choice, proof];
+  assert.deepEqual(run(c), []);
+  delete choice.withGroup;
+  assert.equal(run(c).filter(f => f.level === 'warn').length, 1);
+  c.beats[0].events = [proof, choice];
+  assert.deepEqual(run(c), []);
+  choice.requires = ['absent'];
+  assert.equal(run(c).filter(f => f.level === 'warn').length, 1);
+  choice.requires = [proof.key];
+  c.beats[1].events[0].key = proof.key;
+  assert.ok(run(c).some(f => f.level === 'warn'));
+});
 test('payoffs use actual narrative beat positions and repeated performance survives renamed intent', () => {
   const c = candidate();
   c.beats.splice(5, 0, {...c.beats[1], item:'The reply'});

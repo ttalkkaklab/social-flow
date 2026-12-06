@@ -719,12 +719,39 @@ describe('checkStoryboard', () => {
 });
 
 describe('story first, then characters and lines', () => {
+  it('finds a missing cause before the first shot and follows sequence order across scenes', () => {
+    const dir = tmp();
+    const events = [{kind:'action', key:'gift', text:'She hands him the ring.'},
+      {kind:'action', key:'wears-ring', requires:['gift'], text:'He wears it to the feast.'}];
+    const save = () => writeFileSync(join(dir,'scenario.md'), '---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' +
+      JSON.stringify({primaryHookType:'in_medias_res', beats:[{events}]}) + '\n```\n');
+    save();
+    writeStorySequences({path:dir, sequences:[{id:'q1', title:'The gift', purpose:'He accepts'}]});
+    const read = () => readStoryboard({path:dir, level:'outline', includeTechniques:false}).scenarioContinuity;
+    assert.equal(read().links[0].status, 'missing_picture');
+    const plan = (no, key) => writeStoryScenes({path:dir, scenes:[{sequence:'q1', no, place:'Hall', time:'Day',
+      event:key, summary:key, exitTransition:{transition:'cut'}, pictureBeats:[{key:'opening', summary:key, opening:'A red ring.', scenarioEvents:[key]}]}]});
+    plan(8, 'wears-ring');
+    plan(2, 'gift');
+    assert.equal(read().links[0].status, 'out_of_order');
+    plan(8, 'gift');
+    plan(2, 'wears-ring');
+    assert.equal(read().links[0].status, 'missing_shot');
+    writeStoryShots({path:dir, completeScene:2, shots:[]});
+    writeStoryShots({path:dir, completeScene:8, shots:[]});
+    assert.equal(read().links[0].status, 'linked');
+    assert.deepEqual(readBoard(dir).win.SCENES.map(s => s.scene), [8,2]);
+    events[1].requires = [];
+    save();
+    assert.deepEqual([read().status, read().findings.length], ['none_declared',0]);
+  });
+
   it('a board records its story language once and keeps it', () => {
     const dir = tmp(), sequences = [{ id: 'q1', title: 'Opening', purpose: 'They meet' }];
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences });
     assert.equal(readBoard(dir).win.STORY.language, undefined);   // a board nobody named a language for reads as before
     writeStorySequences({ path: dir, language: 'ja', sequences });
-    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', scenePlaceVersion: 1, pictureCoverageVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
+    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
     const other = writeStorySequences({ path: dir, language: 'en', sequences });
     assert.equal(readBoard(dir).win.STORY.language, 'ja');
     assert.ok(other.findings.some((f) => f.level === 'warn' && /^story_language/.test(f.what)));
@@ -1676,6 +1703,79 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(readStoryboard({path:dir,level:'shots'}).imageFraming.find(row => row.id === 's0003').status, 'stale');
     assert.ok(TOOLS.find(t => t.name === 'story_shot').inputSchema.properties.completeScene);
     assert.ok(TOOLS.find(t => t.name === 'story_scene').inputSchema.properties.scenes.items.properties.pictureBeats);
+  });
+
+  it('carries independent scenario evidence into the picture plan before the first image', async () => {
+    const {dir} = pictureBoard();
+    icons(dir);
+    const source = join(dir, 'scenario.md');
+    const route = async (name, args) => {
+      const result = await ROUTES[name]({path:dir, ...args});
+      assert.equal(result.isError, false, result.content[0].text);
+      return result.content[0].text;
+    };
+    const read = async () => JSON.parse(await route('storyboard_read', {level:'outline', includeTechniques:false}));
+    assert.equal((await read()).scenarioContinuity.status, 'not_recorded');
+    const events = [
+      {kind:'action', key:'refusal', text:'The king pockets the promised ring.'},
+      {kind:'dialogue', key:'recognition', requires:['refusal'], character:'mina', to:'self', text:'That ring.'},
+    ];
+    const selected = {primaryHookType:'in_medias_res', beats:[{events}]};
+    const saveScenario = () => writeFileSync(source, '---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify(selected) + '\n```\n');
+    saveScenario();
+    const prefix = JSON.parse(await route('scenario_check', {path:source, throughEvent:1}));
+    assert.deepEqual(Object.keys(prefix), ['audienceText']);
+    assert.ok(prefix.audienceText.includes(events[0].text));
+    assert.doesNotMatch(prefix.audienceText, /That ring|refusal|recognition/);
+
+    const empty = {key:'gate', summary:'At the gate.', opening:'An open gate.'};
+    const sees = {key:'response', summary:'She recognizes the ring.', opening:'A red ring on the table.', scenarioEvents:['recognition']};
+    const scene = {sequence:'q1', no:1, place:'Room', time:'Day', event:'She recognizes the ring.', summary:'Ring', exitTransition:{transition:'end'}, pictureBeats:[empty, sees]};
+    const plan = () => route('story_scene', {scenes:[scene]});
+    await plan();
+    await route('story_shot', {completeScene:1, shots:[{id:'s0001',scene:1,summary:'Gate',pictureBeat:'gate'},{id:'s0002',scene:1,summary:'Ring',pictureBeat:'response'}]});
+    let board = await read();
+    assert.deepEqual(board.pictureCoverage[0].missing, []);
+    assert.equal(board.scenarioContinuity.links[0].status, 'missing_picture');
+    const image = () => shotImageRequest({path:dir,id:'s0002',frame:'start',prompt:'A red ring on the table.'});
+    assert.ok(image().warnings.some(w => w.code === 'scenario_continuity'));
+
+    const refusal = {key:'pocket', summary:events[0].text, opening:'The king holds out the ring.', scenarioEvents:['refusal']};
+    scene.pictureBeats.splice(1, 0, refusal);
+    await plan();
+    assert.equal((await read()).scenarioContinuity.links[0].status, 'missing_shot');
+    await route('story_shot', {completeScene:1, shots:[]});
+    assert.equal((await read()).scenarioContinuity.links[0].status, 'check_speech');
+    writeShotDialogue({path:dir, shots:[{id:'s0002', lines:[{speaker:'mina', tts:events[1].text}]}]});
+    board = await read();
+    const link = board.scenarioContinuity.links[0];
+    assert.equal(link.status, 'linked');
+    assert.equal(link.evidence.pictures[0].shots[0].id, 's0003');
+    assert.equal(link.response.pictures[0].shots[0].id, 's0002');
+    assert.ok(link.response.pictures[0].shots[0].performance.some(e => e.text === events[1].text));
+    writeShotCharacters({path:dir, shots:[{id:'s0003', characters:[]}]});
+    writeShotIcons({path:dir, shots:[{id:'s0003', render:{mode:'generated_video', reason:'Insert'}, size:'cu', angle:'eye', frames:{mode:'reference', reason:'The ring in hand'}}]});
+    assert.equal(image().warnings.some(w => w.code === 'scenario_continuity'), false);
+
+    delete refusal.scenarioEvents;
+    sees.scenarioEvents = ['recognition', 'refusal'];
+    await plan();
+    assert.equal((await read()).scenarioContinuity.links[0].status, 'out_of_order');
+    sees.scenarioEvents.reverse();
+    await plan();
+    assert.equal((await read()).scenarioContinuity.links[0].status, 'linked');
+    Object.assign(events[0], {kind:'dialogue', character:'mina', to:'self', text:'He kept it.'});
+    saveScenario();
+    const say = words => writeShotDialogue({path:dir, shots:[{id:'s0002', lines:words.map(tts => ({speaker:'mina', tts}))}]});
+    say([events[1].text, events[0].text]);
+    assert.equal((await read()).scenarioContinuity.links[0].status, 'out_of_order');
+    say([events[0].text, events[1].text]);
+    assert.equal((await read()).scenarioContinuity.links[0].status, 'linked');
+    events[0].key = 'revised-refusal';
+    saveScenario();
+    assert.equal((await read()).scenarioContinuity.links[0].status, 'invalid_scenario');
+    writeFileSync(source, '---\nversion: scenario-v2\n---\n');
+    assert.equal((await read()).scenarioContinuity.status, 'unreadable');
   });
 
   it('keeps public scene openings on their card and detects revised evidence on both image owners', async () => {

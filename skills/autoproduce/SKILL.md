@@ -110,6 +110,11 @@ check and completes the [opening review](../storyboard/references/opening-review
 Set the combined policy before the first review. Hand the chosen type and current
 receipt to the board author. With no selected file, choose the type on the first sequence.
 
+For a new story, write the performed scene sequence before choosing a shot list or
+starting an image batch. Read the selected scenario up to each consequential
+choice with `scenario_check {path, throughEvent: N}`. Carry the earlier action or
+line that makes it possible into the [scene picture plan](../storyboard/references/character-scenarios.md#complete-scenes-before-shots).
+
 1. Storyboard: the story (`story_sequence` → `story_scene` → `story_shot`), each shot's
    characters and lines (`shot_characters` → `shot_dialogue`), each scene's music decision
    (`story_music`), then its icon attributes (`shot_icons`). When writing each scene with
@@ -126,7 +131,7 @@ receipt to the board author. With no selected file, choose the type on the first
    board, even if the synopsis passed. Reserve only the remaining shared revisions.
    Include an exhausted or incomplete review with the best available board and continue
    within the run's existing authorization.
-2. Complete the new scene’s picture beats with `story_shot.completeScene` and inspect `storyboard_read.pictureCoverage` before generating media. Invoke [generate-cut-images](../generate-cut-images/SKILL.md): attach each picture shot's image and the chosen scene endpoints with `shot_image`.
+2. Complete the new scene’s picture beats with `story_shot.completeScene`. Before generating media, read `storyboard_read.scenarioContinuity` and `pictureCoverage`. For each missing link, place its action or words in the right scene and bind the shot that delivers it. Invoke [generate-cut-images](../generate-cut-images/SKILL.md) to attach each picture shot's image and the chosen scene endpoints with `shot_image`.
 3. Invoke [generate-cut-videos](../generate-cut-videos/SKILL.md): one `story_scene.videoDirection` and one `video_plan` with `sceneNo` per generated scene. Execute each approved scene once and reuse the original request ID to recover a pending job.
 
 [review-context](../review-context/SKILL.md), [review-camera](../review-camera/SKILL.md),
