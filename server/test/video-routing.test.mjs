@@ -2845,12 +2845,17 @@ test('new H3 takes preserve speech and source music while all new score goes to 
  for(const instruction of ['Generate instrumental background music during the reveal.',
    'An orchestral score swells as the door opens.', 'No background music until the reveal.',
    'Add music for the reveal.', 'No music until the reveal.', 'Music: soft strings under the dialogue.',
-   'A driving soundtrack builds under the chase.', 'Compose a melancholic score for the reveal.']) {
+   'A driving soundtrack builds under the chase.', 'Compose a melancholic score for the reveal.',
+   'The score should swell under the dialogue.', 'Music: none until the reveal.',
+   'The radio plays music and add a cinematic cue under the dialogue.', 'Add a piano score.']) {
    scene.videoDirection.prompt=first.promptTemplate+'\n'+instruction; f.save();
    assert.throws(()=>plan('conflicting-direction'),/scene_music_conflict/);
  }
- scene.videoDirection.prompt=first.promptTemplate+'\nBackground music plays from the radio. The radio plays orchestral music. She opens a music box.';f.save();
- assert.match(wire(plan('diegetic-radio')),/Background music plays from the radio/);
+ const localSound='Background music: none. Background music plays from the radio. The violinist plays orchestral music in the square. She opens a music box. He checks the score.';
+ scene.videoDirection.prompt=first.promptTemplate+'\n'+localSound;f.save();
+ assert.ok(wire(plan('diegetic-radio')).includes(localSound));
+ scene.videoDirection.prompt=first.promptTemplate.replace('No background music. Preserve the sounds made within the scene.','She reads the label "No background music".');f.save();
+ assert.match(wire(plan('quoted-music-guard')),/No background music\. Preserve the sounds made within the scene\./);
  delete scene.videoDirection.prompt;
  scene.videoDirection.sound='Generate instrumental background music during the reveal.';f.save();
  assert.throws(()=>plan('conflicting-scene-sound'),/scene_music_conflict/);
