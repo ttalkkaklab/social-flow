@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { sceneCueLookup } = require('../../_shared/music-spotting.js');
+const { sceneCueLookup, selectedRecording } = require('../../_shared/music-spotting.js');
 const { musicEnvelopeFindings, musicEnvelopeFilter } = require('./sound-mix-contract.js');
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const seconds = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && Number(value.toFixed(3)) === value;
@@ -46,7 +46,7 @@ function timelineFindings(music, shots) {
 }
 
 // Report each explicit music decision and whether its external cues agree.
-function spottingReport(board) {
+function spottingReport(board, directory) {
   const structure = record(board?.STRUCTURE) ? board.STRUCTURE : {};
   const sequences = (Array.isArray(structure.sequences) ? structure.sequences : []).filter(record);
   const planned = (Array.isArray(structure.scenes) ? structure.scenes : []).filter(record);
@@ -70,25 +70,42 @@ function spottingReport(board) {
   const dryPlan = !board?.MUSIC?.base && !cards.some(shot=>shot?.sound?.cue) &&
     (board?.STORY?.authoring === 'story-first' || planned.some(scene=>scene.music?.decision === 'none'));
   const scorePlan = board?.MUSIC?.$timeline === undefined && dryPlan ? {$timeline:[]} : board?.MUSIC;
-  const playbackFindings = comparePlaybackScore(scorePlan, board?.SB_DOC?.playback?.scoreCues);
+  const playbackFindings = comparePlaybackScore(scorePlan, board?.SB_DOC?.playback?.scoreCues, undefined, undefined, directory);
   return { scenes, playbackFindings, undecided: scenes.filter(scene => scene.decision === 'undecided').map(scene => scene.scene),
     mismatch: scenes.filter(scene => scene.mismatch).map(scene => scene.scene) };
 }
 
 // A playback list describes an existing cut. An absent list has no evidence;
 // an explicit empty list is evidence that the editor placed no separate score.
-function comparePlaybackScore(music, actual, resolved, fps) {
+function comparePlaybackScore(music, actual, resolved, fps, directory) {
   if (actual === undefined || !Array.isArray(music?.$timeline)) return [];
   if (!Array.isArray(actual)) return ['Playback scoreCues must be an array'];
   const expected = new Map(music.$timeline.filter(record).map(span => [span.id, span]));
-  const seen = new Set(), findings = [];
+  const seen = new Set(), findings = [], checkedFiles = new Map();
   for (const item of actual) {
     if (!record(item) || !expected.has(item.id)) { findings.push('Unplanned playback score: ' + (item?.id ?? '(unnamed)')); continue; }
     if (seen.has(item.id)) findings.push('Duplicate playback score: ' + item.id);
     seen.add(item.id);
     const span = expected.get(item.id), recording = music[span.cue]?.recording;
-    if ((recording && item.songId !== recording.songId) || (item.cue !== undefined && item.cue !== span.cue))
-      findings.push('Wrong playback recording: ' + item.id);
+    let wrong = item.cue !== undefined && item.cue !== span.cue;
+    if (recording) {
+      wrong ||= item.songId !== recording.songId;
+      const digests = [item.sourceSha256,item.sha256].filter(value => value !== undefined);
+      if (digests.some(value => value !== recording.sha256)) wrong = true;
+      if (item.file !== undefined && directory) {
+        const key = JSON.stringify([item.file,recording.sha256]);
+        if (!checkedFiles.has(key)) {
+          try {
+            selectedRecording({recording:{...recording,file:item.file}}, directory);
+            checkedFiles.set(key,true);
+          } catch { checkedFiles.set(key,false); }
+        }
+        if (!checkedFiles.get(key)) wrong = true;
+      } else if (recording.sha256 && (!digests.length || (item.file && item.file !== recording.file))) {
+        findings.push('Playback recording bytes unverified: ' + item.id);
+      }
+    }
+    if (wrong) findings.push('Wrong playback recording: ' + item.id);
     if (!recording && item.cue === undefined) findings.push('Playback cue identity unavailable: ' + item.id);
     const clock = resolved?.find(row => row.id === item.id);
     if (clock && (!(fps > 0) || item.startFrame !== Math.round(clock.startSeconds * fps) || item.endFrame !== Math.round(clock.endSeconds * fps)))
@@ -263,7 +280,7 @@ if (require.main === module) {
       if (playback.timeline?.fps && playback.timeline.fps !== fps) throw new Error('Playback and supplied frame clocks differ');
       const plan = compileTimeline(board.MUSIC,board.SCENES,() => undefined);
       const spans = resolveTimeline(plan,rows,fps,length);
-      const findings = comparePlaybackScore(board.MUSIC,playback.scoreCues,spans,fps);
+      const findings = comparePlaybackScore(board.MUSIC,playback.scoreCues,spans,fps,path.dirname(path.resolve(boardFile)));
       console.log(JSON.stringify({findings, listening:'not_reviewed'}));
       process.exitCode = findings.length ? 1 : 0;
       return;

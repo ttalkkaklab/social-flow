@@ -226,3 +226,25 @@ test('the final cut reports extra, missing, substituted and mistimed score place
   assert.deepEqual(comparePlaybackScore(board,[wrong],expected,24),[
     'Wrong playback recording: reaction','Wrong playback timing: reaction','Wrong source excerpt: reaction']);
 });
+
+test('custom playback cannot pass the right song ID with a substituted file, digest or missing evidence', () => {
+  const dir=mkdtempSync(path.join(tmpdir(),'score-playback-'));
+  try {
+    const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+    writeFileSync(path.join(dir,'hero.wav'),'hero'); writeFileSync(path.join(dir,'farewell.wav'),'farewell');
+    const m=music({});m.piano.recording={file:'hero.wav',songId:'so_hero',sha256:sha('hero')};
+    const cut={id:span.id,songId:'so_hero',startFrame:30,endFrame:120};
+    const clock=path.join(dir,'clock.tsv'), board=path.join(dir,'scenes.js');
+    writeFileSync(clock,rows.map(row=>row.join('\t')).join('\n'));
+    const audit=extra=>{
+      writeFileSync(board,'window.SCENES='+JSON.stringify(shots)+';window.MUSIC='+JSON.stringify(m)+
+        ';window.SB_DOC='+JSON.stringify({playback:{scoreCues:[{...cut,...extra}]}})+';');
+      return spawnSync(process.execPath,[path.join(refs,'music-timeline.js'),'--audit-playback',board,clock,'24'],{encoding:'utf8'});
+    };
+    assert.equal(audit({file:'hero.wav'}).status,0);
+    for (const extra of [{file:'farewell.wav',sourceSha256:sha('farewell')},{file:'farewell.wav',sourceSha256:sha('hero')},
+      {file:'hero.wav',sha256:sha('farewell')},{file:'absent.wav'},{}]) {
+      const result=audit(extra); assert.equal(result.status,1); assert.match(result.stdout,/recording/);
+    }
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});

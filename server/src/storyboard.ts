@@ -679,7 +679,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   result.readiness = boardReadiness(win, dirname(file));
   result.videoProduction = (loadFromHere(join(REFERENCES_DIR, 'video-production.js')) as { read(dir: string, board: unknown): unknown }).read(dirname(file), win);
   if ((win.STORY as { authoring?: unknown } | undefined)?.authoring === 'story-first') {
-    const { undecided, mismatch, playbackFindings } = musicTimeline().spottingReport(win);
+    const { undecided, mismatch, playbackFindings } = musicTimeline().spottingReport(win, dirname(file));
     result.musicSpotting = { undecided, mismatch, playbackFindings, note: 'Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it.' };
     const platforms = episodePlatforms(dirname(file));
     result.opening = { plan: (win.STORY as { opening?: OpeningPlan }).opening ?? null, format: String(win.FORMAT ?? 'shorts-9x16'), platforms,
@@ -2301,7 +2301,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
 type SpottingReport = { scenes: Array<{ scene: number; payoff?: boolean; turn?: boolean }>; undecided: number[]; mismatch: number[]; playbackFindings: string[] };
 const musicTimeline = () => loadFromHere(join(PLUGIN_ROOT, 'skills/produce/references/music-timeline.js')) as {
   timelineFindings(music: unknown, shots: Shot[]): string[];
-  spottingReport(board: Board): SpottingReport;
+  spottingReport(board: Board, directory?:string): SpottingReport;
 };
 const musicSeconds = z.number().finite().nonnegative();
 const musicAnchorSchema = z.object({ shotId: shotIdSchema, atSeconds: z.union([musicSeconds, z.literal('end')]) }).strict();
@@ -2429,7 +2429,7 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
     result = applyStoryboard({ path: args.path, draft: true, dryRun: false, structure: { ...st, scenes }, globals: { MUSIC: music } });
   }
   const board = result.written ? readBoard(args.path).win : win;
-  const report = musicTimeline().spottingReport(board), project = projectMusic(dirname(file));
+  const report = musicTimeline().spottingReport(board, dirname(file)), project = projectMusic(dirname(file));
   const cues = Object.entries((board.MUSIC ?? {}) as Record<string, Record<string, unknown>>).filter(([name]) => !name.startsWith('$'));
   const used = new Set(((board.MUSIC as { $timeline?: Array<{ cue?: string }> } | undefined)?.$timeline ?? []).map((span) => span.cue));
   const notes: Finding[] = [];

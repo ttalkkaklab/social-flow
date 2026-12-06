@@ -180,7 +180,7 @@ prices. A configured credential does not guarantee a successful generation.
    using such a voice needs an explicit model exception recorded in
    `PRODUCTION.modelSettings.overrides`.
 
-**H3 background music.** Gateway H3 requests an instrumental score by default. Set `production.h3BackgroundMusic: false` to turn it off for new episodes. An existing episode can set `PRODUCTION.h3BackgroundMusic` on its board. Undecided story-first scenes stay dry. A scene marked `none` or `score` excludes native music even when a take requests it. A legacy board without a scene decision keeps its project and take defaults.
+**H3 background music.** Historical receipts and project settings can carry `h3BackgroundMusic`. New H3 scene requests keep only native speech and location sound. Choose `score` and attach an ACE track for a new underscore. Use `native` only to retain the score in an existing take.
 
 **Music direction.** `production.musicDirection` keeps what the user has said about music
 on this channel: up to 20 dated one-sentence notes, e.g. `"2026-11-08 user: music under

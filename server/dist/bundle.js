@@ -101250,48 +101250,6 @@ var require_model_settings = __commonJS({
   }
 });
 
-// ../skills/_shared/music-spotting.js
-var require_music_spotting = __commonJS({
-  "../skills/_shared/music-spotting.js"(exports, module) {
-    "use strict";
-    function sceneCueLookup(board) {
-      const shots = Array.isArray(board?.SCENES) ? board.SCENES : [];
-      const spans = Array.isArray(board?.MUSIC?.$timeline) ? board.MUSIC.$timeline : [];
-      const at = (id2) => shots.findIndex((shot) => shot?.id === id2);
-      const ranges = spans.flatMap((span) => {
-        let first = at(span?.start?.shotId), last = at(span?.end?.shotId);
-        if (first < 0 || last < 0) return [];
-        if (span.start.atSeconds === "end") first++;
-        if (span.end.atSeconds === 0) last--;
-        return [{ cue: span.cue, first, last }];
-      });
-      return (no) => {
-        const cards = shots.flatMap((shot, index) => shot?.scene === no ? [index] : []);
-        return [...new Set(ranges.filter((range) => cards.some((index) => index >= range.first && index <= range.last)).map((range) => range.cue))];
-      };
-    }
-    function h3BackgroundMusic(board, scene, projectDefault = true) {
-      const { h3BackgroundMusic: preference = projectDefault } = board.PRODUCTION ?? {};
-      if (typeof preference !== "boolean") throw new Error("PRODUCTION.h3BackgroundMusic must be a boolean");
-      if (scene.music?.decision) return scene.music.decision === "native";
-      if (board.STORY?.authoring === "story-first") return false;
-      if (Array.isArray(board.MUSIC?.$timeline)) return preference && sceneCueLookup(board)(scene.no).length === 0;
-      return preference && !board.MUSIC?.base && !board.SCENES.some((card) => card.sound?.cue);
-    }
-    function selectedRecording(cue, directory3) {
-      const fs26 = __require("node:fs"), path43 = __require("node:path"), { createHash: createHash38 } = __require("node:crypto");
-      const { songId, file: relative4, sha256: sha2563 } = cue.recording;
-      if (cue.asset || typeof songId !== "string" || !songId.trim() || typeof relative4 !== "string" || path43.isAbsolute(relative4))
-        throw new Error("Invalid selected ACE recording");
-      const root = fs26.realpathSync(directory3), file3 = fs26.realpathSync(path43.resolve(root, relative4));
-      if (!file3.startsWith(root + path43.sep) || !fs26.statSync(file3).isFile() || createHash38("sha256").update(fs26.readFileSync(file3)).digest("hex") !== sha2563)
-        throw new Error("Selected ACE file changed or is outside the storyboard");
-      return file3;
-    }
-    module.exports = { sceneCueLookup, h3BackgroundMusic, selectedRecording };
-  }
-});
-
 // ../skills/storyboard/references/shot-direction.js
 var require_shot_direction = __commonJS({
   "../skills/storyboard/references/shot-direction.js"(exports, module) {
@@ -103925,7 +103883,6 @@ var require_video_selection = __commonJS({
     var path43 = __require("node:path");
     var crypto2 = __require("node:crypto");
     var settings = require_model_settings();
-    var { h3BackgroundMusic } = require_music_spotting();
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var { videoSlot, resolveVideoChoice } = require_production_mode();
     var { videoLines, shotSpeakerFinding } = require_structure_contract();
@@ -104222,7 +104179,7 @@ var require_video_selection = __commonJS({
       const opening = scene?.frames !== void 0 ? scene.frames.start : framePlan(first).start || first.timeline?.images?.find((pin) => pin.role === "start" && pin.frame === 0)?.path;
       if (scene?.music?.decision === "native" && !h3Scene && !selectionOnly)
         throw new Error("scene_native_music_unsupported: the native music decision requires gateway MiniMax H3. Choose a separate score or an unscored scene for this model.");
-      const h3Music = h3Scene ? { h3BackgroundMusic: h3BackgroundMusic(board, scene, snapshot?.config.production?.h3BackgroundMusic), sceneMusicDecision: scene.music?.decision ?? (board.STORY?.authoring === "story-first" ? "undecided" : void 0) } : {};
+      const h3Music = h3Scene ? { sceneMusicDecision: scene.music?.decision } : {};
       return {
         episode: root,
         shotId,
@@ -139333,9 +139290,9 @@ function buildH3Plan(input, context2, persist) {
     sound: typeof sound === "string" && !sound.trim() ? void 0 : sound
   });
   const pacing = takePacing ?? direction.h3Pacing;
-  const h3BackgroundMusic = options.generateAudio !== false && (takeMusic ?? context2.h3BackgroundMusic ?? true);
-  if (h3BackgroundMusic && context2.sceneMusicDecision && context2.sceneMusicDecision !== "native")
-    throw new Error("scene_music_conflict: this scene excludes native score; revise its music decision before requesting a scored take");
+  const h3BackgroundMusic = false;
+  if (options.generateAudio !== false && (takeMusic === true || context2.sceneMusicDecision === "native"))
+    throw new Error("scene_music_conflict: native score is for existing takes; use an ACE recording or no score for a new take");
   const outputPath = episodeOutputPath(context2.episode, options.outputPath ?? "storyboard/video");
   const h3 = composeH3Scene(context2.episode, context2.board, context2.sceneMembers, direction, h3BackgroundMusic, {
     ...options,
@@ -141985,7 +141942,7 @@ function readStoryboard(args) {
   result.readiness = boardReadiness(win, dirname10(file3));
   result.videoProduction = loadFromHere2(join15(REFERENCES_DIR, "video-production.js")).read(dirname10(file3), win);
   if (win.STORY?.authoring === "story-first") {
-    const { undecided, mismatch, playbackFindings } = musicTimeline().spottingReport(win);
+    const { undecided, mismatch, playbackFindings } = musicTimeline().spottingReport(win, dirname10(file3));
     result.musicSpotting = { undecided, mismatch, playbackFindings, note: "Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it." };
     const platforms = episodePlatforms(dirname10(file3));
     result.opening = {
@@ -143648,7 +143605,7 @@ function writeStoryMusic(args) {
     result = applyStoryboard({ path: args.path, draft: true, dryRun: false, structure: { ...st, scenes }, globals: { MUSIC: music } });
   }
   const board = result.written ? readBoard(args.path).win : win;
-  const report = musicTimeline().spottingReport(board), project2 = projectMusic(dirname10(file3));
+  const report = musicTimeline().spottingReport(board, dirname10(file3)), project2 = projectMusic(dirname10(file3));
   const cues = Object.entries(board.MUSIC ?? {}).filter(([name2]) => !name2.startsWith("$"));
   const used = new Set((board.MUSIC?.$timeline ?? []).map((span) => span.cue));
   const notes = [];
@@ -153420,7 +153377,7 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
               renderRatioVersion: { type: "integer", enum: [1], description: "Ratio contract version, always 1 for new settings." },
               format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "Output format, e.g. shorts-9x16." },
               musicDirection: { type: "array", maxItems: 20, items: { type: "string", minLength: 1, maxLength: 300 }, description: "Saved music direction for the channel. Preserve these notes when updating production settings." },
-              h3BackgroundMusic: { type: "boolean", default: true, description: "Include an instrumental score in gateway H3 scenes by default. Explicit scene music decisions take precedence." },
+              h3BackgroundMusic: { type: "boolean", description: "Historical H3 score preference. New H3 takes preserve dialogue and location sound and use ACE for separate score." },
               hookFactors: hookFactorsProperty,
               previzRenderer: { type: "string", enum: ["blender", "threejs"], description: "Optional saved previz choice; e.g. blender. Ask only when needed and missing." },
               episodeBudgetUsd: { type: "number", minimum: 0, description: "Optional per-episode USD ceiling, e.g. 5. Does not replace an actual quote and spending authorization." },
@@ -154571,7 +154528,7 @@ Returns: set \u2014 the saved decision, its decisionSha256 and warnings; render 
     name: "story_music",
     title: "Decide each scene's music (music spotting)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset) and give every scene one decision with its reason: native for gateway H3 music, score with a separate cue, or none. Scenes that follow each other can share one unbroken span. A scored scene plays from its first shot to its last unless start and end name a shot and a time inside it; sourceStartSeconds starts the cue later than its first second. Called with path alone it reports and writes nothing.
+    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset) and give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. A scored scene plays from its first shot to its last unless start and end name a shot and a time inside it; sourceStartSeconds starts the cue later than its first second. Called with path alone it reports and writes nothing.
 
 Do NOT leave a scene without a decision because silence is the default \u2014 a scene nobody decided reads undecided, and the report lists payoff and turn scenes first. Do NOT name another episode's file as a cue: an original cue is generated for this episode after the user authorizes the spend. For separate beats in one scene, give each an id, trigger and measured start/end; repeat its id to update only that beat. Use gain points for a release under a specific word. Compare the selected excerpt with the dry scene.
 
@@ -154591,7 +154548,7 @@ Returns: the file written or not, counts, findings (! violation \xB7 warning), a
         } } },
         spots: { type: "array", description: "One decision per scene, or per run of scenes sharing a span", items: { type: "object", additionalProperties: false, required: ["scenes", "decision", "reason"], properties: {
           scenes: { type: "array", minItems: 1, items: { type: "integer", minimum: 1 }, description: "Scene numbers; several only when they follow each other in playback order" },
-          decision: { type: "string", enum: ["score", "native", "none"], description: "native uses the gateway H3 soundtrack, score plays a separate cue, and none leaves the scene unscored" },
+          decision: { type: "string", enum: ["score", "native", "none"], description: "native retains an existing scored H3 take, score plays a separate cue, and none leaves the scene unscored" },
           reason: { type: "string", description: "Why music plays here, or why this scene stays without it" },
           id: { type: "string", pattern: "^[a-zA-Z0-9_-]+$", description: "A named beat needs one scene, a trigger and start/end anchors. Other beats survive edits." },
           sync: { type: "object", additionalProperties: false, required: ["shotId", "atSeconds", "leadSeconds", "releaseSeconds"], description: "Alternative to explicit start/end: place the cue before a measured word or action and fade from that instant", properties: { shotId: { type: "string" }, atSeconds: { type: "number", minimum: 0 }, leadSeconds: { type: "number", minimum: 0 }, releaseSeconds: { type: "number", minimum: 0 } } },
@@ -155140,7 +155097,7 @@ TOOLS.push(
       changeNote: { type: "string", minLength: 1, maxLength: 1e3, description: "What changed for this candidate." },
       operation: { type: "string", enum: ["text", "image", "reference", "audio", "keyframe", "control", "extend", "edit", "retake"], description: "Optional assertion of the operation selected for the scene\u2019s media and voice direction." },
       tool: { type: "string", description: "Optional exact installed adapter tool, checked against the saved selection." },
-      args: { type: "object", additionalProperties: true, description: "Adapter-specific fields. Gateway H3 accepts h3BackgroundMusic (boolean) to override the music choice for this take. generateAudio controls the entire soundtrack. Omit model/resolution to inherit the saved selection." }
+      args: { type: "object", additionalProperties: true, description: "Adapter-specific fields. New H3 takes use no native score. Attach an ACE cue for music. generateAudio controls the entire soundtrack. Omit model/resolution to inherit the saved selection." }
     } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },

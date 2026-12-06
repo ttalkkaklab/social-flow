@@ -466,6 +466,9 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   **`MUSIC.$timeline` takes precedence:** follow [timeline scoring](../storyboard/references/scenes-schema.md#music-cues-windowmusic-sound). Prepare only referenced files (`base` → `.work/bgm.wav`, others → `.work/bgm-<name>.wav`, or catalog assets).
   An empty timeline plays no separate music bed. Omit `sound.cue` / `sound.musicGain`. Plan entry/exit by dramatic event, then set shot-ID/offset anchors from accepted footage.
   Assembly resolves actual frames, preserves music across cuts and writes `work/music-timeline-resolved.json` (`not_reviewed`). Prepare enough source audio for each span. This covers build-reel cards, not separately spliced clips/outros or build-screencast.
+  Generate new episode score with the connected ACE Music service. If it is unavailable,
+  leave the cue pending. Attach its downloaded file and song ID through `story_music.cues[].recording`
+  before assembly. The provider examples below describe historical jobs and channel assets.
   Audition each selected excerpt over the actual picture and dialogue against the dry mix with
   `build-reel.sh WORK BOARD --music compare --from-shot ID --to-shot ID`. Check the trigger and
   release at the spoken word or action. Choose dry when that works better. See

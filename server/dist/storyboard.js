@@ -583,7 +583,7 @@ export function readStoryboard(args) {
     result.readiness = boardReadiness(win, dirname(file));
     result.videoProduction = loadFromHere(join(REFERENCES_DIR, 'video-production.js')).read(dirname(file), win);
     if (win.STORY?.authoring === 'story-first') {
-        const { undecided, mismatch, playbackFindings } = musicTimeline().spottingReport(win);
+        const { undecided, mismatch, playbackFindings } = musicTimeline().spottingReport(win, dirname(file));
         result.musicSpotting = { undecided, mismatch, playbackFindings, note: 'Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it.' };
         const platforms = episodePlatforms(dirname(file));
         result.opening = { plan: win.STORY.opening ?? null, format: String(win.FORMAT ?? 'shorts-9x16'), platforms,
@@ -2439,7 +2439,7 @@ export function writeStoryMusic(args) {
         result = applyStoryboard({ path: args.path, draft: true, dryRun: false, structure: { ...st, scenes }, globals: { MUSIC: music } });
     }
     const board = result.written ? readBoard(args.path).win : win;
-    const report = musicTimeline().spottingReport(board), project = projectMusic(dirname(file));
+    const report = musicTimeline().spottingReport(board, dirname(file)), project = projectMusic(dirname(file));
     const cues = Object.entries((board.MUSIC ?? {})).filter(([name]) => !name.startsWith('$'));
     const used = new Set((board.MUSIC?.$timeline ?? []).map((span) => span.cue));
     const notes = [];

@@ -238,10 +238,10 @@ Our working defaults, all of them ours to overturn:
 
 ## 4. Generating a bed
 
-Use the saved `models.music` through [music routing](../../_shared/music-routing.md).
+Use connected ACE Music for new episode score, and bind the selected recording as described above. For existing provider jobs, see [music routing](../../_shared/music-routing.md).
 Name a channel bed as the cue's `asset` only when its dramatic role fits the scene; otherwise the
 cue is generated for this episode, and a file made for another episode's cue is not used. Translate prompt intent into the selected adapter's native fields.
-Do not switch providers because an example below uses Lyria. Output duration is measured;
+The Lyria examples below document historical cues. Output duration is measured;
 the builder handles looping and placement. Provider controls are requests, not proof that
 a generated track follows every transition or preserves a motif.
 

@@ -450,7 +450,8 @@ game audio or room? Name the change in the viewer's understanding or feeling tha
 If the dry scene does the job, record `none`. Treat a request to clear one episode as scoped to
 that episode. Then give every scene one decision with its reason:
 
-- `native` for gateway MiniMax H3 to include instrumental music with the scene. Choose it only for a deliberate native score when the project permits that route. Undecided story-first scenes request an unscored take. Write the reason and keep the post-production timeline free of a second bed for that scene. Choose `score` for a specific track or music that continues across scene requests.
+- `native` describes an already generated H3 take whose score the edit intentionally retains.
+  For new takes, keep the scene soundtrack dry and choose a separate ACE recording or `none`.
 - `score` with a cue, where the story needs it: the scene that turns the sequence's question,
   the answer, a stretch without lines that carries feeling or motion. Scenes that follow each
   other on one feeling share one spot, so the music runs unbroken across them.

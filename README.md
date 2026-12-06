@@ -660,7 +660,7 @@ Autoproduce names channel beds as `asset` cues or generates the episode's own cu
 New timeline-scored boards use `MUSIC.$timeline`: music enters at a stable shot-ID/offset,
 continues across cuts without restarting, and follows one span-relative gain curve until
 its authored exit. Assembly resolves actual rendered frame boundaries before mixing.
-Gateway MiniMax H3 requests instrumental background music by default. Set `production.h3BackgroundMusic` to `false` to turn it off for a project, or set `video_plan.args.h3BackgroundMusic` to `false` for one take. Dialogue and environmental sound keep their own settings.
+New Gateway MiniMax H3 takes keep dialogue and environmental sound in the scene. Generate new background score with ACE Music and bind its song ID, file and SHA-256 to the storyboard cue. Existing takes with native score can still be selected and assembled. Compare a separate cue with the dry scene using `build-reel.sh WORK BOARD --music compare --from-shot ID --to-shot ID`.
 `$timeline:[]` needs no separate BGM file and retains audio from the take. `story_music` decides each
 scene (`native` for gateway H3 music, `score` for a separate cue, or `none`) against the channel's saved
 `production.musicDirection`, so silence is a recorded choice; a span may start later in its cue

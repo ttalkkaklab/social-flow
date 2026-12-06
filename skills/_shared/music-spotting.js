@@ -18,16 +18,6 @@ function sceneCueLookup(board) {
   };
 }
 
-function h3BackgroundMusic(board, scene, projectDefault = true) {
-  const { h3BackgroundMusic: preference = projectDefault } = board.PRODUCTION ?? {};
-  if (typeof preference !== 'boolean') throw new Error('PRODUCTION.h3BackgroundMusic must be a boolean');
-  if (scene.music?.decision) return scene.music.decision === 'native';
-  if (board.STORY?.authoring === 'story-first') return false;
-  if (Array.isArray(board.MUSIC?.$timeline)) return preference && sceneCueLookup(board)(scene.no).length === 0;
-  // A legacy bed starts at the opening and continues across cue changes.
-  return preference && !board.MUSIC?.base && !board.SCENES.some(card => card.sound?.cue);
-}
-
 // Use the downloaded bytes that were auditioned with the picture, including on
 // the library review page. Symlinks must still resolve inside this storyboard.
 function selectedRecording(cue, directory) {
@@ -42,4 +32,4 @@ function selectedRecording(cue, directory) {
   return file;
 }
 
-module.exports = { sceneCueLookup, h3BackgroundMusic, selectedRecording };
+module.exports = { sceneCueLookup, selectedRecording };
