@@ -2766,12 +2766,12 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  const preview=planVideo(input,false);
  const lockDir=path.join(store,'scene-prompts','1');
  fs.mkdirSync(lockDir,{recursive:true});
- const lockPrefix=path.join(lockDir,preview.contextRevision+'.voice-v2.h3-music-on-v');
+ const lockPrefix=path.join(lockDir,preview.contextRevision+'.voice-v2.h3-music-');
  const archivedDigest=digest('previous compiler output');
- fs.writeFileSync(lockPrefix+'4.camera-path-v1',archivedDigest);
+ fs.writeFileSync(lockPrefix+'on-v4.camera-path-v1',archivedDigest);
  const plan=planVideo(input,true);
- assert.equal(fs.readFileSync(lockPrefix+'4.camera-path-v1','utf8'),archivedDigest);
- assert.equal(fs.readFileSync(lockPrefix+'5.camera-path-v1.reference-roles-v1','utf8'),digest(JSON.stringify(plan.args.prompt)));
+ assert.equal(fs.readFileSync(lockPrefix+'on-v4.camera-path-v1','utf8'),archivedDigest);
+ assert.equal(fs.readFileSync(lockPrefix+'off-v5.camera-path-v1.reference-roles-v1','utf8'),digest(JSON.stringify(plan.args.prompt)));
  assert.equal(plan.args.prompt.split('{s1.image}').length-1,1);
  assert.match(plan.args.prompt,/Opening composition[^\n]*\nThe door is shut\.[\s\S]*opens the door[\s\S]*Closing state: The door is shut\./);
  const line=f.board.SCENES[0].narration[0],turn=plan.sceneRequest.shots[0].dialogue[0];
