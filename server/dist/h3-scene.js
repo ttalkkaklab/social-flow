@@ -103,6 +103,36 @@ function mixDirection(text, cues, scope = '') {
         return sentence.replace(/,\s*no (?:background (?:music|score)|music|bgm)([.!?;]?)$/i, '$1');
     }).filter(Boolean).join(' ');
 }
+// Check the actual wire text, including stored prompts, shot actions and scene
+// briefs. Recognize the music role regardless of which verb introduces it.
+function assertUnscoredPrompt(prompt, lines) {
+    const direction = promptSpans(prompt, lines).map(span => span.quoted ? ' ' : span.text).join('');
+    const role = /\b(?:background (?:music|score|soundtrack)|non[- ]?diegetic (?:music|score|soundtrack)|(?:cinematic|film|instrumental|musical|orchestral) (?:music|score|soundtrack)|underscore|bgm|music|score|soundtrack)\b/gi;
+    const device = /\b(?:radio|speakers?|television|tv|phone|headphones|stereo|jukebox|sound system)\b/i;
+    for (const clause of direction.split(/[.!?;\n]/)) {
+        for (const match of clause.matchAll(role)) {
+            const before = clause.slice(0, match.index), after = clause.slice(match.index + match[0].length);
+            // A bare word can also describe a prop, a sports result or a reference track.
+            if (/^(?:music|score|soundtrack)$/i.test(match[0])) {
+                const directive = /\b(?:add|compose|cue|generate|include|introduce|layer|play|start|use)\s+(?:[\w-]+\s+){0,3}$/i.test(before);
+                const entrance = /^\s*(?::|(?:builds?|enters?|fades?|plays?|rises?|swells?|under(?:neath)?|over the scene|until|except|unless)\b)/i.test(after);
+                if ((!directive && !entrance) || /^\s+(?:box|stand|sheet|room|teacher|class|lesson|store|shop)\b/i.test(after))
+                    continue;
+            }
+            const excluded = /\b(?:no|without|omit|exclude|avoid|do not (?:use|add|include|generate|play))\s+(?:(?:any|added|separate|instrumental|new|additional)\s+)*$/i.test(before);
+            if (excluded && !/^\s+(?:until|except|unless)\b/i.test(after))
+                continue;
+            // A physical source stays in the scene soundtrack.
+            const source = /^\s+(?:(?:is playing|plays|comes|coming|playing)\s+)?(?:from|on|through)\s+((?:[\w-]+\s+){0,3}[\w-]+)/i.exec(after);
+            if (source && device.test(source[1]))
+                continue;
+            const player = /([\w ]+)\s+(?:plays?|is playing|emits?|broadcasts?)\s+(?:[\w-]+\s+){0,3}$/i.exec(before);
+            if (player && device.test(player[1].trim().split(/\s+/).slice(-2).join(' ')))
+                continue;
+            throw new Error('scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from ACE');
+        }
+    }
+}
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
 function h3VoiceSample(root, source) {
     const rate = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', 'file:' + source.path], { encoding: 'utf8', timeout: 15000 }).trim();
@@ -513,13 +543,6 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const stored = savedPrompt === undefined ? undefined : withoutShotClocks(savedPrompt, [...spoken]);
     if (stored !== undefined && stored !== savedPrompt)
         warnings.push('h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.');
-    if (!backgroundMusic && stored !== undefined) {
-        const scoreDirectives = new Set();
-        for (const line of stored.split('\n'))
-            mixDirection(line, scoreDirectives);
-        if (scoreDirectives.size)
-            throw new Error('scene_music_conflict: remove the background-score instruction from the stored prompt for an unscored take');
-    }
     const policy = videoTextPolicy(shownWords);
     const music = backgroundMusic ? 'Include audible instrumental background music suited to the scene.' : 'No background music. Preserve the sounds made within the scene.';
     const added = stored === undefined ? [] : [
@@ -527,6 +550,8 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         ...((backgroundMusic ? /background music/i : /no background music/i).test(stored) ? [] : [music]),
     ];
     const prompt = stored === undefined ? composedPrompt : [stored, ...added].join('\n');
+    if (!backgroundMusic)
+        assertUnscoredPrompt(prompt, [...spoken]);
     if (stored !== undefined) {
         for (const member of cast.values())
             if (!prompt.includes('{' + member.id + '.'))

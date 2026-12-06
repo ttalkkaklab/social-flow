@@ -2842,7 +2842,18 @@ test('new H3 takes preserve speech and source music while all new score goes to 
  scene.videoDirection.prompt=first.promptTemplate.replace('No background music. Preserve the sounds made within the scene.',
    'Include audible instrumental background music suited to the scene.');
  f.save();assert.throws(()=>plan('stale-scored-prompt'),/scene_music_conflict/);
+ for(const instruction of ['Generate instrumental background music during the reveal.',
+   'An orchestral score swells as the door opens.', 'No background music until the reveal.',
+   'Add music for the reveal.', 'No music until the reveal.', 'Music: soft strings under the dialogue.',
+   'A driving soundtrack builds under the chase.', 'Compose a melancholic score for the reveal.']) {
+   scene.videoDirection.prompt=first.promptTemplate+'\n'+instruction; f.save();
+   assert.throws(()=>plan('conflicting-direction'),/scene_music_conflict/);
+ }
+ scene.videoDirection.prompt=first.promptTemplate+'\nBackground music plays from the radio. The radio plays orchestral music. She opens a music box.';f.save();
+ assert.match(wire(plan('diegetic-radio')),/Background music plays from the radio/);
  delete scene.videoDirection.prompt;
+ scene.videoDirection.sound='Generate instrumental background music during the reveal.';f.save();
+ assert.throws(()=>plan('conflicting-scene-sound'),/scene_music_conflict/);
  scene.videoDirection.sound='No background music, only the wind and the radio.';
  scene.videoDirection.emotion='She reads the message "Be still. No music. Come back."'; f.save();
  assert.match(wire(plan('radio')),/Environmental sound: only the wind and the radio\./i);

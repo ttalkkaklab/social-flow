@@ -136845,6 +136845,28 @@ function mixDirection(text4, cues, scope = "") {
     return sentence2.replace(/,\s*no (?:background (?:music|score)|music|bgm)([.!?;]?)$/i, "$1");
   }).filter(Boolean).join(" ");
 }
+function assertUnscoredPrompt(prompt, lines) {
+  const direction = promptSpans(prompt, lines).map((span) => span.quoted ? " " : span.text).join("");
+  const role2 = /\b(?:background (?:music|score|soundtrack)|non[- ]?diegetic (?:music|score|soundtrack)|(?:cinematic|film|instrumental|musical|orchestral) (?:music|score|soundtrack)|underscore|bgm|music|score|soundtrack)\b/gi;
+  const device = /\b(?:radio|speakers?|television|tv|phone|headphones|stereo|jukebox|sound system)\b/i;
+  for (const clause of direction.split(/[.!?;\n]/)) {
+    for (const match2 of clause.matchAll(role2)) {
+      const before = clause.slice(0, match2.index), after = clause.slice(match2.index + match2[0].length);
+      if (/^(?:music|score|soundtrack)$/i.test(match2[0])) {
+        const directive = /\b(?:add|compose|cue|generate|include|introduce|layer|play|start|use)\s+(?:[\w-]+\s+){0,3}$/i.test(before);
+        const entrance = /^\s*(?::|(?:builds?|enters?|fades?|plays?|rises?|swells?|under(?:neath)?|over the scene|until|except|unless)\b)/i.test(after);
+        if (!directive && !entrance || /^\s+(?:box|stand|sheet|room|teacher|class|lesson|store|shop)\b/i.test(after)) continue;
+      }
+      const excluded = /\b(?:no|without|omit|exclude|avoid|do not (?:use|add|include|generate|play))\s+(?:(?:any|added|separate|instrumental|new|additional)\s+)*$/i.test(before);
+      if (excluded && !/^\s+(?:until|except|unless)\b/i.test(after)) continue;
+      const source2 = /^\s+(?:(?:is playing|plays|comes|coming|playing)\s+)?(?:from|on|through)\s+((?:[\w-]+\s+){0,3}[\w-]+)/i.exec(after);
+      if (source2 && device.test(source2[1])) continue;
+      const player = /([\w ]+)\s+(?:plays?|is playing|emits?|broadcasts?)\s+(?:[\w-]+\s+){0,3}$/i.exec(before);
+      if (player && device.test(player[1].trim().split(/\s+/).slice(-2).join(" "))) continue;
+      throw new Error("scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from ACE");
+    }
+  }
+}
 function h3VoiceSample(root, source2) {
   const rate2 = execFileSync17("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source2.path], { encoding: "utf8", timeout: 15e3 }).trim();
   if (rate2 === "32000") return source2.path;
@@ -137209,11 +137231,6 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   const stored = savedPrompt === void 0 ? void 0 : withoutShotClocks(savedPrompt, [...spoken]);
   if (stored !== void 0 && stored !== savedPrompt)
     warnings.push("h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.");
-  if (!backgroundMusic && stored !== void 0) {
-    const scoreDirectives = /* @__PURE__ */ new Set();
-    for (const line of stored.split("\n")) mixDirection(line, scoreDirectives);
-    if (scoreDirectives.size) throw new Error("scene_music_conflict: remove the background-score instruction from the stored prompt for an unscored take");
-  }
   const policy = videoTextPolicy(shownWords);
   const music = backgroundMusic ? "Include audible instrumental background music suited to the scene." : "No background music. Preserve the sounds made within the scene.";
   const added = stored === void 0 ? [] : [
@@ -137221,6 +137238,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     ...(backgroundMusic ? /background music/i : /no background music/i).test(stored) ? [] : [music]
   ];
   const prompt = stored === void 0 ? composedPrompt : [stored, ...added].join("\n");
+  if (!backgroundMusic) assertUnscoredPrompt(prompt, [...spoken]);
   if (stored !== void 0) {
     for (const member of cast.values()) if (!prompt.includes("{" + member.id + "."))
       warnings.push(`h3_picture_unnamed: ${member.id} is sent with pictures that the stored prompt never names. Name them as {${member.id}.face} or {${member.id}.image}.`);
