@@ -154803,7 +154803,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     description: `Create a shot\u2019s start or end image.
 
-Use after shot_icons for every new storyboard image, including Codex host images. Compose with the cast panels, props and place. Set the axis in story_scene. The first shot guides later layouts. Each shot sets its own crop, cast, gaze and action.
+Use it after shot_icons for every new storyboard image, including Codex host images. Compose with the cast panels, props and place. Set the axis in story_scene. The first shot guides later layouts. Each shot sets its own crop, cast, gaze and action.
 
 For a targeted edit use editExisting:true. To correct a likeness, pass faceCharacter: Image 1 sets the scene and wardrobe, Image 2 the registered face. Other edits use Image 1 alone. preserve names details to keep. Size defaults to the saved frame. Omit location and props.
 To correct a generated start image's crop, set editExisting:true and reframe:true. The saved size, crop and viewpoint are recompiled with prompt as the opening action/correction; dimensions default to the current delivery aspect. Reframe is only for frame:start and never certifies pixels or clears stale evidence.
