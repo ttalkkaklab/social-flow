@@ -42,7 +42,7 @@ function readScenarioContinuity(directory, board) {
     const pictures = (placements.get(key) ?? []).map(({scene, pictureBeat, opening, owners}) =>
       ({scene, pictureBeat, opening, shots:owners.map(({id, performance}) => ({id, performance}))}));
     const event = events.get(key);
-    return {key, kind:event?.kind ?? null, text:event?.text ?? null, pictures};
+    return {key, kind:event?.kind ?? null, character:event?.character, to:event?.to, delivery:event?.delivery, text:event?.text ?? null, pictures};
   };
   for (const dependency of dependencies) {
     const {cause, effect} = dependency;
@@ -59,10 +59,11 @@ function picturePlacements(board, events, warn) {
   const placements = new Map();
   const sceneByNo = new Map((board.STRUCTURE?.scenes ?? []).map(scene => [scene.no, scene]));
   const excerpts = new Map();
-  for (const {shot, kind, character, quote} of storyPerformance(board)) {
+  for (const {shot, group, kind, character, to, delivery, quote} of storyPerformance(board)) {
     if (!quote) continue;
     if (!excerpts.has(shot)) excerpts.set(shot, []);
-    excerpts.get(shot).push({kind, ...(character ? {character} : {}), text:quote});
+    const line = kind === 'action' ? undefined : board.SCENES[shot - 1].narration?.[group - 1];
+    excerpts.get(shot).push({kind, character:line?.speaker ?? character, to, delivery, voiceoverKind:line?.voiceoverKind, text:quote});
   }
   const cards = new Map();
   for (const [index, shot] of (board.SCENES ?? []).entries()) {
@@ -75,11 +76,14 @@ function picturePlacements(board, events, warn) {
   for (const no of sceneOrder) {
     for (const beat of sceneByNo.get(no)?.pictureBeats ?? []) {
       picture++;
+      const keys = beat.scenarioEvents ?? [];
+      if (!keys.length) continue;
       const owners = (cards.get(no) ?? []).filter(card => card.beat === beat.key);
-      for (const [position, key] of (beat.scenarioEvents ?? []).entries()) {
+      const speech = owners.length === 1 ? spokenPositions(keys, events, owners[0].performance) : new Map();
+      for (const [position, key] of keys.entries()) {
         if (!events.has(key)) warn('Picture ' + beat.key + ' refers to unknown scenario event ' + key, [no]);
         if (!placements.has(key)) placements.set(key, []);
-        placements.get(key).push({scene:no, pictureBeat:beat.key, opening:beat.opening, picture, position, owners});
+        placements.get(key).push({scene:no, pictureBeat:beat.key, opening:beat.opening, picture, position, owners, spoken:speech.get(key)});
       }
     }
   }
@@ -113,31 +117,53 @@ function linkStatus(evidence, response, placements, events, warn) {
     warn('Bind a shot to the planned picture for ' + unbound.map(end => end.key).join(', ') + '.', scenes);
     return 'missing_shot';
   }
-  const spoken = ends.map(end => {
-    const event = events.get(end.key);
-    return event.kind === 'action' ? null : spokenPosition(end.pictures[0].shots[0].performance, event);
-  });
+  const spoken = [first.spoken, second.spoken];
   const missingLines = ends.filter((end, i) => spoken[i] === -1);
   if (missingLines.length) {
-    for (const end of missingLines) warn('Check the spoken evidence for ' + end.key + ' on ' + end.pictures[0].shots[0].id + ': ' + end.text, scenes);
+    for (const end of missingLines) warn('Check the words, speaker and listener for ' + end.key + ' on ' + end.pictures[0].shots[0].id + ': ' + end.text, scenes);
     return 'check_speech';
   }
-  if (samePicture && !simultaneous && spoken.every(position => position !== null) && spoken[0] > spoken[1]) {
+  if (samePicture && !simultaneous && first.spoken !== undefined && second.spoken !== undefined && first.spoken > second.spoken) {
     warn('The written lines on ' + first.owners[0].id + ' deliver ' + response.key + ' before ' + evidence.key + '.', scenes);
     return 'out_of_order';
   }
   return 'linked';
 }
 
-function spokenPosition(performance, event) {
+function matchesSpeech(event, line) {
+  if (event.character && event.character !== line.character || event.delivery && event.delivery !== line.delivery) return false;
+  const namedListener = event.to && !['audience', 'self', 'unidentified'].includes(event.to);
+  if (namedListener && (event.to !== line.to || line.delivery === 'voiceover' && event.delivery !== 'voiceover')) return false;
+  if (event.to && event.to !== 'unidentified' && line.to && line.to !== 'unidentified' && event.to !== line.to) return false;
+  if (line.voiceoverKind === 'inner_thought') {
+    return !namedListener && (event.kind === 'narration' || event.to === 'self' && event.delivery === 'voiceover');
+  }
+  return event.kind === line.kind;
+}
+
+// Bind each keyed utterance to its own words once per card. Several later
+// decisions may rely on that same event without consuming another utterance.
+function spokenPositions(keys, events, performance) {
   const words = s => s.normalize('NFKC').toLowerCase().split(/[\p{P}\s]+/u).filter(Boolean);
-  const spoken = performance.filter(e => e.kind !== 'action').flatMap(e => words(e.text).map(word => ({word, speaker:e.character})));
-  const target = words(event.text);
-  if (!target.length) return -1;
-  return spoken.findIndex((_, start) => target.every((word, i) => {
-    const token = spoken[start + i];
-    return token?.word === word && (!event.character || event.character === token.speaker);
-  }));
+  const tokens = performance.filter(e => e.kind !== 'action').flatMap(line => words(line.text).map(word => ({word, line})));
+  const occupied = new Set(), positions = new Map();
+  let next = 0;
+  for (const key of keys) {
+    const event = events.get(key);
+    if (!event || event.kind === 'action') continue;
+    const target = words(event.text);
+    const candidates = [];
+    for (let start = 0; target.length && start + target.length <= tokens.length; start++) {
+      if (target.every((word, i) => !occupied.has(start + i) && tokens[start + i].word === word && matchesSpeech(event, tokens[start + i].line)))
+        candidates.push(start);
+    }
+    const start = candidates.find(index => index >= next) ?? candidates[0] ?? -1;
+    positions.set(key, start);
+    if (start === -1) continue;
+    next = Math.max(next, start + target.length);
+    for (let i = start; i < start + target.length; i++) occupied.add(i);
+  }
+  return positions;
 }
 
 module.exports = {readScenarioContinuity};

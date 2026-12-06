@@ -182,7 +182,11 @@ For a self-contained event, an explicit `requires:[]` records that the author
 found no earlier evidence it relies on. An older scenario can have no record.
 The [continuity reader](scenario-continuity.js) returns the scenario event, the
 planned opening and the shot's written performance side by side. For a keyed line,
-it also checks the words and speaker on that card. Read the action and staging to
+it checks the words, speaker, and any specified delivery. For a line addressed to
+another character, name the listener in the shot's performance event (`to`).
+A private thought reaches the thinker and the audience. A repeated call needs
+another spoken occurrence. Several responses can rely on the same call by citing
+its original event key. Read the action and staging to
 judge whether a viewer and the character could actually see or hear the evidence.
 
 After selecting the causal direction, write the scene sequence as observable performance.

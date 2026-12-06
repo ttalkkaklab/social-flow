@@ -746,6 +746,36 @@ describe('story first, then characters and lines', () => {
     assert.deepEqual([read().status, read().findings.length], ['none_declared',0]);
   });
 
+  it('checks who can hear a prerequisite and assigns a separate utterance to each call', () => {
+    const dir = tmp();
+    const call = {kind:'dialogue', character:'guard', to:'elia', text:'Can you hear me?'};
+    const events = [{...call, key:'first-call'}, {...call, key:'second-call'},
+      {kind:'action', key:'opens', requires:['first-call','second-call'], text:'Elia opens the gate.'}];
+    writeFileSync(join(dir,'scenario.md'), '```scenario-json\n' + JSON.stringify({beats:[{events}]}) + '\n```\n');
+    const cue = {kind:'dialogue', character:'guard', to:'elia', group:1};
+    const line = {tts:call.text, speaker:'guard', delivery:'off_screen'};
+    const calls = {id:'s0001', scene:1, pictureBeat:'door', narration:[line], performance:[cue]};
+    const board = {SCENES:[calls,{id:'s0002',scene:1,pictureBeat:'opens'}], STRUCTURE:{
+      sequences:[{scenes:[1]}], scenes:[{no:1,pictureBeats:[
+        {key:'door', scenarioEvents:['first-call','second-call']}, {key:'opens', scenarioEvents:['opens']},
+      ]}],
+    }};
+    const {readScenarioContinuity} = createRequire(import.meta.url)('../../skills/storyboard/references/scenario-continuity.js');
+    const statuses = () => readScenarioContinuity(dir, board).links.map(link => link.status);
+    assert.deepEqual(statuses(), ['linked','check_speech']);
+    calls.narration.push({...line});
+    calls.performance.push({...cue,group:2});
+    assert.deepEqual(statuses(), ['linked','linked']);
+    calls.performance[1].to = 'someone-else';
+    assert.deepEqual(statuses(), ['linked','check_speech']);
+    calls.performance[1].to = 'elia';
+    Object.assign(calls.narration[1], {delivery:'voiceover', voiceoverKind:'inner_thought'});
+    assert.deepEqual(statuses(), ['linked','check_speech']);
+    calls.narration.splice(0,1);
+    calls.performance = [{kind:'narration',group:1,character:'guard',to:'elia'}];
+    assert.deepEqual(statuses(), ['check_speech','check_speech']);
+  });
+
   it('a board records its story language once and keeps it', () => {
     const dir = tmp(), sequences = [{ id: 'q1', title: 'Opening', purpose: 'They meet' }];
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences });

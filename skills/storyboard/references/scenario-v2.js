@@ -54,7 +54,8 @@ function scenarioPrerequisites(beats) {
       const duplicate = events.has(e.key);
       if (duplicate) issues.push(at + ' repeats scenario event key ' + e.key);
       if (unresolvedTiming) issues.push(at + ' cannot place the linked action ' + e.key + ' in the performance');
-      events.set(e.key, {key:e.key, kind:e.kind, character:e.character, text:e.text, beat:i + 1, moment, ambiguous:duplicate || unresolvedTiming});
+      events.set(e.key, {key:e.key, kind:e.kind, character:e.character, to:e.to, delivery:e.delivery,
+        text:e.text, beat:i + 1, moment, ambiguous:duplicate || unresolvedTiming});
       if (e.requires === undefined) continue;
       if (!Array.isArray(e.requires) || e.requires.some(k => !text(k)) || new Set(e.requires).size !== e.requires.length) {
         issues.push(e.key + ' requires an array of distinct scenario event keys');
