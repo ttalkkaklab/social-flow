@@ -1841,7 +1841,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { outline?: boo
   const opening = () => openingReading(next, episodePlatforms(dirname(file)));
   const result: ApplyResult = {
     file, written: false, created: !exists, approvalDropped: header.some((h) => /^\/\/\s*approved:/.test(h)),
-    shots: (next.SCENES ?? []).length, scenes: st ? st.scenes.length : 0, sequences: st ? st.sequences.length : 0,
+    shots: (next.SCENES ?? []).length, scenes: st?.scenes?.length ?? 0, sequences: st?.sequences?.length ?? 0,
     ...audienceResult, synced, findings, board: [digest, () => (st?.scenes ?? []).flatMap(scene => picturePlanAdvice(scene, next)), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
       .flatMap((read) => { try { return read(); } catch { return []; } }),
   };
@@ -3943,6 +3943,10 @@ export const shotPromptSchema = z.object({
   id: shotIdSchema,
   start: nonEmpty.optional().describe('The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold'),
   action: nonEmpty.describe('What happens in the shot, in English: the subjects\' movement from the opening picture'),
+  motion: z.object({
+    subject: nonEmpty, visibleChange: nonEmpty,
+    beats: z.array(z.object({state:nonEmpty, at:z.number().finite().nonnegative().optional()}).strict()).min(2),
+  }).strict().nullable().optional().describe('Pass null to clear the old subject movement. Otherwise replace the subject action and its ordered visible states. On H3 omit seconds. The final state supplies the shot ending.'),
   end: nonEmpty.optional().describe('The closing picture, in English'),
   sound: nonEmpty.optional().describe('Ambient sound and effects, in English; the shot\'s lines come from shot_dialogue. "no music" is added unless it names music'),
   openingPositions: openingPositionsSchema.optional(),
@@ -3958,7 +3962,7 @@ export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyRe
   const shot = shots[index], plan = (shot.shot ?? {}) as Record<string, unknown>, visual = (shot.visual ?? {}) as Record<string, unknown>;
   const mode = (plan.render as { mode?: string } | undefined)?.mode;
   if (mode !== 'generated_video') throw new Error(`shot_prompt: ${args.id} is a ${mode ?? 'unrouted'} cut; this writer takes the action of a generated_video shot`);
-  const frames = (visual.frames ?? {}) as { mode?: string }, msr = frames.mode === 'reference';
+  const frames = (visual.frames ?? {}) as { mode?: string; endState?:string }, msr = frames.mode === 'reference';
   if (args.openingPositions) {
     const ids = new Set(args.openingPositions.map(row => row.character));
     if (ids.size !== args.openingPositions.length) throw new Error('openingPositions: list each character once');
@@ -3975,13 +3979,15 @@ export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyRe
     if (!castRegistry(args.path, win).ids.has(binding.speaker) || !contract().castOf(shot)?.includes(binding.speaker) || nonEnglishOutsideQuotes(binding.description))
       throw new Error('video_speaker_binding_invalid: bind visible cast members with English appearance descriptions');
   }
-  if (msr && [args.action, args.end, args.sound].some(value => value && (shot.narration ?? []).some(line => line.tts && value.includes(line.tts))))
+  const motion = args.motion;
+  const cuesToWrite = [args.start,args.action,args.end,args.sound,motion?.subject,motion?.visibleChange,...(motion?.beats.map(beat=>beat.state) ?? [])];
+  if (msr && cuesToWrite.some(value => value && (shot.narration ?? []).some(line => line.tts && value.includes(line.tts))))
     throw new Error('video_dialogue_embedded: write only action and sound here; shot_dialogue owns the spoken words');
   const cues = shot.sound?.effects;
   if (Array.isArray(cues) && args.sound && cues.some(e => e?.audience && e.description &&
     args.sound!.toLowerCase().includes(String(e.description).toLowerCase())))
     throw new Error('audience_delivery_conflict: write this cue in post and keep shot_prompt.sound diegetic');
-  for (const cue of [args.start,args.action,args.end,args.sound]) if (cue && nonEnglishOutsideQuotes(cue))
+  for (const cue of cuesToWrite) if (cue && nonEnglishOutsideQuotes(cue))
     throw new Error('video_prompt_language: write the opening state, visible action, closing state and sound in English');
   const prior = (visual.video ?? {}) as Record<string,unknown>;
   const start = contract().shotImage(win, shot);
@@ -3991,12 +3997,29 @@ export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyRe
   const video = {...prior};
   if (args.openingPositions) Object.assign(video,{openingPositions:args.openingPositions, openingImageSha256:hash});
   if (args.speakerBindings) Object.assign(video,{speakerBindings, speakerBindingImageSha256:hash});
-  const design: Record<string,unknown> = {...plan.videoDesign as Record<string,unknown>, ...(args.start ? {before:args.start} : {}), ...(args.end ? {after:args.end} : {})};
+  const end = args.end ?? motion?.beats.at(-1)?.state;
+  const design: Record<string,unknown> = {...plan.videoDesign as Record<string,unknown>, ...(args.start ? {before:args.start} : {}), ...(end ? {after:end} : {})};
+  const nextFrames = {...frames};
+  if (motion === null) {
+    const previous = design.motion as {kind?:string; beats?:{state:string}[]} | undefined;
+    const last = previous?.kind === 'subject_action' ? previous.beats?.at(-1)?.state : undefined;
+    delete design.motion;
+    if (!end && last && design.after === last) delete design.after;
+    if (!end && last && nextFrames.endState === last) delete nextFrames.endState;
+  }
+  if (end && frames.mode === 'first_last') nextFrames.endState = end;
+  if (motion) {
+    const { subjectBeatErrors } = loadFromHere(join(REFERENCES_DIR, 'production-mode.js'));
+    const untimed = motion.beats.every(beat => beat.at === undefined);
+    const errors = subjectBeatErrors(motion.beats, end, shot.duration, untimed);
+    if (errors.length) throw new Error('shot_motion_invalid: ' + errors.join('. '));
+    design.motion = { ...motion, kind: 'subject_action' };
+  }
   // Timed boards own their action in the timeline. Retain existing aliases for older readers.
   if (!shot.timeline || design.action !== undefined) design.action = args.action;
   shots[index] = {...shot, ...(shot.timeline ? {timeline:{...shot.timeline,action:args.action,...(args.openingPositions ? {openingPositions:args.openingPositions} : {})}} : {}),
     shot:{...plan,videoDesign:design}, visual:{...visual,...(visual.action !== undefined ? {action:args.action} : {}),
-      ...(args.end && frames.mode === 'first_last' ? {frames:{...frames,endState:args.end}} : {}),...(Object.keys(video).length ? {video} : {})},
+      ...(visual.frames && (motion === null || end && frames.mode === 'first_last') ? {frames:nextFrames} : {}),...(Object.keys(video).length ? {video} : {})},
     ...(args.sound ? {sound:{...shot.sound, diegetic:args.sound}} : {})} as Shot;
   // The scene opening and its first shot can describe the same inspected frame. Later
   // shot positions remain local; a scene's reference numbers belong to its own cast list.

@@ -52,6 +52,10 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    A short hold can reveal the silhouette before a flash or dust obscures it.
    Let the style guide the effect, such as a smear in animation or settling cloth
    in live action. Set duration once for the scene or part and cue cuts by the event.
+   If two flashes interrupt the same exchange, describe what the viewer sees and
+   hears between them. Give the intervening view its own card when it reveals a
+   change of position. For a crowd shot, name who moves first and which other
+   figure reacts. Describe where the lead reappears when a passerby hides them.
 5. Give each picture a `purpose` and list the details to `preserve` or `avoid`.
    For two silent leads, declare their visual references and stage both figures
    relative to the same landmark. A speaker needs their own voice slot only for
@@ -59,6 +63,11 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    wardrobe in the opening picture. On a reference route, compare each label in
    the compiled prompt with the file the adapter will send. On gateway H3 also use
    `referenceContinuity.opening` and `bridge` for the spatial link between views.
+   If the result depends on a specific pose, attach a second composition reference
+   to the last shot with `use: video`. Set `referenceContinuity.closingReference`
+   to that reference's ID. Keep the shot's opening picture in `referenceImage`.
+   H3 sees the closing picture as an untimed guide. Compare the actual final pose
+   and the movement leading into it with the reference during playback.
    Spot a separate score on the music timeline when the scene calls for one.
 
 For example, open wide on two color-coded robots with a floor stripe between them.
@@ -346,3 +355,5 @@ claims are not plugin defaults.
 The action rows come from https://www.youtube.com/watch?v=muYZFUNhnsI (2026-11-16), a sponsored
 tutorial that shows one Seedance 2.5 result per move; its claim that a move's name alone steers
 the camera is not adopted, and no other model was tested.
+
+For a revised action, write the moving subject, visible change and ordered body positions with `shot_prompt.motion`. For example, a skater starts beside the doorway, crosses the lit stripe and comes to rest against the rail. Use the last beat as the shot ending. Omit seconds for H3.

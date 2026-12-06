@@ -50065,6 +50065,7 @@ var referenceContinuitySchema = external_exports.object({
   opening: sceneText.describe("What the opening picture establishes: identify the subjects and their screen positions or a fixed landmark."),
   bridge: sceneText.describe("The visible change connecting the two compositions, including travel or gaze direction when it changes."),
   closing: sceneText.describe("What the audience sees in the closing composition and where the subjects finish."),
+  closingReference: external_exports.string().trim().min(1).optional().describe("For H3, the ID of a video composition reference on the final shot of this scene or part. Its picture guides the resulting pose after the action."),
   groups: external_exports.array(external_exports.object({
     throughCard: external_exports.number().int().positive().describe("Inclusive one-based position of the last story card in this dramatic beat."),
     action: sceneText.describe("The story event shared by these cards. Keep replies together while the situation holds.")
@@ -56041,6 +56042,11 @@ var shotPromptSchema = external_exports.object({
   id: shotIdSchema,
   start: nonEmpty.optional().describe("The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold"),
   action: nonEmpty.describe("What happens in the shot, in English: the subjects' movement from the opening picture"),
+  motion: external_exports.object({
+    subject: nonEmpty,
+    visibleChange: nonEmpty,
+    beats: external_exports.array(external_exports.object({ state: nonEmpty, at: external_exports.number().finite().nonnegative().optional() }).strict()).min(2)
+  }).strict().nullable().optional().describe("Pass null to clear the old subject movement. Otherwise replace the subject action and its ordered visible states. On H3 omit seconds. The final state supplies the shot ending."),
   end: nonEmpty.optional().describe("The closing picture, in English"),
   sound: nonEmpty.optional().describe(`Ambient sound and effects, in English; the shot's lines come from shot_dialogue. "no music" is added unless it names music`),
   openingPositions: openingPositionsSchema.optional(),

@@ -95293,7 +95293,8 @@ var require_scene_direction = __commonJS({
         return Array.from(groups, (index) => lines[index]);
       }
       function closingState(card) {
-        return text4(card.shot?.videoDesign?.after) || text4(card.visual?.frames?.endState) || text4(card.visual?.video?.promptSource?.end);
+        const design = card.shot?.videoDesign;
+        return text4(design?.after) || text4(card.visual?.frames?.endState) || text4(card.visual?.video?.promptSource?.end) || (design?.motion?.kind === "subject_action" ? text4(design.motion.beats?.at(-1)?.state) : "");
       }
       function notes(card, accept = Boolean, visualOnly = false, concise = false, scenePrompt = false, productionOnly = false, untimed = false) {
         const visual = card.visual || {}, video2 = visual.video || {}, source2 = video2.promptSource || {};
@@ -95358,6 +95359,8 @@ var require_scene_direction = __commonJS({
         if (!actions.length && text4(source2.action)) actions.push(text4(source2.action));
         const fallback = productionOnly ? [] : [card.summary].map(text4).filter(Boolean);
         const motion = (design.motion?.beats || []).filter((beat) => text4(beat?.state)).map((beat) => (!untimed && Number.isFinite(beat.at) ? "At " + beat.at + " s into this shot: " : "") + text4(beat.state));
+        if (untimed && design.motion?.kind === "subject_action" && text4(design.motion.subject))
+          motion.unshift("Moving subject: " + text4(design.motion.subject).replace(/[.!?]+$/, "") + ".");
         return {
           actions: actions.length ? actions : fallback.slice(0, 1),
           fallback,
@@ -96048,6 +96051,16 @@ var require_production_mode = __commonJS({
           })
         });
       }
+      function subjectBeatErrors(beats, after, duration5, untimed) {
+        const errors = [];
+        if (!Array.isArray(beats) || beats.length < 2 || beats.some((b) => !text4(b?.state)) || new Set(beats.map((b) => b.state.trim())).size < 2)
+          errors.push("Subject action needs distinct, ordered motion.beats with visible states");
+        else if (!untimed && beats.some((b, i2) => !Number.isFinite(b.at) || b.at < 0 || b.at > duration5 || i2 && b.at <= beats[i2 - 1].at))
+          errors.push("Subject action needs distinct, ordered motion.beats with seconds and visible states within the shot");
+        else if (text4(after) && normalize2(after) !== normalize2(beats[beats.length - 1].state))
+          errors.push("videoDesign.after must be the last motion beat, written once; drop after or make the two identical");
+        return errors;
+      }
       function motionErrors(scene, untimed = false) {
         const d = scene.shot?.videoDesign || {}, m2 = d.motion, errors = [];
         if (!m2 || !["subject_action", "spatial_reveal", "archive_hold"].includes(m2.kind))
@@ -96059,13 +96072,7 @@ var require_production_mode = __commonJS({
         if (["character", "interaction"].includes(scene.visual?.styleRole) && d.look !== "archive" && m2.kind !== "subject_action")
           errors.push("Character and interaction shots require subject_action, not a camera-only reveal");
         if (m2.kind === "subject_action") {
-          const beats = m2.beats;
-          if (!Array.isArray(beats) || beats.length < 2 || beats.some((b) => !text4(b?.state)) || new Set(beats.map((b) => b.state.trim())).size < 2)
-            errors.push("Subject action needs distinct, ordered motion.beats with visible states");
-          else if (!untimed && beats.some((b, i2) => !Number.isFinite(b.at) || b.at < 0 || b.at > scene.duration || i2 && b.at <= beats[i2 - 1].at))
-            errors.push("Subject action needs distinct, ordered motion.beats with seconds and visible states within the shot");
-          else if (text4(d.after) && normalize2(d.after) !== normalize2(beats[beats.length - 1].state))
-            errors.push("videoDesign.after must be the last motion beat, written once; drop after or make the two identical");
+          errors.push(...subjectBeatErrors(m2.beats, d.after, scene.duration, untimed));
           const directions2 = [d.action, d.continuity, scene.visual?.video?.prompt].join(" ");
           if (/keep (?:every|all) (?:person|people|characters?).{0,40}fixed|(?:people|women|characters?) (?:and door )?(?:stay|remain) fixed|only (?:very )?(?:small|subtle) (?:natural )?breathing|no new text, objects or actions/i.test(directions2))
             errors.push("Subject action contradicts a global freeze or breathing-only instruction");
@@ -96242,7 +96249,7 @@ var require_production_mode = __commonJS({
           generatedVideoMax: production.mode === "hook_only" ? 1 + scenes.filter(reused).length : RATIOS[production.mode] ? scenes.filter(eligible).length : Math.min(base.generatedVideoMax ?? 2, 2)
         };
       }
-      const api2 = { SCENE_VIDEO_ATTEMPT_LIMIT, sceneProductionPrompt: sceneProductionPrompt2, videoSlot, resolveVideoChoice, usesH3ShotPictures, BANDS, ratioMode, ratioBounds, ratioErrors, videoRender, bandContract, CAMERA_INPUT_SCHEMA, cameraInputErrors, CAMERA_PRESETS, isDrone, droneErrors, droneSample, droneSlots, droneBinding, droneCameraKeys, droneSceneErrors, STYLES, MODES, CHOICES, CUT_TYPES, RATIOS, videoCap, newCut, generated, hookScene, coverageErrors, CAMERA_SLOTS, PREVIZ_RENDERERS, VIDEO_MODELS, ASTRA_RESOLUTION, ASTRA_WIDE_RESOLUTION, astraResolution, packPresets, ALL_LOOKS, shotStyle, shotStyleErrors, eligible, reused, reuseErrors, full, signature, check: check2, policy, motionErrors, missingCameraSlots, cameraErrors, cameraWarnings, cameraDirectionWarnings, episodeMoveErrors, moveOf, travels, MOVES, staticCamera, finalState };
+      const api2 = { SCENE_VIDEO_ATTEMPT_LIMIT, sceneProductionPrompt: sceneProductionPrompt2, videoSlot, resolveVideoChoice, usesH3ShotPictures, BANDS, ratioMode, ratioBounds, ratioErrors, videoRender, bandContract, CAMERA_INPUT_SCHEMA, cameraInputErrors, CAMERA_PRESETS, isDrone, droneErrors, droneSample, droneSlots, droneBinding, droneCameraKeys, droneSceneErrors, STYLES, MODES, CHOICES, CUT_TYPES, RATIOS, videoCap, newCut, generated, hookScene, coverageErrors, CAMERA_SLOTS, PREVIZ_RENDERERS, VIDEO_MODELS, ASTRA_RESOLUTION, ASTRA_WIDE_RESOLUTION, astraResolution, packPresets, ALL_LOOKS, shotStyle, shotStyleErrors, eligible, reused, reuseErrors, full, signature, check: check2, policy, subjectBeatErrors, motionErrors, missingCameraSlots, cameraErrors, cameraWarnings, cameraDirectionWarnings, episodeMoveErrors, moveOf, travels, MOVES, staticCamera, finalState };
       if (typeof module === "object" && module.exports) module.exports = api2;
       else root.PRODUCTION_MODE = api2;
     })(typeof window === "object" ? window : globalThis);
@@ -102299,8 +102306,8 @@ var require_structure_contract = __commonJS({
       const CONTINUOUS_TIME = /^(?:continuous|immediately after(?:wards)?|same (?:moment|conversation)|바로 이어서|곧바로|직후|연속|같은 (?:순간|대화 중)|ngay (?:sau đó|lúc đó)|liên tục|continuación|en continu|続き|紧接着)$/u;
       const continuesTime = (value2) => String(value2 || "").split(/\s*[·,、/|]\s*|\s+[-–—]\s+/).some((part) => CONTINUOUS_TIME.test(part.replace(/[.!。]$/, "").trim()));
       function shotCoverageSeconds(card, fps) {
-        const interval = (card.timeline?.endFrame - card.timeline?.startFrame) / fps;
-        const seconds2 = Math.max(Number.isFinite(card.duration) ? card.duration : 0, Number.isFinite(interval) ? interval : 0);
+        const interval2 = (card.timeline?.endFrame - card.timeline?.startFrame) / fps;
+        const seconds2 = Math.max(Number.isFinite(card.duration) ? card.duration : 0, Number.isFinite(interval2) ? interval2 : 0);
         return seconds2 > 0 ? seconds2 : void 0;
       }
       function boundaryAction(card, lines, closing) {
@@ -103912,6 +103919,7 @@ var require_video_selection = __commonJS({
     var { videoSlot, resolveVideoChoice } = require_production_mode();
     var { videoLines, shotSpeakerFinding } = require_structure_contract();
     var { projectSceneCast, sceneSpeechRoute } = require_scene_cast();
+    var { orderedSpeech } = require_scene_direction();
     var { productionPerformance } = require_scene_acting();
     var { framePlan, imageReferences, previzHandoff } = require_render_routing();
     function storyboardInputs(members, scene) {
@@ -103993,6 +104001,15 @@ var require_video_selection = __commonJS({
         throw new Error("Invalid episode model snapshot");
       return snapshot;
     }
+    function nativeSpeechSelected(episode, snapshot) {
+      if (snapshot?.config.models.speech?.engine === "none") return true;
+      for (let dir = episode; dir !== path43.dirname(dir); dir = path43.dirname(dir)) {
+        const file3 = path43.join(dir, settings.SETTINGS_FILE);
+        if ((!snapshot || file3 === snapshot.source) && fs26.existsSync(file3))
+          return settings.readSettings(dir).config?.models?.speech?.engine === "none";
+      }
+      return false;
+    }
     function speechRenderSelection(board, shot, episode, fallback) {
       const parts = require_scene_parts(), letter = parts.shotPart(board, shot);
       if (letter) {
@@ -104037,12 +104054,18 @@ var require_video_selection = __commonJS({
       }
       const choice2 = (s2) => resolveVideoChoice(production, s2, snapshot?.config.models.video);
       const { selection: savedSelection, source: source2 } = choice2(storedMembers[0]);
+      const h3Scene = scene && savedSelection.engine === "astra-genai" && savedSelection.model === "minimax-h3";
+      const nativeEpisodeSpeech = h3Scene && nativeSpeechSelected(root, snapshot);
       const owner = scene ?? (selectionOnly && board.STRUCTURE?.scenes?.find((s2) => s2.no === storedMembers[0].scene));
       const speechRoute = owner && sceneSpeechRoute(
         owner,
         scene ? storedMembers : scenes.filter((card) => card.scene === owner.no),
         savedSelection
       );
+      if (nativeEpisodeSpeech && speechRoute) {
+        const speakers = [...new Set(storedMembers.flatMap(orderedSpeech).filter((line) => line.tts?.trim()).map((line) => line.speaker))];
+        if (speakers.length) Object.assign(speechRoute, { speakers, mode: "reference", operation: "reference", external: false });
+      }
       if (scene && speechRoute?.external) {
         for (let i2 = 0; i2 < storedMembers.length; i2++)
           storedMembers[i2] = { ...storedMembers[i2], narration: storedMembers[i2].narration?.map((line) => line.delivery === "off_screen" ? { ...line, delivery: "voiceover" } : line) };
@@ -104051,7 +104074,8 @@ var require_video_selection = __commonJS({
       const sourceCards = storedMembers.map((raw, index) => {
         const card = Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw;
         if (!scene?.videoDirection?.stagedAction) return card;
-        const picture2 = card.referenceImage || !index && scene.frames?.start || framePlan(card).start || card.timeline?.images?.find((pin) => pin.role === "start")?.path || imageReferences(card).find((ref) => ref.role === "composition" && ["video", "both"].includes(ref.use))?.path;
+        const outcome = index === storedMembers.length - 1 && scene.videoDirection.referenceContinuity?.closingReference;
+        const picture2 = card.referenceImage || !index && scene.frames?.start || framePlan(card).start || card.timeline?.images?.find((pin) => pin.role === "start")?.path || imageReferences(card).find((ref) => ref.role === "composition" && ["video", "both"].includes(ref.use) && (!outcome || ref.id !== outcome))?.path;
         if (!picture2) throw new Error("action_composition_required: prepare the opening or changed pose for " + card.id + " with shot_image before rendering.");
         return { ...card, referenceImage: picture2 };
       });
@@ -104112,7 +104136,6 @@ var require_video_selection = __commonJS({
       }
       const first = members[0];
       let selection = speechRoute ? { ...savedSelection, operation: speechRoute.operation } : selectOperation(savedSelection, members, scene);
-      const h3Scene = scene && selection.engine === "astra-genai" && selection.model === "minimax-h3";
       let shot = first;
       let timed = false;
       const legacyCard = scene && !scene.videoDirection && scene.speakers === void 0 && !board.STORY?.authoring && members.length === 1 && !first.timeline && !first.visual?.frames?.keyframes && !first.visual?.frames?.storyboardKeyframes;
@@ -104195,6 +104218,7 @@ var require_video_selection = __commonJS({
         selection,
         source: source2,
         ...h3Music,
+        nativeEpisodeSpeech,
         ...cast?.unavailableActionFaces.length ? { unavailableActionFaces: cast.unavailableActionFaces } : {},
         ...speechRoute ? { speechRoute: { ...speechRoute, opening } } : {},
         snapshotRevision: snapshot?.revision || null,
@@ -108344,9 +108368,9 @@ var require_compose_speech = __commonJS({
     }) {
       const lines = (scene.narration || []).filter((line) => line.tts?.trim());
       const sources = lines.map((line) => path43.resolve(board, line.audio.path));
-      const interval = timing2.intervals[0];
+      const interval2 = timing2.intervals[0];
       const multiShot = sceneRender?.shots?.length > 1;
-      const direct = !multiShot && lines.length === 1 && timing2.intervals.length === 1 && interval.speechStartSeconds === 0 && interval.speechEndSeconds === timing2.durationSeconds && hash8(fs26.readFileSync(sources[0])) === driverSha256;
+      const direct = !multiShot && lines.length === 1 && timing2.intervals.length === 1 && interval2.speechStartSeconds === 0 && interval2.speechEndSeconds === timing2.durationSeconds && hash8(fs26.readFileSync(sources[0])) === driverSha256;
       const cards = path43.join(work, "cards.tsv");
       const choices = [audioPath, sceneAudioPath].filter(Boolean).map((file3) => path43.resolve(board, file3));
       if (includeCardAudio && fs26.existsSync(cards)) {
@@ -108501,12 +108525,14 @@ var require_prepare_source_audio = __commonJS({
     function checkAssemblyRoutes(win, board) {
       const { assertNoPostLipSync: assertNoPostLipSync2, assertVideoSpeechProvenance, episodeVideoReceipts } = require_speech_contract();
       const receipts = episodeVideoReceipts(win.SCENES ?? [], board);
+      const takeReader = module.filename ? "./scene-takes.js" : "../../skills/produce/references/scene-takes.js";
+      receipts.nativeSceneSpeech = __require(takeReader).selectedNativeSpeech(board, win);
       for (const scene of win.STRUCTURE?.scenes ?? []) assertNoPostLipSync2(scene.videoDirection);
       for (const shot of win.SCENES ?? []) {
         const video2 = shot.visual?.video ?? {};
         const thought = shot.narration?.some((line) => line.voiceoverKind === "inner_thought");
-        if (thought && (video2.speechStatus === "stale" || shot.sound?.audioSource === "video" || ["native", "audio_conditioned"].includes(video2.speechBinding?.mode)))
-          throw new Error("speech_video_source_mismatch: bind the current non-speaking picture and external thought before assembly");
+        if (thought && (video2.speechStatus === "stale" || !receipts.nativeSceneSpeech.has(shot.id) && (shot.sound?.audioSource === "video" || ["native", "audio_conditioned"].includes(video2.speechBinding?.mode))))
+          throw new Error("speech_video_source_mismatch: select the take that renders the current thought or bind its external recording to the non-speaking picture");
         assertNoPostLipSync2({
           mode: video2.mode,
           operation: video2.operation,
@@ -109071,6 +109097,7 @@ var require_check_tts_quality = __commonJS({
         const characters = win.SB_DOC?.characters || [];
         const cast = Array.isArray(characters) ? characters : Object.entries(characters).map(([id2, c]) => ({ ...c, id: id2 }));
         const binding = s2.visual?.video?.speechBinding;
+        const selectedSpeech = receipts.nativeSceneSpeech.get(s2.id);
         const retained = retainedSoundtrack(s2, board, cast, media2);
         const selectedClip = path43.resolve(board, s2.visual?.video?.clip ?? "");
         const sceneRender = receipts.sceneRenders.get(selectedClip);
@@ -109080,8 +109107,8 @@ var require_check_tts_quality = __commonJS({
         const native = binding?.mode === "native";
         if (native) checkNativeVoiceCapacity(win, s2, binding, board);
         if (native && s2.sound?.audioSource !== "video") throw new Error("Native speech video needs sound.audioSource video for card " + i2);
-        if (win.SB_DOC?.speechPlanVersion === 1 && (s2.narration || []).some((n) => n.delivery === "on_screen") && s2.visual?.video && !binding && !retained) throw new Error("On-screen dialogue needs a video speech binding for card " + i2 + "; bind the clip with speech_manage attach_video");
-        for (const line of native || retained ? [] : s2.narration || []) {
+        if (win.SB_DOC?.speechPlanVersion === 1 && (s2.narration || []).some((n) => n.delivery === "on_screen") && s2.visual?.video && !binding && !retained && !selectedSpeech) throw new Error("On-screen dialogue needs a video speech binding for card " + i2 + "; bind the clip with speech_manage attach_video");
+        for (const line of native || retained || selectedSpeech ? [] : s2.narration || []) {
           if (line.mediaStatus === "needs_audio") throw new Error("Regenerate modified dialogue " + line.id);
           if (win.SB_DOC?.speechPlanVersion === 1 && (line.tts || "").trim() && !line.audio) throw new Error("Attach generated dialogue audio: " + line.id);
           if (line.audio) {
@@ -109134,6 +109161,8 @@ var require_check_tts_quality = __commonJS({
             throw new Error("Missing or stale source soundtrack extraction for card " + i2);
           if (binding && path43.resolve(extraction.video) !== path43.resolve(binding.videoPath))
             throw new Error("Source soundtrack differs from bound speech video for card " + i2);
+          if (selectedSpeech && (fs26.realpathSync(extraction.video) !== selectedSpeech.source || extraction.sourceSha256 !== selectedSpeech.sha256))
+            throw new Error("Source soundtrack differs from the selected scene take for card " + i2);
           if (retained && (path43.resolve(extraction.video) !== path43.resolve(board, s2.visual.video.soundtrackRepair.videoPath) || extraction.sourceSha256 !== s2.visual.video.soundtrackRepair.videoSha256))
             throw new Error("Source soundtrack differs from retained repaired video for card " + i2);
           media2[extraction.video] = extraction.sourceSha256;
@@ -124745,11 +124774,11 @@ var Protocol = class {
    * @returns Promise that resolves when an update occurs or rejects if aborted
    */
   async _waitForTaskUpdate(taskId, signal) {
-    let interval = this._options?.defaultTaskPollInterval ?? 1e3;
+    let interval2 = this._options?.defaultTaskPollInterval ?? 1e3;
     try {
       const task = await this._taskStore?.getTask(taskId);
       if (task?.pollInterval) {
-        interval = task.pollInterval;
+        interval2 = task.pollInterval;
       }
     } catch {
     }
@@ -124758,7 +124787,7 @@ var Protocol = class {
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
         return;
       }
-      const timeoutId = setTimeout(resolve17, interval);
+      const timeoutId = setTimeout(resolve17, interval2);
       signal.addEventListener("abort", () => {
         clearTimeout(timeoutId);
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
@@ -125910,6 +125939,7 @@ var referenceContinuitySchema = external_exports.object({
   opening: sceneText.describe("What the opening picture establishes: identify the subjects and their screen positions or a fixed landmark."),
   bridge: sceneText.describe("The visible change connecting the two compositions, including travel or gaze direction when it changes."),
   closing: sceneText.describe("What the audience sees in the closing composition and where the subjects finish."),
+  closingReference: external_exports.string().trim().min(1).optional().describe("For H3, the ID of a video composition reference on the final shot of this scene or part. Its picture guides the resulting pose after the action."),
   groups: external_exports.array(external_exports.object({
     throughCard: external_exports.number().int().positive().describe("Inclusive one-based position of the last story card in this dramatic beat."),
     action: sceneText.describe("The story event shared by these cards. Keep replies together while the situation holds.")
@@ -131148,10 +131178,10 @@ async function runVendorJob(job) {
     };
   }
   recordVideoSubmission(id2);
-  const maxPolls = job.maxPolls ?? 180, interval = job.intervalMs ?? 1e4;
+  const maxPolls = job.maxPolls ?? 180, interval2 = job.intervalMs ?? 1e4;
   let retried2 = false;
   for (let poll = 1; poll <= maxPolls; poll += 1) {
-    await sleep7(interval);
+    await sleep7(interval2);
     let status;
     try {
       status = await job.poll(id2);
@@ -131165,7 +131195,7 @@ async function runVendorJob(job) {
     if (status.state === "failed") return { success: false, error: `${job.vendor} job ${id2} failed: ${status.error}`, terminal: true, providerId: id2 };
     return saveVendorOutput(status, target, id2);
   }
-  return { success: false, error: `${job.vendor} job ${id2} still running after ${maxPolls * interval / 6e4} minutes; check it at the vendor and settle the request with video_status action:reconcile \u2014 do not resubmit`, terminal: false, providerId: id2 };
+  return { success: false, error: `${job.vendor} job ${id2} still running after ${maxPolls * interval2 / 6e4} minutes; check it at the vendor and settle the request with video_status action:reconcile \u2014 do not resubmit`, terminal: false, providerId: id2 };
 }
 async function saveVendorOutput(status, target, id2, verify) {
   const temporary = target + "." + randomUUID10() + ".tmp";
@@ -136848,7 +136878,7 @@ function h3VoiceSample(root, source2) {
   }
   return target;
 }
-function composeH3Scene(episode, board, cards, direction, backgroundMusic, options, savedPrompt, opening, pacing) {
+function composeH3Scene(episode, board, cards, direction, backgroundMusic, options, savedPrompt, opening, pacing, nativeEpisodeSpeech = false) {
   const continuity = direction.referenceContinuity;
   if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
     throw new Error("scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.");
@@ -136919,9 +136949,19 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   });
   const voices = /* @__PURE__ */ new Map();
   const orderedSpeech = load10("../../skills/storyboard/references/scene-direction.js").orderedSpeech;
-  const turns = cards.map((card) => orderedSpeech(card).filter((line) => line.tts?.trim() && line.delivery !== "voiceover" && !(line.delivery === "off_screen" && external.has(line.speaker) && line.audio?.path)));
+  const turns = cards.map((card) => orderedSpeech(card).filter((line) => line.tts?.trim() && (nativeEpisodeSpeech || line.delivery !== "voiceover" && !(line.delivery === "off_screen" && external.has(line.speaker) && line.audio?.path))));
+  const unseen = /* @__PURE__ */ new Set();
   for (const [i2, lines2] of turns.entries()) for (const line of lines2) {
-    const member = cast.get(line.speaker);
+    let member = cast.get(line.speaker);
+    if (!member && nativeEpisodeSpeech && line.delivery !== "on_screen" && actors.some((actor3) => actor3.id === line.speaker)) {
+      const shotId = String(cards[i2].id);
+      const frame2 = timeline.images.find((pin) => pin.shotId === shotId && pin.role === "start")?.path ?? cards[i2].referenceImage;
+      if (typeof frame2 !== "string") throw new Error("shot_image_required: " + shotId);
+      member = { id: line.speaker, images: [{ role: "opening", imagePath: realpathSync8(path24.resolve(dir, frame2)) }] };
+      cast.set(line.speaker, member);
+      unseen.add(line.speaker);
+    }
+    if (line.delivery === "on_screen" && unseen.has(line.speaker)) throw new Error("scene_reference_owner: H3 needs a picture of speaker " + line.speaker + " on " + String(cards[i2].id));
     if (!member) throw new Error("scene_reference_owner: H3 needs a picture of speaker " + line.speaker + " on " + String(cards[i2].id));
     const voice = currentSceneVoice(board, dir, cards[i2], line.speaker, warnings);
     if (!voice) throw new Error("scene_speech_references: pin the approved voice for " + line.speaker);
@@ -136944,6 +136984,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
       voiceRevision: voice.sha256
     });
   }
+  const { speechRevision: speechRevision2 } = load10("../../skills/_shared/speech-contract.js");
   timeline.shots.forEach((shot, i2) => {
     shot.dialogue = turns[i2].map((line) => {
       const direction2 = sceneVoiceDirection(line.acting, line.tts);
@@ -136952,6 +136993,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
         speaker: line.speaker,
         delivery: line.delivery,
         text: line.tts,
+        ...nativeEpisodeSpeech ? { speechRevision: speechRevision2(line), ...line.voiceoverKind ? { voiceoverKind: line.voiceoverKind } : {} } : {},
         voice: voices.get(line.speaker)?.reference,
         ...direction2 ? { direction: direction2 } : {}
       };
@@ -136974,6 +137016,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   const bound = /* @__PURE__ */ new Set();
   function composition(shot, role2, speaker) {
     if (!speaker) {
+      for (const id3 of unseen) if (cast.get(id3).images[0].imagePath === shot.imagePath) return "{" + id3 + ".opening}";
       if (direction.stagedAction) {
         const existing = shotGuides.get(shot.id)?.find((id3) => references.get(id3)?.imagePath === shot.imagePath) ?? [...guidePictures, ...references.values()].find((ref) => ref.imagePath === shot.imagePath)?.id;
         if (existing) return "{" + existing + ".image}";
@@ -136989,6 +137032,9 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   }
   const openingGuide = composition(first, "opening", endpoints?.openingSpeaker);
   const closingGuide = first === last ? openingGuide : composition(last, "closing", endpoints?.closingSpeaker);
+  const outcome = continuity.closingReference;
+  if (outcome && !shotGuides.get(last.id)?.includes(outcome))
+    throw new Error("scene_closing_reference: attach " + outcome + " as a video composition reference on " + last.id);
   if (endpoints && (cast.size !== bound.size || references.size || first === last && endpoints.closingSpeaker))
     throw new Error("scene_endpoint_inputs: bind all referenced speakers to available endpoint slots. Additional visual inputs require another input mode.");
   if (direction.stagedAction && !endpoints) {
@@ -137027,6 +137073,10 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     const member = cast.get(line.speaker);
     const subject2 = endpoints?.speakerDescriptions?.[line.speaker] ?? "{" + line.speaker + "." + member.images[0].role + "}";
     const acting = sceneVoiceDirection(line.acting, line.tts);
+    if (nativeEpisodeSpeech && (line.delivery === "voiceover" || unseen.has(line.speaker))) {
+      const delivery2 = line.voiceoverKind === "inner_thought" ? "Private inner voice, lips still" : line.delivery === "voiceover" ? "Narration over the picture, lips still" : "Voice from outside the frame";
+      return [acting, delivery2 + " in the voice of {" + line.speaker + '.voice}: "' + line.tts + '"'].filter(Boolean).join("\n");
+    }
     let visibility = "";
     if (line.delivery === "off_screen") visibility = "The speaker remains off screen. ";
     if (line.delivery === "on_screen" && framesSpeakingFace(card, line.speaker))
@@ -137048,6 +137098,8 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   const sharedBeats = [];
   const authored = [JSON.stringify(continuity), ...actions].join("\n");
   const placed = /* @__PURE__ */ new Set();
+  const outcomeUses = outcome ? referenceUses.get(outcome + ".image") ?? [] : [];
+  if (outcome && outcomeUses.every((use) => use.shotId === last.id)) placed.add(outcome);
   let start = 0;
   const beats = continuity.groups.map((group) => {
     const groupStart = start;
@@ -137093,6 +137145,10 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
         const covered = start === 0 ? [shot.closingState ?? ""] : [...shotCues[start], groupWords];
         const end = additionalDirection(continuity.closing, covered);
         if (end) paragraph.push("Closing state: " + end);
+        if (outcome) {
+          paragraph.push("As the action resolves, match the resulting pose and positions in {" + outcome + ".image}.");
+          if (placed.has(outcome)) paragraph.push(referenceUsesByShot(outcomeUses, timeline.shotIds));
+        }
       }
       rows2.push(paragraph.filter(Boolean).join("\n"));
     }
@@ -137111,7 +137167,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     }
     for (const id3 of shotGuides.get(shotId) ?? []) {
       const guide = references.get(id3) ?? guidePictures.find((ref) => ref.id === id3);
-      if (openingPath && guide.imagePath !== openingPath)
+      if (openingPath && guide.imagePath !== openingPath && !(shotId === last.id && id3 === outcome))
         warnings.push("scene_composition_differs: " + shotId + " opens on " + path24.relative(dir, openingPath) + " but also sends " + path24.relative(dir, guide.imagePath) + " as a composition guide. Compare both pictures before rendering.");
     }
     const visible = card.visual?.character;
@@ -137194,7 +137250,8 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     opening: withoutShotClocks(continuity.opening),
     bridge: withoutShotClocks(continuity.bridge),
     closing: withoutShotClocks(continuity.closing),
-    closingGuide: first === last ? "text_only" : "untimed_last_shot_composition",
+    closingGuide: outcome ? "untimed_closing_reference" : first === last ? "text_only" : "untimed_last_shot_composition",
+    ...outcome ? { closingReference: { id: outcome, label: labels[outcome + ".image"] } } : {},
     ...payoff ? { payoff } : {},
     shots: shotActions.map((row) => ({
       ...row,
@@ -139234,7 +139291,7 @@ function buildH3Plan(input, context2, persist) {
     reserveUsd: options.reserveUsd ?? input.maxCostUsd,
     outputPath,
     filename: options.filename ?? input.requestId + ".mp4"
-  }, input.prompt, context2.speechRoute?.opening, pacing);
+  }, input.prompt, context2.speechRoute?.opening, pacing, context2.nativeEpisodeSpeech);
   const { args, timeline, modelPrompt, labels } = h3;
   checkSceneVoices(args);
   verifyDistinctSamples(args.cast.flatMap((member) => member.voicePath ? [{ speaker: member.id, path: member.voicePath }] : []));
@@ -139298,6 +139355,15 @@ function buildH3Plan(input, context2, persist) {
     code: "edit_reference_order_local",
     detail: "The edit gateway validates the source slot, frame count, dimensions and sampling. Picture, voice and motion labels in this preview follow the submitted file order. The gateway does not echo those labels or the prompt."
   });
+  if (direction.stagedAction) {
+    for (const shot of h3.viewingIntent.shots) {
+      const laterSetup = /(?:\bthen\s+|[.;]\s+)(?:cut (?:back |closer )?to (?:an? |the )?(?:close[- ]?up|insert|wide|reverse|overhead|two[- ]shot)\b|reverse to\b)/i;
+      if (laterSetup.test(shot.modelAction)) unsent.push({
+        code: "action_cut_within_shot",
+        detail: shot.shotId + " describes another camera setup inside one shot. If that view carries the action or response, give it a storyboard card and its own composition picture."
+      });
+    }
+  }
   const plan2 = {
     ...body,
     id: hash3(body),
@@ -142932,8 +142998,8 @@ function applyStoryboard(args, opts = {}) {
     created: !exists,
     approvalDropped: header.some((h2) => /^\/\/\s*approved:/.test(h2)),
     shots: (next.SCENES ?? []).length,
-    scenes: st ? st.scenes.length : 0,
-    sequences: st ? st.sequences.length : 0,
+    scenes: st?.scenes?.length ?? 0,
+    sequences: st?.sequences?.length ?? 0,
     ...audienceResult,
     synced,
     findings,
@@ -145051,6 +145117,11 @@ var shotPromptSchema = external_exports.object({
   id: shotIdSchema,
   start: nonEmpty.optional().describe("The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold"),
   action: nonEmpty.describe("What happens in the shot, in English: the subjects' movement from the opening picture"),
+  motion: external_exports.object({
+    subject: nonEmpty,
+    visibleChange: nonEmpty,
+    beats: external_exports.array(external_exports.object({ state: nonEmpty, at: external_exports.number().finite().nonnegative().optional() }).strict()).min(2)
+  }).strict().nullable().optional().describe("Pass null to clear the old subject movement. Otherwise replace the subject action and its ordered visible states. On H3 omit seconds. The final state supplies the shot ending."),
   end: nonEmpty.optional().describe("The closing picture, in English"),
   sound: nonEmpty.optional().describe(`Ambient sound and effects, in English; the shot's lines come from shot_dialogue. "no music" is added unless it names music`),
   openingPositions: openingPositionsSchema.optional(),
@@ -145079,12 +145150,14 @@ function writeShotPrompt(args) {
     if (!castRegistry(args.path, win).ids.has(binding.speaker) || !contract().castOf(shot)?.includes(binding.speaker) || nonEnglishOutsideQuotes(binding.description))
       throw new Error("video_speaker_binding_invalid: bind visible cast members with English appearance descriptions");
   }
-  if (msr && [args.action, args.end, args.sound].some((value2) => value2 && (shot.narration ?? []).some((line) => line.tts && value2.includes(line.tts))))
+  const motion = args.motion;
+  const cuesToWrite = [args.start, args.action, args.end, args.sound, motion?.subject, motion?.visibleChange, ...motion?.beats.map((beat) => beat.state) ?? []];
+  if (msr && cuesToWrite.some((value2) => value2 && (shot.narration ?? []).some((line) => line.tts && value2.includes(line.tts))))
     throw new Error("video_dialogue_embedded: write only action and sound here; shot_dialogue owns the spoken words");
   const cues = shot.sound?.effects;
   if (Array.isArray(cues) && args.sound && cues.some((e2) => e2?.audience && e2.description && args.sound.toLowerCase().includes(String(e2.description).toLowerCase())))
     throw new Error("audience_delivery_conflict: write this cue in post and keep shot_prompt.sound diegetic");
-  for (const cue of [args.start, args.action, args.end, args.sound]) if (cue && nonEnglishOutsideQuotes(cue))
+  for (const cue of cuesToWrite) if (cue && nonEnglishOutsideQuotes(cue))
     throw new Error("video_prompt_language: write the opening state, visible action, closing state and sound in English");
   const prior = visual.video ?? {};
   const start = contract().shotImage(win, shot);
@@ -145093,7 +145166,24 @@ function writeShotPrompt(args) {
   const video2 = { ...prior };
   if (args.openingPositions) Object.assign(video2, { openingPositions: args.openingPositions, openingImageSha256: hash8 });
   if (args.speakerBindings) Object.assign(video2, { speakerBindings, speakerBindingImageSha256: hash8 });
-  const design = { ...plan2.videoDesign, ...args.start ? { before: args.start } : {}, ...args.end ? { after: args.end } : {} };
+  const end = args.end ?? motion?.beats.at(-1)?.state;
+  const design = { ...plan2.videoDesign, ...args.start ? { before: args.start } : {}, ...end ? { after: end } : {} };
+  const nextFrames = { ...frames };
+  if (motion === null) {
+    const previous = design.motion;
+    const last = previous?.kind === "subject_action" ? previous.beats?.at(-1)?.state : void 0;
+    delete design.motion;
+    if (!end && last && design.after === last) delete design.after;
+    if (!end && last && nextFrames.endState === last) delete nextFrames.endState;
+  }
+  if (end && frames.mode === "first_last") nextFrames.endState = end;
+  if (motion) {
+    const { subjectBeatErrors } = loadFromHere2(join15(REFERENCES_DIR, "production-mode.js"));
+    const untimed = motion.beats.every((beat) => beat.at === void 0);
+    const errors = subjectBeatErrors(motion.beats, end, shot.duration, untimed);
+    if (errors.length) throw new Error("shot_motion_invalid: " + errors.join(". "));
+    design.motion = { ...motion, kind: "subject_action" };
+  }
   if (!shot.timeline || design.action !== void 0) design.action = args.action;
   shots[index] = {
     ...shot,
@@ -145102,7 +145192,7 @@ function writeShotPrompt(args) {
     visual: {
       ...visual,
       ...visual.action !== void 0 ? { action: args.action } : {},
-      ...args.end && frames.mode === "first_last" ? { frames: { ...frames, endState: args.end } } : {},
+      ...visual.frames && (motion === null || end && frames.mode === "first_last") ? { frames: nextFrames } : {},
       ...Object.keys(video2).length ? { video: video2 } : {}
     },
     ...args.sound ? { sound: { ...shot.sound, diegetic: args.sound } } : {}
@@ -150447,6 +150537,10 @@ var TOOLS = [
           "pattern": "^[a-f0-9]{64}$",
           "description": "Exact SHA256 from prepare; required for record."
         },
+        reference: { type: "object", additionalProperties: false, required: ["path"], description: "Local original for comparison. On record supply its SHA256 from prepare.", properties: {
+          path: { type: "string", minLength: 1 },
+          sha256: { type: "string", pattern: "^[a-f0-9]{64}$" }
+        } },
         "reviewer": {
           "type": "string",
           "description": "Actual host model/session identifier, e.g. Codex current session; self-reported."
@@ -150503,7 +150597,8 @@ var TOOLS = [
                   "speakerAssignment",
                   "vocalEmotion",
                   "audioQuality",
-                  "lipSync"
+                  "lipSync",
+                  "soundSync"
                 ]
               },
               "start": {
@@ -150511,6 +150606,11 @@ var TOOLS = [
                 "minimum": 0,
                 "description": "Observed interval start in seconds, e.g. 1.0."
               },
+              reference: { type: "object", additionalProperties: false, required: ["start", "end", "evidence"], description: "Corresponding observed interval in the original, in seconds from its own start.", properties: {
+                start: { type: "number", minimum: 0 },
+                end: { type: "number", minimum: 0 },
+                evidence: { type: "string", minLength: 10, maxLength: 4e3 }
+              } },
               "end": {
                 "type": "number",
                 "minimum": 0,
@@ -154672,6 +154772,16 @@ Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video 
         id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id" },
         start: { type: "string", description: "The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold. The start image and the scene video read it" },
         action: { type: "string", description: "What happens in the shot, in English: the subjects' movement from the opening picture" },
+        motion: { type: ["object", "null"], additionalProperties: false, required: ["subject", "visibleChange", "beats"], description: "Pass null to clear prior motion. Otherwise replace the subject movement on this card. Name the moving actor, list the visible changes in order and finish with the result. Omit beat times for H3.", properties: {
+          subject: { type: "string", minLength: 1 },
+          visibleChange: { type: "string", minLength: 1 },
+          beats: { type: "array", minItems: 2, items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["state"],
+            properties: { state: { type: "string", minLength: 1 }, at: { type: "number", minimum: 0 } }
+          } }
+        } },
         end: { type: "string", description: "The closing picture, in English" },
         sound: { type: "string", description: `Ambient sound and effects, in English; the shot's lines come from shot_dialogue. "no music" is added unless it names music \u2014 the episode bed is laid in assembly` },
         openingPositions: openingPositionsProperty,
@@ -155466,23 +155576,28 @@ import { createReadStream as createReadStream4, mkdirSync as mkdirSync17, realpa
 import { homedir as homedir6 } from "node:os";
 import path38 from "node:path";
 var exec2 = promisify7(execFile11);
-var axis = external_exports.enum(["composition", "camera", "direction", "continuity", "physicalNaturalness", "facialNaturalness", "speechAccuracy", "voiceIdentity", "speakerAssignment", "vocalEmotion", "audioQuality", "lipSync"]);
+var axis = external_exports.enum(["composition", "camera", "direction", "continuity", "physicalNaturalness", "facialNaturalness", "speechAccuracy", "voiceIdentity", "speakerAssignment", "vocalEmotion", "audioQuality", "lipSync", "soundSync"]);
+var interval = {
+  start: external_exports.number().finite().nonnegative(),
+  end: external_exports.number().finite().nonnegative(),
+  evidence: external_exports.string().trim().min(10).max(4e3)
+};
 var hostReviewSchema = external_exports.object({
   action: external_exports.enum(["prepare", "record"]).default("prepare"),
   mediaPath: external_exports.string().min(1),
   brief: external_exports.string().trim().min(1).max(24e3),
   mode: external_exports.enum(["video", "audio", "audiovisual"]).default("audiovisual"),
   mediaSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
+  reference: external_exports.object({ path: external_exports.string().min(1), sha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional() }).strict().optional(),
   reviewer: external_exports.string().trim().min(1).max(200).optional(),
   coverage: external_exports.enum(["sampled_frames", "video_playback", "audio_playback", "audiovisual_playback", "unavailable"]).optional(),
   complete: external_exports.boolean().default(false),
   limitations: external_exports.string().trim().max(4e3).default(""),
   observations: external_exports.array(external_exports.object({
     axis,
-    start: external_exports.number().finite().nonnegative(),
-    end: external_exports.number().finite().nonnegative(),
+    ...interval,
+    reference: external_exports.object(interval).strict().optional(),
     score: external_exports.number().finite().min(0).max(100).nullable(),
-    evidence: external_exports.string().trim().min(10).max(4e3),
     correction: external_exports.string().trim().max(4e3)
   }).strict()).max(100).default([])
 }).strict();
@@ -155491,15 +155606,32 @@ async function digest4(file3) {
   for await (const chunk3 of createReadStream4(file3)) hash8.update(chunk3);
   return hash8.digest("hex");
 }
-async function hostReview(input) {
-  const r2 = hostReviewSchema.parse(input), file3 = realpathSync14(r2.mediaPath);
+async function inspectMedia2(mediaPath) {
+  const file3 = realpathSync14(mediaPath);
   if (!statSync25(file3).isFile() || !statSync25(file3).size) throw new Error("Provide a nonempty local media file");
   const mediaSha256 = await digest4(file3);
   const { stdout } = await exec2("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", file3], { maxBuffer: 4 * 1024 * 1024 });
   const probe5 = JSON.parse(stdout), duration5 = Number(probe5.format.duration);
   const streams = probe5.streams;
+  const origin = Number(probe5.format.start_time) || 0;
+  const trackRange = (kind) => {
+    const track = streams.find((s2) => s2.codec_type === kind);
+    if (!track) return;
+    const start = Math.max(0, Number(track.start_time ?? origin) - origin || 0);
+    return { start, end: Number.isFinite(Number(track.duration)) ? start + Number(track.duration) : duration5 };
+  };
   const video2 = streams.some((s2) => s2.codec_type === "video"), audio = streams.some((s2) => s2.codec_type === "audio");
   if (!Number.isFinite(duration5) || duration5 <= 0) throw new Error("Media must have a finite positive duration");
+  return { file: file3, mediaSha256, duration: duration5, video: video2, audio, origin, videoRange: trackRange("video"), audioRange: trackRange("audio") };
+}
+async function hostReview(input) {
+  const r2 = hostReviewSchema.parse(input);
+  const candidate2 = await inspectMedia2(r2.mediaPath);
+  const { file: file3, mediaSha256, duration: duration5, video: video2, audio, origin } = candidate2;
+  const source2 = r2.reference && await inspectMedia2(r2.reference.path);
+  if (source2 && (r2.action === "record" || r2.reference?.sha256) && r2.reference?.sha256 !== source2.mediaSha256)
+    throw new Error("Provide the current reference SHA256 from prepare");
+  const reference2 = source2 && { path: source2.file, sha256: source2.mediaSha256, duration: source2.duration, video: source2.video, audio: source2.audio };
   if (r2.mode !== "audio" && !video2 || r2.mode !== "video" && !audio) throw new Error("Requested modality is absent from media");
   const base = {
     success: true,
@@ -155507,6 +155639,7 @@ async function hostReview(input) {
     advisoryOnly: true,
     mediaPath: file3,
     mediaSha256,
+    ...reference2 ? { reference: reference2 } : {},
     duration: duration5,
     video: video2,
     audio,
@@ -155532,7 +155665,6 @@ async function hostReview(input) {
         "csv=p=0",
         file3
       ], { maxBuffer: 32 * 1024 * 1024, timeout: 12e4 });
-      const origin = Number(probe5.format.start_time) || 0;
       const timestamps = timing2.stdout.split(/\r?\n/).filter((line) => line.trim()).map((line) => Number(line.split(",")[0]) - origin).filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
       if (!timestamps.length) throw new Error("Video has no readable presentation timestamps");
       for (let i2 = 0; i2 < 8; i2++) {
@@ -155557,7 +155689,7 @@ async function hostReview(input) {
         frames.push({ seconds: seconds2, path: output2 });
       }
     }
-    if (await digest4(file3) !== mediaSha256) throw new Error("Media changed while preparing evidence");
+    if (await digest4(file3) !== mediaSha256 || source2 && await digest4(source2.file) !== source2.mediaSha256) throw new Error("Media changed while preparing evidence");
     return {
       ...base,
       status: "not_reviewed",
@@ -155576,14 +155708,28 @@ async function hostReview(input) {
   if (r2.complete && (!r2.observations.length || r2.coverage === "sampled_frames" || r2.coverage === "unavailable")) throw new Error("Samples or unavailable media cannot claim complete playback");
   for (const o of r2.observations) {
     if (o.end < o.start || o.end > duration5 + 0.05) throw new Error("Observation timestamps exceed media");
+    if (o.reference && (!source2 || o.reference.end < o.reference.start || o.reference.end > source2.duration + 0.05))
+      throw new Error("Reference observations need a source file and times within it");
     if (o.score === null) continue;
     if (r2.coverage === "unavailable") throw new Error("Unavailable media cannot be scored");
-    if (["speechAccuracy", "voiceIdentity", "speakerAssignment", "vocalEmotion", "audioQuality"].includes(o.axis) && !hasAudio) throw new Error("Audio scores require actual listening");
-    if (["camera", "continuity", "physicalNaturalness", "facialNaturalness", "direction"].includes(o.axis) && !hasVideo) throw new Error("Motion and direction scores require video playback");
-    if (o.axis === "composition" && !(hasVideo || r2.coverage === "sampled_frames" && r2.mode !== "audio")) throw new Error("Composition requires visible evidence");
-    if (o.axis === "lipSync" && !(hasVideo && hasAudio)) throw new Error("Lip sync requires audiovisual playback");
+    if (source2 && !o.reference) throw new Error("A scored comparison needs observations from both clips");
+    const audioAxis = ["speechAccuracy", "voiceIdentity", "speakerAssignment", "vocalEmotion", "audioQuality"].includes(o.axis);
+    const sync = o.axis === "lipSync" || o.axis === "soundSync";
+    const withinTracks = (media2, times) => {
+      for (const range of [!audioAxis && media2.videoRange, (audioAxis || sync) && media2.audioRange])
+        if (range && (times.start < range.start - 0.05 || times.end > range.end + 0.05))
+          throw new Error("Observation timestamps exceed the relevant media track");
+    };
+    withinTracks(candidate2, o);
+    if (source2 && o.reference) withinTracks(source2, o.reference);
+    const heard = hasAudio && (!o.reference || source2?.audio);
+    const watched = hasVideo && (!o.reference || source2?.video);
+    if (audioAxis && !heard) throw new Error("Audio scores require actual listening");
+    if (["camera", "continuity", "physicalNaturalness", "facialNaturalness", "direction"].includes(o.axis) && !watched) throw new Error("Motion and direction scores require video playback");
+    if (o.axis === "composition" && !(watched || r2.coverage === "sampled_frames" && r2.mode !== "audio" && (!o.reference || source2?.video))) throw new Error("Composition requires visible evidence");
+    if (sync && !(watched && heard)) throw new Error("Sound sync requires audiovisual playback");
   }
-  if (await digest4(file3) !== mediaSha256) throw new Error("Media changed while recording observations");
+  if (await digest4(file3) !== mediaSha256 || source2 && await digest4(source2.file) !== source2.mediaSha256) throw new Error("Media changed while recording observations");
   const directory3 = path38.join(homedir6(), ".cache", "social-flow", "host-reviews");
   mkdirSync17(directory3, { recursive: true, mode: 448 });
   const receiptPath2 = path38.join(directory3, `${mediaSha256}-${randomUUID16()}.json`);
@@ -159568,7 +159714,7 @@ async function graphRequest(method, baseUrl, params, timeoutMs = 3e4) {
   }
 }
 async function pollContainer(baseUrl, containerId, accessToken, statusField, opts) {
-  const interval = opts?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
+  const interval2 = opts?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
   const maxTries = opts?.pollMaxTries ?? DEFAULT_POLL_MAX_TRIES;
   for (let attempt = 0; attempt < maxTries; attempt++) {
     const detailField = statusField === "status_code" ? "status" : "error_message";
@@ -159584,7 +159730,7 @@ async function pollContainer(baseUrl, containerId, accessToken, statusField, opt
       const detail = body?.[detailField] ? ` \u2014 ${String(body[detailField])}` : "";
       return fail3(502, `Media container ${containerId} failed: ${status}${detail}`);
     }
-    await sleep11(interval);
+    await sleep11(interval2);
   }
   return fail3(504, `Media container ${containerId} not FINISHED after ${maxTries} tries`);
 }

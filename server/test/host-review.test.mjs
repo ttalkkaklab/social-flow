@@ -31,8 +31,22 @@ test('host review prepares locally, binds records, and refuses unsupported claim
  assert.equal(JSON.parse(readFileSync(saved.receiptPath)).observations[0].score,85);
  await assert.rejects(hostReview({...record,complete:true}),/complete|Complete/);
  await assert.rejects(hostReview({...record,mediaSha256:'0'.repeat(64)}),/current media SHA256/);
- for(const axis of ['camera','continuity','physicalNaturalness','speechAccuracy','voiceIdentity','speakerAssignment','lipSync'])
+ for(const axis of ['camera','continuity','physicalNaturalness','speechAccuracy','voiceIdentity','speakerAssignment','lipSync','soundSync'])
   await assert.rejects(hostReview({...record,observations:[{...record.observations[0],axis}]}),/require/);
  await assert.rejects(hostReview({...record,observations:[{...record.observations[0],end:3}]}),/timestamps/);
  await assert.rejects(hostReview({...record,coverage:'audiovisual_playback'}),/contradicts/);
+ const source = path.join(dir,'reference.mp4');
+ execFileSync('ffmpeg',['-v','error','-i',file,'-t','0.5','-c:v','libx264','-c:a','aac',source]);
+ const compared=await hostReview({...request,mode:'audio',reference:{path:source}});
+ assert.notEqual(compared.reference.sha256,prepared.mediaSha256);
+ const interval={start:0,end:.4,evidence:'The test source stays black during this interval.'};
+ const comparison={...record,reference:{path:source,sha256:compared.reference.sha256},observations:[{...record.observations[0],reference:interval}]};
+ const paired=await hostReview(comparison);
+ t.after(()=>rmSync(paired.receiptPath,{force:true}));
+ assert.equal(paired.reference.path,compared.reference.path);
+ await assert.rejects(hostReview({...comparison,reference:{path:source}}),/reference SHA256/);
+ await assert.rejects(hostReview({...comparison,reference:{path:source,sha256:prepared.mediaSha256}}),/reference SHA256/);
+ await assert.rejects(hostReview({...comparison,observations:record.observations}),/both clips/);
+ await assert.rejects(hostReview({...comparison,observations:[{...comparison.observations[0],reference:{...interval,end:2}}]}),/Reference observations/);
+ await assert.rejects(hostReview({...record,observations:[{...record.observations[0],end:1.5}]}),/track/);
 });
