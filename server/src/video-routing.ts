@@ -39,7 +39,7 @@ import { formatReferenceLabel, promptGuidance, referenceAdvice, scenePromptProfi
 import { prepareVideoVoice, sampleSeconds, type VoiceContinuity } from './video-voice.js';
 import type { ToolResult } from './handlers.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
+import { referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings, type PromptImage, type PromptIssue } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack, type ReplayReference } from './voice-replay.js';
@@ -914,9 +914,8 @@ function bindRevision(plan: VideoPlan, explicitId?: string): VideoPlan {
   const settings = ({outputPath:_path, filename:_file, ...rest}: Record<string, unknown>) => JSON.stringify(stable(rest));
   if (!auto && plan.purpose === 'revision' && !revisionComparison.promptChanges.length && !revisionComparison.referenceChanges.length &&
       settings(parent.args as Record<string, unknown>) === settings(plan.args as Record<string, unknown>)) {
-    const unsent = plan.promptGuidance?.advice.find(advice => advice.code === 'scene_prompt_not_sent');
     throw new Error('video_revision_unchanged: this revision sends the same prompt, references and settings as ' + parent.requestId +
-      ', so the board edit did not reach the request. ' + (unsent ? unsent.code + ': ' + unsent.detail + ' ' : '') +
+      ', so the board edit did not reach the request. ' +
       'Change the fields the plan compiles, or plan a new take without basedOnRequestId to render the same request again.');
   }
   return {...plan, ...lineage, id:hash({...body, ...lineage}), revisionComparison};
@@ -1077,7 +1076,7 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   const h3 = composeH3Scene(context.episode,context.board,context.sceneMembers,direction,h3BackgroundMusic,{
     ...options,resolution:selection.resolution ?? options.resolution, reserveUsd:options.reserveUsd ?? input.maxCostUsd,
     outputPath,filename:options.filename ?? input.requestId + '.mp4'
-  },input.prompt,context.speechRoute?.opening,pacing,context.nativeEpisodeSpeech);
+  },input.prompt ?? direction.prompt,context.speechRoute?.opening,pacing,context.nativeEpisodeSpeech);
   const {args,timeline,modelPrompt,labels} = h3;
   checkSceneVoices(args);
   verifyDistinctSamples(args.cast.flatMap(member => member.voicePath ? [{speaker:member.id,path:member.voicePath}] : []));
@@ -1085,7 +1084,7 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   if (Array.from(modelPrompt).length > limit) throw new Error('scene_prompt_too_long: H3 accepts ' + limit + ' characters. Keep all original shots in one prompt.');
   const sent = [...args.cast.flatMap(member => member.images.map(image => image.imagePath)), ...args.references.map(ref => ref.imagePath),
     ...args.shots.flatMap(shot => shot.imagePath ? [shot.imagePath] : [])].map(file => fs.realpathSync(file));
-  const warnings = [...h3.warnings, 'scene_opening_untimed: H3 uses composition references. Inspect the opening, closing and spatial bridge in the take.',
+  const warnings = [...h3.warnings, ...cameraMoveUnknownWarnings(context.sceneMembers), 'scene_opening_untimed: H3 uses composition references. Inspect the opening, closing and spatial bridge in the take.',
     'scene_cut_timing_model_paced: H3 receives the ordered camera directions and one scene duration. It paces the action within each beat.',
     ...omittedCharacterPictures(context, context.sceneMembers, new Set(sent), new Set(args.cast.map(member => member.id)))];
   const inputs = {...h3.inputs, ...inputFiles(args,context.episode)}, quote = quoteVideo('astra_genai_scene',args);
@@ -1099,9 +1098,7 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
     ...(input.maxCostUsd === undefined ? {} : {maxCostUsd:input.maxCostUsd}),...(input.purpose ? {purpose:input.purpose} : {}),
     ...(input.basedOnRequestId ? {basedOnRequestId:input.basedOnRequestId} : {}),...(input.changeNote ? {changeNote:input.changeNote} : {})};
   // Advice sits beside the plan, outside the body an approval signs.
-  // A stored prompt H3 does not send is advice, so it changes no plan id.
-  const unsent = direction.prompt && direction.prompt.trim() !== args.prompt.trim() ? [{code:'scene_prompt_not_sent',
-    detail:'H3 composes its prompt from referenceContinuity, the shot cards and the lines. videoDirection.prompt stays on the board and is not sent; put its wording on those fields.'}] : [];
+  const unsent: {code:string; detail:string}[] = [];
   if (args.sourceVideoPath) unsent.push({code:'edit_reference_order_local',
     detail:'The edit gateway validates the source slot, frame count, dimensions and sampling. Picture, voice and motion labels in this preview follow the submitted file order. The gateway does not echo those labels or the prompt.'});
   if (direction.stagedAction) {

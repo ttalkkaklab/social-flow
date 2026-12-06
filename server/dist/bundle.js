@@ -135138,6 +135138,21 @@ function cameraMoveWords(camera) {
   const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
   return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
 }
+function cameraMoveUnknown(movement) {
+  const value2 = movement.trim(), name2 = value2.toLowerCase().replace(/-/g, " ");
+  if (!name2 || heldMove.test(value2) || ["pan", "tilt", "tracking", "dolly zoom in", "dolly zoom out"].includes(name2)) return false;
+  const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
+  return !catalogue.entries.some((entry2) => entry2.fields.movement?.replace(/-/g, " ") === name2);
+}
+function cameraMoveUnknownWarning(movement) {
+  return `camera_move_unknown: "${movement.trim()}" is not a camera catalogue move, so the prompt says "Camera: \u2026" and the video model picks the move. Choose a catalogue move with shot_icons.`;
+}
+function cameraMoveUnknownWarnings(cards) {
+  return cards.flatMap((card) => {
+    const movement = text(object4(object4(card.visual).camera).movement);
+    return movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [];
+  });
+}
 function sceneCameraDirection(members, explicit) {
   function mapped(instruction, value2) {
     const binding = { attribute: "move", value: value2, via: "prompt", instruction };
@@ -135438,6 +135453,7 @@ function compileVideoPrompt(shot, source2, names = {}, options = {}) {
     ...cameraDrift([source2.action, source2.end].filter(Boolean).join("\n"), movement) === "contradicted" ? ["camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera."] : [],
     // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
     ...movement ? [] : ["camera_move_unset: no camera move is chosen, so the video model decides the camera \u2014 set shot_icons move (camera.static for a deliberate hold)"],
+    ...movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [],
     ...bindings.filter((b) => b.value !== void 0 && b.via === "unmapped" && b.attribute !== "move").map((b) => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
     ...rack && !(rack.from && rack.to) ? ["the rack focus names no subjects \u2014 give focus.from and focus.to in shot_icons"] : []
   ] };
@@ -137221,9 +137237,28 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
       castVoices.length ? "Keep dialogue and location sounds clear." : "Keep location sounds clear."
     ] : ["No background music. Preserve the sounds made within the scene."]
   ].filter(Boolean).join("\n");
-  const prompt = withoutShotClocks(composed, [...spoken]);
-  if (savedPrompt !== void 0 && savedPrompt !== prompt)
-    throw new Error("scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.");
+  const composedPrompt = withoutShotClocks(composed, [...spoken]);
+  const stored = savedPrompt === void 0 ? void 0 : withoutShotClocks(savedPrompt, [...spoken]);
+  if (stored !== void 0 && stored !== savedPrompt)
+    warnings.push("h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.");
+  const policy = videoTextPolicy(shownWords);
+  const music = backgroundMusic ? "Include audible instrumental background music suited to the scene." : "No background music. Preserve the sounds made within the scene.";
+  const added = stored === void 0 ? [] : [
+    ...stored.includes(policy) ? [] : [policy],
+    ...(backgroundMusic ? /background music/i : /no background music/i).test(stored) ? [] : [music]
+  ];
+  const prompt = stored === void 0 ? composedPrompt : [stored, ...added].join("\n");
+  if (stored !== void 0) {
+    for (const member of cast.values()) if (!prompt.includes("{" + member.id + "."))
+      warnings.push(`h3_picture_unnamed: ${member.id} is sent with pictures that the stored prompt never names. Name them as {${member.id}.face} or {${member.id}.image}.`);
+    for (const ref of references.values()) if (!prompt.includes("{" + ref.id + "."))
+      warnings.push(`h3_picture_unnamed: ${ref.id} is sent as a reference that the stored prompt never names.`);
+    for (const card of cards) {
+      const movement = typeof card.visual?.camera?.movement === "string" ? String(card.visual.camera.movement).trim() : "";
+      const drift = movement ? cameraDrift(prompt, movement) : null;
+      if (drift) warnings.push(`h3_camera_${drift}: ${String(card.id)} plans "${movement}", and the stored prompt ${drift === "missing" ? "does not state it" : "contradicts it"}.`);
+    }
+  }
   assertSceneDialogue(prompt, lines, [...cast.keys()].map((speaker) => ({ speaker, name: speaker })), prompt, true, false, true);
   const foreign = nonEnglishOutsideQuotes(prompt, lines.map((line) => line.tts));
   if (foreign) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks. Write the video prompt in English; only dialogue, inside quotes, uses the video's language.`);
@@ -139114,8 +139149,7 @@ function bindRevision(plan2, explicitId) {
   const revisionComparison = helper2.compareVideoRevision(parent, plan2);
   const settings = ({ outputPath: _path, filename: _file2, ...rest }) => JSON.stringify(stable3(rest));
   if (!auto && plan2.purpose === "revision" && !revisionComparison.promptChanges.length && !revisionComparison.referenceChanges.length && settings(parent.args) === settings(plan2.args)) {
-    const unsent = plan2.promptGuidance?.advice.find((advice) => advice.code === "scene_prompt_not_sent");
-    throw new Error("video_revision_unchanged: this revision sends the same prompt, references and settings as " + parent.requestId + ", so the board edit did not reach the request. " + (unsent ? unsent.code + ": " + unsent.detail + " " : "") + "Change the fields the plan compiles, or plan a new take without basedOnRequestId to render the same request again.");
+    throw new Error("video_revision_unchanged: this revision sends the same prompt, references and settings as " + parent.requestId + ", so the board edit did not reach the request. Change the fields the plan compiles, or plan a new take without basedOnRequestId to render the same request again.");
   }
   return { ...plan2, ...lineage, id: hash3({ ...body, ...lineage }), revisionComparison };
 }
@@ -139291,7 +139325,7 @@ function buildH3Plan(input, context2, persist) {
     reserveUsd: options.reserveUsd ?? input.maxCostUsd,
     outputPath,
     filename: options.filename ?? input.requestId + ".mp4"
-  }, input.prompt, context2.speechRoute?.opening, pacing, context2.nativeEpisodeSpeech);
+  }, input.prompt ?? direction.prompt, context2.speechRoute?.opening, pacing, context2.nativeEpisodeSpeech);
   const { args, timeline, modelPrompt, labels } = h3;
   checkSceneVoices(args);
   verifyDistinctSamples(args.cast.flatMap((member) => member.voicePath ? [{ speaker: member.id, path: member.voicePath }] : []));
@@ -139304,6 +139338,7 @@ function buildH3Plan(input, context2, persist) {
   ].map((file3) => fs19.realpathSync(file3));
   const warnings = [
     ...h3.warnings,
+    ...cameraMoveUnknownWarnings(context2.sceneMembers),
     "scene_opening_untimed: H3 uses composition references. Inspect the opening, closing and spatial bridge in the take.",
     "scene_cut_timing_model_paced: H3 receives the ordered camera directions and one scene duration. It paces the action within each beat.",
     ...omittedCharacterPictures(context2, context2.sceneMembers, new Set(sent), new Set(args.cast.map((member) => member.id)))
@@ -139347,10 +139382,7 @@ function buildH3Plan(input, context2, persist) {
     ...input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {},
     ...input.changeNote ? { changeNote: input.changeNote } : {}
   };
-  const unsent = direction.prompt && direction.prompt.trim() !== args.prompt.trim() ? [{
-    code: "scene_prompt_not_sent",
-    detail: "H3 composes its prompt from referenceContinuity, the shot cards and the lines. videoDirection.prompt stays on the board and is not sent; put its wording on those fields."
-  }] : [];
+  const unsent = [];
   if (args.sourceVideoPath) unsent.push({
     code: "edit_reference_order_local",
     detail: "The edit gateway validates the source slot, frame count, dimensions and sampling. Picture, voice and motion labels in this preview follow the submitted file order. The gateway does not echo those labels or the prompt."

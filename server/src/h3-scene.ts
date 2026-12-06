@@ -9,7 +9,7 @@ import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription, type SpeakerVoice } from './video-voice.js';
 import type { SceneVideoDirection } from './msr-opening.js';
-import { referenceDescription, referenceUsesByShot, attributeWords, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 
 const load = createRequire(import.meta.url);
 type Line = { id?:string; acting?:Parameters<typeof sceneVoiceDirection>[0]; speaker: string; tts: string; delivery: string; voiceoverKind?:string; audio?: {path?: string} };
@@ -469,9 +469,30 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       castVoices.length ? 'Keep dialogue and location sounds clear.' : 'Keep location sounds clear.',
     ] : ['No background music. Preserve the sounds made within the scene.']),
   ].filter(Boolean).join('\n');
-  const prompt = withoutShotClocks(composed, [...spoken]);
-  if (savedPrompt !== undefined && savedPrompt !== prompt)
-    throw new Error('scene_prompt_mismatch: update the storyboard reference continuity or dialogue, then use the compiled scene prompt.');
+  // The stored prompt is the author's wording and goes to H3 as written. Only the text-free and music sentences the take needs are added.
+  const composedPrompt = withoutShotClocks(composed, [...spoken]);
+  const stored = savedPrompt === undefined ? undefined : withoutShotClocks(savedPrompt, [...spoken]);
+  if (stored !== undefined && stored !== savedPrompt)
+    warnings.push('h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.');
+  const policy = videoTextPolicy(shownWords);
+  const music = backgroundMusic ? 'Include audible instrumental background music suited to the scene.' : 'No background music. Preserve the sounds made within the scene.';
+  const added = stored === undefined ? [] : [
+    ...(stored.includes(policy) ? [] : [policy]),
+    ...((backgroundMusic ? /background music/i : /no background music/i).test(stored) ? [] : [music]),
+  ];
+  const prompt = stored === undefined ? composedPrompt : [stored, ...added].join('\n');
+  if (stored !== undefined) {
+    for (const member of cast.values()) if (!prompt.includes('{' + member.id + '.'))
+      warnings.push(`h3_picture_unnamed: ${member.id} is sent with pictures that the stored prompt never names. Name them as {${member.id}.face} or {${member.id}.image}.`);
+    for (const ref of references.values()) if (!prompt.includes('{' + ref.id + '.'))
+      warnings.push(`h3_picture_unnamed: ${ref.id} is sent as a reference that the stored prompt never names.`);
+    for (const card of cards) {
+      const movement = typeof (card.visual as {camera?: {movement?: unknown}} | undefined)?.camera?.movement === 'string'
+        ? String((card.visual as {camera: {movement: string}}).camera.movement).trim() : '';
+      const drift = movement ? cameraDrift(prompt, movement) : null;
+      if (drift) warnings.push(`h3_camera_${drift}: ${String(card.id)} plans "${movement}", and the stored prompt ${drift === 'missing' ? 'does not state it' : 'contradicts it'}.`);
+    }
+  }
   assertSceneDialogue(prompt,lines,[...cast.keys()].map(speaker=>({speaker,name:speaker})),prompt,true,false,true);
   const foreign = nonEnglishOutsideQuotes(prompt, lines.map(line => line.tts));
   if (foreign) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks. Write the video prompt in English; only dialogue, inside quotes, uses the video's language.`);

@@ -591,7 +591,7 @@ its wording for a model. Every scene plan returns
 `story_scene.videoDirection.prompt` holds the edited copy. Use named references: `{castId.<role>}`,
 `{castId.image}` for a single picture, `{castId.voice}`, `{referenceId.image}`,
 `{shotId.image}` and the other names the plan lists in `promptSlots`. The planner fills in the
-numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present, except on gateway H3, which composes its prompt from the board and reports a stored one as `scene_prompt_not_sent`. Separate prompts require separate storyboard scenes or parts. Archived model drafts remain readable.
+numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present, on every route including gateway H3 (2026-12-06). H3 receives it as written; the plan appends only the text-free and background-music sentences it lacks, refuses a stored prompt that drops an approved line (`scene_dialogue_mismatch`), and warns when a picture is never named (`h3_picture_unnamed`) or a planned camera move is missing or contradicted (`h3_camera_missing`, `h3_camera_contradicted`). Separate prompts require separate storyboard scenes or parts. Archived model drafts remain readable.
 
 The edit is bounded where a scene has a cast or natively voiced dialogue. The planner's own
 sentences may be removed or reordered, and a new sentence must be one of the supported camera,
@@ -1156,9 +1156,8 @@ in parts. Words a prop displays ride in quotation marks in the
 board's own language, and the refusal for non-English direction says so; a scene that quotes
 words outside its spoken lines gets a text sentence that allows exactly those words on their
 object and still bans subtitles and captions. H3 names each middle shot's own composition picture
-in that shot's paragraph unless the author already placed it, and reports a stored
-`videoDirection.prompt` that differs from the sent one as `scene_prompt_not_sent` advice, outside
-the plan id. A
+in that shot's paragraph unless the author already placed it, and sends the stored
+`videoDirection.prompt` as written when one is saved (2026-12-06), so the plan id follows that wording. A
 `purpose:"revision"` plan that names a base and sends the same prompt, references and settings is
 refused as `video_revision_unchanged`; a new take, or a final from a draft, still plans. The
 opening-position refusal asks where each person is in the opening picture and to write an
