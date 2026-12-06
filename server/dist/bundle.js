@@ -144340,6 +144340,8 @@ var shotImageSchema = external_exports.object({
   requestId: nonEmpty.optional().describe("The host handoff requestId to complete"),
   frame: external_exports.enum(["start", "end"]).default("start").describe("start: the first image; end: the last image of a first_last shot"),
   prompt: nonEmpty.optional().describe("What the frame shows, in English: who is where, doing what, facing which way, expression and light"),
+  usedReferenceImages: external_exports.array(nonEmpty).optional().describe("On host completion, report the ordered file paths attached to the actual host image call"),
+  faceCharacter: nonEmpty.optional().describe("With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe"),
   editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
   reframe: external_exports.boolean().optional().describe("With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction"),
   sourceCrop: external_exports.object({ x: external_exports.number().int().nonnegative(), y: external_exports.number().int().nonnegative(), width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict().optional().describe("With reframe, an inspected rectangle in source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; must fit the source and match output aspect. It becomes the GenAI composition reference, not the final output."),
@@ -144546,6 +144548,9 @@ function docEntry(win, kind, id2) {
   if (!entry2) throw new Error(`${kind === "locations" ? "location" : "prop"}_unknown: ${id2} is not in SB_DOC.${kind}`);
   return entry2;
 }
+function registeredFace(boardDir, character) {
+  return characterPanels().sheetPanels(boardDir, [character], /* @__PURE__ */ new Map([[character, ["face"]]])).get(character).face;
+}
 function shotImageSourceBasis(path43, id2, request) {
   const { win } = readOutline(path43);
   const shot = (win.SCENES ?? [])[shotIndex(win.SCENES ?? [], id2, "shot_image")];
@@ -144591,10 +144596,11 @@ function shotImageSourceBasis(path43, id2, request) {
       axis: opener.shot && imageDirections(win, opener.shot)?.axis?.value
     }
   } : void 0;
-  return createHash26("sha256").update(JSON.stringify({ shot, format: win.FORMAT, assets, style, panels, sceneBasis, staging })).digest("hex");
+  return createHash26("sha256").update(JSON.stringify({ shot, format: win.FORMAT, assets, style, panels, sceneBasis, staging, facePanel: request.faceCharacter ? registeredFace(boardDir, request.faceCharacter) : void 0 })).digest("hex");
 }
 function shotImageRequest(args) {
   if (args.action === "complete") throw new Error("shot_image_action: use completeShotImage for a host completion");
+  if (args.usedReferenceImages !== void 0) throw new Error("shot_image_completion_scope: usedReferenceImages belongs to host completion");
   if (!args.prompt) throw new Error("shot_image_prompt_required: generate needs prompt");
   const { win } = readOutline(args.path);
   const cards = win.SCENES ?? [];
@@ -144676,6 +144682,8 @@ function buildShotImageRequest(args) {
   const wide = /16x9/.test(String(win.FORMAT ?? ""));
   const fixedSize = selectedImage.engine === "gpt-image" && !gptImageContract(selectedImage.model ?? "gpt-image-2")?.flexibleSize;
   const [width, height] = (args.size ?? (fixedSize ? wide ? "1536x1024" : "1024x1536" : wide ? "1536x864" : "864x1536")).split("x").map(Number);
+  if (args.faceCharacter && (!args.editExisting || args.reframe || ![...cast, ...bystandersOf(shot)].includes(args.faceCharacter)))
+    throw new Error("image_face_scope: faceCharacter requires an existing-frame edit of a visible cast member without reframing");
   if (args.preserve && !args.editExisting) throw new Error("image_edit_required: preserve requires editExisting");
   if (args.reframe && (!args.editExisting || args.frame !== "start")) throw new Error("image_edit_scope: reframe requires editExisting and frame:start");
   if (args.sourceCrop && !args.reframe) throw new Error("image_edit_scope: sourceCrop requires reframe");
@@ -144710,8 +144718,10 @@ function buildShotImageRequest(args) {
     const framing = args.reframe ? loadFromHere2(join15(REFERENCES_DIR, "assemble-bg-prompt.js")) : void 0;
     const staleBeat = args.role && beatImageStatus(shot, owner, args.role, source2) === "stale";
     const opening2 = pictureOpening(shot, owner);
+    const face = args.faceCharacter ? registeredFace(boardDir, args.faceCharacter) : void 0;
     const prompt2 = [
       args.sourceCrop ? "Image 1 is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view." : args.reframe ? "Reframe Image 1 to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression." : "Edit Image 1. Change only: " + args.prompt,
+      face ? `Image 2 is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. Image 1 sets the pose, expression, wardrobe, lighting, background and all other people.` : "",
       staleBeat && opening2 && !args.reframe ? "Current story evidence for this opening: " + opening2 : "",
       framing ? framing.assemble({ ...framing.frameOptions(shot, "start"), scene: [imageContextWords, args.prompt].filter(Boolean).join(" "), noPerson: !cast.length }).prompt : "",
       args.reframe ? "Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input." : "Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.",
@@ -144721,7 +144731,7 @@ function buildShotImageRequest(args) {
     const call3 = imageCall({
       directory: episode,
       assetId: args.id,
-      inputs: [input],
+      inputs: face ? [input, resolve8(boardDir, face)] : [input],
       prompt: prompt2,
       width: editWidth,
       height: editHeight,
@@ -144737,6 +144747,7 @@ function buildShotImageRequest(args) {
       episode,
       assetId: args.id,
       ...call3,
+      ...face ? { faceCharacter: args.faceCharacter } : {},
       originalInputs: [resolve8(boardDir, source2), ...call3.originalInputs],
       refs: visual.references ?? [],
       ...location2 ? { location: location2 } : {},
@@ -145044,12 +145055,12 @@ function imageCall(o) {
 }
 function deferShotImage(args, request) {
   const file3 = join15(dirname10(request.file), `${request.requestId}.pending.json`);
-  writeFileSync17(file3, JSON.stringify({ path: scenesPath(args.path), id: args.id, frame: args.frame, request }, null, 2) + "\n", { flag: "wx" });
+  writeFileSync17(file3, JSON.stringify({ path: scenesPath(args.path), id: args.id, frame: args.frame, requireInputReport: request.inputs.length > 0, request }, null, 2) + "\n", { flag: "wx" });
 }
 function completeShotImage(args) {
   if (!args.requestId || !new RegExp(`^${args.id}-(?:${args.frame}|shot_reference|scene_start|scene_end)-v[1-9][0-9]*$`).test(args.requestId))
     throw new Error("shot_image_request_required: complete needs the matching handoff requestId and frame");
-  if (args.prompt !== void 0 || args.editExisting !== void 0 || args.reframe !== void 0 || args.sourceCrop !== void 0 || args.preserve !== void 0 || args.location !== void 0 || args.props !== void 0 || args.bystanders !== void 0 || args.size !== void 0 || args.reserveUsd !== void 0)
+  if (args.faceCharacter !== void 0 || args.prompt !== void 0 || args.editExisting !== void 0 || args.reframe !== void 0 || args.sourceCrop !== void 0 || args.preserve !== void 0 || args.location !== void 0 || args.props !== void 0 || args.bystanders !== void 0 || args.size !== void 0 || args.reserveUsd !== void 0)
     throw new Error("shot_image_completion_scope: complete uses the saved request; omit generation options");
   const file3 = join15(dirname10(scenesPath(args.path)), "images", `${args.requestId}.pending.json`);
   if (!existsSync30(file3)) throw new Error("shot_image_request_missing: no saved host handoff");
@@ -145057,8 +145068,14 @@ function completeShotImage(args) {
   if (pending2.completed) throw new Error("shot_image_already_completed: this handoff was already adopted");
   if (args.role && pending2.request.sceneImageRole !== args.role || pending2.path !== scenesPath(args.path) || pending2.id !== args.id || pending2.frame !== args.frame || pending2.request.requestId !== args.requestId || pending2.request.file !== join15(dirname10(file3), `${args.requestId}.png`))
     throw new Error("shot_image_request_mismatch: the handoff belongs to another frame");
+  if (pending2.requireInputReport || args.usedReferenceImages !== void 0) {
+    const used = args.usedReferenceImages;
+    if (!used || used.length !== pending2.request.inputs.length || used.some((file4, index) => file4 !== pending2.request.inputs[index]))
+      throw new Error("shot_image_reference_mismatch: report the exact ordered paths attached to the host image call in usedReferenceImages");
+  }
   const result = recordShotImage(args, pending2.request);
-  writeFileSync17(file3, JSON.stringify({ ...pending2, completed: true }, null, 2) + "\n");
+  if (!result.written) return result;
+  writeFileSync17(file3, JSON.stringify({ ...pending2, usedReferenceImages: args.usedReferenceImages, completed: true }, null, 2) + "\n");
   return result;
 }
 function guideCheck(boardDir, file3, frame2, id2) {
@@ -150487,7 +150504,7 @@ Episode video: \`video_catalog\` \u2192 \`video_plan\` \u2192 \`video_approve\` 
 
 Story planning: use \`story_intensity_plan\` to develop story pressure and \`story_catharsis_plan\` to choose its payoff. Both return authoring guidance for the synopsis and board.
 
-Storyboard: author sequences, scenes and shot stories with \`story_sequence\`, \`story_scene\` and \`story_shot\`. Record selected clich\xE9s with \`story_cliche\`. Record cast, dialogue, music decisions and shot attributes with \`shot_characters\`, \`shot_dialogue\`, \`story_music\` and \`shot_icons\`. Use \`shot_prompt\` for an action, closing state, diegetic sound or inspected speaker binding. Use \`storyboard_read\`, \`storyboard_apply\` and \`storyboard_check\` for review and edits. When an image is requested, use \`shot_image\`. When video is requested, use \`video_plan\` to compile the current scene and its shots. Speech: \`speech_manage\` owns dialogue lines and audio bindings; \`tts_plan\` and \`tts_execute\` generate. Use \`tts_catalog\` for models and \`tts_status\` for receipts. Review: \`host_review\` prepares media evidence and records the host's own observations; it never scores.
+Storyboard: author sequences, scenes and shot stories with \`story_sequence\`, \`story_scene\` and \`story_shot\`. Record selected clich\xE9s with \`story_cliche\`. Record cast, dialogue, music decisions and shot attributes with \`shot_characters\`, \`shot_dialogue\`, \`story_music\` and \`shot_icons\`. Use \`shot_prompt\` for an action, closing state, diegetic sound or inspected speaker binding. Use \`storyboard_read\`, \`storyboard_apply\` and \`storyboard_check\` for review and edits. When creating or revising a storyboard image, start with \`shot_image\`, including Codex host generation. When video is requested, use \`video_plan\` to compile the current scene and its shots. Speech: \`speech_manage\` owns dialogue lines and audio bindings; \`tts_plan\` and \`tts_execute\` generate. Use \`tts_catalog\` for models and \`tts_status\` for receipts. Review: \`host_review\` prepares media evidence and records the host's own observations; it never scores.
 
 Images: \`image_catalog\` \u2192 \`image_plan\` \u2192 \`image_execute\`, then \`image_status\` after interruption. Preserve the saved model choice; legacy image adapters require imageContext for configured production. Host selections remain external handoffs. Music: \`music_catalog\` \u2192 \`music_plan\` \u2192 \`music_execute\` with the saved music model. Pass the returned \`planId\` to execution. Use \`music_status\` with the original \`requestId\` after an interruption. Sound effects: \`sfx_elevenlabs_generate\`. Free stock footage: \`stock_search\`. Research: serp_*, \`naver_search\`, datago_*, \`youtube_topic_scout\`.
 
@@ -154786,9 +154803,9 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     description: `Create a shot\u2019s start or end image.
 
-Use it after shot_icons. Compose from saved staging, framing, character panels, place and props. Set scene axis and continuity with story_scene. Make and inspect the first shot before the rest. Its image guides the layout of later shots in the same place. Each shot supplies its own crop, cast, gaze and action.
+Use it after shot_icons for every new storyboard image, including Codex host images. Compose with the cast panels, props and place. Set the axis in story_scene. The first shot guides later layouts. Each shot sets its own crop, cast, gaze and action.
 
-For a targeted correction, set editExisting:true and describe only the change in prompt. preserve adds explicit invariants. The saved frame is the sole input, reusing its dimensions unless size is supplied. Omit location and props. Refuses image_edit_source_missing without that saved frame and image_edit_scope if location/props are supplied.
+For a targeted edit use editExisting:true. To correct a likeness, pass faceCharacter: Image 1 sets the scene and wardrobe, Image 2 the registered face. Other edits use Image 1 alone. preserve names details to keep. Size defaults to the saved frame. Omit location and props.
 To correct a generated start image's crop, set editExisting:true and reframe:true. The saved size, crop and viewpoint are recompiled with prompt as the opening action/correction; dimensions default to the current delivery aspect. Reframe is only for frame:start and never certifies pixels or clears stale evidence.
 If reframing fails, sourceCrop prepares an inspected rectangle as a reference. It must fit the source and match output aspect (image_crop_bounds/image_crop_aspect). Describe action rather than another zoom.
 
@@ -154798,7 +154815,7 @@ frame:end edits the opening image using the closing composition, story state and
 
 Runs image_plan \u2192 image_execute under the saved model and existing spending authorization. Saves a new version under storyboard/images and records visual.frames.start/bg or frames.end, prompt, references and asset bindings. Framing contradictions refuse shot_framing_conflict. Flexible-size models use delivery aspect; fixed-size GPT models warn with their supported preset. Revising a start invalidates its old end with a warning; files are preserved. storyboard_read.imageFraming compares the recorded start inputs with the current plan (current/stale/unknown), separately from visual review. Inspect the returned image against the saved size and crop; a matching prompt is not pixel evidence. GPT inputs of mixed PNG/JPEG types become PNG copies.
 
-Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video take images. Missing real-object evidence refuses asset_research_required. story_order refuses missing icon attributes, an end before its start or outside first_last. image_references_unsupported refuses inputs beyond the saved model's capacity; never switch models silently. Text-bearing images follow the GPT Image 2 directive. Returns: file, input order, prompt and warnings; a host selection returns a requestId and handoff while preserving active frames. Save the output, inspect it, then call action:complete with path/id/frame/requestId only. Completion decodes the file and checks the saved shot/reference inputs before adoption; changed inputs refuse shot_image_request_stale or shot_image_input_changed. Missing output refuses shot_image_output_missing. Generation requires prompt; completion never generates or charges again.`,
+Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video take images. Missing real-object evidence refuses asset_research_required. story_order refuses missing icon attributes, an end before its start or outside first_last. image_references_unsupported refuses inputs beyond the saved model's capacity; never switch models silently. Text-bearing images follow the GPT Image 2 directive. Returns: file, input order, prompt and warnings; a host selection returns a requestId and handoff while preserving active frames. Save the output, inspect it, then call action:complete with path/id/frame/requestId and usedReferenceImages copied from the actual host call in order. Completion decodes the file and checks the saved shot/reference inputs before adoption; changed inputs refuse shot_image_request_stale or shot_image_input_changed. Missing output refuses shot_image_output_missing. Generation requires prompt; completion never generates or charges again.`,
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -154809,6 +154826,8 @@ Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video 
         action: { type: "string", enum: ["generate", "complete"], default: "generate", description: "generate requests a new image; complete adopts an existing host output without generating" },
         requestId: { type: "string", description: "Exact host handoff requestId for action:complete, e.g. s0001-start-v2" },
         prompt: { type: "string", description: "What the frame shows, in English: who is where, doing what, facing which way, expression and light, e.g. Mina grips the strap, brows drawn together, eyes fixed on the door. Leave a face to shot_characters expression when one is set, and do not contradict it." },
+        usedReferenceImages: { type: "array", items: { type: "string" }, description: "For completion, the ordered paths actually attached to the host image call. Required for new handoffs with reference images." },
+        faceCharacter: { type: "string", description: "With editExisting, use this visible character\u2019s registered face as Image 2. Keep the wardrobe and composition of Image 1." },
         editExisting: { type: "boolean", description: "Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props." },
         reframe: { type: "boolean", description: "With editExisting and frame:start, recompile saved shot size, crop and viewpoint to correct the generated image; prompt gives opening action and correction." },
         sourceCrop: { type: "object", additionalProperties: false, description: "Inspected rectangle in saved source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; requires reframe, in bounds and matching output aspect. Prepared as a reference before GenAI generation.", properties: {
@@ -165765,7 +165784,7 @@ ROUTES.shot_image = async (args) => {
     request.prompt
   ];
   if (plan2.execution === "host_handoff" && request.warnings.length) lines.push("", "Warnings:", ...request.warnings.map((w) => `${w.level}: ${w.where}: ${w.what}`));
-  if (plan2.execution === "host_handoff") lines.push("", 'host_handoff: generate this picture with the selected host image tool from the inputs above, in order, and save it to the image path. Then call shot_image with action:"complete", the same path/id/frame and requestId:"' + request.requestId + '"; omit prompt and other generation options.');
+  if (plan2.execution === "host_handoff") lines.push("", 'host_handoff: generate this picture with the selected host image tool from the inputs above, in order, and save it to the image path. Then call shot_image with action:"complete", the same path/id/frame and requestId:"' + request.requestId + '"; report the ordered file paths actually attached to the host image call as usedReferenceImages. For Codex use the referenced_image_paths argument from that call. Omit prompt and generation options.');
   return text3(lines.join("\n"), r2?.findings.some((f3) => f3.level === "bad") ?? false);
 };
 var musicDispatch = Object.fromEntries(Object.keys(MUSIC_ADAPTERS).map((name2) => [name2, ROUTES[name2]]));

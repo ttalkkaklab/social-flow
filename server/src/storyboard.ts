@@ -3174,6 +3174,8 @@ export const shotImageSchema = z.object({
   requestId: nonEmpty.optional().describe('The host handoff requestId to complete'),
   frame: z.enum(['start', 'end']).default('start').describe('start: the first image; end: the last image of a first_last shot'),
   prompt: nonEmpty.optional().describe('What the frame shows, in English: who is where, doing what, facing which way, expression and light'),
+  usedReferenceImages: z.array(nonEmpty).optional().describe('On host completion, report the ordered file paths attached to the actual host image call'),
+  faceCharacter: nonEmpty.optional().describe('With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe'),
   editExisting: z.boolean().optional().describe('Edit the saved frame in place conceptually, saving a new version; prompt describes only the change'),
   reframe: z.boolean().optional().describe('With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction'),
   sourceCrop: z.object({ x: z.number().int().nonnegative(), y: z.number().int().nonnegative(), width: z.number().int().positive(), height: z.number().int().positive() }).strict().optional()
@@ -3200,6 +3202,7 @@ export interface ShotImageRequest {
   sceneNo?: number;
   stagingVersion?: 1 | 2;
   canonicalPanels?: boolean;
+  faceCharacter?: string;
   bystanders?: string[];
 }
 function imageDirections(win: Board, shot: Shot) {
@@ -3404,6 +3407,10 @@ function docEntry(win: Board, kind: 'locations' | 'props', id: string): Record<s
 }
 
 /** Plan inputs for shot_image: the ordered pictures, the assembled prompt and the adapter arguments. */
+function registeredFace(boardDir: string, character: string): string {
+  return characterPanels().sheetPanels(boardDir, [character], new Map([[character, ['face']]])).get(character)!.face;
+}
+
 function shotImageSourceBasis(path: string, id: string, request: ShotImageRequest): string {
   const { win } = readOutline(path);
   const shot = (win.SCENES ?? [])[shotIndex(win.SCENES ?? [], id, 'shot_image')];
@@ -3439,11 +3446,12 @@ function shotImageSourceBasis(path: string, id: string, request: ShotImageReques
       ...(request.stagingVersion === 2 ? {plate: opener.shot?.visual?.camera?.backgroundPlate, view: opener.shot?.visual?.camera?.view} : {}),
       axis: opener.shot && imageDirections(win, opener.shot)?.axis?.value },
   } : undefined;
-  return createHash('sha256').update(JSON.stringify({ shot, format: win.FORMAT, assets, style, panels, sceneBasis, staging })).digest('hex');
+  return createHash('sha256').update(JSON.stringify({ shot, format: win.FORMAT, assets, style, panels, sceneBasis, staging, facePanel: request.faceCharacter ? registeredFace(boardDir, request.faceCharacter) : undefined })).digest('hex');
 }
 
 export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotImageRequest {
   if (args.action === 'complete') throw new Error('shot_image_action: use completeShotImage for a host completion');
+  if (args.usedReferenceImages !== undefined) throw new Error('shot_image_completion_scope: usedReferenceImages belongs to host completion');
   if (!args.prompt) throw new Error('shot_image_prompt_required: generate needs prompt');
   const {win} = readOutline(args.path);
   const cards = win.SCENES ?? [];
@@ -3530,6 +3538,8 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   const wide = /16x9/.test(String(win.FORMAT ?? ''));
   const fixedSize = selectedImage.engine === 'gpt-image' && !gptImageContract(selectedImage.model ?? 'gpt-image-2')?.flexibleSize;
   const [width, height] = (args.size ?? (fixedSize ? (wide ? '1536x1024' : '1024x1536') : (wide ? '1536x864' : '864x1536'))).split('x').map(Number);
+  if (args.faceCharacter && (!args.editExisting || args.reframe || ![...cast, ...bystandersOf(shot)].includes(args.faceCharacter)))
+    throw new Error('image_face_scope: faceCharacter requires an existing-frame edit of a visible cast member without reframing');
   if (args.preserve && !args.editExisting) throw new Error('image_edit_required: preserve requires editExisting');
   if (args.reframe && (!args.editExisting || args.frame !== 'start')) throw new Error('image_edit_scope: reframe requires editExisting and frame:start');
   if (args.sourceCrop && !args.reframe) throw new Error('image_edit_scope: sourceCrop requires reframe');
@@ -3564,19 +3574,21 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     }) : undefined;
     const staleBeat = args.role && beatImageStatus(shot,owner,args.role,source) === 'stale';
     const opening = pictureOpening(shot,owner);
+    const face = args.faceCharacter ? registeredFace(boardDir, args.faceCharacter) : undefined;
     const prompt = [args.sourceCrop ? 'Image 1 is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view.'
       : args.reframe ? 'Reframe Image 1 to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.' : 'Edit Image 1. Change only: ' + args.prompt,
+      face ? `Image 2 is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. Image 1 sets the pose, expression, wardrobe, lighting, background and all other people.` : '',
       staleBeat && opening && !args.reframe ? 'Current story evidence for this opening: ' + opening : '',
       framing ? framing.assemble({ ...framing.frameOptions(shot, 'start'), scene: [imageContextWords,args.prompt].filter(Boolean).join(' '), noPerson: !cast.length }).prompt : '',
       args.reframe ? 'Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input.' : 'Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.',
       args.preserve ? 'Preserve explicitly: ' + args.preserve : '', research].filter(Boolean).join('\n');
-    const call = imageCall({ directory: episode, assetId: args.id, inputs: [input], prompt,
+    const call = imageCall({ directory: episode, assetId: args.id, inputs: face ? [input, resolve(boardDir, face)] : [input], prompt,
       width: editWidth, height: editHeight, outDir: join(boardDir, 'images'), stem: `${args.id}-${args.role ?? args.frame}`, what: 'this frame edit' });
     const warnings: Finding[] = [];
     if (staleBeat || imageFramingStatus(shot, win).status === 'stale') warnings.push({ level: 'warn', where: args.id, what: 'image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing' });
     if (Math.abs(editWidth / editHeight - (wide ? 16 / 9 : 9 / 16)) > 0.001)
       warnings.push({ level: 'warn', where: args.id, what: `image_aspect_mismatch: ${editWidth}x${editHeight} differs from the delivery aspect; inspect its final crop` });
-    return { episode, assetId: args.id, ...call, originalInputs: [resolve(boardDir, source), ...call.originalInputs], refs: (visual.references ?? []) as ImageRef[],
+    return { episode, assetId: args.id, ...call, ...(face ? { faceCharacter: args.faceCharacter } : {}), originalInputs: [resolve(boardDir, source), ...call.originalInputs], refs: (visual.references ?? []) as ImageRef[],
       ...(location ? { location } : {}), ...(visual.locationFrame ? { locationFrame: visual.locationFrame as Record<string, unknown> } : {}), props, prompt,
       startBasis: frames.startBasis,
       warnings };
@@ -3862,22 +3874,28 @@ export function imageCall(o: { directory: string; assetId: string; inputs: strin
 /** Keep the immutable host request beside its reserved output, without touching active frames. */
 export function deferShotImage(args: z.infer<typeof shotImageSchema>, request: ShotImageRequest): void {
   const file = join(dirname(request.file), `${request.requestId}.pending.json`);
-  writeFileSync(file, JSON.stringify({ path: scenesPath(args.path), id: args.id, frame: args.frame, request }, null, 2) + '\n', { flag: 'wx' });
+  writeFileSync(file, JSON.stringify({ path: scenesPath(args.path), id: args.id, frame: args.frame, requireInputReport: request.inputs.length > 0, request }, null, 2) + '\n', { flag: 'wx' });
 }
 
 export function completeShotImage(args: z.infer<typeof shotImageSchema>): ApplyResult {
   if (!args.requestId || !new RegExp(`^${args.id}-(?:${args.frame}|shot_reference|scene_start|scene_end)-v[1-9][0-9]*$`).test(args.requestId))
     throw new Error('shot_image_request_required: complete needs the matching handoff requestId and frame');
-  if (args.prompt !== undefined || args.editExisting !== undefined || args.reframe !== undefined || args.sourceCrop !== undefined || args.preserve !== undefined || args.location !== undefined || args.props !== undefined || args.bystanders !== undefined || args.size !== undefined || args.reserveUsd !== undefined)
+  if (args.faceCharacter !== undefined || args.prompt !== undefined || args.editExisting !== undefined || args.reframe !== undefined || args.sourceCrop !== undefined || args.preserve !== undefined || args.location !== undefined || args.props !== undefined || args.bystanders !== undefined || args.size !== undefined || args.reserveUsd !== undefined)
     throw new Error('shot_image_completion_scope: complete uses the saved request; omit generation options');
   const file = join(dirname(scenesPath(args.path)), 'images', `${args.requestId}.pending.json`);
   if (!existsSync(file)) throw new Error('shot_image_request_missing: no saved host handoff');
-  const pending = JSON.parse(readFileSync(file, 'utf8')) as { path: string; id: string; frame: string; request: ShotImageRequest; completed?: boolean };
+  const pending = JSON.parse(readFileSync(file, 'utf8')) as { path: string; id: string; frame: string; request: ShotImageRequest; requireInputReport?: boolean; completed?: boolean };
   if (pending.completed) throw new Error('shot_image_already_completed: this handoff was already adopted');
   if (args.role && pending.request.sceneImageRole !== args.role || pending.path !== scenesPath(args.path) || pending.id !== args.id || pending.frame !== args.frame || pending.request.requestId !== args.requestId || pending.request.file !== join(dirname(file), `${args.requestId}.png`))
     throw new Error('shot_image_request_mismatch: the handoff belongs to another frame');
+  if (pending.requireInputReport || args.usedReferenceImages !== undefined) {
+    const used = args.usedReferenceImages;
+    if (!used || used.length !== pending.request.inputs.length || used.some((file, index) => file !== pending.request.inputs[index]))
+      throw new Error('shot_image_reference_mismatch: report the exact ordered paths attached to the host image call in usedReferenceImages');
+  }
   const result = recordShotImage(args, pending.request);
-  writeFileSync(file, JSON.stringify({ ...pending, completed: true }, null, 2) + '\n');
+  if (!result.written) return result;
+  writeFileSync(file, JSON.stringify({ ...pending, usedReferenceImages: args.usedReferenceImages, completed: true }, null, 2) + '\n');
   return result;
 }
 

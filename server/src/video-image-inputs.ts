@@ -21,7 +21,7 @@ const imageRouting = () => load(fileURLToPath(new URL('../../skills/storyboard/r
 export interface ImageReference { scope?: string; character?: string; resolvedPanel?: boolean; id: string; path: string; role: string; use: string; purpose: string; wardrobe?: 'fitting'; defaultOutfit?: string; preserve?: string[]; avoid?: string[] }
 export const characterPanels = () => load(fileURLToPath(new URL('../../skills/channel/references/character-panels.js', import.meta.url))) as {
   canonicalReferences(boardDir: string, shotId: string, ids: string[], use: string, options?: { combined?: boolean }): ImageReference[];
-  sheetPanels(boardDir: string, ids: string[]): Map<string, Record<string, string>>;
+  sheetPanels(boardDir: string, ids: string[], views?: Map<string, string[]>): Map<string, Record<string, string>>;
 };
 export interface ImageBinding extends ImageMetadata {
   id: string; path: string; role: string; use: string; purpose: string; submitted: boolean; preserve?: string[]; avoid?: string[];
