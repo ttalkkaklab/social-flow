@@ -77,6 +77,7 @@ interface Selection { engine: string; model?: string; resolution?: string; host?
 interface SpeechRoute {speakers:string[]; operation:string; mode:'conditioned'|'reference'|'generated'|'picture'; external:boolean; opening?:string}
 interface Context {
   unavailableActionFaces?: string[];
+  sceneMusicDecision?: 'score' | 'native' | 'none' | 'undecided';
   h3BackgroundMusic?: boolean;
   nativeEpisodeSpeech?: boolean;
   speechRoute?: SpeechRoute;
@@ -1072,6 +1073,8 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
     sound:typeof sound === 'string' && !sound.trim() ? undefined : sound});
   const pacing = takePacing ?? direction.h3Pacing;
   const h3BackgroundMusic = options.generateAudio !== false && (takeMusic ?? context.h3BackgroundMusic ?? true);
+  if (h3BackgroundMusic && context.sceneMusicDecision && context.sceneMusicDecision !== 'native')
+    throw new Error('scene_music_conflict: this scene excludes native score; revise its music decision before requesting a scored take');
   const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
   const h3 = composeH3Scene(context.episode,context.board,context.sceneMembers,direction,h3BackgroundMusic,{
     ...options,resolution:selection.resolution ?? options.resolution, reserveUsd:options.reserveUsd ?? input.maxCostUsd,

@@ -21,6 +21,9 @@ function verifyManifest(work,board,scenes,format,{sourceBoard,videoWarningsAppro
       priorEnd=shot.edit?.out??0;
       if(shot.visual?.video?.groupPlan || shot.visual?.slide || shot.visual?.reuse || ['broll','outro'].includes(shot.type))
         throw new Error('scene_take_mismatch: card '+id+' must use selected take '+take.requestId);
+      const decision=sourceBoard?.STRUCTURE?.scenes?.find(scene=>scene.no===shot.scene)?.music?.decision;
+      if(take.h3BackgroundMusic === true && decision!=='native' && (decision || sourceBoard?.STORY?.authoring==='story-first'))
+        throw new Error('scene_music_conflict: select an unscored take for '+id+' to preserve the dialogue and location sound');
       if(take.nativeSpeechShotIds?.includes(id) && shot.sound?.audioSource!=='video')
         throw new Error('scene_take_soundtrack: use the selected native soundtrack on '+id);
       selectedByShot.set(id,take);
@@ -111,9 +114,10 @@ function verify(work, board) {
   for(const take of pins.filter(t=>typeof t.h3BackgroundMusic==='boolean')) {
     for(const id of take.shotIds) {
       const index=win.SCENES.findIndex(shot=>shot.id===id);
-      h3MusicCards[index]={source:take.source, overlay:take.h3BackgroundMusic && win.SCENES[index].sound?.audioSource!=='video'};
+      h3MusicCards[index]={nativeScore:take.h3BackgroundMusic, source:take.source, overlay:take.h3BackgroundMusic && win.SCENES[index].sound?.audioSource!=='video'};
     }
   }
+  const unknownScoreCards = pins.filter(t => t.h3BackgroundMusic === null).flatMap(t => t.shotIds);
   const mediaSha256={...videoSha256,...require('./check-tts-quality.js').check(work,board),...subtitleMedia};
   const hash = p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
   const groupPlans={};
@@ -125,7 +129,7 @@ function verify(work, board) {
     }
   });
   const plugin = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../.claude-plugin/plugin.json'),'utf8'));
-  fs.writeFileSync(path.join(work, 'build-plan-check.json'), JSON.stringify({videoGate,videoSha256,h3Deliveries,h3MusicCards,authoredBaseMusic:Boolean(win.MUSIC?.base),ttsGate:require('./check-tts-quality.js').lastReport(work),mediaSha256,groupPlans,version:plugin.version,storyboard:board,scenesSha256:hash(file),cardsSha256:hash(path.join(work,'cards.tsv')),segsSha256:hash(path.join(work,'segs.tsv')),resolvedCardsSha256:hash(path.join(work,'cards.resolved.tsv')),editPlanSha256:hash(path.join(work,'edit-plan.json')),checks:['check-scenes','check-slide','segment-inputs','edit-plan'],cards:expected},null,2)+'\n');
+  fs.writeFileSync(path.join(work, 'build-plan-check.json'), JSON.stringify({videoGate,videoSha256,h3Deliveries,h3MusicCards,unknownScoreCards,authoredBaseMusic:Boolean(win.MUSIC?.base),ttsGate:require('./check-tts-quality.js').lastReport(work),mediaSha256,groupPlans,version:plugin.version,storyboard:board,scenesSha256:hash(file),cardsSha256:hash(path.join(work,'cards.tsv')),segsSha256:hash(path.join(work,'segs.tsv')),resolvedCardsSha256:hash(path.join(work,'cards.resolved.tsv')),editPlanSha256:hash(path.join(work,'edit-plan.json')),checks:['check-scenes','check-slide','segment-inputs','edit-plan'],cards:expected},null,2)+'\n');
 }
 // The assembly gate re-enters this module for grouped manifest checks during verify().
 // Publish the API before the CLI invokes it, just as a completed require() would.

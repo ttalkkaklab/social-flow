@@ -332,7 +332,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     first.timeline?.images?.find(pin => pin.role === 'start' && pin.frame === 0)?.path;
   if (scene?.music?.decision === 'native' && !h3Scene && !selectionOnly)
     throw new Error('scene_native_music_unsupported: the native music decision requires gateway MiniMax H3. Choose a separate score or an unscored scene for this model.');
-  const h3Music = h3Scene ? {h3BackgroundMusic: h3BackgroundMusic(board, scene, snapshot?.config.production?.h3BackgroundMusic)} : {};
+  const h3Music = h3Scene ? {h3BackgroundMusic: h3BackgroundMusic(board, scene, snapshot?.config.production?.h3BackgroundMusic), sceneMusicDecision: scene.music?.decision ?? (board.STORY?.authoring === 'story-first' ? 'undecided' : undefined)} : {};
   return { episode: root, shotId, selection, source, ...h3Music, nativeEpisodeSpeech, ...(cast?.unavailableActionFaces.length ? {unavailableActionFaces:cast.unavailableActionFaces} : {}),
     ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
     ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),

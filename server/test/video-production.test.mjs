@@ -357,6 +357,13 @@ test('a split edit exports every selected H3 generation and invalidates the grou
   return JSON.parse(fs.readFileSync(path.join(dir,'selected-part-videos.json'))).parts;
  };
  let parts=refresh();
+ const {editedMusic}=require('../../skills/produce/references/scene-takes.js');
+ assert.equal(editedMusic(parts['1-A'].sources,[]),null);
+ const dry={...parts['1-A'].sources[0],submittedPrompt:'No background music. Preserve the sounds made within the scene.'};
+ const scored={...parts['1-A'].sources[1],submittedPrompt:'Include audible instrumental background music suited to the scene.'};
+ assert.equal(editedMusic([dry],[]),false);
+ assert.equal(editedMusic([dry,scored],[]),true);
+ assert.equal(editedMusic([dry,parts['1-A'].sources[1]],[]),null);
  assert.equal(parts['1-A'].clip,clip);
  edit.finalEdit.basedOnPlanId='previous-selection';
  assert.equal(refresh()['1-A'].clip,clip);

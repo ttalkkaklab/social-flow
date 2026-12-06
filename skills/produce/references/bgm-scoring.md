@@ -152,6 +152,44 @@ scenes-schema §sound effects.
 
 ## 3. Cues — this part is craft
 
+### Spotting and auditioning a scene
+
+Play the selected picture with dialogue and location sound first. Identify who the viewer
+follows and the moment their understanding changes. Leave a scene dry when its own sound
+already directs attention. For instance, a player looking up at a game ping needs that ping
+to read clearly. A reveal can stay dry until a witness notices it. If a cue should express
+the size of a threat, audition the part of the recording that conveys scale against the
+first step and the witness's reaction. An episode's genre or the track title cannot decide
+whether that excerpt works. Preserve deliberate musical counterpoint when the scene calls for it.
+
+Order each needed cue around that dramatic role: the viewpoint, the action or exact words,
+the quality of its attack, its change in intensity, the release and the sound that must remain
+audible. For a returning theme use the same motif only if the selected bars serve this new
+moment. Keep the ACE song ID, the downloaded file and its SHA-256 in the cue's
+`recording:{songId,file,sha256}` alongside its musical direction and reason. The file is
+relative to the storyboard. A historical channel asset continues to use its catalog ID.
+
+For a short entrance, mark the first word in the accepted take. If it starts at 2.4 s within
+the shot and music should anticipate it by one second, set the named beat's trigger to the
+spoken words and use `sync:{shotId,atSeconds:2.4,leadSeconds:1,releaseSeconds:0.5}`.
+The entrance resolves to 1.4 s. To release under the
+word and disappear half a second later, end at 2.9 s and set a 0.5 s fade out. A second beat
+uses its own id and anchors. When the selected take changes, remeasure the trigger.
+
+Run `build-reel.sh WORK BOARD --music compare --from-shot ID --to-shot ID` on the chosen
+shots plus their joins. Play `music-off.mov` and `music-on.mov`. Both carry the same picture,
+scene audio, audience effects and preview gain. Only the separate music changes. An already
+scored source needs a clean take for this comparison. Pick the dry version if the cue
+duplicates the action, gives away a reveal, or pulls attention from a line. If playback is
+unavailable, report the excerpt as unreviewed. Save an accepted change with `story_music`;
+the standard delivery proof reports its actual intervals after splices and speed changes.
+
+For a custom edit with `SB_DOC.playback.scoreCues`, use
+`node music-timeline.js --audit-playback BOARD/scenes.js FINAL-CARD-CLOCK.tsv FPS`.
+Supply the matching final cut's continuous body-card clock (card, first frame, frame count).
+The audit compares both lists, recording IDs when bound, source offsets and first/end frames.
+Use the standard delivery ranges for edits with speed changes or inserts outside that clock.
+
 For new timeline-scored work, use `MUSIC.$timeline` (scenes-schema §Music cues). One span
 names the cue, entry/exit shot-ID anchors, fades and a span-relative gain curve. Assembly
 resolves the actual edited frame clock before adding the music; cuts inside a span never

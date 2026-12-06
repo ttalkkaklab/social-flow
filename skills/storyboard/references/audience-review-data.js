@@ -16,7 +16,10 @@ function scoreSources(board, directory) {
     if (name.startsWith('$') || !cue || !/^[^/\\\x00-\x1f]+$/.test(name)) continue;
     const asset = typeof cue.asset === 'string' ? cue.asset.trim() : '';
     let file;
-    if (/^audio\/[^/\\\x00-\x1f]+$/.test(asset)) {
+    if (cue.recording) {
+      try { file = require('../../_shared/music-spotting.js').selectedRecording(cue, directory); }
+      catch { continue; } // Never offer a different file when a selected recording has changed.
+    } else if (/^audio\/[^/\\\x00-\x1f]+$/.test(asset)) {
       file = path.join(directory, asset);
     } else if (asset) {
       if (/[/\\\x00-\x1f]/.test(asset)) continue;

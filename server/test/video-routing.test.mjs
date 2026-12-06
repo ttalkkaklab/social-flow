@@ -2849,7 +2849,19 @@ test('gateway H3 requests background music by default and scopes music overrides
    f.save();
    assert.equal(plan('spotted-' + decision).h3BackgroundMusic, false);
  }
+ const priorSound=scene.videoDirection.sound;
+ scene.videoDirection.sound='Quiet rain.'; scene.music={decision:'native',reason:'Offer the motif.'}; f.save();
+ const priorNative=plan('native-template').promptTemplate;
+ assert.match(priorNative,/Include audible instrumental background music suited to the scene/);
+ scene.music={decision:'none',reason:'Only the rain carries the reply.'}; scene.videoDirection.prompt=priorNative; f.save();
+ assert.throws(()=>planVideo({episode:f.episode,sceneNo:1,requestId:'stale-native-template',maxCostUsd:0,prompt:priorNative},true),/scene_music_conflict/);
+ delete scene.videoDirection.prompt; scene.videoDirection.sound=priorSound; f.save();
+ assert.throws(() => plan('contradict-none',{h3BackgroundMusic:true}), /scene_music_conflict/);
  delete scene.music;
+ f.board.STORY={...f.board.STORY,authoring:'story-first'}; f.save();
+ assert.equal(plan('unspotted-story').h3BackgroundMusic,false);
+ assert.throws(()=>plan('unspotted-override',{h3BackgroundMusic:true}),/scene_music_conflict/);
+ delete f.board.STORY.authoring;
  const shotId = f.board.SCENES[0].id;
  f.board.MUSIC = {$timeline:[{id:'bed',cue:'piano',start:{shotId,atSeconds:0},end:{shotId,atSeconds:'end'}}]};
  f.save();

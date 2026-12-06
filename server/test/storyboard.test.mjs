@@ -1157,6 +1157,31 @@ describe('music is decided scene by scene', () => {
     assert.ok(again.findings.some((f) => f.where === 'cue tension' && /no span plays this cue/.test(f.what)));
   });
 
+  it('keeps independently timed beats in one scene and removes every owned beat when the scene goes dry', () => {
+    const dir = outline(), point = atSeconds => ({shotId:'s0002',atSeconds});
+    const beat = {scenes:[2], decision:'score', cue:'tension', reason:'Attention shifts to the speaker',
+      id:'entrance', trigger:'One second before the first word', start:point(0.2), end:point(1.7),
+      fadeInSeconds:0, fadeOutSeconds:0.5, gain:[{atSeconds:0,gainDb:0},{atSeconds:1,gainDb:-8}]};
+    const write = (spots,cues) => writeStoryMusic(storyMusicSchema.parse({path:dir,spots,cues}));
+    write([beat], [tension]);
+    write([{...beat,id:'reply',start:point(3),end:point(4.5)}]);
+    write([{...beat,start:point(0.3)}]);
+    const rows = readBoard(dir).win.MUSIC.$timeline;
+    assert.equal(rows.length,2);
+    assert.equal(rows.find(row=>row.id==='beat-2-entrance').start.atSeconds,0.3);
+    assert.deepEqual(rows.find(row=>row.id==='beat-2-reply').gain,beat.gain);
+    assert.throws(()=>write([{...beat,trigger:undefined}]),/trigger/);
+    assert.throws(()=>write([{...beat,gainDb:1}]),/gain curve/);
+    const synced={...beat, start:undefined,end:undefined,fadeOutSeconds:undefined, gain:undefined,
+      sync:{shotId:'s0002',atSeconds:2.4,leadSeconds:1,releaseSeconds:0.5}};
+    write([synced]);
+    const placed=readBoard(dir).win.MUSIC.$timeline.find(row=>row.id==='beat-2-entrance');
+    assert.deepEqual([placed.start,placed.end,placed.fadeOutSeconds],[point(1.4),point(2.9),0.5]);
+    assert.throws(()=>write([{...synced,sync:{...synced.sync,atSeconds:0.25}}]),/crosses a cut/);
+    write([{scenes:[2],decision:'none',reason:'Let the dialogue carry this scene'}]);
+    assert.deepEqual(readBoard(dir).win.MUSIC.$timeline,[]);
+  });
+
   it('refuses a cue nobody defined, scenes that do not follow each other and an anchor outside the scene', () => {
     const dir = outline();
     const spot = { scenes: [2], decision: 'score', cue: 'tension', reason: 'r' };

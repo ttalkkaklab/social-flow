@@ -1595,6 +1595,8 @@ function check(win, fmt, opts) {
   if (win.MUSIC && typeof win.MUSIC === 'object') {
     const mix = win.MUSIC.$mix;
     for (const finding of mixFindings(mix)) bad('window.MUSIC.$mix', finding);
+    for (const finding of require('../../produce/references/music-timeline.js').spottingReport(win).playbackFindings)
+      warn('SB_DOC.playback.scoreCues', finding);
     for (const finding of timelineFindings(win.MUSIC, scenes)) bad('window.MUSIC.$timeline', finding);
     Object.keys(win.MUSIC).filter((name) => name !== '$mix' && name !== '$timeline').forEach((name) => {
       const c = win.MUSIC[name];

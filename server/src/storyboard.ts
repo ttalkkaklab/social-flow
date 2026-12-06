@@ -299,7 +299,7 @@ export const sceneSchema = z
     turn: z.string().optional().describe('What flipped between the open and the close'),
     summary: z.string().optional().describe("The scene's story in one sentence; the storyboard scene header shows it"),
     out: nonEmpty.optional().describe('The sentence the scene goes out on — the one that forces a 그런데 or 그래서 into the next scene'),
-    music: z.object({ decision: z.enum(['score', 'native', 'none']), reason: nonEmpty, span: nonEmpty.optional() }).strict().optional()
+    music: z.object({ decision: z.enum(['score', 'native', 'none']), reason: nonEmpty, span: nonEmpty.optional(), spans: z.array(nonEmpty).optional() }).strict().optional()
       .describe('The music decision story_music records: score (with its $timeline span id), native H3 music or none, and why'),
     speakers: sceneSpeakersSchema.optional(),
     speakerReferences: sceneSpeakerReferencesSchema.optional(),
@@ -679,8 +679,8 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   result.readiness = boardReadiness(win, dirname(file));
   result.videoProduction = (loadFromHere(join(REFERENCES_DIR, 'video-production.js')) as { read(dir: string, board: unknown): unknown }).read(dirname(file), win);
   if ((win.STORY as { authoring?: unknown } | undefined)?.authoring === 'story-first') {
-    const { undecided, mismatch } = musicTimeline().spottingReport(win);
-    result.musicSpotting = { undecided, mismatch, note: 'Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it.' };
+    const { undecided, mismatch, playbackFindings } = musicTimeline().spottingReport(win);
+    result.musicSpotting = { undecided, mismatch, playbackFindings, note: 'Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it.' };
     const platforms = episodePlatforms(dirname(file));
     result.opening = { plan: (win.STORY as { opening?: OpeningPlan }).opening ?? null, format: String(win.FORMAT ?? 'shorts-9x16'), platforms,
       reading: (() => { try { return openingReading(win, platforms); } catch { return []; } })(),
@@ -2298,7 +2298,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
 // each decision carries its reason. A scene nobody decided reads `undecided`, so silence is a
 // choice somebody made. Nothing waits for this step; the report says what is still open.
 
-type SpottingReport = { scenes: Array<{ scene: number; payoff?: boolean; turn?: boolean }>; undecided: number[]; mismatch: number[] };
+type SpottingReport = { scenes: Array<{ scene: number; payoff?: boolean; turn?: boolean }>; undecided: number[]; mismatch: number[]; playbackFindings: string[] };
 const musicTimeline = () => loadFromHere(join(PLUGIN_ROOT, 'skills/produce/references/music-timeline.js')) as {
   timelineFindings(music: unknown, shots: Shot[]): string[];
   spottingReport(board: Board): SpottingReport;
@@ -2310,6 +2310,8 @@ export const storyMusicSchema = z.object({
   cues: z.array(z.object({
     name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'a cue name starts with a letter and uses letters, digits, _ and -'),
     direction: z.object({ mood: nonEmpty.optional(), instruments: nonEmpty.optional(), tempo: nonEmpty.optional(), shape: nonEmpty.optional(), dialogueSpace: nonEmpty.optional() }).strict().refine(value => Object.keys(value).length > 0, 'name at least one musical choice').optional(),
+    recording: z.object({ songId: nonEmpty, file: nonEmpty, sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional()
+      .describe('Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file'),
     prompt: nonEmpty.optional().describe('Historical cue text for earlier clients'),
     asset: nonEmpty.optional().describe('A channel bed id (assets/audio/bgm/<id>.wav) used as it is'),
     reason: nonEmpty.describe('What this cue does for the story, in one sentence'),
@@ -2319,6 +2321,11 @@ export const storyMusicSchema = z.object({
     decision: z.enum(['score', 'native', 'none']),
     reason: nonEmpty.describe('Why music plays here, or why this scene stays without it'),
     cue: nonEmpty.optional(),
+    id: z.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe('Stable beat name within a single scene'),
+    sync: z.object({ shotId:shotIdSchema, atSeconds:musicSeconds, leadSeconds:musicSeconds, releaseSeconds:musicSeconds }).strict().optional()
+      .describe('Observed word or action in the edited shot, music lead before it, and fade duration from it'),
+    trigger: nonEmpty.optional().describe('Visible action or exact spoken words used to measure the entrance and release'),
+    gain: z.array(z.object({ atSeconds: musicSeconds, gainDb: z.number().finite().min(-60).max(12) }).strict()).optional(),
     start: musicAnchorSchema.optional(), end: musicAnchorSchema.optional(),
     sourceStartSeconds: musicSeconds.optional(), fadeInSeconds: musicSeconds.optional(), fadeOutSeconds: musicSeconds.optional(),
     gainDb: z.number().finite().min(-60).max(12).optional(),
@@ -2355,7 +2362,7 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
   const music: Record<string, unknown> = { ...(win.MUSIC && typeof win.MUSIC === 'object' ? win.MUSIC as Record<string, unknown> : {}) };
   for (const { name, ...cue } of args.cues ?? []) {
     // A cue is generated or fetched, never both: the source it had before goes with the change.
-    const { direction: _direction, prompt: _prompt, prompts: _prompts, asset: _asset, ...kept } = (music[name] ?? {}) as Record<string, unknown>;
+    const { direction: _direction, prompt: _prompt, prompts: _prompts, asset: _asset, recording: _recording, ...kept } = (music[name] ?? {}) as Record<string, unknown>;
     music[name] = { ...kept, ...cue };
   }
   let scenes = patchable ? st.scenes.slice() : [];
@@ -2366,10 +2373,30 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
     if (unknown !== undefined) throw new Error(`story_order: scene ${unknown} does not exist in a sequence — write it with story_scene`);
     if (ranks.some((rank, i) => i > 0 && rank !== ranks[i - 1] + 1))
       throw new Error('story_music: one spot takes scenes that follow each other in playback order — give the others their own spots');
-    // A scene spotted again gives up its old span, and the scenes that shared that span go back to undecided.
-    const stale = new Set(scenes.filter((scene) => spot.scenes.includes(scene.no) && scene.music?.span).map((scene) => scene.music!.span));
-    timeline = timeline.filter((span) => !stale.has(String(span.id)));
-    scenes = scenes.map((scene) => { if (!scene.music?.span || !stale.has(scene.music.span)) return scene; const { music: _music, ...rest } = scene; return rest; });
+    const owned = (scene: typeof scenes[number]) => scene.music?.spans ?? (scene.music?.span ? [scene.music.span] : []);
+    const named = spot.id !== undefined;
+    let start = spot.start, end = spot.end, fadeOut = spot.fadeOutSeconds, fadeIn = spot.fadeInSeconds;
+    if (spot.sync) {
+      const {shotId, atSeconds, leadSeconds, releaseSeconds} = spot.sync;
+      if (!named || start || end || fadeOut !== undefined || atSeconds < leadSeconds || leadSeconds + releaseSeconds === 0)
+        throw new Error('story_music: sync needs a named beat and a measured instant; use explicit anchors when the entrance crosses a cut');
+      start = {shotId,atSeconds:Number((atSeconds - leadSeconds).toFixed(3))};
+      end = {shotId,atSeconds:Number((atSeconds + releaseSeconds).toFixed(3))};
+      fadeOut = releaseSeconds;
+      fadeIn ??= Math.min(0.5,leadSeconds);
+    }
+    if (named && (spot.scenes.length !== 1 || spot.decision !== 'score' || !start || !end || !spot.trigger))
+      throw new Error('story_music: a named beat needs one scored scene, a trigger and measured start/end anchors');
+    if (spot.gain && spot.gainDb !== undefined) throw new Error('story_music: choose a gain curve or a constant gain');
+    const stale = new Set(named ? [] : scenes.filter(scene => spot.scenes.includes(scene.no)).flatMap(owned));
+    timeline = timeline.filter(item => !stale.has(String(item.id)));
+    scenes = scenes.map(scene => {
+      if (!owned(scene).some(id => stale.has(id))) return scene;
+      const remaining = owned(scene).filter(id => !stale.has(id));
+      if (remaining.length) return { ...scene, music: { ...scene.music!, span: remaining[0], spans: remaining } };
+      const { music: _music, ...rest } = scene;
+      return rest;
+    });
     let span: string | undefined;
     if (spot.decision === 'score') {
       const cue = spot.cue === undefined || spot.cue.startsWith('$') ? undefined : music[spot.cue];
@@ -2377,20 +2404,20 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
       const cards = shots.filter((shot) => spot.scenes.includes(shot.scene as number) && !['broll', 'outro'].includes(shot.type));
       if (!cards.length || cards.some((shot) => typeof shot.id !== 'string'))
         throw new Error(`story_order: scenes ${spot.scenes.join(', ')} need their shots (with ids) first — write them with story_shot`);
-      for (const anchor of [spot.start, spot.end])
+      for (const anchor of [start, end])
         if (anchor && !cards.some((shot) => shot.id === anchor.shotId)) throw new Error(`story_music: ${anchor.shotId} is not a shot of scenes ${spot.scenes.join(', ')}`);
-      span = `scene-${spot.scenes.join('-')}`;
+      span = named ? `beat-${spot.scenes[0]}-${spot.id}` : `scene-${spot.scenes.join('-')}`;
       timeline = timeline.filter((item) => item.id !== span);
-      timeline.push({ id: span, cue: spot.cue,
-        start: spot.start ?? { shotId: cards[0].id, atSeconds: 0 }, end: spot.end ?? { shotId: cards[cards.length - 1].id, atSeconds: 'end' },
+      timeline.push({ id: span, cue: spot.cue, ...(spot.trigger ? { trigger: spot.trigger, reason: spot.reason } : {}),
+        start: start ?? { shotId: cards[0].id, atSeconds: 0 }, end: end ?? { shotId: cards[cards.length - 1].id, atSeconds: 'end' },
         ...(spot.sourceStartSeconds ? { sourceStartSeconds: spot.sourceStartSeconds } : {}),
-        fadeInSeconds: spot.fadeInSeconds ?? 0.5, fadeOutSeconds: spot.fadeOutSeconds ?? 1,
-        ...(spot.gainDb === undefined ? {} : { gain: [{ atSeconds: 0, gainDb: spot.gainDb }] }) });
+        fadeInSeconds: fadeIn ?? 0.5, fadeOutSeconds: fadeOut ?? 1,
+        ...(spot.gain ? { gain: spot.gain } : spot.gainDb === undefined ? {} : { gain: [{ atSeconds: 0, gainDb: spot.gainDb }] }) });
     } else if (Object.keys(spot).some((key) => !['scenes', 'decision', 'reason'].includes(key))) {
       throw new Error(`story_music: a scene decided ${spot.decision} takes only its reason`);
     }
     scenes = scenes.map((scene) => spot.scenes.includes(scene.no)
-      ? { ...scene, music: { decision: spot.decision, reason: spot.reason, ...(span ? { span } : {}) } } : scene);
+      ? { ...scene, music: { decision: spot.decision, reason: spot.reason, ...(span ? { span, ...(named ? { spans: [...new Set([...owned(scene), span])] } : {}) } : {}) } } : scene);
   }
   const writing = Boolean(args.cues?.length || args.spots?.length);
   let result: ApplyResult = { file, written: false, created: false, approvalDropped: false, shots: shots.length,
@@ -2406,6 +2433,7 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
   const cues = Object.entries((board.MUSIC ?? {}) as Record<string, Record<string, unknown>>).filter(([name]) => !name.startsWith('$'));
   const used = new Set(((board.MUSIC as { $timeline?: Array<{ cue?: string }> } | undefined)?.$timeline ?? []).map((span) => span.cue));
   const notes: Finding[] = [];
+  for (const what of report.playbackFindings) notes.push({ level: 'warn', where: 'playback score', what });
   if (report.undecided.length) notes.push({ level: 'warn', where: 'music', what: `${report.undecided.length} scene(s) have no music decision — ${sceneList(report, report.undecided)}: choose a music source or none for each` });
   if (report.mismatch.length) notes.push({ level: 'warn', where: 'music', what: `the timeline disagrees with the decision on scenes ${sceneList(report, report.mismatch)} — spot them again` });
   for (const [name, cue] of cues) {

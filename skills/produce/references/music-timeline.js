@@ -20,7 +20,7 @@ function timelineFindings(music, shots) {
     const at = `MUSIC.$timeline[${index}]`;
     if (!record(span)) { findings.push(`${at} must be an object`); continue; }
     for (const key of Object.keys(span)) {
-      if (!['id', 'cue', 'start', 'end', 'sourceStartSeconds', 'fadeInSeconds', 'fadeOutSeconds', 'gain'].includes(key)) findings.push(`${at}: unknown field ${key}`);
+      if (!['id', 'cue', 'start', 'end', 'sourceStartSeconds', 'fadeInSeconds', 'fadeOutSeconds', 'gain', 'trigger', 'reason'].includes(key)) findings.push(`${at}: unknown field ${key}`);
     }
     if (typeof span.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(span.id) || ids.has(span.id)) findings.push(`${at}: unique id required`);
     ids.add(span.id);
@@ -52,17 +52,51 @@ function spottingReport(board) {
   const planned = (Array.isArray(structure.scenes) ? structure.scenes : []).filter(record);
   const cuesForScene = sceneCueLookup(board);
   const scenes = [];
-  for (const sequence of sequences) for (const no of Array.isArray(sequence.scenes) ? sequence.scenes : []) {
+  const seen = new Set();
+  const cards = Array.isArray(board?.SCENES) ? board.SCENES : [];
+  const inferred = [...planned.map(scene => scene.no), ...cards.map(shot => shot?.scene)].filter(Number.isInteger);
+  for (const sequence of [...sequences, {scenes:inferred}]) for (const no of Array.isArray(sequence.scenes) ? sequence.scenes : []) {
+    if (seen.has(no)) continue;
+    seen.add(no);
     const scene = planned.find(item => item.no === no) || {};
     const cues = cuesForScene(no);
     const decision = ['score', 'native', 'none'].includes(scene.music?.decision) ? scene.music.decision : 'undecided';
     const mismatch = ['none', 'native'].includes(decision) && cues.length ? `decided ${decision}, but a span plays here`
-      : decision === 'score' && !cues.length ? 'decided score, but no span plays here' : undefined;
+      : decision === 'score' && !cues.length ? 'decided score, but no span plays here'
+      : decision === 'undecided' && board.STORY?.authoring === 'story-first' && cues.length ? 'undecided scene contains a score span' : undefined;
     scenes.push({ scene: no, sequence: sequence.id, ...(sequence.payoff === no ? { payoff: true } : {}), ...(scene.turn ? { turn: true } : {}),
       decision, ...(scene.music?.reason ? { reason: scene.music.reason } : {}), cues, ...(mismatch ? { mismatch } : {}) });
   }
-  return { scenes, undecided: scenes.filter(scene => scene.decision === 'undecided').map(scene => scene.scene),
+  const dryPlan = !board?.MUSIC?.base && !cards.some(shot=>shot?.sound?.cue) &&
+    (board?.STORY?.authoring === 'story-first' || planned.some(scene=>scene.music?.decision === 'none'));
+  const scorePlan = board?.MUSIC?.$timeline === undefined && dryPlan ? {$timeline:[]} : board?.MUSIC;
+  const playbackFindings = comparePlaybackScore(scorePlan, board?.SB_DOC?.playback?.scoreCues);
+  return { scenes, playbackFindings, undecided: scenes.filter(scene => scene.decision === 'undecided').map(scene => scene.scene),
     mismatch: scenes.filter(scene => scene.mismatch).map(scene => scene.scene) };
+}
+
+// A playback list describes an existing cut. An absent list has no evidence;
+// an explicit empty list is evidence that the editor placed no separate score.
+function comparePlaybackScore(music, actual, resolved, fps) {
+  if (actual === undefined || !Array.isArray(music?.$timeline)) return [];
+  if (!Array.isArray(actual)) return ['Playback scoreCues must be an array'];
+  const expected = new Map(music.$timeline.filter(record).map(span => [span.id, span]));
+  const seen = new Set(), findings = [];
+  for (const item of actual) {
+    if (!record(item) || !expected.has(item.id)) { findings.push('Unplanned playback score: ' + (item?.id ?? '(unnamed)')); continue; }
+    if (seen.has(item.id)) findings.push('Duplicate playback score: ' + item.id);
+    seen.add(item.id);
+    const span = expected.get(item.id), recording = music[span.cue]?.recording;
+    if ((recording && item.songId !== recording.songId) || (item.cue !== undefined && item.cue !== span.cue))
+      findings.push('Wrong playback recording: ' + item.id);
+    if (!recording && item.cue === undefined) findings.push('Playback cue identity unavailable: ' + item.id);
+    const clock = resolved?.find(row => row.id === item.id);
+    if (clock && (!(fps > 0) || item.startFrame !== Math.round(clock.startSeconds * fps) || item.endFrame !== Math.round(clock.endSeconds * fps)))
+      findings.push('Wrong playback timing: ' + item.id);
+    if ((item.sourceStartSeconds ?? 0) !== (span.sourceStartSeconds ?? 0)) findings.push('Wrong source excerpt: ' + item.id);
+  }
+  for (const id of expected.keys()) if (!seen.has(id)) findings.push('Missing playback score: ' + id);
+  return findings;
 }
 
 function compileTimeline(music, shots, cueFile) {
@@ -72,7 +106,8 @@ function compileTimeline(music, shots, cueFile) {
   return { version: 1, shots: shots.map((shot, card) => ({ id: shot.id, card })),
     spans: music.$timeline.map(span => {
       if (!files.has(span.cue)) files.set(span.cue, cueFile(span.cue));
-      return { ...span, file: files.get(span.cue) };
+      const recording = music[span.cue]?.recording;
+      return { ...span, file: files.get(span.cue), ...(recording ? {songId:recording.songId, sourceSha256:recording.sha256} : {}) };
     }) };
 }
 
@@ -128,28 +163,37 @@ function renderTimeline(plan, rows, fps, length, target, output, mix = {}) {
   if (!Number.isFinite(target)) throw new Error('Invalid music loudness target');
   // Resolve every anchor before invoking FFmpeg or touching a previously rendered bed.
   const warnings = [];
-  for (const span of spans) {
-    if (!fs.statSync(span.file).isFile()) throw new Error(`Missing music cue: ${span.cue}`);
-    const total = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', span.file], { encoding: 'utf8' }).trim());
-    if (!Number.isFinite(total)) continue;   // an unreadable length is the bed renderer's to report
-    const available = total - (span.sourceStartSeconds ?? 0);
-    // Less than half a second of cue cannot be laid or looped: say so here, not as a bed-renderer failure.
-    if (span.sourceStartSeconds && available < 0.5) throw new Error(`${span.id}: sourceStartSeconds leaves ${Math.max(0, available).toFixed(2)}s of cue ${span.cue} (${total.toFixed(3)}s long) — start it earlier`);
-    if (available < span.durationSeconds - 0.001)
-      warnings.push(`${span.id}: cue ${span.cue} has ${available.toFixed(1)}s from its start point for a ${span.durationSeconds.toFixed(1)}s span, so it loops — prepare a longer cue or shorten the span`);
-  }
   const directory = fs.mkdtempSync(path.join(path.dirname(output), '.music-timeline-'));
   const ffmpeg = args => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
   try {
+    const copies = new Map();
+    for (const span of spans) {
+      if (span.sourceSha256 && !copies.has(span.sourceSha256)) {
+        const copy = path.join(directory, 'recording-' + copies.size);
+        fs.copyFileSync(span.file, copy);
+        if (createHash('sha256').update(fs.readFileSync(copy)).digest('hex') !== span.sourceSha256)
+          throw new Error('Selected ACE file changed before rendering: '+span.cue);
+        copies.set(span.sourceSha256,copy);
+      }
+      const source = copies.get(span.sourceSha256) ?? span.file;
+      if (!fs.statSync(source).isFile()) throw new Error(`Missing music cue: ${span.cue}`);
+      const total = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', source], { encoding: 'utf8' }).trim());
+      if (!Number.isFinite(total)) continue;   // an unreadable length is the bed renderer's to report
+      const available = total - (span.sourceStartSeconds ?? 0);
+      // Less than half a second of cue cannot be laid or looped: say so here, not as a bed-renderer failure.
+      if (span.sourceStartSeconds && available < 0.5) throw new Error(`${span.id}: sourceStartSeconds leaves ${Math.max(0, available).toFixed(2)}s of cue ${span.cue} (${total.toFixed(3)}s long) — start it earlier`);
+      if (available < span.durationSeconds - 0.001)
+        warnings.push(`${span.id}: cue ${span.cue} has ${available.toFixed(1)}s from its start point for a ${span.durationSeconds.toFixed(1)}s span, so it loops — prepare a longer cue or shorten the span`);
+    }
     const inputs = ['-f', 'lavfi', '-t', String(length), '-i', 'anullsrc=r=48000:cl=stereo'];
     const filters = [], labels = ['[0:a]'];
     for (const [index, span] of spans.entries()) {
       const cueList = path.join(directory, `cue-${index}.tsv`), bed = path.join(directory, `cue-${index}.wav`);
-      let source = span.file;
+      let source = copies.get(span.sourceSha256) ?? span.file;
       if (span.sourceStartSeconds) {
         // The span plays the cue from this point; the bed renderer then measures what is played.
         source = path.join(directory, `source-${index}.wav`);
-        ffmpeg(['-ss', String(span.sourceStartSeconds), '-i', span.file, '-c:a', 'pcm_f32le', source]);
+        ffmpeg(['-ss', String(span.sourceStartSeconds), '-i', copies.get(span.sourceSha256) ?? span.file, '-c:a', 'pcm_f32le', source]);
       }
       fs.writeFileSync(cueList, `0\t${source}\n`);
       execFileSync('bash', [path.join(__dirname, 'bgm-bed.sh'), bed, String(span.durationSeconds), String(target), cueList], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -180,9 +224,50 @@ function renderTimeline(plan, rows, fps, length, target, output, mix = {}) {
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 }
 
-module.exports = { timelineFindings, spottingReport, compileTimeline, renderedClock, resolveTimeline, renderTimeline };
+// The renderer and final verifier read the same frame clock. Check the emitted
+// decisions again at assembly so a missing, stale or substituted score cannot pass.
+function checkedScore(work, board, fps) {
+  const file = name => path.join(work, name);
+  const read = name => fs.readFileSync(file(name));
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+  const marker = fs.existsSync(file('sound-plan.json')) ? JSON.parse(read('sound-plan.json')) : {};
+  const planHash = marker.files?.['music-timeline.json'];
+  if (!planHash && !Array.isArray(board.MUSIC?.$timeline)) return;
+  const planBytes = read('music-timeline.json');
+  if (hash(planBytes) !== planHash) throw new Error('Stale compiled music timeline');
+  const plan = JSON.parse(planBytes), clock = read('work/edit-timeline.tsv');
+  const report = JSON.parse(read('work/music-timeline-resolved.json'));
+  if (Math.abs(fps - report.fps) > 0.001 || report.planSha256 !== planHash || report.renderedClockSha256 !== hash(clock) || report.bedSha256 !== hash(read('work/bed.wav')))
+    throw new Error('Rendered music no longer matches the plan, frame clock or score stem');
+  const byCue = new Map(plan.spans.map(row => [row.cue, row.file]));
+  const canonical = compileTimeline(board.MUSIC?.$timeline ? board.MUSIC : {$timeline:[]}, board.SCENES, cue => byCue.get(cue));
+  const rows = clock.toString().trim().split('\n').map(line => line.split('\t'));
+  const expected = resolveTimeline(canonical, rows, report.fps, report.durationSeconds);
+  if (expected.length !== report.spans.length || expected.some((span,i) =>
+    Object.entries(span).some(([key,value]) => JSON.stringify(report.spans[i]?.[key]) !== JSON.stringify(value))))
+    throw new Error('Rendered score spans differ from the storyboard or edited timing');
+  return report;
+}
+
+module.exports = { checkedScore, comparePlaybackScore, timelineFindings, spottingReport, compileTimeline, renderedClock, resolveTimeline, renderTimeline };
 if (require.main === module) {
   try {
+    if (process.argv[2] === '--audit-playback') {
+      const [boardFile, clockFile, fpsArg] = process.argv.slice(3);
+      const board = require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(boardFile,'utf8'));
+      const playback = board.SB_DOC?.playback;
+      if (!Array.isArray(playback?.scoreCues) || !Array.isArray(board.MUSIC?.$timeline))
+        throw new Error('Both the authored timeline and the final-cut scoreCues are required');
+      const rows = fs.readFileSync(clockFile,'utf8').trim().split('\n').map(line => line.split('\t'));
+      const fps = Number(fpsArg), last = rows.at(-1), length = (Number(last[1])+Number(last[2]))/fps;
+      if (playback.timeline?.fps && playback.timeline.fps !== fps) throw new Error('Playback and supplied frame clocks differ');
+      const plan = compileTimeline(board.MUSIC,board.SCENES,() => undefined);
+      const spans = resolveTimeline(plan,rows,fps,length);
+      const findings = comparePlaybackScore(board.MUSIC,playback.scoreCues,spans,fps);
+      console.log(JSON.stringify({findings, listening:'not_reviewed'}));
+      process.exitCode = findings.length ? 1 : 0;
+      return;
+    }
     const [planFile, clockFile, fps, length, target, output, speechLufs, maximumSeparationLu] = process.argv.slice(2);
     const planBytes = fs.readFileSync(planFile), clockBytes = fs.readFileSync(clockFile);
     const plan = JSON.parse(planBytes.toString('utf8'));

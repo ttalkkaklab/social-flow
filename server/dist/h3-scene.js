@@ -94,7 +94,7 @@ function mixDirection(text, cues, scope = '') {
             return '';
         // Only extract a dedicated score instruction. Speech, radio playback and other
         // actions with a music source stay in their original shot.
-        const positive = /^(?:add|include|use|play)\s+(?:an?\s+)?(?:(?:audible|quiet|soft|subtle|instrumental|cinematic|orchestral|piano|tense)\s+)*(background (?:music|score)|non[- ]diegetic (?:music|score)|musical score|bgm)(?:\s+(?:at|after|before|when|until|during|as)\b[^.!?;]*)?[.!?;]?$/i.exec(sentence);
+        const positive = /^(?:add|include|use|play)\s+(?:an?\s+)?(?:(?:audible|quiet|soft|subtle|instrumental|cinematic|orchestral|piano|tense)\s+)*(background (?:music|score)|non[- ]diegetic (?:music|score)|musical score|bgm)(?:\s+(?:at|after|before|when|until|during|as|suited to)\b[^.!?;]*)?[.!?;]?$/i.exec(sentence);
         if (positive) {
             const cue = /\binstrumental\b/i.test(sentence) ? sentence : sentence.replace(positive[1], 'instrumental ' + positive[1]);
             cues.add(scope + cue);
@@ -513,6 +513,13 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const stored = savedPrompt === undefined ? undefined : withoutShotClocks(savedPrompt, [...spoken]);
     if (stored !== undefined && stored !== savedPrompt)
         warnings.push('h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.');
+    if (!backgroundMusic && stored !== undefined) {
+        const scoreDirectives = new Set();
+        for (const line of stored.split('\n'))
+            mixDirection(line, scoreDirectives);
+        if (scoreDirectives.size)
+            throw new Error('scene_music_conflict: remove the background-score instruction from the stored prompt for an unscored take');
+    }
     const policy = videoTextPolicy(shownWords);
     const music = backgroundMusic ? 'Include audible instrumental background music suited to the scene.' : 'No background music. Preserve the sounds made within the scene.';
     const added = stored === undefined ? [] : [
