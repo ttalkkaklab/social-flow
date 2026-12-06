@@ -240,6 +240,7 @@ function check(work, board) {
     const characters=win.SB_DOC?.characters||[];
     const cast=Array.isArray(characters)?characters:Object.entries(characters).map(([id,c])=>({...c,id}));
     const binding=s.visual?.video?.speechBinding;
+    const selectedSpeech=receipts.nativeSceneSpeech.get(s.id);
     const retained=retainedSoundtrack(s,board,cast,media);
     const selectedClip=path.resolve(board,s.visual?.video?.clip ?? '');
     const sceneRender=receipts.sceneRenders.get(selectedClip);
@@ -250,8 +251,8 @@ function check(work, board) {
     const native=binding?.mode==='native';
     if(native)checkNativeVoiceCapacity(win,s,binding,board);
     if(native && s.sound?.audioSource!=='video')throw new Error('Native speech video needs sound.audioSource video for card '+i);
-    if(win.SB_DOC?.speechPlanVersion===1 && (s.narration||[]).some(n=>n.delivery==='on_screen') && s.visual?.video && !binding&&!retained)throw new Error('On-screen dialogue needs a video speech binding for card '+i+'; bind the clip with speech_manage attach_video');
-    for(const line of native||retained?[]:s.narration||[]) {
+    if(win.SB_DOC?.speechPlanVersion===1 && (s.narration||[]).some(n=>n.delivery==='on_screen') && s.visual?.video && !binding&&!retained&&!selectedSpeech)throw new Error('On-screen dialogue needs a video speech binding for card '+i+'; bind the clip with speech_manage attach_video');
+    for(const line of native||retained||selectedSpeech?[]:s.narration||[]) {
       if(line.mediaStatus==='needs_audio')throw new Error('Regenerate modified dialogue '+line.id);
       if(win.SB_DOC?.speechPlanVersion===1 && (line.tts||'').trim() && !line.audio)throw new Error('Attach generated dialogue audio: '+line.id);
       if(line.audio) {
@@ -298,6 +299,8 @@ function check(work, board) {
         throw new Error('Missing or stale source soundtrack extraction for card ' + i);
       if (binding && path.resolve(extraction.video) !== path.resolve(binding.videoPath))
         throw new Error('Source soundtrack differs from bound speech video for card ' + i);
+      if (selectedSpeech && (fs.realpathSync(extraction.video)!==selectedSpeech.source || extraction.sourceSha256!==selectedSpeech.sha256))
+        throw new Error('Source soundtrack differs from the selected scene take for card ' + i);
       if (retained && (path.resolve(extraction.video) !== path.resolve(board,s.visual.video.soundtrackRepair.videoPath) ||
           extraction.sourceSha256 !== s.visual.video.soundtrackRepair.videoSha256))
         throw new Error('Source soundtrack differs from retained repaired video for card ' + i);

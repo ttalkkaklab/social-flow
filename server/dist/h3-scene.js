@@ -124,7 +124,7 @@ function h3VoiceSample(root, source) {
     return target;
 }
 /** A complete storyboard scene, including the shot pictures H3 numbers alongside its cast. */
-export function composeH3Scene(episode, board, cards, direction, backgroundMusic, options, savedPrompt, opening, pacing) {
+export function composeH3Scene(episode, board, cards, direction, backgroundMusic, options, savedPrompt, opening, pacing, nativeEpisodeSpeech = false) {
     const continuity = direction.referenceContinuity;
     if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
         throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
@@ -207,11 +207,25 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     });
     const voices = new Map();
     const orderedSpeech = load('../../skills/storyboard/references/scene-direction.js').orderedSpeech;
-    const turns = cards.map(card => orderedSpeech(card).filter(line => line.tts?.trim() && line.delivery !== 'voiceover' &&
-        !(line.delivery === 'off_screen' && external.has(line.speaker) && line.audio?.path)));
+    const turns = cards.map(card => orderedSpeech(card).filter(line => line.tts?.trim() && (nativeEpisodeSpeech ||
+        line.delivery !== 'voiceover' && !(line.delivery === 'off_screen' && external.has(line.speaker) && line.audio?.path))));
+    const unseen = new Set();
     for (const [i, lines] of turns.entries())
         for (const line of lines) {
-            const member = cast.get(line.speaker);
+            let member = cast.get(line.speaker);
+            if (!member && nativeEpisodeSpeech && line.delivery !== 'on_screen' && actors.some(actor => actor.id === line.speaker)) {
+                // The gateway pairs each voice with a picture. An unseen speaker can use the
+                // shot's composition while the audible line identifies the voice independently.
+                const shotId = String(cards[i].id);
+                const frame = timeline.images.find(pin => pin.shotId === shotId && pin.role === 'start')?.path ?? cards[i].referenceImage;
+                if (typeof frame !== 'string')
+                    throw new Error('shot_image_required: ' + shotId);
+                member = { id: line.speaker, images: [{ role: 'opening', imagePath: realpathSync(path.resolve(dir, frame)) }] };
+                cast.set(line.speaker, member);
+                unseen.add(line.speaker);
+            }
+            if (line.delivery === 'on_screen' && unseen.has(line.speaker))
+                throw new Error('scene_reference_owner: H3 needs a picture of speaker ' + line.speaker + ' on ' + String(cards[i].id));
             if (!member)
                 throw new Error('scene_reference_owner: H3 needs a picture of speaker ' + line.speaker + ' on ' + String(cards[i].id));
             const voice = currentSceneVoice(board, dir, cards[i], line.speaker, warnings);
@@ -232,10 +246,12 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         }
     // Store exactly what this adapter speaks, even on one untimed shot. External
     // off-screen recordings were excluded when the provider turns were compiled.
+    const { speechRevision } = load('../../skills/_shared/speech-contract.js');
     timeline.shots.forEach((shot, i) => {
         shot.dialogue = turns[i].map(line => {
             const direction = sceneVoiceDirection(line.acting, line.tts);
             return { lineId: line.id, speaker: line.speaker, delivery: line.delivery, text: line.tts,
+                ...(nativeEpisodeSpeech ? { speechRevision: speechRevision(line), ...(line.voiceoverKind ? { voiceoverKind: line.voiceoverKind } : {}) } : {}),
                 voice: voices.get(line.speaker)?.reference, ...(direction ? { direction } : {}) };
         });
     });
@@ -260,6 +276,9 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const bound = new Set();
     function composition(shot, role, speaker) {
         if (!speaker) {
+            for (const id of unseen)
+                if (cast.get(id).images[0].imagePath === shot.imagePath)
+                    return '{' + id + '.opening}';
             if (direction.stagedAction) {
                 const existing = shotGuides.get(shot.id)?.find(id => references.get(id)?.imagePath === shot.imagePath)
                     ?? [...guidePictures, ...references.values()].find(ref => ref.imagePath === shot.imagePath)?.id;
@@ -278,6 +297,9 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     }
     const openingGuide = composition(first, 'opening', endpoints?.openingSpeaker);
     const closingGuide = first === last ? openingGuide : composition(last, 'closing', endpoints?.closingSpeaker);
+    const outcome = continuity.closingReference;
+    if (outcome && !shotGuides.get(last.id)?.includes(outcome))
+        throw new Error('scene_closing_reference: attach ' + outcome + ' as a video composition reference on ' + last.id);
     if (endpoints && (cast.size !== bound.size || references.size || (first === last && endpoints.closingSpeaker)))
         throw new Error('scene_endpoint_inputs: bind all referenced speakers to available endpoint slots. Additional visual inputs require another input mode.');
     if (direction.stagedAction && !endpoints) {
@@ -322,6 +344,11 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         const member = cast.get(line.speaker);
         const subject = endpoints?.speakerDescriptions?.[line.speaker] ?? '{' + line.speaker + '.' + member.images[0].role + '}';
         const acting = sceneVoiceDirection(line.acting, line.tts);
+        if (nativeEpisodeSpeech && (line.delivery === 'voiceover' || unseen.has(line.speaker))) {
+            const delivery = line.voiceoverKind === 'inner_thought' ? 'Private inner voice, lips still' :
+                line.delivery === 'voiceover' ? 'Narration over the picture, lips still' : 'Voice from outside the frame';
+            return [acting, delivery + ' in the voice of {' + line.speaker + '.voice}: "' + line.tts + '"'].filter(Boolean).join('\n');
+        }
         let visibility = '';
         if (line.delivery === 'off_screen')
             visibility = 'The speaker remains off screen. ';
@@ -347,6 +374,9 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     // the first and last shots already open on their scene compositions.
     const authored = [JSON.stringify(continuity), ...actions].join('\n');
     const placed = new Set();
+    const outcomeUses = outcome ? referenceUses.get(outcome + '.image') ?? [] : [];
+    if (outcome && outcomeUses.every(use => use.shotId === last.id))
+        placed.add(outcome);
     let start = 0;
     const beats = continuity.groups.map(group => {
         const groupStart = start;
@@ -393,6 +423,11 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
                 const end = additionalDirection(continuity.closing, covered);
                 if (end)
                     paragraph.push('Closing state: ' + end);
+                if (outcome) {
+                    paragraph.push('As the action resolves, match the resulting pose and positions in {' + outcome + '.image}.');
+                    if (placed.has(outcome))
+                        paragraph.push(referenceUsesByShot(outcomeUses, timeline.shotIds));
+                }
             }
             rows.push(paragraph.filter(Boolean).join('\n'));
         }
@@ -416,7 +451,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         }
         for (const id of shotGuides.get(shotId) ?? []) {
             const guide = references.get(id) ?? guidePictures.find(ref => ref.id === id);
-            if (openingPath && guide.imagePath !== openingPath)
+            if (openingPath && guide.imagePath !== openingPath && !(shotId === last.id && id === outcome))
                 warnings.push('scene_composition_differs: ' + shotId + ' opens on ' + path.relative(dir, openingPath) +
                     ' but also sends ' + path.relative(dir, guide.imagePath) + ' as a composition guide. Compare both pictures before rendering.');
         }
@@ -493,7 +528,8 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const labels = sceneLabels(args), modelPrompt = resolveScenePrompt(prompt, labels);
     const payoff = scenePayoff(board, timeline.shotIds);
     const viewingIntent = { opening: withoutShotClocks(continuity.opening), bridge: withoutShotClocks(continuity.bridge), closing: withoutShotClocks(continuity.closing),
-        closingGuide: first === last ? 'text_only' : 'untimed_last_shot_composition',
+        closingGuide: outcome ? 'untimed_closing_reference' : first === last ? 'text_only' : 'untimed_last_shot_composition',
+        ...(outcome ? { closingReference: { id: outcome, label: labels[outcome + '.image'] } } : {}),
         ...(payoff ? { payoff } : {}), shots: shotActions.map(row => ({ ...row,
             modelAction: resolveScenePrompt(withoutShotClocks(row.modelAction), labels), groupAction: resolveScenePrompt(withoutShotClocks(row.groupAction), labels) })) };
     const orderedShots = timeline.shots.map(({ startFrame, endFrame, ...shot }, i) => ({ ...shot,

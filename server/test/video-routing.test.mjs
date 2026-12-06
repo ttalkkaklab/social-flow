@@ -1120,6 +1120,45 @@ test('staged action carries the shot pictures and their authored jobs across sce
    assert.deepEqual(plan.actionReferenceCoverage.shots.map(row=>row.fileInRequest),[true,selected.operation!=='image',selected.operation!=='image']);
    assert.equal(plan.actionReferenceCoverage.distinctInputPictures,selected.operation==='image'?1:4);
    if (selected.model==='minimax-h3') {
+     const finalCard=f.board.SCENES.at(-1);
+     finalCard.visual.references=[{id:'outcome',role:'composition',use:'video',path:'set.png',purpose:'Keep the final pose.'}];
+     direction.referenceContinuity.closingReference='outcome';
+     f.save();
+     const outcome=planVideo(input,false);
+     const label=outcome.viewingIntent.closingReference.label;
+     assert.equal(label,sceneLabels(outcome.args)['outcome.image']);
+     assert.ok(numbered(outcome).split('[Shot 3]')[1].includes('match the resulting pose and positions in '+label));
+     assert.ok(!numbered(outcome).split('[Shot 3]')[0].includes('Keep the final pose.'));
+     assert.ok(numbered(outcome).split('[Shot 3]')[1].includes('Keep the final pose.'));
+     assert.equal(outcome.viewingIntent.closingGuide,'untimed_closing_reference');
+     assert.ok(!outcome.directionWarnings.some(w=>w.startsWith('scene_composition_differs: s3')));
+     finalCard.shot.videoDesign={motion:{kind:'subject_action',subject:'The orange robot',visibleChange:'The visor rises.',
+       beats:[{state:'The glove leaves the rail.'},{state:'The visor faces the arch.'}]}};
+     f.save();
+     const revised=planVideo(input,false);
+     assert.match(numbered(revised),/Moving subject: The orange robot\.[\s\S]*The glove leaves the rail\.[\s\S]*The visor faces the arch\./);
+     assert.equal(revised.sceneRequest.shots.at(-1).closingState,'The visor faces the arch.');
+     delete finalCard.shot.videoDesign;
+     const priorAction=finalCard.visual.action;
+     finalCard.visual.action='Frame the wide landing, then cut to a close-up of the gloved hand.';
+     f.save();
+     assert.ok(planVideo(input,false).promptGuidance.advice.some(row=>row.code==='action_cut_within_shot' && row.detail.includes('s3')));
+     finalCard.visual.action='Cut to a close-up of the gloved hand as the cloth settles.';
+     f.save();
+     assert.ok(!planVideo(input,false).promptGuidance.advice.some(row=>row.code==='action_cut_within_shot'));
+     finalCard.visual.action=priorAction;
+     direction.referenceContinuity.closingReference='missing';
+     f.save();
+     assert.throws(()=>planVideo(input,false),/scene_closing_reference/);
+     direction.referenceContinuity.closingReference='outcome';
+     const savedOpening=finalCard.referenceImage;
+     delete finalCard.referenceImage;
+     f.save();
+     assert.throws(()=>planVideo(input,false),/action_composition_required.*s3/);
+     finalCard.referenceImage=savedOpening;
+     delete direction.referenceContinuity.closingReference;
+     delete finalCard.visual.references;
+     f.save();
      assert.match(prompt,/\[Shot 2\][\s\S]*?Use <Picture \d+> as the composition guide for this shot/);
      const source=path.join(dir,'previs.mp4'); writeTinyMp4(dir,'previs.mp4');
      direction.sourceVideoPath='previs.mp4'; f.save();
@@ -2366,6 +2405,27 @@ test('a GenAI scene with a silent third person references its two speakers and k
     else assert.deepEqual(plan.promptGuidance.advice, []);
     assert.ok(plan.directionWarnings.includes("scene_reference_omitted: s3 friend.png is not sent; this render voices no line of friend's, so the shot pictures carry their look"));
   });
+});
+
+test('H3 with separate speech disabled records narration and an unseen caller in the scene soundtrack', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
+ settings.saveSettings(f.root,{speech:{engine:'none'}},{expectedRevision:settings.readSettings(f.root).revision,request:'Use the native scene soundtrack'});
+ // The episode predates the project-wide native speech selection. Keep its saved snapshot.
+ const owner=f.board.STRUCTURE.scenes[0];
+ owner.speakerReferences=[];owner.videoDirection.openingPositions=[];
+ const [first,last]=f.board.SCENES;
+ for (const actor of f.board.SB_DOC.characters) actor.voiceOnly=true;
+ for (const card of [first,last]) card.referenceImage='opening.png';
+ Object.assign(first.narration[0],{delivery:'voiceover',voiceoverKind:'inner_thought'});
+ last.narration[0].delivery='off_screen';
+ f.save();
+ const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'native-unseen',maxCostUsd:1},false);
+ assert.deepEqual(plan.args.cast.map(actor=>[actor.id,actor.images[0].role,!!actor.voicePath]),[['hero','opening',true],['guest','opening',true]]);
+ assert.equal(plan.sceneRequest.shots[0].dialogue[0].voiceoverKind,'inner_thought');
+ assert.match(plan.sceneRequest.shots[0].dialogue[0].speechRevision,/^[0-9a-f]{64}$/);
+ assert.match(plan.args.prompt,/Private inner voice, lips still in the voice of \{hero\.voice\}: "You came\."/);
+ assert.match(plan.args.prompt,/Voice from outside the frame in the voice of \{guest\.voice\}: "I stayed\."/);
+ assert.deepEqual(plan.sceneRequest.shots.flatMap(shot=>shot.dialogue.map(line=>line.delivery)),['voiceover','off_screen']);
 });
 
 test('a GenAI scene whose lines are all off screen sends no faces, since its voices ride on the soundtrack', async t => {

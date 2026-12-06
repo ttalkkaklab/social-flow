@@ -1022,6 +1022,9 @@ export const TOOLS = [
                     "pattern": "^[a-f0-9]{64}$",
                     "description": "Exact SHA256 from prepare; required for record."
                 },
+                reference: { type: 'object', additionalProperties: false, required: ['path'], description: 'Local original for comparison. On record supply its SHA256 from prepare.', properties: {
+                        path: { type: 'string', minLength: 1 }, sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' }
+                    } },
                 "reviewer": {
                     "type": "string",
                     "description": "Actual host model/session identifier, e.g. Codex current session; self-reported."
@@ -1078,7 +1081,7 @@ export const TOOLS = [
                                     "speakerAssignment",
                                     "vocalEmotion",
                                     "audioQuality",
-                                    "lipSync"
+                                    "lipSync", "soundSync"
                                 ]
                             },
                             "start": {
@@ -1086,6 +1089,9 @@ export const TOOLS = [
                                 "minimum": 0,
                                 "description": "Observed interval start in seconds, e.g. 1.0."
                             },
+                            reference: { type: 'object', additionalProperties: false, required: ['start', 'end', 'evidence'], description: 'Corresponding observed interval in the original, in seconds from its own start.', properties: {
+                                    start: { type: 'number', minimum: 0 }, end: { type: 'number', minimum: 0 }, evidence: { type: 'string', minLength: 10, maxLength: 4000 }
+                                } },
                             "end": {
                                 "type": "number",
                                 "minimum": 0,
@@ -5103,6 +5109,11 @@ Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video 
                 id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id' },
                 start: { type: 'string', description: 'The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold. The start image and the scene video read it' },
                 action: { type: 'string', description: "What happens in the shot, in English: the subjects' movement from the opening picture" },
+                motion: { type: ['object', 'null'], additionalProperties: false, required: ['subject', 'visibleChange', 'beats'], description: 'Pass null to clear prior motion. Otherwise replace the subject movement on this card. Name the moving actor, list the visible changes in order and finish with the result. Omit beat times for H3.', properties: {
+                        subject: { type: 'string', minLength: 1 }, visibleChange: { type: 'string', minLength: 1 }, beats: { type: 'array', minItems: 2, items: {
+                                type: 'object', additionalProperties: false, required: ['state'], properties: { state: { type: 'string', minLength: 1 }, at: { type: 'number', minimum: 0 } }
+                            } }
+                    } },
                 end: { type: 'string', description: 'The closing picture, in English' },
                 sound: { type: 'string', description: "Ambient sound and effects, in English; the shot's lines come from shot_dialogue. \"no music\" is added unless it names music — the episode bed is laid in assembly" },
                 openingPositions: openingPositionsProperty,

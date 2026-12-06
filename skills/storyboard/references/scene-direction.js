@@ -70,7 +70,9 @@
     return Array.from(groups, index => lines[index]);
   }
   function closingState(card) {
-    return text(card.shot?.videoDesign?.after) || text(card.visual?.frames?.endState) || text(card.visual?.video?.promptSource?.end);
+    const design = card.shot?.videoDesign;
+    return text(design?.after) || text(card.visual?.frames?.endState) || text(card.visual?.video?.promptSource?.end) ||
+      (design?.motion?.kind === 'subject_action' ? text(design.motion.beats?.at(-1)?.state) : '');
   }
   function notes(card, accept = Boolean, visualOnly = false, concise = false, scenePrompt = false, productionOnly = false, untimed = false) {
     const visual = card.visual || {}, video = visual.video || {}, source = video.promptSource || {};
@@ -139,6 +141,8 @@
     const fallback = productionOnly ? [] : [card.summary].map(text).filter(Boolean);
     const motion = (design.motion?.beats || []).filter(beat => text(beat?.state))
       .map(beat => (!untimed && Number.isFinite(beat.at) ? 'At ' + beat.at + ' s into this shot: ' : '') + text(beat.state));
+    if (untimed && design.motion?.kind === 'subject_action' && text(design.motion.subject))
+      motion.unshift('Moving subject: ' + text(design.motion.subject).replace(/[.!?]+$/, '') + '.');
     return {actions:actions.length ? actions : fallback.slice(0,1), fallback, motion,
       blocking:text(design.before), sound:text(card.sound?.diegetic) || text(design.sound) || text(visual.audio) || text(source.sound),
       end:closingState(card), beats};

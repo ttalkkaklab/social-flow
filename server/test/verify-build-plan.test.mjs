@@ -129,3 +129,55 @@ test('card assembly honors the selected scene once across observed source interv
  shots[1].visual.video.clip='chosen.mp4'; shots[1].edit.in=0;
  assert.throws(()=>verifyManifest(work,board,shots),/scene_take_intervals/);
 });
+
+test('a selected H3 thought uses the verified original soundtrack and rejects changed lines and receipts',t=>{
+ const episode=mkdtempSync(path.join(tmpdir(),'native-thought-assembly-'));
+ t.after(()=>rmSync(episode,{recursive:true,force:true}));
+ const board=path.join(episode,'storyboard'),work=path.join(episode,'.work'),store=path.join(work,'video-routing');
+ mkdirSync(board);mkdirSync(path.join(store,'plans'),{recursive:true});
+ const source=path.join(board,'scene.mp4');
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc2=size=160x90:rate=24:duration=1',
+  '-f','lavfi','-i','sine=frequency=440:duration=1','-c:v','libx264','-c:a','aac',source]);
+ const json=(file,value)=>writeFileSync(file,JSON.stringify(value));
+ const id='a'.repeat(64),sha256=groups.hash(source),providerId='gateway-render';
+ const line={id:'l1',speaker:'hero',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Where is it?'};
+ const shot={id:'s0001',type:'cover',scene:1,duration:1,transition:'cut',visual:{video:{clip:'scene.mp4'}},
+  narration:[line],shot:{render:{mode:'generated_video'}},sound:{audioSource:'video'}};
+ const save=()=>writeFileSync(path.join(board,'scenes.js'),
+  'window.SB_DOC={speechPlanVersion:1};window.STRUCTURE={scenes:[{no:1}]};window.SCENES='+JSON.stringify([shot])+';');
+ save();
+ const prompt='Private inner voice, lips still in the voice of {hero.voice}: "Where is it?"';
+ const plan={id,episode,sceneNo:1,shotId:shot.id,shotIds:[shot.id],requestId:'first',tool:'astra_genai_scene',
+  selection:{engine:'astra-genai',model:'minimax-h3',operation:'reference'},
+  args:{model:'minimax-h3',cast:[{id:'hero',voicePath:'sample.wav'}],prompt,outputPath:board,filename:'scene.mp4'},
+  sceneRequest:{shots:[{shotId:shot.id,dialogue:[{lineId:line.id,speaker:line.speaker,delivery:line.delivery,voiceoverKind:line.voiceoverKind,
+   text:line.tts,speechRevision:require('../../skills/_shared/speech-contract.js').speechRevision(line)}]}]}};
+ json(path.join(store,'plans',id+'.json'),plan);
+ const pin={selectionKind:'user',planId:id,requestId:'first',generationId:providerId,sceneNo:1,shotIds:[shot.id],clip:'scene.mp4',sha256};
+ json(path.join(store,'state.json'),{jobs:{first:{planId:id,providerId,status:'completed'}},selectedTakes:{1:pin}});
+ const requestPath=source+'.original.generation.json';
+ const wire={model:'minimax-h3',mode:'scene',input:{prompt}};
+ json(requestPath,wire);
+ const receipt={status:'completed',model:'minimax-h3',h3Stage:0,operation:'scene',videoPath:source,jobId:providerId,requestPath,
+  baseUrl:'https://genai.astravision.co.kr',sha256,expected:{frames:24},native:{fps:24}};
+ json(source+'.astra-genai.json',receipt);
+ writeFileSync(path.join(work,'cards.tsv'),'0\tunused.wav\t0\tnone\n');
+ writeFileSync(path.join(work,'segs.tsv'),[0,0,source,line.tts,line.tts].join('\t')+'\n');
+ const prepare=()=>require('../../skills/produce/references/prepare-source-audio.js').prepare(work,board);
+ assert.equal(prepare()[0].sourceSha256,sha256);
+ assert.equal(require('../../skills/produce/references/check-tts-quality.js').check(work,board)[source],sha256);
+ shot.narration=[];save();
+ assert.throws(prepare,/selected dialogue differs/);
+ shot.narration=[line];
+ line.tts='A different line.';save();
+ assert.throws(prepare,/selected dialogue differs/);
+ line.tts='Where is it?';delete line.voiceoverKind;save();
+ assert.throws(prepare,/selected dialogue differs/);
+ line.voiceoverKind='inner_thought';line.acting={vocal:'Whisper.'};save();
+ assert.throws(prepare,/selected dialogue differs/);
+ delete line.acting;save();
+ json(requestPath,{...wire,input:{prompt:'Old take'}});
+ assert.throws(prepare,/speech_video_source_mismatch/);
+ json(requestPath,wire);json(source+'.astra-genai.json',{...receipt,baseUrl:'http://localhost'});
+ assert.throws(prepare,/speech_video_source_mismatch/);
+});

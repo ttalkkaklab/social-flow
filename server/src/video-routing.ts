@@ -78,6 +78,7 @@ interface SpeechRoute {speakers:string[]; operation:string; mode:'conditioned'|'
 interface Context {
   unavailableActionFaces?: string[];
   h3BackgroundMusic?: boolean;
+  nativeEpisodeSpeech?: boolean;
   speechRoute?: SpeechRoute;
   sceneNo?: number; part?: string; sceneOwnsFrames?: boolean; timed?: boolean; shotIds?: string[]; sceneDirection?: SceneVideoDirection; sceneMembers?: Record<string, unknown>[];
   episode: string; shotId: string; selection: Selection; source: string; revision: string;
@@ -1076,7 +1077,7 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   const h3 = composeH3Scene(context.episode,context.board,context.sceneMembers,direction,h3BackgroundMusic,{
     ...options,resolution:selection.resolution ?? options.resolution, reserveUsd:options.reserveUsd ?? input.maxCostUsd,
     outputPath,filename:options.filename ?? input.requestId + '.mp4'
-  },input.prompt,context.speechRoute?.opening,pacing);
+  },input.prompt,context.speechRoute?.opening,pacing,context.nativeEpisodeSpeech);
   const {args,timeline,modelPrompt,labels} = h3;
   checkSceneVoices(args);
   verifyDistinctSamples(args.cast.flatMap(member => member.voicePath ? [{speaker:member.id,path:member.voicePath}] : []));
@@ -1103,6 +1104,15 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
     detail:'H3 composes its prompt from referenceContinuity, the shot cards and the lines. videoDirection.prompt stays on the board and is not sent; put its wording on those fields.'}] : [];
   if (args.sourceVideoPath) unsent.push({code:'edit_reference_order_local',
     detail:'The edit gateway validates the source slot, frame count, dimensions and sampling. Picture, voice and motion labels in this preview follow the submitted file order. The gateway does not echo those labels or the prompt.'});
+  if (direction.stagedAction) {
+    for (const shot of h3.viewingIntent.shots) {
+      // A cut at the opening sets up this card. A second setup needs its own picture
+      // when its insert or reverse angle carries information the viewer must see.
+      const laterSetup = /(?:\bthen\s+|[.;]\s+)(?:cut (?:back |closer )?to (?:an? |the )?(?:close[- ]?up|insert|wide|reverse|overhead|two[- ]shot)\b|reverse to\b)/i;
+      if (laterSetup.test(shot.modelAction)) unsent.push({code:'action_cut_within_shot',
+        detail:shot.shotId + ' describes another camera setup inside one shot. If that view carries the action or response, give it a storyboard card and its own composition picture.'});
+    }
+  }
   const plan = {...body,id:hash(body),promptGuidance:{...promptGuidance('astra_genai_scene','minimax-h3'), advice:unsent},
     promptTemplate:args.prompt,promptSlots:Object.entries(labels).map(([key,label])=>({key,label}))};
   return persist ? saveVideoPlan(plan) : plan;

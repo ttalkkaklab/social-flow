@@ -2598,6 +2598,21 @@ describe('images and the video prompt follow the icon attributes', () => {
     const updated = readBoard(dir).win.SCENES[1];
     assert.deepEqual([updated.shot.videoDesign.before,updated.shot.videoDesign.action,updated.shot.videoDesign.after,updated.sound.diegetic,updated.visual.video?.prompt],
       ['Mina sits by the door, head down.','Mina looks up.','She smiles.','Rain on the window.',undefined]);
+    const motion = {subject:'Mina',visibleChange:'She sits upright.',beats:[{state:'Shoulders low.'},{state:'Shoulders level.'}]};
+    const revise = extra => writeShotPrompt({path:dir,id:'s0002',action:'Mina sits up.',motion,...extra});
+    assert.throws(() => revise({end:'Arms raised.'}), /shot_motion_invalid/);
+    assert.throws(() => revise({motion:{...motion,beats:[{state:'Shoulders low.',at:1},{state:'Shoulders level.',at:0}]}}), /seconds/);
+    assert.equal(readBoard(dir).win.SCENES[1].shot.videoDesign.after, 'She smiles.');
+    revise({});
+    const revised = readBoard(dir).win.SCENES[1];
+    assert.deepEqual(revised.shot.videoDesign.motion, {...motion,kind:'subject_action'});
+    assert.equal(revised.shot.videoDesign.after, motion.beats[1].state);
+    assert.equal(revised.visual.frames.endState, motion.beats[1].state);
+    revise({action:'Mina waits.',motion:null});
+    const held = readBoard(dir).win.SCENES[1];
+    assert.equal(held.shot.videoDesign.motion, undefined);
+    assert.equal(held.shot.videoDesign.after, undefined);
+    assert.equal(held.visual.frames.endState, undefined);
     writeShotDialogue({path:dir,shots:[{id:'s0002',lines:[{speaker:'mina',tts:'잠깐!'}]}]});
     assert.deepEqual(contract().promptDrift(readBoard(dir).win.SCENES[1], () => false), []);
     assert.throws(() => writeShotPrompt({ path: dir, id: 's0002', action: '미나가 웃는다' }), /video_prompt_language/);
