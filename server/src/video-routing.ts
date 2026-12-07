@@ -982,9 +982,11 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
     const turns = speech.filter(line => line.delivery === 'on_screen' && line.speaker && line.tts?.trim());
     const cast = [...castIds(visual?.character ?? visual?.characters), ...castIds(visual?.bystanders),
       ...requiredCharacters(card).map(person => person.character)];
-    const visible = new Set([...cast, ...turns.map(line => line.speaker!)]);
     const marks = plan.sceneRequest?.shots[index]?.openingPositions ?? (index === 0 ? context.sceneDirection?.openingPositions : undefined);
-    const compositionCast = new Set([...cast, ...(marks ?? []).map(mark => mark.character)]);
+    const staged = (marks ?? []).filter(mark => !/\b(off[- ]?(?:screen|camera)|out of (?:frame|view)|unseen|not (?:in|visible)|appears? (?:in a )?later)\b/i.test(mark.position) &&
+      !speech.some(line => line.speaker === mark.character && line.delivery !== 'on_screen'));
+    const compositionCast = new Set([...cast, ...staged.map(mark => mark.character)]);
+    const visible = new Set([...compositionCast, ...turns.map(line => line.speaker!)]);
     if (!visible.size) continue;
     const shot = String(card.id);
     const frames = [card.referenceImage,visual?.frames?.start,
@@ -1016,10 +1018,12 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
         if (!speaksNatively) continue;
         const words = turn.tts!;
         const at = prompt.indexOf(words,cursor);
-        const heading = at < 0 ? undefined : [...prompt.slice(0,at).matchAll(/^\[Shot (\d+)\]/gim)].at(-1);
-        if (heading && context.sceneDirection?.prompt && prompt.match(/^\[Shot \d+\]/gim)?.length === context.sceneMembers?.length && Number(heading[1]) !== index + 1)
+        const headings = /^\s*(?:\[Shot (\d+)\]|Shot (\d+):)[ \t]*/gim;
+        const heading = at < 0 ? undefined : [...prompt.slice(0,at).matchAll(headings)].at(-1);
+        if (heading && context.sceneDirection?.prompt && prompt.match(headings)?.length === context.sceneMembers?.length && Number(heading[1] ?? heading[2]) !== index + 1)
           throw new Error('scene_dialogue_shot: keep ' + actor + '’s line in shot ' + (index+1));
-        const lead = at < 0 ? '' : prompt.slice(cursor,at).split(/(?:[.!?]\s+|\n)/).at(-1) ?? '';
+        const lead = at < 0 ? '' : prompt.slice(cursor,at).replace(/["“‘「']\s*$/u,'').trimEnd()
+          .replace(/([:—–=,])\s*\n\s*/gu,'$1 ').split(/(?:[.!?]\s+|\n)/).at(-1) ?? '';
         if (at >= 0) cursor=at+words.length;
         const wrongVoice = slots.find(slot => slot.key.endsWith('.voice') && slot.key !== voice?.key &&
           lead.includes(wire(slot)) && (!voice || wire(slot) !== wire(voice)));

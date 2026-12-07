@@ -1287,7 +1287,7 @@ test('stored H3 dialogue binds each on-screen turn to its submitted face and voi
  const plan=planVideo(input,false);
  assert.match(plan.args.prompt,/shot 1, only hero \(\{hero.face\}\) speaks using \{hero.voice\}/);
  assert.match(plan.sceneRequest.prompt,/shot 2, only guest \(<Picture 2>\) speaks using <Audio 2>/);
- direction.prompt=direction.prompt.replace('{guest.voice}', '{hero.voice}');
+ direction.prompt=direction.prompt.replace('{guest.voice} replies: ', '{hero.voice} replies:\n');
  f.save();
  assert.throws(()=>planVideo(input,false),/scene_dialogue_speaker/);
 });
@@ -1721,6 +1721,10 @@ test('Veo keeps off-screen voices external, honors native dialogue authorization
   f.board.SB_DOC.characters.push({id:'listener',panels:{face:'opening.png'}});
   f.save();
   assert.throws(plan,/character_image_required: s1.*guest/);
+  const lines = card.narration;
+  card.narration=[]; scene.speakers=[]; delete scene.videoDirection.dialogueVoice; f.save();
+  assert.throws(plan,/character_image_required: s1.*guest/);
+  card.narration=lines; scene.speakers=['guest']; scene.videoDirection.dialogueVoice='model_generated';
   f.board.SB_DOC.characters.pop(); f.save();
   const id=saveHistoricalPlan(f.episode,generated,plan=>{plan.args.postLipSync=true;});
   const fetch=t.mock.method(globalThis,'fetch',()=>assert.fail('Historical post-lip-sync plan reached the provider'));
