@@ -355,6 +355,10 @@ describe('beat references through public shot edits', () => {
     writeStoryShots({path:dir,shots:[{scene:1,place:'Gate', summary:'A guard signs the release.'},{scene:1,place:'Gate', summary:'A witness waits.'}]});
     castFile(dir,['guard']);
     writeShotCharacters({path:dir,shots:['s0001','s0002'].map(id => ({id,characters:['guard']}))});
+    // Archived multi-sentence boards still support group remapping during migration.
+    const archive = read();
+    delete archive.STORY.shotBoundaryVersion;
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(archive));
     const line = (id, tts) => ({id,speaker:'guard',tts});
     const probe = line('s0001-l1','Where is the form?'), admitted = line('s0001-l2','I signed the release.');
     writeShotDialogue({path:dir,shots:[{id:'s0001',lines:[probe,admitted]},{id:'s0002',lines:[line('a','Hold.'),line('b','Wait.')]}]});
@@ -837,7 +841,7 @@ describe('story first, then characters and lines', () => {
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences });
     assert.equal(readBoard(dir).win.STORY.language, undefined);   // a board nobody named a language for reads as before
     writeStorySequences({ path: dir, language: 'ja', sequences });
-    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
+    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
     const other = writeStorySequences({ path: dir, language: 'en', sequences });
     assert.equal(readBoard(dir).win.STORY.language, 'ja');
     assert.ok(other.findings.some((f) => f.level === 'warn' && /^story_language/.test(f.what)));
@@ -1212,14 +1216,17 @@ describe('story first, then characters and lines', () => {
     assert.throws(() => writeLine({...thought, delivery:'on_screen'}), /requires voiceover/);
     writeLine({id:'private',speaker:'mina',tts:'She knows.',delivery:'on_screen'});
     assert.equal(savedLine().voiceoverKind, undefined);
-    writeShotDialogue({ path: dir, shots: [{ id: 's0001', lines: [{ speaker: 'mina', tts: '안녕' }, { speaker: 'mina', tts: '괜찮아?' }] }, { id: 's0002', lines: [{ speaker: 'narrator', tts: '그날 밤.' }] }] });
+    const twoSentences = writeShotDialogue({path:dir,shots:[{id:'s0001',lines:[{speaker:'mina',tts:'안녕'},{speaker:'mina',tts:'괜찮아?'}]}]});
+    assert.equal(twoSentences.written,false);
+    assert.ok(twoSentences.findings.some(f => f.code === 'shot_multiple_sentences'));
+    writeShotDialogue({ path: dir, shots: [{ id: 's0001', lines: [{ speaker: 'mina', tts: '괜찮아?' }] }, { id: 's0002', lines: [{ speaker: 'narrator', tts: '그날 밤.' }] }] });
     const shot = readBoard(dir).win.SCENES[0];
     assert.deepEqual(shot.visual.character, ['mina']);
-    assert.deepEqual(shot.narration.map((l) => [l.id, l.speaker, l.delivery]), [['s0001-l1', 'mina', 'on_screen'], ['s0001-l2', 'mina', 'on_screen']]);
+    assert.deepEqual(shot.narration.map((l) => [l.id, l.speaker, l.delivery]), [['s0001-l1', 'mina', 'on_screen']]);
     const recast = writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['joon'] }] });
     assert.equal(recast.written, true);
     assert.deepEqual(recast.findings.filter((f) => f.where === 's0001' && !f.code).map((f) => f.level), ['warn']);
-    assert.deepEqual(readBoard(dir).win.SCENES[0].narration.map((l) => [l.speaker, l.delivery]), [['mina', 'off_screen'], ['mina', 'off_screen']]);
+    assert.deepEqual(readBoard(dir).win.SCENES[0].narration.map((l) => [l.speaker, l.delivery]), [['mina', 'off_screen']]);
     const back = writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina'] }] });
     assert.ok(back.findings.some((f) => f.where === 's0001' && /off_screen lines/.test(f.what)));
     const bad = (patch) => applyStoryboard({ path: dir, draft: true, dryRun: true, ...patch }).findings.filter((f) => f.level === 'bad').map((f) => f.what);
@@ -1884,6 +1891,10 @@ describe('images and the video prompt follow the icon attributes', () => {
     Object.assign(events[0], {kind:'dialogue', character:'mina', to:'self', text:'He kept it.'});
     saveScenario();
     const say = words => writeShotDialogue({path:dir, shots:[{id:'s0002', lines:words.map(tts => ({speaker:'mina', tts}))}]});
+    // The archived layout binds both scenario events to one card.
+    const archive = readBoard(dir).win;
+    delete archive.STORY.shotBoundaryVersion;
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(archive));
     say([events[1].text, events[0].text]);
     assert.equal((await read()).scenarioContinuity.links[0].status, 'out_of_order');
     say([events[0].text, events[1].text]);

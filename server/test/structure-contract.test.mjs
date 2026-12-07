@@ -224,3 +224,31 @@ test('a mid-scene turn drives the shot labels and the outline tree, and preserve
   win.SCENES[2].shot.videoDesign.before = 'Match the door in shot 1 (s0001).';
   assert.deepEqual(structure.replayReferences(win),[]);
 });
+
+test('a generated shot has one short spoken sentence and one camera setup', () => {
+  const board = {STORY:{shotBoundaryVersion:1,language:'ko'}};
+  const finding = (tts, visual) => structure.shotBoundaryFinding(board,{id:'s0001',narration:[{tts}],visual},0)?.code;
+  assert.equal(finding('문이 열렸어. 누가 왔어.'),'shot_multiple_sentences');
+  assert.equal(finding('문이 열려 있어서 먼저 들어간 사람이 누구였는지 다시 보러 왔어'),'shot_speech_too_long');
+  assert.equal(finding('Dr. Kim paid 3.5.'),undefined);
+  assert.equal(finding('열렸어…'),undefined);
+  assert.equal(finding('',{guideFrames:[{triggers:['opening']},{triggers:['angle']}]}),'shot_setup_change');
+  assert.equal(finding('',{action:'She whispers, cut to a close-up of her hand.'}),'shot_setup_change');
+  assert.equal(finding('',{action:'She whispers "Cut to the chase."'}),undefined);
+  assert.equal(finding('',{action:'Orbit the table and settle above her hand.'}),undefined);
+});
+
+test('locked sentence fragments cover the source in order and retain punctuation across cuts', async () => {
+  const {pictureBeatsSchema} = await import('../dist/storyboard.js');
+  const source = 'Keep still, then turn.';
+  const beat = (key,start,end) => ({key,summary:key,opening:'A hand on the rail.',
+    sourceSpeech:{sentenceId:'line',source,start,end,text:source.slice(start,end)}});
+  const [left,right] = [beat('hand',0,11),beat('turn',12,source.length)];
+  assert.ok(pictureBeatsSchema.safeParse([left,right]).success);
+  assert.equal(pictureBeatsSchema.safeParse([right,left]).success,false);
+  assert.equal(pictureBeatsSchema.safeParse([left]).success,false);
+  assert.equal(pictureBeatsSchema.safeParse([left,beat('turn',14,source.length)]).success,false);
+  const board = {STORY:{shotBoundaryVersion:1,language:'en'}};
+  const issue = structure.shotBoundaryFinding(board,{narration:[{tts:'Go. stop.'}]},0);
+  assert.deepEqual(issue.suggestedSentences,['Go.','stop.']);
+});

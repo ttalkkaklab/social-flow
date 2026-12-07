@@ -336,24 +336,27 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     shotLabels.set(shot.id,'{' + shot.id + '.image}');
     shotGuides.set(shot.id,[...(shotGuides.get(shot.id) || []),shot.id]);
   }
-  if (direction.stagedAction && !endpoints) {
+  const requireOpenings = (board.STORY as {shotBoundaryVersion?:number})?.shotBoundaryVersion === 1;
+  if ((direction.stagedAction || requireOpenings) && !endpoints) {
     let free = 9 - [...cast.values()].reduce((count, member) => count + member.images.length, 0) - references.size - guidePictures.length;
     if (direction.sourceVideoPath) free = Math.min(free, 12 - (9 - free) - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0));
     const middle = cards.slice(1,-1);
     const changes = new Set(continuity.groups.map(group => cards[group.throughCard - 1]));
     for (const card of [...middle.filter(card => changes.has(card)), ...middle.filter(card => !changes.has(card))]) {
       const shotId = String(card.id);
-      if (shotGuides.has(shotId)) continue;
-      const file = realpathSync(path.resolve(dir,String(card.referenceImage)));
+      const start = timeline.images.find(pin => pin.shotId === shotId && pin.role === 'start' && !pin.reference);
+      const file = start?.path ?? (typeof card.referenceImage === 'string' ? realpathSync(path.resolve(dir,card.referenceImage)) : undefined);
+      if (!file) throw new Error('shot_image_required: ' + shotId);
+      if (shotGuides.get(shotId)?.some(id => references.get(id)?.imagePath === file || guidePictures.some(ref => ref.id === id && ref.imagePath === file))) continue;
       const existing = [...guidePictures,...references.values()].find(ref => ref.imagePath === file);
-      if (existing) { shotGuides.set(shotId,[existing.id]); continue; }
+      if (existing) { shotGuides.set(shotId,[...shotGuides.get(shotId) ?? [],existing.id]); continue; }
       if (free <= 0) continue;
       const ids = new Set([...references.keys(), ...cast.keys(), ...guidePictures.map(ref => ref.id)]);
       const base = shotId.slice(0,48) + '-composition';
       let id = base;
       for (let n = 2; ids.has(id); n++) id = base + '-' + n;
       guidePictures.push({id, role:'object', imagePath:file});
-      shotGuides.set(shotId,[id]);
+      shotGuides.set(shotId,[...shotGuides.get(shotId) ?? [],id]);
       free--;
     }
   }
@@ -363,7 +366,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const phaseNames: Record<string,string> = {opening:'opening',speaker:'speaker',angle:'new angle',
     action_start:'initial movement',reaction:'reaction',result:'result',continuity:'next pose'};
   const orderedFrames = cards.flatMap((card, shotIndex) => {
-    const frames = (card.visual as {guideFrames?:{path?:string;triggers:string[]}[]})?.guideFrames ?? [];
+    const frames = (card.visual as {guideFrames?:{path?:string;required?:boolean;triggers:string[]}[]})?.guideFrames ?? [];
     return frames.map((frame,index) => ({...frame,index,shotIndex,shotId:String(card.id)}));
   });
   const selectedGuides = new Map<typeof orderedFrames[number], string>();
@@ -381,7 +384,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     12 - slotCount - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0) : 9 - slotCount);
   const usedIds = new Set([...references.keys(), ...cast.keys(), ...shots.map(shot => shot.id), ...guidePictures.map(pic => pic.id)]);
   const rank = (tags:string[]) => tags.some(t => ['speaker','angle','action_start','reaction','result'].includes(t)) ? 0 : 1;
-  for (const frame of [...orderedFrames].sort((a,b) => rank(a.triggers)-rank(b.triggers) || a.index-b.index || a.shotIndex-b.shotIndex)) {
+  for (const frame of [...orderedFrames].sort((a,b) => Number(!!b.required)-Number(!!a.required) || rank(a.triggers)-rank(b.triggers) || a.index-b.index || a.shotIndex-b.shotIndex)) {
     const file = frameFiles.get(frame);
     if (!file) continue;
     const existing = boundPictures.get(identities.get(file));
@@ -473,7 +476,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       else if (start === cards.length-1) paragraph.push('Use ' + closingGuide + ' as the composition guide for this shot.');
       if (start !== 0 && start !== cards.length-1) for (const id of shotGuides.get(shot.shotId) ?? []) {
         const label = '{' + id + '.image}';
-        if (direction.stagedAction ? actions[start].includes(label) : authored.includes(label) || placed.has(id)) continue;
+        if (direction.stagedAction || requireOpenings ? actions[start].includes(label) : authored.includes(label) || placed.has(id)) continue;
         const uses = referenceUses.get(id + '.image') ?? [];
         if (uses.every(use => use.shotId === shot.shotId)) placed.add(id);
         paragraph.push('Use ' + label + ' as the composition guide for this shot.',

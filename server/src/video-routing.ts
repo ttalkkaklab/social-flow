@@ -1,4 +1,5 @@
 import type { Board, Finding } from './storyboard.js';
+import { openingImageStale } from './shot-image-basis.js';
 import { composeH3Scene } from './h3-scene.js';
 import { bindRegisteredPanels, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords, type SceneRequest } from './scene-video.js';
 import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
@@ -18,7 +19,7 @@ import { config, disabledToolPatterns, disabledToolsFile, mlxServeConfigured, ml
 import { resolveToolGate } from './tool-gate.js';
 import { framesForSeconds } from './astra-video-client.js';
 import { assessVideoDuration, DURATION_TOOLS, resolveVideoDuration } from './video-duration.js';
-import { voiceReferenceLimit, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, type CharacterVideoInput, requiredCharacters, parseVideoArgs, videoPromptLimit } from './video-registry.js';
+import { voiceReferenceLimit, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, type CharacterVideoInput, requiredCharacters, parseVideoArgs, videoPromptLimit } from './video-registry.js';
 import { ltxApiAudioSeconds } from './ltx-api-video.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { buildMinimaxBody, minimaxImg2VideoSchema, minimaxReferenceSchema } from './minimax-video.js';
@@ -357,6 +358,7 @@ export interface VideoPlan {
     referenceChanges:{slot:string; before:string | null; after:string | null}[]};
   characterInputs?: CharacterVideoInput[];
   characterBindings?: SeedanceBinding[];
+  requiredPictures?: {shotId:string; role:string; path:string; sha256:string; field:string}[];
   guideFrameInputs?: {shotId:string; order:number; path?:string; status:'pending'|'in_request'|'board_only'}[];
   imageBindings?: ImageBinding[]; sceneRequest?: SceneRequest | SceneRequest<ReturnType<typeof composeH3Scene>['timeline']>;
   version: 1; id: string; episode: string; shotId: string; requestId: string; tool: string;
@@ -925,10 +927,22 @@ function bindRevision(plan: VideoPlan, explicitId?: string): VideoPlan {
 }
 /** A GenAI scene over its model's prompt cap is composed again with fewer optional words, one step at a time. An authored prompt is the author's to fit. */
 function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePlanContext>, persist: boolean, historical = false): VideoPlan {
+  const story = resolved.context.board.STORY as {version?:string;authoring?:string;shotBoundaryVersion?:number} | undefined;
+  // Apply the current contract to fresh takes from older story-first boards.
+  // Historical approvals rebuild against the contract recorded by their manifest.
+  if (!historical && (story?.authoring === 'story-first' || story?.version === 'story-v2') && story.shotBoundaryVersion === undefined) {
+    const board = {...resolved.context.board, STORY:{...story,shotBoundaryVersion:1}};
+    resolved = {...resolved,context:{...resolved.context,board}};
+    for (const [i,card] of (resolved.context.sceneMembers ?? [resolved.context.shot]).entries()) {
+      const issue = load(structurePath).shotBoundaryFinding(board,card,i);
+      if (issue) throw new Error(issue.what);
+    }
+  }
   for (let step = 0; ; step++) {
     try {
       let plan = buildVideoPlan(input, resolved, persist, step);
       plan = bindShotCharacters(plan, resolved.context);
+      plan = requiredPictureInputs(plan,resolved.context);
       plan = withGuideFrameInputs(plan,resolved.context);
       if (resolved.context.sceneDirection?.stagedAction) plan = withActionReferenceCoverage(plan,resolved.context);
       // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
@@ -939,6 +953,130 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
           !(error instanceof Error) || !error.message.startsWith('scene_prompt_too_long')) throw error;
     }
   }
+}
+
+// Resolve the adapter argument itself. A board image or an identity-only binding
+// cannot establish which composition the adapter will receive.
+function matchesPicture(value: unknown, file: string, digest: string): boolean {
+  if (value === file) return true;
+  if (typeof value !== 'string' || !value.startsWith('data:image/') || !value.includes(';base64,')) return false;
+  return createHash('sha256').update(Buffer.from(value.slice(value.indexOf(',') + 1),'base64')).digest('hex') === digest;
+}
+
+function adapterPictureField(plan: VideoPlan, shotId: string, index: number, file: string, digest: string, opening: boolean) {
+  const args = plan.args;
+  if (index === 0 && opening) {
+    const fields = [FRAME_FIELDS[plan.tool]?.[0]];
+    if (plan.tool.startsWith('astra_genai_')) fields.push('imagePath','imageUri');
+    const start = fields.find(field => field && matchesPicture(args[field],file,digest));
+    if (start) return start;
+  }
+  const binding = plan.imageBindings?.find(ref => ref.submitted && ref.path === file &&
+    (!('shotId' in ref) || ref.shotId === shotId) && (['start','keyframe','composition'].includes(ref.role) ||
+    !opening && ref.role === 'end' || ref.id === shotId + '-composition' || ref.id === 'scene-opening-frame' && index === 0));
+  if (!binding) return;
+  if (!opening) {
+    const end = FRAME_FIELDS[plan.tool]?.[1];
+    if (end && matchesPicture(args[end],file,digest)) return end;
+  }
+  const roleField = 'parameter' in binding && typeof binding.parameter === 'string' && binding.parameter;
+  const fields = ['keyframes','images','referenceImagePaths','references'];
+  for (const name of fields) {
+    const list = args[name];
+    if (!Array.isArray(list)) continue;
+    for (const [i,entry] of list.entries()) {
+      const slot = name + '[' + i + ']';
+      const field = typeof entry === 'string' ? slot : slot + '.imagePath';
+      if (roleField && roleField.startsWith(name + '[') && roleField !== slot && roleField !== field) continue;
+      if (matchesPicture(typeof entry === 'string' ? entry : entry?.imagePath,file,digest)) return field;
+    }
+  }
+}
+
+function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
+  if ((context.board.STORY as {shotBoundaryVersion?:number})?.shotBoundaryVersion !== 1) return plan;
+  const cards = context.sceneMembers ?? [context.shot];
+  const board = context.board as Board;
+  const {orderedSpeech} = load('../../skills/storyboard/references/scene-direction.js') as {
+    orderedSpeech(card:Record<string,unknown>):{tts?:string}[]};
+  const spoken = cards.flatMap(card => orderedSpeech(card)).filter(line => line.tts?.trim());
+  if (spoken.length && (plan.voiceContinuity?.strategy === 'external_tts' || plan.voiceContinuity?.strategy === 'supplied_audio' ||
+      context.speechRoute?.external || plan.args.generateAudio === false))
+    throw new Error('scene_native_speech_required: this operation must carry each exact line on the generated soundtrack.');
+  let cursor = 0;
+  for (const line of spoken) {
+    const words = line.tts!.trim();
+    const at = String(plan.args.prompt ?? '').indexOf(words,cursor);
+    if (at < 0) throw new Error('scene_native_speech_required: the compiled video request is missing an ordered spoken line.');
+    cursor = at + words.length;
+  }
+  const original = board.SCENES ?? [];
+  const contract = load(structurePath);
+  const inputs: NonNullable<VideoPlan['requiredPictures']> = [];
+  const openings = new Map<string,string>();
+  for (const [index,card] of cards.entries()) {
+    const shotId = String(card.id);
+    const source = original.find(shot => shot.id === shotId);
+    if (!source) throw new Error('shot_image_required: missing storyboard shot ' + shotId);
+    const beat = board.STRUCTURE?.scenes?.find(scene => scene.no === source.scene)?.pictureBeats?.find(beat => beat.key === source.pictureBeat);
+    if (beat?.sourceSpeech && source.narration?.map(line => line.tts).join(' ').trim() !== beat.sourceSpeech.text.trim())
+      throw new Error('shot_source_speech_changed: restore the locked words on ' + shotId);
+    const opening = source.referenceImage || contract.shotImage(board,source) || (!index && context.speechRoute?.opening);
+    const pictures = [{role:'opening',path:opening}, ...(source.visual?.guideFrames ?? []).flatMap((guide,i) =>
+      guide.required ? [{role:'guide-' + (i+1),path:guide.path}] : [])];
+    for (const picture of pictures) {
+      const local = picture.path && path.resolve(context.episode,'storyboard',picture.path);
+      if (!local || !fs.existsSync(local)) throw new Error('shot_image_required: draw ' + shotId + ' ' + picture.role + ' with shot_image.');
+      const file = fs.realpathSync(local), digest = verifyImageFile(file).sha256;
+      if (picture.role === 'opening') {
+        if (openingImageStale(board,source,picture.path!))
+          throw new Error('shot_image_stale: regenerate the changed composition for ' + shotId);
+        const previous = openings.get(digest);
+        if (previous && previous !== shotId) throw new Error('shot_image_duplicate: ' + shotId + ' and ' + previous + ' use identical openings. Draw the second starting state.');
+        openings.set(digest,shotId);
+      }
+      let field: string | undefined;
+      if (plan.tool === 'astra_genai_scene') {
+        const args = genaiSceneSchema.parse(plan.args);
+        const shot = args.shots.findIndex(row => row.id === shotId && row.imagePath === file);
+        if (shot >= 0) field = 'shots[' + shot + '].imagePath';
+        if (!field && args.model === 'minimax-h3') {
+          // H3 binds untimed guides by placeholder in each shot paragraph.
+          const paragraph = cards.length === 1 ? args.prompt : args.prompt.split(/\[Shot \d+\]/i)[index+1] ?? '';
+          args.references.forEach((ref,i) => {
+            if (ref.imagePath === file && paragraph.includes('{' + ref.id + '.image}')) field = 'references[' + i + '].imagePath';
+          });
+          args.cast.forEach((actor,i) => actor.images.forEach((image,j) => {
+            if (['opening','closing'].includes(image.role) && image.imagePath === file && paragraph.includes('{' + actor.id + '.' + image.role + '}'))
+              field = 'cast[' + i + '].images[' + j + '].imagePath';
+          }));
+        }
+      } else if (plan.tool === 'higgsfield_scene') {
+        const request = plan.sceneRequest;
+        const pins = request && 'images' in request ? request.images.filter(pin => pin.shotId === shotId && pin.path === file) : [];
+        const media = (plan.args as unknown as HiggsfieldScene).medias.findIndex(row => row.sourcePath === file && pins.some(pin => {
+          if (pin.role === 'end') return picture.role !== 'opening' && row.role === 'end_image';
+          if (pin.role === 'start') return row.role === 'start_image' || row.role === 'image_references';
+          return pin.role === 'composition' && row.role === 'image_references';
+        }));
+        if (media >= 0) field = 'medias[' + media + '].sourcePath';
+      } else {
+        field = adapterPictureField(plan,shotId,index,file,digest,picture.role === 'opening');
+      }
+      if (!field) {
+        const splitAt = cards.length > 1 ? String(cards[index || 1].id) : undefined;
+        const message = 'shot_image_unbound: ' + shotId + ' ' + picture.role + ' has no composition input on ' + plan.tool +
+          (splitAt ? '. Split the same scene into parts at ' + splitAt + ' and replan each part.' :
+            '. This operation must accept the required picture on this shot.');
+        throw Object.assign(new Error(message),{report:{code:'shot_image_unbound',message,videoSubmitted:false,
+          sceneNo:plan.sceneNo,part:plan.part,shotId,role:picture.role,tool:plan.tool,
+          ...(splitAt ? {splitBefore:splitAt,shotGroups:[cards.slice(0,index || 1),cards.slice(index || 1)].map(group => group.map(card => card.id))} : {})}});
+      }
+      inputs.push({shotId,role:picture.role,path:file,sha256:digest,field});
+    }
+  }
+  const {id:_id,...body} = planManifest(plan);
+  return {...plan,requiredPictures:inputs,id:hash({...body,requiredPictures:inputs})};
 }
 
 function planPictureFiles(plan: VideoPlan): Set<string> {
@@ -1968,7 +2106,16 @@ function rebuildPlan(plan: VideoPlan) {
   const input = videoPlanSchema.parse({episode:plan.episode, sceneNo:plan.sceneNo, ...(plan.part ? {part:plan.part} : {}), requestId:plan.requestId, wholeScene:plan.wholeScene,
     maxCostUsd:plan.maxCostUsd, tool:plan.tool, args:plan.sourceArgs ?? plan.args, purpose:plan.purpose,
     basedOnRequestId:plan.basedOnRequestId, basedOnPlanId:plan.basedOnPlanId, changeNote:plan.changeNote});
-  const refreshed = storyboardPlan(input, resolvePlanContext(input), true);
+  const resolved = resolvePlanContext(input);
+  if (plan.requiredPictures) {
+    const board = resolved.context.board;
+    resolved.context.board = {...board,STORY:{...(board.STORY as object),shotBoundaryVersion:1}};
+    for (const [i,card] of (resolved.context.sceneMembers ?? [resolved.context.shot]).entries()) {
+      const issue = load(structurePath).shotBoundaryFinding(resolved.context.board,card,i);
+      if (issue) throw new Error(issue.what);
+    }
+  }
+  const refreshed = storyboardPlan(input, resolved, true);
   if (plan.tool === 'higgsfield_scene') {
     if (!plan.higgsfieldQuote) throw new Error('higgsfield_quote_required');
     return withHiggsfieldQuote(refreshed,plan.higgsfieldQuote);

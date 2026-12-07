@@ -1410,6 +1410,48 @@
 
   }
 
+  function shotBoundaryFinding(win, shot, index) {
+    if (win.STORY?.shotBoundaryVersion !== 1 || shot.shot?.render?.mode && shot.shot.render.mode !== 'generated_video') return;
+    const where = shot.id || 'shot ' + (index + 1);
+    const issue = (code, detail) => ({level:'bad', code, where, what:code + ': ' + where + ' ' + detail});
+    const guides = shot.visual?.guideFrames || [];
+    const directions = [shot.shot?.videoDesign?.action, shot.visual?.video?.promptSource?.action,
+      shot.visual?.action, shot.timeline?.action, shot.timeline?.framing].filter(text);
+    const changesSetup = direction => /(?:^\s*|\bthen\s+|[,.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i
+      .test(direction.replace(/"[^"]*"|“[^”]*”/gu,''));
+    if (guides.slice(1).some(frame => frame.triggers?.includes('angle')) ||
+        directions.some(changesSetup))
+      return issue('shot_setup_change', 'needs a separate card and opening for the next camera setup. Keep a continuous camera move on this card.');
+    const lines = (shot.narration || []).filter(line => text(line?.tts));
+    if (!lines.length) return;
+    const language = win.STORY.language;
+    const scene = win.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
+    const span = scene?.pictureBeats?.find(beat => beat.key === shot.pictureBeat)?.sourceSpeech;
+    if (span && lines.map(line => line.tts).join(' ').trim() !== span.text.trim())
+      return issue('shot_source_speech_changed', 'does not match the exact spoken fragment of ' + span.sentenceId);
+    const words = lines.map(line => line.tts).join(' ').replace(/\[[^\]]*\]/g, '').trim();
+    // Protect initials, honorifics and ellipses before ICU looks for sentence endings.
+    const normalized = words.replace(/\b(?:Dr|Mr|Ms|Mrs|Prof|Sr|Jr|St)\.|(?:\b[A-Za-z]\.){2,}|\.{3,}/gi,
+      term => term.replaceAll('.', '·'));
+    let segmenter;
+    try { segmenter = new Intl.Segmenter(language || undefined, {granularity:'sentence'}); }
+    catch { segmenter = new Intl.Segmenter(undefined, {granularity:'sentence'}); }
+    const segmented = normalized.replace(/\.([”’"']?\s+)(?=\p{Ll})/gu,'!$1');
+    const segments = [...segmenter.segment(segmented)].filter(({segment}) => /[\p{L}\p{N}]/u.test(segment));
+    if (segments.length > 1 || lines.length > 1 && !lines.every(line => line.sentenceId && line.sentenceId === lines[0].sentenceId))
+      return {...issue('shot_multiple_sentences', 'needs one short spoken sentence per shot. Preserve the words and order when splitting the cards.'),
+        suggestedSentences:segments.length > 1 ? segments.map(row => words.slice(row.index,row.index + row.segment.length).trim()) : lines.map(line => line.tts)};
+    if (typeof module === 'object' && module.exports && /[\p{L}\p{N}]/u.test(words)) {
+      const estimate = require('../../_shared/scene-acting.js').estimateSpeech(words, language);
+      const timed = lines.every(line => Number.isFinite(line.spokenSeconds) && line.spokenSeconds > 0);
+      const seconds = timed ? lines.reduce((sum,line) => sum + line.spokenSeconds, 0) : estimate?.seconds;
+      if (!timed && (!estimate || !estimate.calibrated && seconds >= 3.5 && seconds <= 4))
+        return issue('shot_speech_timing_required', 'needs a rehearsed spokenSeconds value for this delivery.');
+      if (seconds > 4) return issue('shot_speech_too_long', 'takes ' + seconds + 's (' + (timed ? 'authored duration' : 'speech estimate') +
+        '). Aim for 3s. Split before the next clause and keep locked words in order.');
+    }
+  }
+
   // Check a source card before scene planning flattens its lines across cuts.
   function shotSpeakerFinding(win, shot, index) {
     const speakers = new Set();
@@ -1552,6 +1594,8 @@
       if (!s || typeof s !== 'object' || Array.isArray(s)) { bad(where, 'shot must be an object'); return; }
       const speakerIssue = shotSpeakerFinding(win, s, i);
       if (speakerIssue) out.push(speakerIssue);
+      const boundaryIssue = shotBoundaryFinding(win, s, i);
+      if (boundaryIssue) out.push(boundaryIssue);
       if (s.id !== undefined) {
         if (typeof s.id !== 'string' || !/^s\d{4,}$/.test(s.id)) bad(where, 'id: expected s followed by at least four digits (for example s0001)');
         else if (ids.has(s.id)) bad(where, `id: duplicate ${s.id} (already used by shot ${ids.get(s.id)})`);
@@ -1754,7 +1798,7 @@
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);

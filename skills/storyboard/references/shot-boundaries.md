@@ -43,7 +43,7 @@ generation. A real time jump or new event can earn a cut in the same room.
    Check [dialogue coverage](dialogue-coverage.md): a different speaker’s reply starts a new shot in the same scene request. That shot's attention subject may be a meaningful action, listener, detail or space instead
    of the speaker's face. Choose a reverse when the face carries the change; never force a two-shot or
    relabel a visible hidden-mouth speaker as offscreen merely to reduce cuts.
-   A glance, pause, new sentence or hand movement alone is insufficient. Intentional
+   A new spoken sentence or camera setup starts a new shot. A glance or pause can stay in the same shot. Intentional
    reaction shots, reveals, POVs and spatial clarification can earn a cut even with the
    same speaker and framing.
 4. Read `transitionOwner` for each boundary. At a scene boundary set the outgoing scene’s `exitTransition`. At a part boundary read its entryTransition; omitted entries join with a straight cut. Inside a generated take write the incoming shot’s `transitionCue` or its timed timeline.
@@ -116,10 +116,10 @@ keep a cut when its removal loses information, geography, performance or feasibl
 
 | Case | Expected decision and evidence |
 | --- | --- |
-| One student introduces a report, then announces entry in the same locked camera | One performance through the head turn; cut when the newly noticed person is shown. |
-| Refusing a question, then stating a condition, same speaker and listener | Keep the complete answer unless the next view reveals evidence the current frame cannot. |
-| Boss confirms identity, grants permission and sends regards | One sustained performance can include pauses and departure; do not allocate a shot to each clause. |
-| Two people exchange several lines in a readable two-shot | Cut at each speaker change. For an explicit one-take, resolve the script conflict before authoring. |
+| One student introduces a report, then announces entry in the same locked camera | Cut at the second sentence and choose the view that shows the discovery. |
+| Refusing a question, then stating a condition, same speaker and listener | Use one card for each complete spoken sentence and preserve the full answer. |
+| Boss confirms identity, grants permission and sends regards | Use one card per spoken sentence. A pause or departure may stay with its sentence. |
+| Two people exchange several lines in a readable two-shot | Cut at each sentence, speaker change and new setup. For an explicit one-take, resolve the script conflict before authoring. |
 | Same face/size but an offscreen sound changes its meaning | Keep an earned reaction cut when timing/viewpoint supports it; matching metadata does not mandate merging. |
 | Block then counterattack, adjacent silent beats | Prefer continuous readable action; keep an insert/reverse only for a concrete contact or geography need. |
 | Opposing OTS views have identical size and cast | Compare viewer/subject, axis, reveal and reaction; size/cast equality does not mean the same frame. |

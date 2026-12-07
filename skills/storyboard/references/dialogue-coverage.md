@@ -26,7 +26,7 @@ it does not automatically need a reverse. Never ask one generated clip to invent
 | Distance, access or a power relation matters | Wide view, doorway framing or motivated rear view exposing the relation | Choose delivery from the actual crop, not a desire for more sizes. |
 | Shared action or spatial relation | Medium/wide two-shot when the action needs both bodies | One speaks while the other listens. Give the reply its own shot. |
 | Discovery before a reaction | Named observer's POV of the clue, then the changed response when needed | Silent image2video or purposeful off_screen physical speech; do not reveal the reaction before its cause. |
-| Inner thought | Reaction close-up or purposeful POV/detail; no speaking mouth | image2video plus timed character TTS. |
+| Inner thought | Reaction close-up or purposeful POV/detail; no speaking mouth | Exact inner speech and delivery in the native soundtrack. |
 
 Keep both cameras on the same side of the dialogue axis, complementary eyelines,
 world positions, prop ownership, lighting and action state. A low/high angle needs a
@@ -35,7 +35,7 @@ resulting shot with `shot_icons`; then create its own opening image.
 
 ## Author before generating
 
-1. Plan the turns before writing dialogue. Keep consecutive lines by the same character together when the action allows. For A–B–A, create three cards in playback order. Write only the spoken words in each line’s `tts` field and set `speaker` explicitly. Keep visible listeners in the shot.
+1. Plan the turns before writing dialogue. Give every new spoken sentence its own shot even if the same character continues. Split at a setup cut or speaker change too. For A–B–A, create three cards in playback order. Write only the spoken words in each line’s `tts` field and set `speaker` explicitly. Keep visible listeners in the shot.
    To repair an existing mixed card, read the full board and its revision. Use one `storyboard_apply` with `expectedSha256`, `shotsById` and `insertShots` to redistribute the complete line records into adjacent cards. Repair every mixed card in that board in the same patch. Preserve the line IDs, words, delivery, acting and order. Rebase performance group references, timing, scene events and transitions. Keep the old media as history and give each new card its own framing and opening image. Preview with `dryRun:true` and verify the resulting playback order when the edit is saved.
 2. Keep both principal characters in `visual.character` when a listener's shoulder or
    head is visible. A silent foreground listener is still cast; who speaks

@@ -80,6 +80,8 @@ the lines. Hold the board to these before detail work and again before delivery:
 
 **Plan the pictures before timing the scene.** For every new story scene, work from the scenario with its ending hidden at the point the viewer first encounters it. At each consequential change, ask what the person noticed, what made the first option fail or the choice possible, and what the next person saw that made them react. Name the physical evidence: where the object came from, who holds it, the landmark that stays put across a move, or the same posture on either side of a time cut. Only include questions this scene raises. A legible held composition can carry a cause and its reaction together. An intended ellipsis can land on a changed state; preserve the mystery and cue the place or time. For a one-take, plan one opening picture and put its later changes in the shot action.
 
+For every video model, mark the union of speaker, sentence and camera setup changes before choosing images. Allow zero spoken sentences on a silent shot. Aim for three seconds of speech and split above four seconds. Rephrase only unlocked dialogue. For locked words that cross a cut, bind exact ordered fragments to the same source sentence with pictureBeats[].sourceSpeech. Set setupId and boundaryReasons on the picture beats. A camera move can continue inside a shot. An editorial angle cut starts a card even with no speech. Mark guideFrames[].required on an indispensable action result or camera landing. Use storyboard_read.shotBoundaryFindings for the affected shot IDs and suggested spoken sentences. Before drawing, check the selected operation’s opening, endpoint, timed image and reference capacity in video_catalog. On an existing board, preview the repair with storyboard_apply dryRun, retain existing lines and assets, and set STORY.shotBoundaryVersion to 1 in the same revision-checked patch as the new cards.
+
 Write the necessary distinct opening pictures in viewing order as `storyboard_scene.scenes[].pictureBeats`. Each has a stable scene-local `key`, a `summary` in the story language and an English `opening` that can be photographed in one instant. For example, a jammed clock already running after a cut skips the discovery that motivated the repair. Show the stopped hands, the loose battery visible as the owner opens the back, then the hands moving again with the battery seated. A clock shown ticking over an intentional overnight cut needs only the time cue. Choose each picture for a visible change. Check longer performances against the three-second guide target.
 
 Call `storyboard_shot` with `{"path":"…","completeScene":1,"shots":[]}` to create the planned cards in order. On a partial outline first bind existing cards by ID and `pictureBeat` in `shots` in that same call; only missing moments are inserted. Give the new cards their cast, lines, camera and action in the normal authoring steps. Read `storyboard_read.pictureCoverage`. Look at the opening pictures in order with summaries and dialogue hidden. For an unseen reveal, name only what the audience can know yet. Where a fresh viewer has to invent a cause, add the missing moment to the scene plan and complete the scene again. If one picture can show the evidence, improve that composition. Keep the scene and make another production part when the pictures exceed a model call.
@@ -402,9 +404,7 @@ settled, the first storyboard step writes only the story: `storyboard_sequence` 
 title and purpose, and for story-led and claim-led work the `question` it holds open with the
 `payoff` scene that answers it or shows its proof) → `storyboard_scene` (place, time, event and a one- or two-sentence summary,
 inside its sequence, with optional `turn`, `charge` and `out`) → `storyboard_shot` (each shot as one sentence of story in its scene; a
-revised shot given another scene moves to the end of that scene). These are provisional
-performance units, not one unit per sentence, gesture or speaker turn. One summary may cover
-a continuous exchange with several lines. Name the visible cause, discovery or changed
+revised shot given another scene moves to the end of that scene). Plan one shot per speaker, short spoken sentence and camera setup. Coincident changes open one card. A silent card can carry a reaction. Name the visible cause, discovery or changed
 behavior in these summaries before choosing the cast; do not reduce every unit to
 "A says / B answers". Revisit boundaries after the lines are written. No
 image, speech, prompt, camera or dialogue work happens in this step.
@@ -561,9 +561,8 @@ reports that someone speaks without giving the words, stage that moment so the w
 not needed — the listener's face, the speaker's back, distance — or ask for them; a line
 you write is a new line, and the delivery report names it as one.
 
-A scene can contain multiple speakers and silent stretches. A line does not create a shot.
-Keep one speech purpose and vocal contour per line: self-identification followed by a
-question can need two lines from the same speaker in the same shot. Preserve the intervening
+A scene can contain multiple speakers and silent stretches. Start a shot for each spoken sentence.
+If a character introduces herself and then asks a question, put the question on the next card. Preserve the intervening
 listening/reaction in `performance`; follow the [speech intent example](../produce/references/shot-speech.md#speech-purpose-boundaries).
 Do not give every speech event `to: audience`: a character addresses the other character,
 self or the audience according to the actual situation. For narration-led material the
@@ -632,18 +631,18 @@ mandatory spoken thesis/CTA and narration-only suggestions. Keep the actual runt
 
 `SCENES[]` remains the flat shot array. Bind each shot to its dramatic scene; cut for a
 change of attention, revealed information, an action boundary or a necessary reaction.
-Keep consecutive lines by the same speaker together when the action allows. Use the ordered `performance` and speech-group
+Give each spoken sentence its own shot, including consecutive sentences from one speaker. Use the ordered `performance` and speech-group
 references in character-scenarios so that every story event survives the translation.
 Do not add coverage merely to meet a size count or repeat a medium close-up for every line.
 Before committing the shot list, read each complete scene without cuts, then compare the
-proposed boundaries. A requested one-take can have one voice. If the script needs a reply, report the conflict and retain the lines until the author chooses cuts or revises the dialogue. Merge adjacent shots only if the result has at most one speaker. Split when a reveal, reaction, action boundary, viewpoint or necessary
+proposed boundaries. A requested one-take can have one voice. If the script needs a reply, report the conflict and retain the lines until the author chooses cuts or revises the dialogue. Merge only if the result keeps one setup and at most one short sentence from one voice. Split when a reveal, reaction, action boundary, viewpoint or necessary
 geography changes what the audience follows. A close-up is one possible reason, not a rule.
 Follow [shot boundary decisions](references/shot-boundaries.md) after `shot_dialogue` and
 after later framing/timing changes. Use `storyboard_read.boundaryReview` to inspect every
 actual playback join, including silent action and speaker changes.
 After `shot_dialogue`, read each scene's complete speech and action without the shot breaks.
-Keep a continuing speaker in the same shot while the frame carries the performance; a pause,
-new sentence, changed speech purpose, glance or hand gesture alone does not require a cut.
+Keep a pause, glance or hand gesture in the same shot while the sentence continues.
+Start the next sentence on a new card, even if the camera stays in place.
 A speaker change requires a cut; the selected model's pinned-voice capacity applies to each render and `video_plan` reports a scene over it.
 For face-to-face generated dialogue, apply [dialogue coverage](references/dialogue-coverage.md):
 use speaker-facing OTS/reverse when the speaking face carries the new information, or
