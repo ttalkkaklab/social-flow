@@ -54,7 +54,7 @@ export function composeHiggsfieldScene(
     episode,
     board,
     coverage,
-    {guideMode:'composition',bindSingleShotDialogue:true,orderedGuideLimit:spec.imageLimit,referenceOnlyGuides:options.model==='magi_2',
+    {guideMode:'composition',bindSingleShotDialogue:true,orderedGuides:{adapter:'higgsfield',limit:spec.imageLimit},referenceOnlyGuides:options.model==='magi_2',
       ...(direction.stagedAction ? {guideLimit:spec.imageLimit} : {})},
   );
   const durationSeconds = timeline.frameCount / timeline.fps;

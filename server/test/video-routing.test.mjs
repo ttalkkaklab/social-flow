@@ -1084,6 +1084,26 @@ test('staged action binds both registered silent leads and keeps a shot-specific
  });
 });
 
+test('Seedance counts each repeated shot binding before allocating optional guide pictures', t => {
+ const f=fixture(t,{engine:'seedance',model:'dreamina-seedance-2-0-fast-260128',operation:'reference',resolution:'720p'});
+ const dir=path.join(f.episode,'storyboard');
+ f.board.STRUCTURE={scenes:[{no:1,speakers:[],frames:{start:'opening.png'},videoDirection:{stagedAction:true,emotion:'The robot watches the stripe.',openingPositions:[]}}]};
+ f.board.SCENES=Array.from({length:8},(_,i)=>({id:'s'+(i+1),scene:1,duration:1,narration:[],
+   referenceImage:'opening.png',shot:{size:'wide',angle:'eye'},visual:{action:'The robot watches the stripe.'}}));
+ f.board.SCENES[0].visual.guideFrames=['red','blue'].map(color=>{
+   const file=color+'.png';
+   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color='+color+':s=16x16','-frames:v','1',path.join(dir,file)]);
+   return {triggers:['reaction'],picture:'The stripe turns '+color+'.',path:file};
+ });
+ f.save();
+ const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'repeated-bindings',maxCostUsd:2},false);
+ const files=plan.args.referenceImagePaths.map(file=>path.basename(file));
+ assert.equal(files.length,9);
+ assert.equal(files.filter(file=>file==='opening.png').length,8);
+ assert.ok(files.includes('red.png'));
+ assert.deepEqual(plan.guideFrameInputs.map(row=>row.status),['in_request','board_only']);
+});
+
 test('staged action carries the shot pictures and their authored jobs across scene models', async t => {
  for (const selected of [
    {engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},

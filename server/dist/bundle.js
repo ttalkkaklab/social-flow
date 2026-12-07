@@ -133834,6 +133834,9 @@ function continuityRecord(strategy, speakers, warnings, basis) {
 // src/scene-video.ts
 var load8 = createRequire10(import.meta.url);
 var temporal = (image2) => ["start", "keyframe", "end"].includes(image2.role) && !image2.reference;
+function projectedReferences(images, firstShotId) {
+  return images.filter((image2) => !temporal(image2) && (image2.reference?.scope !== "scene" || image2.shotId === firstShotId));
+}
 var english = (value2) => value2 && !nonEnglishOutsideQuotes(value2) ? value2 : "";
 function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene) {
   const owner = board?.STRUCTURE?.scenes?.find((s2) => s2.no === sceneNo);
@@ -133980,18 +133983,20 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
   });
   const openingFrames = members[0]?.visual?.frames;
   const usesEndpoints = options.referenceOnlyGuides && images.some((image2) => temporal(image2) && (image2.role !== "start" || openingFrames?.mode !== "reference" || openingFrames.storyboardKeyframes?.length || members[0]?.timeline?.images?.some((pin) => pin.role === "start")));
-  if (options.orderedGuideLimit && !usesEndpoints) {
+  if (options.orderedGuides && !usesEndpoints) {
     const candidates = members.flatMap((member, index) => (member.visual?.guideFrames ?? []).flatMap((frame2, order) => {
       if (!frame2.path) return [];
       const file3 = path19.resolve(episode, "storyboard", frame2.path);
       return statSync15(file3, { throwIfNoEntry: false })?.isFile() ? [{ member, index, order, frame: frame2, relativePath: frame2.path, file: realpathSync6(file3) }] : [];
     }));
-    const files3 = images.map((image2) => image2.path);
+    const seedance2 = options.orderedGuides.adapter === "seedance";
+    const occupied = seedance2 ? [...projectedReferences(images, shotIds[0]), ...images.filter((image2) => temporal(image2) && image2.role === "start").slice(0, 1)] : images;
+    const files3 = occupied.map((image2) => image2.path);
     const { pictureIdentities } = load8("../../skills/storyboard/references/guide-frames.js");
     const identities = candidates.length ? pictureIdentities([...files3, ...candidates.map((row) => row.file)]) : /* @__PURE__ */ new Map();
     const used = new Set(files3.map((file3) => identities.get(file3)));
-    const count = new Set(images.map((image2) => (temporal(image2) ? image2.role : "reference") + ":" + image2.path)).size;
-    let remaining = Math.max(0, options.orderedGuideLimit - count);
+    const count = seedance2 ? occupied.length : new Set(occupied.map((image2) => (temporal(image2) ? image2.role : "reference") + ":" + image2.path)).size;
+    let remaining = Math.max(0, options.orderedGuides.limit - count);
     for (const { member, index, order, frame: frame2, relativePath, file: file3 } of candidates) {
       if (!remaining) break;
       const identity = identities.get(file3);
@@ -134189,7 +134194,7 @@ function mapSceneInputs(request, tool2, model3, missing = [], resolution3) {
       });
   }
   const pins = request.images.filter(temporal);
-  let refs = request.images.filter((p) => !temporal(p) && (p.reference?.scope !== "scene" || p.shotId === request.shotIds[0]));
+  let refs = projectedReferences(request.images, request.shotIds[0]);
   if (request.sceneMode) {
     const seen = /* @__PURE__ */ new Set();
     refs = refs.filter((p) => !seen.has(p.path) && Boolean(seen.add(p.path)));
@@ -135675,7 +135680,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
     {
       guideMode: "composition",
       bindSingleShotDialogue: true,
-      orderedGuideLimit: spec.imageLimit,
+      orderedGuides: { adapter: "higgsfield", limit: spec.imageLimit },
       referenceOnlyGuides: options.model === "magi_2",
       ...direction.stagedAction ? { guideLimit: spec.imageLimit } : {}
     }
@@ -137445,7 +137450,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
       suffix: silentSuffix,
       guideMode,
       guideLimit,
-      orderedGuideLimit: tool2 === "seedance_reference" ? guideLimit : void 0,
+      orderedGuides: tool2 === "seedance_reference" && guideLimit ? { adapter: "seedance", limit: guideLimit } : void 0,
       sceneMode: Boolean(sceneTool),
       fitStep,
       profile: promptProfile,

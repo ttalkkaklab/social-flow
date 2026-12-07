@@ -1334,7 +1334,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     : guideMode === 'composition' ? 9 : undefined;
   const prepared = scene && context.timed ? prepareSceneRequest(context.sceneNo!, members, scene, context.episode, lines,
     { bindDialogue:bindTurns, bindOpening, suffix:silentSuffix, guideMode, guideLimit,
-      orderedGuideLimit:tool === 'seedance_reference' ? guideLimit : undefined, sceneMode:Boolean(sceneTool), fitStep,
+      orderedGuides:tool === 'seedance_reference' && guideLimit ? {adapter:'seedance',limit:guideLimit} : undefined, sceneMode:Boolean(sceneTool), fitStep,
       profile:promptProfile,
       namedReferencesOnly:tool === 'seedance_reference' || Boolean(tool && HOSTED_VIDEO_ROUTES[tool]?.subjectAssets) }, request => {
       try { return bindSceneAdapter(request, tool ?? 'host_external', selection.model, shot, input.args, context.episode, selection.resolution); }

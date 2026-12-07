@@ -1379,7 +1379,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         ? SEEDANCE_MODEL_SPECS[(selection.model ?? DEFAULT_SEEDANCE_MODEL)]?.referenceImages[1]
         : guideMode === 'composition' ? 9 : undefined;
     const prepared = scene && context.timed ? prepareSceneRequest(context.sceneNo, members, scene, context.episode, lines, { bindDialogue: bindTurns, bindOpening, suffix: silentSuffix, guideMode, guideLimit,
-        orderedGuideLimit: tool === 'seedance_reference' ? guideLimit : undefined, sceneMode: Boolean(sceneTool), fitStep,
+        orderedGuides: tool === 'seedance_reference' && guideLimit ? { adapter: 'seedance', limit: guideLimit } : undefined, sceneMode: Boolean(sceneTool), fitStep,
         profile: promptProfile,
         namedReferencesOnly: tool === 'seedance_reference' || Boolean(tool && HOSTED_VIDEO_ROUTES[tool]?.subjectAssets) }, request => {
         try {

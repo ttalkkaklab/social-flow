@@ -35,6 +35,9 @@ interface Member {
 }
 type SceneImage = Omit<Pin,'role'> & { shotId: string; role: string; reference?: Reference };
 const temporal = (image: SceneImage) => ['start', 'keyframe', 'end'].includes(image.role) && !image.reference;
+function projectedReferences(images: SceneImage[], firstShotId: string) {
+  return images.filter(image => !temporal(image) && (image.reference?.scope !== 'scene' || image.shotId === firstShotId));
+}
 const english = (value?: string) => value && !nonEnglishOutsideQuotes(value) ? value : '';
 
 export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<SceneVideoDirection>, board?: Record<string,unknown>, sceneNo = members[0]?.scene) {
@@ -44,7 +47,7 @@ export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<
 
 interface TimelineOptions {
   namedReferencesOnly?:boolean; guideMode?:'composition'|'background'; guideLimit?:number;
-  orderedGuideLimit?:number; referenceOnlyGuides?:boolean;
+  orderedGuides?:{limit:number; adapter:'seedance'|'higgsfield'}; referenceOnlyGuides?:boolean;
   concise?:boolean; bindSingleShotDialogue?:boolean; untimedH3?:boolean;
 }
 export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), options: TimelineOptions = {}) {
@@ -188,19 +191,25 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
   const usesEndpoints = options.referenceOnlyGuides && images.some(image => temporal(image) &&
     (image.role !== 'start' || openingFrames?.mode !== 'reference' || openingFrames.storyboardKeyframes?.length ||
       members[0]?.timeline?.images?.some(pin => pin.role === 'start')));
-  if (options.orderedGuideLimit && !usesEndpoints) {
+  if (options.orderedGuides && !usesEndpoints) {
     const candidates = members.flatMap((member,index) => (member.visual?.guideFrames ?? []).flatMap((frame,order) => {
       if (!frame.path) return [];
       const file = path.resolve(episode,'storyboard',frame.path);
       return statSync(file,{throwIfNoEntry:false})?.isFile() ? [{member,index,order,frame,relativePath:frame.path,file:realpathSync(file)}] : [];
     }));
-    const files = images.map(image => image.path);
+    // Seedance sends every projected reference entry and one optional opening frame.
+    // Higgsfield reuses a media slot for the same path and provider role.
+    const seedance = options.orderedGuides.adapter === 'seedance';
+    const occupied = seedance
+      ? [...projectedReferences(images, shotIds[0]), ...images.filter(image => temporal(image) && image.role === 'start').slice(0,1)]
+      : images;
+    const files = occupied.map(image => image.path);
     const {pictureIdentities} = load('../../skills/storyboard/references/guide-frames.js') as {
       pictureIdentities(paths:Iterable<string>):Map<string,string>};
     const identities = candidates.length ? pictureIdentities([...files,...candidates.map(row=>row.file)]) : new Map<string,string>();
     const used = new Set(files.map(file=>identities.get(file)));
-    const count = new Set(images.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
-    let remaining = Math.max(0, options.orderedGuideLimit - count);
+    const count = seedance ? occupied.length : new Set(occupied.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
+    let remaining = Math.max(0, options.orderedGuides.limit - count);
     for (const {member,index,order,frame,relativePath,file} of candidates) {
       if (!remaining) break;
       const identity = identities.get(file);
@@ -387,7 +396,7 @@ export function mapSceneInputs(request: SceneRequest, tool: string, model?: stri
         reason:'No timed native sound cue for this shot on a single scene soundtrack'});
   }
   const pins = request.images.filter(temporal);
-  let refs = request.images.filter(p => !temporal(p) && (p.reference?.scope !== 'scene' || p.shotId === request.shotIds[0]));
+  let refs = projectedReferences(request.images, request.shotIds[0]);
   // Scene mode spans every reference over the whole scene, so a shot's own reference joins the scene cast once (user's choice 2026-11-25).
   if (request.sceneMode) { const seen = new Set<string>(); refs = refs.filter(p => !seen.has(p.path) && Boolean(seen.add(p.path))); }
   for (const ref of refs) if (ref.strength !== undefined && ref.strength !== 1)
