@@ -3,12 +3,22 @@ name: review-camera
 description: >
   Reviews and improves cut direction; stops before images. Use only when the user asks for a camera review.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["mcp__social-flow__composition_check", "mcp__plugin_social-flow_social-flow__composition_check", "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply"]
+allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__composition_check", "mcp__plugin_social-flow_social-flow__composition_check", "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply"]
 ---
 
 # Review Camera
 
-Runs only when the user asks for it (user directive 2026-10-31); no other step waits on it.
+The full episode review runs on request. Every scene receives the following scoped check before its image or video prompts are authored.
+
+## Before authoring prompts
+
+Read `cameraCoverage.unresolvedShotIds` in the prepared scene. For each listed shot, author the movement or deliberate hold using `shot_icons`, or give the scene or part an applicable camera rule. Prepare the revised board before recording a ready verdict. An older board without `STORY.shotBoundaryVersion` can deliberately leave a shot's camera to the video model. Record that choice in its own single-shot assessment with `modelDiscretion:true`, describe what the audience must see, and explain why the model may choose the camera. A guaranteed hold requires an authored fixed camera.
+
+Call `scene_camera_review` with the episode, scene number and `action:"prepare"`. Give that scene packet to a fresh host reviewer. The reviewer compares the planned movement or hold with a plausible alternative, identifies where the audience first sees the evidence, and checks the route, guide pictures and joins across all parts. Record the review with `action:"record"`, the packet revision, reviewer identity, verdict and assessments covering every listed shot ID. Each assessment names a concrete observation, alternative and reason.
+
+For an unresolved problem record `needs_changes`, return the issue to the director, and have a fresh reader check the revised scene before recording `ready`. Put what the recheck found in `review.corrections`. A justified hold can pass. The receipt follows the reviewed direction and the registered opening, landing and guide compositions. Replacing a reviewed picture, including its contents at the same path, requires a new check. A newly generated picture may fill a previously empty slot. Read-only inspection and historical takes remain available. The camera check certifies the host review of the plan; playback requires its own evidence.
+
+## Requested episode review
 Use `composition_check` for the current shot and its incoming cut. Follow [composition review](../review-composition/SKILL.md) for evidence and scope.
 Follow [the production order](../_shared/production-workflow.md).
 

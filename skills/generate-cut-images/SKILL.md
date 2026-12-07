@@ -3,11 +3,13 @@ name: generate-cut-images
 description: >
   Makes or corrects shot images with character sheets. Stops before video. Uses the character sheets, place and props to compose shot images and scene endpoints. Use when images are requested or the episode order reaches them.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
+allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
   "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Generate Cut Images
+
+Before an implementer drafts a prompt or a planner composes one, check the scene’s current receipt with `scene_camera_review`. Follow the [camera review procedure](../review-camera/SKILL.md#before-authoring-prompts) for a missing, stale or unresolved review.
 
 When this request needs new image prompt text, dispatch a fresh episode implementer through the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Pass the completed board, frame roles and selected shots. Read the saved drafts with `prompt_read` for the selected shots and frame roles. Omit the explicit `prompt` on the authorized `shot_image` call to use that draft. An implementation packet can cover the full requested batch.
 

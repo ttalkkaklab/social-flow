@@ -646,6 +646,15 @@
   .scene-band-body > .scene-workbench { margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
   .scene-band-body > :is(.production-review,.beat-notes,article.scene) { margin-inline: clamp(10px, 2vw, 20px); }
   .scene-band-body > article.scene:last-child { margin-bottom: var(--s3); }
+  .scene-camera-route { padding: var(--s4); margin-bottom: var(--s3); background: var(--card); border: 1px solid var(--hair); border-radius: var(--ds-radius-lg); }
+  .scene-camera-route h3 { margin: 0; font-size: var(--t-body); }
+  .scene-camera-route > p { margin: var(--s2) 0; white-space: pre-line; }
+  .camera-anchors { display: flex; gap: var(--s3); overflow-x: auto; margin: var(--s3) 0 0; padding: 0 0 var(--s2); list-style: none; }
+  .camera-anchors > li { flex: 0 0 min(15rem, 82%); border-inline-start: 2px solid var(--hair); padding-inline-start: var(--s3); font-size: var(--t-cap); overflow-wrap: anywhere; }
+  .camera-anchors figure { margin: var(--s2) 0; }
+  .camera-anchors img { display: block; width: auto; max-width: 100%; max-height: 7rem; border-radius: var(--ds-radius-sm); }
+  .camera-anchors p { margin: var(--s1) 0; }
+  .camera-anchors small { color: var(--muted); }
   .scene-missing-title { margin: 16px 16px 0; font-size: 1rem; }
   .scene-tab-bar { display: flex; padding: 10px clamp(12px, 2vw, 20px); border-bottom: 1px solid var(--hair); }
   .scene-tab-list { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px; gap: 2px; border-radius: 12px; background: var(--sunk); }
@@ -3096,6 +3105,60 @@ window.STORYBOARD_READY = (async function () {
     if (!window.VIDEO_PRODUCTION_REVIEW || !window.VIDEO_PRODUCTION_REVIEW.currentPlan) return;
     return window.VIDEO_PRODUCTION_REVIEW.currentPlan((window.VIDEO_PRODUCTION || {}).candidates, grp.scene,
       ids || grp.items.map(function (item) { return item.s.id; }));
+  }
+  function sceneCameraRouteHtml(scene, group, parts) {
+    var ko = LANG === 'ko', route = scene?.directionDefaults?.cameraPolicy;
+    var title = (parts.length ? T.sceneNamed(group.scene) + ' · ' : '') + (ko ? '씬 카메라 동선' : 'Scene camera path');
+    var html = '<section class="scene-camera-route" aria-label="' + esc(title) + '"><h3>' + esc(title) + '</h3><p>' +
+      (route ? copy(route) : (ko ? '씬 전체의 카메라 동선이 아직 기록되지 않았습니다.' : 'The scene camera path has not been recorded.')) + '</p>';
+    var steps = [];
+    (parts.length ? parts : [group]).forEach(function (part, partIndex) {
+      var scope = part.scope || scene || {};
+      var resolved = window.SCENE_DIRECTION.resolve(scope, part.items.map(function (item) { return item.s; }));
+      part.items.forEach(function (item, index) {
+        var shot = item.s, visual = shot.visual || {}, camera = visual.camera || {}, row = resolved.shots[index].camera;
+        var mode = shot.shot?.render?.mode, still = mode === 'still_camera';
+        var move = still ? shot.shot.render.camera?.effect : !mode || mode === 'generated_video' ?
+          (row?.id && window.FILM_TECHNIQUES?.byId[row.id]?.label[LANG] || row?.value) : '';
+        var cue = shot.timeline?.transitionCue || shot.transitionCue;
+        var transition = shot.timeline?.transition || shot.transition;
+        var join;
+        if (index === 0 && partIndex === 0) join = ko ? '시작 구도' : 'Opening';
+        else if (index === 0) {
+          var entry = scene.parts[partIndex - 1]?.entryTransition;
+          join = (ko ? '파트 연결 · ' : 'Part join · ') + (entry ? joinName(entry.transition) : (ko ? '기본 컷' : 'Default cut'));
+          if (entry?.reason) join += ' · ' + entry.reason;
+        } else {
+          var named = {hard_cut:ko ? '컷' : 'Cut', on_cue:ko ? '동작에 맞춰 전환' : 'On cue', whip_pan:ko ? '휩 팬' : 'Whip pan',
+            foreground_wipe:ko ? '전경 와이프' : 'Foreground wipe', fade:ko ? '페이드' : 'Fade'}[transition];
+          join = [named || (transition && joinName(transition)), cue].filter(Boolean).join(' · ') ||
+            (scope.videoDirection?.oneTake ? (ko ? '같은 테이크' : 'Continuous take') : (ko ? '샷 연결 미기록' : 'Shot join not recorded'));
+        }
+        var num = item.i + 1, partLabel = part.letter ? part.label + ' · ' : '';
+        var step = '<li><a href="#shot-' + num + '">' + esc(partLabel + T.shotCap(num)) + '</a><p>' + copy(join) + '</p>';
+        var guides = guideShots.get(shot.id), frames = visual.guideFrames;
+        if (!Array.isArray(frames) || !frames.length) frames = [{
+          picture:shot.pictureSources?.shot_reference?.opening || shot.shot?.videoDesign?.before,
+          path:shot.referenceImage || visual.frames?.start || (index === 0 && scope.frames?.start), triggers:['opening']}];
+        frames.forEach(function (frame, i) {
+          if (!frame) return;
+          var checked = guides?.frames?.find(function (entry) { return entry.path === frame.path; });
+          var picture = frame.picture || '', src = checked?.available === false ? '' : safeSrc(typeof frame.path === 'string' ? frame.path.trim() : '');
+          var role = i > 0 || !frame.triggers?.includes('opening') ? (ko ? '같은 샷의 구도' : 'Guide within this shot') : '';
+          if (!src && !picture && !role) return;
+          step += '<figure>' + (role ? '<small>' + esc(role) + '</small>' : '') +
+            (src ? '<img loading="lazy" alt="" src="' + esc(src) + '">' : '') +
+            (picture ? '<figcaption>' + copy(picture) + '</figcaption>' : '') + '</figure>';
+        });
+        if (still || !mode || mode === 'generated_video') {
+          step += '<p><b>' + (still ? (ko ? '스틸 효과' : 'Still effect') : (ko ? '카메라' : 'Camera')) + '</b> · ' +
+            (move ? copy(move) : (ko ? '미기록' : 'Not recorded')) + '</p>';
+          if (!still) [camera.cue, camera.path || camera.target, camera.end].filter(Boolean).forEach(function (line) { step += '<p>' + copy(line) + '</p>'; });
+        }
+        steps.push(step + '</li>');
+      });
+    });
+    return html + (steps.length ? '<ol class="camera-anchors">' + steps.join('') + '</ol>' : '') + '</section>';
   }
   // A scene longer than one model call is generated in parts (scene-parts.js). The scene keeps its number;
   // its own fields direct part A and each later part carries its own prompt.
@@ -6042,11 +6105,12 @@ window.STORYBOARD_READY = (async function () {
     }
     var parent = hasSceneField && stScene(grp.scene), parts = scenePartsOf(parent, grp);
     var players = hasSceneField ? scenePlayers(grp, parts) : [];
-    if (parts.length) h += '<div id="scene-' + esc(String(grp.scene)) + '">';
-    (parts.length ? parts : [grp]).forEach(function (card,index) { renderSceneCard(card, parent, players, index === 0, index === parts.length - 1 || !parts.length); });
+    var cameraRoute = hasSceneField ? sceneCameraRouteHtml(parent, grp, parts) : '';
+    if (parts.length) h += '<div id="scene-' + esc(String(grp.scene)) + '">' + cameraRoute;
+    (parts.length ? parts : [grp]).forEach(function (card,index) { renderSceneCard(card, parent, players, index === 0, index === parts.length - 1 || !parts.length, parts.length ? '' : cameraRoute); });
     if (parts.length) h += "</div>";
   });
-  function renderSceneCard(grp, parent, players, firstPart, lastPart) {
+  function renderSceneCard(grp, parent, players, firstPart, lastPart, cameraRoute) {
     var entry = !lastPart && parent?.parts?.[grp.letter.charCodeAt(0) - 65]?.entryTransition;
     var partJoin = entry?.transition || 'cut';
     var sc = grp.scope || parent, coverage;
@@ -6079,7 +6143,7 @@ window.STORYBOARD_READY = (async function () {
            sceneOutHtml(sc) + (lastPart ? sceneExitIcon(grp) : '<span class="scene-exit part-join" data-part-join="' + esc(partJoin) + '" title="' + esc(entry?.reason || '') + '">' + joinIcon(partJoin) +
              (LANG === 'ko' ? '다음 파트 연결 · 편집 · ' : 'Next part · edit · ') + esc(entry ? joinName(partJoin) : (LANG === 'ko' ? '바로 전환' : 'straight cut')) + '</span>') + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + esc(guideStats) + "</span>" +
-           '</summary><div class="scene-band-body">';
+           '</summary><div class="scene-band-body">' + cameraRoute;
       if (firstPart && safeSrc(parent?.blenderSheetReview)) {
         h += '<p><a class="shot-references__link" href="' + esc(parent.blenderSheetReview) + '">' +
           esc(LANG === 'ko' ? '캐릭터·소품 Blender 시트' : 'Character and prop Blender sheets') + '</a></p>';
@@ -6374,6 +6438,7 @@ window.STORYBOARD_READY = (async function () {
   audiencePlan.scenes.forEach(function (row) {
     if (hasSceneField && shotGroups.some(function (group) { return group.scene === row.no; })) return;
     h += '<section class="scene-workbench"><h3 class="scene-missing-title">' + esc(T.sceneNamed(row.no)) + '</h3>' +
+      sceneCameraRouteHtml(stScene(row.no), {scene:row.no, items:[]}, []) +
       audienceCard(row.no, row) + '</section>';
   });
 

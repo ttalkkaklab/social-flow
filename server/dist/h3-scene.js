@@ -8,7 +8,7 @@ import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
-import { referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPromptSections, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 /** Use the board's own performance resolver for the episode-wide, one-based payoff reference. */
 function scenePayoff(board, shotIds) {
@@ -647,18 +647,40 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         for (const ref of references.values())
             if (!prompt.includes('{' + ref.id + '.'))
                 warnings.push(`h3_picture_unnamed: ${ref.id} is sent as a reference that the stored prompt never names.`);
-        const sections = cameraPromptSections(stored, cards.length);
-        if (!sections && coverage.shots.some(rows => rows.camera))
+        const sections = cameraPromptSections(stored, cards.length, false);
+        const cameraValues = coverage.shots.map(rows => {
+            const value = rows.camera?.value;
+            return value?.startsWith('camera.') ? load('../../skills/storyboard/references/scene-direction.js').movement(value) ?? value : value;
+        });
+        // A shared movement can direct the whole take when each shot uses that setup.
+        // A preamble summarizing several moves cannot attest which one happens in a given shot.
+        const sameMove = cameraValues.every(value => value === cameraValues[0]);
+        const sharedSections = sameMove ? cameraPromptSections(stored, cards.length) : undefined;
+        if (!sections && cameraValues.some(Boolean))
             warnings.push('h3_camera_scope_unconfirmed: use one numbered paragraph per shot to compare the stored camera directions with the board.');
         for (const [i, card] of cards.entries()) {
-            const camera = coverage.shots[i]?.camera;
-            if (!sections || !camera)
+            const movement = cameraValues[i];
+            if (!sections || !movement)
                 continue;
-            const movement = camera.value.startsWith('camera.') ? load('../../skills/storyboard/references/scene-direction.js').movement(camera.value) ?? camera.value : camera.value;
-            const drift = cameraDrift(sections[i], movement);
+            const local = sections[i];
+            const shared = sharedSections?.[i];
+            const localDrift = cameraDrift(local, movement);
+            const useShared = !!shared && (localDrift === 'missing' || !sceneCameraMoves(local).length && localDrift === null);
+            const paragraph = useShared ? shared : local;
+            const drift = useShared ? cameraDrift(paragraph, movement) : localDrift;
             if (drift)
                 warnings.push(`h3_camera_${drift}: ${String(card.id)} plans "${movement}", and its stored shot paragraph ${drift === 'missing' ? 'does not state it' : 'contradicts it'}.`);
+            else if (cameraPathUnconfirmed(paragraph, card.visual?.camera ?? {}))
+                warnings.push(`h3_camera_path_unconfirmed: ${String(card.id)} names the move. Compare its target, path and landing with the saved paragraph; the planned landmarks or travel direction could not be confirmed.`);
         }
+        // A later part inherits the full scene policy; only compare that policy against a complete scene.
+        const routeNote = owner?.part ? direction.camera : coverage.common.cameraPolicy?.value ?? direction.camera;
+        if (routeNote)
+            for (const movement of sceneCameraMoves(routeNote)) {
+                const policyPresent = cameraDrift(stored.replace(/\{[\w.-]+\}/g, ' '), movement) === null;
+                if (!policyPresent && !cameraValues.includes(movement))
+                    warnings.push(`h3_camera_route_unconfirmed: the scene camera direction calls for "${movement}". Check where this movement appears in the saved take.`);
+            }
     }
     assertSceneDialogue(prompt, lines, [...cast.keys()].map(speaker => ({ speaker, name: speaker })), prompt, true, false, true);
     const foreign = nonEnglishOutsideQuotes(prompt, lines.map(line => line.tts));

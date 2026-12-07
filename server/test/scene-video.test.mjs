@@ -13,7 +13,7 @@ import { ROUTES } from '../dist/handlers.js';
 import { buildGenaiAudioBody } from '../dist/astra-genai-video.js';
 import { buildVeoBody } from '../dist/veo-video.js';
 import { buildDesktopBody } from '../dist/astra-genai-desktop.js';
-import { png, setupProject } from './workflow-fixture.mjs';
+import { png, setupProject, reviewedFixture } from './workflow-fixture.mjs';
 
 function busking(t) {
  const episode = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'ears-up-')));
@@ -35,8 +35,11 @@ function busking(t) {
  data.writeUInt32LE(8000,24); data.writeUInt32LE(16000,28); data.writeUInt16LE(2,32); data.writeUInt16LE(16,34);
  data.write('data',36); data.writeUInt32LE(data.length-44,40); for (let sample=14000; sample<18000; sample++) data.writeInt16LE(Math.round(9000*Math.sin(sample/4)),44+sample*2);
  fs.writeFileSync(path.join(dir,scene.audio.path),data);
- const save = () => fs.writeFileSync(path.join(dir,'scenes.js'),
-   'window.STRUCTURE='+JSON.stringify({scenes:[{no:1,videoDirection:scene}]})+';\nwindow.SCENES='+JSON.stringify(members)+';');
+ const save = () => {
+   fs.writeFileSync(path.join(dir,'scenes.js'),
+     'window.STRUCTURE='+JSON.stringify({scenes:[{no:1,videoDirection:scene}]})+';\nwindow.SCENES='+JSON.stringify(members)+';');
+   reviewedFixture(episode);
+ };
  save();
  const input = {episode,sceneNo:1,requestId:'ep01',args:{reserveUsd:0}};
  const capture = mapper => prepareSceneRequest(1,members,scene,episode,[],{bindDialogue:false,bindOpening:false,suffix:''},mapper);

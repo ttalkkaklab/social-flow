@@ -72,10 +72,14 @@ created: <YYYY-MM-DD>
 
 ## S#1. <location> / <time>
 
-**Scene video** — one prompt and one generation request for the following shots, preserving their cuts.
+**Camera through the scene** — <opening position and landmark, action that starts the camera, subject and route, visible change and landing. For a hold, describe what changes inside the frame.>
+
+Read the guide pictures in order. At each join, identify a continuous move or the cut to a new setup. For example: truck beside a rampart until the near tower clears the distant keep. Cut to the wagon at axle height. Rise until the traveler looks up at the arch. The wheel and the face can be two guides for one crane move.
+
+**Scene video** — one request per scene or generation part. Carry the route and its cuts across the parts.
 - Opening image and positions — <cast ID, subject panels, viewer’s side, depth, posture and landmark for each person, including silent listeners>
 - Emotion — <how each character feels as the exchange unfolds>
-- Essential action, sound or camera — <only when the story requires it>
+- Essential action and sound — <what the cast does and what the audience hears>
 - Dialogue — <the lines on the following cards, in playback order>
 
 **Audience-only psychological sound** — <use / none / undecided>. <Why the viewer needs this sound here, or why the scene plays better without it. For example, keep the actor’s breath and room tone already heard in the take.>
@@ -147,7 +151,7 @@ storyboard.md and script.md suffer is structurally impossible here.
 
 What the document shows:
 
-- **Scene heading** — Record each scene’s outgoing `exitTransition` with `story_scene` and check its icon on the scene heading. The last generation part carries the edit into the next scene. Other part headings show the next part’s entry transition, a straight cut by default. Generated shot cards show the incoming model direction.
+- **Scene heading** — Read the camera route and its ordered shots and guide pictures above the part cards. Record each scene’s outgoing `exitTransition` with `story_scene` and check its icon on the scene heading. The last generation part carries the edit into the next scene. Other part headings show the next part’s entry transition, a straight cut by default. Generated shot cards show the incoming model direction.
 
 - **Shot card** — one `SCENES[]` entry ([storyboard-design.md](storyboard-design.md) is the
   current layout). The header carries the shot's summary, its beat on a story-v1 board, and the

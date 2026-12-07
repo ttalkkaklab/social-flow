@@ -3,12 +3,14 @@ name: prompt
 description: >
   Writes shot image and scene or part video prompts from a directed board. Use for 프롬프트, image prompt drafts or video prompt revisions. Stops at prompt text.
 argument-hint: "[episode] [shot, scene or part] [image or video]"
-allowed-tools: ["Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
+allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Prompt · 프롬프트
 
 Read the requested drafts with `prompt_read`. For new or revised wording, use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs) for an implementer assignment. Read the validated board with `storyboard_read`, identify the requested shots, scenes or parts and inspect the references used by the selected model.
+
+Before drafting any image or video prompt, check the relevant scene with `scene_camera_review` (`action:"prepare"`). A fresh reviewer challenges the camera against the action, available holds or alternative moves, geography, cut points and intended landing. Follow [the pre-prompt review](../review-camera/SKILL.md#before-authoring-prompts) to repair and recheck an issue. Start drafting only with a ready receipt for the current scene revision. Compare the resulting shot paragraph with its assigned segment of the camera route.
 
 Write a shot image prompt for the specified frame role or a video prompt for the ordered shots in one scene or part. Use English direction and preserve each speaker's exact words in their original language. Give the video model the delivery for every spoken line, including off-camera speech, narration and inner thoughts, in its native soundtrack. Keep the separate episode speech engine at `none`.
 

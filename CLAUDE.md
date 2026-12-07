@@ -6,6 +6,10 @@ Channel-based short-form/long-form content pipeline Claude Code plugin.
 
 Across video models, open a shot at each new speaker, spoken sentence or cut to a different camera setup. Combine simultaneous boundaries. Aim for three seconds of speech and split above four. Preserve locked words in order across a natural clause break. A continuous camera move can stay in one shot. Draw every opening and bind it in the compiled video request. When an operation runs out of composition inputs, generate the same scene in parts at an existing cut. Keep the exact words in the native soundtrack.
 
+## Scene camera review before prompts (owner directive, 2026-12-07)
+
+Direct the whole scene first. Write the camera’s opening position, trigger, route and landing or the reason an audience stays in a held frame. Then select the shot openings and intermediate compositions. Before drafting a scene or shot prompt, have a fresh reader challenge that scene’s camera, correct open findings and record the review of the current revision with `scene_camera_review`. A review covers every part of its scene. Read-only inspection of an older board and playback of existing takes stay available. See the [pre-prompt check](skills/review-camera/SKILL.md#before-authoring-prompts).
+
 ## Storyboard timing
 
 Across channels and video models, write duration at scene or generation-part level. Describe each shot by its action, dialogue and cut cue. Omit per-shot durations and time ranges from authored boards and generation prompts. Preserve measured media timing for editing and playback.

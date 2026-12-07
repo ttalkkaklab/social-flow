@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraDrift, cameraPromptSections, cameraMoveUnknown, cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
+import { cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveUnknown, cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
 
 test('a directed dolly zoom couples travel with opposite lens movement', () => {
   const target = 'the witness';
@@ -186,7 +186,96 @@ test('cameraDrift names a hand-written prompt that drops or locks the board move
   assert.equal(cameraDrift('The camera stays with the hand as she pushes the button.', 'dolly in'), 'missing');
   assert.equal(cameraDrift('The camera pushes in.', 'static'), 'contradicted');
   assert.equal(cameraDrift('Continuous forward walking, camera tracks backward.', 'truck parallel to the subject'), 'contradicted');
-  assert.equal(cameraDrift('A steady shot tracking the pupils at a walk.', 'truck parallel to the subject'), null);
+  assert.equal(cameraDrift('A steady shot tracking the pupils at a walk.', 'truck parallel to the subject'), 'missing');
+});
+
+test('saved camera wording distinguishes the physical moves in the catalogue', async () => {
+  const catalogue = (await import('../../skills/storyboard/references/film-techniques.js')).default;
+  const entries = catalogue.entries.filter(entry => entry.fields.movement && entry.fields.movement !== 'static');
+  for (const planned of entries) {
+    const movement = planned.fields.movement;
+    for (const stated of entries) {
+      const prompt = cameraMoveWords({movement:stated.fields.movement, target:'the witness'});
+      assert.equal(cameraDrift(prompt, movement) === null, planned === stated, planned.id + ' / ' + stated.id);
+    }
+    assert.equal(cameraDrift('The camera moves.', movement), 'missing', planned.id);
+  }
+  assert.equal(cameraDrift('Move closer to the glass.', 'static'), 'contradicted');
+  assert.equal(cameraDrift('When the gate opens, track beside the wagon.', 'truck parallel to the subject'), null);
+  assert.equal(cameraDrift('The actor tracks the witness. She looks toward the camera and pans right.', 'pan right'), 'missing');
+  assert.equal(cameraDrift('The camera watches her circle the wagon.', 'arc shot'), 'missing');
+});
+
+test('the saved shot needs evidence of its target, landmarks and direction of travel', () => {
+  const camera = {target:'the wagon',path:'Track right beside the wagon through the arch to the inner street.'};
+  assert.equal(cameraPathUnconfirmed('The camera trucks alongside the wagon through the arch and settles in the inner street.',camera),false);
+  assert.equal(cameraPathUnconfirmed('The camera tracks left beside the wagon through the arch to the inner street.',camera),true);
+  assert.equal(cameraPathUnconfirmed('The wagon crosses the arch on the inner street. The camera trucks alongside the flag across the roof.',camera),true);
+  assert.equal(cameraPathUnconfirmed('The camera tracks alongside.',camera),true);
+});
+
+test('mounting and flying through openings need a moving camera of their own', () => {
+  const mounted = 'tracking mounted on the projectile', openings = 'tracking through openings';
+  assert.equal(cameraDrift('The camera rides on the paper dart, its tip fixed in frame as the room streams past.', mounted), null);
+  assert.equal(cameraDrift('The paper dart flies past the camera and sticks in the door.', mounted), 'missing');
+  assert.equal(cameraDrift('The camera follows behind the paper dart.', mounted), 'contradicted');
+  assert.equal(cameraDrift('Fly through the open window and then through the arch.', openings), null);
+  assert.equal(cameraDrift('The camera flies through the open window and then through the arch, following the bird.', openings), null);
+  assert.equal(cameraDrift('The bird flies through the open window and then through the arch.', openings), 'missing');
+});
+
+test('a route binds origin, destination and named landing to their roles', () => {
+  const street = {path:'Track from the tower to the stable.', end:'End on the east gatepost.'};
+  assert.equal(cameraPathUnconfirmed('The camera tracks from the tower to the stable. Settle on the east gatepost.',street),false);
+  assert.equal(cameraPathUnconfirmed('The camera tracks from the stable to the tower. Settle on the east gatepost.',street),true);
+  assert.equal(cameraPathUnconfirmed('The camera tracks from the tower to the stable. Settle on the west gatepost.',street),true);
+  const axle = {target:'the rear axle', path:'Track beside the rear axle.'};
+  assert.equal(cameraPathUnconfirmed('The camera trucks alongside the rear axle.',axle),false);
+  assert.equal(cameraPathUnconfirmed('The camera trucks alongside the front axle.',axle),true);
+  assert.equal(cameraPathUnconfirmed('The camera trucks alongside the rear axle. The front axle breaks.',axle),false);
+  assert.equal(cameraPathUnconfirmed('The camera trucks alongside the front axle. The rear axle breaks.',axle),true);
+  const east = {end:'Stop at the east end of the wall.'};
+  assert.equal(cameraPathUnconfirmed('The camera glides from the west end of the wall to the east end of the wall.',east),false);
+  assert.equal(cameraPathUnconfirmed('The camera glides from the east end of the wall to the west end of the wall.',east),true);
+  const inside = {path:'Track backward through the gate.', end:'End inside the gate.'};
+  assert.equal(cameraPathUnconfirmed('Track backward through the gate. End inside the gate.',inside),false);
+  assert.equal(cameraPathUnconfirmed('Track backward through the gate. End outside the gate.',inside),true);
+  const bell = {end:'End on the brass bell.'};
+  assert.equal(cameraPathUnconfirmed('Pan left. Stop on the bell.',bell),false);
+  assert.equal(cameraPathUnconfirmed('Pan left. End on the wooden shutter.',bell),true);
+  assert.equal(cameraDrift('The camera pans left. The camera pans right instead.', 'pan left'),'contradicted');
+  assert.equal(cameraDrift('The camera pans left. The guard looks right instead.', 'pan left'),null);
+});
+
+test('the EP02 parapet shot distinguishes camera-right travel from the near tower clearing screen left', () => {
+  const card = {target:'the roofs between the watchtower and the distant keep', path:'Truck parallel to the wall toward the right, level with the parapet as the near watchtower clears the left edge.',
+    end:'Remain at parapet height with the near tower clear and the keep still on the right.'};
+  const prompt = 'At wall-walk height the near watchtower on the left masks rows of roofs. The distant keep stands on the right against the ridge. Truck parallel to the curtain wall toward the right at constant parapet height and focal length. The near watchtower sweeps out at the left edge and reveals successive roofs and streets. The distant keep barely moves against the ridge. Remain at parapet height with the near tower clear and the keep still on the right.';
+  assert.equal(cameraPathUnconfirmed(prompt,card), false);
+  assert.equal(cameraPathUnconfirmed(prompt.replace('toward the right', 'toward the left'),card), true);
+  assert.equal(cameraPathUnconfirmed(prompt + ' Now the camera tracks left.',card),true);
+  assert.equal(cameraPathUnconfirmed(prompt.replace('keep still on the right', 'keep still on the left'),card),true);
+  const partial = {path:'Truck parallel to the wall toward the right.',target:'watchtower'};
+  assert.equal(cameraPathUnconfirmed('Truck parallel to the wall toward the right as the watchtower clears the frame.',partial),false);
+  assert.equal(cameraPathUnconfirmed('Truck parallel to the wall toward the right. The guide sketches the watchtower.',partial),true);
+  const landing = {end:'End on all three men.'};
+  assert.equal(cameraPathUnconfirmed('The wider composition admits all three torsos and the shopfronts on the right. Reach the front-side view as the pointing hand lowers.',landing),false);
+});
+
+test('the EP02 crane has to reach the face named in its path even when the intended actor speaks later', () => {
+  const card = {target:'Jinsu’s raised face under the arch',
+    path:'Crane up continuously from wheel height beside the cart to the height of Jinsu’s face, bringing the vault and his lips into the same composition.',
+    end:'Hold at Jinsu’s eye level on his upturned face beneath the arch until he finishes his line.'};
+  const direction = 'As the wheel rolls clear, the camera cranes up continuously from wheel height beside the cart to the height of Jinsu’s face. It settles on his raised three-quarter profile under the arch, with the vault and his lips in one frame and the timber door on his right.';
+  const speech = ' Jinsu speaks aloud, amazed: "와 이 성 어마무시하네."';
+  assert.equal(cameraPathUnconfirmed(direction + speech,card),false);
+  assert.equal(cameraPathUnconfirmed(direction.replace('height of Jinsu’s face', 'height of Doren’s face') + speech,card),true);
+  assert.equal(cameraPathUnconfirmed(direction.replace('Jinsu’s face', 'his face') + speech,card),false);
+  assert.equal(cameraPathUnconfirmed(direction.replace('on his raised three-quarter profile', 'on the raised profile of Doren') + speech,card),true);
+  assert.equal(cameraPathUnconfirmed(direction.replace('on his raised three-quarter profile', 'on the raised profile of Jinsu') + ' Doren watches.',card),false);
+  const reaction = {target:'Jinsu',path:'Track alongside Jinsu.',end:'End on Doren’s face.'};
+  assert.equal(cameraPathUnconfirmed('Track alongside Jinsu. End on Doren’s face.',reaction),false);
+  assert.equal(cameraPathUnconfirmed('Track alongside Jinsu. End on Jinsu’s face. Doren nods.',reaction),true);
 });
 
 test('scene camera preserves shared direction, a single deliberate hold and unspecified coverage', () => {

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { localDesktopCatalog, pollLocalDesktop } from '../dist/ltx-desktop-local.js';
 import { HOSTED_VIDEO_ROUTES } from '../dist/hosted-video-routes.js';
 import { ROUTES } from '../dist/handlers.js';
-import { setupProject, png } from './workflow-fixture.mjs';
+import { setupProject, png, reviewedFixture } from './workflow-fixture.mjs';
 import settings from '../../skills/_shared/model-settings.js';
 
 const model = 'ltx-2.5-fast';
@@ -87,6 +87,7 @@ test('project snapshot plans local frames at zero cost and checks the downloaded
       ';'
   );
   let downloaded = true;
+  reviewedFixture(episode);
   t.mock.method(globalThis, 'fetch', async () =>
     json(downloaded ? specs : { ...specs, downloaded_local_models: [] })
   );
@@ -215,6 +216,7 @@ test('managed recovery completes the original Desktop request after interrupted 
     path.join(episode, 'storyboard/scenes.js'),
     'window.PRODUCTION=' + JSON.stringify(production) + ';window.STRUCTURE={scenes:[{no:1}]};window.SCENES=[{id:"s1",scene:1,duration:3,visual:{frames:{mode:"first",start:"opening.png"},video:{prompt:"A boat floats."}}}];'
   );
+  reviewedFixture(episode);
   const timer = globalThis.setTimeout;
   t.mock.method(globalThis, 'setTimeout', (fn, ms, ...args) => timer(fn, ms === 2500 ? 0 : ms, ...args));
   let submissions = 0,
