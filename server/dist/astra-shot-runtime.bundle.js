@@ -50613,6 +50613,8 @@ function cameraMoveUnknownWarning(movement) {
 var directedMoves = [
   /\bpan(?:s|ning)? left\b/i,
   /\bpan(?:s|ning)? right\b/i,
+  /\bcrane(?:s)? (?:up(?:ward[s]?)?|above)\b/i,
+  /\bcrane(?:s)? down(?:ward[s]?)?\b/i,
   /\btilt(?:s|ing)? up(?:wards?)?\b/i,
   /\btilt(?:s|ing)? down(?:wards?)?\b/i,
   /\b(?:dolly|dollies|push(?:es|ing)?) in\b/i,

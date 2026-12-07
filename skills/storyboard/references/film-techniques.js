@@ -19,6 +19,7 @@
   add('camera.handheld','camera','핸드헬드','Handheld','손으로 든 흔들림. 주관성, 현장감과 즉시성, 혼돈, 숨 쉬듯 약하게 흔들릴 때의 친밀감.','Handheld camera with operated sway at the named intensity: subtle breathing, observational, or frantic.','M5 8l20-2 2 17-20 2zM2 2l2 2m24 24 2 2M12 12l8 4-8 4z',{movement:'handheld'});
   add('camera.whip-pan','camera','휩 팬','Whip pan','카메라를 급히 돌려 두 대상을 잇는다. 원인 → 결과, 시간·장소 전환, 코미디 타이밍, 장면의 에너지.','Whip pan fast from the named first subject, blurring through the move, and settle on the named second subject.','M3 8h15M3 14h20M3 20h26m-6-6 6 6-6 6',{movement:'whip pan',speed:'fast'});
   add('camera.crane-up','camera','크레인 업','Crane up','카메라가 올라가며 장면을 닫거나 위쪽 공간을 드러낸다. 고립과 운명, 포위, 승리 또는 불길함.','On the named cue the camera rises from its opening height, revealing the planned space, and stops at the named view.',camera+'M24 28V4m-4 4 4-4 4 4',{movement:'crane up'});
+  add('camera.crane-down','camera','크레인 다운','Crane down','높은 곳에서 장소를 보여 준 뒤 인물이나 사물의 높이로 내려온다.','The camera descends from the establishing height and settles at the named subject’s level.',camera+'M24 4v24m-4-4 4 4 4-4',{movement:'crane down'});
   add('camera.snorricam','camera','스노리캠','Snorricam','몸에 고정한 카메라로 얼굴은 그대로, 배경만 흔들린다. 만취·약물·트라우마·패닉 같은 변성 상태와 주변에서의 고립.','Camera rigidly mounted to the torso facing the face; the face stays fixed in frame while the background sways and moves.','M16 2a5 5 0 1 0 .01 0M7 28v-9h18v9M11 19v-5h10v5M2 8l3-3m22 3 3-3',{movement:'handheld body-mounted facing the subject'});
   add('camera.push-past','camera','푸시 패스트','Push past','전경을 지나 숨은 공간으로 들어간다. 장애물로 기대를 쌓는 진입, 바깥에서 사적 공간으로, 전경 와이프로 컷을 숨기는 전환.','The camera pushes in past the named foreground object or through an open doorway and settles on the named landing view.','M3 29V3h16v26M10 25l18-14m-7 0h7v7',{movement:'dolly in past foreground'});
   add('camera.rear','camera','리어 샷','Rear shot','인물을 뒤에서 본다. 얼굴을 감춰 관객이 생각을 채우게 하고, 정보를 인물의 시야로 제한하고, 관객을 동행시킨다.','View the subject from behind at the named crop, facing the named target.','M16 3a6 6 0 1 0 .01 0M4 29v-7q12-12 24 0v7M13 7h6',{viewpoint:'rear'});
@@ -85,6 +86,7 @@
     "camera.reverse-tracking": {"avoid": "습관이 된 walk and talk(관례이자 클리셰라는 비판이 있다).", "specify": "인물 수와 대열, 걷는 속도, 유지할 크기, 배경에 지나갈 장소, 멈추는 지점과 그때 보이는 것."},
     "camera.handheld": {"avoid": "관객이 공간을 파악해야 하는 추격(지리를 먼저 세웠을 때만), 연기 디테일이 필요한 클로즈업, 남용.", "specify": "강도 단계(숨쉬듯·관찰형·격렬), 따라가는 대상, 끝에 프레임이 멈추는지, 계속 읽혀야 할 얼굴이나 랜드마크."},
     "camera.whip-pan": {"avoid": "서사 없이 이음새로만 쓰는 남용.", "pair": "두 클립을 잇는 전환이면 나가는 클립과 들어오는 클립의 방향·속도·조명을 맞춘다.", "specify": "첫 대상과 둘째 대상, 방향, 돌리는 계기(고개 돌림·소리), 둘째 대상에 착지한 구도."},
+    "camera.crane-down": {"specify": "처음 보이는 공간과 하강을 시작하는 동작, 멈출 높이와 대상을 적는다."},
     "camera.crane-up": {"avoid": "동기 없는 상승. 같은 상승이 승리와 불길함 둘 다로 읽히니 앞뒤 컷이 뜻을 정해야 한다.", "specify": "무엇을 계기로 어느 높이까지 얼마나 빠르게 오르는지, 끝에 인물과 주변이 어떻게 보이는지 적는다. 가려진 장소를 드러낼 때는 어느 물체를 넘자 무엇이 보이는지 짚고 다음 숏의 단서는 남겨 둔다."},
     "camera.snorricam": {"avoid": "길게, 자주 쓰기. 영화 한 편에 한두 번, 몇 초가 관례다.", "pair": "시점 숏과 짝지어 인물이 느끼는 것과 보는 것을 대비한다.", "specify": "인물의 움직임(비틀거림·달리기)과 진행 방향, 배경 장소."},
     "camera.push-past": {"avoid": "이야기와 무관한 무동기 이동. 전환용이면 전경이 프레임을 다 가려야 컷이 튀지 않는다.", "specify": "지나칠 전경 물체와 화면 위치, 통과할 틈(문·창), 착지 뒤 피사체의 모습, 전환용인지 공개용인지."},
@@ -141,6 +143,7 @@
     'camera.reverse-tracking': 'tracks backward ahead of {target}, facing it',
     'camera.handheld': 'moves handheld with {target}, with a slight natural sway',
     'camera.whip-pan': 'whip pans to {target}',
+    'camera.crane-down': 'cranes down to {target}',
     'camera.crane-up': 'cranes up above {target}',
     'camera.snorricam': 'stays body-mounted on {target}, the face fixed in frame while the background moves',
     'camera.push-past': 'pushes in past the foreground toward {target}',
@@ -234,10 +237,33 @@
       return '';
     }).filter(Boolean).join(' ');
   }
+  function movementConflicts(scene) {
+    const move = String(scene.visual?.camera?.movement || '').trim().toLowerCase();
+    const choices = selected(scene).filter(item => item.entry?.fields.movement);
+    const notes = choices.filter(({entry}) => !move.startsWith(entry.fields.movement))
+      .map(({entry}) => entry.id+' needs camera movement '+entry.fields.movement);
+    if (choices.some(item => item.id === 'camera.static') && choices.some(item => item.id !== 'camera.static'))
+      notes.push('Static camera conflicts with a selected moving-camera technique.');
+    if (!/^(?:static|fixed|locked)\b/.test(move)) return notes;
+    // Only explicit camera instructions. A head turning, a cut-in and a focus change can all use a fixed camera.
+    const directions = [scene.shot?.videoDesign?.action, ...(Array.isArray(scene.performance) ? scene.performance : [])
+      .filter(event => event?.kind === 'action').map(event => event.videoDirection)];
+    for (const words of directions) {
+      if (typeof words !== 'string') continue;
+      const clauses = words.replace(/"[^"]*"|“[^”]*”/g, ' ').split(/[.!?;\n]/);
+      const cue = clauses.map(s => s.trim()).find(s =>
+        /^(?:(?:slowly|steadily) )?(?:(?:tilt|pan|crane|dolly|truck|zoom) (?:from|up|down|left|right|in|out)\b|rise with (?:his|her|their) gaze\b)|\bthe camera (?:slowly |steadily )?(?:tilts|pans|cranes|dollies|trucks|zooms)\b/i.test(s));
+      if (cue) {
+        notes.push('Fixed camera conflicts with the action direction: '+cue);
+        break;
+      }
+    }
+    return notes;
+  }
   function findings(scene) {
     const selection=scene.shot?.techniques;
-    if(selection===undefined)return [];
-    const notes=validate(selection), sh=scene.shot||{}, cam=scene.visual?.camera||{};
+    if(selection===undefined)return movementConflicts(scene);
+    const notes=validate(selection), sh=scene.shot||{};
     const chosen=selected(scene).filter(item=>item.entry);
     const frames=chosen.filter(item=>item.entry.category==='framing');
     const viewpoints=new Set(chosen.map(item=>item.entry.fields.viewpoint).filter(Boolean));
@@ -246,10 +272,8 @@
     for(const {entry} of chosen) {
       if(entry.fields.size && sh.size!==entry.fields.size)notes.push(entry.id+' conflicts with shot.size '+String(sh.size));
       if(entry.fields.angle && sh.angle!==entry.fields.angle)notes.push(entry.id+' conflicts with shot.angle '+String(sh.angle));
-      if(entry.fields.movement && !String(cam.movement||'').toLowerCase().trim().startsWith(entry.fields.movement))notes.push(entry.id+' needs camera movement '+entry.fields.movement);
     }
-    if(chosen.some(x=>x.entry.id==='camera.static')&&chosen.some(x=>x.entry.fields.movement&&x.entry.id!=='camera.static'))notes.push('Static camera conflicts with a selected moving-camera technique.');
-    return notes;
+    return notes.concat(movementConflicts(scene));
   }
   function icon(entry) {
     const body=entry.glyph.startsWith('<')?entry.glyph:'<path d="'+entry.glyph+'"/>';
@@ -263,6 +287,6 @@
   function legend(lang) {
     return '<details class="technique-library"><summary>'+ (lang==='ko'?'기법 사전 · 아이콘과 선택 기준':'Technique catalogue · icons and selection guidance')+'</summary><p>'+(lang==='ko'?'장면의 정보와 행동을 먼저 정한 뒤 기법을 고르세요. 아이콘은 계획을 설명하며 실제 영상 검증을 뜻하지 않습니다. 쓰임은 현업이 기대는 관례입니다. 카메라 이동의 정서 효과는 실험으로 확인되지 않았고, 앵글 효과(로우는 세 보이고 하이는 약해 보인다)는 사진을 이야기 순서로 볼 때만 나타났습니다.':'Choose from the scene’s information and action. Icons describe a plan, not verified footage. Uses are practitioners’ conventions: no experiment shows a camera move’s emotional effect, and the angle effects (low reads strong, high reads weak) appeared only when the pictures ran as a story.')+'</p>'+['character','camera','framing','timing'].map(category=>'<h3>'+(lang==='ko'?{character:'캐릭터 참조',camera:'카메라 기법',framing:'프레임 크기',timing:'컷 시간'}[category]:{character:'Character references',camera:'Camera techniques',framing:'Frame sizes',timing:'Cut timing'}[category])+'</h3><div class="technique-tiles">'+entries.filter(e=>e.category===category).map(e=>'<details class="technique-tile"><summary>'+icon(e)+'<span>'+esc(e.label[lang]||e.label.en)+'</span></summary><p>'+esc(e.use)+'</p>'+notes(e,lang)+'<p lang="en">'+esc(e.instruction)+'</p><small>'+esc(e.id)+'</small></details>').join('')+'</div>').join('')+'</details>';
   }
-  const api={VERSION,entries,byId,VALUES,guide,SIZE_WORDS,SIZE_GLYPHS,validate,selected,instructions,sourceInstructions,findings,icon,tiles,legend};
+  const api={VERSION,entries,byId,VALUES,guide,SIZE_WORDS,SIZE_GLYPHS,validate,selected,instructions,sourceInstructions,movementConflicts,findings,icon,tiles,legend};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.FILM_TECHNIQUES=api;
 })(typeof window==='object'?window:globalThis);

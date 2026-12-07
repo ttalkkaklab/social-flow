@@ -8,7 +8,7 @@ import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
-import { referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPromptSections, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 /** Use the board's own performance resolver for the episode-wide, one-based payoff reference. */
 function scenePayoff(board, shotIds) {
@@ -645,12 +645,17 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         for (const ref of references.values())
             if (!prompt.includes('{' + ref.id + '.'))
                 warnings.push(`h3_picture_unnamed: ${ref.id} is sent as a reference that the stored prompt never names.`);
-        for (const card of cards) {
-            const movement = typeof card.visual?.camera?.movement === 'string'
-                ? String(card.visual.camera.movement).trim() : '';
-            const drift = movement ? cameraDrift(prompt, movement) : null;
+        const sections = cameraPromptSections(stored, cards.length);
+        if (!sections && coverage.shots.some(rows => rows.camera))
+            warnings.push('h3_camera_scope_unconfirmed: use one numbered paragraph per shot to compare the stored camera directions with the board.');
+        for (const [i, card] of cards.entries()) {
+            const camera = coverage.shots[i]?.camera;
+            if (!sections || !camera)
+                continue;
+            const movement = camera.value.startsWith('camera.') ? load('../../skills/storyboard/references/scene-direction.js').movement(camera.value) ?? camera.value : camera.value;
+            const drift = cameraDrift(sections[i], movement);
             if (drift)
-                warnings.push(`h3_camera_${drift}: ${String(card.id)} plans "${movement}", and the stored prompt ${drift === 'missing' ? 'does not state it' : 'contradicts it'}.`);
+                warnings.push(`h3_camera_${drift}: ${String(card.id)} plans "${movement}", and its stored shot paragraph ${drift === 'missing' ? 'does not state it' : 'contradicts it'}.`);
         }
     }
     assertSceneDialogue(prompt, lines, [...cast.keys()].map(speaker => ({ speaker, name: speaker })), prompt, true, false, true);

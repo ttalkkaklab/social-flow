@@ -245,7 +245,8 @@
       if (!isHeld && !movement && (!camera.raw || /^(static|fixed|locked)\b/i.test(camera.raw))) continue;
       if (isHeld && s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason) && !directions().repeatsShotDescription(s, t.reason))) continue;
       const beat = { id, scene, size: crop(s), ...(title ? { title } : {}), action, dialogue,
-        opening: camera.camera.view?.crop || s.shot?.videoDesign?.before,
+        opening: s.shot?.videoDesign?.before || camera.camera.view?.crop,
+        cameraAction: s.shot?.videoDesign?.action,
         ending: s.shot?.videoDesign?.after || camera.camera.end, purpose: camera.camera.purpose };
       if (isHeld) heldBeats.push(beat);
       else movingBeats.push({ ...beat, move: movement?.id || camera.raw, movement: camera.raw, cue: camera.camera.cue,
@@ -273,6 +274,11 @@
         common: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([seconds, n]) => ({ seconds: Number(seconds), shots: n })),
         longest: timed.slice().sort((a, b) => b.seconds - a.seconds).slice(0, 5).map(x => ({ id: x.id, seconds: x.seconds, actions: x.actions, lines: x.lines })),
       },
+      cameraConflicts: entries.flatMap(({s, i}) => {
+        if (s.visual?.reuse || (s.shot?.render?.mode && s.shot.render.mode !== 'generated_video')) return [];
+        const issues = catalogue()?.movementConflicts(s) || [];
+        return issues.length ? [{id:s.id || String(i + 1), scene:s.scene, issues}] : [];
+      }),
       held: held(scenes),
       heldBeats,
       movingBeats,
@@ -305,6 +311,7 @@
       if (run && run.shots > 2) lines.push(`longest run of one size: ${run.value} × ${run.shots} (${run.from}–${run.to})`);
     }
     const copied = f.reasons.copied.filter(row => row.shots.length > 2).slice(0, 3);
+    for (const row of f.cameraConflicts) lines.push('Camera direction '+row.id+': '+row.issues.join(' '));
     if (f.heldBeats.length) lines.push('Read direction.heldBeats for ' + f.heldBeats.length +
       ' held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.');
     if (f.movingBeats.length) lines.push('Read direction.movingBeats to compare the chosen camera path with the action, reveal and landing.');

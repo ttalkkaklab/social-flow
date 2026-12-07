@@ -94959,6 +94959,7 @@ var require_film_techniques = __commonJS({
       add("camera.handheld", "camera", "\uD578\uB4DC\uD5EC\uB4DC", "Handheld", "\uC190\uC73C\uB85C \uB4E0 \uD754\uB4E4\uB9BC. \uC8FC\uAD00\uC131, \uD604\uC7A5\uAC10\uACFC \uC989\uC2DC\uC131, \uD63C\uB3C8, \uC228 \uC26C\uB4EF \uC57D\uD558\uAC8C \uD754\uB4E4\uB9B4 \uB54C\uC758 \uCE5C\uBC00\uAC10.", "Handheld camera with operated sway at the named intensity: subtle breathing, observational, or frantic.", "M5 8l20-2 2 17-20 2zM2 2l2 2m24 24 2 2M12 12l8 4-8 4z", { movement: "handheld" });
       add("camera.whip-pan", "camera", "\uD729 \uD32C", "Whip pan", "\uCE74\uBA54\uB77C\uB97C \uAE09\uD788 \uB3CC\uB824 \uB450 \uB300\uC0C1\uC744 \uC787\uB294\uB2E4. \uC6D0\uC778 \u2192 \uACB0\uACFC, \uC2DC\uAC04\xB7\uC7A5\uC18C \uC804\uD658, \uCF54\uBBF8\uB514 \uD0C0\uC774\uBC0D, \uC7A5\uBA74\uC758 \uC5D0\uB108\uC9C0.", "Whip pan fast from the named first subject, blurring through the move, and settle on the named second subject.", "M3 8h15M3 14h20M3 20h26m-6-6 6 6-6 6", { movement: "whip pan", speed: "fast" });
       add("camera.crane-up", "camera", "\uD06C\uB808\uC778 \uC5C5", "Crane up", "\uCE74\uBA54\uB77C\uAC00 \uC62C\uB77C\uAC00\uBA70 \uC7A5\uBA74\uC744 \uB2EB\uAC70\uB098 \uC704\uCABD \uACF5\uAC04\uC744 \uB4DC\uB7EC\uB0B8\uB2E4. \uACE0\uB9BD\uACFC \uC6B4\uBA85, \uD3EC\uC704, \uC2B9\uB9AC \uB610\uB294 \uBD88\uAE38\uD568.", "On the named cue the camera rises from its opening height, revealing the planned space, and stops at the named view.", camera + "M24 28V4m-4 4 4-4 4 4", { movement: "crane up" });
+      add("camera.crane-down", "camera", "\uD06C\uB808\uC778 \uB2E4\uC6B4", "Crane down", "\uB192\uC740 \uACF3\uC5D0\uC11C \uC7A5\uC18C\uB97C \uBCF4\uC5EC \uC900 \uB4A4 \uC778\uBB3C\uC774\uB098 \uC0AC\uBB3C\uC758 \uB192\uC774\uB85C \uB0B4\uB824\uC628\uB2E4.", "The camera descends from the establishing height and settles at the named subject\u2019s level.", camera + "M24 4v24m-4-4 4 4 4-4", { movement: "crane down" });
       add("camera.snorricam", "camera", "\uC2A4\uB178\uB9AC\uCEA0", "Snorricam", "\uBAB8\uC5D0 \uACE0\uC815\uD55C \uCE74\uBA54\uB77C\uB85C \uC5BC\uAD74\uC740 \uADF8\uB300\uB85C, \uBC30\uACBD\uB9CC \uD754\uB4E4\uB9B0\uB2E4. \uB9CC\uCDE8\xB7\uC57D\uBB3C\xB7\uD2B8\uB77C\uC6B0\uB9C8\xB7\uD328\uB2C9 \uAC19\uC740 \uBCC0\uC131 \uC0C1\uD0DC\uC640 \uC8FC\uBCC0\uC5D0\uC11C\uC758 \uACE0\uB9BD.", "Camera rigidly mounted to the torso facing the face; the face stays fixed in frame while the background sways and moves.", "M16 2a5 5 0 1 0 .01 0M7 28v-9h18v9M11 19v-5h10v5M2 8l3-3m22 3 3-3", { movement: "handheld body-mounted facing the subject" });
       add("camera.push-past", "camera", "\uD478\uC2DC \uD328\uC2A4\uD2B8", "Push past", "\uC804\uACBD\uC744 \uC9C0\uB098 \uC228\uC740 \uACF5\uAC04\uC73C\uB85C \uB4E4\uC5B4\uAC04\uB2E4. \uC7A5\uC560\uBB3C\uB85C \uAE30\uB300\uB97C \uC313\uB294 \uC9C4\uC785, \uBC14\uAE65\uC5D0\uC11C \uC0AC\uC801 \uACF5\uAC04\uC73C\uB85C, \uC804\uACBD \uC640\uC774\uD504\uB85C \uCEF7\uC744 \uC228\uAE30\uB294 \uC804\uD658.", "The camera pushes in past the named foreground object or through an open doorway and settles on the named landing view.", "M3 29V3h16v26M10 25l18-14m-7 0h7v7", { movement: "dolly in past foreground" });
       add("camera.rear", "camera", "\uB9AC\uC5B4 \uC0F7", "Rear shot", "\uC778\uBB3C\uC744 \uB4A4\uC5D0\uC11C \uBCF8\uB2E4. \uC5BC\uAD74\uC744 \uAC10\uCDB0 \uAD00\uAC1D\uC774 \uC0DD\uAC01\uC744 \uCC44\uC6B0\uAC8C \uD558\uACE0, \uC815\uBCF4\uB97C \uC778\uBB3C\uC758 \uC2DC\uC57C\uB85C \uC81C\uD55C\uD558\uACE0, \uAD00\uAC1D\uC744 \uB3D9\uD589\uC2DC\uD0A8\uB2E4.", "View the subject from behind at the named crop, facing the named target.", "M16 3a6 6 0 1 0 .01 0M4 29v-7q12-12 24 0v7M13 7h6", { viewpoint: "rear" });
@@ -95022,6 +95023,7 @@ var require_film_techniques = __commonJS({
         "camera.reverse-tracking": { "avoid": "\uC2B5\uAD00\uC774 \uB41C walk and talk(\uAD00\uB840\uC774\uC790 \uD074\uB9AC\uC170\uB77C\uB294 \uBE44\uD310\uC774 \uC788\uB2E4).", "specify": "\uC778\uBB3C \uC218\uC640 \uB300\uC5F4, \uAC77\uB294 \uC18D\uB3C4, \uC720\uC9C0\uD560 \uD06C\uAE30, \uBC30\uACBD\uC5D0 \uC9C0\uB098\uAC08 \uC7A5\uC18C, \uBA48\uCD94\uB294 \uC9C0\uC810\uACFC \uADF8\uB54C \uBCF4\uC774\uB294 \uAC83." },
         "camera.handheld": { "avoid": "\uAD00\uAC1D\uC774 \uACF5\uAC04\uC744 \uD30C\uC545\uD574\uC57C \uD558\uB294 \uCD94\uACA9(\uC9C0\uB9AC\uB97C \uBA3C\uC800 \uC138\uC6E0\uC744 \uB54C\uB9CC), \uC5F0\uAE30 \uB514\uD14C\uC77C\uC774 \uD544\uC694\uD55C \uD074\uB85C\uC988\uC5C5, \uB0A8\uC6A9.", "specify": "\uAC15\uB3C4 \uB2E8\uACC4(\uC228\uC26C\uB4EF\xB7\uAD00\uCC30\uD615\xB7\uACA9\uB82C), \uB530\uB77C\uAC00\uB294 \uB300\uC0C1, \uB05D\uC5D0 \uD504\uB808\uC784\uC774 \uBA48\uCD94\uB294\uC9C0, \uACC4\uC18D \uC77D\uD600\uC57C \uD560 \uC5BC\uAD74\uC774\uB098 \uB79C\uB4DC\uB9C8\uD06C." },
         "camera.whip-pan": { "avoid": "\uC11C\uC0AC \uC5C6\uC774 \uC774\uC74C\uC0C8\uB85C\uB9CC \uC4F0\uB294 \uB0A8\uC6A9.", "pair": "\uB450 \uD074\uB9BD\uC744 \uC787\uB294 \uC804\uD658\uC774\uBA74 \uB098\uAC00\uB294 \uD074\uB9BD\uACFC \uB4E4\uC5B4\uC624\uB294 \uD074\uB9BD\uC758 \uBC29\uD5A5\xB7\uC18D\uB3C4\xB7\uC870\uBA85\uC744 \uB9DE\uCD98\uB2E4.", "specify": "\uCCAB \uB300\uC0C1\uACFC \uB458\uC9F8 \uB300\uC0C1, \uBC29\uD5A5, \uB3CC\uB9AC\uB294 \uACC4\uAE30(\uACE0\uAC1C \uB3CC\uB9BC\xB7\uC18C\uB9AC), \uB458\uC9F8 \uB300\uC0C1\uC5D0 \uCC29\uC9C0\uD55C \uAD6C\uB3C4." },
+        "camera.crane-down": { "specify": "\uCC98\uC74C \uBCF4\uC774\uB294 \uACF5\uAC04\uACFC \uD558\uAC15\uC744 \uC2DC\uC791\uD558\uB294 \uB3D9\uC791, \uBA48\uCD9C \uB192\uC774\uC640 \uB300\uC0C1\uC744 \uC801\uB294\uB2E4." },
         "camera.crane-up": { "avoid": "\uB3D9\uAE30 \uC5C6\uB294 \uC0C1\uC2B9. \uAC19\uC740 \uC0C1\uC2B9\uC774 \uC2B9\uB9AC\uC640 \uBD88\uAE38\uD568 \uB458 \uB2E4\uB85C \uC77D\uD788\uB2C8 \uC55E\uB4A4 \uCEF7\uC774 \uB73B\uC744 \uC815\uD574\uC57C \uD55C\uB2E4.", "specify": "\uBB34\uC5C7\uC744 \uACC4\uAE30\uB85C \uC5B4\uB290 \uB192\uC774\uAE4C\uC9C0 \uC5BC\uB9C8\uB098 \uBE60\uB974\uAC8C \uC624\uB974\uB294\uC9C0, \uB05D\uC5D0 \uC778\uBB3C\uACFC \uC8FC\uBCC0\uC774 \uC5B4\uB5BB\uAC8C \uBCF4\uC774\uB294\uC9C0 \uC801\uB294\uB2E4. \uAC00\uB824\uC9C4 \uC7A5\uC18C\uB97C \uB4DC\uB7EC\uB0BC \uB54C\uB294 \uC5B4\uB290 \uBB3C\uCCB4\uB97C \uB118\uC790 \uBB34\uC5C7\uC774 \uBCF4\uC774\uB294\uC9C0 \uC9DA\uACE0 \uB2E4\uC74C \uC20F\uC758 \uB2E8\uC11C\uB294 \uB0A8\uACA8 \uB454\uB2E4." },
         "camera.snorricam": { "avoid": "\uAE38\uAC8C, \uC790\uC8FC \uC4F0\uAE30. \uC601\uD654 \uD55C \uD3B8\uC5D0 \uD55C\uB450 \uBC88, \uBA87 \uCD08\uAC00 \uAD00\uB840\uB2E4.", "pair": "\uC2DC\uC810 \uC20F\uACFC \uC9DD\uC9C0\uC5B4 \uC778\uBB3C\uC774 \uB290\uB07C\uB294 \uAC83\uACFC \uBCF4\uB294 \uAC83\uC744 \uB300\uBE44\uD55C\uB2E4.", "specify": "\uC778\uBB3C\uC758 \uC6C0\uC9C1\uC784(\uBE44\uD2C0\uAC70\uB9BC\xB7\uB2EC\uB9AC\uAE30)\uACFC \uC9C4\uD589 \uBC29\uD5A5, \uBC30\uACBD \uC7A5\uC18C." },
         "camera.push-past": { "avoid": "\uC774\uC57C\uAE30\uC640 \uBB34\uAD00\uD55C \uBB34\uB3D9\uAE30 \uC774\uB3D9. \uC804\uD658\uC6A9\uC774\uBA74 \uC804\uACBD\uC774 \uD504\uB808\uC784\uC744 \uB2E4 \uAC00\uB824\uC57C \uCEF7\uC774 \uD280\uC9C0 \uC54A\uB294\uB2E4.", "specify": "\uC9C0\uB098\uCE60 \uC804\uACBD \uBB3C\uCCB4\uC640 \uD654\uBA74 \uC704\uCE58, \uD1B5\uACFC\uD560 \uD2C8(\uBB38\xB7\uCC3D), \uCC29\uC9C0 \uB4A4 \uD53C\uC0AC\uCCB4\uC758 \uBAA8\uC2B5, \uC804\uD658\uC6A9\uC778\uC9C0 \uACF5\uAC1C\uC6A9\uC778\uC9C0." },
@@ -95074,6 +95076,7 @@ var require_film_techniques = __commonJS({
         "camera.reverse-tracking": "tracks backward ahead of {target}, facing it",
         "camera.handheld": "moves handheld with {target}, with a slight natural sway",
         "camera.whip-pan": "whip pans to {target}",
+        "camera.crane-down": "cranes down to {target}",
         "camera.crane-up": "cranes up above {target}",
         "camera.snorricam": "stays body-mounted on {target}, the face fixed in frame while the background moves",
         "camera.push-past": "pushes in past the foreground toward {target}",
@@ -95166,10 +95169,29 @@ var require_film_techniques = __commonJS({
           return "";
         }).filter(Boolean).join(" ");
       }
+      function movementConflicts(scene) {
+        const move = String(scene.visual?.camera?.movement || "").trim().toLowerCase();
+        const choices = selected(scene).filter((item) => item.entry?.fields.movement);
+        const notes2 = choices.filter(({ entry: entry2 }) => !move.startsWith(entry2.fields.movement)).map(({ entry: entry2 }) => entry2.id + " needs camera movement " + entry2.fields.movement);
+        if (choices.some((item) => item.id === "camera.static") && choices.some((item) => item.id !== "camera.static"))
+          notes2.push("Static camera conflicts with a selected moving-camera technique.");
+        if (!/^(?:static|fixed|locked)\b/.test(move)) return notes2;
+        const directions2 = [scene.shot?.videoDesign?.action, ...(Array.isArray(scene.performance) ? scene.performance : []).filter((event) => event?.kind === "action").map((event) => event.videoDirection)];
+        for (const words of directions2) {
+          if (typeof words !== "string") continue;
+          const clauses = words.replace(/"[^"]*"|“[^”]*”/g, " ").split(/[.!?;\n]/);
+          const cue = clauses.map((s2) => s2.trim()).find((s2) => /^(?:(?:slowly|steadily) )?(?:(?:tilt|pan|crane|dolly|truck|zoom) (?:from|up|down|left|right|in|out)\b|rise with (?:his|her|their) gaze\b)|\bthe camera (?:slowly |steadily )?(?:tilts|pans|cranes|dollies|trucks|zooms)\b/i.test(s2));
+          if (cue) {
+            notes2.push("Fixed camera conflicts with the action direction: " + cue);
+            break;
+          }
+        }
+        return notes2;
+      }
       function findings(scene) {
         const selection = scene.shot?.techniques;
-        if (selection === void 0) return [];
-        const notes2 = validate2(selection), sh = scene.shot || {}, cam = scene.visual?.camera || {};
+        if (selection === void 0) return movementConflicts(scene);
+        const notes2 = validate2(selection), sh = scene.shot || {};
         const chosen = selected(scene).filter((item) => item.entry);
         const frames = chosen.filter((item) => item.entry.category === "framing");
         const viewpoints = new Set(chosen.map((item) => item.entry.fields.viewpoint).filter(Boolean));
@@ -95178,10 +95200,8 @@ var require_film_techniques = __commonJS({
         for (const { entry: entry2 } of chosen) {
           if (entry2.fields.size && sh.size !== entry2.fields.size) notes2.push(entry2.id + " conflicts with shot.size " + String(sh.size));
           if (entry2.fields.angle && sh.angle !== entry2.fields.angle) notes2.push(entry2.id + " conflicts with shot.angle " + String(sh.angle));
-          if (entry2.fields.movement && !String(cam.movement || "").toLowerCase().trim().startsWith(entry2.fields.movement)) notes2.push(entry2.id + " needs camera movement " + entry2.fields.movement);
         }
-        if (chosen.some((x2) => x2.entry.id === "camera.static") && chosen.some((x2) => x2.entry.fields.movement && x2.entry.id !== "camera.static")) notes2.push("Static camera conflicts with a selected moving-camera technique.");
-        return notes2;
+        return notes2.concat(movementConflicts(scene));
       }
       function icon(entry2) {
         const body = entry2.glyph.startsWith("<") ? entry2.glyph : '<path d="' + entry2.glyph + '"/>';
@@ -95195,7 +95215,7 @@ var require_film_techniques = __commonJS({
       function legend(lang) {
         return '<details class="technique-library"><summary>' + (lang === "ko" ? "\uAE30\uBC95 \uC0AC\uC804 \xB7 \uC544\uC774\uCF58\uACFC \uC120\uD0DD \uAE30\uC900" : "Technique catalogue \xB7 icons and selection guidance") + "</summary><p>" + (lang === "ko" ? "\uC7A5\uBA74\uC758 \uC815\uBCF4\uC640 \uD589\uB3D9\uC744 \uBA3C\uC800 \uC815\uD55C \uB4A4 \uAE30\uBC95\uC744 \uACE0\uB974\uC138\uC694. \uC544\uC774\uCF58\uC740 \uACC4\uD68D\uC744 \uC124\uBA85\uD558\uBA70 \uC2E4\uC81C \uC601\uC0C1 \uAC80\uC99D\uC744 \uB73B\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC4F0\uC784\uC740 \uD604\uC5C5\uC774 \uAE30\uB300\uB294 \uAD00\uB840\uC785\uB2C8\uB2E4. \uCE74\uBA54\uB77C \uC774\uB3D9\uC758 \uC815\uC11C \uD6A8\uACFC\uB294 \uC2E4\uD5D8\uC73C\uB85C \uD655\uC778\uB418\uC9C0 \uC54A\uC558\uACE0, \uC575\uAE00 \uD6A8\uACFC(\uB85C\uC6B0\uB294 \uC138 \uBCF4\uC774\uACE0 \uD558\uC774\uB294 \uC57D\uD574 \uBCF4\uC778\uB2E4)\uB294 \uC0AC\uC9C4\uC744 \uC774\uC57C\uAE30 \uC21C\uC11C\uB85C \uBCFC \uB54C\uB9CC \uB098\uD0C0\uB0AC\uC2B5\uB2C8\uB2E4." : "Choose from the scene\u2019s information and action. Icons describe a plan, not verified footage. Uses are practitioners\u2019 conventions: no experiment shows a camera move\u2019s emotional effect, and the angle effects (low reads strong, high reads weak) appeared only when the pictures ran as a story.") + "</p>" + ["character", "camera", "framing", "timing"].map((category) => "<h3>" + (lang === "ko" ? { character: "\uCE90\uB9AD\uD130 \uCC38\uC870", camera: "\uCE74\uBA54\uB77C \uAE30\uBC95", framing: "\uD504\uB808\uC784 \uD06C\uAE30", timing: "\uCEF7 \uC2DC\uAC04" }[category] : { character: "Character references", camera: "Camera techniques", framing: "Frame sizes", timing: "Cut timing" }[category]) + '</h3><div class="technique-tiles">' + entries.filter((e2) => e2.category === category).map((e2) => '<details class="technique-tile"><summary>' + icon(e2) + "<span>" + esc2(e2.label[lang] || e2.label.en) + "</span></summary><p>" + esc2(e2.use) + "</p>" + notes(e2, lang) + '<p lang="en">' + esc2(e2.instruction) + "</p><small>" + esc2(e2.id) + "</small></details>").join("") + "</div>").join("") + "</details>";
       }
-      const api2 = { VERSION: VERSION2, entries, byId, VALUES, guide, SIZE_WORDS, SIZE_GLYPHS, validate: validate2, selected, instructions, sourceInstructions, findings, icon, tiles, legend };
+      const api2 = { VERSION: VERSION2, entries, byId, VALUES, guide, SIZE_WORDS, SIZE_GLYPHS, validate: validate2, selected, instructions, sourceInstructions, movementConflicts, findings, icon, tiles, legend };
       if (typeof module === "object" && module.exports) module.exports = api2;
       else root.FILM_TECHNIQUES = api2;
     })(typeof window === "object" ? window : globalThis);
@@ -101548,7 +101568,8 @@ var require_shot_direction = __commonJS({
             ...title ? { title } : {},
             action: action2,
             dialogue,
-            opening: camera.camera.view?.crop || s2.shot?.videoDesign?.before,
+            opening: s2.shot?.videoDesign?.before || camera.camera.view?.crop,
+            cameraAction: s2.shot?.videoDesign?.action,
             ending: s2.shot?.videoDesign?.after || camera.camera.end,
             purpose: camera.camera.purpose
           };
@@ -101603,6 +101624,11 @@ var require_shot_direction = __commonJS({
             common: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([seconds3, n]) => ({ seconds: Number(seconds3), shots: n })),
             longest: timed.slice().sort((a, b) => b.seconds - a.seconds).slice(0, 5).map((x2) => ({ id: x2.id, seconds: x2.seconds, actions: x2.actions, lines: x2.lines }))
           },
+          cameraConflicts: entries.flatMap(({ s: s2, i: i2 }) => {
+            if (s2.visual?.reuse || s2.shot?.render?.mode && s2.shot.render.mode !== "generated_video") return [];
+            const issues = catalogue()?.movementConflicts(s2) || [];
+            return issues.length ? [{ id: s2.id || String(i2 + 1), scene: s2.scene, issues }] : [];
+          }),
           held: held(scenes),
           heldBeats,
           movingBeats,
@@ -101633,6 +101659,7 @@ var require_shot_direction = __commonJS({
           if (run2 && run2.shots > 2) lines.push(`longest run of one size: ${run2.value} \xD7 ${run2.shots} (${run2.from}\u2013${run2.to})`);
         }
         const copied = f3.reasons.copied.filter((row) => row.shots.length > 2).slice(0, 3);
+        for (const row of f3.cameraConflicts) lines.push("Camera direction " + row.id + ": " + row.issues.join(" "));
         if (f3.heldBeats.length) lines.push("Read direction.heldBeats for " + f3.heldBeats.length + " held video shots with story content and no independent reason on the camera.static technique. Compare the hold with a push toward a reaction, a pull back for context, or tracking alongside a changing gap.");
         if (f3.movingBeats.length) lines.push("Read direction.movingBeats to compare the chosen camera path with the action, reveal and landing.");
         if (copied.length) lines.push("one sentence as the reason on several shots: " + copied.map((row) => `${row.field} \xD7 ${row.shots.length}`).join(" \xB7 "));
@@ -127170,6 +127197,8 @@ function sceneCameraDirection(members, explicit) {
 var directedMoves = [
   /\bpan(?:s|ning)? left\b/i,
   /\bpan(?:s|ning)? right\b/i,
+  /\bcrane(?:s)? (?:up(?:ward[s]?)?|above)\b/i,
+  /\bcrane(?:s)? down(?:ward[s]?)?\b/i,
   /\btilt(?:s|ing)? up(?:wards?)?\b/i,
   /\btilt(?:s|ing)? down(?:wards?)?\b/i,
   /\b(?:dolly|dollies|push(?:es|ing)?) in\b/i,
@@ -127215,6 +127244,17 @@ function scenePromptText(scene, camera, timeline, lines, bindTurns, profile) {
     }
   };
   return [...ordered2(), videoTextPolicy()].filter(Boolean).join("\n");
+}
+function cameraPromptSections(prompt, shotCount) {
+  prompt = prompt.replace(/\{[\w.-]+\}/g, " ");
+  const headings = [...prompt.matchAll(/^\s*(?:\[Shot (\d+)\]|Shot (\d+):)[ \t]*/gim)];
+  if (!headings.length) return shotCount === 1 ? [prompt] : void 0;
+  if (headings.length !== shotCount || headings.some((h2, i2) => Number(h2[1] ?? h2[2]) !== i2 + 1)) return void 0;
+  const shared6 = prompt.slice(0, headings[0].index);
+  return headings.map((h2, i2) => {
+    const body = prompt.slice(h2.index + h2[0].length, headings[i2 + 1]?.index);
+    return shared6 + "\n" + body;
+  });
 }
 function cameraDrift(prompt, movement) {
   if (!movement.trim()) return null;
@@ -135026,10 +135066,15 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
       warnings.push(`h3_picture_unnamed: ${member.id} is sent with pictures that the stored prompt never names. Name them as {${member.id}.face} or {${member.id}.image}.`);
     for (const ref of references.values()) if (!prompt.includes("{" + ref.id + "."))
       warnings.push(`h3_picture_unnamed: ${ref.id} is sent as a reference that the stored prompt never names.`);
-    for (const card of cards) {
-      const movement = typeof card.visual?.camera?.movement === "string" ? String(card.visual.camera.movement).trim() : "";
-      const drift = movement ? cameraDrift(prompt, movement) : null;
-      if (drift) warnings.push(`h3_camera_${drift}: ${String(card.id)} plans "${movement}", and the stored prompt ${drift === "missing" ? "does not state it" : "contradicts it"}.`);
+    const sections = cameraPromptSections(stored, cards.length);
+    if (!sections && coverage2.shots.some((rows2) => rows2.camera))
+      warnings.push("h3_camera_scope_unconfirmed: use one numbered paragraph per shot to compare the stored camera directions with the board.");
+    for (const [i2, card] of cards.entries()) {
+      const camera = coverage2.shots[i2]?.camera;
+      if (!sections || !camera) continue;
+      const movement = camera.value.startsWith("camera.") ? load9("../../skills/storyboard/references/scene-direction.js").movement(camera.value) ?? camera.value : camera.value;
+      const drift = cameraDrift(sections[i2], movement);
+      if (drift) warnings.push(`h3_camera_${drift}: ${String(card.id)} plans "${movement}", and its stored shot paragraph ${drift === "missing" ? "does not state it" : "contradicts it"}.`);
     }
   }
   assertSceneDialogue(prompt, lines, [...cast.keys()].map((speaker) => ({ speaker, name: speaker })), prompt, true, false, true);

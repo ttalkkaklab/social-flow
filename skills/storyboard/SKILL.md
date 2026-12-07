@@ -807,6 +807,14 @@ meaningful boundary. Preserve the setup needed to understand the turn and its co
 Split a long generated take at a motivated action boundary to fit the selected adapter;
 do not accelerate speech or discard its reaction merely to fit one model call.
 
+When writing each shot, choose what the audience sees first and what must become visible
+next. Decide whether blocking in one frame, a cut to a detail, a focus change or a camera
+move delivers that change. For a move, name the triggering action and where the camera
+stops. Save it with `shot_icons` and carry those same endpoints into the shot action and
+its numbered paragraph in the scene or part prompt. For a held shot, stage the action
+inside the crop. Check `direction.cameraConflicts` on the first direction read and after
+changing a shot. Compare guide frames for reveals that the movement names alone cannot describe.
+
 Once every shot has its icons and a length, read the whole plan once with
 `storyboard_read {level:"direction"}`. It returns each scene's shots in order with size, angle,
 move and length, the longest runs of one size and of held shots, held shots by size with the

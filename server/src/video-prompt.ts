@@ -140,6 +140,7 @@ export function sceneCameraDirection(members: Record<string, unknown>[], explici
 // Clear reversals in common directed moves. Free-form and compound choreography remains advisory.
 const directedMoves = [
   /\bpan(?:s|ning)? left\b/i, /\bpan(?:s|ning)? right\b/i,
+  /\bcrane(?:s)? (?:up(?:ward[s]?)?|above)\b/i, /\bcrane(?:s)? down(?:ward[s]?)?\b/i,
   /\btilt(?:s|ing)? up(?:wards?)?\b/i, /\btilt(?:s|ing)? down(?:wards?)?\b/i,
   /\b(?:dolly|dollies|push(?:es|ing)?) in\b/i, /\b(?:dolly|dollies) out\b|\bpull(?:s|ing)? (?:back|out)\b/i,
   /\bzoom(?:s|ing)? in\b/i, /\bzoom(?:s|ing)? out\b/i,
@@ -187,6 +188,19 @@ export function scenePromptText(scene: SceneVideoDirection, camera: string | und
     }
   };
   return [...ordered(), videoTextPolicy()].filter(Boolean).join('\n');
+}
+
+/** Split the numbered paragraphs of a saved take before comparing them with shot-level choices. */
+export function cameraPromptSections(prompt: string, shotCount: number): string[] | undefined {
+  prompt = prompt.replace(/\{[\w.-]+\}/g, ' ');
+  const headings = [...prompt.matchAll(/^\s*(?:\[Shot (\d+)\]|Shot (\d+):)[ \t]*/gim)];
+  if (!headings.length) return shotCount === 1 ? [prompt] : undefined;
+  if (headings.length !== shotCount || headings.some((h, i) => Number(h[1] ?? h[2]) !== i + 1)) return undefined;
+  const shared = prompt.slice(0, headings[0].index);
+  return headings.map((h, i) => {
+    const body = prompt.slice(h.index! + h[0].length, headings[i + 1]?.index);
+    return shared + '\n' + body;
+  });
 }
 
 /** Report clear omissions, holds and reversals in uncompiled prompt text. */
