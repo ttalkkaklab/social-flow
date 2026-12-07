@@ -27,6 +27,8 @@ The plugin has 39 skills. Four commands correspond to the episode review tabs.
 | 프롬프트 | [`/prompt`](skills/prompt/SKILL.md) | Implementer writes image prompts for shots and video prompts for scenes or parts. | `prompt_read`, `prompt_write` |
 | 용어사전 | [`/glossary`](skills/glossary/SKILL.md) | Read-only lookup of terms and visual styles. | `glossary_read` |
 
+The installed story smoke check exercises the configured Codex server and a guarded dry-run edit. Run `node server/test/installed-story-smoke.mjs INSTALLED_PLUGIN [EPISODE]` from a development checkout with server dependencies. Detailed stories use keyed dialogue in prose and receive an independent read of the evidence behind pivotal choices before handoff.
+
 An explicit `/storyboard` still accepts prose-only and combined story-to-board requests. Existing callers can keep using the board tool aliases `story_sequence`, `story_scene` and `story_shot`.
 
 **Want to contribute?** [Pick a good first issue](https://github.com/ttalkkaklab/social-flow/contribute) or [reproduce a provider timeout locally](https://ttalkkaklab.github.io/social-flow/guides/image-request-recovery/). The timeout example runs with zero provider keys.

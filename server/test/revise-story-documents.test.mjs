@@ -232,3 +232,36 @@ test('scenario review matches formatted manuscript lines and retains missing eve
     assert.equal(storyReader.scenarioProse(open + contract(events) + '\n' + close), '');
   assert.equal(storyReader.scenarioProse(contract([{ kind: 'action', text: '![][cover]\n\n[cover]: cover.png' }])), '');
 });
+
+test('one dialogue event supplies a referenced speaker and words; conflicting legacy quotes stay visible as findings', () => {
+  const contract = events => '\n\n```scenario-json\n' + JSON.stringify({beats:[{item:'Gate',events}]}) + '\n```\n';
+  const event = {kind:'dialogue',character:'guard',key:'gate-answer',text:'I kept the key.',audience:{speaker:'Guard'}};
+  const linked = '## 1. Gate\n\n{{dialogue:gate-answer}}' + contract([event]);
+  const revised = storyReader.editScenarioLine(linked,{beat:1,event:1,text:'I returned it.',speaker:{character:'clerk',label:'Clerk'}});
+  assert.match(storyReader.scenarioProse(revised), /Clerk — “I returned it\.”/);
+  assert.doesNotMatch(storyReader.scenarioProse(revised), /Guard|kept|\{\{dialogue/);
+  const legacy = '## 1. Gate\n\nThe guard answers. “I kept the key.”' + contract([event]);
+  assert.match(storyReader.scenarioProse(storyReader.editScenarioLine(legacy,{beat:1,event:1,text:'I lost it.'})), /“I lost it\.”/);
+  const conflict = storyReader.scenarioDocument(legacy.replace('“I kept the key.”','“I never had the key.”'));
+  assert.deepEqual(conflict.findings[0], {code:'dialogue_mismatch',scene:'Gate',key:'gate-answer',character:'guard',
+    manuscript:['I never had the key.'],eventText:'I kept the key.'});
+  assert.doesNotMatch(conflict.prose, /I kept the key/);
+  assert.equal(storyReader.scenarioDocument(linked.replace('dialogue:gate-answer','dialogue:missing')).findings[0].code,'invalid_dialogue_reference');
+});
+
+test('edits require whole quotations and references owned by the prose scene', () => {
+  const events = ['No','Yes'].map((text,i) => ({kind:'dialogue',character:'guard',key:'key'+i,text}));
+  const contract = '\n\n```scenario-json\n' + JSON.stringify({beats:events.map((event,i) => ({item:'Gate '+i,events:[event]}))}) + '\n```';
+  const edit = {beat:1,event:1,text:'Hold'};
+  assert.throws(() => storyReader.editScenarioLine('## 1. Gate\n“Nobody allowed”'+contract, edit), /unambiguously/);
+  assert.throws(() => storyReader.editScenarioLine('## 1. Gate\n“No” {{dialogue:key0}}'+contract, edit), /duplicate/);
+  const twoLines = '\n\n```scenario-json\n' + JSON.stringify({beats:[{item:'Gate',events}]}) + '\n```';
+  for (const quotation of ['“No Yes”', '“**No**”']) {
+    const doubled = '## 1. Gate\n' + quotation + ' {{dialogue:key0}} {{dialogue:key1}}' + twoLines;
+    assert.throws(() => storyReader.editScenarioLine(doubled,edit), /duplicate/);
+  }
+  const mixed = '## 1. Gate\n“Wait” {{dialogue:key0}}'+contract;
+  assert.equal(storyReader.scenarioDocument(mixed).findings[0].code,'dialogue_mismatch');
+  const swapped = '## 1. Gate\n{{dialogue:key1}}\n## 2. Inside\n{{dialogue:key0}}'+contract;
+  assert.deepEqual(storyReader.scenarioDocument(swapped).findings.map(f => f.code),Array(2).fill('invalid_dialogue_reference'));
+});

@@ -10,6 +10,10 @@ tools: Read, Grep, Glob, Bash
 color: red
 ---
 
+## Detailed story decision read
+
+Read the supplied audience-facing actions and words in order. Use only the packet. For each decisive choice, name the actor, what they do, and the earliest line or action they could have seen or heard that supports it. Distinguish a suspicion from a conclusion and a viewer's knowledge from the character's. Identify any point where the actor could only know a secret from another person's private thought or a later reveal. For stories without an investigation, follow the consequential change in trust, intent or action. Return the event or passage, the evidence, and any missing link. A supported choice needs no rewrite. Finish here without scoring, directing shots or generating media.
+
 ## Opening-only task
 
 For a three-second opening review, read only the supplied audience packet and playback

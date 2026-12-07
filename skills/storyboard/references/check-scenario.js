@@ -187,6 +187,15 @@ function checkPath(target, { authoring = false, source } = {}) {
     if (m.version === 'scenario-v2') {
       try { pool = JSON.parse(fs.readFileSync(path.join(directory, 'cast.json'), 'utf8')).characters; } catch (_) { pool = undefined; }
     }
+    if (m.version === 'scenario-v2') {
+      const {findings:dialogue} = require('../../_shared/episode-authoring/story.js').scenarioDocument(src);
+      for (const finding of dialogue) {
+        const invalid = finding.code === 'invalid_dialogue_reference';
+        findings.push({...finding, level:invalid ? 'bad' : 'warn', where:file,
+          what:invalid ? 'Unknown or ambiguous dialogue reference: ' + finding.key :
+            finding.scene + ' — manuscript: ' + finding.manuscript.join(' / ') + ' | event: ' + finding.eventText});
+      }
+    }
     const result = analyse(src, research ? fs.readFileSync(research, 'utf8') : null, {
       directory, pool, authoring, where:file, long:fmt ? fmt.format === 'youtube-long-16x9' : ['answer-first','story'].includes(m.arc),
       chosen:path.basename(file) === 'scenario.md', hasScenes:fs.existsSync(path.join(path.dirname(file), 'scenes.js'))

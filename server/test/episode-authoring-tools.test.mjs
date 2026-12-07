@@ -159,3 +159,29 @@ test('Storyboard aliases share their handlers and schemas, and Glossary returns 
   assert.ok(terms.techniques.some(term => term.id === 'camera.static'));
   assert.ok(terms.guides.angle);
 });
+
+test('story_write changes one line by event position and guards its source revision', async t => {
+  const {episode,dir} = fixture(t);
+  writeFileSync(join(dir,'cast.json'), JSON.stringify({characters:[{id:'clerk',source:'clerk.md'}]}));
+  writeFileSync(join(dir,'clerk.md'),'A clerk.');
+  const event = {key:'gate',kind:'dialogue',character:'clerk',to:'audience',text:'The gate is shut.',basis:'invented'};
+  const data = {primaryHookType:'in_medias_res',cast:[{id:'clerk',role:'clerk',want:'Enter',reason:'Duty',voice:'Plain'}],
+    beats:[{item:'Gate',events:[event]}]};
+  const manuscript = '---\nversion: scenario-v2\nchannel: c\ntopic: key\ndirection: D1\n---\n## 1. Gate\n\n“The gate is shut.”\n\n```scenario-json\n' + JSON.stringify(data) + '\n```\n';
+  writeFileSync(join(dir,'synopsis.md'),'A clerk tests the gate.');
+  writeFileSync(join(dir,'scenario.md'),manuscript);
+  const initial = await call('story_read',{episode});
+  const edit = {episode,expectedStoryboardSha256:null,expectedSynopsisSha256:initial.synopsis.sha256,
+    detail:{expectedSha256:initial.detail.sha256,lineEdit:{beat:1,event:1,text:'The gate is open.'}}};
+  const preview = await call('story_write',{...edit,dryRun:true});
+  assert.equal(preview.files[0].status,'wouldWrite');
+  assert.equal((await call('story_read',{episode})).detail.content,manuscript);
+  await call('story_write',edit);
+  const updated = await call('story_read',{episode});
+  assert.match(updated.detail.content,/“The gate is open\.”/);
+  assert.match(updated.detail.content,/"text": "The gate is open\."/);
+  assert.equal(updated.dialogueFindings, undefined);
+  await assert.rejects(call('story_write',edit),/head_moved/);
+  writeFileSync(join(dir,'scenario.md'),manuscript.replace('“The gate is shut.”','“I lost the gate key.”'));
+  assert.equal((await call('story_read',{episode})).dialogueFindings[0].scene,'Gate');
+});
