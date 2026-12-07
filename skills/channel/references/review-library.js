@@ -34,8 +34,17 @@ function sheetModelLinks(dir, folder, id, file) {
   if (!fs.existsSync(root) || !insideReal(dir, root) || !fs.statSync(root).isDirectory()) return '';
   const links = fs.readdirSync(root).filter(v => /^v[1-9]\d*$/.test(v)).sort((a,b) => Number(b.slice(1))-Number(a.slice(1)))
     .filter(v => regular(dir,path.join(root,v,'asset.json')) && regular(dir,path.join(root,v,'source.blend')))
-    .map(v => '<a download href="' + rel(file,path.join(root,v,'source.blend')) + '">Blender ' + v + ' (.blend)</a>');
-  return links.length ? '<section class="ds-card"><h2>' + t('프리비즈 모델','Previsualization model') + '</h2>' + links.join(' · ') + '</section>' : '';
+    .map(v => {
+      const version = path.join(root, v);
+      const editable = path.join(version, 'model.blend');
+      const blend = regular(dir, editable) ? editable : path.join(version, 'source.blend');
+      const cover = path.join(version, 'preview.png');
+      const viewer = path.join(version, 'view.html');
+      const preview = regular(dir, cover) ? zoomImage(file, cover, 'Blender ' + v) : '';
+      const orbit = regular(dir, viewer) ? '<a href="' + rel(file, viewer) + '">' + t('3D로 돌려보기', 'Rotate model in 3D') + '</a> · ' : '';
+      return '<div>' + preview + '<p>' + orbit + '<a download href="' + rel(file, blend) + '">Blender ' + v + ' (.blend)</a></p></div>';
+    });
+  return links.length ? '<section class="ds-card" id="previs"><h2>' + t('프리비즈 모델','Previsualization model') + '</h2>' + links.join('') + '</section>' : '';
 }
 function read(root, file) { return regular(root, file) ? fs.readFileSync(file, 'utf8') : ''; }
 // The newest complete audition still awaiting the user's choice (made after any earlier selection).

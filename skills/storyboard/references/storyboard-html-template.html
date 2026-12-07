@@ -6080,6 +6080,10 @@ window.STORYBOARD_READY = (async function () {
              (LANG === 'ko' ? '다음 파트 연결 · 편집 · ' : 'Next part · edit · ') + esc(entry ? joinName(partJoin) : (LANG === 'ko' ? '바로 전환' : 'straight cut')) + '</span>') + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + esc(guideStats) + "</span>" +
            '</summary><div class="scene-band-body">';
+      if (firstPart && safeSrc(parent?.blenderSheetReview)) {
+        h += '<p><a class="shot-references__link" href="' + esc(parent.blenderSheetReview) + '">' +
+          esc(LANG === 'ko' ? '캐릭터·소품 Blender 시트' : 'Character and prop Blender sheets') + '</a></p>';
+      }
       var takes = sceneCardTakes(grp, players, firstPart);
       (window.STAGING_ANIMATICS || []).filter(function (reel) {
         return grp.items.some(function (item) { return item.s.id === reel.opening; });
