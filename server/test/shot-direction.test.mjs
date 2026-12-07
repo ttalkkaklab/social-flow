@@ -197,3 +197,16 @@ test('a copied hold receives one review cue even when an angle has its own ratio
   shot.shot.techniques[1].reason = 'Keep both hands visible as she pockets the letter.';
   assert.deepEqual(copied(), []);
 });
+
+test('writing feedback identifies incompatible camera instructions before shot images', () => {
+  const cards = [
+    ['static', 'camera.dolly-out', 'Hold a close-up.'],
+    ['static', 'camera.static', 'Tilt from the falling drops to both palms.'],
+    ['static', 'camera.static', 'Rise with his gaze from the reflection to her face.'],
+    ['static', 'camera.static', 'She tilts her head. Cut to the brooch. Shift focus to her face.'],
+  ].map(([movement,id,action],i) => ({ id:'shot-'+i, scene:1, visual:{camera:{movement}},
+    shot:{render:{mode:'generated_video'},techniques:[{id,reason:'Keep the doorway visible.'}],videoDesign:{action}} }));
+  const board = { SCENES:cards };
+  assert.deepEqual(direction.facts(board).cameraConflicts.map(row => row.id), ['shot-0','shot-1','shot-2']);
+  assert.match(direction.digest(board).join(' '), /shot-1.*Tilt from the falling drops/);
+});

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraDrift, cameraMoveUnknown, cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
+import { cameraDrift, cameraPromptSections, cameraMoveUnknown, cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
 
 test('a directed dolly zoom couples travel with opposite lens movement', () => {
   const target = 'the witness';
@@ -209,4 +209,17 @@ test('a camera move outside the catalogue is named; catalogue names and holds ar
   assert.equal(cameraMoveUnknown('orbit'), true);
   const shot = { shot: {}, visual: { frames: { mode: 'first' }, camera: { movement: 'orbit', speed: 'slow', target: 'the gate' } } };
   assert.ok(compileVideoPrompt(shot, { action: 'She stops.' }).warnings.some(w => w.startsWith('camera_move_unknown')));
+});
+
+test('camera evidence belongs to the numbered shot and its shared scene direction', () => {
+  const [first, second] = cameraPromptSections('At the fountain.\n[Shot 1] {glove.image} Tilt up from the water.\n[Shot 2] The hand opens.', 2);
+  assert.equal(cameraDrift(first, 'tilt up'), null);
+  assert.equal(cameraDrift(second, 'tilt up'), 'missing');
+  assert.equal(cameraDrift(second, 'static'), null);
+  assert.ok(second.includes('At the fountain.'));
+  assert.equal(cameraDrift(cameraPromptSections('{water.image} Tilt up to his face.', 1)[0], 'tilt up'), null);
+  assert.equal(cameraDrift('The camera cranes up.', 'crane down'), 'contradicted');
+  assert.equal(cameraPromptSections('Free prose', 2), undefined);
+  assert.equal(cameraPromptSections('[Shot 1] One.\n[Shot 1] Again.', 2), undefined);
+  assert.deepEqual(cameraPromptSections('Static camera.', 1), ['Static camera.']);
 });

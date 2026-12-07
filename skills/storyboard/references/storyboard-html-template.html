@@ -3627,7 +3627,7 @@ window.STORYBOARD_READY = (async function () {
     ["lens", ["camera.slow-zoom-in", "camera.dolly-zoom", "camera.crash-zoom"]],
     ["turn", ["camera.pan-left", "camera.pan-right", "camera.tilt-up", "camera.tilt-down", "camera.whip-pan"]],
     ["follow", ["camera.follow", "camera.reverse-tracking", "camera.side-tracking", "camera.pass-through"]],
-    ["rise", ["camera.arc", "camera.crane-up"]],
+    ["rise", ["camera.arc", "camera.crane-up", "camera.crane-down"]],
     ["body", ["camera.handheld", "camera.snorricam", "camera.weapon-cam", "camera.relay"]],
     ["accent", ["camera.speed-ramp", "camera.impact-shake"]]
   ];
@@ -3677,6 +3677,7 @@ window.STORYBOARD_READY = (async function () {
       "camera.reverse-tracking": P(10, 3, 22) + '<path d="M24 14h-3" class="ico-dim"/>' + O(27, 14) + line(3, 28.5, 28, 28.5),
       "camera.side-tracking": P(7, 2, 17) + line(14, 10, 28, 10) + O(7, 25) + '<path d="M7 22v-2.5" class="ico-dim"/>' + line(14, 25, 28, 25),
       "camera.arc": '<circle cx="16" cy="20" r="3.5"/>' + O(5.66, 18.18) + turn(16, 20, 10.5, -170, -10),
+      "camera.crane-down": '<path d="M4 28h10M9 28V18.5l11-6.5"/>' + O(21, 11.5, 2.6) + line(27, 5, 27, 23),
       "camera.crane-up": '<path d="M4 28h10M9 28V18.5l11-6.5"/>' + O(21, 11.5, 2.6) + line(27, 23, 27, 5),
       "camera.handheld": '<g transform="rotate(-8 16 14)"><rect x="6" y="6.5" width="20" height="14" rx="2.5"/></g>' +
         '<path d="M5 27q2.75-3 5.5 0t5.5 0 5.5 0 5.5 0"/>',

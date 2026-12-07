@@ -1,6 +1,6 @@
 # Technique selection
 
-`film-techniques.js` is the shared source for the HTML, tool catalogue, canonical crop words and camera prompt instructions. It contains 4 character reference choices, 35 camera choices (the 20 techniques plus baseline/directional variants, six action moves and two beat accents), 9 frame sizes and 5 timing purposes. Do not maintain a second icon, crop or gloss dictionary: the review tooltips read the same cards through `FILM_TECHNIQUES.guide`.
+`film-techniques.js` is the shared source for the HTML, tool catalogue, canonical crop words and camera prompt instructions. It contains 4 character reference choices, 36 camera choices (the 20 techniques plus baseline/directional variants, six action moves and two beat accents), 9 frame sizes and 5 timing purposes. Do not maintain a second icon, crop or gloss dictionary: the review tooltips read the same cards through `FILM_TECHNIQUES.guide`.
 
 Read `storyboard_read` with `includeTechniques:true` (default). Choose from `techniqueCatalog.entries` after defining the shot's information and visible action. Every entry exposes `id`, bilingual `label`, `use`, `instruction`, `glyph` and the corresponding legacy `fields`, and is a decision card:
 
