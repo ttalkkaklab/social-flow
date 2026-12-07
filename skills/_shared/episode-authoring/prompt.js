@@ -13,10 +13,9 @@ function changedPrompts(before, after) {
     for (const shot of board.SCENES || []) {
       if (!members.has(shot.scene)) members.set(shot.scene, []);
       members.get(shot.scene).push(shot.id);
-      const visual = shot.visual || {}, design = shot.shot?.videoDesign || {};
+      const visual = shot.visual || {};
       add(['shot:' + shot.id], [visual.bgPrompt, visual.endPrompt, visual.video?.prompt, visual.video?.negativePrompt,
-        visual.prompt, visual.imagePromptDrafts, visual.negativePrompt, design.before, design.action, design.motion,
-        design.after === visual.frames?.endState ? undefined : design.after, visual.action]);
+        visual.prompt, visual.imagePromptDrafts, visual.negativePrompt]);
     }
     for (const scene of board.STRUCTURE?.scenes || []) {
       const keys = ['scene:' + scene.no], shots = members.get(scene.no);

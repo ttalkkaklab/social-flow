@@ -1870,10 +1870,12 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { outline?: boo
       }), ...designated];
     }
   }
-  if (editing.status.tracked && (args.expectedBoardRevision !== undefined || loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js')).changedPrompts(win, next))) {
-    if (editing.status.stage !== 'prompts' || readAuthoringStatus(episode, next).stage !== 'prompts')
+  if (editing.status.tracked) {
+    const writingPrompts = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js')).changedPrompts(win, next);
+    if (writingPrompts && (editing.status.stage !== 'prompts' || readAuthoringStatus(episode, next).stage !== 'prompts'))
       throw new Error('authoring_out_of_order: complete the directed storyboard before adding or revising its prompts');
-    requireReviewedBoard(args.expectedBoardRevision, editing.status.boardRevision);
+    if (writingPrompts || args.expectedBoardRevision !== undefined)
+      requireReviewedBoard(args.expectedBoardRevision, editing.status.boardRevision);
   }
   const bad = findings.some((f) => f.level === 'bad');
   const st = next.STRUCTURE;
@@ -4061,7 +4063,10 @@ export const shotPromptSchema = z.object({
 /** Compatibility writer for action, closing state, sound and inspected cast positions. */
 export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyResult {
   const { win, st, sha256 } = readOutline(args.path);
-  requirePromptHandoff(timingEpisode(scenesPath(args.path)), win);
+  const handoff = readAuthoringStatus(timingEpisode(scenesPath(args.path)), win);
+  if (handoff.tracked && handoff.stage === 'story')
+    throw new Error('authoring_out_of_order: complete the story before directing shot actions');
+  if (handoff.tracked && handoff.stage === 'prompts') requireReviewedBoard(args.expectedBoardRevision, handoff.boardRevision);
   const shots = (win.SCENES ?? []).slice();
   const index = shotIndex(shots, args.id, 'shot_prompt');
   const shot = shots[index], plan = (shot.shot ?? {}) as Record<string, unknown>, visual = (shot.visual ?? {}) as Record<string, unknown>;
@@ -4139,7 +4144,7 @@ export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyRe
     });
     structure = {...st,scenes:st.scenes.map(scene => scene === owner ? {...owner,videoDirection:{...owner.videoDirection!,openingPositions:revised}} : scene)};
   }
-  return applyShotPromptEdits(args.path,sha256,win,structure,shots,args.expectedBoardRevision);
+  return writeOutline(args.path,sha256,win,structure,shots,undefined,undefined,undefined,undefined,undefined,args.expectedBoardRevision);
 }
 
 // ── Check ───────────────────────────────────────────────────────

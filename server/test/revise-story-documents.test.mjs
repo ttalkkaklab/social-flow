@@ -14,6 +14,7 @@ const { prepare } = require(cli);
 const { version } = require('../../.claude-plugin/plugin.json');
 const sha = content => createHash('sha256').update(content).digest('hex');
 const run = promisify(execFile);
+const wrappedCover = '![Library cover][cover]\n\n[cover]: cover.jpg "Library return slot\n  photographed from the counter"';
 
 function board(t) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'story-docs-')));
@@ -122,9 +123,9 @@ test('a synopsis can be written before scenes.js and the scenario follows the sy
   const request = {expectedStoryboardSha256:null, documents:[doc]};
   assert.throws(() => prepare(directory,request), /save the synopsis/);
   const draft = {name:'synopsis.md',expectedSha256:null,content:'An old key meets a new lock.'};
-  for (const content of ['Synopsis\n  ========\n', '![][cover]\n\n[cover]: cover.png\n', '# Title only', '# Outline\n1. \n2.', '[source]: https://example.org', '<div data-role="draft"></div>'])
+  for (const content of [wrappedCover, 'Synopsis\n  ========\n', '![][cover]\n\n[cover]: cover.png\n', '# Title only', '# Outline\n1. \n2.', '[source]: https://example.org', '<div data-role="draft"></div>'])
     assert.throws(() => prepare(directory,{...request, documents:[{...draft,content},doc]}));
-  for (const content of ['Synopsis\n  ========\n', '![][cover]\n\n[cover]: cover.png\n']) {
+  for (const content of [wrappedCover, 'Synopsis\n  ========\n', '![][cover]\n\n[cover]: cover.png\n']) {
     const file = path.join(directory, 'synopsis.md');
     writeFileSync(file, content);
     assert.throws(() => prepare(directory, request), /save the synopsis/);
@@ -191,6 +192,29 @@ test('story drafts need visible body text after Markdown and HTML formatting', (
     '<div hidden>private</div>\n그가 기다린다.',
     'OR-2', '`<key>`', '&#54620;', 'The [unresolved] mark.',
   ]) assert.equal(storyReader.synopsisProse(markdown), markdown);
+});
+
+test('wrapped titles contribute no prose while visible link labels keep their authored Markdown', () => {
+  for (const title of ['"Return slot\n  after closing"', "'반납함\n  마감 후'", '(Return slot\n  after closing)']) {
+    const definition = '\n\n[cover]: <library cover.jpg>\n  ' + title;
+    for (const markdown of [
+      '![Library cover][cover]' + definition,
+      '![cover][]' + definition,
+      '![cover]' + definition,
+      '[![Library cover][cover]](/library)' + definition,
+      '[](/library ' + title + ')',
+      '![](/library ' + title + ')',
+      '[][cover]' + definition,
+      definition.trim(),
+    ]) {
+      assert.equal(storyReader.synopsisProse(markdown), '', markdown);
+      assert.equal(storyReader.scenarioProse(markdown), '', markdown);
+    }
+    for (const markdown of ['[반납함][cover]' + definition, '[The return slot](/library ' + title + ')',
+      wrappedCover + '\n\n사서가 문을 닫는다.']) {
+      assert.equal(storyReader.synopsisProse(markdown), markdown);
+    }
+  }
 });
 
 test('scenario review matches formatted manuscript lines and retains missing events in order', () => {

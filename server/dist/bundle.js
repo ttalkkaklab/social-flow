@@ -130072,7 +130072,7 @@ var package_default = {
     node: ">=20"
   },
   scripts: {
-    build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh",
+    build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story",
     start: "node dist/index.js",
     test: "node --import ./test/isolate.mjs --test test/*.test.mjs",
     check: "npm run build && npm test",
@@ -130080,7 +130080,8 @@ var package_default = {
     bundle: `esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
     "bundle:shot": `esbuild src/astra-shot-runtime.ts --bundle --platform=node --format=esm --outfile=dist/astra-shot-runtime.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
     "bundle:mesh": "node build-mesh.mjs",
-    "bundle:live": `esbuild src/live-run.ts --bundle --platform=node --format=esm --outfile=dist/character-live.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`
+    "bundle:live": `esbuild src/live-run.ts --bundle --platform=node --format=esm --outfile=dist/character-live.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
+    "bundle:story": "node build-story-markdown.mjs"
   },
   dependencies: {
     "@google/genai": "^2.21.0",
@@ -130098,6 +130099,8 @@ var package_default = {
     "@types/proper-lockfile": "^4.1.4",
     "@types/ws": "^8.18.2",
     esbuild: "^0.28.2",
+    htmlparser2: "10.1.0",
+    "markdown-it": "15.0.3",
     three: "0.180.0",
     typescript: "^5.6.0"
   },
@@ -141630,10 +141633,12 @@ function applyStoryboard(args, opts = {}) {
       }), ...designated];
     }
   }
-  if (editing.status.tracked && (args.expectedBoardRevision !== void 0 || loadFromHere2(join12(PLUGIN_ROOT, "skills/_shared/episode-authoring/prompt.js")).changedPrompts(win, next))) {
-    if (editing.status.stage !== "prompts" || readAuthoringStatus(episode, next).stage !== "prompts")
+  if (editing.status.tracked) {
+    const writingPrompts = loadFromHere2(join12(PLUGIN_ROOT, "skills/_shared/episode-authoring/prompt.js")).changedPrompts(win, next);
+    if (writingPrompts && (editing.status.stage !== "prompts" || readAuthoringStatus(episode, next).stage !== "prompts"))
       throw new Error("authoring_out_of_order: complete the directed storyboard before adding or revising its prompts");
-    requireReviewedBoard(args.expectedBoardRevision, editing.status.boardRevision);
+    if (writingPrompts || args.expectedBoardRevision !== void 0)
+      requireReviewedBoard(args.expectedBoardRevision, editing.status.boardRevision);
   }
   const bad = findings.some((f3) => f3.level === "bad");
   const st = next.STRUCTURE;
@@ -143824,7 +143829,10 @@ var shotPromptSchema = external_exports.object({
 }).strict();
 function writeShotPrompt(args) {
   const { win, st, sha256: sha2563 } = readOutline(args.path);
-  requirePromptHandoff(timingEpisode(scenesPath(args.path)), win);
+  const handoff = readAuthoringStatus(timingEpisode(scenesPath(args.path)), win);
+  if (handoff.tracked && handoff.stage === "story")
+    throw new Error("authoring_out_of_order: complete the story before directing shot actions");
+  if (handoff.tracked && handoff.stage === "prompts") requireReviewedBoard(args.expectedBoardRevision, handoff.boardRevision);
   const shots = (win.SCENES ?? []).slice();
   const index = shotIndex(shots, args.id, "shot_prompt");
   const shot = shots[index], plan2 = shot.shot ?? {}, visual = shot.visual ?? {};
@@ -143904,7 +143912,7 @@ function writeShotPrompt(args) {
     });
     structure = { ...st, scenes: st.scenes.map((scene) => scene === owner ? { ...owner, videoDirection: { ...owner.videoDirection, openingPositions: revised } } : scene) };
   }
-  return applyShotPromptEdits(args.path, sha2563, win, structure, shots, args.expectedBoardRevision);
+  return writeOutline(args.path, sha2563, win, structure, shots, void 0, void 0, void 0, void 0, void 0, args.expectedBoardRevision);
 }
 var scenarioCheckResultSchema = external_exports.object({
   files: external_exports.array(external_exports.string()),

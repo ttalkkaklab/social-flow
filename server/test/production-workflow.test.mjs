@@ -69,6 +69,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   writeFileSync(join(dir,'scenario.md'), 'The courier opens the parcel.');
   for (const draft of [
     'Synopsis\n  ========\n',
+    '![Library cover][cover]\n\n[cover]: cover.jpg "Library return slot\n  photographed from the counter"',
     '![][cover]\n\n[cover]: cover.png\n',
     '---\ntitle: Post\n---\n# Letter\n<!-- Draft -->\n',
     '# Letter\n\n1.\n2.\n> - [x]\n',
@@ -108,7 +109,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
     const shot = readBoard(dir).win.SCENES[0];
     return apply({shotsById:[{id:shot.id,shot:edit(shot)}]});
   };
-  await assert.rejects(prompt(), /authoring_out_of_order/);
+  await prompt(); // Author the performed action before its director review.
   await assert.rejects(patchShot(shot=>({...shot, visual:{...shot.visual,bgPrompt:'An opened envelope.'}})),/authoring_out_of_order/);
   await assert.rejects(patchShot(shot=>({...shot, visual:{...shot.visual,imagePromptDrafts:{start:'An envelope under the slot.'}}})),/authoring_out_of_order/);
   const directed = (await status()).boardRevision;
@@ -123,12 +124,26 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await tool('story_scene',{path:dir,expectedBoardRevision:ready.boardRevision,scenes:[{...scene,videoDirection:direction}]});
   await prompt(ready.boardRevision);
   assert.equal((await status()).boardRevision, ready.boardRevision);
+  await patchShot(shot=>({...shot,timeline:{startFrame:0,endFrame:24,framing:'Close on the flap.',transition:'open',action:'The courier catches the letter.'}}));
+  const timed = (await status()).boardRevision;
+  await complete('storyboard',timed);
+  await patchShot(shot=>({...shot,timeline:{...shot.timeline,action:'The courier pushes the letter back.'}}));
+  assert.equal((await status()).validatedRevisions.storyboard,null);
+  await assert.rejects(complete('storyboard',timed), /head_moved/);
+  await assert.rejects(prompt(timed), /head_moved/);
+  await complete('storyboard',(await status()).boardRevision);
+  const checkedAction = (await status()).validatedRevisions.storyboard;
+  await tool('shot_prompt',{path:dir,id:'s0001',expectedBoardRevision:checkedAction,action:'The courier holds the envelope up.'});
+  assert.equal((await status()).nextRole,'director');
+  await assert.rejects(complete('storyboard',checkedAction),/head_moved/);
+  await complete('storyboard',(await status()).boardRevision);
   const source = readFileSync(boardFile);
   await assert.rejects(patchShot(shot=>({...shot,transitionCue:'Cut to the return address.',visual:{...shot.visual,bgPrompt:'The return address fills the frame.'}})),/authoring_out_of_order/);
   assert.deepEqual(readFileSync(boardFile),source);
   await tool('shot_icons',{path:dir,shots:[{id:'s0001',size:'ws'}]});
   assert.equal((await status()).validatedRevisions.storyboard,null);
-  await assert.rejects(prompt(),/authoring_out_of_order/);
+  await assert.rejects(tool('prompt_write',{episode,expectedBoardRevision:ready.boardRevision,expectedSha256:readBoard(dir).sha256,
+    imagePromptDrafts:[{id:'s0001',role:'start',prompt:'A torn envelope.'}]}), /authoring_out_of_order/);
   writeFileSync(join(dir,'synopsis.md'), 'A courier finds two letters.');
   await assert.rejects(sequence(), /authoring_out_of_order/);
   await assert.rejects(tool('story_scene',{path:dir,scenes:[scene]}), /authoring_out_of_order/);
