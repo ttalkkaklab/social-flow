@@ -2,9 +2,10 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import * as nodeModule from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
+import { cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
@@ -31,10 +32,25 @@ const promptWrite = episodeSchema.extend({
     imagePromptDrafts: storyboardApplySchema.shape.imagePromptDrafts,
     videoPrompts: z.array(videoPrompt).min(1).optional(),
 }).refine(input => input.imagePromptDrafts || input.videoPrompts, 'Supply imagePromptDrafts or videoPrompts');
-function directoryFor(target) {
+const cameraReview = episodeSchema.extend({
+    sceneNo: z.number().int().positive(), action: z.enum(['prepare', 'record']),
+    expectedRevision: revision.optional().describe('For record, use the revision returned by prepare.'),
+    review: cameraAssessment.optional().describe('For record, supply the independent findings for every shot.'),
+}).refine(input => input.action === 'record'
+    ? input.expectedRevision !== undefined && input.review !== undefined
+    : input.expectedRevision === undefined && input.review === undefined, 'Supply expectedRevision and review together for record. Omit both for prepare.');
+function reviewCamera(input) {
+    const { win, sha256 } = readBoard(directoryFor(input.episode, true));
+    return input.action === 'prepare' ? cameraReviewPacket(input.episode, win, input.sceneNo)
+        : recordSceneCameraReview(input.episode, win, input.sceneNo, input.expectedRevision, input.review, sha256);
+}
+function directoryFor(target, allowCameraReviewCopy = false) {
     const project = requireReadyProject(target);
     const episode = realpathSync(target);
-    if (!lstatSync(target).isDirectory() || dirname(episode) !== project.paths.episodes)
+    const [owner, work, ...copy] = relative(project.paths.episodes, episode).split(sep);
+    const productionCopy = allowCameraReviewCopy && owner !== '..' && work === '.work' && copy.length > 0 &&
+        lstatSync(join(project.paths.episodes, owner, 'storyboard', 'scenes.js'), { throwIfNoEntry: false })?.isFile();
+    if (!lstatSync(target).isDirectory() || dirname(episode) !== project.paths.episodes && !productionCopy)
         throw new Error("Supply an episode in the configured project's episodes folder");
     const directory = join(episode, 'storyboard');
     if (!lstatSync(directory).isDirectory())
@@ -92,7 +108,12 @@ function readPrompts({ episode }) {
     const dir = directoryFor(episode);
     const { win, sha256 } = readBoard(dir);
     const { validatedRevisions, boardRevision, tracked } = readAuthoringStatus(dirname(dir), win);
-    return { sha256, boardRevision, validatedRevisions, tracked,
+    const sceneNumbers = [...new Set((win.SCENES ?? []).map(s => s.scene).filter((n) => typeof n === 'number'))];
+    const cameraReviews = sceneNumbers.map(n => {
+        const { sceneNo, status, revision } = cameraReviewPacket(episode, win, n);
+        return { sceneNo, status, revision };
+    });
+    return { sha256, boardRevision, validatedRevisions, tracked, cameraReviews,
         imagePromptDrafts: (win.SCENES ?? []).flatMap(shot => Object.entries(shot.visual?.imagePromptDrafts ?? {})
             .map(([role, prompt]) => ({ id: shot.id, role, prompt }))),
         videoPrompts: (win.STRUCTURE?.scenes ?? []).flatMap(scene => [
@@ -138,6 +159,14 @@ function writePrompts(input) {
             scene.videoDirection.prompt = prompt;
         }
     }
+    const reviewedScenes = (input.videoPrompts ?? []).map(p => p.sceneNo);
+    for (const draft of input.imagePromptDrafts ?? []) {
+        const shot = win.SCENES?.find(card => card.id === draft.id);
+        if (shot?.scene === undefined)
+            throw new Error('camera_review_scene_missing: place shot ' + draft.id + ' in a scene');
+        reviewedScenes.push(shot.scene);
+    }
+    requireSceneCameraReviews(input.episode, win, reviewedScenes, files);
     const source = serializeBoard(win, header);
     const temporary = file + '.' + randomUUID() + '.tmp';
     // The editorial revision includes story text on legacy boards too. Compare every source under the document lock.
@@ -162,6 +191,7 @@ function authoringTool(name, title, description, schema, run) {
 export const episodeAuthoringTools = [
     authoringTool('story_read', 'Read episode story', 'Read the episode synopsis, detailed story and their revision hashes.', episodeSchema, readStory),
     authoringTool('story_write', 'Write episode story', 'Save prose or edit one spoken event in the detailed story. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
+    authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.', cameraReview, reviewCamera),
     authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and the storyboard revisions.', episodeSchema, readPrompts),
     authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board.', promptWrite, writePrompts),
     authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up visual styles, filming techniques and their usage guides.', z.object({}).strict(), () => load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/glossary.js')).readGlossary()),

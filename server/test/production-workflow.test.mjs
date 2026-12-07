@@ -7,7 +7,7 @@ import { manageProject } from '../dist/project.js';
 import { ROUTES } from '../dist/handlers.js';
 import { readBoard } from '../dist/storyboard.js';
 import { manageWorkflow } from '../dist/production-workflow.js';
-import { setupProject } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject } from './workflow-fixture.mjs';
 import authoring from '../../skills/storyboard/references/episode-authoring.js';
 
 test('text storyboard completion checks the stored hook and reports an unreviewed opening honestly', t => {
@@ -56,7 +56,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   const status = async () => (await workflow({action:'status'})).authoringStatus;
   const complete = async (name, expectedRevision) => workflow({action:'complete',authoringStage:name,expectedRevision});
   const sequences = [{id:'q1',title:'Return',purpose:'Discover who sent the letter.'}];
-  const scene = {sequence:'q1',no:1,speakers:[],place:'Post office',time:'Morning',
+  const scene = {sequence:'q1',no:1,speakers:[],place:'Post office',time:'Morning',directionDefaults:{camera:'camera.static'},
     event:'An envelope returns.',summary:'A torn envelope slides through the slot.', exitTransition:{transition:'end'}};
   const sequence = () => tool('story_sequence',{path:dir,sequences,primaryHookType:'in_medias_res'});
   assert.equal((await status()).nextRole, 'writer');
@@ -128,6 +128,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   assert.deepEqual(ready.validatedRevisions,{story:currentStory,storyboard:ready.boardRevision});
   assert.deepEqual(JSON.parse(await tool('storyboard_read',{path:dir,level:'outline',includeTechniques:false})).authoring,ready);
   await assert.rejects(prompt(), /expected_revision_required/);
+  reviewedFixture(episode);
   await tool('story_scene',{path:dir,expectedBoardRevision:ready.boardRevision,scenes:[{...scene,videoDirection:direction}]});
   await prompt(ready.boardRevision);
   assert.equal((await status()).boardRevision, ready.boardRevision);

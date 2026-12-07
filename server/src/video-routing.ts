@@ -46,6 +46,7 @@ import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptT
 import { checkVoiceReplay, compareSuppliedTrack, type ReplayReference } from './voice-replay.js';
 import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
+import { requireSceneCameraReviews } from './scene-camera-review.js';
 import { requirePromptHandoff } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 
@@ -87,14 +88,15 @@ interface Context {
   snapshotRevision: string | null;
   lines: string[][]; production: Record<string, unknown>; board: Record<string, unknown>; shot: Record<string, unknown>;
 }
-export function routingContext(episode: string, shotId?: string, sceneNo?: number, selectionOnly?: boolean, part?: string): Context {
+export function routingContext(episode: string, shotId?: string, sceneNo?: number, selectionOnly?: boolean, part?: string, reviewBeforePrompt = false): Context {
   const reader = load(shared) as {
-    readVideoContext(episode: string, shotId?: string, sceneNo?: number, selectionOnly?: boolean, part?: string): Context;
+    readVideoContext(episode: string, shotId?: string, sceneNo?: number, selectionOnly?: boolean, part?: string, verifyScene?:(board:Board, sceneNo:number)=>void): Context;
     MissingSceneDirection: new (...args: never[]) => Error & {members: Record<string,unknown>[]; selection: Selection; board: Record<string,unknown>};
   };
-  try { return reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part); }
+  try { return reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part,
+    reviewBeforePrompt ? (board, no) => requireSceneCameraReviews(episode, board, [no]) : undefined); }
   catch (error) {
-    if (sceneNo === undefined || !(error instanceof reader.MissingSceneDirection)) throw error;
+    if (!reviewBeforePrompt || sceneNo === undefined || !(error instanceof reader.MissingSceneDirection)) throw error;
     if (error.selection.engine === 'astra-genai' && error.selection.model === 'minimax-h3' &&
         error.members.some(card => card.duration === undefined && !card.timeline)) throw error;
     // Older storyboards still have ordered cards. Show their inputs in the refusal
@@ -711,7 +713,7 @@ function resolvePlanContext(input: PlanInput) {
     throw new Error('scene_split_required: video_plan takes one complete authored scene with every shot in its original order.');
   requireReadyProject(input.episode, { allowVideoSnapshot: true });
   requirePromptHandoff(input.episode);
-  const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part);
+  const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part, true);
   const geography = load(structurePath).sceneGeography(context.board, input.sceneNo);
   if (geography.findings.length) throw new Error(geography.findings[0].what);
   assertSceneMembers(context, context);

@@ -1,4 +1,4 @@
-import { setupProject, png } from './workflow-fixture.mjs';
+import { setupProject, png, reviewedFixture } from './workflow-fixture.mjs';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -81,6 +81,7 @@ function fixture(t, video = selection, auth = {}) {
    for (const [index, card] of board.SCENES.entries()) card.scene ??= index + 1;
    board.STRUCTURE ??= {scenes:[{no:1},{no:2}]};
    fs.writeFileSync(path.join(episode,'storyboard/scenes.js'),Object.entries(board).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
+   reviewedFixture(episode, board);
  };
  save();
  const old=config.arkApiKey; config.arkApiKey='fixture'; t.after(()=>{config.arkApiKey=old;});
@@ -1492,6 +1493,9 @@ test('a GenAI scene names each shot missing its direction and preserves ordered 
  f.save();
  assert.throws(()=>planVideo(input),error=>error.sceneRequest.cuts[0].frame===96 &&
    error.missing.some(m=>m.role==='scene_direction') && error.missing.some(m=>m.lineId==='l1'));
+ // A failed preflight may disclose a fully composed prompt only after camera review.
+ fs.rmSync(path.join(f.episode,'.work/scene-camera-reviews/1.json'));
+ assert.throws(()=>planVideo(input,false), error => /camera_review_required/.test(error.message) && !error.sceneRequest);
  f.board.STRUCTURE.scenes[0].videoDirection=direction;
  f.save();
  assert.throws(()=>planVideo({...input,sceneNo:undefined,shotId:'s2'}),/sceneNo|shotId/);
@@ -1929,6 +1933,7 @@ test('Seedance moderation releases the budget on normal polling and recovery', a
     return Response.json(init.method === 'POST' ? { id:'cgt-normal' } : {status:'failed',error:{message:'moderation'}});
   });
   execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color=s=320x320','-frames:v','1',path.join(f.episode,'storyboard/opening.png')]);
+  reviewedFixture(f.episode);
   const first = f.plan('normal');
   assert.ok(first.quote.reserveUsd * 2 > 1.2);
   await ROUTES.video_execute({episode:f.episode,planId:first.id});
@@ -2356,6 +2361,7 @@ test('scene submission requires shot images and distinguishes soft references fr
   assert.deepEqual(planVideo(input,false).sceneRequest.shotReferenceImages.map(g=>g.shotId),['s2']);
   assert.equal(anchored.args.referenceImagePaths,undefined);
   f.board.STORY = {shotBoundaryVersion:1};
+  f.board.STRUCTURE.scenes[0].directionDefaults = {cameraPolicy:'Hold a fixed frame.'};
   f.save();
   assert.throws(()=>planVideo(input,false),/shot_image_unbound: s2 opening.*parts at s2/);
   const originalFrames = scene.frames;
@@ -2432,6 +2438,7 @@ test('a guide on the first shot of a silent GenAI scene leaves the request uncha
   // A designated input the request does not carry is named before generation.
   assert.ok(plan.directionWarnings.some(message => message.startsWith('shot_reference_omitted: ' + guide.shotId)));
   f.board.STORY = {shotBoundaryVersion:1};
+  f.board.STRUCTURE.scenes[0].directionDefaults = {cameraPolicy:'Hold a fixed frame.'};
   f.save();
   assert.throws(()=>planVideo(input,false),/shot_image_unbound: s1 opening/);
   shot.referenceImage = 'opening.png';
@@ -2965,6 +2972,47 @@ test('new H3 takes preserve speech and source music while all new score goes to 
  other.board.STRUCTURE.scenes[0].music = {decision:'native',reason:'Use H3 audio.'};
  other.save();
  assert.throws(() => planVideo({episode:other.episode,sceneNo:1,requestId:'other-model',maxCostUsd:0}), /scene_native_music_unsupported/);
+});
+
+test('H3 previews the saved shot against its physical route before submitting', t => {
+ const f = fixture(t,{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'});
+ const scene = {no:1,directionDefaults:{cameraPolicy:'The camera tracks alongside the wagon.'},
+   videoDirection:{openingPositions:[],emotion:'Tense anticipation.',h3Pacing:{seconds:5},referenceContinuity:{
+     opening:'A wagon waits at the arch.',bridge:'The wagon enters the town.',closing:'The wagon reaches the inner street.',
+     groups:[{throughCard:1,action:'The wagon enters the town.'}]}}};
+ const card = {id:'s1',scene:1,referenceImage:'opening.png',shot:{render:{mode:'generated_video'}},
+   visual:{camera:{movement:'truck parallel to the subject',target:'the wagon',path:'Track beside the wagon through the arch to the inner street.'}}};
+ f.board.STRUCTURE.scenes = [scene];
+ f.board.SCENES = [card];
+ const check = (words, id) => {
+   scene.videoDirection.prompt = '[Shot 1] {s1.image} ' + words;
+   f.save();
+   const planned = planVideo({episode:f.episode,sceneNo:1,requestId:id,maxCostUsd:0}, false);
+   assert.ok(planned.args.prompt.includes(words));
+   return planned.directionWarnings.filter(w => w.startsWith('h3_camera_'));
+ };
+ assert.deepEqual(check('The camera trucks beside the wagon through the arch and stops on the inner street.','valid'),[]);
+ assert.match(check('The wagon enters the inner street. The camera trucks alongside a flag on the roof.','wrong-route').join(' '),/h3_camera_path_unconfirmed: s1/);
+ assert.match(check('The wagon crosses the arch. The camera pans right.','wrong-family').join(' '),/h3_camera_contradicted: s1/);
+ assert.match(check('The wagon moves through the arch to the inner street.','actor-only').join(' '),/h3_camera_missing: s1/);
+ delete card.visual.camera;
+ assert.match(check('The wagon enters town.','scene-policy').join(' '),/h3_camera_route_unconfirmed/);
+ // Each part owns its local moves. The whole-scene policy also names the other part.
+ scene.directionDefaults.cameraPolicy='Truck beside the wagon, then dolly out on the driver.';
+ scene.videoDirection.camera='Truck beside the wagon.';
+ card.visual.camera={movement:'truck parallel to the subject'};
+ const later=structuredClone(card);
+ later.id='s2'; later.visual.camera={movement:'dolly out'};
+ f.board.SCENES.push(later);
+ scene.videoDirection.prompt='[Shot 1] {s1.image} The camera trucks beside the wagon.';
+ scene.parts=[{from:'s2',videoDirection:{...scene.videoDirection,camera:'Dolly out on the driver.',
+   prompt:'[Shot 1] {s2.image} The camera dollies out from the driver.'}}];
+ f.save();
+ for (const part of ['A','B']) {
+   const plan=planVideo({episode:f.episode,sceneNo:1,part,requestId:'parts-'+part,maxCostUsd:0},false);
+   assert.deepEqual(plan.directionWarnings.filter(w=>w.startsWith('h3_camera_')),[]);
+ }
+
 });
 
 test('a silent H3 scene can use its shot picture as the only composition', async t => {
@@ -3510,6 +3558,10 @@ test('a stored cast declaration cannot silently reverse the submitted face bindi
   f.board.STORY = { ...f.board.STORY, primaryHookType: 'in_medias_res', hookContractVersion: 1 };
   f.board.SCENES.forEach((s,i)=>{s.id='s000'+(i+1);s.summary=s.visual.action;s.type='hooking';s.visual.character=s.narration[0].speaker;});
   f.save();
+  const scene = {...f.board.STRUCTURE.scenes[0],sequence:'q1',place:'Doorway',time:'Night',
+    event:'The guest returns',summary:'The guest comes home.'};
+  await ROUTES.story_scene({path:dir,scenes:[scene]});
+  reviewedFixture(f.episode);
   const input={episode:f.episode,sceneNo:1,wholeScene:true,args:{reserveUsd:0}};
   const get=async (id,prompt)=>JSON.parse((await ROUTES.video_plan({...input,requestId:id,...(prompt ? {prompt} : {})})).content[0].text);
   const original = await get('opening');
@@ -3518,16 +3570,13 @@ test('a stored cast declaration cannot silently reverse the submitted face bindi
   const swapped = original.promptTemplate.replace('{hero.face}: character, hero','{guest.face}: character, hero')
     .replace('{guest.face}: character, guest','{hero.face}: character, guest');
   assert.notEqual(swapped,original.promptTemplate);
-  const scene = f.board.STRUCTURE.scenes[0];
   async function saveDraft(prompt) {
     const draft = {engine:original.selection.engine,model:original.selection.model,operation:'reference',prompt};
-    const stored = await ROUTES.story_scene({path:dir,scenes:[{...scene,sequence:'q1',place:'Doorway',time:'Night',
-      event:'The guest returns',summary:'The guest comes home.',videoDirection:{...scene.videoDirection,promptDrafts:[draft]}}]});
+    const stored = await ROUTES.story_scene({path:dir,scenes:[{...scene,videoDirection:{...scene.videoDirection,promptDrafts:[draft]}}]});
     assert.ok(!stored.isError, stored.content[0].text);
   }
   async function savePrompt(prompt) {
-    const result = await ROUTES.story_scene({path:dir,scenes:[{...scene,sequence:'q1',place:'Doorway',time:'Night',
-      event:'The guest returns',summary:'The guest comes home.',videoDirection:{...scene.videoDirection,prompt}}]});
+    const result = await ROUTES.story_scene({path:dir,scenes:[{...scene,videoDirection:{...scene.videoDirection,prompt}}]});
     assert.ok(!result.isError,result.content[0].text);
   }
   const edit = text => original.promptTemplate + '\n' + text;
@@ -3599,6 +3648,7 @@ test('a public timed-action edit replaces copied action and sound while keeping 
   assert.match(before,/The hatch opens/);
   const wrote = await ROUTES.shot_prompt({path:location,id:card.id,action:current,sound:'Soft footsteps echo.'});
   assert.match(wrote.content[0].text,/Wrote/);
+  reviewedFixture(f.episode);
   const after = await ask();
   assert.doesNotMatch(after,/The hatch opens/);
   assert.equal(after.split(current).length-1,1);
@@ -3610,6 +3660,7 @@ test('a public timed-action edit replaces copied action and sound while keeping 
   const saved = readBoard(location).win.SCENES[0];
   const changed = await ROUTES.storyboard_apply({path:location, shotsById:[{id:card.id,shot:{...saved,timeline:{...saved.timeline,action:later}}}],draft:true});
   assert.match(changed.content[0].text,/Wrote/);
+  reviewedFixture(f.episode);
   const revised = await ask();
   assert.match(revised,/Only the upper hatch moves/);
   assert.doesNotMatch(revised,/stays closed|The hatch opens/);
@@ -3655,6 +3706,7 @@ test('timed shot positions, closing frames and opening crops agree in the actual
   const getPlan=async()=>JSON.parse((await ROUTES.video_plan({episode:f.episode,sceneNo:1,wholeScene:true,requestId:'edit-openings',args:{reserveUsd:0}})).content[0].text);
   const id='s0002', positions=position('Beside the new blue window.');
   assert.match((await ROUTES.shot_prompt({path:root,id,action:'The light dims.',openingPositions:positions,end:'The latch stands wide open.'})).content[0].text,/Wrote/);
+  reviewedFixture(f.episode);
   const revised=await getPlan();
   assert.deepEqual(revised.sceneRequest.shots[1].openingPositions,positions);
   assert.ok(revised.args, JSON.stringify({keys:Object.keys(revised),code:revised.code,missing:revised.missing}));
@@ -3668,9 +3720,11 @@ test('timed shot positions, closing frames and opening crops agree in the actual
   assert.doesNotMatch(endImage(),/latch is shut/);
   assert.match((await ROUTES.shot_icons({path:root,shots:[{id,size:'cu',frames:{mode:'first_last',endState:'The latch falls shut.'}}]})).content[0].text,/Wrote/);
   assert.match(endImage(),/latch falls shut/);
+  reviewedFixture(f.episode);
   await assert.rejects(getPlan,/shot_framing_conflict.*s0002.*timeline.framing/);
   const saved=current(), framing='Close-up of the dial at first. Wide shot at the end as the camera pulls back to reveal the room.';
   assert.match((await ROUTES.storyboard_apply({path:root,shotsById:[{id,shot:{...saved,timeline:{...saved.timeline,framing}}}],draft:true})).content[0].text,/Wrote/);
+  reviewedFixture(f.episode);
   const fixed=await getPlan();
   assert.ok(fixed.args.prompt.includes(framing));
   assert.match(fixed.args.prompt,/latch falls shut/);
@@ -3684,6 +3738,7 @@ test('production copies cannot submit a subset or a reordered original scene',t=
  fs.cpSync(path.join(f.episode,'storyboard'),path.join(copy,'storyboard'),{recursive:true});
  fs.mkdirSync(path.join(copy,'.work'),{recursive:true});
  fs.copyFileSync(path.join(f.episode,'.work/model-settings.json'),path.join(copy,'.work/model-settings.json'));
+ reviewedFixture(copy);
  f.board.SCENES[1].scene=1;f.save();
  const input={episode:copy,sceneNo:1,requestId:'test-original-scope',operation:'image',args:{durationSeconds:8}};
  assert.throws(()=>planVideo(input,false),/original scene 1.*s1, s2.*has \[s1\]/);
@@ -3691,6 +3746,7 @@ test('production copies cannot submit a subset or a reordered original scene',t=
  f.board.STRUCTURE.scenes[0].videoDirection={openingPositions:[]};
  const reordered={...f.board,SCENES:[...f.board.SCENES].reverse().map(shot=>({...shot,duration:2}))};
  fs.writeFileSync(copyFile,Object.entries(reordered).map(([key,value])=>'window.'+key+'='+JSON.stringify(value)+';').join('\n'));
+ reviewedFixture(copy);
  assert.throws(()=>planVideo(input),/original scene 1.*s1, s2.*has \[s2, s1\]/);
 });
 
@@ -3955,6 +4011,7 @@ test('Higgsfield preserves each shot and refuses model or frame constraints befo
   shot.visual.frames = {mode:'first_last',start:'opening.png',end:'closing.png'};
   shot.visual.guideFrames = [{required:true,path:'closing.png'}];
   f.board.STORY = {shotBoundaryVersion:1};
+  f.board.STRUCTURE.scenes[0].directionDefaults = {cameraPolicy:'Hold a fixed frame.'};
   f.save();
   const plan = dry();
   assert.deepEqual(plan.requiredPictures.map(row=>row.field),['medias[0].sourcePath','medias[1].sourcePath']);
@@ -4059,6 +4116,7 @@ test('strict H3 binds every shot opening in its own paragraph and refuses a miss
   const dir = path.join(f.episode,'storyboard');
   const direction = f.board.STRUCTURE.scenes[0].videoDirection;
   f.board.STORY = {...f.board.STORY,shotBoundaryVersion:1};
+  f.board.STRUCTURE.scenes[0].directionDefaults = {cameraPolicy:'Hold a fixed frame.'};
   guest.referenceImage = 'guest.png';
   host.narration[0].tts = 'Wait.';
   guest.narration[0].tts = 'Yes.';
