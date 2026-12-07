@@ -6081,6 +6081,13 @@ window.STORYBOARD_READY = (async function () {
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + esc(guideStats) + "</span>" +
            '</summary><div class="scene-band-body">';
       var takes = sceneCardTakes(grp, players, firstPart);
+      (window.STAGING_ANIMATICS || []).filter(function (reel) {
+        return grp.items.some(function (item) { return item.s.id === reel.opening; });
+      }).forEach(function (reel) {
+        var label = reel.scope === 'board' ? (LANG === 'ko' ? '전체 프리비즈' : 'Storyboard animatic') :
+          (LANG === 'ko' ? '씬 프리비즈' : 'Scene animatic');
+        h += '<details class="scene-note"><summary>' + esc(label) + '</summary><video controls playsinline preload="none" style="width:100%;max-height:60vh" aria-label="' + esc(label) + '" src="' + esc(reel.clip) + '"></video></details>';
+      });
       h += sceneMediaHtml(grp, takes);
       var settings = sceneSettingsHtml(sc, grp, coverage.defaults) + sceneDesignNotes(grp.scene);
       if (grp.issue) settings += '<p class="note-warning">' + esc(grp.issue) + '</p>';

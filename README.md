@@ -448,6 +448,12 @@ diagnostics warn about position, direction, gaze, custody and action-axis change
 related cuts; intentional time skips carry a reason. Cast sheets supply appearance while
 the shared location controls composition. Actual generated images still need inspection.
 
+For a moving storyboard before AI images, register reusable character rigs and prop
+grips with `location_manage sheet_asset`, bind their sheet versions and camera marks,
+then run `animatic`. The local MP4 and storyboard player show the cut sequence.
+The result includes wrist reach, prop contact distances and sampled visibility.
+See [direct a Blender animatic](skills/storyboard/references/sheet-staging.md).
+
 ## Requirements
 
 - Node 20+, ffmpeg, Google Chrome (headless capture), python3

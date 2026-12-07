@@ -1,0 +1,128 @@
+# Direct a Blender animatic from the storyboard
+
+Use the bundled `location_manage` tool. The storyboard animatic is a local, silent
+camera and blocking study. The stage can run before any shot image or video plan.
+Keep the approved sheet panels for identity and appearance. A rendered camera move
+can guide a later model take; inspect the take to see which movement it kept.
+
+## Build the sheets
+
+Read the character's body description and panels or the prop's current appearance,
+condition and observed real dimensions. Use the same ID as the cast or prop ledger.
+Call `sheet_assets` with the channel's **assets** directory to see existing versions.
+Use `sheet_asset` there for a recurring visible character or a prop whose size, grip
+or silhouette affects the staging. The first example builds a 19-bone character
+with two wrists; the second builds a box whose base is at its origin. Metres, Z up,
+front toward −Y. Anatomical left is +X. Match body width across outfits. Keep the
+voice and reference images on the existing sheet.
+
+```json
+{"action":"sheet_asset","assetRoot":"/show/assets","asset":{"kind":"character","id":"mara","version":1,"height":1.70,"widthScale":1,"color":"#cb7342"}}
+```
+
+```json
+{"action":"sheet_asset","assetRoot":"/show/assets","asset":{"kind":"prop","id":"case","version":1,"size":[0.19,0.14,0.12],"grip":[0,0,0.06],"color":"#ebc539"}}
+```
+
+For a rigid compound prop, supply `asset.parts`. Each named part has a
+`shape` (box, cylinder or sphere), `size`, `center` and optional local
+`rotationDeg` and `color`. For example a box lid measuring 19 × 14 × 2 cm,
+centred 11 cm above the base, is
+`{"name":"lid","shape":"box","size":[0.19,0.14,0.02],"center":[0,0,0.11]}`.
+The tool returns the measured bounds of the saved geometry.
+
+For a distinctive outline, finish the model in Blender or build/import it with
+the [Blender bridge](blender-previz.md). Pass `source:{blend:"/path/model.blend",object:"Root"}`
+to either recipe. Put the root at the origin with identity transform; model its
+geometry at the declared dimensions. Pack external files. Below a character root,
+put one armature with a head bone and two wrist bones immediately below each
+forearm. Map custom names with `bones:{head:"Head",left:"LeftHand",right:"RightHand"}`.
+For a static prop, set the origin and grip in the same axes. The [Blender sheet renderer](sheet_staging.py) packages
+that hierarchy into the sheet under `characters/<id>/previs/vN` or
+`props/<id>/previs/vN`. Repeating the recipe reuses it. Give changed geometry a
+new version and select it explicitly when rebinding a shot.
+
+## Choose the shot before writing coordinates
+
+1. Read the scene actions, cast IDs, prop ledger and the preceding shot's closing
+   state. Read the location manifest's camera coordinates and object positions.
+   Identify what the audience should see first, which action changes their
+   attention, and what they must see at the cut. Put the first decision in the
+   board's opening view and the other two in `staging.cue` and `staging.landing`.
+2. Hold the camera when both the action and its reaction read in frame. For a
+   pan, keep the camera position and change its target. For a dolly, move the
+   camera; keep the lens fixed when a change of perspective is the point. For an
+   arc, add a side waypoint around the subject, then aim the landing. Use
+   `cameraInterpolation:"smooth"` for a continuous eased move. Duplicate a
+   transform at a later fraction to wait for the cue. Compare the actor axis with
+   the previous camera. Stage the visible crossing when the camera changes sides.
+3. Put each actor's feet in `blocking`, using the height on the sheet. Keep
+   off-camera actors so their position survives a reverse angle. Name the gaze
+   target separately from body yaw. Use `staging.actors[].via` for an intermediate
+   floor mark. Give wrist targets only to the hands the action directs; coordinates
+   are absolute world positions, including when the body moves.
+4. Give each prop one physical path. A world key places its origin. A hand key
+   puts its grip on the named wrist; optional rotation is in that wrist's axes.
+   A world-to-world path interpolates. Custody changes at the first frame on or
+   after the incoming key. For a handover, place both wrists together at the
+   same fraction, change the prop's hand there, then separate the hands. Copy the
+   receiving hand and closing prop state to the next shot. Keep `visual.props` and
+   the story ledger consistent. A ledger entry alone does not animate a grip.
+
+## Bind and play
+
+This example assumes two registered character sheets (`mara` and `eli`), a
+registered `case` and an existing set with state `day` and camera `wide`. The
+camera passes to the side; both hands meet in front of the actors. Replace the room
+marks with measurements from the actual location. A single camera key at 0 holds;
+multiple camera keys span 0 to 1. Preview fractions describe the shot's progression;
+the authored board keeps its scene or part length and its action-based cut cues.
+
+```json
+{
+  "action":"bind","board":"/show/episodes/exchange/storyboard/scenes.js","shotId":"s0001",
+  "manifest":"/show/assets/locations/office/v1/location.json","stateId":"day","cameraId":"wide",
+  "continuityGroup":"desk-exchange","assetRoot":"/show/assets",
+  "blocking":{"axis":["mara","eli"],"actors":[
+    {"id":"mara","height":1.70,"color":"#cb7342","start":{"position":[-0.43,0,0],"rotationZDeg":90,"gazeTarget":"eli"}},
+    {"id":"eli","height":1.70,"color":"#4283cb","start":{"position":[0.43,0,0],"rotationZDeg":-90,"gazeTarget":"mara"}}
+  ]},
+  "staging":{
+    "cue":"Mara lifts the case into view.","landing":"Eli draws it back in his left hand.","weight":2,
+    "cameraInterpolation":"smooth","camera":[
+      {"at":0,"position":[-1.1,-3.4,1.5],"target":[0,0,1.1],"lensMm":35},
+      {"at":0.5,"position":[-0.6,-3,1.55],"target":[0,-0.1,1.1],"lensMm":35},
+      {"at":1,"position":[0,-2.7,1.45],"target":[0,-0.1,1.13],"lensMm":35}
+    ],
+    "actors":[
+      {"id":"mara","version":1,"hands":[{"side":"right","keys":[
+        {"at":0,"position":[-0.32,-0.22,1]},{"at":0.5,"position":[0,-0.21,1.13]},{"at":1,"position":[-0.32,-0.24,1.03]}]}]},
+      {"id":"eli","version":1,"hands":[{"side":"left","keys":[
+        {"at":0,"position":[0.4,-0.2,0.92]},{"at":0.5,"position":[0,-0.21,1.13]},{"at":1,"position":[0.30,-0.24,1.16]}]}]}
+    ],
+    "props":[{"id":"case","version":1,"keys":[
+      {"at":0,"space":"hand","actor":"mara","side":"right"},
+      {"at":0.5,"space":"hand","actor":"eli","side":"left"}]}]
+  }
+}
+```
+
+Bind the other shots. Run `{"action":"animatic","board":"/show/episodes/exchange/storyboard/scenes.js","sceneNo":1,"fps":24}`.
+Omit `sceneNo` for the staged board. Shot weights divide the scene or part's
+available preview frames; the export lists their actual ranges. For a single group
+with no saved duration, pass `seconds` as its preview length. The renderer leaves
+episode video settings and dialogue alone. Open the returned `reviewPage` to play
+the scene or full-board animatic at the first included shot. If an existing review
+page cannot be refreshed, the tool returns the MP4 and its HTML export warning.
+
+Play the clip through the exchange and the cut. Inspect the opening, landing and
+intermediate mark where the prop should first be visible. For each shot the result
+includes a local clip and endpoint PNGs (relative to the board), the transfer
+`gapMetres`, screen coordinates with bottom-left origin, centre-ray `blockedBy`
+and the wrist-to-target error in metres at sampled frames. A centre behind a hand
+may still leave most of a prop visible; inspect its silhouette in the image.
+Move actors closer if the hands cannot reach. Change the camera side, height or
+waypoint if the foreground hides the exchange. Rebind, render and compare. Use
+`check` with the continuity group for jumps between cuts. The regular `shot_image`
+request uses the current staged opening as its composition reference and retains
+the usual character, prop and location appearance references.

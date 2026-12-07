@@ -3573,8 +3573,10 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     throw new Error(`shot_image: ${args.id} is a ${route ?? 'unrouted'} cut; only still_camera and generated_video cuts take a start image`);
   const geography = contract().sceneGeography(win, shot.scene, {id: args.id, location: args.location});
   if (geography.findings.length) throw new Error(geography.findings[0].what);
+  const binding = shot.shot?.location as { id?: string; manifest?: string; staging?: unknown } | undefined;
+  const staged = binding?.staging ? binding : undefined;
   const location = args.location ?? shot.locationId ?? owner?.locationId ?? (typeof visual.locationId === 'string' ? visual.locationId :
-    continuous && typeof priorLocation === 'string' ? priorLocation : undefined);
+    staged?.id ?? (continuous && typeof priorLocation === 'string' ? priorLocation : undefined));
   // An end image keeps its own props (frames.endProps) — a prop handed over can appear only at the end.
   const recorded = args.frame === 'end' && Array.isArray(frames.endProps) ? frames.endProps : visual.props;
   const props = args.props ?? (Array.isArray(recorded) ? recorded.filter((id): id is string => typeof id === 'string') : []);
@@ -3673,8 +3675,11 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   } else if (args.frame === 'start') warnings.push({ level: 'warn', where: args.id, what: 'no content-led opening view: choose the attention subject, crop and viewpoint with shot_icons view before making a new production image; legacy framing is used' });
   // A sheet with a built set (SB_DOC.locations[].manifest) is rendered from this shot's own camera — its size and
   // angle, aimed at its blocked cast — and that render is the picture's composition; the sheet image only gives the look.
-  const set = typeof entry?.manifest === 'string' ? locationContract().shotFrame(win, shots.indexOf(shot), boardDir,
-    { manifest: entry.manifest, cast, size: plan.size, angle: plan.angle, width, height }) : null;
+  if (staged && typeof entry?.manifest !== 'string' && staged.id !== location)
+    throw new Error('Staged camera and requested location differ; rebind this shot before generating');
+  const setManifest = entry?.manifest ?? staged?.manifest;
+  const set = typeof setManifest === 'string' ? locationContract().shotFrame(win, shots.indexOf(shot), boardDir,
+    { manifest: setManifest, cast, size: plan.size, angle: plan.angle, width, height }) : null;
   if (set) warnings.push(...set.warnings.map((what) => ({ level: 'warn' as const, where: args.id, what })));
   else if (location && args.frame === 'start') {
     // A place two or more pictures share gets a set first (location-assets.md): without one each picture recomposes the room.

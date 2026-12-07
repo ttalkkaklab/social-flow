@@ -1,0 +1,46 @@
+import { z } from 'zod';
+const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,54}$/);
+const xyz = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]);
+const metres = z.number().positive().max(20);
+const dimensions = z.tuple([metres, metres, metres]);
+const propPart = z.object({
+    name: id, shape: z.enum(['box', 'cylinder', 'sphere']), size: dimensions,
+    center: xyz, rotationDeg: xyz.optional(), color: z.string().regex(/^#[a-fA-F0-9]{6}$/).optional(),
+}).strict().describe('One solid in prop-local metres. Example: a book cover centred at [0,0,0.032]. Cylinders point along Z.');
+const at = z.number().min(0).max(1).describe('Fraction of this preview shot, 0 opening, 1 landing.');
+const version = z.number().int().positive();
+const side = z.enum(['left', 'right']);
+const keys = (schema) => z.array(schema).min(1).max(64);
+const source = z.object({
+    blend: z.string().min(1).describe('Self-contained local .blend source. The named root and descendants are copied.'),
+    object: z.string().min(1).describe('Root object, at floor origin for cast or the authored origin for props.'),
+}).strict();
+const rig = z.object({
+    head: z.string().min(1), left: z.string().min(1), right: z.string().min(1),
+}).strict().describe('Head and wrist bone names on the single armature. Each wrist descends from forearm and upper arm.');
+export const sheetAssetSchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('character'), id, version, height: metres, color: z.string().regex(/^#[a-fA-F0-9]{6}$/),
+        widthScale: z.number().min(0.25).max(4).optional().describe('Width multiplier for the default mannequin, e.g. 1.1.'),
+        source: source.optional(), bones: rig.optional() }).strict(),
+    z.object({ kind: z.literal('prop'), id, version, size: dimensions, color: z.string().regex(/^#[a-fA-F0-9]{6}$/),
+        grip: xyz.describe('Grip point in metres relative to the prop root, e.g. [0,0,0.08].'),
+        source: source.optional(), parts: z.array(propPart).min(1).max(64).optional().describe('Build a compound silhouette instead of a single box. Use either parts or source.') }).strict(),
+]);
+const cameraKey = z.object({ at, position: xyz, target: xyz, lensMm: z.number().min(10).max(300) }).strict();
+const handPath = z.object({ side, keys: keys(z.object({ at, position: xyz }).strict()) }).strict();
+const actor = z.object({ id, version, hands: z.array(handPath).max(2).optional(),
+    via: z.array(z.object({ at, position: xyz, rotationZDeg: z.number().finite() }).strict()).max(32).optional()
+}).strict();
+const propKey = z.discriminatedUnion('space', [
+    z.object({ at, space: z.literal('world'), position: xyz, rotationDeg: xyz.optional() }).strict(),
+    z.object({ at, space: z.literal('hand'), actor: id, side, rotationDeg: xyz.optional() }).strict(),
+]);
+export const stagingSchema = z.object({
+    cue: z.string().trim().min(1).describe('Observable trigger, e.g. Mara raises the letter.'),
+    landing: z.string().trim().min(1).describe('What must be visible at the cut, e.g. the seal between both hands.'),
+    weight: z.number().positive().max(1000).optional().describe('Relative share of scene/part preview time; default 1.'),
+    cameraInterpolation: z.enum(['linear', 'smooth']).optional().describe('Linear for a measured truck or deliberate stops; smooth for an eased arc through intermediate marks.'),
+    camera: keys(cameraKey).describe('One key at 0 for a hold. Moves start at 0 and finish at 1; add intermediate keys for a pass, reveal or change of speed. World XYZ in metres.'),
+    actors: z.array(actor).max(32).describe('Sheet versions for blocked cast; optional intermediate floor marks and world-space wrist targets.'),
+    props: z.array(z.object({ id, version, keys: keys(propKey) }).strict()).max(64).describe('Place each sheet prop at 0. Change space at the pickup, handover or release beat.'),
+}).strict();

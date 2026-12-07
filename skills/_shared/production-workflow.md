@@ -1,5 +1,10 @@
 # Production order
 
+For requested Blender previsualization, follow [sheet staging](../storyboard/references/sheet-staging.md)
+after the scene actions and before generating shot images. Render the local storyboard
+animatic and inspect its cut sequence. The video generation settings apply when
+producing the episode take.
+
 ## Episode authoring handoffs
 
 The session coordinates. For each authoring assignment, including revisions and resumed work, launch a new host subagent with the corresponding role. Finish and verify one stage before dispatching a dependent one.

@@ -1,6 +1,8 @@
 /** Location tools use the same installed contract as CLI planning and review. */
 import * as nodeModule from 'node:module';
 import { join } from 'node:path';
+import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
+import { blenderSceneBuildSchema, buildScene } from './blender-bridge.js';
 import { z } from 'zod';
 import { REFERENCES_DIR } from './storyboard.js';
 const loader = nodeModule.createRequire(import.meta.url);
@@ -19,7 +21,9 @@ const blockingSchema = z.object({
     axis: z.tuple([z.string().min(1), z.string().min(1)]).optional(),
 }).strict();
 export const locationSchema = z.object({
-    action: z.enum(['build', 'read', 'sheet', 'bind', 'render', 'previz', 'approve', 'references', 'camera', 'check', 'receipt', 'review', 'match']),
+    action: z.enum(['sheet_asset', 'sheet_assets', 'animatic', 'build', 'read', 'sheet', 'bind', 'render', 'previz', 'approve', 'references', 'camera', 'check', 'receipt', 'review', 'match']),
+    assetRoot: z.string().min(1).optional(), asset: sheetAssetSchema.optional(), staging: stagingSchema.optional(),
+    sceneNo: z.number().int().positive().optional(),
     renderer: z.enum(['blender', 'threejs']).optional(), locationId: z.string().min(1).optional(), view: z.enum(['front', 'back']).optional(),
     verdict: z.enum(['pass', 'warning', 'fail']).optional(),
     provider: z.enum(['host', 'api', 'blender']).optional(), callId: z.string().optional(), referencePaths: z.array(z.string()).optional(),
@@ -38,8 +42,14 @@ export const locationSchema = z.object({
         lensMm: z.number().min(10).max(300), width: z.number().int().min(64).max(4096), height: z.number().int().min(64).max(4096),
     }).passthrough().nullable()).optional(),
 }).strict();
+async function buildSheetProxy(file, spec) {
+    const proxy = spec.kind === 'character' ? { kind: 'person', height: spec.height } : { kind: 'box', size: spec.size };
+    const result = await buildScene(blenderSceneBuildSchema.parse({ blendPath: file, proxies: [{ name: 'subject', color: spec.color, ...proxy }] }));
+    if (!result.success)
+        throw new Error(result.error);
+}
 export async function manageLocation(args) {
     const input = locationSchema.parse(args);
     const contract = loader(join(REFERENCES_DIR, 'location-assets.js'));
-    return contract.run(input);
+    return contract.run(input, buildSheetProxy);
 }

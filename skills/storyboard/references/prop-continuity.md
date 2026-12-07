@@ -12,6 +12,11 @@ copies of a prop sheet. Existing boards without props are unchanged.
 
 ## Authoring
 
+For props that actors handle or that reveal a clue in a Blender storyboard, register
+the physical model and its grip under the same sheet ID with `location_manage
+sheet_asset`. Use [sheet staging](sheet-staging.md) to animate changes of hand;
+the ledger records story custody.
+
 Use `storyboard_read` to get `sha256` and the current `propSheet`, then
 `storyboard_apply` with `expectedSha256` and `propSheet: {props, continuity}`.
 This replaces the complete sheet atomically, preserves other SB_DOC fields,

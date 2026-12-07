@@ -28,6 +28,15 @@ const SHEET_TITLES = { story: ['배경과 과거', 'Background and past'] };
 function regular(root, file) {
   return fs.existsSync(file) && insideReal(root, file) && fs.statSync(file).isFile();
 }
+function sheetModelLinks(dir, folder, id, file) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,54}$/.test(id)) return '';
+  const root = path.join(dir, 'assets', folder, id, 'previs');
+  if (!fs.existsSync(root) || !insideReal(dir, root) || !fs.statSync(root).isDirectory()) return '';
+  const links = fs.readdirSync(root).filter(v => /^v[1-9]\d*$/.test(v)).sort((a,b) => Number(b.slice(1))-Number(a.slice(1)))
+    .filter(v => regular(dir,path.join(root,v,'asset.json')) && regular(dir,path.join(root,v,'source.blend')))
+    .map(v => '<a download href="' + rel(file,path.join(root,v,'source.blend')) + '">Blender ' + v + ' (.blend)</a>');
+  return links.length ? '<section class="ds-card"><h2>' + t('프리비즈 모델','Previsualization model') + '</h2>' + links.join(' · ') + '</section>' : '';
+}
 function read(root, file) { return regular(root, file) ? fs.readFileSync(file, 'utf8') : ''; }
 // The newest complete audition still awaiting the user's choice (made after any earlier selection).
 function pendingAudition(root, folder, identitySource) {
@@ -377,7 +386,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard } = {}) {
       body += '</section>';
     }
     body += '</article>';
-    render(file, character.name, 'characters', body);
+    render(file, character.name, 'characters', body + sheetModelLinks(dir,'characters',character.id,file));
     const preview = characterPreview(dir, folder, character, slots);
     cards += `<article data-card data-search="${esc((character.name + ' ' + character.id + ' ' + role).toLocaleLowerCase())}" class="review-card review-character ds-card"><a class="review-card-art review-character-art${preview?.portrait ? ' review-character-portrait' : ''}" href="${rel(charIndex, file)}" aria-label="${esc(character.name)}">${preview ? image(charIndex, path.join(folder, preview.file), character.name) : empty('이미지 없음', 'No image yet')}</a><div class="review-card-body"><div class="review-card-heading"><h2><a href="${rel(charIndex, file)}">${esc(character.name)}</a></h2>${voicePreview(dir, charIndex, folder, character)}</div>${preview?.reference ? `<span class="review-reference">${t('참고 이미지', 'Reference image')}</span>` : ''}<p class="review-role">${esc(role)}</p></div></article>`;
   }
@@ -453,7 +462,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard } = {}) {
           const people = new Map([...chars.map(c => [c.id, c.name]), ...((win?.SB_DOC?.characters) || []).filter(c => c?.id && !chars.some(x => x.id === c.id)).map(c => [c.id, c.name || c.id])]);
           const characterFile = id => chars.some(c => c.id === id) ? path.join(dir, 'assets', 'characters', id, 'index.html') : null;
           const storyLink = regular(dir, source) ? `<a href="${rel(detailFile, source)}#${anchor}">${t('스토리보드에서 보기', 'View in storyboard')}</a>` : '';
-          render(detailFile, name, 'props', propSheet({ file: detailFile, listFile: file, root: dir, folder, entry, board, win, people, characterFile, storyLink }));
+          render(detailFile, name, 'props', propSheet({ file: detailFile, listFile: file, root: dir, folder, entry, board, win, people, characterFile, storyLink }) + sheetModelLinks(dir,'props',entry.id,detailFile));
           detailHref = rel(file, detailFile);
           detailLink = `<a class="review-primary-link" href="${rel(file, detailFile)}">${t('소품 상세', 'Prop detail')}</a>`;
         }
