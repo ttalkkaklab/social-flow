@@ -51,6 +51,11 @@ from the guide ranked first, 0.09 to 0.10 above the next picture).
 
 ## Spatial planning before storyboard images
 
+For a requested moving storyboard, [sheet staging](sheet-staging.md) binds reusable
+cast rigs, wrist targets, props and camera waypoints in the set. The storyboard
+`animatic` action assembles local shot previews in playback order. The endpoint-only
+blocking below remains available for boards with simple location proxies.
+
 When a recurring place gets a built set, build it once after the story's scene actions are
 settled. Place all actors and the important objects in world coordinates; `shot_image` then
 renders the set from each shot's size and angle as the start image's Image 1, so no separate

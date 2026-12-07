@@ -64,12 +64,17 @@ test('exports offline characters, indexes and the SAME storyboard shell with rel
   try {
     const source = join(f.dir, 'episodes/one/storyboard/storyboard.html');
     const before = readFileSync(source, 'utf8');
+    f.write('assets/characters/hero/previs/v1/asset.json', '{}');
+    f.write('assets/characters/hero/previs/v1/source.blend', 'local sheet');
+    f.write('assets/characters/hero/previs/v2/asset.json', '{}');
     const result = exportChannel(f.dir);
     assert.equal(result.characters, 1);
     assert.equal(result.episodes, 1);
     assert.deepEqual(result.structuralWarnings, []);
     assert.ok(result.contentWarnings.some(w => w.domain === 'image-framing'));
     const detail = readFileSync(join(f.dir, 'assets/characters/hero/index.html'), 'utf8');
+    assert.ok(detail.includes('href="previs/v1/source.blend"'));
+    assert.ok(!detail.includes('href="previs/v2/source.blend"'));
     for (const name of ['body.png', 'back.png', 'face.png', 'extra.png']) assert.ok(detail.includes(`src="${name}"`));
     assert.ok(detail.includes('Guide &lt;script&gt;alert(1)&lt;/script&gt;'));
     assert.ok(detail.includes('M1'));

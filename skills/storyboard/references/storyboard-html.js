@@ -106,6 +106,7 @@ function storyboardHtml(directory, check = false) {
     'window.REVIEW_HOOK_LABELS = ' + JSON.stringify(hookLabels).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_HOOK_FACTOR_LABELS = ' + JSON.stringify(factorLabels).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_OPENING = ' + JSON.stringify(openingReview).replace(/</g, '\\u003c') + ';\n' +
+    'window.STAGING_ANIMATICS = ' + JSON.stringify(require('./location-assets.js').reviewAnimatics(win,dir)).replace(/</g,'\\u003c') + ';\n' +
     'window.LOCATION_DETAIL_LINKS = '+JSON.stringify(locationLinks).replace(/</g,'\\u003c')+';\n' +
     'window.REVIEW_PANEL_FINDINGS = ' + JSON.stringify(panelFindings).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_GUIDES = ' + JSON.stringify(require('./guide-frames.js').guideCoverage(win || {}, dir)).replace(/</g, '\\u003c') + ';\n' +

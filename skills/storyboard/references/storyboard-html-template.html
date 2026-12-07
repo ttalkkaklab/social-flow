@@ -6144,7 +6144,18 @@ window.STORYBOARD_READY = (async function () {
              (LANG === 'ko' ? '다음 파트 연결 · 편집 · ' : 'Next part · edit · ') + esc(entry ? joinName(partJoin) : (LANG === 'ko' ? '바로 전환' : 'straight cut')) + '</span>') + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + esc(guideStats) + "</span>" +
            '</summary><div class="scene-band-body">' + cameraRoute;
+      if (firstPart && safeSrc(parent?.blenderSheetReview)) {
+        h += '<p><a class="shot-references__link" href="' + esc(parent.blenderSheetReview) + '">' +
+          esc(LANG === 'ko' ? '캐릭터·소품 Blender 시트' : 'Character and prop Blender sheets') + '</a></p>';
+      }
       var takes = sceneCardTakes(grp, players, firstPart);
+      (window.STAGING_ANIMATICS || []).filter(function (reel) {
+        return grp.items.some(function (item) { return item.s.id === reel.opening; });
+      }).forEach(function (reel) {
+        var label = reel.scope === 'board' ? (LANG === 'ko' ? '전체 프리비즈' : 'Storyboard animatic') :
+          (LANG === 'ko' ? '씬 프리비즈' : 'Scene animatic');
+        h += '<details class="scene-note"><summary>' + esc(label) + '</summary><video controls playsinline preload="none" style="width:100%;max-height:60vh" aria-label="' + esc(label) + '" src="' + esc(reel.clip) + '"></video></details>';
+      });
       h += sceneMediaHtml(grp, takes);
       var settings = sceneSettingsHtml(sc, grp, coverage.defaults) + sceneDesignNotes(grp.scene);
       if (grp.issue) settings += '<p class="note-warning">' + esc(grp.issue) + '</p>';

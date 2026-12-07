@@ -18,6 +18,11 @@ For each consequential response, locate the shot where its actor sees or hears
 the evidence. If either event has no picture or plays too late, correct the plan
 before rendering that sequence. A single take can carry the evidence and response.
 
+For a shot with a [staged Blender animatic](../storyboard/references/sheet-staging.md),
+use the composition PNG returned by `shot_image`: it pins the same camera and grip
+state as the preview. Keep the approved panels for identity, outfit and prop
+appearance. After changing the staging, refresh the preview before comparing the cut.
+
 Start each requested storyboard image, including an inserted shot or a likeness correction, with `shot_image`. For a host model, use its image tool after receiving the handoff.
 
 For dialogue images, apply [dialogue coverage](../storyboard/references/dialogue-coverage.md).

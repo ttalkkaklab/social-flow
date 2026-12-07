@@ -701,9 +701,12 @@ next start; explain time skips with `continuityBreak` and axis crossings with `l
 A flash-forward or flashback is a time break too: give each timeline a fixed visible code such
 as prop state, light or place ([story interest](references/story-interest.md) §2), never drawn text,
 and name it in `storyboard_scene.timeCue`.
-When the user asked for Blender compositions, render and inspect the shared space in cut order. Previz rendering is
-optional and belongs to produce (`location_manage` action `previz` on a Blender set) so motion
-shares the same set, camera and blocking. Camera, actor or endpoint changes invalidate those
+When the user asks for a Blender storyboard animatic, use [sheet staging](references/sheet-staging.md)
+before shot images. Read available sheet versions, select the camera cue and landing,
+stage actor routes, wrists and prop transfers, then render the scene or board with
+`location_manage animatic`. Inspect the move and the cut in playback. For requested
+static compositions use `render`. The optional production motion reference uses
+`previz` on the same Blender set. Camera, actor or endpoint changes invalidate those
 references. Continuity findings guide corrections without a new approval gate; record only
 actual image reviews. Local spatial renders make no paid calls.
 After a location render, read `references.spatial` and inspect `spatialPaths` for spatial

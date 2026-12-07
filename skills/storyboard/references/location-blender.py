@@ -10,7 +10,9 @@ from bpy_extras.object_utils import world_to_camera_view
 
 args = sys.argv[sys.argv.index('--') + 1:]
 job = json.load(open(args[0], encoding='utf-8'))
-m = job['manifest']
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sheet_staging import SheetStage, package, sample, camera_sample
+m = job.get('manifest')
 out = job['output']
 os.makedirs(out, exist_ok=True)
 
@@ -86,6 +88,14 @@ def build_actors():
         h = actor['height']
         root = bpy.data.objects.new('actor-' + actor['id'], None)
         bpy.context.collection.objects.link(root)
+        if any(a['id'] == actor['id'] for a in (job.get('staging') or {}).get('actors', [])):
+            head = bpy.data.objects.new('head-' + actor['id'], None)
+            bpy.context.collection.objects.link(head)
+            head.parent = root
+            head.location.z = .91*h
+            head.rotation_mode = 'QUATERNION'
+            result[actor['id']] = (root, head)
+            continue
         mat = material(actor['color'])
         for name, x in [('L', .105), ('R', -.105)]:
             proxy_part(root, name + '-leg', [x*h, 0, .24*h],
@@ -157,7 +167,7 @@ def linear_keys():
                 key.interpolation = 'LINEAR'
 
 
-def render_previz(actors):
+def render_previz(actors, stage):
     """Render the same set, camera and blocking used by the still references."""
     scene = bpy.context.scene
     scene.frame_start = 1
@@ -189,6 +199,16 @@ def render_previz(actors):
     first = job['camera']
     last = {**first, **first.get('end', {})}
     opening, ending = poses('start'), poses('end')
+    marks = {1, (scene.frame_end+1)//2, scene.frame_end}
+    staging = job.get('staging') or {}
+    for keys in ([staging.get('camera', [])] + [a.get('via', []) for a in staging.get('actors', [])] + [p['keys'] for p in staging.get('props', [])]
+                 + [h['keys'] for a in staging.get('actors', []) for h in a.get('hands', [])]):
+        frames = [1 + math.ceil(k['at']*(scene.frame_end-1)) for k in keys]
+        if len(frames) != len(set(frames)):
+            raise ValueError('Two staging keys fall on one preview frame; separate their beats or increase preview time')
+        marks.update(frames)
+    routes = {a['id']: [{'at':0, **opening[a['id']]}, *a['via'], {'at':1, **ending[a['id']]}]
+              for a in staging.get('actors', []) if a.get('via')}
     # Sample the target point each frame so gaze and camera aiming share the path.
     for frame in range(1, scene.frame_end + 1):
         scene.frame_set(frame)
@@ -196,6 +216,10 @@ def render_previz(actors):
         c = {**first, **{k: [a + (b-a)*t for a, b in zip(first[k], last[k])]
                         for k in ['position', 'target']}}
         c['lensMm'] = first['lensMm'] + (last['lensMm']-first['lensMm'])*t
+        if staging:
+            c.update(camera_sample(staging['camera'], t, staging.get('cameraInterpolation')))
+            if (Vector(c['position'])-Vector(c['target'])).length < 1e-5:
+                raise ValueError('Camera passes through its aim point at frame ' + str(frame))
         cam = camera(c)
         for data_path in ['location', 'rotation_euler']:
             cam.keyframe_insert(data_path=data_path, frame=frame)
@@ -208,12 +232,20 @@ def render_previz(actors):
                                          zip(p['position'], q['position'])],
                             'rotationZDeg': p['rotationZDeg'] +
                             (q['rotationZDeg']-p['rotationZDeg'])*t}
+        for aid, route in routes.items():
+            current[aid].update(sample(route, t, ['position','rotationZDeg']))
         place_actors(actors, current, end_state if t == 1 else start_state)
+        if staging:
+            stage.apply(actors, t, current, frame)
+        if staging and frame in marks:
+            stage.observe(actors, frame)
         for root, head in actors.values():
             for data_path in ['location', 'rotation_euler']:
                 root.keyframe_insert(data_path=data_path, frame=frame)
             head.keyframe_insert(data_path='rotation_quaternion', frame=frame)
     linear_keys()
+    if staging:
+        stage.report(out)
     scene['locationFingerprint'] = job['fingerprint']
     scene.frame_set(1)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'previz.blend'))
@@ -254,7 +286,7 @@ def spatial_report(actors, phase, spec, state_id):
     def owner(obj):
         while obj.parent:
             obj = obj.parent
-        return obj.name.removeprefix('actor-')
+        return obj.name.removeprefix('actor-').removeprefix('sheet-prop-')
 
     def obstruction(origin, target, exclude):
         delta = target - origin
@@ -303,6 +335,8 @@ def spatial_report(actors, phase, spec, state_id):
         target = None
         if target_id in actors:
             target = actors[target_id][1].matrix_world.translation
+        elif target_id and bpy.data.objects.get('sheet-prop-' + target_id):
+            target = bpy.data.objects['sheet-prop-' + target_id].matrix_world.translation
         elif target_id and bpy.data.objects.get(target_id):
             target = bpy.data.objects[target_id].matrix_world.translation
         gaze = None
@@ -328,7 +362,9 @@ def spatial_report(actors, phase, spec, state_id):
             'actors': rows, 'objects': objects, 'actorDistances': distances}
 
 
-if job['action'] == 'build':
+if job['action'] == 'sheet_asset':
+    package(job, material)
+elif job['action'] == 'build':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for spec in m['objects']:
         if spec['kind'] == 'box':
@@ -374,9 +410,15 @@ if job['action'] == 'build':
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'preview.glb'), export_format='GLB', export_extras=True, export_cameras=False, export_lights=False)
 else:
     bpy.ops.wm.open_mainfile(filepath=job['blend'])
+    scene = bpy.context.scene
+    for marker in list(scene.timeline_markers):
+        if marker.camera:
+            scene.timeline_markers.remove(marker)
+    scene.render.use_sequencer = False
     actors = build_actors()
+    stage = SheetStage(job, actors)
     if job['action'] == 'previz':
-        render_previz(actors)
+        render_previz(actors, stage)
     else:
         bpy.context.scene.render.use_stamp = False
         bpy.context.scene.render.image_settings.file_format = 'PNG'
@@ -386,6 +428,8 @@ else:
             state_id = job.get('endStateId', job['stateId']) if phase == 'end' else job['stateId']
             apply_state(state_id)
             place_actors(actors, poses(phase), state_id)
+            if job.get('staging'):
+                stage.apply(actors, 1 if phase == 'end' else 0, poses(phase))
             camera(spec)
             bpy.context.scene.render.filepath = os.path.join(out, name + '.png')
             bpy.ops.render.render(write_still=True)
