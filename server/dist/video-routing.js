@@ -44,6 +44,7 @@ import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptT
 import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
 import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
+import { requireSceneCameraReviews } from './scene-camera-review.js';
 import { requirePromptHandoff } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 import { composeHiggsfieldScene } from './higgsfield-scene.js';
@@ -66,13 +67,13 @@ const sceneParts = () => load(partsPath);
 const takeKey = (sceneNo, part) => sceneParts().takeKey(sceneNo, part);
 /** Channel assets (intro clips, logo motion, growth images) live here; they have no episode or shot. */
 const CHANNEL_ASSET_RE = /^data\/[a-z0-9][a-z0-9-]*\/assets(\/|$)/;
-export function routingContext(episode, shotId, sceneNo, selectionOnly, part) {
+export function routingContext(episode, shotId, sceneNo, selectionOnly, part, reviewBeforePrompt = false) {
     const reader = load(shared);
     try {
-        return reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part);
+        return reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part, reviewBeforePrompt ? (board, no) => requireSceneCameraReviews(episode, board, [no]) : undefined);
     }
     catch (error) {
-        if (sceneNo === undefined || !(error instanceof reader.MissingSceneDirection))
+        if (!reviewBeforePrompt || sceneNo === undefined || !(error instanceof reader.MissingSceneDirection))
             throw error;
         if (error.selection.engine === 'astra-genai' && error.selection.model === 'minimax-h3' &&
             error.members.some(card => card.duration === undefined && !card.timeline))
@@ -706,7 +707,7 @@ function resolvePlanContext(input) {
         throw new Error('scene_split_required: video_plan takes one complete authored scene with every shot in its original order.');
     requireReadyProject(input.episode, { allowVideoSnapshot: true });
     requirePromptHandoff(input.episode);
-    const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part);
+    const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part, true);
     const geography = load(structurePath).sceneGeography(context.board, input.sceneNo);
     if (geography.findings.length)
         throw new Error(geography.findings[0].what);

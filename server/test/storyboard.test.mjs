@@ -54,7 +54,7 @@ import { buildNativeImageBody } from '../dist/astra-genai-native-image.js';
 import { readImageMetadata } from '../dist/image-media.js';
 import editPlan from '../../skills/produce/references/edit-plan.js';
 import sceneParts from '../../skills/storyboard/references/scene-parts.js';
-import { setupProject, png } from './workflow-fixture.mjs';
+import { setupProject, png, reviewedFixture } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { manageWorkflow } from '../dist/production-workflow.js';
 import { createRequire } from 'node:module';
@@ -1729,6 +1729,7 @@ describe('icon attributes come after every shot\'s characters', () => {
 
 describe('images and the video prompt follow the icon attributes', () => {
   // A project whose episode board has an MSR shot and a first_last shot with mina, her sheet panels and a room.
+  const reviewCamera = dir => reviewedFixture(join(dir, '..'));
   const pictureBoard = () => {
     const root = tmp(), dir = join(root, 'data/c/episodes/e/storyboard'), sheet = join(root, 'data/c/assets/characters/mina');
     mkdirSync(sheet, { recursive: true }); mkdirSync(join(dir, 'places'), { recursive: true });
@@ -1741,12 +1742,14 @@ describe('images and the video prompt follow the icon attributes', () => {
     // Restore the saved model selection of an episode created before editorial handoffs.
     createRequire(import.meta.url)('../../skills/_shared/model-settings.js').snapshotSettings(root, join(dir,'..'));
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
-    writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: 'Room', time: '밤', event: 'e', summary: '씬' }] });
+    writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: 'Room', time: '밤', event: 'e', summary: '씬',
+      directionDefaults:{cameraPolicy:'Hold a fixed frame unless the shot specifies movement.'} }] });
     writeStoryShots({ path: dir, shots: [{ scene: 1, place:'Room', summary: 'a' }, { scene: 1, place:'Room', summary: 'b' }] });
     applyStoryboard({ path: dir, draft: true, expectedSha256: readBoard(dir).sha256, globals: { SB_DOC: { locations: [{ id: 'room', name: '방', imageUrl: 'places/room.png' }],
       props: [{ id: 'key', name: '열쇠', imageUrl: 'places/key.png' }] } } });
     writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina'] }, { id: 's0002', characters: ['mina'] }] });
     writeShotDialogue({ path: dir, shots: [{ id: 's0002', lines: [{ speaker: 'mina', tts: '안녕' }] }] });
+    reviewCamera(dir);
     return { root, dir };
   };
   const chooseEpisodeImage = (dir, image, request) => {
@@ -1757,10 +1760,14 @@ describe('images and the video prompt follow the icon attributes', () => {
       PRODUCTION: { ...production, modelSettings: { ...models, overrides: changes } },
     } });
   };
-  const icons = (dir) => writeShotIcons({ path: dir, shots: [
-    { id: 's0001', render: { mode: 'generated_video', reason: 'r' }, size: 'ms', angle: 'eye', move: { id: 'camera.dolly-in', reason: 'r' }, frames: { mode: 'reference', reason: 'MSR' } },
-    { id: 's0002', render: { mode: 'generated_video', reason: 'r' }, size: 'mcu', angle: 'eye', frames: { mode: 'first_last', reason: 'r', endState: 'e' } },
-  ] });
+  const icons = (dir) => {
+    const result = writeShotIcons({ path: dir, shots: [
+      { id: 's0001', render: { mode: 'generated_video', reason: 'r' }, size: 'ms', angle: 'eye', move: { id: 'camera.dolly-in', reason: 'r' }, frames: { mode: 'reference', reason: 'MSR' } },
+      { id: 's0002', render: { mode: 'generated_video', reason: 'r' }, size: 'mcu', angle: 'eye', frames: { mode: 'first_last', reason: 'r', endState: 'e' } },
+    ] });
+    reviewCamera(dir);
+    return result;
+  };
   it('keeps a planned frame prompt apart from generated frame history and reads it for the matching role', () => {
     const {dir} = pictureBoard();
     icons(dir);
@@ -1784,10 +1791,12 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.throws(() => shotImageRequest({...input,editExisting:true}), /shot_image_prompt_required/);
   });
   const make = (dir, id, frame = 'start', extra = {}) => {
+    reviewCamera(dir);
     const args = { path: dir, id, frame, prompt: 'Mina waits by the window.', ...extra };
     const request = shotImageRequest(args);
     writeFileSync(request.file, png);   // the picture the image model returns
     recordShotImage(args, request);
+    reviewCamera(dir);   // A replacement picture or a newly bound place can change the reviewed scene.
     return request;
   };
   it('fills only missing picture beats between existing cards and sends the visible evidence of each opening', () => {
@@ -1861,6 +1870,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     let board = await read();
     assert.deepEqual(board.pictureCoverage[0].missing, []);
     assert.equal(board.scenarioContinuity.links[0].status, 'missing_picture');
+    reviewCamera(dir);
     const image = () => shotImageRequest({path:dir,id:'s0002',frame:'start',prompt:'A red ring on the table.'});
     assert.ok(image().warnings.some(w => w.code === 'scenario_continuity'));
 
@@ -1879,6 +1889,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(link.response.pictures[0].shots[0].performance.some(e => e.text === events[1].text));
     writeShotCharacters({path:dir, shots:[{id:'s0003', characters:[]}]});
     writeShotIcons({path:dir, shots:[{id:'s0003', render:{mode:'generated_video', reason:'Insert'}, size:'cu', angle:'eye', frames:{mode:'reference', reason:'The ring in hand'}}]});
+    reviewCamera(dir);
     assert.equal(image().warnings.some(w => w.code === 'scenario_continuity'), false);
 
     delete refusal.scenarioEvents;
@@ -1933,6 +1944,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     await plan();
     assert.deepEqual(statuses(),['stale','stale']);
     const args = {path:dir,id:'s0002',frame:'start',editExisting:true,prompt:'Correct the opening evidence.'};
+    reviewCamera(dir);
     const edit = shotImageRequest(args);
     assert.ok(edit.prompt.includes(scene.pictureBeats[1].opening));
     assert.ok(edit.warnings.some(note=>note.what.includes('image_framing_stale')));
@@ -2018,6 +2030,7 @@ describe('images and the video prompt follow the icon attributes', () => {
         identity: { gender: { status: 'confirmed', value: 'male' }, species: { status: 'confirmed', value: 'human' }, age: { status: 'confirmed', value: '20s' }, role: { status: 'confirmed', value: 'lead' }, summary: { status: 'confirmed', value: 'a student' } } } }) + '\n```');
     writeFileSync(join(dir, 'cast.json'), JSON.stringify({ characters: ['mina', 'ally'].map(id => ({ id, source: '../../../assets/characters/' + id + '/identity.md' })) }));
     writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina', 'ally'] }] });
+    reviewCamera(dir);
     const request = shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'Mina stands beside seated Ally.' });
     assert.match(request.prompt, /12 cm taller than ally \(height ratio 1.067\)/);
     assert.match(request.prompt, /do not equalize head levels or compare seated and standing head heights/);
@@ -2061,6 +2074,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(shotImageRequest(args).warnings.some(w => w.code === 'expression_missing'));
     set({ expression: { mina: 'brows drawn together, lips pressed shut' } });
     set({});   // a later call without expression keeps it
+    reviewCamera(dir);
     const request = shotImageRequest(args);
     assert.match(request.prompt, /Expressions in this frame: mina: brows drawn together, lips pressed shut\./);
     assert.doesNotMatch(request.prompt, /smile/);
@@ -2169,6 +2183,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     manageWorkflow({episode,action:'complete',authoringStage:'story',expectedRevision:status().storyRevision});
     const reviewed = status().boardRevision;
     manageWorkflow({episode,action:'complete',authoringStage:'storyboard',expectedRevision:reviewed});
+    reviewCamera(dir);
     const generate = (guideFrame, extra={}) => ROUTES.shot_image({path:dir,id,guideFrame,...extra});
     const capture = async (guideFrame, extra={}) => {
       const r = await generate(guideFrame,extra);
@@ -2219,6 +2234,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeShotIcons({ path: dir, shots: [{ id: args.id, size: 'cu' }] });
     const complete = { path: dir, id: args.id, frame: args.frame, action: 'complete', usedReferenceImages: request.inputs, requestId: request.requestId };
     assert.throws(() => storyboardImages.completeShotImage(complete), /request_stale/);
+    reviewCamera(dir);
     const current = shotImageRequest(args);
     storyboardImages.deferShotImage(args, current); writeFileSync(current.file, png);
     writeFileSync(current.inputs[0], Buffer.concat([png, Buffer.from('changed')]));
@@ -2308,6 +2324,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     const changed = writeShotIcons({ path: dir, shots: [{ id: 's0001', backgroundView: 'back' }] });
     assert.ok(changed.findings.some(f => f.level === 'warn' && /remake/.test(f.what)));
     writeShotIcons({ path: dir, shots: [{ id: 's0001', angle: 'high', view: { subject: 'Mina', reason: 'Watch her reaction', crop: 'Her face fills the frame', mode: 'profile-left' } }] });
+    reviewCamera(dir);
     const back = shotImageRequest(args);
     assert.equal(back.inputs[0], join(dir, 'places/back.png'));
     assert.match(back.prompt, /back directional geography/);
@@ -2325,6 +2342,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     const { dir } = pictureBoard();
     icons(dir);
     writeShotIcons({ path: dir, shots: [{ id: 's0002', backgroundView: 'back' }] });
+    reviewCamera(dir);
     assert.throws(() => shotImageRequest({ path: dir, id: 's0002', frame: 'start', prompt: 'Mina waits.', location: 'room' }), /background_view_missing/);
     writeShotIcons({ path: dir, shots: [{ id: 's0002', backgroundView: 'front' }] });
     const start = make(dir, 's0002', 'start', { location: 'room' });
@@ -2353,6 +2371,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(change.findings.some(f => /remake it/.test(f.what)));
     assert.equal(readBoard(dir).win.SCENES[0].visual.video?.prompt, undefined);
     shot = readBoard(dir).win.SCENES[0];
+    reviewCamera(dir);
     assert.match(shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'The fingers tighten.' }).prompt, /right profile.*facing camera-right/);
     assert.throws(() => shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', view: { ...view, mode: 'pov' } }] }), /viewerId/);
   });
@@ -2518,6 +2537,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(waist.warnings.some(w => w.code === 'head_count_missing'), false);
     // A close-up shows no body to size the head against.
     writeShotIcons({ path: dir, shots: [{ id: 's0001', size: 'cu' }] });
+    reviewCamera(dir);
     assert.doesNotMatch(shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'Mina waits.' }).prompt, /heads tall/);
   });
   it('sends canonical framing at delivery aspect and retains stale evidence across targeted edits', t => {
@@ -2535,14 +2555,17 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(status().visualReview, 'not_reviewed');
     writeShotIcons({ path: dir, shots: [{ id: 's0001', size: 'cu', view: { ...view, crop: 'Full body, head to toe' } }] });
     assert.equal(status().status, 'stale');
+    reviewCamera(dir);
     assert.throws(() => shotImageRequest(args), /shot_framing_conflict/);
     writeShotIcons({ path: dir, shots: [{ id: 's0001', view: { ...view, crop: 'Face and shoulder tops fill the frame' } }] });
+    reviewCamera(dir);
     assert.throws(() => shotImageRequest({ ...args, prompt: 'Wide shot of the room.' }), /shot_framing_conflict/);
     const editArgs = { ...args, editExisting: true, prompt: 'Make the coat blue.' };
     const edit = shotImageRequest(editArgs);
     assert.equal(edit.startBasis, start.startBasis);
     assert.ok(edit.warnings.some(f => /image_framing_stale/.test(f.what)));
     writeFileSync(edit.file, png); recordShotImage(editArgs, edit);
+    reviewCamera(dir);
     assert.equal(status().status, 'stale');
     const reframeArgs = { ...args, editExisting: true, reframe: true, prompt: 'Mina looks left with closed relaxed lips.' };
     const reframe = shotImageRequest(reframeArgs);
@@ -2565,10 +2588,12 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(status().status, 'current');
     bound.shot.location.blocking.actors[0].start.position = [1, 0, 0];
     applyStoryboard({ path: dir, shotsById: [{ id: bound.id, shot: { ...readBoard(dir).win.SCENES.find(shot => shot.id === bound.id), shot: bound.shot } }] });
+    reviewCamera(dir);
     assert.equal(status().status, 'stale');
     assert.ok(shotImageRequest(editArgs).warnings.some(f => /image_framing_stale/.test(f.what)));
     make(dir, 's0001');
     applyStoryboard({ path: dir, globals: { FORMAT: 'youtube-long-16x9' } });
+    reviewCamera(dir);
     assert.equal(status().status, 'stale');
     assert.equal(shotImageRequest(args).args.size, '1536x864');
     // Exercise the fixed-size adapter while this historical model was available.
@@ -2732,11 +2757,13 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeShotIcons({path:dir,shots:[{id:'s0002',view:{mode:'three-quarter-left',subject:'Mina waiting',subjectId:'mina',
       crop:'Mina from the crown to mid-chest, with the aisle at right',reason:'Keep the glance readable.'}}]});
     const next = {path:dir,id:'s0002',role:'shot_reference',frame:'start',prompt:'Mina looks toward the other seat.'};
+    reviewCamera(dir);
     const unanchored = shotImageRequest(next);
     assert.ok(unanchored.warnings.some(row=>row.what.startsWith('scene_composition_reference_missing:')));
     const first = make(dir,'s0001','start',{role:'shot_reference',location:'room'});
     assert.match(first.prompt,/Separate seats sit on opposing sides of the grill/);
     assert.match(first.prompt,/Keep the camera on the aisle end/);
+    reviewCamera(dir);
     assert.equal(readBoard(dir).win.SCENES[0].visual.locationId,'room');
     const later = shotImageRequest(next);
     assert.equal(later.inputs[0], first.file);
@@ -2749,6 +2776,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.throws(() => shotImageRequest({...next,location:'terrace'}), /scene_location_conflict/);
 
     writeShotIcons({path:dir,shots:[{id:'s0002',backgroundView:'back'}]});
+    reviewCamera(dir);
     const reverse = shotImageRequest({...next,props:['key']});
     assert.deepEqual(reverse.inputs.slice(0,2),[join(dir,'places/back.png'),first.file]);
     assert.equal(reverse.inputs.length,5);
@@ -2778,6 +2806,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     ]});
     const first = make(dir,'s0001','start',{role:'shot_reference',location:'room'});
     const args = {path:dir,id:'s0002',role:'shot_reference',frame:'start',prompt:'Mina glances away from the guest.'};
+    reviewCamera(dir);
     const reverse = shotImageRequest(args);
     assert.equal(reverse.inputs[0],join(dir,'places/room.png'));
     assert.ok(reverse.warnings.some(f => f.what.includes('reverse_same_background_panel')));
@@ -2793,11 +2822,14 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(checkComposition({...select,reviewed}).shots[0].review,'stale');
     writeShotIcons({path:dir,shots:[{id:'s0002',view:overShoulder('mina','guest')}]});
     assert.equal(checkComposition(select).shots[0].incoming.reverse,false);
+    reviewCamera(dir);
     assert.equal(shotImageRequest(args).inputs[0],first.file);
     writeShotIcons({path:dir,shots:[{id:'s0002',view:overShoulder('guest','mina'),backgroundPlate:'places/key.png'}]});
+    reviewCamera(dir);
     assert.equal(shotImageRequest(args).inputs[0],join(dir,'places/key.png'));
     assert.equal(checkComposition(select).shots[0].references.panel.path,'places/key.png');
     writeShotIcons({path:dir,shots:[{id:'s0002',backgroundPlate:null}]});
+    reviewCamera(dir);
     assert.ok(shotImageRequest(args).warnings.some(f => f.what.includes('reverse_same_background_panel')));
     assert.throws(()=>checkComposition({path:dir,shotId:'unknown'}),/composition_shot_unknown/);
   });
@@ -2822,6 +2854,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     chooseEpisodeImage(dir, { engine: 'mlx', model: 'Qwen-Image-2.1' }, 'Fixture: an MLX edit pack with nine references');
     assert.equal(shotImageRequest({ path: dir, id: 's0002', frame: 'start', prompt: 'p', location: 'room', props: ['key'] }).inputs.length, 5);
     writeShotIcons({ path: dir, shots: [{ id: 's0002', render: { mode: 'motion_html', reason: 'a diagram' } }] });
+    reviewCamera(dir);
     assert.throws(() => shotImageRequest({ path: dir, id: 's0002', frame: 'start', prompt: 'p' }), /shot_image: s0002 is a motion_html cut/);
   });
   it('image requests carry composition, gaze and move preparation, and a still canvas keeps both crop endpoints', () => {
@@ -2845,11 +2878,13 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.match(first.prompt, /margin for the closer landing/);
     const changed = writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.pan-right', reason: 'find the door', target: 'the door', speed: 'slow' } }] });
     assert.ok(changed.findings.some(f => f.where === 's0001' && /start image/.test(f.what)));
+    reviewCamera(dir);
     const panned = shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'Mina waits.' });
     assert.match(panned.prompt, /slow pan right, with movement target the door/);
     assert.match(panned.prompt, /Frame the starting target/);
     assert.doesNotMatch(panned.prompt, /margin for the closer landing/);
     writeShotIcons({ path: dir, shots: [{ id: 's0001', render: { mode: 'still_camera', reason: 'scan the source' }, move: { id: 'pan', reason: 'reveal the door', target: 'the door' } }] });
+    reviewCamera(dir);
     const still = shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'Mina waits.' });
     assert.match(still.prompt, /both the opening and closing regions in one continuous source canvas/);
     assert.doesNotMatch(still.prompt, /slow pan right/);
@@ -2965,6 +3000,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.throws(() => writeShotPrompt({ path: dir, id: 's0002', action: '미나가 웃는다' }), /video_prompt_language/);
     // A new start image takes the end image edited from the old one off the shot.
     const again = { path: dir, id: 's0002', frame: 'start', prompt: 'Mina waits by the door.' };
+    reviewCamera(dir);
     const remade = shotImageRequest(again);
     writeFileSync(remade.file, png);
     assert.deepEqual(recordShotImage(again, remade).findings.filter((f) => f.where === 's0002' && /end image/.test(f.what)).map((f) => f.level), ['warn']);

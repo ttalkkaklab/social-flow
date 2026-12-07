@@ -458,7 +458,7 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   const shot = template.slice(template.indexOf('      var shotHasPlayer'), template.indexOf('      // The same note is not repeated'));
   const cards = ['first', 'second'].map(id => ({id,scene:2}));
   const grp = {scene:2,items:cards.map((s,i) => ({s,i,g:{scene:2}}))};
-  const sc = {no:2,place:'Desk',frames:{start:'first.png'},videoDirection:{prompt:'First draft'},
+  const sc = {no:2,place:'Desk',frames:{start:'first.png'},directionDefaults:{cameraPolicy:'Follow the letter to the desk.'},videoDirection:{prompt:'First draft'},
     parts:[{from:'second',frames:{start:'second.png'},videoDirection:{prompt:'Second draft'}}]};
   const window = {SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'),SCENE_DIRECTION:require('../../skills/storyboard/references/scene-direction.js'),
     VIDEO_PRODUCTION:{sceneModes:{'2-A':'I2V','2-B':'V2V'},selectedPartVideos:{
@@ -470,21 +470,24 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   const render = () => runInNewContext(exitIcons + partReader + '\nvar h = ""; [grp].forEach(function (grp) {' + loop +
     shot + '}); if (hasSceneField) h += "</div></details>"; } h', {
     sc,grp,SCENES:cards,sceneExitPlan:{exits:new Map([[2,{transition:'end'}]])},stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,esc:String,copy:String,
-    safeSrc:v=>v||'',T:{shotsN:n=>n+' shots',sceneNamed:n=>'Scene '+n,sceneKicker:'Scene'},
+    guideShots:new Map(),safeSrc:v=>v||'',T:{shotCap:n=>'Shot '+n,shotsN:n=>n+' shots',sceneNamed:n=>'Scene '+n,sceneKicker:'Scene'},
     castName:String,charsOf:()=>[],clicheLane:()=>'',sceneOutHtml:()=>'',sceneDesignNotes:()=>'',audiencePlan:{scenes:[]},
     musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
   });
   const page = render();
   assert.match(page, /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
   assert.doesNotMatch(page, /src="first\.mp4"/);
-  const [first,second] = page.split('id="part-2B"');
+  assert.equal((page.match(/class="scene-camera-route"/g) || []).length,1);
+  const [route, cardsHtml] = page.split('id="part-2A"');
+  assert.match(route,/Follow the letter to the desk\.[\s\S]*href="#shot-1"[\s\S]*href="#shot-2"[\s\S]*Part join · Default cut/);
+  const [first,second] = ('id="part-2A"' + cardsHtml).split('id="part-2B"');
   assert.doesNotMatch(first, /class="scene-exit"/);
   assert.match(first, /data-part-join="cut"/);
   assert.doesNotMatch(second, /data-part-join/);
   assert.match(second, /class="scene-exit" data-transition="end"[^>]*><svg[\s\S]*Scene exit · edit · End on this shot/);
   assert.match(first, /data-attribute="I2V"[^>]*aria-controls="scene-mode-2-A"/);
   assert.match(second, /data-attribute="V2V"[^>]*aria-controls="scene-mode-2-B"/);
-  assert.match(first, /<details class="scene-band" open id="part-2A"><summary class="scene-band-head".*class="scene-band-body"><section class="scene-take-gallery".*Latest video.*data-take-src="part-a\.mp4".*All takes.*scene-notes-2-A-settings.*first\.png.*First take only/s);
+  assert.match(first, /id="part-2A"><summary class="scene-band-head".*class="scene-band-body"><section class="scene-take-gallery".*Latest video.*data-take-src="part-a\.mp4".*All takes.*scene-notes-2-A-settings.*first\.png.*First take only/s);
   assert.doesNotMatch(first, /picked-A|a\.json|Selected video ID/);
   assert.doesNotMatch(first,/second\.png|Second draft/);
   assert.match(second, /<summary class="scene-band-head".*scene-notes-2-B-settings.*second\.png.*Second draft/s);
@@ -498,6 +501,35 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   const updated=render().split('id="part-2B"')[0];
   assert.match(updated,/class="take-latest".*Final video.*data-take-src="picked.mp4".*class="take-history".*data-take-src="new.mp4".*data-take-src="picked.mp4".*Final selection/s);
   assert.equal((updated.match(/data-take-src="picked.mp4"/g)||[]).length,2);
+});
+
+test('the scene camera path keeps guides within their shot and distinguishes movement, holds and unrecorded joins', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
+  const code = template.slice(template.indexOf('  function sceneCameraRouteHtml('),template.indexOf('  // A scene longer than one model call'));
+  const window = {SCENE_DIRECTION:require('../../skills/storyboard/references/scene-direction.js'),FILM_TECHNIQUES:require('../../skills/storyboard/references/film-techniques.js')};
+  const shot = {id:'hand',visual:{guideFrames:[
+    {triggers:['opening'],picture:'Hand by the sill',path:'sill.png'},
+    {triggers:['continuity'],picture:'Halfway to the drawer',path:'middle.png'},
+    {triggers:['result'],picture:'Hand on the pull',path:'missing.png'}
+  ],camera:{movement:'truck parallel to the subject',cue:'On the reach',path:'Truck alongside the glove.',end:'Stop at the pull.'}}};
+  const cards = [shot,{id:'read',transitionCue:'Cut when the panel appears.',visual:{camera:{movement:'static'}}},{id:'old',summary:'The actor walks.'}];
+  const group = {scene:1,items:cards.map((s,i)=>({s,i}))};
+  const sc = {no:1,directionDefaults:{cameraPolicy:'Start at the sill <then> reach the pull.'}};
+  const esc = text=>String(text).replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const render = (scene, lang='en')=>runInNewContext(code+'\nsceneCameraRouteHtml(scene,group,[])',{
+    group,scene,window,LANG:lang,esc,copy:esc,safeSrc:s=>s,guideShots:new Map([['hand',{frames:[{path:'missing.png',available:false}]}]]),
+    T:{shotCap:n=>'Shot '+n}
+  });
+  const page = render(sc);
+  assert.match(page,/Start at the sill &lt;then&gt; reach the pull\.[\s\S]*Shot 1[\s\S]*sill.png[\s\S]*Guide within this shot[\s\S]*middle.png[\s\S]*Guide within this shot[\s\S]*Hand on the pull/);
+  assert.match(page,/On the reach[\s\S]*Truck alongside the glove[\s\S]*Stop at the pull[\s\S]*Shot 2[\s\S]*Cut when the panel appears[\s\S]*Static[\s\S]*Shot 3[\s\S]*Shot join not recorded/);
+  assert.equal((page.match(/<li>/g)||[]).length,3);
+  assert.doesNotMatch(page,/missing\.png|The actor walks/);
+  assert.match(render({},'ko'),/동선이 아직 기록되지 않았습니다/);
+  group.items = [{i:0,s:{id:'still',shot:{render:{mode:'still_camera',camera:{effect:'pan'}}}}}];
+  assert.match(render({}),/path has not been recorded[\s\S]*Still effect<\/b> · pan/);
+  group.items = [{i:0,s:{id:'legacy',summary:'The actor walks.'}}];
+  assert.match(render({}),/path has not been recorded[\s\S]*Camera<\/b> · Not recorded/);
 });
 
 test('music lanes show one anchored span across scenes and label the score-free opening', () => {

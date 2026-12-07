@@ -9,7 +9,7 @@ import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription, type SpeakerVoice } from './video-voice.js';
 import type { SceneVideoDirection } from './msr-opening.js';
-import { referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPromptSections, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 
 const load = createRequire(import.meta.url);
 type Line = { id?:string; acting?:Parameters<typeof sceneVoiceDirection>[0]; speaker: string; tts: string; delivery: string; voiceoverKind?:string; audio?: {path?: string} };
@@ -179,7 +179,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   // h3Pacing sets the take's length; it never shortens the shots the board asks one request to hold.
   if (timeline.frameCount > H3_FRAMES.max)
     throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
-  const owner = (board.STRUCTURE as {scenes?:{no:number;exitTransition?:{transition:string;transitionSeconds?:number}}[]} | undefined)?.scenes?.find(scene => scene.no === cards.at(-1)?.scene);
+  const owner = (board.STRUCTURE as {scenes?:{no:number;part?:string;exitTransition?:{transition:string;transitionSeconds?:number}}[]} | undefined)?.scenes?.find(scene => scene.no === cards.at(-1)?.scene);
   const {exitHandleSeconds} = load('../../skills/produce/references/edit-plan.js') as {exitHandleSeconds(exit: unknown): number};
   const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
   const pacedFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
@@ -594,15 +594,36 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     // The shared video planner binds visible cast after each adapter has assigned its final media slots.
     for (const ref of references.values()) if (!prompt.includes('{' + ref.id + '.'))
       warnings.push(`h3_picture_unnamed: ${ref.id} is sent as a reference that the stored prompt never names.`);
-    const sections = cameraPromptSections(stored, cards.length);
-    if (!sections && coverage.shots.some(rows => rows.camera))
+    const sections = cameraPromptSections(stored, cards.length, false);
+    const cameraValues = coverage.shots.map(rows => {
+      const value = rows.camera?.value;
+      return value?.startsWith('camera.') ? load('../../skills/storyboard/references/scene-direction.js').movement(value) ?? value : value;
+    });
+    // A shared movement can direct the whole take when each shot uses that setup.
+    // A preamble summarizing several moves cannot attest which one happens in a given shot.
+    const sameMove = cameraValues.every(value => value === cameraValues[0]);
+    const sharedSections = sameMove ? cameraPromptSections(stored, cards.length) : undefined;
+    if (!sections && cameraValues.some(Boolean))
       warnings.push('h3_camera_scope_unconfirmed: use one numbered paragraph per shot to compare the stored camera directions with the board.');
     for (const [i, card] of cards.entries()) {
-      const camera = coverage.shots[i]?.camera;
-      if (!sections || !camera) continue;
-      const movement = camera.value.startsWith('camera.') ? load('../../skills/storyboard/references/scene-direction.js').movement(camera.value) ?? camera.value : camera.value;
-      const drift = cameraDrift(sections[i], movement);
+      const movement = cameraValues[i];
+      if (!sections || !movement) continue;
+      const local = sections[i];
+      const shared = sharedSections?.[i];
+      const localDrift = cameraDrift(local, movement);
+      const useShared = !!shared && (localDrift === 'missing' || !sceneCameraMoves(local).length && localDrift === null);
+      const paragraph = useShared ? shared : local;
+      const drift = useShared ? cameraDrift(paragraph, movement) : localDrift;
       if (drift) warnings.push(`h3_camera_${drift}: ${String(card.id)} plans "${movement}", and its stored shot paragraph ${drift === 'missing' ? 'does not state it' : 'contradicts it'}.`);
+      else if (cameraPathUnconfirmed(paragraph, (card.visual as {camera?:Record<string, unknown>} | undefined)?.camera ?? {}))
+        warnings.push(`h3_camera_path_unconfirmed: ${String(card.id)} names the move. Compare its target, path and landing with the saved paragraph; the planned landmarks or travel direction could not be confirmed.`);
+    }
+    // A later part inherits the full scene policy; only compare that policy against a complete scene.
+    const routeNote = owner?.part ? direction.camera : coverage.common.cameraPolicy?.value ?? direction.camera;
+    if (routeNote) for (const movement of sceneCameraMoves(routeNote)) {
+      const policyPresent = cameraDrift(stored.replace(/\{[\w.-]+\}/g, ' '), movement) === null;
+      if (!policyPresent && !cameraValues.includes(movement))
+        warnings.push(`h3_camera_route_unconfirmed: the scene camera direction calls for "${movement}". Check where this movement appears in the saved take.`);
     }
   }
   assertSceneDialogue(prompt,lines,[...cast.keys()].map(speaker=>({speaker,name:speaker})),prompt,true,false,true);

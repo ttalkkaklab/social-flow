@@ -5,6 +5,7 @@ import { readShotVideoTiming, sceneDurationFindings, sceneVideoTiming } from './
 import { episodeHandoff, manageProject, requireReadyProject } from './project.js';
 import { readImageMetadata, verifyImageFile } from './image-media.js';
 import { gptImageContract, mlxImageFamily } from './image-models.js';
+import { requireSceneCameraReviews } from './scene-camera-review.js';
 import { authoringGuard, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import { checkedAssetResearch, researchDirection } from './asset-research.js';
 import { imageContext } from './image-routing.js';
@@ -1885,12 +1886,19 @@ export function applyStoryboard(args, opts = {}) {
                 }), ...designated];
         }
     }
+    const promptScenes = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js')).changedPromptScenes(win, next);
     if (editing.status.tracked) {
-        const writingPrompts = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js')).changedPrompts(win, next);
+        const writingPrompts = promptScenes.length > 0;
         if (writingPrompts && (editing.status.stage !== 'prompts' || readAuthoringStatus(episode, next).stage !== 'prompts'))
             throw new Error('authoring_out_of_order: complete the directed storyboard before adding or revising its prompts');
         if (writingPrompts || args.expectedBoardRevision !== undefined)
             requireReviewedBoard(args.expectedBoardRevision, editing.status.boardRevision);
+    }
+    if (episodeBoard && promptScenes.length) {
+        if (promptScenes.some(n => typeof n !== 'number'))
+            throw new Error('camera_review_scene_missing: place the prompt target in a scene');
+        // Completing an already prepared image adopts its result and the exact earlier prompt.
+        requireSceneCameraReviews(episode, opts.completingShotImage ? win : next, promptScenes, editing.files);
     }
     const bad = findings.some((f) => f.level === 'bad');
     const st = next.STRUCTURE;
@@ -2036,7 +2044,7 @@ function readOutline(path) {
     const { win, sha256 } = existsSync(file) ? readBoard(file) : { win: {}, sha256: createHash('sha256').digest('hex') };
     return { win, st: win.STRUCTURE ?? emptyStructure(), sha256 };
 }
-function writeOutline(path, sha256, win, structure, shots, language, opening, hookChange, titlePlan, sceneGlobals, expectedBoardRevision) {
+function writeOutline(path, sha256, win, structure, shots, language, opening, hookChange, titlePlan, sceneGlobals, expectedBoardRevision, completingShotImage = false) {
     // A board the story tools start is story-first: every writer keeps its layer order (structure-contract.js).
     // Inside an episode it also starts on the episode's saved canvas and production choice, the handoff
     // project_manage gives a new board; without it the board reads as the 9:16 default.
@@ -2078,7 +2086,7 @@ function writeOutline(path, sha256, win, structure, shots, language, opening, ho
         path, expectedSha256: sha256, expectedBoardRevision, draft: true, dryRun: false, structure,
         ...(shots?.length ? { set: { structure, shots } } : {}),
         ...(globals || sceneGlobals ? { globals: { ...globals, ...sceneGlobals } } : {}),
-    }, { outline: true, cliches: true, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
+    }, { outline: true, cliches: true, completingShotImage, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
     const kept = !language || !story ? undefined
         : story.language !== undefined ? (story.language !== language ? `this board is written in "${String(story.language)}"` : undefined)
             : written ? 'this board has shots and no recorded language, so its language is the one they are written in' : undefined;
@@ -3617,6 +3625,12 @@ export function shotImageRequest(args) {
         throw new Error('image_prompt_language: supply the selected guide composition in English');
     if (!prompt)
         throw new Error('shot_image_prompt_required: supply a prompt or save an image prompt draft for this frame');
+    const episode = workflowEpisode(dirname(scenesPath(args.path)));
+    if (episode) {
+        if (card.scene === undefined)
+            throw new Error('camera_review_scene_missing: place shot ' + args.id + ' in a scene');
+        requireSceneCameraReviews(episode, win, [card.scene]);
+    }
     const request = { ...buildShotImageRequest({ ...args, frame, role, prompt }, win), stagingVersion: 3,
         ...(args.guideFrame ? { guideFrame: args.guideFrame } : {}),
         ...(role ? { sceneImageRole: role, sceneNo: card.scene } : {}) };
@@ -4223,7 +4237,7 @@ function applyShotPromptEdits(path, sha256, win, structure, shots, revision) {
     const handoff = requirePromptHandoff(timingEpisode(scenesPath(path)), win);
     if (handoff.tracked)
         requireReviewedBoard(revision, handoff.boardRevision);
-    return writeOutline(path, sha256, win, structure, shots, undefined, undefined, undefined, undefined, undefined, revision);
+    return writeOutline(path, sha256, win, structure, shots, undefined, undefined, undefined, undefined, undefined, revision, true);
 }
 export const shotPromptSchema = z.object({
     expectedBoardRevision: reviewedBoardSchema,

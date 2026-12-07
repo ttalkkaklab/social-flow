@@ -446,8 +446,8 @@ var require_common = __commonJS({
       }
       function redactString(obj, key) {
         if (typeof obj === "object" && obj !== null && typeof obj[key] === "string") {
-          const text2 = obj[key];
-          if (/grant_type=/i.test(text2) || /assertion=/i.test(text2) || /secret/i.test(text2)) {
+          const text3 = obj[key];
+          if (/grant_type=/i.test(text3) || /assertion=/i.test(text3) || /secret/i.test(text3)) {
             obj[key] = REDACT;
           }
         }
@@ -915,7 +915,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load15;
+    exports.load = load16;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -1051,7 +1051,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load15() {
+    function load16() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -1089,7 +1089,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load15;
+    exports.load = load16;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -1231,7 +1231,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load15() {
+    function load16() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -7104,8 +7104,8 @@ var init_body = __esm({
        * @return  Promise
        */
       async json() {
-        const text2 = await this.text();
-        return JSON.parse(text2);
+        const text3 = await this.text();
+        return JSON.parse(text3);
       }
       /**
        * Decode response as text
@@ -10257,18 +10257,18 @@ var require_parse = __commonJS({
         n: "\n",
         r: "\r",
         t: "	"
-      }, text2, error = function(m2) {
+      }, text3, error = function(m2) {
         throw {
           name: "SyntaxError",
           message: m2,
           at,
-          text: text2
+          text: text3
         };
       }, next = function(c) {
         if (c && c !== ch) {
           error("Expected '" + c + "' instead of '" + ch + "'");
         }
-        ch = text2.charAt(at);
+        ch = text3.charAt(at);
         at += 1;
         return ch;
       }, number = function() {
@@ -10315,12 +10315,12 @@ var require_parse = __commonJS({
           var startAt = at;
           while (next()) {
             if (ch === '"') {
-              if (at - 1 > startAt) string2 += text2.substring(startAt, at - 1);
+              if (at - 1 > startAt) string2 += text3.substring(startAt, at - 1);
               next();
               return string2;
             }
             if (ch === "\\") {
-              if (at - 1 > startAt) string2 += text2.substring(startAt, at - 1);
+              if (at - 1 > startAt) string2 += text3.substring(startAt, at - 1);
               next();
               if (ch === "u") {
                 uffff = 0;
@@ -10453,7 +10453,7 @@ var require_parse = __commonJS({
       };
       return function(source, reviver) {
         var result;
-        text2 = source + "";
+        text3 = source + "";
         at = 0;
         ch = " ";
         result = value();
@@ -11355,8 +11355,8 @@ var require_crypto = __commonJS({
         const result = new TextDecoder().decode(uint8array);
         return result;
       }
-      encodeBase64StringUtf8(text2) {
-        const uint8array = new TextEncoder().encode(text2);
+      encodeBase64StringUtf8(text3) {
+        const uint8array = new TextEncoder().encode(text3);
         const result = base64js.fromByteArray(uint8array);
         return result;
       }
@@ -11424,8 +11424,8 @@ var require_crypto2 = __commonJS({
       decodeBase64StringUtf8(base64) {
         return Buffer.from(base64, "base64").toString("utf-8");
       }
-      encodeBase64StringUtf8(text2) {
-        return Buffer.from(text2, "utf-8").toString("base64");
+      encodeBase64StringUtf8(text3) {
+        return Buffer.from(text3, "utf-8").toString("base64");
       }
       /**
        * Computes the SHA-256 hash of the provided string.
@@ -45346,7 +45346,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load15();
+          load16();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -45406,7 +45406,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load15 = function load16() {
+      load16 = function load17() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -45423,7 +45423,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load15;
+      module.exports.load = load16;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -45459,7 +45459,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load15;
+    var load16;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -45994,38 +45994,63 @@ function cameraMoveUnknown(movement) {
 function cameraMoveUnknownWarning(movement) {
   return `camera_move_unknown: "${movement.trim()}" is not a camera catalogue move, so the prompt says "Camera: \u2026" and the video model picks the move. Choose a catalogue move with shot_icons.`;
 }
-var directedMoves = [
-  /\bpan(?:s|ning)? left\b/i,
-  /\bpan(?:s|ning)? right\b/i,
-  /\bcrane(?:s)? (?:up(?:ward[s]?)?|above)\b/i,
-  /\bcrane(?:s)? down(?:ward[s]?)?\b/i,
-  /\btilt(?:s|ing)? up(?:wards?)?\b/i,
-  /\btilt(?:s|ing)? down(?:wards?)?\b/i,
-  /\b(?:dolly|dollies|push(?:es|ing)?) in\b/i,
-  /\b(?:dolly|dollies) out\b|\bpull(?:s|ing)? (?:back|out)\b/i,
-  /\bzoom(?:s|ing)? in\b/i,
-  /\bzoom(?:s|ing)? out\b/i,
-  /\b(?:truck|track)(?:s|ing)? (?:parallel|sideways|alongside|laterally)\b/i,
-  /\btrack(?:s|ing)? backward\b/i,
-  /\b(?:track|follow)(?:s|ing)? (?:\w+ )?(?:from )?behind\b/i
+var cameraMoves = [
+  ["dolly zoom", /\bdolly[- ]zoom\b|\b(?:doll(?:y|ies|ying)|mov(?:e|es|ing)|track(?:s|ing)?) (?:in|out|forward|back)\w* while zooming\b|\bzoom(?:s|ing)? (?:in|out) while dollying\b/i],
+  ["aerial backward and upward", /\bdrone pullback\b|\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b[^.!?;]*\b(?:ris(?:e|es|ing)|climb\w*|upward\w*|ascend\w*)\b|\b(?:ris(?:e|es|ing)|climb\w*|ascend\w*)\b[^.!?;]*\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b/i],
+  ["aerial dive", /\b(?:drone|aerial|fpv) div(?:e|es|ing)\b|\b(?:dives?|diving|pitches? (?:straight )?down)\b/i],
+  ["tracking mounted on the projectile", /\b(?:weapon|projectile)[- ]cam\b|\b(?:rid(?:e|es|ing) on|mounted (?:on|to)) (?:the |a |an |its )?(?:(?:paper|wooden|metal|blunt|foam|toy) )?(?:projectile|arrow|spear|bullet|dart)\b/i],
+  ["handheld body-mounted facing the subject", /\bsnorricam\b|\bbody[- ]mounted\b|\b(?:mounted|rigged|fixed|strapped) (?:to|on) (?:the |her |his |their |its )?(?:torso|chest|body)\b/i],
+  ["handheld relay", /\brelay\b|\b(?:swing|pass|hand|switch)(?:s|es|ing)?\b[^.!?;]*\b(?:next (?:fighter|person|subject|runner)|handoff|hand-off|from .+ to)\b/i],
+  ["tracking through openings", /\bpass[- ]through\b|\b(?:fl(?:y|ies)|track\w*|pass(?:es)?|glid\w*|travels?|moves?) (?:straight )?through (?:(?:each|successive|multiple|a series of|the|an?|another) )?(?:(?:open|narrow|wide|first|second|stone|wooden) )?(?:opening|doorway|window|arch(?:way)?|gap)s?\b/i],
+  ["dolly out blast", /\bblast pushback\b|\b(?:recoil\w*|(?:blast\w*|knock\w*|jolt\w*) (?:the camera )?(?:back|away))\b/i],
+  ["dolly in past foreground", /\bpush(?:es|ing)?(?: in)? past\b|\b(?:doll(?:y|ies|ying)|glid\w*|mov\w*) (?:in |forward )?past\b/i],
+  ["zoom in crash", /\b(?:crash|snap|whip)[- ]zoom\w*\b|\bzoom\w* in (?:sharply|rapidly|abruptly|in a snap)\b/i],
+  ["whip pan", /\b(?:whip|swish)[- ]pan\w*\b/i],
+  ["arc shot", /\b(?:arc(?:s|ing)?|orbit\w*|circl(?:e|es|ing))\b/i],
+  ["truck parallel to the subject", /\b(?:truck\w*|track\w*|follow\w*|glid\w*|mov(?:e|es|ing)|travels?|slides?)\b[^.!?;]{0,65}?\b(?:sideways|alongside|parallel|laterally|abreast|beside)\b|\b(?:track\w*|truck\w*|slides?|moves?) (?:to the )?(?:left|right)\b/i],
+  ["tracking backward in front of the subject", /\breverse[- ]tracking\b|\b(?:track\w* (?:backward\w*|back)|retreat\w* (?:ahead|in front)|back\w* (?:ahead|in front))\b/i],
+  ["tracking from behind", /\brear[- ]tracking\b|\b(?:follow\w*|track\w*|trail\w*)\b[^.!?;]{0,55}?\bbehind\b|\btrails? (?:her|him|them|the)\b/i],
+  ["zoom in", /\bzoom(?:s|ing)? (?:slowly )?in\b|\bnarrow\w* the (?:field of view|focal angle)\b/i],
+  ["zoom out", /\bzoom(?:s|ing)? out\b|\bwiden\w* the (?:field of view|focal angle)\b/i],
+  ["dolly in", /\b(?:doll(?:y|ies|ying)|push(?:es|ing)?) in\b|\b(?:mov(?:e|es|ing)|glid\w*|track\w*|travel\w*) (?:closer|forward\w*|toward\w*)\b|\bapproach(?:es|ing)?\b/i],
+  ["dolly out", /\b(?:doll(?:y|ies|ying)|pull(?:s|ing)?) (?:back|out|away)\b|\b(?:mov(?:e|es|ing)|glid\w*|travel\w*) (?:back\w*|away)\b|\bretreat(?:s|ing)?\b/i],
+  ["pan left", /\bpan(?:s|ning)? (?:to the )?left\b/i],
+  ["pan right", /\bpan(?:s|ning)? (?:to the )?right\b/i],
+  ["tilt up", /\btilt(?:s|ing)? up(?:ward[s]?)?\b/i],
+  ["tilt down", /\btilt(?:s|ing)? down(?:ward[s]?)?\b/i],
+  ["crane up", /\bcrane(?:s)? (?:up\w*|above)\b|\b(?:rises?|ascend\w*|climb\w*)\b/i],
+  ["crane down", /\bcrane(?:s)? down\w*\b|\b(?:descend\w*|lowers?)\b/i],
+  ["handheld", /\bhand[- ]?held\b|\boperated sway\b/i],
+  ["tracking", /\b(?:track(?:s|ing)?|truck(?:s|ing)?|follow(?:s|ing)?)\b/i],
+  ["pan", /\bpan(?:s|ning)?\b/i],
+  ["tilt", /\btilt(?:s|ing)?\b/i]
 ];
+var moveFamily = (words) => cameraMoves.find(([, evidence]) => evidence.test(words))?.[0];
+var cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
+var holdsCamera = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
+function cameraPredicates(prose) {
+  const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
+  const predicates = [];
+  for (const sentence2 of prose.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
+    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "");
+    const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
+    const camera = subject2 && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject2.index)) ? start.slice(subject2.index) : "";
+    const instruction = start.split(/,\s*/).find((part) => imperative.test(part));
+    const predicate = imperative.test(start) ? start : camera || instruction;
+    if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate)) continue;
+    if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
+  }
+  return predicates;
+}
 function cameraDrift(prompt, movement) {
   if (!movement.trim()) return null;
   const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
-  const clauses = prose.split(/[.!?;\n]+/).map((s2) => s2.trim());
+  const clauses = prose.split(/[.!?;\n]+/);
+  const said = cameraPredicates(prose);
   const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
-  const said = clauses.map((s2) => {
-    const imperative = /^(?:(?:do not|never|slowly|steadily|quickly) )*(?:pan|dolly|push in|pull back|crane|tilt|zoom|truck|orbit|track|follow|whip pan)\b/i;
-    const camera = /\b(?:(?:static|locked(?:[- ]off)?|fixed) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(s2);
-    const predicate = imperative.test(s2) ? s2 : camera ? s2.slice(camera.index) : "";
-    const boundary = dollyZoom ? /\s+(?:while|as|so that)\s+(?!(?:(?:the )?(?:lens|camera) )?(?:zoom(?:s|ing)?|dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?)\b)/i : /\s+(?:while|as|so that)\s+/i;
-    return predicate.split(boundary)[0];
-  }).filter(Boolean);
-  const holds = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) camera\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
-  const moves = /\b(push(?:es|ing)?|pull(?:s|ing)?|dolly|dollies|truck(?:s|ing)?|track(?:s|ing)?|follow(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|crane(?:s)?|pedestal|orbit(?:s|ing)?|arc(?:s)?|circles?|approach(?:es)?|glides?|rises?|lowers?|handheld|body-mounted|whip|moves?|travels?|sweeps?|drifts?|recoils?|rides?|chases?|flies|swings?)\b/i;
-  const negated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
-  const moving = said.filter((s2) => moves.test(s2) && !holds(s2) && !negated.test(s2));
-  if (heldMove.test(movement.trim())) return moving.length ? "contradicted" : null;
+  const moving = said.filter((s2) => !holdsCamera(s2) && !cameraNegated.test(s2));
+  const families = moving.map(moveFamily).filter((family) => !!family);
+  if (heldMove.test(movement.trim())) return families.length || moving.some((s2) => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s2)) ? "contradicted" : null;
   const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
   if (clauses.some((s2) => fixedFrame.test(s2) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s2))) return "contradicted";
   if (dollyZoom) {
@@ -46035,14 +46060,41 @@ function cameraDrift(prompt, movement) {
     if (named) return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : "contradicted";
     const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions2);
     const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions2);
-    if (said.some(holds) || travel && /^(in|forwards?)$/i.test(travel[1]) !== inward || lens && lens[1].toLowerCase() === "out" !== inward) return "contradicted";
+    if (said.some(holdsCamera) || travel && /^(in|forwards?)$/i.test(travel[1]) !== inward || lens && lens[1].toLowerCase() === "out" !== inward) return "contradicted";
     return travel && lens ? null : "missing";
   }
-  const expected = directedMoves.find((re) => re.test(movement));
-  if (expected && !moving.some((s2) => expected.test(s2)) && (moving.some((s2) => directedMoves.some((re) => re.test(s2))) || said.some((s2) => negated.test(s2) && expected.test(s2)))) return "contradicted";
-  if (moving.length) return null;
-  return said.some(holds) ? "contradicted" : "missing";
+  const canonical = movement.trim().toLowerCase().replace(/-/g, " ");
+  const expected = cameraMoves.find(([name2]) => name2 === canonical)?.[0] || moveFamily(canonical);
+  const genericMatch = (broad, specific) => broad === "tracking" ? /^(?:tracking|truck parallel)/.test(specific || "") : (broad === "pan" || broad === "tilt") && specific?.startsWith(broad + " ");
+  const matches = (actual) => expected === actual || genericMatch(expected, actual);
+  const axisMove = /^(pan|tilt|crane|zoom|dolly) (left|right|up|down|in|out)$/.exec(expected ?? "");
+  if (axisMove && families.includes(axisMove[1] + " " + oppositeSides[axisMove[2]])) return "contradicted";
+  if (expected && families.some(matches)) return null;
+  if (expected && (families.some((family) => !genericMatch(family, expected)) || said.some((s2) => cameraNegated.test(s2) && matches(moveFamily(s2))))) return "contradicted";
+  if (said.some(holdsCamera)) return "contradicted";
+  return !expected && moving.some((s2) => s2.toLowerCase().includes(canonical)) ? null : "missing";
 }
+var routeFillers = new Set("the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view".split(" "));
+var oppositeSides = {
+  left: "right",
+  right: "left",
+  in: "out",
+  out: "in",
+  east: "west",
+  west: "east",
+  north: "south",
+  south: "north",
+  front: "rear",
+  rear: "front",
+  inner: "outer",
+  outer: "inner",
+  inside: "outside",
+  outside: "inside",
+  up: "down",
+  down: "up",
+  forward: "backward",
+  backward: "forward"
+};
 function shotVisualDirection(shot, concise = false) {
   const plan = object(shot.shot), camera = object(object(shot.visual).camera);
   const words = load2("../../skills/storyboard/references/assemble-bg-prompt.js");
@@ -50326,7 +50378,7 @@ var scenePromptDrafts = external_exports.array(external_exports.object({
   engine: external_exports.string().trim().min(1),
   model: external_exports.string().trim().min(1).optional(),
   operation: external_exports.string().trim().min(1),
-  prompt: external_exports.string().min(1).max(32e3).refine((text2) => !!text2.trim(), "Enter a complete scene prompt")
+  prompt: external_exports.string().min(1).max(32e3).refine((text3) => !!text3.trim(), "Enter a complete scene prompt")
 }).strict()).refine(
   (drafts) => new Set(drafts.map((d) => JSON.stringify([d.engine, d.model, d.operation]))).size === drafts.length,
   "Keep one edited scene prompt per engine, model and operation"
@@ -50361,7 +50413,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
   sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
   motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Local clips for camera movement and timing on a compatible reference route. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
-  prompt: external_exports.string().min(1).max(32e3).refine((text2) => !!text2.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
+  prompt: external_exports.string().min(1).max(32e3).refine((text3) => !!text3.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
   openingPositions: openingPositionsSchema,
   dialogueVoice: external_exports.literal("model_generated").optional().describe("Allow a synthesized speaking voice for this scene on Veo or on Seedance first-frame video. Omit when the performance requires the selected voice sample."),
@@ -50874,14 +50926,14 @@ function loadEnvFile(file2 = join3(process.env.SNS_TOKEN_DIR || join3(homedir(),
   for (const [key, value] of Object.entries(process.env)) {
     if (value && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value)) delete process.env[key];
   }
-  let text2;
+  let text3;
   try {
-    text2 = readFileSync3(file2, "utf8");
+    text3 = readFileSync3(file2, "utf8");
   } catch {
     return [];
   }
   const filled = [];
-  for (const raw of text2.split("\n")) {
+  for (const raw of text3.split("\n")) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
     const eq = line.indexOf("=");
@@ -51439,12 +51491,12 @@ async function requestGenai(method, route, body, timeoutMs = 6e4, onResponse, si
     headers: { Authorization: `Bearer ${key}`, ...requestId ? { "X-Request-ID": requestId } : {}, ...body === void 0 ? {} : { "Content-Type": "application/json" } },
     ...body === void 0 ? {} : { body: JSON.stringify(body) }
   });
-  const text2 = await response.text();
+  const text3 = await response.text();
   if (!response.ok) {
-    const detail = text2.replaceAll(key, "[redacted]").slice(0, 2e3);
+    const detail = text3.replaceAll(key, "[redacted]").slice(0, 2e3);
     let terminal = response.status >= 400 && response.status < 500 && ![408, 409, 425].includes(response.status);
     try {
-      const evidence = JSON.parse(text2);
+      const evidence = JSON.parse(text3);
       terminal ||= typeof evidence.request_id === "string" && ["failed", "FAILED", "error"].includes(evidence.status ?? evidence.output?.task_status);
     } catch {
     }
@@ -51452,7 +51504,7 @@ async function requestGenai(method, route, body, timeoutMs = 6e4, onResponse, si
   }
   onResponse?.(response.headers);
   try {
-    return JSON.parse(text2);
+    return JSON.parse(text3);
   } catch {
     throw new Error("ASTRA GenAI returned a non-JSON response; inspect the existing request before retrying.");
   }
@@ -52085,8 +52137,8 @@ async function requestRaw(method, url, headers2, body, timeoutMs, dispatcher) {
       body: body !== void 0 ? JSON.stringify(body) : void 0,
       signal: AbortSignal.timeout(effectiveTimeoutMs)
     });
-    const text2 = await res2.text();
-    return { ok: res2.ok, status: res2.status, body: text2 };
+    const text3 = await res2.text();
+    return { ok: res2.ok, status: res2.status, body: text3 };
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError") {
       return { ok: false, status: 504, body: `Request timed out after ${effectiveTimeoutMs}ms: ${url}` };
@@ -54639,7 +54691,7 @@ var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketed
 var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
 // src/video-routing.ts
-import { createRequire as createRequire15 } from "node:module";
+import { createRequire as createRequire16 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // src/video-pricing.ts
@@ -54838,6 +54890,35 @@ import { fileURLToPath as fileURLToPath4 } from "node:url";
 var loadFromHere = nodeModule.createRequire(import.meta.url);
 var helper = resolve4(dirname5(fileURLToPath4(import.meta.url)), "../../skills/_shared/project-settings.js");
 
+// src/scene-camera-review.ts
+import { createRequire as createRequire12 } from "node:module";
+var load10 = createRequire12(import.meta.url);
+var text2 = external_exports.string().trim().min(1);
+var assessment = external_exports.object({
+  shotIds: external_exports.array(text2).min(1),
+  observation: text2,
+  alternative: text2,
+  reason: text2,
+  modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why.")
+}).strict();
+var cameraAssessment = external_exports.object({
+  reviewer: text2,
+  independent: external_exports.literal(true),
+  verdict: external_exports.enum(["ready", "needs_changes"]),
+  assessments: external_exports.array(assessment).min(1),
+  corrections: text2.optional().describe("How the current scene resolves the previous open review.")
+}).strict();
+var pictureEvidence = external_exports.record(external_exports.object({ path: text2, sha256: external_exports.string().nullable() }));
+var receiptSchema4 = cameraAssessment.extend({
+  directionRevision: external_exports.string().optional(),
+  pictures: pictureEvidence.optional(),
+  version: external_exports.literal(1),
+  sceneNo: external_exports.number().int().positive(),
+  revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  reviewedAt: external_exports.string(),
+  correctedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
+});
+
 // src/production-workflow.ts
 import * as nodeModule3 from "node:module";
 
@@ -54895,9 +54976,9 @@ function evaluateWindowScript(source, options = {}) {
 }
 
 // src/opening-review.ts
-var load10 = nodeModule2.createRequire(import.meta.url);
+var load11 = nodeModule2.createRequire(import.meta.url);
 function hookFactorsContract() {
-  return load10("../../skills/storyboard/references/hook-factors.js");
+  return load11("../../skills/storyboard/references/hook-factors.js");
 }
 var hookFactorIds = (() => {
   try {
@@ -55064,14 +55145,14 @@ var workflowSchema = external_exports.object({
   entries: external_exports.array(entrySchema).optional(),
   notApplicable: external_exports.string().optional()
 }).strict();
-var load11 = nodeModule3.createRequire(import.meta.url);
+var load12 = nodeModule3.createRequire(import.meta.url);
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire14 } from "node:module";
-var load12 = createRequire14(import.meta.url);
+import { createRequire as createRequire15 } from "node:module";
+var load13 = createRequire15(import.meta.url);
 
 // src/video-routing.ts
-var load13 = createRequire15(import.meta.url);
+var load14 = createRequire16(import.meta.url);
 var shared = fileURLToPath5(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath5(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath5(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -55102,7 +55183,7 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
-  load13("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+  load14("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
     model: model3,
     scene,
@@ -55217,7 +55298,7 @@ var h3JobSchema = generationSchema.extend({
 });
 
 // src/image-routing.ts
-import { createRequire as createRequire16 } from "node:module";
+import { createRequire as createRequire17 } from "node:module";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
 
 // src/image-client.ts
@@ -55390,7 +55471,7 @@ var imageJobSchema = external_exports.object({
 var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
 
 // src/image-routing.ts
-var load14 = createRequire16(import.meta.url);
+var load15 = createRequire17(import.meta.url);
 var selectionHelper = fileURLToPath6(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -56014,7 +56095,7 @@ var storyMusicSchema = external_exports.object({
   }).strict()).optional()
 }).strict();
 var INVISIBLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0\u2800]|(?![\u200c\u200d])\p{Cf}/u;
-var clicheText = (max) => nonEmpty.max(max).refine((text2) => !INVISIBLE.test(text2) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text2), { message: "plain text that shows: no control or invisible characters" });
+var clicheText = (max) => nonEmpty.max(max).refine((text3) => !INVISIBLE.test(text3) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text3), { message: "plain text that shows: no control or invisible characters" });
 var storyClicheSchema = external_exports.object({
   path: outlinePath,
   uses: external_exports.array(external_exports.object({
@@ -56170,14 +56251,14 @@ var actingSchema = external_exports.object({
   direction: external_exports.string().trim().min(1).max(500).regex(/^[^<>\[\]|\r\n]+$/, "Use plain delivery direction, without tag markup").optional(),
   tags: external_exports.array(external_exports.string().trim().min(1).max(60).regex(/^[A-Za-z][A-Za-z ,'-]*$/, "Use bare English vocal tag names")).max(6).optional()
 }).strict();
-function compileActing(text2, acting, voice) {
+function compileActing(text3, acting, voice) {
   const shared3 = nodeModule5.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-  return shared3.compileActing(text2, actingSchema.parse(acting || {}), voice);
+  return shared3.compileActing(text3, actingSchema.parse(acting || {}), voice);
 }
 
 // src/tts-models.ts
-import { createRequire as createRequire19 } from "node:module";
-var shared2 = () => createRequire19(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire20 } from "node:module";
+var shared2 = () => createRequire20(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared2().resolveTtsModel(provider, model3);
 }

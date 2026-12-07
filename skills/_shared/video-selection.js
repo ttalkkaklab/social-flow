@@ -144,7 +144,7 @@ function speechRenderSelection(board, shot, episode, fallback) {
   return {saved, selection, route, owner, cards};
 }
 
-function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = undefined) {
+function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = undefined, verifyScene) {
   const { resolveShotCharacterInputs } = require('../channel/references/character-panels.js');
   const root = fs.realpathSync(episode);
   const boardFile = path.join(root, 'storyboard/scenes.js');
@@ -154,6 +154,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   const shotOwner = sceneNo === undefined && (stored.SCENES || []).find(s => String(s.id ?? s.shot?.id) === shotId);
   const board = sceneNo !== undefined ? parts.partView(stored, sceneNo, part)
     : shotOwner && parts.shotPart(stored, shotOwner) ? parts.partView(stored, shotOwner.scene, parts.shotPart(stored, shotOwner)) : stored;
+  if (verifyScene && sceneNo !== undefined && stored.SCENES?.some(card => card.scene === sceneNo)) verifyScene(stored, sceneNo);
   const production = board.PRODUCTION || {};
   const snapshot = readVideoSnapshot(root);
   const scenes = board.SCENES || [];

@@ -45,13 +45,14 @@ Create or resume the episode with `project_manage episode`.
 
 ## The order (user directive, 2026-10-31)
 
+Before dispatching a prompt implementer, prepare the requested scene with `scene_camera_review`. Give it to an independent reviewer, return unresolved findings to the director, and check for a ready receipt on the current scene revision. Scope the check to the scenes in the assignment.
+
 The story tools enforce story order and cast readiness. The author completes the required
 [synopsis reality check](../storyboard/references/synopsis-reality-check.md) after drafting or
 revising a synopsis and before handing it over or opening scenes. Choose one
 [primary hook](../storyboard/references/opening-hook-types.json) per candidate and carry
 the selected ID into the board. The [opening review](../storyboard/references/opening-review.md)
-runs after each completed synopsis and text board. Other independent reviews and Blender
-compositions run on request. Spending limits, generation authorization and adapter
+runs after each completed synopsis and text board. Each scene receives the [independent camera check](../review-camera/SKILL.md#before-authoring-prompts) before prompt authoring. Full-episode reviews and Blender compositions run on request. Spending limits, generation authorization and adapter
 input validation stay. Work in this order:
 
 1. Characters — identity text (`character_manage`) and sheet images (`character_panel`, which draws
@@ -152,9 +153,9 @@ after its yes; a changed model shows when `video_execute` refuses the old plan. 
 without the user's answer; it records their approval, not a step taken for them. On MSR
 the start image rides in the background slot, and the plain place picture stays out.
 
-## Review and Blender on request
+## Pre-prompt camera check and optional full reviews
 
-[review-context](../review-context/SKILL.md), [review-camera](../review-camera/SKILL.md),
+[review-context](../review-context/SKILL.md), the full [review-camera](../review-camera/SKILL.md) pass,
 [compose-blender](../compose-blender/SKILL.md), [review-cut-images](../review-cut-images/SKILL.md)
 and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks for them.
 [generate-cut-images](../generate-cut-images/SKILL.md) is step 6 and

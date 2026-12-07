@@ -24,8 +24,10 @@ The plugin has 39 skills. Four commands correspond to the episode review tabs.
 | --- | --- | --- | --- |
 | 스토리 | [`/story`](skills/story/SKILL.md) | Writer drafts the synopsis, then expands the selected draft into a detailed story. | `story_read`, `story_write` |
 | 스토리보드 | [`/storyboard`](skills/storyboard/SKILL.md) | Director turns the detailed story into scenes and shots. | `storyboard_sequence`, `storyboard_scene`, `storyboard_shot`, `storyboard_read`, `storyboard_apply`, `storyboard_check` |
-| 프롬프트 | [`/prompt`](skills/prompt/SKILL.md) | Implementer writes image prompts for shots and video prompts for scenes or parts. | `prompt_read`, `prompt_write` |
+| 프롬프트 | [`/prompt`](skills/prompt/SKILL.md) | Implementer writes image prompts for shots and video prompts for scenes or parts. | `scene_camera_review`, `prompt_read`, `prompt_write` |
 | 용어사전 | [`/glossary`](skills/glossary/SKILL.md) | Read-only lookup of terms and visual styles. | `glossary_read` |
+
+Before drafting a scene’s image or video prompts, use `scene_camera_review` to prepare its camera plan for a fresh reviewer and record the reviewed revision. Correct unresolved findings and obtain a fresh review after direction changes. See the [scene camera review procedure](skills/review-camera/SKILL.md#before-authoring-prompts).
 
 The installed story smoke check exercises the configured Codex server and a guarded dry-run edit. Run `node server/test/installed-story-smoke.mjs INSTALLED_PLUGIN [EPISODE]` from a development checkout with server dependencies. Detailed stories use keyed dialogue in prose and receive an independent read of the evidence behind pivotal choices before handoff.
 
@@ -836,10 +838,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 188 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 189 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 188 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 189 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -922,7 +924,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (188 tools)
+## MCP tool surface (189 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.

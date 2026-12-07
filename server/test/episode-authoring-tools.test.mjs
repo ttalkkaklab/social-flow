@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
-import { setupProject } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { readBoard } from '../dist/storyboard.js';
 import glossary from '../../skills/_shared/episode-authoring/glossary.js';
@@ -83,6 +83,14 @@ test('Prompt routes compare both revisions and save only the requested frames, s
   await assert.rejects(write({videoPrompts:[{sceneNo:1,prompt:'One'},{sceneNo:1,part:'A',prompt:'Two'}]}), /Duplicate/);
   assert.equal(readFileSync(file,'utf8'),source);
   const videoPrompts = [{sceneNo:1,prompt:'The key drops.'},{sceneNo:1,part:'B',prompt:'The courier catches the key.'}];
+  await assert.rejects(write({imagePromptDrafts,videoPrompts}), /camera_review_required: scene 1 is missing/);
+  const prepare = () => call('scene_camera_review',{action:'prepare',episode,sceneNo:1});
+  const packet = await prepare();
+  const review = {reviewer:'Independent reader',independent:true,verdict:'ready',assessments:[{shotIds:['s0001','s0002','s0003'],
+    observation:'The desk stays visible as the key arrives.',alternative:'Travel with the falling key.',reason:'The hold keeps the waiting courier visible.'}]};
+  await assert.rejects(call('scene_camera_review',{action:'record',episode,sceneNo:1,expectedRevision:packet.revision,
+    review:{...review,assessments:[{...review.assessments[0],shotIds:['s0001']}]}}),/camera_review_coverage/);
+  await call('scene_camera_review',{action:'record',episode,sceneNo:1,expectedRevision:packet.revision,review});
   const receipt = await write({imagePromptDrafts,videoPrompts});
   assert.notEqual(receipt.sha256,first.sha256);
   const next = await read();
@@ -130,12 +138,14 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
     videoDirection:{openingPositions:[],emotion:'The missing key suggests a visitor.'}}]});
   await board('storyboard_shot',{shots:[{scene:1,place:'Post office',summary:'The key drops through the mail slot.'}]});
   await board('shot_characters',{shots:[{id:'s0001',characters:[]}]});
-  await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',render:{mode:'generated_video'},frames:{mode:'first'}}]});
+  await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',render:{mode:'generated_video'},frames:{mode:'first'},
+    move:{id:'camera.static',reason:'Keep the key and the slot in view as the key drops.'}}]});
   await complete('storyboard',(await status()).boardRevision);
   const read = () => call('prompt_read',{episode});
   const reviewed = await read();
   const write = (expectedSha256) => call('prompt_write',{episode,expectedSha256,
     expectedBoardRevision:reviewed.validatedRevisions.storyboard,videoPrompts:[{sceneNo:1,prompt:'Hold on the fallen key.'}]});
+  reviewedFixture(episode,readBoard(dir).win,1);
   await write(reviewed.sha256);
   const updated = await read();
   assert.deepEqual(updated.validatedRevisions,reviewed.validatedRevisions);
