@@ -25,6 +25,22 @@ identity and continuity. Name each defect by time and consequence, with the smal
 
 For a fictional fight, apply the playback checks in [fight staging](../storyboard/references/action-direction.md#stage-a-fictional-fight). Compare the take with the actual input pictures at the opening, main pose change and final pose. Watch the last two seconds for the intended hold or continuing character motion. On the first pass, check whether the event and response read with the sound muted. Then listen for effects relative to the visible event and inspect both sides of each cut for direction, pose and state changes.
 
+When recreating a reference clip, compare the source ending with the storyboard ending
+before blaming the render. Find the final shot within the excerpt, including any cut
+after the main effect. Record its time, framing, subject spacing and what draws the eye.
+Compare those details with the last decoded shot of the take. If the storyboard
+omitted that change of view, repair the final shot and its picture before generating again.
+
+Use `host_review` with `reference.path` for the local source excerpt. On record, supply both prepared hashes and give each comparison its own `observations[].reference` times and source observation. Score `soundSync` only after playing both clips with sound.
+
+For a recreated action, mark the initiating movement, the first visible response
+and the reveal in both clips. Record both playback times for a reveal that arrives
+early or late. In a crowd, follow the lead past a fixed landmark as others cross
+the lens. For repeated flashes, replay the interval between them with sound and
+check which bodies are visible and which flash each accent accompanies. If the
+right motion exists in another take, try the cut with its native sound and replay
+both joins. If the motion is missing, revise that shot's composition or motion reference.
+
 Review the sequence's [attention and visible changes](../storyboard/references/shot-view.md#plan-attention-across-the-scene),
 not only individual faces. Check whether promised detail/POV/space views survived generation,
 whether an addressee was incorrectly pulled into an insert, and whether an unearned smile
@@ -41,8 +57,8 @@ actual video files the report covers. This stage does not publish.
 
 Use the candidate comparison on the shared board to match the footage to its actual
 adapter prompt, references and plan version. Record the smallest useful repair: trim,
-audio mix, upscale, speech revision or source-plan correction. Dubbing native speech is
-a choice with lip-sync consequences, not an automatic fallback. Preserve each candidate;
+audio mix, upscale, speech revision or source-plan correction. For a take commissioned
+with native speech, correct the words and delivery in a new video take. Preserve each candidate;
 a regeneration gets its own request ID, output and change note only after the prior
 request is terminal. Report generated shots, attached takes and reviewed shots separately.
 

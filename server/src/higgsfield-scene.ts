@@ -54,7 +54,8 @@ export function composeHiggsfieldScene(
     episode,
     board,
     coverage,
-    {guideMode:'composition',bindSingleShotDialogue:true,...(direction.stagedAction ? {guideLimit:spec.imageLimit} : {})},
+    {guideMode:'composition',bindSingleShotDialogue:true,orderedGuides:{adapter:'higgsfield',limit:spec.imageLimit},referenceOnlyGuides:options.model==='magi_2',
+      ...(direction.stagedAction ? {guideLimit:spec.imageLimit} : {})},
   );
   const durationSeconds = timeline.frameCount / timeline.fps;
   if (!Number.isInteger(durationSeconds) || durationSeconds < 4 || durationSeconds > 30)
@@ -107,7 +108,7 @@ export function composeHiggsfieldScene(
       name(owner + '.' + panel, label);
     }
     if (id) name(id + '.image', label);
-    if (image.role === 'start' || image.role === 'composition') name(image.shotId + '.image', label);
+    if (image.role === 'start' || image.role === 'composition' && !id?.startsWith(image.shotId + '-guide-')) name(image.shotId + '.image', label);
     if (last) name(image.shotId + '.end', label);
     const shotNo = shotIndex + 1;
     if (!id && !owner && role === 'image_references' && image.role !== 'start' && image.role !== 'composition')

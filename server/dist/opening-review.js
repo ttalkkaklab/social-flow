@@ -28,6 +28,12 @@ const kindSchema = z.enum(['visual', 'speech', 'text', 'sound']);
 const cueSchema = z.object({
     start: z.number().finite().nonnegative(), end: z.number().finite().nonnegative(), kind: kindSchema, text: name,
 }).strict();
+export const openingWitnessSchema = z.object({
+    cues: z.array(z.object({
+        shotId: name, event: z.number().int().positive(), kind: z.enum(['visual', 'speech']),
+        start: z.number().finite().min(0).lt(3), end: z.number().finite().positive().max(3), text: name,
+    }).strict().refine(c => c.end > c.start, 'A cue must occupy part of the first three seconds.')).nonempty(),
+}).strict().describe('Director estimate for the first three seconds of untimed generated shots. Quote visible actions and spoken prefixes. Use stable shot IDs, one-based performance event numbers and contiguous visible intervals from 0 to 3. These times belong only to the opening review.');
 const synopsisSchema = z.object({
     direction: directionId, text: name, primaryHookType: name, hookFactors: hookFactorsSchema.optional(), opening: z.array(cueSchema), payoff: name.optional(),
 }).strict();
@@ -482,6 +488,64 @@ function openingSoundReader(board, directory) {
         }
     };
 }
+// A director can describe the preview window of an untimed take. The intervals
+// belong to the audience review. They do not assign durations to production shots.
+function readOpeningWitness(raw, board, ordered, packet) {
+    const { cues } = openingWitnessSchema.parse(raw);
+    const pictures = cues.filter(c => c.kind === 'visual');
+    let end = 0;
+    for (const picture of pictures) {
+        if (picture.start !== end)
+            fail('witness', 'The visible cues must cover the first three seconds in order.');
+        end = picture.end;
+    }
+    if (end !== 3)
+        fail('witness', 'The visible cues must cover 0 through 3 seconds.');
+    const ids = pictures.map(c => c.shotId).filter((id, i, list) => !i || id !== list[i - 1]);
+    const opening = ordered.slice(0, ids.length);
+    if (new Set(ids).size !== ids.length || ids.some((id, i) => opening[i]?.id !== id || ordered.filter(s => s.id === id).length !== 1))
+        fail('witness', 'Witness the consecutive opening shots in playback order.');
+    if (opening.some(s => finite(s.duration) !== undefined || finite(obj(s.timeline).startFrame) !== undefined ||
+        obj(s.visual).source === 'recording' || obj(s.visual).reuse || obj(obj(s.shot).render).mode !== 'generated_video'))
+        fail('witness', 'Use a director witness for untimed generated shots. Timed or recorded material uses its playback evidence.');
+    const performance = load('../../skills/storyboard/references/story-performance.js').storyPerformance(board, { audienceOnly: true });
+    const shots = rows(board.SCENES);
+    for (const shot of opening) {
+        const shotNo = shots.findIndex(item => item.id === shot.id) + 1;
+        const events = performance.filter(event => event.shot === shotNo);
+        const visible = pictures.filter(c => c.shotId === shot.id);
+        const observed = new Map();
+        for (const kind of ['visual', 'speech']) {
+            const track = cues.filter(c => c.shotId === shot.id && c.kind === kind);
+            const source = events.filter(e => kind === 'visual' ? e.kind === 'action' : ['dialogue', 'narration'].includes(String(e.kind)));
+            let last = visible[0].start;
+            track.forEach((cue, i) => {
+                const event = source[i], quote = value(event?.quote);
+                if (!quote || event.event !== cue.event || !(kind === 'speech' ? quote.startsWith(cue.text) : quote.includes(cue.text)) ||
+                    cue.start < last || cue.end > visible.at(-1).end || (kind === 'speech' && i < track.length - 1 && quote !== cue.text))
+                    fail('witness', 'Each cue must quote its exposed action or spoken prefix in order within that shot’s visible interval.');
+                if (kind === 'speech') {
+                    const group = finite(rows(shot.performance)[cue.event - 1]?.group) ?? i + 1;
+                    const line = rows(shot.narration)[group - 1];
+                    if (value(line?.tts) !== quote || (cue.text === quote && (finite(line?.estimatedSeconds) ?? 0) > cue.end - cue.start + 0.001))
+                        fail('witness', 'Use the spoken prefix that fits in the witnessed interval.');
+                }
+                observed.set(cue.event, cue.start);
+                last = cue.end;
+            });
+        }
+        const seen = events.filter(event => observed.has(Number(event.event)));
+        if (seen.some((event, i) => i && (event.together === undefined || event.together !== seen[i - 1].together) &&
+            observed.get(Number(event.event)) < observed.get(Number(seen[i - 1].event))))
+            fail('witness', 'Place the exposed events in performance order.');
+    }
+    if (cues.some(c => !ids.includes(c.shotId)))
+        fail('witness', 'A spoken cue must belong to a visible opening shot.');
+    for (const { kind, text, start, end } of cues)
+        if (kind !== 'speech' || packet.playback !== 'muted')
+            packet.cues.push({ kind, text, start, end });
+    return { shots: opening, witness: { cues } };
+}
 function boardSource(path, ledger, direction, selected, expectedSha) {
     const file = boardFile(path), raw = readFileSync(file, 'utf8');
     if (expectedSha && sha(raw) !== expectedSha)
@@ -506,7 +570,21 @@ function boardSource(path, ledger, direction, selected, expectedSha) {
     const recorded = rows(story.transcripts);
     const readSound = openingSoundReader(board, dirname(file));
     const packet = audiencePacket(ledger), missing = [], openingShots = [], ownerEvidence = [];
-    let cursor = 0;
+    const rawWitness = obj(story.opening).reviewWitness;
+    const first = ordered[0];
+    const witness = first && rawWitness !== undefined && finite(first.duration) === undefined && finite(obj(first.timeline).startFrame) === undefined
+        ? readOpeningWitness(rawWitness, board, ordered, packet) : undefined;
+    if (witness)
+        for (const shot of witness.shots) {
+            openingShots.push(project(shot, { ...shotFields, performance: { ...eventFields, ...keys('videoDirection', 'audience') },
+                narration: { ...narrationFields, acting: true }, sound: { ...keys('audioSource', 'musicGain', 'diegetic'), effects: effectFields } }));
+            const owner = owners.find(scene => scene.no === shot.scene);
+            if (owner)
+                ownerEvidence.push(project(owner, { ...keys('no', 'videoDirection'), parts: keys('from', 'videoDirection') }));
+            if (packet.playback !== 'muted' && rows(obj(shot.sound).effects).some(compiledEffect))
+                missing.push('Resolve the opening effect timing on ' + String(shot.id) + '.');
+        }
+    let cursor = witness ? 3 : 0;
     const sceneClocks = new Map();
     for (const shot of ordered) {
         if (cursor >= 3)
@@ -673,9 +751,10 @@ function boardSource(path, ledger, direction, selected, expectedSha) {
             .map(shot => project(shot, { ...keys('id', 'scene', 'summary'), performance: eventFields, narration: narrationFields,
             visual: keys('action'), timeline: keys('action'), shot: { videoDesign: keys('before', 'action', 'after') } })),
     };
-    const snapshot = { openingShots, primaryHookType: story.primaryHookType, hookFactors: story.hookFactors, sceneEvidence: ownerEvidence };
+    const snapshot = { openingShots, primaryHookType: story.primaryHookType, hookFactors: story.hookFactors, sceneEvidence: ownerEvidence,
+        ...(witness ? { reviewWitness: witness.witness } : {}) };
     const basis = { direction, primaryHookType: story.primaryHookType, hookFactors: story.hookFactors, selectedScenario: selected.evidenceHash,
-        format: board.FORMAT, language: story.language, openingShots, ownerEvidence, payoff };
+        format: board.FORMAT, language: story.language, openingShots, ownerEvidence, payoff, reviewWitness: witness?.witness };
     return source(direction, packet, missing, snapshot, basis);
 }
 function same(left, right) { return hash(left) === hash(right); }
@@ -883,7 +962,7 @@ function recover(best, latest) {
     };
     const boardRoots = (entry) => {
         const shots = rows(entry.snapshot.openingShots);
-        return { openingOrder: shots.map(shot => shot.id), shotsById: Object.fromEntries(shots.map((shot, i) => [String(shot.id ?? 'position-' + (i + 1)), shot])), sceneEvidence: entry.snapshot.sceneEvidence };
+        return { ...(entry.snapshot.reviewWitness ? { reviewWitness: entry.snapshot.reviewWitness } : {}), openingOrder: shots.map(shot => shot.id), shotsById: Object.fromEntries(shots.map((shot, i) => [String(shot.id ?? 'position-' + (i + 1)), shot])), sceneEvidence: entry.snapshot.sceneEvidence };
     };
     walk([], boardRoots(latest), boardRoots(best));
     return { ...draft, restorePatch: { fromRevision: latest.sourceRevision, toRevision: best.sourceRevision, changes } };

@@ -18,6 +18,7 @@ export const sceneDefaultsSchema = z.object({
     axis: sceneText.optional(), continuity: sceneText.optional(), lighting: sceneText.optional(), attention: sceneText.optional(),
 }).strict().describe('Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Set camera for an inherited movement ID, axis for the initial screen side and soundPerspective for the default listening perspective. Local focus, framing and state changes coexist with scene rules.');
 const frame = z.number().int().nonnegative();
+export const transitionCueSchema = sceneText.describe('Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.');
 export const shotTimelineSchema = z.object({
     startFrame: frame, endFrame: frame.describe('Exclusive end, in zero-based scene frames.'),
     transition: z.enum(['open', 'hard_cut', 'dissolve', 'fade', 'whip_pan', 'foreground_wipe']),
@@ -76,6 +77,7 @@ export const referenceContinuitySchema = z.object({
     opening: sceneText.describe('What the opening picture establishes: identify the subjects and their screen positions or a fixed landmark.'),
     bridge: sceneText.describe('The visible change connecting the two compositions, including travel or gaze direction when it changes.'),
     closing: sceneText.describe('What the audience sees in the closing composition and where the subjects finish.'),
+    closingReference: z.string().trim().min(1).optional().describe('For H3, the ID of a video composition reference on the final shot of this scene or part. Its picture guides the resulting pose after the action.'),
     groups: z.array(z.object({
         throughCard: z.number().int().positive().describe('Inclusive one-based position of the last story card in this dramatic beat.'),
         action: sceneText.describe('The story event shared by these cards. Keep replies together while the situation holds.'),

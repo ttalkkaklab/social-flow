@@ -245,7 +245,7 @@ function saveSettings(workspace, models, { request, expectedRevision, videoType,
   }
 }
 
-function snapshotSettings(workspace, episode) {
+function snapshotSettings(workspace, episode, {orderedAuthoring = false} = {}) {
   const root = fs.realpathSync(workspace);
   const episodeRoot = fs.realpathSync(episode);
   const relative = path.relative(root, episodeRoot);
@@ -264,7 +264,7 @@ function snapshotSettings(workspace, episode) {
   if (current.status === 'migration_required') throw new Error(`migration_required: explicitly update the retired ${current.retired.join(' and ')} before creating a new episode`);
   if (current.status === 'video_type_required') throw new Error('video_type_required: select a video type before starting a new episode; keep saved models');
   if (current.status !== 'configured') throw new Error('Select video, speech and image models and a video type before creating an episode snapshot');
-  const snapshot = { version: 1, source: current.file, revision: current.revision, config: current.config };
+  const snapshot = { version: 1, ...(orderedAuthoring ? {authoringVersion:1} : {}), source: current.file, revision: current.revision, config: current.config };
   writeJson(file, snapshot, true);
   return { ...snapshot, file, resumed: false };
 }

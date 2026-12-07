@@ -70,7 +70,9 @@ export function cameraMoveWords(camera: Record<string, unknown>): string {
   const name = movement.toLowerCase().replace(/-/g, ' ');
   const simpleMoves: Record<string, string> = { pan: 'pans', tilt: 'tilts', tracking: 'tracks' };
   const entry = catalogue.entries.find(entry => entry.fields.movement?.replace(/-/g, ' ') === name);
-  const move = (text(camera.path) && entry?.pathPrompt) || entry?.prompt;
+  const dollyZoom = name === 'dolly zoom in' ? 'moves forward while zooming out, keeping {target} the same size as the background recedes'
+    : name === 'dolly zoom out' ? 'moves back while zooming in, keeping {target} the same size as the background draws closer' : '';
+  const move = dollyZoom || (text(camera.path) && entry?.pathPrompt) || entry?.prompt;
   const pace = ({ slow: 'slowly', steady: 'steadily', fast: 'quickly' } as Record<string, string>)[speed];
   const extent = text(camera.amplitude);
   const range = ['small', 'medium', 'large'].includes(extent) ? ' with ' + extent + ' amplitude' : '';
@@ -86,6 +88,24 @@ export function cameraMoveWords(camera: Record<string, unknown>): string {
   const otherTarget = target && !targetIsAction && !move?.includes('{target}') ? 'Camera target: ' + target : '';
   return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath]
     .filter(Boolean).map(sentence))].join(' ');
+}
+
+/** Names cameraMoveWords expands. Any other movement becomes "Camera: <speed> <movement>", which leaves the move to the model. */
+export function cameraMoveUnknown(movement: string): boolean {
+  const value = movement.trim(), name = value.toLowerCase().replace(/-/g, ' ');
+  if (!name || heldMove.test(value) || ['pan', 'tilt', 'tracking', 'dolly zoom in', 'dolly zoom out'].includes(name)) return false;
+  const catalogue = load('../../skills/storyboard/references/film-techniques.js') as { entries: { fields: { movement?: string } }[] };
+  return !catalogue.entries.some(entry => entry.fields.movement?.replace(/-/g, ' ') === name);
+}
+export function cameraMoveUnknownWarning(movement: string): string {
+  return `camera_move_unknown: "${movement.trim()}" is not a camera catalogue move, so the prompt says "Camera: …" and the video model picks the move. Choose a catalogue move with shot_icons.`;
+}
+/** Warnings for shot cards whose stored camera move the prompt cannot express. */
+export function cameraMoveUnknownWarnings(cards: Record<string, unknown>[]): string[] {
+  return cards.flatMap(card => {
+    const movement = text(object(object(card.visual).camera).movement);
+    return movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [];
+  });
 }
 
 /** Shot cards are editorial beats. Scope a lone move to its beat and leave conflicting coverage to the scene author. */
@@ -120,6 +140,7 @@ export function sceneCameraDirection(members: Record<string, unknown>[], explici
 // Clear reversals in common directed moves. Free-form and compound choreography remains advisory.
 const directedMoves = [
   /\bpan(?:s|ning)? left\b/i, /\bpan(?:s|ning)? right\b/i,
+  /\bcrane(?:s)? (?:up(?:ward[s]?)?|above)\b/i, /\bcrane(?:s)? down(?:ward[s]?)?\b/i,
   /\btilt(?:s|ing)? up(?:wards?)?\b/i, /\btilt(?:s|ing)? down(?:wards?)?\b/i,
   /\b(?:dolly|dollies|push(?:es|ing)?) in\b/i, /\b(?:dolly|dollies) out\b|\bpull(?:s|ing)? (?:back|out)\b/i,
   /\bzoom(?:s|ing)? in\b/i, /\bzoom(?:s|ing)? out\b/i,
@@ -169,17 +190,33 @@ export function scenePromptText(scene: SceneVideoDirection, camera: string | und
   return [...ordered(), videoTextPolicy()].filter(Boolean).join('\n');
 }
 
+/** Split the numbered paragraphs of a saved take before comparing them with shot-level choices. */
+export function cameraPromptSections(prompt: string, shotCount: number): string[] | undefined {
+  prompt = prompt.replace(/\{[\w.-]+\}/g, ' ');
+  const headings = [...prompt.matchAll(/^\s*(?:\[Shot (\d+)\]|Shot (\d+):)[ \t]*/gim)];
+  if (!headings.length) return shotCount === 1 ? [prompt] : undefined;
+  if (headings.length !== shotCount || headings.some((h, i) => Number(h[1] ?? h[2]) !== i + 1)) return undefined;
+  const shared = prompt.slice(0, headings[0].index);
+  return headings.map((h, i) => {
+    const body = prompt.slice(h.index! + h[0].length, headings[i + 1]?.index);
+    return shared + '\n' + body;
+  });
+}
+
 /** Report clear omissions, holds and reversals in uncompiled prompt text. */
 export function cameraDrift(prompt: string, movement: string): 'missing' | 'contradicted' | null {
   if (!movement.trim()) return null;
   const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' ');
   const clauses = prose.split(/[.!?;\n]+/).map(s => s.trim());
   // Read the camera's predicate. Someone approaching or pushing a cart toward the camera is actor motion.
+  const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
   const said = clauses.map(s => {
     const imperative = /^(?:(?:do not|never|slowly|steadily|quickly) )*(?:pan|dolly|push in|pull back|crane|tilt|zoom|truck|orbit|track|follow|whip pan)\b/i;
     const camera = /\b(?:(?:static|locked(?:[- ]off)?|fixed) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(s);
     const predicate = imperative.test(s) ? s : camera ? s.slice(camera.index) : '';
-    return predicate.split(/\s+(?:while|as|so that)\s+/i)[0];
+    // The second half of a dolly zoom can follow "while" or "as".
+    const boundary = dollyZoom ? /\s+(?:while|as|so that)\s+(?!(?:(?:the )?(?:lens|camera) )?(?:zoom(?:s|ing)?|dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?)\b)/i : /\s+(?:while|as|so that)\s+/i;
+    return predicate.split(boundary)[0];
   }).filter(Boolean);
   // A zoom "from a fixed position" still moves; "movements" of the actors is not a camera move.
   const holds = (s: string) => !/\bzoom/i.test(s) && /^(?:static|locked(?:[- ]off)?|fixed) camera\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s);
@@ -187,11 +224,22 @@ export function cameraDrift(prompt: string, movement: string): 'missing' | 'cont
   const negated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
   const moving = said.filter(s => moves.test(s) && !holds(s) && !negated.test(s));
   if (heldMove.test(movement.trim())) return moving.length ? 'contradicted' : null;
+  const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
+  if (clauses.some(s => fixedFrame.test(s) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s))) return 'contradicted';
+  if (dollyZoom) {
+    const inward = dollyZoom[1].toLowerCase() === 'in';
+    const directions = moving.join(' ');
+    const named = /\bdolly[- ]zoom (in|out)\b/i.exec(directions);
+    if (named) return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : 'contradicted';
+    const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions);
+    const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions);
+    if (said.some(holds) || (travel && /^(in|forwards?)$/i.test(travel[1]) !== inward) ||
+        (lens && (lens[1].toLowerCase() === 'out') !== inward)) return 'contradicted';
+    return travel && lens ? null : 'missing';
+  }
   const expected = directedMoves.find(re => re.test(movement));
   if (expected && !moving.some(s => expected.test(s)) &&
     (moving.some(s => directedMoves.some(re => re.test(s))) || said.some(s => negated.test(s) && expected.test(s)))) return 'contradicted';
-  const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
-  if (clauses.some(s => fixedFrame.test(s) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s))) return 'contradicted';
   if (moving.length) return null;
   return said.some(holds) ? 'contradicted' : 'missing';
 }
@@ -391,6 +439,7 @@ export function compileVideoPrompt(shot: Record<string, unknown>, source: VideoP
       ? ['camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera.'] : []),
     // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
     ...(movement ? [] : ['camera_move_unset: no camera move is chosen, so the video model decides the camera — set shot_icons move (camera.static for a deliberate hold)']),
+    ...(movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : []),
     ...bindings.filter(b => b.value !== undefined && b.via === 'unmapped' && b.attribute !== 'move').map(b => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
     ...(rack && !(rack.from && rack.to) ? ['the rack focus names no subjects — give focus.from and focus.to in shot_icons'] : []),
   ] };

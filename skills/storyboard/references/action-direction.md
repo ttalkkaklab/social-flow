@@ -52,6 +52,10 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    A short hold can reveal the silhouette before a flash or dust obscures it.
    Let the style guide the effect, such as a smear in animation or settling cloth
    in live action. Set duration once for the scene or part and cue cuts by the event.
+   If two flashes interrupt the same exchange, describe what the viewer sees and
+   hears between them. Give the intervening view its own card when it reveals a
+   change of position. For a crowd shot, name who moves first and which other
+   figure reacts. Describe where the lead reappears when a passerby hides them.
 5. Give each picture a `purpose` and list the details to `preserve` or `avoid`.
    For two silent leads, declare their visual references and stage both figures
    relative to the same landmark. A speaker needs their own voice slot only for
@@ -59,6 +63,11 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    wardrobe in the opening picture. On a reference route, compare each label in
    the compiled prompt with the file the adapter will send. On gateway H3 also use
    `referenceContinuity.opening` and `bridge` for the spatial link between views.
+   If the result depends on a specific pose, attach a second composition reference
+   to the last shot with `use: video`. Set `referenceContinuity.closingReference`
+   to that reference's ID. Keep the shot's opening picture in `referenceImage`.
+   H3 sees the closing picture as an untimed guide. Compare the actual final pose
+   and the movement leading into it with the reference during playback.
    Spot a separate score on the music timeline when the scene calls for one.
 
 For example, open wide on two color-coded robots with a floor stripe between them.
@@ -88,6 +97,24 @@ Use these cases to check the workflow:
 | A location change with a previs clip | The next view re-establishes the characters against a landmark. The plan identifies the clip's motion or camera role if the selected route can send it. |
 | A returned take swaps the characters at a cut | Review names the first affected cut, proposes a repair for the affected interval and checks the adjoining cut after repair. |
 
+### Tracking a story beat
+
+Read the preceding clue, this action and the next reveal. Choose the observer before the
+opening composition. Try the relevant moving view against a hold on the same action.
+In the direction read, `held.copiedReason` identifies holds of any size whose only
+recorded explanation repeats the action or title. Read those beats in scene order.
+
+| What should the viewer discover? | Candidate | What the shot must show |
+| --- | --- | --- |
+| Where a character chooses to go with incomplete information | Follow from behind | Leave on the first step. Share the path until a landmark answers the question. Keep the next reveal beyond it. |
+| How an approaching person reacts or addresses someone | Reverse tracking | Face the walker and retreat with their stride. Keep the expression legible until the line ends or the distance closes. |
+| Who falls behind, catches up or chooses to stay alongside | Side tracking | Travel parallel at the pace of the person who anchors the comparison. Show both bodies and the changing gap against passing ground. |
+| What barrier slows the subject while the pursuer carries on | Pass-through | Establish who goes around the barrier and where the camera goes through. Preserve the first sight of whatever awaits beyond it. |
+
+If an existing picture or continuity paragraph fixes the old angle, revise it with the
+choice. Keep a stationary observer when a moving view would disclose the answer early.
+Put the reason in the move and the visible path, trigger and landing in the shot.
+
 ## Required camera-direction pass
 
 Complete this pass for every production storyboard, including unattended authors, after
@@ -109,6 +136,29 @@ observable scenes and before source-image prompts. Explicit content-only work de
    the change — a reveal of scale, destruction, many people at once, a chase (the purpose
    table below) — compare a move that travels with the change and a wider size against the
    hold before choosing.
+   Compare the opening and closing sightlines when several moves could open the frame:
+   - If a character sizes up the people around them, try a short arc against a straight
+     pullback. Identify the foreground shoulder or other landmark that shifts against
+     the group. Stop when the intended faces can be read together. A locked two-shot
+     works when a glance through the gap already reveals the third person at the right time.
+   - If the action changes who can reach whom, try a low crane up against the ground-level
+     hold. Let the impact or spoken line finish before rising when it needs the close view.
+     Name what the lens clears, what lies on either side and what stays beyond sight
+     for the next shot. A tilt from the same spot works when following someone's upward gaze.
+   - For a discovery above a foreground obstruction, compare rising past it with pulling
+     back. Choose the one that lets the viewer see the evidence just before the reaction.
+   Read the preceding shot before composing a discovery or reaction. Compare cutting
+   straight to the result with letting the viewer catch the change. A clue emerging
+   gradually can take a slow optical zoom: keep the surrounding evidence legible at
+   the landing. A comic reaction can take a crash zoom: open before the gesture and
+   land when the gesture answers the previous line. If a character's sense of space
+   changes, compare a dolly zoom on the character with holding on the performance.
+   Name a stationary subject and a background plane. Set `move.dollyDirection` to
+   `in` for a background that recedes or `out` for one that closes in.
+   Preserve a hold when the cut, acting or dialogue already delivers the turn.
+   For these comparisons put the reason in the existing move reason and the cue and
+   landing in the shot direction. A source picture showing the landing needs a new
+   opening if the audience should see the change happen.
 3. Set the choice with `shot_icons` — `view` (subject, reason, crop, mode and any set target),
    size, angle, camera move or still effect, focus,
    depth, render route and frame plan. Size, view and a camera move each take this beat's own
@@ -142,6 +192,23 @@ observable scenes and before source-image prompts. Explicit content-only work de
    and unchanging focus where the subject, discovery or pressure changes. Keep intentional
    stillness. Never alternate moves by index, enforce a moving-shot percentage or add
    spectacle that obscures acting. Explain deliberate repeated setups with their actual beats.
+   Read `storyboard_read` at `level:"direction"` and examine `heldBeats` before consulting
+   the images. It pairs each fixed video shot lacking an explicit hold reason with its
+   action, lines and planned opening and ending, including medium and close shots.
+   For a decision, try approaching on the word or gesture that changes the character's
+   mind. For a discovery, try backing away and name what first becomes visible. Compare
+   the order in which the character and the audience learn it. If seeing both reactions
+   at once serves the scene, keep the hold and put that observation in the move's reason.
+   When an existing take changes, update its starting composition and the part's opening,
+   grouped action and ending so the compiled request gives the move room to happen.
+   Read `direction.movingBeats` for the paths already assigned. A push toward a face
+   and a push past a shoulder reveal different subjects. An arc can keep both people
+   in frame as the space between them opens. Compare retreat at eye level with a
+   backward climb when the surroundings carry the reveal. At a drop, compare
+   following alongside the subject with travelling level to the lip and diving with
+   it. On impact, decide whether the viewpoint only jolts or actually moves away
+   from the source and ends on new ground. Record the decisive difference in the
+   selected move's reason. Preserve an upcoming reveal when choosing the landing.
 6. Carry these choices into image composition, motion prompts and any existing location/
    previz plan. Reassemble stale prompts after changes; do not retain `cameraFixed:true`
    for a travelling camera. Review actual footage for the intended attention shift.
@@ -180,6 +247,17 @@ For a pan the lens turns in place. For lateral travel a nearby edge crosses a di
 Example sources include [The Wes Anderson look](https://higgsfield.ai/ko/@ashokreddy/blogs/the-wes-anderson-look-10-ai-shots-and-the-free-skill-behind-them), [the fashion ad](https://higgsfield.ai/ko/@adilinthewildtempo/blogs/how-to-make-iman-gadzhi-s-fashion-ad), [Highland Days](https://higgsfield.ai/ko/@ai_nastasia/blogs/how-we-made-highland-days) and [Ogro without dialogue](https://higgsfield.ai/ko/@twomaryamstudio/blogs/how-we-made-ogro-work-without-dialogue).
 
 ## Map purpose to the existing camera fields
+
+During the camera pass, read each scene's ordered actions and lines in
+`direction.accentReview`. A late response, narrow catch or decisive contact can
+earn a speed ramp when the audience needs time to see what changed. Name the
+instant of deceleration and the return to real time. A landing or collision
+can earn a single frame jolt when the audience should feel its weight. Name
+the contact and where the vibration settles so the following reaction stays readable.
+Keep dialogue at its spoken pace and preserve the base camera move. If sound,
+acting or a cut already makes the moment clear, keep that version. When the action
+already describes the chosen effect, bind the same cue with `shot_icons.shots[].accents`;
+check that the submitted shot describes one event.
 
 | Purpose | Possible camera direction | What must be specified |
 | --- | --- | --- |
@@ -237,7 +315,7 @@ the selected model's minimum is trimmed from a longer take in the edit (`edit.in
 the minimum is a transport limit and never a reason to lengthen the cut. Changing size, angle
 and movement together is optional, not a quota or a quality score.
 
-Use `transition` for the join entering a shot. Use `edit.reason` for the purpose of a join
+Inside a generated take, put the visible cue in the incoming shot’s `transitionCue`. Put the scene edit in `story_scene.exitTransition`. Use `transition` for edits between separately assembled cards. Use `edit.reason` for the purpose of a join
 other than a plain cut and `edit.continuity` for what crosses the boundary: action, screen direction, gaze,
 prop state or sound. Camera `whip pan` and edit `whip:left` are different operations.
 Use the shot-continuity workflow for concrete start/end poses, observed endpoint capture
@@ -277,3 +355,5 @@ claims are not plugin defaults.
 The action rows come from https://www.youtube.com/watch?v=muYZFUNhnsI (2026-11-16), a sponsored
 tutorial that shows one Seedance 2.5 result per move; its claim that a move's name alone steers
 the camera is not adopted, and no other model was tested.
+
+For a revised action, write the moving subject, visible change and ordered body positions with `shot_prompt.motion`. For example, a skater starts beside the doorway, crosses the lit stripe and comes to rest against the rail. Use the last beat as the shot ending. Omit seconds for H3.

@@ -6,18 +6,24 @@ template, never in an episode or library copy.
 Edit only `<title>` and the marked `SB_DOC` metadata block. Scene data stays in
 `scenes.js`. Episode art style and `THEME` describe the video, not a custom review UI.
 
+The episode detail opens on Story, with the synopsis draft above the detailed scenario. Storyboard holds the directed shots. Prompts shows expanded scene and part cards with a scene-only navigation strip. Glossary stays available from every stage and includes all supported visual styles. Floating review buttons follow Story → Storyboard → Prompts. Offline navigation remembers the reader’s place in the browser. The production workflow records authoring handoffs on disk. Older exports and local callers can load the shared authoring module through [episode-authoring.js](episode-authoring.js).
+
 Create or refresh the review with the bundled script:
 
 ```bash
 node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"
 ```
 
+The writer reads the synopsis and detail with `story_read` and saves them with `story_write`. The implementer reads shot, scene and part prompts with `prompt_read` and saves scoped revisions with `prompt_write`.
+
 When revising an existing board, apply the scene changes with `storyboard_apply` and read the
-saved SHA with `storyboard_read`. Use the installed plugin's [document revision command](revise-story-documents.js)
+saved SHA with `storyboard_read`. For companion document edits, use the installed plugin's [document revision command](revise-story-documents.js)
 before refreshing the HTML. Run `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/revise-story-documents.js" "<episodeDir>/storyboard" request.json`.
 The request has an `expectedStoryboardSha256` and a `documents` array. Each entry takes a `name`
-(`scenario.md`, `storyboard.md`, `script.md` or `review-localization.json`), its current
+(`synopsis.md`, `scenario.md`, `storyboard.md`, `script.md` or `review-localization.json`), its current
 `expectedSha256` (or `null` for a new document), and the full authored UTF-8 `content` as a string.
+Before scenes.js exists, use `expectedStoryboardSha256:null` for the synopsis and detailed scenario.
+When a writer saves a scenario, also pass `expectedSynopsisSha256` from the draft they read. A changed draft returns `head_moved` before any file is written. When saving both documents together, use the previous synopsis hash or `null` if it is new.
 Pass `-` for standard input or append `--dry-run` to preview. The receipt records the plugin version,
 board SHA and each file's before and after hashes. Repeating the same request preserves completed edits.
 

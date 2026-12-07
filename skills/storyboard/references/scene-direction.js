@@ -11,6 +11,14 @@
   };
   const movement = id => catalogue().byId[id]?.fields?.movement;
   const text = value => typeof value === 'string' ? value.trim() : '';
+  function repeatsShotDescription(card, reason) {
+    const normalize = value => text(value).toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+    const key = normalize(reason);
+    const descriptions = [card.title, card.summary, card.shot?.editorialFraming, card.shot?.info,
+      card.timeline?.action, card.shot?.videoDesign?.action, card.visual?.action,
+      ...(Array.isArray(card.performance) ? card.performance : []).filter(event => event?.kind === 'action').map(event => event.text)];
+    return !!key && descriptions.some(value => normalize(value) === key);
+  }
   const scales = ['els','ls','ws','fs','mfs','ms','mcu','cu','choker','ecu'];
   const arrangements = ['single','two','three','group'];
   const cutRoles = ['insert','reaction','cutaway'];
@@ -62,7 +70,9 @@
     return Array.from(groups, index => lines[index]);
   }
   function closingState(card) {
-    return text(card.shot?.videoDesign?.after) || text(card.visual?.frames?.endState) || text(card.visual?.video?.promptSource?.end);
+    const design = card.shot?.videoDesign;
+    return text(design?.after) || text(card.visual?.frames?.endState) || text(card.visual?.video?.promptSource?.end) ||
+      (design?.motion?.kind === 'subject_action' ? text(design.motion.beats?.at(-1)?.state) : '');
   }
   function notes(card, accept = Boolean, visualOnly = false, concise = false, scenePrompt = false, productionOnly = false, untimed = false) {
     const visual = card.visual || {}, video = visual.video || {}, source = video.promptSource || {};
@@ -131,6 +141,8 @@
     const fallback = productionOnly ? [] : [card.summary].map(text).filter(Boolean);
     const motion = (design.motion?.beats || []).filter(beat => text(beat?.state))
       .map(beat => (!untimed && Number.isFinite(beat.at) ? 'At ' + beat.at + ' s into this shot: ' : '') + text(beat.state));
+    if (untimed && design.motion?.kind === 'subject_action' && text(design.motion.subject))
+      motion.unshift('Moving subject: ' + text(design.motion.subject).replace(/[.!?]+$/, '') + '.');
     return {actions:actions.length ? actions : fallback.slice(0,1), fallback, motion,
       blocking:text(design.before), sound:text(card.sound?.diegetic) || text(design.sound) || text(visual.audio) || text(source.sound),
       end:closingState(card), beats};
@@ -189,7 +201,7 @@
     const common = Object.fromEntries(Object.entries(defaults).filter(([key]) => shots.every(rows => rows[key]?.source === 'scene')));
     return {defaults, common, shots};
   }
-  const api = {labels, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, closingState, notes, base, resolve, withCameraDefaults, actingFields, actingPauses, orderedSpeech};
+  const api = {labels, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, closingState, notes, base, resolve, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SCENE_DIRECTION = api;
 })(typeof window === 'object' ? window : globalThis);

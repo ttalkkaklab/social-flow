@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 const require = createRequire(import.meta.url);
 const { exportChannel } = require('../../skills/channel/references/review-library.js');
+const { listChannels, listStoryboards } = require('../../skills/channel/references/serve.js');
 const example = readFileSync(new URL('../../skills/channel/references/character-identity-example.md', import.meta.url), 'utf8');
 const identityBlock = example.match(/```json\s*\n([\s\S]*?)```/)[1];
 const { storyboardHtml } = require('../../skills/storyboard/references/storyboard-html.js');
@@ -26,6 +27,37 @@ function fixture() {
   storyboardHtml(join(dir, 'episodes/one/storyboard'));
   return { root, dir, write, clean: () => rmSync(root, { recursive: true, force: true }) };
 }
+
+test('the catalog counts the parent episode once and preserves links to production copies', () => {
+  const f = fixture();
+  try {
+    const md = readFileSync(join(f.dir, 'episodes/one/storyboard/storyboard.md'), 'utf8');
+    for (const copy of ['line-test', 'punch-preview']) {
+      f.write(`episodes/${copy}/storyboard/storyboard.md`, md);
+      f.write(`episodes/${copy}/.work/review-parent`, 'one\n');
+    }
+    f.write('episodes/line-test/storyboard/storyboard.html', '<html><head></head></html>');
+    f.write('episodes/line-test/storyboard/video/take.mp4', 'selected take');
+    f.write('episodes/one/.work/nested-test/storyboard/storyboard.md', md);
+    f.write('episodes/another-draft/storyboard/storyboard.md', md);
+    f.write('episodes/orphan/storyboard/storyboard.md', md);
+    f.write('episodes/orphan/.work/review-parent', 'missing');
+
+    const topics = ['another-draft', 'one', 'orphan'];
+    assert.deepEqual(listStoryboards(f.root, 'channel').map(board => board.topic).sort(), topics);
+    assert.equal(listChannels(f.root)[0].storyboards, topics.length);
+    assert.equal(exportChannel(f.dir).episodes, topics.length);
+    const index = readFileSync(join(f.dir, 'storyboards/index.html'), 'utf8');
+    assert.equal((index.match(/<article\b/g) || []).length, topics.length);
+    assert.match(index, /href="one\/index\.html"/);
+    assert.doesNotMatch(index, /line-test|punch-preview|nested-test/);
+    const scoped = exportChannel(f.dir, { onlyBoard: 'line-test' });
+    assert.deepEqual(scoped.changed, [join(f.dir, 'storyboards/line-test/index.html')]);
+    assert.equal(scoped.episodes, topics.length);
+    assert.equal(readFileSync(join(f.dir, 'storyboards/index.html'), 'utf8'), index);
+    assert.equal(readFileSync(join(f.dir, 'episodes/one/storyboard/../../line-test/storyboard/video/take.mp4'), 'utf8'), 'selected take');
+  } finally { f.clean(); }
+});
 
 test('exports offline characters, indexes and the SAME storyboard shell with relative dependencies', () => {
   const f = fixture();

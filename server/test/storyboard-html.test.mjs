@@ -13,6 +13,16 @@ const { FONT_ASSETS } = require('../../skills/channel/references/review-fonts.js
 const review = require('../../skills/storyboard/references/video-production.js');
 const { storyboardHtml } = require('../../skills/storyboard/references/storyboard-html.js');
 
+test('the part card shows image slots and distinct picture shortfall under the hyphenated take key', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
+  const stats = template.slice(template.indexOf('      var guideUnit ='),template.indexOf('      var scLen =',template.indexOf('      var guideUnit =')));
+  const window = {SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'),REVIEW_GUIDES:{parts:[
+    {key:'3-B',shots:[{explicit:true}],present:4,pending:0,additionalImages:1}
+  ]}};
+  assert.equal(runInNewContext(stats+'\nguideStats',{window,grp:{scene:3,letter:'B',label:'3B'},LANG:'ko'}),
+    ' · 샷 이미지 4/4 · 추가 구도 1장 필요');
+});
+
 test('a beat crossing scenes links both performed events and appears once at its result', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
   const window = {
@@ -469,7 +479,9 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   assert.doesNotMatch(page, /src="first\.mp4"/);
   const [first,second] = page.split('id="part-2B"');
   assert.doesNotMatch(first, /class="scene-exit"/);
-  assert.match(second, /class="scene-exit" data-transition="end"[^>]*><svg[\s\S]*Scene exit · End on this shot/);
+  assert.match(first, /data-part-join="cut"/);
+  assert.doesNotMatch(second, /data-part-join/);
+  assert.match(second, /class="scene-exit" data-transition="end"[^>]*><svg[\s\S]*Scene exit · edit · End on this shot/);
   assert.match(first, /data-attribute="I2V"[^>]*aria-controls="scene-mode-2-A"/);
   assert.match(second, /data-attribute="V2V"[^>]*aria-controls="scene-mode-2-B"/);
   assert.match(first, /<details class="scene-band" open id="part-2A"><summary class="scene-band-head".*class="scene-band-body"><section class="scene-take-gallery".*Latest video.*data-take-src="part-a\.mp4".*All takes.*scene-notes-2-A-settings.*first\.png.*First take only/s);
@@ -679,7 +691,8 @@ test('HTML creation and refresh keep one design while preserving episode metadat
   const dir = mkdtempSync(join(tmpdir(), 'sf-board-html-'));
   try {
     // No scenes, credentials, or network are required to create the review shell.
-    assert.equal(storyboardHtml(dir).length, 31 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir).length, 32 + FONT_ASSETS.length);
+    assert.ok(existsSync(join(dir, 'episode-review-tabs.js')));
     assert.ok(existsSync(join(dir, 'scene-takes-data.js')));
     assert.ok(existsSync(join(dir, 'story-performance.js')));
     assert.ok(existsSync(join(dir, 'scene-parts.js')));
@@ -712,7 +725,7 @@ test('check is read-only and malformed existing metadata is preserved for repair
   const root = mkdtempSync(join(tmpdir(), 'sf-board-html-check-'));
   try {
     const dir = join(root, 'storyboard');
-    assert.equal(storyboardHtml(dir, true).length, 31 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir, true).length, 32 + FONT_ASSETS.length);
     assert.equal(existsSync(dir), false);
     storyboardHtml(dir);
     const file = join(dir, 'storyboard.html');
@@ -788,4 +801,73 @@ test('the offline spatial checks use participant arrangement, viewpoint and cut 
   assert.doesNotMatch(findings({size:'cu',cutRole:'insert'}), /no shot.space.layout/);
   assert.doesNotMatch(findings({size:'ms'},{view:{mode:'pov'}},true), /no shot.space.facing/);
   assert.equal(findings({render:{mode:'data_graph'},size:'ms',arrangement:'two'}), '');
+});
+
+test('review export shows the synopsis before detailed events even before the board exists', t => {
+  const root = mkdtempSync(join(tmpdir(), 'episode-text-review-'));
+  t.after(() => rmSync(root, {recursive:true,force:true}));
+  const channel = join(root,'channel');
+  const dir = join(channel,'episodes','key','storyboard');
+  mkdirSync(dir,{recursive:true});
+  writeFileSync(join(channel,'profile.md'),'---\nname: Keys\n---\n');
+  const synopsis = 'A stranger returns a <key>.';
+  writeFileSync(join(dir,'synopsis.md'), synopsis);
+  const read = () => {
+    storyboardHtml(dir);
+    const win = {};
+    runInNewContext(readFileSync(join(dir,'review-files.js'),'utf8'), {window:win});
+    return win.EPISODE_AUTHORING;
+  };
+  assert.equal(read().nextTask,'detailed_story');
+  const beats = [{item:'Door',events:[{kind:'action',text:'The key bends.'}]}];
+  writeFileSync(join(dir,'scenario.md'), '```scenario-json\n'+JSON.stringify({beats})+'\n```');
+  const data = read();
+  assert.equal(data.synopsis,synopsis);
+  assert.match(data.scenario,/The key bends/);
+  assert.doesNotMatch(data.scenario,/scenario-json/);
+  assert.ok(data.storyRevision);
+  assert.equal(data.boardRevision,null);
+  const {exportChannel} = require('../../skills/channel/references/review-library.js');
+  exportChannel(channel,{onlyBoard:'key'});
+  assert.match(readFileSync(join(channel,'storyboards/key/index.html'),'utf8'), /<base href="\.\.\/\.\.\/episodes\/key\/storyboard\/">/);
+  assert.deepEqual(exportChannel(channel,{onlyBoard:'key',check:true}).changed,[]);
+});
+
+test('prompt review keeps authored image roles separate from generated prompts and the scene video', () => {
+  const html = readFileSync(new URL('../../skills/storyboard/references/episode-review-tabs.js', import.meta.url),'utf8');
+  const code = html.slice(html.indexOf('function shotPromptItems('),html.indexOf('function mountEpisodeStages('));
+  const items = runInNewContext(code + '\nshotPromptItems');
+  const visual = {imagePromptDrafts:{start:'Draft open',end:'Draft close',scene_start:'Draft scene open',
+    scene_end:'Draft scene close',shot_reference:'Draft reference'},bgPrompt:'Rendered open',endPrompt:'Rendered close',
+    video:{prompt:'Standalone video'}};
+  const word = (_, en) => en;
+  assert.deepEqual(Array.from(items(visual, false, word), pair => Array.from(pair)), [
+    ['Shot opening image draft','Draft open'], ['Shot closing image draft','Draft close'],
+    ['Scene opening image draft','Draft scene open'], ['Scene closing image draft','Draft scene close'],
+    ['Shot reference image draft','Draft reference'], ['Generated opening image prompt','Rendered open'],
+    ['Generated closing image prompt','Rendered close'],
+  ]);
+  assert.equal(items(visual, true, word).at(-1)[1], 'Standalone video');
+  assert.equal(items({imagePromptDrafts:{end:'  ',scene_start:'Before rendering'}},false,word).length, 1);
+});
+
+test('a fragment opens its owning review tab and the collapsed scene before moving focus', () => {
+  const html = readFileSync(new URL('../../skills/storyboard/references/episode-review-tabs.js', import.meta.url),'utf8');
+  const start = html.indexOf('  function followLocation()');
+  const source = html.slice(start,html.indexOf('  const action =',start));
+  const band = {tagName:'DETAILS',open:false};
+  const target = {parentElement:band,hasAttribute:()=>false,scrollIntoView(){ assert.ok(band.open); },focus(){ this.focused=true; }};
+  let shown;
+  const location = {hash:'#shot-2'};
+  const follow = runInNewContext(source + '\nfollowLocation', {keys:['story','storyboard','prompt','glossary'],
+    panels:[false,true,false,false].map(owns => ({contains:()=>owns})),lastViewed:0,show:stage=>shown=stage,location,
+    document:{getElementById:id=>id==='shot-2' && target}});
+  follow();
+  assert.equal(shown,1);
+  assert.equal(target.focused,true);
+  for (const [fragment, expected] of [['storyboard',1],['board',1],['prompt',2],['prompts',2],['glossary',3],['settings',3]]) {
+    location.hash = '#stage-' + fragment; follow(); assert.equal(shown,expected);
+  }
+  location.hash = '#missing'; follow(); assert.equal(shown,0);
+  location.hash = '#%'; follow(); assert.equal(shown,0);
 });

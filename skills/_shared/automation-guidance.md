@@ -1,5 +1,7 @@
 # Production order
 
+For every episode authoring job, including repairs arising from a review, dispatch the owning writer, director or implementer in a new host context. Follow the [episode authoring handoffs](production-workflow.md#episode-authoring-handoffs) to scope the task and resume from saved artifacts. The coordinator handles the handoff and the reviewer reports findings.
+
 Follow the [production order](production-workflow.md). The story tools enforce story order
 and cast readiness. Authors complete the [synopsis reality check](../storyboard/references/synopsis-reality-check.md)
 before delivering a new or revised synopsis or opening scenes. Run the

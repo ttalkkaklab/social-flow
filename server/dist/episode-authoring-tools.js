@@ -1,0 +1,173 @@
+import { spawnSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { lstatSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import * as nodeModule from 'node:module';
+import { dirname, join } from 'node:path';
+import { z } from 'zod';
+import { zodToJsonSchema } from 'zod-to-json-schema';
+import { sceneVideoDirectionSchema } from './msr-opening.js';
+import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
+import { requireReadyProject } from './project.js';
+import { replaceBoardFile } from './routing-files.js';
+import { patchImageDrafts, PLUGIN_ROOT, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
+const load = nodeModule.createRequire(import.meta.url);
+const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const revision = z.string().regex(/^[a-f0-9]{64}$/);
+const episodeSchema = z.object({ episode: z.string().min(1).describe("Episode directory under the configured project's episodes folder.") }).strict();
+const document = z.object({ content: z.string().min(1), expectedSha256: revision.nullable() }).strict();
+const lineEdit = z.object({
+    beat: z.number().int().positive(), event: z.number().int().positive(), text: z.string().trim().min(1),
+    speaker: z.object({ character: z.string().min(1), label: z.string().min(1) }).strict().optional(),
+}).strict();
+const detailDocument = z.union([document, z.object({ expectedSha256: revision, lineEdit }).strict()]);
+const storyWrite = episodeSchema.extend({
+    expectedStoryboardSha256: revision.nullable(), expectedSynopsisSha256: revision.nullable().optional(),
+    synopsis: document.optional(), detail: detailDocument.optional(), dryRun: z.boolean().optional(),
+}).refine(input => input.synopsis || input.detail, 'Supply synopsis or detail');
+const videoPrompt = z.object({ sceneNo: z.number().int().positive(), part: z.string().regex(/^[A-Z]$/).optional(),
+    prompt: sceneVideoDirectionSchema.shape.prompt.unwrap() }).strict();
+const promptWrite = episodeSchema.extend({
+    expectedBoardRevision: revision, expectedSha256: revision,
+    imagePromptDrafts: storyboardApplySchema.shape.imagePromptDrafts,
+    videoPrompts: z.array(videoPrompt).min(1).optional(),
+}).refine(input => input.imagePromptDrafts || input.videoPrompts, 'Supply imagePromptDrafts or videoPrompts');
+function directoryFor(target) {
+    const project = requireReadyProject(target);
+    const episode = realpathSync(target);
+    if (!lstatSync(target).isDirectory() || dirname(episode) !== project.paths.episodes)
+        throw new Error("Supply an episode in the configured project's episodes folder");
+    const directory = join(episode, 'storyboard');
+    if (!lstatSync(directory).isDirectory())
+        throw new Error('Expected a storyboard directory in the episode');
+    for (const name of ['scenes.js', 'synopsis.md', 'scenario.md']) {
+        const info = lstatSync(join(directory, name), { throwIfNoEntry: false });
+        if (info && !info.isFile())
+            throw new Error('Expected a regular file: ' + name);
+    }
+    return directory;
+}
+function bytesAt(file) {
+    try {
+        return readFileSync(file);
+    }
+    catch (error) {
+        if (error.code === 'ENOENT')
+            return null;
+        throw error;
+    }
+}
+function readDocument(file) {
+    const bytes = bytesAt(file);
+    return { content: bytes?.toString('utf8') ?? null, sha256: bytes === null ? null : hash(bytes) };
+}
+function readStory({ episode }) {
+    const dir = directoryFor(episode);
+    const board = bytesAt(join(dir, 'scenes.js'));
+    const detail = readDocument(join(dir, 'scenario.md'));
+    const { prose, findings } = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/story.js')).scenarioDocument(detail.content);
+    return { synopsis: readDocument(join(dir, 'synopsis.md')), detail, ...(detail.content?.includes('{{dialogue:') ? { renderedDetail: prose } : {}), ...(findings.length ? { dialogueFindings: findings } : {}),
+        boardSha256: board === null ? null : hash(board) };
+}
+function writeStory(input) {
+    const { episode, dryRun, synopsis, detail, ...guards } = input;
+    const dir = directoryFor(episode);
+    let detailed = detail;
+    if (detail && 'lineEdit' in detail) {
+        const current = readDocument(join(dir, 'scenario.md'));
+        if (!current.content || current.sha256 !== detail.expectedSha256)
+            throw new Error('head_moved: reread scenario.md before editing dialogue');
+        const story = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/story.js'));
+        detailed = { content: story.editScenarioLine(current.content, detail.lineEdit), expectedSha256: detail.expectedSha256 };
+    }
+    const documents = [...(synopsis ? [{ name: 'synopsis.md', ...synopsis }] : []), ...(detailed ? [{ name: 'scenario.md', ...detailed }] : [])];
+    const command = join(REFERENCES_DIR, 'revise-story-documents.js');
+    const result = spawnSync(process.execPath, [command, dir, '-', ...(dryRun ? ['--dry-run'] : [])], { input: JSON.stringify({ ...guards, documents }), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+    if (result.error)
+        throw result.error;
+    if (result.status !== 0)
+        throw new Error(result.stderr.trim() || 'Story document writer failed');
+    return JSON.parse(result.stdout);
+}
+function readPrompts({ episode }) {
+    const dir = directoryFor(episode);
+    const { win, sha256 } = readBoard(dir);
+    const { validatedRevisions, boardRevision, tracked } = readAuthoringStatus(dirname(dir), win);
+    return { sha256, boardRevision, validatedRevisions, tracked,
+        imagePromptDrafts: (win.SCENES ?? []).flatMap(shot => Object.entries(shot.visual?.imagePromptDrafts ?? {})
+            .map(([role, prompt]) => ({ id: shot.id, role, prompt }))),
+        videoPrompts: (win.STRUCTURE?.scenes ?? []).flatMap(scene => [
+            { sceneNo: scene.no, prompt: scene.videoDirection?.prompt ?? null },
+            ...(scene.parts ?? []).map((part, i) => ({ sceneNo: scene.no, part: String.fromCharCode(66 + i), prompt: part.videoDirection?.prompt ?? null })),
+        ]),
+    };
+}
+function writePrompts(input) {
+    const dir = directoryFor(input.episode);
+    const { win, file, sha256, header } = readBoard(dir);
+    if (sha256 !== input.expectedSha256)
+        throw new Error('head_moved: reread the prompt file hash');
+    const snapshotFile = join(dirname(dir), '.work/model-settings.json');
+    const snapshot = bytesAt(snapshotFile);
+    const { status, files } = authoringGuard(dirname(dir), win);
+    if (status.tracked && status.stage !== 'prompts')
+        throw new Error('authoring_out_of_order: complete the directed storyboard before writing prompts');
+    if (input.expectedBoardRevision !== status.boardRevision)
+        throw new Error('head_moved: reread the directed storyboard');
+    const scenes = win.STRUCTURE?.scenes ?? [];
+    patchImageDrafts(win.SCENES ?? [], scenes, input.imagePromptDrafts ?? []);
+    const targets = new Set();
+    for (const { sceneNo, part, prompt } of input.videoPrompts ?? []) {
+        const scene = scenes.find(row => row.no === sceneNo);
+        if (!scene)
+            throw new Error('Unknown scene ' + sceneNo);
+        const key = sceneNo + '-' + (part ?? 'A');
+        if (targets.has(key))
+            throw new Error('Duplicate video prompt for ' + key);
+        targets.add(key);
+        if (part && !scene.parts?.length)
+            throw new Error('Unknown scene part ' + key);
+        if (part && part !== 'A') {
+            const owner = scene.parts?.[part.charCodeAt(0) - 66];
+            if (!owner)
+                throw new Error('Unknown scene part ' + key);
+            owner.videoDirection = { ...owner.videoDirection, prompt };
+        }
+        else {
+            if (!scene.videoDirection)
+                throw new Error('Set the scene video direction with storyboard_scene before its prompt');
+            scene.videoDirection.prompt = prompt;
+        }
+    }
+    const source = serializeBoard(win, header);
+    const temporary = file + '.' + randomUUID() + '.tmp';
+    // The editorial revision includes story text on legacy boards too. Compare every source under the document lock.
+    for (const [name, value] of Object.entries(status.documentHashes))
+        files[join(dir, name)] = value;
+    try {
+        writeFileSync(temporary, source, { flag: 'wx' });
+        replaceBoardFile(dir, temporary, file, { ...files, [snapshotFile]: snapshot === null ? null : hash(snapshot), [file]: sha256 });
+    }
+    finally {
+        rmSync(temporary, { force: true });
+    }
+    return { written: true, sha256: hash(source), boardRevision: status.boardRevision };
+}
+function authoringTool(name, title, description, schema, run) {
+    const readOnly = name.endsWith('_read');
+    const tool = { name, title, description,
+        annotations: { readOnlyHint: readOnly, openWorldHint: false, ...(readOnly ? {} : { destructiveHint: false, idempotentHint: true }) },
+        inputSchema: zodToJsonSchema(schema, { $refStrategy: 'none' }) };
+    return { tool, call: (args) => run(schema.parse(args)) };
+}
+export const episodeAuthoringTools = [
+    authoringTool('story_read', 'Read episode story', 'Read the episode synopsis, detailed story and their revision hashes.', episodeSchema, readStory),
+    authoringTool('story_write', 'Write episode story', 'Save prose or edit one spoken event in the detailed story. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
+    authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and the storyboard revisions.', episodeSchema, readPrompts),
+    authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board.', promptWrite, writePrompts),
+    authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up visual styles, filming techniques and their usage guides.', z.object({}).strict(), () => load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/glossary.js')).readGlossary()),
+];
+export const storyboardAliases = [
+    { name: 'storyboard_sequence', source: 'story_sequence', description: 'Create or revise the episode sequences and their story purposes.' },
+    { name: 'storyboard_scene', source: 'story_scene', description: 'Direct scenes within sequences, including their exits and generation parts.' },
+    { name: 'storyboard_shot', source: 'story_shot', description: 'Add or revise ordered shot cards within a directed scene.' },
+];

@@ -4,11 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const settings = require('./model-settings.js');
-const { h3BackgroundMusic } = require('./music-spotting.js');
 const { evaluateWindowScript } = require('./scenes-vm.js');
 const { videoSlot, resolveVideoChoice } = require('../storyboard/references/production-mode.js');
 const { videoLines, shotSpeakerFinding } = require('../storyboard/references/structure-contract.js');
 const { projectSceneCast, sceneSpeechRoute } = require('./scene-cast.js');
+const { orderedSpeech } = require('../storyboard/references/scene-direction.js');
 const { productionPerformance } = require('./scene-acting.js');
 const { framePlan, imageReferences, previzHandoff } = require('../storyboard/references/render-routing.js');
 
@@ -107,6 +107,17 @@ function readVideoSnapshot(root) {
   return snapshot;
 }
 
+function nativeSpeechSelected(episode, snapshot) {
+  if (snapshot?.config.models.speech?.engine === 'none') return true;
+  // Consult only the owning project's settings when reopening a frozen episode.
+  for (let dir = episode; dir !== path.dirname(dir); dir = path.dirname(dir)) {
+    const file = path.join(dir, settings.SETTINGS_FILE);
+    if ((!snapshot || file === snapshot.source) && fs.existsSync(file))
+      return settings.readSettings(dir).config?.models?.speech?.engine === 'none';
+  }
+  return false;
+}
+
 // Speech preparation can run before any scene artwork exists.
 function speechRenderSelection(board, shot, episode, fallback) {
   // A scene generated in parts takes its speech route from the part the shot plays in.
@@ -158,9 +169,15 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   }
   const choice = s => resolveVideoChoice(production, s, snapshot?.config.models.video);
   const { selection: savedSelection, source } = choice(storedMembers[0]);
+  const h3Scene = scene && savedSelection.engine === 'astra-genai' && savedSelection.model === 'minimax-h3';
+  const nativeEpisodeSpeech = h3Scene && nativeSpeechSelected(root, snapshot);
   const owner = scene ?? (selectionOnly && board.STRUCTURE?.scenes?.find(s => s.no === storedMembers[0].scene));
   const speechRoute = owner && sceneSpeechRoute(owner, scene ? storedMembers : scenes.filter(card => card.scene === owner.no),
     savedSelection);
+  if (nativeEpisodeSpeech && speechRoute) {
+    const speakers = [...new Set(storedMembers.flatMap(orderedSpeech).filter(line => line.tts?.trim()).map(line => line.speaker))];
+    if (speakers.length) Object.assign(speechRoute,{speakers,mode:'reference',operation:'reference',external:false});
+  }
   if (scene && speechRoute?.external) {
     // Keep the original off-screen ownership on the board. The picture has no speaking mouth.
     for (let i = 0; i < storedMembers.length; i++)
@@ -171,9 +188,11 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   const sourceCards = storedMembers.map((raw, index) => {
     const card = Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw;
     if (!scene?.videoDirection?.stagedAction) return card;
+    const outcome = index === storedMembers.length - 1 && scene.videoDirection.referenceContinuity?.closingReference;
     const picture = card.referenceImage || (!index && scene.frames?.start) || framePlan(card).start ||
       card.timeline?.images?.find(pin => pin.role === 'start')?.path ||
-      imageReferences(card).find(ref => ref.role === 'composition' && ['video','both'].includes(ref.use))?.path;
+      imageReferences(card).find(ref => ref.role === 'composition' && ['video','both'].includes(ref.use) &&
+        (!outcome || ref.id !== outcome))?.path;
     if (!picture) throw new Error('action_composition_required: prepare the opening or changed pose for ' + card.id + ' with shot_image before rendering.');
     return {...card, referenceImage:picture};
   });
@@ -235,7 +254,6 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   }
   const first = members[0];
   let selection = speechRoute ? {...savedSelection,operation:speechRoute.operation} : selectOperation(savedSelection, members, scene);
-  const h3Scene = scene && selection.engine === 'astra-genai' && selection.model === 'minimax-h3';
   let shot = first;
   let timed = false;
   // Older single-card scenes retain their original camera and duration calculation.
@@ -313,8 +331,8 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     first.timeline?.images?.find(pin => pin.role === 'start' && pin.frame === 0)?.path;
   if (scene?.music?.decision === 'native' && !h3Scene && !selectionOnly)
     throw new Error('scene_native_music_unsupported: the native music decision requires gateway MiniMax H3. Choose a separate score or an unscored scene for this model.');
-  const h3Music = h3Scene ? {h3BackgroundMusic: h3BackgroundMusic(board, scene, snapshot?.config.production?.h3BackgroundMusic)} : {};
-  return { episode: root, shotId, selection, source, ...h3Music, ...(cast?.unavailableActionFaces.length ? {unavailableActionFaces:cast.unavailableActionFaces} : {}),
+  const h3Music = h3Scene ? {sceneMusicDecision: scene.music?.decision} : {};
+  return { episode: root, shotId, selection, source, ...h3Music, nativeEpisodeSpeech, ...(cast?.unavailableActionFaces.length ? {unavailableActionFaces:cast.unavailableActionFaces} : {}),
     ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
     ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
     revision: hash({ ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,

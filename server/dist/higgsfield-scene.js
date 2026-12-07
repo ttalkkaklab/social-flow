@@ -27,7 +27,8 @@ export function composeHiggsfieldScene(episode, board, cards, direction, options
     }
     const coverage = sceneCoverage(cards, direction, board);
     const spec = HIGGSFIELD_MODELS[options.model];
-    const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, { guideMode: 'composition', bindSingleShotDialogue: true, ...(direction.stagedAction ? { guideLimit: spec.imageLimit } : {}) });
+    const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, { guideMode: 'composition', bindSingleShotDialogue: true, orderedGuides: { adapter: 'higgsfield', limit: spec.imageLimit }, referenceOnlyGuides: options.model === 'magi_2',
+        ...(direction.stagedAction ? { guideLimit: spec.imageLimit } : {}) });
     const durationSeconds = timeline.frameCount / timeline.fps;
     if (!Number.isInteger(durationSeconds) || durationSeconds < 4 || durationSeconds > 30)
         throw new Error('Higgsfield scenes require a whole duration of 4–30 seconds; revise the storyboard timing.');
@@ -81,7 +82,7 @@ export function composeHiggsfieldScene(episode, board, cards, direction, options
         }
         if (id)
             name(id + '.image', label);
-        if (image.role === 'start' || image.role === 'composition')
+        if (image.role === 'start' || image.role === 'composition' && !id?.startsWith(image.shotId + '-guide-'))
             name(image.shotId + '.image', label);
         if (last)
             name(image.shotId + '.end', label);

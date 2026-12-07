@@ -20,6 +20,9 @@ against each speaking shot: a single speaker across several lines, a reply on th
 for speech ownership, eyelines and preserved lines; these findings are guidance, not gates.
 
 Apply [scene attention](../storyboard/references/shot-view.md#plan-attention-across-the-scene).
+For a reveal, compare the saved path with an alternative bearing or lens height.
+Read the shot before and after it. Describe the first new face or piece of geography
+each path exposes, when it appears and which clue the following shot still owns.
 Challenge a sequence whose voices are correctly assigned but whose pictures only identify
 the current speaker. Name missing action, object, discovery or spatial evidence and compare
 an alternative; changing size labels or inserting decorative props is not a repair.

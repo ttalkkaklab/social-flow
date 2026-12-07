@@ -11,13 +11,17 @@ const speechSpan = require('../../_shared/speech-span.js');
 function checkAssemblyRoutes(win,board) {
   const {assertNoPostLipSync,assertVideoSpeechProvenance,episodeVideoReceipts} = require('../../_shared/speech-contract.js');
   const receipts = episodeVideoReceipts(win.SCENES ?? [],board);
+  // The bundled server resolves shipped skill files from server/dist. Load the
+  // same take reader as the standalone assembly CLI, including its local paths.
+  const takeReader = module.filename ? './scene-takes.js' : '../../skills/produce/references/scene-takes.js';
+  receipts.nativeSceneSpeech = require(takeReader).selectedNativeSpeech(board,win);
   for (const scene of win.STRUCTURE?.scenes ?? []) assertNoPostLipSync(scene.videoDirection);
   for (const shot of win.SCENES ?? []) {
     const video = shot.visual?.video ?? {};
     const thought = shot.narration?.some(line => line.voiceoverKind === 'inner_thought');
-    if (thought && (video.speechStatus === 'stale' || shot.sound?.audioSource === 'video' ||
-        ['native','audio_conditioned'].includes(video.speechBinding?.mode)))
-      throw new Error('speech_video_source_mismatch: bind the current non-speaking picture and external thought before assembly');
+    if (thought && (video.speechStatus === 'stale' || !receipts.nativeSceneSpeech.has(shot.id) &&
+        (shot.sound?.audioSource === 'video' || ['native','audio_conditioned'].includes(video.speechBinding?.mode))))
+      throw new Error('speech_video_source_mismatch: select the take that renders the current thought or bind its external recording to the non-speaking picture');
     assertNoPostLipSync({mode:video.mode, operation:video.operation, tool:video.tool, strategy:video.strategy, route:video.route,
       postLipSync:video.postLipSync, post_lipsync:video.post_lipsync, capabilities:video.capabilities, speechBinding:video.speechBinding,
       soundtrackRepair:video.soundtrackRepair, reuse:shot.visual?.reuse, sound:shot.sound});

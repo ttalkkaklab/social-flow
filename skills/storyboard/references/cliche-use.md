@@ -106,7 +106,7 @@ Each layer is chosen at the step that can still absorb it.
 | `character` | Casting (§1 of the skill), before the story | The cast member's role and want in `identity.md` and `cast.json`; recorded with `character` |
 | `device`, `format` | Synopsis (§2) | The causal skeleton in `scenario.md`; the sequence `question` and `payoff` it feeds |
 | `scene`, `place`, `line` | Scenes and lines (§3) | `story_scene` summaries, `story_shot` stories and `shot_dialogue` lines; recorded with `scenes` |
-| `directing` | Shots (§4) | `shot_icons` size, angle, move and `next` |
+| `directing` | Shots (§4) | `shot_icons` size, angle and move, plus an incoming model cut cue where needed |
 
 - **Casting.** A character type is chosen with the cast, because the cast comes before the
   story and a serial's canon cannot take a birth secret added three episodes later. Give the

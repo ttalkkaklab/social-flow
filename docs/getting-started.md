@@ -42,7 +42,7 @@ When setup finishes, look for `.social-flow/models.json` and `data/field-notes/p
 
 Tell the assistant what the audience should learn and which artifact you want.
 
-> For field-notes, draft a synopsis for a short called “Window Light.” Show a potter moving a cup from direct sunlight into diffuse window light so the viewer can see the glaze. Write in English and stop at the synopsis.
+> /social-flow:story field-notes — Draft a synopsis for a short called “Window Light.” Show a potter moving a cup from direct sunlight into diffuse window light so the viewer can see the glaze. Write in English and stop at the synopsis.
 
 Read the proposed opening, what changes on screen and the final shot that proves the point. The synopsis can be revised before you request a storyboard. To continue with the same episode, follow [Making an episode](making-an-episode.md).
 

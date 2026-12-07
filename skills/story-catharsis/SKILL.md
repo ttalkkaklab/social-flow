@@ -6,10 +6,12 @@ description: >
   "cathartic payoff", or a satisfying reversal. The storyboard skill uses
   this pass to pay off an earned frustration. Story-intensity builds pressure.
 argument-hint: "[conflict, scene, or payoff pattern]"
-allowed-tools: ["mcp__social-flow__story_catharsis_plan", "mcp__plugin_social-flow_social-flow__story_catharsis_plan"]
+allowed-tools: ["Agent", "mcp__social-flow__story_catharsis_plan", "mcp__plugin_social-flow_social-flow__story_catharsis_plan"]
 ---
 
 # Story catharsis
+
+For episode prose, the coordinator dispatches the [episode writer](../../agents/episode-writer.md) through the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). A dispatched writer applies this pass within its existing assignment.
 
 1. Name the exact frustration in the viewer's words. Identify what it would mean to resolve
    it from the affected person's point of view. The change might be a correction, a return,

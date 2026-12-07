@@ -11,7 +11,7 @@ const HELPERS = ['video-production.js', 'source-context.js', 'render-routing.js'
 const REVIEW_ASSETS = path.join(__dirname, '..', '..', 'channel', 'references', 'review-assets');
 const { FONT_ASSETS } = require('../../channel/references/review-fonts.js');
 const ASSETS = ['design-system.css', 'review.css', 'ttalkkak-story.svg', ...FONT_ASSETS];
-HELPERS.push('review-localization.js', 'audience-spotting.js', 'score-player.js', 'story-performance.js');
+HELPERS.push('episode-review-tabs.js', 'review-localization.js', 'audience-spotting.js', 'score-player.js', 'story-performance.js');
 const TITLE = /<title>[^]*?<\/title>/g;
 const METADATA = /\/\* ✎ SB_DOC BEGIN[^]*?\/\* ✎ SB_DOC END \*\//g;
 
@@ -97,12 +97,18 @@ function storyboardHtml(directory, check = false) {
     ...(tool === 'seedance_img2video' || tool === 'higgsfield_scene' ? { modelConstraints } : {}),
     ...(tool === 'veo_reference' ? { assetLimits: Object.fromEntries(Object.entries(modelConstraints).map(([model, spec]) => [model, spec.maxAssetImages])) } : {}),
   }));
-  const reviewData = 'window.REVIEW_LOCALIZATION = ' + JSON.stringify(translations).replace(/</g, '\\u003c') + ';\n' +
+  const workflowFile = path.resolve(dir, '../.work/production-workflow.json');
+  const saved = fs.existsSync(workflowFile) ? JSON.parse(fs.readFileSync(workflowFile, 'utf8')).authoring : {};
+  const authoring = require('../../_shared/episode-authoring/index.js').episodeAuthoring(dir, win || {}, saved);
+  const reviewData = 'window.EPISODE_TABS = ' + JSON.stringify(require('../../_shared/episode-authoring/tabs.json')) + ';\n' +
+    'window.EPISODE_AUTHORING = ' + JSON.stringify(authoring).replace(/</g, '\\u003c') + ';\n' +
+    'window.REVIEW_LOCALIZATION = ' + JSON.stringify(translations).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_HOOK_LABELS = ' + JSON.stringify(hookLabels).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_HOOK_FACTOR_LABELS = ' + JSON.stringify(factorLabels).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_OPENING = ' + JSON.stringify(openingReview).replace(/</g, '\\u003c') + ';\n' +
     'window.LOCATION_DETAIL_LINKS = '+JSON.stringify(locationLinks).replace(/</g,'\\u003c')+';\n' +
     'window.REVIEW_PANEL_FINDINGS = ' + JSON.stringify(panelFindings).replace(/</g, '\\u003c') + ';\n' +
+    'window.REVIEW_GUIDES = ' + JSON.stringify(require('./guide-frames.js').guideCoverage(win || {}, dir)).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_FILES = ' + JSON.stringify(available) + ';\n' +
     'window.REVIEW_VIDEO_ADAPTERS = ' + JSON.stringify(videoAdapters) + ';\n' +
     'window.REVIEW_VIDEO_SNAPSHOT = ' + JSON.stringify(videoSnapshot).replace(/</g, '\\u003c') + ';\n' +

@@ -36,7 +36,7 @@
       Identifier names (SCENES, scene-N.png) stay as they are.
     · The shot header carries the shot's summary and its icon row in reading order: render
       route, size, angle, camera move (plus focus), depth, primary video input, and
-      the join into the next shot (stored on the next shot's transition — shot_icons next).
+      the incoming video-model direction. The scene heading carries the outgoing edit.
     · The shot body: on the left what the video call takes — the start image, the end image a
       first_last shot needs, and the reference slots of its video lane; on the right the
       shot's lines, speaker by speaker.
@@ -602,7 +602,7 @@
   }
   /* Scene — a subtitle card under its sequence: an outlined number tile (the sequence's is
      filled), a tinted surface with an accent rail, and the story the scene carries (structure scene.summary) */
-  .review-board details.scene-band {
+  .review-board :is(details.scene-band,.ep-prompt-card) {
     margin: var(--s4) 0 0; padding: 0; min-width: 0; background: var(--card);
     border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line));
     border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-band);
@@ -620,7 +620,7 @@
     background: var(--accent);
   }
   .scene-band-head::-webkit-details-marker { display: none; }
-  .scene-band[open] > .scene-band-head { border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; border-bottom: 1px solid var(--hair); }
+  .scene-band[open] > .scene-band-head,.ep-prompt-card > .scene-band-head { border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; border-bottom: 1px solid var(--hair); }
   .scene-band-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .scene-band-head .sn {
     display: grid; place-content: center; flex: none; width: 42px; height: 42px; border-radius: 12px;
@@ -1476,6 +1476,11 @@
     .meta-grid { grid-template-columns: 1fr; }
   }
 
+  .shot-guides { margin: 0.6rem 0; }
+  .shot-guides summary { cursor: pointer; }
+  .shot-guides li { padding: .3rem 0; }
+  .shot-guides img { max-width: 100%; height: auto; vertical-align: middle; margin-right: .6rem; }
+  .shot-guides small { margin-right: .6rem; }
   /* Responsive review layout: keep frame comparisons and narration readable. */
   @media screen {
     .wrap { max-width: 1240px; padding: 32px clamp(16px, 3vw, 40px) 80px; }
@@ -1561,7 +1566,7 @@
     .direction-attribute svg { display: none; }
     .direction-attribute::before { content: attr(aria-label); display: block; font-weight: bold; }
     .direction-attribute::after { content: attr(data-tip); white-space: pre-line; }
-    .review-board details.scene-band,.scene-workbench { box-shadow: none; }
+    .review-board :is(details.scene-band,.ep-prompt-card),.scene-workbench { box-shadow: none; }
     .scene-take-gallery,.take-dialog { display: none; }
     .scene-tab-bar { display: none; }
     .score-player { display: block; background: transparent; color: #111; padding: 0; }
@@ -1587,6 +1592,44 @@
 @media print{.story-language{display:none}}
 </style>
 <link rel="stylesheet" href="./review.css">
+<style>
+.ep-heading {margin:0 0 1rem}
+.ep-workflow-status {margin:.5rem 0 0;color:var(--review-muted);font-size:14px}
+.ep-tabs {display:inline-flex;max-width:100%;box-sizing:border-box;gap:3px;padding:4px;margin:0 0 1.5rem;border:1px solid var(--review-line);border-radius:14px;background:var(--review-muted-surface)}
+.ep-tabs button,.ep-next {font:inherit;cursor:pointer}
+.ep-tabs button {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border:0;border-radius:10px;background:transparent;color:var(--review-muted);font-size:14px;font-weight:600;white-space:nowrap}
+.ep-tabs button:hover {color:var(--review-fg)}
+.ep-tabs button[aria-selected=true] {background:var(--review-white);color:var(--review-fg);box-shadow:0 1px 4px var(--review-rim),inset 0 0 0 1px var(--review-rim)}
+.ep-tabs button:focus-visible {outline:2px solid var(--review-primary);outline-offset:1px}
+.ep-tabs svg {width:18px;height:18px;flex:none}
+#ep-settings[hidden],.ep-pane[hidden],#app[hidden] {display:none!important}
+.ep-pane {max-width:84ch}
+.ep-prose + .ep-prose {margin-top:2rem;border-top:1px solid var(--review-line);padding-top:1rem}
+.ep-prose p {white-space:pre-line}
+.ep-prose {line-height:1.85;word-break:keep-all}
+.ep-actions {position:fixed;z-index:42;right:max(24px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));}
+.ep-actions[hidden] {display:none}
+body:has(.ep-actions:not([hidden])) main.wrap {padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.ep-next {display:inline-flex;align-items:center;gap:14px;min-height:48px;padding:7px 9px 7px 19px;border:1px solid #383e49;border-radius:999px;color:white;background:#262c36;box-shadow:0 5px 18px #17233030;font-size:14px;font-weight:600;line-height:1.4;white-space:nowrap}
+.ep-next:hover {background:#353e4c}
+.ep-next:active {background:#191f28}
+.ep-next:focus-visible {outline:3px solid var(--review-primary);outline-offset:3px}
+.ep-next svg {box-sizing:border-box;width:32px;height:32px;padding:8px;border-radius:50%;background:#ffffff20}
+@media(max-width:530px){.ep-actions {right:max(14px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom))}}
+@media print{.ep-actions {display:none!important}}
+#ep-prompts {max-width:none}
+#ep-prompts .ep-prompt-card {scroll-margin-top:var(--prompt-nav-offset,96px)}
+.ep-prompt-card .scene-band-head {cursor:default}
+.ep-prompt-content {display:grid;gap:1rem;padding:clamp(12px,2vw,20px);min-width:0}
+.ep-prompt-content > * {min-width:0}
+.ep-prompt-content h3 {margin:0;font-size:1rem}
+.ep-prompt-content pre {max-height:none;overflow:visible}
+.ep-prompt-content > a {justify-self:start}
+.ep-pane pre {white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:530px){.ep-tabs {display:flex}.ep-tabs button {flex:1;gap:5px;padding:0 4px;font-size:13px}.ep-tabs svg {width:16px;height:16px}}
+@media(max-width:420px){.ep-tabs button {flex-direction:column;gap:3px;padding:5px 3px}}
+</style>
+<script src="./episode-review-tabs.js"></script>
 </head>
 <body class="review-board">
 <main class="wrap"><div id="app"><noscript>This document renders by loading scenes.js — please turn JavaScript on.</noscript></div></main>
@@ -1749,6 +1792,7 @@ window.SB_DOC = Object.assign({}, window.SB_DOC, window.SCENE_SB_DOC || {});
 window.STORYBOARD_READY = (async function () {
   "use strict";
   var app = document.getElementById("app");
+  if (!window.SCENES && window.EPISODE_AUTHORING && !window.EPISODE_AUTHORING.boardRevision) window.SCENES = [];
   if (!window.SCENES) {
     app.innerHTML = '<div class="error-box">Could not load scenes.js — open this file inside the storyboard/ directory, next to scenes.js.</div>';
     return;
@@ -1838,7 +1882,7 @@ window.STORYBOARD_READY = (async function () {
       sizeKey: "shot size",
       renderKey: "render route",
       styleHead: "visual style",
-      styleAll: "the other presets, same scene",
+      styleAll: "All supported visual styles",
       styleBy: { user: "chosen in HITL", standing: "standing plan" },
       styleName: { "cinematic-miniature": "Cinematic miniature diorama", photoreal: "Photoreal live action", webtoon: "Webtoon",
                    claymation: "Claymation", "paper-cutout": "Paper cut-out diorama", "ink-wash": "Ink wash",
@@ -2063,7 +2107,7 @@ window.STORYBOARD_READY = (async function () {
 
       // ── shot cards ──
       shotsHead: "Shots", shotsAside: "one item = one shot · a reveal is the screen changing inside that shot",
-      viewSetupHead: "Video settings",
+      viewSetupHead: "Glossary",
       legend: "dotted = where the text sits · hatched = what the subtitles and app buttons cover · channel color = AI video · outline only = HTML staging",
       sequence: function (v) { return "Sequence · " + v; },
       seqKicker: "Sequence", seqStats: function (sc, sh) { return sc + " scenes · " + sh + " shots"; },
@@ -2099,7 +2143,7 @@ window.STORYBOARD_READY = (async function () {
       promptMotion: "Movement prompt", promptSpeechClip: "Speech-clip prompt",
       promptBg: "Background prompt", metaSlide: "Slide", promptSlidePlan: "Slide plan",
       privacyNote: "Avoiding private detail — ",
-      transitionKey: "transition · into the next shot",
+      transitionKey: "Editor · transitions between clips",
       transitionNames: { cut: "Straight cut", dip: "Fade through black", "dip:white": "Fade through white", jcut: "Sound leads, then picture cuts", dissolve: "Cross dissolve", iris: "Circle reveal", blur: "Blur dissolve", zoom: "Zoom fade", push: "Slide reveal", whip: "Whip pan" },
       transitionHint: {
         cut: "Picture and sound change together, no added pre-roll. For a cut on action, an eyeline or composition match, or a reveal that lands on the new frame.",
@@ -2115,8 +2159,6 @@ window.STORYBOARD_READY = (async function () {
       },
       transitionDirs: { l2r: "left → right", r2l: "right → left", u2d: "top → bottom", d2u: "bottom → top" },
       transitionDirKey: "direction: left→right · right→left · top→bottom · bottom→top",
-      transitionMissing: "Join to the next shot not set",
-      transitionNext: "into the next shot",
       transitionReason: "Reason",
       transitionContinuity: "Continuity",
 
@@ -2234,7 +2276,7 @@ window.STORYBOARD_READY = (async function () {
       sizeKey: "샷 사이즈",
       renderKey: "렌더 방식",
       styleHead: "화풍",
-      styleAll: "다른 화풍은 이렇게 (같은 장면)",
+      styleAll: "지원하는 전체 화풍",
       styleBy: { user: "HITL 선택", standing: "상시 계획" },
       styleName: { "cinematic-miniature": "시네마틱 미니어처 디오라마", photoreal: "완전 실사풍", webtoon: "웹툰풍",
                    claymation: "클레이 스톱모션", "paper-cutout": "종이 컷아웃 디오라마", "ink-wash": "수묵화",
@@ -2433,7 +2475,7 @@ window.STORYBOARD_READY = (async function () {
 
       // ── shot cards ──
       shotsHead: "샷 구성", shotsAside: "항목 하나 = 샷 하나 · 공개는 그 샷 안에서 화면이 바뀌는 것",
-      viewSetupHead: "영상 설정",
+      viewSetupHead: "용어사전",
       legend: "점선 = 글자가 놓이는 자리 · 빗금 = 자막과 앱 버튼이 덮는 아래쪽 · 채널색 = AI 영상 · 테두리만 = HTML 연출",
       sequence: function (v) { return "시퀀스 · " + v; },
       seqKicker: "시퀀스", seqStats: function (sc, sh) { return sc + "씬 · " + sh + "샷"; },
@@ -2469,7 +2511,7 @@ window.STORYBOARD_READY = (async function () {
       promptMotion: "움직임 프롬프트", promptSpeechClip: "말하는 클립 프롬프트",
       promptBg: "배경 프롬프트", metaSlide: "슬라이드", promptSlidePlan: "슬라이드 구성",
       privacyNote: "사생활 피하기 — ",
-      transitionKey: "전환 효과 · 다음 샷으로 넘어갈 때",
+      transitionKey: "편집 · 클립 사이 전환 효과",
       transitionNames: { cut: "바로 전환", dip: "검정 페이드", "dip:white": "흰색 페이드", jcut: "다음 목소리 먼저, 화면은 뒤에 전환", dissolve: "화면 겹치며 전환", iris: "원이 열리며 전환", blur: "흐려지며 전환", zoom: "확대하며 전환", push: "밀어내며 전환", whip: "빠르게 휘돌며 전환" },
       transitionHint: {
         cut: "그림과 소리가 함께 바뀝니다. 동작 연결, 시선·구도 맞춤, 새 화면에서 드러나는 공개에 씁니다.",
@@ -2485,8 +2527,6 @@ window.STORYBOARD_READY = (async function () {
       },
       transitionDirs: { l2r: "왼쪽 → 오른쪽", r2l: "오른쪽 → 왼쪽", u2d: "위 → 아래", d2u: "아래 → 위" },
       transitionDirKey: "방향: 왼→오 · 오→왼 · 위→아래 · 아래→위",
-      transitionMissing: "다음 샷 전환 미지정",
-      transitionNext: "다음 샷으로",
       transitionReason: "선택 이유",
       transitionContinuity: "두 화면의 연결",
 
@@ -3251,7 +3291,7 @@ window.STORYBOARD_READY = (async function () {
     return '<div class="scene-workbench"><div class="scene-tab-bar"><div class="scene-tab-list" role="tablist" aria-label="' +
       esc(T.sceneNamed(grp.label || grp.scene)) + '">' + buttons + '</div></div>' + panels + '</div>';
   }
-  function shotBodyHtml(s, narr, grouped, shotNo, directionIcons, board) {
+  function shotBodyHtml(s, narr, grouped, shotNo, directionIcons, board, modelDirection) {
     board = board || window;
     var RR = window.RENDER_ROUTING, ko = LANG === "ko", fp = RR ? RR.framePlan(s) : { mode: "first" }, lane = refLane(s, fp);
     var refs = (RR ? RR.imageReferences(s) : []).filter(function (r) { return r && r.use !== "image"; });
@@ -3340,7 +3380,7 @@ window.STORYBOARD_READY = (async function () {
     }).join("\n")]]);
     var none = function (t) { return '<div class="speech-silent">' + t + "</div>"; };
     var direction = fields([[ko ? "구도" : "Framing", tl.framing], [ko ? "동작" : "Action", tl.action || (s.shot?.videoDesign || {}).action || vis.action || (video.promptSource || {}).action],
-      [ko ? "화면 전환" : "Transition", [tl.transition || s.transition, tl.transitionCue].filter(Boolean).join(" · ")]]);
+      [ko ? "샷 전환 · 영상 모델" : "Shot transition · video model", modelDirection?.transitionCue]]);
     var legacy = grouped ? "" : fields([[ko ? "영상 프롬프트" : "Video prompt", video.prompt || (video.speechBinding || {}).videoPrompt],
       [ko ? "말하는 클립 프롬프트" : "Speech-clip prompt", (vis.clip || {}).prompt]]);
     function shotControl(key, label, drawing, body) {
@@ -3587,7 +3627,7 @@ window.STORYBOARD_READY = (async function () {
     ["lens", ["camera.slow-zoom-in", "camera.dolly-zoom", "camera.crash-zoom"]],
     ["turn", ["camera.pan-left", "camera.pan-right", "camera.tilt-up", "camera.tilt-down", "camera.whip-pan"]],
     ["follow", ["camera.follow", "camera.reverse-tracking", "camera.side-tracking", "camera.pass-through"]],
-    ["rise", ["camera.arc", "camera.crane-up"]],
+    ["rise", ["camera.arc", "camera.crane-up", "camera.crane-down"]],
     ["body", ["camera.handheld", "camera.snorricam", "camera.weapon-cam", "camera.relay"]],
     ["accent", ["camera.speed-ramp", "camera.impact-shake"]]
   ];
@@ -3637,6 +3677,7 @@ window.STORYBOARD_READY = (async function () {
       "camera.reverse-tracking": P(10, 3, 22) + '<path d="M24 14h-3" class="ico-dim"/>' + O(27, 14) + line(3, 28.5, 28, 28.5),
       "camera.side-tracking": P(7, 2, 17) + line(14, 10, 28, 10) + O(7, 25) + '<path d="M7 22v-2.5" class="ico-dim"/>' + line(14, 25, 28, 25),
       "camera.arc": '<circle cx="16" cy="20" r="3.5"/>' + O(5.66, 18.18) + turn(16, 20, 10.5, -170, -10),
+      "camera.crane-down": '<path d="M4 28h10M9 28V18.5l11-6.5"/>' + O(21, 11.5, 2.6) + line(27, 5, 27, 23),
       "camera.crane-up": '<path d="M4 28h10M9 28V18.5l11-6.5"/>' + O(21, 11.5, 2.6) + line(27, 23, 27, 5),
       "camera.handheld": '<g transform="rotate(-8 16 14)"><rect x="6" y="6.5" width="20" height="14" rx="2.5"/></g>' +
         '<path d="M5 27q2.75-3 5.5 0t5.5 0 5.5 0 5.5 0"/>',
@@ -3716,8 +3757,9 @@ window.STORYBOARD_READY = (async function () {
     var exit = sceneExitPlan.exits.get(group.scene) || {transition:next ? next.transition || 'cut' : 'end'};
     var effect = exit.transition;
     var label = effect === 'end' ? (LANG === 'ko' ? '그대로 끝내기' : 'End on this shot') : joinName(effect);
-    var title = (LANG === 'ko' ? '씬 끝 · ' : 'Scene exit · ') + label;
-    return '<span class="scene-exit" data-transition="' + esc(effect) + '" title="' + esc(exit.reason || title) + '">' +
+    var title = (LANG === 'ko' ? '씬 전환 · 편집 · ' : 'Scene exit · edit · ') + label;
+    if (exit.transitionSeconds !== undefined) title += ' · ' + exit.transitionSeconds + (LANG === 'ko' ? '초' : 's');
+    return '<span class="scene-exit" data-transition="' + esc(effect) + '" title="' + esc([title, exit.reason, exit.continuity].filter(Boolean).join(' · ')) + '">' +
       joinIcon(effect) + '<span>' + esc(title) + '</span></span>';
   }
   function joinTitle(kind) {
@@ -3771,19 +3813,18 @@ window.STORYBOARD_READY = (async function () {
     return d ? '<svg class="size-ico s-look" viewBox="0 0 32 32" aria-hidden="true">' + d + "</svg>" : "";
   }
   function styleTitle(preset) { return (T.styleName[preset] || preset) + " — " + (T.styleHint[preset] || ""); }
-  /* The style is one choice for the whole episode, so it is drawn twice: the header card and a
-     chip beside the shot legend, so the reader scrolling the shots still has it in view. */
+  // The glossary includes the episode's selected style alongside the supported presets.
   function styleOf() {
     var st = window.PRODUCTION && window.PRODUCTION.style;
     return st && st.preset ? st : null;
   }
-  var STYLE_ORDER = ["cinematic-miniature", "photoreal", "webtoon", "claymation", "paper-cutout", "ink-wash", "toon-3d", "arcade-2d"];
+  var STYLE_ORDER = Object.keys(window.PRODUCTION_MODE?.STYLES || window.STYLE_SAMPLES || {});
   function styleSample(preset) {
     var S = window.STYLE_SAMPLES;
     return S && typeof S[preset] === "string" ? S[preset] : "";
   }
   function styleCard() {
-    var st = styleOf(); if (!st) return "";
+    var st = styleOf() || {};
     var known = !!T.styleName[st.preset];
     var ref = typeof st.reference === "string" ? st.reference.trim() : "";
     var refImg = /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(ref);
@@ -3792,25 +3833,20 @@ window.STORYBOARD_READY = (async function () {
     var pic = sample
       ? '<span class="pic"><img src="' + sample + '" alt="">' + styleIcon(st.preset) + "</span>"
       : (styleIcon(st.preset) || '<span class="size-ico s-look"></span>');
-    var all = window.STYLE_SAMPLES ? '<div class="style-all"><span class="kt">' + esc(T.styleAll) + "</span>" +
+    var all = STYLE_ORDER.length ? '<div class="style-all"><span class="kt">' + esc(T.styleAll) + "</span>" +
       STYLE_ORDER.map(function (p) {
-        return '<span class="k' + (p === st.preset ? " on" : "") + '" data-tip="' + esc(styleTitle(p)) + '"><img src="' + styleSample(p) + '" alt=""><span>' +
+        var img = styleSample(p);
+        return '<span class="k' + (p === st.preset ? " on" : "") + '" tabindex="0" data-tip="' + esc(styleTitle(p)) + '">' +
+               (img ? '<img src="' + img + '" alt="">' : styleIcon(p)) + '<span>' +
                esc(T.styleName[p] || p) + "</span></span>";
       }).join("") + "</div>" : "";
+    if (!st.preset) return '<div class="style-card">' + all + '</div>';
     return '<div class="style-card' + (known ? "" : " unknown") + '">' + pic +
       '<div class="st" data-tip="' + esc(styleTitle(st.preset)) + '"><b>' + esc(T.styleHead) + " · " + esc(T.styleName[st.preset] || (st.preset + " ?")) +
       (by ? "<small>" + esc(by) + "</small>" : "") + "</b>" +
       (T.styleDesc[st.preset] ? "<span>" + esc(T.styleDesc[st.preset]) + "</span>" : "") +
       '<span class="kk">' + esc(st.preset) + (ref && !refImg ? " · " + esc(ref) : "") + "</span></div>" +
       (refImg ? '<img src="' + esc(ref) + '" alt="" onerror="this.remove()">' : "") + all + "</div>";
-  }
-  function styleBlock() {
-    var st = styleOf(); if (!st) return "";
-    var sample = styleSample(st.preset);
-    return '<div class="view-setup-cell view-style' + (T.styleName[st.preset] ? "" : " unknown") + '" data-tip="' + esc(styleTitle(st.preset)) + '">' +
-      (sample ? '<img src="' + sample + '" alt="">' : styleIcon(st.preset)) +
-      '<div><span class="view-setup-kt">' + esc(T.styleHead) + "</span><b>" + esc(T.styleName[st.preset] || (st.preset + " ?")) + "</b>" +
-      (T.styleDesc[st.preset] ? "<p>" + esc(T.styleDesc[st.preset]) + "</p>" : "") + "</div></div>";
   }
   var RENDER_FAMILY = { generated_video: "video", stock_video: "video", recording: "video", still_camera: "photo",
                         character_html: "html", object_html: "html", motion_html: "html", data_graph: "html", editorial_html: "html", slide: "html",
@@ -5518,7 +5554,6 @@ window.STORYBOARD_READY = (async function () {
   }
 
 
-  h += styleCard();
   h += '<section id="opening-review"><dl class="meta-grid">' + openingReviewRows(openingReview) + '</dl></section>';
   h += '<dl class="meta-grid">';
   if (DOC.keyMessage) h += "<dt>" + esc(T.keyMessage) + "</dt><dd>" + mark(DOC.keyMessage) + "</dd>";
@@ -5706,8 +5741,7 @@ window.STORYBOARD_READY = (async function () {
        '<span class="view-setup-title"><h2>' + esc(T.viewSetupHead) + "</h2>" +
        (styleOf() ? "<small>" + esc(T.styleHead) + " · " + esc(T.styleName[styleOf().preset] || styleOf().preset) + "</small>" : "") +
        "</span></summary>" +
-       '<div class="view-setup-body"><div class="view-setup-grid">' + styleBlock() +
-       "</div>" +
+       '<div class="view-setup-body">' + styleCard() +
        sizeKey() + "</div></details>";
   h += clicheStrip();
 
@@ -5982,10 +6016,26 @@ window.STORYBOARD_READY = (async function () {
       '</summary><div class="seq-body">';
   };
   var seqClose = function () { if (!seqOpen) return ""; seqOpen = false; return "</div></details>"; };
-  if (stSeqs.length === 1 && !shotGroups.some(function (g) { return g.sequence; }))
+  // Shot-level editorial groups share the existing production cards and players.
+  var editorialRanges = stSeqs.some(function (q) { return q.fromShot != null; })
+    ? window.STRUCTURE_CONTRACT.sequenceRanges(window).ranges : [];
+  var editorialStarts = new Map(editorialRanges.map(function (range) { return [range.first, range]; }));
+  if (editorialRanges.length) {
+    h += '<nav class="scene-jumps" aria-label="' + esc(T.seqKicker) + '">' + editorialRanges.map(function (range) {
+      return '<a href="#shot-' + range.first + '">' + copy(range.title) + ' · ' +
+        esc(T.shotCap(range.first)) + '–' + range.last + '</a>';
+    }).join(' · ') + '</nav>';
+  }
+  if (!editorialRanges.length && stSeqs.length === 1 && !shotGroups.some(function (g) { return g.sequence; }))
     h += seqHead(stSeqs[0].title, stSeqs[0], shotGroups);
+  var guideParts = (window.REVIEW_GUIDES || {}).parts || [];
+  var guideShots = new Map(guideParts.flatMap(function (part) {
+    return (part.shots || []).map(function (shot) { return [shot.shotId, shot]; });
+  }));
+  var guideNames = LANG === 'ko' ? {opening:'시작', speaker:'화자', angle:'새 구도', action_start:'동작 시작', reaction:'반응', result:'결과', continuity:'연속 동작'} :
+    {opening:'Opening', speaker:'Speaker', angle:'New angle', action_start:'Action starts', reaction:'Reaction', result:'Result', continuity:'Continuity'};
   shotGroups.forEach(function (grp) {
-    if (grp.sequence && grp.sequence !== prevSeq) {
+    if (!editorialRanges.length && grp.sequence && grp.sequence !== prevSeq) {
       h += seqClose() + seqHead(grp.sequence, stSeqs.filter(function (q) { return q.title === grp.sequence; })[0],
                                 shotGroups.filter(function (g) { return g.sequence === grp.sequence; }));
       prevSeq = grp.sequence;
@@ -5997,11 +6047,18 @@ window.STORYBOARD_READY = (async function () {
     if (parts.length) h += "</div>";
   });
   function renderSceneCard(grp, parent, players, firstPart, lastPart) {
+    var entry = !lastPart && parent?.parts?.[grp.letter.charCodeAt(0) - 65]?.entryTransition;
+    var partJoin = entry?.transition || 'cut';
     var sc = grp.scope || parent, coverage;
     if (hasSceneField) {
       coverage = window.SCENE_DIRECTION.resolve(sc || {}, grp.items.map(function (item) { return item.s; }));
       var soundRow = audiencePlan.scenes.find(function (row) { return row.no === grp.scene; });
       var dir = sc?.videoDirection;
+      var guideUnit = (window.REVIEW_GUIDES?.parts || []).find(function (unit) { return unit.key === window.SCENE_PARTS.takeKey(grp.scene, grp.letter); });
+      var guideStats = guideUnit && guideUnit.shots?.some(function (card) { return card.explicit; }) ?
+        ' · ' + (LANG === 'ko' ? '샷 이미지 ' : 'Shot images ') + guideUnit.present + '/' + (guideUnit.present + guideUnit.pending) +
+        (guideUnit.additionalImages > 0 ? ' · ' + (LANG === 'ko' ? '추가 구도 ' + guideUnit.additionalImages + '장 필요' :
+          guideUnit.additionalImages + ' more distinct images needed') : '') : '';
       var scLen = dir?.h3Pacing?.seconds ?? dir?.durationSeconds;
       if (!Number.isFinite(scLen)) scLen = grp.items.reduce(function (n, it) {
         return n === null || typeof it.s.duration !== "number" ? null : n + it.s.duration;
@@ -6019,8 +6076,9 @@ window.STORYBOARD_READY = (async function () {
            '<span class="scene-band-title">' + copy(scTitle) + "</span>" +
            (scTurn ? '<span class="scene-turn">' + copy(scTurn) + "</span>" : "") + clicheLane(grp.scene) +
            (scSummary ? '<p class="scene-band-synopsis">' + copy(scSummary) + "</p>" : "") +
-           sceneOutHtml(sc) + (lastPart ? sceneExitIcon(grp) : "") + "</span>" +
-           '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + "</span>" +
+           sceneOutHtml(sc) + (lastPart ? sceneExitIcon(grp) : '<span class="scene-exit part-join" data-part-join="' + esc(partJoin) + '" title="' + esc(entry?.reason || '') + '">' + joinIcon(partJoin) +
+             (LANG === 'ko' ? '다음 파트 연결 · 편집 · ' : 'Next part · edit · ') + esc(entry ? joinName(partJoin) : (LANG === 'ko' ? '바로 전환' : 'straight cut')) + '</span>') + "</span>" +
+           '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + esc(guideStats) + "</span>" +
            '</summary><div class="scene-band-body">';
       var takes = sceneCardTakes(grp, players, firstPart);
       h += sceneMediaHtml(grp, takes);
@@ -6040,6 +6098,14 @@ window.STORYBOARD_READY = (async function () {
     // Ungrouped historical cards use their original number.
     var sceneKey = g.scene, firstOfScene = item === grp.items[0];
     var narr = s.narration || [];
+    var editorialStart = editorialStarts.get(no);
+    if (editorialStart) {
+      h += '<header class="seq-head" data-sequence-start="' + esc(editorialStart.firstShotId) + '"><div class="seq-main"><span class="seq-kicker">' +
+        esc(T.seqKicker) + ' · ' + esc(T.shotCap(no)) + '–' + editorialStart.last + '</span><strong class="seq-title">' +
+        copy(editorialStart.title) + '</strong><span class="seq-purpose">' + copy(editorialStart.purpose || '') + '</span>' +
+        (editorialStart.question ? '<span class="seq-question">' + copy(editorialStart.question) +
+          (editorialStart.payoff ? ' <b>→ S#' + esc(String(editorialStart.payoff)) + '</b>' : '') + '</span>' : '') + '</div></header>';
+    }
     h += '<article class="scene" id="shot-' + no + '"><div class="scene-head">';
     h += '<span class="scene-no" title="' + esc(T.shotCap(no) + " · " + (T.type[s.type] || s.type)) + '"><small>' + (LANG === "ko" ? "샷" : "SHOT") + "</small><b>" + (no < 10 ? "0" : "") + no + "</b></span>";
     if (s.visual && s.visual.video && s.visual.video.speechStatus === 'stale')
@@ -6196,17 +6262,23 @@ window.STORYBOARD_READY = (async function () {
       var plan = review.currentPlan(report.candidates, undefined, [s.id]);
       chips += requestGenerationIcon(plan, report.shotModes?.[s.id], 'shot-mode-' + no);
     }
-    // The join into the next shot — stored on the next shot's transition, which assembly reads (edit-plan.js).
-    var nextShot = SCENES[i + 1];
-    if (s.type !== "broll" && s.type !== "outro" && nextShot && nextShot.type !== "broll" && nextShot.type !== "outro") {
-      var sceneJoin = sceneExitPlan.incoming.get(i + 1);
-      var nj = sceneJoin ? sceneJoin.transition : typeof nextShot.transition === "string" ? nextShot.transition : "";
-      var ne = sceneJoin || nextShot.edit || {}, nk = nj === "dip:white" ? nj : nj.split(":")[0];
+    var previous = SCENES[i - 1];
+    var joinScope = cc.joinOwner(parent, previous, s);
+    var modelDirection;
+    if (joinScope === 'model') modelDirection = cc.modelJoin(s);
+    if (modelDirection && (modelDirection.transitionCue || modelDirection.transition !== 'hard_cut')) {
+      var modelLabel = (LANG === 'ko' ? '샷 전환 · 영상 모델' : 'Shot transition · video model');
+      var modelKind = {on_cue:'', hard_cut:'', whip_pan:LANG === 'ko' ? '휩 팬' : 'Whip pan',
+        foreground_wipe:LANG === 'ko' ? '전경 와이프' : 'Foreground wipe', fade:LANG === 'ko' ? '페이드' : 'Fade'}[modelDirection.transition] ?? joinName(modelDirection.transition);
+      chips += '<span data-model-join="' + esc(modelDirection.transition) + '">' +
+        chip('', [modelLabel, modelKind].filter(Boolean).join(' · '), [modelLabel, modelKind, modelDirection.transitionCue].filter(Boolean).join(' · ')) + '</span>';
+    } else if (joinScope === 'card' && previous && s.transition && !['broll','outro'].includes(s.type)) {
+      var nj = s.transition;
+      var ne = s.edit || {}, nk = nj === "dip:white" ? nj : nj.split(":")[0];
       var nsec = nk === "cut" ? 0 : nk === "dip" || nk === "dip:white" ? null : ne.transitionSeconds !== undefined ? ne.transitionSeconds : JOIN_SECONDS[nk];
-      chips += nj ? chip(joinIcon(nj), joinName(nj), joinName(nj) + " · " + T.transitionNext + (nsec !== null && nsec !== undefined ? " · " + nsec + "s" : "") +
+      chips += chip(joinIcon(nj), joinName(nj), joinName(nj) + " · " + (LANG === 'ko' ? '편집 · 이 카드로' : 'Edit into this card') + (nsec !== null && nsec !== undefined ? " · " + nsec + "s" : "") +
           "\n" + (T.transitionHint[nk] || nj) + (ne.reason ? "\n\n" + T.transitionReason + " — " + ne.reason : "") +
-          (ne.continuity ? "\n" + T.transitionContinuity + " — " + ne.continuity : ""))
-        : chip(joinIcon(""), T.transitionMissing, T.transitionMissing);
+          (ne.continuity ? "\n" + T.transitionContinuity + " — " + ne.continuity : ""));
     }
     // The direction-join line (시작 / 전환 미설정 …) under the row is dropped
     h += summaryHtml.replace(/<div class="direction-join">[\s\S]*$/, "").replace(/<div class="direction-summary"[\s\S]*?<\/div>/, function () {
@@ -6214,6 +6286,18 @@ window.STORYBOARD_READY = (async function () {
       return '<div class="shot-chips">' + chips + (cast ? '<span class="shot-cast">' + cast + "</span>" : "") + "</div>";
     });
 
+    var guides = guideShots.get(s.id);
+    if (guides && guides.explicit) {
+      h += '<details class="shot-guides" data-guide-shot="' + esc(s.id) + '"><summary>' +
+        (LANG === 'ko' ? '샷 이미지' : 'Shot images') + ' · ' + guides.frames.filter(function (f) { return f.available; }).length + '/' +
+        guides.frames.length + '</summary><ol>';
+      guides.frames.forEach(function (f) {
+        h += '<li>' + (f.available ? '<a href="' + esc(f.path) + '" target="_blank" rel="noopener"><img loading="lazy" width="180" alt="' +
+          esc(f.picture) + '" src="' + esc(f.path) + '"></a>' : '<small>' + (LANG === 'ko' ? '이미지 대기' : 'Image pending') + '</small>') +
+          '<span><b>' + esc(f.triggers.map(function (t) {return guideNames[t];}).join(' · ')) + '</b> ' + esc(f.picture) + '</span></li>';
+      });
+      h += '</ol></details>';
+    }
     var directionIcons = '';
     if (scopedRows) directionIcons = directionAttributes(sc, scopedRows, s, false, no);
     else if (sc && coverage && rmode === 'still_camera' && sc.directionDefaults)
@@ -6238,7 +6322,7 @@ window.STORYBOARD_READY = (async function () {
       var vis = s.visual || {};
       var states = revealsOf(s);
 
-      h += shotBodyHtml(s, narr, hasSceneField, no, directionIcons, grp.board);
+      h += shotBodyHtml(s, narr, hasSceneField, no, directionIcons, grp.board, modelDirection);
       var shotHasPlayer = players.some(function (player) { return player.ids.includes(s.id); });
       if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,shotHasPlayer);
 
@@ -6673,7 +6757,7 @@ window.STORYBOARD_READY = (async function () {
     });
   });
   app.querySelectorAll(".scene-tab-list").forEach(function (list) {
-    var tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+    var tabs = Array.from(list.querySelectorAll('[role="tab"]')).filter(tab => !tab.getAttribute('aria-controls').endsWith('-prompt'));
     function selectTab(selected) {
       tabs.forEach(function (tab) {
         var active = tab === selected, panel = document.getElementById(tab.getAttribute("aria-controls"));
@@ -6969,13 +7053,8 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
     document.addEventListener('toggle', scheduleCurrent, true);
     nav.addEventListener('click', scheduleCurrent);
   }
+  if (window.SCENES) mountEpisodeStages();
   document.documentElement.dataset.reviewReady = 'true';
-  if (/^#(?:(?:shot|scene)-\d+|part-\d+[A-Z]+|beat-event-\d+-\d+)$/.test(location.hash)) {
-    const target = document.getElementById(location.hash.slice(1));
-    if (target?.id.startsWith('scene-') && target.tagName !== 'DETAILS') target.querySelector('details.scene-band')?.setAttribute('open', '');
-    for (let d = target?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
-    if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({block:'start'});
-  }
 }).catch(function (error) {
   const notice = document.createElement('p');
   notice.className = 'error-box'; notice.setAttribute('role', 'alert');

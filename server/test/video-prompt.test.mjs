@@ -1,6 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
+import { cameraDrift, cameraPromptSections, cameraMoveUnknown, cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
+
+test('a directed dolly zoom couples travel with opposite lens movement', () => {
+  const target = 'the witness';
+  assert.match(cameraMoveWords({movement:'dolly zoom in', target}), /forward while zooming out, keeping the witness the same size/);
+  assert.match(cameraMoveWords({movement:'dolly zoom out', target}), /back while zooming in, keeping the witness the same size/);
+  for (const [move, travel, lens] of [['in', 'in', 'out'], ['out', 'out', 'in']]) {
+    const movement = 'dolly zoom ' + move;
+    assert.equal(cameraDrift(cameraMoveWords({movement, target}), movement), null);
+    assert.equal(cameraDrift('The camera dollies ' + travel + ' while zooming ' + lens + '.', movement), null);
+    assert.equal(cameraDrift('The camera zooms ' + lens + ' while dollying ' + travel + '.', movement), null);
+    assert.equal(cameraDrift('The camera dollies ' + lens + ' while zooming ' + travel + '.', movement), 'contradicted');
+    assert.equal(cameraDrift('The camera dollies ' + travel + ' while zooming ' + travel + '.', movement), 'contradicted');
+    assert.equal(cameraDrift('The camera dollies ' + travel + '.', movement), 'missing');
+  }
+});
 
 test('MSR and frame video prompts keep the authored detail view instead of old portrait instructions', () => {
   const view = { subject: 'Mina’s fingers', crop: 'Only the fingers and the key fill the frame', reason: 'The grip reveals her fear', mode: 'profile-right' };
@@ -153,7 +168,6 @@ test('a prompt over the limit lets design notes, acting fields and expressions g
 });
 
 test('cameraDrift names a hand-written prompt that drops or locks the board move', async () => {
-  const { cameraDrift } = await import('../dist/video-prompt.js');
   assert.equal(cameraDrift('Camera: dolly in. Bo points.', 'dolly in'), null);
   assert.equal(cameraDrift('The camera slowly zooms in on the subject from a fixed position.', 'zoom in'), null);
   assert.equal(cameraDrift('Camera stays locked so their movements are unmistakable.', 'dolly in'), 'contradicted');
@@ -188,4 +202,24 @@ test('scene camera preserves shared direction, a single deliberate hold and unsp
   const foreign = sceneCameraDirection([card('a', { movement:'pan left', end:'창문' })]);
   assert.equal(foreign.instruction, '');
   assert.match(foreign.warnings[0], /scene_camera_unresolved.*a \(pan left\)/);
+});
+
+test('a camera move outside the catalogue is named; catalogue names and holds are not', () => {
+  for (const movement of ['dolly in', 'pan left', 'tracking', 'dolly zoom in', 'static', 'arc shot']) assert.equal(cameraMoveUnknown(movement), false, movement);
+  assert.equal(cameraMoveUnknown('orbit'), true);
+  const shot = { shot: {}, visual: { frames: { mode: 'first' }, camera: { movement: 'orbit', speed: 'slow', target: 'the gate' } } };
+  assert.ok(compileVideoPrompt(shot, { action: 'She stops.' }).warnings.some(w => w.startsWith('camera_move_unknown')));
+});
+
+test('camera evidence belongs to the numbered shot and its shared scene direction', () => {
+  const [first, second] = cameraPromptSections('At the fountain.\n[Shot 1] {glove.image} Tilt up from the water.\n[Shot 2] The hand opens.', 2);
+  assert.equal(cameraDrift(first, 'tilt up'), null);
+  assert.equal(cameraDrift(second, 'tilt up'), 'missing');
+  assert.equal(cameraDrift(second, 'static'), null);
+  assert.ok(second.includes('At the fountain.'));
+  assert.equal(cameraDrift(cameraPromptSections('{water.image} Tilt up to his face.', 1)[0], 'tilt up'), null);
+  assert.equal(cameraDrift('The camera cranes up.', 'crane down'), 'contradicted');
+  assert.equal(cameraPromptSections('Free prose', 2), undefined);
+  assert.equal(cameraPromptSections('[Shot 1] One.\n[Shot 1] Again.', 2), undefined);
+  assert.deepEqual(cameraPromptSections('Static camera.', 1), ['Static camera.']);
 });

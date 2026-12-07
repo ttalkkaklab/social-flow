@@ -6,10 +6,11 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { checkPath } = require('./check-scenario.js');
+const { synopsisProse, tracksAuthoring } = require('../../_shared/episode-authoring/index.js');
 const { validate } = require('./review-localization.js');
 const { version } = require('../../../.claude-plugin/plugin.json');
 
-const documents = new Set(['scenario.md', 'storyboard.md', 'script.md', 'review-localization.json']);
+const documents = new Set(['synopsis.md', 'scenario.md', 'storyboard.md', 'script.md', 'review-localization.json']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const validHash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 
@@ -21,10 +22,31 @@ function readDocument(file) {
 }
 
 function prepare(directory, request) {
-  if (!request || !validHash(request.expectedStoryboardSha256) || !Array.isArray(request.documents) || !request.documents.length)
+  if (!request || (request.expectedStoryboardSha256 !== null && !validHash(request.expectedStoryboardSha256)) || !Array.isArray(request.documents) || !request.documents.length)
     throw Error('Supply expectedStoryboardSha256 and at least one document');
   const boardSha256 = readDocument(path.join(directory, 'scenes.js')).sha256;
   if (boardSha256 !== request.expectedStoryboardSha256) throw Error('head_moved: reread the storyboard');
+  const synopsisFile = path.join(directory, 'synopsis.md');
+  if (Object.hasOwn(request, 'expectedSynopsisSha256')) {
+    const expected = request.expectedSynopsisSha256;
+    if (expected !== null && !validHash(expected)) throw Error('Supply a SHA-256 or null for expectedSynopsisSha256');
+    const current = readDocument(synopsisFile).sha256;
+    const submitted = request.documents.find(doc => doc?.name === 'synopsis.md');
+    const sameDraft = typeof submitted?.content === 'string' && digest(submitted.content) === current;
+    if (current !== expected && !sameDraft)
+      throw Error('head_moved: reread the synopsis before saving the detailed story');
+  }
+  if (boardSha256 === null && request.documents.some(doc => !['synopsis.md', 'scenario.md'].includes(doc?.name)))
+    throw Error('Create the story documents before revising the board documents');
+  if (request.documents.some(doc => doc?.name === 'scenario.md') && !request.documents.some(doc => doc?.name === 'synopsis.md')) {
+    const episode = path.dirname(directory), state = path.join(episode, '.work', 'production-workflow.json');
+    const saved = fs.existsSync(state) ? JSON.parse(fs.readFileSync(state, 'utf8')).authoring : undefined;
+    const ordered = tracksAuthoring(episode, saved);
+    if ((boardSha256 === null || ordered) && (!readDocument(synopsisFile).sha256 || !synopsisProse(fs.readFileSync(synopsisFile, 'utf8'))))
+      throw Error('authoring_out_of_order: save the synopsis draft before the detailed story');
+    if (ordered && !validHash(request.expectedSynopsisSha256))
+      throw Error('expected_revision_required: pass the SHA-256 of the synopsis expanded by this writer');
+  }
   const seen = new Set(), warnings = [];
   const rows = request.documents.map(doc => {
     if (!doc || !documents.has(doc.name) || seen.has(doc.name)) throw Error('Unknown or duplicate document name');
@@ -34,6 +56,8 @@ function prepare(directory, request) {
     const file = path.join(directory, doc.name), before = readDocument(file), afterSha256 = digest(doc.content);
     if (before.sha256 !== afterSha256 && before.sha256 !== doc.expectedSha256)
       throw Error('head_moved: reread ' + doc.name);
+    if (doc.name === 'synopsis.md' && !synopsisProse(doc.content))
+      throw Error('synopsis.md needs a prose draft');
     if (doc.name === 'scenario.md') {
       const checked = checkPath(file, {authoring:true, source:doc.content});
       if (checked.violations) throw Error(checked.findings.filter(f => f.level === 'bad').map(f => f.what).join('\n'));

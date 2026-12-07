@@ -37,6 +37,46 @@ function observableOpeningSignature(data) {
   return opening.length === 4 && opening.every(Boolean) ? JSON.stringify(opening) : null;
 }
 
+// Anchor a choice to the earlier performed events that make it understandable.
+// A line and the action performed with it occupy the same moment.
+function scenarioPrerequisites(beats) {
+  const events = new Map(), links = [], issues = [];
+  let declared = false;
+  for (const [i, beat] of beats.entries()) {
+    if (!Array.isArray(beat?.events)) continue;
+    for (const {e, moment, unresolvedTiming} of orderedPerformance(beat.events)) {
+      if (!object(e) || (e.key === undefined && e.requires === undefined)) continue;
+      const at = 'beat ' + (i + 1);
+      if (!text(e.key) || !text(e.text) || !['action', 'dialogue', 'narration'].includes(e.kind)) {
+        issues.push(at + ' needs a stable key and a performed action or line for this event link');
+        continue;
+      }
+      const duplicate = events.has(e.key);
+      if (duplicate) issues.push(at + ' repeats scenario event key ' + e.key);
+      if (unresolvedTiming) issues.push(at + ' cannot place the linked action ' + e.key + ' in the performance');
+      events.set(e.key, {key:e.key, kind:e.kind, character:e.character, to:e.to, delivery:e.delivery,
+        text:e.text, beat:i + 1, moment, ambiguous:duplicate || unresolvedTiming});
+      if (e.requires === undefined) continue;
+      if (!Array.isArray(e.requires) || e.requires.some(k => !text(k)) || new Set(e.requires).size !== e.requires.length) {
+        issues.push(e.key + ' requires an array of distinct scenario event keys');
+        continue;
+      }
+      declared = true;
+      for (const cause of e.requires) links.push({cause, effect:e.key});
+    }
+  }
+  for (const link of links) {
+    const {cause, effect} = link;
+    const earlier = events.get(cause), later = events.get(effect);
+    if (!earlier) link.issue = effect + ' requires missing scenario event ' + cause;
+    else if (earlier.ambiguous || later.ambiguous) link.issue = 'Cannot resolve the scenario events ' + cause + ' and ' + effect;
+    else if (cause === effect || earlier.beat > later.beat || (earlier.beat === later.beat && earlier.moment > later.moment))
+      link.issue = effect + ' requires ' + cause + ' before the character acts or in the same performed moment';
+    if (link.issue) issues.push(link.issue);
+  }
+  return {events, links, issues, declared};
+}
+
 function checkScenarioV2(meta, body, research, opts = {}) {
   const findings = [], bad = what => findings.push({ level: 'bad', where: opts.where || 'scenario', what: 'V2 ' + what });
   const warn = what => findings.push({ level: 'warn', where: opts.where || 'scenario', what: 'V2 ' + what });
@@ -84,6 +124,7 @@ function checkScenarioV2(meta, body, research, opts = {}) {
     .filter(r => /^\**\s*★?\s*\d+\s*★?\s*\**$/.test(r[0])).map(r => Number(r[0].replace(/\D/g, ''))));
   if (!Array.isArray(data.beats)) bad('beats must be an array');
   const beats = Array.isArray(data.beats) ? data.beats : [];
+  for (const issue of scenarioPrerequisites(beats).issues) warn(issue);
   if (!beats.some(b => b && b.item !== 'CTA')) warn('No narrative beat to read');
   let previousPerformance;
   const used = new Set(), factual = [];
@@ -142,4 +183,4 @@ function checkScenarioV2(meta, body, research, opts = {}) {
   if (opts.chosen && opts.hasScenes && !text(meta.frozen)) warn('selected scenario has no freeze stamp; record provenance when useful without blocking board authoring');
   return { meta: { ...meta, engine_primary: data.engine }, findings, data };
 }
-module.exports = { readContract, checkScenarioV2, observableBeat, observableOpeningSignature, ENGINES };
+module.exports = { readContract, checkScenarioV2, observableBeat, observableOpeningSignature, scenarioPrerequisites, ENGINES };
