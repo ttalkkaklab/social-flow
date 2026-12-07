@@ -1,0 +1,300 @@
+'use strict';
+
+function shotPromptItems(visual, includeVideo, word) {
+  const drafts = visual.imagePromptDrafts || {};
+  const items = [
+    [word('샷 시작 이미지 초안','Shot opening image draft'),drafts.start],
+    [word('샷 종료 이미지 초안','Shot closing image draft'),drafts.end],
+    [word('씬 시작 이미지 초안','Scene opening image draft'),drafts.scene_start],
+    [word('씬 종료 이미지 초안','Scene closing image draft'),drafts.scene_end],
+    [word('샷 참조 이미지 초안','Shot reference image draft'),drafts.shot_reference],
+    [word('생성한 시작 이미지 프롬프트','Generated opening image prompt'),visual.bgPrompt],
+    [word('생성한 종료 이미지 프롬프트','Generated closing image prompt'),visual.endPrompt],
+    [word('영상 프롬프트','Video prompt'),includeVideo && visual.video?.prompt]
+  ];
+  return items.filter(([,text]) => typeof text === 'string' && text.trim());
+}
+function mountEpisodeStages() {
+  const board = document.getElementById('app');
+  const workflow = document.createElement('section');
+  board.before(workflow);
+  workflow.innerHTML = '<div class="ep-heading"></div><div class="ep-tabs" role="tablist" aria-label="Episode stages"></div><section id="ep-story" class="ep-pane"></section><section id="ep-prompts" class="ep-pane"></section>';
+  const heading = workflow.querySelector('.ep-heading');
+  for (const node of board.querySelectorAll('header > #lang, header > .doc-kicker, header > .doc-title')) heading.append(node);
+  const story = workflow.querySelector('#ep-story'), prompts = workflow.querySelector('#ep-prompts');
+  const data = window.EPISODE_AUTHORING || {};
+  const word = (ko,en) => document.documentElement.lang === 'ko' ? ko : en;
+  const kicker = heading.querySelector('.doc-kicker');
+  if (kicker?.textContent.includes('{{')) kicker.remove();
+  const channel = document.querySelector('.review-sidebar .review-channel');
+  if (channel?.textContent.includes('{{')) channel.remove();
+  const episodeTitle = heading.querySelector('.doc-title');
+  if (episodeTitle && (!episodeTitle.textContent.trim() || episodeTitle.textContent.includes('{{'))) {
+    const draftTitle = /^# (.+)$/m.exec(data.synopsis || data.scenario || '');
+    episodeTitle.textContent = draftTitle?.[1] || word('에피소드 스토리','Episode story');
+    document.title = episodeTitle.textContent;
+  }
+  function prose(title, text, file, empty) {
+    const section = document.createElement('section');
+    section.className = 'ep-prose';
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    section.append(heading);
+    for (const paragraph of (text || empty).split(/\n\s*\n/)) {
+      for (const part of paragraph.split(/\n(?=#{1,6} )|(?<=^#{1,6} .+)\n/m)) {
+        const line = part.trim();
+        if (!line) continue;
+        const h = /^(#{1,6})\s+/.exec(line);
+        const node = document.createElement(h ? 'h' + Math.min(6,h[1].length+2) : 'p');
+        node.textContent = h ? line.slice(h[0].length) : line;
+        section.append(node);
+      }
+    }
+    if (data.documents?.includes(file)) {
+      const link = document.createElement('a');
+      link.href = './' + file;
+      link.textContent = file;
+      section.append(link);
+    }
+    story.append(section);
+  }
+  prose(word('시놉시스','Synopsis'), data.synopsis, 'synopsis.md', word('시놉시스 초안을 기다리고 있습니다.','Awaiting the synopsis draft.'));
+  prose(word('스토리','Story'), data.scenario, 'scenario.md', word('상세 스토리를 기다리고 있습니다.','Awaiting the detailed story.'));
+  const list = workflow.querySelector('.ep-tabs');
+  list.setAttribute('aria-label',word('에피소드 제작 단계','Episode stages'));
+  const setup = board.querySelector('.view-setup');
+  const settings = document.createElement('section');
+  settings.id = 'ep-settings';
+  settings.className = 'view-setup';
+  if (setup) settings.append(setup.querySelector('.view-setup-body'));
+  workflow.append(settings);
+  setup?.remove();
+  const panels = [story, board, prompts, settings];
+  const definitions = window.EPISODE_TABS;
+  const keys = definitions.map(tab => tab.id);
+  const storeKey = 'social-flow.review-stage:' + new URL('.',document.baseURI).href + ':' +
+    [data.stage,data.storyRevision,data.boardRevision].join(':');
+  let lastViewed = 0;
+  try {
+    const saved = Number(localStorage.getItem(storeKey));
+    if ([1,2].includes(saved)) lastViewed = saved;
+  } catch { /* The offline page also works without browser storage. */ }
+  if (data.stage) {
+    const status = document.createElement('p');
+    status.className = 'ep-workflow-status';
+    const authoring = data.stage === 'prompts' ? word('프롬프트 작성','Prompt writing') :
+      data.stage === 'storyboard' ? word('스토리보드 연출','Storyboard direction') :
+      data.nextTask === 'synopsis' ? word('시놉시스 작성','Synopsis writing') : word('상세 스토리 작성·검토','Detailed story writing and review');
+    status.textContent = word('현재 제작 단계 · ','Current production stage · ') + authoring;
+    heading.append(status);
+  }
+  const icons = [
+    '<path d="M3 5.5c3.5-.9 6.5-.5 9 1.2 2.5-1.7 5.5-2.1 9-1.2v13c-3.5-.9-6.5-.5-9 1.2-2.5-1.7-5.5-2.1-9-1.2zM12 6.7v13"/>',
+    '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M10 9v11"/>',
+    '<rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="m6.5 9 3.2 3-3.2 3M13 15h4"/>',
+    '<path d="M5 18V5a2 2 0 0 1 2-2h12v17H7a2 2 0 1 1 0-4h12M9 8h6m-6 3h4"/>'
+  ];
+  const tabs = definitions.map((tab,i) => {
+    const label = word(tab.ko,tab.en), icon = icons[i];
+    const button = document.createElement('button');
+    button.type = 'button'; button.id = 'ep-tab-' + keys[i];
+    button.innerHTML = '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + icon + '</svg>';
+    button.append(label);
+    button.setAttribute('role','tab'); button.setAttribute('aria-controls',panels[i].id);
+    panels[i].setAttribute('role','tabpanel'); panels[i].setAttribute('aria-labelledby',button.id);
+    button.onclick = () => navigate(i);
+    button.onkeydown = event => {
+      const next = {ArrowLeft:(i+tabs.length-1)%tabs.length, ArrowRight:(i+1)%tabs.length, Home:0, End:tabs.length-1}[event.key];
+      if (next !== undefined) { event.preventDefault(); tabs[next].focus(); navigate(next); }
+    };
+    list.append(button); return button;
+  });
+  function show(i) {
+    action.hidden = i >= actions.length || !data.storyRevision || (i === 1 && !data.boardRevision);
+    if (!action.hidden) {
+      next.firstElementChild.textContent = actions[i];
+      next.dataset.target = String(i + 1);
+    }
+    panels.forEach((panel,n) => {
+      panel.hidden = n !== i;
+      tabs[n].setAttribute('aria-selected',String(n === i));
+      tabs[n].tabIndex = n === i ? 0 : -1;
+    });
+    if (i === 2) scheduleScene();
+    if (i !== 1) board.querySelectorAll('audio,video').forEach(media => { if (!media.paused) media.pause(); });
+  }
+  function navigate(i) {
+    if (i < 3) {
+      lastViewed = i;
+      try { localStorage.setItem(storeKey,String(i)); } catch { /* Storage is optional offline. */ }
+    }
+    location.hash = 'stage-' + keys[i];
+    show(i);
+  }
+  function followLocation() {
+    let id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { id = ''; }
+    const segment = id.startsWith('stage-') ? id.slice(6) : '';
+    const legacy = {board:'storyboard',prompts:'prompt',settings:'glossary'};
+    const tab = keys.indexOf(Object.hasOwn(legacy,segment) ? legacy[segment] : segment);
+    const target = id && document.getElementById(id);
+    const owner = target ? panels.findIndex(panel => panel.contains(target)) : -1;
+    show(tab >= 0 ? tab : owner >= 0 ? owner : lastViewed);
+    if (!target || tab >= 0) return;
+    if (/^scene-\d+$/.test(id)) target.querySelector('details.scene-band')?.setAttribute('open','');
+    for (let node = target; node; node = node.parentElement) {
+      if (node.tagName === 'DETAILS') node.open = true;
+      if (node.hidden && node.getAttribute('role') === 'tabpanel') document.getElementById(node.getAttribute('aria-labelledby'))?.click();
+    }
+    target.scrollIntoView({block:'start'});
+    if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
+    target.focus({preventScroll:true});
+  }
+  const action = document.createElement('div');
+  action.className = 'ep-actions';
+  action.hidden = true;
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.className = 'ep-next';
+  next.innerHTML = '<span></span><svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h11m-5-5 5 5-5 5"/></svg>';
+  action.append(next);
+  document.body.append(action);
+  const actions = [word('스토리보드 보기','Review storyboard'),word('프롬프트 보기','Review prompts')];
+  next.onclick = () => {
+    const i = Number(next.dataset.target);
+    navigate(i);
+    tabs[i].focus({preventScroll:true});
+    list.scrollIntoView({block:'center'});
+  };
+  const title = document.createElement('h2'); title.textContent = word('씬·파트별 제작 프롬프트','Scene and part prompts'); prompts.append(title);
+  const nav = document.createElement('nav');
+  nav.className = 'shot-nav';
+  nav.setAttribute('aria-label',word('프롬프트 씬 바로가기','Prompt scenes'));
+  nav.innerHTML = '<div class="shot-nav-row"><span class="shot-nav-label">' + word('씬','Scene') + '</span><div class="shot-nav-links"></div></div>';
+  const strip = nav.querySelector('.shot-nav-links');
+  const entries = new Map();
+  prompts.prepend(nav);
+  const groups = board.querySelectorAll('details.scene-band, article.scene:not(.scene-band article)');
+  const sceneNumbers = new Set((window.STRUCTURE?.scenes || []).map(scene => String(scene.no)));
+  const recordFor = node => window.SCENES[Number(node.id.slice(5)) - 1];
+  for (const band of groups) {
+    const singleShot = band.matches('article.scene');
+    const shots = singleShot ? [band] : Array.from(band.querySelectorAll('article.scene'));
+    const number = band.closest('[id^="scene-"]')?.id.slice(6);
+    const scene = number && (sceneNumbers.has(number) || shots.some(node => String(recordFor(node)?.scene) === number)) ? number : null;
+    const block = document.createElement('article');
+    block.className = 'scene-band ep-prompt-card';
+    if (scene && !entries.has(scene)) {
+      block.id = 'prompt-scene-' + scene;
+      block.tabIndex = -1;
+      const link = document.createElement('a');
+      link.href = '#' + block.id;
+      link.textContent = scene;
+      link.setAttribute('aria-label',word('씬 ','Scene ') + scene);
+      link.title = band.querySelector('.scene-band-title')?.textContent.trim() || link.getAttribute('aria-label');
+      strip.append(link);
+      entries.set(scene,{block,link});
+    }
+    const header = document.createElement('div');
+    header.className = 'scene-band-head';
+    const bandHead = band.querySelector(':scope > .scene-band-head');
+    const main = document.createElement('div');
+    main.className = 'scene-band-main';
+    for (const node of bandHead?.querySelectorAll('.scene-band-kicker, .scene-band-title, .scene-band-synopsis') || []) {
+      main.append(node.cloneNode(true));
+    }
+    if (bandHead && scene) header.append(bandHead.querySelector('.sn').cloneNode(true),main,bandHead.querySelector('.scene-band-stats').cloneNode(true));
+    else if (shots.length) header.textContent = shots.map(shot => shot.id.replace('shot-',word('샷 ','Shot '))).join(', ');
+    else header.textContent = band.id.replace('shot-',word('샷 ','Shot '));
+    const body = document.createElement('div');
+    body.className = 'scene-band-body ep-prompt-content';
+    block.append(header,body);
+    const promptTab = band.querySelector('.scene-tab-list [aria-controls$="-prompt"]');
+    if (promptTab) {
+      const old = document.getElementById(promptTab.getAttribute('aria-controls'));
+      for (const disclosure of old.querySelectorAll('details.scene-video-prompt')) {
+        const section = document.createElement('section');
+        section.className = disclosure.className;
+        const caption = document.createElement('h3');
+        caption.textContent = disclosure.querySelector('summary').textContent;
+        section.append(caption,disclosure.querySelector('pre'));
+        disclosure.replaceWith(section);
+      }
+      body.append(...old.childNodes); old.remove(); promptTab.remove();
+    }
+    for (const shot of shots) {
+      const record = recordFor(shot)?.visual || {};
+      const items = shotPromptItems(record,!promptTab,word);
+      if (!items.length) continue;
+      const detail = document.createElement('section'), caption = document.createElement('h3');
+      detail.className = 'scene-note scene-video-prompt';
+      caption.textContent = shot.id.replace('shot-',word('샷 ','Shot ')) + word(' 제작 프롬프트',' production prompts'); detail.append(caption);
+      for (const [label,text] of items) {
+        const name = document.createElement('b'), pre = document.createElement('pre');
+        name.textContent = label; pre.textContent = text; detail.append(name,pre);
+      }
+      body.append(detail);
+    }
+    if (!body.children.length) {
+      if (!scene && shots.every(node => recordFor(node)?.type === 'outro')) continue;
+      const pending = document.createElement('p');
+      pending.textContent = word('작성된 프롬프트가 없습니다.','Awaiting prompts.');
+      body.append(pending);
+    }
+    const back = document.createElement('a'); back.href = '#' + band.id;
+    back.textContent = scene ? word('스토리보드에서 이 장면 보기','View scene on storyboard') : word('스토리보드에서 샷 보기','View shot on storyboard');
+    body.append(back); prompts.append(block);
+  }
+  if (!entries.size) nav.hidden = true;
+  if (!groups.length) {
+    const empty = document.createElement('p');
+    empty.textContent = word('씬과 샷을 작성하면 여기에 표시됩니다.','Scenes and shots will appear here as they are written.');
+    board.replaceChildren(empty);
+  }
+  if (!prompts.querySelector('.ep-prompt-card')) {
+    const empty = document.createElement('p');
+    empty.textContent = word('씬을 연출한 뒤 제작 프롬프트를 작성합니다.','Production prompts follow the directed scenes.');
+    prompts.append(empty);
+  }
+  // Library copies have a different asset base URL. Fragment links belong to the visible document,
+  // including when the reader copies a link or opens it in another tab.
+  for (const link of document.querySelectorAll('a[href^="#"]')) {
+    link.href = new URL(link.getAttribute('href'),location.href).href;
+  }
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[href]');
+    if (link?.hash && link.href === location.href && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      followLocation();
+    }
+  });
+  let frame = 0, selected;
+  function syncScene() {
+    frame = 0;
+    if (prompts.hidden) return;
+    const edge = nav.getBoundingClientRect().bottom + 32;
+    let active;
+    for (const entry of entries.values()) {
+      if (active && entry.block.getBoundingClientRect().top > edge) break;
+      active = entry;
+    }
+    if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) active = Array.from(entries.values()).at(-1);
+    if (!active || selected === active) return;
+    selected?.link.removeAttribute('aria-current');
+    selected = active;
+    selected.link.setAttribute('aria-current','location');
+    const item = selected.link.getBoundingClientRect(), bounds = strip.getBoundingClientRect();
+    if (item.left < bounds.left) strip.scrollLeft += item.left - bounds.left;
+    else if (item.right > bounds.right) strip.scrollLeft += item.right - bounds.right;
+  }
+  function scheduleScene() {
+    if (!frame) frame = requestAnimationFrame(syncScene);
+  }
+  new ResizeObserver(() => {
+    if (nav.offsetHeight) prompts.style.setProperty('--prompt-nav-offset',(nav.offsetHeight + 24) + 'px');
+    scheduleScene();
+  }).observe(nav);
+  window.addEventListener('scroll',scheduleScene,{passive:true});
+  window.addEventListener('hashchange',followLocation);
+  followLocation();
+}

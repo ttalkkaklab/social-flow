@@ -18,6 +18,17 @@ claude
 
 In the new session, try `/social-flow:platform-guide What frame size should I use for YouTube Shorts?` This reads the bundled guide. To make an episode, start with `/social-flow:project-init` in your project directory.
 
+The plugin has 39 skills. Four commands correspond to the episode review tabs.
+
+| Tab | Command | Scope | Public tools |
+| --- | --- | --- | --- |
+| 스토리 | [`/story`](skills/story/SKILL.md) | Writer drafts the synopsis, then expands the selected draft into a detailed story. | `story_read`, `story_write` |
+| 스토리보드 | [`/storyboard`](skills/storyboard/SKILL.md) | Director turns the detailed story into scenes and shots. | `storyboard_sequence`, `storyboard_scene`, `storyboard_shot`, `storyboard_read`, `storyboard_apply`, `storyboard_check` |
+| 프롬프트 | [`/prompt`](skills/prompt/SKILL.md) | Implementer writes image prompts for shots and video prompts for scenes or parts. | `prompt_read`, `prompt_write` |
+| 용어사전 | [`/glossary`](skills/glossary/SKILL.md) | Read-only lookup of terms and visual styles. | `glossary_read` |
+
+An explicit `/storyboard` still accepts prose-only and combined story-to-board requests. Existing callers can keep using the board tool aliases `story_sequence`, `story_scene` and `story_shot`.
+
 **Want to contribute?** [Pick a good first issue](https://github.com/ttalkkaklab/social-flow/contribute) or [reproduce a provider timeout locally](https://ttalkkaklab.github.io/social-flow/guides/image-request-recovery/). The timeout example runs with zero provider keys.
 
 [User manual](docs/README.md) · [Browser edition](https://ttalkkaklab.github.io/social-flow/) · [Other install options](#install) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE) · [CI](https://github.com/ttalkkaklab/social-flow/actions/workflows/check.yml)
@@ -81,7 +92,7 @@ one catch-up. It preserves held motives, user-scoped time labels and the eventua
 [Opening by format](skills/storyboard/references/opening-by-format.md) then places the promise
 for the board's format and enabled platforms: one short-form opening built for the earliest
 window (Reels, 3 s), or on long-form the title and thumbnail first and a first 30 s that
-confirms and widens them. `story_sequence` records it as `STORY.opening`, and every story-first
+confirms and widens them. `storyboard_sequence` records it as `STORY.opening`, and every story-first
 board write prints a reading of it without refusing anything
 ([research](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-11-18-opening-hooks/index.html)).
 New synopses select one of [18 primary opening hooks](skills/storyboard/references/opening-hook-types.json) per candidate. The chosen scenario supplies `STORY.primaryHookType` to the board. For a direct board, choose it on the first sequence write. The host reviews the audience's first three seconds after the synopsis and again after the text storyboard. Three independent readers see the opening before learning its intended hook. An editorial risk score above 40 points triggers an edit by default. A comparable observation of the same revision uses its channel's ceiling in percent. The two stages share five revision rounds. The handoff reports the best reviewed opening and any unresolved reason to swipe.
@@ -416,13 +427,13 @@ Built sets use the same direction against their establishing camera and reject a
 subject viewpoint before rendering. See [asset sheets](skills/storyboard/references/asset-sheets.md).
 
 Before image generation, store the scene's fixed positions, landmarks and axis in
-`story_scene.directionDefaults`. `shot_image` puts that plan in the first shot's prompt
+`storyboard_scene.directionDefaults`. `shot_image` puts that plan in the first shot's prompt
 and uses its saved image as a spatial reference for subsequent shots in the same location.
 The current shot supplies the next camera view, action and prop state.
 
 ## Scene video generation
 
-Author each camera setup as a shot. Plan one request for all shots in a scene with `video_plan {episode, sceneNo, requestId}`. A scene longer than one model call, or with more voices than one call binds, is generated in parts: `story_scene` `parts` names where parts B, C… start, the scene keeps its number, place, time and event, and each part is planned with `part`. A plan returns `promptTemplate`, the submitted prompt with named references such as `{hero.face}` and `{hero.voice}`; edit it and plan again with `prompt`, and the planner fills in the reference numbers of the request it submits. On the GenAI engine the scene is one `POST /v1/generations` scene-mode request (`astra_genai_scene`) that carries those names: the gateway numbers them and adds no sentence, and `video_plan` checks the numbering, frames and cuts with `POST /v1/generations/validate` before approval ([GenAI common API](skills/_shared/astra-genai.md)). In a scene with a cast or native dialogue the approved lines stay as written and a new sentence must be a supported camera, blocking or media cue ([scene prompt design](docs/research/2026-11-24-video-model-prompting/scene-prompt-design.md)). Each shot carries its incoming transition, frame interval, framing, action and image roles. The scene supplies opening positions, dialogue in playback order and one continuous soundtrack. A blocked plan identifies the exact shots and inputs that the selected adapter cannot transmit. [Scene generation workflow](skills/generate-cut-videos/SKILL.md) · [Adapter capabilities](skills/_shared/video-routing.md)
+Author each camera setup as a shot. Plan one request for all shots in a scene with `video_plan {episode, sceneNo, requestId}`. A scene longer than one model call, or with more voices than one call binds, is generated in parts: `storyboard_scene` `parts` names where parts B, C… start, the scene keeps its number, place, time and event, and each part is planned with `part`. A plan returns `promptTemplate`, the submitted prompt with named references such as `{hero.face}` and `{hero.voice}`; edit it and plan again with `prompt`, and the planner fills in the reference numbers of the request it submits. On the GenAI engine the scene is one `POST /v1/generations` scene-mode request (`astra_genai_scene`) that carries those names: the gateway numbers them and adds no sentence, and `video_plan` checks the numbering, frames and cuts with `POST /v1/generations/validate` before approval ([GenAI common API](skills/_shared/astra-genai.md)). In a scene with a cast or native dialogue the approved lines stay as written and a new sentence must be a supported camera, blocking or media cue ([scene prompt design](docs/research/2026-11-24-video-model-prompting/scene-prompt-design.md)). Each shot carries its incoming transition, frame interval, framing, action and image roles. The scene supplies opening positions, dialogue in playback order and one continuous soundtrack. A blocked plan identifies the exact shots and inputs that the selected adapter cannot transmit. [Scene generation workflow](skills/generate-cut-videos/SKILL.md) · [Adapter capabilities](skills/_shared/video-routing.md)
 
 ## Persistent 3D locations
 
@@ -580,7 +591,7 @@ claude --plugin-dir /path/to/social-flow
 
 ### Claude desktop app — Cowork and the chat
 
-Cowork loads this same layout — the skills, the five agents and the local MCP server all
+Cowork loads this same layout — the skills, the bundled agents and the local MCP server all
 load when the session runs on your computer (Anthropic's
 [platform-support table](https://claude.com/docs/plugins/platform-support)). In the desktop
 app open **Customize → Plugins**, select **Add marketplace** and enter the GitHub shorthand
@@ -675,7 +686,7 @@ Shot-relative music gain curves and configurable ducking shape dialogue and reve
 speech-to-music separation is a review warning, not an assembly gate.
 
 Every scene on a new story-first board also gets a decision about sound heard only by the
-viewer. `story_scene` records `audienceSound` (`use` or `none` with a reason).
+viewer. `storyboard_scene` records `audienceSound` (`use` or `none` with a reason).
 A `use` decision can name whose experience the viewer follows (`perspective`), the change
 visible on screen (`shift`) and the moment the sound ends (`exit`). The scene card shows
 these notes beside the cue preview. For example, a contestant's confident smile can carry
@@ -696,7 +707,10 @@ measurements.
 /social-flow:intro my-channel              # 1.3 (optional) channel intro — 4 concepts HITL → 4s render on the saved video model → 90-point convergence (spliced after the episode as a closer)
 /social-flow:setup-threads my-channel      # 1.4 (optional) SNS account setup + API tokens — browser HITL, ego lite only (per platform: setup-instagram · setup-youtube)
 /social-flow:ingest my-channel record      # 1.5 (optional) screen+voice recording → timeline — an alternative research source
-/social-flow:storyboard my-channel "July FX swings"   # scenario preview → character/prop/location sheets → complete scenes → shots → shared template + check · no media generation
+/social-flow:story my-channel "July FX swings"        # synopsis, then detailed story
+/social-flow:storyboard my-channel 20260729-fx        # direct the selected story into scenes and shots
+/social-flow:prompt my-channel 20260729-fx scene 1    # write the scene video prompt
+/social-flow:glossary "match cut"                     # look up a term
 /social-flow:produce my-channel 20260729-fx           # 3. video + per-platform text
 /social-flow:publish my-channel 20260729-fx           # 4. [approval] → publish → record permalinks
 /social-flow:grow-threads my-channel init             # 5. (optional) Threads growth plan [approval — standing authorization]
@@ -709,8 +723,9 @@ measurements.
 /social-flow:review-recent my-channel                 # 6. feedback HTML for the last 5 episodes (funnel · bars · next-episode levers)
 ```
 
-Storyboard authors, including delegated agents, follow the same required order. Show the
-scenario before detailed authoring without adding an approval pause unless requested.
+Each episode authoring assignment runs in a fresh host subagent. A writer saves the short synopsis and detailed story, a director turns the checked story into a shot board, and an implementer writes prompts from that board. Claude Code loads the three profiles from the plugin's `agents/` directory. On Codex the coordinator gives each new child the corresponding profile path and disables conversation forking. The coordinator resumes at the requested stage using the saved revisions and reports any host that cannot provide a fresh context. [Episode authoring handoffs](skills/_shared/production-workflow.md#episode-authoring-handoffs)
+
+Show the scenario before detailed authoring without adding an approval pause unless requested.
 Prepare [character, prop and background/location sheets](skills/storyboard/references/asset-sheets.md)
 before shot design and export the shared review template with its `--check` result.
 
@@ -819,10 +834,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 180 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 188 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 180 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 188 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -853,6 +868,9 @@ social-flow/
 │   │   └── references/          #   setup-playbook.md (loopback listener · production-stage 7-day expiry trap)
 │   ├── datago/                  # /social-flow:datago — open-data research → collection → seed records
 │   ├── ingest/                  # /social-flow:ingest — screen recording (+voice) → timeline (recording control · STT · scene boundaries · keyframes)
+│   ├── story/                   # synopsis and detailed story
+│   ├── prompt/                  # shot image and scene or part video prompts
+│   ├── glossary/                # read-only production terms
 │   ├── storyboard/              # scenario preview → character/prop/location sheets → complete scenes → shots → bundled review HTML + check; stops before media generation
 │   │   └── references/          #   scenes-schema.md (§structure — sequences · scenes · shots) · structure-contract.js (the rules storyboard_apply · check-scenes.js · storyboard.html share) · directing-grammar.md · motion-slide-template.html (studio ground · slab material · rendered object) · slide-design.md (look · motion tokens · the slide-reviewer rubric) · check-slide.js · rendered-object.md + bake-object.py (an SDF-raymarched object baked to a frame sheet, numpy + Pillow, ₩0 an episode) · blender-objects.md + bake-blender.py (the mesh recipe path-traced by Blender Cycles into the same sheet — real cast shadow, minutes of local GPU per cut, `--probe` forecasts them)
 │   ├── produce/                 # /social-flow:produce — stills (§1.5) → clips → slides (§3.6) → video build + per-platform text
@@ -877,6 +895,9 @@ social-flow/
 │   └── platform-guide/          # knowledge skill — platform grammar · video specs · Korean style SoT
 │       └── references/          #   platform-playbook.md · korean-style.md · check-style.py (style check) · check-meta.js (YouTube meta check) · extract-text.js · formats.js + format-lint.js · pipeline.js + pipeline-lint.js · skill-lint.js · reply-gate.md · safezone-landscape.md
 ├── agents/
+│   ├── episode-writer.md        # synopsis and detailed story
+│   ├── episode-director.md      # scenes, shots and camera direction
+│   ├── episode-implementer.md   # image and video prompts
 │   ├── brand-reviewer.md        # adversarial review of profile images & intro videos (95/90-point convergence loops when requested)
 │   ├── content-reviewer.md      # adversarial pre-publish verification (one read at produce §10 on publish-bound episodes; plan mode on request)
 │   ├── growth-post-reviewer.md  # adversarial review of growth-loop copy (AI tells · context — score recorded as evidence)
@@ -899,7 +920,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (180 tools)
+## MCP tool surface (188 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.
@@ -971,7 +992,7 @@ platform gate and stay listed without tokens — the YouTube scout needs
 | Publish | `threads_publish` / `instagram_publish` / `facebook_publish` / `facebook_comment` / `youtube_publish` / `youtube_update` | Direct platform API calls — **exposed only for platforms with a credential file**, except `youtube_update`, which is always listed and errors without a token; it edits title/description/tags/visibility of an already-uploaded video and is the only way an upload goes public (`youtube_publish` starts `private`) |
 | Comment inbox | `sns_comment_inbox` / `sns_comment_reply` / `sns_comment_moderate` | Cross-platform normalized inbox · replies · hiding (no deletes). Inbox and replies cover all 4 platforms; hiding excludes YouTube (its API only offers held-for-review, which means something else) |
 | Story planning | `story_intensity_plan` / `story_catharsis_plan` | Read-only planning. Select pressure and intensity to get a question and escalation beats, or select a goal or named payoff pattern to get its setup, turn and visible outcome. The author fits the result to the premise, tone and format. |
-| Storyboard | `story_sequence` / `story_scene` / `story_shot` / `story_cliche` / `story_music` / `shot_characters` / `shot_dialogue` / `shot_icons` / `shot_image` / `shot_prompt` / `storyboard_read` / `storyboard_apply` / `composition_check` / `storyboard_check` / `scenario_check` / `story_opening_review` | A new board is written in order: sequences → scenes → one-sentence shot stories (`story_cliche` records the researched clichés the story uses, recommends or declines in `window.CLICHES`: applied by default on drama, comedy and romance, on other types only what the user picked), then each shot's characters (two at most, with a third cast member in view as a bystander and unnamed people as extras) → each character's lines, then each scene's music decision (`story_music`: score with a cue or none, each with its reason), then each shot's direction attributes. An image request can compose the opening and closing images from the cast, place and props. A video request compiles the current scene and its ordered shots with `video_plan`. Inside an episode `story_sequence` starts the board, and `story_scene`/`story_shot` continue a story-first one, only once `storyboard/cast.json` names its characters, each with an existing `assets/characters/<id>/identity.md` and, unless `voiceOnly`, its face, front and back sheet panels (`cast_required` · `cast_source_missing` · `character_panel_missing`). `storyboard_read.boundaryReview` exposes every playback join as unverified editorial evidence; follow [shot boundary decisions](skills/storyboard/references/shot-boundaries.md) before images. It never merges or blocks production. The episode board as sequences → scenes → shots (`window.STRUCTURE` beside the flat `SCENES` produce reads), plus the scenario input contract. `read` returns the tree at four levels; `apply` writes or patches the board and refuses only an unreadable board or a story-order violation; `storyboard_check` runs the structure rules plus the full `check-scenes.js` contract; `scenario_check` checks inline synopsis options or scenario files. `story_opening_review` prepares blind packets, records the review and reserves an edit for an above-ceiling opening. Local files only — the board rules live in [structure-contract.js](skills/storyboard/references/structure-contract.js), shared with the checker and approval page |
+| Storyboard | `storyboard_sequence` / `storyboard_scene` / `storyboard_shot` / `story_cliche` / `story_music` / `shot_characters` / `shot_dialogue` / `shot_icons` / `shot_image` / `shot_prompt` / `storyboard_read` / `storyboard_apply` / `composition_check` / `storyboard_check` / `scenario_check` / `story_opening_review` | A new board is written in order: sequences → scenes → one-sentence shot stories (`story_cliche` records the researched clichés the story uses, recommends or declines in `window.CLICHES`: applied by default on drama, comedy and romance, on other types only what the user picked), then each shot's characters (two at most, with a third cast member in view as a bystander and unnamed people as extras) → each character's lines, then each scene's music decision (`story_music`: score with a cue or none, each with its reason), then each shot's direction attributes. An image request can compose the opening and closing images from the cast, place and props. A video request compiles the current scene and its ordered shots with `video_plan`. Inside an episode `storyboard_sequence` starts the board, and `storyboard_scene`/`storyboard_shot` continue a story-first one, only once `storyboard/cast.json` names its characters, each with an existing `assets/characters/<id>/identity.md` and, unless `voiceOnly`, its face, front and back sheet panels (`cast_required` · `cast_source_missing` · `character_panel_missing`). `storyboard_read.boundaryReview` exposes every playback join as unverified editorial evidence; follow [shot boundary decisions](skills/storyboard/references/shot-boundaries.md) before images. It never merges or blocks production. The episode board as sequences → scenes → shots (`window.STRUCTURE` beside the flat `SCENES` produce reads), plus the scenario input contract. `read` returns the tree at four levels; `apply` writes or patches the board and refuses only an unreadable board or a story-order violation; `storyboard_check` runs the structure rules plus the full `check-scenes.js` contract; `scenario_check` checks inline synopsis options or scenario files. `story_opening_review` prepares blind packets, records the review and reserves an edit for an above-ceiling opening. Local files only — the board rules live in [structure-contract.js](skills/storyboard/references/structure-contract.js), shared with the checker and approval page |
 | Episode cover | `episode_cover` | The cover and thumbnail platforms show in grids, search and channel pages ([generate-cover](skills/generate-cover/SKILL.md)). `set` records the moment (a clip or video frame, a shot's start image, or an image this episode generated), the copy and why the intended viewer would choose this frame beside its title in `storyboard/cover.json`; `render` makes `output/cover/` locally at $0 — `cover-9x16.jpg` or `thumbnail-16x9.jpg` (plus up to two Test & Compare variants on long-form), crop previews, a phone-size plain/lettered comparison when the main cover has copy, and `render.json` — with headless Chrome laying out code-drawn copy in a bundled font and ffmpeg cropping and encoding under each platform's byte limit; a story-first board also gets `output/video/cover.jpg`. `read` reports fresh or stale against the decision, source and template, and each platform's file. Crops, size, contrast and copy length are warnings; it refuses only unusable input (unknown shot, path outside the episode, copy no bundled font draws, a file over a platform limit). For a landscape shot whose full width matters on a portrait cover, `layout: "wide-in-portrait"` preserves the picture and centers the hook above it. Platform crop values live in `formats.js` `cover`. |
 | Capability | `capability_status` | What this machine has configured, grouped by capability with an "N of M" count, plus the env var that would unlock each missing provider. Call it before planning anything that spends money — otherwise a missing key only surfaces when the call fails, after the plan was built around it. Reports configuration, not reachability |
 | Check | `sns_account_check` | Batch /me check across tokens (token values never shown) |
@@ -1308,10 +1329,10 @@ that the plugin created the project's incorrect code or settings.
 Checks were removed for speed (user directive, 2026-10-31): only the story order and the
 episode cast (2026-11-01) are enforced, and checks come back once the quality is known. An
 episode goes cast (`storyboard/cast.json`: each character's `identity.md` and, unless
-`voiceOnly`, its face, front and back panels) → story (`story_sequence` → `story_scene` → `story_shot`, the cliché decision with `story_cliche`) → each shot's characters and lines
+`voiceOnly`, its face, front and back panels) → story (`storyboard_sequence` → `storyboard_scene` → `storyboard_shot`, the cliché decision with `story_cliche`) → each shot's characters and lines
 (`shot_characters`, with each one's expression → `shot_dialogue`) → each scene's music decision (`story_music`) → icon attributes (`shot_icons`) → props and
 backgrounds → each shot's start image, and the end image a first_last shot needs
-(`shot_image`, generate-cut-images) → each scene’s opening positions and emotion (`story_scene.videoDirection`) → one request per scene
+(`shot_image`, generate-cut-images) → each scene’s opening positions and emotion (`storyboard_scene.videoDirection`) → one request per scene
 after the user's yes (`video_plan` → `video_approve` → `video_execute`, generate-cut-videos).
 `video_approve {auto:true}` records the user's approval of every shot.
 
@@ -1402,7 +1423,7 @@ Each generated shot needs a composition image before video planning. The scene o
 
 - Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On GenAI a silent cast member's look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
-- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene references only its speakers, at most two, and at most two character pictures in total (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Start a new part (`story_scene` `parts`) at the shot that introduces a third speaker; the scene keeps its number. Split a shot at every change of speaker. If a requested one-take needs two voices, resolve the conflict before writing its dialogue.
+- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene references only its speakers, at most two, and at most two character pictures in total (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Start a new part (`storyboard_scene` `parts`) at the shot that introduces a third speaker; the scene keeps its number. Split a shot at every change of speaker. If a requested one-take needs two voices, resolve the conflict before writing its dialogue.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request. Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
 
 ## Contributors

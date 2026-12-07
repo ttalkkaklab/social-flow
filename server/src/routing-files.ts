@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 export function atomicJson(file: string, value: unknown): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -29,4 +30,20 @@ export function canonicalPath(file: string): string {
 export function withinDirectory(root: string, file: string): boolean {
   const relative = path.relative(root, file);
   return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
+}
+
+/** Board and document writers flock the storyboard directory for their final comparison and rename. */
+export function replaceBoardFile(directory: string, temporary: string, target: string, expected: Record<string, string | null>): void {
+  execFileSync('python3', ['-c', [
+    'import fcntl, hashlib, json, os, sys',
+    'from pathlib import Path',
+    'directory, temporary, target, expected = sys.argv[1:]',
+    'lock = os.open(directory, os.O_RDONLY)',
+    'fcntl.flock(lock, fcntl.LOCK_EX)',
+    'for name, digest in json.loads(expected).items():',
+    '    file = Path(name)',
+    '    now = hashlib.sha256(file.read_bytes()).hexdigest() if file.exists() else None',
+    '    if now != digest: sys.exit("head_moved: reread " + file.name)',
+    'os.replace(temporary, target)',
+  ].join('\n'), directory, temporary, target, JSON.stringify(expected)], {stdio:['ignore','pipe','pipe']});
 }

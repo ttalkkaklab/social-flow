@@ -602,7 +602,7 @@
   }
   /* Scene — a subtitle card under its sequence: an outlined number tile (the sequence's is
      filled), a tinted surface with an accent rail, and the story the scene carries (structure scene.summary) */
-  .review-board details.scene-band {
+  .review-board :is(details.scene-band,.ep-prompt-card) {
     margin: var(--s4) 0 0; padding: 0; min-width: 0; background: var(--card);
     border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line));
     border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-band);
@@ -620,7 +620,7 @@
     background: var(--accent);
   }
   .scene-band-head::-webkit-details-marker { display: none; }
-  .scene-band[open] > .scene-band-head { border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; border-bottom: 1px solid var(--hair); }
+  .scene-band[open] > .scene-band-head,.ep-prompt-card > .scene-band-head { border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; border-bottom: 1px solid var(--hair); }
   .scene-band-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .scene-band-head .sn {
     display: grid; place-content: center; flex: none; width: 42px; height: 42px; border-radius: 12px;
@@ -1561,7 +1561,7 @@
     .direction-attribute svg { display: none; }
     .direction-attribute::before { content: attr(aria-label); display: block; font-weight: bold; }
     .direction-attribute::after { content: attr(data-tip); white-space: pre-line; }
-    .review-board details.scene-band,.scene-workbench { box-shadow: none; }
+    .review-board :is(details.scene-band,.ep-prompt-card),.scene-workbench { box-shadow: none; }
     .scene-take-gallery,.take-dialog { display: none; }
     .scene-tab-bar { display: none; }
     .score-player { display: block; background: transparent; color: #111; padding: 0; }
@@ -1587,6 +1587,44 @@
 @media print{.story-language{display:none}}
 </style>
 <link rel="stylesheet" href="./review.css">
+<style>
+.ep-heading {margin:0 0 1rem}
+.ep-workflow-status {margin:.5rem 0 0;color:var(--review-muted);font-size:14px}
+.ep-tabs {display:inline-flex;max-width:100%;box-sizing:border-box;gap:3px;padding:4px;margin:0 0 1.5rem;border:1px solid var(--review-line);border-radius:14px;background:var(--review-muted-surface)}
+.ep-tabs button,.ep-next {font:inherit;cursor:pointer}
+.ep-tabs button {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border:0;border-radius:10px;background:transparent;color:var(--review-muted);font-size:14px;font-weight:600;white-space:nowrap}
+.ep-tabs button:hover {color:var(--review-fg)}
+.ep-tabs button[aria-selected=true] {background:var(--review-white);color:var(--review-fg);box-shadow:0 1px 4px var(--review-rim),inset 0 0 0 1px var(--review-rim)}
+.ep-tabs button:focus-visible {outline:2px solid var(--review-primary);outline-offset:1px}
+.ep-tabs svg {width:18px;height:18px;flex:none}
+#ep-settings[hidden],.ep-pane[hidden],#app[hidden] {display:none!important}
+.ep-pane {max-width:84ch}
+.ep-prose + .ep-prose {margin-top:2rem;border-top:1px solid var(--review-line);padding-top:1rem}
+.ep-prose p {white-space:pre-line}
+.ep-prose {line-height:1.85;word-break:keep-all}
+.ep-actions {position:fixed;z-index:42;right:max(24px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));}
+.ep-actions[hidden] {display:none}
+body:has(.ep-actions:not([hidden])) main.wrap {padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.ep-next {display:inline-flex;align-items:center;gap:14px;min-height:48px;padding:7px 9px 7px 19px;border:1px solid #383e49;border-radius:999px;color:white;background:#262c36;box-shadow:0 5px 18px #17233030;font-size:14px;font-weight:600;line-height:1.4;white-space:nowrap}
+.ep-next:hover {background:#353e4c}
+.ep-next:active {background:#191f28}
+.ep-next:focus-visible {outline:3px solid var(--review-primary);outline-offset:3px}
+.ep-next svg {box-sizing:border-box;width:32px;height:32px;padding:8px;border-radius:50%;background:#ffffff20}
+@media(max-width:530px){.ep-actions {right:max(14px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom))}}
+@media print{.ep-actions {display:none!important}}
+#ep-prompts {max-width:none}
+#ep-prompts .ep-prompt-card {scroll-margin-top:var(--prompt-nav-offset,96px)}
+.ep-prompt-card .scene-band-head {cursor:default}
+.ep-prompt-content {display:grid;gap:1rem;padding:clamp(12px,2vw,20px);min-width:0}
+.ep-prompt-content > * {min-width:0}
+.ep-prompt-content h3 {margin:0;font-size:1rem}
+.ep-prompt-content pre {max-height:none;overflow:visible}
+.ep-prompt-content > a {justify-self:start}
+.ep-pane pre {white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:530px){.ep-tabs {display:flex}.ep-tabs button {flex:1;gap:5px;padding:0 4px;font-size:13px}.ep-tabs svg {width:16px;height:16px}}
+@media(max-width:420px){.ep-tabs button {flex-direction:column;gap:3px;padding:5px 3px}}
+</style>
+<script src="./episode-review-tabs.js"></script>
 </head>
 <body class="review-board">
 <main class="wrap"><div id="app"><noscript>This document renders by loading scenes.js — please turn JavaScript on.</noscript></div></main>
@@ -1749,6 +1787,7 @@ window.SB_DOC = Object.assign({}, window.SB_DOC, window.SCENE_SB_DOC || {});
 window.STORYBOARD_READY = (async function () {
   "use strict";
   var app = document.getElementById("app");
+  if (!window.SCENES && window.EPISODE_AUTHORING && !window.EPISODE_AUTHORING.boardRevision) window.SCENES = [];
   if (!window.SCENES) {
     app.innerHTML = '<div class="error-box">Could not load scenes.js — open this file inside the storyboard/ directory, next to scenes.js.</div>';
     return;
@@ -1838,7 +1877,7 @@ window.STORYBOARD_READY = (async function () {
       sizeKey: "shot size",
       renderKey: "render route",
       styleHead: "visual style",
-      styleAll: "the other presets, same scene",
+      styleAll: "All supported visual styles",
       styleBy: { user: "chosen in HITL", standing: "standing plan" },
       styleName: { "cinematic-miniature": "Cinematic miniature diorama", photoreal: "Photoreal live action", webtoon: "Webtoon",
                    claymation: "Claymation", "paper-cutout": "Paper cut-out diorama", "ink-wash": "Ink wash",
@@ -2063,7 +2102,7 @@ window.STORYBOARD_READY = (async function () {
 
       // ── shot cards ──
       shotsHead: "Shots", shotsAside: "one item = one shot · a reveal is the screen changing inside that shot",
-      viewSetupHead: "Video settings",
+      viewSetupHead: "Glossary",
       legend: "dotted = where the text sits · hatched = what the subtitles and app buttons cover · channel color = AI video · outline only = HTML staging",
       sequence: function (v) { return "Sequence · " + v; },
       seqKicker: "Sequence", seqStats: function (sc, sh) { return sc + " scenes · " + sh + " shots"; },
@@ -2232,7 +2271,7 @@ window.STORYBOARD_READY = (async function () {
       sizeKey: "샷 사이즈",
       renderKey: "렌더 방식",
       styleHead: "화풍",
-      styleAll: "다른 화풍은 이렇게 (같은 장면)",
+      styleAll: "지원하는 전체 화풍",
       styleBy: { user: "HITL 선택", standing: "상시 계획" },
       styleName: { "cinematic-miniature": "시네마틱 미니어처 디오라마", photoreal: "완전 실사풍", webtoon: "웹툰풍",
                    claymation: "클레이 스톱모션", "paper-cutout": "종이 컷아웃 디오라마", "ink-wash": "수묵화",
@@ -2431,7 +2470,7 @@ window.STORYBOARD_READY = (async function () {
 
       // ── shot cards ──
       shotsHead: "샷 구성", shotsAside: "항목 하나 = 샷 하나 · 공개는 그 샷 안에서 화면이 바뀌는 것",
-      viewSetupHead: "영상 설정",
+      viewSetupHead: "용어사전",
       legend: "점선 = 글자가 놓이는 자리 · 빗금 = 자막과 앱 버튼이 덮는 아래쪽 · 채널색 = AI 영상 · 테두리만 = HTML 연출",
       sequence: function (v) { return "시퀀스 · " + v; },
       seqKicker: "시퀀스", seqStats: function (sc, sh) { return sc + "씬 · " + sh + "샷"; },
@@ -3768,19 +3807,18 @@ window.STORYBOARD_READY = (async function () {
     return d ? '<svg class="size-ico s-look" viewBox="0 0 32 32" aria-hidden="true">' + d + "</svg>" : "";
   }
   function styleTitle(preset) { return (T.styleName[preset] || preset) + " — " + (T.styleHint[preset] || ""); }
-  /* The style is one choice for the whole episode, so it is drawn twice: the header card and a
-     chip beside the shot legend, so the reader scrolling the shots still has it in view. */
+  // The glossary includes the episode's selected style alongside the supported presets.
   function styleOf() {
     var st = window.PRODUCTION && window.PRODUCTION.style;
     return st && st.preset ? st : null;
   }
-  var STYLE_ORDER = ["cinematic-miniature", "photoreal", "webtoon", "claymation", "paper-cutout", "ink-wash", "toon-3d", "arcade-2d"];
+  var STYLE_ORDER = Object.keys(window.PRODUCTION_MODE?.STYLES || window.STYLE_SAMPLES || {});
   function styleSample(preset) {
     var S = window.STYLE_SAMPLES;
     return S && typeof S[preset] === "string" ? S[preset] : "";
   }
   function styleCard() {
-    var st = styleOf(); if (!st) return "";
+    var st = styleOf() || {};
     var known = !!T.styleName[st.preset];
     var ref = typeof st.reference === "string" ? st.reference.trim() : "";
     var refImg = /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(ref);
@@ -3789,25 +3827,20 @@ window.STORYBOARD_READY = (async function () {
     var pic = sample
       ? '<span class="pic"><img src="' + sample + '" alt="">' + styleIcon(st.preset) + "</span>"
       : (styleIcon(st.preset) || '<span class="size-ico s-look"></span>');
-    var all = window.STYLE_SAMPLES ? '<div class="style-all"><span class="kt">' + esc(T.styleAll) + "</span>" +
+    var all = STYLE_ORDER.length ? '<div class="style-all"><span class="kt">' + esc(T.styleAll) + "</span>" +
       STYLE_ORDER.map(function (p) {
-        return '<span class="k' + (p === st.preset ? " on" : "") + '" data-tip="' + esc(styleTitle(p)) + '"><img src="' + styleSample(p) + '" alt=""><span>' +
+        var img = styleSample(p);
+        return '<span class="k' + (p === st.preset ? " on" : "") + '" tabindex="0" data-tip="' + esc(styleTitle(p)) + '">' +
+               (img ? '<img src="' + img + '" alt="">' : styleIcon(p)) + '<span>' +
                esc(T.styleName[p] || p) + "</span></span>";
       }).join("") + "</div>" : "";
+    if (!st.preset) return '<div class="style-card">' + all + '</div>';
     return '<div class="style-card' + (known ? "" : " unknown") + '">' + pic +
       '<div class="st" data-tip="' + esc(styleTitle(st.preset)) + '"><b>' + esc(T.styleHead) + " · " + esc(T.styleName[st.preset] || (st.preset + " ?")) +
       (by ? "<small>" + esc(by) + "</small>" : "") + "</b>" +
       (T.styleDesc[st.preset] ? "<span>" + esc(T.styleDesc[st.preset]) + "</span>" : "") +
       '<span class="kk">' + esc(st.preset) + (ref && !refImg ? " · " + esc(ref) : "") + "</span></div>" +
       (refImg ? '<img src="' + esc(ref) + '" alt="" onerror="this.remove()">' : "") + all + "</div>";
-  }
-  function styleBlock() {
-    var st = styleOf(); if (!st) return "";
-    var sample = styleSample(st.preset);
-    return '<div class="view-setup-cell view-style' + (T.styleName[st.preset] ? "" : " unknown") + '" data-tip="' + esc(styleTitle(st.preset)) + '">' +
-      (sample ? '<img src="' + sample + '" alt="">' : styleIcon(st.preset)) +
-      '<div><span class="view-setup-kt">' + esc(T.styleHead) + "</span><b>" + esc(T.styleName[st.preset] || (st.preset + " ?")) + "</b>" +
-      (T.styleDesc[st.preset] ? "<p>" + esc(T.styleDesc[st.preset]) + "</p>" : "") + "</div></div>";
   }
   var RENDER_FAMILY = { generated_video: "video", stock_video: "video", recording: "video", still_camera: "photo",
                         character_html: "html", object_html: "html", motion_html: "html", data_graph: "html", editorial_html: "html", slide: "html",
@@ -5515,7 +5548,6 @@ window.STORYBOARD_READY = (async function () {
   }
 
 
-  h += styleCard();
   h += '<section id="opening-review"><dl class="meta-grid">' + openingReviewRows(openingReview) + '</dl></section>';
   h += '<dl class="meta-grid">';
   if (DOC.keyMessage) h += "<dt>" + esc(T.keyMessage) + "</dt><dd>" + mark(DOC.keyMessage) + "</dd>";
@@ -5703,8 +5735,7 @@ window.STORYBOARD_READY = (async function () {
        '<span class="view-setup-title"><h2>' + esc(T.viewSetupHead) + "</h2>" +
        (styleOf() ? "<small>" + esc(T.styleHead) + " · " + esc(T.styleName[styleOf().preset] || styleOf().preset) + "</small>" : "") +
        "</span></summary>" +
-       '<div class="view-setup-body"><div class="view-setup-grid">' + styleBlock() +
-       "</div>" +
+       '<div class="view-setup-body">' + styleCard() +
        sizeKey() + "</div></details>";
   h += clicheStrip();
 
@@ -6679,7 +6710,7 @@ window.STORYBOARD_READY = (async function () {
     });
   });
   app.querySelectorAll(".scene-tab-list").forEach(function (list) {
-    var tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+    var tabs = Array.from(list.querySelectorAll('[role="tab"]')).filter(tab => !tab.getAttribute('aria-controls').endsWith('-prompt'));
     function selectTab(selected) {
       tabs.forEach(function (tab) {
         var active = tab === selected, panel = document.getElementById(tab.getAttribute("aria-controls"));
@@ -6975,13 +7006,8 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
     document.addEventListener('toggle', scheduleCurrent, true);
     nav.addEventListener('click', scheduleCurrent);
   }
+  if (window.SCENES) mountEpisodeStages();
   document.documentElement.dataset.reviewReady = 'true';
-  if (/^#(?:(?:shot|scene)-\d+|part-\d+[A-Z]+|beat-event-\d+-\d+)$/.test(location.hash)) {
-    const target = document.getElementById(location.hash.slice(1));
-    if (target?.id.startsWith('scene-') && target.tagName !== 'DETAILS') target.querySelector('details.scene-band')?.setAttribute('open', '');
-    for (let d = target?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
-    if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({block:'start'});
-  }
 }).catch(function (error) {
   const notice = document.createElement('p');
   notice.className = 'error-box'; notice.setAttribute('role', 'alert');

@@ -56,6 +56,7 @@ import editPlan from '../../skills/produce/references/edit-plan.js';
 import sceneParts from '../../skills/storyboard/references/scene-parts.js';
 import { setupProject, png } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
+import { manageWorkflow } from '../dist/production-workflow.js';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 
@@ -77,6 +78,15 @@ const castFile = (dir, ids, { root = dir, voiceOnly = [] } = {}) => {
   writeFileSync(join(dir, 'cast.json'), JSON.stringify({ characters }));
 };
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+function finishStory(dir, primaryHookType = 'in_medias_res', hookFactors) {
+  const episode = join(dir, '..');
+  writeFileSync(join(dir, 'synopsis.md'), 'A courier brings a letter back to the gate.');
+  const scenario = {primaryHookType, hookFactors, beats:[{events:[{kind:'action',text:'The courier returns the unopened letter.'}]}]};
+  writeFileSync(join(dir, 'scenario.md'), '---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify(scenario) + '\n```\n');
+  const {storyRevision} = manageWorkflow({episode, action:'status'}).authoringStatus;
+  manageWorkflow({episode, action:'complete', authoringStage:'story', expectedRevision:storyRevision});
+}
 
 const scene = (no, extra = {}) => ({ no, place: '작업실', time: '낮', event: '한 사건이 벌어진다', charge: { open: '-', close: '+' }, turn: '모르던 것을 알게 된다', ...extra });
 const structure = (scenes, sequences) => ({
@@ -996,6 +1006,7 @@ describe('story first, then characters and lines', () => {
     setupProject(root,{video:{engine:'astra-genai',model:'ltx-2.5-22b-distilled',resolution:'576x1024'}});
     const dir = join(root,'data/c/episodes/handoff/storyboard');
     mkdirSync(dir,{recursive:true});
+    finishStory(dir);
     castFile(dir,['ada','bo','cy','reader'],{root,voiceOnly:['reader']});
     writeStorySequences({path:dir, primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'A key',purpose:'Follow the key'}]});
     const people = ['ada','bo','cy'];
@@ -1285,6 +1296,7 @@ describe('clichés are chosen for the story and recorded on the board', () => {
   // An episode board of the fixture project (video type drama) with mina in its cast.
   const episode = (root, topic) => {
     const dir = join(manageProject({ action: 'episode', workspace: root, topic }).episode, 'storyboard');
+    finishStory(dir);
     castFile(dir, ['mina'], { root: join(root, 'data/c') });
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
     return dir;
@@ -1603,6 +1615,8 @@ describe('icon attributes come after every shot\'s characters', () => {
     writeFileSync(join(dir, 'cast.json'), JSON.stringify({ characters: [{ id: 'mina', source: '../../../assets/characters/narrator/identity.md' }] }));
     assert.throws(start, /cast_source_missing: mina/);
     castFile(dir, ['mina', 'narrator'], { root: join(root, 'data/c'), voiceOnly: ['narrator'] });
+    assert.throws(start, /authoring_out_of_order/);
+    finishStory(dir);
     assert.equal(start().written, true);
     rmSync(join(root, 'data/c/assets/characters/mina/face.png'));
     assert.throws(() => writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬' }] }), /character_panel_missing: mina has no face/);
@@ -1627,6 +1641,7 @@ describe('icon attributes come after every shot\'s characters', () => {
     assert.throws(write, /models\.image/);
     assert.throws(() => readFileSync(join(board, 'scenes.js')), { code: 'ENOENT' });
     const ready = setupProject(root);
+    finishStory(board);
     assert.equal(write().written, true);
     const captured = JSON.parse(readFileSync(join(board, '../.work/model-settings.json')));
     assert.equal(captured.config.workspace, ready.workspace);
@@ -1643,6 +1658,7 @@ describe('icon attributes come after every shot\'s characters', () => {
     manageProject({ action: 'update', workspace: root, expectedRevision: ready.revision, request: 'Plan Reels for this episode', settings: { sns } });
     const dir = join(manageProject({ action: 'episode', workspace: root, topic: 'e1' }).episode, 'storyboard');
     castFile(dir, ['mina'], { root: join(root, 'data/c') });
+    finishStory(dir);
     const started = writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
     assert.match(started.board.find((l) => l.startsWith('opening (')), /^opening \(short-form · Reels: skip rate counts the first 3 s\): no plan/);
     const { win } = readBoard(dir);
@@ -1652,6 +1668,7 @@ describe('icon attributes come after every shot\'s characters', () => {
     manageProject({ action: 'update', workspace: root, expectedRevision: revision, request: 'Vietnamese stories', settings: { languages: { speech: 'vi', subtitles: [], review: [] } } });
     const next = join(manageProject({ action: 'episode', workspace: root, topic: 'e2' }).episode, 'storyboard');
     castFile(next, ['mina'], { root: join(root, 'data/c') });
+    finishStory(next);
     writeStorySequences({ path: next, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: 'Mở đầu', purpose: 'Gặp nhau' }] });
     assert.equal(readBoard(next).win.STORY.language, 'vi');
   });
@@ -1668,6 +1685,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeFileSync(join(dir, 'cast.json'), JSON.stringify({ characters: [{ id: 'mina', source: '../../../assets/characters/mina/identity.md' }] }));
     writeFileSync(join(dir, 'places/room.png'), png);
     writeFileSync(join(dir, 'places/key.png'), png);
+    // Restore the saved model selection of an episode created before editorial handoffs.
+    createRequire(import.meta.url)('../../skills/_shared/model-settings.js').snapshotSettings(root, join(dir,'..'));
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
     writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: 'Room', time: '밤', event: 'e', summary: '씬' }] });
     writeStoryShots({ path: dir, shots: [{ scene: 1, place:'Room', summary: 'a' }, { scene: 1, place:'Room', summary: 'b' }] });
@@ -1689,6 +1708,28 @@ describe('images and the video prompt follow the icon attributes', () => {
     { id: 's0001', render: { mode: 'generated_video', reason: 'r' }, size: 'ms', angle: 'eye', move: { id: 'camera.dolly-in', reason: 'r' }, frames: { mode: 'reference', reason: 'MSR' } },
     { id: 's0002', render: { mode: 'generated_video', reason: 'r' }, size: 'mcu', angle: 'eye', frames: { mode: 'first_last', reason: 'r', endState: 'e' } },
   ] });
+  it('keeps a planned frame prompt apart from generated frame history and reads it for the matching role', () => {
+    const {dir} = pictureBoard();
+    icons(dir);
+    const original = readBoard(dir);
+    const prompt = 'Mina rests her fingertips on the window latch.';
+    const save = entries => applyStoryboard(storyboardApplySchema.parse({
+      path:dir, draft:true, expectedSha256:original.sha256, imagePromptDrafts:entries,
+    }));
+    assert.throws(() => save([{id:'s0002',role:'scene_start',prompt}]), /scene_image_scope/);
+    const entry = {id:'s0001',role:'scene_start',prompt};
+    assert.throws(() => save([entry,entry]), /duplicate/);
+    assert.equal(readBoard(dir).sha256, original.sha256);
+    assert.ok(save([entry]).written);
+    assert.throws(() => save([entry]), /head_moved/);
+    const planned = readBoard(dir).win.SCENES[0];
+    assert.deepEqual(planned.visual.imagePromptDrafts, {scene_start:prompt});
+    assert.equal(planned.visual.bgPrompt,original.win.SCENES[0].visual.bgPrompt);
+    const input = {path:dir,id:'s0001',frame:'start',role:'scene_start'};
+    assert.ok(shotImageRequest(input).prompt.includes(prompt));
+    assert.throws(() => shotImageRequest({...input,role:'shot_reference'}), /shot_image_prompt_required/);
+    assert.throws(() => shotImageRequest({...input,editExisting:true}), /shot_image_prompt_required/);
+  });
   const make = (dir, id, frame = 'start', extra = {}) => {
     const args = { path: dir, id, frame, prompt: 'Mina waits by the window.', ...extra };
     const request = shotImageRequest(args);
@@ -3247,7 +3288,7 @@ describe('primary opening hook', () => {
       assert.deepEqual(episode.handoff.hookFactors, production.hookFactors);
       const dir = join(episode.episode,'storyboard');
       castFile(dir, ['mina'], {root:join(root,'data/c')});
-      if (explicit) writeFileSync(join(dir,'scenario.md'),'---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n{"primaryHookType":"cause_mystery","hookFactors":[]}\n```\n');
+      finishStory(dir, 'cause_mystery', explicit);
       const created = writeStorySequences({path:dir,sequences,primaryHookType:'cause_mystery'});
       assert.ok(created.written, JSON.stringify(created.findings));
       const read = readStoryboard({path:dir});

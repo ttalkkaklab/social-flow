@@ -1,3 +1,4 @@
+import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { inspectSceneInputContract, SceneInputError } from './scene-video.js';
 import * as tiktok from './tiktok-client.js';
 import { upscaleCatalog, startUpscale, controlUpscale } from './video-upscale.js';
@@ -1624,6 +1625,10 @@ export const ROUTES = {
         return text(JSON.stringify(r, null, 2));
     },
 };
+for (const { tool, call } of episodeAuthoringTools)
+    ROUTES[tool.name] = async (args) => text(JSON.stringify(call(args), null, 2));
+for (const { name, source } of storyboardAliases)
+    ROUTES[name] = ROUTES[source];
 for (const [name, route] of Object.entries(HOSTED_VIDEO_ROUTES)) {
     ROUTES[name] = async (args) => vendorReport(await route.generate(args));
 }

@@ -4,16 +4,19 @@ An episode belongs to one channel. In this walkthrough, `field-notes` is the cha
 
 ## Build the storyboard
 
-After reviewing the synopsis, tell the assistant to use it for `window-light`. In Claude Code, the storyboard skill also takes the channel and topic directly:
+Use the selected synopsis to write the detailed story, then direct its scenes and shots. In Claude Code, you can request each stage separately:
 
 ```text
-/social-flow:storyboard field-notes window-light
+/social-flow:story field-notes window-light — Expand the selected synopsis.
+/social-flow:storyboard field-notes window-light — Direct the checked story.
 ```
 
 1. **Prepare the cast.** Reuse a channel character or describe a new one. Each visible cast member needs an identity and face, front and back images. A voice-only narrator needs an identity. If a panel is missing, the assistant identifies it and asks for any spending authorization needed to make it.
 2. **Read the scene before reviewing its shots.** For “Window Light,” the scene should establish where the cup starts, what the potter does and when the glaze becomes visible. Check who speaks and what the viewer can see during each line.
 3. **Open the review page.** Open `data/field-notes/episodes/window-light/storyboard/storyboard.html` in a browser. Keep its sibling files with it. Check the cast, shot order, framing, dialogue and planned sound. To request a correction, cite a shot or scene and the change you want.
 4. **Approve the plan you want to produce.** A text-only board can stop at the shot plan. You can request shot images or a camera review separately. The assistant keeps the episode's saved model choices on resume.
+
+To inspect the production wording before generating video, use `/social-flow:prompt field-notes window-light — Draft the video prompt for scene 1`. For a term on the board, use `/social-flow:glossary match cut`.
 
 ## Produce and review the video
 

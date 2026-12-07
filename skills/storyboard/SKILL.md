@@ -1,14 +1,11 @@
 ---
 name: storyboard
 description: >
-  Develops synopses, scenarios and boards; stops at the requested plan. Use when the
-  user asks to "시놉시스 추천", "시나리오 작성", "스토리보드 만들어", "스토리보드 작성", "촬영 대본 만들어", "make a storyboard",
-  or "plan a video". Casts characters, develops causal alternatives, writes observable
-  action and attributed speech with evolving viewer expectations and earned payoffs,
-  then plans shots and content-led timing. Saves the local
-  review board. Produce builds an approved board; autoproduce runs both unattended.
+  Directs an episode into scenes and shots and delivers the checked storyboard.
+  Use for 스토리보드, 촬영 대본, shot planning or board revisions. An explicit
+  /storyboard also supports synopsis-only, scenario-only and combined story-to-board requests.
 argument-hint: "<channel> <topic or topic hint>"
-allowed-tools: ["mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check", "mcp__social-flow__story_opening_review", "mcp__plugin_social-flow_social-flow__story_opening_review",
+allowed-tools: ["mcp__social-flow__story_read", "mcp__plugin_social-flow_social-flow__story_read", "mcp__social-flow__story_write", "mcp__plugin_social-flow_social-flow__story_write", "mcp__social-flow__storyboard_sequence", "mcp__plugin_social-flow_social-flow__storyboard_sequence", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__storyboard_shot", "mcp__plugin_social-flow_social-flow__storyboard_shot", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check", "mcp__social-flow__story_opening_review", "mcp__plugin_social-flow_social-flow__story_opening_review",
   "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog", "mcp__social-flow__character_manage", "mcp__social-flow__character_panel", "mcp__plugin_social-flow_social-flow__character_manage", "mcp__plugin_social-flow_social-flow__character_panel", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__music_catalog", "mcp__plugin_social-flow_social-flow__music_catalog", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage", "mcp__social-flow__speech_manage", "mcp__plugin_social-flow_social-flow__speech_manage", "Read", "Write", "Edit", "Glob", "Bash", "Agent", "AskUserQuestion", "WebSearch", "WebFetch", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status", "mcp__social-flow__story_sequence", "mcp__plugin_social-flow_social-flow__story_sequence", "mcp__social-flow__story_scene", "mcp__plugin_social-flow_social-flow__story_scene", "mcp__social-flow__story_shot", "mcp__plugin_social-flow_social-flow__story_shot", "mcp__social-flow__story_music", "mcp__plugin_social-flow_social-flow__story_music", "mcp__social-flow__story_cliche", "mcp__plugin_social-flow_social-flow__story_cliche", "mcp__social-flow__shot_characters", "mcp__plugin_social-flow_social-flow__shot_characters", "mcp__social-flow__shot_dialogue", "mcp__plugin_social-flow_social-flow__shot_dialogue", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__shot_prompt", "mcp__plugin_social-flow_social-flow__shot_prompt", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply", "mcp__social-flow__storyboard_check", "mcp__plugin_social-flow_social-flow__storyboard_check", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search", "mcp__social-flow__serp_news_search", "mcp__plugin_social-flow_social-flow__serp_news_search", "mcp__social-flow__serp_naver_search", "mcp__plugin_social-flow_social-flow__serp_naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__stock_search", "mcp__plugin_social-flow_social-flow__stock_search", "mcp__social-flow__datago_search", "mcp__plugin_social-flow_social-flow__datago_search", "mcp__social-flow__datago_detail", "mcp__plugin_social-flow_social-flow__datago_detail", "mcp__social-flow__datago_file_download", "mcp__plugin_social-flow_social-flow__datago_file_download", "mcp__social-flow__datago_file_fetch", "mcp__plugin_social-flow_social-flow__datago_file_fetch", "mcp__social-flow__datago_api_call", "mcp__plugin_social-flow_social-flow__datago_api_call", "mcp__social-flow__suno_generate_lyrics", "mcp__plugin_social-flow_social-flow__suno_generate_lyrics", "mcp__social-flow__story_intensity_plan", "mcp__plugin_social-flow_social-flow__story_intensity_plan", "mcp__social-flow__story_catharsis_plan", "mcp__plugin_social-flow_social-flow__story_catharsis_plan"]
 ---
 For a chat-only synopsis, validate and review the inline prose. Before writing episode
@@ -22,12 +19,14 @@ Follow [dialogue coverage](references/dialogue-coverage.md): give each shot one 
 [attention and visible changes](references/shot-view.md#plan-attention-across-the-scene),
 then set each shot's size, angle and delivery. Keep silent
 listeners in the cast when visible. Use `frames.mode:"first"` and image2video for
-silent/inner-thought shots; thoughts use character `voiceover` with measured, timed TTS.
+silent/inner-thought shots. Mark thoughts as inner voiceover and supply the exact words and delivery in the video model’s native soundtrack.
 
 Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 
 # Storyboard: make the story understandable, then plan its images
+
+Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Start the director from the checked detailed story. An explicit `/storyboard` keeps its existing scope: use the [story skill](../story/SKILL.md) for requested prose or missing story work, then continue only as far as the request asks. For board edits, read with `storyboard_read`, apply scoped changes with `storyboard_apply`, and verify with `storyboard_check`. Refresh the offline detail after each requested episode handoff.
 
 Start a new episode with the selected scenario, including when the same request asks
 for every shot image. Tell the story in actions and actual words before choosing
@@ -54,7 +53,7 @@ English opening state, action, closing state, sound and expressions (`shot_promp
 the lines. Hold the board to these before detail work and again before delivery:
 
 1. **Every move in time is seen or heard.** When a scene's time differs from the scene
-   before, write `story_scene.timeCue`: the changed prop, light, clothes written as scene
+   before, write `storyboard_scene.timeCue`: the changed prop, light, clothes written as scene
    state or spoken line that tells the viewer, and put it in that scene's first shot action.
    Never drawn text. A short carries about one jump and one return
    ([story interest](references/story-interest.md)). Every board write prints how many joins
@@ -75,15 +74,15 @@ the lines. Hold the board to these before detail work and again before delivery:
    longer than their shot, and shots whose English action holds more movement than their
    seconds (a rough verb and step count). A walk the edit can skip belongs to the cut.
 5. **An exchange that spans video calls keeps its state.** When one scene needs more than
-   one model call, it is generated in parts (`story_scene` `parts`) and keeps its number,
+   one model call, it is generated in parts (`storyboard_scene` `parts`) and keeps its number,
    place, time and event. Each part opens on the previous part's closing state: the same
    props in the same hands, the same posture and positions.
 
 **Plan the pictures before timing the scene.** For every new story scene, work from the scenario with its ending hidden at the point the viewer first encounters it. At each consequential change, ask what the person noticed, what made the first option fail or the choice possible, and what the next person saw that made them react. Name the physical evidence: where the object came from, who holds it, the landmark that stays put across a move, or the same posture on either side of a time cut. Only include questions this scene raises. A legible held composition can carry a cause and its reaction together. An intended ellipsis can land on a changed state; preserve the mystery and cue the place or time. For a one-take, plan one opening picture and put its later changes in the shot action.
 
-Write the necessary distinct opening pictures in viewing order as `story_scene.scenes[].pictureBeats`. Each has a stable scene-local `key`, a `summary` in the story language and an English `opening` that can be photographed in one instant. For example, a jammed clock already running after a cut skips the discovery that motivated the repair. Show the stopped hands, the loose battery visible as the owner opens the back, then the hands moving again with the battery seated. A clock shown ticking over an intentional overnight cut needs only the time cue. Choose the pictures for this story without a minimum count.
+Write the necessary distinct opening pictures in viewing order as `storyboard_scene.scenes[].pictureBeats`. Each has a stable scene-local `key`, a `summary` in the story language and an English `opening` that can be photographed in one instant. For example, a jammed clock already running after a cut skips the discovery that motivated the repair. Show the stopped hands, the loose battery visible as the owner opens the back, then the hands moving again with the battery seated. A clock shown ticking over an intentional overnight cut needs only the time cue. Choose the pictures for this story without a minimum count.
 
-Call `story_shot` with `{"path":"…","completeScene":1,"shots":[]}` to create the planned cards in order. On a partial outline first bind existing cards by ID and `pictureBeat` in `shots` in that same call; only missing moments are inserted. Give the new cards their cast, lines, camera and action in the normal authoring steps. Read `storyboard_read.pictureCoverage`. Look at the opening pictures in order with summaries and dialogue hidden. For an unseen reveal, name only what the audience can know yet. Where a fresh viewer has to invent a cause, add the missing moment to the scene plan and complete the scene again. If one picture can show the evidence, improve that composition. Keep the scene and make another production part when the pictures exceed a model call.
+Call `storyboard_shot` with `{"path":"…","completeScene":1,"shots":[]}` to create the planned cards in order. On a partial outline first bind existing cards by ID and `pictureBeat` in `shots` in that same call; only missing moments are inserted. Give the new cards their cast, lines, camera and action in the normal authoring steps. Read `storyboard_read.pictureCoverage`. Look at the opening pictures in order with summaries and dialogue hidden. For an unseen reveal, name only what the audience can know yet. Where a fresh viewer has to invent a cause, add the missing moment to the scene plan and complete the scene again. If one picture can show the evidence, improve that composition. Keep the scene and make another production part when the pictures exceed a model call.
 
 Carry each keyed action or line into `pictureBeats[].scenarioEvents` on the picture
 where the audience first sees or hears it. Keep actions that play in one take
@@ -98,13 +97,13 @@ Before delivery, give one fresh reader the [cold read](#6-validate-and-deliver-t
 
 Group the event before timing it. Read the last action or line of one proposed scene directly into the opening of the next. Does the opening complete the action, answer the line or show its immediate consequence? In a new outline, keep that exchange in one scene. A lyric cue, reverse angle, insert or speaker change can start a shot within it. Start another scene when the story moves to a different time, filming place or event. A recurring routine may use a short montage with a visible cue for elapsed time. On production GenAI, each pinned voice needs its speaker’s picture. Silent people and bystanders appear in the shot pictures. Voice-over and separately mixed narration need no video identity. The [storyboard writer](references/split-reference-scenes.js) reports voice limits and keeps the shots in their authored scene. Report duration limits the same way.
 
-The inputs one model call takes (H3 `referenceContinuity`, speakers and their pictures, shot composition images, per-model limits) are in [scene video inputs](references/scene-video-inputs.md). Read it before writing `story_scene.videoDirection`.
+The inputs one model call takes (H3 `referenceContinuity`, speakers and their pictures, shot composition images, per-model limits) are in [scene video inputs](references/scene-video-inputs.md). Read it before writing `storyboard_scene.videoDirection`.
 
 **Story language (user directive, 2026-11-18).** Write the synopsis, scenario, story
 sentences, summaries and lines in one language: the one the user names for this episode,
 else the saved `languages.speech`, else the language the channel already works in
 (`profile.md`, the cast's `tts.language`, earlier episodes), else the language the user
-wrote the request in. Pass it to the first `story_sequence` as `language`; the board keeps
+wrote the request in. Pass it to the first `storyboard_sequence` as `language`; the board keeps
 it as `STORY.language`, and a resumed board stays in the language it is written in. English, Chinese, Japanese, Spanish, French, German,
 Vietnamese and Korean have line timing. Talk to the user in their language even when the
 story's is another. Follow [story language and review translations](references/review-localization.md);
@@ -151,11 +150,11 @@ SNS platforms first. Short-form gets one opening for every platform, built for t
 window (Reels, 3 s): the first frame shows the subject already changed or mid-action and the
 promise is complete by about 3 s. Long-form decides its title and thumbnail first; the first
 7 s confirm them and the next 20 s open a bigger question. Record the plan with
-`story_sequence` `opening`. The first sequence inherits `primaryHookType` from the
+`storyboard_sequence` `opening`. The first sequence inherits `primaryHookType` from the
 selected scenario. On a direct board, supply the type with that first write.
 
 For a numbered story series, choose the episode's public headline when writing the first
-sequence. Save its number, one editorial type and the thumbnail cue with `story_sequence.titlePlan`.
+sequence. Save its number, one editorial type and the thumbnail cue with `storyboard_sequence.titlePlan`.
 Use the [numbered title template](references/storyboard-template.md#numbered-episode-titles).
 The approval page and the cover read the same plan. For long-form it supplies the title.
 
@@ -206,7 +205,7 @@ First complete project setup and follow [production order](../_shared/production
 Prepare characters with text (`character_manage`) and images (`character_panel`) → present the scenario → write the story
 (sequences → scenes → shot stories) → set each shot's characters and each character's lines →
 set each shot's icon attributes → prepare prop and background text/images → make each
-scene’s opening and any ending image (`shot_image`) → save the opening positions and emotion in the scene’s `videoDirection`. Set `story_scene.directionDefaults` before the shot images so their camera axis and lighting agree. A change of camera setup starts a new shot. A pan, tilt, dolly, zoom or an entrance during continuous filming stays on its shot. Set the total in `videoDirection.durationSeconds` or H3 pacing. Give each shot its framing, action and cut cue. Only an explicit one-take direction sets `videoDirection.oneTake`. A 15-second generation can contain several shots. Export the bundled review template. Each scene's video waits
+scene’s opening and any ending image (`shot_image`) → save the opening positions and emotion in the scene’s `videoDirection`. Set `storyboard_scene.directionDefaults` before the shot images so their camera axis and lighting agree. A change of camera setup starts a new shot. A pan, tilt, dolly, zoom or an entrance during continuous filming stays on its shot. Set the total in `videoDirection.durationSeconds` or H3 pacing. Give each shot its framing, action and cut cue. Only an explicit one-take direction sets `videoDirection.oneTake`. A 15-second generation can contain several shots. Export the bundled review template. Each scene's video waits
 for the user's approval (`video_approve`); do not jump from a text plan directly to video.
 Scenario presentation is a progress update, not an approval request. In an interactive
 session, show the premise, characters, causal sequence, ending and selection reason before
@@ -225,13 +224,10 @@ after changes. A custom HTML or Markdown-only
 board is not a substitute. Explicit text-only/scenario-only requests stop at that scope;
 any HTML review still uses the shared template.
 
-When delegating writing, pass the resolved path of this SKILL.md, the episode directory,
-user scope, saved choices and this required order to the author. Require it to read this
-skill and its sheet/design references before writing. When it writes or revises the
-synopsis, require the reality-check findings with the scenario preview before shot
-authoring. Require sheet paths and the board path at handoff.
-The coordinator relays the preview to the user before detailed work continues and verifies
-the deliverables. `storyboard-reviewer` is read-only; it is not the author.
+The coordinator sends each assigned author the resolved path of this skill and the
+relevant sheet/design references. Relay the writer's preview and reality-check
+findings before detailed shot work. Give the director the verified story and asset
+paths. Collect independent reviews from the read-only `storyboard-reviewer`.
 
 Save episode files under `data/<channel>/episodes/<topic>/`.
 For a fight, chase or other choreographed action, set `videoDirection.stagedAction: true` on the scene. Apply [fight staging](references/action-direction.md#stage-a-fictional-fight) when planning the action, reference pictures and camera.
@@ -239,7 +235,7 @@ The review derives camera icons, cut connections and planned length bars from ex
 For related cuts, use [shot continuity](references/shot-continuity.md): stage concrete
 opening/closing poses and shared blocking before choosing source images. Keep dependent
 actions connected; a source still depicts the opening instant, not the completed action.
-Set the scene's fixed spatial relationships and camera side in `story_scene.directionDefaults`
+Set the scene's fixed spatial relationships and camera side in `storyboard_scene.directionDefaults`
 before composing the first shot. Name seats or standing marks, facing, eyelines and a fixed
 landmark. Check each shot's own view against that layout. Establish or make that arrangement
 legible at the first opportunity without forcing an establishing shot on a tight opening.
@@ -268,12 +264,12 @@ Stop at the requested artifact without bypassing required earlier stages.
 | Level | Attributes to set |
 |---|---|
 | Episode and sequence | Format, language, visual style, cast and reusable assets, sequence purpose, question, payoff and scene order. |
-| Scene | Place, time, event, dramatic turn, attention and reveal order, shared geography, screen axis, motivated light, camera policy and optional default move, depth and lens intent, listening perspective, cast opening positions, sound bed and score decision. Use `story_scene.directionDefaults` for recurring direction. |
+| Scene | Place, time, event, dramatic turn, attention and reveal order, shared geography, screen axis, motivated light, camera policy and optional default move, depth and lens intent, listening perspective, cast opening positions, sound bed and score decision. Use `storyboard_scene.directionDefaults` for recurring direction. |
 | Shot | Subject and physical scale, crop, viewpoint, camera height, participant arrangement, editorial function, composition, gaze, blocking, local changes of light or continuity, move or hold, optical depth, focus subjects, optional lens/stop/distance, sound changes, cast, dialogue, opening and closing states. Set the join on the incoming shot. |
 | Within the shot | An action, sound or line can cue a move, focus pull, performance or audience effect. Use `move.on` and `focus.on` for triggers. Use the timeline for exact frames when necessary. |
 | Generation request | Model, operation, reference slots, output settings, compiled prompt, approval and receipt belong to the production plan. |
 
-For gateway H3, save the bridge and groups in `referenceContinuity` and the action, opening angle, camera path and landing on each shot. Inspect its section in the compiled `args.prompt`. For adapters that accept a complete scene prompt, save it in `story_scene.videoDirection.prompt` with changes of action, camera or speaker at the relevant shot. Use `story_scene.split` only when the user requests a new story boundary. Pass the first shot ID of the second scene, give each scene its own complete prompt and plan each once. A model limit is not a story boundary: give the scene `parts` and plan each part with `video_plan` `part` (A, B…). The scene's own `videoDirection` directs part A; each later part carries its own prompt, `referenceContinuity`, `h3Pacing` or audio on `parts[].videoDirection` and inherits the scene's other direction. Give a face and its voice the same cast ID. Use `{mina.face}` or `{mina.voice}` only for references the operation can send. Once the scene's images and samples are ready, run `video_plan` with `episode`, `sceneNo`, `requestId` and `wholeScene:true`. Without an edit the planner composes the model-specific scene. Inspect `args.prompt`, `promptTemplate` and the submitted reference order. Save any revision on the scene and preview it by planning the scene again. Approve and execute the reviewed plan ID. If the route cannot render the complete scene in one call, generate it in parts; report a limit parts cannot meet, such as a one-take or a single shot longer than one call.
+For gateway H3, save the bridge and groups in `referenceContinuity` and the action, opening angle, camera path and landing on each shot. Inspect its section in the compiled `args.prompt`. For adapters that accept a complete scene prompt, have the implementer save it with `prompt_write` with changes of action, camera or speaker at the relevant shot. Use `storyboard_scene.split` only when the user requests a new story boundary. Pass the first shot ID of the second scene, give each scene its own complete prompt and plan each once. A model limit is not a story boundary: give the scene `parts` and plan each part with `video_plan` `part` (A, B…). The scene's own `videoDirection` directs part A; each later part carries its own prompt, `referenceContinuity`, `h3Pacing` or audio on `parts[].videoDirection` and inherits the scene's other direction. Give a face and its voice the same cast ID. Use `{mina.face}` or `{mina.voice}` only for references the operation can send. Once the scene's images and samples are ready, run `video_plan` with `episode`, `sceneNo`, `requestId` and `wholeScene:true`. Without an edit the planner composes the model-specific scene. Inspect `args.prompt`, `promptTemplate` and the submitted reference order. Save any revision on the scene and preview it by planning the scene again. Approve and execute the reviewed plan ID. If the route cannot render the complete scene in one call, generate it in parts; report a limit parts cannot meet, such as a one-take or a single shot longer than one call.
 
 The review page groups the ordered shots, available playback and request history under each part. Its top navigation links each scene to its part cards and their individual shots. Keep the request ID with each take. The saved plan records the planned wording. A matching gateway request file supplies the submitted wording. For manually attached edits, record which source take supplied the prompt and identify any text recovered from a generation script.
 
@@ -297,7 +293,7 @@ Follow [character preparation](../channel/references/character-identity.md#prepa
 Read actual identities, export shared sheets and snapshot the characters this episode may use in
 `cast.json` (`id` and `source`, the path to their `identity.md`; `"voiceOnly": true` for a narrator
 who is never seen). Complete their face, front and back panels before text authoring, text-only
-requests included: `story_sequence` refuses to start the episode board until every entry has its
+requests included: `storyboard_sequence` refuses to start the episode board until every entry has its
 identity and, unless `voiceOnly`, its panels (`cast_required`, `cast_source_missing`,
 `character_panel_missing`). Cast only needed people, with specific wants and distinct speech;
 select a narrator only when the expression needs one. Do not invent existing IDs or voices.
@@ -391,10 +387,10 @@ before moving to complete scenes. Carry the verified details and constraints int
 ## 3. Write complete scenes before cutting them into shots
 
 **Story first, one layer at a time (user directive, 2026-10-31).** Once the scenario is
-settled, the first storyboard step writes only the story: `story_sequence` (each sequence's
+settled, the first storyboard step writes only the story: `storyboard_sequence` (each sequence's
 title and purpose, and for story-led and claim-led work the `question` it holds open with the
-`payoff` scene that answers it or shows its proof) → `story_scene` (place, time, event and a one- or two-sentence summary,
-inside its sequence, with optional `turn`, `charge` and `out`) → `story_shot` (each shot as one sentence of story in its scene; a
+`payoff` scene that answers it or shows its proof) → `storyboard_scene` (place, time, event and a one- or two-sentence summary,
+inside its sequence, with optional `turn`, `charge` and `out`) → `storyboard_shot` (each shot as one sentence of story in its scene; a
 revised shot given another scene moves to the end of that scene). These are provisional
 performance units, not one unit per sentence, gesture or speaker turn. One summary may cover
 a continuous exchange with several lines. Name the visible cause, discovery or changed
@@ -402,9 +398,9 @@ behavior in these summaries before choosing the cast; do not reduce every unit t
 "A says / B answers". Revisit boundaries after the lines are written. No
 image, speech, prompt, camera or dialogue work happens in this step.
 
-Set `exitTransition` on **each scene** in `story_scene`. It describes the edit after this scene's last shot, including joins across sequences. Review the scene exit on the outgoing scene heading. To change just this edit, pass `sceneExits: [{no: 2, exitTransition: {transition: "dissolve", transitionSeconds: 0.375, reason: "The two doorways overlap."}}]` to `storyboard_apply`. Read the outgoing action against the next opening. Cut for an immediate answer or reaction, dissolve across elapsed travel or a shared impression, and use a dip when the story closes or withholds an interval. Choose a motivated alternative (for example, a `dissolve` across two related views) and give its reason. Use `{"transition":"end"}` when the final picture ends directly, or `dip` / `dip:white` to fade it out. For a generated take, write an optional English `story_shot.transitionCue` on the incoming shot, e.g. “As the hoof hits the puddle, turn to the guard.” The model renders this cut. The first shot of each take opens directly. Successive parts default to a straight cut. When the action motivates a different join, set `parts[].entryTransition` on the part that opens. For a J-cut, reserve moving reaction footage after the outgoing line and start the next native line before the incoming picture. Apply the scene exit once after the final part. Use `shot_icons.next` only when assembling separate cards. For a portrait recording edited from alignment.json, choose cut between scenes and end on the last. For a moving exit after native dialogue, leave moving picture after the final line. For a camera or foreground transition within one generated take, write the incoming shot’s `timeline.transition` and `transitionCue`. At a scene exit, give the two takes their matching action or framing and leave the optical blend to assembly.
+Set `exitTransition` on **each scene** in `storyboard_scene`. It describes the edit after this scene's last shot, including joins across sequences. Review the scene exit on the outgoing scene heading. To change just this edit, pass `sceneExits: [{no: 2, exitTransition: {transition: "dissolve", transitionSeconds: 0.375, reason: "The two doorways overlap."}}]` to `storyboard_apply`. Read the outgoing action against the next opening. Cut for an immediate answer or reaction, dissolve across elapsed travel or a shared impression, and use a dip when the story closes or withholds an interval. Choose a motivated alternative (for example, a `dissolve` across two related views) and give its reason. Use `{"transition":"end"}` when the final picture ends directly, or `dip` / `dip:white` to fade it out. For a generated take, write an optional English `storyboard_shot.transitionCue` on the incoming shot, e.g. “As the hoof hits the puddle, turn to the guard.” The model renders this cut. The first shot of each take opens directly. Successive parts default to a straight cut. When the action motivates a different join, set `parts[].entryTransition` on the part that opens. For a J-cut, reserve moving reaction footage after the outgoing line and start the next native line before the incoming picture. Apply the scene exit once after the final part. Use `shot_icons.next` only when assembling separate cards. For a portrait recording edited from alignment.json, choose cut between scenes and end on the last. For a moving exit after native dialogue, leave moving picture after the final line. For a camera or foreground transition within one generated take, write the incoming shot’s `timeline.transition` and `transitionCue`. At a scene exit, give the two takes their matching action or framing and leave the optical blend to assembly.
 
-When writing each scene with `story_scene`, decide what the viewer should hear at its turn.
+When writing each scene with `storyboard_scene`, decide what the viewer should hear at its turn.
 Set `scene.audienceSound` to `{decision:"use",reason}` or `{decision:"none",reason}`.
 Work from the action. Whose experience should the viewer share? What changes before the
 outcome, and what does the reaction reveal afterward? A `use` decision accepts three
@@ -414,7 +410,7 @@ change the viewer can see or hear, and `exit` names the beat that ends the cue. 
 with just a reason still work.
 
 Record the cliché decision on the board (user directive 2026-11-18). After the first
-`story_sequence`, call `story_cliche`: read the report's mode, then record the clichés the
+`storyboard_sequence`, call `story_cliche`: read the report's mode, then record the clichés the
 scenario settled, each with its catalogue id and its `shift`, or `none` with the reason. On a
 type that recommends, record candidates with `offered: true`, and the picked ones with
 `basis: "user"` once the user chose. When the scenes are written, send each use again with
@@ -460,8 +456,8 @@ props — and its end image only for a `first_last` shot. A place two or more pi
 ([location assets](references/location-assets.md#sets-for-shared-places-and-their-sheet-panels)),
 and its sheet panels are painted from the set's guides. Each shot image then starts from the
 set's composition guide at the shot's size and angle, with the real place picture as Image 2,
-so block the cast with `location_manage bind` first when their places matter. The fifth saves one English video direction per generated scene with `story_scene`. Inspect its opening image, describe each character's posture at a visible landmark and their emotional change, then plan by `sceneNo`. The planner reads each shot’s framing, action, lines and image roles in order. Bind the scene-length audio file and its beat cues once in videoDirection.audio. See [scene generation](../generate-cut-videos/SKILL.md).
-Inside an episode a new board starts with `story_sequence`; `storyboard_apply` does not create
+so block the cast with `location_manage bind` first when their places matter. The fifth saves one English video direction per generated scene with `storyboard_scene`. Inspect its opening image, describe each character's posture at a visible landmark and their emotional change, then plan by `sceneNo`. The planner reads each shot’s framing, action, lines and image roles in order. Bind the scene-length audio file and its beat cues once in videoDirection.audio. See [scene generation](../generate-cut-videos/SKILL.md).
+Inside an episode a new board starts with `storyboard_sequence`; `storyboard_apply` does not create
 one. The story tools mark it `STORY.authoring:"story-first"`, and every writer then keeps each
 shot's order: story, characters, then lines and icons. `production_workflow` completes
 `text_storyboard` only with every shot story and every shot's characters written
@@ -643,7 +639,7 @@ use speaker-facing OTS/reverse when the speaking face carries the new informatio
 purposeful off_screen speech over a reaction, detail or spatial view when that carries it.
 Give each camera setup its own shot size and angle. In a one-take, show the listener responding through action.
 Revise provisional shots before images: preserve line IDs, order, speaker, delivery and acting;
-use `storyboard_apply.shotsById` and `removeShotIds` to merge, or `story_shot` followed by
+use `storyboard_apply.shotsById` and `removeShotIds` to merge, or `storyboard_shot` followed by
 characters/lines to split. Reconcile performance groups, story/event references and continuity
 links after either change. Do not regenerate existing assets or discard approvals implicitly.
 
@@ -692,7 +688,7 @@ body facing and gaze. Within a `continuityGroup`, carry the previous cut's end s
 next start; explain time skips with `continuityBreak` and axis crossings with `lineCrossing`.
 A flash-forward or flashback is a time break too: give each timeline a fixed visible code such
 as prop state, light or place ([story interest](references/story-interest.md) §2), never drawn text,
-and name it in `story_scene.timeCue`.
+and name it in `storyboard_scene.timeCue`.
 When the user asked for Blender compositions, render and inspect the shared space in cut order. Previz rendering is
 optional and belongs to produce (`location_manage` action `previz` on a Blender set) so motion
 shares the same set, camera and blocking. Camera, actor or endpoint changes invalidate those
@@ -769,7 +765,7 @@ Use these optional fields when timing would otherwise be ambiguous. Unknown acti
 stays unknown and receives a planning note; it does not become zero seconds.
 Read the stored performance and its timing with `storyboard_read`. Verify each action, spoken turn and listener reaction against the scene. Record vocal identity and delivery on the line. The video planner binds native dialogue when the user requests video.
 
-A scene is one place, one continuous stretch of time and one event, as on a shooting script. Start a new scene when the place changes, when the time breaks, or when the scene's value has turned and a second event begins in the same place. A new view, a new speaker or a model's length or voice limit never starts a scene: a long scene is generated in parts. Write each scene in one physical filming location. Record it in `story_scene.place` and in each picture shot’s `place`, or use the same `locationId` on the scene and shots. A reverse angle across the same table stays in the scene. Showing the other end of a phone call at the station starts another scene. A voice heard over the phone can stay on the café shot. Check that the actions and backgrounds in the prose agree with those declarations.
+A scene is one place, one continuous stretch of time and one event, as on a shooting script. Start a new scene when the place changes, when the time breaks, or when the scene's value has turned and a second event begins in the same place. A new view, a new speaker or a model's length or voice limit never starts a scene: a long scene is generated in parts. Write each scene in one physical filming location. Record it in `storyboard_scene.place` and in each picture shot’s `place`, or use the same `locationId` on the scene and shots. A reverse angle across the same table stays in the scene. Showing the other end of a phone call at the station starts another scene. A voice heard over the phone can stay on the café shot. Check that the actions and backgrounds in the prose agree with those declarations.
 
 Author duration at scene or generation-part level. In shot cards, shot tables and video prompts, use ordered action, dialogue and visible cut cues. Omit shot seconds, ranges and frame numbers. Keep measured media clocks and legacy timing available internally for playback and assembly. The scene check resolves the episode snapshot
 and scoped model overrides, reports the selected route's `maxSeconds`, frame grid, source
@@ -777,7 +773,7 @@ coverage and the shortest covering request. A maximum is a ceiling, never a targ
 a reason to pad a short scene. `fits` covers the authored timing only; native speech remains
 an estimate until the generated clip is inspected. Retime from measured speech when available.
 
-Before making images, revisit each proposed join in playback order using `storyboard_read.boundaryReview.sceneBoundaries`. Read the two edge actions, place, time and speakers. A join in the same place and continuous time is a candidate to merge back into one scene, whatever its length. Then read `sceneVideoTiming`: a scene that exceeds the verified ceiling (`scene_duration_exceeded`) or binds more voices than one call takes (`scene_cast_exceeded`) is generated in parts. The finding names the shots where part B can start with part A inside one call; choose the one at a completed action, reaction or thought, write it with `story_scene` `parts`, and read the timing again for the next part. Parts change no story boundary, so they need no separate request; a new scene boundary still needs the user's. Add the smallest necessary number of parts
+Before making images, revisit each proposed join in playback order using `storyboard_read.boundaryReview.sceneBoundaries`. Read the two edge actions, place, time and speakers. A join in the same place and continuous time is a candidate to merge back into one scene, whatever its length. Then read `sceneVideoTiming`: a scene that exceeds the verified ceiling (`scene_duration_exceeded`) or binds more voices than one call takes (`scene_cast_exceeded`) is generated in parts. The finding names the shots where part B can start with part A inside one call; choose the one at a completed action, reaction or thought, write it with `storyboard_scene` `parts`, and read the timing again for the next part. Parts change no story boundary, so they need no separate request; a new scene boundary still needs the user's. Add the smallest necessary number of parts
 at a complete thought, action or motivated reaction; keep continued speech ordered and avoid
 repeated setup or empty pauses. Do not split at every sentence, divide the total equally,
 speed up speech, cut off words, reduce fps or switch models to make a long shot pass. Allow

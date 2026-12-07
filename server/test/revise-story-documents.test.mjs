@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFile, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -113,4 +113,98 @@ test('concurrent commands with the same expected hashes commit one complete revi
   const contents = names.map(name => readFileSync(path.join(directory, name), 'utf8'));
   assert.equal(contents[0], contents[1]);
   assert.ok(['First', 'Second'].includes(contents[0]));
+});
+
+test('a synopsis can be written before scenes.js and the scenario follows the synopsis', t => {
+  const {directory} = board(t);
+  rmSync(path.join(directory,'scenes.js'));
+  const doc = {name:'scenario.md', expectedSha256:null, content:scenario()};
+  const request = {expectedStoryboardSha256:null, documents:[doc]};
+  assert.throws(() => prepare(directory,request), /save the synopsis/);
+  const draft = {name:'synopsis.md',expectedSha256:null,content:'An old key meets a new lock.'};
+  for (const content of ['Synopsis\n  ========\n', '![][cover]\n\n[cover]: cover.png\n', '# Title only', '# Outline\n1. \n2.', '[source]: https://example.org', '<div data-role="draft"></div>'])
+    assert.throws(() => prepare(directory,{...request, documents:[{...draft,content},doc]}));
+  for (const content of ['Synopsis\n  ========\n', '![][cover]\n\n[cover]: cover.png\n']) {
+    const file = path.join(directory, 'synopsis.md');
+    writeFileSync(file, content);
+    assert.throws(() => prepare(directory, request), /save the synopsis/);
+    rmSync(file);
+  }
+  const save = input => execFileSync(process.execPath,[cli,directory,'-'],{input:JSON.stringify(input)});
+  save({...request, documents:[draft]});
+  const workflow = path.join(path.dirname(directory),'.work');
+  mkdirSync(workflow);
+  writeFileSync(path.join(workflow,'model-settings.json'), JSON.stringify({authoringVersion:1}));
+  assert.throws(() => prepare(directory,request), /expected_revision_required/);
+  const oldRequest = {...request, expectedSynopsisSha256:sha(draft.content)};
+  const revised = {...draft,expectedSha256:sha(draft.content),content:'The lock sticks until the clerk lifts the door.'};
+  save({...request, documents:[revised]});
+  const stale = spawnSync(process.execPath, [cli,directory,'-'], {input:JSON.stringify(oldRequest), encoding:'utf8'});
+  assert.equal(stale.status,1);
+  assert.match(JSON.parse(stale.stderr).error,/head_moved/);
+  assert.ok(!readdirSync(directory).includes('scenario.md'));
+  const received = {...request, expectedSynopsisSha256:sha(revised.content)};
+  save(received);
+  assert.throws(() => prepare(directory,oldRequest), /head_moved/);
+  const batch = {...received, documents:[{...draft, expectedSha256:sha(revised.content)},doc]};
+  save(batch);
+  assert.ok(JSON.parse(save(batch)).files.every(file => file.status === 'current'));
+  assert.equal(readFileSync(path.join(directory,'synopsis.md'),'utf8'),draft.content);
+  assert.equal(readFileSync(path.join(directory,'scenario.md'),'utf8'),doc.content);
+});
+
+const storyReader = require('../../skills/_shared/episode-authoring/story.js');
+
+test('story drafts need visible body text after Markdown and HTML formatting', () => {
+  const empty = [
+    'Synopsis\n  ========\n',
+    '> First line\n> second line\n>   ---',
+    '- > ## Outline\n- [x]\n- [ ]',
+    '![][cover]\n\n[cover]: cover.png\n',
+    '![Map][cover]\n\n[cover]:\n  cover.png\n  "A caption"',
+    '![cover][]\n\n[cover]: cover.png',
+    '[![cover]](https://example.org)\n\n[cover]: cover.png',
+    '![[a map]](assets/cover(2).png)',
+    '![](assets/cover.png "cover ) title")',
+    '[](/map(2)) <https://example.org> <writer@example.org>',
+    '<div hidden><div>Draft</div>text</div>',
+    '<span style="display: none">metadata</span><!-- note -->',
+    '<h2 title="x > y">Heading</h2>\n<script>metadata</script>',
+    '- > ```sh\n  > echo metadata\n  > ```',
+    '> ~~~~js\n> const metadata = 5;\n> ~~~~~',
+    '    config: true\n\n> # Outline',
+    '---\ntitle: Manuscript\n---\n\n***\n&nbsp; &#x200B;',
+  ];
+  assert.equal(storyReader.synopsisProse('> ```js\n> let x = 1;\n\nShe opens the door.'), 'She opens the door.');
+  for (const markdown of empty) {
+    assert.equal(storyReader.synopsisProse(markdown), '', markdown);
+    assert.equal(storyReader.scenarioProse(markdown), '', markdown);
+  }
+  for (const markdown of [
+    '1. **문이 열린다.**\n2) 그는 열쇠를 숨긴다.',
+    '2026년에 그가 돌아왔다.', '0', '3.14',
+    '> # The door\n>\n> She *turns* the key.',
+    'The door opens.\n\n---\n\n# Epilogue',
+    '<span title="a hidden detail">A key.</span>',
+    '---\nThe key turns.',
+    '[열쇠][map]\n\n[map]: /map',
+    '<div hidden>private</div>\n그가 기다린다.',
+    'OR-2', '`<key>`', '&#54620;', 'The [unresolved] mark.',
+  ]) assert.equal(storyReader.synopsisProse(markdown), markdown);
+});
+
+test('scenario review matches formatted manuscript lines and retains missing events in order', () => {
+  const contract = events => '\n\n```scenario-json\n' + JSON.stringify({ beats: [{ item: 'Lock', events }] }) + '\n```';
+  const manuscript = '# Lock\n\nShe **turns** the key.';
+  const events = [
+    { kind: 'action', text: 'She turns the key.' },
+    { kind: 'dialogue', character: 'Clerk', text: '열렸다.' },
+    { kind: 'narration', character: 'Courier', text: 'At last.' },
+  ];
+  assert.equal(storyReader.scenarioProse(manuscript + contract(events)),
+    manuscript + '\n\n## Lock\n\nClerk — 열렸다.\n\nCourier — At last.');
+  assert.equal(storyReader.scenarioProse(manuscript + contract(events.slice(0, 1))), manuscript);
+  for (const [open, close] of [['<!--', '-->'], ['<template>', '</template>'], ['~~~~', '~~~~']])
+    assert.equal(storyReader.scenarioProse(open + contract(events) + '\n' + close), '');
+  assert.equal(storyReader.scenarioProse(contract([{ kind: 'action', text: '![][cover]\n\n[cover]: cover.png' }])), '');
 });

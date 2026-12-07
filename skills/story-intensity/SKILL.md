@@ -7,10 +7,12 @@ description: >
   uses this pass while authoring new or substantially revised story-led
   synopses and boards. Story-catharsis pays off the pressure.
 argument-hint: "[premise, scene, or desired level]"
-allowed-tools: ["mcp__social-flow__story_intensity_plan", "mcp__plugin_social-flow_social-flow__story_intensity_plan"]
+allowed-tools: ["Agent", "mcp__social-flow__story_intensity_plan", "mcp__plugin_social-flow_social-flow__story_intensity_plan"]
 ---
 
 # Story intensity
+
+When this pass authors or revises an episode, the coordinator dispatches the [episode writer](../../agents/episode-writer.md) using the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). A dispatched writer applies this pass within its existing assignment.
 
 1. Read the premise, relevant canon, current character motives, requested tone and format.
    Identify what the viewer wants to find out next and the consequence the principal
