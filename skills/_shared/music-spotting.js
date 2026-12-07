@@ -18,13 +18,18 @@ function sceneCueLookup(board) {
   };
 }
 
-function h3BackgroundMusic(board, scene, projectDefault = true) {
-  const { h3BackgroundMusic: preference = projectDefault } = board.PRODUCTION ?? {};
-  if (typeof preference !== 'boolean') throw new Error('PRODUCTION.h3BackgroundMusic must be a boolean');
-  if (scene.music?.decision) return scene.music.decision === 'native';
-  if (Array.isArray(board.MUSIC?.$timeline)) return preference && sceneCueLookup(board)(scene.no).length === 0;
-  // A legacy bed starts at the opening and continues across cue changes.
-  return preference && !board.MUSIC?.base && !board.SCENES.some(card => card.sound?.cue);
+// Use the downloaded bytes that were auditioned with the picture, including on
+// the library review page. Symlinks must still resolve inside this storyboard.
+function selectedRecording(cue, directory) {
+  const fs = require('node:fs'), path = require('node:path'), {createHash} = require('node:crypto');
+  const {songId, file: relative, sha256} = cue.recording;
+  if (cue.asset || typeof songId !== 'string' || !songId.trim() || typeof relative !== 'string' || path.isAbsolute(relative))
+    throw new Error('Invalid selected ACE recording');
+  const root = fs.realpathSync(directory), file = fs.realpathSync(path.resolve(root, relative));
+  if (!file.startsWith(root + path.sep) || !fs.statSync(file).isFile() ||
+      createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== sha256)
+    throw new Error('Selected ACE file changed or is outside the storyboard');
+  return file;
 }
 
-module.exports = { sceneCueLookup, h3BackgroundMusic };
+module.exports = { sceneCueLookup, selectedRecording };

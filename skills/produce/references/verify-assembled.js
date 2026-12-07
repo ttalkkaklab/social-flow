@@ -75,7 +75,7 @@ function load(work){
   require('./explicit-subtitles.js').match(work,win.SCENES,proof);
   const groupChecks=require('./video-groups.js').verifyRendered(work,proof.storyboard,win.SCENES,proof);
   if(groupChecks.length)fs.writeFileSync(path.join(work,'group-check.json'),JSON.stringify(groupChecks,null,2)+'\n');
-  return {proof,scenes:win.SCENES,policy:win.MOTION_POLICY};
+  return {proof,board:win,scenes:win.SCENES,policy:win.MOTION_POLICY};
 }
 function masters(work){
   const verified=JSON.parse(fs.readFileSync(path.join(work,'assembled-check.json'),'utf8'));
@@ -83,14 +83,18 @@ function masters(work){
   match(work,verified.outputs);
   if(!verified.editCheckSha256)throw new Error('rebuild: missing rendered edit verification');
   match(work,{'edit-check.json':verified.editCheckSha256});
+  if(verified.musicSha256)match(work,{'work/music-timeline-resolved.json':verified.musicSha256,
+    'work/bgmgate.list':verified.musicGatesSha256,'work/bed-ducked.wav':verified.mixedScoreSha256});
   if(verified.audienceSha256)match(work,{'work/audience-resolved.json':verified.audienceSha256});
   if(verified.groupCheckSha256)match(work,{'group-check.json':verified.groupCheckSha256});
   return verified;
 }
 function check(work,delivery,burned,subtitles){
-  const {proof,scenes,policy}=load(work),master=path.join(work,'reel.mp4');
+  const {proof,board,scenes,policy}=load(work),master=path.join(work,'reel.mp4');
   if(delivery){
     const verified=masters(work),inserted=scenes.some(s=>s.type==='broll');
+    if (Array.isArray(board.MUSIC?.$timeline) && !verified.musicSha256 && !(verified.silentFilm && !board.MUSIC.$timeline.length))
+      throw new Error('Rebuild the master to record its timeline score before delivery');
     const expectedNames=inserted?SPLICED:BASE;
     const names=[delivery,burned,subtitles];
     if(names.some((f,i)=>!f||path.resolve(work,f)!==path.join(work,expectedNames[i])))throw new Error('delivery must name the checked set: the clean master plus the fixed reel-sub/subs names (both sidecar files are optional)');
@@ -110,13 +114,15 @@ function check(work,delivery,burned,subtitles){
   require('./check-edit-timeline.js').check(work);
   const timeline=renderedTimeline(work,master);
   if(process.env.SILENT!=='1')checkSound(master,scenes,timeline);
+  const score = process.env.SILENT === '1' ? undefined : require('./music-timeline.js').checkedScore(work,board,timeline.fps);
   const measured=cardMotion(master,scenes,policy,timeline);
   // Guidance, not a gate (owner 2026-10-16): a text-led card past 8 seconds is recorded for review and the build continues.
   for(const i of proof.cards)if(scenes[i].shot?.render?.mode==='editorial_html'&&duration(path.join(work,'work',`v${i}.mp4`))>8.07){
     const w='card '+i+': text-led card runs past 8 seconds after encoding; split it or shorten the line when the read drags';
     measured.warnings.push(w);measured.status='needs-review';console.error('Assembled warning: '+w);
   }
-  fs.writeFileSync(path.join(work,'assembled-check.json'),JSON.stringify({...(
+  fs.writeFileSync(path.join(work,'assembled-check.json'),JSON.stringify({...(process.env.SILENT==='1' ? {silentFilm:true} : {}),...(score ? {musicSha256:hash(path.join(work,'work/music-timeline-resolved.json')),
+    musicGatesSha256:hash(path.join(work,'work/bgmgate.list')),mixedScoreSha256:hash(path.join(work,'work/bed-ducked.wav'))} : {}),...(
     fs.existsSync(path.join(work,'work/audience-resolved.json')) ? {audienceSha256:hash(path.join(work,'work/audience-resolved.json'))} : {}),
     editCheckSha256:hash(path.join(work,'edit-check.json')),groupCheckSha256:scenes.some(s=>s.visual?.video?.groupPlan!==undefined)?hash(path.join(work,'group-check.json')):null,outputs:hashes(work,BASE),duration:duration(master),opening:actual,plannedOpening:planned,motion:measured},null,2)+'\n');
 }

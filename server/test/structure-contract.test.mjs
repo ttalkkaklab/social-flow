@@ -186,3 +186,41 @@ test('location identity follows the physical set across angles, sheet aliases an
   value.SCENES[1].visual={locationId:'station'};
   assert.ok(issues(value).includes('scene_location_conflict'));
 });
+
+test('editorial ranges can begin inside a shooting scene without moving its takes or numbering inserts', () => {
+  const sequences = [{id:'arrival',scenes:[1]}, {id:'answer',scenes:[2],fromShot:'s0002'}];
+  const win = {STRUCTURE:{scenes:[], sequences}, SCENES:[
+    {type:'cover',id:'s0001',scene:1}, {type:'outro',id:'s0004'}, {type:'points',id:'s0002',scene:1},
+    {type:'points',id:'s0003',scene:2}, {type:'broll',id:'s0005',after:0}]};
+  const ranges = () => structure.sequenceRanges(win);
+  assert.deepEqual(ranges().ranges.map(r => [r.first,r.last,r.shots]), [[1,1,1],[3,4,2]]);
+  assert.deepEqual(sequences.map(q => q.scenes), [[1],[2]]);
+  for (const id of ['lost','s0004','s0005','s0001']) {
+    sequences[1].fromShot = id;
+    assert.ok(ranges().findings.length, id);
+    assert.deepEqual(ranges().ranges, []);
+  }
+  sequences[1].fromShot = 's0002';
+  sequences[1].scenes = [];
+  win.SCENES[3].scene = 1;
+  assert.ok(!structure.outlineGaps(win).some(f => f.includes('has no scene')));
+  assert.deepEqual(ranges().ranges.map(r => r.sceneNumbers), [[1],[1]]);
+  sequences[1].scenes = [2];
+  win.SCENES[3].scene = 2;
+  sequences[1].fromShot = null;
+  assert.deepEqual(ranges().ranges.map(r => [r.first,r.last,r.shots]), [[1,3,2],[4,4,1]]);
+});
+
+test('a mid-scene turn drives the shot labels and the outline tree, and preserves the production scene', () => {
+  const win = {STRUCTURE:{sequences:[{id:'who',title:'Search',scenes:[1]}, {id:'why',title:'Answer',fromShot:'s0002',scenes:[2]}],
+    scenes:[{no:1,place:'Pier',time:'Dawn'},{no:2,place:'Inn',time:'Day'}]}, SCENES:[1,1,2].map((scene,i) => ({id:'s000'+(i+1),type:'points',scene}))};
+  structure.sync(win);
+  assert.deepEqual(win.SCENES.map(c=>c.sequence),['Search','Answer','Answer']);
+  const answer = structure.outline(win,'scenes').sequences[1];
+  assert.deepEqual(answer.scenes.map(s=>[s.no,s.shots]),[[1,[2]],[2,[3]]]);
+  assert.deepEqual(answer.productionScenes,[2]);
+  win.SCENES[2].shot = {videoDesign:{before:'Match the door in shot 1.'}};
+  assert.match(structure.replayReferences(win)[0].what,/currently s0001/);
+  win.SCENES[2].shot.videoDesign.before = 'Match the door in shot 1 (s0001).';
+  assert.deepEqual(structure.replayReferences(win),[]);
+});

@@ -65,3 +65,14 @@ test('audience cues follow measured insert pieces and final speed on either side
  assert.ok(Math.abs(right.deliveryEndSeconds-19.04/1.25)<1e-8);
  assert.equal(delivery.audienceDelivery([event(13.4,15)],undefined,1.25)[0].deliveryStartSeconds,undefined);
 });
+
+test('the final score clock excludes inserted footage and follows delivery speed',()=>{
+ const [beat]=delivery.deliveryScore([{id:'hero',songId:'so_hero',startSeconds:1,endSeconds:4}],
+   [{bodyStart:0,splicedStart:0},{bodyStart:2,splicedStart:5}],2);
+ assert.deepEqual(beat.deliveryRanges,[{startSeconds:0.5,endSeconds:1},{startSeconds:2.5,endSeconds:3.5}]);
+ const [muted]=delivery.deliveryScore([{id:'gate',startSeconds:1,endSeconds:7}],
+   [{bodyStart:0,splicedStart:0}],1,[[2,4],[3,5],[6,8]]);
+ assert.deepEqual(muted.deliveryRanges,[{startSeconds:1,endSeconds:2},{startSeconds:5,endSeconds:6}]);
+ assert.deepEqual(delivery.deliveryScore([{startSeconds:1,endSeconds:2}],[{bodyStart:0,splicedStart:0}],1,[[0,3]])[0].deliveryRanges,[]);
+ assert.equal(beat.songId,'so_hero');assert.equal(beat.listening,'not_reviewed');
+});

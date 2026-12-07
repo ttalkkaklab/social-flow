@@ -1,10 +1,10 @@
 {
   "name": "social-flow",
-  "version": "0.135.1",
+  "version": "0.135.2",
   "description": "Plan, produce, review, and publish channel-based social content for Threads, Instagram, Facebook, and YouTube.",
   "author": {
     "name": "Zeans",
-    "email": "zeans@astratech.vn",
+    "email": "ttalkkakman@gmail.com",
     "url": "https://github.com/ttalkkaklab"
   },
   "homepage": "https://github.com/ttalkkaklab/social-flow",

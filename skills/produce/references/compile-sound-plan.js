@@ -38,6 +38,15 @@ const scenes = Array.isArray(win.SCENES) ? win.SCENES : die(`${source} has no wi
 const music = record(win.MUSIC), sfxBook = record(win.SFX), mix = record(music.$mix);
 const mixErrors = mixFindings(music.$mix);
 if (mixErrors.length) die(`window.MUSIC.$mix: ${mixErrors.join('; ')}`);
+// A story with no separate score decision has no implicit channel bed. Historical
+// cue sheets which explicitly select their bed continue through the legacy path.
+const storyScenes = Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes : [];
+const hasDecisions = storyScenes.some(scene => scene?.music?.decision);
+const legacyCues = music.base || scenes.some(shot => shot?.sound?.cue !== undefined);
+if (!Object.hasOwn(music, '$timeline') && (hasDecisions || (win.STORY?.authoring === 'story-first' && !legacyCues))) {
+  if (legacyCues) die('scene_music_conflict: convert the legacy bed to explicit spans before mixing scene music decisions');
+  music.$timeline = [];
+}
 const timelineErrors = timelineFindings(music, scenes);
 if (timelineErrors.length) die(timelineErrors.join('; '));
 const hasTimeline = Object.prototype.hasOwnProperty.call(music, '$timeline');
@@ -58,21 +67,24 @@ const digest = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex'
 function warn(message) { warnings.push(message); process.stderr.write(`compile-sound-plan: warning: ${message}\n`); }
 // A board written with the story tools decides music per scene (story_music). Silence nobody
 // decided is reported here; the build goes on.
-if (win.STORY?.authoring === 'story-first') {
-  const { undecided, mismatch } = spottingReport(win);
+if (win.STORY?.authoring === 'story-first' || hasDecisions) {
+  const { undecided, mismatch } = spottingReport({...win, MUSIC:music},path.dirname(source));
   if (undecided.length) warn(`${undecided.length} scene(s) have no music decision (scenes ${undecided.join(', ')}) — record a music decision with story_music`);
-  if (mismatch.length) warn(`the music timeline disagrees with the decision on scenes ${mismatch.join(', ')} — spot them again with story_music`);
+  if (mismatch.length) die(`the music timeline disagrees with the decision on scenes ${mismatch.join(', ')} — spot them again with story_music`);
 }
 // Report scene decisions before the early return for boards that have no sound files to mix.
 audience.spottingDigest(win).forEach(warn);
 // Files music_execute made for this episode, by content hash (.work/music-routing/state.json).
-const receipts = new Set();
+const receipts = new Map();
 const musicOutputs = new Map();
 try {
   const state = JSON.parse(fs.readFileSync(path.join(path.dirname(path.dirname(source)), '.work/music-routing/state.json'), 'utf8'));
   for (const job of Object.values(record(state.jobs))) {
     if (typeof record(job.output).sha256 !== 'string') continue;
-    receipts.add(job.output.sha256);
+    if (job.status && job.status !== 'completed') continue;
+    const owners = receipts.get(job.output.sha256) ?? new Set();
+    if (job.assetId) owners.add(job.assetId);
+    receipts.set(job.output.sha256, owners);
     if (job.status === 'completed') musicOutputs.set(JSON.stringify([job.assetId, job.outputFile]), job.output.sha256);
   }
 } catch { /* no music was generated for this episode */ }
@@ -125,12 +137,19 @@ function sfxFile(id) {
 function cueFile(name) {
   if (cueFiles.has(name)) return cueFiles.get(name);
   const cue = record(music[name]);
+  if (cue.recording) {
+    const file = require('../../_shared/music-spotting.js').selectedRecording(cue, path.dirname(source));
+    cueFiles.set(name, file);
+    return file;
+  }
   if (typeof cue.asset === 'string' && cue.asset.trim()) return catalog('bgm', cue.asset.trim());
   const file = path.join(work, name === 'base' ? 'bgm.wav' : `bgm-${safeCell(name, 'music cue')}.wav`);
   if (!fs.existsSync(file)) die(`generated music cue "${name}" is missing at ${file}`);
   // A cue without `asset` is generated for this episode. A file with no receipt here was made for
   // another episode or cue, or copied in by hand: say so, and leave the choice to the author.
-  if (!receipts.has(digest(fs.readFileSync(file))))
+  const owners = receipts.get(digest(fs.readFileSync(file)));
+  if (owners?.size && !owners.has(name)) die(`music cue "${name}" uses a recording registered to ${[...owners].join(', ')}; select the correct recording or explicitly bind the reused take`);
+  if (!owners)
     warn(`music cue "${name}": ${file} has no generation receipt in this episode (.work/music-routing) — generate it with music_plan → music_execute, or name a channel asset; a file made for another episode is not this cue`);
   cueFiles.set(name, file);
   return file;

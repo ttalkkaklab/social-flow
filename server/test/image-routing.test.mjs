@@ -136,6 +136,8 @@ test('paid reservation is atomic and measured tokens settle without assuming cac
   const previous = config.openaiApiKey; config.openaiApiKey = 'test-only'; t.after(() => { config.openaiApiKey = previous; });
   const f = fixture(t, { engine: 'gpt-image', model: 'gpt-image-2', quality: 'low' }, { reference: 'test authorization', maxUsd: 1, maxConcurrent: 2, maxAttempts: 3 });
   assert.throws(() => f.plan(), /quote_required/);
+  const unfunded = fixture(t, {engine:'gpt-image',model:'gpt-image-2',quality:'low'});
+  await assert.rejects(unfunded.run(unfunded.plan('guide', {}, {reserveUsd:0.35}), async()=>assert.fail('unexpected dispatch')), /image_authorization_required/);
   const p = f.plan('paid', {}, { reserveUsd: 0.6 });
   let release; const ready = new Promise(resolve => { release = resolve; });
   const run = f.run(p, async (_tool, args) => { await ready; return { ...output(args), imageReceipt: { requestId: 'provider-1', usage: { input_tokens_details: { text_tokens: 100, image_tokens: 200 }, output_tokens: 1000 } } }; });

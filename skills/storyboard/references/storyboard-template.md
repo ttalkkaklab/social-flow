@@ -1,9 +1,13 @@
 # storyboard.md / research.md standard structure
 
+## Story to prompt handoff
+
+Write the synopsis draft in `synopsis.md`: who wants what, what changes, and where the episode ends. Expand that draft in `scenario.md` with the events in viewing order, the choices they cause, and the actual spoken lines. The Story tab shows these documents in that order. Use the detailed story to direct the storyboard. Build the prompts from the directed scenes and their generation parts. See the [episode authoring handoffs](../../_shared/production-workflow.md#episode-authoring-handoffs).
+
 ## Numbered episode titles
 
 For a numbered story series, use its assigned episode number and the episode language.
-Save `titlePlan` alongside `primaryHookType` on the first `story_sequence`. The primary hook describes how the video starts. The title type describes the response the headline invites. The writer stores it in `STORY.titlePlan`.
+Save `titlePlan` alongside `primaryHookType` on the first `storyboard_sequence`. The primary hook describes how the video starts. The title type describes the response the headline invites. The director carries the selected title into `STORY.titlePlan`.
 
 Set `hookFactors` on a direct board or inherit the chosen scenario's selection. Use the [format-specific authoring instructions](hook-factor-authoring.md) to write the action, intermediate evidence and payoff in the shots.
 The internal heading is **EP09 · Headline**. For a separately numbered long-form
@@ -143,7 +147,7 @@ storyboard.md and script.md suffer is structurally impossible here.
 
 What the document shows:
 
-- **Scene heading** — Record each scene’s outgoing `exitTransition` with `story_scene` and check its icon on the scene heading. The last generation part carries the edit into the next scene.
+- **Scene heading** — Record each scene’s outgoing `exitTransition` with `story_scene` and check its icon on the scene heading. The last generation part carries the edit into the next scene. Other part headings show the next part’s entry transition, a straight cut by default. Generated shot cards show the incoming model direction.
 
 - **Shot card** — one `SCENES[]` entry ([storyboard-design.md](storyboard-design.md) is the
   current layout). The header carries the shot's summary, its beat on a story-v1 board, and the

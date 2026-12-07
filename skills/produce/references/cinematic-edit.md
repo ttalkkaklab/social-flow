@@ -8,24 +8,25 @@ previews and must not be copied into the delivery queue.
 ## Plan the connection before generating clips
 
 Choose each cut by the action and the audience's attention. A clean cut on an action,
-eyeline or matched composition is often the natural connection. For a new scene with a changed place or time, prefer `dip`: the previous picture
-fades to black, then the next picture fades in. Use a dissolve when the two pictures
+eyeline or matched composition is often the natural connection. Use `dip` when the story closes a chapter or withholds an interval. Use a dissolve when the two pictures
 should blend without black. Keep same-scene cuts chosen by action and continuity. J-cut lets the next narration start while the previous
 picture continues moving. Dip also fits a chapter break; whip, iris and zoom need a
 specific narrative or camera motivation. Do not cycle effects or assign `cut` to every
 shot merely because production mode is full video.
 
-For a scene boundary, set `exitTransition` on the scene that ends. Its last shot supplies the outgoing picture, and the next scene's first shot receives the incoming half. The final scene can fade out or end directly.
+For a scene boundary, set `exitTransition` on the scene that ends. Patch an existing scene’s edit with `storyboard_apply.sceneExits`. Its last shot supplies the outgoing picture, and the next scene's first shot receives the incoming half. The final scene can fade out or end directly.
 
-Inside a scene set the join with `shot_icons` `next` on the outgoing shot; it lands on
+Play each generated take once. The video model follows the incoming shot’s `transitionCue` (or its timed `timeline`) inside the take. Successive parts default to a straight cut. Set an incoming part’s `entryTransition` when the action calls for an edited join.
+
+For separately assembled cards inside a scene, set the join with `shot_icons` `next` on the outgoing shot; it lands on
 the following shot's `transition`. To patch effects without replacing shots, call `storyboard_apply` with
 `transitions: [{no: 3, transition: "dip", reason: "The light clicks off before the next shot"}]`.
 `no` is the incoming shot's 1-based position after removals and inserts. This writes
 `transition` and `edit.reason` into the source plan; switching to dip removes an old
 moving-join duration. Dip uses up to 0.30 seconds on each side, not
-`edit.transitionSeconds`. The approval page displays the effect below each shot.
+`edit.transitionSeconds`. The review shows card edits on the incoming card and the outgoing scene edit on its heading.
 
-For a new cut within a scene, write `transition` on the incoming shot. Give a non-cut join its `edit.reason`. In `edit.continuity`, name
+For a new edit between separate cards, write `transition` on the incoming shot. Give a non-cut join its `edit.reason`. In `edit.continuity`, name
 what carries across the join: subject position, gaze, motion direction, framing, light,
 colour or a sound. Explain an intentional discontinuity. Match neighbouring source images
 before generating video; an effect cannot repair a different face or inconsistent geography.

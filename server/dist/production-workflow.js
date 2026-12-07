@@ -3,26 +3,23 @@ import path from 'node:path';
 // Namespace import: the bundle banner already declares a top-level `createRequire`.
 import * as nodeModule from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { atomicJson, canonicalPath } from './routing-files.js';
+import { atomicJson, canonicalPath, replaceBoardFile } from './routing-files.js';
 import { sceneDurationFindings } from './video-routing.js';
 import { requireReadyProject } from './project.js';
 import { readOpeningReviewSummary } from './opening-review.js';
-/**
- * A progress record, not a gate (user directive 2026-10-31): stages complete in any order and no
- * other tool consults this state. The one check left is the story order a story-v2 text
- * storyboard completes with.
- */
+/** Production tracking is independent of the ordered editorial handoffs. */
 export const STAGES = ['characters', 'text_storyboard', 'music_spotting', 'context_review', 'props', 'backgrounds',
     'camera_review', 'blender_composition', 'image_storyboard', 'image_review', 'video', 'video_review'];
 const stageSchema = z.enum(STAGES);
 const entrySchema = z.object({ images: z.array(z.string().min(1)).optional(), id: z.string().min(1), text: z.string().min(1), image: z.string().min(1).optional(), blend: z.string().min(1).optional(), video: z.string().min(1).optional() }).strict();
 const recordSchema = z.object({ stage: stageSchema, entries: z.array(entrySchema), notApplicable: z.string().optional(), hashes: z.record(z.string()).optional() }).passthrough();
-const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordSchema), active: recordSchema.optional() }).passthrough();
+const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordSchema), authoring: z.object({ story: z.string().optional(), storyboard: z.string().optional() }).optional(), active: recordSchema.optional() }).passthrough();
 export const workflowSchema = z.object({
     episode: z.string().min(1), action: z.enum(['status', 'begin', 'complete', 'rewind']),
-    stage: stageSchema.optional(), entries: z.array(entrySchema).optional(), notApplicable: z.string().optional(),
+    expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    authoringStage: z.enum(['story', 'storyboard']).optional(), stage: stageSchema.optional(), entries: z.array(entrySchema).optional(), notApplicable: z.string().optional(),
 }).strict();
 const digest = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const stateFile = (episode) => path.join(episode, '.work/production-workflow.json');
@@ -38,24 +35,65 @@ export function workflowEpisode(directory) {
         dir = parent;
     }
 }
-function read(episode) {
-    if (!fs.existsSync(stateFile(episode)))
-        return { version: 2, completed: [] };
-    const raw = JSON.parse(fs.readFileSync(stateFile(episode), 'utf8'));
-    return stateSchema.parse({ ...raw, version: 2, completed: raw.completed ?? [] });
+function readState(episode) {
+    const file = stateFile(episode);
+    const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+    const raw = source === null ? {} : JSON.parse(source);
+    if (!raw.authoring && shared('../../skills/_shared/episode-authoring/index.js').tracksAuthoring(episode, raw.authoring))
+        raw.authoring = {};
+    return { state: stateSchema.parse({ ...raw, version: 2, completed: raw.completed ?? [] }),
+        hash: source === null ? null : createHash('sha256').update(source).digest('hex') };
+}
+const load = nodeModule.createRequire(import.meta.url);
+const shared = (relative) => load(fileURLToPath(new URL(relative, import.meta.url)));
+function boardSource(episode) {
+    const file = path.join(episode, 'storyboard/scenes.js');
+    if (!fs.existsSync(file))
+        return { board: {}, hash: null };
+    const source = fs.readFileSync(file, 'utf8');
+    const board = shared('../../skills/_shared/scenes-vm.js').evaluateWindowScript(source, { filename: file });
+    return { board, hash: createHash('sha256').update(source).digest('hex') };
+}
+function authoringStatus(episode, state, board) {
+    const { tab, stage, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision, documentHashes } = shared('../../skills/_shared/episode-authoring/index.js').episodeAuthoring(path.join(episode, 'storyboard'), board, state.authoring);
+    return { tab, stage, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision,
+        documentHashes: documentHashes, tracked: state.authoring !== undefined };
+}
+export function readAuthoringStatus(episode, board) {
+    return authoringStatus(episode, readState(episode).state, board);
+}
+export function authoringGuard(episode, board) {
+    const { state, hash } = readState(episode);
+    const status = authoringStatus(episode, state, board);
+    const files = { [stateFile(episode)]: hash };
+    if (status.tracked)
+        for (const [name, value] of Object.entries(status.documentHashes))
+            files[path.join(episode, 'storyboard', name)] = value;
+    return { status, files };
+}
+export function requirePromptHandoff(episode, board) {
+    const { state } = readState(episode);
+    const status = authoringStatus(episode, state, board ?? (state.authoring ? boardSource(episode).board : {}));
+    if (status.tracked && status.stage !== 'prompts')
+        throw new Error('authoring_out_of_order: complete the current story and directed storyboard before implementing prompts');
+    return status;
 }
 function progress(episode, state) {
     const done = new Set(state.completed.map(record => record.stage));
-    return { ...state, next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
+    return { ...state, authoringStatus: authoringStatus(episode, state, boardSource(episode).board), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
 }
 export function manageWorkflow(raw) {
     const input = workflowSchema.parse(raw);
     if (input.action !== 'status')
         requireReadyProject(input.episode);
     const episode = fs.realpathSync(input.episode);
+    if (input.expectedRevision && (input.action !== 'complete' || !input.authoringStage))
+        throw new Error('Use expectedRevision with authoringStage completion.');
     if (input.action === 'status')
-        return progress(episode, read(episode));
-    if (!input.stage)
+        return progress(episode, readState(episode).state);
+    if (input.authoringStage && (input.stage || !['complete', 'rewind'].includes(input.action)))
+        throw new Error('Use authoringStage alone with complete or rewind.');
+    if (!input.stage && !input.authoringStage)
         throw new Error('workflow_stage_required');
     const folder = path.join(episode, '.work');
     fs.mkdirSync(folder, { recursive: true });
@@ -68,7 +106,72 @@ export function manageWorkflow(raw) {
         throw new Error('workflow_busy: retry after the current transition');
     }
     try {
-        const state = read(episode);
+        const { state } = readState(episode);
+        if (input.authoringStage) {
+            const name = input.authoringStage;
+            const saved = { ...state.authoring };
+            const sources = {};
+            const dir = path.join(episode, 'storyboard');
+            if (input.action === 'rewind') {
+                if (name === 'story')
+                    delete saved.story;
+                delete saved.storyboard;
+            }
+            else {
+                const { board, hash } = boardSource(episode);
+                const status = authoringStatus(episode, state, board);
+                for (const [file, value] of Object.entries(status.documentHashes))
+                    sources[path.join(dir, file)] = value;
+                if (name === 'storyboard')
+                    sources[path.join(dir, 'scenes.js')] = hash;
+                const revision = name === 'story' ? status.storyRevision : status.boardRevision;
+                if (!revision || (name === 'storyboard' && status.stage === 'story'))
+                    throw new Error('authoring_out_of_order: complete synopsis.md and scenario.md, then the directed shot board, before prompts.');
+                if (!input.expectedRevision)
+                    throw new Error('expected_revision_required: pass the reviewed ' + name + ' revision from authoring status');
+                if (revision !== input.expectedRevision)
+                    throw new Error('head_moved: reread ' + name + ' before completing its handoff');
+                if (name === 'storyboard') {
+                    requireStoryOutline(episode, board);
+                    const scenes = new Set(board.STRUCTURE?.scenes?.map((scene) => scene.no));
+                    const shots = (board.SCENES ?? []).filter((shot) => !['outro', 'broll'].includes(shot?.type ?? ''));
+                    const gaps = shared('../../skills/storyboard/references/structure-contract.js').outlineGaps(board);
+                    for (const shot of shots) {
+                        if (!scenes.has(shot.scene))
+                            gaps.push('shot ' + shot.id + ' needs a storyboard scene');
+                        const directed = shot.shot?.size || shot.timeline?.framing || shot.visual?.camera?.view ||
+                            shot.shot?.composition && Object.keys(shot.shot.composition).length || shot.shot?.render?.mode && !['generated_video', 'still_camera'].includes(shot.shot.render.mode);
+                        if (!directed)
+                            gaps.push('shot ' + shot.id + ' needs its framing or graphic direction');
+                    }
+                    if (!shots.length || gaps.length)
+                        throw new Error('story_outline_required: ' + (gaps.join('; ') || 'direct at least one shot'));
+                    const continuity = shared('../../skills/storyboard/references/scenario-continuity.js').readScenarioContinuity(dir, board);
+                    const { dialogue } = continuity;
+                    if (continuity.status === 'unreadable')
+                        throw new Error('scenario_speech_unreadable: ' + continuity.findings.map((f) => f.what).join(' / '));
+                    if (dialogue?.status === 'different') {
+                        const findings = shared('../../skills/storyboard/references/scenario-speech.js').speechFindings(dialogue);
+                        throw new Error('scenario_speech_changed: ' + findings.slice(0, 4).map((f) => f.where + ' ' + f.what).join(' / ') +
+                            '. Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.');
+                    }
+                }
+                if (name === 'story' && saved.story !== revision)
+                    delete saved.storyboard;
+                saved[name] = revision;
+            }
+            state.authoring = saved;
+            fs.mkdirSync(dir, { recursive: true });
+            const temporary = path.join(folder, randomUUID() + '.tmp');
+            try {
+                fs.writeFileSync(temporary, JSON.stringify(state, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+                replaceBoardFile(dir, temporary, stateFile(episode), sources);
+            }
+            finally {
+                fs.rmSync(temporary, { force: true });
+            }
+            return progress(episode, state);
+        }
         const stage = input.stage;
         let openingReview;
         if (input.action === 'begin') {
@@ -109,12 +212,12 @@ export function manageWorkflow(raw) {
  * A story-v2 text storyboard completes only once its story is written sequence → scene → shot story
  * and every shot has its characters (user directive 2026-10-31).
  */
-function requireStoryOutline(episode) {
+function requireStoryOutline(episode, existing) {
     const file = path.join(episode, 'storyboard/scenes.js');
     if (!fs.existsSync(file))
         return;
     const load = nodeModule.createRequire(import.meta.url);
-    const board = load(fileURLToPath(new URL('../../skills/_shared/scenes-vm.js', import.meta.url))).evaluateWindowScript(fs.readFileSync(file, 'utf8'), { filename: file });
+    const board = existing ?? boardSource(episode).board;
     const hooks = load(fileURLToPath(new URL('../../skills/storyboard/references/opening-hook.js', import.meta.url)));
     const violations = hooks.checkBoardHook(board, path.dirname(file));
     if (violations.length)

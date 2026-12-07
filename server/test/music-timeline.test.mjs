@@ -1,4 +1,5 @@
 import { setupProject } from './workflow-fixture.mjs';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -113,12 +114,20 @@ test('full builder adds timeline music after editing without requiring a default
     writeFileSync(path.join(work, 'cards.tsv'), cards.map((_, i) => `${i}\tbgm-piano.wav\t1\tnone`).join('\n') + '\n');
     writeFileSync(path.join(work, 'segs.tsv'), cards.map((_, i) => `${i}\t0\t${source}\t\t`).join('\n') + '\n');
     writeFileSync(path.join(work, 'music-gain.tsv'), '1\t[{"atSeconds":0,"gainDb":-60}]\n');
-    const run = () => spawnSync('bash', [path.join(refs, 'build-reel.sh'), work, board], {
+    const run = (...args) => spawnSync('bash', [path.join(refs, 'build-reel.sh'), work, board, ...args], {
       encoding: 'utf8', timeout: 45000, maxBuffer: 8 * 1024 * 1024,
       env: { ...process.env, W: '128', H: '224', FPS: '24', OUTRO: '0', COVER_TS: '1' },
     });
     save([span]);
-    let result = run(); assert.equal(result.status, 0, result.stdout + result.stderr);
+    let result = run('--music','compare','--from-shot','s0001','--to-shot','s0003'); assert.equal(result.status, 0, result.stdout + result.stderr);
+    const preview = name => path.join(work,'music-'+name+'.mov');
+    const videoHash = file => createHash('sha256').update(ff(['-i',file,'-an','-f','framemd5','-'])).digest('hex');
+    assert.equal(videoHash(preview('off')),videoHash(preview('on')));
+    const on=pcm(preview('on')), off=pcm(preview('off'));
+    const samples=(buf,a,b)=>buf.subarray(a*48000*4,b*48000*4);
+    assert.deepEqual(samples(on,0,1),samples(off,0,1),'room and speech are identical before entry');
+    assert.notDeepEqual(samples(on,2,3),samples(off,2,3),'the selected score changes the mix in its span');
+    assert.ok(rms(off,2,3)>0.01,'dry preview retains the scene audio');
     const rendered = JSON.parse(readFileSync(path.join(work, 'work/music-timeline-resolved.json'), 'utf8'));
     assert.equal(rendered.spans[0].startSeconds, 1.25);
     assert.equal(rendered.spans[0].endSeconds, 5);
@@ -154,6 +163,23 @@ test('a span starts its cue at sourceStartSeconds, and a cue too short from ther
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('a replaced ACE take cannot be rendered under its previous song ID', () => {
+  const dir=mkdtempSync(path.join(tmpdir(),'bound-score-'));
+  try {
+    const file=path.join(dir,'cue.wav'), out=path.join(dir,'bed.wav');
+    const tone=hz=>ff(['-f','lavfi','-i','sine=frequency='+hz+':duration=8','-ar','48000',file]);
+    tone(220);
+    const m=music({sourceStartSeconds:1});
+    m.piano.recording={songId:'so_hero',sha256:createHash('sha256').update(readFileSync(file)).digest('hex')};
+    const plan=compileTimeline(m,shots,()=>file);
+    renderTimeline(plan,rows,24,6,-30,out);
+    const previous=readFileSync(out);
+    tone(700);
+    assert.throws(()=>renderTimeline(plan,rows,24,6,-30,out),/changed before rendering/);
+    assert.deepEqual(readFileSync(out),previous);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
 test('a span resting further under the speech than the review line is reported with its measured distance', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'music-quiet-'));
   try {
@@ -180,8 +206,45 @@ test('a scene nobody decided reads undecided, and a decision the timeline contra
   });
   assert.deepEqual(report.undecided, [3]);
   assert.deepEqual(report.mismatch, [1, 2]);
+  const partial={STRUCTURE:{scenes:[{no:1,music:{decision:'none'}}]},SCENES:[{id:'s0001',scene:1}],MUSIC:{piano:{},$timeline:[{id:'wrong',cue:'piano',start:{shotId:'s0001',atSeconds:0},end:{shotId:'s0001',atSeconds:'end'}}]}};
+  assert.deepEqual(spottingReport(partial).mismatch,[1]);
   assert.deepEqual(report.scenes[1], { scene: 2, sequence: 'q1', payoff: true, turn: true, decision: 'score', reason: 'regret', cues: [], mismatch: 'decided score, but no span plays here' });
   // It runs inside storyboard_read, shot_prompt and the sound compiler: a hand-broken board must not stop them.
   for (const broken of [null, { STRUCTURE: 'x' }, { STRUCTURE: { sequences: {}, scenes: [null] } }, { STRUCTURE: { sequences: [null, { id: 'q', scenes: 'x' }, { id: 'r', scenes: [1] }], scenes: 'x' }, SCENES: 'x', MUSIC: { $timeline: [null, {}] } }])
     assert.deepEqual(spottingReport(broken).undecided, broken?.STRUCTURE?.sequences?.[2] ? [1] : []);
+});
+
+test('the final cut reports extra, missing, substituted and mistimed score placements', () => {
+  const { comparePlaybackScore }=require(path.join(refs,'music-timeline.js'));
+  const board=music({sourceStartSeconds:2});board.piano.recording={songId:'so_hero'};
+  const expected=resolveTimeline(compileTimeline(board,shots,()=>'/test'),rows,24,6);
+  const cut={id:'reaction',songId:'so_hero',sourceStartSeconds:2,startFrame:30,endFrame:120};
+  assert.deepEqual(comparePlaybackScore(board,[cut],expected,24),[]);
+  assert.match(comparePlaybackScore(board,[],expected,24).join(),/Missing/);
+  assert.match(comparePlaybackScore({$timeline:[]},[cut]).join(),/Unplanned/);
+  const wrong={...cut,songId:'so_farewell',sourceStartSeconds:5,startFrame:12};
+  assert.deepEqual(comparePlaybackScore(board,[wrong],expected,24),[
+    'Wrong playback recording: reaction','Wrong playback timing: reaction','Wrong source excerpt: reaction']);
+});
+
+test('custom playback cannot pass the right song ID with a substituted file, digest or missing evidence', () => {
+  const dir=mkdtempSync(path.join(tmpdir(),'score-playback-'));
+  try {
+    const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+    writeFileSync(path.join(dir,'hero.wav'),'hero'); writeFileSync(path.join(dir,'farewell.wav'),'farewell');
+    const m=music({});m.piano.recording={file:'hero.wav',songId:'so_hero',sha256:sha('hero')};
+    const cut={id:span.id,songId:'so_hero',startFrame:30,endFrame:120};
+    const clock=path.join(dir,'clock.tsv'), board=path.join(dir,'scenes.js');
+    writeFileSync(clock,rows.map(row=>row.join('\t')).join('\n'));
+    const audit=extra=>{
+      writeFileSync(board,'window.SCENES='+JSON.stringify(shots)+';window.MUSIC='+JSON.stringify(m)+
+        ';window.SB_DOC='+JSON.stringify({playback:{scoreCues:[{...cut,...extra}]}})+';');
+      return spawnSync(process.execPath,[path.join(refs,'music-timeline.js'),'--audit-playback',board,clock,'24'],{encoding:'utf8'});
+    };
+    assert.equal(audit({file:'hero.wav'}).status,0);
+    for (const extra of [{file:'farewell.wav',sourceSha256:sha('farewell')},{file:'farewell.wav',sourceSha256:sha('hero')},
+      {file:'hero.wav',sha256:sha('farewell')},{file:'absent.wav'},{}]) {
+      const result=audit(extra); assert.equal(result.status,1); assert.match(result.stdout,/recording/);
+    }
+  } finally { rmSync(dir,{recursive:true,force:true}); }
 });

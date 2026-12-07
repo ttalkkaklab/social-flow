@@ -41,7 +41,7 @@ function partProblems(scene, cards) {
   if (scene.videoDirection?.oneTake) problems.push(`scene_part_one_take: scene ${scene.no} is one uninterrupted take; it has no parts`);
   for (const [i, part] of scene.parts.entries()) {
     const first = cards.find(card => card.id === part.from);
-    if (first?.timeline?.transitionCue)
+    if (first?.timeline?.transitionCue || first?.transitionCue)
       problems.push(`scene_part_transition: ${part.from} needs its preceding shot for the authored transition cue; start part ${LETTERS[i + 1]} at another shot`);
     if (scene.videoDirection?.audio && (!part.videoDirection?.audio || part.videoDirection.audio.path === scene.videoDirection.audio.path))
       problems.push(`scene_part_audio: scene ${scene.no} has a scene-length track; give part ${LETTERS[i + 1]} its own edited track, and the scene part A's`);
@@ -108,7 +108,7 @@ function assignGroups(scene, groups, cards, numbers) {
   return groups.map((group, index) => {
     const members = group.shotIds.map(id => byId.get(id).card);
     const first = members[0], offset = byId.get(first.id).start;
-    if (index && first.timeline?.transitionCue)
+    if (index && (first.timeline?.transitionCue || first.transitionCue))
       throw new Error('scene_split_transition: ' + first.id + ' needs its preceding shot for the authored transition cue.');
     const nextId = groups[index + 1]?.shotIds[0], end = nextId ? byId.get(nextId).start : Infinity;
     const last = index === groups.length - 1;
@@ -180,6 +180,8 @@ function partView(board, sceneNo, letter) {
   const {parts:_parts, ...whole} = scene;
   const derived = assignGroups(structuredClone(whole), groups, copies, parts.map(() => sceneNo));
   const view = derived[index];
+  const nextEntry = scene.parts[index]?.entryTransition;
+  if (nextEntry) view.exitTransition = {...nextEntry};
   if (index) {
     const own = scene.parts[index - 1];
     const shared = view.videoDirection && Object.fromEntries(Object.entries(view.videoDirection).filter(([key]) => !TAKE_FIELDS.includes(key)));

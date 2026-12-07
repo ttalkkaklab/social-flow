@@ -113,10 +113,12 @@ WORKDIR=$(cd "${1:?usage: build-reel.sh <workdir>}" && pwd -P)
 # Resolve the supplied board before changing directories.
 STORYBOARD=$(node -e 'console.log(require("path").resolve(process.argv[1]))' "${2:-$WORKDIR/../storyboard}")
 AUDIENCE_COMPARE=0
+MUSIC_COMPARE=0
 if [ "$#" -gt 2 ]; then
-  [ "$#" -eq 8 ] && [ "$3" = --audience-sfx ] && [ "$4" = compare ] && [ "$5" = --from-shot ] && [ "$7" = --to-shot ] || {
-    echo "usage: build-reel.sh WORK BOARD [--audience-sfx compare --from-shot ID --to-shot ID]" >&2; exit 1; }
-  AUDIENCE_COMPARE=1; FROM_SHOT="$6"; TO_SHOT="$8"
+  [ "$#" -eq 8 ] && { [ "$3" = --audience-sfx ] || [ "$3" = --music ]; } && [ "$4" = compare ] && [ "$5" = --from-shot ] && [ "$7" = --to-shot ] || {
+    echo "usage: build-reel.sh WORK BOARD [--music|--audience-sfx compare --from-shot ID --to-shot ID]" >&2; exit 1; }
+  if [ "$3" = --music ]; then MUSIC_COMPARE=1; else AUDIENCE_COMPARE=1; fi
+  FROM_SHOT="$6"; TO_SHOT="$8"
 fi
 [ -f "$STORYBOARD/scenes.js" ] || { echo "source storyboard/scenes.js is required; pass the storyboard directory as build-reel.sh argument 2" >&2; exit 1; }
 node "$HERE/../../_shared/project-settings.js" require-ready "$STORYBOARD" "$(cd "$WORKDIR" && pwd -P)" >/dev/null
@@ -1273,6 +1275,7 @@ awk -v d="$DRIFT" 'BEGIN{exit !(d<=0.002)}' || { say "✗ drift over the 2ms tol
 
 # ── 9.5) The music bed and explicit silent-film branch.
 # SILENT=1 is an explicit silent-film mix, not a loudness normalization target.
+rm -f work/music-timeline-resolved.json work/scored-primary.wav
 if [ "${SILENT:-0}" = "1" ]; then
   node "$HERE/silent-plan.js" "$STORYBOARD/scenes.js"
   [ "$OUTRO" = "0" ] || { say "SILENT=1 requires OUTRO=0"; exit 1; }
@@ -1315,7 +1318,6 @@ elif [ "$IMPLICIT_BED" = silent ]; then
   ffmpeg -y -v error -f lavfi -i anullsrc=r=48000:cl=stereo -t "$NT" work/bed.wav
   say "── selected H3 music settings bypass the implicit bed"
 else
-rm -f work/music-timeline-resolved.json
 : > work/bgmcue.list
 if [ -f bgm.tsv ]; then
   while IFS=$'\t' read -r CI CF || [ -n "${CI:-}" ]; do
@@ -1533,7 +1535,7 @@ fi
 #      separation check below — measuring it after the amix would be measuring the voice too.
 MASTER="loudnorm=I=$FINAL_LUFS:TP=$FINAL_TP:LRA=$FINAL_LRA,aresample=48000"
 MIX_PATH=work/mix.wav; MIX_CODEC=pcm_s16le
-if [ "$AUDIENCE_PLAN" = 1 ] || [ "$AUDIENCE_COMPARE" = 1 ]; then
+if [ "$AUDIENCE_PLAN" = 1 ] || [ "$AUDIENCE_COMPARE" = 1 ] || [ "$MUSIC_COMPARE" = 1 ]; then
   MASTER=anull; MIX_PATH=work/audience-base.wav; MIX_CODEC=pcm_f32le
 fi
 SCOREIN=""
@@ -1554,7 +1556,7 @@ ffmpeg -y -v error -i work/narration.wav -i work/bed.wav $AMBIN $SCOREIN -filter
   ${FINALMIX},
        ${MASTER}[out]
 " -map "[out]" -ac 2 -ar 48000 -c:a "$MIX_CODEC" "$MIX_PATH" \
-  -map "[duckqa]" -ac 2 -ar 48000 work/bed-ducked.wav
+  -map "[duckqa]" -ac 2 -ar 48000 -c:a pcm_f32le work/bed-ducked.wav
 
 if [ "$MIX_PATH" = work/audience-base.wav ]; then
   # The final amix averages voice and music, plus ambience when present.
@@ -1565,6 +1567,11 @@ if [ "$MIX_PATH" = work/audience-base.wav ]; then
       -c:a pcm_f32le work/audience-on.wav
   else
     cp "$MIX_PATH" work/audience-on.wav
+  fi
+  if [ "$MUSIC_COMPARE" = 1 ]; then
+    # Undo only the post-duck score contribution before either preview is mastered.
+    ffmpeg -v error -y -i work/audience-on.wav -i work/bed-ducked.wav -filter_complex \
+      "[1:a]volume=-1/$DIVISOR[inv];[0:a][inv]amix=inputs=2:duration=first:normalize=0" -c:a pcm_f32le work/music-off.wav
   fi
   ffmpeg -v error -y -i work/audience-on.wav -af "loudnorm=I=$FINAL_LUFS:TP=$FINAL_TP:LRA=$FINAL_LRA,aresample=48000" work/mix.wav
 fi
@@ -1617,6 +1624,13 @@ elif awk -v v="$SEP_S" -v d="$BGM_SEP" 'BEGIN{exit !(v < d + 1)}'; then
 fi
 fi
 
+fi
+
+if [ "$MUSIC_COMPARE" = 1 ]; then
+  if [ "${SILENT:-0}" = 1 ]; then
+    cp work/mix.wav work/music-off.wav; cp work/mix.wav work/audience-on.wav
+  fi
+  node "$HERE/audience-mix.js" compare-music "$FPS" "$NT" "$STORYBOARD/scenes.js" "$FROM_SHOT" "$TO_SHOT"
 fi
 
 if [ "$AUDIENCE_COMPARE" = 1 ]; then

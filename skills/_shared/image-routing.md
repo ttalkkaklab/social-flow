@@ -161,3 +161,5 @@ registered family. Krea uses strength-based variation, Mage uses an Edit pack, Q
 supports nine extra references and optional native alpha on compatible servers. Qwen
 Turbo accepts only its eight-step schedule. Model names identify contracts, not runtime
 compatibility guarantees; server failures still surface without fallback.
+
+For episode shot images, start with `shot_image` so the host handoff includes the shot’s registered character panels. Pass the returned inputs in order. When completing a handoff, report the paths attached to the host call in `usedReferenceImages`. For a face correction, use `editExisting:true` with `faceCharacter` to retain the scene wardrobe.

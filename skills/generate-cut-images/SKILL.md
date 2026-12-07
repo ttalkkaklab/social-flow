@@ -1,13 +1,22 @@
 ---
 name: generate-cut-images
 description: >
-  Makes and attaches an image for each picture shot. Stops before video. Uses the character sheets, place and props to compose shot images and scene endpoints. Use when images are requested or the episode order reaches them.
+  Makes or corrects shot images with character sheets. Stops before video. Uses the character sheets, place and props to compose shot images and scene endpoints. Use when images are requested or the episode order reaches them.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
+allowed-tools: ["mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
   "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Generate Cut Images
+
+When this request needs new image prompt text, dispatch a fresh episode implementer through the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Pass the completed board, frame roles and selected shots. Read the saved drafts with `prompt_read` for the selected shots and frame roles. Omit the explicit `prompt` on the authorized `shot_image` call to use that draft. An implementation packet can cover the full requested batch.
+
+Before starting a new story's image batch, read `storyboard_read.scenarioContinuity`.
+For each consequential response, locate the shot where its actor sees or hears
+the evidence. If either event has no picture or plays too late, correct the plan
+before rendering that sequence. A single take can carry the evidence and response.
+
+Start each requested storyboard image, including an inserted shot or a likeness correction, with `shot_image`. For a host model, use its image tool after receiving the handoff.
 
 For dialogue images, apply [dialogue coverage](../storyboard/references/dialogue-coverage.md).
 In an over-the-shoulder shot, keep the speaking face readable beyond the silent listener. In a two-shot, stage one person speaking and the other reacting. Inspect the actual image, including portrait crops, before
@@ -15,7 +24,7 @@ handing it to video prompting. Correct the plan first if the intended coverage c
 
 Step 6 of [the production order](../_shared/production-workflow.md) (user directive
 2026-10-31): after every shot has its icon attributes and the props and backgrounds exist,
-compose the shot pictures with `shot_image`. On gateway MiniMax H3, use the existing opening or compose it with `role:"scene_start"`, including silent cast as `bystanders`. H3 receives that picture as an untimed composition. An opening without bystanders can also use `role:"shot_reference"`. Attach `role:"shot_reference"` to each later card, including the last. A single-shot H3 scene takes just its opening picture.
+compose the shot pictures with `shot_image`. On gateway MiniMax H3, use the existing opening or compose it with `role:"scene_start"`, including silent cast as `bystanders`. H3 receives that picture as an untimed composition. An opening without bystanders can also use `role:"shot_reference"`. Attach `role:"shot_reference"` to each later card, including the last. A single-shot H3 scene starts from its opening picture and can use additional untimed guides for distinct states within that shot.
 
 For a new story, read `storyboard_read.pictureCoverage` before the first image. Resolve missing or out-of-order picture beats with the storyboard author and continue the requested batch. Newly inserted cards need the usual cast, camera and action. For a saved board, apply a new plan only when its revision is in scope. Each start request carries that card’s English `pictureBeats[].opening`. Keep the decisive evidence inside the crop: the object, its holder, the sightline or the still-visible result that motivates this shot. Compare the source images in actual playback order after generation, with the scene text and captions hidden. At a change of time or place, check what viewers can carry across the cut. If recognizing the same object or exact camera position is the point of a match cut, register the prop reference and use the earlier inspected view as a camera-matched `shot_icons.backgroundPlate` when its geography still applies. Name the features to retain and the changed state in the new opening. Compare the actual fittings, landmark and side in both pictures. Inspect `sharedPictures` within a scene and `crossSceneSharedPictures` across scenes against the changed action on each card. A stale `imageFraming` entry with scope `picture_beat` means the saved opening depicts an earlier plan. Generate it from the current opening and inspect the result. Keep a deliberate match cut or hold when its shared state reads, and make a distinct picture when the reuse hides a change. Check the adjacent joins again after repair.
 
@@ -26,7 +35,7 @@ and [image routing](../_shared/image-routing.md).
 
 Read `storyboard_read.sceneVideoTiming` before making images. A location change needs its own scene. For a reverse angle, use the same location identity and locate the opposite subject against actual landmarks. Translate the scene axis, staging and fixed landmarks into the English shot prompt. Resolve any reported duration excess with the author before rendering.
 
-Before starting a multi-shot scene, use `story_scene.directionDefaults` to record its space.
+Before starting a multi-shot scene, use `storyboard_scene.directionDefaults` to record its space.
 Put fixed seats, standing marks, actor facing, landmark placement and persistent prop relations
 in `continuity`. Put the selected camera side and reciprocal eyelines in `axis`. Give each
 card its own `shot_icons.view` crop, subject and viewpoint. Compare the cuts against these
@@ -55,7 +64,7 @@ Read the neighbouring ending/opening states before a batch: preserve anatomical 
 prop ownership and screen sides, or describe the motivated change of axis. The starting
 image must leave the planned action to happen. A background panel supplies appearance
 and directional geography; its full room and all landmarks need not fit a tight crop.
-Then write `prompt` in English: who is where, doing what, facing which way, with which
+The implementer writes the image draft in English: who is where, doing what, facing which way, with which
 expression and light, at the moment the shot opens (for an end image, the closing moment
 and what changed). Faces come from `shot_characters` `expression` (user directive
 2026-11-16): the tool writes each character's state near the end of the prompt and warns
@@ -118,8 +127,8 @@ to 16, astra-genai-native and an MLX Qwen-Image-2.1 pack up to 10, MLX FLUX.2 kl
 Mage-Flow Edit up to 4; never switch silently. GPT Image takes one format per request, so a
 mixed PNG/JPEG set goes up as PNG copies in `storyboard/images/inputs/`. A host selection
 returns the inputs, save path and `requestId` without replacing the active frame. Generate
-with the selected host tool, save the exact requested file, inspect it, then call
-`shot_image {path, id, frame, action:"complete", requestId}` without generation options.
+with the selected host tool. For Codex pass the ordered inputs to `referenced_image_paths`, including any packed reference sheet. Save the exact requested file, inspect it, then call
+`shot_image {path, id, frame, action:"complete", requestId, usedReferenceImages}`. Copy the paths from the actual host call in order. If they differ from the handoff, regenerate with the required inputs.
 Completion decodes the output and verifies that the saved request still matches its inputs;
 it does not generate or charge again. If the request is stale, retain the candidate file
 and plan from the current shot. A failed or unfinished generation keeps the old frames.
@@ -181,7 +190,7 @@ fit a rectangle. Do not guess coordinates without viewing the actual source.
 
 For a correction to an existing frame, call `shot_image` with `editExisting:true`.
 Write only the requested change in `prompt`; use `preserve` for explicit invariants.
-The saved frame is the sole image input, its dimensions are reused unless `size` is
+For facial identity or character likeness corrections, also pass `faceCharacter` with the visible character ID. The model receives the saved frame first and the registered face panel second. Keep the frame’s wardrobe and composition. For a new shot, compose with the cast panels even when the previous shot supplies continuity. For other targeted edits the saved frame is the sole image input. Its dimensions are reused unless `size` is
 specified, and the output is a new version. Omit `location` and `props`; update their
 storyboard metadata first if the revision changes them. A start revision still makes
 its old end image stale. A plain edit does not reassemble the scene; `reframe:true`
@@ -200,3 +209,5 @@ translation is available. Do not delete clothing because its description mention
 head, hood or other body part. Describe the intended crop separately. Known Qwen edit
 routes use concise character reference roles instead of repeating the sheet's appearance.
 Scene lighting is authored per shot; the compiler does not add uniform brightness.
+
+Read each shot's ordered `visual.guideFrames` and `storyboard_read.guideCoverage`. Compose every distinct speaker, angle, action, reaction and result the director marked. Keep a listener visible for an off-screen voice and preserve screen direction through a moving shot. Use `shot_image.guideFrame` with the one-based index to adopt a supplemental picture at its own position. Inspect the row and its neighboring images before binding it. For the later video request inspect `video_plan.guideFrameInputs` to see which files the selected operation will actually receive.

@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { test } from 'node:test';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ROUTES } from '../dist/handlers.js';
+import { TOOLS } from '../dist/tools.js';
+import { setupProject } from './workflow-fixture.mjs';
+import { manageProject } from '../dist/project.js';
+import { readBoard } from '../dist/storyboard.js';
+import glossary from '../../skills/_shared/episode-authoring/glossary.js';
+
+async function call(name, args) {
+  const result = await ROUTES[name](args);
+  assert.ok(!result.isError, result.content[0].text);
+  return JSON.parse(result.content[0].text);
+}
+function fixture(t) {
+  const workspace = mkdtempSync(join(tmpdir(), 'episode-tools-'));
+  t.after(() => rmSync(workspace, {recursive:true,force:true}));
+  setupProject(workspace);
+  const {episode} = manageProject({action:'episode', workspace, topic:'key'});
+  return {episode, dir:join(episode,'storyboard'), workspace};
+}
+
+const detail = {content:'---\nversion: scenario-v2\nchannel: c\ntopic: key\ndirection: D1\n---\n```scenario-json\n' +
+    JSON.stringify({primaryHookType:'in_medias_res',cast:[],beats:[{item:'Key',events:[
+      {kind:'action',text:'A key falls through the mail slot.',basis:'invented'}]}]}) + '\n```\n', expectedSha256:null};
+
+test('Story routes enforce episode scope, document order and atomic batch preconditions', async t => {
+  const {episode,dir,workspace} = fixture(t);
+  const read = () => call('story_read',{episode});
+  const write = args => call('story_write',{episode,expectedStoryboardSha256:null,...args});
+  const original = await read();
+  assert.deepEqual(original, {synopsis:{content:null,sha256:null},detail:{content:null,sha256:null},boardSha256:null});
+  const synopsis = {content:'The courier finds a key.',expectedSha256:null};
+  writeFileSync(join(dir,'cast.json'), JSON.stringify({characters:[]}));
+  await assert.rejects(write({detail}), /out_of_order/);
+  await write({synopsis,dryRun:true});
+  assert.deepEqual(await read(),original);
+  await write({synopsis});
+  const saved = await read();
+  await assert.rejects(write({detail}), /expected_revision_required/);
+  await assert.rejects(write({detail,expectedSynopsisSha256:'f'.repeat(64)}), /head_moved/);
+  await assert.rejects(write({synopsis:{...synopsis,content:'Stale revision.'}, detail}), /head_moved/);
+  await assert.rejects(write({synopsis:{content:'Edited story.',expectedSha256:saved.synopsis.sha256},
+    detail:{...detail,content:'Missing scenario contract.'}}), /scenario-v2/);
+  assert.deepEqual(await read(),saved);
+  await write({detail,expectedSynopsisSha256:saved.synopsis.sha256});
+  assert.equal((await read()).detail.content,detail.content);
+  writeFileSync(join(dir,'scenes.js'),'window.SCENES = [];');
+  await assert.rejects(write({synopsis}), /head_moved/);
+  await assert.rejects(call('story_read',{episode:workspace}), /episode/);
+  rmSync(join(dir,'scenario.md'));
+  symlinkSync(join(dir,'synopsis.md'),join(dir,'scenario.md'));
+  await assert.rejects(read(), /regular file/);
+});
+
+test('Prompt routes compare both revisions and save only the requested frames, scene and parts', async t => {
+  const {episode, dir} = fixture(t);
+  const file = join(dir,'scenes.js');
+  const boards = {SCENES:[1,2,3].map(i => ({id:'s000'+i,scene:1,summary:'The key turns.',visual:{bg:'existing.png'}})),
+    STRUCTURE:{sequences:[{id:'q1',scenes:[1]}],scenes:[{no:1, place:'Office', summary:'A letter arrives.',
+      videoDirection:{emotion:'Surprise',openingPositions:[],camera:'Hold',prompt:'Opening'},
+      parts:[{from:'s0002',frames:{start:'part.png'},videoDirection:{action:'Wait',prompt:'Second'}},
+        {from:'s0003',videoDirection:{sound:'Wind',prompt:'Third'}}]}]}, OTHER:{preserved:true}};
+  writeFileSync(file,Object.entries(boards).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v)+';').join('\n'));
+  const read = () => call('prompt_read',{episode});
+  const first = await read();
+  const write = args => call('prompt_write',{episode,expectedSha256:first.sha256,expectedBoardRevision:first.boardRevision,...args});
+  const imagePromptDrafts = [{id:'s0001',role:'scene_start',prompt:'A brass key.'}];
+  await assert.rejects(write({imagePromptDrafts}), /authoring_out_of_order/);
+  // An existing episode without the ordered handoff still compares both revisions.
+  rmSync(join(episode,'.work/model-settings.json'));
+  const source = readFileSync(file,'utf8');
+  await assert.rejects(write({imagePromptDrafts, expectedBoardRevision:'a'.repeat(64)}), /head_moved/);
+  await assert.rejects(write({imagePromptDrafts, expectedSha256:undefined}), /expectedSha256/);
+  await assert.rejects(write({imagePromptDrafts, expectedBoardRevision:undefined}), /expectedBoardRevision/);
+  await assert.rejects(write({imagePromptDrafts, videoPrompts:[{sceneNo:1,part:'D',prompt:'Invalid.'}]}), /Unknown scene part/);
+  await assert.rejects(write({imagePromptDrafts:[{...imagePromptDrafts[0],id:'s0002'}]}), /scene_image_scope/);
+  await assert.rejects(write({videoPrompts:[{sceneNo:1,prompt:'One'},{sceneNo:1,part:'A',prompt:'Two'}]}), /Duplicate/);
+  assert.equal(readFileSync(file,'utf8'),source);
+  const videoPrompts = [{sceneNo:1,prompt:'The key drops.'},{sceneNo:1,part:'B',prompt:'The courier catches the key.'}];
+  const receipt = await write({imagePromptDrafts,videoPrompts});
+  assert.notEqual(receipt.sha256,first.sha256);
+  const next = await read();
+  assert.equal(receipt.sha256,next.sha256);
+  assert.equal(next.boardRevision,first.boardRevision);
+  assert.deepEqual(next.imagePromptDrafts,imagePromptDrafts);
+  assert.deepEqual(next.videoPrompts,[...videoPrompts,{sceneNo:1,part:'C',prompt:'Third'}]);
+  boards.SCENES[0].visual.imagePromptDrafts = {scene_start:'A brass key.'};
+  boards.STRUCTURE.scenes[0].videoDirection.prompt = videoPrompts[0].prompt;
+  boards.STRUCTURE.scenes[0].parts[0].videoDirection.prompt = videoPrompts[1].prompt;
+  assert.deepEqual(readBoard(dir).win,boards);
+  await assert.rejects(write({videoPrompts}), /head_moved/);
+
+  // Two MCP processes use the same refreshed hash. Only one can replace the board.
+  const module = new URL('../dist/handlers.js',import.meta.url).href;
+  const script = 'import {ROUTES} from ' + JSON.stringify(module) + '; await ROUTES.prompt_write(JSON.parse(process.argv[1]));';
+  const race = await Promise.allSettled(['First writer.', 'Second writer.'].map(prompt => promisify(execFile)(process.execPath,
+    ['--input-type=module','-e',script,JSON.stringify({episode,expectedSha256:next.sha256,expectedBoardRevision:next.boardRevision,
+      videoPrompts:[{sceneNo:1,part:'A',prompt}]})])));
+  assert.equal(race.filter(result => result.status === 'fulfilled').length,1);
+  assert.match(race.find(result => result.status === 'rejected').reason.stderr,/head_moved/);
+  assert.ok(['First writer.', 'Second writer.'].includes((await read()).videoPrompts[0].prompt));
+});
+
+test('Canonical storyboard routes hand a reviewed episode to the prompt writer', async t => {
+  const {workspace,episode,dir} = fixture(t);
+  const identity = join(workspace,'data/c/assets/characters/narrator');
+  mkdirSync(identity,{recursive:true});
+  writeFileSync(join(identity,'identity.md'),'# Narrator');
+  writeFileSync(join(dir,'cast.json'), JSON.stringify({characters:[{id:'narrator',voiceOnly:true,
+    source:'../../../assets/characters/narrator/identity.md'}]}));
+  await call('story_write',{episode,expectedStoryboardSha256:null,
+    synopsis:{content:'A courier loses a key.',expectedSha256:null},detail});
+  const workflow = args => call('production_workflow',{episode,...args});
+  const status = async () => (await workflow({action:'status'})).authoringStatus;
+  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision});
+  await complete('story',(await status()).storyRevision);
+  const board = async (name,args) => {
+    const result = await ROUTES[name]({path:dir,...args});
+    assert.ok(!result.isError,result.content[0].text);
+  };
+  await board('storyboard_sequence',{primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'Return',purpose:'Find the key.'}]});
+  await board('storyboard_scene',{scenes:[{no:1,sequence:'q1',place:'Post office',time:'Morning',speakers:[],
+    summary:'The key drops.',event:'The key drops through the slot.',exitTransition:{transition:'end'},
+    videoDirection:{openingPositions:[],emotion:'The missing key suggests a visitor.'}}]});
+  await board('storyboard_shot',{shots:[{scene:1,place:'Post office',summary:'The key drops through the mail slot.'}]});
+  await board('shot_characters',{shots:[{id:'s0001',characters:[]}]});
+  await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',render:{mode:'generated_video'},frames:{mode:'first'}}]});
+  await complete('storyboard',(await status()).boardRevision);
+  const read = () => call('prompt_read',{episode});
+  const reviewed = await read();
+  const write = (expectedSha256) => call('prompt_write',{episode,expectedSha256,
+    expectedBoardRevision:reviewed.validatedRevisions.storyboard,videoPrompts:[{sceneNo:1,prompt:'Hold on the fallen key.'}]});
+  await write(reviewed.sha256);
+  const updated = await read();
+  assert.deepEqual(updated.validatedRevisions,reviewed.validatedRevisions);
+  assert.equal(updated.videoPrompts[0].prompt,'Hold on the fallen key.');
+  await workflow({action:'rewind',authoringStage:'storyboard'});
+  await assert.rejects(write(updated.sha256),/authoring_out_of_order/);
+});
+
+test('Storyboard aliases share their handlers and schemas, and Glossary returns the published catalogs', async () => {
+  for (const suffix of ['sequence','scene','shot']) {
+    const canonical = 'storyboard_'+suffix, legacy = 'story_'+suffix;
+    assert.equal(ROUTES[canonical], ROUTES[legacy]);
+    const tool = name => TOOLS.find(entry => entry.name === name);
+    assert.deepEqual(tool(canonical).inputSchema,tool(legacy).inputSchema);
+    assert.notEqual(tool(canonical).description,tool(legacy).description);
+    await assert.rejects(ROUTES[canonical]({}),/path/);
+  }
+  const terms = await call('glossary_read',{});
+  assert.deepEqual(terms,glossary.readGlossary());
+  assert.ok(terms.styles.some(style => style.id === 'webtoon'));
+  assert.ok(terms.techniques.some(term => term.id === 'camera.static'));
+  assert.ok(terms.guides.angle);
+});
+
+test('story_write changes one line by event position and guards its source revision', async t => {
+  const {episode,dir} = fixture(t);
+  writeFileSync(join(dir,'cast.json'), JSON.stringify({characters:[{id:'clerk',source:'clerk.md'}]}));
+  writeFileSync(join(dir,'clerk.md'),'A clerk.');
+  const event = {key:'gate',kind:'dialogue',character:'clerk',to:'audience',text:'The gate is shut.',basis:'invented'};
+  const data = {primaryHookType:'in_medias_res',cast:[{id:'clerk',role:'clerk',want:'Enter',reason:'Duty',voice:'Plain'}],
+    beats:[{item:'Gate',events:[event]}]};
+  const manuscript = '---\nversion: scenario-v2\nchannel: c\ntopic: key\ndirection: D1\n---\n## 1. Gate\n\n“The gate is shut.”\n\n```scenario-json\n' + JSON.stringify(data) + '\n```\n';
+  writeFileSync(join(dir,'synopsis.md'),'A clerk tests the gate.');
+  writeFileSync(join(dir,'scenario.md'),manuscript);
+  const initial = await call('story_read',{episode});
+  const edit = {episode,expectedStoryboardSha256:null,expectedSynopsisSha256:initial.synopsis.sha256,
+    detail:{expectedSha256:initial.detail.sha256,lineEdit:{beat:1,event:1,text:'The gate is open.'}}};
+  const preview = await call('story_write',{...edit,dryRun:true});
+  assert.equal(preview.files[0].status,'wouldWrite');
+  assert.equal((await call('story_read',{episode})).detail.content,manuscript);
+  await call('story_write',edit);
+  const updated = await call('story_read',{episode});
+  assert.match(updated.detail.content,/“The gate is open\.”/);
+  assert.match(updated.detail.content,/"text": "The gate is open\."/);
+  assert.equal(updated.dialogueFindings, undefined);
+  await assert.rejects(call('story_write',edit),/head_moved/);
+  writeFileSync(join(dir,'scenario.md'),manuscript.replace('“The gate is shut.”','“I lost the gate key.”'));
+  assert.equal((await call('story_read',{episode})).dialogueFindings[0].scene,'Gate');
+});

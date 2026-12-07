@@ -22,6 +22,8 @@ Search and view the missing reference before the affected host or API call. For 
 sheet plan use the returned `handoff.prompt` and `handoff.researchImages` alongside the
 composition inputs, then compare the visible object against the real picture.
 
+For storyboard shots with a `generated_video` or `still_camera` render plan, use the [shot image workflow](../../generate-cut-images/SKILL.md) for new pictures and revisions. It compiles the cast panels and composition, selects the adapter and names the versioned output. On a host handoff, send the returned prompt and ordered inputs, then complete with the paths attached to that call. Use the image check in §3. The direct provider calls, numbered filenames and previz examples below apply to slide art and older boards without shot image routing.
+
 ## Contents
 
 - [1. Which engine, and why](#1-which-engine-and-why)
@@ -64,7 +66,7 @@ missing tools, failed calls and unsupported edits do not authorize substitution.
 The storyboard wrote `PRODUCTION.imageProvider` from the tool list of the CLI it ran in
 (storyboard §1): `"host"` where the CLI ships `image_gen` — Codex, Grok — and `"api"` on Claude
 Code or where the user chose the API lane for the episode. Under `"host"` the table below is
-not consulted: every still, start and end frame and slide art goes to the host tool with the
+not consulted: slide art and legacy stills use the host tool with the
 approved `bgPrompt` resent verbatim, and the ledger line is `image.host` (subscription
 allowance, $0 — a quota is not a price). Two CLIs, two mechanics:
 

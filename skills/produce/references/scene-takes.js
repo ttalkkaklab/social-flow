@@ -16,6 +16,21 @@ function fileDigest(file) {
   return value;
 }
 
+// An approved edit may combine generations with different score instructions.
+function editedMusic(sources, candidates) {
+  const settings = sources.map(source => {
+    const take = candidates.find(c => c.mediaSha256 === source.sha256 && c.providerId === source.generationId);
+    if (typeof take?.h3BackgroundMusic === 'boolean') return take.h3BackgroundMusic;
+    // Read explicit producer directives only. Dialogue or source music is not a score receipt.
+    const lines = (source.submittedPrompt ?? '').split(/(?<=[.!?])\s+|\n/).map(s=>s.trim());
+    const dry = lines.some(line=>/^No background music[.!]?$/i.test(line));
+    const scored = lines.some(line=>/^(?:Include|Use|Add|Play) (?:an? )?(?:[\w-]+ ){0,6}background (?:music|score)\b/i.test(line));
+    if (scored) return true;
+    return dry ? false : null;
+  });
+  return settings.includes(true) ? true : settings.length && settings.every(value => value === false) ? false : null;
+}
+
 // Whole-scene assemblers consume this array once, in board order. Card-based
 // assembly can use observed non-overlapping intervals from the same bound file.
 function selectedSceneTakes(board, shots, {strict=true}={}) {
@@ -62,6 +77,7 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
         requestId:candidate?.requestId || row.sources[0]?.requestId || row.sources[0]?.generationId,
         ...(row.planId?{planId:row.planId}:{}),...(row.delivery?{delivery:row.delivery}:{}),
         ...(candidate?{nativeSpeechShotIds:candidate.nativeSpeechShotIds,h3BackgroundMusic:candidate.h3BackgroundMusic}:{})};
+      if(row.selection==='edit') entry.h3BackgroundMusic = editedMusic(row.sources, report.candidates);
       if(index<0)results.push(entry);
       else results[index]=entry;
     }
@@ -109,8 +125,51 @@ function isFinishedTake(original, candidate) {
   return Boolean(finishedTakeReceipt(original, candidate));
 }
 
+// Whole-scene H3 takes carry their own speech. Match the actual board clip and
+// ordered lines before allowing its soundtrack to replace an external recording.
+function selectedNativeSpeech(board, win) {
+  const verified=new Map(), shots=win.SCENES ?? [];
+  if(!shots.some(shot=>shot.sound?.audioSource==='video') ||
+     !fs.existsSync(path.join(board,'../.work/video-routing')))return verified;
+  const report=require('../../storyboard/references/video-production.js').read(board,win,{verifyInputs:false});
+  const {orderedSpeech}=require('../../storyboard/references/scene-direction.js');
+  const {speechRevision}=require('../../_shared/speech-contract.js');
+  for(const row of Object.values(report.selectedPartVideos)) {
+    if(row.status!=='selected' || !row.planId)continue;
+    const candidate=report.candidates.find(item=>item.planId===row.planId);
+    if(!candidate?.nativeSceneDialogue)continue;
+    const original=fs.realpathSync(path.resolve(board,row.clip));
+    for(const id of row.shotIds) {
+      const shot=shots.find(item=>item.id===id);
+      if(shot?.sound?.audioSource!=='video')continue;
+      const turns=candidate.nativeSceneDialogue.filter(turn=>turn.shotId===id);
+      if(!turns.length)continue;
+      const lines=orderedSpeech(shot).filter(line=>line.tts?.trim());
+      // An older mixed take only spoke its physical lines. It still needs the
+      // existing external speech path for any narration on the same card.
+      if(!turns.some(turn=>turn.speechRevision) && lines.some(line=>line.delivery==='voiceover') && turns.every(turn=>turn.delivery!=='voiceover'))continue;
+      if(turns.length!==lines.length || turns.some((turn,index)=>{
+        const line=lines[index];
+        return turn.lineId && turn.lineId!==line.id || turn.speaker!==line.speaker || turn.text!==line.tts ||
+          turn.delivery && turn.delivery!==line.delivery || turn.voiceoverKind!==line.voiceoverKind ||
+          turn.speechRevision && turn.speechRevision!==speechRevision(line);
+      }))throw new Error('scene_take_soundtrack: selected dialogue differs from the current script on '+id);
+      const clip=shot.visual?.video?.clip || shot.visual?.renderedFile || shot.visual?.clip;
+      if(!clip)throw new Error('scene_take_soundtrack: attach the selected scene clip to '+id);
+      const source=fs.realpathSync(path.resolve(board,clip));
+      if(source!==original && !(row.delivery && fs.realpathSync(path.resolve(board,row.delivery.clip))===source) && !isFinishedTake(original,source))
+        throw new Error('scene_take_soundtrack: attached clip differs from the selected take on '+id);
+      verified.set(id,{source,sha256:fileDigest(source)});
+    }
+  }
+  return verified;
+}
+
 async function deliverySources(board, shots, level) {
-  const {h3UploadPath}=await import('../../../server/dist/astra-shot-runtime.bundle.js');
+  // The CLI loads this CJS file from skills/. Inside the ESM server bundle,
+  // require is anchored at server/dist, alongside the separately shipped runtime.
+  const runtime = typeof __dirname === 'string' ? '../../../server/dist/astra-shot-runtime.bundle.js' : './astra-shot-runtime.bundle.js';
+  const {h3UploadPath}=await import(require('node:url').pathToFileURL(require.resolve(runtime)).href);
   const selected=selectedSceneTakes(board,shots);
   const pins=new Map(selected.flatMap(t=>t.shotIds.map(id=>[id,t])));
   const files=new Map();
@@ -129,7 +188,7 @@ async function deliverySources(board, shots, level) {
   return [...files].map(([selected,delivery])=>({selected,delivery,clip:path.relative(board,delivery)}));
 }
 
-module.exports={fileDigest,selectedSceneTakes,finishedTakeReceipt,isFinishedTake,deliverySources};
+module.exports={editedMusic,fileDigest,selectedSceneTakes,selectedNativeSpeech,finishedTakeReceipt,isFinishedTake,deliverySources};
 if(require.main===module) {
   (async()=>{
     const board=path.resolve(process.argv[2]);

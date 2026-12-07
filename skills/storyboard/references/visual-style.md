@@ -150,7 +150,7 @@ painted-looking photo in ink-wash or a soft airbrushed figure without outlines i
 mismatch; remake it. A metadata
 pass is not a visual review.
 
-The storyboard page reads `PRODUCTION.style.preset` and draws the choice at the top: the preset's
+The Glossary tab reads `PRODUCTION.style.preset` and shows the current episode style: the preset's
 sample picture from `style-samples.js` (one reading-at-a-window scene rendered in every preset,
 so the reader sees the look rather than its name), the plain-language line above, the selection
 record and a strip of the other presets in the same scene. Copy `style-samples.js` beside the

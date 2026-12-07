@@ -6,6 +6,16 @@ Channel-based short-form/long-form content pipeline Claude Code plugin.
 
 Across channels and video models, write duration at scene or generation-part level. Describe each shot by its action, dialogue and cut cue. Omit per-shot durations and time ranges from authored boards and generation prompts. Preserve measured media timing for editing and playback.
 
+## Isekai Minimap channel branding (owner directive, 2026-12-06)
+
+For `isekai-minimap`, use the illustrated Jinsu and Princess Elia wordmark
+registered as `logo / master` in the channel asset catalog. Use the approved
+`outro / default` clip once at the end of each episode. Elia taps for the
+subscription request and makes a two-hand heart for the like request. The clip
+already includes the wordmark in the upper left. Both assets live under the
+channel's `assets/outro/` directory as `isekai-minimap-logo.png` and
+`default.mp4`.
+
 ## Episode numbers on uploads (owner directive, 2026-11-29)
 
 Every channel keeps its episode identifiers in internal storyboards, libraries
@@ -496,8 +506,7 @@ time: `story_sequence` → `story_scene` → `story_shot` (one sentence per shot
 prompt, camera or dialogue work happens in it. The second step sets each shot's characters with
 `shot_characters` (at most two, or none), then each character's lines with `shot_dialogue`. The
 third sets the attributes the review's icon row shows with `shot_icons`: render route, size,
-angle, camera move, focus, depth, frame plan and the transition into the
-next shot (`next`, stored on that shot's `transition`, which assembly reads). The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
+angle, camera move, focus, depth and frame plan. Use `next` for separately assembled cards. Inside a generated take the incoming shot’s `transitionCue` directs the video model. The scene’s `exitTransition` directs the editor once after the last part. The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
 whose parent is missing (`story_order`); `shot_characters` waits for a story with no gaps and
 `shot_icons` for every shot's characters. Inside an episode a new board starts with
 `story_sequence` — `storyboard_apply` does not create one — and carries
@@ -572,17 +581,27 @@ moving shots is asked for. These observations cover two clips. See
 
 Three episodes got their music at assembly, from files made for other episodes, and the
 user placed each cue by hand. So every scene on a story-first board gets a music decision
-once its lines are written. Record the reason with `story_music`. Gateway H3 requests instrumental background music by default (2026-12-05). Use `native` for its score, `score` for a separate cue or `none` for an unscored scene. Only a separate cue gets a `$timeline` span. Set `production.h3BackgroundMusic` for the project or `video_plan.args.h3BackgroundMusic` for one take. A scene nobody decided reads `undecided`;
+once its lines are written. Record the reason with `story_music`. For new H3 takes use native speech and scene sound. Generate new score only with ACE, attach the downloaded audio and retain its song ID. Historical native-score takes and their saved settings remain readable. A scene nobody decided reads `undecided`;
 `$timeline: []` without decisions is not a choice of silence. A `prompt` cue is generated
 for its episode after the user authorizes the spend, never filled with another episode's
 file, and the sound compiler reports a cue file with no `music_execute` receipt in the
 episode. The user's music feedback is saved as dated notes in `production.musicDirection`
 and shown at every spotting. A span can start later in its file (`sourceStartSeconds`), and
-a span resting more than `maximumSeparationLu` (20) under the speech is reported. Each of
-these reports; none refuses a write or a build, except input the tools cannot use: an unknown
-cue, scenes that do not follow each other, or an offset that leaves no cue to play. The
+a span resting more than `maximumSeparationLu` (20) under the speech is reported. An open decision or a quiet cue is advisory. Assembly rejects contradictory playback
+or a recording explicitly owned by a different cue. Unknown cues, discontinuous scene
+groups and out-of-range source offsets are invalid. The
 receipt check reads cues the board names, so a channel bed copied in as the legacy `bgm.wav`
 is outside it. See `skills/storyboard/SKILL.md` §3.
+
+### Scene music decisions (owner directive, 2026-12-06)
+
+Start with the dry scene. Spot only the changes in perspective or feeling that benefit
+from music. Leave room for speech and location sound. Follow the user's music provider.
+An undecided story-first scene stays dry during production until spotted. A separate
+score or explicit dry decision rules out a scored H3 take. Bind the auditioned recording
+and place each beat against the observed action or spoken line. Compare music on/off in
+the same accepted picture and carry the resolved intervals into delivery evidence.
+Treat feedback about this cut as episode-specific unless the user extends it.
 
 ## Authored scene prompts (user directive, 2026-11-24; bounded edits 2026-11-25)
 
@@ -592,7 +611,7 @@ its wording for a model. Every scene plan returns
 `story_scene.videoDirection.prompt` holds the edited copy. Use named references: `{castId.<role>}`,
 `{castId.image}` for a single picture, `{castId.voice}`, `{referenceId.image}`,
 `{shotId.image}` and the other names the plan lists in `promptSlots`. The planner fills in the
-numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present, except on gateway H3, which composes its prompt from the board and reports a stored one as `scene_prompt_not_sent`. Separate prompts require separate storyboard scenes or parts. Archived model drafts remain readable.
+numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present, on every route including gateway H3 (2026-12-06). H3 receives it as written; the plan appends only the text-free and background-music sentences it lacks, refuses a stored prompt that drops an approved line (`scene_dialogue_mismatch`), and warns when a picture is never named (`h3_picture_unnamed`) or a planned camera move is missing or contradicted (`h3_camera_missing`, `h3_camera_contradicted`). Separate prompts require separate storyboard scenes or parts. Archived model drafts remain readable.
 
 The edit is bounded where a scene has a cast or natively voiced dialogue. The planner's own
 sentences may be removed or reordered, and a new sentence must be one of the supported camera,
@@ -1097,7 +1116,7 @@ Before committing or merging, check `git status` and recently modified files
 
 ## Scene video generation — owner directive, 2026-11-21
 
-Write one storyboard card per shot and compile one video request per scene, or per part of a scene generated in parts. A cut to a new setup starts a shot. Continuous camera moves and entrances stay on the current card. An explicit one-take request uses one uninterrupted shot. Record each shot’s incoming transition, scene-frame interval, framing, action and image roles. Inspect the actual opening image. Describe each character’s position or off-screen starting place, their emotional change and the essential action at the visible landmark. Use the authored lines and the saved model selection, including distilled LTX first-frame and subject conditioning where supported. Scene audio spans the cuts once. Carry every designated input to the selected adapter or report its shot, role and frame before generation. See [scene generation](skills/generate-cut-videos/SKILL.md).
+Write one storyboard card per shot and compile one video request per scene, or per part of a scene generated in parts. A cut to a new setup starts a shot. Continuous camera moves and entrances stay on the current card. An explicit one-take request uses one uninterrupted shot. Record each shot’s scene-frame interval, framing, action and image roles. When a cut inside the take needs specific timing or motion, give the incoming shot a transition cue. Set the edit after the scene on its exitTransition. Inspect the actual opening image. Describe each character’s position or off-screen starting place, their emotional change and the essential action at the visible landmark. Use the authored lines and the saved model selection, including distilled LTX first-frame and subject conditioning where supported. Scene audio spans the cuts once. Carry every designated input to the selected adapter or report its shot, role and frame before generation. See [scene generation](skills/generate-cut-videos/SKILL.md).
 
 ## Scene production — owner directive, 2026-11-23
 
@@ -1157,9 +1176,8 @@ in parts. Words a prop displays ride in quotation marks in the
 board's own language, and the refusal for non-English direction says so; a scene that quotes
 words outside its spoken lines gets a text sentence that allows exactly those words on their
 object and still bans subtitles and captions. H3 names each middle shot's own composition picture
-in that shot's paragraph unless the author already placed it, and reports a stored
-`videoDirection.prompt` that differs from the sent one as `scene_prompt_not_sent` advice, outside
-the plan id. A
+in that shot's paragraph unless the author already placed it, and sends the stored
+`videoDirection.prompt` as written when one is saved (2026-12-06), so the plan id follows that wording. A
 `purpose:"revision"` plan that names a base and sends the same prompt, references and settings is
 refused as `video_revision_unchanged`; a new take, or a final from a draft, still plans. The
 opening-position refusal asks where each person is in the opening picture and to write an

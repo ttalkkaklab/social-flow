@@ -165,6 +165,28 @@ function channelDir(root, slug) {
   return path.join(root, slug);
 }
 
+// Older production copies live beside their episode because selected takes still link there.
+function listedStoryboardTopics(dir, requestedTopic) {
+  const episodes = path.join(dir, 'episodes');
+  const topics = listDirs(episodes).filter(topic => {
+    const board = path.join(episodes, topic, 'storyboard');
+    return isDir(board) && insideReal(dir, board);
+  });
+  const candidates = new Set(topics);
+  const parents = new Map();
+  for (const topic of topics) {
+    const marker = path.join(episodes, topic, '.work', 'review-parent');
+    if (!isFile(marker)) continue;
+    const parent = readInside(dir, marker)?.trim();
+    if (parent !== topic && candidates.has(parent)) parents.set(topic, parent);
+  }
+  // Keep a board visible when its marker cannot identify a standalone parent.
+  return topics.filter(topic => {
+    const parent = parents.get(topic);
+    return topic === requestedTopic || !parent || parents.has(parent);
+  });
+}
+
 /** Every directory under data/ that looks like a channel — a slug-shaped name holding a
  *  profile.md, episodes/ or assets/. Stray files at the root (a screenshot, README.md)
  *  and directories in another naming are skipped. */
@@ -186,9 +208,7 @@ function listChannels(root) {
         profile: profileText !== null,
         // The same predicate the two list routes apply — otherwise the badge counts an
         // episode the page will not show.
-        storyboards: listDirs(path.join(dir, 'episodes'))
-          .filter((t) => isDir(path.join(dir, 'episodes', t, 'storyboard'))
-                      && insideReal(dir, path.join(dir, 'episodes', t, 'storyboard'))).length,
+        storyboards: listedStoryboardTopics(dir).length,
         // Through the lister, not a directory count — it also drops a character dir with
         // neither an identity sheet nor an image, and the badge has to match the page.
         characters: listCharacters(root, slug).length,
@@ -238,14 +258,11 @@ function coverImage(dir, episode, format) {
   return null;
 }
 
-function listStoryboards(root, slug) {
+function listStoryboards(root, slug, requestedTopic) {
   const dir = channelDir(root, slug);
   const epRoot = path.join(dir, 'episodes');
   const states = new Map(episodeStates(dir).map((s) => [s.topic, s]));
-  return listDirs(epRoot)
-    .filter((topic) => isDir(path.join(epRoot, topic, 'storyboard'))
-                    && insideReal(dir, path.join(epRoot, topic, 'storyboard')))
-    .sort().reverse()
+  return listedStoryboardTopics(dir, requestedTopic).reverse()
     .map((topic) => {
       const episode = path.join(epRoot, topic), sb = path.join(episode, 'storyboard');
       const md = readInside(dir, path.join(sb, 'storyboard.md'));

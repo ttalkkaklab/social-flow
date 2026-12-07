@@ -1,3 +1,4 @@
+import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { inspectSceneInputContract, SceneInputError } from './scene-video.js';
 import * as tiktok from './tiktok-client.js';
 import { upscaleCatalog, startUpscale, controlUpscale } from './video-upscale.js';
@@ -1750,6 +1751,9 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
 };
 
+for (const {tool, call} of episodeAuthoringTools) ROUTES[tool.name] = async args => text(JSON.stringify(call(args), null, 2));
+for (const {name, source} of storyboardAliases) ROUTES[name] = ROUTES[source];
+
 for (const [name, route] of Object.entries(HOSTED_VIDEO_ROUTES)) {
   ROUTES[name] = async args => vendorReport(await route.generate(args));
 }
@@ -1847,10 +1851,11 @@ ROUTES.shot_image = async args => {
   }
   if (plan.execution === 'host_handoff') storyboard.deferShotImage(input, request);
   const r = plan.execution === 'server' ? storyboard.recordShotImage(input, request) : null;
-  const lines = [r ? storyboard.renderApply(r) : `Pending host request: ${request.requestId}; active frames are unchanged.`, '', `${input.frame} image: ${request.file}`, 'Inputs, in order:',
+  const target = input.guideFrame ? 'guide ' + input.guideFrame : input.frame;
+  const lines = [r ? storyboard.renderApply(r) : `Pending host request: ${request.requestId}; active frames are unchanged.`, '', `${target} image: ${request.file}`, 'Inputs, in order:',
     ...request.inputs.map((file, i) => `  Image ${i + 1}: ${file}`), '', 'Prompt:', request.prompt];
   if (plan.execution === 'host_handoff' && request.warnings.length) lines.push('', 'Warnings:', ...request.warnings.map(w => `${w.level}: ${w.where}: ${w.what}`));
-  if (plan.execution === 'host_handoff') lines.push('', 'host_handoff: generate this picture with the selected host image tool from the inputs above, in order, and save it to the image path. Then call shot_image with action:"complete", the same path/id/frame and requestId:"' + request.requestId + '"; omit prompt and other generation options.');
+  if (plan.execution === 'host_handoff') lines.push('', 'host_handoff: generate this picture with the selected host image tool from the inputs above, in order, and save it to the image path. Then call shot_image with action:"complete", the same path/id/' + (input.guideFrame ? 'guideFrame' : 'frame') + ' and requestId:"' + request.requestId + '"; report the ordered file paths actually attached to the host image call as usedReferenceImages. For Codex use the referenced_image_paths argument from that call. Omit prompt and generation options.');
   return text(lines.join('\n'), r?.findings.some((f) => f.level === 'bad') ?? false);
 };
 
