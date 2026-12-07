@@ -102,6 +102,7 @@ Read the last shot of each sequence into the first shot of the next. Keep a disc
 A time jump opening another story can have its own sequence. If a dramatic turn falls inside an existing shooting scene,
 set the next sequence's `fromShot` to its first stable shot ID. The review page shows the editorial ranges and retains the shooting scenes and their takes.
 Read the action under each production part title and correct old titles after shifting a beat.
+Read the planned scene totals in `check-story.js --frames` across the full episode. For a lengthy conversation or a replay after the apparent ending, identify the first frame that gives the viewer new information and what changes during each line. Put playable evidence alongside the words where possible. Check recorded delivery and leave room for the listener before shortening the part.
 
 Before delivery, give one fresh reader the [cold read](#6-validate-and-deliver-the-plan-honestly).
 

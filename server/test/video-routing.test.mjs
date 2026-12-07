@@ -1124,6 +1124,23 @@ test('staged action carries the shot pictures and their authored jobs across sce
      f.save();
      const guided=planVideo(input,false);
      assert.deepEqual(guided.guideFrameInputs.map(row=>row.status==='in_request'),plan.actionReferenceCoverage.shots.map(row=>row.fileInRequest));
+     if (selected.engine==='higgsfield' || selected.engine==='seedance') {
+       const file='glove-turns.png';
+       execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=yellow:s=16x16','-frames:v','1',path.join(dir,file)]);
+       first.visual.guideFrames.push({triggers:['reaction'],picture:'The glove turns.',path:file});
+       fs.copyFileSync(path.join(dir,file),path.join(dir,'reused-pose.png'));
+       first.visual.guideFrames.push({triggers:['continuity'],picture:'The same glove rests.',path:'reused-pose.png'});
+       f.save();
+       const pose=planVideo(input,false), added=pose.guideFrameInputs.find(row=>row.path===file);
+       assert.equal(added.status,selected.operation==='image' ? 'board_only' : 'in_request');
+       assert.equal(pose.guideFrameInputs.find(row=>row.path==='reused-pose.png').status,'board_only');
+       if (selected.operation!=='image') {
+         assert.match(pose.args.prompt,/Composition 2 in shot 1 \(reaction\)/);
+         const projected=pose.sceneRequest.images.find(image=>image.path.endsWith(file));
+         assert.equal(projected.reference.scope,'shot_guide');
+         assert.equal(projected.role,'composition');
+       }
+     }
    }
    if (selected.model==='minimax-h3') {
      const finalCard=f.board.SCENES.at(-1);

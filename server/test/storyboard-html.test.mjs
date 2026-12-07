@@ -13,6 +13,16 @@ const { FONT_ASSETS } = require('../../skills/channel/references/review-fonts.js
 const review = require('../../skills/storyboard/references/video-production.js');
 const { storyboardHtml } = require('../../skills/storyboard/references/storyboard-html.js');
 
+test('the part card shows image slots and distinct picture shortfall under the hyphenated take key', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
+  const stats = template.slice(template.indexOf('      var guideUnit ='),template.indexOf('      var scLen =',template.indexOf('      var guideUnit =')));
+  const window = {SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'),REVIEW_GUIDES:{parts:[
+    {key:'3-B',shots:[{explicit:true}],present:4,pending:0,additionalImages:1}
+  ]}};
+  assert.equal(runInNewContext(stats+'\nguideStats',{window,grp:{scene:3,letter:'B',label:'3B'},LANG:'ko'}),
+    ' · 샷 이미지 4/4 · 추가 구도 1장 필요');
+});
+
 test('a beat crossing scenes links both performed events and appears once at its result', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
   const window = {

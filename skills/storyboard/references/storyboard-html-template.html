@@ -6053,9 +6053,11 @@ window.STORYBOARD_READY = (async function () {
       coverage = window.SCENE_DIRECTION.resolve(sc || {}, grp.items.map(function (item) { return item.s; }));
       var soundRow = audiencePlan.scenes.find(function (row) { return row.no === grp.scene; });
       var dir = sc?.videoDirection;
-    var guideUnit = (window.REVIEW_GUIDES?.parts || []).find(function (unit) { return unit.key === String(grp.label || grp.scene); });
-    var guideStats = guideUnit && guideUnit.shots?.some(function (card) { return card.explicit; }) ?
-      ' · ' + (LANG === 'ko' ? '샷 이미지 ' : 'Shot images ') + guideUnit.present + '/' + (guideUnit.present + guideUnit.pending) : '';
+      var guideUnit = (window.REVIEW_GUIDES?.parts || []).find(function (unit) { return unit.key === window.SCENE_PARTS.takeKey(grp.scene, grp.letter); });
+      var guideStats = guideUnit && guideUnit.shots?.some(function (card) { return card.explicit; }) ?
+        ' · ' + (LANG === 'ko' ? '샷 이미지 ' : 'Shot images ') + guideUnit.present + '/' + (guideUnit.present + guideUnit.pending) +
+        (guideUnit.additionalImages > 0 ? ' · ' + (LANG === 'ko' ? '추가 구도 ' + guideUnit.additionalImages + '장 필요' :
+          guideUnit.additionalImages + ' more distinct images needed') : '') : '';
       var scLen = dir?.h3Pacing?.seconds ?? dir?.durationSeconds;
       if (!Number.isFinite(scLen)) scLen = grp.items.reduce(function (n, it) {
         return n === null || typeof it.s.duration !== "number" ? null : n + it.s.duration;

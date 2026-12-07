@@ -17,11 +17,12 @@ function imageFile(directory, name) {
   } catch { return null; }
 }
 function shotRows(win, card, directory, previous) {
-  const speakers = [...new Set(orderedSpeech(card).map(line => line.speaker).filter(Boolean))];
+  const turns = orderedSpeech(card).map(line => line.speaker).filter(Boolean);
+  const speakers = [...new Set(turns)];
+  const speakerChanges = turns.filter((id,i) => id !== (i ? turns[i-1] : previous?.lastSpeaker));
   const frame = framing(card);
   const angle = [frame.angle,frame.viewpoint,frame.size,frame.arrangement].map(value => value || '').join('/');
   const required = ['opening'];
-  if (speakers.length && (!previous || speakers.some(id => !previous.speakers.includes(id)) || speakers.length > 1)) required.push('speaker');
   if (previous && angle !== '///' && previous.angle !== '///' && angle !== previous.angle) required.push('angle');
   const explicit = Array.isArray(card.visual?.guideFrames) && card.visual.guideFrames.length > 0;
   const rows = explicit ? card.visual.guideFrames : [{triggers:['opening'], picture:card.summary || '', path:shotImage(win, card) || card.referenceImage}];
@@ -29,19 +30,22 @@ function shotRows(win, card, directory, previous) {
     picture:row.picture.trim(), triggers:triggers.filter(t => row.triggers?.includes(t)),
     path:localPath(row.path) ? row.path : null, file:imageFile(directory, row.path)
   }));
-  return {shotId:card.id, speakers, angle, explicit, frames,
-    reviewTriggers:required.filter(t => !frames.some(row => row.triggers.includes(t)))};
+  const reviewTriggers = required.filter(t => !frames.some(row => row.triggers.includes(t)));
+  if (frames.filter(row => row.triggers.includes('speaker')).length < speakerChanges.length) reviewTriggers.push('speaker');
+  return {shotId:card.id, speakers, lastSpeaker:turns.at(-1), speakerChanges, angle, explicit, frames, reviewTriggers};
 }
 // Count distinct planned compositions and local image files per take. An untimed reference
 // set has no measurable longest interval. Only a model request receipt can prove submission.
 function guideCoverage(win, directory) {
-  const parts = [], sustainedSpeakers = [], globalFiles = new Set();
+  const parts = [], sceneDurations = [], sustainedSpeakers = [], globalFiles = new Set();
   for (const scene of win.STRUCTURE?.scenes || []) {
     const cards = (win.SCENES || []).filter(c => c.scene === scene.no && !['broll','outro'].includes(c.type));
     if (!cards.length) continue;
     let units;
     try { units = sceneParts(scene, cards); } catch (error) {
-      parts.push({key:String(scene.no), error:error.message}); continue;
+      parts.push({key:String(scene.no), error:error.message});
+      sceneDurations.push({scene:scene.no, parts:null, shots:cards.length, seconds:null});
+      continue;
     }
     if (!units.length) units = [{shotIds:cards.map(card => card.id)}];
     let previous;
@@ -60,6 +64,7 @@ function guideCoverage(win, directory) {
       }
       if (speaker) run.push(shot);
     }
+    let sceneSeconds = 0;
     for (const [i, unit] of units.entries()) {
       const direction = (!i ? scene : scene.parts[i-1]).videoDirection || {};
       const shots = unit.shotIds.map(id => byId.get(id));
@@ -67,6 +72,7 @@ function guideCoverage(win, directory) {
       const durations = cards.filter(card => unit.shotIds.includes(card.id)).map(card => card.duration);
       const seconds = direction.h3Pacing?.seconds ?? direction.durationSeconds ??
         (durations.every(n => Number.isFinite(n) && n > 0) ? durations.reduce((a,b) => a+b, 0) : null);
+      sceneSeconds = sceneSeconds !== null && Number.isFinite(seconds) && seconds > 0 ? sceneSeconds + seconds : null;
       const target = Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds / targetSeconds) : null;
       const planned = new Set(frames.map(f => f.picture).filter(Boolean)).size;
       const paths = new Set(frames.map(f => f.file).filter(Boolean));
@@ -75,9 +81,11 @@ function guideCoverage(win, directory) {
       parts.push({key:takeKey(scene.no,unit.letter),seconds,target,planned,uniqueFiles:paths.size,
         present,pending:frames.length-present,duplicateFileUses:present-paths.size,
         additionalPlans:target === null ? null : Math.max(0,target-planned),
-        shots:shots.map(({shotId,explicit,reviewTriggers,frames}) => ({shotId,explicit,reviewTriggers,
+        shots:shots.map(({shotId,explicit,reviewTriggers,speakerChanges,frames}) => ({shotId,explicit,reviewTriggers,speakerChanges,
           frames:frames.map(({file,...row}) => ({...row,available:!!file}))}))});
     }
+    sceneDurations.push({scene:scene.no, parts:units.length, shots:cards.length,
+      seconds:sceneSeconds === null ? null : Number(sceneSeconds.toFixed(3))});
   }
   // Use the selected take length. Interior shots of an untimed take can only be located
   // within a window, even if their individual actions have been described in detail.
@@ -95,8 +103,9 @@ function guideCoverage(win, directory) {
     const paths = part.shots.flatMap(s=>s.frames).filter(f=>f.available).map(f=>identity.get(fs.realpathSync(path.resolve(directory,f.path))));
     part.uniqueFiles = new Set(paths).size;
     part.duplicateFileUses = paths.length - part.uniqueFiles;
+    part.additionalImages = part.target === null ? null : Math.max(0, part.target - part.uniqueFiles);
   }
-  return {targetSeconds, distinctFiles:new Set(identity.values()).size, sustainedSpeakers, parts};
+  return {targetSeconds, distinctFiles:new Set(identity.values()).size, sceneDurations, sustainedSpeakers, parts};
 }
 function pictureIdentities(files) {
   // Only equal-length files can be identical. Hash collisions in size lazily so a

@@ -13,11 +13,43 @@ test('coverage distinguishes ordered compositions, unique pictures and missing m
       {triggers:['reaction'],picture:'He turns.',path:'copy.png'}, {triggers:['result'],picture:'Both stop.',path:'absent.png'}]}}]};
   const report=guides.guideCoverage(win,dir), p=report.parts[0];
   assert.equal(report.distinctFiles,1);
+  assert.deepEqual(report.sceneDurations,[{scene:1,parts:1,shots:1,seconds:10}]);
   assert.deepEqual([p.target,p.planned,p.additionalPlans,p.present,p.uniqueFiles,p.pending,p.duplicateFileUses],[4,3,1,2,1,1,1]);
+  assert.equal(p.additionalImages,3);
   assert.equal(p.shots.length,1);
   assert.deepEqual(p.shots[0].openingWindow,{earliest:0,latest:0,basis:'part_start'});
   win.SCENES.push({id:'s0002',type:'points',scene:1,summary:'She leaves.'});
   assert.deepEqual(guides.guideCoverage(win,dir).parts[0].shots[1].openingWindow,{earliest:0,latest:10,basis:'within_part'});
   delete win.STRUCTURE.scenes[0].videoDirection;
   assert.equal(guides.guideCoverage(win,dir).parts[0].target,null);
+  assert.equal(guides.guideCoverage(win,dir).parts[0].additionalImages,null);
+  assert.equal(guides.guideCoverage(win,dir).sceneDurations[0].seconds,null);
+});
+
+test('a filled picture slot cannot satisfy the cadence target with a copy of an earlier image', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reused-pictures-'));
+  t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
+  fs.writeFileSync(path.join(dir,'wide.png'), 'same picture');
+  fs.copyFileSync(path.join(dir,'wide.png'), path.join(dir,'insert.png'));
+  const scene = {no:1,videoDirection:{durationSeconds:6}};
+  const shot = {id:'s0001',type:'points',scene:1,visual:{guideFrames:[
+    {triggers:['opening'],picture:'The whole invitation.',path:'wide.png'},
+    {triggers:['angle'],picture:'The seal fills the frame.',path:'insert.png'}
+  ]}};
+  const [part] = guides.guideCoverage({STRUCTURE:{scenes:[scene]},SCENES:[shot]},dir).parts;
+  assert.deepEqual([part.pending,part.additionalPlans,part.additionalImages],[0,0,1]);
+});
+
+test('each speaker change in an uninterrupted view needs its own composition cue', () => {
+  const shot = {id:'s1',type:'points',scene:1,narration:['a','b','a'].map(speaker=>({speaker,tts:'Yes.'})),
+    visual:{guideFrames:[{triggers:['opening','speaker'],picture:'A speaks.'}]}};
+  const next = {id:'s2',type:'points',scene:1,narration:[{speaker:'a',tts:'One more.'}]};
+  const board = {STRUCTURE:{scenes:[{no:1}]},SCENES:[shot,next]};
+  const check = () => guides.guideCoverage(board,os.tmpdir()).parts[0].shots;
+  const [a,b] = check();
+  assert.deepEqual(a.speakerChanges,['a','b','a']);
+  assert.deepEqual(a.reviewTriggers,['speaker']);
+  assert.deepEqual(b.speakerChanges,[]);
+  shot.visual.guideFrames.push({triggers:['speaker'],picture:'B answers.'},{triggers:['speaker'],picture:'A turns back.'});
+  assert.deepEqual(check()[0].reviewTriggers,[]);
 });

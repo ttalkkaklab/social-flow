@@ -127067,7 +127067,7 @@ function sceneArgsFromComposed(composed) {
 // src/scene-video.ts
 import path19 from "node:path";
 import { execFileSync as execFileSync16 } from "node:child_process";
-import { existsSync as existsSync14, realpathSync as realpathSync6 } from "node:fs";
+import { existsSync as existsSync14, realpathSync as realpathSync6, statSync as statSync15 } from "node:fs";
 import { createRequire as createRequire10 } from "node:module";
 
 // src/video-prompt.ts
@@ -133978,6 +133978,32 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
       ...dialogue.length ? { dialogue } : {}
     };
   });
+  const openingFrames = members[0]?.visual?.frames;
+  const usesEndpoints = options.referenceOnlyGuides && images.some((image2) => temporal(image2) && (image2.role !== "start" || openingFrames?.mode !== "reference" || openingFrames.storyboardKeyframes?.length || members[0]?.timeline?.images?.some((pin) => pin.role === "start")));
+  if (options.orderedGuideLimit && !usesEndpoints) {
+    const candidates = members.flatMap((member, index) => (member.visual?.guideFrames ?? []).flatMap((frame2, order) => {
+      if (!frame2.path) return [];
+      const file3 = path19.resolve(episode, "storyboard", frame2.path);
+      return statSync15(file3, { throwIfNoEntry: false })?.isFile() ? [{ member, index, order, frame: frame2, relativePath: frame2.path, file: realpathSync6(file3) }] : [];
+    }));
+    const files3 = images.map((image2) => image2.path);
+    const { pictureIdentities } = load8("../../skills/storyboard/references/guide-frames.js");
+    const identities = candidates.length ? pictureIdentities([...files3, ...candidates.map((row) => row.file)]) : /* @__PURE__ */ new Map();
+    const used = new Set(files3.map((file3) => identities.get(file3)));
+    const count = new Set(images.map((image2) => (temporal(image2) ? image2.role : "reference") + ":" + image2.path)).size;
+    let remaining = Math.max(0, options.orderedGuideLimit - count);
+    for (const { member, index, order, frame: frame2, relativePath, file: file3 } of candidates) {
+      if (!remaining) break;
+      const identity = identities.get(file3);
+      if (used.has(identity)) continue;
+      const phase = frame2.triggers.map((trigger) => trigger.replaceAll("_", " ")).join(" and ");
+      const purpose = `Composition ${order + 1} in shot ${index + 1} (${phase}).`;
+      const reference2 = { id: member.id + "-guide-" + (order + 1), role: "composition", use: "video", scope: "shot_guide", path: relativePath, purpose };
+      images.push({ shotId: member.id, role: "composition", frame: shots[index].startFrame, path: file3, reference: reference2 });
+      used.add(identity);
+      remaining--;
+    }
+  }
   if (scene.keyframes?.some((pin) => pin.frame <= 0 || pin.frame >= cursor - 1))
     throw new Error("scene_image_timing: scene keyframes must fall between the opening and ending frames");
   const cuts = shots.slice(1).map(({ shotId, startFrame: frame2, transition, transitionCue }, i2) => ({ from: shots[i2].shotId, to: shotId, frame: frame2, transition, ...transitionCue ? { transitionCue } : {} }));
@@ -135646,7 +135672,13 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
     episode,
     board,
     coverage2,
-    { guideMode: "composition", bindSingleShotDialogue: true, ...direction.stagedAction ? { guideLimit: spec.imageLimit } : {} }
+    {
+      guideMode: "composition",
+      bindSingleShotDialogue: true,
+      orderedGuideLimit: spec.imageLimit,
+      referenceOnlyGuides: options.model === "magi_2",
+      ...direction.stagedAction ? { guideLimit: spec.imageLimit } : {}
+    }
   );
   const durationSeconds = timeline.frameCount / timeline.fps;
   if (!Number.isInteger(durationSeconds) || durationSeconds < 4 || durationSeconds > 30)
@@ -135691,7 +135723,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
       name2(owner + "." + panel, label);
     }
     if (id2) name2(id2 + ".image", label);
-    if (image2.role === "start" || image2.role === "composition") name2(image2.shotId + ".image", label);
+    if (image2.role === "start" || image2.role === "composition" && !id2?.startsWith(image2.shotId + "-guide-")) name2(image2.shotId + ".image", label);
     if (last) name2(image2.shotId + ".end", label);
     const shotNo = shotIndex2 + 1;
     if (!id2 && !owner && role2 === "image_references" && image2.role !== "start" && image2.role !== "composition")
@@ -135903,7 +135935,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
 // src/higgsfield-video.ts
 import { execFileSync as execFileSync19 } from "node:child_process";
 import { createHash as createHash17 } from "node:crypto";
-import { readFileSync as readFileSync23, statSync as statSync16 } from "node:fs";
+import { readFileSync as readFileSync23, statSync as statSync17 } from "node:fs";
 import path25 from "node:path";
 var route = "/v1/higgsfield/quotes";
 var types3 = {
@@ -135925,7 +135957,7 @@ async function quoteHiggsfield(key, args, inputs2) {
   const medias = [];
   for (const { role: role2, sourcePath } of args.medias) {
     const mime = types3[path25.extname(sourcePath).toLowerCase()];
-    if (!mime || statSync16(sourcePath).size > 32 * 1024 * 1024)
+    if (!mime || statSync17(sourcePath).size > 32 * 1024 * 1024)
       throw new Error(
         "Higgsfield gateway upload requires PNG, JPEG, WAV, M4A, MP3, OGG or MP4 up to 32 MiB: " + sourcePath
       );
@@ -137413,6 +137445,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
       suffix: silentSuffix,
       guideMode,
       guideLimit,
+      orderedGuideLimit: tool2 === "seedance_reference" ? guideLimit : void 0,
       sceneMode: Boolean(sceneTool),
       fitStep,
       profile: promptProfile,
@@ -138679,7 +138712,7 @@ function requireStoryOutline(episode, existing) {
 }
 
 // src/asset-research.ts
-import { statSync as statSync18 } from "node:fs";
+import { statSync as statSync19 } from "node:fs";
 import researchPath from "node:path";
 var money = /\b(?:banknotes?|bank notes?|paper money|dollar bills?|won notes?|coins?|currency|cash|money)\b|지폐|동전|화폐|현금|원권/i;
 var documentLabel = /\b(?:documents?|paperwork|deeds?|handwritten wills?|contracts?|certificates?|diplomas?|receipts?|passports?|id cards?)\b|문서|서류|유언장|계약서|증명서|영수증|신분증|여권|합격증|면허증/i;
@@ -138712,7 +138745,7 @@ function checkedAssetResearch(entry2, boardDir) {
     if (typeof source2.image !== "string" || researchPath.isAbsolute(source2.image)) return missing("a storyboard-relative image path");
     const file3 = researchPath.resolve(boardDir, source2.image);
     try {
-      if (!statSync18(file3).isFile()) throw new Error("not an image file");
+      if (!statSync19(file3).isFile()) throw new Error("not an image file");
       pictures.push({ url: source2.url, file: file3, sha256: verifyImageFile(file3).sha256 });
     } catch {
       return missing("a decodable real reference picture at " + source2.image);
@@ -140226,7 +140259,7 @@ async function refreshGenaiImage(directory3, requestId2) {
 // src/storyboard.ts
 import { createHash as createHash22, randomUUID as randomUUID13 } from "node:crypto";
 import { execFileSync as execFileSync21 } from "node:child_process";
-import { existsSync as existsSync26, mkdirSync as mkdirSync11, readFileSync as readFileSync30, renameSync as renameSync6, statSync as statSync20, unlinkSync as unlinkSync5, writeFileSync as writeFileSync15 } from "node:fs";
+import { existsSync as existsSync26, mkdirSync as mkdirSync11, readFileSync as readFileSync30, renameSync as renameSync6, statSync as statSync21, unlinkSync as unlinkSync5, writeFileSync as writeFileSync15 } from "node:fs";
 import * as nodeModule4 from "node:module";
 import { basename as basename9, dirname as dirname9, join as join12, relative, resolve as resolve7 } from "node:path";
 import { fileURLToPath as fileURLToPath9 } from "node:url";
@@ -140627,7 +140660,7 @@ function boardReadiness(win, boardDir) {
   const characters = Array.isArray(entries) ? entries : Object.entries(entries).map(([id2, c]) => ({ ...c, id: id2 }));
   const assets = characters.flatMap((c) => Object.entries(c.panels ?? {}).map(([slot2, name2]) => {
     const file3 = typeof name2 === "string" && name2.trim() ? resolve7(boardDir, name2) : null;
-    const present = !!file3 && existsSync26(file3) && statSync20(file3).isFile();
+    const present = !!file3 && existsSync26(file3) && statSync21(file3).isFile();
     let decoding = "not_verified";
     if (present) {
       try {
@@ -141061,7 +141094,7 @@ function scenesPath(target) {
 function readBoard(target, source2) {
   const file3 = scenesPath(target);
   if (!existsSync26(file3)) throw new Error(`no scenes.js at ${file3}`);
-  if (!statSync20(file3).isFile()) throw new Error(`${file3} is not a file`);
+  if (!statSync21(file3).isFile()) throw new Error(`${file3} is not a file`);
   const src = source2 ?? readFileSync30(file3, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
@@ -143496,7 +143529,7 @@ function shotImageSourceBasis(path43, id2, request, win = readOutline(path43).wi
       const target = guideFrames[request.guideFrame - 1];
       source2 = { ...shot, visual: { ...visual, guideFrames: target ? [target] : [] } };
       const file3 = target?.path && resolve7(boardDir, target.path);
-      if (file3 && statSync20(file3, { throwIfNoEntry: false })?.isFile()) priorGuideImage = createHash22("sha256").update(readFileSync30(file3)).digest("hex");
+      if (file3 && statSync21(file3, { throwIfNoEntry: false })?.isFile()) priorGuideImage = createHash22("sha256").update(readFileSync30(file3)).digest("hex");
     }
   }
   return createHash22("sha256").update(JSON.stringify({ shot: source2, priorGuideImage, format: win.FORMAT, assets, style, panels, sceneBasis, staging, facePanel: request.faceCharacter ? registeredFace(boardDir, request.faceCharacter) : void 0 })).digest("hex");
@@ -145152,7 +145185,7 @@ var UPSCALE_TOOLS = [
 // src/local-voxcpm2.ts
 import { execFile as execFile7 } from "node:child_process";
 import { createHash as createHash27 } from "node:crypto";
-import { accessSync as accessSync4, constants as constants5, copyFileSync as copyFileSync2, existsSync as existsSync29, mkdtempSync as mkdtempSync7, readFileSync as readFileSync33, rmSync as rmSync19, statSync as statSync22 } from "node:fs";
+import { accessSync as accessSync4, constants as constants5, copyFileSync as copyFileSync2, existsSync as existsSync29, mkdtempSync as mkdtempSync7, readFileSync as readFileSync33, rmSync as rmSync19, statSync as statSync23 } from "node:fs";
 import { homedir as homedir4, tmpdir as tmpdir6 } from "node:os";
 import { extname as extname9, isAbsolute as isAbsolute3, join as join16 } from "node:path";
 import { fileURLToPath as fileURLToPath11 } from "node:url";
@@ -145165,7 +145198,7 @@ import { setTimeout as sleep9 } from "node:timers/promises";
 // src/tts-execution.ts
 import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 import { createHash as createHash26, randomUUID as randomUUID16 } from "node:crypto";
-import { accessSync as accessSync3, constants as constants4, existsSync as existsSync28, lstatSync as lstatSync2, mkdirSync as mkdirSync12, readFileSync as readFileSync32, realpathSync as realpathSync13, renameSync as renameSync7, rmSync as rmSync18, statSync as statSync21, writeFileSync as writeFileSync17 } from "node:fs";
+import { accessSync as accessSync3, constants as constants4, existsSync as existsSync28, lstatSync as lstatSync2, mkdirSync as mkdirSync12, readFileSync as readFileSync32, realpathSync as realpathSync13, renameSync as renameSync7, rmSync as rmSync18, statSync as statSync22, writeFileSync as writeFileSync17 } from "node:fs";
 import { tmpdir as tmpdir5 } from "node:os";
 import { extname as extname8, join as join15, resolve as resolve8 } from "node:path";
 
@@ -145225,7 +145258,7 @@ function staleSlot(slot2) {
     }
   } catch {
     try {
-      return Date.now() - statSync21(slot2).mtimeMs > 6e4;
+      return Date.now() - statSync22(slot2).mtimeMs > 6e4;
     } catch {
       return false;
     }
@@ -145425,7 +145458,7 @@ function localRuntime() {
   if (![python2, model3].every((p) => typeof p === "string" && isAbsolute3(p)))
     throw new Error("Configure VoxCPM2 python and model paths in " + config3);
   accessSync4(python2, constants5.X_OK);
-  if (!statSync22(model3).isDirectory()) throw new Error("Local VoxCPM2 model directory is missing");
+  if (!statSync23(model3).isDirectory()) throw new Error("Local VoxCPM2 model directory is missing");
   if (JSON.parse(readFileSync33(join16(model3, "config.json"), "utf8")).model_type !== "voxcpm2")
     throw new Error("The selected local model directory must contain VoxCPM2 weights");
   return { python: String(python2), model: String(model3) };
@@ -156322,7 +156355,7 @@ function musicStatus(raw) {
 import { execFile as execFile11 } from "node:child_process";
 import { promisify as promisify7 } from "node:util";
 import { createHash as createHash31, randomUUID as randomUUID18 } from "node:crypto";
-import { createReadStream as createReadStream4, mkdirSync as mkdirSync17, realpathSync as realpathSync15, statSync as statSync25, writeFileSync as writeFileSync24 } from "node:fs";
+import { createReadStream as createReadStream4, mkdirSync as mkdirSync17, realpathSync as realpathSync15, statSync as statSync26, writeFileSync as writeFileSync24 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
 import path38 from "node:path";
 var exec2 = promisify7(execFile11);
@@ -156358,7 +156391,7 @@ async function digest4(file3) {
 }
 async function inspectMedia2(mediaPath) {
   const file3 = realpathSync15(mediaPath);
-  if (!statSync25(file3).isFile() || !statSync25(file3).size) throw new Error("Provide a nonempty local media file");
+  if (!statSync26(file3).isFile() || !statSync26(file3).size) throw new Error("Provide a nonempty local media file");
   const mediaSha256 = await digest4(file3);
   const { stdout } = await exec2("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", file3], { maxBuffer: 4 * 1024 * 1024 });
   const probe5 = JSON.parse(stdout), duration5 = Number(probe5.format.duration);
@@ -156435,7 +156468,7 @@ async function hostReview(input) {
           "2",
           output2
         ], { timeout: 3e4 });
-        if (!statSync25(output2).size) throw new Error("Frame extraction produced an empty image");
+        if (!statSync26(output2).size) throw new Error("Frame extraction produced an empty image");
         frames.push({ seconds: seconds2, path: output2 });
       }
     }
@@ -157073,7 +157106,7 @@ async function manageLocation(args) {
 // src/cover.ts
 import { createHash as createHash34 } from "node:crypto";
 import { execFileSync as execFileSync24, spawn as spawn3 } from "node:child_process";
-import { copyFileSync as copyFileSync4, existsSync as existsSync39, mkdirSync as mkdirSync20, mkdtempSync as mkdtempSync10, readFileSync as readFileSync43, realpathSync as realpathSync16, renameSync as renameSync11, rmSync as rmSync25, statSync as statSync26, writeFileSync as writeFileSync27, openSync as openSync7, readSync, closeSync as closeSync7 } from "node:fs";
+import { copyFileSync as copyFileSync4, existsSync as existsSync39, mkdirSync as mkdirSync20, mkdtempSync as mkdtempSync10, readFileSync as readFileSync43, realpathSync as realpathSync16, renameSync as renameSync11, rmSync as rmSync25, statSync as statSync27, writeFileSync as writeFileSync27, openSync as openSync7, readSync, closeSync as closeSync7 } from "node:fs";
 import { tmpdir as tmpdir8 } from "node:os";
 import { basename as basename13, dirname as dirname14, isAbsolute as isAbsolute5, join as join23, relative as relative2, resolve as resolve13, sep as sep2 } from "node:path";
 import { createRequire as createRequire27 } from "node:module";
@@ -157147,7 +157180,7 @@ function channelTemplate(ep) {
 }
 function inside(episode, file3, what) {
   const abs = isAbsolute5(file3) ? file3 : resolve13(episode, file3);
-  if (!existsSync39(abs) || !statSync26(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
+  if (!existsSync39(abs) || !statSync27(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
   const real = realpathSync16(abs), root = realpathSync16(episode);
   if (real !== root && !real.startsWith(root + sep2)) throw new Error(`cover_source_outside: ${what} ${file3} is outside the episode ${episode}`);
   return real;
@@ -157412,7 +157445,7 @@ var CHROME_CANDIDATES = [
 ];
 function chromePath() {
   const env2 = process.env.CHROME;
-  if (env2 && existsSync39(env2) && statSync26(env2).isFile()) return env2;
+  if (env2 && existsSync39(env2) && statSync27(env2).isFile()) return env2;
   return CHROME_CANDIDATES.find((p) => existsSync39(p));
 }
 function chrome(args, until) {
@@ -157452,7 +157485,7 @@ function chrome(args, until) {
     let last = -1;
     const poll = setInterval(() => {
       if (!until || !existsSync39(until)) return;
-      const size = statSync26(until).size;
+      const size = statSync27(until).size;
       if (size > 0 && size === last) finish();
       else last = size;
     }, 150);
@@ -157478,7 +157511,7 @@ function ffmpeg3(args) {
 function encodeJpeg(png, out, limit2) {
   for (let q = 2; q <= 12; q += 2) {
     ffmpeg3(["-i", png, "-map_metadata", "-1", "-frames:v", "1", "-q:v", String(q), out]);
-    const bytes = statSync26(out).size;
+    const bytes = statSync27(out).size;
     if (bytes <= limit2) return { bytes, quality: q };
   }
   rmSync25(out, { force: true });
@@ -158464,7 +158497,7 @@ function manageSpeech(args, options = {}) {
 // src/acting-review.ts
 import { execFile as execFile12 } from "node:child_process";
 import { createHash as createHash36, randomUUID as randomUUID21 } from "node:crypto";
-import { existsSync as existsSync41, mkdirSync as mkdirSync22, readFileSync as readFileSync45, realpathSync as realpathSync17, renameSync as renameSync13, rmSync as rmSync26, statSync as statSync27, writeFileSync as writeFileSync29 } from "node:fs";
+import { existsSync as existsSync41, mkdirSync as mkdirSync22, readFileSync as readFileSync45, realpathSync as realpathSync17, renameSync as renameSync13, rmSync as rmSync26, statSync as statSync28, writeFileSync as writeFileSync29 } from "node:fs";
 import path39 from "node:path";
 import { homedir as homedir7 } from "node:os";
 import { promisify as promisify8 } from "node:util";
@@ -158532,7 +158565,7 @@ var actingObservationSchema = external_exports.object({
 var hash7 = (data) => createHash36("sha256").update(data).digest("hex");
 var currentHash = (file3) => {
   try {
-    const stat5 = statSync27(file3);
+    const stat5 = statSync28(file3);
     return stat5.isFile() && stat5.size <= MAX_BYTES ? hash7(readFileSync45(file3)) : null;
   } catch {
     return null;
@@ -158795,7 +158828,7 @@ async function reviewActing2(input, deps) {
   actingReviewTimeout(request.focus);
   const policy = request.focus === "cinematography" ? CINEMATOGRAPHY_POLICY : request.mode === "audio" ? AUDIO_POLICY : VISUAL_POLICY;
   const mediaPath = realpathSync17(request.mediaPath);
-  const stat5 = statSync27(mediaPath);
+  const stat5 = statSync28(mediaPath);
   if (!stat5.isFile() || stat5.size === 0 || stat5.size > MAX_BYTES) throw new Error("Review requires a nonempty media file no larger than 12 MiB");
   const bytes = readFileSync45(mediaPath);
   const probe5 = await deps.probe(mediaPath);
@@ -158917,7 +158950,7 @@ async function reviewActing2(input, deps) {
 
 // src/threads-gate.ts
 import { createHash as createHash37, randomUUID as randomUUID22 } from "node:crypto";
-import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync23, readFileSync as readFileSync46, realpathSync as realpathSync18, renameSync as renameSync14, statSync as statSync28, writeFileSync as writeFileSync30 } from "node:fs";
+import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync23, readFileSync as readFileSync46, realpathSync as realpathSync18, renameSync as renameSync14, statSync as statSync29, writeFileSync as writeFileSync30 } from "node:fs";
 import { dirname as dirname16, join as join25, resolve as resolve15 } from "node:path";
 import { fileURLToPath as fileURLToPath13 } from "node:url";
 import { spawnSync as spawnSync4 } from "node:child_process";
@@ -159061,9 +159094,9 @@ function checkThreadsEpisode(input) {
     const topic = channelSchema2.parse(input.episodeRef);
     const root = realpathSync18(join25(process.cwd(), "data", channel, "episodes"));
     const episode = realpathSync18(join25(root, topic));
-    if (dirname16(episode) !== root || !statSync28(episode).isDirectory()) throw new Error("Invalid episode directory");
+    if (dirname16(episode) !== root || !statSync29(episode).isDirectory()) throw new Error("Invalid episode directory");
     const board = realpathSync18(join25(episode, "storyboard", "scenes.js"));
-    if (!board.startsWith(episode + "/") || !statSync28(board).isFile()) throw new Error("Missing episode storyboard");
+    if (!board.startsWith(episode + "/") || !statSync29(board).isFile()) throw new Error("Missing episode storyboard");
     const approvalPath = realpathSync18(join25(episode, "threads-publish-approval.json"));
     if (dirname16(approvalPath) !== episode) throw new Error("Invalid episode approval path");
     const approval = JSON.parse(readFileSync46(approvalPath, "utf8"));
