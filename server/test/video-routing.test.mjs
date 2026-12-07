@@ -2330,6 +2330,24 @@ test('scene submission requires shot images and distinguishes soft references fr
   f.save();
   assert.deepEqual(planVideo(input,false).sceneRequest.shotReferenceImages.map(g=>g.shotId),['s2']);
   assert.equal(anchored.args.referenceImagePaths,undefined);
+  f.board.STORY = {shotBoundaryVersion:1};
+  f.save();
+  assert.throws(()=>planVideo(input,false),/shot_image_unbound: s2 opening.*parts at s2/);
+  const originalFrames = scene.frames;
+  scene.parts = [{from:'s2',frames:{start:'later.png'}}];
+  scene.frames = {start:'guide1.png'};
+  for (const card of f.board.SCENES) card.duration = 4;
+  f.save();
+  for (const [part,shotId] of [['A','s1'],['B','s2']]) {
+    const take = planVideo({...input,part},false);
+    assert.equal(take.part,part);
+    assert.deepEqual(take.requiredPictures.map(row => [row.shotId,row.field]),[[shotId,'sourceImagePath']]);
+  }
+  scene.frames = originalFrames;
+  delete scene.parts;
+  for (const card of f.board.SCENES) card.duration = 2;
+  delete f.board.STORY;
+
   for (const [index,id] of ['ada','bo'].entries()) {
     const card = f.board.SCENES[index];
     (card.narration ??= []).push({speaker:id,tts:'Hello.',delivery:index===1?'voiceover':'off_screen'});
@@ -2388,6 +2406,13 @@ test('a guide on the first shot of a silent GenAI scene leaves the request uncha
   assert.equal(guide.submitted,false);
   // A designated input the request does not carry is named before generation.
   assert.ok(plan.directionWarnings.some(message => message.startsWith('shot_reference_omitted: ' + guide.shotId)));
+  f.board.STORY = {shotBoundaryVersion:1};
+  f.save();
+  assert.throws(()=>planVideo(input,false),/shot_image_unbound: s1 opening/);
+  shot.referenceImage = 'opening.png';
+  f.save();
+  assert.equal(planVideo(input,false).requiredPictures[0].field,'shots[0].imagePath');
+
 });
 
 test('a silent GenAI scene binds two declared faces and reports unbound pictures', t => {
@@ -3598,6 +3623,9 @@ test('timed shot positions, closing frames and opening crops agree in the actual
     visual:{character:[],frames:{mode:'first_last',start:'opening.png',end:'opening.png',endState:'The latch is shut.'}},narration:[],
     timeline:{startFrame:48*i,endFrame:48*(i+1),transition:i?'hard_cut':'open',framing:'Wide full-figure shot. The rail crosses the foreground.',
       action:'A trace of light moves.',...(i?{openingPositions:position('At the old red door.')}:{})}}));
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=32x32','-frames:v','1',path.join(root,'window.png')]);
+  f.board.SCENES[1].referenceImage = 'window.png';
+  f.board.SCENES[1].visual.frames.start = 'window.png';
   f.save();
   const getPlan=async()=>JSON.parse((await ROUTES.video_plan({episode:f.episode,sceneNo:1,wholeScene:true,requestId:'edit-openings',args:{reserveUsd:0}})).content[0].text);
   const id='s0002', positions=position('Beside the new blue window.');
@@ -3989,4 +4017,28 @@ test('a stored H3 prompt can refer to the stable ID of a middle storyboard pictu
  const named=planVideo(input,false);
  assert.ok(named.args.references.some(row=>row.id==='s0911' && row.imagePath===file));
  assert.match(named.args.prompt,/Match \{s0911\.image\}/);
+});
+
+test('strict H3 binds every shot opening in its own paragraph and refuses a missing required guide', async t => {
+  const f = await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'});
+  const [host, guest] = f.board.SCENES;
+  const dir = path.join(f.episode,'storyboard');
+  const direction = f.board.STRUCTURE.scenes[0].videoDirection;
+  f.board.STORY = {...f.board.STORY,shotBoundaryVersion:1};
+  guest.referenceImage = 'guest.png';
+  host.narration[0].tts = 'Wait.';
+  guest.narration[0].tts = 'Yes.';
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=gold:s=32x32','-frames:v','1',path.join(dir,'key.png')]);
+  const insert = {id:'insert',scene:1,referenceImage:'key.png',visual:{action:'The key turns.'}};
+  f.board.SCENES.splice(1,0,insert);
+  direction.referenceContinuity.groups[0].throughCard = 3;
+  direction.h3Pacing = {seconds:9};
+  f.save();
+  const input = {episode:f.episode,sceneNo:1,requestId:'openings',maxCostUsd:0};
+  const plan = planVideo(input,false);
+  assert.deepEqual(plan.requiredPictures.map(row=>row.shotId),[host.id,'insert',guest.id]);
+  assert.match(plan.args.prompt.split('[Shot 2]')[1].split('[Shot 3]')[0],/\{insert-composition.image\}/);
+  insert.visual.guideFrames = [{triggers:['result'],picture:'The lock falls.',required:true}];
+  f.save();
+  assert.throws(()=>planVideo(input,false),/shot_image_required: draw insert guide-1/);
 });

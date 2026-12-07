@@ -2,6 +2,10 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Generated shot boundaries (owner directive, 2026-12-07)
+
+Across video models, open a shot at each new speaker, spoken sentence or cut to a different camera setup. Combine simultaneous boundaries. Aim for three seconds of speech and split above four. Preserve locked words in order across a natural clause break. A continuous camera move can stay in one shot. Draw every opening and bind it in the compiled video request. When an operation runs out of composition inputs, generate the same scene in parts at an existing cut. Keep the exact words in the native soundtrack.
+
 ## Storyboard timing
 
 Across channels and video models, write duration at scene or generation-part level. Describe each shot by its action, dialogue and cut cue. Omit per-shot durations and time ranges from authored boards and generation prompts. Preserve measured media timing for editing and playback.

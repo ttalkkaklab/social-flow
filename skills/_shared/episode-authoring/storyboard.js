@@ -22,14 +22,14 @@ function directorShot(shot) {
   const card = [shot.id, shot.type, shot.title, shot.scene, shot.sequence, shot.place, shot.locationId, shot.summary,
     shot.duration, shot.after, shot.transition, shot.transitionCue, shot.pictureBeat, direction,
     shot.performance, shot.narration?.map(line => [line.speaker, line.tts, line.text, line.delivery,
-      line.voiceoverKind, line.acting]), visual.camera, visual.character, visual.characters, visual.bystanders,
+      line.voiceoverKind, line.acting, ...(line.sentenceId || line.spokenSeconds ? [line.sentenceId,line.spokenSeconds] : [])]), visual.camera, visual.character, visual.characters, visual.bystanders,
     visual.extras, visual.expression, visual.locationId, visual.frames?.mode, videoDesign?.look,
     shot.sound?.perspective, timing.framing, timing.transition, timing.transitionCue,
     timing.startFrame, timing.endFrame, timing.dialogueCues];
   // Actions in a timed shot and their aliases on older cards all direct the performance.
   // Image files, observed reference bindings and generated prompt text stay outside the approval.
   const performance = {
-    guideFrames: visual.guideFrames?.map(({triggers, picture}) => ({triggers, picture})),
+    guideFrames: visual.guideFrames?.map(({triggers, picture, required}) => ({triggers, picture, required})),
     action: timing.action, visualAction: visual.action, opening: videoDesign?.before,
     designAction: videoDesign?.action, motion: videoDesign?.motion, closing: videoDesign?.after,
     endState: visual.frames?.endState, diegeticSound: shot.sound?.diegetic,

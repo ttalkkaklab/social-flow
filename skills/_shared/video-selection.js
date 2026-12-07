@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const settings = require('./model-settings.js');
 const { evaluateWindowScript } = require('./scenes-vm.js');
 const { videoSlot, resolveVideoChoice } = require('../storyboard/references/production-mode.js');
-const { videoLines, shotSpeakerFinding } = require('../storyboard/references/structure-contract.js');
+const { videoLines, shotSpeakerFinding, shotBoundaryFinding } = require('../storyboard/references/structure-contract.js');
 const { projectSceneCast, sceneSpeechRoute } = require('./scene-cast.js');
 const { orderedSpeech } = require('../storyboard/references/scene-direction.js');
 const { productionPerformance } = require('./scene-acting.js');
@@ -164,13 +164,13 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   if (scene?.speakers !== undefined && scene.frames === undefined && !storedMembers.some(card => card.timeline?.images?.some(pin => pin.role === 'start'))) scene = {...scene,frames:{}};
   if (sceneNo !== undefined && (!scene || !storedMembers.length)) throw new Error('sceneNo must identify a storyboard scene with shots');
   for (const card of storedMembers) {
-    const issue = shotSpeakerFinding(board, card, scenes.indexOf(card));
+    const issue = shotSpeakerFinding(board, card, scenes.indexOf(card)) || shotBoundaryFinding(board, card, scenes.indexOf(card));
     if (issue) throw new Error(issue.what);
   }
   const choice = s => resolveVideoChoice(production, s, snapshot?.config.models.video);
   const { selection: savedSelection, source } = choice(storedMembers[0]);
   const h3Scene = scene && savedSelection.engine === 'astra-genai' && savedSelection.model === 'minimax-h3';
-  const nativeEpisodeSpeech = h3Scene && nativeSpeechSelected(root, snapshot);
+  const nativeEpisodeSpeech = h3Scene && (board.STORY?.shotBoundaryVersion === 1 || nativeSpeechSelected(root, snapshot));
   const owner = scene ?? (selectionOnly && board.STRUCTURE?.scenes?.find(s => s.no === storedMembers[0].scene));
   const speechRoute = owner && sceneSpeechRoute(owner, scene ? storedMembers : scenes.filter(card => card.scene === owner.no),
     savedSelection);

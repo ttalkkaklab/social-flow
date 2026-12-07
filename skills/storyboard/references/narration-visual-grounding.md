@@ -17,9 +17,7 @@ their own event structure. No new schema, approval, score gate or paid call is r
 
 Read the complete scene and its narration before assigning shots. Identify what the viewer
 needs to learn: an event, a cause, a comparison, an identity, a reaction or a transition.
-Choose which information belongs in the voice and which visible detail supports it. One
-sentence need not become one shot; one shot may support several lines, or one narrated
-event may need an establishing view, an insert and a reaction.
+Choose which information belongs in the voice and which visible detail supports it. Each new spoken sentence starts a shot. A single narrated event may need an establishing view, an insert and a reaction.
 
 In the existing `shot.info` state the audience information. In `shot.render.reason` explain
 the picture's contribution and its limits: direct depiction, source evidence, reaction,

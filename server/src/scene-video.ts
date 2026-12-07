@@ -28,7 +28,7 @@ interface Member {
   narration?: { id?: string; speaker?: string; delivery?: string; voiceoverKind?: string; tts?: string; acting?: {direction?: string; vocal?:string; tags?:string[]} }[];
   shot?: { size?: string; angle?: string; videoDesign?: {before?: string; action?: string; sound?: string} };
   visual?: { action?: string; camera?: Record<string, unknown>;
-    guideFrames?: {path?:string; picture:string; triggers:string[]}[]; frames?: { mode?:string;
+    guideFrames?: {path?:string; required?:boolean; picture:string; triggers:string[]}[]; frames?: { mode?:string;
     keyframes?: { image: string; atSeconds: number; state: string; strength?: number }[];
     storyboardKeyframes?: { file: string; startFrame?: number; startSeconds?: number; description?: string }[];
   }; video?: { openingPositions?: OpeningPosition[]; prompt?: string; promptSource?: { action?: string; sound?: string } } };
@@ -210,7 +210,7 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     const used = new Set(files.map(file=>identities.get(file)));
     const count = seedance ? occupied.length : new Set(occupied.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
     let remaining = Math.max(0, options.orderedGuides.limit - count);
-    for (const {member,index,order,frame,relativePath,file} of candidates) {
+    for (const {member,index,order,frame,relativePath,file} of candidates.sort((a,b) => Number(!!b.frame.required)-Number(!!a.frame.required))) {
       if (!remaining) break;
       const identity = identities.get(file);
       if (used.has(identity)) continue;

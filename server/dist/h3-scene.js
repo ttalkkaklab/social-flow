@@ -362,7 +362,8 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         shotLabels.set(shot.id, '{' + shot.id + '.image}');
         shotGuides.set(shot.id, [...(shotGuides.get(shot.id) || []), shot.id]);
     }
-    if (direction.stagedAction && !endpoints) {
+    const requireOpenings = board.STORY?.shotBoundaryVersion === 1;
+    if ((direction.stagedAction || requireOpenings) && !endpoints) {
         let free = 9 - [...cast.values()].reduce((count, member) => count + member.images.length, 0) - references.size - guidePictures.length;
         if (direction.sourceVideoPath)
             free = Math.min(free, 12 - (9 - free) - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0));
@@ -370,12 +371,15 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         const changes = new Set(continuity.groups.map(group => cards[group.throughCard - 1]));
         for (const card of [...middle.filter(card => changes.has(card)), ...middle.filter(card => !changes.has(card))]) {
             const shotId = String(card.id);
-            if (shotGuides.has(shotId))
+            const start = timeline.images.find(pin => pin.shotId === shotId && pin.role === 'start' && !pin.reference);
+            const file = start?.path ?? (typeof card.referenceImage === 'string' ? realpathSync(path.resolve(dir, card.referenceImage)) : undefined);
+            if (!file)
+                throw new Error('shot_image_required: ' + shotId);
+            if (shotGuides.get(shotId)?.some(id => references.get(id)?.imagePath === file || guidePictures.some(ref => ref.id === id && ref.imagePath === file)))
                 continue;
-            const file = realpathSync(path.resolve(dir, String(card.referenceImage)));
             const existing = [...guidePictures, ...references.values()].find(ref => ref.imagePath === file);
             if (existing) {
-                shotGuides.set(shotId, [existing.id]);
+                shotGuides.set(shotId, [...shotGuides.get(shotId) ?? [], existing.id]);
                 continue;
             }
             if (free <= 0)
@@ -386,7 +390,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             for (let n = 2; ids.has(id); n++)
                 id = base + '-' + n;
             guidePictures.push({ id, role: 'object', imagePath: file });
-            shotGuides.set(shotId, [id]);
+            shotGuides.set(shotId, [...shotGuides.get(shotId) ?? [], id]);
             free--;
         }
     }
@@ -413,7 +417,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         12 - slotCount - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0) : 9 - slotCount);
     const usedIds = new Set([...references.keys(), ...cast.keys(), ...shots.map(shot => shot.id), ...guidePictures.map(pic => pic.id)]);
     const rank = (tags) => tags.some(t => ['speaker', 'angle', 'action_start', 'reaction', 'result'].includes(t)) ? 0 : 1;
-    for (const frame of [...orderedFrames].sort((a, b) => rank(a.triggers) - rank(b.triggers) || a.index - b.index || a.shotIndex - b.shotIndex)) {
+    for (const frame of [...orderedFrames].sort((a, b) => Number(!!b.required) - Number(!!a.required) || rank(a.triggers) - rank(b.triggers) || a.index - b.index || a.shotIndex - b.shotIndex)) {
         const file = frameFiles.get(frame);
         if (!file)
             continue;
@@ -515,7 +519,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             if (start !== 0 && start !== cards.length - 1)
                 for (const id of shotGuides.get(shot.shotId) ?? []) {
                     const label = '{' + id + '.image}';
-                    if (direction.stagedAction ? actions[start].includes(label) : authored.includes(label) || placed.has(id))
+                    if (direction.stagedAction || requireOpenings ? actions[start].includes(label) : authored.includes(label) || placed.has(id))
                         continue;
                     const uses = referenceUses.get(id + '.image') ?? [];
                     if (uses.every(use => use.shotId === shot.shotId))

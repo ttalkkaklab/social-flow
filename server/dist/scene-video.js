@@ -204,7 +204,7 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
         const used = new Set(files.map(file => identities.get(file)));
         const count = seedance ? occupied.length : new Set(occupied.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
         let remaining = Math.max(0, options.orderedGuides.limit - count);
-        for (const { member, index, order, frame, relativePath, file } of candidates) {
+        for (const { member, index, order, frame, relativePath, file } of candidates.sort((a, b) => Number(!!b.frame.required) - Number(!!a.frame.required))) {
             if (!remaining)
                 break;
             const identity = identities.get(file);
