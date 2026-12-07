@@ -3402,7 +3402,7 @@ test('the same authored names take picture and audio tags on the H3 reference la
  assert.doesNotMatch(compiled.promptTemplate,/<(Picture|Audio) \d+>/);
  assert.equal(planVideo({...input,prompt:compiled.promptTemplate},false).args.prompt,compiled.args.prompt);
  const authored=planVideo({...input,prompt:'{hero.face} speaks with {hero.voice}: "You came." Hard cut to the next camera setup. {guest.face} replies with {guest.voice}: "I stayed." Match {s1.image}.'},false);
- assert.match(authored.args.prompt,/^<Picture 1> speaks with <Audio 1>: "You came\." Hard cut to the next camera setup\. <Picture 2> replies with <Audio 2>: "I stayed\." Match <Picture \d>\.$/);
+ assert.match(authored.args.prompt,/^Shot 1 appearance: guest \(<Picture 2>\)\.\n<Picture 1> speaks with <Audio 1>: "You came\." Hard cut to the next camera setup\. <Picture 2> replies with <Audio 2>: "I stayed\." Match <Picture \d>\.$/);
 });
 
 test('Seedance scene previews bind local motion to the selected model dialect', async t => {
