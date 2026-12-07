@@ -130063,7 +130063,7 @@ import * as path15 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.135.1",
+  version: "0.135.2",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -144054,11 +144054,18 @@ var hash4 = (bytes) => createHash23("sha256").update(bytes).digest("hex");
 var revision = external_exports.string().regex(/^[a-f0-9]{64}$/);
 var episodeSchema = external_exports.object({ episode: external_exports.string().min(1).describe("Episode directory under the configured project's episodes folder.") }).strict();
 var document2 = external_exports.object({ content: external_exports.string().min(1), expectedSha256: revision.nullable() }).strict();
+var lineEdit = external_exports.object({
+  beat: external_exports.number().int().positive(),
+  event: external_exports.number().int().positive(),
+  text: external_exports.string().trim().min(1),
+  speaker: external_exports.object({ character: external_exports.string().min(1), label: external_exports.string().min(1) }).strict().optional()
+}).strict();
+var detailDocument = external_exports.union([document2, external_exports.object({ expectedSha256: revision, lineEdit }).strict()]);
 var storyWrite = episodeSchema.extend({
   expectedStoryboardSha256: revision.nullable(),
   expectedSynopsisSha256: revision.nullable().optional(),
   synopsis: document2.optional(),
-  detail: document2.optional(),
+  detail: detailDocument.optional(),
   dryRun: external_exports.boolean().optional()
 }).refine((input) => input.synopsis || input.detail, "Supply synopsis or detail");
 var videoPrompt = external_exports.object({
@@ -144100,19 +144107,31 @@ function readDocument(file3) {
 function readStory({ episode }) {
   const dir = directoryFor(episode);
   const board = bytesAt(join13(dir, "scenes.js"));
+  const detail = readDocument(join13(dir, "scenario.md"));
+  const { prose, findings } = load14(join13(PLUGIN_ROOT, "skills/_shared/episode-authoring/story.js")).scenarioDocument(detail.content);
   return {
     synopsis: readDocument(join13(dir, "synopsis.md")),
-    detail: readDocument(join13(dir, "scenario.md")),
+    detail,
+    ...detail.content?.includes("{{dialogue:") ? { renderedDetail: prose } : {},
+    ...findings.length ? { dialogueFindings: findings } : {},
     boardSha256: board === null ? null : hash4(board)
   };
 }
 function writeStory(input) {
   const { episode, dryRun, synopsis, detail, ...guards } = input;
-  const documents = [...synopsis ? [{ name: "synopsis.md", ...synopsis }] : [], ...detail ? [{ name: "scenario.md", ...detail }] : []];
+  const dir = directoryFor(episode);
+  let detailed = detail;
+  if (detail && "lineEdit" in detail) {
+    const current = readDocument(join13(dir, "scenario.md"));
+    if (!current.content || current.sha256 !== detail.expectedSha256) throw new Error("head_moved: reread scenario.md before editing dialogue");
+    const story = load14(join13(PLUGIN_ROOT, "skills/_shared/episode-authoring/story.js"));
+    detailed = { content: story.editScenarioLine(current.content, detail.lineEdit), expectedSha256: detail.expectedSha256 };
+  }
+  const documents = [...synopsis ? [{ name: "synopsis.md", ...synopsis }] : [], ...detailed ? [{ name: "scenario.md", ...detailed }] : []];
   const command = join13(REFERENCES_DIR, "revise-story-documents.js");
   const result = spawnSync3(
     process.execPath,
-    [command, directoryFor(episode), "-", ...dryRun ? ["--dry-run"] : []],
+    [command, dir, "-", ...dryRun ? ["--dry-run"] : []],
     { input: JSON.stringify({ ...guards, documents }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }
   );
   if (result.error) throw result.error;
@@ -144187,7 +144206,7 @@ function authoringTool(name2, title, description, schema2, run2) {
 }
 var episodeAuthoringTools = [
   authoringTool("story_read", "Read episode story", "Read the episode synopsis, detailed story and their revision hashes.", episodeSchema, readStory),
-  authoringTool("story_write", "Write episode story", "Save a synopsis or detailed story with document and storyboard revision checks.", storyWrite, writeStory),
+  authoringTool("story_write", "Write episode story", "Save prose or edit one spoken event in the detailed story. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("prompt_read", "Read episode prompts", "Read shot image drafts, scene and part video prompts, and the storyboard revisions.", episodeSchema, readPrompts),
   authoringTool("prompt_write", "Write episode prompts", "Save selected shot image or scene and part video prompts against the reviewed board.", promptWrite, writePrompts),
   authoringTool(
@@ -166139,7 +166158,7 @@ ROUTES.music_status = async (args) => args?.action === "resume" ? resumeMusic2(a
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.135.1" },
+  { name: "social-flow", version: "0.135.2" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {

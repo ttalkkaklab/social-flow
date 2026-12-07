@@ -69,6 +69,15 @@ function mountEpisodeStages() {
   if (setup) settings.append(setup.querySelector('.view-setup-body'));
   workflow.append(settings);
   setup?.remove();
+  for (const finding of data.dialogueFindings || []) {
+    const note = document.createElement('p');
+    note.textContent = finding.code === 'dialogue_mismatch'
+      ? [finding.scene, word('원고','Manuscript') + ' · ' + finding.manuscript.join(' / '),
+        word('사건 대사','Event dialogue') + ' · ' + finding.eventText].join('\n')
+      : word('대사 참조를 확인하세요','Check dialogue reference') + ' · ' + finding.key;
+    note.style.whiteSpace = 'pre-line';
+    story.append(note);
+  }
   const panels = [story, board, prompts, settings];
   const definitions = window.EPISODE_TABS;
   const keys = definitions.map(tab => tab.id);

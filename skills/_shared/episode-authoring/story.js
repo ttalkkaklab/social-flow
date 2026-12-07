@@ -59,21 +59,68 @@ function synopsisProse(markdown) {
   return readStory(markdown).prose;
 }
 
-function scenarioProse(markdown) {
-  const manuscript = readStory(markdown);
-  if (!manuscript.contracts.length) return manuscript.prose;
+// Match legacy quoted lines within their scene. A conflicting quotation belongs in
+// the review findings, not at the end of the episode as another performed line.
+function legacyDialogue(section, beat, seen, findings) {
+  const visible = readStory(section).visible;
+  const quotes = Array.from(visible.matchAll(/“([^”]+)”|"([^"\n]+)"|「([^」]+)」|«([^»]+)»/gu),
+    match => (match[1] ?? match[2] ?? match[3] ?? match[4]).trim());
+  if (!quotes.length) return;
+  const spoken = orderedPerformance(beat.events || []).map(({e}) => e)
+    .filter(e => ['dialogue','narration'].includes(e.kind) && typeof e.text === 'string');
+  const words = spoken.map(e => readStory(e.text).visible);
+  // Several consecutive lines from one speaker may share a pair of quotation marks.
+  const consecutive = ' ' + words.join(' ') + ' ';
+  const unmatched = quotes.filter(q => !consecutive.includes(' ' + q + ' '));
+  if (!unmatched.length) return;
+  const missing = spoken.filter((e,i) => words[i] && !visible.includes(words[i]) && !seen.has(e));
+  for (const e of missing) {
+    findings.push({code:'dialogue_mismatch', scene:beat.item, key:e.key, manuscript:unmatched,
+      character:e.character, eventText:e.text});
+    seen.add(e);
+  }
+}
+
+function scenarioDocument(markdown) {
+  const manuscript = readStory(markdown), findings = [];
+  if (!manuscript.contracts.length) return {prose:manuscript.prose, findings};
   try {
-    const { beats } = readContract(manuscript.contracts.join('\n'));
+    const { beats = [] } = readContract(manuscript.contracts.join('\n'));
+    const byKey = new Map(), seen = new Set();
+    for (const beat of beats) {
+      for (const e of beat.events || []) {
+        if (e.key && ['dialogue','narration'].includes(e.kind))
+          byKey.set(e.key, byKey.has(e.key) ? null : e);
+      }
+    }
+    const prose = manuscript.prose.replace(/\{\{dialogue:([^{}\n]+)\}\}/g, (marker,key) => {
+      const e = byKey.get(key);
+      if (!e || !e.text) {
+        findings.push({code:'invalid_dialogue_reference',key});
+        return marker;
+      }
+      seen.add(e);
+      return (e.audience?.speaker || e.character) + ' — “' + e.text + '”';
+    });
+    const sections = prose.split(/^##\s+(?=\S)/gm).slice(1);
+    if (!sections.length && beats.length === 1) legacyDialogue(prose, beats[0], seen, findings);
+    sections.forEach((section,index) => {
+      const title = section.split('\n',1)[0].trim();
+      const number = /^(\d+)[.)]\s/.exec(title);
+      const beat = number ? beats[Number(number[1])-1] : beats.find(b => b.item === title)
+        || (sections.length === beats.length && beats[index]);
+      if (beat) legacyDialogue(section.slice(title.length), beat, seen, findings);
+    });
     const paragraphs = [];
     let hasEvent = false;
-    for (const beat of beats || []) {
+    for (const beat of beats) {
       const lines = [];
       for (const { e } of orderedPerformance(beat.events || [])) {
         if (!['action', 'dialogue', 'narration'].includes(e?.kind) || typeof e.text !== 'string') continue;
         const event = readStory(e.text);
         if (!event.prose) continue;
         hasEvent = true;
-        if (!manuscript.visible.includes(event.visible))
+        if (!seen.has(e) && !manuscript.visible.includes(event.visible))
           lines.push(e.kind === 'action' ? e.text : [e.character, e.text].filter(Boolean).join(' — '));
       }
       if (lines.length) {
@@ -81,8 +128,49 @@ function scenarioProse(markdown) {
         paragraphs.push(...lines);
       }
     }
-    return hasEvent ? [manuscript.prose, ...paragraphs].filter(Boolean).join('\n\n') : '';
-  } catch { return ''; }
+    return {prose:hasEvent ? [prose, ...paragraphs].filter(Boolean).join('\n\n') : '', findings};
+  } catch { return {prose:'',findings}; }
 }
 
-module.exports = { synopsisProse, scenarioProse };
+// A legacy scene may combine several actions and quotes in a prose paragraph.
+function editScenarioLine(source, edit) {
+  const block = /^(```scenario-json[^\S\n]*\n)([\s\S]*?)^(```[^\S\n]*$)/m.exec(source);
+  const data = readContract(source);
+  const beat = data.beats?.[edit.beat - 1], e = beat?.events?.[edit.event - 1];
+  if (!e || !['dialogue','narration'].includes(e.kind)) throw Error('Select a spoken scenario event by its 1-based beat and event.');
+  const manuscript = source.slice(0,block.index), suffix = source.slice(block.index + block[0].length);
+  if (readStory(suffix).prose) throw Error('Use a full detail write for manuscripts with prose after the scenario contract.');
+  const headings = [...manuscript.matchAll(/^##\s+([^\n]+)$/gm)];
+  const heading = headings.find(h => Number(/^(\d+)[.)]\s/.exec(h[1])?.[1]) === edit.beat || h[1].trim() === beat.item)
+    || (headings.length === data.beats.length && headings[edit.beat - 1]);
+  const start = heading ? heading.index + heading[0].length : 0;
+  const end = heading ? headings[headings.indexOf(heading) + 1]?.index ?? manuscript.length : manuscript.length;
+  let section = manuscript.slice(start,end);
+  if (!heading && data.beats.length > 1 && readStory(section).prose)
+    throw Error('Cannot identify the scene in this manuscript. Use a full detail write with numbered scene headings.');
+  const marker = e.key && '{{dialogue:' + e.key + '}}';
+  if (!(marker && section.includes(marker))) {
+    const mentions = section.split(e.text);
+    const peers = beat.events.filter(row => ['dialogue','narration'].includes(row.kind) && row.text === e.text);
+    const quoted = [...section.matchAll(/“([^”]+)”|"([^"\n]+)"|「([^」]+)」|«([^»]+)»/gu)].some(match => match[0].includes(e.text));
+    if (mentions.length === 2 && quoted && peers.length === 1 && !edit.speaker) {
+      section = mentions.join(edit.text);
+    } else if (readStory(section).prose) {
+      throw Error('Cannot match this legacy dialogue unambiguously in ' + beat.item +
+        '. Bind its prose to a unique {{dialogue:key}} in a full detail write. Event: ' + e.text);
+    }
+  }
+  e.text = edit.text;
+  if (edit.speaker) {
+    e.character = edit.speaker.character;
+    e.audience = {...e.audience, speaker:edit.speaker.label};
+  }
+  return manuscript.slice(0,start) + section + manuscript.slice(end) + block[1] +
+    JSON.stringify(data,null,2) + '\n' + block[3] + suffix;
+}
+
+function scenarioProse(markdown) {
+  return scenarioDocument(markdown).prose;
+}
+
+module.exports = { synopsisProse, scenarioProse, scenarioDocument, editScenarioLine };

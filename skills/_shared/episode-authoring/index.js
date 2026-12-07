@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { hash, digest } = require('./revision.js');
-const { synopsisProse, scenarioProse } = require('./story.js');
+const { synopsisProse, scenarioProse, scenarioDocument } = require('./story.js');
 const { boardDirection } = require('./storyboard.js');
 const { changedPrompts } = require('./prompt.js');
 const tabs = require('./tabs.json');
@@ -21,7 +21,7 @@ function tracksAuthoring(episode, savedAuthoring) {
 
 function episodeAuthoring(dir, board = {}, saved = {}) {
   const synopsis = documentText(path.join(dir, 'synopsis.md')), scenario = documentText(path.join(dir, 'scenario.md'));
-  const draft = synopsisProse(synopsis), detail = scenarioProse(scenario);
+  const draft = synopsisProse(synopsis), {prose:detail, findings:dialogueFindings} = scenarioDocument(scenario);
   const storyRevision = draft && detail ? digest([synopsis, scenario]) : null;
   const boardRevision = board.SCENES?.length ? digest([storyRevision, boardDirection(board)]) : null;
   const storyComplete = !!storyRevision && saved.story === storyRevision;
@@ -33,6 +33,7 @@ function episodeAuthoring(dir, board = {}, saved = {}) {
     validatedRevisions: {story: storyComplete ? storyRevision : null, storyboard: boardComplete ? boardRevision : null},
     storyRevision, boardRevision, synopsis: draft, scenario: detail,
     documentHashes: {'synopsis.md': synopsis === null ? null : hash(synopsis), 'scenario.md': scenario === null ? null : hash(scenario)},
+    ...(dialogueFindings.length ? {dialogueFindings} : {}),
     documents: [synopsis && 'synopsis.md', scenario && 'scenario.md'].filter(Boolean) };
 }
 

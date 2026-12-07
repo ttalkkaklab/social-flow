@@ -17,9 +17,14 @@ const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).dige
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const episodeSchema = z.object({episode:z.string().min(1).describe("Episode directory under the configured project's episodes folder.")}).strict();
 const document = z.object({content:z.string().min(1), expectedSha256:revision.nullable()}).strict();
+const lineEdit = z.object({
+  beat:z.number().int().positive(), event:z.number().int().positive(), text:z.string().trim().min(1),
+  speaker:z.object({character:z.string().min(1), label:z.string().min(1)}).strict().optional(),
+}).strict();
+const detailDocument = z.union([document, z.object({expectedSha256:revision, lineEdit}).strict()]);
 const storyWrite = episodeSchema.extend({
   expectedStoryboardSha256:revision.nullable(), expectedSynopsisSha256:revision.nullable().optional(),
-  synopsis:document.optional(), detail:document.optional(), dryRun:z.boolean().optional(),
+  synopsis:document.optional(), detail:detailDocument.optional(), dryRun:z.boolean().optional(),
 }).refine(input => input.synopsis || input.detail, 'Supply synopsis or detail');
 const videoPrompt = z.object({sceneNo:z.number().int().positive(), part:z.string().regex(/^[A-Z]$/).optional(),
   prompt:sceneVideoDirectionSchema.shape.prompt.unwrap()}).strict();
@@ -54,14 +59,24 @@ function readDocument(file: string) {
 function readStory({episode}: z.infer<typeof episodeSchema>) {
   const dir = directoryFor(episode);
   const board = bytesAt(join(dir, 'scenes.js'));
-  return {synopsis:readDocument(join(dir,'synopsis.md')), detail:readDocument(join(dir,'scenario.md')),
+  const detail = readDocument(join(dir, 'scenario.md'));
+  const {prose, findings} = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/story.js')).scenarioDocument(detail.content);
+  return {synopsis:readDocument(join(dir,'synopsis.md')), detail, ...(detail.content?.includes('{{dialogue:') ? {renderedDetail:prose} : {}), ...(findings.length ? {dialogueFindings:findings} : {}),
     boardSha256:board === null ? null : hash(board)};
 }
 function writeStory(input: z.infer<typeof storyWrite>) {
   const {episode, dryRun, synopsis, detail, ...guards} = input;
-  const documents = [...(synopsis ? [{name:'synopsis.md', ...synopsis}] : []), ...(detail ? [{name:'scenario.md', ...detail}] : [])];
+  const dir = directoryFor(episode);
+  let detailed = detail;
+  if (detail && 'lineEdit' in detail) {
+    const current = readDocument(join(dir, 'scenario.md'));
+    if (!current.content || current.sha256 !== detail.expectedSha256) throw new Error('head_moved: reread scenario.md before editing dialogue');
+    const story = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/story.js'));
+    detailed = {content:story.editScenarioLine(current.content, detail.lineEdit), expectedSha256:detail.expectedSha256};
+  }
+  const documents = [...(synopsis ? [{name:'synopsis.md', ...synopsis}] : []), ...(detailed ? [{name:'scenario.md', ...detailed}] : [])];
   const command = join(REFERENCES_DIR, 'revise-story-documents.js');
-  const result = spawnSync(process.execPath, [command, directoryFor(episode), '-', ...(dryRun ? ['--dry-run'] : [])],
+  const result = spawnSync(process.execPath, [command, dir, '-', ...(dryRun ? ['--dry-run'] : [])],
     {input:JSON.stringify({...guards, documents}), encoding:'utf8', maxBuffer:16 * 1024 * 1024});
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(result.stderr.trim() || 'Story document writer failed');
@@ -130,7 +145,7 @@ function authoringTool<T extends z.ZodTypeAny>(name: string, title: string, desc
 
 export const episodeAuthoringTools = [
   authoringTool('story_read', 'Read episode story', 'Read the episode synopsis, detailed story and their revision hashes.', episodeSchema, readStory),
-  authoringTool('story_write', 'Write episode story', 'Save a synopsis or detailed story with document and storyboard revision checks.', storyWrite, writeStory),
+  authoringTool('story_write', 'Write episode story', 'Save prose or edit one spoken event in the detailed story. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
   authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and the storyboard revisions.', episodeSchema, readPrompts),
   authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board.', promptWrite, writePrompts),
   authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up visual styles, filming techniques and their usage guides.', z.object({}).strict(),
