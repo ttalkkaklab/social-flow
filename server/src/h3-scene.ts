@@ -591,8 +591,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const prompt = stored === undefined ? composedPrompt : [stored, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n');
   if (!backgroundMusic) assertUnscoredPrompt(prompt,[...spoken]);
   if (stored !== undefined) {
-    for (const member of cast.values()) if (!prompt.includes('{' + member.id + '.'))
-      warnings.push(`h3_picture_unnamed: ${member.id} is sent with pictures that the stored prompt never names. Name them as {${member.id}.face} or {${member.id}.image}.`);
+    // The shared video planner binds visible cast after each adapter has assigned its final media slots.
     for (const ref of references.values()) if (!prompt.includes('{' + ref.id + '.'))
       warnings.push(`h3_picture_unnamed: ${ref.id} is sent as a reference that the stored prompt never names.`);
     const sections = cameraPromptSections(stored, cards.length);
