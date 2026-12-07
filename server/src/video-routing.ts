@@ -467,7 +467,7 @@ function recordScenePrompt(plan: VideoPlan) {
   const h3Scene = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
   const promptVersion=plan.selection.model==='minimax-h3' && plan.voiceContinuity ? '.voice-v2'
     : changedReferencePrompt ? '.reference-voice-v2' : '';
-  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1';
+  const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1';
   const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
   const digest = hash(plan.args.prompt);
   fs.mkdirSync(path.dirname(file), {recursive:true});
@@ -928,6 +928,7 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
   for (let step = 0; ; step++) {
     try {
       let plan = buildVideoPlan(input, resolved, persist, step);
+      plan = bindShotCharacters(plan, resolved.context);
       plan = withGuideFrameInputs(plan,resolved.context);
       if (resolved.context.sceneDirection?.stagedAction) plan = withActionReferenceCoverage(plan,resolved.context);
       // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
@@ -952,6 +953,108 @@ function planPictureFiles(plan: VideoPlan): Set<string> {
       if (['start_image','end_image','image_references'].includes(media.role)) files.add(media.sourcePath);
   } else for (const ref of plan.imageBindings ?? []) if (ref.submitted) files.add(ref.path);
   return files;
+}
+
+/** Verify the final adapter inputs after slot limits, scene projection and prompt fitting. */
+function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
+  const {castIds} = load('../../skills/_shared/scene-references.js') as {castIds(value:unknown):string[]};
+  const {orderedSpeech} = load('../../skills/storyboard/references/scene-direction.js') as {
+    orderedSpeech(card:unknown):{speaker?:string; tts?:string; delivery?:string}[]};
+  const originals = context.board.SCENES as Record<string,unknown>[] | undefined;
+  const files = planPictureFiles(plan);
+  const registered = registeredVideoSubjects(context.board,context.episode,[...files]);
+  const slots = plan.promptSlots ?? [];
+  const gateway = plan.tool === 'astra_genai_scene';
+  const labels = gateway ? sceneLabels(genaiSceneSchema.parse(plan.args)) : undefined;
+  const wire = (slot:{key:string;label:string}) => {
+    if (!labels) return slot.label;
+    const key = Object.hasOwn(labels,slot.key) ? slot.key : Object.keys(labels).find(name => labels[name] === slot.label);
+    if (!key) throw new Error('character_image_required: no gateway slot for ' + slot.key);
+    return '{' + key + '}';
+  };
+  const notes = new Set<string>();
+  let cursor = 0;
+  const prompt = String(plan.args.prompt ?? '');
+  for (const [index, member] of (context.sceneMembers ?? [context.shot]).entries()) {
+    const card = originals?.find(row => row.id === member.id) ?? member;
+    const visual = card.visual as {character?:unknown;characters?:unknown;bystanders?:unknown;frames?:{start?:string}} | undefined;
+    const speech = orderedSpeech(card);
+    const turns = speech.filter(line => line.delivery === 'on_screen' && line.speaker && line.tts?.trim());
+    const cast = [...castIds(visual?.character ?? visual?.characters), ...castIds(visual?.bystanders),
+      ...requiredCharacters(card).map(person => person.character)];
+    const marks = plan.sceneRequest?.shots[index]?.openingPositions ?? (index === 0 ? context.sceneDirection?.openingPositions : undefined);
+    const staged = (marks ?? []).filter(mark => !/\b(off[- ]?(?:screen|camera)|out of (?:frame|view)|unseen|not (?:in|visible)|appears? (?:in a )?later)\b/i.test(mark.position) &&
+      !speech.some(line => line.speaker === mark.character && line.delivery !== 'on_screen'));
+    const compositionCast = new Set([...cast, ...staged.map(mark => mark.character)]);
+    const visible = new Set([...compositionCast, ...turns.map(line => line.speaker!)]);
+    if (!visible.size) continue;
+    const shot = String(card.id);
+    const frames = [card.referenceImage,visual?.frames?.start,
+      plan.sceneRequest?.images.find(pin => pin.shotId === shot && pin.role === 'start')?.path,
+      index === 0 && context.speechRoute?.opening].filter((file):file is string => typeof file === 'string')
+      .map(file => canonical(path.resolve(context.episode,'storyboard',file))).filter(file => files.has(file));
+    for (const actor of visible) {
+      const picture = slots.find(slot => slot.key === actor + '.face')
+        ?? slots.find(slot => slot.key.startsWith(actor + '.') && /\.(image|front|back|outfit|opening|closing|character)$/.test(slot.key));
+      const portrait = plan.characterBindings?.find(row => row.character === actor && row.shotId === shot && row.media === 'Image');
+      const owned = plan.sceneRequest?.images.find(pin => pin.character === actor && files.has(pin.path));
+      const composed = frames.some(file => registered.has(file) ? registered.get(file)!.has('character:' + actor) : compositionCast.has(actor));
+      const panel = [...registered.values()].some(owners => owners.has('character:' + actor));
+      if (!picture && !composed && !portrait && !owned && !panel)
+        throw new Error('character_image_required: ' + shot + ' needs a submitted picture of ' + actor + ' on ' + plan.tool +
+          '. Bind a character reference or send this shot’s cast composition.');
+      const slot = picture ?? (composed ? slots.find(row => row.key === shot + '.image') : undefined);
+      const reference = slot ? wire(slot) : portrait ? formatReferenceLabel('at_indexed','image',portrait.slot) : undefined;
+      const identity = reference ? actor + ' (' + reference + ')' : actor + (composed ? ' in the shot composition' : ' in the character reference');
+      const voice = slots.find(slot => slot.key === actor + '.voice');
+      const onCamera = turns.filter(line => line.speaker === actor);
+      if (onCamera.length && plan.voiceContinuity?.strategy === 'reference_voice' && !voice)
+        throw new Error('scene_speech_references: ' + shot + ' has no submitted voice slot for ' + actor);
+      const speaksNatively = ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy ?? '');
+      if ((!onCamera.length || !speaksNatively) && !speech.some(line => line.speaker === actor && line.delivery !== 'on_screen')) {
+        notes.add('Shot ' + (index+1) + ' appearance: ' + identity + '.');
+      }
+      for (const turn of onCamera) {
+        if (!speaksNatively) continue;
+        const words = turn.tts!;
+        const at = prompt.indexOf(words,cursor);
+        const headings = /^\s*(?:\[Shot (\d+)\]|Shot (\d+):)[ \t]*/gim;
+        const heading = at < 0 ? undefined : [...prompt.slice(0,at).matchAll(headings)].at(-1);
+        if (heading && context.sceneDirection?.prompt && prompt.match(headings)?.length === context.sceneMembers?.length && Number(heading[1] ?? heading[2]) !== index + 1)
+          throw new Error('scene_dialogue_shot: keep ' + actor + '’s line in shot ' + (index+1));
+        const lead = at < 0 ? '' : prompt.slice(cursor,at).replace(/["“‘「']\s*$/u,'').trimEnd()
+          .replace(/([:—–=,])\s*\n\s*/gu,'$1 ').split(/(?:[.!?]\s+|\n)/).at(-1) ?? '';
+        if (at >= 0) cursor=at+words.length;
+        const wrongVoice = slots.find(slot => slot.key.endsWith('.voice') && slot.key !== voice?.key &&
+          lead.includes(wire(slot)) && (!voice || wire(slot) !== wire(voice)));
+        if (wrongVoice) throw new Error('scene_dialogue_speaker: ' + shot + ' assigns ' + wrongVoice.key + ' to ' + actor + '’s line');
+        const otherFace = slots.find(slot => slot.key.split('.')[0] !== actor &&
+          slots.some(face => face.key.endsWith('.face') && face.label === slot.label) && lead.includes(wire(slot)));
+
+        if (otherFace && (!picture || !slots.some(slot => slot.label === picture.label && lead.includes(wire(slot)))))
+          throw new Error('scene_dialogue_speaker: ' + shot + ' names ' + otherFace.key + ' beside ' + actor + '’s line. Identify the speaking face.');
+        if (picture && lead.includes(wire(picture)) && (!voice || lead.includes(wire(voice)))) continue;
+        notes.add('In shot ' + (index+1) + ', only ' + identity + ' speaks' + (voice ? ' using ' + wire(voice) : '') + '.');
+      }
+    }
+  }
+  for (const line of prompt.split('\n')) notes.delete(line);
+  if (!notes.size) return plan;
+  // Preserve the adapter's opening-position header and the author's shot text.
+  const boundary = prompt.startsWith('Opening frame,') ? prompt.indexOf('\n\n') : -1;
+  const directions = [...notes].join('\n');
+  const bound = boundary < 0 ? directions + '\n' + prompt
+    : prompt.slice(0,boundary) + '\n' + directions + prompt.slice(boundary);
+  const rendered = labels ? resolveScenePlaceholders(bound,labels) : bound;
+  const limit = gateway ? genaiScenePromptLimit(String(plan.args.model))
+    : plan.tool === 'higgsfield_scene' ? 20000 : videoPromptLimit(plan.tool);
+  if (limit && [...rendered].length > limit)
+    throw new Error('scene_prompt_too_long: shorten the scene directions to leave room for the shot speaker and picture bindings');
+  const updated = {...plan,args:{...plan.args,prompt:bound},
+    promptHeader:boundary < 0 ? directions : bound.slice(0,bound.indexOf('\n\n')),
+    ...(plan.sceneRequest ? {sceneRequest:{...plan.sceneRequest,prompt:rendered}} : {})};
+  const {id:_id,...manifest} = planManifest(updated);
+  return {...updated,id:hash(manifest)};
 }
 
 function withGuideFrameInputs(plan: VideoPlan, context: Context): VideoPlan {
@@ -1735,7 +1838,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     }) : [],
     ...(typeof args.numFrames === 'number' ? {frames:args.numFrames} : {}),
   });
-  const plan = { ...body, id: hash(body), promptGuidance:{...guidance, advice}, ...(prepared ? {promptProfile, promptSlots:promptSlots.slots} : {}),
+  const plan = { ...body, id: hash(body), promptGuidance:{...guidance, advice}, promptSlots:promptSlots.slots, ...(prepared ? {promptProfile} : {}),
     // The author's template keeps the planner's names; `promptSlots` shows the numbers the gateway gives them.
     ...(sceneTool && sceneKeys ? {...scenePromptTemplate(composed.prompt, promptSlots, openingPrompt('', composed.positions), script),
       promptSlots:relabelSlots(promptSlots.slots, sceneKeys, sceneLabels(genaiSceneSchema.parse(args)))}

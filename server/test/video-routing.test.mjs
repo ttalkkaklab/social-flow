@@ -196,7 +196,7 @@ function verifyReferencePromptUpgrade(input,addedSentence) {
  const saved=planVideo(input,true);
  assert.equal(saved.args.prompt,preview.args.prompt);
  assert.equal(fs.readFileSync(oldFile,'utf8'),oldDigest);
- const newFile=oldFile+'.reference-voice-v2.camera-path-v1.reference-roles-v1';
+ const newFile=oldFile+'.reference-voice-v2.camera-path-v1.reference-roles-v1.cast-v1';
  assert.equal(fs.readFileSync(newFile,'utf8'),digest(JSON.stringify(saved.args.prompt)));
  fs.writeFileSync(newFile,oldDigest);
  assert.throws(()=>planVideo({...input,requestId:'conflicting-take'},true),/scene_prompt_mismatch/);
@@ -1277,6 +1277,21 @@ test('H3 binds each shot composition in its shot, keeps quoted prop words and ne
  assert.equal(sceneVideoTiming(f.board,f.episode)[0].finding?.code,'scene_duration_exceeded');
 });
 
+test('stored H3 dialogue binds each on-screen turn to its submitted face and voice', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
+ const direction=f.board.STRUCTURE.scenes[0].videoDirection;
+ f.board.SCENES[1].referenceImage='guest.png';
+ direction.prompt='[Shot 1] {hero.voice} asks: "You came."\n[Shot 2] {guest.voice} replies: "I stayed."';
+ f.save();
+ const input={episode:f.episode,sceneNo:1,requestId:'speaker-links',maxCostUsd:0};
+ const plan=planVideo(input,false);
+ assert.match(plan.args.prompt,/shot 1, only hero \(\{hero.face\}\) speaks using \{hero.voice\}/);
+ assert.match(plan.sceneRequest.prompt,/shot 2, only guest \(<Picture 2>\) speaks using <Audio 2>/);
+ direction.prompt=direction.prompt.replace('{guest.voice} replies: ', '{hero.voice} replies:\n');
+ f.save();
+ assert.throws(()=>planVideo(input,false),/scene_dialogue_speaker/);
+});
+
 test('each part of a scene spends its own five attempts and pins its own take key', async t => {
  const f=fixture(t,selection,{maxUsd:50});
  for (const card of f.board.SCENES) card.scene=1;
@@ -1701,6 +1716,16 @@ test('Veo keeps off-screen voices external, honors native dialogue authorization
   assert.ok(!JSON.stringify(body).includes('sample.wav'));
   assert.equal(body.parameters.generateAudio,true);
   assert.match(body.instances[0].prompt,/Come in\./);
+  assert.match(body.instances[0].prompt,/shot 1, only guest in the shot composition speaks/);
+  // A portrait registered to someone else cannot stand in for this shot's speaker.
+  f.board.SB_DOC.characters.push({id:'listener',panels:{face:'opening.png'}});
+  f.save();
+  assert.throws(plan,/character_image_required: s1.*guest/);
+  const lines = card.narration;
+  card.narration=[]; scene.speakers=[]; delete scene.videoDirection.dialogueVoice; f.save();
+  assert.throws(plan,/character_image_required: s1.*guest/);
+  card.narration=lines; scene.speakers=['guest']; scene.videoDirection.dialogueVoice='model_generated';
+  f.board.SB_DOC.characters.pop(); f.save();
   const id=saveHistoricalPlan(f.episode,generated,plan=>{plan.args.postLipSync=true;});
   const fetch=t.mock.method(globalThis,'fetch',()=>assert.fail('Historical post-lip-sync plan reached the provider'));
   await assert.rejects(ROUTES.video_approve({episode:f.episode,planIds:[id],request:'Approve the historical take'}),/post_lipsync_forbidden/);
@@ -2814,7 +2839,7 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  fs.writeFileSync(lockPrefix+'on-v4.camera-path-v1',archivedDigest);
  const plan=planVideo(input,true);
  assert.equal(fs.readFileSync(lockPrefix+'on-v4.camera-path-v1','utf8'),archivedDigest);
- assert.equal(fs.readFileSync(lockPrefix+'off-v5.camera-path-v1.reference-roles-v1','utf8'),digest(JSON.stringify(plan.args.prompt)));
+ assert.equal(fs.readFileSync(lockPrefix+'off-v5.camera-path-v1.reference-roles-v1.cast-v1','utf8'),digest(JSON.stringify(plan.args.prompt)));
  assert.equal(plan.args.prompt.split('{s1.image}').length-1,1);
  assert.match(plan.args.prompt,/Opening composition[^\n]*\nThe door is shut\.[\s\S]*opens the door[\s\S]*Closing state: The door is shut\./);
  const line=f.board.SCENES[0].narration[0],turn=plan.sceneRequest.shots[0].dialogue[0];
@@ -3377,7 +3402,7 @@ test('the same authored names take picture and audio tags on the H3 reference la
  assert.doesNotMatch(compiled.promptTemplate,/<(Picture|Audio) \d+>/);
  assert.equal(planVideo({...input,prompt:compiled.promptTemplate},false).args.prompt,compiled.args.prompt);
  const authored=planVideo({...input,prompt:'{hero.face} speaks with {hero.voice}: "You came." Hard cut to the next camera setup. {guest.face} replies with {guest.voice}: "I stayed." Match {s1.image}.'},false);
- assert.match(authored.args.prompt,/^<Picture 1> speaks with <Audio 1>: "You came\." Hard cut to the next camera setup\. <Picture 2> replies with <Audio 2>: "I stayed\." Match <Picture \d>\.$/);
+ assert.match(authored.args.prompt,/^Shot 1 appearance: guest \(<Picture 2>\)\.\n<Picture 1> speaks with <Audio 1>: "You came\." Hard cut to the next camera setup\. <Picture 2> replies with <Audio 2>: "I stayed\." Match <Picture \d>\.$/);
 });
 
 test('Seedance scene previews bind local motion to the selected model dialect', async t => {
