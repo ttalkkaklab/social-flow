@@ -38,9 +38,15 @@ function shotRows(win, card, directory, previous) {
 // set has no measurable longest interval. Only a model request receipt can prove submission.
 function guideCoverage(win, directory) {
   const parts = [], sceneDurations = [], sustainedSpeakers = [], globalFiles = new Set();
-  for (const scene of win.STRUCTURE?.scenes || []) {
-    const cards = (win.SCENES || []).filter(c => c.scene === scene.no && !['broll','outro'].includes(c.type));
-    if (!cards.length) continue;
+  const owners = new Map((win.STRUCTURE?.scenes || []).map(scene => [scene.no, scene]));
+  const cardsByScene = new Map();
+  for (const card of win.SCENES || []) {
+    if (!owners.has(card.scene) || ['broll','outro'].includes(card.type)) continue;
+    if (!cardsByScene.has(card.scene)) cardsByScene.set(card.scene, []);
+    cardsByScene.get(card.scene).push(card);
+  }
+  for (const [sceneNo, cards] of cardsByScene) {
+    const scene = owners.get(sceneNo);
     let units;
     try { units = sceneParts(scene, cards); } catch (error) {
       parts.push({key:String(scene.no), error:error.message});

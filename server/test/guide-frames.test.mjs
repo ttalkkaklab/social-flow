@@ -26,6 +26,20 @@ test('coverage distinguishes ordered compositions, unique pictures and missing m
   assert.equal(guides.guideCoverage(win,dir).sceneDurations[0].seconds,null);
 });
 
+test('opening windows follow the playback shots when scene owners were saved in another order', () => {
+  const board = {
+    STRUCTURE: {
+      sequences: [{id:'seq1', scenes:[1,2]}],
+      scenes: [{no:2,videoDirection:{durationSeconds:5}}, {no:1,videoDirection:{durationSeconds:9}}]
+    },
+    SCENES: [{id:'first',scene:1,type:'points'}, {id:'later',scene:2,type:'points'}]
+  };
+  const report = guides.guideCoverage(board, os.tmpdir());
+  assert.deepEqual(report.sceneDurations.map(row => row.scene), [1,2]);
+  assert.deepEqual(report.parts.map(part => [part.key,part.startSeconds,part.endSeconds]), [['1',0,9],['2',9,14]]);
+  assert.equal(report.parts[1].shots[0].openingWindow.earliest, 9);
+});
+
 test('a filled picture slot cannot satisfy the cadence target with a copy of an earlier image', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reused-pictures-'));
   t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
