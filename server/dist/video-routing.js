@@ -940,6 +940,7 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
     for (let step = 0;; step++) {
         try {
             let plan = buildVideoPlan(input, resolved, persist, step);
+            plan = withGuideFrameInputs(plan, resolved.context);
             if (resolved.context.sceneDirection?.stagedAction)
                 plan = withActionReferenceCoverage(plan, resolved.context);
             // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
@@ -952,7 +953,7 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
         }
     }
 }
-function withActionReferenceCoverage(plan, context) {
+function planPictureFiles(plan) {
     const files = new Set();
     if (plan.tool === 'astra_genai_scene') {
         const args = genaiSceneSchema.parse(plan.args);
@@ -974,6 +975,27 @@ function withActionReferenceCoverage(plan, context) {
         for (const ref of plan.imageBindings ?? [])
             if (ref.submitted)
                 files.add(ref.path);
+    return files;
+}
+function withGuideFrameInputs(plan, context) {
+    const rows = (context.sceneMembers ?? [context.shot]).flatMap(card => {
+        const frames = card.visual?.guideFrames ?? [];
+        return frames.map((frame, i) => ({ shotId: String(card.id), order: i + 1, path: frame.path }));
+    });
+    if (!rows.length)
+        return plan;
+    const files = planPictureFiles(plan);
+    const guideFrameInputs = rows.map(row => {
+        const absolute = row.path && path.resolve(context.episode, 'storyboard', row.path);
+        const status = !absolute || !fs.existsSync(absolute) ? 'pending' :
+            files.has(fs.realpathSync(absolute)) ? 'in_request' : 'board_only';
+        return { ...row, status };
+    });
+    const { id: _id, ...body } = planManifest(plan);
+    return { ...plan, guideFrameInputs, id: hash({ ...body, guideFrameInputs }) };
+}
+function withActionReferenceCoverage(plan, context) {
+    const files = planPictureFiles(plan);
     const shots = (context.sceneMembers ?? []).map(card => {
         const file = fs.realpathSync(path.resolve(context.episode, 'storyboard', String(card.referenceImage)));
         verifyImageFile(file);

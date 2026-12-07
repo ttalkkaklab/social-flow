@@ -786,6 +786,52 @@ describe('story first, then characters and lines', () => {
     assert.deepEqual(statuses(), ['check_speech','check_speech']);
   });
 
+  it('a linked line can continue past its picture on consecutive compatible shots before the response', () => {
+    const dir = tmp();
+    const spoken = {kind:'dialogue', key:'condition', character:'guard', to:'elia', delivery:'off_screen', text:'Wait here until the bell.'};
+    const response = {kind:'action', key:'opens', requires:['condition'], text:'Elia opens the gate.'};
+    writeFileSync(join(dir,'scenario.md'), '```scenario-json\n' + JSON.stringify({beats:[{events:[spoken,response]}]}) + '\n```\n');
+    const shot = (id, pictureBeat, tts) => ({id, scene:1, pictureBeat,
+      narration:[{speaker:'guard',delivery:'off_screen',tts}],
+      performance:[{kind:'dialogue',group:1,character:'guard',to:'elia',key:'condition'}]});
+    const first = shot('s0001','start','Wait here');
+    const last = shot('s0002','continuation','until the bell.');
+    const answer = {id:'s0003',scene:1,pictureBeat:'finish',performance:[response]};
+    const board = {SCENES:[first,last,answer], STRUCTURE:{sequences:[{scenes:[1]}], scenes:[{no:1,pictureBeats:[
+      {key:'start',scenarioEvents:['condition']},{key:'continuation'},{key:'finish',scenarioEvents:['opens']},
+    ]}]}};
+    const {readScenarioContinuity} = createRequire(import.meta.url)('../../skills/storyboard/references/scenario-continuity.js');
+    const read = () => readScenarioContinuity(dir,board).links[0];
+    const status = () => read().status;
+    assert.equal(status(),'linked');
+    assert.deepEqual(read().evidence.pictures[0].spokenShotIds,['s0001','s0002']);
+    last.performance[0].key = 'another-line';
+    assert.equal(status(),'check_speech');
+    delete last.performance[0].key;
+    assert.equal(status(),'linked');
+    last.performance[0].to = 'someone-else';
+    assert.equal(status(),'check_speech');
+    last.performance[0].to = 'elia';
+    last.narration[0].tts = 'until noon.';
+    assert.equal(status(),'check_speech');
+    last.narration[0].tts = 'until the bell.';
+    board.SCENES.splice(1,0,{id:'silent',scene:1});
+    assert.equal(status(),'check_speech');
+    board.SCENES.splice(1,1);
+    last.scene = 2;
+    assert.equal(status(),'check_speech');
+    last.scene = 1;
+    board.SCENES = [first,{...answer,performance:[response,...last.performance],narration:last.narration}];
+    assert.equal(status(),'out_of_order');
+    board.SCENES[1].performance.reverse();
+    assert.equal(status(),'linked');
+    spoken.text='まだ間に合います。';
+    writeFileSync(join(dir,'scenario.md'), '```scenario-json\n' + JSON.stringify({beats:[{events:[spoken,response]}]}) + '\n```\n');
+    first.narration[0].tts='まだ';
+    last.narration[0].tts='間に合います。';
+    assert.equal(status(),'linked');
+  });
+
   it('a board records its story language once and keeps it', () => {
     const dir = tmp(), sequences = [{ id: 'q1', title: 'Opening', purpose: 'They meet' }];
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences });
@@ -2090,6 +2136,69 @@ describe('images and the video prompt follow the icon attributes', () => {
     const completed = await ROUTES.shot_image({ path: dir, id: args.id, action: 'complete', requestId, usedReferenceImages });
     assert.equal(completed.isError, false);
     assert.equal(readBoard(dir).win.SCENES[0].visual.frames.start, 'images/' + requestId + '.png');
+  });
+  it('generates an indexed guide from its own composition and adopts only that row on host completion', async () => {
+    const {dir} = pictureBoard(); icons(dir);
+    const id = 's0002';
+    make(dir,id,'start',{location:'room'}); make(dir,id,'end');
+    const board = readBoard(dir).win, card = board.SCENES[1];
+    card.shot.videoDesign = {...card.shot.videoDesign,before:'Mina opens the green curtain.'};
+    card.visual.guideFrames = [
+      {triggers:['opening'],picture:'Mina opens the green curtain.',path:card.visual.frames.start},
+      {triggers:['reaction'],picture:'Mina draws her hand back from a broken latch.'},
+      {triggers:['result'],picture:'깨진 창문 고리'},
+    ];
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(board));
+    const episode = join(dir,'..');
+    writeFileSync(join(dir,'synopsis.md'),'Mina discovers a broken window latch.');
+    writeFileSync(join(dir,'scenario.md'),'---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n'+JSON.stringify({primaryHookType:'in_medias_res',beats:[
+      {events:[{kind:'dialogue', character:'mina', text:'안녕'}]},
+    ]})+'\n```\n');
+    const status = () => manageWorkflow({episode,action:'status'}).authoringStatus;
+    manageWorkflow({episode,action:'complete',authoringStage:'story',expectedRevision:status().storyRevision});
+    const reviewed = status().boardRevision;
+    manageWorkflow({episode,action:'complete',authoringStage:'storyboard',expectedRevision:reviewed});
+    const generate = (guideFrame, extra={}) => ROUTES.shot_image({path:dir,id,guideFrame,...extra});
+    const capture = async (guideFrame, extra={}) => {
+      const r = await generate(guideFrame,extra);
+      assert.equal(r.isError,false,r.content[0].text);
+      const text = r.content[0].text, requestId = /Pending host request: ([^;]+)/.exec(text)[1];
+      const usedReferenceImages = [...text.matchAll(/^  Image \d+: (.+)$/gm)].map(match => match[1]);
+      assert.ok(usedReferenceImages.some(p=>p.endsWith('places/room.png')));
+      assert.ok(usedReferenceImages.some(p=>p.endsWith('face.png')));
+      assert.doesNotMatch(text,/Mina opens the green curtain/);
+      return {text,requestId,complete:{path:dir,id,guideFrame,action:'complete',requestId,usedReferenceImages}};
+    };
+    await assert.rejects(generate(3),/image_prompt_language/);
+    await assert.rejects(generate(4),/shot_image_guide_missing/);
+    await assert.rejects(generate(2,{role:'shot_reference'}),/shot_image_guide_scope/);
+    const a = await capture(2), duplicate = await capture(2);
+    const b = await capture(3,{prompt:'The broken brass latch lies on the sill.'});
+    assert.match(a.text,/Mina draws her hand back/);
+    assert.match(b.text,/broken brass latch/);
+    for (const row of [a,duplicate,b]) writeFileSync(join(dir,'images',row.requestId+'.png'),png);
+    await assert.rejects(ROUTES.shot_image({...a.complete,guideFrame:3}),/request_required|request_mismatch/);
+    for (const row of [b,a]) {
+      const receipt = await ROUTES.shot_image(row.complete);
+      assert.equal(receipt.isError,false,receipt.content[0].text);
+    }
+    const current = readBoard(dir).win.SCENES[1];
+    const expected = structuredClone(card);
+    expected.visual.guideFrames[1].path='images/'+a.requestId+'.png';
+    expected.visual.guideFrames[2].path='images/'+b.requestId+'.png';
+    assert.deepEqual(current,expected);
+    assert.equal(status().validatedRevisions.storyboard,reviewed);
+    await assert.rejects(ROUTES.shot_image(duplicate.complete),/request_stale/);
+    const edited = await capture(2);
+    writeFileSync(join(dir,'images',edited.requestId+'.png'),png);
+    const file = join(dir,expected.visual.guideFrames[1].path);
+    writeFileSync(file,Buffer.concat([png,Buffer.from('revision')]));
+    await assert.rejects(ROUTES.shot_image(edited.complete),/request_stale/);
+    writeFileSync(file,png);
+    const revision = readBoard(dir).win;
+    revision.SCENES[1].visual.guideFrames[1].picture='A finger touches the splintered sill.';
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(revision));
+    await assert.rejects(ROUTES.shot_image(edited.complete),/request_stale/);
   });
   it('refuses host completion after a plan or reference changes without relabelling its framing', () => {
     const { dir } = pictureBoard(); icons(dir);

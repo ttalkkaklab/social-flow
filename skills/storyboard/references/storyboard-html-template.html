@@ -1476,6 +1476,11 @@
     .meta-grid { grid-template-columns: 1fr; }
   }
 
+  .shot-guides { margin: 0.6rem 0; }
+  .shot-guides summary { cursor: pointer; }
+  .shot-guides li { padding: .3rem 0; }
+  .shot-guides img { max-width: 100%; height: auto; vertical-align: middle; margin-right: .6rem; }
+  .shot-guides small { margin-right: .6rem; }
   /* Responsive review layout: keep frame comparisons and narration readable. */
   @media screen {
     .wrap { max-width: 1240px; padding: 32px clamp(16px, 3vw, 40px) 80px; }
@@ -6010,10 +6015,26 @@ window.STORYBOARD_READY = (async function () {
       '</summary><div class="seq-body">';
   };
   var seqClose = function () { if (!seqOpen) return ""; seqOpen = false; return "</div></details>"; };
-  if (stSeqs.length === 1 && !shotGroups.some(function (g) { return g.sequence; }))
+  // Shot-level editorial groups share the existing production cards and players.
+  var editorialRanges = stSeqs.some(function (q) { return q.fromShot != null; })
+    ? window.STRUCTURE_CONTRACT.sequenceRanges(window).ranges : [];
+  var editorialStarts = new Map(editorialRanges.map(function (range) { return [range.first, range]; }));
+  if (editorialRanges.length) {
+    h += '<nav class="scene-jumps" aria-label="' + esc(T.seqKicker) + '">' + editorialRanges.map(function (range) {
+      return '<a href="#shot-' + range.first + '">' + copy(range.title) + ' · ' +
+        esc(T.shotCap(range.first)) + '–' + range.last + '</a>';
+    }).join(' · ') + '</nav>';
+  }
+  if (!editorialRanges.length && stSeqs.length === 1 && !shotGroups.some(function (g) { return g.sequence; }))
     h += seqHead(stSeqs[0].title, stSeqs[0], shotGroups);
+  var guideParts = (window.REVIEW_GUIDES || {}).parts || [];
+  var guideShots = new Map(guideParts.flatMap(function (part) {
+    return (part.shots || []).map(function (shot) { return [shot.shotId, shot]; });
+  }));
+  var guideNames = LANG === 'ko' ? {opening:'시작', speaker:'화자', angle:'새 구도', action_start:'동작 시작', reaction:'반응', result:'결과', continuity:'연속 동작'} :
+    {opening:'Opening', speaker:'Speaker', angle:'New angle', action_start:'Action starts', reaction:'Reaction', result:'Result', continuity:'Continuity'};
   shotGroups.forEach(function (grp) {
-    if (grp.sequence && grp.sequence !== prevSeq) {
+    if (!editorialRanges.length && grp.sequence && grp.sequence !== prevSeq) {
       h += seqClose() + seqHead(grp.sequence, stSeqs.filter(function (q) { return q.title === grp.sequence; })[0],
                                 shotGroups.filter(function (g) { return g.sequence === grp.sequence; }));
       prevSeq = grp.sequence;
@@ -6032,6 +6053,9 @@ window.STORYBOARD_READY = (async function () {
       coverage = window.SCENE_DIRECTION.resolve(sc || {}, grp.items.map(function (item) { return item.s; }));
       var soundRow = audiencePlan.scenes.find(function (row) { return row.no === grp.scene; });
       var dir = sc?.videoDirection;
+    var guideUnit = (window.REVIEW_GUIDES?.parts || []).find(function (unit) { return unit.key === String(grp.label || grp.scene); });
+    var guideStats = guideUnit && guideUnit.shots?.some(function (card) { return card.explicit; }) ?
+      ' · ' + (LANG === 'ko' ? '샷 이미지 ' : 'Shot images ') + guideUnit.present + '/' + (guideUnit.present + guideUnit.pending) : '';
       var scLen = dir?.h3Pacing?.seconds ?? dir?.durationSeconds;
       if (!Number.isFinite(scLen)) scLen = grp.items.reduce(function (n, it) {
         return n === null || typeof it.s.duration !== "number" ? null : n + it.s.duration;
@@ -6051,7 +6075,7 @@ window.STORYBOARD_READY = (async function () {
            (scSummary ? '<p class="scene-band-synopsis">' + copy(scSummary) + "</p>" : "") +
            sceneOutHtml(sc) + (lastPart ? sceneExitIcon(grp) : '<span class="scene-exit part-join" data-part-join="' + esc(partJoin) + '" title="' + esc(entry?.reason || '') + '">' + joinIcon(partJoin) +
              (LANG === 'ko' ? '다음 파트 연결 · 편집 · ' : 'Next part · edit · ') + esc(entry ? joinName(partJoin) : (LANG === 'ko' ? '바로 전환' : 'straight cut')) + '</span>') + "</span>" +
-           '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + "</span>" +
+           '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + esc(guideStats) + "</span>" +
            '</summary><div class="scene-band-body">';
       var takes = sceneCardTakes(grp, players, firstPart);
       h += sceneMediaHtml(grp, takes);
@@ -6071,6 +6095,14 @@ window.STORYBOARD_READY = (async function () {
     // Ungrouped historical cards use their original number.
     var sceneKey = g.scene, firstOfScene = item === grp.items[0];
     var narr = s.narration || [];
+    var editorialStart = editorialStarts.get(no);
+    if (editorialStart) {
+      h += '<header class="seq-head" data-sequence-start="' + esc(editorialStart.firstShotId) + '"><div class="seq-main"><span class="seq-kicker">' +
+        esc(T.seqKicker) + ' · ' + esc(T.shotCap(no)) + '–' + editorialStart.last + '</span><strong class="seq-title">' +
+        copy(editorialStart.title) + '</strong><span class="seq-purpose">' + copy(editorialStart.purpose || '') + '</span>' +
+        (editorialStart.question ? '<span class="seq-question">' + copy(editorialStart.question) +
+          (editorialStart.payoff ? ' <b>→ S#' + esc(String(editorialStart.payoff)) + '</b>' : '') + '</span>' : '') + '</div></header>';
+    }
     h += '<article class="scene" id="shot-' + no + '"><div class="scene-head">';
     h += '<span class="scene-no" title="' + esc(T.shotCap(no) + " · " + (T.type[s.type] || s.type)) + '"><small>' + (LANG === "ko" ? "샷" : "SHOT") + "</small><b>" + (no < 10 ? "0" : "") + no + "</b></span>";
     if (s.visual && s.visual.video && s.visual.video.speechStatus === 'stale')
@@ -6251,6 +6283,18 @@ window.STORYBOARD_READY = (async function () {
       return '<div class="shot-chips">' + chips + (cast ? '<span class="shot-cast">' + cast + "</span>" : "") + "</div>";
     });
 
+    var guides = guideShots.get(s.id);
+    if (guides && guides.explicit) {
+      h += '<details class="shot-guides" data-guide-shot="' + esc(s.id) + '"><summary>' +
+        (LANG === 'ko' ? '샷 이미지' : 'Shot images') + ' · ' + guides.frames.filter(function (f) { return f.available; }).length + '/' +
+        guides.frames.length + '</summary><ol>';
+      guides.frames.forEach(function (f) {
+        h += '<li>' + (f.available ? '<a href="' + esc(f.path) + '" target="_blank" rel="noopener"><img loading="lazy" width="180" alt="' +
+          esc(f.picture) + '" src="' + esc(f.path) + '"></a>' : '<small>' + (LANG === 'ko' ? '이미지 대기' : 'Image pending') + '</small>') +
+          '<span><b>' + esc(f.triggers.map(function (t) {return guideNames[t];}).join(' · ')) + '</b> ' + esc(f.picture) + '</span></li>';
+      });
+      h += '</ol></details>';
+    }
     var directionIcons = '';
     if (scopedRows) directionIcons = directionAttributes(sc, scopedRows, s, false, no);
     else if (sc && coverage && rmode === 'still_camera' && sc.directionDefaults)

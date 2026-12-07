@@ -3159,6 +3159,8 @@ function main() {
   require('../../channel/references/character-sheet.js').sourceErrors(win, path.dirname(scenesPath)).forEach(what =>
     findings.push({ level: 'bad', where: 'character identity', what }));
   const boardDir = path.dirname(scenesPath);
+  const continuity = require('./scenario-continuity.js').readScenarioContinuity(boardDir, win);
+  findings.push(...require('./scenario-speech.js').speechFindings(continuity.dialogue));
   const episodeRoot = path.dirname(path.dirname(boardDir));
   const channelDir = path.basename(episodeRoot) === 'episodes' ? path.dirname(episodeRoot) : profilePath ? path.dirname(profilePath) : null;
   if (channelDir) require('../../channel/references/character-panels.js').boardPanelFindings(win, boardDir, channelDir).forEach(f =>

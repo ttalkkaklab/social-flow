@@ -80,7 +80,7 @@ the lines. Hold the board to these before detail work and again before delivery:
 
 **Plan the pictures before timing the scene.** For every new story scene, work from the scenario with its ending hidden at the point the viewer first encounters it. At each consequential change, ask what the person noticed, what made the first option fail or the choice possible, and what the next person saw that made them react. Name the physical evidence: where the object came from, who holds it, the landmark that stays put across a move, or the same posture on either side of a time cut. Only include questions this scene raises. A legible held composition can carry a cause and its reaction together. An intended ellipsis can land on a changed state; preserve the mystery and cue the place or time. For a one-take, plan one opening picture and put its later changes in the shot action.
 
-Write the necessary distinct opening pictures in viewing order as `storyboard_scene.scenes[].pictureBeats`. Each has a stable scene-local `key`, a `summary` in the story language and an English `opening` that can be photographed in one instant. For example, a jammed clock already running after a cut skips the discovery that motivated the repair. Show the stopped hands, the loose battery visible as the owner opens the back, then the hands moving again with the battery seated. A clock shown ticking over an intentional overnight cut needs only the time cue. Choose the pictures for this story without a minimum count.
+Write the necessary distinct opening pictures in viewing order as `storyboard_scene.scenes[].pictureBeats`. Each has a stable scene-local `key`, a `summary` in the story language and an English `opening` that can be photographed in one instant. For example, a jammed clock already running after a cut skips the discovery that motivated the repair. Show the stopped hands, the loose battery visible as the owner opens the back, then the hands moving again with the battery seated. A clock shown ticking over an intentional overnight cut needs only the time cue. Choose each picture for a visible change. Check longer performances against the three-second guide target.
 
 Call `storyboard_shot` with `{"path":"…","completeScene":1,"shots":[]}` to create the planned cards in order. On a partial outline first bind existing cards by ID and `pictureBeat` in `shots` in that same call; only missing moments are inserted. Give the new cards their cast, lines, camera and action in the normal authoring steps. Read `storyboard_read.pictureCoverage`. Look at the opening pictures in order with summaries and dialogue hidden. For an unseen reveal, name only what the audience can know yet. Where a fresh viewer has to invent a cause, add the missing moment to the scene plan and complete the scene again. If one picture can show the evidence, improve that composition. Keep the scene and make another production part when the pictures exceed a model call.
 
@@ -92,6 +92,16 @@ prerequisite to its planned picture and shot. Check the shot's actual action or
 spoken words with the summaries hidden. If a reason exists only in the notes,
 stage it in the shot. If the scenario itself skips the reason, repair it there
 before adding a picture. See the [scenario event example](references/character-scenarios.md#complete-scenes-before-shots).
+
+Compare the current scenario with the board using `check-story.js <storyboard> --compare`.
+It lists missing, changed, repeated or reordered words from the native soundtrack, including unkeyed scenario events.
+A line may span shots. Check the visible rule, object custody and the time someone learned a fact against the performed action as well.
+Have the cold reader distinguish what a test proves from what a later admission establishes. Restore any condition or fallback behind a character's decision.
+
+Read the last shot of each sequence into the first shot of the next. Keep a discovery with the face, answer or reaction that pays it.
+A time jump opening another story can have its own sequence. If a dramatic turn falls inside an existing shooting scene,
+set the next sequence's `fromShot` to its first stable shot ID. The review page shows the editorial ranges and retains the shooting scenes and their takes.
+Read the action under each production part title and correct old titles after shifting a beat.
 
 Before delivery, give one fresh reader the [cold read](#6-validate-and-deliver-the-plan-honestly).
 
@@ -913,3 +923,5 @@ information/action needs, not a diversity quota. Match canonical MS (waist-up), 
 (mid-thigh), reference panels and camera fields. A static rack-focus cut selects
 both ids so the focus change survives the camera icon and provider prompt.
 Review actual images and footage before claiming the planned technique was achieved.
+
+Across video models, plan ordered shot images at speaker changes, camera changes and the start, reaction and visible result of an action. Budget roughly one distinct picture per three seconds of performance. For each sustained speaker run in the coverage report, identify what the listener learns, sees or does during each line. Stage any handover or consequence at the moment the words earn it. For the first promise, clue and payoff, check when the viewer can first reach the shot with `check-story.js BOARD --elapsed-before=SHOT_ID`. An untimed take gives an interval for its interior shots. Inspect the images the selected operation can receive and the unbound board pictures before rendering. See [scene video inputs](references/scene-video-inputs.md#plan-the-pictures-before-selecting-the-video-operation).

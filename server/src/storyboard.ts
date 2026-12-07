@@ -11,7 +11,7 @@ import { readImageState } from './image-state.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { speakerBindingSchema } from './video-voice.js';
 import { attributeWords, resolvedDirection, expressionWords } from './video-prompt.js';
-import { hookFactorsContract, hookFactorsSchema, readOpeningReviewSummary, type HookPractice } from './opening-review.js';
+import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, readOpeningReviewSummary, type HookPractice } from './opening-review.js';
 import { refreshAudienceReview, refreshVideoReview } from './video-review.js';
 import { characterPanels } from './video-image-inputs.js';
 /**
@@ -87,6 +87,7 @@ interface Contract {
     RENDER_MODES: string[]; PRODUCTION_MODES: string[]; CHARGES_OPEN: string[]; CHARGES_CLOSE: string[]; TRANSITION_RE: RegExp;
   };
   check(win: Board, opts?: { draft?: boolean }): Finding[];
+  sequenceRanges(win: Board): {ranges:Array<{id:string; sceneNumbers:number[]}>; findings:Finding[]};
   sceneGeography(win: Board, no: number | undefined, proposed?: {id: string; location?: string}): {locationId?: string; findings: Finding[]};
   joinOwner(scene: Scene | undefined, previous: Shot | undefined, shot: Shot): 'model' | 'part' | 'scene' | 'card' | 'opening';
   modelJoin(shot: Shot): {transition: string; transitionCue?: string};
@@ -320,6 +321,7 @@ export const sequenceSchema = z
   .object({
     id: nonEmpty.describe('Stable id, e.g. "q1"'),
     title: z.string().optional().describe('The heading the approval page draws'),
+    fromShot: nonEmpty.nullable().optional().describe('First story shot of the editorial sequence. Omit or clear to use its first shooting scene.'),
     purpose: z.string().optional().describe('The one purpose that binds these scenes — two purposes are two sequences'),
     question: nonEmpty.optional().describe('The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real'),
     payoff: z.number().int().positive().optional().describe('The scene number that answers the question or shows the proof'),
@@ -363,7 +365,13 @@ export const cameraSchema = z.record(z.unknown()).superRefine((value, ctx) => {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message });
 });
 const imagePromptRole = z.enum(['start','end','shot_reference','scene_start','scene_end']);
+export const guideFramesSchema = z.array(z.object({
+  triggers: z.array(z.enum(['opening','speaker','angle','action_start','reaction','result','continuity'])).nonempty(),
+  picture: nonEmpty.describe('Visible subject, framing and changed state in this composition'),
+  path: nonEmpty.optional().describe('Inspected local composition image relative to the storyboard'),
+}).strict());
 const visualSchema = z.object({
+  guideFrames: guideFramesSchema.optional(),
   imagePromptDrafts: z.record(imagePromptRole, nonEmpty).optional(),
   camera: cameraSchema.optional(),
   characterInputs: z.array(z.object({
@@ -677,7 +685,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     contract: 'storyboard-integrity-v1', modulePath: runtimeFile,
     loadedAt: runtimeLoadedAt, loadedModuleSha256: runtimeModuleSha256,
     diskModuleSha256: createHash('sha256').update(readFileSync(runtimeFile)).digest('hex'),
-    features: ['boundaryReview', 'sceneVideoTiming', 'videoTiming', 'imageFraming', 'editImpact', 'scenarioContinuity'],
+    features: ['boundaryReview', 'sceneVideoTiming', 'videoTiming', 'imageFraming', 'editImpact', 'scenarioContinuity', 'guideCoverage'],
     referenceModules: 'not_verified; module hashes exclude runtime-loaded skills and their require cache',
     note: 'Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating.',
   };
@@ -725,6 +733,9 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   });
   result.crossSceneSharedPictures = [...pictured].filter(([,cards]) => new Set(cards.map(card => card.scene)).size > 1)
     .map(([image, cards]) => ({image, cards}));
+  result.guideCoverage = (loadFromHere(join(REFERENCES_DIR, 'guide-frames.js')) as {
+    guideCoverage(board: Board, directory: string): unknown;
+  }).guideCoverage(win, dirname(file));
   result.scenarioContinuity = scenarioContinuity(file, win);
   result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming, sceneTimings);
   if (args.includeTechniques !== false) result.techniqueCatalog = {
@@ -1693,7 +1704,8 @@ const OPENING_WINDOWS: Record<'short' | 'long', Record<string, string>> = {
     facebook: 'Facebook: one-minute views',
   },
 };
-export type OpeningPlan = { promise?: string; firstFrame?: string; title?: string; thumbnail?: string; widen?: string };
+export type OpeningPlan = { promise?: string; firstFrame?: string; title?: string; thumbnail?: string; widen?: string;
+  reviewWitness?: z.infer<typeof openingWitnessSchema> };
 
 /** The opening plan read against the board's format and the episode's enabled platforms (opening-by-format.md).
  *  A reading, never a gate: it names a missing plan or packaging, the shots inside the window and a first line
@@ -1949,6 +1961,7 @@ export const storySequenceSchema = z.object({
     id: nonEmpty.describe('Stable id, e.g. "q1"'),
     title: nonEmpty.describe('The heading the approval page draws'),
     purpose: nonEmpty.describe('The one purpose that binds its scenes'),
+    fromShot: sequenceSchema.shape.fromShot,
     question: nonEmpty.optional().describe('The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real'),
     payoff: z.number().int().positive().optional().describe('The scene number that answers the question or shows the proof'),
   }).strict()).min(1),
@@ -1958,6 +1971,7 @@ export const storySequenceSchema = z.object({
     title: nonEmpty.optional().describe('Long-form: the title the first 30 s confirms'),
     thumbnail: nonEmpty.optional().describe('Long-form: the thumbnail picture the first 30 s confirms'),
     widen: nonEmpty.optional().describe('Long-form: the question bigger than the packaging, opened before 30 s'),
+    reviewWitness: openingWitnessSchema.optional(),
   }).strict().optional().describe('The opening plan, recorded as STORY.opening; a new value replaces the old one'),
 }).strict();
 export const storySceneSchema = z.object({
@@ -1993,6 +2007,7 @@ export const storyShotSchema = z.object({
   completeScene: z.number().int().positive().optional(),
   shots: z.array(z.object({
     pictureBeat: nonEmpty.nullable().optional(),
+    guideFrames: guideFramesSchema.optional(),
     id: shotIdSchema.optional().describe('Revise this shot; without it a new shot is added at the end of its scene'),
     scene: z.number().int().positive().describe('The scene number — written first with story_scene'),
     place: nonEmpty.optional(), locationId: nonEmpty.optional(),
@@ -2067,7 +2082,8 @@ export function writeStorySequences(args: z.infer<typeof storySequenceSchema>): 
   const sequences = upsertBy(st.sequences, args.sequences.map((q) =>
     ({ ...st.sequences.find((old) => old.id === q.id), ...q, scenes: st.sequences.find((old) => old.id === q.id)?.scenes ?? [] })), 'id');
   // The payoff is one of the sequence's own scenes (storyboard_check); before its scenes exist there is nothing to compare.
-  const notes: Finding[] = sequences.filter((q) => q.payoff !== undefined && q.scenes.length && !q.scenes.includes(q.payoff))
+  const ranges = sequences.some(q => q.fromShot) ? contract().sequenceRanges({...win, STRUCTURE:{...st, sequences}}).ranges : [];
+  const notes: Finding[] = sequences.filter((q) => q.payoff !== undefined && q.scenes.length && !(ranges.find(r => r.id === q.id)?.sceneNumbers ?? q.scenes).includes(q.payoff))
     .map((q) => ({ level: 'warn', where: `sequence ${q.id}`, what: `payoff names scene ${q.payoff}, which is outside this sequence — fix it with story_sequence or story_scene` }));
   if (args.expectedSha256 !== undefined && args.expectedSha256 !== sha256) throw new Error('head_moved: reread storyboard');
   const hookChange = { requested: args.primaryHookType, hookFactors: args.hookFactors, expectedSha256: args.expectedSha256,
@@ -2260,7 +2276,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     return at;
   };
   const origin = new Map<Shot, Shot>();
-  for (const { id, pictureBeat, transitionCue, ...entry } of args.shots) {
+  for (const { id, pictureBeat, guideFrames, transitionCue, ...entry } of args.shots) {
     const owner = st.scenes.find(scene => scene.no === entry.scene);
     if (pictureBeat && !owner?.pictureBeats?.some(beat => beat.key === pictureBeat))
       throw new Error(`picture_plan_key: scene ${entry.scene} has no picture beat ${pictureBeat}`);
@@ -2275,6 +2291,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     if (id || index >= 0) {
       if (index < 0) throw new Error(`story_shot: no shot with id ${id} on this board`);
       const [old] = shots.splice(index, 1), revised = { ...old, ...story };
+      if (guideFrames) revised.visual = {...old.visual, guideFrames};
       if (pictureBeat && ['broll','outro'].includes(old.type))
         throw new Error('picture_plan_key: bind a picture beat to a main shot in its scene');
       if (pictureBeat && boundIndex >= 0 && index !== boundIndex)
@@ -2285,7 +2302,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
       shots.splice(old.scene === story.scene ? index : endOf(story.scene), 0, revised);
       continue;
     }
-    shots.splice(endOf(story.scene), 0, { type: 'points', ...story, ...(pictureBeat ? {pictureBeat} : {}) } as Shot);
+    shots.splice(endOf(story.scene), 0, { type: 'points', ...story, ...(pictureBeat ? {pictureBeat} : {}), ...(guideFrames ? {visual:{guideFrames}} : {}) } as Shot);
   }
   if (args.completeScene !== undefined) {
     const scene = st.scenes.find(row => row.no === args.completeScene);
@@ -3211,6 +3228,7 @@ export const shotImageSchema = z.object({
   action: z.enum(['generate', 'complete']).default('generate').describe('generate plans/runs a new image; complete adopts a saved host output without generating'),
   requestId: nonEmpty.optional().describe('The host handoff requestId to complete'),
   frame: z.enum(['start', 'end']).default('start').describe('start: the first image; end: the last image of a first_last shot'),
+  guideFrame: z.number().int().positive().optional().describe('One-based visual.guideFrames row to generate or complete'),
   prompt: nonEmpty.optional().describe('What the frame shows, in English: who is where, doing what, facing which way, expression and light'),
   usedReferenceImages: z.array(nonEmpty).optional().describe('On host completion, report the ordered file paths attached to the actual host image call'),
   faceCharacter: nonEmpty.optional().describe('With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe'),
@@ -3229,6 +3247,7 @@ export const shotImageSchema = z.object({
 }).strict();
 type ImageRef = { id: string; path: string; role: string; use: string; purpose: string; wardrobe?: 'fitting'; defaultOutfit?: string };
 export interface ShotImageRequest {
+  guideFrame?: number;
   boardRevision?: string;
   episode: string; assetId: string; requestId: string; tool?: string; operation: 'text' | 'edit';
   args: Record<string, unknown>; file: string; inputs: string[]; refs: ImageRef[]; location?: string; locationFrame?: Record<string, unknown>; props: string[]; prompt: string; warnings: Finding[];
@@ -3239,7 +3258,7 @@ export interface ShotImageRequest {
   originalInputs?: string[];
   sceneImageRole?: 'shot_reference'|'scene_start'|'scene_end';
   sceneNo?: number;
-  stagingVersion?: 1 | 2;
+  stagingVersion?: 1 | 2 | 3;
   canonicalPanels?: boolean;
   faceCharacter?: string;
   bystanders?: string[];
@@ -3400,14 +3419,15 @@ const propContinuity = () => loadFromHere(join(REFERENCES_DIR, 'prop-continuity.
  * opening (start image) or closing (end image) story point, and its description and that state on its Image line.
  * Ledger errors are reported, never refused: a prop with errors in its own entry, history or usage here goes in without a state.
  */
-function propRefs(win: Board, visible: PropSnap[], shotId: string, frame: 'start' | 'end', warnings: Finding[]): { refs: ImageRef[]; unseen: string[] } {
+function propRefs(win: Board, visible: PropSnap[], shotId: string, frame: 'start' | 'end' | 'guide', warnings: Finding[]): { refs: ImageRef[]; unseen: string[] } {
   const warn = (what: string) => warnings.push({ level: 'warn', where: shotId, what });
   const refs: ImageRef[] = [], unseen: string[] = [];
   for (const snap of visible) {
     const id = snap.propId, entry = docEntry(win, 'props', id);
     if (snap.errors.length)
       warn(`the prop ledger has errors for the ${id} prop (${snap.errors.join('; ')}), so it goes in without a story state — fix them with storyboard_apply propSheet`);
-    const state = frame === 'end' ? snap.after : snap.before, matched = frame === 'end' ? snap.endReferences : snap.references;
+    const state = frame === 'guide' ? null : frame === 'end' ? snap.after : snap.before;
+    const matched = frame === 'guide' ? [] : frame === 'end' ? snap.endReferences : snap.references;
     const all = (Array.isArray(entry.references) ? entry.references : []) as Array<{ path?: unknown; version?: unknown; condition?: unknown }>;
     const condition = typeof state?.condition === 'string' && state.condition !== 'unknown' ? state.condition : '';
     // No reference drawn in this condition: the plain imageUrl, else the current version's reference, stands in.
@@ -3423,7 +3443,7 @@ function propRefs(win: Board, visible: PropSnap[], shotId: string, frame: 'start
     };
     const holderId = english('holder', state?.holderId);
     const holder = holderId ? `held by ${holderId}` : state?.holderId === null ? 'not held' : '';
-    const place = english('location', state?.location), cond = english('condition', state?.condition), pos = english('position', snap.position);
+    const place = english('location', state?.location), cond = english('condition', state?.condition), pos = frame === 'guide' ? '' : english('position', snap.position);
     const detail = [english('description', snap.description), holder, place && `at ${place}`, cond && `condition ${cond}`, pos && `screen position ${pos}`].filter(Boolean).join('; ');
     if (skipped.length) warn(`the ${id} prop's ${skipped.join(', ')} is not English and stays out of the image prompt — write it in English on the prop sheet, with the words the prop displays inside quotation marks`);
     const purpose = `the ${id} prop` + (detail ? `: ${detail}` : '');
@@ -3450,8 +3470,7 @@ function registeredFace(boardDir: string, character: string): string {
   return characterPanels().sheetPanels(boardDir, [character], new Map([[character, ['face']]])).get(character)!.face;
 }
 
-function shotImageSourceBasis(path: string, id: string, request: ShotImageRequest): string {
-  const { win } = readOutline(path);
+function shotImageSourceBasis(path: string, id: string, request: ShotImageRequest, win = readOutline(path).win): string {
   const shot = (win.SCENES ?? [])[shotIndex(win.SCENES ?? [], id, 'shot_image')];
   const doc = (win.SB_DOC ?? {}) as Record<string, unknown>;
   const rows = (value: unknown) => Array.isArray(value) ? value as Record<string, unknown>[] : [];
@@ -3482,10 +3501,22 @@ function shotImageSourceBasis(path: string, id: string, request: ShotImageReques
     direction: sceneImageDirection(win, shot),
     opening: opener && { id: opener.shot?.id, image: opener.image, location: opener.shot?.visual?.locationId,
       camera: opener.shot?.visual?.camera?.backgroundView,
-      ...(request.stagingVersion === 2 ? {plate: opener.shot?.visual?.camera?.backgroundPlate, view: opener.shot?.visual?.camera?.view} : {}),
+      ...(request.stagingVersion >= 2 ? {plate: opener.shot?.visual?.camera?.backgroundPlate, view: opener.shot?.visual?.camera?.view} : {}),
       axis: opener.shot && imageDirections(win, opener.shot)?.axis?.value },
   } : undefined;
-  return createHash('sha256').update(JSON.stringify({ shot, format: win.FORMAT, assets, style, panels, sceneBasis, staging, facePanel: request.faceCharacter ? registeredFace(boardDir, request.faceCharacter) : undefined })).digest('hex');
+  let source = shot;
+  let priorGuideImage: string | undefined;
+  if (request.stagingVersion === 3 && shot.visual?.guideFrames) {
+    const {guideFrames, ...visual} = shot.visual;
+    source = {...shot, visual};
+    if (request.guideFrame) {
+      const target = guideFrames[request.guideFrame - 1];
+      source = {...shot, visual:{...visual,guideFrames:target ? [target] : []}};
+      const file = target?.path && resolve(boardDir,target.path);
+      if (file && statSync(file,{throwIfNoEntry:false})?.isFile()) priorGuideImage = createHash('sha256').update(readFileSync(file)).digest('hex');
+    }
+  }
+  return createHash('sha256').update(JSON.stringify({ shot:source, priorGuideImage, format: win.FORMAT, assets, style, panels, sceneBasis, staging, facePanel: request.faceCharacter ? registeredFace(boardDir, request.faceCharacter) : undefined })).digest('hex');
 }
 
 export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotImageRequest {
@@ -3496,15 +3527,21 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   const cards = win.SCENES ?? [];
   const card = cards[shotIndex(cards,args.id,'shot_image')];
   const owner = win.STRUCTURE?.scenes.find(scene=>scene.no === card.scene);
-  const role = args.role ?? (owner?.frames !== undefined && card.shot?.render?.mode === 'generated_video' ? (args.frame === 'end' ? 'scene_end' : 'shot_reference') : undefined);
+  if (args.guideFrame && (args.role || args.frame === 'end' || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.preserve))
+    throw new Error('shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references');
+  const guide = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1] : undefined;
+  if (args.guideFrame && !guide) throw new Error('shot_image_guide_missing: select a planned guideFrame on this shot');
+  const role = args.guideFrame ? undefined : args.role ?? (owner?.frames !== undefined && card.shot?.render?.mode === 'generated_video' ? (args.frame === 'end' ? 'scene_end' : 'shot_reference') : undefined);
   if (role && !owner) throw new Error('scene_image_scope: select a shot in a storyboard scene');
   const members = cards.filter(member=>member.scene === card.scene);
   if (role === 'scene_start' && members[0] !== card || role === 'scene_end' && members.at(-1) !== card)
     throw new Error('scene_image_scope: use the first card for the opening or the last card for the ending');
   const frame = role ? (role === 'scene_end' ? 'end' : 'start') : args.frame;
-  const prompt = args.prompt ?? (!args.editExisting && card.visual?.imagePromptDrafts?.[role ?? frame]);
+  const prompt = args.prompt ?? (guide ? guide.picture : !args.editExisting && card.visual?.imagePromptDrafts?.[role ?? frame]);
+  if (guide && (!prompt || !latin(prompt))) throw new Error('image_prompt_language: supply the selected guide composition in English');
   if (!prompt) throw new Error('shot_image_prompt_required: supply a prompt or save an image prompt draft for this frame');
-  const request: ShotImageRequest = {...buildShotImageRequest({...args, frame, role, prompt}), stagingVersion: 2,
+  const request: ShotImageRequest = {...buildShotImageRequest({...args, frame, role, prompt},win), stagingVersion: 3,
+    ...(args.guideFrame ? {guideFrame:args.guideFrame} : {}),
     ...(role ? {sceneImageRole:role,sceneNo:card.scene} : {})};
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request.warnings.push({level:'warn', code:'picture_coverage', where:`scene ${owner.no}`, what});
@@ -3518,13 +3555,12 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
       if (source && source.image === image) request.pictureOpening = source.opening;
     } else if (card.pictureBeat || source) request.pictureOpening = opening;
   }
-  const sourceBasis = shotImageSourceBasis(args.path, args.id, request);
+  const sourceBasis = shotImageSourceBasis(args.path, args.id, request, win);
   return { ...request, sourceBasis, ...(handoff.tracked ? {boardRevision:handoff.boardRevision} : {}), inputHashes: Object.fromEntries([...new Set([...request.inputs, ...(request.originalInputs ?? [])])].map(file =>
     [file, createHash('sha256').update(readFileSync(file)).digest('hex')])) };
 }
 
-function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt: string }): ShotImageRequest {
-  const { win } = readOutline(args.path);
+function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt: string }, win: Board): ShotImageRequest {
   const shots = win.SCENES ?? [];
   const shot = shots[shotIndex(shots, args.id, 'shot_image')];
   const plan = (shot.shot ?? {}) as Record<string, unknown>, visual = (shot.visual ?? {}) as Record<string, unknown>;
@@ -3705,7 +3741,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${dutch ? '' : ' and horizon'}, the architecture and where every object${set.blocked ? ' and coloured figure' : ''} stands; its plain unpainted surfaces are placeholders` }] : [];
   const conciseIdentity = (selectedImage.engine === 'astra-genai-native' && ['qwen-image-fast', 'qwen-image-2.1-turbo'].includes(selectedImage.model ?? ''))
     || (selectedImage.engine === 'mlx' && mlxImageFamily(selectedImage.model ?? '') === 'qwen-2.1');
-  const propPictures = propRefs(win, visibleProps, args.id, args.frame, warnings);
+  const propPictures = propRefs(win, visibleProps, args.id, args.guideFrame ? 'guide' : args.frame, warnings);
   const refs: ImageRef[] = [
     ...composition,
     ...(anchor ? [anchor] : []),
@@ -3783,11 +3819,12 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   };
   const style = (loadFromHere(join(REFERENCES_DIR, 'production-mode.js')) as { shotStyle(win: Board, index: number): { preset?: string } }).shotStyle(win, shots.indexOf(shot));
   const authoredOpening = (plan.videoDesign as { before?: unknown } | undefined)?.before;
-  const opening = args.frame === 'start' ? latin(authoredOpening) : '';
-  if (args.frame === 'start' && authoredOpening && !opening)
+  const opening = args.frame === 'start' && !args.guideFrame ? latin(authoredOpening) : '';
+  if (args.frame === 'start' && !args.guideFrame && authoredOpening && !opening)
     warnings.push({ level: 'warn', code: 'opening_translation_required', where: args.id,
       what: 'opening_translation_required: videoDesign.before is not English; preserve its physical state in the English shot_image prompt.' });
-  const body = imagePrompts.assemble({ ...imagePrompts.frameOptions(shot, args.frame),
+  const body = args.guideFrame ? imagePrompts.assemble({omitFraming:true, style:style.preset ? style : null, scene:args.prompt}).prompt
+    : imagePrompts.assemble({ ...imagePrompts.frameOptions(shot, args.frame),
     ...(args.frame === 'end' && set?.endCamera && JSON.stringify(set.camera) !== JSON.stringify(set.endCamera) ? { omitFraming: true } : {}),
     style: style.preset ? style : null, scene: [imageContextWords, opening && `Authored opening state: ${opening}`, args.prompt].filter(Boolean).join(' '), noPerson: !cast.length && !seen.length && !extras,
     ...(set ? { location: { prompt: args.frame === 'end' ? set.endPrompt : set.prompt, paths: [] } } : {}) }).prompt;
@@ -3797,12 +3834,13 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       ? ' Use only the head and hair above the collar; ignore clothing in this panel.'
       : /-(front|back)$/.test(character.id) ? ' Match the build and costume details, including collar, tie and sleeve state, unless the scene changes the outfit.' : '';
     const constraints = (loadFromHere(join(REFERENCES_DIR, 'render-routing.js')) as { referenceConstraints(ref: unknown): string }).referenceConstraints(ref);
-    const purpose = ambiguousReverse && look.includes(ref as ImageRef) ? 'the materials and light of the location; the current camera determines visible landmarks' : ref.purpose;
+    const purpose = args.guideFrame && composition.includes(ref as ImageRef) ? 'the set layout and its fixed landmarks; use the viewpoint and action described for this guide'
+      : ambiguousReverse && look.includes(ref as ImageRef) ? 'the materials and light of the location; the current camera determines visible landmarks' : ref.purpose;
     return `${label(i)} shows ${purpose}.${role} ${constraints}`;
   }).join(' ');
   const at = (ref: unknown) => label(ordered.indexOf(ref as ImageRef));
   // The shot's authored states, stated positively and late in the prompt; a hand or prop detail shows no face.
-  const faces = args.frame === 'start' && cast.length > 0 && !['object', 'detail'].includes(view?.subjectType ?? '') && view?.mode !== 'rear';
+  const faces = !args.guideFrame && args.frame === 'start' && cast.length > 0 && !['object', 'detail'].includes(view?.subjectType ?? '') && view?.mode !== 'rear';
   const worn = faces ? expressionWords(shot) : '';
   const blank = faces ? cast.filter((id) => !(visual.expression as Record<string, string> | undefined)?.[id]) : [];
   if (blank.length) warnings.push({ level: 'warn', code: 'expression_missing', where: args.id,
@@ -3837,21 +3875,23 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}`
       + (dutch ? ' Image 1 is level; tilt the whole picture to the dutch angle described below.' : '')
       + (look.some((ref) => ordered.includes(ref)) ? (guide ? ` Take the place's materials, colours, light and fixed details from ${at(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at(look[0])}.`) : '');
-  const prompt = [args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, lock,
+  const prompt = [args.guideFrame ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
+    : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame ? '' : lock,
     packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : '',
     layoutWords, research, heightSentence(win, figures), heads.text, ...outfits,
     seen.length ? `Also in this frame, without a line: ${seen.join(' and ')}, ${ordered.some((ref) => (ref as ImageRef).role === 'bystander') ? 'drawn from the reference images that name them' : 'drawn as described below'} and placed as the description below says.` : '',
     extras ? `Unnamed people in the frame, drawn without a reference: ${extras.replace(/[.\s]+$/, '')}.` : '',
     view ? 'Character panels identify the subject; include only the body regions named by the crop. A face reference does not require a face in the output.' : '',
-    cast.length || seen.length ? `The face panels give identity only; each expression and gaze comes from the ${args.frame === 'end' ? 'closing' : 'opening'} moment described below.` : '',
+    cast.length || seen.length ? `The face panels give identity only; each expression and gaze comes from the ${args.guideFrame ? 'guide' : args.frame === 'end' ? 'closing' : 'opening'} moment described below.` : '',
     independentEnd ? 'Show the final visible state of this scene, including the camera landing and final focus.' :
     args.role === 'scene_end' ? `Image 1 is the ${closingSource ? 'final shot’s opening composition' : 'scene opening'}. Keep continuity of place and light as the final shot reaches its closing state.` :
     args.frame === 'end' ? 'This is the last frame of the shot that opens on Image 1: keep its place, light and every identity, applying the planned action, camera landing and final focus.' : '',
     ...propPictures.unseen, body.charAt(0).toUpperCase() + body.slice(1),
     worn ? `Expressions in this frame: ${worn}.` : '',
-    args.frame === 'start' && view ? `Final frame boundaries: ${view.crop}.` : ''].filter(Boolean).join(' ');
+    !args.guideFrame && args.frame === 'start' && view ? `Final frame boundaries: ${view.crop}.` : ''].filter(Boolean).join(' ');
 
-  const call = imageCall({ directory: episode, assetId: args.id, inputs, prompt, width, height, outDir: join(boardDir, 'images'), stem: `${args.id}-${args.role ?? args.frame}`, what: 'this frame' });
+  const target = args.guideFrame ? 'guide-' + args.guideFrame : args.role ?? args.frame;
+  const call = imageCall({ directory: episode, assetId: args.id, inputs, prompt, width, height, outDir: join(boardDir, 'images'), stem: `${args.id}-${target}`, what: 'this frame' });
   const sent = refs.filter((ref) => ordered.includes(ref));
   const locationFrame = set && args.frame === 'start' ? { set: set.id, revision: set.revision, manifest: set.manifest, manifestSha256: set.manifestSha256, stateId: set.stateId,
     camera: set.camera, endCamera: set.endCamera, blocked: set.blocked, fingerprint: set.fingerprint, start: set.start, end: set.end,
@@ -3919,7 +3959,8 @@ export function deferShotImage(args: z.infer<typeof shotImageSchema>, request: S
 }
 
 export function completeShotImage(args: z.infer<typeof shotImageSchema>): ApplyResult {
-  if (!args.requestId || !new RegExp(`^${args.id}-(?:${args.frame}|shot_reference|scene_start|scene_end)-v[1-9][0-9]*$`).test(args.requestId))
+  const target = args.guideFrame ? 'guide-' + args.guideFrame : `(?:${args.frame}|shot_reference|scene_start|scene_end)`;
+  if (!args.requestId || !new RegExp(`^${args.id}-${target}-v[1-9][0-9]*$`).test(args.requestId))
     throw new Error('shot_image_request_required: complete needs the matching handoff requestId and frame');
   if (args.faceCharacter !== undefined || args.prompt !== undefined || args.editExisting !== undefined || args.reframe !== undefined || args.sourceCrop !== undefined || args.preserve !== undefined || args.location !== undefined || args.props !== undefined || args.bystanders !== undefined || args.size !== undefined || args.reserveUsd !== undefined)
     throw new Error('shot_image_completion_scope: complete uses the saved request; omit generation options');
@@ -3927,7 +3968,7 @@ export function completeShotImage(args: z.infer<typeof shotImageSchema>): ApplyR
   if (!existsSync(file)) throw new Error('shot_image_request_missing: no saved host handoff');
   const pending = JSON.parse(readFileSync(file, 'utf8')) as { path: string; id: string; frame: string; request: ShotImageRequest; requireInputReport?: boolean; completed?: boolean };
   if (pending.completed) throw new Error('shot_image_already_completed: this handoff was already adopted');
-  if (args.role && pending.request.sceneImageRole !== args.role || pending.path !== scenesPath(args.path) || pending.id !== args.id || pending.frame !== args.frame || pending.request.requestId !== args.requestId || pending.request.file !== join(dirname(file), `${args.requestId}.png`))
+  if (pending.request.guideFrame !== args.guideFrame || args.role && pending.request.sceneImageRole !== args.role || pending.path !== scenesPath(args.path) || pending.id !== args.id || pending.frame !== args.frame || pending.request.requestId !== args.requestId || pending.request.file !== join(dirname(file), `${args.requestId}.png`))
     throw new Error('shot_image_request_mismatch: the handoff belongs to another frame');
   if (pending.requireInputReport || args.usedReferenceImages !== undefined) {
     const used = args.usedReferenceImages;
@@ -3968,19 +4009,28 @@ function guideCheck(boardDir: string, file: string, frame: Record<string, unknow
 export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: ShotImageRequest): ApplyResult {
   if (!existsSync(request.file)) throw new Error('shot_image_output_missing: generate and save the requested output before completing');
   verifyImageFile(request.file);
-  if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(args.path, args.id, request))
+  const { win, st, sha256 } = readOutline(args.path);
+  if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(args.path, args.id, request, win))
     throw new Error('shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request');
   for (const [file, hash] of Object.entries(request.inputHashes ?? {})) {
     if (!existsSync(file) || createHash('sha256').update(readFileSync(file)).digest('hex') !== hash)
       throw new Error('shot_image_input_changed: a reference changed after generation was requested');
   }
-  const { win, st, sha256 } = readOutline(args.path);
   const shots = (win.SCENES ?? []).slice();
   const index = shotIndex(shots, args.id, 'shot_image');
   const visual = { ...(shots[index].visual ?? {}) } as Record<string, unknown>;
   const rel = relative(dirname(scenesPath(args.path)), request.file);
   const frames: Record<string, unknown> = { ...(visual.frames as object | undefined), [args.frame]: rel };
   const notes: Finding[] = [...request.warnings];
+  if (request.guideFrame) {
+    const guideFrames = shots[index].visual?.guideFrames?.slice();
+    const target = request.guideFrame - 1;
+    if (!guideFrames?.[target]) throw new Error('shot_image_guide_missing: guide row no longer exists');
+    guideFrames[target] = {...guideFrames[target], path:rel};
+    shots[index] = {...shots[index], visual:{...shots[index].visual, guideFrames}};
+    const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);
+    return {...result, findings:[...result.findings,...notes]};
+  }
   if (request.sceneImageRole) {
     const owner = st.scenes.find(scene => scene.no === request.sceneNo);
     if (!owner || shots[index].scene !== owner.no) throw new Error('scene_image_scope: image owner changed');

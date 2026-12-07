@@ -7,7 +7,7 @@ import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {runOpeningReview as run, readOpeningReviewSummary as summary} from '../dist/opening-review.js';
-import {readBoard, writeStorySequences} from '../dist/storyboard.js';
+import {readBoard, readStoryboard, storySequenceSchema, writeStorySequences} from '../dist/storyboard.js';
 import {setupProject} from './workflow-fixture.mjs';
 
 const settings = {surface:'Instagram Reels',audience:'home cooks'};
@@ -168,6 +168,60 @@ function makeBoard(t) {
   };
   return {data,save,path,file};
 }
+test('untimed generated openings expose only the witnessed actions and speech, bound to the saved board and playback',async t => {
+  const board=makeBoard(t);
+  setupProject(board.path);
+  const first=board.data.SCENES[0];
+  const sequences=[{id:'q1',title:'The lid',purpose:'Find the bell'}];
+  board.data.STRUCTURE.sequences=[{...sequences[0],scenes:[1]}];
+  board.data.STRUCTURE.scenes[0].summary='The lid opens before the bell rings.';
+  for (const shot of board.data.SCENES) shot.summary=shot.visual.action;
+  delete first.duration;
+  first.shot={render:{mode:'generated_video'}};
+  first.visual.character=['mina'];
+  first.performance=[{kind:'action',text:'The lid opens. A red hand reaches inside.'},{kind:'dialogue',group:1,character:'mina'}];
+  first.narration=[{id:'line1',speaker:'mina',delivery:'on_screen',tts:'Wait for the bell. It only rings once.',estimatedSeconds:6}];
+  Object.assign(board.data.STORY,{authoring:'story-first',hookContractVersion:1});
+  const prepare=(io,extra={})=>run({action:'prepare',stage:'storyboard',...settings,...io,...extra});
+  const io=board.save();
+  const absent=await prepare(io);
+  assert.equal(absent.packets[0].status,'incomplete');
+  assert.deepEqual(absent.packets[0].packet.cues,[]);
+  const visual={shotId:first.id,event:1,kind:'visual',text:'The lid opens.',start:0,end:3};
+  const speech={shotId:first.id,event:2,kind:'speech',text:'Wait for the bell.',start:0.2,end:2.7};
+  const opening={promise:'Who rang the bell?',firstFrame:'The lid opens.',reviewWitness:{cues:[visual,speech]}};
+  const saved=writeStorySequences(storySequenceSchema.parse({...io,sequences,opening}));
+  assert.equal(saved.written,true,JSON.stringify(saved.findings));
+  const read=readStoryboard({path:board.path,level:'outline'});
+  assert.deepEqual(JSON.parse(JSON.stringify(read.opening.plan.reviewWitness)),opening.reviewWitness);
+  assert.equal(readBoard(board.path).win.SCENES[0].duration,undefined);
+  const latest={path:board.path,expectedSha256:read.sha256};
+  const reviewed=await prepare(latest);
+  const entry=reviewed.packets[0];
+  assert.deepEqual(entry.packet.cues,[visual,speech].map(({shotId,event,...cue})=>cue));
+  assert.deepEqual(entry.packet.timing,'authored estimate');
+  assert.doesNotMatch(JSON.stringify(entry.packet),/red hand|rings once|Who rang|s0001|secret ending/);
+  assert.equal((await assess(reviewed,[10,10,10],latest)).status,'pass');
+  board.data.STORY.opening=opening;
+  first.performance[0].videoDirection='Hold the closed lid longer.';
+  const revised=board.save();
+  assert.equal(summary(board.path).status,'stale');
+  await assert.rejects(assess(reviewed,[10,10,10],revised),/changed|stale/);
+  const muted=makeBoard(t);
+  Object.assign(muted.data,board.data);
+  const silent=await prepare(muted.save(),{playback:'muted'});
+  assert.deepEqual(silent.packets[0].packet.cues.map(c=>c.text),[visual.text]);
+  assert.notEqual(silent.packets[0].packetDigest,entry.packetDigest);
+  for (const [badVisual,badSpeech] of [
+    [{...visual,start:0.5},speech], [{...visual,end:2.5},speech], [{...visual,end:4},speech],
+    [{...visual,shotId:'s0002'},speech], [{...visual,text:'A secret is waiting.'},speech],
+    [visual,{...speech,text:'It only rings once.'}], [visual,{...speech,text:first.narration[0].tts}],
+    [visual,{...speech,event:1}], [visual,{...speech,shotId:'s0002'}],
+  ]) {
+    board.data.STORY.opening={...opening,reviewWitness:{cues:[badVisual,badSpeech]}};
+    await assert.rejects(prepare(board.save()),/witness|less than or equal to 3/i);
+  }
+});
 test('shared limit, fourth synopsis handoff, idempotent concurrent board reservation and best opening recovery',async t => {
   let p = await inline([option('a plain lid')],{policy:{combined:true}}), result;
   for (let round=0;round<4;round++) {

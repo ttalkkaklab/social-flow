@@ -357,6 +357,7 @@ export interface VideoPlan {
     referenceChanges:{slot:string; before:string | null; after:string | null}[]};
   characterInputs?: CharacterVideoInput[];
   characterBindings?: SeedanceBinding[];
+  guideFrameInputs?: {shotId:string; order:number; path?:string; status:'pending'|'in_request'|'board_only'}[];
   imageBindings?: ImageBinding[]; sceneRequest?: SceneRequest | SceneRequest<ReturnType<typeof composeH3Scene>['timeline']>;
   version: 1; id: string; episode: string; shotId: string; requestId: string; tool: string;
   args: Record<string, unknown>; selection: Selection; source: string; contextRevision: string;
@@ -927,6 +928,7 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
   for (let step = 0; ; step++) {
     try {
       let plan = buildVideoPlan(input, resolved, persist, step);
+      plan = withGuideFrameInputs(plan,resolved.context);
       if (resolved.context.sceneDirection?.stagedAction) plan = withActionReferenceCoverage(plan,resolved.context);
       // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
       return historical && !input.basedOnPlanId ? plan : bindRevision(plan, input.basedOnPlanId);
@@ -938,7 +940,7 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
   }
 }
 
-function withActionReferenceCoverage(plan: VideoPlan, context: Context): VideoPlan {
+function planPictureFiles(plan: VideoPlan): Set<string> {
   const files = new Set<string>();
   if (plan.tool === 'astra_genai_scene') {
     const args = genaiSceneSchema.parse(plan.args);
@@ -949,6 +951,28 @@ function withActionReferenceCoverage(plan: VideoPlan, context: Context): VideoPl
     for (const media of (plan.args as unknown as HiggsfieldScene).medias)
       if (['start_image','end_image','image_references'].includes(media.role)) files.add(media.sourcePath);
   } else for (const ref of plan.imageBindings ?? []) if (ref.submitted) files.add(ref.path);
+  return files;
+}
+
+function withGuideFrameInputs(plan: VideoPlan, context: Context): VideoPlan {
+  const rows = (context.sceneMembers ?? [context.shot]).flatMap(card => {
+    const frames = (card.visual as {guideFrames?: {path?:string}[]})?.guideFrames ?? [];
+    return frames.map((frame,i) => ({shotId:String(card.id),order:i+1,path:frame.path}));
+  });
+  if (!rows.length) return plan;
+  const files = planPictureFiles(plan);
+  const guideFrameInputs = rows.map(row => {
+    const absolute = row.path && path.resolve(context.episode,'storyboard',row.path);
+    const status = !absolute || !fs.existsSync(absolute) ? 'pending' as const :
+      files.has(fs.realpathSync(absolute)) ? 'in_request' as const : 'board_only' as const;
+    return {...row,status};
+  });
+  const {id:_id,...body} = planManifest(plan);
+  return {...plan,guideFrameInputs,id:hash({...body,guideFrameInputs})};
+}
+
+function withActionReferenceCoverage(plan: VideoPlan, context: Context): VideoPlan {
+  const files = planPictureFiles(plan);
   const shots = (context.sceneMembers ?? []).map(card => {
     const file = fs.realpathSync(path.resolve(context.episode,'storyboard',String(card.referenceImage)));
     verifyImageFile(file);
