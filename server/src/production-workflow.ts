@@ -133,6 +133,14 @@ export function manageWorkflow(raw: unknown) {
             if (!directed) gaps.push('shot ' + shot.id + ' needs its framing or graphic direction');
           }
           if (!shots.length || gaps.length) throw new Error('story_outline_required: ' + (gaps.join('; ') || 'direct at least one shot'));
+          const continuity = shared('../../skills/storyboard/references/scenario-continuity.js').readScenarioContinuity(dir, board);
+          const {dialogue} = continuity;
+          if (continuity.status === 'unreadable') throw new Error('scenario_speech_unreadable: ' + continuity.findings.map((f:{what:string}) => f.what).join(' / '));
+          if (dialogue?.status === 'different') {
+            const findings = shared('../../skills/storyboard/references/scenario-speech.js').speechFindings(dialogue);
+            throw new Error('scenario_speech_changed: ' + findings.slice(0, 4).map((f:{where:string;what:string}) => f.where + ' ' + f.what).join(' / ') +
+              '. Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.');
+          }
         }
         if (name === 'story' && saved.story !== revision) delete saved.storyboard;
         saved[name] = revision;

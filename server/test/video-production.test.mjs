@@ -239,21 +239,23 @@ test('part galleries keep playable history in order, including a previous shot l
  const ep=fs.mkdtempSync(path.join(os.tmpdir(),'sf-scene-takes-'));t.after(()=>fs.rmSync(ep,{recursive:true,force:true}));
  const dir=path.join(ep,'storyboard'),store=path.join(ep,'.work/video-routing');
  fs.mkdirSync(dir);fs.mkdirSync(path.join(store,'plans'),{recursive:true});
- for(const clip of ['a.mp4','b.mp4','whole.mp4','old-b.mp4','former-c.mp4'])fs.writeFileSync(path.join(dir,clip),'media');
+ for(const clip of ['a.mp4','b.mp4','whole.mp4','old-b.mp4','former-c.mp4','old-a.mp4','old-a-edit.mp4'])fs.writeFileSync(path.join(dir,clip),'media');
  const id='d'.repeat(64);
  fs.writeFileSync(path.join(store,'plans',id+'.json'),JSON.stringify({id,episode:ep,requestId:'older',sceneNo:1,part:'B',
   shotId:'b',shotIds:['b','departed'],args:{outputPath:dir,filename:'old-b.mp4'},inputs:{}}));
  fs.writeFileSync(path.join(store,'state.json'),JSON.stringify({jobs:{older:{planId:id,status:'completed',finishedAt:'2026-10-05'}}}));
- const board={SCENES:[{id:'a',scene:1},{id:'b',scene:1}],STRUCTURE:{scenes:[{no:1,parts:[{from:'b'}]}]},
+ const board={SCENES:[{id:'a',scene:1},{id:'b',scene:1},{id:'c',scene:1}],STRUCTURE:{scenes:[{no:1,parts:[{from:'b'},{from:'c'}]}]},
   SB_DOC:{sceneTakeHistory:{1:['whole.mp4'],'1-B':['missing.mp4','old-b.mp4'],
+   '1-A':[{clip:'old-a.mp4',shots:['b','c']}],
    '1-C':[{clip:'former-c.mp4',shots:['b'],createdAt:'2026-10-01'}]},partReviewTakes:{
-   '1A':[{clip:'a.mp4',shots:['a']}],'1B':[{clip:'b.mp4',shots:['b'],createdAt:'2026-11-01'}]}}};
+   '1A':[{clip:'a.mp4',shots:['a']},{clip:'old-a-edit.mp4',shots:['b','c']}],'1B':[{clip:'b.mp4',shots:['b'],createdAt:'2026-11-01'}]}}};
  const galleries=review.read(dir,board).sceneTakes;
  const clips=key=>galleries[key].takes.map(take=>take.clip);
  assert.deepEqual(new Set(clips('1-A')),new Set(['a.mp4','whole.mp4']));
- assert.deepEqual(clips('1-B'),['b.mp4','old-b.mp4','former-c.mp4']);
+ assert.deepEqual(new Set(clips('1-B')),new Set(['b.mp4','old-b.mp4','former-c.mp4','old-a.mp4','old-a-edit.mp4']));
+ assert.deepEqual(clips('1-C'),[]);
  assert.equal(galleries['1-A'].takes.find(t=>t.clip==='whole.mp4').scope,'scene');
- assert.equal(galleries['1-B'].takes[1].scope,'previous');
+ for(const clip of ['old-b.mp4','old-a.mp4','old-a-edit.mp4'])assert.equal(galleries['1-B'].takes.find(t=>t.clip===clip).scope,'previous');
 });
 
 test('a completed final becomes the default, an explicit draft pin wins until cleared, and its verified upscale follows it',async t=>{
@@ -262,13 +264,18 @@ test('a completed final becomes the default, an explicit draft pin wins until cl
  t.after(()=>fs.rmSync(ep,{recursive:true,force:true}));
  const dir=path.join(ep,'storyboard'),store=path.join(ep,'.work/video-routing');
  fs.mkdirSync(dir);fs.mkdirSync(path.join(store,'plans'),{recursive:true});
- fs.writeFileSync(path.join(dir,'scenes.js'),'window.SCENES=[{id:"s1",scene:1}];window.STRUCTURE={scenes:[{no:1}]};');
+ const boardFile=path.join(dir,'scenes.js');
+ const card={id:'s1',scene:1,duration:2,visual:{frames:{mode:'first',start:'start.png'},video:{engine:'veo',model:'veo-3.1-fast-generate-001'}}};
+ const writeBoard=scene=>fs.writeFileSync(boardFile,'window.SCENES='+JSON.stringify([card])+';window.STRUCTURE='+JSON.stringify({scenes:[scene]})+';');
+ const scene={no:1,videoDirection:{openingPositions:[],camera:'Hold wide.'}};
+ writeBoard(scene);
+ const revision=require('../../skills/_shared/video-selection.js').readVideoContext(ep,card.id,1).revision;
  const digest=x=>createHash('sha256').update(x).digest('hex'),jobs={};
  function completed(name,purpose,day) {
   const id=digest(name),clip=name+'.mp4',target=path.join(dir,clip);
   fs.writeFileSync(target,name);
   fs.writeFileSync(path.join(store,'plans',id+'.json'),JSON.stringify({id,episode:ep,sceneNo:1,shotId:'s1',shotIds:['s1'],
-   requestId:name,purpose,inputs:{},args:{outputPath:dir,filename:clip}}));
+   requestId:name,purpose,contextRevision:revision,inputs:{},args:{outputPath:dir,filename:clip}}));
   jobs[name]={planId:id,status:'completed',reserveUsd:0,settledUsd:0,finishedAt:'2026-12-'+day+'T10:00:00Z',providerId:name};
   fs.writeFileSync(target+'.astra-genai.json',JSON.stringify({model:'minimax-h3',operation:'scene',h3Stage:0,
    jobId:name,baseUrl:'https://genai.astravision.co.kr',status:'completed',sha256:id,expected:{width:960,height:544},native:{},videoPath:target}));
@@ -278,6 +285,13 @@ test('a completed final becomes the default, an explicit draft pin wins until cl
  fs.writeFileSync(path.join(store,'state.json'),JSON.stringify({version:1,jobs}));
  const final=()=>review.read(dir).selectedPartVideos['1'];
  assert.equal(final().clip,'new.mp4');
+ writeBoard({no:1});
+ assert.equal(review.read(dir).candidates.find(t=>t.requestId==='new').boardMatches,false);
+ assert.equal(final().status,'unselected');
+ assert.equal(review.read(dir).sceneTakes['1'].takes.find(t=>t.clip==='new.mp4').scope,'previous');
+ writeBoard({...scene,videoOpeningSha256:digest('missing opening')});
+ assert.equal(review.read(dir).candidates.find(t=>t.requestId==='new').boardMatches,null);
+ assert.equal(final().status,'unselected');
  await videoStatus({...draft,action:'select_take'});
  assert.equal(final().clip,'sample.mp4');assert.equal(final().selection,'user');
  const target=path.join(dir,'sample.level1.mp4');
@@ -288,7 +302,8 @@ test('a completed final becomes the default, an explicit draft pin wins until cl
  require('../../skills/storyboard/references/scene-delivery.js').refresh(path.join(dir,'sample.mp4'));
  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'selected-part-videos.json'))).parts['1'].delivery.clip,'sample.level1.mp4');
  assert.equal(review.scenePlayback(review.read(dir),null,1,['s1']),'sample.level1.mp4');
- await videoStatus({...draft,action:'clear_take'});assert.equal(final().clip,'new.mp4');
+ await videoStatus({...draft,action:'clear_take'});assert.equal(final().status,'unselected');
+ writeBoard(scene);assert.equal(final().clip,'new.mp4');
 });
 
 test('background snapshots distinguish unchecked review evidence from zero passed reviews',t=>{

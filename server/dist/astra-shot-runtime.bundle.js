@@ -54909,6 +54909,16 @@ var cueSchema = external_exports.object({
   kind: kindSchema,
   text: name
 }).strict();
+var openingWitnessSchema = external_exports.object({
+  cues: external_exports.array(external_exports.object({
+    shotId: name,
+    event: external_exports.number().int().positive(),
+    kind: external_exports.enum(["visual", "speech"]),
+    start: external_exports.number().finite().min(0).lt(3),
+    end: external_exports.number().finite().positive().max(3),
+    text: name
+  }).strict().refine((c) => c.end > c.start, "A cue must occupy part of the first three seconds.")).nonempty()
+}).strict().describe("Director estimate for the first three seconds of untimed generated shots. Quote visible actions and spoken prefixes. Use stable shot IDs, one-based performance event numbers and contiguous visible intervals from 0 to 3. These times belong only to the opening review.");
 var synopsisSchema = external_exports.object({
   direction: directionId,
   text: name,
@@ -55585,6 +55595,7 @@ var sceneSchema = external_exports.object({
 var sequenceSchema = external_exports.object({
   id: nonEmpty.describe('Stable id, e.g. "q1"'),
   title: external_exports.string().optional().describe("The heading the approval page draws"),
+  fromShot: nonEmpty.nullable().optional().describe("First story shot of the editorial sequence. Omit or clear to use its first shooting scene."),
   purpose: external_exports.string().optional().describe("The one purpose that binds these scenes \u2014 two purposes are two sequences"),
   question: nonEmpty.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
   payoff: external_exports.number().int().positive().optional().describe("The scene number that answers the question or shows the proof"),
@@ -55617,7 +55628,13 @@ var cameraSchema = external_exports.record(external_exports.unknown()).superRefi
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
 });
 var imagePromptRole = external_exports.enum(["start", "end", "shot_reference", "scene_start", "scene_end"]);
+var guideFramesSchema = external_exports.array(external_exports.object({
+  triggers: external_exports.array(external_exports.enum(["opening", "speaker", "angle", "action_start", "reaction", "result", "continuity"])).nonempty(),
+  picture: nonEmpty.describe("Visible subject, framing and changed state in this composition"),
+  path: nonEmpty.optional().describe("Inspected local composition image relative to the storyboard")
+}).strict());
 var visualSchema = external_exports.object({
+  guideFrames: guideFramesSchema.optional(),
   imagePromptDrafts: external_exports.record(imagePromptRole, nonEmpty).optional(),
   camera: cameraSchema.optional(),
   characterInputs: external_exports.array(external_exports.object({
@@ -55879,6 +55896,7 @@ var storySequenceSchema = external_exports.object({
     id: nonEmpty.describe('Stable id, e.g. "q1"'),
     title: nonEmpty.describe("The heading the approval page draws"),
     purpose: nonEmpty.describe("The one purpose that binds its scenes"),
+    fromShot: sequenceSchema.shape.fromShot,
     question: nonEmpty.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
     payoff: external_exports.number().int().positive().optional().describe("The scene number that answers the question or shows the proof")
   }).strict()).min(1),
@@ -55887,7 +55905,8 @@ var storySequenceSchema = external_exports.object({
     firstFrame: nonEmpty.describe("What the first picture shows at 0 s: the subject already in its changed state or mid-action"),
     title: nonEmpty.optional().describe("Long-form: the title the first 30 s confirms"),
     thumbnail: nonEmpty.optional().describe("Long-form: the thumbnail picture the first 30 s confirms"),
-    widen: nonEmpty.optional().describe("Long-form: the question bigger than the packaging, opened before 30 s")
+    widen: nonEmpty.optional().describe("Long-form: the question bigger than the packaging, opened before 30 s"),
+    reviewWitness: openingWitnessSchema.optional()
   }).strict().optional().describe("The opening plan, recorded as STORY.opening; a new value replaces the old one")
 }).strict();
 var storySceneSchema = external_exports.object({
@@ -55926,6 +55945,7 @@ var storyShotSchema = external_exports.object({
   completeScene: external_exports.number().int().positive().optional(),
   shots: external_exports.array(external_exports.object({
     pictureBeat: nonEmpty.nullable().optional(),
+    guideFrames: guideFramesSchema.optional(),
     id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
     scene: external_exports.number().int().positive().describe("The scene number \u2014 written first with story_scene"),
     place: nonEmpty.optional(),
@@ -56057,6 +56077,7 @@ var shotImageSchema = external_exports.object({
   action: external_exports.enum(["generate", "complete"]).default("generate").describe("generate plans/runs a new image; complete adopts a saved host output without generating"),
   requestId: nonEmpty.optional().describe("The host handoff requestId to complete"),
   frame: external_exports.enum(["start", "end"]).default("start").describe("start: the first image; end: the last image of a first_last shot"),
+  guideFrame: external_exports.number().int().positive().optional().describe("One-based visual.guideFrames row to generate or complete"),
   prompt: nonEmpty.optional().describe("What the frame shows, in English: who is where, doing what, facing which way, expression and light"),
   usedReferenceImages: external_exports.array(nonEmpty).optional().describe("On host completion, report the ordered file paths attached to the actual host image call"),
   faceCharacter: nonEmpty.optional().describe("With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe"),

@@ -318,6 +318,24 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     throw new Error('scene_closing_reference: attach ' + outcome + ' as a video composition reference on ' + last.id);
   if (endpoints && (cast.size !== bound.size || references.size || (first === last && endpoints.closingSpeaker)))
     throw new Error('scene_endpoint_inputs: bind all referenced speakers to available endpoint slots. Additional visual inputs require another input mode.');
+  const shotLabels = new Map([[first.id,openingGuide],[last.id,closingGuide]]);
+  for (const card of cards.slice(1,-1)) {
+    const id = String(card.id);
+    if (!savedPrompt?.includes('{' + id + '.image}')) continue;
+    const authored = timeline.images.find(pin => pin.shotId === id && pin.role === 'start')?.path ??
+      (typeof card.referenceImage === 'string' ? realpathSync(path.resolve(dir, card.referenceImage)) : undefined);
+    if (!authored) throw new Error('shot_image_required: the saved prompt names the opening of ' + id);
+    const shot = {id,imagePath:authored};
+    const existing = [...references.values(),...guidePictures].find(pic => pic.imagePath === shot.imagePath);
+    if (existing) {
+      shotLabels.set(shot.id,'{' + existing.id + '.image}');
+      continue;
+    }
+    if (endpoints) throw new Error('scene_endpoint_inputs: the saved prompt names the middle picture ' + shot.id + ' in endpoint-only mode.');
+    guidePictures.push({id:shot.id,role:'object',imagePath:shot.imagePath});
+    shotLabels.set(shot.id,'{' + shot.id + '.image}');
+    shotGuides.set(shot.id,[...(shotGuides.get(shot.id) || []),shot.id]);
+  }
   if (direction.stagedAction && !endpoints) {
     let free = 9 - [...cast.values()].reduce((count, member) => count + member.images.length, 0) - references.size - guidePictures.length;
     if (direction.sourceVideoPath) free = Math.min(free, 12 - (9 - free) - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0));
@@ -339,6 +357,60 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       free--;
     }
   }
+  // Fill remaining untimed image slots from storyboard compositions after explicit cast,
+  // voice, endpoint and continuity bindings. Keep the cues in each shot's authored order.
+  const guideCues = new Map<string, string[]>();
+  const phaseNames: Record<string,string> = {opening:'opening',speaker:'speaker',angle:'new angle',
+    action_start:'initial movement',reaction:'reaction',result:'result',continuity:'next pose'};
+  const orderedFrames = cards.flatMap((card, shotIndex) => {
+    const frames = (card.visual as {guideFrames?:{path?:string;triggers:string[]}[]})?.guideFrames ?? [];
+    return frames.map((frame,index) => ({...frame,index,shotIndex,shotId:String(card.id)}));
+  });
+  const selectedGuides = new Map<typeof orderedFrames[number], string>();
+  const picturesByPath = new Map([...references.values(),...guidePictures].map(pic => [pic.imagePath, '{' + pic.id + '.image}']));
+  const frameFiles = new Map(orderedFrames.flatMap(frame => {
+    if (!frame.path || !existsSync(path.resolve(dir,frame.path))) return [];
+    return [[frame,realpathSync(path.resolve(dir,frame.path))] as const];
+  }));
+  const identities = (load('../../skills/storyboard/references/guide-frames.js') as {
+    pictureIdentities(files:Iterable<string>): Map<string,string>
+  }).pictureIdentities([...picturesByPath.keys(), ...frameFiles.values()]);
+  const boundPictures = new Map([...picturesByPath].map(([file,label]) => [identities.get(file),label]));
+  const slotCount = [...cast.values()].reduce((n, member) => n + member.images.length, 0) + references.size + guidePictures.length;
+  let remaining = Math.min(9 - slotCount, direction.sourceVideoPath ?
+    12 - slotCount - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0) : 9 - slotCount);
+  const usedIds = new Set([...references.keys(), ...cast.keys(), ...shots.map(shot => shot.id), ...guidePictures.map(pic => pic.id)]);
+  const rank = (tags:string[]) => tags.some(t => ['speaker','angle','action_start','reaction','result'].includes(t)) ? 0 : 1;
+  for (const frame of [...orderedFrames].sort((a,b) => rank(a.triggers)-rank(b.triggers) || a.index-b.index || a.shotIndex-b.shotIndex)) {
+    const file = frameFiles.get(frame);
+    if (!file) continue;
+    const existing = boundPictures.get(identities.get(file));
+    if (existing) {
+      selectedGuides.set(frame,existing);
+      continue;
+    }
+    if (endpoints || remaining <= 0) continue;
+    const base = frame.shotId + '-guide-' + (frame.index+1);
+    let id = base;
+    for (let suffix=2; usedIds.has(id); suffix++) id = base + '-' + suffix;
+    usedIds.add(id);
+    guidePictures.push({id,role:'object',imagePath:file});
+    const label = '{' + id + '.image}';
+    picturesByPath.set(file,label);
+    boundPictures.set(identities.get(file),label);
+    selectedGuides.set(frame,label);
+    remaining--;
+  }
+  for (const frame of orderedFrames) {
+    const label = selectedGuides.get(frame);
+    if (!label) continue;
+    const phase = frame.triggers.map(t => phaseNames[t]).filter(Boolean).join('/');
+    const cues = guideCues.get(frame.shotId) ?? [];
+    cues.push(label + (phase ? ' (' + phase + ')' : ''));
+    guideCues.set(frame.shotId,cues);
+  }
+  const guideNotes = [...guideCues].map(([shotId,cues]) =>
+    'Shot ' + (timeline.shotIds.indexOf(shotId)+1) + ' follows these visual states in order: ' + cues.join(', ') + '.');
   const castVoices = [...cast.keys()].flatMap(id => voices.has(id) ? [voices.get(id)!] : []);
   const guidance = castVoices.map((speaker,i) => {
     speaker.audioIndex = i+1;
@@ -436,8 +508,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     const openingPath = start?.path ?? (typeof card.referenceImage === 'string' ? realpathSync(path.resolve(dir,card.referenceImage)) : undefined)
       ?? shots.find(shot => shot.id === shotId)?.imagePath;
     if (openingPath) {
-      const submitted = shots.some(shot => shot.id === shotId) ||
-        (shotGuides.get(shotId) ?? []).some(id => (references.get(id) ?? guidePictures.find(ref => ref.id === id))?.imagePath === openingPath);
+      const submitted = picturesByPath.has(openingPath) || [...cast.values()].some(member => member.images.some(image => image.imagePath === openingPath));
       const reason = shotGuides.has(shotId) ? 'This shot uses a different composition reference.' :
         direction.stagedAction && !endpoints ? 'All available picture slots are already assigned.' :
         'The storyboard picture was not selected as a video composition reference.';
@@ -494,7 +565,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     'Follow the described camera movement and actions in order.',
     cards.length > 1 && 'Choose when to change views from the action, dialogue and reactions.',
     ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Let each line finish naturally. Keep each voice across changes in emotion.'] : []),
-    ...sharedBeats, ...beats,
+    ...sharedBeats, ...beats, ...guideNotes,
     handleFrames && 'After the final line and action, keep filming the closing picture in motion without further speech. Stay in this setting through the last frame.',
     owner?.exitTransition?.transition.startsWith('dip') && 'Hold the closing view at its normal exposure through the last frame.',
     ...(backgroundMusic ? [
@@ -504,8 +575,9 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   ].filter(Boolean).join('\n');
   // The stored prompt is the author's wording and goes to H3 as written. Only the text-free and music sentences the take needs are added.
   const composedPrompt = withoutShotClocks(composed, [...spoken]);
-  const stored = savedPrompt === undefined ? undefined : withoutShotClocks(savedPrompt, [...spoken]);
-  if (stored !== undefined && stored !== savedPrompt)
+  const normalizedPrompt = savedPrompt?.replace(/\{(s\d+)\.image\}/g,(label, id:string) => shotLabels.get(id) ?? label);
+  const stored = normalizedPrompt === undefined ? undefined : withoutShotClocks(normalizedPrompt, [...spoken]);
+  if (stored !== undefined && stored !== normalizedPrompt)
     warnings.push('h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.');
   const policy = videoTextPolicy(shownWords);
   const music = backgroundMusic ? 'Include audible instrumental background music suited to the scene.' : 'No background music. Preserve the sounds made within the scene.';
@@ -513,7 +585,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     ...(stored.includes(policy) ? [] : [policy]),
     ...(stored.split('\n').some(line => line.trim() === music) ? [] : [music]),
   ];
-  const prompt = stored === undefined ? composedPrompt : [stored, ...added].join('\n');
+  const prompt = stored === undefined ? composedPrompt : [stored, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n');
   if (!backgroundMusic) assertUnscoredPrompt(prompt,[...spoken]);
   if (stored !== undefined) {
     for (const member of cast.values()) if (!prompt.includes('{' + member.id + '.'))

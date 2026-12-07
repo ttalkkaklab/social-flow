@@ -1084,6 +1084,26 @@ test('staged action binds both registered silent leads and keeps a shot-specific
  });
 });
 
+test('Seedance counts each repeated shot binding before allocating optional guide pictures', t => {
+ const f=fixture(t,{engine:'seedance',model:'dreamina-seedance-2-0-fast-260128',operation:'reference',resolution:'720p'});
+ const dir=path.join(f.episode,'storyboard');
+ f.board.STRUCTURE={scenes:[{no:1,speakers:[],frames:{start:'opening.png'},videoDirection:{stagedAction:true,emotion:'The robot watches the stripe.',openingPositions:[]}}]};
+ f.board.SCENES=Array.from({length:8},(_,i)=>({id:'s'+(i+1),scene:1,duration:1,narration:[],
+   referenceImage:'opening.png',shot:{size:'wide',angle:'eye'},visual:{action:'The robot watches the stripe.'}}));
+ f.board.SCENES[0].visual.guideFrames=['red','blue'].map(color=>{
+   const file=color+'.png';
+   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color='+color+':s=16x16','-frames:v','1',path.join(dir,file)]);
+   return {triggers:['reaction'],picture:'The stripe turns '+color+'.',path:file};
+ });
+ f.save();
+ const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'repeated-bindings',maxCostUsd:2},false);
+ const files=plan.args.referenceImagePaths.map(file=>path.basename(file));
+ assert.equal(files.length,9);
+ assert.equal(files.filter(file=>file==='opening.png').length,8);
+ assert.ok(files.includes('red.png'));
+ assert.deepEqual(plan.guideFrameInputs.map(row=>row.status),['in_request','board_only']);
+});
+
 test('staged action carries the shot pictures and their authored jobs across scene models', async t => {
  for (const selected of [
    {engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},
@@ -1119,6 +1139,29 @@ test('staged action carries the shot pictures and their authored jobs across sce
    assert.match(prompt,/The orange robot looks back/);
    assert.deepEqual(plan.actionReferenceCoverage.shots.map(row=>row.fileInRequest),[true,selected.operation!=='image',selected.operation!=='image']);
    assert.equal(plan.actionReferenceCoverage.distinctInputPictures,selected.operation==='image'?1:4);
+   if (selected.model!=='minimax-h3') {
+     for (const card of f.board.SCENES) card.visual.guideFrames=[{picture:card.visual.action,triggers:['opening'],path:card.referenceImage}];
+     f.save();
+     const guided=planVideo(input,false);
+     assert.deepEqual(guided.guideFrameInputs.map(row=>row.status==='in_request'),plan.actionReferenceCoverage.shots.map(row=>row.fileInRequest));
+     if (selected.engine==='higgsfield' || selected.engine==='seedance') {
+       const file='glove-turns.png';
+       execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=yellow:s=16x16','-frames:v','1',path.join(dir,file)]);
+       first.visual.guideFrames.push({triggers:['reaction'],picture:'The glove turns.',path:file});
+       fs.copyFileSync(path.join(dir,file),path.join(dir,'reused-pose.png'));
+       first.visual.guideFrames.push({triggers:['continuity'],picture:'The same glove rests.',path:'reused-pose.png'});
+       f.save();
+       const pose=planVideo(input,false), added=pose.guideFrameInputs.find(row=>row.path===file);
+       assert.equal(added.status,selected.operation==='image' ? 'board_only' : 'in_request');
+       assert.equal(pose.guideFrameInputs.find(row=>row.path==='reused-pose.png').status,'board_only');
+       if (selected.operation!=='image') {
+         assert.match(pose.args.prompt,/Composition 2 in shot 1 \(reaction\)/);
+         const projected=pose.sceneRequest.images.find(image=>image.path.endsWith(file));
+         assert.equal(projected.reference.scope,'shot_guide');
+         assert.equal(projected.role,'composition');
+       }
+     }
+   }
    if (selected.model==='minimax-h3') {
      const finalCard=f.board.SCENES.at(-1);
      finalCard.visual.references=[{id:'outcome',role:'composition',use:'video',path:'set.png',purpose:'Keep the final pose.'}];
@@ -3901,4 +3944,49 @@ test('Higgsfield project handoff and production forecast select the same storybo
   }
   const caps=videoCatalog().adapters.find(row=>row.tool==='higgsfield_scene').sceneInputs;
   assert.ok(caps.openingImage && caps.endingImage);
+});
+
+test('H3 fills free slots with spoken and reaction compositions and reports only files in the request', async t => {
+ const f = await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'});
+ const [first,last] = f.board.SCENES, dir=path.join(f.episode,'storyboard');
+ delete first.duration; delete last.duration;
+ last.referenceImage='guest.png';
+ f.board.STRUCTURE.scenes[0].videoDirection.h3Pacing={seconds:9};
+ const frames=Array.from({length:11},(_,i) => {
+   const file='pose-'+i+'.png';
+   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=0x20'+(25*i).toString(16).padStart(2,'0')+'a0:s=16x16','-frames:v','1',path.join(dir,file)]);
+   return {path:file,triggers:[i%2?'reaction':'angle'],picture:'Pose '+i};
+ });
+ first.visual={...first.visual,guideFrames:frames.slice(0,5)};
+ last.visual={...last.visual,guideFrames:[...frames.slice(5),{triggers:['result'],picture:'Empty hand'}]};
+ f.save();
+ const p=planVideo({episode:f.episode,sceneNo:1,requestId:'pose-guides',maxCostUsd:0},false);
+ const submitted=new Set(p.args.references.map(ref => ref.imagePath));
+ assert.ok(p.guideFrameInputs.some(row=>row.status==='in_request'));
+ assert.ok(p.guideFrameInputs.some(row=>row.status==='board_only'));
+ assert.equal(p.guideFrameInputs.at(-1).status,'pending');
+ for (const row of p.guideFrameInputs.filter(r=>r.path))
+   assert.equal(row.status==='in_request',submitted.has(path.join(dir,row.path)));
+ assert.match(p.args.prompt,/Shot 1 follows these visual states in order:.*guide-1\.image.*guide-2\.image/);
+ assert.match(p.args.prompt,/Shot 2 follows these visual states in order/);
+ assert.ok(p.args.references.length + p.args.cast.reduce((n,c)=>n+c.images.length,0) <=9);
+ assert.equal(p.args.shots.length,1);
+});
+
+test('a stored H3 prompt can refer to the stable ID of a middle storyboard picture', async t => {
+ const f = await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'});
+ const [first,last]=f.board.SCENES, direction=f.board.STRUCTURE.scenes[0].videoDirection;
+ delete first.duration; delete last.duration; last.referenceImage='guest.png';
+ direction.h3Pacing={seconds:9}; direction.referenceContinuity.groups[0].throughCard=3;
+ const file=path.join(f.episode,'storyboard','turned.png');
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=32x16','-frames:v','1',file]);
+ f.board.SCENES.splice(1,0,{id:'s0911',scene:1,referenceImage:'turned.png',shot:{size:'cu',render:{mode:'generated_video'}},visual:{action:'The buckle turns.'}});
+ const input={episode:f.episode,sceneNo:1,requestId:'middle-guide',maxCostUsd:0};
+ f.save();
+ const p=planVideo(input,false);
+ direction.prompt=p.args.prompt.replace('[Shot 2]','[Shot 2] Match {s0911.image}.');
+ f.save();
+ const named=planVideo(input,false);
+ assert.ok(named.args.references.some(row=>row.id==='s0911' && row.imagePath===file));
+ assert.match(named.args.prompt,/Match \{s0911\.image\}/);
 });

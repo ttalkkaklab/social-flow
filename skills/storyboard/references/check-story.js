@@ -6,11 +6,29 @@ const { evaluateWindowScript } = require('../../_shared/scenes-vm.js');
 const { checkStory, storyHash, storySpeech } = require('./story-contract.js');
 try {
   const args = process.argv.slice(2), target = args.find(a => !a.startsWith('--'));
-  if (!target) throw new Error('usage: check-story.js <storyboard dir|scenes.js> [--review|--hash|--text|--map|--sent] [--speech] [--through=N]');
+  if (!target) throw new Error('usage: check-story.js <storyboard dir|scenes.js> [--review|--hash|--text|--map|--sent|--compare|--frames|--elapsed-before=SHOT] [--speech] [--through=N]');
   const file = fs.statSync(target).isDirectory() ? path.join(target, 'scenes.js') : target;
   const win = evaluateWindowScript(fs.readFileSync(file, 'utf8'), { filename: file });
   if (!Array.isArray(win.SCENES)) throw new Error('window.SCENES must be an array');
   if (args.includes('--hash')) process.stdout.write(storyHash(win) + '\n');
+  else if (args.some(a=>a.startsWith('--elapsed-before='))) {
+    const id = args.find(a=>a.startsWith('--elapsed-before=')).slice('--elapsed-before='.length);
+    const report = require('./guide-frames.js').guideCoverage(win, path.dirname(file));
+    const part = report.parts.find(p=>p.shots?.some(s=>s.shotId===id));
+    if (!part) throw new Error('No story shot in a scene or part matches ' + id);
+    const shot = part.shots.find(s=>s.shotId===id);
+    process.stdout.write(JSON.stringify({shotId:id, part:part.key, openingWindow:shot.openingWindow,
+      note:'Authored body clock from scene and part lengths. A performance or spoken line can start later within the shot.'},null,2) + '\n');
+  }
+  else if (args.includes('--frames')) process.stdout.write(JSON.stringify(
+    require('./guide-frames.js').guideCoverage(win, path.dirname(file)), null, 2) + '\n');
+  else if (args.includes('--compare')) {
+    const continuity = require('./scenario-continuity.js').readScenarioContinuity(path.dirname(file), win);
+    const groups = require('./structure-contract.js').sequenceRanges(win);
+    const report = {dialogue:continuity.dialogue, scenarioStatus:continuity.status, groups, replayFindings:require('./structure-contract.js').replayReferences(win)};
+    process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+    if (continuity.status === 'unreadable' || (report.dialogue && report.dialogue.status !== 'matched') || groups.findings.length) process.exitCode = 1;
+  }
   else if (args.includes('--sent')) {
     // Read storyboard directions before a model-specific prompt has been compiled.
     const text = value => typeof value === 'string' && value.trim() ? value.trim() : '';
@@ -24,6 +42,9 @@ try {
         out.push('', '— new scene —');
         const authored = text(cards.get(scene)?.videoDirection?.prompt);
         if (authored) out.push('authored scene prompt (use the compiled plan to verify which directions the selected model receives): ' + authored);
+      } else {
+        const part = cards.get(scene)?.parts?.find(p => p.from === s.id);
+        if (text(part?.videoDirection?.prompt)) out.push('authored part prompt: ' + part.videoDirection.prompt.trim());
       }
       const action = [s.timeline?.action, s.shot?.videoDesign?.action, s.visual?.action].map(text).find(Boolean);
       const faces = Object.entries(s.visual?.expression || {}).filter(([, cue]) => text(cue)).map(([id, cue]) => id + ' — ' + cue.trim());

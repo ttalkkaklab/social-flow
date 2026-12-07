@@ -120,7 +120,7 @@ function selectedPartVideos(units, records, pins, candidates, sourceFor, editMat
     take=eligible.find(c=>c.pinned && sameShots(pin.shotIds) && c.planId===pin.planId && c.requestId===pin.requestId &&
       (!pin.generationId || pin.generationId===c.providerId));
    } else {
-    const finished=eligible.filter(c=>c.boardMatches!==false && c.stale!==true && c.purpose!=='draft')
+    const finished=eligible.filter(c=>c.boardMatches===true && c.stale!==true && c.purpose!=='draft')
       .sort((a,b)=>(a.finishedAt || a.updatedAt || a.createdAt).localeCompare(b.finishedAt || b.updatedAt || b.createdAt));
     take=finished.findLast(c=>c.purpose==='final' && inputsMatch(c)) || finished.findLast(inputsMatch);
    }
@@ -137,6 +137,8 @@ function sceneTakeCatalog(dir, board, units, report, local) {
  const fs=require('node:fs'),path=require('node:path');
  const doc=board.SB_DOC || {}, catalog={};
  const rejected=new Set(report.candidates.map(c=>c.rejectedClip).filter(Boolean));
+ const outdated=new Set(report.candidates.filter(c=>c.stale===true).map(c=>c.clip));
+ for(const c of report.candidates)if(c.boardMatches===true && c.stale!==true)outdated.delete(c.clip);
  const statCache=new Map(),upscaleCache=new Map();
  function upscales(clip) {
   if(upscaleCache.has(clip))return upscaleCache.get(clip);
@@ -159,13 +161,15 @@ function sceneTakeCatalog(dir, board, units, report, local) {
   const sceneUnits=units.filter(u=>u.no===no), first=sceneUnits[0]===unit;
   function previousUnit(letter,shots) {
    const original=sceneUnits.find(u=>u.part===letter);
-   const overlaps=Array.isArray(shots)?sceneUnits.filter(u=>u.ids.some(id=>shots.includes(id))):[];
-   return overlaps.length===1 ? overlaps[0] : original || overlaps[0] || sceneUnits[0];
+   if(!Array.isArray(shots) || !shots.length)return original || sceneUnits[0];
+   const overlaps=sceneUnits.filter(u=>u.ids.some(id=>shots.includes(id)));
+   return overlaps.includes(original) ? original : overlaps[0] || sceneUnits[0];
   }
   const files=new Map();
   function add(file,{label,at,scope='take',selected=false,verified=false}={}) {
    const clip=verified ? file : local(file);
    if(!clip || rejected.has(clip) || !/\.(?:mp4|mov|webm|m4v|ogv)$/i.test(clip))return;
+   if(!selected && scope==='take' && outdated.has(clip))scope='previous';
    if(!statCache.has(clip)) {
     const stat=fs.statSync(path.resolve(dir,clip));
     statCache.set(clip,stat.isFile() && stat.size>0 ? stat.mtimeMs : 0);
@@ -211,10 +215,14 @@ function sceneTakeCatalog(dir, board, units, report, local) {
    if(stored?.path && stored.path!==current)add(stored.path,{scope:part?'scene':'previous'});
    for(const [label,file] of doc.sceneReviewClips?.[no] || [])add(file,{label,scope:part?'scene':'take'});
   }
-  const records=doc.partReviewTakes?.[String(no)+(part || '')] || [];
-  for(const rec of records) {
-   const current=JSON.stringify(rec.shots)===JSON.stringify(ids);
-   add(rec.clip,{label:rec.label,at:rec.createdAt,scope:current?'take':'previous'});
+  for(const [owner,records] of Object.entries(doc.partReviewTakes || {})) {
+   const match=/^(\d+)([A-Z]?)$/.exec(owner);
+   if(!match || Number(match[1])!==no || !Array.isArray(records))continue;
+   for(const rec of records) {
+    if(!rec || (match[2] ? previousUnit(match[2],rec.shots)!==unit : !first))continue;
+    const current=JSON.stringify(rec.shots)===JSON.stringify(ids);
+    add(rec.clip,{label:rec.label,at:rec.createdAt,scope:part && !match[2]?'scene':current?'take':'previous'});
+   }
   }
   for(const id of ids) {
    const review=doc.shotReviewClips?.[id];

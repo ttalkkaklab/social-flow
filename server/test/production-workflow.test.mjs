@@ -115,6 +115,13 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   const directed = (await status()).boardRevision;
   await tool('shot_icons',{path:dir,shots:[{id:'s0001',size:'ms'}]});
   await assert.rejects(complete('storyboard',directed), /head_moved/);
+  const beforeSpeech = readFileSync(boardFile);
+  const extra = readBoard(dir).win;
+  extra.SCENES[0].narration = [{speaker:'narrator',delivery:'voiceover',tts:'An invented confession.'}];
+  writeFileSync(boardFile, Object.entries(extra).map(([key,value]) => 'window.' + key + '=' + JSON.stringify(value) + ';').join('\n'));
+  await assert.rejects(complete('storyboard',(await status()).boardRevision), /scenario_speech_changed/);
+  assert.equal((await status()).validatedRevisions.storyboard, null);
+  writeFileSync(boardFile, beforeSpeech);
   await complete('storyboard',(await status()).boardRevision);
   const ready = await status();
   assert.equal(ready.nextRole,'implementer');

@@ -249,6 +249,8 @@ export async function executeImage(raw, dispatch) {
     if (fresh.id !== id)
         throw new Error('image_plan_stale: inputs or contract changed');
     environment(plan.tool);
+    if (context.authorization === undefined && plan.quote.reserveUsd > 0)
+        throw new Error('image_authorization_required: this paid image request needs the episode or workspace image spending authorization before submission.');
     const auth = context.authorization === undefined && plan.quote.reserveUsd === 0
         ? { reference: 'local execution', maxUsd: 0, maxConcurrent: 1, maxAttempts: 3, openingSpendUsd: undefined }
         : authorizationSchema.parse(context.authorization);

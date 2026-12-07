@@ -108,6 +108,7 @@ function storyboardHtml(directory, check = false) {
     'window.REVIEW_OPENING = ' + JSON.stringify(openingReview).replace(/</g, '\\u003c') + ';\n' +
     'window.LOCATION_DETAIL_LINKS = '+JSON.stringify(locationLinks).replace(/</g,'\\u003c')+';\n' +
     'window.REVIEW_PANEL_FINDINGS = ' + JSON.stringify(panelFindings).replace(/</g, '\\u003c') + ';\n' +
+    'window.REVIEW_GUIDES = ' + JSON.stringify(require('./guide-frames.js').guideCoverage(win || {}, dir)).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_FILES = ' + JSON.stringify(available) + ';\n' +
     'window.REVIEW_VIDEO_ADAPTERS = ' + JSON.stringify(videoAdapters) + ';\n' +
     'window.REVIEW_VIDEO_SNAPSHOT = ' + JSON.stringify(videoSnapshot).replace(/</g, '\\u003c') + ';\n' +

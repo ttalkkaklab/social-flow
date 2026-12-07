@@ -3,7 +3,7 @@ import { fasth3RenderFrames } from './fasth3-omni.js';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { z } from 'zod';
 import { openingPrompt, shotTimelineSchema, type OpeningPosition, type SceneVideoDirection } from './msr-opening.js';
@@ -27,13 +27,17 @@ interface Member {
   id: string; duration?: number; referenceImage?:string; timeline?: Timeline; transition?: string; transitionCue?:string; summary?: string;
   narration?: { id?: string; speaker?: string; delivery?: string; voiceoverKind?: string; tts?: string; acting?: {direction?: string; vocal?:string; tags?:string[]} }[];
   shot?: { size?: string; angle?: string; videoDesign?: {before?: string; action?: string; sound?: string} };
-  visual?: { action?: string; camera?: Record<string, unknown>; frames?: {
+  visual?: { action?: string; camera?: Record<string, unknown>;
+    guideFrames?: {path?:string; picture:string; triggers:string[]}[]; frames?: { mode?:string;
     keyframes?: { image: string; atSeconds: number; state: string; strength?: number }[];
     storyboardKeyframes?: { file: string; startFrame?: number; startSeconds?: number; description?: string }[];
   }; video?: { openingPositions?: OpeningPosition[]; prompt?: string; promptSource?: { action?: string; sound?: string } } };
 }
 type SceneImage = Omit<Pin,'role'> & { shotId: string; role: string; reference?: Reference };
 const temporal = (image: SceneImage) => ['start', 'keyframe', 'end'].includes(image.role) && !image.reference;
+function projectedReferences(images: SceneImage[], firstShotId: string) {
+  return images.filter(image => !temporal(image) && (image.reference?.scope !== 'scene' || image.shotId === firstShotId));
+}
 const english = (value?: string) => value && !nonEnglishOutsideQuotes(value) ? value : '';
 
 export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<SceneVideoDirection>, board?: Record<string,unknown>, sceneNo = members[0]?.scene) {
@@ -43,6 +47,7 @@ export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<
 
 interface TimelineOptions {
   namedReferencesOnly?:boolean; guideMode?:'composition'|'background'; guideLimit?:number;
+  orderedGuides?:{limit:number; adapter:'seedance'|'higgsfield'}; referenceOnlyGuides?:boolean;
   concise?:boolean; bindSingleShotDialogue?:boolean; untimedH3?:boolean;
 }
 export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), options: TimelineOptions = {}) {
@@ -180,6 +185,43 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
       ...(positions?.length ? {openingPositions:positions} : {}), ...(blocking ? {blocking} : {}),
       ...(sound ? {sound} : {}), ...(dialogue.length ? {dialogue} : {}) };
   });
+  // Required cast, shot openings and endpoints have first claim on the adapter's
+  // budget. A reference has a shot owner but no promised time within that shot.
+  const openingFrames = members[0]?.visual?.frames;
+  const usesEndpoints = options.referenceOnlyGuides && images.some(image => temporal(image) &&
+    (image.role !== 'start' || openingFrames?.mode !== 'reference' || openingFrames.storyboardKeyframes?.length ||
+      members[0]?.timeline?.images?.some(pin => pin.role === 'start')));
+  if (options.orderedGuides && !usesEndpoints) {
+    const candidates = members.flatMap((member,index) => (member.visual?.guideFrames ?? []).flatMap((frame,order) => {
+      if (!frame.path) return [];
+      const file = path.resolve(episode,'storyboard',frame.path);
+      return statSync(file,{throwIfNoEntry:false})?.isFile() ? [{member,index,order,frame,relativePath:frame.path,file:realpathSync(file)}] : [];
+    }));
+    // Seedance sends every projected reference entry and one optional opening frame.
+    // Higgsfield reuses a media slot for the same path and provider role.
+    const seedance = options.orderedGuides.adapter === 'seedance';
+    const occupied = seedance
+      ? [...projectedReferences(images, shotIds[0]), ...images.filter(image => temporal(image) && image.role === 'start').slice(0,1)]
+      : images;
+    const files = occupied.map(image => image.path);
+    const {pictureIdentities} = load('../../skills/storyboard/references/guide-frames.js') as {
+      pictureIdentities(paths:Iterable<string>):Map<string,string>};
+    const identities = candidates.length ? pictureIdentities([...files,...candidates.map(row=>row.file)]) : new Map<string,string>();
+    const used = new Set(files.map(file=>identities.get(file)));
+    const count = seedance ? occupied.length : new Set(occupied.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
+    let remaining = Math.max(0, options.orderedGuides.limit - count);
+    for (const {member,index,order,frame,relativePath,file} of candidates) {
+      if (!remaining) break;
+      const identity = identities.get(file);
+      if (used.has(identity)) continue;
+      const phase = frame.triggers.map(trigger => trigger.replaceAll('_',' ')).join(' and ');
+      const purpose = `Composition ${order+1} in shot ${index+1} (${phase}).`;
+      const reference = {id:member.id+'-guide-'+(order+1),role:'composition',use:'video',scope:'shot_guide',path:relativePath,purpose};
+      images.push({shotId:member.id,role:'composition',frame:shots[index].startFrame,path:file,reference});
+      used.add(identity);
+      remaining--;
+    }
+  }
   if (scene.keyframes?.some(pin => pin.frame <= 0 || pin.frame >= cursor - 1))
     throw new Error('scene_image_timing: scene keyframes must fall between the opening and ending frames');
   const cuts = shots.slice(1).map(({ shotId, startFrame: frame, transition, transitionCue }, i) =>
@@ -218,7 +260,7 @@ export function bindRegisteredPanels(scene: SceneRequest, episode: string, board
 export function prepareSceneRequest<T>(
   sceneNo: number, members: Record<string, unknown>[], scene: SceneVideoDirection, episode: string,
   dialogue: { speaker?: string; delivery?: string; tts?: string }[],
-  options: { bindDialogue: boolean; bindOpening: boolean; suffix: string; sceneMode?: boolean; namedReferencesOnly?: boolean; guideMode?:'composition'|'background'; guideLimit?:number; profile?: Readonly<ScenePromptProfile>; fitStep?: number },
+  options: TimelineOptions & { bindDialogue: boolean; bindOpening: boolean; suffix: string; sceneMode?: boolean; profile?: Readonly<ScenePromptProfile>; fitStep?: number },
   mapInputs: (request: SceneRequest) => T,
   board?: Record<string, unknown>,
 ) {
@@ -354,7 +396,7 @@ export function mapSceneInputs(request: SceneRequest, tool: string, model?: stri
         reason:'No timed native sound cue for this shot on a single scene soundtrack'});
   }
   const pins = request.images.filter(temporal);
-  let refs = request.images.filter(p => !temporal(p) && (p.reference?.scope !== 'scene' || p.shotId === request.shotIds[0]));
+  let refs = projectedReferences(request.images, request.shotIds[0]);
   // Scene mode spans every reference over the whole scene, so a shot's own reference joins the scene cast once (user's choice 2026-11-25).
   if (request.sceneMode) { const seen = new Set<string>(); refs = refs.filter(p => !seen.has(p.path) && Boolean(seen.add(p.path))); }
   for (const ref of refs) if (ref.strength !== undefined && ref.strength !== 1)

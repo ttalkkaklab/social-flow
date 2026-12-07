@@ -663,6 +663,9 @@
     const ids = new Set();
     const owned = new Map();
     const order = [];
+    const anchored = st.sequences.some(q => q?.fromShot != null);
+    const editorial = anchored ? sequenceRanges(win) : {ranges:[], findings:[]};
+    out.push(...editorial.findings, ...replayReferences(win));
     st.sequences.forEach((q, i) => {
       const where = 'sequence ' + (q && text(q.id) ? q.id : '#' + (i + 1));
       if (!q || typeof q !== 'object') { bad(where, 'a sequence is an object'); return; }
@@ -684,7 +687,7 @@
       if (q.question !== undefined && !text(q.question)) bad(where, 'sequence.question, when written, is the dramatic question this stretch opens');
       else if (!performanceStory && text(q.question) && ((q.question.match(ASK_RE) || []).length >= 2 || CHAIN_RE.test(q.question) || PARALLEL_RE.test(q.question)))
         warn(where, `question "${q.question.trim()}" asks two things — a sequence holds one question open and pays one; the other half is a second sequence's question, or a shot's info`);
-      if (!Array.isArray(q.scenes) || !q.scenes.length) { bad(where, 'sequence.scenes lists the scene numbers it binds, in playback order'); return; }
+      if (!Array.isArray(q.scenes) || (!q.scenes.length && !text(q.fromShot))) { bad(where, 'sequence.scenes lists the scene numbers it binds, in playback order'); return; }
       q.scenes.forEach(no => {
         if (!byNo.has(no)) bad(where, `sequence.scenes names scene ${no}, which STRUCTURE.scenes does not define`);
         else if (owned.has(no)) bad(where, `scene ${no} is in two sequences — a scene belongs to one`);
@@ -693,13 +696,13 @@
       });
       if (q.payoff !== undefined) {
         if (!posInt(q.payoff)) bad(where, 'sequence.payoff is the number of the scene that answers the question');
-        else if (q.scenes.indexOf(q.payoff) === -1) bad(where, `sequence.payoff names scene ${q.payoff}, which is outside this sequence`);
+        else if (!(anchored ? editorial.ranges.find(r => r.id === q.id)?.sceneNumbers : q.scenes)?.includes(q.payoff)) bad(where, `sequence.payoff names scene ${q.payoff}, which is outside this sequence`);
       }
       if (text(q.question) && q.payoff === undefined)
         warn(where, 'sequence.question opened with no payoff scene — every loop names its payer (scenario-craft §5)');
       if (posInt(q.payoff) && q.scenes.length >= 2 && q.payoff === q.scenes[0])
         warn(where, `payoff is scene ${q.payoff}, the sequence's first — a question answered on arrival is the cover's hook, not this sequence's; the sequence question is the one its later scenes pay`);
-      if (st.sequences.length >= 2 && q.scenes.length === 1)
+      if (!performanceStory && !anchored && st.sequences.length >= 2 && q.scenes.length === 1)
         warn(where, 'one scene — a sequence is scenes bound by one purpose; a single scene is a scene of its neighbour\'s sequence, or the sequence is missing its other scenes');
       if (!performanceStory && text(q.question)) {
         const spoken = placed.filter(x => q.scenes.indexOf(x.s.scene) !== -1)
@@ -767,7 +770,7 @@
           && !(text(prev.event) && text(cur.event) && overlap(prev.event, cur.event) < 0.3 && text(prev.turn) && text(cur.turn) && overlap(prev.turn, cur.turn) < 0.3))
         warn('scene ' + no, `follows scene ${order[i - 1]} on the same slugline ("${slugOf(cur)}") — one scene, unless the value turned and a second event began there; then event and turn have to say so, and a new subject or a new slide is not that`);
     });
-    if (byNo.size === 1 && st.sequences.length > 1) bad('structure', 'one scene cannot span two sequences');
+    if (!anchored && byNo.size === 1 && st.sequences.length > 1) bad('structure', 'one scene cannot span two sequences');
 
     // ── shots against the structure ──
     const shotScenes = [];
@@ -779,9 +782,9 @@
       shotScenes.push(s.scene);
       if (s.sceneSlug !== undefined && text(sc.place) && text(sc.time) && compact(s.sceneSlug) !== compact(slugOf(sc)))
         bad(where, `sceneSlug "${s.sceneSlug}" differs from scene ${s.scene} ("${slugOf(sc)}") — sync it, or drop the field and let the structure own it`);
-      const owner = owned.get(s.scene);
+      const owner = editorial.ranges.find(r => r.first <= no && no <= r.last) || owned.get(s.scene);
       if (owner && s.sequence !== undefined && compact(s.sequence) !== compact(owner.title))
-        bad(where, `sequence "${s.sequence}" is not the title of scene ${s.scene}'s sequence ("${owner.title}")`);
+        bad(where, `sequence "${s.sequence}" differs from this shot's sequence ("${owner.title}")`);
     });
     if (!placed.length) return out;
 
@@ -1252,19 +1255,68 @@
     return out;
   }
 
+  function replayReferences(win) {
+    const shots = win.SCENES || [], findings = [];
+    for (const shot of shots) {
+      const design = shot?.shot?.videoDesign || {};
+      const fields = new Set([design.before,design.action,design.after,shot?.visual?.action,shot?.timeline?.action]);
+      for (const cue of fields) {
+        if (typeof cue !== 'string') continue;
+        const match = /\b(?:match|replay|repeat|recall|return to)\b[^.!?\n]{0,160}\bshot\s+(\d+)\b/i.exec(cue);
+        if (!match) continue;
+        const target = shots[Number(match[1])-1]?.id;
+        if (target && cue.includes(target)) continue;
+        findings.push({level:'warn',where:'shot ' + shot.id,what:
+          'Check the replay against shot ' + match[1] + (target ? ' (currently ' + target + ')' : ' (missing)') +
+          '. Name the verified source shot ID, subject, camera and prop state before the next edit.'});
+      }
+    }
+    return findings;
+  }
+
+  // A dramatic turn can fall inside a shooting scene. Keep its production owner
+  // and take numbers intact. Shot numbers here always refer to the original cards.
+  function sequenceRanges(win) {
+    const sequences = Array.isArray(win.STRUCTURE?.sequences) ? win.STRUCTURE.sequences.filter(Boolean) : [];
+    const cards = (win.SCENES || []).flatMap((s, i) => PLACED(s) ? [{shot:s, no:i + 1}] : []);
+    const findings = [];
+    const starts = sequences.map(q => {
+      if (q.fromShot == null) return cards.findIndex(c => Array.isArray(q.scenes) && q.scenes.includes(c.shot.scene));
+      const start = cards.findIndex(c => c.shot.id === q.fromShot);
+      if (start < 0 || cards.some((c,i) => i > start && c.shot.id === q.fromShot))
+        findings.push({level:'warn', where:'sequence ' + q.id, what:'fromShot must identify one existing story shot: ' + q.fromShot});
+      return start;
+    });
+    const anchored = sequences.some(q => q.fromShot != null);
+    if (anchored && starts.some((start,i) => i === 0 ? start !== 0 : start <= starts[i - 1] || start < 0))
+      findings.push({level:'warn', where:'sequences', what:'Sequence starts must cover the first story shot and follow playback order.'});
+    if (findings.length) return {ranges:[], findings};
+    const ranges = sequences.flatMap((q,i) => {
+      if (starts[i] < 0) return [];
+      const following = starts.slice(i + 1).find(start => start >= 0) ?? cards.length;
+      const members = cards.slice(starts[i], following);
+      if (!members.length) return [];
+      const first = members[0], last = members[members.length - 1];
+      return [{id:q.id, title:q.title, purpose:q.purpose, question:q.question, payoff:q.payoff, first:first.no, last:last.no,
+        firstShotId:first.shot.id || null, lastShotId:last.shot.id || null, shots:members.length, sceneNumbers:[...new Set(members.map(c => c.shot.scene))]}];
+    });
+    return {ranges, findings};
+  }
+
   /** Write the derived shot labels from the structure. Returns the number of shots touched. */
   function sync(win) {
     const st = win.STRUCTURE;
     if (!st || !Array.isArray(st.scenes)) return 0;
     const byNo = new Map(st.scenes.filter(sc => sc && posInt(sc.no)).map(sc => [sc.no, sc]));
     const multi = Array.isArray(st.sequences) && st.sequences.length > 1;
+    const ranges = Array.isArray(st.sequences) && st.sequences.some(q => q?.fromShot != null) ? sequenceRanges(win).ranges : [];
     let n = 0;
-    (win.SCENES || []).forEach(s => {
+    (win.SCENES || []).forEach((s, i) => {
       if (!PLACED(s) || s.scene === undefined) return;
       const sc = byNo.get(s.scene);
       if (!sc || !text(sc.place) || !text(sc.time)) return;
       s.sceneSlug = slugOf(sc);
-      const owner = ownerOf(st, s.scene);
+      const owner = ranges.find(r => r.first <= i+1 && i+1 <= r.last) || ownerOf(st, s.scene);
       if (multi && owner && text(owner.title)) s.sequence = owner.title;
       else delete s.sequence;
       n++;
@@ -1324,9 +1376,22 @@
                                 : placed.filter(x => x.s.scene === sc.no).map(x => shotRow(x.s, x.i)),
     }));
     const byNo = new Map(sceneRows.map(r => [r.no, r]));
-    const sequences = (Array.isArray(st.sequences) ? st.sequences : []).filter(q => q && typeof q === 'object').map(q => Object.assign({}, q, {
-      scenes: level === 'outline' ? (Array.isArray(q.scenes) ? q.scenes : []) : (Array.isArray(q.scenes) ? q.scenes : []).map(no => byNo.get(no) || { no, missing: true }),
-    }));
+    const grouped = sequenceRanges(win);
+    const anchored = Array.isArray(st.sequences) && st.sequences.some(q => q?.fromShot != null) && !grouped.findings.length;
+    const sequences = (Array.isArray(st.sequences) ? st.sequences : []).filter(q => q && typeof q === 'object').map(q => {
+      const owned = Array.isArray(q.scenes) ? q.scenes : [];
+      const range = anchored && grouped.ranges.find(r => r.id === q.id);
+      const numbers = range ? range.sceneNumbers : owned;
+      return {...q, ...(range ? {productionScenes:owned, firstShotId:range.firstShotId, lastShotId:range.lastShotId} : {}),
+        scenes:level === 'outline' ? numbers : numbers.map(no => {
+          const scene = byNo.get(no);
+          if (!scene) return {no,missing:true};
+          return range ? {...scene,shots:scene.shots.filter(row => {
+            const at = typeof row === 'number' ? row : row.no;
+            return at >= range.first && at <= range.last;
+          })} : scene;
+        })};
+    });
     const orphans = placed.filter(x => x.s.scene === undefined || !byNo.has(x.s.scene)).map(x => shotRow(x.s, x.i));
     const spliced = shots.map((s, i) => ({ s, i })).filter(x => !PLACED(x.s)).map(x => shotRow(x.s, x.i));
     const playbackIndices = [];
@@ -1339,7 +1404,7 @@
     const scheduled = new Set(playbackIndices);
     return { version: st.version, format: win.FORMAT || 'shorts-9x16', shots: shots.length,
              ...(episodeTitle(win) ? { title: episodeTitle(win), titlePlan: win.STORY.titlePlan } : {}),
-             sequences, unplacedShots: orphans, splicedShots: spliced,
+             sequences, sequenceGroups:grouped, unplacedShots: orphans, splicedShots: spliced,
              playback: playbackIndices.map(i => shotRow(shots[i], i)),
              unscheduledShots: shots.flatMap((s, i) => scheduled.has(i) ? [] : [shotRow(s, i)]) };
 
@@ -1585,7 +1650,8 @@
     if (!st || !Array.isArray(st.sequences) || !st.sequences.length) return ['no sequence'];
     const shots = (Array.isArray(win.SCENES) ? win.SCENES : []).filter(s => s && !['broll','outro'].includes(s.type));
     const owned = new Set(st.sequences.flatMap(q => q && Array.isArray(q.scenes) ? q.scenes : []));
-    const gaps = st.sequences.filter(q => !q || !Array.isArray(q.scenes) || !q.scenes.length).map(q => 'sequence ' + (q && q.id) + ' has no scene');
+    const gaps = st.sequences.filter(q => !q || !Array.isArray(q.scenes) || (!q.scenes.length && !text(q.fromShot))).map(q => 'sequence ' + (q && q.id) + ' has no scene');
+    if (st.sequences.some(q => q?.fromShot != null)) gaps.push(...sequenceRanges(win).findings.map(f => f.where + ': ' + f.what));
     (Array.isArray(st.scenes) ? st.scenes : []).forEach(sc => {
       if (!sc) return;
       if (!owned.has(sc.no)) gaps.push('scene ' + sc.no + ' belongs to no sequence');
@@ -1688,7 +1754,7 @@
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);

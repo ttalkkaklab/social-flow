@@ -152,3 +152,42 @@ test('candidate CLI accepts one readable candidate despite creative metadata gap
     assert.equal(cli().status,1);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('compare the complete scenario soundtrack across cuts and repeats, including unkeyed lines', () => {
+  const {compareScenarioSpeech} = createRequire(import.meta.url)('../../skills/storyboard/references/scenario-speech.js');
+  const event = (text, speaker='sam') => ({kind:'dialogue',text,character:speaker,delivery:'on_screen'});
+  const card = (id,text,speaker='sam') => ({id, type:'points', narration:[{speaker,tts:text,delivery:'on_screen'}]});
+  const beats = [{events:[event('Bring the letter.'), event('Here.', 'lee'), event('Here.', 'lee')]}];
+  const board = {SCENES:[card('s0001','Bring the'),card('s0002','letter.'),card('s0003','Here. Here.','lee')]};
+  const read = () => compareScenarioSpeech(beats,board);
+  assert.equal(read().status,'matched');
+  board.SCENES[2].narration[0].tts = 'Here.';
+  assert.deepEqual(read().findings.map(f => [f.code,f.event]), [['missing_or_changed',3]]);
+  board.SCENES[2].narration[0].tts = 'Here. Here.';
+  board.SCENES.unshift(board.SCENES.pop());
+  assert.ok(read().findings.some(f => f.code === 'out_of_order'));
+  board.SCENES.push(board.SCENES.shift());
+  board.SCENES[2].narration[0].speaker = 'sam';
+  assert.equal(read().status,'different');
+  board.SCENES[2].narration[0].speaker = 'lee';
+  board.SCENES[2].narration[0].delivery = 'off_screen';
+  assert.equal(read().status,'different');
+  board.SCENES[2].narration[0].delivery = 'on_screen';
+  board.SCENES.push({...card('s0004','Bring the letter.'),type:'outro'});
+  assert.equal(read().status,'matched');
+  beats.push({item:'CTA'});
+  assert.equal(read().status,'matched');
+  board.SCENES[0].narration[0].tts = 'later';
+  assert.equal(read().status,'different');
+  const japanese = {SCENES:[card('s0001','まだ'),card('s0002','間に合います。')]};
+  assert.equal(compareScenarioSpeech([{events:[event('まだ間に合います。')]}], japanese).status, 'matched');
+  const two = {...card('s0001','One'), narration:[card('', 'One').narration[0], card('', 'Two').narration[0]],
+    performance:[{kind:'dialogue',group:2},{kind:'dialogue',group:1}]};
+  assert.equal(compareScenarioSpeech([{events:[event('One'),event('Two')]}],{SCENES:[two]}).status,'different');
+  const thought = {...event('Maybe.'),delivery:'voiceover',voiceoverKind:'inner_thought'};
+  const legacy = {SB_DOC:{narratorCharacterId:'sam'},SCENES:[{id:'s0001',narration:[{tts:'Maybe.'}]}]};
+  assert.equal(compareScenarioSpeech([{events:[thought]}],legacy).status,'different');
+  legacy.SCENES[0].narration[0].voiceoverKind = 'inner_thought';
+  assert.equal(compareScenarioSpeech([{events:[thought]}],legacy).status,'matched');
+  assert.equal(compareScenarioSpeech([null], board),null);
+});

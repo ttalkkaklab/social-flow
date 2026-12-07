@@ -16,11 +16,11 @@ import { VIDEO_ADAPTERS } from './video-registry.js';
 import { DURATION_TOOLS } from './video-duration.js';
 import { characterFieldsProperty } from './character-manage.js';
 import { CHANNEL_SLUG_RE } from './config.js';
-import { pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, renderPurposes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { guideFramesSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, renderPurposes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
-import { hookFactorIds, openingReviewSchema } from './opening-review.js';
+import { hookFactorIds, openingReviewSchema, openingWitnessSchema } from './opening-review.js';
 
 const hookFactorsProperty = { type: 'array', uniqueItems: true, items: { type: 'string', enum: hookFactorIds },
   description: 'Selected creative factors in priority order for this story. An empty array clears them. Each has distinct short- and long-form synopsis and storyboard practices.' };
@@ -3861,7 +3861,7 @@ Returns: a text block with the saved .wav path, model, duration, and generation 
     name: 'production_workflow',
     title: 'Record production stage progress',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: 'Record an episode\'s progress through the stages characters, text_storyboard, music_spotting, context_review, props, backgrounds, camera_review, blender_composition, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage\'s files; complete records them; rewind drops a stage\'s record. The one check left: a story-v2 text_storyboard completes only once every shot has its story and characters (story_outline_required). Use authoringStage with complete or rewind for the ordered story → storyboard → prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Complete against the reviewed storyRevision or boardRevision. Local files only.',
+    description: 'Record an episode\'s progress through the stages characters, text_storyboard, music_spotting, context_review, props, backgrounds, camera_review, blender_composition, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage\'s files; complete records them; rewind drops a stage\'s record. The one check left: a story-v2 text_storyboard completes only once every shot has its story and characters (story_outline_required). Use authoringStage with complete or rewind for the ordered story → storyboard → prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Complete against the reviewed storyRevision or boardRevision. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['episode', 'action'], properties: {
       episode: { type: 'string', description: 'Absolute episode directory.' },
       action: { type: 'string', description: 'Inspect, register, finish or invalidate a stage.', enum: ['status', 'begin', 'complete', 'rewind'] },
@@ -4854,7 +4854,7 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
 The default techniqueCatalog provides the four filmmaking elements and per-technique selection guidance. Store intentional choices as shot.techniques:[{id,reason}] and keep existing camera/size/angle fields consistent.
 
 Use it to inspect authoring.nextTask, nextRole and validatedRevisions. Before scenes.js exists, read production_workflow status. Choose level=outline to plan edits or level=full for raw shots.
-Before the first image, compare scenarioContinuity and pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
+Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
 level=direction returns shot order, framing runs, lengths and hold reasons. held.copiedReason flags copied reasons. heldBeats shows action, lines and framing for comparing a hold with a dolly or tracking shot. movingBeats adds the chosen move, cue, path and landing.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
@@ -4928,6 +4928,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
           id: { type: 'string', description: 'Stable id, e.g. "q1"' },
           title: { type: 'string', description: 'The heading the review page draws' },
           purpose: { type: 'string', description: 'The one purpose that binds its scenes; two purposes are two sequences' },
+          fromShot: { type: ['string', 'null'], description: 'Optional stable shot ID where this editorial group begins. Null restores its first shooting scene. Keeps scene and take numbers.' },
           question: { type: 'string', description: 'The one question the viewer holds across these scenes — specific and answerable (who, why, how, whether). Claim-led work (explainer, tutorial, review, advertisement): whether the promised result is real' },
           payoff: { type: 'integer', minimum: 1, description: 'The scene number that answers the question or shows the proof — a later scene of this sequence' },
         } } },
@@ -4937,6 +4938,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
           title: { type: 'string', minLength: 1, description: 'Long-form: the title the first 30 s confirms' },
           thumbnail: { type: 'string', minLength: 1, description: 'Long-form: the thumbnail picture the first 30 s confirms' },
           widen: { type: 'string', minLength: 1, description: 'Long-form: the question bigger than the packaging, opened before 30 s' },
+          reviewWitness: zodToJsonSchema(openingWitnessSchema, { $refStrategy: 'none' }),
         } },
       },
       required: ['path', 'sequences'],
@@ -5017,6 +5019,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
         path: { type: 'string', description: 'The storyboard directory or its scenes.js' },
         completeScene: {type:'integer', minimum:1, description:'Fill missing pictureBeats of this scene after binding existing shots. Safe to repeat.'},
         shots: { type: 'array', description: 'Shot stories in playback order', items: { type: 'object', additionalProperties: false, required: ['scene', 'summary'], properties: {
+          guideFrames: zodToJsonSchema(guideFramesSchema, { $refStrategy: 'none' }),
           pictureBeat: {type:['string','null'], description:'Stable key of the scene picture beat shown by this card. Null detaches it.'},
           id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id to revise; omit to add a shot' },
           scene: { type: 'integer', minimum: 1, description: 'The scene number' },
@@ -5311,6 +5314,7 @@ Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video 
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: {
+        guideFrame: {type:'integer', minimum:1, description:'One-based index in visual.guideFrames. Compose this row from its English picture or an explicit English prompt and adopt the versioned file into this row’s path. Include the same index on completion. Omit frame, role and editExisting.'},
         path: { type: 'string', description: 'The storyboard directory or its scenes.js, e.g. data/channel/episodes/topic/storyboard' },
         id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id, e.g. s0001' },
         frame: { type: 'string', enum: ['start', 'end'], default: 'start', description: 'start: the first image · end: the last image of a first_last shot' },
