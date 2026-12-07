@@ -255,6 +255,11 @@ test('edits require whole quotations and references owned by the prose scene', (
   const edit = {beat:1,event:1,text:'Hold'};
   assert.throws(() => storyReader.editScenarioLine('## 1. Gate\n“Nobody allowed”'+contract, edit), /unambiguously/);
   assert.throws(() => storyReader.editScenarioLine('## 1. Gate\n“No” {{dialogue:key0}}'+contract, edit), /duplicate/);
+  const twoLines = '\n\n```scenario-json\n' + JSON.stringify({beats:[{item:'Gate',events}]}) + '\n```';
+  for (const quotation of ['“No Yes”', '“**No**”']) {
+    const doubled = '## 1. Gate\n' + quotation + ' {{dialogue:key0}} {{dialogue:key1}}' + twoLines;
+    assert.throws(() => storyReader.editScenarioLine(doubled,edit), /duplicate/);
+  }
   const mixed = '## 1. Gate\n“Wait” {{dialogue:key0}}'+contract;
   assert.equal(storyReader.scenarioDocument(mixed).findings[0].code,'dialogue_mismatch');
   const swapped = '## 1. Gate\n{{dialogue:key1}}\n## 2. Inside\n{{dialogue:key0}}'+contract;

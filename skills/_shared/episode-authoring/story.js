@@ -183,7 +183,8 @@ function editScenarioLine(source, edit) {
   const marker = e.key && '{{dialogue:' + e.key + '}}';
   const literal = quotations(section).filter(q => q.text === e.text);
   if (marker && section.includes(marker)) {
-    if (literal.length) throw Error('Both a literal and a reference contain this line in ' + beat.item + '. Resolve the duplicate before editing.');
+    const conflict = scenarioDocument(source).findings.some(finding => finding.key === e.key);
+    if (conflict) throw Error('Resolve the duplicate or conflicting dialogue reference in ' + beat.item + ' before editing.');
   } else {
     const peers = beat.events.filter(row => ['dialogue','narration'].includes(row.kind) && row.text === e.text);
     if (literal.length === 1 && peers.length === 1 && !edit.speaker) {
