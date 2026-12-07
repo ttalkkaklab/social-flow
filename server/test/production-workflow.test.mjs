@@ -137,6 +137,19 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   assert.equal((await status()).nextRole,'director');
   await assert.rejects(complete('storyboard',checkedAction),/head_moved/);
   await complete('storyboard',(await status()).boardRevision);
+  await patchShot(shot => {
+    const {timeline, ...untimed} = shot;
+    const {videoDesign, ...plan} = untimed.shot;
+    return {...untimed,shot:plan,visual:{...untimed.visual,video:{promptSource:{action:'The courier catches the letter.'}}}};
+  });
+  const legacyAction = (await status()).boardRevision;
+  await complete('storyboard',legacyAction);
+  await patchShot(shot=>({...shot,visual:{...shot.visual,video:{promptSource:{action:'The courier pushes the letter back.'}}}}));
+  assert.equal((await status()).validatedRevisions.storyboard,null);
+  await assert.rejects(complete('storyboard',legacyAction),/head_moved/);
+  await assert.rejects(tool('prompt_write',{episode,expectedSha256:readBoard(dir).sha256,
+    expectedBoardRevision:legacyAction,videoPrompts:[{sceneNo:1,prompt:'Hold the flap.'}]}), /authoring_out_of_order/);
+  await complete('storyboard',(await status()).boardRevision);
   const source = readFileSync(boardFile);
   await assert.rejects(patchShot(shot=>({...shot,transitionCue:'Cut to the return address.',visual:{...shot.visual,bgPrompt:'The return address fills the frame.'}})),/authoring_out_of_order/);
   assert.deepEqual(readFileSync(boardFile),source);

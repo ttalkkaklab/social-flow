@@ -1,5 +1,7 @@
 'use strict';
 
+const { notes } = require('../../storyboard/references/scene-direction.js');
+
 function sceneDirection(direction = {}) {
   // Frame slots, uploaded clips and the inspected positions attached to those frames belong to the render.
   // Keep the director's scene and part decisions, including action, emotion, sound, camera and pacing.
@@ -33,6 +35,14 @@ function directorShot(shot) {
     beat: shot.beat, arc: shot.arc, hookType: shot.hookType, hookForm: shot.hookForm, chapter: shot.chapter,
     subtitle: shot.narration?.some(line => line.sub !== undefined) ? shot.narration.map(line => line.sub) : undefined,
   };
+  // The scene compiler also resolves closing states, sounds and older promptSource action
+  // fields. Sign the same resolved notes, including its production-only fallback order.
+  for (const productionOnly of [false, true]) {
+    const { actions, fallback, motion, blocking, sound, end, beats } = notes(shot, Boolean, false, false, false, productionOnly);
+    if (motion.length || blocking || sound || end || beats.length || actions.some(action => !fallback.includes(action)))
+      performance[productionOnly ? 'productionNotes' : 'sceneNotes'] = {actions, motion, blocking, sound, end, beats};
+  }
+  if (videoDesign?.continuity) performance.continuity = videoDesign.continuity;
   if (Object.values(performance).some(value => value !== undefined)) card.push(performance);
   return card;
 }
