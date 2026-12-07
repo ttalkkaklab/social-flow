@@ -1,0 +1,60 @@
+'use strict';
+
+const { notes } = require('../../storyboard/references/scene-direction.js');
+
+function sceneDirection(direction = {}) {
+  // Frame slots, uploaded clips and the inspected positions attached to those frames belong to the render.
+  // Keep the director's scene and part decisions, including action, emotion, sound, camera and pacing.
+  const { prompt, promptDrafts, sourceVideoPath, motionReferencePaths, openingPositions, keyframes,
+    audio, referenceContinuity, ...editorial } = direction;
+  if (referenceContinuity) {
+    const { closingReference, ...compositions } = referenceContinuity;
+    editorial.referenceContinuity = compositions;
+  }
+  if (audio?.cues) editorial.audioCues = audio.cues;
+  return editorial;
+}
+
+function directorShot(shot) {
+  if (!shot) return null;
+  const { videoDesign, ...direction } = shot.shot || {};
+  const visual = shot.visual || {}, timing = shot.timeline || {};
+  const card = [shot.id, shot.type, shot.title, shot.scene, shot.sequence, shot.place, shot.locationId, shot.summary,
+    shot.duration, shot.after, shot.transition, shot.transitionCue, shot.pictureBeat, direction,
+    shot.performance, shot.narration?.map(line => [line.speaker, line.tts, line.text, line.delivery,
+      line.voiceoverKind, line.acting]), visual.camera, visual.character, visual.characters, visual.bystanders,
+    visual.extras, visual.expression, visual.locationId, visual.frames?.mode, videoDesign?.look,
+    shot.sound?.perspective, timing.framing, timing.transition, timing.transitionCue,
+    timing.startFrame, timing.endFrame, timing.dialogueCues];
+  // Actions in a timed shot and their aliases on older cards all direct the performance.
+  // Image files, observed reference bindings and generated prompt text stay outside the approval.
+  const performance = {
+    action: timing.action, visualAction: visual.action, opening: videoDesign?.before,
+    designAction: videoDesign?.action, motion: videoDesign?.motion, closing: videoDesign?.after,
+    endState: visual.frames?.endState, diegeticSound: shot.sound?.diegetic,
+    beat: shot.beat, arc: shot.arc, hookType: shot.hookType, hookForm: shot.hookForm, chapter: shot.chapter,
+    subtitle: shot.narration?.some(line => line.sub !== undefined) ? shot.narration.map(line => line.sub) : undefined,
+  };
+  // The scene compiler also resolves closing states, sounds and older promptSource action
+  // fields. Sign the same resolved notes, including its production-only fallback order.
+  for (const productionOnly of [false, true]) {
+    const { actions, fallback, motion, blocking, sound, end, beats } = notes(shot, Boolean, false, false, false, productionOnly);
+    if (motion.length || blocking || sound || end || beats.length || actions.some(action => !fallback.includes(action)))
+      performance[productionOnly ? 'productionNotes' : 'sceneNotes'] = {actions, motion, blocking, sound, end, beats};
+  }
+  if (videoDesign?.continuity) performance.continuity = videoDesign.continuity;
+  if (Object.values(performance).some(value => value !== undefined)) card.push(performance);
+  return card;
+}
+
+function boardDirection(board) {
+  return [board.FORMAT, board.STORY, board.STRUCTURE?.sequences,
+    (board.STRUCTURE?.scenes || []).map(sc => sc && [sc.no, sc.title, sc.summary, sc.place, sc.time, sc.event,
+      sc.turn, sc.out, sc.timeCue, sc.charge, sc.speakers, sc.locationId, sc.pictureBeats, sc.exitTransition,
+      sc.audienceSound, sc.shots, sc.directionDefaults, sceneDirection(sc.videoDirection),
+      sc.parts?.map(p => [p.from, p.entryTransition, sceneDirection(p.videoDirection)]),
+      ...(sc.music === undefined ? [] : [sc.music])]),
+    (board.SCENES || []).map(directorShot)];
+}
+
+module.exports = { boardDirection };

@@ -1,11 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manageProject } from '../dist/project.js';
+import { ROUTES } from '../dist/handlers.js';
+import { readBoard } from '../dist/storyboard.js';
 import { manageWorkflow } from '../dist/production-workflow.js';
 import { setupProject } from './workflow-fixture.mjs';
+import authoring from '../../skills/storyboard/references/episode-authoring.js';
 
 test('text storyboard completion checks the stored hook and reports an unreviewed opening honestly', t => {
   const workspace = mkdtempSync(join(tmpdir(), 'sf-hook-workflow-'));
@@ -31,4 +34,192 @@ test('text storyboard completion checks the stored hook and reports an unreviewe
   saveStory({ version: 'story-v1' });
   manageWorkflow({ ...stage, action: 'begin' });
   assert.equal(manageWorkflow({ ...stage, action: 'complete' }).openingReview, undefined);
+});
+
+test('episode handoffs bind each role to reviewed sources and reject mixed or premature edits through the tools', async t => {
+  const workspace = mkdtempSync(join(tmpdir(), 'sf-authoring-'));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  setupProject(workspace);
+  const {episode} = manageProject({action:'episode', workspace, topic:'window'});
+  const dir = join(episode, 'storyboard'), boardFile = join(dir, 'scenes.js');
+  const identity = join(workspace, 'data/c/assets/characters/narrator');
+  mkdirSync(identity, {recursive:true});
+  writeFileSync(join(identity,'identity.md'), '# Narrator\n');
+  writeFileSync(join(dir,'cast.json'), JSON.stringify({characters:[{id:'narrator',voiceOnly:true,
+    source:'../../../assets/characters/narrator/identity.md'}]}));
+  const tool = async (name, args) => {
+    const result = await ROUTES[name](args);
+    assert.ok(!result.isError, result.content[0].text);
+    return result.content[0].text;
+  };
+  const workflow = async args => JSON.parse(await tool('production_workflow', {episode,...args}));
+  const status = async () => (await workflow({action:'status'})).authoringStatus;
+  const complete = async (name, expectedRevision) => workflow({action:'complete',authoringStage:name,expectedRevision});
+  const sequences = [{id:'q1',title:'Return',purpose:'Discover who sent the letter.'}];
+  const scene = {sequence:'q1',no:1,speakers:[],place:'Post office',time:'Morning',
+    event:'An envelope returns.',summary:'A torn envelope slides through the slot.', exitTransition:{transition:'end'}};
+  const sequence = () => tool('story_sequence',{path:dir,sequences,primaryHookType:'in_medias_res'});
+  assert.equal((await status()).nextRole, 'writer');
+  await assert.rejects(sequence(), /authoring_out_of_order/);
+  assert.equal(existsSync(boardFile), false);
+  writeFileSync(boardFile,'window.SCENES = [];\n');
+  assert.equal(manageProject({action:'episode',workspace,topic:'window'}).status,'resumed');
+  await assert.rejects(sequence(), /authoring_out_of_order/);
+  rmSync(boardFile);
+  writeFileSync(join(dir,'scenario.md'), 'The courier opens the parcel.');
+  for (const draft of [
+    'Synopsis\n  ========\n',
+    '![Library cover][cover]\n\n[cover]: cover.jpg "Library return slot\n  photographed from the counter"',
+    '![][cover]\n\n[cover]: cover.png\n',
+    '---\ntitle: Post\n---\n# Letter\n<!-- Draft -->\n',
+    '# Letter\n\n1.\n2.\n> - [x]\n',
+    '# Letter\n\n[reference]: https://example.org/letter\n\n<span id="synopsis">&nbsp;</span>',
+  ]) {
+    writeFileSync(join(dir,'synopsis.md'), draft);
+    assert.equal((await status()).nextTask, 'synopsis');
+    await assert.rejects(complete('story'), /out_of_order/);
+  }
+  writeFileSync(join(dir,'synopsis.md'), 'A courier loses a letter.');
+  writeFileSync(join(dir,'scenario.md'), '# Delivery\n<!-- Still unwritten -->\n');
+  assert.equal((await status()).storyRevision, null);
+  await assert.rejects(complete('story'), /out_of_order/);
+  const scenario = {primaryHookType:'in_medias_res', beats:[{events:[{kind:'action',text:'A torn envelope slides through the slot.'}]}]};
+  writeFileSync(join(dir,'scenario.md'), '---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify(scenario) + '\n```\n');
+  assert.equal((await status()).nextTask,'detailed_story');
+  await assert.rejects(complete('storyboard'), /out_of_order/);
+  await assert.rejects(complete('story'), /expected_revision_required/);
+  const firstStory = (await status()).storyRevision;
+  writeFileSync(join(dir,'synopsis.md'), 'A courier tries to return a torn letter.');
+  await assert.rejects(complete('story',firstStory), /head_moved/);
+  const currentStory = (await status()).storyRevision;
+  await complete('story',currentStory);
+  assert.equal((await status()).nextRole,'director');
+  await sequence();
+  const direction = {openingPositions:[],emotion:'Curiosity.',prompt:'Follow the courier and hold on the torn envelope.'};
+  await assert.rejects(tool('story_scene',{path:dir,scenes:[{...scene,videoDirection:direction}]}), /authoring_out_of_order/);
+  scene.videoDirection = {openingPositions:[],emotion:'Curiosity.'};
+  await tool('story_scene',{path:dir,scenes:[scene]});
+  await tool('story_shot',{path:dir,shots:[{scene:1,summary:scene.summary,place:scene.place}]});
+  await tool('shot_characters',{path:dir,shots:[{id:'s0001',characters:[]}]});
+  await assert.rejects(complete('storyboard',(await status()).boardRevision),/framing/);
+  await tool('shot_icons',{path:dir,shots:[{id:'s0001',size:'cu',angle:'eye',render:{mode:'generated_video'},frames:{mode:'first'}}]});
+  const prompt = expectedBoardRevision => tool('shot_prompt',{path:dir,expectedBoardRevision,id:'s0001',action:'Hold as the flap opens.'});
+  const apply = patch => tool('storyboard_apply',{path:dir,draft:true,expectedSha256:readBoard(dir).sha256,...patch});
+  const patchShot = edit => {
+    const shot = readBoard(dir).win.SCENES[0];
+    return apply({shotsById:[{id:shot.id,shot:edit(shot)}]});
+  };
+  await prompt(); // Author the performed action before its director review.
+  await assert.rejects(patchShot(shot=>({...shot, visual:{...shot.visual,bgPrompt:'An opened envelope.'}})),/authoring_out_of_order/);
+  await assert.rejects(patchShot(shot=>({...shot, visual:{...shot.visual,imagePromptDrafts:{start:'An envelope under the slot.'}}})),/authoring_out_of_order/);
+  const directed = (await status()).boardRevision;
+  await tool('shot_icons',{path:dir,shots:[{id:'s0001',size:'ms'}]});
+  await assert.rejects(complete('storyboard',directed), /head_moved/);
+  await complete('storyboard',(await status()).boardRevision);
+  const ready = await status();
+  assert.equal(ready.nextRole,'implementer');
+  assert.deepEqual(ready.validatedRevisions,{story:currentStory,storyboard:ready.boardRevision});
+  assert.deepEqual(JSON.parse(await tool('storyboard_read',{path:dir,level:'outline',includeTechniques:false})).authoring,ready);
+  await assert.rejects(prompt(), /expected_revision_required/);
+  await tool('story_scene',{path:dir,expectedBoardRevision:ready.boardRevision,scenes:[{...scene,videoDirection:direction}]});
+  await prompt(ready.boardRevision);
+  assert.equal((await status()).boardRevision, ready.boardRevision);
+  await patchShot(shot=>({...shot,timeline:{startFrame:0,endFrame:24,framing:'Close on the flap.',transition:'open',action:'The courier catches the letter.'}}));
+  const timed = (await status()).boardRevision;
+  await complete('storyboard',timed);
+  await patchShot(shot=>({...shot,timeline:{...shot.timeline,action:'The courier pushes the letter back.'}}));
+  assert.equal((await status()).validatedRevisions.storyboard,null);
+  await assert.rejects(complete('storyboard',timed), /head_moved/);
+  await assert.rejects(prompt(timed), /head_moved/);
+  await complete('storyboard',(await status()).boardRevision);
+  const checkedAction = (await status()).validatedRevisions.storyboard;
+  await tool('shot_prompt',{path:dir,id:'s0001',expectedBoardRevision:checkedAction,action:'The courier holds the envelope up.'});
+  assert.equal((await status()).nextRole,'director');
+  await assert.rejects(complete('storyboard',checkedAction),/head_moved/);
+  await complete('storyboard',(await status()).boardRevision);
+  await patchShot(shot => {
+    const {timeline, ...untimed} = shot;
+    const {videoDesign, ...plan} = untimed.shot;
+    return {...untimed,shot:plan,visual:{...untimed.visual,video:{promptSource:{action:'The courier catches the letter.'}}}};
+  });
+  const legacyAction = (await status()).boardRevision;
+  await complete('storyboard',legacyAction);
+  await patchShot(shot=>({...shot,visual:{...shot.visual,video:{promptSource:{action:'The courier pushes the letter back.'}}}}));
+  assert.equal((await status()).validatedRevisions.storyboard,null);
+  await assert.rejects(complete('storyboard',legacyAction),/head_moved/);
+  await assert.rejects(tool('prompt_write',{episode,expectedSha256:readBoard(dir).sha256,
+    expectedBoardRevision:legacyAction,videoPrompts:[{sceneNo:1,prompt:'Hold the flap.'}]}), /authoring_out_of_order/);
+  await complete('storyboard',(await status()).boardRevision);
+  const source = readFileSync(boardFile);
+  await assert.rejects(patchShot(shot=>({...shot,transitionCue:'Cut to the return address.',visual:{...shot.visual,bgPrompt:'The return address fills the frame.'}})),/authoring_out_of_order/);
+  assert.deepEqual(readFileSync(boardFile),source);
+  await tool('shot_icons',{path:dir,shots:[{id:'s0001',size:'ws'}]});
+  assert.equal((await status()).validatedRevisions.storyboard,null);
+  await assert.rejects(tool('prompt_write',{episode,expectedBoardRevision:ready.boardRevision,expectedSha256:readBoard(dir).sha256,
+    imagePromptDrafts:[{id:'s0001',role:'start',prompt:'A torn envelope.'}]}), /authoring_out_of_order/);
+  writeFileSync(join(dir,'synopsis.md'), 'A courier finds two letters.');
+  await assert.rejects(sequence(), /authoring_out_of_order/);
+  await assert.rejects(tool('story_scene',{path:dir,scenes:[scene]}), /authoring_out_of_order/);
+  await assert.rejects(patchShot(shot=>({...shot,summary:'Two envelopes arrive.'})), /authoring_out_of_order/);
+  assert.deepEqual((await status()).validatedRevisions,{story:null,storyboard:null});
+  await complete('story',(await status()).storyRevision);
+  await complete('storyboard',(await status()).boardRevision);
+  const revised = await status();
+  const unchangedBoard = readFileSync(boardFile);
+  await assert.rejects(prompt(ready.boardRevision), /head_moved/);
+  await assert.rejects(tool('story_scene',{path:dir,expectedBoardRevision:ready.boardRevision,
+    scenes:[{...scene,videoDirection:{...direction,prompt:'Keep the address visible.'}}]}), /head_moved/);
+  await assert.rejects(apply({expectedBoardRevision:ready.boardRevision,imagePromptDrafts:[{id:'s0001',role:'start',prompt:'Show the torn corner.'}]}), /head_moved/);
+  assert.deepEqual(readFileSync(boardFile), unchangedBoard);
+  await prompt(revised.boardRevision);
+  await tool('story_shot',{path:dir,shots:[{scene:1,summary:'The slot shuts.',place:scene.place}]});
+  await tool('story_scene',{path:dir,split:{beforeShot:'s0002'},scenes:[
+    {...scene,exitTransition:{transition:'cut'}}, {...scene,no:2,event:'The slot shuts.',summary:'The slot shuts.'}]});
+  assert.deepEqual(readBoard(dir).win.SCENES.map(shot=>shot.scene),[1,2]);
+  assert.equal((await status()).nextRole,'director');
+});
+
+test('the story review preserves a manuscript and fills in events only where the prose ends', () => {
+  const action = 'The envelope opens.', line = 'It is empty.';
+  const contract = '\n\n```scenario-json\n' + JSON.stringify({beats:[{item:'The letter',events:[
+    {kind:'action',text:action}, {kind:'dialogue',character:'Courier',text:line}]}]}) + '\n```';
+  const manuscript = '# The letter\n\n' + action + '\n\nCourier — ' + line;
+  assert.equal(authoring.scenarioProse(manuscript + contract), manuscript);
+  assert.equal(authoring.scenarioProse(contract), '## The letter\n\n' + action + '\n\nCourier — ' + line);
+  const partial = authoring.scenarioProse(action + contract);
+  assert.equal(partial.indexOf(action), partial.lastIndexOf(action));
+  assert.match(partial, /Courier — It is empty/);
+});
+
+test('scene and part revisions retain direction while an implementer can bind the prompt and reference files', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'sf-authoring-direction-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const board = {STRUCTURE:{scenes:[{no:1,videoDirection:{},parts:[{from:'s0002',videoDirection:{}}]}]},
+    SCENES:[{id:'s0001',scene:1},{id:'s0002',scene:1}]};
+  const revision = () => authoring.episodeAuthoring(dir,board).boardRevision;
+  for (const direction of [board.STRUCTURE.scenes[0].videoDirection, board.STRUCTURE.scenes[0].parts[0].videoDirection]) {
+    for (const [field,value] of Object.entries({action:'Wait at the window.', emotion:'She relaxes.', camera:'Hold the receipt.',
+      sound:'A bell rings.', h3Pacing:{seconds:7,brief:'Rain darkens the window.'}, oneTake:true,
+      referenceContinuity:{opening:'A closed envelope.',bridge:'A finger lifts the flap.',closing:'The envelope opens.'},
+      audio:{cues:[{frame:12,action:'The truck passes.'}]}})) {
+      const before = revision();
+      direction[field] = value;
+      assert.notEqual(revision(), before, field + ' must reopen the storyboard');
+    }
+    const approved = revision();
+    Object.assign(direction,{prompt:'Raise the envelope.', openingPositions:[{character:'courier',images:[1],position:'By the desk.'}],
+      keyframes:[{frame:1,path:'receipt.png'}], sourceVideoPath:'prior.mp4', motionReferencePaths:['motion.mp4']});
+    direction.audio.path = 'track.wav';
+    direction.referenceContinuity.closingReference = 'envelope-close';
+    assert.equal(revision(), approved);
+  }
+});
+
+test('renumbering a later directed scene carries its exact prompts through a split', () => {
+  const board = (no,prompt) => ({STRUCTURE:{scenes:[{no,videoDirection:{prompt},
+    parts:[{from:'s0003',videoDirection:{prompt:'Hold on the receipt.'}}]}]},
+    SCENES:[{id:'s0002',scene:no},{id:'s0003',scene:no}]});
+  const before = board(2,'Return the letter.');
+  assert.equal(authoring.changedPrompts(before,board(3,'Return the letter.')),false);
+  assert.equal(authoring.changedPrompts(before,board(3,'Open the letter.')),true);
 });

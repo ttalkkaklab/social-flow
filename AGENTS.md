@@ -1,6 +1,6 @@
 # AGENTS.md — working rules for this repository
 
-social-flow is a Claude Code plugin: 36 skills, 5 reviewer agents, and one bundled
+social-flow is a Claude Code plugin with 39 skills, three episode authors, five reviewer agents, and one bundled
 MCP server. [README.md](README.md) is the source of truth for structure and the tool
 list; [CLAUDE.md](CLAUDE.md) holds the owner's dated production directives (the later
 date wins), the branch flow, the commit rules and the Korean prose rules. **Read
@@ -99,7 +99,7 @@ scoped selection, unavailable-model handling and text inspection.
 - Keep it under 1,024 characters, and keep `<angle>` placeholders out of it — write
   `data/[channel]/episodes/[topic]/` instead.
 - Where two skills could catch the same request, each description says the boundary
-  in its own words. storyboard plans and stops for approval · produce builds an
+  in its own words. story writes prose · storyboard directs scenes and shots · prompt writes generation text · glossary reads terms. An explicit storyboard request retains its combined planning scope. Produce builds an
   approved episode · autoproduce runs both unattended.
 - `argument-hint` stays. Codex ignores the field and loads the skill anyway
   (measured: every skill present in `codex debug prompt-input`), and Claude Code uses it.

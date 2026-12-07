@@ -1,5 +1,31 @@
 # Production order
 
+## Episode authoring handoffs
+
+The session coordinates. For each authoring assignment, including revisions and resumed work, launch a new host subagent with the corresponding role. Finish and verify one stage before dispatching a dependent one.
+
+| Assignment | Give the fresh agent | Collect |
+| --- | --- | --- |
+| [Writer](../../agents/episode-writer.md) | The brief, story language, relevant canon, sourced material and locked decisions. For an expansion give the selected synopsis and its SHA. | A short synopsis, then the detailed story with the ordered actions and exact dialogue. In an episode these are `storyboard/synopsis.md` and `storyboard/scenario.md`. |
+| [Director](../../agents/episode-director.md) | The checked detailed story, validated story revision, cast, asset sheets, and applicable format constraints. | The directed `storyboard/scenes.js`, with scenes, shots, framing, action, exact lines, cuts and scene or part duration. |
+| [Implementer](../../agents/episode-implementer.md) | The completed board, validated storyboard revision, selected model, necessary reference files and requested scenes, parts or shots. | Saved shot image drafts and/or native-sound video prompts for that scope. The speaker, exact line and delivery travel with the shot. |
+
+Read the [story](../story/SKILL.md), [storyboard](../storyboard/SKILL.md) or [prompt](../prompt/SKILL.md) skill for the assigned output. Glossary lookups use `glossary_read` directly and never enter the authoring workflow.
+
+**Dispatch.** Resolve the role file and relevant skill paths against the installed plugin containing this guide. Build a standalone task packet containing only the role and skill paths, requested deliverable and limits, approved brief or upstream artifact paths and revisions, and the allowed outputs. Copy explicit requirements, never the conversation transcript, another agent's reasoning, or credentials. Agents read sources from disk. Keep inline synopsis requests inline.
+
+- **Claude Code.** Call the host `Agent` tool with `subagent_type:"social-flow:episode-writer"`, `"social-flow:episode-director"` or `"social-flow:episode-implementer"`, a short `description` and the packet as `prompt`. Start a new named agent in the normal shared workspace. Select the fresh invocation and omit fork/resume options. Wait for its result.
+- **Codex.** Call the host `spawn_agent` tool. On the collaboration interface use `{"task_name":"episode_writer_1","fork_turns":"none","message":"…standalone task packet…"}`. Give every new assignment a unique task name. In its message explicitly tell the agent to read the absolute path of its bundled role file first. Use the same pattern for director and implementer. On an interface exposing `fork_context`, set it to `false` and send the packet in the tool's task/message argument. Wait for that agent's completion with the host wait tool.
+- Check that the host can start a new child without copying earlier turns. If it cannot, report the host, missing capability, affected role and last completed artifact. Leave the assignment pending. Role labels in the parent chat, reviewer verdicts and workflow writes cannot establish that a child ran.
+
+**Scope and resume.** For a chat-only synopsis dispatch the writer and return its checked prose. For an episode, read `production_workflow {episode,action:"status"}` and use `authoringStatus.nextRole` and `nextTask`. A synopsis-only request ends at the draft, a scenario-only request at the detailed story, and a board-only request at the directed board and its review page. Dispatch the implementer for requested prompts or a media job that needs new prompt text. An unchanged approved plan may proceed directly to its authorized production step. Follow an explicit user selection or approval boundary and reuse an existing approval only within its recorded scope.
+
+After the writer or director returns, inspect the actual outputs and compare their revisions with the ones the agent checked. Record a completed detailed story with `production_workflow {episode,action:"complete",authoringStage:"story",expectedRevision:storyRevision}`, or a completed directed board with `authoringStage:"storyboard",expectedRevision:boardRevision`. Read back `authoringStatus.validatedRevisions` and pass its matching value to the next role. If a source changes or a completion returns `head_moved`, read status and send the revised source to a fresh agent for that assignment. A validated upstream artifact can be reused on resume. For an older episode with existing material, ask the relevant role to check only the missing handoff needed for new authoring. Keep the original files and credit the historical work accurately.
+
+The director owns the performed action on a timed card and the opening, action, closing state and diegetic sound on an untimed card. The older `shot_prompt` writer edits those direction fields. Changing them reopens the director review. Save the implementer’s wording with `prompt_write`.
+
+Check the implementer's output against the accepted board. Read back the requested shot image or scene/part video text with `prompt_read`. Let `shot_image` use its saved draft by omitting the prompt override during authorized generation. If image generation supplies a new reference needed by the video prompt, give its path and the current board to a fresh implementer. Route a change to story prose back to the writer, direction to the director, and prompt wording to the implementer. Report the roles actually launched, their deliverables and any pending work. A host child ID, when available, identifies the dispatch. A workflow revision identifies the artifact it checked. Independent opening readers receive their own audience packets from the coordinator.
+
 Start every storyboard or video request in the project directory the user selected.
 Reuse an explicit path from the request or session, or the saved workspace of the
 requested episode. If the directory is unclear, ask “어느 폴더에 이 프로젝트를 저장할까요?”
@@ -36,12 +62,12 @@ input validation stay. Work in this order:
    Include the evidence its actor could see or hear. Record that dependency in
    the [scenario events](../storyboard/references/character-scenarios.md#complete-scenes-before-shots)
    and carry the event keys into the scene's picture beats. Then write the story
-   one layer at a time: `story_sequence` → `story_scene` → `story_shot`. After the
-   first `story_sequence`, record the cliché decision with `story_cliche` (user directive
+   one layer at a time: `storyboard_sequence` → `storyboard_scene` → `storyboard_shot`. After the
+   first `storyboard_sequence`, record the cliché decision with `story_cliche` (user directive
    2026-11-18): the researched clichés the story uses, or `none` with its reason, on drama,
    comedy and romance; on other types the candidates as `offered`, applied only when the
    user picked them. Send each use again with its `scenes` once they are written. Nothing
-   waits for it ([cliché use](../storyboard/references/cliche-use.md)). With `story_scene`,
+   waits for it ([cliché use](../storyboard/references/cliche-use.md)). With `storyboard_scene`,
    record each scene's `audienceSound` decision (`use` or `none`) and why a viewer should
    hear a cue there or why the action or dialogue already carries the moment. For a cue,
    follow the character or viewer whose expectation changes. Record the visible turn
@@ -54,12 +80,12 @@ input validation stay. Work in this order:
    Check `storyboard_read.audienceSpotting` against the lines and music. Plan each audience cue
    with `storyboard_apply.audienceEffects`, naming its trigger and release.
 4. Each shot's icon attributes (`shot_icons`): render route, size, angle, camera move,
-   focus, depth, frame plan (`reference` is MSR) and any edit between separately assembled cards (`next`). Within a generated take, write `story_shot.transitionCue` for the model. Put the edit between scenes on the outgoing scene’s `exitTransition`.
+   focus, depth, frame plan (`reference` is MSR) and any edit between separately assembled cards (`next`). Within a generated take, write `storyboard_shot.transitionCue` for the model. Put the edit between scenes on the outgoing scene’s `exitTransition`.
    After lines and provisional camera staging, compare the uncut scene with every join
    using [shot boundary decisions](../storyboard/references/shot-boundaries.md). Read
    `storyboard_read.boundaryReview` and `videoTiming`, revise unnecessary boundaries, and
    preserve speech/performance/continuity before images. This is authoring, not a new gate.
-   Set the actors' seats or marks, facing and fixed landmarks in `story_scene.directionDefaults.continuity`, and the camera side and eyelines in `axis`. Set each shot's crop and viewpoint with `shot_icons.view`. Set a shot move only where it changes the default.
+   Set the actors' seats or marks, facing and fixed landmarks in `storyboard_scene.directionDefaults.continuity`, and the camera side and eyelines in `axis`. Set each shot's crop and viewpoint with `shot_icons.view`. Set a shot move only where it changes the default.
 5. Props and backgrounds — `SB_DOC.props` and `SB_DOC.locations` with their images.
    Before a prop's description or picture, look up the real thing — the rule or form that
    makes it genuine and saved pictures of actual examples — and record `research` on its
@@ -72,17 +98,17 @@ input validation stay. Work in this order:
    Set each shot's opening `shot_icons.backgroundView` against that layout before
    `shot_image` selects its matching panel (front by default).
 6. Generate and inspect the first card's image before composing the corresponding scene's other shots. Use `scene_start` for a temporal opening or `shot_reference` for a composition image. Later cards in the same space use the first image as a spatial reference with their own framing, actions and prop states. An H3 opening with bystanders uses `scene_start` and reaches the model as an untimed composition. Each later H3 card uses `shot_reference`. Use `scene_end` on routes that take a temporal ending. It uses the final shot's reference when available. Attach one composition image to every generated shot. A still-camera shot uses its own source image.
-7. Inspect the scene's first frame and save its `videoDirection` with `story_scene`. Keep opening positions, emotion and the continuous audio track on the scene. Record each shot’s camera setup, action, dialogue and incoming transition on its card. For gateway H3, give the scene or part one `h3Pacing.seconds` value and keep its shot pictures in order. Add per-shot intervals and frame-addressed images on routes that use timed conditioning.
+7. Inspect the scene's first frame and save the implementer's authored video prompt with `prompt_write`. Keep opening positions, emotion and the continuous audio track on the scene. Record each shot’s camera setup, action, dialogue and incoming transition on its card. For gateway H3, give the scene or part one `h3Pacing.seconds` value and keep its shot pictures in order. Add per-shot intervals and frame-addressed images on routes that use timed conditioning.
 8. Generate one video for each scene of generated shots with `video_plan {episode,sceneNo,requestId}` → `video_approve` → `video_execute`. The planner reports missing or unreadable shot images as `shot_image_required` and reports composition images the selected operation omits. Replan the complete scene after a shot correction.
 9. Assembly and delivery (produce). Place the planned audience cues against the accepted cuts
    and mix them with the scene's voice, room tone and music. [Audience cue placement](../produce/references/video-sound.md#audience-effects)
 
 The story tools refuse a layer whose parent is missing (`story_order`): `shot_characters`
 waits for a story with no gaps, `shot_icons` for every shot's characters, `shot_image` for
-every shot's icon attributes. Action, closing state and diegetic sound can be set before images. Inspected cast positions use the owning shot's opening image. Only a video request starts prompt composition.
+every shot's icon attributes. Action, closing state and diegetic sound can be set before images. Inspected cast positions use the owning shot's opening image. An explicit prompt request can stop with the saved text before generation.
 
-The cast gate (user directive, 2026-11-01): `story_sequence` refuses to start a board inside an
-episode, and `story_scene`/`story_shot` refuse to continue a story-first one, until `cast.json` names at least one character (`cast_required`), each entry's `source`
+The cast gate (user directive, 2026-11-01): `storyboard_sequence` refuses to start a board inside an
+episode, and `storyboard_scene`/`storyboard_shot` refuse to continue a story-first one, until `cast.json` names at least one character (`cast_required`), each entry's `source`
 is an existing `assets/characters/<id>/identity.md` (`cast_source_missing`) and every entry
 without `voiceOnly` has its face, front and back panels (`character_panel_missing`). On a
 story-first board `shot_characters` and `shot_dialogue` repeat that check, take the cast from

@@ -196,7 +196,7 @@ function createEpisode(root, topic) {
   if (state.status !== 'ready') throw new Error('migration_required: select a current video model before creating a new episode');
   for (const sub of ['storyboard', '.work', 'output']) managed(root, `${base}/${sub}`, 'directory');
   for (const sub of ['storyboard', '.work', 'output']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
-  const snapshot = models.snapshotSettings(root, dir);
+  const snapshot = models.snapshotSettings(root, dir, {orderedAuthoring:true});
   return { status: 'created', episode: dir, snapshot, handoff: handoff(snapshot) };
 }
 

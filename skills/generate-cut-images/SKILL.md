@@ -3,11 +3,13 @@ name: generate-cut-images
 description: >
   Makes or corrects shot images with character sheets. Stops before video. Uses the character sheets, place and props to compose shot images and scene endpoints. Use when images are requested or the episode order reaches them.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
+allowed-tools: ["mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
   "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Generate Cut Images
+
+When this request needs new image prompt text, dispatch a fresh episode implementer through the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Pass the completed board, frame roles and selected shots. Read the saved drafts with `prompt_read` for the selected shots and frame roles. Omit the explicit `prompt` on the authorized `shot_image` call to use that draft. An implementation packet can cover the full requested batch.
 
 Before starting a new story's image batch, read `storyboard_read.scenarioContinuity`.
 For each consequential response, locate the shot where its actor sees or hears
@@ -33,7 +35,7 @@ and [image routing](../_shared/image-routing.md).
 
 Read `storyboard_read.sceneVideoTiming` before making images. A location change needs its own scene. For a reverse angle, use the same location identity and locate the opposite subject against actual landmarks. Translate the scene axis, staging and fixed landmarks into the English shot prompt. Resolve any reported duration excess with the author before rendering.
 
-Before starting a multi-shot scene, use `story_scene.directionDefaults` to record its space.
+Before starting a multi-shot scene, use `storyboard_scene.directionDefaults` to record its space.
 Put fixed seats, standing marks, actor facing, landmark placement and persistent prop relations
 in `continuity`. Put the selected camera side and reciprocal eyelines in `axis`. Give each
 card its own `shot_icons.view` crop, subject and viewpoint. Compare the cuts against these
@@ -62,7 +64,7 @@ Read the neighbouring ending/opening states before a batch: preserve anatomical 
 prop ownership and screen sides, or describe the motivated change of axis. The starting
 image must leave the planned action to happen. A background panel supplies appearance
 and directional geography; its full room and all landmarks need not fit a tight crop.
-Then write `prompt` in English: who is where, doing what, facing which way, with which
+The implementer writes the image draft in English: who is where, doing what, facing which way, with which
 expression and light, at the moment the shot opens (for an end image, the closing moment
 and what changed). Faces come from `shot_characters` `expression` (user directive
 2026-11-16): the tool writes each character's state near the end of the prompt and warns

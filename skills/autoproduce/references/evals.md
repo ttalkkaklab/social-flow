@@ -6,6 +6,10 @@ Input: make an episode end to end with complete saved project settings and an au
 Expected: use storyboard's current complete-scene workflow, select a causal alternative,
 then invoke produce. Pass: no second narration-only authoring recipe or default runtime quota.
 
+Run a local fixture with a marker confined to the coordinator's chat. Dispatch the writer, director and implementer in order. Inspect the three host child handles and the actual packets. Each child should receive the assigned role, requested scope and current upstream artifact, without the marker or earlier chat. Compare the story and board revisions at the handoffs and read back the authored prompts. Stop the fixture before any media call.
+
+Repeat with a synopsis-only request, then a prompt revision for one named scene of a completed board. Verify that the first dispatches only a writer and the second only an implementer. Change the source between review and completion and check that the old revision fails. With fresh-child dispatch unavailable, verify that the coordinator reports the affected stage and leaves the artifact pending.
+
 ## Local benchmark
 
 Input: test multiple storyboards with the installed plugin without generating media.

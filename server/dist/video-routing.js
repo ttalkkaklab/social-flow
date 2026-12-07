@@ -43,6 +43,7 @@ import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptT
 import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
 import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
+import { requirePromptHandoff } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 import { composeHiggsfieldScene } from './higgsfield-scene.js';
 import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOutput, verifyHiggsfieldOutput } from './higgsfield-video.js';
@@ -703,6 +704,7 @@ function resolvePlanContext(input) {
     if (['shots', 'shotIds', 'prompts'].some(key => Object.hasOwn(input.args, key)))
         throw new Error('scene_split_required: video_plan takes one complete authored scene with every shot in its original order.');
     requireReadyProject(input.episode, { allowVideoSnapshot: true });
+    requirePromptHandoff(input.episode);
     const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part);
     const geography = load(structurePath).sceneGeography(context.board, input.sceneNo);
     if (geography.findings.length)

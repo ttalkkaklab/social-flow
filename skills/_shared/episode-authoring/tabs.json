@@ -1,0 +1,6 @@
+[
+  {"id":"story","ko":"스토리","en":"Story","role":"writer"},
+  {"id":"storyboard","ko":"스토리보드","en":"Storyboard","role":"director"},
+  {"id":"prompt","ko":"프롬프트","en":"Prompt","role":"implementer"},
+  {"id":"glossary","ko":"용어사전","en":"Glossary","role":null}
+]
