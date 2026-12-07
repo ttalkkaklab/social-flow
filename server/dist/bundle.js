@@ -103369,7 +103369,7 @@ var require_structure_contract = __commonJS({
           shot.timeline?.action,
           shot.timeline?.framing
         ].filter(text4);
-        const changesSetup = (direction) => /(?:\bthen\s+|[.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i.test(direction.replace(/"[^"]*"|“[^”]*”/gu, ""));
+        const changesSetup = (direction) => /(?:^\s*|\bthen\s+|[,.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i.test(direction.replace(/"[^"]*"|“[^”]*”/gu, ""));
         if (guides.slice(1).some((frame2) => frame2.triggers?.includes("angle")) || directions2.some(changesSetup))
           return issue2("shot_setup_change", "needs a separate card and opening for the next camera setup. Keep a continuous camera move on this card.");
         const lines = (shot.narration || []).filter((line) => text4(line?.tts));
@@ -137249,9 +137249,13 @@ function requiredPictureInputs(plan2, context2) {
         }
       } else if (plan2.tool === "higgsfield_scene") {
         const request = plan2.sceneRequest;
-        const composition = request && "images" in request && request.images.some((pin) => pin.shotId === shotId && pin.path === file3 && ["start", "composition", "keyframe"].includes(pin.role));
-        const media2 = plan2.args.medias.findIndex((row) => row.sourcePath === file3 && ["image_references", "start_image", "end_image"].includes(row.role));
-        if (composition && media2 >= 0) field2 = "medias[" + media2 + "].sourcePath";
+        const pins = request && "images" in request ? request.images.filter((pin) => pin.shotId === shotId && pin.path === file3) : [];
+        const media2 = plan2.args.medias.findIndex((row) => row.sourcePath === file3 && pins.some((pin) => {
+          if (pin.role === "end") return picture2.role !== "opening" && row.role === "end_image";
+          if (pin.role === "start") return row.role === "start_image" || row.role === "image_references";
+          return pin.role === "composition" && row.role === "image_references";
+        }));
+        if (media2 >= 0) field2 = "medias[" + media2 + "].sourcePath";
       } else {
         field2 = adapterPictureField(plan2, shotId, index, file3, digest6, picture2.role === "opening");
       }

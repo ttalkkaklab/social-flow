@@ -3950,6 +3950,15 @@ test('Higgsfield preserves each shot and refuses model or frame constraints befo
   delete f.board.STRUCTURE.scenes[0].videoDirection.prompt;
   f.board.SCENES[0].visual.action='Hold on {s1.image}.';
   f.save(); assert.match(dry().args.prompt,/Hold on the opening frame/);
+  const shot = f.board.SCENES[0];
+  fs.writeFileSync(path.join(f.episode,'storyboard','closing.png'),png);
+  shot.visual.frames = {mode:'first_last',start:'opening.png',end:'closing.png'};
+  shot.visual.guideFrames = [{required:true,path:'closing.png'}];
+  f.board.STORY = {shotBoundaryVersion:1};
+  f.save();
+  const plan = dry();
+  assert.deepEqual(plan.requiredPictures.map(row=>row.field),['medias[0].sourcePath','medias[1].sourcePath']);
+  assert.equal(plan.args.medias[1].role,'end_image');
   assert.throws(()=>settings.validateModels({video:{engine:'higgsfield',model:'seedance_2_5_flash',resolution:'1080p'}},true),/Higgsfield/);
 });
 

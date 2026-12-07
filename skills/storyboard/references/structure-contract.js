@@ -1417,7 +1417,7 @@
     const guides = shot.visual?.guideFrames || [];
     const directions = [shot.shot?.videoDesign?.action, shot.visual?.video?.promptSource?.action,
       shot.visual?.action, shot.timeline?.action, shot.timeline?.framing].filter(text);
-    const changesSetup = direction => /(?:\bthen\s+|[.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i
+    const changesSetup = direction => /(?:^\s*|\bthen\s+|[,.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i
       .test(direction.replace(/"[^"]*"|“[^”]*”/gu,''));
     if (guides.slice(1).some(frame => frame.triggers?.includes('angle')) ||
         directions.some(changesSetup))

@@ -233,6 +233,8 @@ test('a generated shot has one short spoken sentence and one camera setup', () =
   assert.equal(finding('Dr. Kim paid 3.5.'),undefined);
   assert.equal(finding('열렸어…'),undefined);
   assert.equal(finding('',{guideFrames:[{triggers:['opening']},{triggers:['angle']}]}),'shot_setup_change');
+  assert.equal(finding('',{action:'She whispers, cut to a close-up of her hand.'}),'shot_setup_change');
+  assert.equal(finding('',{action:'She whispers "Cut to the chase."'}),undefined);
   assert.equal(finding('',{action:'Orbit the table and settle above her hand.'}),undefined);
 });
 

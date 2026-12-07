@@ -1079,11 +1079,15 @@ function requiredPictureInputs(plan, context) {
             }
             else if (plan.tool === 'higgsfield_scene') {
                 const request = plan.sceneRequest;
-                const composition = request && 'images' in request && request.images.some(pin => pin.shotId === shotId &&
-                    pin.path === file && ['start', 'composition', 'keyframe'].includes(pin.role));
-                const media = plan.args.medias.findIndex(row => row.sourcePath === file &&
-                    ['image_references', 'start_image', 'end_image'].includes(row.role));
-                if (composition && media >= 0)
+                const pins = request && 'images' in request ? request.images.filter(pin => pin.shotId === shotId && pin.path === file) : [];
+                const media = plan.args.medias.findIndex(row => row.sourcePath === file && pins.some(pin => {
+                    if (pin.role === 'end')
+                        return picture.role !== 'opening' && row.role === 'end_image';
+                    if (pin.role === 'start')
+                        return row.role === 'start_image' || row.role === 'image_references';
+                    return pin.role === 'composition' && row.role === 'image_references';
+                }));
+                if (media >= 0)
                     field = 'medias[' + media + '].sourcePath';
             }
             else {
