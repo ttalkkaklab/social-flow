@@ -58,8 +58,13 @@ function prepare(directory, request) {
       throw Error('head_moved: reread ' + doc.name);
     if (doc.name === 'synopsis.md' && !synopsisProse(doc.content))
       throw Error('synopsis.md needs a prose draft');
+    if (doc.name === 'synopsis.md') {
+      const result = require('../../_shared/episode-authoring/synopsis-plan.js').savedSynopsis(doc.content);
+      warnings.push(...result.findings.map(f => ({...f,level:'warn'})));
+    }
     if (doc.name === 'scenario.md') {
-      const checked = checkPath(file, {authoring:true, source:doc.content});
+      const checked = checkPath(file, {authoring:true, draft:true, source:doc.content,
+        synopsisSource:request.documents.find(entry => entry.name === 'synopsis.md')?.content});
       if (checked.violations) throw Error(checked.findings.filter(f => f.level === 'bad').map(f => f.what).join('\n'));
       warnings.push(...checked.findings);
     }

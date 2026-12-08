@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const settings = require('./model-settings.js');
 const { evaluateWindowScript } = require('./scenes-vm.js');
 const { videoSlot, resolveVideoChoice } = require('../storyboard/references/production-mode.js');
-const { videoLines, shotSpeakerFinding } = require('../storyboard/references/structure-contract.js');
+const { videoLines, shotSpeakerFinding, shotBoundaryFinding } = require('../storyboard/references/structure-contract.js');
 const { projectSceneCast, sceneSpeechRoute } = require('./scene-cast.js');
 const { orderedSpeech } = require('../storyboard/references/scene-direction.js');
 const { productionPerformance } = require('./scene-acting.js');
@@ -144,7 +144,7 @@ function speechRenderSelection(board, shot, episode, fallback) {
   return {saved, selection, route, owner, cards};
 }
 
-function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = undefined) {
+function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = undefined, verifyScene) {
   const { resolveShotCharacterInputs } = require('../channel/references/character-panels.js');
   const root = fs.realpathSync(episode);
   const boardFile = path.join(root, 'storyboard/scenes.js');
@@ -157,20 +157,28 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   const production = board.PRODUCTION || {};
   const snapshot = readVideoSnapshot(root);
   const scenes = board.SCENES || [];
-  const storedMembers = sceneNo === undefined ? scenes.filter(s => String(s.id ?? s.shot?.id) === shotId)
-    : scenes.filter(s => s.scene === sceneNo);
-  if (sceneNo === undefined && storedMembers.length !== 1) throw new Error('shotId must identify exactly one storyboard shot');
   let scene = sceneNo === undefined ? undefined : board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
+  const storedMembers = sceneNo === undefined ? scenes.filter(s => String(s.id ?? s.shot?.id) === shotId)
+    : scenes.filter(s => s.scene === sceneNo && (!scene?.render || !['broll','outro'].includes(s.type)));
+  if (sceneNo === undefined && storedMembers.length !== 1) throw new Error('shotId must identify exactly one storyboard shot');
   if (scene?.speakers !== undefined && scene.frames === undefined && !storedMembers.some(card => card.timeline?.images?.some(pin => pin.role === 'start'))) scene = {...scene,frames:{}};
   if (sceneNo !== undefined && (!scene || !storedMembers.length)) throw new Error('sceneNo must identify a storyboard scene with shots');
+  if (!selectionOnly) {
+    const owner = scene || (shotOwner && !['broll','outro'].includes(shotOwner.type) && stored.STRUCTURE?.scenes?.find(row => row.no === shotOwner.scene));
+    const routing = require('../storyboard/references/render-routing.js');
+    const membership = owner && (scene || owner.render) ? (stored.SCENES || []).filter(card => card.scene === owner.no && !['broll','outro'].includes(card.type)) : storedMembers;
+    const issue = routing.sceneVideoIssue(owner, membership);
+    if (issue) throw new Error('scene_video_mixed_media: ' + issue);
+  }
+  if (verifyScene && sceneNo !== undefined && stored.SCENES?.some(card => card.scene === sceneNo)) verifyScene(stored, sceneNo);
   for (const card of storedMembers) {
-    const issue = shotSpeakerFinding(board, card, scenes.indexOf(card));
+    const issue = shotSpeakerFinding(board, card, scenes.indexOf(card)) || shotBoundaryFinding(board, card, scenes.indexOf(card));
     if (issue) throw new Error(issue.what);
   }
   const choice = s => resolveVideoChoice(production, s, snapshot?.config.models.video);
   const { selection: savedSelection, source } = choice(storedMembers[0]);
   const h3Scene = scene && savedSelection.engine === 'astra-genai' && savedSelection.model === 'minimax-h3';
-  const nativeEpisodeSpeech = h3Scene && nativeSpeechSelected(root, snapshot);
+  const nativeEpisodeSpeech = h3Scene && (board.STORY?.shotBoundaryVersion === 1 || nativeSpeechSelected(root, snapshot));
   const owner = scene ?? (selectionOnly && board.STRUCTURE?.scenes?.find(s => s.no === storedMembers[0].scene));
   const speechRoute = owner && sceneSpeechRoute(owner, scene ? storedMembers : scenes.filter(card => card.scene === owner.no),
     savedSelection);

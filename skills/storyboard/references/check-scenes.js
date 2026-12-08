@@ -116,9 +116,7 @@ const OBJECT_FILE = /^slides\/assets\/s\d+-[a-z0-9-]+\.png$/;   // a baked sheet
 const TRANSITIONS = ['jcut', 'cut', 'dissolve', 'dip', 'dip:white', 'iris', 'blur', 'zoom'];
 const PUSH_RE = /^push:(l2r|r2l|u2d|d2u)$/;
 const WHIP_RE = /^whip:(l2r|r2l|u2d|d2u)$/;
-/* Joins that say "time or attention moved" — a jcut is the honest join inside one scene, so
-   these draw the same-scene warning. push/whip/zoom say "the camera moved", which happens
-   inside a scene all the time. */
+/* These joins can imply a change in time or attention. Ask what motivates one inside a scene. */
 const MOVED_KINDS = ['dissolve', 'dip', 'iris', 'blur'];
 /* Joins that open on the previous shot's last frame — the first shot has nothing to carry. */
 const CARRY_KINDS = ['jcut', 'dissolve', 'iris', 'blur', 'zoom', 'push', 'whip'];
@@ -917,7 +915,7 @@ function check(win, fmt, opts) {
     const parsed = parseTransition(sceneEntries.get(i)?.transition ?? s.transition);
     const where = 'shot ' + (i + 1);
     if (!parsed) {
-      bad(where, `transition "${s.transition}" — ${JOIN_VOCAB} (jcut = the continuity cut, sound leads; cut = smash)`);
+      bad(where, `transition "${s.transition}" — ${JOIN_VOCAB} (jcut = incoming sound leads the picture; cut = immediate picture change)`);
       return;
     }
     if (parsed.kind === 'missing') {
@@ -935,7 +933,7 @@ function check(win, fmt, opts) {
     if (prev && prev.scene !== undefined && prev.scene === s.scene &&
         MOVED_KINDS.indexOf(parsed.kind) !== -1)
       warn(where, `a ${parsed.kind} inside scene ${s.scene} — same place and time, ` +
-                  'where the jcut is the honest join');
+                  'check the intended change of time, attention or viewpoint');
   });
 
   // Validate authored edit fields before assets; incomplete draft transitions are handled above.
@@ -3165,6 +3163,10 @@ function main() {
   const channelDir = path.basename(episodeRoot) === 'episodes' ? path.dirname(episodeRoot) : profilePath ? path.dirname(profilePath) : null;
   if (channelDir) require('../../channel/references/character-panels.js').boardPanelFindings(win, boardDir, channelDir).forEach(f =>
     findings.push({ level: 'warn', where: f.field || `character ${f.characterId}`, what: `[${f.domain}] ${f.message}` }));
+  if (win.STRUCTURE?.scenes) {
+    for (const item of require('./render-routing.js').directorRenderFindings(win, {allowLegacyShots:true}))
+      findings.push({...item, level: draft ? 'later' : 'bad'});
+  }
   const episodeAdvice = [];
   require('./render-routing.js').checkEpisode(win, {advice: episodeAdvice}).forEach(what =>
     findings.push({ level: 'bad', where: 'visual direction', what }));

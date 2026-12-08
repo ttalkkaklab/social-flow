@@ -6,6 +6,7 @@ const { hash, digest } = require('./revision.js');
 const { synopsisProse, scenarioProse, scenarioDocument } = require('./story.js');
 const { boardDirection } = require('./storyboard.js');
 const { changedPrompts } = require('./prompt.js');
+const { savedSynopsis } = require('./synopsis-plan.js');
 const tabs = require('./tabs.json');
 
 function documentText(file) {
@@ -31,7 +32,7 @@ function episodeAuthoring(dir, board = {}, saved = {}) {
   return { tab, stage, nextTask: !draft ? 'synopsis' : !storyComplete ? 'detailed_story' : !boardComplete ? 'storyboard' : 'prompts',
     nextRole: tabs.find(entry => entry.id === tab).role,
     validatedRevisions: {story: storyComplete ? storyRevision : null, storyboard: boardComplete ? boardRevision : null},
-    storyRevision, boardRevision, synopsis: draft, scenario: detail,
+    storyRevision, boardRevision, synopsis: (draft && savedSynopsis(synopsis).presentation) || draft, scenario: detail,
     documentHashes: {'synopsis.md': synopsis === null ? null : hash(synopsis), 'scenario.md': scenario === null ? null : hash(scenario)},
     ...(dialogueFindings.length ? {dialogueFindings} : {}),
     documents: [synopsis && 'synopsis.md', scenario && 'scenario.md'].filter(Boolean) };

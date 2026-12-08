@@ -34,7 +34,7 @@ For episode prose, the coordinator dispatches the [episode writer](../../agents/
 
 For a standalone request deliver the requested story prose. In a synopsis put the payoff
 and response in the storyline, then follow [storyboard](../storyboard/SKILL.md) for its required
-[reality check](../storyboard/references/synopsis-reality-check.md) before delivery.
+[reality check](../storyboard/references/synopsis-reality-check.md). For each synopsis, deliver the complete [five-stage reading and beat sheet](../story/synopsis-handoff.md) from the writer.
 On a storyboard point `sequence.payoff` at the scene that
 delivers it and write visible evidence in the shots there. If the episode uses a catalogued
 cliché, follow the existing [cliché selection rules](../storyboard/references/cliche-use.md).

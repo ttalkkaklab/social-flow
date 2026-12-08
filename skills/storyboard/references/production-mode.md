@@ -18,6 +18,9 @@ New selections write `PRODUCTION.renderRatioVersion: 1` alongside `mode`. Count
 **all SCENES entries**, by shot count, with `generated_video` and `stock_video` both
 counting as video. This is a rendering ratio; the paid-generation cost denominator
 is separate and still excludes supplied footage and reuse.
+An original recording, reused clip or shared outro with no authored medium stays
+in the shot total and needs no new render decision. Its playback adds no generated
+video slot.
 
 | Mode | Label | Video share |
 |---|---|---|

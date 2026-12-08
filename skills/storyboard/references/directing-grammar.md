@@ -56,8 +56,7 @@ Cut when a different character speaks. The new shot can show the listener or a s
 Consecutive lines by one character can play over one coherent action. Follow
 [dialogue coverage](dialogue-coverage.md): choose who speaks in each setup,
 then choose its size and angle. Use speaker-facing OTS/reverse when a face carries the change and keep
-a listener without a line silent, even in a two-shot. Silent/inner-thought pictures use image2video;
-inner thoughts are timed character TTS with closed mouths.
+a listener without a line silent, even in a two-shot. A silent picture can use image2video. Keep mouths closed for an inner thought and supply the character’s exact words and private delivery in the native video request.
 
 Before choosing movement, describe what the viewer sees now that the previous shot did
 not show. Compare neighboring frames by subject, scale, viewpoint, occupied screen area,
@@ -687,12 +686,12 @@ what the audience is supposed to get.
     `visual.video` slots — the storyboard says which cards want one, and the saved render ratio
     (`PRODUCTION.mode`, production-mode.md) is the target and the cost ceiling for how many.
 16. **Every boundary is a join, chosen from what happened between the two shots.** `[course]`
-    Write `transition` on every shot after the first, from the table in scenes-schema
-    §scene transition (one home — do not copy the table here): `jcut` when the two shots are
-    one continuous moment; prefer `dip` when a new scene changes place or time. Use
-    `dissolve` when the pictures should blend without black, `push` for siblings, `iris` for a find, `blur` for
-    a memory, `zoom` for going in, `whip` for a swerve, `cut` for a smash. Every carry is a
-    split edit — the sound leads and the picture never changes in silence. Consecutive stills
+    Read the departing action, arriving picture and the first sound together. A straight cut can
+    land an answer in the same room or a different city. Use a J-cut when the incoming voice or
+    sound needs to arrive over the departing picture. A dissolve can associate two images across
+    time. A dip can mark a break the viewer should feel. The [scene exit guide](scenes-schema.md#scene-exits-and-cuts-within-a-take)
+    explains all ten effects and where to write the choice for scenes, parts, shots within one
+    generated take, and separately assembled cards. Consecutive stills
     in one scene change size by two steps, change `coverage.azimuth` by 30° or more, or put the
     visible action in the incoming shot's `coverage.action`. `angle` is camera height, so eye
     level to high angle does not satisfy the 30° rule. A join never stands in for a picture match.

@@ -1,4 +1,30 @@
+import synopsisPlan from '../../skills/_shared/episode-authoring/synopsis-plan.js';
 import { manageProject } from '../dist/project.js';
+import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { evaluateWindowScript } from '../../skills/_shared/scenes-vm.js';
+import { cameraReviewPacket, recordSceneCameraReview } from '../dist/scene-camera-review.js';
+
+// Media and routing fixtures start after editorial review. Use the production receipt format
+// so those tests still exercise its revision and shot coverage checks.
+export function reviewedFixture(episode, board, sceneNo) {
+  const filename = join(episode,'storyboard','scenes.js');
+  board ??= evaluateWindowScript(readFileSync(filename,'utf8'), {filename});
+  const scenes = sceneNo === undefined ? new Set((board.SCENES || []).map(shot => shot.scene).filter(Number.isInteger)) : [sceneNo];
+  for (const no of scenes) {
+    const packet = cameraReviewPacket(episode, board, no);
+    if (packet.status === 'ready') continue;
+    const unresolved = new Set(packet.cameraCoverage.unresolvedShotIds);
+    const assessments = packet.shots.map(shot => ({shotIds:[shot.id],
+        observation:'The opening and landing match the fixture action.',
+        alternative:'A held shot would keep the opening composition.',
+        reason:unresolved.has(shot.id) ? 'Preserve the legacy fixture’s model-directed shot.' : 'Keep the camera coverage specified by this test.',
+        ...(unresolved.has(shot.id) && packet.cameraCoverage.allowsModelDiscretion ? {modelDiscretion:true} : {})}));
+    recordSceneCameraReview(episode, board, no, packet.revision, {
+      reviewer:'Independent fixture reviewer', independent:true, verdict:'ready', assessments,
+    });
+  }
+}
 export const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
 export function setupProject(root, models = {}) {
   manageProject({ action: 'select', workspace: root, request: 'Use this fixture directory' });
@@ -8,4 +34,33 @@ export function setupProject(root, models = {}) {
     style:{preset:'webtoon'},production:{mode:'video_50',renderRatioVersion:1,format:'shorts-9x16',episodeBudgetUsd:5},
     sns:Object.fromEntries(['threads','instagram','facebook','youtube'].map(p=>[p,{enabled:false,status:'disabled'}])),
   }});
+}
+
+// A complete short handoff for tests that begin at the director or prompt writer.
+export function synopsisFixture(overrides = {}) {
+  const opening = 'One bus fare, two riders;';
+  const resolution = 'she pays his, walks home.';
+  const text = overrides.text || opening + ' ' + resolution;
+  const option = {direction:'D1',primaryHookType:'in_medias_res',...overrides,text,
+    beats:[
+      {name:'The last fare',functions:['opening_image','catalyst'],quote:opening,turn:'Two riders share a single fare.'},
+      {name:'The walk',functions:['finale','final_image'],quote:resolution,turn:'The courier gives up her ride.'},
+    ]};
+  const {packet} = synopsisPlan.assessSynopsis(option);
+  const answers = {lack:['One coin for the trip.','One bus fare',1],goal:['Catch the bus.','bus fare',1],
+    obstacle:['The other rider also needs a fare.','two riders',1],choice:['She sacrifices her ride.','she pays his',2],
+    change:['The child can ride and she walks.','walks home',2]};
+  option.reading = {revision:packet.revision,readerId:'fixture-reader',unresolved:[],cost:'walks home',
+    stages:Object.fromEntries(Object.entries(answers).map(([key,[answer,quote,beat]]) => [key,{answer,quote,beat}]))};
+  const ready = synopsisPlan.assessSynopsis(option);
+  if (!ready.document) throw Error(JSON.stringify(ready.findings));
+  const events = [{key:'fare',kind:'action',text:opening,basis:'invented'},
+    {key:'gift',kind:'action',text:resolution,requires:['fare'],basis:'invented'}];
+  return {option,events,...ready};
+}
+
+export function readFixture(revision) {
+  const {option} = synopsisFixture();
+  return {revision,readerId:'fixture-cold-reader',retelling:'The courier gives the child the fare and gives up her ride.',
+    beatQuotes:option.beats.map(beat=>beat.quote),cost:'walks home',unresolved:[]};
 }

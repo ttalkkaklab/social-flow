@@ -485,3 +485,54 @@ test('audience preview and final mix preserve the source and place only selected
 
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('an authored direct ending cuts to the outro while an unplanned historical ending retains its fade', t => {
+  const dir = mkdtempSync(path.join(tmpdir(),'outro-exit-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const start = builder.indexOf('  ENDING=$(node');
+  const snippet = builder.slice(start,builder.indexOf('  AFMT=',start));
+  const {compile} = require(path.join(ref,'edit-plan.js'));
+  for (const transition of ['cut','end','dip','dip:white',undefined]) {
+    const board = {STRUCTURE:{sequences:[{scenes:[1]}],scenes:[{no:1,...(transition && {exitTransition:{transition}})}]},SCENES:[{scene:1}]};
+    writeFileSync(path.join(dir,'edit-plan.json'),JSON.stringify(compile(board,'0\tvoice.wav\t0\tnone',{final:true})));
+    const filters = execFileSync('bash',['-c',snippet+'\necho "$BODY_FILTER|$OUTRO_FILTER"'],{
+      cwd:dir,encoding:'utf8',env:{...process.env,XFADE:'.6',SCENE_FADE:'.3',FO:'2',OD:'4'}
+    }).trim();
+    if (['cut','end'].includes(transition)) assert.equal(filters,'|');
+    else if (transition) assert.ok(filters.includes('c='+(transition === 'dip' ? 'black' : 'white')));
+    else assert.match(filters,/fade=t=out.*fade=t=in/);
+  }
+  // A direct join between two equally bright pictures must pass the actual splice check.
+  const board = {STRUCTURE:{sequences:[{scenes:[1]}],scenes:[{no:1,exitTransition:{transition:'end'}}]},SCENES:[{scene:1}]};
+  writeFileSync(path.join(dir,'edit-plan.json'),JSON.stringify(compile(board,'0\tvoice.wav\t0\tnone',{final:true})));
+  mkdirSync(path.join(dir,'work'));
+  ff(['-f','lavfi','-i','color=c=blue:s=96x64:r=30:d=1','-f','lavfi','-i','sine=duration=1:sample_rate=48000',
+    '-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','outro.mp4'],{cwd:dir});
+  ff(['-i','outro.mp4','-an','-c:v','copy','work/video.mp4'],{cwd:dir});
+  ff(['-f','lavfi','-i','sine=duration=1:sample_rate=48000','work/mix.wav'],{cwd:dir});
+  const splice = builder.slice(builder.indexOf('AUDSRC="work/mix.wav"'),builder.indexOf('# ── 13) Final verification'));
+  const gate = builder.slice(builder.indexOf('DURWHY="the feature got cut"'),builder.indexOf('# Requested subtitle sidecars'));
+  const setup = [
+    'set -euo pipefail', 'VT=1; OUTRO_ASSET=outro.mp4; SCENE_FADE=.30; XFADE=.60',
+    'VENC=(-c:v libx264 -pix_fmt yuv420p); AENC=(-c:a aac)',
+    'outro_on(){ return 0; }; say(){ echo "$*"; }',
+  ].join('\n');
+  const log = execFileSync('bash',['-c',[setup,splice,gate].join('\n')],{cwd:dir,encoding:'utf8'});
+  assert.match(log,/scene exit end/);
+  assert.match(log,/PTS pile-ups 0/);
+  const checkFrames = () => {
+    const brightness = ff(['-i','reel.mp4','-an','-vf','scale=1:1','-pix_fmt','gray','-f','rawvideo','pipe:1'],{cwd:dir});
+    assert.equal(brightness.length,60);
+    assert.ok(Math.max(...brightness)-Math.min(...brightness)<4);
+  };
+  checkFrames();
+  const screen = readFileSync(path.join(ref,'build-screencast.sh'),'utf8');
+  writeFileSync(path.join(dir,'scenes.js'),'window.STRUCTURE='+JSON.stringify(board.STRUCTURE)+'; window.SCENES=[{scene:1}];');
+  const ending = screen.slice(screen.indexOf('ENDING=legacy'),screen.indexOf('# Format preset'));
+  const render = screen.slice(screen.indexOf('render() {'),screen.indexOf('# ── 6) Final verification'));
+  const screenLog = execFileSync('bash',['-c',[setup,'ENC=(-c:v libx264 -c:a aac)',ending,render].join('\n')],{
+    cwd:dir,encoding:'utf8',env:{...process.env,HERE:ref}
+  });
+  assert.match(screenLog,/scene exit end/);
+  checkFrames();
+});

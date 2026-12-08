@@ -1,6 +1,7 @@
 'use strict';
 
 const { notes } = require('../../storyboard/references/scene-direction.js');
+const { suppliedFootage } = require('../../storyboard/references/render-routing.js');
 
 function sceneDirection(direction = {}) {
   // Frame slots, uploaded clips and the inspected positions attached to those frames belong to the render.
@@ -22,14 +23,15 @@ function directorShot(shot) {
   const card = [shot.id, shot.type, shot.title, shot.scene, shot.sequence, shot.place, shot.locationId, shot.summary,
     shot.duration, shot.after, shot.transition, shot.transitionCue, shot.pictureBeat, direction,
     shot.performance, shot.narration?.map(line => [line.speaker, line.tts, line.text, line.delivery,
-      line.voiceoverKind, line.acting]), visual.camera, visual.character, visual.characters, visual.bystanders,
+      line.voiceoverKind, line.acting, ...(line.sentenceId || line.spokenSeconds ? [line.sentenceId,line.spokenSeconds] : [])]), visual.camera, visual.character, visual.characters, visual.bystanders,
     visual.extras, visual.expression, visual.locationId, visual.frames?.mode, videoDesign?.look,
     shot.sound?.perspective, timing.framing, timing.transition, timing.transitionCue,
     timing.startFrame, timing.endFrame, timing.dialogueCues];
   // Actions in a timed shot and their aliases on older cards all direct the performance.
   // Image files, observed reference bindings and generated prompt text stay outside the approval.
   const performance = {
-    guideFrames: visual.guideFrames?.map(({triggers, picture}) => ({triggers, picture})),
+    openingSound: shot.openingSound || undefined,
+    guideFrames: visual.guideFrames?.map(({triggers, picture, required, cameraAnchor}) => ({triggers, picture, required, ...(cameraAnchor ? {cameraAnchor} : {})})),
     action: timing.action, visualAction: visual.action, opening: videoDesign?.before,
     designAction: videoDesign?.action, motion: videoDesign?.motion, closing: videoDesign?.after,
     endState: visual.frames?.endState, diegeticSound: shot.sound?.diegetic,
@@ -49,13 +51,18 @@ function directorShot(shot) {
 }
 
 function boardDirection(board) {
+  // A source edit can remove the only eligible native take, even in a board made
+  // entirely of supplied recordings. Bind the source fields used at handoff.
+  const supplied = (board.SCENES || []).filter(card => card && suppliedFootage(card)).map(({id,visual}) => [id, visual.source, visual.picture, visual.clip, visual.shot, visual.action, visual.reuse, Boolean(visual.video)]);
   return [board.FORMAT, board.STORY, board.STRUCTURE?.sequences,
     (board.STRUCTURE?.scenes || []).map(sc => sc && [sc.no, sc.title, sc.summary, sc.place, sc.time, sc.event,
       sc.turn, sc.out, sc.timeCue, sc.charge, sc.speakers, sc.locationId, sc.pictureBeats, sc.exitTransition,
       sc.audienceSound, sc.shots, sc.directionDefaults, sceneDirection(sc.videoDirection),
       sc.parts?.map(p => [p.from, p.entryTransition, sceneDirection(p.videoDirection)]),
-      ...(sc.music === undefined ? [] : [sc.music])]),
-    (board.SCENES || []).map(directorShot)];
+      ...(sc.music === undefined ? [] : [sc.music]), ...(sc.render ? [sc.render] : [])]),
+    (board.SCENES || []).map(directorShot),
+    ...((supplied.length || (board.STRUCTURE?.scenes || []).some(scene => scene?.render)) ?
+      [{productionMode:board.PRODUCTION?.mode, supplied}] : [])];
 }
 
 module.exports = { boardDirection };

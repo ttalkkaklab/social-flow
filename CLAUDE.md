@@ -2,6 +2,22 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Show the five stages and beat sheet (owner directive, 2026-12-08)
+
+Present each authored or rewritten synopsis with the five answers, their supporting passages, the cost of the choice and the ordered beat sheet. Use the [synopsis handoff](skills/story/synopsis-handoff.md) for inline, episode, combined and unattended work. Each new story or storyboard completion binds the independent reading to the current revision and the performed evidence. Drafts and archival reads remain available.
+
+## Scene-owned camera movement (owner directive, 2026-12-08)
+
+Direct generated camera movement in the scene's `directionDefaults.cameraMoves`, keyed to its picture beats. Record the motivating cue, subject, travel and landing. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. Fixed shots may have several pictures of changing action. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
+
+## Generated shot boundaries (owner directive, 2026-12-07)
+
+Across video models, open a shot at each new speaker, spoken sentence or cut to a different camera setup. Combine simultaneous boundaries. Aim for three seconds of speech and split above four. Preserve locked words in order across a natural clause break. A continuous camera move can stay in one shot. Draw every opening and bind it in the compiled video request. When an operation runs out of composition inputs, generate the same scene in parts at an existing cut. Keep the exact words in the native soundtrack.
+
+## Scene camera review before prompts (owner directive, 2026-12-07)
+
+Direct the whole scene first. Write the camera’s opening position, trigger, route and landing or the reason an audience stays in a held frame. Then select the shot openings and intermediate compositions. Before drafting a scene or shot prompt, have a fresh reader challenge that scene’s camera, correct open findings and record the review of the current revision with `scene_camera_review`. A review covers every part of its scene. Read-only inspection of an older board and playback of existing takes stay available. See the [pre-prompt check](skills/review-camera/SKILL.md#before-authoring-prompts).
+
 ## Storyboard timing
 
 Across channels and video models, write duration at scene or generation-part level. Describe each shot by its action, dialogue and cut cue. Omit per-shot durations and time ranges from authored boards and generation prompts. Preserve measured media timing for editing and playback.
@@ -464,7 +480,7 @@ and the plan records a warning. A request that sends a sample to a gateway witho
 support is a hard `msr_voice_unsupported` error. There is no external TTS lane for MSR,
 so its lines get no per-line TTS: `speech_manage` plans and binds an MSR shot as `native`
 (line revisions, no line audio) and an edited line marks the clip stale (2026-10-31).
-A cut without physical dialogue uses img2video; inner thoughts use separate timed TTS. The standalone shot adapter's default MSR references are
+A silent cut can use img2video. Following the current episode speech directive, supply inner thoughts with their exact words and private delivery on the generated video take and set the separate speech engine to `none`. The standalone shot adapter's default MSR references are
 its sheet panels — face close-up, headless front and headless back (2026-10-31): one
 character uses all three; two use each face, then each front; the shot's start image (its characters,
 place and props composed by `shot_image`) takes the background slot, and the plain place picture stays out.
@@ -505,7 +521,8 @@ Once the scenario is settled, the storyboard's first step writes only the story,
 time: `story_sequence` → `story_scene` → `story_shot` (one sentence per shot). No image, speech,
 prompt, camera or dialogue work happens in it. The second step sets each shot's characters with
 `shot_characters` (at most two, or none), then each character's lines with `shot_dialogue`. The
-third sets the attributes the review's icon row shows with `shot_icons`: render route, size,
+scene owns the production route (`storyboard_scene.scenes[].render`), shown on its heading. The
+third step sets the shot attributes the review shows with `shot_icons`: size,
 angle, camera move, focus, depth and frame plan. Use `next` for separately assembled cards. Inside a generated take the incoming shot’s `transitionCue` directs the video model. The scene’s `exitTransition` directs the editor once after the last part. The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
 whose parent is missing (`story_order`); `shot_characters` waits for a story with no gaps and
 `shot_icons` for every shot's characters. Inside an episode a new board starts with
@@ -902,12 +919,11 @@ This is an absolute content rule: no marks and no type of any kind over a moving
 - Render subject motion at the final capture frame rate. Inspect full playback and random
   seeks, including group boundaries. A schema pass alone does not establish visual quality.
 
-## Choose each cut by purpose (user directive, 2026-09-06)
+## Choose the scene medium by purpose (user directives, 2026-09-06 and 2026-12-08)
 
 This replaces the older mandatory-video hook and fixed editorial-cut quotas.
 Use `skills/storyboard/references/render-routing.md` before choosing any assets.
-Every generated cut declares `shot.render.mode` — the renderer needs it — and, as guidance
-for the reader, `purpose` and `reason`:
+Write the production mode once in `STRUCTURE.scenes[].render`. Shots and generation parts inherit it. Give the reader the viewer purpose and a scene-specific reason. Supported modes include
 `still_camera`, `character_html`, `object_html`, `data_graph`, `motion_html`, `generated_video`,
 `editorial_html`, or `stock_video` (a free stock or archive clip with its `visual.license` record, 2026-09-07).
 People mentioned in narration do not automatically need 3D characters; incidental numbers

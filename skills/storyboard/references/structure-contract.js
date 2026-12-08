@@ -50,6 +50,7 @@
   const ARCS = ['answer-first', 'story'];
   const RENDER_MODES = ['motion_html', 'still_camera', 'character_html', 'object_html', 'data_graph', 'generated_video', 'editorial_html', 'stock_video'];
   const LINE_CROSSING_METHODS = ['camera_move', 'subject_move', 'neutral', 'intentional'];
+  const MOVING_JOIN_SECONDS = {jcut:.24, dissolve:.40, iris:.40, blur:.40, zoom:.32, push:.32, whip:.24};
   const TRANSITION_RE = /^(jcut|cut|dissolve|dip|dip:white|iris|blur|zoom|push:(l2r|r2l|u2d|d2u)|whip:(l2r|r2l|u2d|d2u))$/;
   /* Shots that sit in the playback line and belong to a scene. broll is spliced by `after`
      and the outro is the shared asset — neither is a shot in a scene. */
@@ -469,7 +470,8 @@
       const exit = left.exitTransition || (text(incoming?.transition)
         ? {transition:incoming.transition, reason:incoming.edit?.reason, continuity:incoming.edit?.continuity, transitionSeconds:incoming.edit?.transitionSeconds}
         : {transition:samePlace === false || (sameTime === false && !timeContinues) ? 'dip' : 'cut'});
-      return { left, right, exitTransition:exit, samePlace, sameTime, timeContinues, combinedSeconds, maxSeconds: sharedRoute ? leftTiming.maxSeconds : null,
+      const exitSource = left.exitTransition ? 'scene' : text(incoming?.transition) ? 'legacy_shot' : 'inferred';
+      return { left, right, exitTransition:exit, exitSource, samePlace, sameTime, timeContinues, combinedSeconds, maxSeconds: sharedRoute ? leftTiming.maxSeconds : null,
         reviewCandidate: !!(samePlace && (sameTime || timeContinues) && !referenceSplit), ...(referenceSplit ? {reason:'scene_character_reference_limit'} : {}),
         speakers, speakersKnown: left.speakersKnown && right.speakersKnown };
     });
@@ -501,10 +503,11 @@
   // card for the existing renderer. Never change the source shots or their timelines.
   function sceneExitPlan(win) {
     const joins = sceneBoundaries(win);
-    const exits = new Map(), incoming = new Map();
+    const exits = new Map(), incoming = new Map(), sources = new Map();
     for (const join of joins) {
       const exit = join.exitTransition;
       exits.set(join.left.no, exit);
+      sources.set(join.left.no, join.exitSource);
       if (join.right.firstShot >= 0 && join.left.lastShot >= 0)
         incoming.set(join.right.firstShot, exit);
     }
@@ -512,8 +515,160 @@
     const finalNo = Array.isArray(structure?.sequences) ? structure.sequences.flatMap(q => q?.scenes || []).at(-1) : undefined;
     const finalScene = Array.isArray(structure?.scenes) && structure.scenes.find(sc => sc?.no === finalNo);
     const ending = finalScene?.exitTransition || {transition:'end'};
-    if (finalScene) exits.set(finalNo, ending);
-    return {exits, incoming, ending, finalNo};
+    if (finalScene) {
+      exits.set(finalNo, ending);
+      sources.set(finalNo, finalScene.exitTransition ? 'scene' : 'inferred');
+    }
+    return {exits, incoming, sources, ending, finalNo};
+  }
+
+  function boundPictureBeat(shot, scene) {
+    return scene?.pictureBeats?.find(beat => beat?.key === shot.pictureBeat);
+  }
+
+  // Keep the pictures and sounds on the two sides of an edit together for the director.
+  function editEndpoint(shot, scene, opening, take = scene) {
+    if (!shot) return null;
+    const plan = shot.shot || {}, design = plan.videoDesign || {}, visual = shot.visual || {};
+    const lines = Array.isArray(shot.narration) ? shot.narration : [];
+    const effects = (Array.isArray(shot.sound?.effects) ? shot.sound.effects : []).filter(cue => text(cue?.sfx) || text(cue?.description));
+    const fps = take?.videoDirection?.fps ?? scene?.videoDirection?.fps ?? 24;
+    const starts = new Map();
+    if (lines.length) {
+      const acting = typeof module === 'object' && module.exports ? require('../../_shared/scene-acting.js') : root.SCENE_ACTING;
+      try {
+        const clock = acting.planScenePerformance({...shot, timelineFps:fps}, line => line.spokenSeconds ?? line.estimatedSeconds);
+        for (const beat of clock.performance) if (beat.group) starts.set(beat.group, beat.speechStartSeconds);
+      } catch {
+        // An invalid performance cannot establish an onset. The performance check reports its cause.
+      }
+    }
+    const dialogue = lines.flatMap((line, index) => {
+      if (!text(line?.tts)) return [];
+      const cue = line.id && shot.timeline?.dialogueCues?.find(row => row?.lineId === line.id);
+      const frameTime = cue && Number.isFinite(shot.timeline?.startFrame) ? (cue.frame - shot.timeline.startFrame) / fps : null;
+      const performed = starts.get(index + 1);
+      const atSeconds = Number.isFinite(frameTime) && starts.has(index + 1)
+        ? Math.max(frameTime, performed ?? 0, line.acting?.leadInSeconds ?? 0) : performed ?? null;
+      return [{speaker:line.speaker, words:line.tts, atSeconds}];
+    });
+    const director = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
+    const owner = take === scene ? scene : {...scene, videoDirection:{...scene?.videoDirection, ...take?.videoDirection}};
+    const direction = director.resolve(owner || {}, [shot]).shots[0];
+    const pictureBeat = boundPictureBeat(shot, scene);
+    const renderMode = scene?.render?.mode ?? plan.render?.mode;
+    const guides = Array.isArray(visual.guideFrames) ? visual.guideFrames : [];
+    const openingGuides = guides.filter(guide => guide?.triggers?.includes('opening') || guide?.cameraAnchor === 'start');
+    const openingGuide = openingGuides.find(guide => guide.cameraAnchor === 'start') || openingGuides[0];
+    return {scene:scene?.no, shotId:shot.id, place:scene?.place, time:scene?.time, summary:shot.summary, direction,
+      pictureBeat, picture:opening ? pictureBeat?.opening || openingGuide?.picture || design.before || shot.pictureSources?.shot_reference?.opening || shot.pictureSources?.scene_start?.opening || shot.timeline?.framing : director.closingState(shot),
+      openingGuides:opening ? openingGuides.map(({triggers, picture, required, cameraAnchor}) => ({triggers, picture, required, cameraAnchor})) : undefined,
+      openingPositions:opening ? owner?.videoDirection?.openingPositions : undefined,
+      takeComposition:opening ? owner?.videoDirection?.referenceContinuity?.opening : owner?.videoDirection?.referenceContinuity?.closing,
+      subjects:visual.characters || visual.character, bystanders:visual.bystanders, expression:visual.expression,
+      framing:shot.timeline?.framing || plan.size, angle:plan.angle, arrangement:plan.arrangement, composition:plan.composition,
+      depth:plan.depth, eyeline:plan.eyeline, space:plan.space, cutRole:plan.cutRole, techniques:plan.techniques,
+      view:visual.camera?.view, camera:visual.camera, stillCamera:plan.render?.camera,
+      soundPerspective:shot.sound?.perspective ?? plan.depth?.sound,
+      action:shot.timeline?.action || visual.action || design.action || boundaryAction(shot, Array.isArray(shot.narration) ? shot.narration : [], !opening), dialogue,
+      sound:[shot.sound?.diegetic, design.sound, visual.audio, visual.video?.promptSource?.sound].find(text),
+      openingSound:shot.openingSound, takeSound:take?.videoDirection?.sound, effects, ambience:shot.sound?.ambience, sfx:shot.sound?.sfx,
+      nativeAudio:shot.sound?.audioSource !== 'speech' && visual.video?.generateAudio !== false &&
+        (!renderMode || renderMode === 'generated_video'),
+      fps, sourceIn:shot.edit?.in ?? 0, sourceOut:shot.edit?.out ?? null, groupedSource:!!visual.video?.groupPlan,
+      recordedSound:visual.reuse?.clip || take?.videoDirection?.audio?.path || null};
+  }
+
+  function editTiming(edit) {
+    if (edit.transition === 'dip' || edit.transition === 'dip:white')
+      return {defaultFadePerSideSeconds:.30, maxFractionOfCard:.25, insertedHoldSeconds:0};
+    return {movingHandleSeconds:edit.transitionSeconds ?? MOVING_JOIN_SECONDS[String(edit.transition || '').split(':')[0]] ?? 0};
+  }
+
+  function hasOpeningSound(direction) {
+    if (!text(direction)) return false;
+    // A timed cue names its sound. Put the onset in atSeconds so the prompt and editor share one clock.
+    if (/\b(?:after|at|in|wait)\s+(?:a|one|two|three|[\d.]+)\s*(?:seconds?|milliseconds?|frames?|ms|s)\b|\b(?:later|afterwards|delayed|then)\b|\d\s*초|잠시 후|이후/iu.test(direction)) return false;
+    return direction.split(/[,;.!?。\n]|\b(?:but|except for)\b/iu).some(part => {
+      const cue = part.trim();
+      if (!cue || /^(?:no\b|without\b|mute\b|none\b|silence\b|silent\b|(?:total(?:ly)?|complete(?:ly)?|dead)\s+silen|after\b|at\s+\d)/iu.test(cue)) return false;
+      if (/\b(?:does not|doesn't|never) (?:ring|sound|play|start)|\b(?:inaudible|silently|muted)\b/iu.test(cue)) return false;
+      if (/\b(?:is|stays|remains|falls)\s+(?:completely\s+)?silent\b|\b(?:only silence|silence only|no audible sound|there is no sound)\b/iu.test(cue)) return false;
+      if (/(?:무음|정적)(?:만|이|은|으로|\s|$)|(?:소리|음악|대사|효과음|배경음)(?:가|이|은|는|을|를)?\s*(?:없|안 들|들리지 않)/u.test(cue)) return false;
+      return true;
+    });
+  }
+
+  function sceneEditReview(win, plan = sceneExitPlan(win), placedAudience) {
+    function incomingShot(shot, scene, take, edit) {
+      const endpoint = editEndpoint(shot, scene, true, take);
+      if (endpoint && edit.transition === 'jcut' && placedAudience && endpoint.effects.some(effect => effect.audience))
+        endpoint.placedOpeningEffects = placedAudience(shot, editTiming(edit).movingHandleSeconds);
+      return endpoint;
+    }
+    const shots = (Array.isArray(win.SCENES) ? win.SCENES : []).filter(PLACED);
+    const scenes = new Map((Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes : []).filter(Boolean).map(sc => [sc.no, sc]));
+    const order = [...plan.exits.keys()];
+    return order.map((no, i) => {
+      const scene = scenes.get(no), next = scenes.get(order[i + 1]);
+      const members = shots.filter(shot => shot.scene === no);
+      const parts = Array.isArray(scene?.parts) ? scene.parts.filter(Boolean) : [];
+      const partJoins = parts.map((part, p) => {
+        const start = members.findIndex(shot => shot.id === part.from);
+        const edit = part.entryTransition || {transition:'cut'};
+        return {from:part.from, edit, timing:editTiming(edit), source:part.entryTransition ? 'part' : 'default',
+          outgoing:editEndpoint(members[start - 1], scene, false, parts[p - 1] || scene),
+          incoming:incomingShot(members[start], scene, part, edit)};
+      });
+      const exit = plan.exits.get(no);
+      return {scene:no, nextScene:next?.no ?? null, ...exit, timing:editTiming(exit), source:plan.sources.get(no), partJoins,
+        outgoing:editEndpoint(members.at(-1), scene, false, parts.at(-1) || scene),
+        incoming:next ? incomingShot(shots.find(shot => shot.scene === next.no), next, next, exit) : null};
+    });
+  }
+
+  // Partial outlines may still acquire a successor. Validate the final boundary at handoff.
+  function sceneEditFindings(review) {
+    const findings = [];
+    const add = (where, code, what) => findings.push({level:'bad', where, code, what});
+    function checkJoin(where, edit, timing, incoming, terminal = false) {
+      if (edit.transition === 'end' ? !terminal : !TRANSITION_RE.test(edit.transition))
+        add(where, 'invalid_edit', 'Choose a supported transition. Only the final scene can end directly.');
+      if (!['cut','end'].includes(edit.transition) && !text(edit.reason))
+        add(where, 'edit_reason_missing', 'Name what the audience sees or hears across this edit.');
+      if (edit.transitionSeconds !== undefined && (!MOVING_JOIN_SECONDS[String(edit.transition).split(':')[0]] ||
+          !Number.isFinite(edit.transitionSeconds) || edit.transitionSeconds < .08 || edit.transitionSeconds > .8))
+        add(where, 'edit_duration_invalid', 'Only a moving join accepts transitionSeconds (0.08 to 0.80).');
+      if (edit.transition === 'jcut') {
+        const lead = timing.movingHandleSeconds;
+        const sourceIn = incoming?.sourceIn ?? 0;
+        const early = seconds => Number.isFinite(seconds) && seconds >= 0 && seconds < lead;
+        const retained = seconds => Number.isFinite(seconds) && early(seconds - sourceIn) &&
+          (incoming.sourceOut == null || seconds < incoming.sourceOut) && !(sourceIn && incoming.groupedSource);
+        const cue = incoming?.openingSound;
+        const sourceOnsets = (incoming?.dialogue ?? []).map(line => line.atSeconds);
+        if (incoming?.nativeAudio && hasOpeningSound(cue?.description)) sourceOnsets.push(cue.atSeconds);
+        const onsets = sourceOnsets.filter(retained).map(at => at - sourceIn)
+          .concat((incoming?.placedOpeningEffects ?? []).map(effect => effect.atSeconds).filter(early));
+        if (!onsets.length)
+          add(where, 'jcut_audio_missing', 'Place the incoming line within the retained ' + lead + 's picture lead or save its timed native openingSound with storyboard_shot. Check source trims and confirm a grouped clip’s shot-local opening before relying on its sound.');
+        else if (lead - Math.min(...onsets) + 1e-9 < 1 / incoming.fps)
+          findings.push({level:'warn', where, code:'jcut_lead_review', what:'The first planned sound precedes the picture by less than one frame at ' + incoming.fps + ' fps. Listen to the join and move the sound earlier or extend the outgoing reaction if the lead must be heard.'});
+      }
+      // Duration prose is a prompt to compare with the renderer. A number may describe action or dialogue.
+      if (timing.insertedHoldSeconds === 0 && /\d[\d.,]*\s*(?:초|秒|giây|segundos?|second(?:s|es)?|s\b)/iu.test([edit.reason,edit.continuity].join(' ')))
+        findings.push({level:'warn', where, code:'dip_timing_review', what:'Compare the written duration with the two fades (default up to 0.30s per side) and zero inserted hold. Stage any longer blackout and its sound explicitly.'});
+    }
+    for (const row of review) {
+      const where = 'scene ' + row.scene;
+      if (row.source !== 'scene')
+        add(where, 'scene_exit_unconfirmed', 'Confirm the outgoing edit with storyboard_apply.sceneExits. The displayed ' + row.transition + ' comes from ' + row.source + '.');
+      if (row.nextScene === null && !['cut','end','dip','dip:white'].includes(row.transition))
+        add(where, 'final_scene_exit', 'The final scene has no incoming story picture. Choose end, cut, dip or dip:white.');
+      checkJoin(where, row, row.timing, row.incoming, row.nextScene === null);
+      for (const join of row.partJoins) checkJoin(where + ' before ' + join.from, join.edit, join.timing, join.incoming);
+    }
+    return findings;
   }
   /** Scene joins where the depicted time moves, with what the incoming scene says the viewer sees or hears of it.
       scene.time is a card field: it reaches no frame and no soundtrack, so a move with no cue is one only the author knows. */
@@ -1410,6 +1565,48 @@
 
   }
 
+  function shotBoundaryFinding(win, shot, index) {
+    if (win.STORY?.shotBoundaryVersion !== 1 || shot.shot?.render?.mode && shot.shot.render.mode !== 'generated_video') return;
+    const where = shot.id || 'shot ' + (index + 1);
+    const issue = (code, detail) => ({level:'bad', code, where, what:code + ': ' + where + ' ' + detail});
+    const guides = shot.visual?.guideFrames || [];
+    const directions = [shot.shot?.videoDesign?.action, shot.visual?.video?.promptSource?.action,
+      shot.visual?.action, shot.timeline?.action, shot.timeline?.framing].filter(text);
+    const changesSetup = direction => /(?:^\s*|\bthen\s+|[,.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i
+      .test(direction.replace(/"[^"]*"|“[^”]*”/gu,''));
+    if (guides.slice(1).some(frame => frame.triggers?.includes('angle')) ||
+        directions.some(changesSetup))
+      return issue('shot_setup_change', 'needs a separate card and opening for the next camera setup. Keep a continuous camera move on this card.');
+    const lines = (shot.narration || []).filter(line => text(line?.tts));
+    if (!lines.length) return;
+    const language = win.STORY.language;
+    const scene = win.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
+    const span = boundPictureBeat(shot, scene)?.sourceSpeech;
+    if (span && lines.map(line => line.tts).join(' ').trim() !== span.text.trim())
+      return issue('shot_source_speech_changed', 'does not match the exact spoken fragment of ' + span.sentenceId);
+    const words = lines.map(line => line.tts).join(' ').replace(/\[[^\]]*\]/g, '').trim();
+    // Protect initials, honorifics and ellipses before ICU looks for sentence endings.
+    const normalized = words.replace(/\b(?:Dr|Mr|Ms|Mrs|Prof|Sr|Jr|St)\.|(?:\b[A-Za-z]\.){2,}|\.{3,}/gi,
+      term => term.replaceAll('.', '·'));
+    let segmenter;
+    try { segmenter = new Intl.Segmenter(language || undefined, {granularity:'sentence'}); }
+    catch { segmenter = new Intl.Segmenter(undefined, {granularity:'sentence'}); }
+    const segmented = normalized.replace(/\.([”’"']?\s+)(?=\p{Ll})/gu,'!$1');
+    const segments = [...segmenter.segment(segmented)].filter(({segment}) => /[\p{L}\p{N}]/u.test(segment));
+    if (segments.length > 1 || lines.length > 1 && !lines.every(line => line.sentenceId && line.sentenceId === lines[0].sentenceId))
+      return {...issue('shot_multiple_sentences', 'needs one short spoken sentence per shot. Preserve the words and order when splitting the cards.'),
+        suggestedSentences:segments.length > 1 ? segments.map(row => words.slice(row.index,row.index + row.segment.length).trim()) : lines.map(line => line.tts)};
+    if (typeof module === 'object' && module.exports && /[\p{L}\p{N}]/u.test(words)) {
+      const estimate = require('../../_shared/scene-acting.js').estimateSpeech(words, language);
+      const timed = lines.every(line => Number.isFinite(line.spokenSeconds) && line.spokenSeconds > 0);
+      const seconds = timed ? lines.reduce((sum,line) => sum + line.spokenSeconds, 0) : estimate?.seconds;
+      if (!timed && (!estimate || !estimate.calibrated && seconds >= 3.5 && seconds <= 4))
+        return issue('shot_speech_timing_required', 'needs a rehearsed spokenSeconds value for this delivery.');
+      if (seconds > 4) return issue('shot_speech_too_long', 'takes ' + seconds + 's (' + (timed ? 'authored duration' : 'speech estimate') +
+        '). Aim for 3s. Split before the next clause and keep locked words in order.');
+    }
+  }
+
   // Check a source card before scene planning flattens its lines across cuts.
   function shotSpeakerFinding(win, shot, index) {
     const speakers = new Set();
@@ -1536,7 +1733,7 @@
     return {locationId, findings};
   }
 
-  function executionCheck(win) {
+  function executionCheck(win, draftingCamera = false) {
     const out = [], bad = (where, what) => out.push({level: 'bad', where, what});
     if (!win || !Array.isArray(win.SCENES)) return [{level:'bad',where:'board',what:'SCENES must be an array'}];
     const shots = win.SCENES, ids = new Map();
@@ -1552,6 +1749,8 @@
       if (!s || typeof s !== 'object' || Array.isArray(s)) { bad(where, 'shot must be an object'); return; }
       const speakerIssue = shotSpeakerFinding(win, s, i);
       if (speakerIssue) out.push(speakerIssue);
+      const boundaryIssue = shotBoundaryFinding(win, s, i);
+      if (boundaryIssue) out.push(boundaryIssue);
       if (s.id !== undefined) {
         if (typeof s.id !== 'string' || !/^s\d{4,}$/.test(s.id)) bad(where, 'id: expected s followed by at least four digits (for example s0001)');
         else if (ids.has(s.id)) bad(where, `id: duplicate ${s.id} (already used by shot ${ids.get(s.id)})`);
@@ -1594,12 +1793,19 @@
       if (!sc || !posInt(sc.no)) bad('structure', 'scene.no must be a positive integer');
       else if (sceneNos.has(sc.no)) bad('structure', 'duplicate scene.no ' + sc.no);
       else sceneNos.add(sc.no);
+      if (sc?.render !== undefined && !RENDER_MODES.includes(sc.render?.mode)) bad('scene ' + sc.no, 'unsupported render mode');
       if (sc?.exitTransition !== undefined) {
         const effect = sc.exitTransition?.transition;
         if (effect === 'end' && sc.no !== lastScene) bad('scene ' + sc.no, 'end is only valid after the final scene. Choose the edit into the next scene.');
         else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition');
       }
     });
+    for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion === 1 ||
+        shots.some(card => card?.scene === s.no && card.visual?.guideFrames?.some(frame => frame.cameraAnchor))))) {
+      const resolver = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
+      for (const problem of resolver.cameraPlanProblems(sc, shots.filter(s => s?.scene === sc.no), !draftingCamera, win.STORY?.sceneCameraVersion === 1))
+        out.push({level:draftingCamera && (problem.startsWith('scene_camera_anchors:') || problem.startsWith('scene_camera_plan_missing:')) ? 'warn' : 'bad', where:'scene ' + sc.no, what:problem});
+    }
     for (const no of sceneNos) out.push(...sceneGeography(win, no).findings);
     st.sequences.forEach(q => {
       if (!q || !text(q.id) || !Array.isArray(q.scenes)) { bad('structure', 'sequence requires id and scene references'); return; }
@@ -1623,7 +1829,7 @@
         const where = 'shot ' + (i+1), cast = castOf(s), lines = Array.isArray(s.narration) ? s.narration : [];
         if (s.scene === undefined) bad(where, 'story_order: no scene — write the shot story with story_shot');
         if (!text(s.summary)) bad(where, 'story_order: no summary — write the shot story with story_shot');
-        if (!cast && (lines.length || hasIcons(s)))
+        if (!cast && (lines.length || hasIcons(s, st.scenes.find(sc => sc?.no === s.scene))))
           bad(where, 'story_order: ' + (lines.length ? 'lines' : 'icon attributes') + ' before characters — set the shot\'s characters with shot_characters');
         if (cast) lines.forEach(l => {
           if (l && l.delivery === 'on_screen' && l.speaker && cast.indexOf(l.speaker) === -1)
@@ -1633,10 +1839,11 @@
     }
     return out;
   }
-  /** What the review's icon row shows: render route, size, angle, camera move and focus, depth, frame plan. */
-  function hasIcons(s) {
+  /** An inherited scene route is already available before the cast and shot direction. */
+  function hasIcons(s, scene) {
     const p = s.shot || {};
-    return !!(p.render || p.size || p.angle || p.depth || (Array.isArray(p.techniques) && p.techniques.length) || (s.visual && s.visual.frames));
+    const localRender = scene?.render ? Object.keys(p.render || {}).some(key => !['mode','purpose','reason'].includes(key)) : p.render;
+    return !!(localRender || p.size || p.angle || p.depth || (Array.isArray(p.techniques) && p.techniques.length) || (s.visual && s.visual.frames));
   }
   /** A shot's characters — visual.character, or a legacy visual.characters list; undefined until set. */
   function castOf(s) {
@@ -1752,9 +1959,9 @@
     return blockers.concat(check(win, opts).map(f => ({...f, level: f.level === 'later' ? 'later' : 'warn'})));
   }
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
-  const api = { VERSION, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
+  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);

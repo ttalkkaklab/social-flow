@@ -1,5 +1,10 @@
 # Production order
 
+For requested Blender previsualization, follow [sheet staging](../storyboard/references/sheet-staging.md)
+after the scene actions and before generating shot images. Render the local storyboard
+animatic and inspect its cut sequence. The video generation settings apply when
+producing the episode take.
+
 ## Episode authoring handoffs
 
 The session coordinates. For each authoring assignment, including revisions and resumed work, launch a new host subagent with the corresponding role. Finish and verify one stage before dispatching a dependent one.
@@ -20,9 +25,9 @@ Read the [story](../story/SKILL.md), [storyboard](../storyboard/SKILL.md) or [pr
 
 **Scope and resume.** For a chat-only synopsis dispatch the writer and return its checked prose. For an episode, read `production_workflow {episode,action:"status"}` and use `authoringStatus.nextRole` and `nextTask`. A synopsis-only request ends at the draft, a scenario-only request at the detailed story, and a board-only request at the directed board and its review page. Dispatch the implementer for requested prompts or a media job that needs new prompt text. An unchanged approved plan may proceed directly to its authorized production step. Follow an explicit user selection or approval boundary and reuse an existing approval only within its recorded scope.
 
-After the writer returns with a detailed story, dispatch a fresh [storyboard reviewer](../../agents/storyboard-reviewer.md#detailed-story-decision-read) using the host pattern above. Give the reader only the decision-read instructions and the audience text from `check-scenario.js <scenario.md> --text`. Keep the synopsis, author intentions and later production material outside its packet. Tie its findings to the source revision. Send a missing cause or misplaced reveal to the writer, then have a fresh reader check the affected decisions in the revised story. Report any unresolved choice at handoff. Synopsis-only requests retain the opening review.
+For each writer synopsis, obtain the independent five-stage reading and deliver its complete checked presentation, as described in the [synopsis and beat handoff](../story/synopsis-handoff.md). Supply the current decisionRead for both authoring-stage completions below. After the writer returns with a detailed story, dispatch a fresh [storyboard reviewer](../../agents/storyboard-reviewer.md#detailed-story-decision-read) using the host pattern above. Give the reader only the decision-read instructions and the audience text from `check-scenario.js <scenario.md> --text`. Keep the synopsis, author intentions and later production material outside its packet. Tie its findings to the source revision. Send a missing cause or misplaced reveal to the writer, then have a fresh reader check the affected decisions in the revised story. Report any unresolved choice at handoff. Synopsis-only requests retain the opening review.
 
-After the writer or director returns, inspect the actual outputs and compare their revisions with the ones the agent checked. Record a completed detailed story with `production_workflow {episode,action:"complete",authoringStage:"story",expectedRevision:storyRevision}`, or a completed directed board with `authoringStage:"storyboard",expectedRevision:boardRevision`. Read back `authoringStatus.validatedRevisions` and pass its matching value to the next role. If a source changes or a completion returns `head_moved`, read status and send the revised source to a fresh agent for that assignment. A validated upstream artifact can be reused on resume. For an older episode with existing material, ask the relevant role to check only the missing handoff needed for new authoring. Keep the original files and credit the historical work accurately.
+After the writer or director returns, inspect the actual outputs and compare their revisions with the ones the agent checked. Record a completed detailed story with `production_workflow {episode,action:"complete",authoringStage:"story",expectedRevision:storyRevision,decisionRead}`, or a completed directed board with `authoringStage:"storyboard",expectedRevision:boardRevision,decisionRead`. Read back `authoringStatus.validatedRevisions` and pass its matching value to the next role. If a source changes or a completion returns `head_moved`, read status and send the revised source to a fresh agent for that assignment. A validated upstream artifact can be reused on resume. For an older episode with existing material, ask the relevant role to check only the missing handoff needed for new authoring. Keep the original files and credit the historical work accurately.
 
 The director owns the performed action on a timed card and the opening, action, closing state and diegetic sound on an untimed card. The older `shot_prompt` writer edits those direction fields. Changing them reopens the director review. Save the implementer’s wording with `prompt_write`.
 
@@ -45,13 +50,14 @@ Create or resume the episode with `project_manage episode`.
 
 ## The order (user directive, 2026-10-31)
 
+Before dispatching a prompt implementer, prepare the requested scene with `scene_camera_review`. Give it to an independent reviewer, return unresolved findings to the director, and check for a ready receipt on the current scene revision. Scope the check to the scenes in the assignment.
+
 The story tools enforce story order and cast readiness. The author completes the required
 [synopsis reality check](../storyboard/references/synopsis-reality-check.md) after drafting or
 revising a synopsis and before handing it over or opening scenes. Choose one
 [primary hook](../storyboard/references/opening-hook-types.json) per candidate and carry
 the selected ID into the board. The [opening review](../storyboard/references/opening-review.md)
-runs after each completed synopsis and text board. Other independent reviews and Blender
-compositions run on request. Spending limits, generation authorization and adapter
+runs after each completed synopsis and text board. Each scene receives the [independent camera check](../review-camera/SKILL.md#before-authoring-prompts) before prompt authoring. Full-episode reviews and Blender compositions run on request. Spending limits, generation authorization and adapter
 input validation stay. Work in this order:
 
 1. Characters — identity text (`character_manage`) and sheet images (`character_panel`, which draws
@@ -81,7 +87,7 @@ input validation stay. Work in this order:
    An undecided music choice is reported on the review page and at assembly.
    Check `storyboard_read.audienceSpotting` against the lines and music. Plan each audience cue
    with `storyboard_apply.audienceEffects`, naming its trigger and release.
-4. Each shot's icon attributes (`shot_icons`): render route, size, angle, camera move,
+4. Set the medium, viewer purpose and reason with `storyboard_scene.scenes[].render` for all member shots and parts. For a diagram, write `shot_icons.shots[].motionGraphic` with its type, takeaway, evidence and visible beats. Review `storyboard_read.sceneRenderFindings` before completing the director’s revision. Set each shot's icon attributes with `shot_icons`: size, angle, camera move,
    focus, depth, frame plan (`reference` is MSR) and any edit between separately assembled cards (`next`). Within a generated take, write `storyboard_shot.transitionCue` for the model. Put the edit between scenes on the outgoing scene’s `exitTransition`.
    After lines and provisional camera staging, compare the uncut scene with every join
    using [shot boundary decisions](../storyboard/references/shot-boundaries.md). Read
@@ -152,9 +158,9 @@ after its yes; a changed model shows when `video_execute` refuses the old plan. 
 without the user's answer; it records their approval, not a step taken for them. On MSR
 the start image rides in the background slot, and the plain place picture stays out.
 
-## Review and Blender on request
+## Pre-prompt camera check and optional full reviews
 
-[review-context](../review-context/SKILL.md), [review-camera](../review-camera/SKILL.md),
+[review-context](../review-context/SKILL.md), the full [review-camera](../review-camera/SKILL.md) pass,
 [compose-blender](../compose-blender/SKILL.md), [review-cut-images](../review-cut-images/SKILL.md)
 and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks for them.
 [generate-cut-images](../generate-cut-images/SKILL.md) is step 6 and

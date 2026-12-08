@@ -35,7 +35,7 @@ When this pass authors or revises an episode, the coordinator dispatches the [ep
 
 For a standalone request deliver the requested premise, synopsis or revised passage. If
 writing or revising a synopsis, follow [storyboard](../storyboard/SKILL.md) for its required
-[reality check](../storyboard/references/synopsis-reality-check.md) before delivery.
+[reality check](../storyboard/references/synopsis-reality-check.md). For each synopsis, deliver the complete [five-stage reading and beat sheet](../story/synopsis-handoff.md) from the writer.
 During storyboard authoring carry the choice into acted beats and the scene turn. Apply
 [story-catharsis](../story-catharsis/SKILL.md) when an obstacle has built an expectation of
 release. Follow [story interest](../storyboard/references/story-interest.md) for withheld

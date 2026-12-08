@@ -224,3 +224,106 @@ test('a mid-scene turn drives the shot labels and the outline tree, and preserve
   win.SCENES[2].shot.videoDesign.before = 'Match the door in shot 1 (s0001).';
   assert.deepEqual(structure.replayReferences(win),[]);
 });
+
+test('a generated shot has one short spoken sentence and one camera setup', () => {
+  const board = {STORY:{shotBoundaryVersion:1,language:'ko'}};
+  const finding = (tts, visual) => structure.shotBoundaryFinding(board,{id:'s0001',narration:[{tts}],visual},0)?.code;
+  assert.equal(finding('문이 열렸어. 누가 왔어.'),'shot_multiple_sentences');
+  assert.equal(finding('문이 열려 있어서 먼저 들어간 사람이 누구였는지 다시 보러 왔어'),'shot_speech_too_long');
+  assert.equal(finding('Dr. Kim paid 3.5.'),undefined);
+  assert.equal(finding('열렸어…'),undefined);
+  assert.equal(finding('',{guideFrames:[{triggers:['opening']},{triggers:['angle']}]}),'shot_setup_change');
+  assert.equal(finding('',{action:'She whispers, cut to a close-up of her hand.'}),'shot_setup_change');
+  assert.equal(finding('',{action:'She whispers "Cut to the chase."'}),undefined);
+  assert.equal(finding('',{action:'Orbit the table and settle above her hand.'}),undefined);
+});
+
+test('locked sentence fragments cover the source in order and retain punctuation across cuts', async () => {
+  const {pictureBeatsSchema} = await import('../dist/storyboard.js');
+  const source = 'Keep still, then turn.';
+  const beat = (key,start,end) => ({key,summary:key,opening:'A hand on the rail.',
+    sourceSpeech:{sentenceId:'line',source,start,end,text:source.slice(start,end)}});
+  const [left,right] = [beat('hand',0,11),beat('turn',12,source.length)];
+  assert.ok(pictureBeatsSchema.safeParse([left,right]).success);
+  assert.equal(pictureBeatsSchema.safeParse([right,left]).success,false);
+  assert.equal(pictureBeatsSchema.safeParse([left]).success,false);
+  assert.equal(pictureBeatsSchema.safeParse([left,beat('turn',14,source.length)]).success,false);
+  const board = {STORY:{shotBoundaryVersion:1,language:'en'}};
+  const issue = structure.shotBoundaryFinding(board,{narration:[{tts:'Go. stop.'}]},0);
+  assert.deepEqual(issue.suggestedSentences,['Go.','stop.']);
+});
+
+test('director review pairs the outgoing picture with the next sound and identifies inherited decisions', () => {
+  const board = {STRUCTURE:{sequences:[{scenes:[4,2]}], scenes:[
+    {no:4,exitTransition:{transition:'jcut',reason:'The bell reaches the listener first.'}},
+    {no:2,parts:[{from:'c',entryTransition:{transition:'jcut',reason:'Hear a second bell.'}}]},
+  ]}, SCENES:[
+    {id:'a',scene:4,summary:'The listener turns.'},
+    {id:'b',scene:2,summary:'The gate opens.'},
+    {id:'c',scene:2,openingSound:{description:'A second bell rings.',atSeconds:0}},
+  ]};
+  const review = () => structure.sceneEditReview(board);
+  const codes = () => structure.sceneEditFindings(review()).map(row=>row.code);
+  assert.deepEqual(codes(),['jcut_audio_missing','scene_exit_unconfirmed']);
+  const edit = review()[0];
+  assert.deepEqual([edit.outgoing.shotId,edit.incoming.shotId,edit.nextScene,edit.timing.movingHandleSeconds],['a','b',2,.24]);
+  board.SCENES[1].narration = [{id:'g1',speaker:'guard',tts:'Open it.'}];
+  board.SCENES[1].timeline = {startFrame:48,dialogueCues:[{lineId:'g1',frame:60}]};
+  assert.ok(codes().includes('jcut_audio_missing'));
+  board.SCENES[1].timeline.dialogueCues[0].frame = 50;
+  board.STRUCTURE.scenes[1].exitTransition = {transition:'dip'};
+  assert.equal(review()[1].timing.insertedHoldSeconds,0);
+  board.STRUCTURE.scenes[1].exitTransition.reason = 'Night falls.';
+  assert.deepEqual(codes(),[]);
+  const opening = board.SCENES[1], part = board.SCENES[2];
+  delete opening.timeline;
+  for (const incoming of [opening,part]) {
+    delete incoming.sound;
+    delete incoming.openingSound;
+    incoming.narration = [{id:'g1',speaker:'guard',tts:'Open it.',acting:{leadInSeconds:1}}];
+    const findings = () => structure.sceneEditFindings(review()).filter(f => f.code === 'jcut_audio_missing');
+    assert.equal(findings().length,1);
+    incoming.performance = [{kind:'action',text:'The guard searches his pocket.',durationSeconds:2},{kind:'dialogue',group:1,character:'guard'}];
+    const endpoint = () => incoming === part ? review()[1].partJoins[0].incoming : review()[0].incoming;
+    assert.equal(endpoint().dialogue[0].atSeconds,3);
+    assert.equal(findings().length,1);
+    delete incoming.performance[0].durationSeconds;
+    assert.equal(endpoint().dialogue[0].atSeconds,null);
+    for (const diegetic of ['Silence throughout.', 'No music.', '음악과 대사 없이 정적만 흐른다.',
+      'After a second of silence, the bicycle bell rings.', 'Bell at 2 seconds.', 'A bell rings.']) {
+      incoming.sound = {diegetic};
+      assert.equal(findings().length,1);
+    }
+    incoming.openingSound = {description:'Rain hits the brass gate.', atSeconds:.30};
+    assert.equal(findings().length,1);
+    incoming.openingSound.atSeconds=.239999;
+    assert.ok(codes().includes('jcut_lead_review'));
+    incoming.openingSound.atSeconds=.05;
+    assert.ok(!codes().includes('jcut_lead_review'));
+    assert.equal(findings().length,0);
+    incoming.edit = {in:2,out:3};
+    assert.equal(findings().length,1);
+    incoming.openingSound.atSeconds = 2.08;
+    assert.equal(findings().length,0);
+    delete incoming.edit;
+    delete incoming.openingSound;
+    incoming.sound = {effects:[{description:'A bell rings.',trigger:'Gate opens',atSeconds:.5}]};
+    assert.equal(findings().length,1);
+    incoming.sound.effects[0].atSeconds=.05;
+    for (const delivery of [undefined,'auto','native','input','post']) {
+      incoming.sound.effects[0].delivery = delivery;
+      assert.equal(findings().length,1);
+    }
+    delete incoming.sound;
+    delete incoming.performance;
+    incoming.narration[0].acting.leadInSeconds=.08;
+    assert.equal(findings().length,0);
+  }
+  board.STRUCTURE.scenes[1].exitTransition.continuity = '검은 화면을 1초 유지한다.';
+  assert.deepEqual(codes(),['dip_timing_review']);
+  delete board.STRUCTURE.scenes[0].exitTransition;
+  board.SCENES[1].transition = 'cut';
+  assert.equal(review()[0].source,'legacy_shot');
+  delete board.SCENES[1].transition;
+  assert.equal(review()[0].source,'inferred');
+});

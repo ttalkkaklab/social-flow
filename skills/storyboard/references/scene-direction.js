@@ -69,6 +69,11 @@
     lines.forEach((_, index) => groups.add(index));
     return Array.from(groups, index => lines[index]);
   }
+  function openingSoundWords(card) {
+    const cue = card.openingSound;
+    return text(cue?.description) && Number.isFinite(cue.atSeconds)
+      ? (cue.atSeconds === 0 ? 'As this shot opens' : cue.atSeconds + ' seconds after this shot opens') + ': ' + cue.description.trim().replace(/\s+/g, ' ') : '';
+  }
   function closingState(card) {
     const design = card.shot?.videoDesign;
     return text(design?.after) || text(card.visual?.frames?.endState) || text(card.visual?.video?.promptSource?.end) ||
@@ -147,6 +152,70 @@
       blocking:text(design.before), sound:text(card.sound?.diegetic) || text(design.sound) || text(visual.audio) || text(source.sound),
       end:closingState(card), beats};
   }
+  function plannedCamera(scene, card) {
+    const moves = scene?.directionDefaults?.cameraMoves;
+    const mode = card.shot?.render?.mode;
+    if (!Array.isArray(moves) || (mode && mode !== 'generated_video')) return;
+    const move = moves.find(row => row.pictureBeat === card.pictureBeat);
+    return move ? {id:move.technique, value:movement(move.technique), source:'scene', planned:true, route:move, speed:move.speed}
+      : {id:'camera.static', value:'static', source:'scene', planned:true};
+  }
+  function cutsWithinMove(words) {
+    const prose = text(words).replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu,' ');
+    const edit = /\b(?:cut(?:s|ting)? (?:to|away|back)|(?:jump|hard|match) cut\b|(?:dissolve|fade|switch)(?:s)? to (?:a |the )?(?:shot|view|close[- ]?up|insert|reverse)|(?:take|show|switch to) (?:a |the )?(?:reverse angle|insert shot))\b|(?:^|[.!?;:]\s*|,\s*(?:then\s+)?|\bthen\s+)(?:reverse (?:angle|to)|insert (?:shot|close[- ]?up))\b/gi;
+    for (const found of prose.matchAll(edit)) {
+      const clause = prose.slice(0,found.index).split(/[.!?;,]/).at(-1).trim();
+      if (/\b(?:without|avoid(?:ing)?|never|no|do not|don't|does not|doesn't|must not|instead of)(?:\s+(?:a|any|another|hard|ever))?\s*$/i.test(clause)) continue;
+      return true;
+    }
+    return false;
+  }
+  function cameraPlanProblems(scene, cards, complete = true, requireDecision = false) {
+    const moves = scene?.directionDefaults?.cameraMoves;
+    const problems = [];
+    if (!Array.isArray(moves)) {
+      if (cards.some(card => card.visual?.guideFrames?.some(frame => frame.cameraAnchor)))
+        problems.push('scene_camera_owner: bind the marked guides to directionDefaults.cameraMoves.');
+      if (requireDecision && cards.some(card => !['broll','outro'].includes(card.type) &&
+          (!card.shot?.render?.mode || card.shot.render.mode === 'generated_video')))
+        problems.push('scene_camera_plan_missing: choose directionDefaults.cameraMoves on scene ' + scene?.no + '. Use [] for a deliberate hold.');
+      return problems;
+    }
+    const beats = scene.pictureBeats || [];
+    if (scene.directionDefaults.camera && scene.directionDefaults.camera !== 'camera.static')
+      problems.push('scene_camera_owner: set moves by picture beat; unlisted setups hold.');
+    for (const move of moves) {
+      if (!movement(move.technique) || movement(move.technique) === 'static' || ![move.cue,move.target,move.path,move.end].every(text))
+        problems.push('scene_camera_move: choose a moving technique, cue, target, path and landing for ' + move.pictureBeat);
+      if ([move.path,move.end,move.cue,move.target].some(cutsWithinMove))
+        problems.push('scene_camera_conflict: describe continuous camera travel for ' + move.pictureBeat + '. Give a cut its own shot.');
+      if (!beats.some(beat => beat.key === move.pictureBeat))
+        problems.push('scene_camera_beat: unknown picture beat ' + move.pictureBeat);
+      const shots = cards.filter(card => card.pictureBeat === move.pictureBeat);
+      if ((complete && !shots.length) || shots.length > 1)
+        problems.push('scene_camera_beat: bind ' + move.pictureBeat + ' to one shot.');
+    }
+    for (const card of cards) {
+      const row = plannedCamera(scene,card);
+      const framed = (card.visual?.guideFrames || []).filter(frame => frame.cameraAnchor);
+      const anchors = framed.map(frame => frame.cameraAnchor);
+      const opening = card.referenceImage || card.visual?.frames?.start;
+      const start = framed[0];
+      if (start?.cameraAnchor === 'start' && start.path && start.path !== opening &&
+          cards.some(other => other !== card && [other.referenceImage,other.visual?.frames?.start].includes(start.path)))
+        problems.push('scene_camera_anchor_owner: the move on ' + card.id + ' starts with another setup’s opening. Draw its own start.');
+      if (framed.some((frame,i) => i > 0 && frame.path && frame.path === framed[i-1].path))
+        problems.push('scene_camera_duplicate_picture: give each successive camera anchor a distinct composition on ' + card.id + '.');
+      if (row?.route && !(anchors.length >= 2 && anchors[0] === 'start' && anchors.at(-1) === 'end' &&
+          anchors.slice(1,-1).every(role => role === 'via')))
+        problems.push('scene_camera_anchors: ' + card.id + ' needs one start, optional via pictures, then one end within the shot.');
+      if (!row?.route && (anchors.length || moves.some(move => move.pictureBeat === card.pictureBeat)))
+        problems.push('scene_camera_anchors: ' + card.id + ' needs a generated scene move for its camera anchors.');
+      if (row && (card.visual?.camera?.movement || catalogue().selected(card).some(choice => choice.entry?.fields.movement)))
+        problems.push('scene_camera_owner: ' + card.id + ' keeps a second movement on the shot. Clear it with shot_icons move:null.');
+    }
+    return problems;
+  }
   function base(scene = {}) {
     const defaults = scene.directionDefaults || {};
     const rows = {};
@@ -161,9 +230,16 @@
   // Readers that inspect the shot's camera can see the effective value without editing saved cards.
   function withCameraDefaults(cards, scenes) {
     if (!scenes?.length) return cards;
-    const byScene = new Map(scenes.map(scene => [scene.no, base(scene).camera]));
+    const byScene = new Map(scenes.map(scene => [scene.no, scene]));
     return cards.map(card => {
-      const row = byScene.get(card?.scene), mode = card?.shot?.render?.mode;
+      const scene = byScene.get(card?.scene), mode = card?.shot?.render?.mode;
+      const planned = plannedCamera(scene,card);
+      if (planned) {
+        const camera = {...card.visual?.camera, ...planned.route, movement:planned.value};
+        const techniques = (card.shot?.techniques || []).filter(t => !movement(t.id));
+        return {...card, shot:{...card.shot, techniques:[...techniques,{id:planned.id}]}, visual:{...card.visual,camera}};
+      }
+      const row = scene && base(scene).camera;
       if (!row || (mode && mode !== 'generated_video') || text(card.visual?.camera?.movement) ||
           catalogue().selected(card).some(choice => choice.entry?.fields.movement)) return card;
       const camera = {...(row.speed ? {speed:row.speed} : {}), ...card.visual?.camera, movement:row.id ? movement(row.id) : row.value};
@@ -188,6 +264,8 @@
         const speed = camera.speed || technique?.entry.fields.speed || (!camera.movement && !technique ? inherited?.speed : undefined);
         rows.camera = {value:move, id:entry?.id, source:'shot', ...(speed ? {speed} : {})};
       }
+      const planned = plannedCamera(scene,card);
+      if (planned) rows.camera = planned;
       if (plan.lineNeutral) rows.axis = {value:'Camera on the axis.', source:'shot'};
       else if (text(space.line) || crossed) rows.axis = {value:text(space.line) || crossed, source:space.line || plan.lineCrossing ? 'shot' : 'carry'};
       if (text(space.continuity)) layout = text(space.continuity);
@@ -198,10 +276,10 @@
       if (perspective) rows.soundPerspective = {value:perspective, source:'shot'};
       return rows;
     });
-    const common = Object.fromEntries(Object.entries(defaults).filter(([key]) => shots.every(rows => rows[key]?.source === 'scene')));
+    const common = Object.fromEntries(Object.entries(defaults).filter(([key]) => shots.every(rows => rows[key]?.source === 'scene' && (!['camera','cameraPolicy'].includes(key) || !Array.isArray(scene?.directionDefaults?.cameraMoves)))));
     return {defaults, common, shots};
   }
-  const api = {labels, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, closingState, notes, base, resolve, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
+  const api = {labels, plannedCamera, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SCENE_DIRECTION = api;
 })(typeof window === 'object' ? window : globalThis);

@@ -407,3 +407,89 @@ test('a place two shots share without a set gets a build recommendation at shot_
     write([shot('s0001'),shot('s0002')]);assert.ok(codes().includes('location_set_recommended'));
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('sheet rigs, a wrist handover and marked set cameras survive a two-shot storyboard animatic',
+  {skip:!fs.existsSync(blenderBin),timeout:180000},async()=>{
+    const {manageLocation}=await import('../dist/location.js');
+    const parent=process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT||os.tmpdir();
+    fs.mkdirSync(parent,{recursive:true});
+    const dir=fs.mkdtempSync(path.join(parent,'sheet-stage-'));
+    try {
+      const assetRoot=path.join(dir,'assets'), board=path.join(dir,'storyboard','scenes.js');
+      fs.mkdirSync(path.dirname(board));
+      const register=asset=>manageLocation({action:'sheet_asset',assetRoot,asset});
+      const character={kind:'character',id:'giver',version:1,height:1.7,color:'#dd8844'};
+      const registered=await register(character);
+      assert.equal((await register(character)).sha256,registered.sha256);
+      await assert.rejects(register({...character,height:1.8}),/different recipe/);
+      await register({...character,id:'receiver',color:'#4388cc'});
+      const caseSheet=await register({kind:'prop',id:'case',version:1,size:[.19,.14,.12],color:'#f7d83e',grip:[0,0,.06],parts:[
+        {name:'case-body',shape:'box',size:[.19,.14,.10],center:[0,0,.05]},
+        {name:'case-lid',shape:'box',size:[.19,.14,.02],center:[0,0,.11],color:'#fff19f'}]});
+      assert.deepEqual(caseSheet.bounds,{min:[-.095,-.07,0],max:[.095,.07,.12]});
+      assert.equal((await manageLocation({action:'sheet_assets',assetRoot})).length,3);
+      const m=structuredClone(spec);
+      m.objects=m.objects.filter(o=>o.id==='floor');
+      m.states={day:{label:'Day',light:1,objects:{}}};
+      m.cameras={wide:{position:[0,-3,1.5],target:[0,0,1],lensMm:32,width:640,height:360}};
+      const {manifest}=L.build({spec:m,root:path.join(dir,'locations')});
+      // A camera marker in a reusable background sheet must never switch the shot camera.
+      const location=JSON.parse(fs.readFileSync(manifest)),source=path.join(path.dirname(manifest),'source.blend');
+      execFileSync(blenderBin,['-b',source,'--python-expr',"import bpy; s=bpy.context.scene; c=s.camera.copy(); s.collection.objects.link(c); c.location=(25,25,25); s.timeline_markers.new('sheet',frame=2).camera=c; bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)"]);
+      location.assets.blend.sha256=L.fileHash(source);fs.writeFileSync(manifest,JSON.stringify(location));
+      setupProject(dir);
+      const makeShot=id=>({id,scene:1,type:'points',summary:'Two people exchange a case.',shot:{size:'ms',angle:'eye',render:{mode:'generated_video'}},
+        visual:{camera:{movement:'static'},character:[],frames:{mode:'first_frame'}}});
+      L.saveBoard(board,{FORMAT:'youtube-long-16x9',STRUCTURE:{version:STRUCTURE_VERSION,sequences:[{id:'q1',title:'Exchange',purpose:'Show the exchange',scenes:[1]}],scenes:[{no:1,place:'Workshop',locationId:m.id,time:'Noon',event:'They exchange a case',summary:'A handover.',charge:{open:'-',close:'+'},turn:'The receiver takes the case',videoDirection:{durationSeconds:3},parts:[{from:'s0002',videoDirection:{durationSeconds:1}}]}]},
+        SB_DOC:{locations:[{id:m.id,name:'Workshop'}],characters:[{id:'giver'},{id:'receiver'}],props:[{id:'case'}]},SCENES:[makeShot('s0001'),makeShot('s0002')]});
+      const blocking={actors:[{id:'giver',height:1.7,color:'#dd8844',start:{position:[-.43,0,0],rotationZDeg:90,gazeTarget:'receiver'}},
+        {id:'receiver',height:1.7,color:'#4388cc',start:{position:[.43,0,0],rotationZDeg:-90,gazeTarget:'giver'}}],axis:['giver','receiver']};
+      const wrist=(at,position)=>({at,position}), meet=[0,-.21,1.13];
+      const atHand=(at,actor,side)=>({at,space:'hand',actor,side});
+      const key=(at,position,target,lensMm)=>({at,position,target,lensMm});
+      const stage={cameraInterpolation:'smooth',cue:'The giver extends the yellow case.',landing:'The receiver draws it back.',
+        camera:[key(0,[-1.1,-3.4,1.5],[0,0,1.1],35),key(.5,[-.6,-3,1.55],[0,-.1,1.1],37),key(1,[0,-2.7,1.45],[0,-.1,1.13],39)],
+        actors:[{id:'giver',version:1,hands:[{side:'right',keys:[wrist(0,[-.32,-.22,1.00]),wrist(.5,meet),wrist(1,[-.32,-.24,1.03])]}]},
+          {id:'receiver',version:1,hands:[{side:'left',keys:[wrist(0,[.40,-.20,.92]),wrist(.5,meet),wrist(1,[.30,-.24,1.16])]}]}],
+        props:[{id:'case',version:1,keys:[atHand(0,'giver','right'),atHand(.5,'receiver','left')]}]};
+      const bind=(shotId,staging)=>manageLocation({action:'bind',board,shotId,manifest,stateId:'day',cameraId:'wide',continuityGroup:'exchange',assetRoot,blocking,staging});
+      await assert.rejects(bind('s0001',{...stage,camera:[stage.camera[1]]}),/start at 0/);
+      await bind('s0001',stage);
+      const closing=structuredClone(stage);
+      closing.camera=[key(0,[.05,-1.5,1.3],[.22,-.20,1.15],48)];
+      for(const actor of closing.actors){const hand=actor.hands[0];hand.keys=[wrist(0,hand.keys.at(-1).position)];}
+      closing.props[0].keys=[atHand(0,'receiver','left')];
+      await bind('s0002',closing);
+      const result=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.deepEqual(result.shots.map(r=>[r.shotId,r.startFrame,r.frames]),[['s0001',0,72],['s0002',72,24]]);
+      assert.ok(fs.existsSync(result.reviewPage),result.reviewWarning);
+      assert.match(fs.readFileSync(path.join(path.dirname(board),'review-files.js'),'utf8'),/window\.STAGING_ANIMATICS = \[\{"scope":"1"/);
+      const contact=result.shots[0].contact.contacts[0];
+      assert.ok(contact.gapMetres<.035,JSON.stringify(contact));
+      assert.equal(contact.frame,37);
+      assert.ok(result.shots.every(r=>r.contact.samples.every(v=>v.subjects.case.inFrame)));
+      const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_streams','-of','json',result.clip]));
+      assert.equal(probe.streams.length,1);
+      assert.equal(probe.streams[0].nb_read_frames,'96');
+      const saved=readScenes(board),rec=saved.SCENES[0].visual.stagingPreview;
+      assert.equal(saved.SCENES[0].duration,undefined);
+      assert.equal(saved.SCENES[0].visual.video,undefined);
+      const src=L.shotFrame(saved,0,path.dirname(board),{manifest:saved.SCENES[0].shot.location.manifest,cast:['giver','receiver'],width:1280,height:720});
+      assert.deepEqual(src.start,rec.start);
+      assert.deepEqual(src.end,rec.end);
+      assert.equal(src.camera.lensMm,35);
+      const request=shotImageRequest({path:path.dirname(board),id:'s0001',frame:'start',prompt:'Two figures exchange the case.'});
+      assert.deepEqual(request.refs.find(r=>r.role==='composition').path,rec.start.path);
+      assert.equal(L.reviewAnimatics(saved,path.dirname(board)).length,1);
+      const stale=structuredClone(saved);
+      stale.STRUCTURE.scenes[0].videoDirection.durationSeconds=4;
+      assert.equal(L.reviewAnimatics(stale,path.dirname(board)).length,0);
+      const py="import bpy; s=bpy.context.scene; s.frame_set(37); assert s.camera.name=='location-camera'; assert abs(s.camera.location.x+.6)<.03; assert not any(m.camera for m in s.timeline_markers)";
+      execFileSync(blenderBin,['-b',path.resolve(path.dirname(board),rec.blend),'--python-exit-code','1','--python-expr',py]);
+      const model=path.join(path.dirname(registered.manifest),'source.blend'),size=fs.statSync(model).size;
+      fs.appendFileSync(model,'changed');
+      assert.throws(()=>L.shotFrame(saved,0,path.dirname(board),{manifest:saved.SCENES[0].shot.location.manifest,cast:[],width:640,height:360}),/Changed sheet/);
+      fs.truncateSync(model,size);
+      if(process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT)console.log('Sheet animatic:',result.clip);
+    } finally {if(!process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT)fs.rmSync(dir,{recursive:true,force:true});}
+  });

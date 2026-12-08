@@ -36,6 +36,7 @@ function run(argv) {
       if (!fs.existsSync(backup)) fs.writeFileSync(backup, source, { flag: 'wx' });
       const header = source.match(/^(?:\s*\/\/[^\n]*\n)*/)?.[0] || '';
       const clean = header.split('\n').filter(line => !/^\s*\/\/\s*approved:/.test(line)).join('\n');
+      win.SCENES = require('./render-routing.js').sceneRenderShots(win, true);
       const serialized = clean + '\n' + Object.keys(win).map(k => {
         if (!/^[A-Z][A-Z0-9_]*$/.test(k)) throw new Error('Invalid board global: ' + k);
         return 'window.' + k + ' = ' + JSON.stringify(win[k], null, 2) + ';';

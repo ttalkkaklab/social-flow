@@ -5,7 +5,7 @@ description: >
   Use for 스토리보드, 촬영 대본, shot planning or board revisions. An explicit
   /storyboard also supports synopsis-only, scenario-only and combined story-to-board requests.
 argument-hint: "<channel> <topic or topic hint>"
-allowed-tools: ["mcp__social-flow__story_read", "mcp__plugin_social-flow_social-flow__story_read", "mcp__social-flow__story_write", "mcp__plugin_social-flow_social-flow__story_write", "mcp__social-flow__storyboard_sequence", "mcp__plugin_social-flow_social-flow__storyboard_sequence", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__storyboard_shot", "mcp__plugin_social-flow_social-flow__storyboard_shot", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check", "mcp__social-flow__story_opening_review", "mcp__plugin_social-flow_social-flow__story_opening_review",
+allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__story_read", "mcp__plugin_social-flow_social-flow__story_read", "mcp__social-flow__story_write", "mcp__plugin_social-flow_social-flow__story_write", "mcp__social-flow__storyboard_sequence", "mcp__plugin_social-flow_social-flow__storyboard_sequence", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__storyboard_shot", "mcp__plugin_social-flow_social-flow__storyboard_shot", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check", "mcp__social-flow__story_opening_review", "mcp__plugin_social-flow_social-flow__story_opening_review",
   "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog", "mcp__social-flow__character_manage", "mcp__social-flow__character_panel", "mcp__plugin_social-flow_social-flow__character_manage", "mcp__plugin_social-flow_social-flow__character_panel", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__music_catalog", "mcp__plugin_social-flow_social-flow__music_catalog", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage", "mcp__social-flow__speech_manage", "mcp__plugin_social-flow_social-flow__speech_manage", "Read", "Write", "Edit", "Glob", "Bash", "Agent", "AskUserQuestion", "WebSearch", "WebFetch", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status", "mcp__social-flow__story_sequence", "mcp__plugin_social-flow_social-flow__story_sequence", "mcp__social-flow__story_scene", "mcp__plugin_social-flow_social-flow__story_scene", "mcp__social-flow__story_shot", "mcp__plugin_social-flow_social-flow__story_shot", "mcp__social-flow__story_music", "mcp__plugin_social-flow_social-flow__story_music", "mcp__social-flow__story_cliche", "mcp__plugin_social-flow_social-flow__story_cliche", "mcp__social-flow__shot_characters", "mcp__plugin_social-flow_social-flow__shot_characters", "mcp__social-flow__shot_dialogue", "mcp__plugin_social-flow_social-flow__shot_dialogue", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__shot_prompt", "mcp__plugin_social-flow_social-flow__shot_prompt", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply", "mcp__social-flow__storyboard_check", "mcp__plugin_social-flow_social-flow__storyboard_check", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search", "mcp__social-flow__serp_news_search", "mcp__plugin_social-flow_social-flow__serp_news_search", "mcp__social-flow__serp_naver_search", "mcp__plugin_social-flow_social-flow__serp_naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__stock_search", "mcp__plugin_social-flow_social-flow__stock_search", "mcp__social-flow__datago_search", "mcp__plugin_social-flow_social-flow__datago_search", "mcp__social-flow__datago_detail", "mcp__plugin_social-flow_social-flow__datago_detail", "mcp__social-flow__datago_file_download", "mcp__plugin_social-flow_social-flow__datago_file_download", "mcp__social-flow__datago_file_fetch", "mcp__plugin_social-flow_social-flow__datago_file_fetch", "mcp__social-flow__datago_api_call", "mcp__plugin_social-flow_social-flow__datago_api_call", "mcp__social-flow__suno_generate_lyrics", "mcp__plugin_social-flow_social-flow__suno_generate_lyrics", "mcp__social-flow__story_intensity_plan", "mcp__plugin_social-flow_social-flow__story_intensity_plan", "mcp__social-flow__story_catharsis_plan", "mcp__plugin_social-flow_social-flow__story_catharsis_plan"]
 ---
 For a chat-only synopsis, validate and review the inline prose. Before writing episode
@@ -18,8 +18,7 @@ For motion-graphic shots, follow [motion type selection and design](references/m
 Follow [dialogue coverage](references/dialogue-coverage.md): give each shot one voice and open a new card when the speaker changes. First plan the scene’s
 [attention and visible changes](references/shot-view.md#plan-attention-across-the-scene),
 then set each shot's size, angle and delivery. Keep silent
-listeners in the cast when visible. Use `frames.mode:"first"` and image2video for
-silent/inner-thought shots. Mark thoughts as inner voiceover and supply the exact words and delivery in the video model’s native soundtrack.
+listeners in the cast when visible. Use the selected adapter’s silent operation for an unvoiced shot. Mark thoughts as inner voiceover and supply the exact words and delivery in the video model’s native soundtrack.
 
 Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
@@ -27,6 +26,8 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 # Storyboard: make the story understandable, then plan its images
 
 Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Start the director from the checked detailed story. An explicit `/storyboard` keeps its existing scope: use the [story skill](../story/SKILL.md) for requested prose or missing story work, then continue only as far as the request asks. For board edits, read with `storyboard_read`, apply scoped changes with `storyboard_apply`, and verify with `storyboard_check`. Refresh the offline detail after each requested episode handoff.
+
+Read the [synopsis and beat handoff](../story/synopsis-handoff.md). When authoring missing prose, show each complete checked presentation. From the selected scenario, bind every `synopsisBeatEvents` key to its scene’s `pictureBeats[].scenarioEvents` in viewing order. Give the picture a shot owner (`storyboard_shot.pictureBeat`) and write its performed action with `shot_prompt` or its exact words with `shot_dialogue`. If the director translates or adapts an action, put its exact shot wording in the picture's `scenarioEvidence[eventKey]`. Inspect `storyboard_read.scenarioContinuity.beatCoverage`. Obtain the revision-bound audience read before the director hands off the board.
 
 Start a new episode with the selected scenario, including when the same request asks
 for every shot image. Tell the story in actions and actual words before choosing
@@ -46,6 +47,8 @@ message on the seal.
 An intentional mystery can stay open until the scene that uses its answer.
 
 ## The viewer follows only what a frame shows or a voice says
+
+Before writing shot prompts, compare the outgoing and incoming actions in `storyboard_read(level:"direction").sceneExits`. Direct their picture and sound using the [scene exit guide](references/scenes-schema.md#scene-exits-and-cuts-within-a-take).
 
 Card fields are for the author. `scene.time`, `event`, `turn`, `STORY.*` and the
 story-language shot sentence reach no frame and no soundtrack. The video model is told the
@@ -78,7 +81,11 @@ the lines. Hold the board to these before detail work and again before delivery:
    place, time and event. Each part opens on the previous part's closing state: the same
    props in the same hands, the same posture and positions.
 
+**Direct the camera before splitting the scene into pictures.** Record the opening vantage, motivating action, route relative to a visible landmark, and landing in `directionDefaults.cameraPolicy`. A deliberate hold describes the change within its frame. Write `directionDefaults.cameraMoves` on the scene. Each move names its `pictureBeat` key, catalogue `technique`, motivating `cue`, `target`, physical `path` and visible `end`. Unlisted beats hold. Use `[]` for an entirely fixed scene. Bind that picture beat to one shot. On that shot write guide frames with `cameraAnchor:"start"`, optional `"via"` rows, and `"end"`. Mark a waypoint when a turn, occlusion or reveal would otherwise leave the route ambiguous. Actor gestures, light changes and prop states can have ordinary guides on a held shot. A new camera setup gets a cut. Start, via and end pictures stay in the same shot with one performance and its original speech. See the [director’s tool example](references/shot-boundaries.md#direct-a-scene-camera-move). Before prompt authoring, follow the [independent scene camera check](../review-camera/SKILL.md#before-authoring-prompts).
+
 **Plan the pictures before timing the scene.** For every new story scene, work from the scenario with its ending hidden at the point the viewer first encounters it. At each consequential change, ask what the person noticed, what made the first option fail or the choice possible, and what the next person saw that made them react. Name the physical evidence: where the object came from, who holds it, the landmark that stays put across a move, or the same posture on either side of a time cut. Only include questions this scene raises. A legible held composition can carry a cause and its reaction together. An intended ellipsis can land on a changed state; preserve the mystery and cue the place or time. For a one-take, plan one opening picture and put its later changes in the shot action.
+
+For every video model, mark the union of speaker, sentence and camera setup changes before choosing images. Allow zero spoken sentences on a silent shot. Aim for three seconds of speech and split above four seconds. Rephrase only unlocked dialogue. For locked words that cross a cut, bind exact ordered fragments to the same source sentence with pictureBeats[].sourceSpeech. Set setupId and boundaryReasons on the picture beats. A camera move can continue inside a shot. An editorial angle cut starts a card even with no speech. Mark guideFrames[].required on an indispensable action result or camera landing. Use storyboard_read.shotBoundaryFindings for the affected shot IDs and suggested spoken sentences. Before drawing, check the selected operation’s opening, endpoint, timed image and reference capacity in video_catalog. On an existing board, preview the repair with storyboard_apply dryRun, retain existing lines and assets, and set STORY.shotBoundaryVersion to 1 in the same revision-checked patch as the new cards.
 
 Write the necessary distinct opening pictures in viewing order as `storyboard_scene.scenes[].pictureBeats`. Each has a stable scene-local `key`, a `summary` in the story language and an English `opening` that can be photographed in one instant. For example, a jammed clock already running after a cut skips the discovery that motivated the repair. Show the stopped hands, the loose battery visible as the owner opens the back, then the hands moving again with the battery seated. A clock shown ticking over an intentional overnight cut needs only the time cue. Choose each picture for a visible change. Check longer performances against the three-second guide target.
 
@@ -188,8 +195,7 @@ approved videos.
 
 For saved GenAI selections, use [GenAI operation selection](../_shared/astra-genai.md)
 while preparing sheets and shots. Plan img2img for whole-image changes, inpaint for
-local corrections and LTX MSR when that model binds a character to their speaking voice. Silent shots and
-inner thoughts use image2video. Set `voiceoverKind:"inner_thought"` in `shot_dialogue` and use the thinking character’s timed TTS.
+local corrections and LTX MSR when that model binds a character to their speaking voice. A silent scene can use image2video. For a thought, set `voiceoverKind:"inner_thought"` in `shot_dialogue` and give the selected native-soundtrack video operation the thinking character’s exact words, voice reference and delivery.
 Record the source, mask or numbered reference roles and the intended operation. The review shows the primary input as T2V, I2V, A2V or V2V. Open the icon to inspect LTX MSR conditioning on a saved request.
 MSR references are not first/last frames. Preserve the GPT Image 2 rule for readable
 text; do not generate assets merely to test a planning choice.
@@ -275,7 +281,7 @@ Stop at the requested artifact without bypassing required earlier stages.
 | Level | Attributes to set |
 |---|---|
 | Episode and sequence | Format, language, visual style, cast and reusable assets, sequence purpose, question, payoff and scene order. |
-| Scene | Place, time, event, dramatic turn, attention and reveal order, shared geography, screen axis, motivated light, camera policy and optional default move, depth and lens intent, listening perspective, cast opening positions, sound bed and score decision. Use `storyboard_scene.directionDefaults` for recurring direction. |
+| Scene | Production medium, viewer purpose and reason in `scenes[].render`, place, time, event, dramatic turn, attention and reveal order, shared geography, screen axis, motivated light, camera policy and optional default move, depth and lens intent, listening perspective, cast opening positions, sound bed and score decision. Use `storyboard_scene.directionDefaults` for recurring direction. |
 | Shot | Subject and physical scale, crop, viewpoint, camera height, participant arrangement, editorial function, composition, gaze, blocking, local changes of light or continuity, move or hold, optical depth, focus subjects, optional lens/stop/distance, sound changes, cast, dialogue, opening and closing states. Set the join on the incoming shot. |
 | Within the shot | An action, sound or line can cue a move, focus pull, performance or audience effect. Use `move.on` and `focus.on` for triggers. Use the timeline for exact frames when necessary. |
 | Generation request | Model, operation, reference slots, output settings, compiled prompt, approval and receipt belong to the production plan. |
@@ -402,14 +408,20 @@ settled, the first storyboard step writes only the story: `storyboard_sequence` 
 title and purpose, and for story-led and claim-led work the `question` it holds open with the
 `payoff` scene that answers it or shows its proof) → `storyboard_scene` (place, time, event and a one- or two-sentence summary,
 inside its sequence, with optional `turn`, `charge` and `out`) → `storyboard_shot` (each shot as one sentence of story in its scene; a
-revised shot given another scene moves to the end of that scene). These are provisional
-performance units, not one unit per sentence, gesture or speaker turn. One summary may cover
-a continuous exchange with several lines. Name the visible cause, discovery or changed
+revised shot given another scene moves to the end of that scene). Plan one shot per speaker, short spoken sentence and camera setup. Coincident changes open one card. A silent card can carry a reaction. Name the visible cause, discovery or changed
 behavior in these summaries before choosing the cast; do not reduce every unit to
 "A says / B answers". Revisit boundaries after the lines are written. No
 image, speech, prompt, camera or dialogue work happens in this step.
 
-Set `exitTransition` on **each scene** in `storyboard_scene`. It describes the edit after this scene's last shot, including joins across sequences. Review the scene exit on the outgoing scene heading. To change just this edit, pass `sceneExits: [{no: 2, exitTransition: {transition: "dissolve", transitionSeconds: 0.375, reason: "The two doorways overlap."}}]` to `storyboard_apply`. Read the outgoing action against the next opening. Cut for an immediate answer or reaction, dissolve across elapsed travel or a shared impression, and use a dip when the story closes or withholds an interval. Choose a motivated alternative (for example, a `dissolve` across two related views) and give its reason. Use `{"transition":"end"}` when the final picture ends directly, or `dip` / `dip:white` to fade it out. For a generated take, write an optional English `storyboard_shot.transitionCue` on the incoming shot, e.g. “As the hoof hits the puddle, turn to the guard.” The model renders this cut. The first shot of each take opens directly. Successive parts default to a straight cut. When the action motivates a different join, set `parts[].entryTransition` on the part that opens. For a J-cut, reserve moving reaction footage after the outgoing line and start the next native line before the incoming picture. Apply the scene exit once after the final part. Use `shot_icons.next` only when assembling separate cards. For a portrait recording edited from alignment.json, choose cut between scenes and end on the last. For a moving exit after native dialogue, leave moving picture after the final line. For a camera or foreground transition within one generated take, write the incoming shot’s `timeline.transition` and `transitionCue`. At a scene exit, give the two takes their matching action or framing and leave the optical blend to assembly.
+Set `scenes[].render` with `storyboard_scene`. Choose the medium once per scene, including all its generation parts. Keep each shot’s camera moves, chart data and motion-graphic beats on its card. The scene heading shows the production route. A courier dropping a key calls for `generated_video/live_action` when the fall and reaction carry the event. A diagram tracing the key’s route through the sorting office calls for `motion_html/motion_explanation`. Set its design with `shot_icons.shots[].motionGraphic` after casting. Give each graphic shot a type, viewer takeaway, evidence and ordered visible beats. A closer view of the falling key keeps the scene’s medium. A separate graphic interlude that explains a new event can have its own scene.
+
+Read `storyboard_read` at `level:"scenes"` and resolve `sceneRenderFindings` before completing the director handoff. To change only the medium, use `storyboard_apply.scenes` with the scene number and its full render decision. Keep each spoken line, including voiceover and inner thought, on the generated scene whose native soundtrack performs it. A silent diagram can follow that take. Preserve exact words and their order when moving a line. Give a supplied recording its own scene when cutting from a generated performance to original footage. Keep its clip and original audio. If a scene now consists of supplied footage, clear its former generation route with `storyboard_apply.scenes: [{no,render:null}]`. Content-only drafts can defer the medium until production direction.
+
+Set `exitTransition` on the outgoing scene, including the last scene and joins across sequences. Read its last picture and sound into the next opening. What must the viewer see on the cut, or hear before the picture changes? Use the [ten edit choices](references/scenes-schema.md#scene-exits-and-cuts-within-a-take). An immediate answer can take a straight cut throughout an exchange. A dissolve can connect the hand closing on a letter to the same hand at a different age. For a J-cut identify the incoming line or sound and the departing reaction. For a native sound use `storyboard_shot.openingSound` on the incoming shot, e.g. `{"description":"A bicycle bell rings.","atSeconds":0.08}`. The model receives the cue at that offset. Read the incoming shot’s bound picture beat beside its opening guide. For a J-cut, listen for enough of the incoming cue to recognize it before the picture changes. A dip fades down and up (default up to 0.30 seconds on each side). It inserts no held black or white interval. Plan a longer blackout as an actual timed picture and sound beat when the story needs it.
+
+Read `storyboard_read(level:"direction").sceneExits` after the shots and lines are set. For each edit compare the outgoing action, incoming picture, sound, direction and supported timing with the reason and continuity. Resolve `sceneExitFindings` before completing the board. Confirm an inferred or inherited shot edit with `storyboard_apply.sceneExits`, for example `[{no:2,exitTransition:{transition:"dissolve",transitionSeconds:0.375,reason:"The old and new doorways align."}}]`. The final picture takes `end` or `cut` for a direct ending, or a black or white dip. Use cut and end for portrait screen recordings.
+
+Within a generated take the incoming shot’s English `transitionCue` (or timed timeline) directs the video model. Between generated parts the incoming part’s `entryTransition` sets the edit, defaulting to cut. Across scenes the editor applies the outgoing scene's choice once after its final part. Leave moving footage after the final spoken line for a moving join. `shot_icons.next` edits separately assembled shot cards.
 
 When writing each scene with `storyboard_scene`, decide what the viewer should hear at its turn.
 Set `scene.audienceSound` to `{decision:"use",reason}` or `{decision:"none",reason}`.
@@ -459,11 +471,11 @@ action or the next shot. `shot_image` stages the image and the scene writer carr
 When a character leaves a shot later, `shot_characters` keeps their lines
 as `off_screen` and warns, and it warns when the start image shows the old cast; revise them
 with `shot_dialogue` and `shot_image`. The third step, once every shot has its characters, sets what the review's
-icon row shows with `shot_icons` (§4): render route, size, angle, camera move, focus, depth
-and frame plan. The incoming generated shot carries its model cue. The outgoing scene carries its edit. Camera endpoints and blocking then go through `storyboard_apply`. The fourth step,
+icon row shows with `shot_icons` (§4): size, angle, focus, depth
+and frame plan. The incoming generated shot carries its model cue. The outgoing scene carries its edit. Supply a moving setup’s start and landing with `storyboard_shot.guideFrames`. The fourth step,
 once every shot has its icon attributes and the props and backgrounds exist, makes each
 picture shot's start image with `shot_image` from its characters' sheet panels, place and
-props — and its end image only for a `first_last` shot. A place two or more picture shots share gets a 3D set before its shot images
+props. Render each required move composition with the one-based `shot_image.guideFrame`. The legacy `first_last` mode has its own endpoint slot. A place two or more picture shots share gets a 3D set before its shot images
 ([location assets](references/location-assets.md#sets-for-shared-places-and-their-sheet-panels)),
 and its sheet panels are painted from the set's guides. Each shot image then starts from the
 set's composition guide at the shot's size and angle, with the real place picture as Image 2,
@@ -561,9 +573,8 @@ reports that someone speaks without giving the words, stage that moment so the w
 not needed — the listener's face, the speaker's back, distance — or ask for them; a line
 you write is a new line, and the delivery report names it as one.
 
-A scene can contain multiple speakers and silent stretches. A line does not create a shot.
-Keep one speech purpose and vocal contour per line: self-identification followed by a
-question can need two lines from the same speaker in the same shot. Preserve the intervening
+A scene can contain multiple speakers and silent stretches. Start a shot for each spoken sentence.
+If a character introduces herself and then asks a question, put the question on the next card. Preserve the intervening
 listening/reaction in `performance`; follow the [speech intent example](../produce/references/shot-speech.md#speech-purpose-boundaries).
 Do not give every speech event `to: audience`: a character addresses the other character,
 self or the audience according to the actual situation. For narration-led material the
@@ -632,18 +643,18 @@ mandatory spoken thesis/CTA and narration-only suggestions. Keep the actual runt
 
 `SCENES[]` remains the flat shot array. Bind each shot to its dramatic scene; cut for a
 change of attention, revealed information, an action boundary or a necessary reaction.
-Keep consecutive lines by the same speaker together when the action allows. Use the ordered `performance` and speech-group
+Give each spoken sentence its own shot, including consecutive sentences from one speaker. Use the ordered `performance` and speech-group
 references in character-scenarios so that every story event survives the translation.
 Do not add coverage merely to meet a size count or repeat a medium close-up for every line.
 Before committing the shot list, read each complete scene without cuts, then compare the
-proposed boundaries. A requested one-take can have one voice. If the script needs a reply, report the conflict and retain the lines until the author chooses cuts or revises the dialogue. Merge adjacent shots only if the result has at most one speaker. Split when a reveal, reaction, action boundary, viewpoint or necessary
+proposed boundaries. A requested one-take can have one voice. If the script needs a reply, report the conflict and retain the lines until the author chooses cuts or revises the dialogue. Merge only if the result keeps one setup and at most one short sentence from one voice. Split when a reveal, reaction, action boundary, viewpoint or necessary
 geography changes what the audience follows. A close-up is one possible reason, not a rule.
 Follow [shot boundary decisions](references/shot-boundaries.md) after `shot_dialogue` and
 after later framing/timing changes. Use `storyboard_read.boundaryReview` to inspect every
 actual playback join, including silent action and speaker changes.
 After `shot_dialogue`, read each scene's complete speech and action without the shot breaks.
-Keep a continuing speaker in the same shot while the frame carries the performance; a pause,
-new sentence, changed speech purpose, glance or hand gesture alone does not require a cut.
+Keep a pause, glance or hand gesture in the same shot while the sentence continues.
+Start the next sentence on a new card, even if the camera stays in place.
 A speaker change requires a cut; the selected model's pinned-voice capacity applies to each render and `video_plan` reports a scene over it.
 For face-to-face generated dialogue, apply [dialogue coverage](references/dialogue-coverage.md):
 use speaker-facing OTS/reverse when the speaking face carries the new information, or
@@ -670,9 +681,8 @@ Compare the moment a result is decided and the moment a physical impact reaches 
 Write a chosen speed ramp or impact shake on the shot with `shot_icons.shots[].accents`. Check its cue against the compiled shot prompt.
 Choose framing, angle, focus and movement from each beat; never initialize every shot
 with static or copy one generic hold rationale, and never lay a slow approach over every
-close-up in its place: a changing face can be held or approached, and its beat decides which. Set the icon attributes — render route, size,
-angle, move, focus, depth and frame plan — with `shot_icons`, then persist the executable
-opening view and move path, cue and landing on each shot. Match the first image to the opening angle. Use the [worked camera examples](references/action-direction.md#write-the-picture-the-audience-needs) to choose the composition and visible motion for this beat, then review the sequence for purposeful holds and
+close-up in its place: a changing face can be held or approached, and its beat decides which. Set the icon attributes — size,
+angle, focus, depth and frame plan — with `shot_icons`. Bind the move's cue, path and landing to its picture beat in the scene plan and draw the opening and landing on that shot. Match the first image to the opening angle. Use the [worked camera examples](references/action-direction.md#write-the-picture-the-audience-needs) to choose the composition and visible motion for this beat, then review the sequence for purposeful holds and
 changes of attention. For a discovery or response to the previous line, compare the
 held cut with a slow zoom, crash zoom or dolly zoom as the beat warrants. Compose
 the opening before the decisive gesture if the camera should arrive with it.
@@ -700,9 +710,12 @@ next start; explain time skips with `continuityBreak` and axis crossings with `l
 A flash-forward or flashback is a time break too: give each timeline a fixed visible code such
 as prop state, light or place ([story interest](references/story-interest.md) §2), never drawn text,
 and name it in `storyboard_scene.timeCue`.
-When the user asked for Blender compositions, render and inspect the shared space in cut order. Previz rendering is
-optional and belongs to produce (`location_manage` action `previz` on a Blender set) so motion
-shares the same set, camera and blocking. Camera, actor or endpoint changes invalidate those
+When the user asks for a Blender storyboard animatic, use [sheet staging](references/sheet-staging.md)
+before shot images. Read available sheet versions, select the camera cue and landing,
+stage actor routes, wrists and prop transfers, then render the scene or board with
+`location_manage animatic`. Inspect the move and the cut in playback. For requested
+static compositions use `render`. The optional production motion reference uses
+`previz` on the same Blender set. Camera, actor or endpoint changes invalidate those
 references. Continuity findings guide corrections without a new approval gate; record only
 actual image reviews. Local spatial renders make no paid calls.
 After a location render, read `references.spatial` and inspect `spatialPaths` for spatial
@@ -810,7 +823,7 @@ do not accelerate speech or discard its reaction merely to fit one model call.
 When writing each shot, choose what the audience sees first and what must become visible
 next. Decide whether blocking in one frame, a cut to a detail, a focus change or a camera
 move delivers that change. For a move, name the triggering action and where the camera
-stops. Save it with `shot_icons` and carry those same endpoints into the shot action and
+stops. Save it in `storyboard_scene.directionDefaults.cameraMoves` and carry its marked guide frames into
 its numbered paragraph in the scene or part prompt. For a held shot, stage the action
 inside the crop. Check `direction.cameraConflicts` on the first direction read and after
 changing a shot. Compare guide frames for reveals that the movement names alone cannot describe.
@@ -918,9 +931,7 @@ instead of inventing an episode. For existing supplied recordings use the ingest
 Read the catalogue returned by `storyboard_read` (`includeTechniques:true`) before
 choosing techniques. Each value `shot_icons` takes has a card there — use, avoid, the shots
 around it, what the prompt must name, and how 9:16 changes it — and a use is a practitioners'
-convention, not a measured effect. Set the camera move and focus with `shot_icons`, which writes
-`shot.techniques:[{id,reason}]` (a hold, `camera.static`, may go without its reason); give a video move its `speed` (slow, steady, fast) and `target`,
-and a rack focus its `from` and `to` subjects in English, because `shot_image` stages them and
+convention, not a measured effect. Set generated moves with `storyboard_scene.directionDefaults.cameraMoves`. Use `shot_icons` for a still-camera effect or optical focus; give a rack focus its `from` and `to` subjects in English, because `shot_image` stages them and
 the scene writer describes them ("The camera slowly pushes in toward …", "Rack focus from … to …").
 An action beat can lay a beat accent over its move with `shot_icons accents` — `camera.speed-ramp`
 or `camera.impact-shake`, each with `on`, the one moment it fires on in English.

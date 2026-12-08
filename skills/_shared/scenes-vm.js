@@ -47,6 +47,7 @@ function evaluateWindowScript(source, options = {}) {
     if (!plain || typeof plain !== 'object' || Array.isArray(plain)) {
       throw new Error('the script replaced window with a non-object');
     }
+    if (Array.isArray(plain.SCENES)) plain.SCENES = require('../storyboard/references/render-routing.js').sceneRenderShots(plain);
     return plain;
   } catch (error) {
     throw describeEvaluationError(error, filename);

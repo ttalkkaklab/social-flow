@@ -4,6 +4,8 @@
  * only a JSON string crosses the boundary. Dynamic string compilation is disabled.
  */
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
+const loadSceneRuntime = createRequire(import.meta.url);
 export const SCENES_VM_POLICY = Object.freeze({
     timeoutMs: 5000,
     codeGeneration: Object.freeze({ strings: false, wasm: false }),
@@ -42,7 +44,10 @@ export function evaluateWindowScript(source, options = {}) {
         if (!plain || typeof plain !== 'object' || Array.isArray(plain)) {
             throw new Error('the script replaced window with a non-object');
         }
-        return plain;
+        const board = plain;
+        if (Array.isArray(board.SCENES))
+            board.SCENES = loadSceneRuntime('../../skills/storyboard/references/render-routing.js').sceneRenderShots(board);
+        return board;
     }
     catch (error) {
         throw describeEvaluationError(error, filename);
