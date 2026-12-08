@@ -56,8 +56,7 @@ Cut when a different character speaks. The new shot can show the listener or a s
 Consecutive lines by one character can play over one coherent action. Follow
 [dialogue coverage](dialogue-coverage.md): choose who speaks in each setup,
 then choose its size and angle. Use speaker-facing OTS/reverse when a face carries the change and keep
-a listener without a line silent, even in a two-shot. Silent/inner-thought pictures use image2video;
-inner thoughts are timed character TTS with closed mouths.
+a listener without a line silent, even in a two-shot. A silent picture can use image2video. Keep mouths closed for an inner thought and supply the character’s exact words and private delivery in the native video request.
 
 Before choosing movement, describe what the viewer sees now that the previous shot did
 not show. Compare neighboring frames by subject, scale, viewpoint, occupied screen area,

@@ -13,6 +13,20 @@ const { FONT_ASSETS } = require('../../skills/channel/references/review-fonts.js
 const review = require('../../skills/storyboard/references/video-production.js');
 const { storyboardHtml } = require('../../skills/storyboard/references/storyboard-html.js');
 
+test('the scene heading shows the authored route or each distinct legacy route', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
+  const code = template.slice(template.indexOf('  function sceneRenderHtml'),template.indexOf('  function sizeKey'));
+  const heading = runInNewContext(code+'\nsceneRenderHtml', {renderTip:mode=>mode, renderTitle:mode=>mode,
+    renderModeOf:(_,g)=>g.render.mode, T:{render:{},shotCap:n=>'Shot '+n}, renderIcon:()=>'', esc:String});
+  const items = ['generated_video','motion_html','generated_video'].map((mode,i)=>({i,s:{},g:{render:{mode}}}));
+  const modes = html => [...html.matchAll(/data-render-mode="([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(modes(heading({render:{mode:'still_camera'}},items)), ['still_camera']);
+  assert.deepEqual(modes(heading({},items)), ['generated_video','motion_html']);
+  assert.match(heading({},items), /Shot 3/);
+  assert.deepEqual(modes(heading({},[{i:0,s:{},g:{}}])), []);
+  assert.deepEqual(modes(heading({render:{mode:'motion_html'}},[])), ['motion_html']);
+});
+
 test('the part card shows image slots and distinct picture shortfall under the hyphenated take key', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
   const stats = template.slice(template.indexOf('      var guideUnit ='),template.indexOf('      var scLen =',template.indexOf('      var guideUnit =')));
@@ -469,7 +483,7 @@ test('a player for one scene part leaves the other part’s shot videos availabl
     }};
   const render = () => runInNewContext(exitIcons + partReader + '\nvar h = ""; [grp].forEach(function (grp) {' + loop +
     shot + '}); if (hasSceneField) h += "</div></details>"; } h', {
-    sc,grp,SCENES:cards,sceneExitPlan:{exits:new Map([[2,{transition:'end'}]])},stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,esc:String,copy:String,
+    sceneRenderHtml:()=>'<span data-render-mode="generated_video"></span>',sc,grp,SCENES:cards,sceneExitPlan:{exits:new Map([[2,{transition:'end'}]])},stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,esc:String,copy:String,
     guideShots:new Map(),safeSrc:v=>v||'',T:{shotCap:n=>'Shot '+n,shotsN:n=>n+' shots',sceneNamed:n=>'Scene '+n,sceneKicker:'Scene'},
     castName:String,charsOf:()=>[],clicheLane:()=>'',sceneOutHtml:()=>'',sceneDesignNotes:()=>'',audiencePlan:{scenes:[]},
     musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
@@ -478,6 +492,7 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   assert.match(page, /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
   assert.doesNotMatch(page, /src="first\.mp4"/);
   assert.equal((page.match(/class="scene-camera-route"/g) || []).length,1);
+  assert.equal((page.match(/data-render-mode="generated_video"/g) || []).length,1);
   const [route, cardsHtml] = page.split('id="part-2A"');
   assert.match(route, /class="scene-overview-head"[^]*?data-transition="end"[^>]*><svg/);
   assert.match(route,/Follow the letter to the desk\.[\s\S]*href="#shot-1"[\s\S]*href="#shot-2"[\s\S]*Part join · Default cut/);

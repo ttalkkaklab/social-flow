@@ -476,7 +476,7 @@ and the plan records a warning. A request that sends a sample to a gateway witho
 support is a hard `msr_voice_unsupported` error. There is no external TTS lane for MSR,
 so its lines get no per-line TTS: `speech_manage` plans and binds an MSR shot as `native`
 (line revisions, no line audio) and an edited line marks the clip stale (2026-10-31).
-A cut without physical dialogue uses img2video; inner thoughts use separate timed TTS. The standalone shot adapter's default MSR references are
+A silent cut can use img2video. Following the current episode speech directive, supply inner thoughts with their exact words and private delivery on the generated video take and set the separate speech engine to `none`. The standalone shot adapter's default MSR references are
 its sheet panels — face close-up, headless front and headless back (2026-10-31): one
 character uses all three; two use each face, then each front; the shot's start image (its characters,
 place and props composed by `shot_image`) takes the background slot, and the plain place picture stays out.
@@ -517,7 +517,8 @@ Once the scenario is settled, the storyboard's first step writes only the story,
 time: `story_sequence` → `story_scene` → `story_shot` (one sentence per shot). No image, speech,
 prompt, camera or dialogue work happens in it. The second step sets each shot's characters with
 `shot_characters` (at most two, or none), then each character's lines with `shot_dialogue`. The
-third sets the attributes the review's icon row shows with `shot_icons`: render route, size,
+scene owns the production route (`storyboard_scene.scenes[].render`), shown on its heading. The
+third step sets the shot attributes the review shows with `shot_icons`: size,
 angle, camera move, focus, depth and frame plan. Use `next` for separately assembled cards. Inside a generated take the incoming shot’s `transitionCue` directs the video model. The scene’s `exitTransition` directs the editor once after the last part. The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
 whose parent is missing (`story_order`); `shot_characters` waits for a story with no gaps and
 `shot_icons` for every shot's characters. Inside an episode a new board starts with
@@ -914,12 +915,11 @@ This is an absolute content rule: no marks and no type of any kind over a moving
 - Render subject motion at the final capture frame rate. Inspect full playback and random
   seeks, including group boundaries. A schema pass alone does not establish visual quality.
 
-## Choose each cut by purpose (user directive, 2026-09-06)
+## Choose the scene medium by purpose (user directives, 2026-09-06 and 2026-12-08)
 
 This replaces the older mandatory-video hook and fixed editorial-cut quotas.
 Use `skills/storyboard/references/render-routing.md` before choosing any assets.
-Every generated cut declares `shot.render.mode` — the renderer needs it — and, as guidance
-for the reader, `purpose` and `reason`:
+Write the production mode once in `STRUCTURE.scenes[].render`. Shots and generation parts inherit it. Give the reader the viewer purpose and a scene-specific reason. Supported modes include
 `still_camera`, `character_html`, `object_html`, `data_graph`, `motion_html`, `generated_video`,
 `editorial_html`, or `stock_video` (a free stock or archive clip with its `visual.license` record, 2026-09-07).
 People mentioned in narration do not automatically need 3D characters; incidental numbers

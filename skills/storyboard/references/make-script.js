@@ -18,6 +18,7 @@ const path = require("path");
 const dir = path.resolve(process.argv[2] || ".");
 global.window = {};
 require(path.join(dir, "scenes.js"));
+window.SCENES = require("./render-routing.js").sceneRenderShots(window);
 const S = global.window.SCENES || [];
 const direction = require('./scene-direction.js');
 const scenes = Array.isArray(window.STRUCTURE?.scenes) ? window.STRUCTURE.scenes : [];
