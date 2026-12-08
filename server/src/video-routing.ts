@@ -996,9 +996,17 @@ function adapterPictureField(plan: VideoPlan, shotId: string, index: number, fil
 }
 
 function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
-  if ((context.board.STORY as {shotBoundaryVersion?:number})?.shotBoundaryVersion !== 1) return plan;
+  const owner = (context.board as Board).STRUCTURE?.scenes?.find(scene => scene.no === context.sceneNo);
+  const structured = owner?.directionDefaults?.cameraMoves !== undefined;
+  const requireOpenings = (context.board.STORY as {shotBoundaryVersion?:number})?.shotBoundaryVersion === 1;
+  if (!requireOpenings && !structured) return plan;
   const cards = context.sceneMembers ?? [context.shot];
   const board = context.board as Board;
+  if (structured) {
+    const members = (board.SCENES ?? []).filter(card => card.scene === owner.no);
+    const issues = load('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(owner,members,!plan.part) as string[];
+    if (issues.length) throw new Error(issues.join('\n'));
+  }
   const {orderedSpeech} = load('../../skills/storyboard/references/scene-direction.js') as {
     orderedSpeech(card:Record<string,unknown>):{tts?:string}[]};
   const spoken = cards.flatMap(card => orderedSpeech(card)).filter(line => line.tts?.trim());
@@ -1024,12 +1032,21 @@ function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
     if (beat?.sourceSpeech && source.narration?.map(line => line.tts).join(' ').trim() !== beat.sourceSpeech.text.trim())
       throw new Error('shot_source_speech_changed: restore the locked words on ' + shotId);
     const opening = source.referenceImage || contract.shotImage(board,source) || (!index && context.speechRoute?.opening);
-    const pictures = [{role:'opening',path:opening}, ...(source.visual?.guideFrames ?? []).flatMap((guide,i) =>
-      guide.required ? [{role:'guide-' + (i+1),path:guide.path}] : [])];
+    const pictures = [...(requireOpenings ? [{role:'opening',path:opening}] : []),
+      ...(source.visual?.guideFrames ?? []).flatMap((guide,i) => {
+        if (structured && guide.cameraAnchor) return [{role:'camera-' + guide.cameraAnchor + '-' + (i+1),path:guide.path}];
+        return requireOpenings && guide.required ? [{role:'guide-' + (i+1),path:guide.path}] : [];
+      })];
+    let previousCameraDigest: string | undefined;
     for (const picture of pictures) {
       const local = picture.path && path.resolve(context.episode,'storyboard',picture.path);
       if (!local || !fs.existsSync(local)) throw new Error('shot_image_required: draw ' + shotId + ' ' + picture.role + ' with shot_image.');
       const file = fs.realpathSync(local), digest = verifyImageFile(file).sha256;
+      if (picture.role.startsWith('camera-')) {
+        if (previousCameraDigest === digest)
+          throw new Error('scene_camera_duplicate_picture: draw a distinct composition for ' + shotId + ' ' + picture.role + '.');
+        previousCameraDigest = digest;
+      }
       if (picture.role === 'opening') {
         if (openingImageStale(board,source,picture.path!))
           throw new Error('shot_image_stale: regenerate the changed composition for ' + shotId);

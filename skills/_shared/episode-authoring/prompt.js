@@ -15,7 +15,7 @@ function changedPromptScenes(before, after) {
       members.get(shot.scene).push(shot.id);
       const visual = shot.visual || {};
       add(shot.scene, ['shot:' + shot.id], [visual.bgPrompt, visual.endPrompt, visual.video?.prompt, visual.video?.negativePrompt,
-        visual.prompt, visual.imagePromptDrafts, visual.negativePrompt]);
+        visual.prompt, visual.imagePromptDrafts, visual.negativePrompt, ...((visual.guideFrames || []).map(guide => guide.prompt))]);
     }
     for (const scene of board.STRUCTURE?.scenes || []) {
       const keys = ['scene:' + scene.no], shots = members.get(scene.no);

@@ -4134,3 +4134,51 @@ test('strict H3 binds every shot opening in its own paragraph and refuses a miss
   f.save();
   assert.throws(()=>planVideo(input,false),/shot_image_required: draw insert guide-1/);
 });
+
+test('a scene-owned move binds start, waypoint and landing to one H3 shot', t => {
+ const f = fixture(t,{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'});
+ const dir = path.join(f.episode,'storyboard');
+ for (const color of ['red','blue']) execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c='+color+':s=4x4',
+   '-frames:v','1',path.join(dir,color+'.png')]);
+ const move = {pictureBeat:'arch',technique:'camera.follow',target:'Mira',cue:'Mira steps forward.',
+   path:'Follow Mira through the arch.',end:'The boat beyond her shoulder.'};
+ const scene = {no:1,pictureBeats:[{key:'arch'}],directionDefaults:{cameraMoves:[move]},
+   videoDirection:{openingPositions:[],emotion:'Discovery.',h3Pacing:{seconds:5},prompt:'[Shot 1] Mira walks through the arch.',
+     referenceContinuity:{opening:'Mira faces the arch.',bridge:'Mira crosses the arch.',closing:'The boat appears.',
+       groups:[{throughCard:1,action:'Mira walks through the arch.'}]}}};
+ const guides = ['start','via','end'].map((cameraAnchor,i)=>({cameraAnchor,triggers:[i?'continuity':'opening'],
+   path:['opening.png','red.png','blue.png'][i],picture:['Before the arch.','Under the arch.','Beyond the arch.'][i]}));
+ const card = {id:'s0001',scene:1,pictureBeat:'arch',referenceImage:'opening.png',visual:{guideFrames:guides},
+   shot:{render:{mode:'generated_video'}}};
+ f.board.STRUCTURE.scenes = [scene];
+ f.board.SCENES = [card];
+ f.save();
+ const make = () => planVideo({episode:f.episode,sceneNo:1,requestId:'arch',maxCostUsd:0},false);
+ const plan = make();
+ assert.deepEqual(plan.shotIds,['s0001']);
+ assert.deepEqual(plan.requiredPictures.map(p=>p.role),['camera-start-1','camera-via-2','camera-end-3']);
+ assert.equal(new Set(plan.requiredPictures.map(p=>p.field)).size,3);
+ assert.match(plan.args.prompt,/one uninterrupted camera move: start \{[^}]+\}, via \{[^}]+\}, end \{[^}]+\}/i);
+ const pathBefore = move.path;
+ move.path = 'Cut to an overhead insert of the boat.';
+ assert.throws(f.save,/scene_camera_conflict/);
+ move.path = 'Pan on a locked tripod as Mira crosses the arch.';
+ assert.throws(f.save,/scene_camera_conflict/);
+ move.path = pathBefore;
+ const group = scene.videoDirection.referenceContinuity.groups[0];
+ const actionBefore = group.action;
+ group.action = 'Cut away to an overhead insert, then cut back to Mira.';
+ assert.throws(f.save,/scene_camera_conflict/);
+ group.action = actionBefore;
+ const duplicate = path.join(dir,'duplicate.png');
+ fs.copyFileSync(path.join(dir,'red.png'),duplicate);
+ guides[2].path = 'duplicate.png';
+ assert.throws(f.save,/scene_camera_duplicate_picture/);
+ guides[2].path = 'blue.png';
+ scene.videoDirection.prompt = '[Shot 1] The camera stays fixed throughout.';
+ f.save();
+ assert.throws(make,/scene_camera_conflict/);
+ delete scene.videoDirection.prompt;
+ guides.pop();
+ assert.throws(f.save,/scene_camera_anchors/);
+});

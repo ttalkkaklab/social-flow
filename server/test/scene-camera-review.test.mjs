@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from '../dist/scene-camera-review.js';
+import { assertCameraPrompt, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from '../dist/scene-camera-review.js';
 import { cameraMoveWords, withSceneCamera } from '../dist/video-prompt.js';
 
 test('a ready verdict needs an actual camera decision for each shot, including later parts', t => {
@@ -116,4 +116,23 @@ test('a replacement of reviewed picture content, path or removal stales the rece
   assert.equal(prepare().status,'ready');
   delete card.visual.frames.start;
   assert.equal(prepare().status,'stale');
+});
+
+test('scene camera prompts keep the move in its setup, separate lettering from speech and preserve ordered turns', () => {
+  const scene = {no:1,directionDefaults:{cameraMoves:[{pictureBeat:'tray',technique:'camera.follow',
+    cue:'Mina takes a step.',target:'Mina',path:'Past the pillar.',end:'The key in the tray.'}]}};
+  const cards = [{id:'hook'},{id:'tray',pictureBeat:'tray',narration:[{tts:'Past the pillar.'}]},{id:'answer',narration:[{tts:'Here it is.'}]}];
+  const prompt = '[Shot 1] The label reads "Keys".\n[Shot 2] Follow Mina to the tray. Mina says “Past the pillar.”\n[Shot 3] Ari replies 「Here it is.」';
+  const check = text => assertCameraPrompt(scene,cards,text);
+  check(prompt);
+  cards[1].visual = {guideFrames:[{cameraAnchor:'end'}]};
+  assert.throws(()=>check(prompt.replace('Ari replies','Open on {tray-guide-1.image}. Ari replies')), /scene_camera_anchor_owner/);
+  assert.throws(()=>check(prompt.replace('[Shot 3]', 'Mina adds "Look again."\n[Shot 3]')), /scene_camera_speech/);
+  assert.throws(()=>check('Mina says "Past the pillar."\n'+prompt), /scene_camera_speech/);
+  assert.throws(()=>check(prompt.replace('Follow Mina to the tray.', 'Remain fixed on Mina.')), /scene_camera_conflict/);
+  assert.throws(()=>check(prompt.replace('Follow Mina to the tray.', 'Follow Mina. Cut to her hand.')), /scene_camera_conflict/);
+  check(prompt.replace('Follow Mina to the tray.', 'Follow Mina. Do not cut to the tray.'));
+  assert.throws(()=>check(prompt.replace('Follow Mina to the tray.', 'Follow Mina. Reverse angle on the tray.')), /scene_camera_conflict/);
+  assert.throws(()=>check('The camera stays fixed throughout.\n'+prompt), /scene_camera_conflict/);
+  assert.throws(()=>check(prompt+'\n[Shot 4] Cut back to the key.'), /scene_camera_scope/);
 });
