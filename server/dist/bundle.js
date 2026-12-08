@@ -102682,6 +102682,7 @@ var require_structure_contract = __commonJS({
         const owner = take === scene ? scene : { ...scene, videoDirection: { ...scene?.videoDirection, ...take?.videoDirection } };
         const direction = director.resolve(owner || {}, [shot]).shots[0];
         const pictureBeat = boundPictureBeat(shot, scene);
+        const renderMode = scene?.render?.mode ?? plan2.render?.mode;
         const guides = Array.isArray(visual.guideFrames) ? visual.guideFrames : [];
         const openingGuides = guides.filter((guide) => guide?.triggers?.includes("opening") || guide?.cameraAnchor === "start");
         const openingGuide = openingGuides.find((guide) => guide.cameraAnchor === "start") || openingGuides[0];
@@ -102721,7 +102722,7 @@ var require_structure_contract = __commonJS({
           effects,
           ambience: shot.sound?.ambience,
           sfx: shot.sound?.sfx,
-          nativeAudio: shot.sound?.audioSource !== "speech" && visual.video?.generateAudio !== false && (!plan2.render?.mode || plan2.render.mode === "generated_video"),
+          nativeAudio: shot.sound?.audioSource !== "speech" && visual.video?.generateAudio !== false && (!renderMode || renderMode === "generated_video"),
           fps,
           sourceIn: shot.edit?.in ?? 0,
           sourceOut: shot.edit?.out ?? null,
