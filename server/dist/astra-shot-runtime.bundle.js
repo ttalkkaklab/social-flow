@@ -55958,6 +55958,7 @@ var storyboardCheckSchema = external_exports.object({
   draft: external_exports.boolean().default(false).describe("The story pass (storyboard \xA74a) \u2014 machine-layer absences are deferred, not violations")
 });
 var scenarioCheckSchema = external_exports.union([
+  external_exports.object({ storyStages: external_exports.record(external_exports.unknown()) }).strict(),
   external_exports.object({ path: external_exports.string().min(1), authoring: external_exports.boolean().optional() }).strict(),
   external_exports.object({ path: external_exports.string().min(1), throughEvent: external_exports.number().int().positive() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.

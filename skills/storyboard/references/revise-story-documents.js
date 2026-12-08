@@ -5,12 +5,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const { storyStageFindings, savedSynopsis, sameStoryStages } = require('../../_shared/episode-authoring/synopsis-plan.js');
 const { checkPath } = require('./check-scenario.js');
 const { synopsisProse, tracksAuthoring } = require('../../_shared/episode-authoring/index.js');
 const { validate } = require('./review-localization.js');
 const { version } = require('../../../.claude-plugin/plugin.json');
 
-const documents = new Set(['synopsis.md', 'scenario.md', 'storyboard.md', 'script.md', 'review-localization.json']);
+const documents = new Set(['story-stages.json', 'synopsis.md', 'scenario.md', 'storyboard.md', 'script.md', 'review-localization.json']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const validHash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 
@@ -36,7 +37,7 @@ function prepare(directory, request) {
     if (current !== expected && !sameDraft)
       throw Error('head_moved: reread the synopsis before saving the detailed story');
   }
-  if (boardSha256 === null && request.documents.some(doc => !['synopsis.md', 'scenario.md'].includes(doc?.name)))
+  if (boardSha256 === null && request.documents.some(doc => !['story-stages.json', 'synopsis.md', 'scenario.md'].includes(doc?.name)))
     throw Error('Create the story documents before revising the board documents');
   if (request.documents.some(doc => doc?.name === 'scenario.md') && !request.documents.some(doc => doc?.name === 'synopsis.md')) {
     const episode = path.dirname(directory), state = path.join(episode, '.work', 'production-workflow.json');
@@ -46,6 +47,20 @@ function prepare(directory, request) {
       throw Error('authoring_out_of_order: save the synopsis draft before the detailed story');
     if (ordered && !validHash(request.expectedSynopsisSha256))
       throw Error('expected_revision_required: pass the SHA-256 of the synopsis expanded by this writer');
+  }
+  const planned = request.documents.find(doc => doc?.name === 'story-stages.json');
+  const writingProse = request.documents.some(doc => ['synopsis.md','scenario.md'].includes(doc?.name));
+  if (planned && writingProse) throw Error('story_stages_first: save the five story stages before submitting prose');
+  let plan;
+  if (planned || writingProse) {
+    const file = path.join(directory, 'story-stages.json');
+    const head = readDocument(file).sha256;
+    if (writingProse && !head) throw Error('story_stages_required: save lack, goal, obstacle, choice and change before writing prose');
+    if (writingProse && request.expectedStoryStagesSha256 !== head)
+      throw Error('head_moved: pass the current expectedStoryStagesSha256 from story_read');
+    plan = JSON.parse(planned ? planned.content : fs.readFileSync(file, 'utf8'));
+    const findings = storyStageFindings(plan);
+    if (findings.length) throw Error(findings[0].code + ': ' + findings[0].what);
   }
   const seen = new Set(), warnings = [];
   const rows = request.documents.map(doc => {
@@ -59,10 +74,16 @@ function prepare(directory, request) {
     if (doc.name === 'synopsis.md' && !synopsisProse(doc.content))
       throw Error('synopsis.md needs a prose draft');
     if (doc.name === 'synopsis.md') {
-      const result = require('../../_shared/episode-authoring/synopsis-plan.js').savedSynopsis(doc.content);
+      const result = savedSynopsis(doc.content);
+      if (result.option?.storyStages && !sameStoryStages(result.option.storyStages,plan))
+        throw Error('story_stages_changed: the submitted synopsis uses a different stage plan');
       warnings.push(...result.findings.map(f => ({...f,level:'warn'})));
     }
     if (doc.name === 'scenario.md') {
+      if (!request.documents.some(entry => entry.name === 'synopsis.md') && fs.existsSync(synopsisFile)) {
+        const selected = savedSynopsis(fs.readFileSync(synopsisFile, 'utf8')).option?.storyStages;
+        if (selected && !sameStoryStages(selected,plan)) throw Error('story_stages_changed: update the synopsis before its detailed story');
+      }
       const checked = checkPath(file, {authoring:true, draft:true, source:doc.content,
         synopsisSource:request.documents.find(entry => entry.name === 'synopsis.md')?.content});
       if (checked.violations) throw Error(checked.findings.filter(f => f.level === 'bad').map(f => f.what).join('\n'));

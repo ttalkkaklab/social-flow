@@ -25,11 +25,14 @@ import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema, openingWitnessSchema } from './opening-review.js';
 
 import beatFunctions from '../../skills/_shared/episode-authoring/beat-functions.json' with { type:'json' };
+import stageFields from '../../skills/_shared/episode-authoring/story-stage-fields.json' with {type:'json'};
 const passageProperty = {type:'string',minLength:1};
 const stageEvidence = {type:'object',additionalProperties:false,required:['answer','beat','quote'],properties:{
   answer:passageProperty, beat:{type:'integer',minimum:1}, quote:passageProperty,
 }};
-const synopsisStages = ['lack','goal','obstacle','choice','change'];
+const synopsisStages = stageFields.map(field => field.key);
+const storyStagesProperty = {type:'object', additionalProperties:false, required:synopsisStages,
+  properties:Object.fromEntries(stageFields.map(field => [field.key,{...passageProperty,description:field.en[1]}]))};
 const synopsisReading = {type:'object',additionalProperties:false,required:['readerId','revision','stages','cost','unresolved'],properties:{
   readerId:passageProperty, revision:{type:'string',pattern:'^[a-f0-9]{64}$'},
   stages:{type:'object',additionalProperties:false,required:synopsisStages,properties:Object.fromEntries(synopsisStages.map(k => [k,stageEvidence]))},
@@ -5514,22 +5517,24 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
     name: 'scenario_check',
     title: 'Check synopsis options or a selected scenario',
     annotations: HINT.local,
-    description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. For each inline candidate supply prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
+    description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: {
-        path: { type: 'string', minLength: 1, description: 'Local candidates directory or its selected scenario.md. Use exactly one of path and synopses.' },
+        storyStages: {...storyStagesProperty, description:'Check the five properties before writing inline prose. Supply this alone.'},
+        path: { type: 'string', minLength: 1, description: 'Local candidates directory or its selected scenario.md. Supply one of path, storyStages or synopses.' },
         throughEvent: { type: 'integer', minimum: 1, description: 'Audience-only read through this 1-based performance event in a single scenario.md, including simultaneous action. Use with path alone.' },
         authoring: { type: 'boolean', description: 'Check a new or rewritten scenario against its selected synopsis, performed beats and primary hook.' },
         format: { type: 'string', enum: ['shorts-9x16', 'youtube-long-16x9'], description: 'For inline synopses, return writing and shot practices for each selected hook factor in this format.' },
         synopses: { type: 'array', minItems: 1, description: 'Synopsis-only options. Validation reads no files.', items: {
-          type: 'object', additionalProperties: false, required: ['direction', 'text', 'primaryHookType', 'beats'], properties: {
+          type: 'object', additionalProperties: false, required: ['direction', 'text', 'primaryHookType', 'beats', 'storyStages'], properties: {
             direction: { type: 'string', pattern: '^D[1-9][0-9]*$' }, text: { type: 'string', minLength: 1 }, primaryHookType: { type: 'string', enum: primaryHookTypeIds },
             hookFactors: hookFactorsProperty,
             displayLanguage:{type:'string',enum:['ko','en'],description:'Headings in the delivered synopsis. The prose stays in the story language.'},
             beatModel:{type:'string',enum:['compact','snyder15'],description:'Compact can combine functions and keeps the opening and change distinct. A full sheet has fifteen ordered turns.'},
             beats:{type:'array',minItems:2,items:{type:'object',additionalProperties:false,required:['functions','name','quote','turn'],
               properties:{functions:{type:'array',minItems:1,uniqueItems:true,items:{type:'string',enum:beatFunctions.map(row => row[0])}},name:passageProperty,quote:passageProperty,turn:passageProperty}}},
+            storyStages:storyStagesProperty,
             reading:synopsisReading,
           },
         } },

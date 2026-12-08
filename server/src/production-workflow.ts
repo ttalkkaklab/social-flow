@@ -139,6 +139,9 @@ export function manageWorkflow(raw: unknown) {
         const synopsis = plans.savedSynopsis(readSource('synopsis.md'));
         if (name === 'story' && saved.story !== revision) {
           if (synopsis.findings.length) throw Error(synopsis.findings.map((f:{code:string;what:string}) => f.code + ': ' + f.what).join(' / '));
+          if (!status.documentHashes['story-stages.json']) throw Error('story_stages_required: save the five story properties before completing the story');
+          const stageIssues = plans.storyStageFindings(JSON.parse(readSource('story-stages.json')));
+          if (stageIssues.length) throw Error(stageIssues[0].code + ': ' + stageIssues[0].what);
           const scenario = readSource('scenario.md');
           const beats = plans.scenarioBeatKeys(synopsis,scenario);
           plans.requireDecisionRead(input.decisionRead,revision,beats.map((b:{text:string}) => [b.text]),

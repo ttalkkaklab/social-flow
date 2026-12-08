@@ -2,7 +2,7 @@
 
 ## Story to prompt handoff
 
-Write the synopsis draft in `synopsis.md`: who wants what, what changes, and where the episode ends. Expand that draft in `scenario.md` with the events in viewing order, the choices they cause, and the actual spoken lines. The Story tab shows these documents in that order. Use the detailed story to direct the storyboard. Build the prompts from the directed scenes and their generation parts. See the [episode authoring handoffs](../../_shared/production-workflow.md#episode-authoring-handoffs).
+Fill in the five properties in `story-stages.json` first. In order, record the protagonist’s lack, goal, obstacle, choice (including what they give up) and change. Write the synopsis draft in `synopsis.md`: who wants what, what changes, and where the episode ends. Expand that draft in `scenario.md` with the events in viewing order, the choices they cause, and the actual spoken lines. The Story tab shows these documents in that order. Use the detailed story to direct the storyboard. Build the prompts from the directed scenes and their generation parts. See the [episode authoring handoffs](../../_shared/production-workflow.md#episode-authoring-handoffs).
 
 ## Numbered episode titles
 

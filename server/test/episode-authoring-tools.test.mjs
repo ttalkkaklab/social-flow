@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
-import { reviewedFixture, setupProject, synopsisFixture, readFixture } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject, synopsisFixture, storyStages, readFixture } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { readBoard } from '../dist/storyboard.js';
 import glossary from '../../skills/_shared/episode-authoring/glossary.js';
@@ -32,14 +32,24 @@ const detail = {content:'---\nversion: scenario-v2\nchannel: c\ntopic: key\ndire
 test('Story routes enforce episode scope, document order and atomic batch preconditions', async t => {
   const {episode,dir,workspace} = fixture(t);
   const read = () => call('story_read',{episode});
-  const write = args => call('story_write',{episode,expectedStoryboardSha256:null,...args});
+  let expectedStoryStagesSha256 = null;
+  const write = args => call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256,...args});
   const original = await read();
-  assert.deepEqual(original, {synopsis:{content:null,sha256:null},detail:{content:null,sha256:null},boardSha256:null});
+  assert.deepEqual(original, {storyStages:null,storyStagesSha256:null,synopsis:{content:null,sha256:null},detail:{content:null,sha256:null},boardSha256:null});
   const synopsis = {content:'The courier finds a key.',expectedSha256:null};
   writeFileSync(join(dir,'cast.json'), JSON.stringify({characters:[]}));
   await assert.rejects(write({detail}), /out_of_order/);
-  await write({synopsis,dryRun:true});
+  await assert.rejects(write({synopsis}), /story_stages_required/);
+  await assert.rejects(write({storyStages,synopsis}), /story_stages_first/);
+  await assert.rejects(write({storyStages:{...storyStages,lack:'  '}}));
+  await write({storyStages,dryRun:true});
   assert.deepEqual(await read(),original);
+  const planned = await write({storyStages});
+  expectedStoryStagesSha256 = planned.files[0].afterSha256;
+  assert.deepEqual((await read()).storyStages,storyStages);
+  await assert.rejects(write({synopsis,expectedStoryStagesSha256:'f'.repeat(64)}), /head_moved/);
+  await write({synopsis,dryRun:true});
+  assert.equal((await read()).synopsis.content,null);
   await write({synopsis});
   const saved = await read();
   await assert.rejects(write({detail}), /expected_revision_required/);
@@ -125,7 +135,8 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   const plan = synopsisFixture(), action = plan.option.text;
   const scenario = {primaryHookType:plan.option.primaryHookType,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],
     cast:[],beats:[{item:'Fare',events:plan.events}]};
-  await call('story_write',{episode,expectedStoryboardSha256:null,
+  const planned = await call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:null,storyStages});
+  await call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:planned.files[0].afterSha256,
     synopsis:{content:plan.document,expectedSha256:null},
     detail:{content:'---\nversion: scenario-v2\nchannel: c\ntopic: fare\ndirection: D1\n---\n```scenario-json\n'+JSON.stringify(scenario)+'\n```',expectedSha256:null}});
   assert.equal((await call('story_read',{episode})).synopsisPresentation,plan.presentation);
@@ -234,7 +245,8 @@ test('story_write changes one line by event position and guards its source revis
   writeFileSync(join(dir,'synopsis.md'),'A clerk tests the gate.');
   writeFileSync(join(dir,'scenario.md'),manuscript);
   const initial = await call('story_read',{episode});
-  const edit = {episode,expectedStoryboardSha256:null,expectedSynopsisSha256:initial.synopsis.sha256,
+  const planned = await call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:null,storyStages});
+  const edit = {episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:planned.files[0].afterSha256,expectedSynopsisSha256:initial.synopsis.sha256,
     detail:{expectedSha256:initial.detail.sha256,lineEdit:{beat:1,event:1,text:'The gate is open.'}}};
   const preview = await call('story_write',{...edit,dryRun:true});
   assert.equal(preview.files[0].status,'wouldWrite');

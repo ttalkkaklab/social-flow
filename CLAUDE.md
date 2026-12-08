@@ -2,6 +2,10 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Plan the five story stages before prose (owner directive, 2026-12-09)
+
+Before writing a story, fill in the protagonist’s lack, goal, obstacle, choice and change for that candidate. Save the selected episode plan before its synopsis. Display the properties at the top of the Story tab. See the [writer handoff](skills/story/synopsis-handoff.md#plan-before-drafting).
+
 ## Show the five stages and beat sheet (owner directive, 2026-12-08)
 
 Present each authored or rewritten synopsis with the five answers, their supporting passages, the cost of the choice and the ordered beat sheet. Use the [synopsis handoff](skills/story/synopsis-handoff.md) for inline, episode, combined and unattended work. Each new story or storyboard completion binds the independent reading to the current revision and the performed evidence. Drafts and archival reads remain available.

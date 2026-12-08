@@ -20,6 +20,9 @@ test('a synopsis delivery needs ordered visible evidence and a reading of this c
   assert.equal(saved.revision,revision);
   for (const section of ['결핍','목표','장애물','선택','변화','비트 시트','선택의 대가']) assert.ok(presentation.includes(section));
   for (const key of ['lack','goal','obstacle','choice','change']) {
+    const unplanned = structuredClone(option);
+    delete unplanned.storyStages[key];
+    assert.ok(read(unplanned).findings.some(f => f.code === 'story_stages_required' && f.what.includes(key)));
     const draft = structuredClone(option);
     delete draft.reading.stages[key];
     assert.equal(read(draft).presentation,undefined);

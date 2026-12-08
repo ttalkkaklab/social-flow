@@ -63,6 +63,9 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
     event:'An envelope returns.',summary:'A torn envelope slides through the slot.', exitTransition:{transition:'end'}};
   const sequence = () => tool('story_sequence',{path:dir,sequences,primaryHookType:'in_medias_res'});
   assert.equal((await status()).nextRole, 'writer');
+  assert.equal((await status()).nextTask,'story_stages');
+  await tool('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:null,storyStages:synopsisFixture().option.storyStages});
+  assert.equal((await status()).nextTask,'synopsis');
   await assert.rejects(sequence(), /authoring_out_of_order/);
   assert.equal(existsSync(boardFile), false);
   writeFileSync(boardFile,'window.SCENES = [];\n');
@@ -106,6 +109,11 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   let currentStory = (await status()).storyRevision;
   await complete('story',currentStory);
   assert.equal((await status()).nextRole,'director');
+  const planFile = join(dir,'story-stages.json'), previousPlan = readFileSync(planFile,'utf8');
+  writeFileSync(planFile,JSON.stringify({...JSON.parse(previousPlan),choice:'She takes the bus herself.'}));
+  assert.equal((await status()).nextTask,'synopsis');
+  await assert.rejects(sequence(),/authoring_out_of_order/);
+  writeFileSync(planFile,previousPlan);
   await sequence();
   const direction = {openingPositions:[],emotion:'Curiosity.',prompt:'Hold on the torn envelope as the courier picks it up. The narrator says “' + line + '”'};
   await assert.rejects(tool('story_scene',{path:dir,scenes:[{...scene,videoDirection:direction}]}), /authoring_out_of_order/);

@@ -6,7 +6,7 @@ const { hash, digest } = require('./revision.js');
 const { synopsisProse, scenarioProse, scenarioDocument } = require('./story.js');
 const { boardDirection } = require('./storyboard.js');
 const { changedPrompts } = require('./prompt.js');
-const { savedSynopsis } = require('./synopsis-plan.js');
+const { savedSynopsis, storyStageFindings, sameStoryStages } = require('./synopsis-plan.js');
 const tabs = require('./tabs.json');
 
 function documentText(file) {
@@ -22,20 +22,28 @@ function tracksAuthoring(episode, savedAuthoring) {
 
 function episodeAuthoring(dir, board = {}, saved = {}) {
   const synopsis = documentText(path.join(dir, 'synopsis.md')), scenario = documentText(path.join(dir, 'scenario.md'));
+  const stageSource = documentText(path.join(dir, 'story-stages.json'));
+  const storyStages = stageSource === null ? null : JSON.parse(stageSource);
+  const hasPlan = !storyStageFindings(storyStages).length;
   const draft = synopsisProse(synopsis), {prose:detail, findings:dialogueFindings} = scenarioDocument(scenario);
-  const storyRevision = draft && detail ? digest([synopsis, scenario]) : null;
+  const reviewed = draft ? savedSynopsis(synopsis) : null;
+  // The synopsis includes the selected plan. A later plan edit reopens the synopsis;
+  // adding properties to an older reviewed story preserves its audience reading.
+  const selectedPlan = reviewed?.option?.storyStages;
+  const needsSynopsis = selectedPlan && !sameStoryStages(selectedPlan,storyStages);
+  const storyRevision = draft && detail && !needsSynopsis ? digest([synopsis, scenario]) : null;
   const boardRevision = board.SCENES?.length ? digest([storyRevision, boardDirection(board)]) : null;
   const storyComplete = !!storyRevision && saved.story === storyRevision;
   const boardComplete = storyComplete && !!boardRevision && saved.storyboard === boardRevision;
   const tab = boardComplete ? 'prompt' : storyComplete ? 'storyboard' : 'story';
   const stage = tab === 'prompt' ? 'prompts' : tab; // Existing workflow records use the plural stage.
-  return { tab, stage, nextTask: !draft ? 'synopsis' : !storyComplete ? 'detailed_story' : !boardComplete ? 'storyboard' : 'prompts',
+  return { tab, stage, storyStages, nextTask: !hasPlan && !storyComplete ? 'story_stages' : !draft || needsSynopsis ? 'synopsis' : !storyComplete ? 'detailed_story' : !boardComplete ? 'storyboard' : 'prompts',
     nextRole: tabs.find(entry => entry.id === tab).role,
     validatedRevisions: {story: storyComplete ? storyRevision : null, storyboard: boardComplete ? boardRevision : null},
-    storyRevision, boardRevision, synopsis: (draft && savedSynopsis(synopsis).presentation) || draft, scenario: detail,
-    documentHashes: {'synopsis.md': synopsis === null ? null : hash(synopsis), 'scenario.md': scenario === null ? null : hash(scenario)},
+    storyRevision, boardRevision, synopsis: reviewed?.presentation || draft, scenario: detail,
+    documentHashes: {'story-stages.json': stageSource === null ? null : hash(stageSource), 'synopsis.md': synopsis === null ? null : hash(synopsis), 'scenario.md': scenario === null ? null : hash(scenario)},
     ...(dialogueFindings.length ? {dialogueFindings} : {}),
-    documents: [synopsis && 'synopsis.md', scenario && 'scenario.md'].filter(Boolean) };
+    documents: [stageSource && 'story-stages.json', synopsis && 'synopsis.md', scenario && 'scenario.md'].filter(Boolean) };
 }
 
 module.exports = { tabs, episodeAuthoring, changedPrompts, synopsisProse, scenarioProse, tracksAuthoring };

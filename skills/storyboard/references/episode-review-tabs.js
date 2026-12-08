@@ -58,6 +58,26 @@ function mountEpisodeStages() {
     }
     story.append(section);
   }
+  const plan = document.createElement('section');
+  plan.className = 'ep-prose ep-stage-plan';
+  const planHeading = document.createElement('h2');
+  planHeading.textContent = word('스토리 5단계', 'Five story stages');
+  const rows = document.createElement('ol');
+  for (const field of window.STORY_STAGE_FIELDS || []) {
+    const [label, question, purpose] = word(field.ko, field.en);
+    const row = document.createElement('li');
+    const name = document.createElement('h3');
+    name.textContent = word(label + ' (' + field.en[0] + ')', label);
+    const prompt = document.createElement('p');
+    prompt.className = 'ep-stage-question';
+    prompt.textContent = question + ' · ' + purpose;
+    const answer = document.createElement('p');
+    answer.textContent = data.storyStages?.[field.key] || word('미작성', 'Awaiting the writer');
+    row.append(name, prompt, answer);
+    rows.append(row);
+  }
+  plan.append(planHeading, rows);
+  story.append(plan);
   prose(word('시놉시스','Synopsis'), data.synopsis, 'synopsis.md', word('시놉시스 초안을 기다리고 있습니다.','Awaiting the synopsis draft.'));
   prose(word('스토리','Story'), data.scenario, 'scenario.md', word('상세 스토리를 기다리고 있습니다.','Awaiting the detailed story.'));
   const list = workflow.querySelector('.ep-tabs');
@@ -93,6 +113,7 @@ function mountEpisodeStages() {
     status.className = 'ep-workflow-status';
     const authoring = data.stage === 'prompts' ? word('프롬프트 작성','Prompt writing') :
       data.stage === 'storyboard' ? word('스토리보드 연출','Storyboard direction') :
+      data.nextTask === 'story_stages' ? word('스토리 5단계 작성','Planning the five story stages') :
       data.nextTask === 'synopsis' ? word('시놉시스 작성','Synopsis writing') : word('상세 스토리 작성·검토','Detailed story writing and review');
     status.textContent = word('현재 제작 단계 · ','Current production stage · ') + authoring;
     heading.append(status);

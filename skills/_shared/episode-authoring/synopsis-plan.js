@@ -6,8 +6,9 @@ const { readContract, scenarioPrerequisites } = require('../../storyboard/refere
 
 const functions = require('./beat-functions.json');
 const functionLabels = new Map(functions.map(([id,en,ko]) => [id,{en,ko}]));
-const stages = ['lack', 'goal', 'obstacle', 'choice', 'change'];
-const labels = {en:['Lack','Goal','Obstacle','Choice','Change'], ko:['결핍','목표','장애물','선택','변화']};
+const fields = require('./story-stage-fields.json');
+const stages = fields.map(field => field.key);
+const labels = Object.fromEntries(['en','ko'].map(lang => [lang, fields.map(field => field[lang][0])]));
 const words = value => typeof value === 'string' && /[\p{L}\p{N}]/u.test(value);
 const clean = value => value.trim().replace(/\s+/gu,' ');
 const problem = (code, where, what) => ({level:'bad', code, where, what});
@@ -27,10 +28,22 @@ function cited(text, quote) {
   return false;
 }
 
-function assessSynopsis(option) {
+function storyStageFindings(plan) {
+  const missing = stages.filter(key => !words(plan?.[key]) || /^(?:tbd|todo|미정|미작성)$/iu.test(plan[key].trim()));
+  if (missing.length) return [problem('story_stages_required', 'storyStages', 'Fill in ' + missing.join(', ') + ' before writing the synopsis.')];
+  if (Object.keys(plan).some(key => !stages.includes(key)))
+    return [problem('story_stage_unknown', 'storyStages', 'Use the five named story properties.')];
+  return [];
+}
+
+function sameStoryStages(a, b) {
+  return stages.every(key => a?.[key] === b?.[key]);
+}
+
+function assessSynopsis(option, {archived = false} = {}) {
   const {text, beats, reading, displayLanguage} = option;
   const manuscript = readStory(typeof text === 'string' ? text : '');
-  const findings = [];
+  const findings = archived && option.storyStages === undefined ? [] : storyStageFindings(option.storyStages);
   const fail = (code, where, what) => findings.push(problem(code, where, what));
   if (!manuscript.prose || manuscript.synopsisPlans.length || manuscript.contracts.length)
     fail('synopsis_text','text','Supply the visible synopsis prose on its own.');
@@ -74,7 +87,9 @@ function assessSynopsis(option) {
   if (manuscript.prose && readStory(manuscript.prose + boundary).synopsisPlans.length !== 1)
     fail('synopsis_display','text','Close the manuscript markup so its following handoff can be displayed and saved.');
   if (findings.length) return {findings};
-  const revision = digest([manuscript.prose,option.direction,option.primaryHookType,option.hookFactors ?? [],model,beats]);
+  const sources = [manuscript.prose,option.direction,option.primaryHookType,option.hookFactors ?? [],model,beats];
+  if (option.storyStages) sources.push(option.storyStages);
+  const revision = digest(sources);
   const packet = {revision, audienceText:manuscript.visible};
   if (!reading) {
     fail('synopsis_read_required','reading','Give only the audience text to a fresh reader. Return its five answers and the price of the choice.');
@@ -136,7 +151,7 @@ function savedSynopsis(source) {
   const factors = require('../../storyboard/references/hook-factors.js').finding(option.hookFactors,'hookFactors');
   if (hook || factors || !/^D[1-9]\d*$/.test(option.direction))
     return {findings:[hook || factors || problem('synopsis_direction','direction','Select a valid synopsis direction.')]};
-  const result = assessSynopsis(option);
+  const result = assessSynopsis(option, {archived:true});
   return {...result, option};
 }
 
@@ -216,4 +231,4 @@ function requireAdaptationRead(coverage, comparisons = []) {
   }
 }
 
-module.exports = {stages, assessSynopsis, savedSynopsis, scenarioBeatKeys, requireDecisionRead, requireAdaptationRead};
+module.exports = {stages, storyStageFindings, sameStoryStages, assessSynopsis, savedSynopsis, scenarioBeatKeys, requireDecisionRead, requireAdaptationRead};
