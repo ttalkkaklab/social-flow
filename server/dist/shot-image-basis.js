@@ -28,7 +28,8 @@ export function sceneImageDirection(win, shot, frame = 'start') {
     return words.join(' ');
 }
 export function pictureOpening(shot, scene) {
-    return scene?.pictureBeats?.find(beat => beat.key === shot.pictureBeat)?.opening ?? '';
+    const { boundPictureBeat } = load('../../skills/storyboard/references/structure-contract.js');
+    return boundPictureBeat(shot, scene)?.opening ?? '';
 }
 export function openingImageStale(win, card, image) {
     const scene = win.STRUCTURE?.scenes.find(row => row.no === card.scene);

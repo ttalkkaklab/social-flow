@@ -32,7 +32,10 @@ export function sceneImageDirection(win: Board, shot: Shot, frame: 'start' | 'en
   return words.join(' ');
 }
 export function pictureOpening(shot:Shot, scene?:Scene) {
-  return scene?.pictureBeats?.find(beat => beat.key === shot.pictureBeat)?.opening ?? '';
+  const {boundPictureBeat} = load('../../skills/storyboard/references/structure-contract.js') as {
+    boundPictureBeat(shot:Shot,scene?:Scene):{opening:string} | undefined;
+  };
+  return boundPictureBeat(shot,scene)?.opening ?? '';
 }
 
 export function openingImageStale(win: Board, card: Shot, image: string) {

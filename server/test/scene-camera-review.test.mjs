@@ -148,6 +148,19 @@ test('the outgoing review follows the next opening and shows the separate part e
   assert.equal(left.sceneEdit.incoming.picture,guides[1].picture);
   guides[1].picture='The courier at screen right.';
   assert.notEqual(prepare().directionRevision,left.directionRevision);
+  const next = board.STRUCTURE.scenes[1];
+  next.pictureBeats=[{key:'courier',opening:'The courier faces left.'},{key:'later',opening:'A bolt slides.'}];
+  board.SCENES[2].pictureBeat='courier';
+  const bound = prepare();
+  assert.equal(bound.sceneEdit.incoming.picture,next.pictureBeats[0].opening);
+  next.pictureBeats[1].opening='A bolt slides back.';
+  assert.equal(prepare().directionRevision,bound.directionRevision);
+  next.pictureBeats[0].opening='The courier faces right.';
+  assert.notEqual(prepare().directionRevision,bound.directionRevision);
+  assert.equal(prepare().sceneEdit.incoming.picture,next.pictureBeats[0].opening);
+  const facingRight = prepare();
+  board.SCENES[2].visual.props=[{id:'lantern'}];
+  assert.notEqual(prepare().directionRevision,facingRight.directionRevision);
   writeFileSync(join(folder,'gate.png'),'second picture');
   assert.notEqual(prepare().pictures['next-shot-guide-1'].sha256,left.pictures['next-shot-guide-1'].sha256);
   for (const slot of ['next-shot-reference','next-shot-start','next-shot-composition-arch'])

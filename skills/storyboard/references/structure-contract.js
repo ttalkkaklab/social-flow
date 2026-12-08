@@ -522,6 +522,10 @@
     return {exits, incoming, sources, ending, finalNo};
   }
 
+  function boundPictureBeat(shot, scene) {
+    return scene?.pictureBeats?.find(beat => beat?.key === shot.pictureBeat);
+  }
+
   // Keep the pictures and sounds on the two sides of an edit together for the director.
   function editEndpoint(shot, scene, opening, take = scene) {
     if (!shot) return null;
@@ -551,11 +555,12 @@
     const director = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
     const owner = take === scene ? scene : {...scene, videoDirection:{...scene?.videoDirection, ...take?.videoDirection}};
     const direction = director.resolve(owner || {}, [shot]).shots[0];
+    const pictureBeat = boundPictureBeat(shot, scene);
     const guides = Array.isArray(visual.guideFrames) ? visual.guideFrames : [];
     const openingGuides = guides.filter(guide => guide?.triggers?.includes('opening') || guide?.cameraAnchor === 'start');
     const openingGuide = openingGuides.find(guide => guide.cameraAnchor === 'start') || openingGuides[0];
     return {scene:scene?.no, shotId:shot.id, place:scene?.place, time:scene?.time, summary:shot.summary, direction,
-      picture:opening ? openingGuide?.picture || design.before || shot.pictureSources?.shot_reference?.opening || shot.pictureSources?.scene_start?.opening || shot.timeline?.framing : director.closingState(shot),
+      pictureBeat, picture:opening ? pictureBeat?.opening || openingGuide?.picture || design.before || shot.pictureSources?.shot_reference?.opening || shot.pictureSources?.scene_start?.opening || shot.timeline?.framing : director.closingState(shot),
       openingGuides:opening ? openingGuides.map(({triggers, picture, required, cameraAnchor}) => ({triggers, picture, required, cameraAnchor})) : undefined,
       openingPositions:opening ? owner?.videoDirection?.openingPositions : undefined,
       takeComposition:opening ? owner?.videoDirection?.referenceContinuity?.opening : owner?.videoDirection?.referenceContinuity?.closing,
@@ -569,7 +574,7 @@
       openingSound:shot.openingSound, takeSound:take?.videoDirection?.sound, effects, ambience:shot.sound?.ambience, sfx:shot.sound?.sfx,
       nativeAudio:shot.sound?.audioSource !== 'speech' && visual.video?.generateAudio !== false &&
         (!plan.render?.mode || plan.render.mode === 'generated_video'),
-      sourceIn:shot.edit?.in ?? 0, sourceOut:shot.edit?.out ?? null, groupedSource:!!visual.video?.groupPlan,
+      fps, sourceIn:shot.edit?.in ?? 0, sourceOut:shot.edit?.out ?? null, groupedSource:!!visual.video?.groupPlan,
       recordedSound:visual.reuse?.clip || take?.videoDirection?.audio?.path || null};
   }
 
@@ -640,10 +645,14 @@
         const retained = seconds => Number.isFinite(seconds) && early(seconds - sourceIn) &&
           (incoming.sourceOut == null || seconds < incoming.sourceOut) && !(sourceIn && incoming.groupedSource);
         const cue = incoming?.openingSound;
-        const audible = incoming?.nativeAudio && retained(cue?.atSeconds) && hasOpeningSound(cue?.description);
-        if (!incoming?.dialogue.some(line => retained(line.atSeconds)) && !audible &&
-            !incoming?.placedOpeningEffects?.some(effect => early(effect.atSeconds)))
+        const sourceOnsets = (incoming?.dialogue ?? []).map(line => line.atSeconds);
+        if (incoming?.nativeAudio && hasOpeningSound(cue?.description)) sourceOnsets.push(cue.atSeconds);
+        const onsets = sourceOnsets.filter(retained).map(at => at - sourceIn)
+          .concat((incoming?.placedOpeningEffects ?? []).map(effect => effect.atSeconds).filter(early));
+        if (!onsets.length)
           add(where, 'jcut_audio_missing', 'Place the incoming line within the retained ' + lead + 's picture lead or save its timed native openingSound with storyboard_shot. Check source trims and confirm a grouped clip’s shot-local opening before relying on its sound.');
+        else if (lead - Math.min(...onsets) + 1e-9 < 1 / incoming.fps)
+          findings.push({level:'warn', where, code:'jcut_lead_review', what:'The first planned sound precedes the picture by less than one frame at ' + incoming.fps + ' fps. Listen to the join and move the sound earlier or extend the outgoing reaction if the lead must be heard.'});
       }
       // Duration prose is a prompt to compare with the renderer. A number may describe action or dialogue.
       if (timing.insertedHoldSeconds === 0 && /\d[\d.,]*\s*(?:초|秒|giây|segundos?|second(?:s|es)?|s\b)/iu.test([edit.reason,edit.continuity].join(' ')))
@@ -1571,7 +1580,7 @@
     if (!lines.length) return;
     const language = win.STORY.language;
     const scene = win.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
-    const span = scene?.pictureBeats?.find(beat => beat.key === shot.pictureBeat)?.sourceSpeech;
+    const span = boundPictureBeat(shot, scene)?.sourceSpeech;
     if (span && lines.map(line => line.tts).join(' ').trim() !== span.text.trim())
       return issue('shot_source_speech_changed', 'does not match the exact spoken fragment of ' + span.sentenceId);
     const words = lines.map(line => line.tts).join(' ').replace(/\[[^\]]*\]/g, '').trim();
@@ -1949,7 +1958,7 @@
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);

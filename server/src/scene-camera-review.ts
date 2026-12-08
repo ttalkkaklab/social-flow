@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { replaceBoardFile, routingHash } from './routing-files.js';
+import { sceneImageDirection, startImageBasis } from './shot-image-basis.js';
 import { placedJoinAudio } from './opening-review.js';
 import type { Board, Scene, Shot } from './storyboard.js';
 import { quotedSegments } from './prompt-language.js';
@@ -210,7 +211,8 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
   const nextScene = edit?.nextScene && board.STRUCTURE?.scenes.find(row => row.no === edit.nextScene);
   const directionRevision = routingHash([boardDirection({FORMAT:board.FORMAT, STRUCTURE:{scenes:scene ? [scene] : []}, SCENES:cards}),
     ...(edit ? [edit] : []),
-    ...(nextOpening ? [boardDirection({SCENES:[nextOpening]})] : []),
+    ...(nextOpening ? [boardDirection({SCENES:[nextOpening]}),
+      startImageBasis(nextOpening,board.FORMAT,sceneImageDirection(board,nextOpening))] : []),
     cards.map(s => [s.edit,s.visual?.camera,s.pictureSources?.shot_reference?.opening]),
     ...(scene ? [scene,...scene.parts ?? []].flatMap((part,i) => {
       const end = part.videoDirection?.referenceContinuity?.closingReference;

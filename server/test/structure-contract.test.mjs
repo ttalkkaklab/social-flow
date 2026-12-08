@@ -296,7 +296,10 @@ test('director review pairs the outgoing picture with the next sound and identif
     }
     incoming.openingSound = {description:'Rain hits the brass gate.', atSeconds:.30};
     assert.equal(findings().length,1);
+    incoming.openingSound.atSeconds=.239999;
+    assert.ok(codes().includes('jcut_lead_review'));
     incoming.openingSound.atSeconds=.05;
+    assert.ok(!codes().includes('jcut_lead_review'));
     assert.equal(findings().length,0);
     incoming.edit = {in:2,out:3};
     assert.equal(findings().length,1);
