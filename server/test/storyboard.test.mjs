@@ -54,7 +54,7 @@ import { buildNativeImageBody } from '../dist/astra-genai-native-image.js';
 import { readImageMetadata } from '../dist/image-media.js';
 import editPlan from '../../skills/produce/references/edit-plan.js';
 import sceneParts from '../../skills/storyboard/references/scene-parts.js';
-import { setupProject, png, reviewedFixture } from './workflow-fixture.mjs';
+import { setupProject, png, reviewedFixture, synopsisFixture, readFixture } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { manageWorkflow } from '../dist/production-workflow.js';
 import { createRequire } from 'node:module';
@@ -81,11 +81,12 @@ after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 function finishStory(dir, primaryHookType = 'in_medias_res', hookFactors) {
   const episode = join(dir, '..');
-  writeFileSync(join(dir, 'synopsis.md'), 'A courier brings a letter back to the gate.');
-  const scenario = {primaryHookType, hookFactors, beats:[{events:[{kind:'action',text:'The courier returns the unopened letter.'}]}]};
+  const plan = synopsisFixture({primaryHookType,hookFactors});
+  writeFileSync(join(dir,'synopsis.md'),plan.document);
+  const scenario = {primaryHookType,hookFactors,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],beats:[{events:plan.events}]};
   writeFileSync(join(dir, 'scenario.md'), '---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify(scenario) + '\n```\n');
   const {storyRevision} = manageWorkflow({episode, action:'status'}).authoringStatus;
-  manageWorkflow({episode, action:'complete', authoringStage:'story', expectedRevision:storyRevision});
+  manageWorkflow({episode, action:'complete', authoringStage:'story', expectedRevision:storyRevision,decisionRead:readFixture(storyRevision)});
 }
 
 const scene = (no, extra = {}) => ({ no, place: '작업실', time: '낮', event: '한 사건이 벌어진다', charge: { open: '-', close: '+' }, turn: '모르던 것을 알게 된다', ...extra });
@@ -2180,9 +2181,10 @@ describe('images and the video prompt follow the icon attributes', () => {
       {events:[{kind:'dialogue', character:'mina', text:'안녕'}]},
     ]})+'\n```\n');
     const status = () => manageWorkflow({episode,action:'status'}).authoringStatus;
-    manageWorkflow({episode,action:'complete',authoringStage:'story',expectedRevision:status().storyRevision});
     const reviewed = status().boardRevision;
-    manageWorkflow({episode,action:'complete',authoringStage:'storyboard',expectedRevision:reviewed});
+    // This image-only regression resumes a previously reviewed legacy board.
+    writeFileSync(join(episode,'.work','production-workflow.json'),JSON.stringify({version:2,completed:[],
+      authoring:{story:status().storyRevision,storyboard:reviewed}}));
     reviewCamera(dir);
     const generate = (guideFrame, extra={}) => ROUTES.shot_image({path:dir,id,guideFrame,...extra});
     const capture = async (guideFrame, extra={}) => {
@@ -3506,9 +3508,9 @@ describe('primary opening hook', () => {
 
 describe('scenario_check runner', () => {
   it('checks every inline candidate before handoff without writing a project or requiring cast', () => {
-    const option = {direction:'D1', text:'The lock clicks twice.', primaryHookType:'sensory_pattern'};
+    const option = synopsisFixture({primaryHookType:'sensory_pattern'}).option;
     const check = synopses => checkScenario(scenarioCheckSchema.parse({synopses}));
-    assert.deepEqual(check([option, {...option,direction:'D2'}]).synopses.map(x => x.primaryHookType), ['sensory_pattern','sensory_pattern']);
+    assert.deepEqual(check([option, synopsisFixture({primaryHookType:'sensory_pattern',direction:'D2'}).option]).synopses.map(x => x.primaryHookType), ['sensory_pattern','sensory_pattern']);
     const result = check([option, {direction:'D1',text:' ',primaryHookType:['sensory_pattern']}]);
     assert.deepEqual(result.findings.map(f=>f.code), ['synopsis_direction','synopsis_text','hook_type_invalid']);
     assert.equal(result.synopses, undefined);

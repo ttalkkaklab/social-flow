@@ -106,6 +106,8 @@ not inherit a publishing schedule or automatic queue authorization.
 
 ## Coordinate the steps
 
+Apply the [synopsis and beat handoff](../story/synopsis-handoff.md) to every candidate. Include its checked presentation in the user-facing handoff before the director expands the selection.
+
 Read [the production order](../_shared/production-workflow.md) (user directive 2026-10-31).
 The author reads the [selected hook factors](../storyboard/references/hook-factor-authoring.md) for the episode format before writing the synopsis. Carry them into the selected scenario and use the corresponding storyboard practices when writing the shots. The author validates each synopsis candidate with `scenario_check`, runs its reality
 check and completes the [opening review](../storyboard/references/opening-review.md).

@@ -2,6 +2,10 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Show the five stages and beat sheet (owner directive, 2026-12-08)
+
+Present each authored or rewritten synopsis with the five answers, their supporting passages, the cost of the choice and the ordered beat sheet. Use the [synopsis handoff](skills/story/synopsis-handoff.md) for inline, episode, combined and unattended work. Each new story or storyboard completion binds the independent reading to the current revision and the performed evidence. Drafts and archival reads remain available.
+
 ## Generated shot boundaries (owner directive, 2026-12-07)
 
 Across video models, open a shot at each new speaker, spoken sentence or cut to a different camera setup. Combine simultaneous boundaries. Aim for three seconds of speech and split above four. Preserve locked words in order across a natural clause break. A continuous camera move can stay in one shot. Draw every opening and bind it in the compiled video request. When an operation runs out of composition inputs, generate the same scene in parts at an existing cut. Keep the exact words in the native soundtrack.

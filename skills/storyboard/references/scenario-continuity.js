@@ -16,8 +16,8 @@ function readScenarioContinuity(directory, board) {
   const source = path.join(directory, 'scenario.md');
   const findings = [], links = [];
   const warn = (what, scenes = []) => findings.push({level:'warn', code:'scenario_continuity', where:'scenario.md', what, scenes});
-  let dialogue = null;
-  const report = status => ({source, status, links, findings, dialogue});
+  let dialogue = null, beatCoverage;
+  const report = status => ({source, status, links, findings, dialogue, ...(beatCoverage ? {beatCoverage} : {})});
   const newBoard = board.STORY?.scenarioContinuityVersion === 1;
   const hasBindings = board.STRUCTURE?.scenes?.some(scene => scene.pictureBeats?.some(beat => beat.scenarioEvents?.length));
   const unrecorded = () => {
@@ -48,6 +48,9 @@ function readScenarioContinuity(directory, board) {
   if (!events.size && !dependencies.length && !findings.length && !hasBindings) return unrecorded();
 
   const placements = picturePlacements(board, events, warn);
+  if (Array.isArray(draft.synopsisBeatEvents)) {
+    beatCoverage = synopsisCoverage(draft.synopsisBeatEvents, events, placements, warn);
+  }
   const endpoint = key => {
     const pictures = (placements.get(key) ?? []).map(({scene, pictureBeat, opening, owners, spoken}) =>
       ({scene, pictureBeat, opening, shots:owners.map(({id, performance}) => ({id, performance})),
@@ -64,6 +67,41 @@ function readScenarioContinuity(directory, board) {
   if (findings.length) return report('needs_attention');
   if (links.length) return report('linked');
   return declared ? report('none_declared') : unrecorded();
+}
+
+// Advance through the actual action string and speech spans, including several turns on one shot.
+function synopsisCoverage(keys, events, placements, warn) {
+  const actionEnds = new Map(), adaptations = new Map();
+  let previous;
+  return keys.map(key => {
+    const rows = placements.get(key) || [], row = rows[0], owner = row?.owners[0], event = events.get(key);
+    const missing = reason => {
+      warn(reason + ' (' + key + ').', row ? [row.scene] : []);
+      return {key, passages:[]};
+    };
+    if (rows.length !== 1 || row.owners.length !== 1 || !event || owner.playback === undefined)
+      return missing('Bind this turn to exactly one picture with a playable shot');
+    if (previous && (previous.lastPlayback > owner.playback || previous.picture > row.picture ||
+        (previous.picture === row.picture && previous.position >= row.position)))
+      return missing('Place this turn after its preceding turn in both picture and playback order');
+    let passage = event.text, lastPlayback = owner.playback;
+    if (event.kind === 'action') {
+      passage = row.evidence ?? event.text;
+      if (typeof passage !== 'string' || !/[\p{L}\p{N}]/u.test(passage)) return missing('Quote the shot action');
+      const start = owner.action.indexOf(passage,actionEnds.get(owner.id) ?? 0);
+      if (start < 0) return missing('Quote a distinct passage of the actual shot action in performance order');
+      if (row.evidence && adaptations.has(passage) && adaptations.get(passage) !== event.text)
+        return missing('Give different source actions distinguishable on-screen evidence');
+      if (row.evidence) adaptations.set(passage,event.text);
+      actionEnds.set(owner.id,start + passage.length);
+    } else {
+      if (!row.spoken || (previous?.speechEnd !== undefined && row.spoken.start <= previous.speechEnd))
+        return missing('Place this turn in its actual spoken words in order');
+      lastPlayback = row.spoken.lastPlayback;
+    }
+    previous = {lastPlayback, picture:row.picture, position:row.position, speechEnd:row.spoken?.end ?? previous?.speechEnd};
+    return {key, shotId:owner.id, passages:[passage], ...(event.kind === 'action' && passage !== event.text ? {sourceAction:event.text} : {})};
+  });
 }
 
 function picturePlacements(board, events, warn) {
@@ -88,7 +126,8 @@ function picturePlacements(board, events, warn) {
   for (const [index, shot] of (board.SCENES ?? []).entries()) {
     if (!shot.pictureBeat || shot.type === 'broll' || shot.type === 'outro') continue;
     if (!cards.has(shot.scene)) cards.set(shot.scene, []);
-    cards.get(shot.scene).push({beat:shot.pictureBeat, id:shot.id, index, performance:excerpts.get(index + 1) ?? []});
+    const action = [shot.timeline?.action,shot.shot?.videoDesign?.action,shot.visual?.action].find(v => typeof v === 'string' && v.trim());
+    cards.get(shot.scene).push({action:action || '', beat:shot.pictureBeat, id:shot.id, index, playback:playbackIndex.get(index), performance:excerpts.get(index + 1) ?? []});
   }
   const sceneOrder = (board.STRUCTURE?.sequences ?? []).flatMap(sequence => sequence.scenes);
   let picture = 0;
@@ -102,7 +141,7 @@ function picturePlacements(board, events, warn) {
       for (const [position, key] of keys.entries()) {
         if (!events.has(key)) warn('Picture ' + beat.key + ' refers to unknown scenario event ' + key, [no]);
         if (!placements.has(key)) placements.set(key, []);
-        placements.get(key).push({scene:no, pictureBeat:beat.key, opening:beat.opening, picture, position, owners, spoken:speech.get(key)});
+        placements.get(key).push({scene:no, pictureBeat:beat.key, opening:beat.opening, picture, position, owners, evidence:beat.scenarioEvidence?.[key], spoken:speech.get(key)});
       }
     }
   }
@@ -196,7 +235,7 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
     if (start === -1) { positions.set(key, null); continue; }
     const end = start + target.length - 1;
     const shotIds = [...new Set(tokens.slice(start, end + 1).map(token => token.card.id))];
-    positions.set(key, {start, end, lastShot:tokens[end].index, lastPosition:tokens[end].position, shotIds});
+    positions.set(key, {start, end, lastShot:tokens[end].index, lastPlayback:tokens[end].playback, lastPosition:tokens[end].position, shotIds});
     next = Math.max(next, start + target.length);
     for (let i = start; i < start + target.length; i++) occupied.add(i);
   }

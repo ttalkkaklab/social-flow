@@ -170,7 +170,7 @@ function analyse(src, research, opts = {}) {
   }
   return { meta:m, findings };
 }
-function checkPath(target, { authoring = false, source } = {}) {
+function checkPath(target, { authoring = false, source, synopsisSource, draft = false } = {}) {
   if (typeof source !== 'string' && !fs.existsSync(target)) throw Error('path not found: ' + target);
   const directory = fs.existsSync(target) && fs.statSync(target).isDirectory();
   if (directory && source !== undefined) throw Error('A proposed scenario source requires a single file path');
@@ -202,6 +202,19 @@ function checkPath(target, { authoring = false, source } = {}) {
     });
     if (authoring && m.version !== 'scenario-v2')
       result.findings.push({level:'bad', code:'hook_type_required', where:file, what:'hook_type_required: new scenarios require a scenario-v2 primaryHookType'});
+    if (result.data && authoring && path.basename(file) === 'scenario.md') {
+      const name = path.join(directory,'synopsis.md');
+      const plans = require('../../_shared/episode-authoring/synopsis-plan.js');
+      const selected = synopsisSource ?? (fs.existsSync(name) ? fs.readFileSync(name,'utf8') : '');
+      const synopsis = plans.savedSynopsis(selected);
+      const level = draft ? 'warn' : 'bad';
+      if (synopsis.findings.length) {
+        findings.push(...synopsis.findings.map(f => ({...f,level,where:name})));
+      } else {
+        try { plans.scenarioBeatKeys(synopsis,src); }
+        catch (error) { findings.push({level,code:'synopsis_beat_mapping',where:file,what:error.message}); }
+      }
+    }
     if (result.data) {
       const { difference, primaryHookType, hookFactors, ...story } = result.data;
       stories.push(JSON.stringify(story));

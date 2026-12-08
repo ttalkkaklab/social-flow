@@ -7,7 +7,7 @@ import { manageProject } from '../dist/project.js';
 import { ROUTES } from '../dist/handlers.js';
 import { readBoard } from '../dist/storyboard.js';
 import { manageWorkflow } from '../dist/production-workflow.js';
-import { reviewedFixture, setupProject } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject, synopsisFixture, readFixture } from './workflow-fixture.mjs';
 import authoring from '../../skills/storyboard/references/episode-authoring.js';
 
 test('text storyboard completion checks the stored hook and reports an unreviewed opening honestly', t => {
@@ -54,9 +54,12 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   };
   const workflow = async args => JSON.parse(await tool('production_workflow', {episode,...args}));
   const status = async () => (await workflow({action:'status'})).authoringStatus;
-  const complete = async (name, expectedRevision) => workflow({action:'complete',authoringStage:name,expectedRevision});
+  const line = synopsisFixture().option.text;
+  const complete = async (name, expectedRevision) => workflow({action:'complete',authoringStage:name,expectedRevision,
+    ...(expectedRevision ? {decisionRead:readFixture(expectedRevision)} : {})});
   const sequences = [{id:'q1',title:'Return',purpose:'Discover who sent the letter.'}];
-  const scene = {sequence:'q1',no:1,speakers:[],place:'Post office',time:'Morning',directionDefaults:{camera:'camera.static'},
+  const scene = {sequence:'q1',no:1,speakers:['narrator'],place:'Post office',time:'Morning',directionDefaults:{camera:'camera.static'},
+    pictureBeats:[{key:'fare',summary:line,opening:'A courier at the window.',scenarioEvents:['fare','gift']}],
     event:'An envelope returns.',summary:'A torn envelope slides through the slot.', exitTransition:{transition:'end'}};
   const sequence = () => tool('story_sequence',{path:dir,sequences,primaryHookType:'in_medias_res'});
   assert.equal((await status()).nextRole, 'writer');
@@ -89,7 +92,16 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await assert.rejects(complete('storyboard'), /out_of_order/);
   await assert.rejects(complete('story'), /expected_revision_required/);
   const firstStory = (await status()).storyRevision;
-  writeFileSync(join(dir,'synopsis.md'), 'A courier tries to return a torn letter.');
+  await assert.rejects(complete('story',firstStory),/synopsis_plan_required/);
+  function savePlan(prefix) {
+    const initial = synopsisFixture();
+    const plan = prefix ? synopsisFixture({text:prefix + ' ' + initial.option.text}) : initial;
+    writeFileSync(join(dir,'synopsis.md'),plan.document);
+    const selected = {...scenario,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],beats:[{events:plan.events.map(e =>
+      ({...e,kind:'narration',character:'narrator',delivery:'voiceover'}))}]};
+    writeFileSync(join(dir,'scenario.md'),'---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify(selected) + '\n```\n');
+  }
+  savePlan();
   await assert.rejects(complete('story',firstStory), /head_moved/);
   const currentStory = (await status()).storyRevision;
   await complete('story',currentStory);
@@ -99,8 +111,9 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await assert.rejects(tool('story_scene',{path:dir,scenes:[{...scene,videoDirection:direction}]}), /authoring_out_of_order/);
   scene.videoDirection = {openingPositions:[],emotion:'Curiosity.'};
   await tool('story_scene',{path:dir,scenes:[scene]});
-  await tool('story_shot',{path:dir,shots:[{scene:1,summary:scene.summary,place:scene.place}]});
+  await tool('story_shot',{path:dir,shots:[{scene:1,pictureBeat:'fare',summary:scene.summary,place:scene.place}]});
   await tool('shot_characters',{path:dir,shots:[{id:'s0001',characters:[]}]});
+  await tool('shot_dialogue',{path:dir,shots:[{id:'s0001',lines:[{speaker:'narrator',tts:line,delivery:'voiceover',spokenSeconds:3.6}]}]});
   await assert.rejects(complete('storyboard',(await status()).boardRevision),/framing/);
   await tool('shot_icons',{path:dir,shots:[{id:'s0001',size:'cu',angle:'eye',render:{mode:'generated_video'},frames:{mode:'first'}}]});
   const prompt = expectedBoardRevision => tool('shot_prompt',{path:dir,expectedBoardRevision,id:'s0001',action:'Hold as the flap opens.'});
@@ -165,7 +178,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   assert.equal((await status()).validatedRevisions.storyboard,null);
   await assert.rejects(tool('prompt_write',{episode,expectedBoardRevision:ready.boardRevision,expectedSha256:readBoard(dir).sha256,
     imagePromptDrafts:[{id:'s0001',role:'start',prompt:'A torn envelope.'}]}), /authoring_out_of_order/);
-  writeFileSync(join(dir,'synopsis.md'), 'A courier finds two letters.');
+  savePlan('Rain falls.');
   await assert.rejects(sequence(), /authoring_out_of_order/);
   await assert.rejects(tool('story_scene',{path:dir,scenes:[scene]}), /authoring_out_of_order/);
   await assert.rejects(patchShot(shot=>({...shot,summary:'Two envelopes arrive.'})), /authoring_out_of_order/);
@@ -180,7 +193,8 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await assert.rejects(apply({expectedBoardRevision:ready.boardRevision,imagePromptDrafts:[{id:'s0001',role:'start',prompt:'Show the torn corner.'}]}), /head_moved/);
   assert.deepEqual(readFileSync(boardFile), unchangedBoard);
   await prompt(revised.boardRevision);
-  await tool('story_shot',{path:dir,shots:[{scene:1,summary:'The slot shuts.',place:scene.place}]});
+  await tool('story_scene',{path:dir,scenes:[{...scene,pictureBeats:[...scene.pictureBeats,{key:'end',summary:'The slot shuts.',opening:'A closing mail slot.'}]}]});
+  await tool('story_shot',{path:dir,shots:[{scene:1,pictureBeat:'end',summary:'The slot shuts.',place:scene.place}]});
   await tool('story_scene',{path:dir,split:{beforeShot:'s0002'},scenes:[
     {...scene,exitTransition:{transition:'cut'}}, {...scene,no:2,event:'The slot shuts.',summary:'The slot shuts.'}]});
   assert.deepEqual(readBoard(dir).win.SCENES.map(shot=>shot.scene),[1,2]);

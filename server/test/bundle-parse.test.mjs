@@ -1,3 +1,4 @@
+import { synopsisFixture } from './workflow-fixture.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -67,7 +68,7 @@ test('the installed stdio surface validates inline candidates and prepares a bli
   assert.equal(new Set(factorIds).size, 8);
   const practices = [];
   for (const format of ['shorts-9x16', 'youtube-long-16x9']) {
-    const choices = { ...option, hookFactors: factorIds };
+    const choices = synopsisFixture({primaryHookType:'cause_mystery',hookFactors:factorIds}).option;
     const checked = await client.callTool({name:'scenario_check',arguments:{format,synopses:[choices]}});
     const payload = JSON.parse(checked.content[0].text);
     assert.deepEqual(payload.synopses, [choices]);
@@ -79,7 +80,7 @@ test('the installed stdio surface validates inline candidates and prepares a bli
   assert.ok(practices[0].every((row,index)=>row.synopsis !== practices[1][index].synopsis && row.storyboard !== practices[1][index].storyboard));
   const checked = await client.callTool({ name: 'scenario_check', arguments: { synopses: [option] } });
   assert.ok(!checked.isError, checked.content[0].text);
-  assert.deepEqual(JSON.parse(checked.content[0].text).synopses, [option]);
+  assert.ok(JSON.parse(checked.content[0].text).findings.some(f => f.code === 'synopsis_beats'));
   const result = await client.callTool({ name: 'story_opening_review', arguments: {
     action: 'prepare', stage: 'synopsis', surface: 'vertical feed', audience: 'home cooks',
     synopses: [{ ...option, hookFactors: ['visual_hook'], opening: [{ start: 0, end: 2, kind: 'visual', text: 'One row of dumplings is split.' }] }],
