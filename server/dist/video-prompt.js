@@ -159,6 +159,8 @@ function cameraPredicates(prose) {
     const predicates = [];
     for (const sentence of prose.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' ').split(/[.!?;\n]+/)) {
         const start = sentence.trim().replace(/^\[Shot \d+\]\s*/i, '');
+        if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start))
+            continue;
         const subject = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
         const camera = subject && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject.index))
             ? start.slice(subject.index) : '';
@@ -212,8 +214,9 @@ export function scenePromptText(scene, camera, timeline, lines, bindTurns, profi
     return [...ordered(), videoTextPolicy()].filter(Boolean).join('\n');
 }
 /** Split the numbered paragraphs of a saved take before comparing them with shot-level choices. */
-export function cameraPromptSections(prompt, shotCount, includeShared = true) {
-    prompt = prompt.replace(/\{[\w.-]+\}/g, ' ');
+export function cameraPromptSections(prompt, shotCount, includeShared = true, keepReferences = false) {
+    if (!keepReferences)
+        prompt = prompt.replace(/\{[\w.-]+\}/g, ' ');
     const headings = [...prompt.matchAll(/^\s*(?:\[Shot (\d+)\]|Shot (\d+):)[ \t]*/gim)];
     if (!headings.length)
         return shotCount === 1 ? [prompt] : undefined;
@@ -261,6 +264,10 @@ export function cameraDrift(prompt, movement) {
     const axisMove = /^(pan|tilt|crane|zoom|dolly) (left|right|up|down|in|out)$/.exec(expected ?? '');
     if (axisMove && families.includes(axisMove[1] + ' ' + oppositeSides[axisMove[2]]))
         return 'contradicted';
+    // Following a retreating subject around a curve still keeps the camera behind the subject.
+    if (expected === 'tracking from behind' && moving.some(s => /^(?:the )?(?:camera )?follows?\b/i.test(s) &&
+        /\bbehind\b/i.test(s) && !/\bin front of\b/i.test(s)))
+        return null;
     if (expected && families.some(matches))
         return null;
     if (expected && (families.some(family => !genericMatch(family, expected)) ||
@@ -448,6 +455,8 @@ export function withSceneCamera(shot, scenes) {
 export function attributeWords(key, row, camera = {}) {
     if (key === 'soundPerspective')
         return row.value === 'near' ? 'Sound perspective: close to the subject.' : 'Sound perspective: hear the whole room.';
+    if (key === 'camera' && row.route)
+        return cameraMoveWords({ ...row.route, movement: row.value }) + ' ' + sentence('Final composition: ' + row.route.end);
     if (key === 'cameraPolicy')
         return sentence(row.value);
     if (key === 'camera')

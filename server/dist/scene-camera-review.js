@@ -5,7 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { replaceBoardFile, routingHash } from './routing-files.js';
 import { placedJoinAudio } from './opening-review.js';
-import { resolvedDirection, sceneCameraMoves } from './video-prompt.js';
+import { quotedSegments } from './prompt-language.js';
+import { cameraDrift, cameraPromptSections, resolvedDirection, sceneCameraMoves } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 const text = z.string().trim().min(1);
 const assessment = z.object({ shotIds: z.array(text).min(1), observation: text, alternative: text, reason: text,
@@ -36,6 +37,96 @@ function receiptAt(episode, sceneNo) {
         throw new Error('camera_review_invalid: unexpected scene in ' + file);
     return { file, hash: createHash('sha256').update(raw).digest('hex'), record };
 }
+/** Keep the director's setups and locked turns intact when a saved prompt is replaced. */
+export function assertCameraPrompt(scene, cards, prompt, part = 'A') {
+    if (!Array.isArray(scene.directionDefaults?.cameraMoves))
+        return;
+    const groups = load('../../skills/storyboard/references/scene-parts.js').sceneParts(scene, cards);
+    const ids = groups.find(group => group.letter === part)?.shotIds;
+    const members = ids ? cards.filter(card => card.id && ids.includes(card.id)) : cards;
+    assertCameraParagraphs(scene, members, prompt);
+}
+/** Compare the physical instructions that will reach each setup, before a provider assigns picture slots. */
+export function cameraDirectionProblem(scene, card, words, incoming = false) {
+    const row = resolvedDirection(scene, [card]).shots[0].camera;
+    if (!row?.planned || !words.trim())
+        return;
+    const stage = words.replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu, ' ').trim();
+    const directions = incoming ? stage.replace(/^(?:(?:hard |match )?cut (?:to|back to)|reverse (?:angle on|to))\s+/i, '') : stage;
+    const { cutsWithinMove } = load('../../skills/storyboard/references/scene-direction.js');
+    if (cameraDrift(directions, row.value) === 'contradicted' || row.route &&
+        (/(?:^|[.!?]\s*)(?:remain|stay) (?:fixed|locked|static)\b/i.test(directions) || cutsWithinMove(directions)))
+        return 'scene_camera_conflict: ' + card.id + ' needs one setup following its scene camera plan. Put an edit at a shot boundary.';
+}
+export function takeCameraProblems(scene, members, direction) {
+    if (!Array.isArray(scene.directionDefaults?.cameraMoves))
+        return [];
+    const issues = [];
+    let start = 0;
+    for (const group of direction?.referenceContinuity?.groups ?? []) {
+        for (const card of members.slice(start, group.throughCard)) {
+            const problem = cameraDirectionProblem(scene, card, group.action);
+            if (problem)
+                issues.push(problem);
+        }
+        start = group.throughCard;
+    }
+    for (const [index, card] of members.entries()) {
+        const route = resolvedDirection(scene, [card]).shots[0].camera?.route;
+        const design = card.shot?.videoDesign;
+        const source = card.visual?.video?.promptSource;
+        const continuity = direction?.referenceContinuity;
+        const actions = Array.isArray(card.performance) ? card.performance.filter(beat => beat?.kind === 'action') : [];
+        const cues = [route?.path, route?.end, direction?.camera, direction?.action, direction?.h3Pacing?.brief,
+            continuity?.bridge, index === 0 && continuity?.opening, index === members.length - 1 && continuity?.closing,
+            card.timeline?.action, design?.before, design?.action, design?.after, source?.action, source?.end, card.visual?.action,
+            ...actions.map(beat => beat.videoDirection)];
+        for (const cue of cues)
+            if (typeof cue === 'string') {
+                const problem = cameraDirectionProblem(scene, card, cue);
+                if (problem)
+                    issues.push(problem);
+            }
+    }
+    return [...new Set(issues)];
+}
+export function assertCameraParagraphs(scene, members, prompt) {
+    if (!Array.isArray(scene.directionDefaults?.cameraMoves))
+        return;
+    const sections = cameraPromptSections(prompt, members.length, false, true);
+    if (!sections)
+        throw new Error('scene_camera_scope: write one numbered shot paragraph per setup in this part. Keep waypoints within that paragraph.');
+    const { orderedSpeech } = load('../../skills/storyboard/references/scene-direction.js');
+    const lines = members.map(card => orderedSpeech(card).flatMap(line => line.tts?.trim() ? [line.tts.trim()] : []));
+    const script = lines.flat();
+    function spokenWords(words) {
+        return [...quotedSegments(words, script)].flatMap(quote => {
+            const value = quote[0].slice(1, -1);
+            // A quoted inscription can share the frame with speech. Keep its visible carrier explicit.
+            const lead = words.slice(0, quote.index).split(/[.!?\n]/).at(-1) ?? '';
+            const inscription = /\b(?:sign|label|lettering|inscription|engraving|poster|placard|screen|display|badge|note|page|card|paper|envelope|ticket|shirt|book|wall|door|tag|stamp|banner|plaque)\b[^:;,!?]{0,65}\b(?:reads?|says?|shows?|displays?|bears?|spells?|marked|printed|engraved|labeled|labelled|written|stamped|painted|reading)\s*[:=]?\s*$/iu;
+            return inscription.test(lead) ? [] : [value];
+        });
+    }
+    if (JSON.stringify(spokenWords(prompt)) !== JSON.stringify(script))
+        throw new Error('scene_camera_speech: quote only the approved spoken turns, once in order. Identify any quoted lettering on its visible object.');
+    for (const [i, words] of sections.entries()) {
+        const card = members[i];
+        const preamble = prompt.split(/^\s*(?:\[Shot \d+\]|Shot \d+:)/im)[0];
+        const problem = cameraDirectionProblem(scene, card, words, true) || (preamble !== prompt && cameraDirectionProblem(scene, card, preamble));
+        if (problem)
+            throw new Error(problem);
+        for (const token of words.matchAll(/\{([^{}]+)\.image\}/gu)) {
+            const source = members.find(other => other.id !== card.id &&
+                other.visual?.guideFrames?.some((guide, index) => guide.cameraAnchor && token[1] === other.id + '-guide-' + (index + 1)));
+            if (source)
+                throw new Error('scene_camera_anchor_owner: ' + card.id + ' names a camera anchor belonging to ' + source.id + '. Use the guides for this setup.');
+        }
+        const occurrences = spokenWords(words);
+        if (JSON.stringify(occurrences) !== JSON.stringify(lines[i]))
+            throw new Error('scene_camera_speech: ' + members[i].id + ' must contain each original spoken turn once, in order and in quotes.');
+    }
+}
 function cameraCoverage(board, scene, cards) {
     const parts = new Map(scene?.parts?.map(part => [part.from, part]));
     const hasMove = (value) => typeof value === 'string' &&
@@ -55,7 +146,16 @@ function cameraCoverage(board, scene, cards) {
                 hasMove(scene?.directionDefaults?.cameraPolicy) || hasMove(card.visual?.camera?.path) || hasMove(card.timeline?.framing);
         return decided ? [] : [card.id ?? 'shot-' + (index + 1)];
     });
-    return { unresolvedShotIds, allowsModelDiscretion: board.STORY?.shotBoundaryVersion === undefined };
+    const routeProblems = load('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene, cards, true, board.STORY?.sceneCameraVersion === 1);
+    if (scene?.directionDefaults?.cameraMoves) {
+        const parts = load('../../skills/storyboard/references/scene-parts.js').sceneParts(scene, cards);
+        for (const [index, take] of [scene, ...scene.parts ?? []].entries()) {
+            const ids = parts[index]?.shotIds;
+            const scoped = ids ? cards.filter(card => card.id && ids.includes(card.id)) : cards;
+            routeProblems.push(...takeCameraProblems(scene, scoped, take.videoDirection));
+        }
+    }
+    return { unresolvedShotIds, ...(routeProblems.length ? { routeProblems } : {}), allowsModelDiscretion: board.STORY?.shotBoundaryVersion === undefined };
 }
 function missingCameraDecisions(coverage, review) {
     const delegated = new Set(review.assessments.filter(row => coverage.allowsModelDiscretion &&
@@ -132,17 +232,29 @@ export function cameraReviewPacket(episode, board, sceneNo) {
     const { record } = receiptAt(episode, sceneNo);
     const coverage = cameraCoverage(board, scene, cards);
     const pictures = registeredPictures(episode, scene, cards, nextOpening, nextScene);
+    for (const card of cards) {
+        let previous;
+        (card.visual?.guideFrames ?? []).forEach((guide, index) => {
+            if (!guide.cameraAnchor)
+                return;
+            const digest = pictures[card.id + '-guide-' + index]?.sha256;
+            if (digest && digest === previous)
+                (coverage.routeProblems ??= []).push('scene_camera_duplicate_picture: successive camera anchors use identical image bytes on ' + card.id + '.');
+            previous = digest;
+        });
+    }
     const revision = routingHash([directionRevision, pictures]);
     // A newly named composition changes the model's reference set. An ordinary
     // first picture in an existing frame slot can still be completed after review.
     const newComposition = Object.keys(pictures).some(slot => slot.includes('-composition-') && !record?.pictures?.[slot]);
     const current = record?.directionRevision === directionRevision && record.pictures && !newComposition &&
         Object.entries(record.pictures).every(([slot, seen]) => pictures[slot]?.path === seen.path && pictures[slot]?.sha256 === seen.sha256);
-    const stale = !current || (record?.verdict === 'ready' && missingCameraDecisions(coverage, record).length > 0);
+    const stale = !current || (record?.verdict === 'ready' && (!!coverage.routeProblems?.length || missingCameraDecisions(coverage, record).length > 0));
     const status = !record ? 'missing' : stale ? 'stale' : record.verdict;
     const shots = cards.map((s, i) => ({
         id: s.id ?? 'shot-' + (i + 1), action: s.summary ?? s.title, camera: s.visual?.camera, framing: s.shot?.size,
         techniques: s.shot?.techniques, performance: s.performance, dialogue: s.narration?.map(n => [n.speaker, n.tts]),
+        ...(scene?.directionDefaults?.cameraMoves ? { pictureBeat: s.pictureBeat, plannedCamera: resolvedDirection(scene, [s]).shots[0].camera } : {}),
         design: s.shot?.videoDesign, guideFrames: s.visual?.guideFrames, opening: s.visual?.frames?.start,
         transition: s.timeline?.transitionCue ?? s.transitionCue ?? s.timeline?.transition, edit: s.edit,
     }));
@@ -166,6 +278,8 @@ export function recordSceneCameraReview(episode, board, sceneNo, expectedRevisio
     if (review.assessments.some(row => row.modelDiscretion && (!coverage.allowsModelDiscretion || row.shotIds.length !== 1 ||
         !coverage.unresolvedShotIds.includes(row.shotIds[0]))))
         throw new Error('camera_review_discretion_scope: reserve modelDiscretion for one legacy shot with no authored camera choice');
+    if (review.verdict === 'ready' && coverage.routeProblems?.length)
+        throw new Error(coverage.routeProblems.join('\n'));
     const missing = missingCameraDecisions(coverage, review);
     if (review.verdict === 'ready' && missing.length)
         throw new Error('camera_review_direction_missing: choose a camera move, a deliberate hold or an applicable scene or part camera policy for ' +

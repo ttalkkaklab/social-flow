@@ -30,7 +30,7 @@ function directorShot(shot) {
   // Image files, observed reference bindings and generated prompt text stay outside the approval.
   const performance = {
     openingSound: shot.openingSound || undefined,
-    guideFrames: visual.guideFrames?.map(({triggers, picture, required}) => ({triggers, picture, required})),
+    guideFrames: visual.guideFrames?.map(({triggers, picture, required, cameraAnchor}) => ({triggers, picture, required, ...(cameraAnchor ? {cameraAnchor} : {})})),
     action: timing.action, visualAction: visual.action, opening: videoDesign?.before,
     designAction: videoDesign?.action, motion: videoDesign?.motion, closing: videoDesign?.after,
     endState: visual.frames?.endState, diegeticSound: shot.sound?.diegetic,

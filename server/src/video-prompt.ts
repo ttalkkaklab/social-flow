@@ -182,6 +182,7 @@ function cameraPredicates(prose: string): string[] {
   const predicates: string[] = [];
   for (const sentence of prose.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' ').split(/[.!?;\n]+/)) {
     const start = sentence.trim().replace(/^\[Shot \d+\]\s*/i, '');
+    if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
     const subject = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
     const camera = subject && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject.index))
       ? start.slice(subject.index) : '';
@@ -235,8 +236,8 @@ export function scenePromptText(scene: SceneVideoDirection, camera: string | und
 }
 
 /** Split the numbered paragraphs of a saved take before comparing them with shot-level choices. */
-export function cameraPromptSections(prompt: string, shotCount: number, includeShared = true): string[] | undefined {
-  prompt = prompt.replace(/\{[\w.-]+\}/g, ' ');
+export function cameraPromptSections(prompt: string, shotCount: number, includeShared = true, keepReferences = false): string[] | undefined {
+  if (!keepReferences) prompt = prompt.replace(/\{[\w.-]+\}/g, ' ');
   const headings = [...prompt.matchAll(/^\s*(?:\[Shot (\d+)\]|Shot (\d+):)[ \t]*/gim)];
   if (!headings.length) return shotCount === 1 ? [prompt] : undefined;
   if (headings.length !== shotCount || headings.some((h, i) => Number(h[1] ?? h[2]) !== i + 1)) return undefined;
@@ -278,6 +279,9 @@ export function cameraDrift(prompt: string, movement: string): 'missing' | 'cont
   const matches = (actual: string | undefined) => expected === actual || genericMatch(expected, actual);
   const axisMove = /^(pan|tilt|crane|zoom|dolly) (left|right|up|down|in|out)$/.exec(expected ?? '');
   if (axisMove && families.includes(axisMove[1] + ' ' + oppositeSides[axisMove[2]])) return 'contradicted';
+  // Following a retreating subject around a curve still keeps the camera behind the subject.
+  if (expected === 'tracking from behind' && moving.some(s => /^(?:the )?(?:camera )?follows?\b/i.test(s) &&
+      /\bbehind\b/i.test(s) && !/\bin front of\b/i.test(s))) return null;
   if (expected && families.some(matches)) return null;
   if (expected && (families.some(family => !genericMatch(family, expected)) ||
       said.some(s => cameraNegated.test(s) && matches(moveFamily(s))))) return 'contradicted';
@@ -423,7 +427,7 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
   return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
 }
 
-type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id?: string; speed?:string };
+type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id?: string; speed?:string; planned?:boolean; route?: {technique:string; cue:string; target:string; path:string; end:string; speed?:string} };
 type ResolvedRows = Record<string, ResolvedAttribute>;
 const directions = () => load('../../skills/storyboard/references/scene-direction.js') as {
   openingSoundWords(card:unknown):string;
@@ -468,6 +472,7 @@ export function withSceneCamera(shot:Record<string,unknown>, scenes:unknown) {
 }
 export function attributeWords(key: string, row: ResolvedAttribute, camera: Record<string,unknown> = {}) {
   if (key === 'soundPerspective') return row.value === 'near' ? 'Sound perspective: close to the subject.' : 'Sound perspective: hear the whole room.';
+  if (key === 'camera' && row.route) return cameraMoveWords({...row.route, movement:row.value}) + ' ' + sentence('Final composition: ' + row.route.end);
   if (key === 'cameraPolicy') return sentence(row.value);
   if (key === 'camera') return row.id || row.source === 'shot'
     ? cameraMoveWords({...(row.source === 'shot' ? camera : {}), speed:row.speed, movement:row.source === 'shot' ? row.value : directions().movement(row.id!)}) : row.value;

@@ -6,7 +6,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import { cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
+import { assertCameraPrompt, cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
@@ -110,8 +110,10 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
     return {sceneNo,status,revision};
   });
   return {sha256, boardRevision, validatedRevisions, tracked, cameraReviews,
-    imagePromptDrafts:(win.SCENES ?? []).flatMap(shot => Object.entries(shot.visual?.imagePromptDrafts ?? {})
-      .map(([role,prompt]) => ({id:shot.id,role,prompt}))),
+    imagePromptDrafts:(win.SCENES ?? []).flatMap(shot => [
+      ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role,prompt]) => ({id:shot.id,role,prompt})),
+      ...(shot.visual?.guideFrames ?? []).flatMap((guide,i) => guide.prompt ? [{id:shot.id,guideFrame:i+1,prompt:guide.prompt}] : []),
+    ]),
     videoPrompts:(win.STRUCTURE?.scenes ?? []).flatMap(scene => [
       {sceneNo:scene.no, prompt:scene.videoDirection?.prompt ?? null},
       ...(scene.parts ?? []).map((part,i) => ({sceneNo:scene.no, part:String.fromCharCode(66+i), prompt:part.videoDirection?.prompt ?? null})),
@@ -137,6 +139,7 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
     const key = sceneNo + '-' + (part ?? 'A');
     if (targets.has(key)) throw new Error('Duplicate video prompt for ' + key);
     targets.add(key);
+    assertCameraPrompt(scene,(win.SCENES ?? []).filter(card => card.scene === sceneNo),prompt,part);
     if (part && !scene.parts?.length) throw new Error('Unknown scene part ' + key);
     if (part && part !== 'A') {
       const owner = scene.parts?.[part.charCodeAt(0) - 66];
@@ -185,6 +188,6 @@ export const episodeAuthoringTools = [
 
 export const storyboardAliases = [
   {name:'storyboard_sequence', source:'story_sequence', description:'Create or revise the episode sequences and their story purposes.'},
-  {name:'storyboard_scene', source:'story_scene', description:'Direct a scene and its outgoing edit. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.'},
-  {name:'storyboard_shot', source:'story_shot', description:'Add or revise ordered shot cards within a directed scene.'},
+  {name:'storyboard_scene', source:'story_scene', description:'Direct a scene and its outgoing edit. Set directionDefaults.cameraMoves by pictureBeat with the technique, cue, target, physical path and end. Unlisted setups hold. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.'},
+  {name:'storyboard_shot', source:'story_shot', description:'Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Use ordinary guides for action in fixed shots. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds.'},
 ];

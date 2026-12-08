@@ -552,11 +552,11 @@
     const owner = take === scene ? scene : {...scene, videoDirection:{...scene?.videoDirection, ...take?.videoDirection}};
     const direction = director.resolve(owner || {}, [shot]).shots[0];
     const guides = Array.isArray(visual.guideFrames) ? visual.guideFrames : [];
-    const openingGuide = guides.find(guide => guide?.triggers?.includes('opening'));
+    const openingGuides = guides.filter(guide => guide?.triggers?.includes('opening') || guide?.cameraAnchor === 'start');
+    const openingGuide = openingGuides.find(guide => guide.cameraAnchor === 'start') || openingGuides[0];
     return {scene:scene?.no, shotId:shot.id, place:scene?.place, time:scene?.time, summary:shot.summary, direction,
       picture:opening ? openingGuide?.picture || design.before || shot.pictureSources?.shot_reference?.opening || shot.pictureSources?.scene_start?.opening || shot.timeline?.framing : director.closingState(shot),
-      openingGuides:opening ? guides.filter(guide => guide?.triggers?.includes('opening'))
-        .map(({triggers, picture, required}) => ({triggers, picture, required})) : undefined,
+      openingGuides:opening ? openingGuides.map(({triggers, picture, required, cameraAnchor}) => ({triggers, picture, required, cameraAnchor})) : undefined,
       openingPositions:opening ? owner?.videoDirection?.openingPositions : undefined,
       takeComposition:opening ? owner?.videoDirection?.referenceContinuity?.opening : owner?.videoDirection?.referenceContinuity?.closing,
       subjects:visual.characters || visual.character, bystanders:visual.bystanders, expression:visual.expression,
@@ -1723,7 +1723,7 @@
     return {locationId, findings};
   }
 
-  function executionCheck(win) {
+  function executionCheck(win, draftingCamera = false) {
     const out = [], bad = (where, what) => out.push({level: 'bad', where, what});
     if (!win || !Array.isArray(win.SCENES)) return [{level:'bad',where:'board',what:'SCENES must be an array'}];
     const shots = win.SCENES, ids = new Map();
@@ -1789,6 +1789,12 @@
         else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition');
       }
     });
+    for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion === 1 ||
+        shots.some(card => card?.scene === s.no && card.visual?.guideFrames?.some(frame => frame.cameraAnchor))))) {
+      const resolver = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
+      for (const problem of resolver.cameraPlanProblems(sc, shots.filter(s => s?.scene === sc.no), !draftingCamera, win.STORY?.sceneCameraVersion === 1))
+        out.push({level:draftingCamera && (problem.startsWith('scene_camera_anchors:') || problem.startsWith('scene_camera_plan_missing:')) ? 'warn' : 'bad', where:'scene ' + sc.no, what:problem});
+    }
     for (const no of sceneNos) out.push(...sceneGeography(win, no).findings);
     st.sequences.forEach(q => {
       if (!q || !text(q.id) || !Array.isArray(q.scenes)) { bad('structure', 'sequence requires id and scene references'); return; }
