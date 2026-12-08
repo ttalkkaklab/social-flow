@@ -10,7 +10,152 @@
  const LABELS={motion_html:'모션그래픽 · HTML',still_camera:'정지 이미지 · 카메라 무빙',character_html:'3D 캐릭터 · HTML',object_html:'3D 사물 · HTML',data_graph:'수치·그래프 · HTML',generated_video:'영상 생성',editorial_html:'짧은 인용·결론 · HTML',stock_video:'외부 영상 · 무료 소재'};
  const CHARTS={comparison:['bar','dot'],trend:['line'],share:['stacked-bar','donut','pie'],distribution:['histogram'],geographic:['map'],timeline:['timeline']};
  const text=x=>typeof x==='string'&&!!x.trim();
+ // Keep the authoring decision on the scene. Older renderers consume a flat list of
+ // shots, with shot-specific action, camera and chart data alongside the effective route.
+ function withSceneRender(card, route, forStorage = false) {
+  const plan = {...card.shot};
+  const {mode, purpose, reason, ...details} = plan.render || {};
+  let visual = card.visual;
+  if (!forStorage && mode && mode !== route.mode) {
+   if (route.mode === 'still_camera') {
+    const techniques = typeof module === 'object' && module.exports ? require('./film-techniques.js') : root.FILM_TECHNIQUES;
+    if (Array.isArray(plan.techniques)) plan.techniques = plan.techniques.filter(pick => {
+     const entry = techniques.byId[pick.id];
+     return !(entry?.category === 'camera' && (entry.fields.movement || entry.fields.focus || entry.fields.accent));
+    });
+    if (visual?.camera) {
+     const {movement, speed, amplitude, target, path, purpose, cue, end, ...camera} = visual.camera;
+     visual = {...visual, camera:Object.keys(camera).length ? camera : undefined};
+    }
+   } else if (mode === 'still_camera') {
+    delete details.camera;
+    if (details.motionIntent?.type === 'intentional_still') delete details.motionIntent;
+   }
+  }
+  const render = forStorage ? details : {...details, ...route};
+  if (Object.keys(render).length) plan.render = render;
+  else delete plan.render;
+  return {...card, shot:plan, ...(visual ? {visual} : {})};
+ }
+ function sceneRenderShots(board, forStorage = false) {
+  const cards = board.SCENES;
+  if (!Array.isArray(cards) || !Array.isArray(board.STRUCTURE?.scenes)) return cards;
+  const routes = new Map(board.STRUCTURE.scenes.filter(scene => scene?.render?.mode).map(scene => [scene.no, scene.render]));
+  if (!routes.size) return cards;
+  return cards.map(card => {
+   const route = routes.get(card?.scene);
+   return route && card && isDirectedCard(card) ? withSceneRender(card, route, forStorage) : card;
+  });
+ }
  function exempt(scene){return scene.type==='outro'||(scene.visual?.reuse===undefined&&!scene.visual?.video&&(['recording','screencast'].includes(scene.visual?.source)||scene.visual?.picture==='recording'))}
+ function isDirectedCard(card) {
+  return card.type !== 'broll' && !exempt(card) && card.visual?.reuse === undefined;
+ }
+ function suppliedFootage(card) {
+  const visual = card.visual || {};
+  return visual.reuse !== undefined || ['recording','screencast'].includes(visual.source) ||
+   visual.picture === 'recording' || (visual.source === 'stock' && text(visual.clip));
+ }
+ function sceneVideoIssue(scene, cards) {
+  const mode = scene?.render?.mode;
+  if (mode && mode !== 'generated_video') return 'the scene render route is ' + mode;
+  const supplied = cards.filter(card => suppliedFootage(card));
+  if (!supplied.length) {
+   const other = !mode && cards.find(card => card.shot?.render?.mode && card.shot.render.mode !== 'generated_video');
+   return other ? 'shot ' + other.id + ' uses ' + other.shot.render.mode + '. Select its authored edit route.' : null;
+  }
+  const ids = supplied.map(card => card.id).join(', ');
+  if (supplied.length === cards.length)
+   return 'supplied footage ' + ids + ' plays its existing clip. Clear an obsolete generated route with storyboard_apply.scenes [{no, render:null}].';
+  return 'supplied footage ' + ids + ' shares a generated take with ' + cards.filter(card => !suppliedFootage(card)).map(card => card.id).join(', ') +
+   '. Give the supplied insert its own scene and preserve its original clip.';
+ }
+ // Only editorial decisions belong to the director's handoff. Source assets, frame
+ // timings, generated prompts and the finished slide belong to later stages.
+ function directorRenderFindings(board, {allowLegacyShots = false} = {}) {
+  const findings = [];
+  const scenes = new Map((board.STRUCTURE?.scenes || []).map(scene => [scene.no, scene]));
+  const reported = new Set();
+  const cardsByScene = new Map();
+  for (const card of board.SCENES || []) {
+   if (!['broll','outro'].includes(card.type)) {
+    if (!cardsByScene.has(card.scene)) cardsByScene.set(card.scene, []);
+    cardsByScene.get(card.scene).push(card);
+   }
+  }
+  for (const [no, cards] of cardsByScene) {
+   const owner = scenes.get(no);
+   if (owner?.render?.mode !== 'generated_video') continue;
+   const issue = sceneVideoIssue(owner, cards);
+   if (issue) findings.push({code:'scene_render_direction',where:'scene ' + no,what:issue});
+  }
+  for (const card of board.SCENES || []) {
+   const scene = scenes.get(card.scene);
+   const route = scene?.render;
+   const report = (what, onScene = false) => {
+    const where = !scene ? 'shot ' + card.id : 'scene ' + scene.no + (onScene ? '' : ' shot ' + card.id);
+    const key = where + ' ' + what;
+    if (!reported.has(key)) findings.push({code:'scene_render_direction', where, what});
+    reported.add(key);
+   };
+   if (allowLegacyShots && !route && Object.hasOwn(LABELS, card.shot?.render?.mode)) continue;
+   const directed = isDirectedCard(card);
+   const visual = card.visual || {};
+   if ((card.narration || []).some(line => text(line?.tts)) &&
+       (!directed || suppliedFootage(card) || route?.mode !== 'generated_video'))
+    report('This spoken line needs a generated scene with its own native soundtrack. Keep the exact line on its video take. A supplied recording can play its original audio.');
+   if (!scene || ['broll','outro'].includes(card.type)) continue;
+   if (!directed) {
+    if (visual.reuse !== undefined) {
+     const issues = productionMode().reuseErrors(card);
+     for (const issue of issues) report(issue);
+    } else if (!text(card.visual?.clip) || !text(card.visual?.shot) || !text(card.visual?.action)) {
+     report('For a supplied recording, name the clip, what is visible and the recorded action in visual.clip, visual.shot and visual.action.');
+    }
+    continue;
+   }
+   if (!route || !Object.hasOwn(LABELS, route.mode)) {
+    report('Choose scenes[].render.mode with storyboard_scene before handing off this scene.', true);
+    continue;
+   }
+   const fullVideo = board.PRODUCTION?.mode === 'full_video' && route.mode === 'generated_video';
+   if (route.purpose !== undefined && !Object.hasOwn(PURPOSES, route.purpose))
+    report('Choose a supported scenes[].render.purpose.', true);
+   if (Object.hasOwn(PURPOSES, route.purpose) && !(fullVideo && route.purpose !== 'archive') &&
+       !modesFor(route.purpose).includes(route.mode) &&
+       !(route.purpose === 'place' && route.mode === 'generated_video' && productionMode()?.isDrone(card.visual?.camera)))
+    report(route.purpose + ' calls for ' + modesFor(route.purpose).join(' or ') + '. Revise the purpose or mode with storyboard_scene.');
+   if (['no_video','stills_only'].includes(board.PRODUCTION?.mode) && route.mode === 'generated_video')
+    report('The saved production mode excludes generated video. Choose a compatible scene route.', true);
+   const plan = card.shot || {}, detail = plan.render || {};
+   if (route.mode === 'motion_html') {
+    const graphic = plan.motionGraphic;
+    const catalog = typeof module === 'object' && module.exports ? require('./motion-graphics.js') : root.MOTION_GRAPHICS;
+    if (!graphic || graphic.version !== 1 || !Object.hasOwn(catalog.TYPES, graphic.type) ||
+        !['data','recording','reenactment','metaphor'].includes(graphic.evidence) || !text(graphic.intent) ||
+        !Array.isArray(graphic.beats) || !graphic.beats.length ||
+        graphic.beats.some((beat, i) => !text(beat?.action) || !Number.isFinite(beat.at) ||
+         beat.at < 0 || beat.at > 1 || (i > 0 && beat.at <= graphic.beats[i-1].at)))
+     report('Set shot_icons.shots[].motionGraphic with the graphic type, viewer takeaway, evidence and ordered visible beats.');
+    const familyRoute = catalog.TYPES[graphic?.type]?.route;
+    if (['stock_video','object_html','character_html'].includes(familyRoute) || graphic?.evidence === 'recording')
+     report('Use the source footage or physical subject route for this design. An authored diagram can represent a reenactment or metaphor.');
+   } else if (route.mode === 'data_graph') {
+    const data = detail.data;
+    if (!CHARTS[route.purpose]?.includes(data?.chart) || !text(data?.source) ||
+        !text(data?.unit) || !Array.isArray(data?.values) || data.values.length < (data.chart === 'map' ? 1 : 2) ||
+        data.values.some(value => !text(value?.label) || (route.purpose === 'timeline' ? !text(value.date) :
+         !Number.isFinite(value.value) && !(data.chart === 'map' && value.value === null))))
+     report('Supply the chart, source, unit and labelled values in shot.render.data.');
+   } else if (['character_html','object_html'].includes(route.mode)) {
+    if (!text(detail.action)) report('Describe the visible change in shot.render.action.');
+    if (route.mode === 'character_html' && !detail.actors?.some(text)) report('Name the performers in shot.render.actors.');
+   } else if (route.mode === 'editorial_html' && route.purpose === 'evidence_quote') {
+    if (!text(detail.evidence?.source) || !text(detail.evidence?.quote)) report('Supply the source and exact quotation in shot.render.evidence.');
+   }
+  }
+  return findings;
+ }
  function recommend(purpose){return PURPOSES[purpose]||null}
  function modesFor(purpose){const d=PURPOSES[purpose];return d?[d].concat(ALTERNATIVES[purpose]||[]):[]}
  const httpUrl=s=>typeof s==='string'&&/^https?:\/\/\S+$/.test(s);
@@ -380,6 +525,7 @@ if(r.mode==='data_graph'||(fullVideo&&CHARTS[r.purpose])){
  const normalize=s=>String(s||'').toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
  function checkEpisode(win,{advice=[]}={}){
   const scenes=win.SCENES||[],errors=[],reasons=new Map();
+  const routedScenes=new Set((win.STRUCTURE?.scenes||[]).filter(sc=>sc?.render).map(sc=>sc.no)), counted=new Set();
   if(win.PRELUDE!=null)errors.push('PRELUDE is outside the checked timeline; put the opening in SCENES with its route, duration and assets');
   let textCount=0,textSeconds=0,total=0;
   scenes.forEach((s,i)=>{
@@ -387,7 +533,9 @@ if(r.mode==='data_graph'||(fullVideo&&CHARTS[r.purpose])){
    total+=Number.isFinite(s.duration)?s.duration:0;
    const r=s.shot?.render,slide=s.visual?.slide;
    const key=normalize(r?.reason);
-   if(key){const shots=reasons.get(key)||[];shots.push(i+1);reasons.set(key,shots)}
+   if(key && (!routedScenes.has(s.scene) || !counted.has(s.scene))){
+    const shots=reasons.get(key)||[];shots.push(i+1);reasons.set(key,shots);counted.add(s.scene);
+   }
    if(r?.mode==='editorial_html'||slide?.subject?.kind==='type'||slide?.kind==='kinetic'){
     textCount++;textSeconds+=Number.isFinite(s.duration)?s.duration:0;
     if(!r||!['editorial_html','motion_html'].includes(r.mode))errors.push('shot '+(i+1)+': text-led slides must use editorial_html; motionBeats cannot turn typography into subject motion');
@@ -399,7 +547,7 @@ if(r.mode==='data_graph'||(fullVideo&&CHARTS[r.purpose])){
   if((!long&&textCount>2)||(long&&total>0&&textSeconds/total>0.2))errors.push('text-led slides dominate: at most 2 per short, or 20% of generated duration in long-form; use source images, acted processes or actual charts where the content calls for them');
   advice.push(...errors); return [];
  }
- const api={PURPOSES,ALTERNATIVES,LABELS,STILL_CAMERA_EFFECTS,CHARTS,PREVIZ_RENDERERS,PREVIZ_HANDOFFS,IMAGE_ROLES,IMAGE_USES,referenceConstraints,hasStructuredImages,imageReferences,checkImageReferences,recommend,modesFor,checkLicense,exempt,framePlan,checkFrames,checkPreviz,previzHandoff,checkScene,checkData,checkMap,checkEpisode};
+ const api={withSceneRender,sceneRenderShots,isDirectedCard,suppliedFootage,sceneVideoIssue,directorRenderFindings,PURPOSES,ALTERNATIVES,LABELS,STILL_CAMERA_EFFECTS,CHARTS,PREVIZ_RENDERERS,PREVIZ_HANDOFFS,IMAGE_ROLES,IMAGE_USES,referenceConstraints,hasStructuredImages,imageReferences,checkImageReferences,recommend,modesFor,checkLicense,exempt,framePlan,checkFrames,checkPreviz,previzHandoff,checkScene,checkData,checkMap,checkEpisode};
 
  if(typeof module==='object'&&module.exports)module.exports=api;else root.RENDER_ROUTING=api;
 })(typeof window==='object'?window:globalThis);

@@ -117,6 +117,7 @@ export function sceneVideoTiming(board, episode, only) {
     const { resolveVideoChoice, videoSlot } = load('../../skills/storyboard/references/production-mode.js');
     const { sceneSpeechRoute } = load('../../skills/_shared/scene-cast.js');
     const { shotCoverageSeconds } = load(structurePath);
+    const { suppliedFootage } = load('../../skills/storyboard/references/render-routing.js');
     const stillsOnly = ['no_video', 'stills_only'].includes(String(board.PRODUCTION?.mode));
     const owners = board.STRUCTURE?.scenes;
     if (!Array.isArray(owners) || !Array.isArray(board.SCENES))
@@ -135,10 +136,10 @@ export function sceneVideoTiming(board, episode, only) {
         return [{ view: board, owner, part: undefined }];
     });
     return takes.flatMap(({ view: board, owner, part }) => {
-        const members = (board.SCENES ?? []).filter(card => card && card.scene === owner.no);
-        const cards = members.filter(card => card.shot?.render?.mode === 'generated_video' ||
-            (!stillsOnly && !card.shot?.render?.mode && card.type !== 'outro'));
-        if (!cards.length || cards.every(card => card.visual?.reuse))
+        const members = (board.SCENES ?? []).filter(card => card?.scene === owner.no && (!owner.render || !['outro', 'broll'].includes(card.type)));
+        const cards = members.filter(card => (!owner.render || !suppliedFootage(card)) && (card.shot?.render?.mode === 'generated_video' ||
+            (!stillsOnly && !card.shot?.render?.mode)));
+        if (!cards.length || cards.every(card => suppliedFootage(card)))
             return [];
         const shotIds = members.map(card => card.id);
         const fps = owner.videoDirection?.fps ?? 24;
@@ -194,7 +195,7 @@ export function sceneVideoTiming(board, episode, only) {
             if (fit.status === 'fits') {
                 if (!pacing && !owner.videoDirection?.durationSeconds && durations.some(n => n === undefined))
                     status = 'timing_unknown';
-                else if (cards.some(card => card.visual?.reuse))
+                else if (cards.some(card => suppliedFootage(card)))
                     status = 'mixed_media';
                 else if (['astra-genai-desktop', LOCAL_DESKTOP_ENGINE].includes(selection.engine))
                     status = 'limits_unknown';

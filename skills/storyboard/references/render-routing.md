@@ -1,4 +1,4 @@
-# Choose each cut's production route
+# Choose each scene's production route
 
 ## Contents
 
@@ -27,7 +27,7 @@ and approval contract is [production-mode.md](production-mode.md).
 
 Read the narration and write down the one thing the viewer must learn from this cut. Do not
 start from the nouns that appear or from the APIs available. Answer these questions, then
-write `shot.render`.
+write the choice in `storyboard_scene.scenes[].render`. Every shot and generation part in that scene uses it.
 
 1. Is the point a comparison of size, ratio, trend or distribution? Use a data-graph HTML scene.
 2. Does it explain a sequence a person performs, or an interaction with an object? Use a 3D
@@ -44,8 +44,7 @@ write `shot.render`.
 6. Is the point who a person is, a mood, a place or a clue? Use a still with a camera move
    that fits the purpose.
 
-When two things are the point at once, split the cut. When one is supporting information,
-choose the one route that fits the point. "Sixteen and thirty-two teeth mesh" explains an
+Choose the medium for the scene’s main event. Direct a supporting detail as another shot in the same medium. A standalone explanation can have its own scene. "Sixteen and thirty-two teeth mesh" explains an
 operation, so it is an object scene; "compare the two products' sales" is a data graph. A
 person who is only introduced is a still. Recorded evidence and user-supplied footage keep
 their source and stay outside this classification.
@@ -88,31 +87,28 @@ being fixed.
 ## Recording the choice, and the checks
 
 ```js
-shot: {
-  infoType: 'principle',
-  render: {
-    mode: 'character_html',
-    purpose: 'human_process',
-    reason: 'Shows the order in which a person loads the cart and sets off.',
-    actors: ['the carrier'],
-    action: 'Lifts the sack onto the cart, takes the handle and starts moving.'
-  }
-}
+// STRUCTURE.scenes[] entry
+{ no: 2, render: { mode: 'character_html', purpose: 'human_process',
+  reason: 'Show how the carrier loads and moves the cart.' } }
+
+// One of its SCENES[] cards
+{ scene: 2, shot: { infoType: 'principle', render: {
+  actors: ['the carrier'], action: 'Lifts the sack onto the cart and takes the handle.'
+} } }
 ```
 
 Apply the repetition limits and per-scene review in [visual-direction.md](visual-direction.md).
-Copying one reason across three or more cuts is flagged as advice. Text-led screens are at most two
+Copying one reason across three or more independent route choices is flagged as advice. Text-led screens are at most two
 per short and at most 20% of generated cut length in long-form, and a text-led cut
 (`editorial_html`, kinetic type) lasts at most 8 seconds as guidance; `motionBeats` do not turn
 typography into subject motion. Other cuts take the time their action needs. `evidence_quote` records
 `evidence:{source,quote}`; to show the document itself, use a still-camera cut.
 
-Every generated cut needs `mode` and `purpose`, set with `shot_icons` as the storyboard's
-third step; recordings and the shared outro are exempt. `reason` belongs to a route that was
-chosen for this cut: every cut of a mixed-ratio episode, and in a `full_video` episode the cut
-that is not generated video (a title card, a graph). A `full_video` episode already chose video
-for every cut, so its generated cuts carry no route reason and no `visual.why`; a sentence
-restating the episode's choice on each shot is noise that hides the reasons that matter. Characters need `actors` and `action`; objects need `action`. Generated video also
+Set `mode` and `purpose` once on the scene. Record the reason for the choice there when the
+episode leaves the medium open. Recordings and the shared outro keep their supplied assets.
+To change only this setting, call `storyboard_apply` with `scenes: [{no: 2, render: {mode: 'motion_html', purpose: 'motion_explanation', reason: 'Trace the parcel from intake to dispatch.'}}]`. Older boards can carry a route on each shot. The review lists each distinct route on the
+scene heading until the author chooses a scene route. Keep execution details on the shot.
+Characters need `actors` and `action`; objects need `action`. Generated video also
 needs `motionEssential:true`, `action` and `whyNotStill`. A stock clip needs `action` (what
 the viewer sees happen), `visual.source: "stock"` and the `visual.license` record — provider,
 url, license, licenseUrl, `commercial` and `modify` both true, `attributionRequired` with the

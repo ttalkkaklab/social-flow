@@ -629,9 +629,9 @@
   }
   .scene-band-head .sn small { font-size: 9px; font-weight: 700; letter-spacing: .08em; opacity: .7; }
   .scene-band-head .sn b { margin-top: 2px; font-size: 1.0625rem; font-weight: 750; letter-spacing: -.02em; }
-  .scene-exit { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; margin-top: 4px;
+  .scene-render, .scene-exit { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; margin-top: 4px;
     color: var(--accent-ink); font-size: var(--t-cap); font-weight: 600; }
-  .scene-exit .size-ico { width: 22px; height: 22px; flex: none; }
+  .scene-render .size-ico, .scene-exit .size-ico { width: 22px; height: 22px; flex: none; }
   .scene-band-main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
   .scene-band-kicker { display: flex; align-items: center; gap: 5px; font-size: var(--t-micro); font-weight: 600; color: var(--faint); }
   .scene-band-kicker svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
@@ -1806,6 +1806,7 @@ window.STORYBOARD_READY = (async function () {
     app.innerHTML = '<div class="error-box">Could not load scenes.js — open this file inside the storyboard/ directory, next to scenes.js.</div>';
     return;
   }
+  if (window.RENDER_ROUTING) window.SCENES = window.RENDER_ROUTING.sceneRenderShots(window);
   var openingReview = await currentOpeningReview();
   // A board still in its story steps has no channel colors yet; the stylesheet defaults stand in.
   var THEME = window.THEME || {}, SCENES = window.SCENES, DOC = Object.assign({}, window.SB_DOC || {}, window.SB_SCENES_DOC || {});
@@ -3531,7 +3532,7 @@ window.STORYBOARD_READY = (async function () {
       (typeof vis.extras === "string" && vis.extras.trim() ? '<span class="speech-avatar shot-cast-face shot-cast-extras" tabindex="0" role="img" aria-label="' + esc(vis.extras.trim()) +
         '" data-tip="' + esc((LANG === "ko" ? "엑스트라: " : "Extras: ") + vis.extras.trim()) + '"><span>+</span></span>' : "");
   }
-  // The render chip's tooltip: the route, then the purpose and reason shot_icons took with it (shot.render)
+  // The route and the author's reason appear together in the review.
   function renderTip(mode, render) {
     return renderTitle(mode) + (render && render.purpose ? "\n\n" + render.purpose : "") + (render && render.reason ? "\n\n" + render.reason : "");
   }
@@ -3924,6 +3925,23 @@ window.STORYBOARD_READY = (async function () {
     if (g.render && g.render.mode) return g.render.mode;
     var pic = pictureOf(s);
     return pic === "ai-video" ? "generated_video" : pic === "stock" ? "stock_video" : pic === "still" ? "still_camera" : pic;
+  }
+  function sceneRenderHtml(scene, items) {
+    var routes = new Map();
+    if (scene?.render?.mode) routes.set(scene.render.mode, renderTip(scene.render.mode, scene.render));
+    else items.forEach(function (item) {
+      var visual = item.s.visual || {};
+      if (!item.g.render?.mode && !(visual.picture || visual.source || visual.bg || visual.slide || visual.video ||
+          visual.reuse || visual.clip || ['outro','broll'].includes(item.s.type))) return;
+      var mode = renderModeOf(item.s, item.g);
+      var detail = T.shotCap(item.i + 1) + (item.g.render?.reason ? ' · ' + item.g.render.reason : '');
+      routes.set(mode, (routes.get(mode) || renderTitle(mode)) + '\n' + detail);
+    });
+    return Array.from(routes, function (entry) {
+      var mode = entry[0];
+      return '<span class="scene-render" data-render-mode="' + esc(mode) + '" title="' + esc(entry[1]) + '">' +
+        renderIcon(mode) + esc(T.render[mode] || mode) + '</span>';
+    }).join('');
   }
   function sizeKey() {
     var order = window.SCENE_DIRECTION.scales;
@@ -6105,12 +6123,13 @@ window.STORYBOARD_READY = (async function () {
     }
     var parent = hasSceneField && stScene(grp.scene), parts = scenePartsOf(parent, grp);
     var players = hasSceneField ? scenePlayers(grp, parts) : [];
+    var routeHtml = hasSceneField ? sceneRenderHtml(parent, grp.items) : '';
     var cameraRoute = hasSceneField ? sceneCameraRouteHtml(parent, grp, parts) : '';
     if (parts.length) h += '<div id="scene-' + esc(String(grp.scene)) + '">' + cameraRoute;
-    (parts.length ? parts : [grp]).forEach(function (card,index) { renderSceneCard(card, parent, players, index === 0, index === parts.length - 1 || !parts.length, parts.length ? '' : cameraRoute); });
+    (parts.length ? parts : [grp]).forEach(function (card,index) { renderSceneCard(card, parent, players, index === 0, index === parts.length - 1 || !parts.length, parts.length ? '' : cameraRoute, index === 0 ? routeHtml : ''); });
     if (parts.length) h += "</div>";
   });
-  function renderSceneCard(grp, parent, players, firstPart, lastPart, cameraRoute) {
+  function renderSceneCard(grp, parent, players, firstPart, lastPart, cameraRoute, routeHtml) {
     var entry = !lastPart && parent?.parts?.[grp.letter.charCodeAt(0) - 65]?.entryTransition;
     var partJoin = entry?.transition || 'cut';
     var sc = grp.scope || parent, coverage;
@@ -6137,7 +6156,7 @@ window.STORYBOARD_READY = (async function () {
       h += '<details class="scene-band" open id="' + esc(grp.letter ? 'part-' + grp.label : 'scene-' + grp.scene) + '"><summary class="scene-band-head"><span class="sn"><small>' + esc(T.sceneKicker) + "</small><b>" + esc(String(grp.label || grp.scene)) + "</b></span>" +
            '<span class="scene-band-main">' +
            (setting ? '<span class="scene-band-kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>' + [place, sc && sc.time].filter(Boolean).map(copy).join(" · ") + "</span>" : "") +
-           '<span class="scene-band-title">' + copy(scTitle) + "</span>" +
+           '<span class="scene-band-title">' + copy(scTitle) + "</span>" + routeHtml +
            (scTurn ? '<span class="scene-turn">' + copy(scTurn) + "</span>" : "") + clicheLane(grp.scene) +
            (scSummary ? '<p class="scene-band-synopsis">' + copy(scSummary) + "</p>" : "") +
            sceneOutHtml(sc) + (lastPart ? sceneExitIcon(grp) : '<span class="scene-exit part-join" data-part-join="' + esc(partJoin) + '" title="' + esc(entry?.reason || '') + '">' + joinIcon(partJoin) +
@@ -6188,9 +6207,7 @@ window.STORYBOARD_READY = (async function () {
     if (!(sc && sc.videoDirection)) h += videoApprovalHtml(s);
     var drifted = !hasSceneField && promptDriftText(s);
     if (drifted) h += '<span class="cut-carry prompt-drift">' + esc(drifted) + "</span>";
-    // Shot grammar — size tile, angle and render tile — sits on its own row under the head so
-    // the head keeps the number, title and beat tags. Icons only: the term, its meaning and
-    // this shot's why / render.reason are the tile's tooltip; the legend above names every icon.
+    // Shot direction sits below the title and beat tags.
     var gram = "";
     function tile(icon, label, tip, unknown) {
       return '<span tabindex="0" role="img" aria-label="' + esc(tip) + '" class="shot-size' + (unknown ? " unknown" : "") + '" data-tip="' + esc(tip) + '">' +
@@ -6286,7 +6303,7 @@ window.STORYBOARD_READY = (async function () {
     else if (Array.isArray(mus.silence) && mus.silence.length) h += '<span class="scene-beat beat-music">' + esc(T.musicSilence) + "</span>";
     h += '</div>';
     var directionAt = directionOrder.findIndex(function (o) { return o.i === i; });
-    /* The shot's whole plan as legend icons, in reading order: render, size, angle, camera move
+    /* Shot direction icons in reading order: size, angle, camera move
        (plus focus, which adds to a move), depth, then the join into the next shot. Each code value
        lives in the tooltip only. */
     function chip(icon, label, tip) {
@@ -6294,7 +6311,7 @@ window.STORYBOARD_READY = (async function () {
       return '<span class="shot-chip" tabindex="0" role="img" aria-label="' + esc(tip) + '" data-tip="' + esc(tip) + '">' + (icon || esc(label)) + "</span>";
     }
     var chips = gram;
-    if (rmode) chips += chip(renderIcon(rmode), T.render[rmode] || rmode, renderTip(rmode, g.render));
+    if (!hasSceneField && rmode) chips += chip(renderIcon(rmode), T.render[rmode] || rmode, renderTip(rmode, g.render));
     var frame = window.SCENE_DIRECTION.framing(s);
     var photographic = window.STRUCTURE_CONTRACT.photoRoute(rmode);
     if (photographic) {

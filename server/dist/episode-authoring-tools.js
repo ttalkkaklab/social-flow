@@ -104,6 +104,10 @@ function writeStory(input) {
         throw new Error(result.stderr.trim() || 'Story document writer failed');
     return JSON.parse(result.stdout);
 }
+function videoPromptIssue(board, scene) {
+    const cards = (board.SCENES ?? []).filter(card => card.scene === scene.no && !['broll', 'outro'].includes(card.type));
+    return load(join(PLUGIN_ROOT, 'skills/storyboard/references/render-routing.js')).sceneVideoIssue(scene, cards);
+}
 function readPrompts({ episode }) {
     const dir = directoryFor(episode);
     const { win, sha256 } = readBoard(dir);
@@ -116,7 +120,7 @@ function readPrompts({ episode }) {
     return { sha256, boardRevision, validatedRevisions, tracked, cameraReviews,
         imagePromptDrafts: (win.SCENES ?? []).flatMap(shot => Object.entries(shot.visual?.imagePromptDrafts ?? {})
             .map(([role, prompt]) => ({ id: shot.id, role, prompt }))),
-        videoPrompts: (win.STRUCTURE?.scenes ?? []).flatMap(scene => [
+        videoPrompts: (win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene)).flatMap(scene => [
             { sceneNo: scene.no, prompt: scene.videoDirection?.prompt ?? null },
             ...(scene.parts ?? []).map((part, i) => ({ sceneNo: scene.no, part: String.fromCharCode(66 + i), prompt: part.videoDirection?.prompt ?? null })),
         ]),
@@ -141,6 +145,9 @@ function writePrompts(input) {
         const scene = scenes.find(row => row.no === sceneNo);
         if (!scene)
             throw new Error('Unknown scene ' + sceneNo);
+        const issue = videoPromptIssue(win, scene);
+        if (issue)
+            throw new Error('scene_video_mixed_media: scene ' + sceneNo + ' ' + issue);
         const key = sceneNo + '-' + (part ?? 'A');
         if (targets.has(key))
             throw new Error('Duplicate video prompt for ' + key);
@@ -198,6 +205,6 @@ export const episodeAuthoringTools = [
 ];
 export const storyboardAliases = [
     { name: 'storyboard_sequence', source: 'story_sequence', description: 'Create or revise the episode sequences and their story purposes.' },
-    { name: 'storyboard_scene', source: 'story_scene', description: 'Direct scenes within sequences, including their exits and generation parts.' },
+    { name: 'storyboard_scene', source: 'story_scene', description: 'Direct a scene and its parts. Set scenes[].render once with mode, purpose and a visible reason, e.g. generated_video/live_action or motion_html/motion_explanation. Read storyboard_read.sceneRenderFindings before handoff.' },
     { name: 'storyboard_shot', source: 'story_shot', description: 'Add or revise ordered shot cards within a directed scene.' },
 ];

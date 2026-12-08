@@ -102,7 +102,63 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await tool('story_shot',{path:dir,shots:[{scene:1,summary:scene.summary,place:scene.place}]});
   await tool('shot_characters',{path:dir,shots:[{id:'s0001',characters:[]}]});
   await assert.rejects(complete('storyboard',(await status()).boardRevision),/framing/);
-  await tool('shot_icons',{path:dir,shots:[{id:'s0001',size:'cu',angle:'eye',render:{mode:'generated_video'},frames:{mode:'first'}}]});
+  await tool('shot_icons',{path:dir,shots:[{id:'s0001',size:'cu',angle:'eye',frames:{mode:'first'}}]});
+  const reviseRoute = render => tool('storyboard_apply',{path:dir,draft:true,scenes:[{no:1,render}]});
+  const report = async () => JSON.parse(await tool('storyboard_read',{path:dir,level:'scenes',includeTechniques:false})).sceneRenderFindings;
+  const rejectHandoff = async pattern => {
+    assert.match((await report()).map(f => f.where + ' ' + f.what).join(' '),pattern);
+    await assert.rejects(complete('storyboard',(await status()).boardRevision),pattern);
+    assert.equal((await status()).validatedRevisions.storyboard,null);
+  };
+  await rejectHandoff(/scene 1.*scenes\[\].render.mode/);
+  await reviseRoute({mode:'generated_video',purpose:'motion_explanation',reason:'Show the delivery stages.'});
+  await rejectHandoff(/motion_explanation calls for motion_html/);
+  const setMode = mode => tool('storyboard_apply',{path:dir,draft:true,globals:{PRODUCTION:{...readBoard(dir).win.PRODUCTION,mode}}});
+  await setMode('full_video');
+  await complete('storyboard',(await status()).boardRevision);
+  const priorModeApproval = (await status()).boardRevision;
+  await setMode('video_50');
+  assert.equal((await status()).nextRole,'director');
+  assert.equal((await status()).validatedRevisions.storyboard,null);
+  await assert.rejects(complete('storyboard',priorModeApproval),/head_moved/);
+  await rejectHandoff(/motion_explanation calls for motion_html/);
+  await reviseRoute({mode:'motion_html',purpose:'motion_explanation',reason:'Trace the return path.'});
+  await rejectHandoff(/scene 1 shot s0001.*motionGraphic/);
+  const graphic = {version:1,type:'process',intent:'Trace where the letter went.',evidence:'metaphor',style:{},
+    beats:[{at:0,action:'The letter appears at the slot.'},{at:0.6,action:'The arrow reaches the return address.'}]};
+  const graphicEdit = value => tool('shot_icons',{path:dir,shots:[{id:'s0001',motionGraphic:value}]});
+  await graphicEdit({...graphic,beats:[]});
+  await rejectHandoff(/ordered visible beats/);
+  await graphicEdit(graphic);
+  assert.deepEqual(await report(),[]);
+  await complete('storyboard',(await status()).boardRevision);
+  const approvedGraphic = (await status()).boardRevision;
+  await assert.rejects(tool('prompt_write',{episode,expectedSha256:readBoard(dir).sha256,expectedBoardRevision:approvedGraphic,
+    videoPrompts:[{sceneNo:1,prompt:'Animate the letter.'}]}),/scene_video_mixed_media/);
+  await tool('storyboard_scene',{path:dir,scenes:[{...scene,speakers:['narrator']}]});
+  const graphicShot = readBoard(dir).win.SCENES[0];
+  const recording = {...graphicShot,visual:{...graphicShot.visual,picture:'recording',source:'recording',
+    clip:'footage/s1-envelope.mp4',shot:'The opened flap.',action:'The flap swings shut.'}};
+  const replaceShot = shot => tool('storyboard_apply',{path:dir,draft:true,shotsById:[{id:shot.id,shot}]});
+  await replaceShot({...recording,narration:[{speaker:'narrator',delivery:'voiceover',tts:'The flap closes.'}]});
+  await rejectHandoff(/s0001.*native soundtrack/);
+  await replaceShot({...recording,narration:[]});
+  assert.deepEqual(await report(),[]);
+  await reviseRoute({mode:'generated_video',purpose:'live_action'});
+  await rejectHandoff(/supplied footage s0001/);
+  await reviseRoute(null);
+  assert.equal(readBoard(dir).win.STRUCTURE.scenes[0].render,undefined);
+  assert.deepEqual(await report(),[]);
+  await complete('storyboard',(await status()).boardRevision);
+  assert.deepEqual(JSON.parse(await tool('prompt_read',{episode})).videoPrompts,[]);
+  await assert.rejects(tool('prompt_write',{episode,expectedSha256:readBoard(dir).sha256,expectedBoardRevision:(await status()).boardRevision,
+    videoPrompts:[{sceneNo:1,prompt:'Generate the existing recording.'}]}),/scene_video_mixed_media/);
+  await reviseRoute({mode:'motion_html',purpose:'motion_explanation',reason:'Trace the return path.'});
+  await replaceShot(graphicShot);
+  await tool('storyboard_scene',{path:dir,scenes:[scene]});
+  await graphicEdit(null);
+  await rejectHandoff(/motionGraphic/);
+  await reviseRoute({mode:'generated_video',purpose:'live_action',reason:'Hold the flap in view as it swings shut.'});
   const prompt = expectedBoardRevision => tool('shot_prompt',{path:dir,expectedBoardRevision,id:'s0001',action:'Hold as the flap opens.'});
   const apply = patch => tool('storyboard_apply',{path:dir,draft:true,expectedSha256:readBoard(dir).sha256,...patch});
   const patchShot = edit => {

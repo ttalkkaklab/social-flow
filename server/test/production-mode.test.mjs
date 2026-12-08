@@ -492,6 +492,17 @@ test('three 2.5 hook cuts can mix with 2.0 mini body cuts and retain per-cut pri
   assert.notEqual(quote(win).quoteFingerprint, fingerprint);
 });
 
+test('the render ratio accepts supplied playback and still requires a medium on authored shots', () => {
+  const generated = {type:'points', shot:{render:{mode:'generated_video'}}};
+  const supplied = {type:'points', visual:{source:'recording', clip:'footage/platform.mp4'}};
+  const win = {PRODUCTION:{mode:'video_50',renderRatioVersion:1}, SCENES:[generated,supplied]};
+  assert.deepEqual(mode.ratioErrors(win), []);
+  assert.match(mode.ratioErrors({...win, SCENES:[generated,{type:'points'}]}).join(), /requires a scene render.mode/);
+  const noVideo = {...win, PRODUCTION:{mode:'no_video',renderRatioVersion:1}};
+  assert.deepEqual(mode.ratioErrors({...noVideo, SCENES:[supplied]}), []);
+  assert.match(mode.ratioErrors(noVideo).join(), /at most 0 video shots/);
+});
+
 test('an unchanged four-choice approval retains its quote fingerprint; new contracts bind their version', () => {
   const win=fixture(10);
   win.PRODUCTION.approval.quoteFingerprint=quote(win,{legacy:true}).quoteFingerprint;

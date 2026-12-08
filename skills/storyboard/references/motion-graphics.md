@@ -1,7 +1,7 @@
 # Motion graphics: choose a visual argument before a renderer
 
 Use this reference whenever a shot is planned as motion graphics. `shot.motionGraphic`
-is separate from `shot.render` (execution route), `shot.infoType` (information), camera,
+is separate from `STRUCTURE.scenes[].render` (scene production route), `shot.infoType` (information), camera,
 visual style and transition. Existing boards remain readable without this new field.
 Do not add it to ordinary footage merely because a camera moves.
 
@@ -87,8 +87,7 @@ explicitly. A theme never authorizes a mock recording or a flat physical mechani
    input/output evidence for claims of actual execution. Label mock UI as reenactment.
 4. Design a meaningful initial state, visible change, and readable result. Specify
    normalized beats against the shot's measured narration; leave a final read hold.
-5. Record the plan through storyboard_apply (complete shot upsert), or scenes.js;
-   refresh storyboard-html.js. Its shot card displays the type, takeaway and reason.
+5. Save the design in `shot_icons.shots[].motionGraphic` after the director chooses the scene medium. Refresh storyboard-html.js. Its shot card displays the type, takeaway and reason.
 6. Use the appropriate execution route. Built-in abstract SVG scenes use `motion_html`;
    mesh subjects, recordings and assets keep their existing supported routes. A catalog
    entry is not a promise of a canned renderer: `builtIn:false` requires authored work.

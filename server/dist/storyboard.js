@@ -214,9 +214,25 @@ export const pictureBeatsSchema = z.array(z.object({
         if (last.source.slice(last.end).trim())
             ctx.addIssue({ code: 'custom', message: 'Missing final words of locked sentence ' + id });
 });
+const renderPurposeIds = (() => { try {
+    return renderPurposes();
+}
+catch {
+    return MISSING;
+} })();
+const sceneRenderSchema = z.object({
+    mode: tuple(V.RENDER_MODES).describe('Required for production handoff. Every authored shot and part inherits this medium.'),
+    purpose: tuple(renderPurposeIds).optional().describe('Viewer purpose. Use live_action for a performance or motion_explanation for an abstract diagram.'),
+    reason: nonEmpty.optional().describe('Director’s explanation of what the chosen medium shows the viewer.'),
+}).strict().describe('Choose the scene medium. Include the viewer purpose and a visible reason when explaining the choice. Content-only outlines may defer it.');
+const renderRouting = () => loadFromHere(join(REFERENCES_DIR, 'render-routing.js'));
+function sceneRenderShots(win, forStorage = false) {
+    return renderRouting().sceneRenderShots(win, forStorage) ?? [];
+}
 export const sceneSchema = z
     .object({
     no: z.number().int().positive().describe('Scene number — the value shots point at with `scene`'),
+    render: sceneRenderSchema.optional(),
     exitTransition: sceneExitSchema.optional(),
     referenceSplitFrom: z.number().int().positive().optional().describe('Original scene number of a GenAI character-reference split'),
     locationId: nonEmpty.optional(),
@@ -360,7 +376,7 @@ export const shotSchema = z
             beats: z.array(z.object({ at: z.number().min(0).max(1), action: z.string() }).passthrough()).optional(),
             content: z.record(z.unknown()).optional(),
         }).passthrough().optional(),
-        render: z.object({ mode: tuple(V.RENDER_MODES), purpose: z.string().optional(), reason: z.string().optional() }).passthrough().optional(),
+        render: z.object({ mode: tuple(V.RENDER_MODES).optional(), purpose: z.string().optional(), reason: z.string().optional() }).passthrough().optional(),
     })
         .passthrough()
         .optional(),
@@ -612,10 +628,11 @@ export function readStoryboard(args) {
         contract: 'storyboard-integrity-v1', modulePath: runtimeFile,
         loadedAt: runtimeLoadedAt, loadedModuleSha256: runtimeModuleSha256,
         diskModuleSha256: createHash('sha256').update(readFileSync(runtimeFile)).digest('hex'),
-        features: ['boundaryReview', 'sceneVideoTiming', 'videoTiming', 'imageFraming', 'editImpact', 'scenarioContinuity', 'guideCoverage'],
+        features: ['sceneRenderFindings', 'boundaryReview', 'sceneVideoTiming', 'videoTiming', 'imageFraming', 'editImpact', 'scenarioContinuity', 'guideCoverage'],
         referenceModules: 'not_verified; module hashes exclude runtime-loaded skills and their require cache',
         note: 'Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating.',
     };
+    result.sceneRenderFindings = renderRouting().directorRenderFindings(win);
     result.readiness = boardReadiness(win, dirname(file));
     result.videoProduction = loadFromHere(join(REFERENCES_DIR, 'video-production.js')).read(dirname(file), win);
     if (win.STORY?.authoring === 'story-first') {
@@ -810,6 +827,9 @@ function applyTransition(shots, at, change, scenes) {
 }
 const reviewedBoardSchema = z.string().regex(/^[a-f0-9]{64}$/).optional()
     .describe('The validated storyboard revision the implementer read before writing this prompt');
+export const scenePatchSchema = sceneSchema.extend({
+    render: sceneRenderSchema.nullish().describe('Set the scene medium, or pass null to clear it when playing supplied footage.'),
+});
 export const storyboardApplySchema = z.object({
     expectedBoardRevision: reviewedBoardSchema,
     splitReferenceScenes: z.boolean().optional().describe('Apply user-requested GenAI reference splits to an existing storyboard'),
@@ -819,7 +839,7 @@ export const storyboardApplySchema = z.object({
         .describe('Replace the whole board — the structure and every shot. The way a new board is written'),
     structure: structureSchema.optional().describe('Replace window.STRUCTURE only'),
     sequences: z.array(sequenceSchema).optional().describe('Upsert sequences by id'),
-    scenes: z.array(sceneSchema).optional().describe('Upsert scenes by no'),
+    scenes: z.array(scenePatchSchema).optional().describe('Upsert scenes by no. Use {no, render:null} to clear a superseded medium on a supplied scene.'),
     sceneExits: z.array(z.object({ no: z.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional()
         .describe('Replace only the outgoing edits on the named scenes.'),
     shots: z.array(z.object({ no: z.number().int().positive(), shot: shotSchema })).optional()
@@ -902,7 +922,7 @@ export function serializeBoard(win, header = []) {
         lines.push('');
     for (const k of keys) {
         const value = k === 'SCENES' && Array.isArray(win[k])
-            ? win[k].map((shot) => shot.id === undefined ? shot : ({ id: shot.id, ...shot }))
+            ? sceneRenderShots(win, true).map((shot) => shot.id === undefined ? shot : ({ id: shot.id, ...shot }))
             : win[k];
         lines.push(`window.${k} = ${JSON.stringify(value, null, 2)};`);
     }
@@ -1182,6 +1202,49 @@ export function patchImageDrafts(shots, scenes, drafts) {
         shots[at] = { ...shot, visual: { ...shot.visual, imagePromptDrafts: { ...shot.visual?.imagePromptDrafts, [role]: prompt } } };
     }
 }
+function acceptLegacyRoute(owner, input, prior, choices) {
+    const conflict = () => { throw new Error(`scene_render_conflict: change scene ${owner.no} with storyboard_scene or storyboard_apply.scenes[].render`); };
+    const { mode, purpose, reason } = input;
+    if (owner.render) {
+        if (mode !== owner.render.mode || purpose !== undefined && purpose !== owner.render.purpose ||
+            reason !== undefined && reason !== owner.render.reason)
+            conflict();
+        return;
+    }
+    let route = { mode, ...(purpose && { purpose }), ...(reason && { reason }) };
+    const members = prior.filter(card => card.scene === owner.no && renderRouting().isDirectedCard(card));
+    for (const existing of [choices.get(owner.no), ...members.map(card => card.shot?.render)]) {
+        if (!existing?.mode)
+            continue;
+        if (existing.mode !== mode || existing.purpose && route.purpose && existing.purpose !== route.purpose ||
+            existing.reason && route.reason && existing.reason !== route.reason)
+            conflict();
+        if (existing.purpose)
+            route.purpose = existing.purpose;
+        if (existing.reason)
+            route.reason = existing.reason;
+    }
+    choices.set(owner.no, route);
+}
+/** Older patch clients carry the decision inside a shot. New decisions belong to
+ * the scene. Untouched legacy scenes can keep their original mix of media. */
+function resolveSceneRenderEdits(scenes, shots, previous) {
+    const byId = new Map(previous.map(card => [card.id, card]));
+    const choices = new Map();
+    const owners = new Map(scenes.map(scene => [scene.no, scene]));
+    shots.forEach((card, index) => {
+        const input = card.shot?.render;
+        const owner = card.scene && owners.get(card.scene);
+        if (!owner || !input?.mode || !renderRouting().isDirectedCard(card))
+            return;
+        const prior = (card.id ? byId.get(card.id) : previous[index])?.shot?.render;
+        const { mode, purpose, reason } = input;
+        if (prior && mode === prior.mode && purpose === prior.purpose && reason === prior.reason)
+            return;
+        acceptLegacyRoute(owner, { mode, purpose, reason }, previous, choices);
+    });
+    return choices.size ? scenes.map(scene => choices.has(scene.no) ? { ...scene, render: choices.get(scene.no) } : scene) : scenes;
+}
 export function applyPatch(win, patch, opts = {}) {
     /** Apply a patch in memory — the pure half of storyboard_apply, so a test or an API handler can run it without a file. */
     const next = { ...win };
@@ -1261,8 +1324,20 @@ export function applyPatch(win, patch, opts = {}) {
     // story_music owns a scene's music decision: a scene replaced here without one keeps the decision
     // it had, so editing a scene's text does not silently send it back to undecided.
     if (patch.scenes)
-        scenes = upsertBy(scenes, patch.scenes.map((scene) => {
-            const old = scenes.find(existing => existing.no === scene.no);
+        scenes = upsertBy(scenes, patch.scenes.map((change) => {
+            const old = scenes.find(existing => existing.no === change.no);
+            const { render, ...fields } = change;
+            if (render === null) {
+                if (!old)
+                    throw new Error('Unknown scene ' + change.no);
+                const { render: previousRender, ...kept } = old;
+                return { ...kept, ...fields };
+            }
+            let scene = render ? { ...fields, render } : fields;
+            if (old && scene.render && Object.keys(scene).every(key => key === 'no' || key === 'render'))
+                return { ...old, render: scene.render };
+            if (!scene.render && old?.render)
+                scene = { ...scene, render: old.render };
             if (scene.referenceSplitFrom === undefined && old?.referenceSplitFrom)
                 scene = { ...scene, referenceSplitFrom: old.referenceSplitFrom };
             if (scene.pictureBeats === undefined && old?.pictureBeats)
@@ -1377,6 +1452,17 @@ export function applyPatch(win, patch, opts = {}) {
             shots[position] = { ...source, shot: { ...source.shot, eyeline: { ...e, matchShot: index + 1 } } };
         }
     }
+    const clearedRoutes = new Map((patch.scenes ?? []).filter(sc => sc.render === null)
+        .map(sc => [sc.no, win.STRUCTURE?.scenes?.find(old => old.no === sc.no)?.render?.mode]));
+    if (clearedRoutes.size)
+        shots = shots.map(card => {
+            const mode = card.scene && clearedRoutes.get(card.scene);
+            return mode && card.shot?.render?.mode === mode ? renderRouting().withSceneRender(card, {}, true) : card;
+        });
+    scenes = resolveSceneRenderEdits(scenes, shots, win.SCENES ?? []);
+    if (next.STRUCTURE)
+        next.STRUCTURE = { ...next.STRUCTURE, scenes };
+    shots = sceneRenderShots({ ...next, SCENES: shots });
     const transitionTargets = new Set();
     patchImageDrafts(shots, scenes, patch.imagePromptDrafts ?? []);
     for (const change of patch.transitions ?? []) {
@@ -1797,12 +1883,16 @@ export function applyStoryboard(args, opts = {}) {
         const partIssue = loadFromHere(join(REFERENCES_DIR, 'scene-parts.js')).partProblems(scene, members)[0];
         if (partIssue)
             throw new Error(partIssue);
-        const changed = !previous || sameShape(scene.videoDirection) !== sameShape(previous.videoDirection) || sameShape(scene.parts) !== sameShape(previous.parts);
+        const changed = !previous || scene.render?.mode !== previous.render?.mode || sameShape(scene.videoDirection) !== sameShape(previous.videoDirection) || sameShape(scene.parts) !== sameShape(previous.parts);
         const h3 = () => {
+            if (scene.render && scene.render.mode !== 'generated_video')
+                return false;
+            if (!scene.render && !members.length && !scene.videoDirection && !scene.parts?.length)
+                return false;
             const { readVideoSnapshot } = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/video-selection.js'));
             const video = readVideoSnapshot(episode)?.config.models.video ?? project?.config?.models?.video;
             const { resolveVideoChoice } = loadFromHere(join(REFERENCES_DIR, 'production-mode.js'));
-            const generated = members.length ? members.filter(card => !card.visual?.reuse &&
+            const generated = members.length ? members.filter(card => renderRouting().isDirectedCard(card) && !renderRouting().suppliedFootage(card) &&
                 (!card.shot?.render?.mode || card.shot.render.mode === 'generated_video')) : [{}];
             return Boolean((video || production?.videoModel || production?.videoProvider) && generated.some(card => {
                 const { selection } = resolveVideoChoice(production ?? {}, card, video);
@@ -1886,7 +1976,19 @@ export function applyStoryboard(args, opts = {}) {
                 }), ...designated];
         }
     }
-    const promptScenes = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js')).changedPromptScenes(win, next);
+    const { changedPromptScenes } = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js'));
+    const promptScenes = changedPromptScenes(win, next);
+    if (promptScenes.length) {
+        const videoChanges = changedPromptScenes(win, next, true);
+        for (const scene of next.STRUCTURE?.scenes ?? []) {
+            if (!videoChanges.includes(scene.no))
+                continue;
+            const cards = (next.SCENES ?? []).filter(card => card.scene === scene.no && !['broll', 'outro'].includes(card.type));
+            const issue = renderRouting().sceneVideoIssue(scene, cards);
+            if (issue)
+                throw new Error('scene_video_mixed_media: scene ' + scene.no + ' ' + issue);
+        }
+    }
     if (editing.status.tracked) {
         const writingPrompts = promptScenes.length > 0;
         if (writingPrompts && (editing.status.stage !== 'prompts' || readAuthoringStatus(episode, next).stage !== 'prompts'))
@@ -2004,6 +2106,7 @@ export const storySceneSchema = z.object({
         sequence: nonEmpty.describe('The id of the sequence this scene belongs to — written first with story_sequence'),
         no: z.number().int().positive(),
         place: nonEmpty, time: nonEmpty, locationId: nonEmpty.optional(),
+        render: sceneRenderSchema.optional(),
         exitTransition: sceneExitSchema,
         timeCue: nonEmpty.nullable().optional().describe('When the time differs from the scene before: what the viewer sees or hears that tells them — a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs.'),
         event: nonEmpty.describe('The one thing that happens in this scene'),
@@ -2198,7 +2301,7 @@ function splitStoryScene(args, win, st) {
             throw new Error('scene_split_timing: use the former boundary keyframe as the new scene opening');
         if (!direction && pins.length)
             throw new Error('scene_split_timing: supply scene direction for the retained keyframes');
-        return { ...scene, frames: scene.no === leftNo ? leftFrames : rightFrames,
+        return { ...scene, ...(source.render && !scene.render ? { render: source.render } : {}), frames: scene.no === leftNo ? leftFrames : rightFrames,
             videoDirection: direction && { ...direction, fps, ...(!direction.keyframes && pins.length ? { keyframes: pins } : {}) } };
     });
     const sequences = st.sequences.map(q => ({ ...q,
@@ -3051,8 +3154,8 @@ export const shotIconsSchema = z.object({
     path: outlinePath,
     shots: z.array(z.object({
         id: shotIdSchema,
-        render: z.object({ mode: tuple(V.RENDER_MODES), purpose: nonEmpty.refine((v) => renderPurposes().includes(v), (v) => ({ message: `${v} is not a render purpose (render-routing.js PURPOSES)` })).optional(), reason: nonEmpty.optional() }).strict().optional()
-            .describe('Render route: shot.render'),
+        render: sceneRenderSchema.optional().describe('Compatibility input for the owning scene'),
+        motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
         size: tuple(V.SCALES).optional().describe('Optical scale of the opening crop'),
         arrangement: arrangementSchema.nullable().optional(), cutRole: cutRoleSchema.nullable().optional(),
         why: nonEmpty.optional().describe('Why this size for this shot'),
@@ -3088,12 +3191,26 @@ export function writeShotIcons(args) {
         throw new Error('story_order: write the story and every shot\'s characters first (story_shot → shot_characters) — ' + gaps.join('; '));
     const catalog = Object.fromEntries(techniqueContract().entries.map((entry) => [String(entry.id), entry]));
     const field = (id, name) => catalog[id]?.category === 'camera' ? catalog[id].fields[name] : undefined;
-    const shots = (win.SCENES ?? []).slice();
+    // Accept older clients that send the route alongside a shot. A scene gets one
+    // decision, even when the same request also edits several of its camera moves.
+    const choices = new Map();
+    for (const { id, render } of args.shots) {
+        if (!render)
+            continue;
+        const card = (win.SCENES ?? [])[shotIndex(win.SCENES ?? [], id, 'shot_icons')];
+        const owner = st.scenes.find(scene => scene.no === card.scene);
+        if (owner && renderRouting().isDirectedCard(card))
+            acceptLegacyRoute(owner, render, win.SCENES ?? [], choices);
+    }
+    const structure = { ...st, scenes: st.scenes.map(sc => choices.has(sc.no) ? { ...sc, render: choices.get(sc.no) } : sc) };
+    const shots = sceneRenderShots({ ...win, STRUCTURE: structure }).slice();
     const notes = [], unreasoned = [];
     // A 9:16 board gets each chosen value's vertical note back as a warning — advice for the choice, never a refusal.
     const vertical = !/16x9/.test(String(win.FORMAT ?? ''));
-    for (const { id, render, size, arrangement, cutRole, why, angle, view, backgroundView, backgroundPlate, optics, move, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+    for (const { id, render, motionGraphic, size, arrangement, cutRole, why, angle, view, backgroundView, backgroundPlate, optics, move, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
         const index = shotIndex(shots, id, 'shot_icons');
+        if (render && (shots[index].scene === undefined || !renderRouting().isDirectedCard(shots[index])))
+            shots[index] = renderRouting().withSceneRender(shots[index], render);
         const plan = { ...(shots[index].shot ?? {}) };
         const visual = { ...(shots[index].visual ?? {}) };
         // The image prompt's composition, camera and focus inputs; changed rack endpoints matter even with the same technique id.
@@ -3104,28 +3221,11 @@ export function writeShotIcons(args) {
                 return !!entry && (entry.category === 'framing' || !!entry.fields?.focus || !!entry.fields?.viewpoint || !!entry.fields?.angle);
             }).map((t) => [t.id, t.from, t.to])]);
         const framedBefore = framing();
-        const routed = { ...plan.render, ...render };
-        // A new route drops the old route's move: a still cut moves its window (render.camera), any other route moves the camera.
-        const previous = plan.render?.mode;
-        // A reason explains one route: a new route given without its own reason does not inherit the old one.
-        if (render && previous && previous !== render.mode && !render.reason)
-            delete routed.reason;
-        if (render && previous && previous !== render.mode) {
-            if (render.mode === 'still_camera') {
-                if (Array.isArray(plan.techniques))
-                    plan.techniques = plan.techniques.filter((t) => !field(t.id, 'movement') && !field(t.id, 'focus') && !field(t.id, 'accent'));
-                const { movement: _movement, speed: _speed, amplitude: _amplitude, target: _target, path: _path, purpose: _purpose, cue: _cue, end: _end, ...camera } = (visual.camera ?? {});
-                if (visual.camera)
-                    visual.camera = Object.keys(camera).length ? camera : undefined;
-            }
-            else if (previous === 'still_camera') {
-                delete routed.camera;
-                if (routed.motionIntent?.type === 'intentional_still')
-                    delete routed.motionIntent;
-            }
-        }
-        if (render)
-            plan.render = routed;
+        if (motionGraphic === null)
+            delete plan.motionGraphic;
+        else if (motionGraphic)
+            plan.motionGraphic = motionGraphic;
+        const routed = (plan.render ?? {});
         // why explains the size: a new size without its own why drops the old one.
         if (size && size !== plan.size && !why)
             delete plan.why;
@@ -3364,7 +3464,7 @@ export function writeShotIcons(args) {
     for (const copy of shotDirection().copiedReasons(shots))
         if (copy.shots.some((id) => touched.has(id)))
             notes.push({ level: 'warn', where: 'shot_icons', what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(', ')}): "${copy.text.slice(0, 80)}"` });
-    const result = writeOutline(args.path, sha256, win, st, shots);
+    const result = writeOutline(args.path, sha256, win, structure, shots);
     return { ...result, findings: [...result.findings, ...notes] };
 }
 // Step 4: each shot's start image — and an end image when its frame plan is first_last — composed

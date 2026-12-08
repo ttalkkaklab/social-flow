@@ -336,13 +336,11 @@ stereo export. A changed line or delivery needs a new speaking take.
 Distilled MSR can bind two pinned voices in one native render. Each voice needs its own
 subject in the first two image slots. The speaking character's mouth moves for an on-screen
 line. For an off-screen reply, keep the visible listener's mouth closed. Across authored
-cuts, a new child render can bind a different pair of speakers. Silent/inner-thought shots use
-image2video instead. Thoughts are character `voiceover` with external pinned TTS; compose
-measured speech with lead-in/tail-out and action timing before planning video coverage.
-Keep visible mouths closed and `sound.audioSource:"speech"` for assembly. Never write
-thoughts as MSR native dialogue. Missing TTS setup is reported before generation. Its binding records each line's revision instead of an audio hash.
+cuts, a new child render can bind a different pair of speakers. A silent shot can use image2video. A private thought is character voiceover on the generated take.
+Keep visible mouths closed. Give the video operation the speaker, pinned voice, exact words and private delivery.
+A changed line requires a new native take.
 `attach_video` sets `sound.audioSource:"video"` so the clip's soundtrack is the card audio,
-and a line edit marks the clip stale rather than asking for a take. It also measures where
+and a line edit marks the clip stale until its replacement take is ready. It also measures where
 the line sits in the clip and returns `soundtrack` with a suggested `edit.in`/`edit.out`
 when silence the performance did not ask for surrounds the line
 ([cinematic edit](cinematic-edit.md)); the measurement is loudness, `not_reviewed`.

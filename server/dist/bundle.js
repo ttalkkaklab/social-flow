@@ -91781,61 +91781,6 @@ var require_tts_speed_policy = __commonJS({
   }
 });
 
-// ../skills/_shared/scenes-vm.js
-var require_scenes_vm = __commonJS({
-  "../skills/_shared/scenes-vm.js"(exports, module) {
-    "use strict";
-    var vm2 = __require("node:vm");
-    var SCENES_VM_POLICY2 = Object.freeze({
-      timeoutMs: 5e3,
-      codeGeneration: Object.freeze({ strings: false, wasm: false })
-    });
-    function escapeRegExp2(value2) {
-      return value2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    }
-    function describeEvaluationError2(error2, filename) {
-      const detail = error2 && typeof error2 === "object" ? error2 : {};
-      const message = typeof detail.message === "string" ? detail.message : String(error2);
-      const stack = typeof detail.stack === "string" ? detail.stack : "";
-      const locations = [...stack.matchAll(new RegExp(`${escapeRegExp2(filename)}:([0-9]+)(?::([0-9]+))?`, "g"))];
-      const location2 = locations.find((match2) => match2[2]) || locations[0];
-      const line = location2?.[1] || "1";
-      const column = location2?.[2] || "1";
-      const wrapped = new Error(
-        `${filename}:${line}:${column}: ${message}. Allowed syntax: storyboard JavaScript that assigns JSON-serializable data to window.*; eval and Function are disabled.`
-      );
-      wrapped.name = typeof detail.name === "string" ? detail.name : "Error";
-      wrapped.cause = error2;
-      return wrapped;
-    }
-    function evaluateWindowScript2(source3, options = {}) {
-      const timeout = options.timeoutMs ?? SCENES_VM_POLICY2.timeoutMs;
-      const filename = options.filename ?? "scenes.js";
-      const context2 = vm2.createContext(/* @__PURE__ */ Object.create(null), {
-        codeGeneration: SCENES_VM_POLICY2.codeGeneration
-      });
-      try {
-        vm2.runInContext(
-          "var window = {}; var console = { log() {}, warn() {}, error() {}, info() {}, debug() {} };",
-          context2,
-          { timeout }
-        );
-        vm2.runInContext(source3, context2, { filename, timeout });
-        const json3 = vm2.runInContext("JSON.stringify(window)", context2, { timeout });
-        if (typeof json3 !== "string") throw new Error("the script did not leave a window object");
-        const plain = JSON.parse(json3);
-        if (!plain || typeof plain !== "object" || Array.isArray(plain)) {
-          throw new Error("the script replaced window with a non-object");
-        }
-        return plain;
-      } catch (error2) {
-        throw describeEvaluationError2(error2, filename);
-      }
-    }
-    module.exports = { SCENES_VM_POLICY: SCENES_VM_POLICY2, evaluateWindowScript: evaluateWindowScript2 };
-  }
-});
-
 // ../skills/_shared/video-catalog.json
 var require_video_catalog = __commonJS({
   "../skills/_shared/video-catalog.json"(exports, module) {
@@ -95542,12 +95487,13 @@ var require_production_mode = __commonJS({
         return { min, max: Math.max(min, max) };
       }
       const videoRender = (scene) => ["generated_video", "stock_video"].includes(scene.shot?.render?.mode);
+      const hasRenderDecision = (shot) => Boolean(shot.shot?.render?.mode) || !eligible(shot) || reused(shot);
       function ratioErrors(win, { advice = [] } = {}) {
         const scenes = win.SCENES || [], bounds = ratioBounds(win.PRODUCTION?.mode, scenes.length);
         if (!bounds) return [];
         const n = scenes.filter(videoRender).length;
-        const missing = scenes.some((s2) => !s2.shot?.render?.mode);
-        if (missing) return ["render ratio requires render.mode on every shot"];
+        if (scenes.some((s2) => !hasRenderDecision(s2)))
+          return ["render ratio requires a scene render.mode for every shot that needs a new medium"];
         if (n > bounds.max) return [`render ratio allows at most ${bounds.max} video shots of ${scenes.length} under ${win.PRODUCTION.mode}; got ${n}`];
         if (n < bounds.min) advice.push(`${n} of ${scenes.length} shots are video; the chosen ratio ${win.PRODUCTION.mode} aims at ${bounds.min}\u2013${bounds.max}. That is fine when the story needs no more motion; report the shortfall instead of adding cuts`);
         return [];
@@ -96106,7 +96052,7 @@ var require_production_mode = __commonJS({
         if (!p) return requireSelection || (win.SCENES || []).some(reused) ? errors.concat(["Choose a production mode with a six-option cost comparison before generation"]) : errors;
         if (!MODES[p.mode]) errors.push("PRODUCTION.mode must be one of " + CHOICES.join(", ") + " (hook_only, stills_only and hybrid are legacy)");
         if (p.renderRatioVersion !== void 0 && p.renderRatioVersion !== 1) errors.push("renderRatioVersion must be 1");
-        if (bandContract(p) && (win.SCENES || []).every((s2) => s2.shot?.render?.mode)) errors.push(...ratioErrors(win, { advice }));
+        if (bandContract(p) && (win.SCENES || []).every(hasRenderDecision)) errors.push(...ratioErrors(win, { advice }));
         if (p.imageProvider !== void 0 && !["host", "api"].includes(p.imageProvider)) errors.push("PRODUCTION.imageProvider must be host or api");
         if (p.videoProvider !== void 0 && !["host", "api", "astra"].includes(p.videoProvider)) errors.push("PRODUCTION.videoProvider must be host, api or astra");
         const auth2 = p.videoAuthorization;
@@ -96273,6 +96219,812 @@ var require_production_mode = __commonJS({
       if (typeof module === "object" && module.exports) module.exports = api2;
       else root.PRODUCTION_MODE = api2;
     })(typeof window === "object" ? window : globalThis);
+  }
+});
+
+// ../skills/storyboard/references/motion-graphics.js
+var require_motion_graphics = __commonJS({
+  "../skills/storyboard/references/motion-graphics.js"(exports, module) {
+    (function(root) {
+      "use strict";
+      const rows2 = [
+        ["kinetic_type", "\uD0A4\uB124\uD2F1 \uD0C0\uC774\uD3EC\uADF8\uB798\uD53C", "Words carry the argument", "short statement", "motion_html", true],
+        ["comparison", "\uC218\uB7C9\xB7\uBE44\uAD50", "Compare magnitudes on a common scale", "labelled values and unit", "data_graph", true],
+        ["part_whole", "\uC804\uCCB4\xB7\uBD80\uBD84", "Explain composition or allocation", "nonnegative values summing to total", "data_graph", true],
+        ["trend", "\uCD94\uC138", "Show measured change over time", "ordered observations", "data_graph", true],
+        ["timeline", "\uD0C0\uC784\uB77C\uC778", "Explain event order", "dated events", "data_graph", true],
+        ["process", "\uACFC\uC815\xB7\uC808\uCC28", "Show ordered stages and handoffs", "ordered steps", "motion_html", true],
+        ["relationship", "\uAD00\uACC4\xB7\uD750\uB984", "Explain connections, not necessarily sequence", "nodes and explicit edges", "motion_html", true],
+        ["causal", "\uC6D0\uB9AC\xB7\uC778\uACFC", "Change a cause and show its effect", "model, variable and limits", "motion_html", false],
+        ["before_after", "\uC0C1\uD0DC \uBCC0\uD658\xB7\uC804\uD6C4 \uBE44\uAD50", "Compare the same subject before and after", "matched states and invariant", "motion_html", true],
+        ["ui_demo", "UI \uC870\uC791 \uC2DC\uC5F0", "Show an action and visible interface response", "action, input and output", "motion_html", true],
+        ["input_output", "\uC785\uB825\xB7\uC0B0\uCD9C\uBB3C \uBCC0\uD658", "Trace input into a corresponding result", "input and output content", "motion_html", true],
+        ["recorded_evidence", "\uC2E4\uC81C \uAE30\uB85D \uAE30\uBC18 \uC124\uBA85", "Prove an actual operation", "supplied recording and source", "stock_video", false],
+        ["spatial", "\uACF5\uAC04\xB7\uACBD\uB85C \uD0D0\uC0C9", "Locate a detail within a whole", "map or authored space and focus path", "motion_html", false],
+        ["layers", "\uB808\uC774\uC5B4 \uBD84\uD574\xB7\uC7AC\uC870\uB9BD", "Explain a digital layer structure", "ordered layer names", "motion_html", true],
+        ["mechanism", "\uC624\uBE0C\uC81D\uD2B8\xB7\uBA54\uCEE4\uB2C8\uC998", "Explain physical operation", "articulated mesh and action", "object_html", false],
+        ["product_hero", "\uC81C\uD488 \uD788\uC5B4\uB85C", "Reveal product form and material", "recognizable product asset", "object_html", false],
+        ["character_action", "\uCE90\uB9AD\uD130\xB7\uC0C1\uD669", "Explain a human action or reaction", "character and purposeful action", "character_html", false],
+        ["metaphor", "\uC5F0\uC18D \uBAA8\uD551\xB7\uC2DC\uAC01\uC801 \uC740\uC720", "Connect concepts through a visual analogy", "explicit analogy and correspondences", "motion_html", false],
+        ["simulation", "\uC81C\uB108\uB808\uC774\uD2F0\uBE0C\xB7\uC2DC\uBBAC\uB808\uC774\uC158", "Explain accumulation and limits", "capacity, arrival and service rates", "motion_html", true],
+        ["brand_mark", "\uBE0C\uB79C\uB4DC\xB7\uB85C\uACE0", "Make an identity memorable", "supplied logo and motion signature", "motion_html", false],
+        ["montage", "\uB9AC\uB4EC \uC911\uC2EC \uBABD\uD0C0\uC8FC", "Build energy rather than detailed explanation", "assets and musical beat map", "motion_html", false]
+      ];
+      const TYPES = Object.fromEntries(rows2.map(([id3, label, use, inputs2, route2, builtIn]) => [id3, { id: id3, label, use, inputs: inputs2, route: route2, builtIn }]));
+      const PALETTES = {
+        editorial: { paper: "#f7f8fa", ink: "#192c43", muted: "#526479", accent: "#245be5", soft: "#e4eaf3" },
+        botanical: { paper: "#f2f6f0", ink: "#183b31", muted: "#50665a", accent: "#217255", soft: "#dce9de" },
+        plum: { paper: "#f7f3f7", ink: "#382a45", muted: "#6e5a78", accent: "#8542a5", soft: "#e9dfed" },
+        midnight: { paper: "#111e32", ink: "#f6f8fc", muted: "#b2c1d6", accent: "#80bfff", soft: "#263b55" }
+      };
+      const THEMES = {
+        report: {
+          typography: { title: "paperlogy", body: "pretendard", number: "spacegrotesk", latin: "spacegrotesk" },
+          label: "\uB9AC\uD3EC\uD2B8",
+          use: "Measured quantities, research and evidence",
+          colors: { paper: "#f5f7fb", ink: "#172d49", muted: "#50627b", accent: "#2359c4", soft: "#dce5f1" },
+          type: { title: 56, weight: 650, tracking: -1.5 },
+          layout: { pad: 88, titleY: 130, bodyY: 290, radius: 3 },
+          motion: { curve: "smooth", end: 0.82 }
+        },
+        product: {
+          typography: { title: "paperlogy", body: "pretendard", number: "spacegrotesk", latin: "spacegrotesk" },
+          label: "\uC81C\uD488 \uC2DC\uC5F0",
+          use: "Software actions and input/output transformations",
+          colors: { paper: "#edf1f8", ink: "#202c48", muted: "#53617d", accent: "#5845c6", soft: "#dce1ee" },
+          type: { title: 62, weight: 600, tracking: -2 },
+          layout: { pad: 104, titleY: 140, bodyY: 310, radius: 18 },
+          motion: { curve: "decelerate", end: 0.78 }
+        },
+        learning: {
+          typography: { title: "paperlogy", body: "pretendard", number: "spacegrotesk", latin: "spacegrotesk" },
+          label: "\uD559\uC2B5",
+          use: "Ordered steps, conceptual relationships and models",
+          colors: { paper: "#eef5f2", ink: "#173f38", muted: "#48695f", accent: "#137967", soft: "#d5e6df" },
+          type: { title: 54, weight: 600, tracking: -1 },
+          layout: { pad: 96, titleY: 138, bodyY: 310, radius: 8 },
+          motion: { curve: "smooth", end: 0.88 }
+        },
+        campaign: {
+          typography: { title: "blackhansans", body: "pretendard", number: "robotoflex", latin: "robotoflex" },
+          label: "\uCEA0\uD398\uC778",
+          use: "Short expressive statements and identity beats",
+          colors: { paper: "#762446", ink: "#fff8f1", muted: "#efd4df", accent: "#ffd2a5", soft: "#984461" },
+          type: { title: 76, weight: 780, tracking: -3 },
+          layout: { pad: 80, titleY: 150, bodyY: 330, radius: 2 },
+          motion: { curve: "decelerate", end: 0.94 }
+        }
+      };
+      THEMES.story = {
+        label: "\uC2A4\uD1A0\uB9AC",
+        use: "Quotes, cultural stories and reflective narration",
+        typography: { title: "gowunbatang", body: "pretendard", number: "spacegrotesk", latin: "gowunbatang" },
+        colors: { paper: "#f2f0f7", ink: "#362e49", muted: "#655d76", accent: "#73549a", soft: "#e2ddeb" },
+        type: { title: 64, weight: 700, tracking: -1 },
+        layout: { pad: 104, titleY: 142, bodyY: 325, radius: 4 },
+        motion: { curve: "smooth", end: 1 }
+      };
+      THEMES.playful = {
+        label: "\uD50C\uB808\uC774\uD480",
+        use: "Friendly character-led explanations and light learning",
+        typography: { title: "jua", body: "pretendard", number: "spacegrotesk", latin: "jua" },
+        colors: { paper: "#fff5e4", ink: "#4b3820", muted: "#776044", accent: "#986117", soft: "#f1dfbf" },
+        type: { title: 100, weight: 700, tracking: 0 },
+        layout: { pad: 96, titleY: 140, bodyY: 310, radius: 24 },
+        motion: { curve: "decelerate", end: 0.8 }
+      };
+      const CONTEXT_THEMES = { research: "report", software: "product", education: "learning", campaign: "campaign", storytelling: "story", friendly: "playful" };
+      function resolveTheme(m2, boardTheme) {
+        const own = m2.style?.theme;
+        const inherited = boardTheme && (!own || own.id === "auto" && !own.context);
+        const request = inherited ? boardTheme : own;
+        if (!request) return null;
+        if (request.context && !Object.hasOwn(CONTEXT_THEMES, request.context)) throw Error("unknown motion theme context");
+        let id3 = request.id, reason = request.reason, selectedBy = "explicit";
+        if (id3 === "auto") {
+          if (request.context && !Object.hasOwn(CONTEXT_THEMES, request.context)) throw Error("unknown motion theme context");
+          id3 = CONTEXT_THEMES[request.context];
+          selectedBy = request.context ? "context" : "type";
+          if (!id3) id3 = ["comparison", "part_whole", "trend", "timeline", "recorded_evidence"].includes(m2.type) ? "report" : ["ui_demo", "input_output", "before_after", "layers", "product_hero"].includes(m2.type) ? "product" : ["kinetic_type", "brand_mark", "montage"].includes(m2.type) ? "campaign" : "learning";
+          reason = request.context ? `${{ research: "\uC218\uCE58\uC640 \uADFC\uAC70", software: "\uC18C\uD504\uD2B8\uC6E8\uC5B4 \uC0AC\uC6A9", education: "\uD559\uC2B5\uACFC \uC774\uD574", campaign: "\uC9E7\uACE0 \uAC15\uD55C \uBA54\uC2DC\uC9C0", storytelling: "\uC778\uC6A9\uACFC \uC774\uC57C\uAE30", friendly: "\uCE5C\uADFC\uD55C \uC124\uBA85" }[request.context]} \uC911\uC2EC\uC758 \uC804\uB2EC \uBAA9\uC801\uC5D0 \uB9DE\uCDB0 ${THEMES[id3].label} \uD14C\uB9C8\uB97C \uC120\uD0DD\uD588\uC2B5\uB2C8\uB2E4.` : `${TYPES[m2.type]?.label || m2.type} \uC720\uD615\uC758 \uC815\uBCF4 \uAD6C\uC870\uC5D0 \uB9DE\uCDB0 ${THEMES[id3].label} \uD14C\uB9C8\uB97C \uC120\uD0DD\uD588\uC2B5\uB2C8\uB2E4.`;
+        }
+        if (!Object.hasOwn(THEMES, id3)) throw Error("unknown motion theme: " + id3);
+        return { id: id3, reason: reason || (inherited ? `\uC2A4\uD1A0\uB9AC\uBCF4\uB4DC \uACF5\uD1B5 ${THEMES[id3].label} \uD14C\uB9C8\uB97C \uC801\uC6A9\uD588\uC2B5\uB2C8\uB2E4.` : THEMES[id3].use), selectedBy: inherited ? "storyboard" : selectedBy, systemVersion: 1, typography: { ...THEMES[id3].typography } };
+      }
+      function applyTheme(scene, boardTheme) {
+        const m2 = scene.shot?.motionGraphic;
+        if (!m2 || !m2.style?.theme && !boardTheme) return scene;
+        const resolved = resolveTheme(m2, boardTheme);
+        return { ...scene, shot: { ...scene.shot, motionGraphic: { ...m2, style: { ...m2.style, theme: { id: "auto", ...m2.style?.theme, resolved } } } } };
+      }
+      const txt = (x2) => typeof x2 === "string" && !!x2.trim();
+      function inspect(scene, boardTheme) {
+        const m2 = scene.shot?.motionGraphic, errors = [], advice = [];
+        if (!m2) return { errors, advice };
+        if (m2.version !== 1) errors.push("motionGraphic.version must be 1");
+        if (!Object.hasOwn(TYPES, m2.type)) errors.push("unknown motionGraphic.type: " + m2.type);
+        if (!txt(m2.reason)) advice.push("Explain why this type serves this line; name a rejected alternative.");
+        if (!txt(m2.intent)) advice.push("Name the one thing the viewer should understand or feel.");
+        if (!["data", "recording", "reenactment", "metaphor"].includes(m2.evidence)) errors.push("motionGraphic.evidence must be data, recording, reenactment or metaphor");
+        if (m2.style?.theme || boardTheme) {
+          try {
+            resolveTheme(m2, boardTheme);
+          } catch (e2) {
+            errors.push(e2.message);
+          }
+          if (m2.style?.theme?.context && !Object.hasOwn(CONTEXT_THEMES, m2.style.theme.context)) errors.push("unknown motion theme context");
+        }
+        if (scene.visual?.slide?.renderer === "motion-svg-v1" && !m2.style?.theme && !boardTheme && !PALETTES[m2.style?.palette]) errors.push("choose a supported palette or author a custom slide without the built-in renderer");
+        if (!txt(m2.style?.reason)) advice.push("Explain palette and typography in the subject context.");
+        if (m2.evidence === "recording" && !scene.visual?.src && !scene.visual?.clip) errors.push("recording evidence requires an actual source file");
+        if (!Array.isArray(m2.beats) || !m2.beats.length) advice.push("Plan introduce, change and read/hold beats against speech or music.");
+        else for (const b of m2.beats) if (!b || !Number.isFinite(b.at) || b.at < 0 || b.at > 1 || !txt(b.action)) errors.push("beats need normalized finite at and a visible action");
+        if (scene.shot?.render?.mode === "motion_html") {
+          if (!Number.isFinite(scene.duration) || scene.duration <= 0) errors.push("motion HTML needs a positive finite duration");
+          if (!scene.visual?.slide || scene.visual.slide.motion !== true) errors.push("motion HTML needs a motion slide handoff");
+        }
+        return { errors, advice };
+      }
+      function validateContent(scene, boardTheme) {
+        const m2 = scene.shot?.motionGraphic, errors = inspect(scene, boardTheme).errors;
+        if (!m2 || !TYPES[m2.type]?.builtIn) return errors.concat("type needs an authored slide or its existing asset route; no generic fallback");
+        const c = m2.content || {};
+        if (m2.evidence === "recording") errors.push("built-in graphics cannot claim recording evidence; use the actual footage route");
+        if (!txt(c.title)) errors.push("content.title is required");
+        if (["comparison", "part_whole", "trend"].includes(m2.type)) {
+          if (!Array.isArray(c.values) || c.values.length < 2 || c.values.length > 6 || c.values.some((v) => !txt(v?.label) || !Number.isFinite(v.value) || v.value < 0)) errors.push("2..6 labelled nonnegative finite values required");
+          if (!txt(c.unit) || !txt(c.source)) errors.push("data content needs unit and source");
+          if (m2.type === "part_whole" && Array.isArray(c.values) && c.values.length > 4) errors.push("built-in part/whole supports at most 4 labelled parts; author a denser composition for more");
+          if (m2.type === "part_whole" && (!(c.total > 0) || Math.abs((Array.isArray(c.values) ? c.values : []).reduce((a, b) => a + (b?.value || 0), 0) - c.total) > 1e-8)) errors.push("parts must sum to positive total");
+          if (m2.type !== "part_whole" && (Array.isArray(c.values) ? c.values : []).every((v) => v?.value === 0)) errors.push("data scale must be positive");
+        }
+        if (["process", "timeline", "layers", "relationship"].includes(m2.type)) {
+          if (!Array.isArray(c.items) || c.items.length < 2 || c.items.length > 4 || c.items.some((v) => !txt(v?.label))) errors.push("2..4 labelled items required");
+          if (m2.type === "timeline" && (Array.isArray(c.items) ? c.items : []).some((v) => !txt(v?.date))) errors.push("timeline items need dates");
+          if (m2.type === "relationship" && (!Array.isArray(c.edges) || !c.edges.length || c.edges.some((e2) => !Array.isArray(e2) || e2.length !== 2 || e2.some((i2) => !Number.isInteger(i2) || i2 < 0 || i2 >= c.items?.length) || e2[0] === e2[1]))) errors.push("relationship edges must reference distinct existing item indexes");
+        }
+        if (["before_after", "input_output", "ui_demo"].includes(m2.type) && (!txt(c.input) || !txt(c.output))) errors.push("input and output are required");
+        if (c.mappings && (!Array.isArray(c.mappings) || c.mappings.length < 1 || c.mappings.length > 3 || c.mappings.some((v) => !txt(v?.from) || !txt(v?.to)))) errors.push("mappings need 1..3 explicit from/to correspondences");
+        if (m2.type === "ui_demo" && !txt(c.action)) errors.push("UI demo needs an explicit action label");
+        if (Array.isArray(c.mappings) && c.mappings.some((item) => item?.fields !== void 0 && (!Array.isArray(item.fields) || !item.fields.length || item.fields.length > 2 || item.fields.some((v) => !txt(v) || !txt(item.from) || !txt(item.to) || !item.from.includes(v) || !item.to.includes(v))))) errors.push("mapping fields must contain 1..2 nonempty exact substrings of both from and to");
+        if (Array.isArray(c.items) && c.items.some((v) => v?.artifactKind && (!["frames", "checklist"].includes(v.artifactKind) || !Array.isArray(v.artifactItems) || v.artifactItems.length < 1 || v.artifactItems.length > 3 || v.artifactItems.some((t2) => !txt(t2))))) errors.push("artifactKind needs frames or checklist and 1..3 short artifactItems");
+        if (Array.isArray(c.items) && c.items.some((v) => v?.artifactVisuals !== void 0 && (!Array.isArray(v.artifactVisuals) || v.artifactVisuals.length !== v.artifactItems?.length || v.artifactVisuals.some((k) => !["bars", "flow", "check"].includes(k))))) errors.push("artifactVisuals must match artifactItems with bars, flow or check");
+        if (m2.type === "kinetic_type" && (!Array.isArray(c.lines) || !c.lines.length || c.lines.length > 3 || c.lines.some((v) => !txt(v)))) errors.push("1..3 short lines required");
+        if (m2.type === "kinetic_type" && c.emphasis !== void 0 && (!Array.isArray(c.emphasis) || c.emphasis.length !== c.lines?.length || c.emphasis.some((v, i2) => typeof v !== "string" || v && (!txt(c.lines?.[i2]) || !c.lines[i2].includes(v))))) errors.push("emphasis must align with lines and quote an exact substring (empty string means no emphasis)");
+        if (m2.type === "simulation" && (!Number.isInteger(c.capacity) || c.capacity < 2 || c.capacity > 12 || !Number.isFinite(c.arrival) || c.arrival <= 0 || !Number.isFinite(c.service) || c.service <= 0)) errors.push("simulation needs capacity 2..12 and positive finite arrival/service rates");
+        return errors;
+      }
+      const api2 = { TYPES, PALETTES, THEMES, CONTEXT_THEMES, resolveTheme, applyTheme, inspect, validateContent };
+      if (typeof module === "object" && module.exports) module.exports = api2;
+      else root.MOTION_GRAPHICS = api2;
+    })(typeof window === "object" ? window : globalThis);
+  }
+});
+
+// ../skills/storyboard/references/render-routing.js
+var require_render_routing = __commonJS({
+  "../skills/storyboard/references/render-routing.js"(exports, module) {
+    (function(root) {
+      "use strict";
+      const productionMode = () => typeof module === "object" && module.exports ? require_production_mode() : root.PRODUCTION_MODE;
+      const PURPOSES = { motion_explanation: "motion_html", portrait: "still_camera", atmosphere: "still_camera", place: "still_camera", detail: "still_camera", human_process: "character_html", mechanism: "object_html", physical_state: "object_html", comparison: "data_graph", trend: "data_graph", share: "data_graph", distribution: "data_graph", geographic: "data_graph", timeline: "data_graph", live_action: "generated_video", evidence_quote: "editorial_html", verdict: "editorial_html", archive: "stock_video" };
+      const ALTERNATIVES = { comparison: ["motion_html"], trend: ["motion_html"], share: ["motion_html"], timeline: ["motion_html"], live_action: ["stock_video"], atmosphere: ["stock_video"], place: ["stock_video"] };
+      const STILL_CAMERA_EFFECTS = ["focus-in", "rack-focus", "approach", "pull", "pan", "tilt", "push", "reveal", "parallax", "hold"];
+      const LABELS = { motion_html: "\uBAA8\uC158\uADF8\uB798\uD53D \xB7 HTML", still_camera: "\uC815\uC9C0 \uC774\uBBF8\uC9C0 \xB7 \uCE74\uBA54\uB77C \uBB34\uBE59", character_html: "3D \uCE90\uB9AD\uD130 \xB7 HTML", object_html: "3D \uC0AC\uBB3C \xB7 HTML", data_graph: "\uC218\uCE58\xB7\uADF8\uB798\uD504 \xB7 HTML", generated_video: "\uC601\uC0C1 \uC0DD\uC131", editorial_html: "\uC9E7\uC740 \uC778\uC6A9\xB7\uACB0\uB860 \xB7 HTML", stock_video: "\uC678\uBD80 \uC601\uC0C1 \xB7 \uBB34\uB8CC \uC18C\uC7AC" };
+      const CHARTS = { comparison: ["bar", "dot"], trend: ["line"], share: ["stacked-bar", "donut", "pie"], distribution: ["histogram"], geographic: ["map"], timeline: ["timeline"] };
+      const text5 = (x2) => typeof x2 === "string" && !!x2.trim();
+      function withSceneRender(card, route2, forStorage = false) {
+        const plan2 = { ...card.shot };
+        const { mode, purpose, reason, ...details } = plan2.render || {};
+        let visual = card.visual;
+        if (!forStorage && mode && mode !== route2.mode) {
+          if (route2.mode === "still_camera") {
+            const techniques = typeof module === "object" && module.exports ? require_film_techniques() : root.FILM_TECHNIQUES;
+            if (Array.isArray(plan2.techniques)) plan2.techniques = plan2.techniques.filter((pick3) => {
+              const entry2 = techniques.byId[pick3.id];
+              return !(entry2?.category === "camera" && (entry2.fields.movement || entry2.fields.focus || entry2.fields.accent));
+            });
+            if (visual?.camera) {
+              const { movement, speed, amplitude, target, path: path43, purpose: purpose2, cue, end, ...camera } = visual.camera;
+              visual = { ...visual, camera: Object.keys(camera).length ? camera : void 0 };
+            }
+          } else if (mode === "still_camera") {
+            delete details.camera;
+            if (details.motionIntent?.type === "intentional_still") delete details.motionIntent;
+          }
+        }
+        const render = forStorage ? details : { ...details, ...route2 };
+        if (Object.keys(render).length) plan2.render = render;
+        else delete plan2.render;
+        return { ...card, shot: plan2, ...visual ? { visual } : {} };
+      }
+      function sceneRenderShots2(board, forStorage = false) {
+        const cards = board.SCENES;
+        if (!Array.isArray(cards) || !Array.isArray(board.STRUCTURE?.scenes)) return cards;
+        const routes = new Map(board.STRUCTURE.scenes.filter((scene) => scene?.render?.mode).map((scene) => [scene.no, scene.render]));
+        if (!routes.size) return cards;
+        return cards.map((card) => {
+          const route2 = routes.get(card?.scene);
+          return route2 && card && isDirectedCard(card) ? withSceneRender(card, route2, forStorage) : card;
+        });
+      }
+      function exempt(scene) {
+        return scene.type === "outro" || scene.visual?.reuse === void 0 && !scene.visual?.video && (["recording", "screencast"].includes(scene.visual?.source) || scene.visual?.picture === "recording");
+      }
+      function isDirectedCard(card) {
+        return card.type !== "broll" && !exempt(card) && card.visual?.reuse === void 0;
+      }
+      function suppliedFootage(card) {
+        const visual = card.visual || {};
+        return visual.reuse !== void 0 || ["recording", "screencast"].includes(visual.source) || visual.picture === "recording" || visual.source === "stock" && text5(visual.clip);
+      }
+      function sceneVideoIssue(scene, cards) {
+        const mode = scene?.render?.mode;
+        if (mode && mode !== "generated_video") return "the scene render route is " + mode;
+        const supplied = cards.filter((card) => suppliedFootage(card));
+        if (!supplied.length) {
+          const other = !mode && cards.find((card) => card.shot?.render?.mode && card.shot.render.mode !== "generated_video");
+          return other ? "shot " + other.id + " uses " + other.shot.render.mode + ". Select its authored edit route." : null;
+        }
+        const ids = supplied.map((card) => card.id).join(", ");
+        if (supplied.length === cards.length)
+          return "supplied footage " + ids + " plays its existing clip. Clear an obsolete generated route with storyboard_apply.scenes [{no, render:null}].";
+        return "supplied footage " + ids + " shares a generated take with " + cards.filter((card) => !suppliedFootage(card)).map((card) => card.id).join(", ") + ". Give the supplied insert its own scene and preserve its original clip.";
+      }
+      function directorRenderFindings(board, { allowLegacyShots = false } = {}) {
+        const findings = [];
+        const scenes = new Map((board.STRUCTURE?.scenes || []).map((scene) => [scene.no, scene]));
+        const reported = /* @__PURE__ */ new Set();
+        const cardsByScene = /* @__PURE__ */ new Map();
+        for (const card of board.SCENES || []) {
+          if (!["broll", "outro"].includes(card.type)) {
+            if (!cardsByScene.has(card.scene)) cardsByScene.set(card.scene, []);
+            cardsByScene.get(card.scene).push(card);
+          }
+        }
+        for (const [no, cards] of cardsByScene) {
+          const owner = scenes.get(no);
+          if (owner?.render?.mode !== "generated_video") continue;
+          const issue2 = sceneVideoIssue(owner, cards);
+          if (issue2) findings.push({ code: "scene_render_direction", where: "scene " + no, what: issue2 });
+        }
+        for (const card of board.SCENES || []) {
+          const scene = scenes.get(card.scene);
+          const route2 = scene?.render;
+          const report = (what, onScene = false) => {
+            const where = !scene ? "shot " + card.id : "scene " + scene.no + (onScene ? "" : " shot " + card.id);
+            const key = where + " " + what;
+            if (!reported.has(key)) findings.push({ code: "scene_render_direction", where, what });
+            reported.add(key);
+          };
+          if (allowLegacyShots && !route2 && Object.hasOwn(LABELS, card.shot?.render?.mode)) continue;
+          const directed = isDirectedCard(card);
+          const visual = card.visual || {};
+          if ((card.narration || []).some((line) => text5(line?.tts)) && (!directed || suppliedFootage(card) || route2?.mode !== "generated_video"))
+            report("This spoken line needs a generated scene with its own native soundtrack. Keep the exact line on its video take. A supplied recording can play its original audio.");
+          if (!scene || ["broll", "outro"].includes(card.type)) continue;
+          if (!directed) {
+            if (visual.reuse !== void 0) {
+              const issues = productionMode().reuseErrors(card);
+              for (const issue2 of issues) report(issue2);
+            } else if (!text5(card.visual?.clip) || !text5(card.visual?.shot) || !text5(card.visual?.action)) {
+              report("For a supplied recording, name the clip, what is visible and the recorded action in visual.clip, visual.shot and visual.action.");
+            }
+            continue;
+          }
+          if (!route2 || !Object.hasOwn(LABELS, route2.mode)) {
+            report("Choose scenes[].render.mode with storyboard_scene before handing off this scene.", true);
+            continue;
+          }
+          const fullVideo = board.PRODUCTION?.mode === "full_video" && route2.mode === "generated_video";
+          if (route2.purpose !== void 0 && !Object.hasOwn(PURPOSES, route2.purpose))
+            report("Choose a supported scenes[].render.purpose.", true);
+          if (Object.hasOwn(PURPOSES, route2.purpose) && !(fullVideo && route2.purpose !== "archive") && !modesFor(route2.purpose).includes(route2.mode) && !(route2.purpose === "place" && route2.mode === "generated_video" && productionMode()?.isDrone(card.visual?.camera)))
+            report(route2.purpose + " calls for " + modesFor(route2.purpose).join(" or ") + ". Revise the purpose or mode with storyboard_scene.");
+          if (["no_video", "stills_only"].includes(board.PRODUCTION?.mode) && route2.mode === "generated_video")
+            report("The saved production mode excludes generated video. Choose a compatible scene route.", true);
+          const plan2 = card.shot || {}, detail = plan2.render || {};
+          if (route2.mode === "motion_html") {
+            const graphic = plan2.motionGraphic;
+            const catalog2 = typeof module === "object" && module.exports ? require_motion_graphics() : root.MOTION_GRAPHICS;
+            if (!graphic || graphic.version !== 1 || !Object.hasOwn(catalog2.TYPES, graphic.type) || !["data", "recording", "reenactment", "metaphor"].includes(graphic.evidence) || !text5(graphic.intent) || !Array.isArray(graphic.beats) || !graphic.beats.length || graphic.beats.some((beat, i2) => !text5(beat?.action) || !Number.isFinite(beat.at) || beat.at < 0 || beat.at > 1 || i2 > 0 && beat.at <= graphic.beats[i2 - 1].at))
+              report("Set shot_icons.shots[].motionGraphic with the graphic type, viewer takeaway, evidence and ordered visible beats.");
+            const familyRoute = catalog2.TYPES[graphic?.type]?.route;
+            if (["stock_video", "object_html", "character_html"].includes(familyRoute) || graphic?.evidence === "recording")
+              report("Use the source footage or physical subject route for this design. An authored diagram can represent a reenactment or metaphor.");
+          } else if (route2.mode === "data_graph") {
+            const data = detail.data;
+            if (!CHARTS[route2.purpose]?.includes(data?.chart) || !text5(data?.source) || !text5(data?.unit) || !Array.isArray(data?.values) || data.values.length < (data.chart === "map" ? 1 : 2) || data.values.some((value2) => !text5(value2?.label) || (route2.purpose === "timeline" ? !text5(value2.date) : !Number.isFinite(value2.value) && !(data.chart === "map" && value2.value === null))))
+              report("Supply the chart, source, unit and labelled values in shot.render.data.");
+          } else if (["character_html", "object_html"].includes(route2.mode)) {
+            if (!text5(detail.action)) report("Describe the visible change in shot.render.action.");
+            if (route2.mode === "character_html" && !detail.actors?.some(text5)) report("Name the performers in shot.render.actors.");
+          } else if (route2.mode === "editorial_html" && route2.purpose === "evidence_quote") {
+            if (!text5(detail.evidence?.source) || !text5(detail.evidence?.quote)) report("Supply the source and exact quotation in shot.render.evidence.");
+          }
+        }
+        return findings;
+      }
+      function recommend(purpose) {
+        return PURPOSES[purpose] || null;
+      }
+      function modesFor(purpose) {
+        const d = PURPOSES[purpose];
+        return d ? [d].concat(ALTERNATIVES[purpose] || []) : [];
+      }
+      const httpUrl = (s2) => typeof s2 === "string" && /^https?:\/\/\S+$/.test(s2);
+      function checkLicense(v) {
+        const l = v && v.license, errors = [], bad = (s2) => errors.push("visual.license: " + s2);
+        if (!l || typeof l !== "object") return ["visual.license: a stock file records provider, url, license, licenseUrl, commercial, modify, attributionRequired and retrievedAt"];
+        if (!text5(l.provider)) bad("provider is required (pexels, pixabay, nasa, commons, kogl, \u2026)");
+        if (!httpUrl(l.url)) bad("url must be the item page where the license is shown");
+        if (!text5(l.license)) bad("license must name the license (Pexels License, CC0, CC BY 4.0, \uACF5\uACF5\uB204\uB9AC \uC81C1\uC720\uD615, \u2026)");
+        if (!httpUrl(l.licenseUrl)) bad("licenseUrl must link the license text");
+        if (l.commercial !== true) bad("commercial must be true \u2014 a monetized short is commercial use");
+        if (l.modify !== true) bad("modify must be true \u2014 trimming, grading and subtitles are modifications");
+        if (l.shareAlike === true) bad("share-alike material spreads its terms to the edited cut; use public domain, CC0, CC BY or a platform license");
+        if (typeof l.attributionRequired !== "boolean") bad("attributionRequired must be true or false");
+        if (l.attributionRequired === true && !text5(l.attribution)) bad("attribution text is required when the license asks for credit");
+        if (!Number.isFinite(Date.parse(l.retrievedAt))) bad("retrievedAt must be the download date (ISO)");
+        return errors;
+      }
+      function framePlan(scene) {
+        const v = scene.visual || {}, f3 = v.frames || {}, end = f3.end || v.video?.lastImagePath || v.lastImagePath || v.imagePair?.end || "";
+        return { mode: f3.mode || (end ? "first_last" : "first"), start: f3.start || v.bg || v.src || v.imagePair?.start || "", end, reason: f3.reason || "", endState: f3.endState || "" };
+      }
+      function checkFrames(scene, { draft = false, advice = [] } = {}) {
+        const v = scene.visual || {}, f3 = v.frames, p = framePlan(scene), errors = [];
+        const bad = (s2) => errors.push("visual.frames: " + s2);
+        if (f3) {
+          if (!["first", "first_last", "reference"].includes(f3.mode)) bad("mode must be first, first_last or reference");
+          if (f3.mode === "first_last" && !text5(f3.reason)) advice.push("visual.frames: record why this shot pins its end frame");
+          if (f3.mode === "first_last" && !text5(f3.endState)) advice.push("visual.frames: describe the visible final state");
+        }
+        const starts = [v.frames?.start, v.bg, v.imagePair?.start].filter(Boolean);
+        if (v.frames?.start && new Set(starts).size > 1) bad("the displayed start frame and visual.bg disagree");
+        const ends = [v.frames?.end, v.video?.lastImagePath, v.lastImagePath, v.imagePair?.end].filter(Boolean);
+        if (new Set(ends).size > 1) bad("the displayed end frame and generation lastImagePath disagree");
+        if (["first", "reference"].includes(p.mode) && p.end) bad("first-only mode cannot carry an end frame");
+        if (p.mode === "first_last") {
+          if (!draft && (!text5(p.start) || !text5(p.end))) bad("both start and end images are required before generation");
+          if (p.start && p.start === p.end) bad("start and end must be distinct images");
+        }
+        return errors.concat(checkImageReferences(scene, { draft }));
+      }
+      const IMAGE_ROLES = ["character", "bystander", "prop", "background", "style", "composition", "continuity"];
+      const IMAGE_USES = ["image", "video", "both"];
+      function hasStructuredImages2(scene) {
+        return scene.visual?.frames?.start !== void 0 || scene.visual?.references !== void 0;
+      }
+      function imageReferences(scene) {
+        const v = scene.visual || {};
+        if (Array.isArray(v.references)) return v.references;
+        const settings = v.video || (typeof v.clip === "object" ? v.clip : v);
+        return (Array.isArray(settings.referenceImagePaths) ? settings.referenceImagePaths : []).map((p, i2) => ({ id: "legacy-" + (i2 + 1), path: p, role: "continuity", use: "video", purpose: "Legacy reference; role not authored", legacy: true }));
+      }
+      function referenceConstraints(ref) {
+        return ["preserve", "avoid"].map((key) => Array.isArray(ref[key]) && ref[key].length ? (key === "preserve" ? "Preserve: " : "Do not take from this reference: ") + ref[key].join("; ") + "." : "").filter(Boolean).join(" ");
+      }
+      function checkImageReferences(scene, { draft = false } = {}) {
+        const v = scene.visual || {}, errors = [], bad = (s2) => errors.push("visual.references: " + s2);
+        if (v.references === void 0) return errors;
+        if (!Array.isArray(v.references)) {
+          bad("must be an array");
+          return errors;
+        }
+        if (!v.frames || !["first", "first_last", "reference"].includes(v.frames.mode)) bad("declare visual.frames.mode for explicit input planning");
+        const ids = /* @__PURE__ */ new Set();
+        v.references.forEach((ref, i2) => {
+          if (!ref || typeof ref !== "object" || Array.isArray(ref)) {
+            bad("entry " + i2 + " must be an object");
+            return;
+          }
+          if (!text5(ref.id) || ["start", "end"].includes(ref.id) || /^keyframe-/.test(ref.id) || ids.has(ref.id)) bad("entry " + i2 + " needs a unique id");
+          ids.add(ref.id);
+          if (!IMAGE_ROLES.includes(ref.role)) bad("entry " + i2 + " needs a supported role");
+          if (!IMAGE_USES.includes(ref.use)) bad("entry " + i2 + " needs use image, video or both");
+          if (!text5(ref.purpose)) bad("entry " + i2 + " needs a concrete purpose");
+          for (const key of ["preserve", "avoid"]) if (ref[key] !== void 0 && (!Array.isArray(ref[key]) || ref[key].some((item) => !text5(item)))) bad("entry " + i2 + " " + key + " needs non-empty text entries");
+          if (!draft && !text5(ref.path)) bad("entry " + i2 + " needs an image path before generation");
+          if (ref.path !== void 0 && (typeof ref.path !== "string" || /^[a-z][a-z0-9+.-]*:|^[/\\]{2}|[\x00-\x1f]/i.test(ref.path))) bad("entry " + i2 + " must use a local image path");
+        });
+        if (v.frames?.keyframes !== void 0) {
+          if (!Array.isArray(v.frames.keyframes) || !v.frames.keyframes.length || v.frames.keyframes.length > 6 || v.frames.mode !== "first_last") bad("keyframes need first_last with 1..6 intermediate states");
+          else v.frames.keyframes.forEach((key, i2) => {
+            if (!key || typeof key !== "object" || !Number.isFinite(key.atSeconds) || key.atSeconds <= 0 || !text5(key.state) || !draft && !text5(key.image)) bad("keyframe " + i2 + " needs time, state and image");
+          });
+        }
+        const settings = v.video || (typeof v.clip === "object" ? v.clip : v);
+        if (settings.referenceImagePaths !== void 0) {
+          const paths3 = v.references.filter((r2) => r2 && ["video", "both"].includes(r2.use)).map((r2) => r2.path);
+          if (JSON.stringify(paths3) !== JSON.stringify(settings.referenceImagePaths)) bad("legacy referenceImagePaths disagree with authored video references");
+        }
+        const videoOrAudio = [settings.referenceVideoPaths, settings.referenceVideoUrls, settings.referenceVideoTaskIds, settings.referenceAudioPaths, v.characterInputs].some((list) => Array.isArray(list) && list.length);
+        if (v.frames?.mode === "reference" && !videoOrAudio && !v.references.some((r2) => r2 && ["video", "both"].includes(r2.use))) bad("reference mode needs video references");
+        if (v.frames?.mode === "first" && !draft && !text5(framePlan(scene).start)) bad("first mode needs a start image");
+        return errors;
+      }
+      const PREVIZ_RENDERERS = ["blender", "threejs"];
+      const PREVIZ_HANDOFFS = ["reference_video", "frame_and_prompt"];
+      const localFile = (s2, ext) => text5(s2) && ext.test(s2) && !/^[a-z][a-z0-9+.-]*:/i.test(s2) && !/^[\/\\]/.test(s2) && !/(^|[\/\\])\.\.([\/\\]|$)/.test(s2);
+      function previzHandoff(scene) {
+        const v = scene.visual || {}, video2 = v.video || {}, p = video2.previz || {};
+        const engine2 = video2.engine || v.engine || "seedance";
+        return p.handoff || (engine2 === "host" ? "frame_and_prompt" : "reference_video");
+      }
+      function checkPreviz(scene, { draft = false, production = null, advice = [] } = {}) {
+        const v = scene.visual || {}, video2 = v.video, p = video2 && video2.previz, errors = [];
+        if (p === void 0) return errors;
+        const bad = (s2) => errors.push("visual.video.previz: " + s2);
+        if (!p || typeof p !== "object" || Array.isArray(p)) {
+          bad("must be the previz record { renderer, clip, firstFrame, sha256, fps, seconds, camera }");
+          return errors;
+        }
+        if (scene.shot?.render?.mode !== "generated_video") bad("a previz only belongs to a generated_video cut");
+        if (!PREVIZ_RENDERERS.includes(p.renderer)) bad("renderer must be blender (the blender_* bridge) or threejs (previz-template.html)");
+        else if (production?.previz?.renderer && p.renderer !== production.previz.renderer) bad('renderer "' + p.renderer + '" is not the one the user chose for this episode (PRODUCTION.previz.renderer "' + production.previz.renderer + '")');
+        if (!localFile(p.clip, /\.(mp4|mov)$/i)) bad("clip must be a storyboard-relative mp4/mov path (no scheme, no absolute path, no ..) \u2014 the rendered previz");
+        if (!localFile(p.firstFrame, /\.png$/i)) bad("firstFrame must be the storyboard-relative png of frame 1 (no scheme, no absolute path, no ..) \u2014 the composition the source still is edited from");
+        if (!draft && !/^[a-f0-9]{64}$/.test(p.sha256 || "")) bad("sha256 must identify the rendered previz bytes");
+        const astra = (video2.engine || v.engine) === "astra";
+        if (astra && video2.numFrames !== void 0) {
+          const frames = video2.numFrames, rate2 = video2.frameRate ?? 24;
+          if (!Number.isInteger(frames) || frames < 25 || frames > 361 || (frames - 1) % 8 !== 0)
+            bad("ASTRA numFrames must be 8k+1, from 25 through 361");
+          if (!Number.isInteger(rate2) || rate2 < 24 || rate2 > 60 || p.fps !== rate2 || !Number.isFinite(p.seconds) || Math.abs(p.seconds - frames / rate2) > 1e-6)
+            bad("ASTRA previz seconds and fps must match numFrames / frameRate exactly");
+        } else if (!Number.isInteger(p.seconds) || p.seconds < 2) bad("seconds must be a whole number \u2014 the cut length the clip was rendered at; ASTRA fractional seconds require numFrames");
+        if (!Number.isFinite(p.fps) || p.fps < 24 || p.fps > 60) bad("fps must be 24\u201360 (24 for frame-for-frame QA)");
+        const move = (s2) => String(s2 || "").trim().toLowerCase().replace(/\s+/g, " ");
+        if (!text5(p.camera?.movement)) bad("camera.movement records the move the clip performs, in the vocabulary of visual.camera.movement");
+        else if (text5(v.camera?.movement) && move(v.camera.movement) !== move(p.camera.movement)) bad('camera.movement "' + p.camera.movement + '" contradicts visual.camera.movement "' + v.camera.movement + '" \u2014 the prompt is written from the slot and would fight the clip; change the clip or the slot');
+        const engine2 = video2.engine || v.engine || "seedance", handoff = previzHandoff(scene);
+        if (!PREVIZ_HANDOFFS.includes(handoff)) bad("handoff must be reference_video (Seedance 2.x, the clip as Video 1) or frame_and_prompt (a host video tool that takes no clip)");
+        if (engine2 === "host") {
+          if (handoff !== "frame_and_prompt") bad('the host video tool takes no reference clip \u2014 handoff:"frame_and_prompt": the still is edited from firstFrame and the prompt carries the previz camera');
+          return errors;
+        }
+        if (handoff === "frame_and_prompt") return errors;
+        if (engine2 !== "seedance") bad('the previz travels on the Seedance reference route \u2014 set engine:"seedance"');
+        if (video2.modelPurpose !== "previz") bad('set modelPurpose:"previz"');
+        const refs = video2.referenceImagePaths;
+        if (!Array.isArray(refs) || !refs.length || refs[0] !== v.bg) bad('referenceImagePaths[0] must be the source still (visual.bg) \u2014 "Image 1 is the first frame"');
+        if (framePlan(scene).end) bad("no end frame \u2014 the reference route cannot carry last_frame");
+        if (!draft) {
+          const prompt = String(video2.prompt || "");
+          if (!/\bvideo\s*1\b/i.test(prompt)) advice.push('the prompt binds the clip as "Video 1" (2.5: "@Video 1")');
+          if (!/\bimage\s*1\b.{0,40}first frame|first frame.{0,40}\bimage\s*1\b/i.test(prompt)) advice.push('the prompt says "Image 1 is the first frame"');
+          if (!/camera (movement|path|motion)|blocking|trajectory/i.test(prompt)) advice.push("the prompt says what Video 1 supplies \u2014 camera movement, shot rhythm, subject trajectory, blocking");
+          if (!/(do not|don't|never) reference (its|the) visual content/i.test(prompt)) advice.push('the prompt closes the clay read with "Do not reference its visual content"');
+        }
+        return errors;
+      }
+      function checkScene(scene, { draft = false, production = null, format = root.FORMAT, advice = [] } = {}) {
+        if (exempt(scene)) return [];
+        const warn = (s2) => advice.push("shot.render: " + s2);
+        const r2 = scene.shot?.render, v = scene.visual || {}, errors = checkFrames(scene, { draft, advice }).concat(checkPreviz(scene, { draft, production, advice })), bad = (s2) => errors.push("shot.render: " + s2);
+        if (v.source === "stock") {
+          checkLicense(v).forEach((m2) => errors.push(m2));
+          if (text5(v.bgPrompt)) errors.push("visual.bgPrompt: a stock photo is a supplied file, not a generated one; drop bgPrompt");
+        }
+        if (!r2 || typeof r2 !== "object") return errors.concat(["shot.render: choose a supported mode and record purpose and reason before assets"]);
+        const pm = productionMode(), drone = pm?.isDrone(v.camera);
+        if (v.camera?.preset === "drone-flythrough" && !pm) bad("drone-flythrough requires production-mode.js");
+        if (pm) pm.droneSceneErrors(scene, { draft, advice }).forEach(bad);
+        const fullVideo = production?.mode === "full_video";
+        const options = modesFor(r2.purpose);
+        if (!options.length) warn("unknown purpose; use " + Object.keys(PURPOSES).join(", "));
+        if (!LABELS[r2.mode]) bad("unknown mode; use " + Object.keys(LABELS).join(", "));
+        else if (fullVideo && r2.mode !== "stock_video") {
+          if (r2.mode !== "generated_video") warn(r2.purpose + " requires generated_video, not " + r2.mode);
+        } else if (options.length && !options.includes(r2.mode) && !(drone && r2.purpose === "place" && r2.mode === "generated_video")) warn(r2.purpose + " requires " + options.join(" or ") + ", not " + r2.mode);
+        if (!text5(r2.reason) && !(fullVideo && r2.mode === "generated_video")) warn("reason must explain why this treatment conveys the cut");
+        if (scene.shot?.motionGraphic) {
+          const mg = typeof module === "object" && module.exports ? require_motion_graphics() : root.MOTION_GRAPHICS;
+          if (mg) {
+            const result = mg.inspect(scene);
+            result.errors.forEach(bad);
+            result.advice.forEach(warn);
+          } else warn("motion-graphics.js is missing from this storyboard");
+        }
+        if (r2.mode === "motion_html" && !scene.shot?.motionGraphic) bad("motion_html needs shot.motionGraphic");
+        const info = scene.shot?.infoType;
+        if (info === "statistic" && !["comparison", "trend", "share", "distribution", "geographic"].includes(r2.purpose)) warn("statistic needs a quantitative purpose");
+        if (info === "timeline" && r2.purpose !== "timeline") warn("timeline needs a timeline purpose");
+        if (info === "principle" && !["human_process", "mechanism", "physical_state"].includes(r2.purpose)) warn("principle needs a human process or a physical mechanism/state");
+        if (["human_process", "mechanism", "physical_state"].includes(r2.purpose) && info !== "principle") warn("explanation purposes require infoType principle");
+        if (CHARTS[r2.purpose] && info !== (r2.purpose === "timeline" ? "timeline" : "statistic")) warn("chart purpose and infoType disagree");
+        if (r2.mode === "still_camera") {
+          const camera = r2.camera, speed = scene.visual?.camera?.speed;
+          if (speed !== void 0 && !["very slow", "slow", "fast", "very fast"].includes(speed)) bad("still camera speed must be very slow, slow, fast or very fast");
+          if (speed === "fast" && scene.duration > 6) warn("fast still camera requires duration <= 6 seconds");
+          if (speed === "very fast" && scene.duration > 5) warn("very fast still camera requires duration <= 5 seconds");
+          const region2 = (p) => Array.isArray(p) && p.length === 4 && p.every(Number.isFinite) && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1 && p[2] > 0 && p[2] <= 1 && p[3] > 0 && p[3] <= 1;
+          if (!camera || !STILL_CAMERA_EFFECTS.includes(camera.effect)) bad("still camera needs a supported effect");
+          if (!text5(camera?.target) || !text5(camera?.reason)) warn("describe the camera target and content-based reason");
+          if (!draft && (camera?.effect === "tilt" || camera?.effect === "pan" && (camera.focusFrom !== void 0 || camera.focusTo !== void 0)) && (!region2(camera.focusFrom) || !region2(camera.focusTo))) bad(camera.effect + " needs focusFrom and focusTo \u2014 the picture it starts on and the picture it settles on, as normalized x,y,rx,ry from the actual image");
+          if (["pan", "tilt"].includes(camera?.effect) && region2(camera.focusFrom) && region2(camera.focusTo) && camera.focusFrom[0] === camera.focusTo[0] && camera.focusFrom[1] === camera.focusTo[1]) bad(camera.effect + " starts and ends on the same region; write where the window settles");
+          if (["reveal", "parallax"].includes(camera?.effect) && !text5(camera.layersPlan)) warn("layered camera needs a prepared foreground and clean-background plan");
+          if (!draft && ["focus-in", "rack-focus", "approach"].includes(camera?.effect) && !region2(camera.focusTo)) bad("focusTo needs normalized x,y,rx,ry from the actual image");
+          if (!draft && camera?.effect === "rack-focus" && !region2(camera.focusFrom)) bad("rack-focus needs a source focus region");
+          if (!draft && ["reveal", "parallax"].includes(camera?.effect) && (!Array.isArray(camera.layers) || !camera.layers.length)) bad("layered camera needs actual layer assets before production");
+        }
+        if (["character_html", "object_html"].includes(r2.mode) && !text5(r2.action)) warn("explanation needs a visible subject action, including before and after");
+        if (r2.mode === "character_html" && (!Array.isArray(r2.actors) || !r2.actors.length || r2.actors.some((a) => !text5(a)))) warn("character explanation needs actors who perform the action");
+        if (r2.mode === "object_html" && Array.isArray(r2.actors) && r2.actors.length) warn("object explanation must not add decorative actors");
+        if (r2.mode === "generated_video") {
+          if (fullVideo) {
+            if (!text5(r2.action) && ![scene.timeline?.action, scene.shot?.videoDesign?.action, v.action].some(text5)) warn("full video needs a visible action or a spatial camera reveal");
+          } else if (r2.motionEssential !== true || !text5(r2.whyNotStill) || !text5(r2.action)) warn("generated video needs essential continuous motion, action and whyNotStill");
+        }
+        if (r2.mode === "stock_video") {
+          if (!text5(r2.action)) warn("stock video needs action: what the viewer sees happen in the clip");
+          if (v.source !== "stock") bad('stock video needs visual.source "stock" with its license record');
+          if (v.in !== void 0 && !(Number.isFinite(v.in) && v.in >= 0)) bad("visual.in must be the trim start in seconds");
+          if (!draft) {
+            if (!/^footage\/[A-Za-z0-9._-]+\.(mp4|mov|m4v|webm)$/.test(String(v.clip || ""))) bad("stock video needs visual.clip under footage/ (mp4, mov, m4v or webm) before production");
+            if (v.video || v.slide || scene.type === "broll") bad("stock video is a supplied file; it cannot also be a generated or slide handoff");
+          }
+        }
+        if (r2.mode === "editorial_html") {
+          if (info !== "other") warn("an editorial quote/verdict uses infoType other");
+          if (!Number.isFinite(scene.duration) || scene.duration <= 0) bad("editorial duration must be finite and positive");
+          else if (scene.duration > 8) warn("a text-led quote/verdict usually needs at most 8 seconds");
+          if (r2.purpose === "evidence_quote" && (!text5(r2.evidence?.source) || !text5(r2.evidence?.quote))) bad("evidence_quote needs evidence.source and the exact evidence.quote");
+        }
+        if (r2.mode === "data_graph" || fullVideo && CHARTS[r2.purpose]) {
+          const data = r2.data;
+          if (!text5(data?.title) && !text5(scene.title)) bad("data graph needs data.title (or scene.title) naming the quantity being compared");
+          if (!data || !text5(data.source) || !text5(data.unit) || !CHARTS[r2.purpose]?.includes(data.chart)) bad("data needs a source, unit and chart suited to its purpose");
+          const values = data?.values;
+          if (!Array.isArray(values) || values.length < (data.chart === "map" ? 1 : 2) || values.some((p) => !p || !text5(p.label) || (r2.purpose === "timeline" ? !text5(p.date) : !(Number.isFinite(p.value) || data.chart === "map" && p.value === null)))) bad("data needs labelled finite source values: at least two, or one for a map (dated events for timeline; explicit null is missing map data)");
+          if (["bar", "histogram", "stacked-bar", "donut", "pie"].includes(data?.chart) && data.baseline !== 0) bad("length/area charts need baseline 0");
+          if (r2.purpose === "share" && Array.isArray(values) && (!Number.isFinite(data.total) || data.total <= 0 || values.some((p) => p?.value < 0) || Math.abs(values.reduce((sum, p) => sum + (p?.value || 0), 0) - data.total) > Math.abs(data.total) * 1e-9)) bad("part-to-whole values must sum to the stated total");
+          if (r2.purpose === "share" && data?.unit === "%" && data.total !== 100) bad("percentage shares need total 100");
+          checkData(data, (scene.narration || []).length, { wide: format === "youtube-long-16x9", advice }).forEach(bad);
+        }
+        if (!draft) {
+          const slide = v.slide, generated = v.reuse !== void 0 || !!v.video || scene.type === "broll" || scene.type === "quote" && !!v.clip;
+          if (r2.mode === "still_camera") {
+            if (!Number.isFinite(scene.duration) || scene.duration <= 0) bad("still camera needs a finite positive duration");
+            if (!text5(v.bg)) bad("still camera needs its source image");
+            if (generated) bad("still camera cannot hand off to generated video");
+            if (slide && slide.kind !== "camera") bad("a still-camera HTML wrapper must use kind camera, not an explanation kind");
+            if (!slide || slide.kind !== "camera" || slide.motion !== true) bad("still camera needs the shared camera HTML runtime for a verifiable image and camera handoff");
+          }
+          if (["character_html", "object_html", "data_graph", "motion_html"].includes(r2.mode)) {
+            if (generated) bad("an explanation cannot hand off to generated video");
+            if (!slide || slide.kind !== "diagram" || slide.motion !== true || slide.treatment !== "editorial") bad("explanation needs an editorial motion diagram");
+            if (r2.mode === "data_graph" && (slide?.subject?.kind !== "data" || slide?.object)) bad("graph explanation needs a data subject without a physical 3D object");
+            if (["character_html", "object_html"].includes(r2.mode) && (slide?.subject?.kind !== "object" || slide?.object?.renderer !== "mesh")) bad("physical explanation needs a real mesh object subject");
+          }
+          if (r2.mode === "generated_video" && (!generated || slide)) bad("generated video needs a video handoff without a slide");
+          if (r2.mode === "generated_video" && !fullVideo && !text5(v.why)) warn("visual.why can describe why video conveys the cut");
+          if (r2.mode === "generated_video" && v.video && v.reuse === void 0 && v.video.previz === void 0) warn("A Blender or three.js previz can guide camera and blocking; record visual.video.previz when supplying that reference to the model");
+          if (r2.mode === "editorial_html" && (generated || !slide || slide.kind !== "diagram" || slide.motion !== true || slide.treatment !== "editorial" || slide.subject?.kind !== "type" || slide.object)) bad("editorial quote/verdict needs a text subject on an editorial motion diagram");
+          if (r2.mode === "data_graph" && slide?.chartRenderer !== "svg-v1") bad("data graphs require chartRenderer svg-v1 and the shared chart template");
+        }
+        return errors;
+      }
+      function checkData(data, segments, { wide = false, advice = [] } = {}) {
+        if (!data) return [];
+        const errors = [], values = Array.isArray(data.values) ? data.values : [], labels = values.map((v) => v?.label);
+        if (new Set(labels).size !== labels.length) errors.push("chart labels must be unique");
+        if (labels.some((l) => !text5(l) || Array.from(l).length > 24)) errors.push("chart labels must have 1..24 characters; use concise source-faithful names");
+        const wrap = (value2, limit2) => {
+          const rows2 = [];
+          let line = "";
+          for (const word2 of String(value2).split(/\s+/).filter(Boolean)) {
+            const candidate2 = line ? line + " " + word2 : word2;
+            if (Array.from(candidate2).length <= limit2) {
+              line = candidate2;
+              continue;
+            }
+            if (line) {
+              rows2.push(line);
+              line = "";
+            }
+            let chars = Array.from(word2);
+            while (chars.length > limit2) {
+              rows2.push(chars.slice(0, limit2).join(""));
+              chars = chars.slice(limit2);
+            }
+            line = chars.join("");
+          }
+          if (line) rows2.push(line);
+          return rows2.length;
+        };
+        const max = data.chart === "map" ? data.map?.mode === "symbol" ? 12 : 250 : ["line", "histogram"].includes(data.chart) ? 12 : data.chart === "timeline" ? 4 : data.chart === "stacked-bar" ? 6 : ["bar", "dot"].includes(data.chart) ? 4 : 5;
+        if (values.length > max) advice.push("chart exceeds " + max + " marks; split the comparison into readable cuts");
+        if (["bar", "dot"].includes(data.chart) && values.reduce((sum, v) => sum + wrap(v?.label || "", 16) * 44 * 1.15 + 60.2, 0) > 496) advice.push("chart labels need more vertical space; shorten source-faithful labels or split the cut");
+        if (data.chart === "stacked-bar" && values.some((v) => Array.from(String(v?.label || "")).length > 12) && values.length > 4) advice.push("long share labels need at most four parts; shorten labels or split the cut");
+        if (["donut", "pie"].includes(data.chart)) {
+          if (values.reduce((sum, v) => sum + wrap(v?.label || "", 6) * 44 * 1.15 + 50, 0) > 600) advice.push("circular chart labels exceed the phone-height budget; shorten source-faithful labels or split the composition");
+          const minShare = wide ? 6 / (2 * Math.PI * Math.min(1158 * 0.235, 699 * 0.32)) : 84e-4;
+          if (values.some((v) => Number.isFinite(v?.value) && v.value / data.total < minShare)) advice.push("circular share below " + (minShare * 100).toFixed(2) + "%; separators cover it: combine only with source support or split the cut");
+        }
+        if (data.domain != null) {
+          const d = data.domain, finite2 = values.filter((v) => Number.isFinite(v?.value)).map((v) => v.value);
+          if (!Array.isArray(d) || d.length !== 2 || !d.every(Number.isFinite) || d[1] <= d[0] || d[0] > Math.min(0, ...finite2) || d[1] < Math.max(0, ...finite2)) errors.push("data.domain needs finite [lo,hi], lo <= min(0,values), hi >= max(0,values), hi > lo");
+        }
+        if (data.surface != null && !["paper", "ink"].includes(data.surface)) errors.push("chart surface must be paper or ink");
+        if (data.material != null && data.material !== "liquid-glass") errors.push("unsupported chart material");
+        if (data.material === "liquid-glass" && (data.chart !== "stacked-bar" || !data.reveal)) errors.push("liquid-glass currently needs a staged stacked-bar");
+        if (data.decimals != null && (!Number.isInteger(data.decimals) || data.decimals < 0 || data.decimals > 3)) errors.push("chart decimals must be 0..3");
+        if (data.chart === "line" || data.chart === "timeline") {
+          const dates = values.map((v) => {
+            const s2 = v?.date;
+            if (typeof s2 !== "string" || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(s2)) return NaN;
+            const full = s2.length === 4 ? s2 + "-01-01" : s2.length === 7 ? s2 + "-01" : s2, t2 = Date.parse(full);
+            return Number.isFinite(t2) && new Date(t2).toISOString().slice(0, 10) === full ? t2 : NaN;
+          });
+          if (dates.some((d, i2) => !Number.isFinite(d) || i2 > 0 && d <= dates[i2 - 1])) errors.push("time charts need strictly increasing ISO dates; spacing follows elapsed time");
+          if (data.chart === "timeline" && dates.some((d, i2) => i2 > 0 && (d - dates[i2 - 1]) / (dates[dates.length - 1] - dates[0]) < 0.27)) errors.push("timeline events overlap at phone size; split clustered events into a separate cut without changing their dates");
+        }
+        if (data.chart === "histogram" && values.some((v, i2) => !Number.isFinite(v?.from) || !Number.isFinite(v?.to) || v.to <= v.from || v.value < 0 || i2 > 0 && v.from !== values[i2 - 1].to || i2 > 0 && Math.abs(v.to - v.from - (values[0].to - values[0].from)) > 1e-9)) errors.push("histogram needs contiguous equal-width from/to bins and nonnegative frequencies");
+        if (data.chart === "map") errors.push(...checkMap(data));
+        const beats = data.beats;
+        if (data.reveal != null) {
+          const r2 = data.reveal, window2 = (w) => w && Number.isFinite(w.startMs) && Number.isFinite(w.endMs) && w.startMs >= 0 && w.endMs > w.startMs;
+          if (data.chart !== "stacked-bar" || !window2(r2.total) || !Array.isArray(r2.parts) || r2.parts.length !== values.length || new Set(r2.parts.map((p) => p?.label)).size !== values.length || r2.parts.some((p) => !labels.includes(p?.label) || !window2(p) || p.startMs < r2.total.endMs)) errors.push("staged share reveal needs a total window and one finite ordered window per source label after the total");
+          else if (r2.parts.some((p, i2) => i2 > 0 && p.startMs < r2.parts[i2 - 1].endMs)) errors.push("staged share reveal part windows must not overlap");
+        }
+        if (!Array.isArray(beats) || !beats.length || beats.length !== segments) errors.push("chart beats need one group, focus and insight per narration segment");
+        else beats.forEach((b, i2) => {
+          if (b?.group !== i2 + 1 || !Array.isArray(b.focus) || !b.focus.length || new Set(b.focus).size !== b.focus.length || b.focus.some((l) => !labels.includes(l)) || !text5(b.insight)) errors.push("chart beat " + (i2 + 1) + " needs its group, unique existing focus labels and a concrete insight");
+          if (data.chart === "map" && b?.focus?.length > 1) errors.push("map beats focus on one location at a time for unambiguous geographic labels");
+          const focus = (x2) => JSON.stringify(Array.isArray(x2) ? [...x2].sort() : x2);
+          if (i2 > 0 && focus(b?.focus) === focus(beats[i2 - 1]?.focus)) errors.push("chart beat " + (i2 + 1) + " repeats the same focus; shorten the cut or reveal another comparison");
+        });
+        return errors;
+      }
+      function checkMap(data) {
+        const errors = [], m2 = data.map || {}, values = Array.isArray(data.values) ? data.values : [];
+        if (!["choropleth", "symbol"].includes(m2.mode)) errors.push("map.mode must be choropleth or symbol");
+        if (!text5(m2.source) || !text5(m2.license)) errors.push("map needs boundary source and license attribution");
+        if (m2.projection !== "equal-area") errors.push("map.projection must be equal-area");
+        if (m2.mode === "choropleth" && !["rate", "density"].includes(m2.measure)) errors.push("choropleth needs a normalized rate or density; use symbol for counts");
+        if (data.unit === "%" && values.some((v) => v?.value > 100)) errors.push("percentage map values cannot exceed 100");
+        if (values.some((v) => v?.value !== null && (!Number.isFinite(v?.value) || v.value < 0)) || !values.some((v) => Number.isFinite(v?.value))) errors.push("map needs nonnegative values and at least one measured value; null means no data");
+        const features = m2.geojson?.features;
+        if (m2.geojson?.type !== "FeatureCollection" || !Array.isArray(features) || !features.length || features.length > 500) return [...errors, "map needs an inline GeoJSON FeatureCollection with 1..500 Polygon/MultiPolygon features"];
+        const ids = /* @__PURE__ */ new Set(), points = [];
+        let count = 0;
+        const coordinate = (p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
+        for (const f3 of features) {
+          if (f3?.type !== "Feature" || !text5(f3.id) || ids.has(f3.id)) errors.push("map features need unique string ids");
+          ids.add(f3?.id);
+          const g = f3?.geometry, polys = g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : null;
+          if (!Array.isArray(polys) || !polys.length) {
+            errors.push("map geometry must be Polygon or MultiPolygon");
+            continue;
+          }
+          for (const polygon of polys) {
+            if (!Array.isArray(polygon) || !polygon.length) {
+              errors.push("map polygon needs rings");
+              continue;
+            }
+            for (const ring of polygon) {
+              if (!Array.isArray(ring) || ring.length < 4 || ring.some((p) => !coordinate(p))) {
+                errors.push("map rings need at least four valid WGS84 coordinates");
+                continue;
+              }
+              count += ring.length;
+              if (count > 1e5) return [...errors, "simplify map boundaries to at most 100000 coordinates while preserving topology"];
+              for (const point of ring) points.push(point);
+              if (ring[0][0] !== ring.at(-1)[0] || ring[0][1] !== ring.at(-1)[1]) errors.push("map rings must close");
+              if (ring.some((p, i2) => i2 > 0 && Math.abs(p[0] - ring[i2 - 1][0]) > 180)) errors.push("split map geometry at the antimeridian before rendering");
+              const area = ring.slice(1).reduce((a, p, i2) => a + ring[i2][0] * p[1] - p[0] * ring[i2][1], 0);
+              if (Math.abs(area) < 1e-10) errors.push("map rings must enclose an area");
+            }
+          }
+        }
+        if (count > 1e5) errors.push("simplify map boundaries to at most 100000 coordinates while preserving topology");
+        if (m2.geojson.crs) errors.push("map coordinates must use WGS84 longitude/latitude without a custom CRS");
+        if (m2.mode === "choropleth") {
+          const regions = values.map((v) => v?.regionId);
+          if (regions.some((id3) => !ids.has(id3)) || new Set(regions).size !== regions.length) errors.push("choropleth values need unique regionId matches in the boundary features");
+        }
+        if (m2.mode === "symbol") {
+          if (values.some((v) => !coordinate([v?.longitude, v?.latitude]))) errors.push("map symbols need source-based longitude and latitude");
+          if (points.length) {
+            const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+            const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+            if (values.some((v) => v?.longitude < minX || v?.longitude > maxX || v?.latitude < minY || v?.latitude > maxY)) errors.push("map symbol is outside the supplied geographic extent");
+          }
+        }
+        return [...new Set(errors)];
+      }
+      const normalize2 = (s2) => String(s2 || "").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
+      function checkEpisode(win, { advice = [] } = {}) {
+        const scenes = win.SCENES || [], errors = [], reasons = /* @__PURE__ */ new Map();
+        const routedScenes = new Set((win.STRUCTURE?.scenes || []).filter((sc) => sc?.render).map((sc) => sc.no)), counted = /* @__PURE__ */ new Set();
+        if (win.PRELUDE != null) errors.push("PRELUDE is outside the checked timeline; put the opening in SCENES with its route, duration and assets");
+        let textCount = 0, textSeconds = 0, total = 0;
+        scenes.forEach((s2, i2) => {
+          if (exempt(s2)) return;
+          total += Number.isFinite(s2.duration) ? s2.duration : 0;
+          const r2 = s2.shot?.render, slide = s2.visual?.slide;
+          const key = normalize2(r2?.reason);
+          if (key && (!routedScenes.has(s2.scene) || !counted.has(s2.scene))) {
+            const shots = reasons.get(key) || [];
+            shots.push(i2 + 1);
+            reasons.set(key, shots);
+            counted.add(s2.scene);
+          }
+          if (r2?.mode === "editorial_html" || slide?.subject?.kind === "type" || slide?.kind === "kinetic") {
+            textCount++;
+            textSeconds += Number.isFinite(s2.duration) ? s2.duration : 0;
+            if (!r2 || !["editorial_html", "motion_html"].includes(r2.mode)) errors.push("shot " + (i2 + 1) + ": text-led slides must use editorial_html; motionBeats cannot turn typography into subject motion");
+            if (s2.duration > 8) errors.push("shot " + (i2 + 1) + ": text-led slide exceeds 8 seconds");
+          }
+        });
+        for (const shots of reasons.values()) if (shots.length >= 3) errors.push("shots " + shots.join(", ") + ": repeated render reason; choose each cut from its own subject and visible change");
+        const long = win.FORMAT === "youtube-long-16x9";
+        if (!long && textCount > 2 || long && total > 0 && textSeconds / total > 0.2) errors.push("text-led slides dominate: at most 2 per short, or 20% of generated duration in long-form; use source images, acted processes or actual charts where the content calls for them");
+        advice.push(...errors);
+        return [];
+      }
+      const api2 = { withSceneRender, sceneRenderShots: sceneRenderShots2, isDirectedCard, suppliedFootage, sceneVideoIssue, directorRenderFindings, PURPOSES, ALTERNATIVES, LABELS, STILL_CAMERA_EFFECTS, CHARTS, PREVIZ_RENDERERS, PREVIZ_HANDOFFS, IMAGE_ROLES, IMAGE_USES, referenceConstraints, hasStructuredImages: hasStructuredImages2, imageReferences, checkImageReferences, recommend, modesFor, checkLicense, exempt, framePlan, checkFrames, checkPreviz, previzHandoff, checkScene, checkData, checkMap, checkEpisode };
+      if (typeof module === "object" && module.exports) module.exports = api2;
+      else root.RENDER_ROUTING = api2;
+    })(typeof window === "object" ? window : globalThis);
+  }
+});
+
+// ../skills/_shared/scenes-vm.js
+var require_scenes_vm = __commonJS({
+  "../skills/_shared/scenes-vm.js"(exports, module) {
+    "use strict";
+    var vm2 = __require("node:vm");
+    var SCENES_VM_POLICY2 = Object.freeze({
+      timeoutMs: 5e3,
+      codeGeneration: Object.freeze({ strings: false, wasm: false })
+    });
+    function escapeRegExp2(value2) {
+      return value2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    function describeEvaluationError2(error2, filename) {
+      const detail = error2 && typeof error2 === "object" ? error2 : {};
+      const message = typeof detail.message === "string" ? detail.message : String(error2);
+      const stack = typeof detail.stack === "string" ? detail.stack : "";
+      const locations = [...stack.matchAll(new RegExp(`${escapeRegExp2(filename)}:([0-9]+)(?::([0-9]+))?`, "g"))];
+      const location2 = locations.find((match2) => match2[2]) || locations[0];
+      const line = location2?.[1] || "1";
+      const column = location2?.[2] || "1";
+      const wrapped = new Error(
+        `${filename}:${line}:${column}: ${message}. Allowed syntax: storyboard JavaScript that assigns JSON-serializable data to window.*; eval and Function are disabled.`
+      );
+      wrapped.name = typeof detail.name === "string" ? detail.name : "Error";
+      wrapped.cause = error2;
+      return wrapped;
+    }
+    function evaluateWindowScript2(source3, options = {}) {
+      const timeout = options.timeoutMs ?? SCENES_VM_POLICY2.timeoutMs;
+      const filename = options.filename ?? "scenes.js";
+      const context2 = vm2.createContext(/* @__PURE__ */ Object.create(null), {
+        codeGeneration: SCENES_VM_POLICY2.codeGeneration
+      });
+      try {
+        vm2.runInContext(
+          "var window = {}; var console = { log() {}, warn() {}, error() {}, info() {}, debug() {} };",
+          context2,
+          { timeout }
+        );
+        vm2.runInContext(source3, context2, { filename, timeout });
+        const json3 = vm2.runInContext("JSON.stringify(window)", context2, { timeout });
+        if (typeof json3 !== "string") throw new Error("the script did not leave a window object");
+        const plain = JSON.parse(json3);
+        if (!plain || typeof plain !== "object" || Array.isArray(plain)) {
+          throw new Error("the script replaced window with a non-object");
+        }
+        if (Array.isArray(plain.SCENES)) plain.SCENES = require_render_routing().sceneRenderShots(plain);
+        return plain;
+      } catch (error2) {
+        throw describeEvaluationError2(error2, filename);
+      }
+    }
+    module.exports = { SCENES_VM_POLICY: SCENES_VM_POLICY2, evaluateWindowScript: evaluateWindowScript2 };
   }
 });
 
@@ -98144,625 +98896,6 @@ var require_scene_voice = __commonJS({
       return ref;
     }
     module.exports = { currentSceneVoice: currentSceneVoice2, resolveCharacterVoice: resolveCharacterVoice2, voiceReference: voiceReference2 };
-  }
-});
-
-// ../skills/storyboard/references/motion-graphics.js
-var require_motion_graphics = __commonJS({
-  "../skills/storyboard/references/motion-graphics.js"(exports, module) {
-    (function(root) {
-      "use strict";
-      const rows2 = [
-        ["kinetic_type", "\uD0A4\uB124\uD2F1 \uD0C0\uC774\uD3EC\uADF8\uB798\uD53C", "Words carry the argument", "short statement", "motion_html", true],
-        ["comparison", "\uC218\uB7C9\xB7\uBE44\uAD50", "Compare magnitudes on a common scale", "labelled values and unit", "data_graph", true],
-        ["part_whole", "\uC804\uCCB4\xB7\uBD80\uBD84", "Explain composition or allocation", "nonnegative values summing to total", "data_graph", true],
-        ["trend", "\uCD94\uC138", "Show measured change over time", "ordered observations", "data_graph", true],
-        ["timeline", "\uD0C0\uC784\uB77C\uC778", "Explain event order", "dated events", "data_graph", true],
-        ["process", "\uACFC\uC815\xB7\uC808\uCC28", "Show ordered stages and handoffs", "ordered steps", "motion_html", true],
-        ["relationship", "\uAD00\uACC4\xB7\uD750\uB984", "Explain connections, not necessarily sequence", "nodes and explicit edges", "motion_html", true],
-        ["causal", "\uC6D0\uB9AC\xB7\uC778\uACFC", "Change a cause and show its effect", "model, variable and limits", "motion_html", false],
-        ["before_after", "\uC0C1\uD0DC \uBCC0\uD658\xB7\uC804\uD6C4 \uBE44\uAD50", "Compare the same subject before and after", "matched states and invariant", "motion_html", true],
-        ["ui_demo", "UI \uC870\uC791 \uC2DC\uC5F0", "Show an action and visible interface response", "action, input and output", "motion_html", true],
-        ["input_output", "\uC785\uB825\xB7\uC0B0\uCD9C\uBB3C \uBCC0\uD658", "Trace input into a corresponding result", "input and output content", "motion_html", true],
-        ["recorded_evidence", "\uC2E4\uC81C \uAE30\uB85D \uAE30\uBC18 \uC124\uBA85", "Prove an actual operation", "supplied recording and source", "stock_video", false],
-        ["spatial", "\uACF5\uAC04\xB7\uACBD\uB85C \uD0D0\uC0C9", "Locate a detail within a whole", "map or authored space and focus path", "motion_html", false],
-        ["layers", "\uB808\uC774\uC5B4 \uBD84\uD574\xB7\uC7AC\uC870\uB9BD", "Explain a digital layer structure", "ordered layer names", "motion_html", true],
-        ["mechanism", "\uC624\uBE0C\uC81D\uD2B8\xB7\uBA54\uCEE4\uB2C8\uC998", "Explain physical operation", "articulated mesh and action", "object_html", false],
-        ["product_hero", "\uC81C\uD488 \uD788\uC5B4\uB85C", "Reveal product form and material", "recognizable product asset", "object_html", false],
-        ["character_action", "\uCE90\uB9AD\uD130\xB7\uC0C1\uD669", "Explain a human action or reaction", "character and purposeful action", "character_html", false],
-        ["metaphor", "\uC5F0\uC18D \uBAA8\uD551\xB7\uC2DC\uAC01\uC801 \uC740\uC720", "Connect concepts through a visual analogy", "explicit analogy and correspondences", "motion_html", false],
-        ["simulation", "\uC81C\uB108\uB808\uC774\uD2F0\uBE0C\xB7\uC2DC\uBBAC\uB808\uC774\uC158", "Explain accumulation and limits", "capacity, arrival and service rates", "motion_html", true],
-        ["brand_mark", "\uBE0C\uB79C\uB4DC\xB7\uB85C\uACE0", "Make an identity memorable", "supplied logo and motion signature", "motion_html", false],
-        ["montage", "\uB9AC\uB4EC \uC911\uC2EC \uBABD\uD0C0\uC8FC", "Build energy rather than detailed explanation", "assets and musical beat map", "motion_html", false]
-      ];
-      const TYPES = Object.fromEntries(rows2.map(([id3, label, use, inputs2, route2, builtIn]) => [id3, { id: id3, label, use, inputs: inputs2, route: route2, builtIn }]));
-      const PALETTES = {
-        editorial: { paper: "#f7f8fa", ink: "#192c43", muted: "#526479", accent: "#245be5", soft: "#e4eaf3" },
-        botanical: { paper: "#f2f6f0", ink: "#183b31", muted: "#50665a", accent: "#217255", soft: "#dce9de" },
-        plum: { paper: "#f7f3f7", ink: "#382a45", muted: "#6e5a78", accent: "#8542a5", soft: "#e9dfed" },
-        midnight: { paper: "#111e32", ink: "#f6f8fc", muted: "#b2c1d6", accent: "#80bfff", soft: "#263b55" }
-      };
-      const THEMES = {
-        report: {
-          typography: { title: "paperlogy", body: "pretendard", number: "spacegrotesk", latin: "spacegrotesk" },
-          label: "\uB9AC\uD3EC\uD2B8",
-          use: "Measured quantities, research and evidence",
-          colors: { paper: "#f5f7fb", ink: "#172d49", muted: "#50627b", accent: "#2359c4", soft: "#dce5f1" },
-          type: { title: 56, weight: 650, tracking: -1.5 },
-          layout: { pad: 88, titleY: 130, bodyY: 290, radius: 3 },
-          motion: { curve: "smooth", end: 0.82 }
-        },
-        product: {
-          typography: { title: "paperlogy", body: "pretendard", number: "spacegrotesk", latin: "spacegrotesk" },
-          label: "\uC81C\uD488 \uC2DC\uC5F0",
-          use: "Software actions and input/output transformations",
-          colors: { paper: "#edf1f8", ink: "#202c48", muted: "#53617d", accent: "#5845c6", soft: "#dce1ee" },
-          type: { title: 62, weight: 600, tracking: -2 },
-          layout: { pad: 104, titleY: 140, bodyY: 310, radius: 18 },
-          motion: { curve: "decelerate", end: 0.78 }
-        },
-        learning: {
-          typography: { title: "paperlogy", body: "pretendard", number: "spacegrotesk", latin: "spacegrotesk" },
-          label: "\uD559\uC2B5",
-          use: "Ordered steps, conceptual relationships and models",
-          colors: { paper: "#eef5f2", ink: "#173f38", muted: "#48695f", accent: "#137967", soft: "#d5e6df" },
-          type: { title: 54, weight: 600, tracking: -1 },
-          layout: { pad: 96, titleY: 138, bodyY: 310, radius: 8 },
-          motion: { curve: "smooth", end: 0.88 }
-        },
-        campaign: {
-          typography: { title: "blackhansans", body: "pretendard", number: "robotoflex", latin: "robotoflex" },
-          label: "\uCEA0\uD398\uC778",
-          use: "Short expressive statements and identity beats",
-          colors: { paper: "#762446", ink: "#fff8f1", muted: "#efd4df", accent: "#ffd2a5", soft: "#984461" },
-          type: { title: 76, weight: 780, tracking: -3 },
-          layout: { pad: 80, titleY: 150, bodyY: 330, radius: 2 },
-          motion: { curve: "decelerate", end: 0.94 }
-        }
-      };
-      THEMES.story = {
-        label: "\uC2A4\uD1A0\uB9AC",
-        use: "Quotes, cultural stories and reflective narration",
-        typography: { title: "gowunbatang", body: "pretendard", number: "spacegrotesk", latin: "gowunbatang" },
-        colors: { paper: "#f2f0f7", ink: "#362e49", muted: "#655d76", accent: "#73549a", soft: "#e2ddeb" },
-        type: { title: 64, weight: 700, tracking: -1 },
-        layout: { pad: 104, titleY: 142, bodyY: 325, radius: 4 },
-        motion: { curve: "smooth", end: 1 }
-      };
-      THEMES.playful = {
-        label: "\uD50C\uB808\uC774\uD480",
-        use: "Friendly character-led explanations and light learning",
-        typography: { title: "jua", body: "pretendard", number: "spacegrotesk", latin: "jua" },
-        colors: { paper: "#fff5e4", ink: "#4b3820", muted: "#776044", accent: "#986117", soft: "#f1dfbf" },
-        type: { title: 100, weight: 700, tracking: 0 },
-        layout: { pad: 96, titleY: 140, bodyY: 310, radius: 24 },
-        motion: { curve: "decelerate", end: 0.8 }
-      };
-      const CONTEXT_THEMES = { research: "report", software: "product", education: "learning", campaign: "campaign", storytelling: "story", friendly: "playful" };
-      function resolveTheme(m2, boardTheme) {
-        const own = m2.style?.theme;
-        const inherited = boardTheme && (!own || own.id === "auto" && !own.context);
-        const request = inherited ? boardTheme : own;
-        if (!request) return null;
-        if (request.context && !Object.hasOwn(CONTEXT_THEMES, request.context)) throw Error("unknown motion theme context");
-        let id3 = request.id, reason = request.reason, selectedBy = "explicit";
-        if (id3 === "auto") {
-          if (request.context && !Object.hasOwn(CONTEXT_THEMES, request.context)) throw Error("unknown motion theme context");
-          id3 = CONTEXT_THEMES[request.context];
-          selectedBy = request.context ? "context" : "type";
-          if (!id3) id3 = ["comparison", "part_whole", "trend", "timeline", "recorded_evidence"].includes(m2.type) ? "report" : ["ui_demo", "input_output", "before_after", "layers", "product_hero"].includes(m2.type) ? "product" : ["kinetic_type", "brand_mark", "montage"].includes(m2.type) ? "campaign" : "learning";
-          reason = request.context ? `${{ research: "\uC218\uCE58\uC640 \uADFC\uAC70", software: "\uC18C\uD504\uD2B8\uC6E8\uC5B4 \uC0AC\uC6A9", education: "\uD559\uC2B5\uACFC \uC774\uD574", campaign: "\uC9E7\uACE0 \uAC15\uD55C \uBA54\uC2DC\uC9C0", storytelling: "\uC778\uC6A9\uACFC \uC774\uC57C\uAE30", friendly: "\uCE5C\uADFC\uD55C \uC124\uBA85" }[request.context]} \uC911\uC2EC\uC758 \uC804\uB2EC \uBAA9\uC801\uC5D0 \uB9DE\uCDB0 ${THEMES[id3].label} \uD14C\uB9C8\uB97C \uC120\uD0DD\uD588\uC2B5\uB2C8\uB2E4.` : `${TYPES[m2.type]?.label || m2.type} \uC720\uD615\uC758 \uC815\uBCF4 \uAD6C\uC870\uC5D0 \uB9DE\uCDB0 ${THEMES[id3].label} \uD14C\uB9C8\uB97C \uC120\uD0DD\uD588\uC2B5\uB2C8\uB2E4.`;
-        }
-        if (!Object.hasOwn(THEMES, id3)) throw Error("unknown motion theme: " + id3);
-        return { id: id3, reason: reason || (inherited ? `\uC2A4\uD1A0\uB9AC\uBCF4\uB4DC \uACF5\uD1B5 ${THEMES[id3].label} \uD14C\uB9C8\uB97C \uC801\uC6A9\uD588\uC2B5\uB2C8\uB2E4.` : THEMES[id3].use), selectedBy: inherited ? "storyboard" : selectedBy, systemVersion: 1, typography: { ...THEMES[id3].typography } };
-      }
-      function applyTheme(scene, boardTheme) {
-        const m2 = scene.shot?.motionGraphic;
-        if (!m2 || !m2.style?.theme && !boardTheme) return scene;
-        const resolved = resolveTheme(m2, boardTheme);
-        return { ...scene, shot: { ...scene.shot, motionGraphic: { ...m2, style: { ...m2.style, theme: { id: "auto", ...m2.style?.theme, resolved } } } } };
-      }
-      const txt = (x2) => typeof x2 === "string" && !!x2.trim();
-      function inspect(scene, boardTheme) {
-        const m2 = scene.shot?.motionGraphic, errors = [], advice = [];
-        if (!m2) return { errors, advice };
-        if (m2.version !== 1) errors.push("motionGraphic.version must be 1");
-        if (!Object.hasOwn(TYPES, m2.type)) errors.push("unknown motionGraphic.type: " + m2.type);
-        if (!txt(m2.reason)) advice.push("Explain why this type serves this line; name a rejected alternative.");
-        if (!txt(m2.intent)) advice.push("Name the one thing the viewer should understand or feel.");
-        if (!["data", "recording", "reenactment", "metaphor"].includes(m2.evidence)) errors.push("motionGraphic.evidence must be data, recording, reenactment or metaphor");
-        if (m2.style?.theme || boardTheme) {
-          try {
-            resolveTheme(m2, boardTheme);
-          } catch (e2) {
-            errors.push(e2.message);
-          }
-          if (m2.style?.theme?.context && !Object.hasOwn(CONTEXT_THEMES, m2.style.theme.context)) errors.push("unknown motion theme context");
-        }
-        if (scene.visual?.slide?.renderer === "motion-svg-v1" && !m2.style?.theme && !boardTheme && !PALETTES[m2.style?.palette]) errors.push("choose a supported palette or author a custom slide without the built-in renderer");
-        if (!txt(m2.style?.reason)) advice.push("Explain palette and typography in the subject context.");
-        if (m2.evidence === "recording" && !scene.visual?.src && !scene.visual?.clip) errors.push("recording evidence requires an actual source file");
-        if (!Array.isArray(m2.beats) || !m2.beats.length) advice.push("Plan introduce, change and read/hold beats against speech or music.");
-        else for (const b of m2.beats) if (!b || !Number.isFinite(b.at) || b.at < 0 || b.at > 1 || !txt(b.action)) errors.push("beats need normalized finite at and a visible action");
-        if (scene.shot?.render?.mode === "motion_html") {
-          if (!Number.isFinite(scene.duration) || scene.duration <= 0) errors.push("motion HTML needs a positive finite duration");
-          if (!scene.visual?.slide || scene.visual.slide.motion !== true) errors.push("motion HTML needs a motion slide handoff");
-        }
-        return { errors, advice };
-      }
-      function validateContent(scene, boardTheme) {
-        const m2 = scene.shot?.motionGraphic, errors = inspect(scene, boardTheme).errors;
-        if (!m2 || !TYPES[m2.type]?.builtIn) return errors.concat("type needs an authored slide or its existing asset route; no generic fallback");
-        const c = m2.content || {};
-        if (m2.evidence === "recording") errors.push("built-in graphics cannot claim recording evidence; use the actual footage route");
-        if (!txt(c.title)) errors.push("content.title is required");
-        if (["comparison", "part_whole", "trend"].includes(m2.type)) {
-          if (!Array.isArray(c.values) || c.values.length < 2 || c.values.length > 6 || c.values.some((v) => !txt(v?.label) || !Number.isFinite(v.value) || v.value < 0)) errors.push("2..6 labelled nonnegative finite values required");
-          if (!txt(c.unit) || !txt(c.source)) errors.push("data content needs unit and source");
-          if (m2.type === "part_whole" && Array.isArray(c.values) && c.values.length > 4) errors.push("built-in part/whole supports at most 4 labelled parts; author a denser composition for more");
-          if (m2.type === "part_whole" && (!(c.total > 0) || Math.abs((Array.isArray(c.values) ? c.values : []).reduce((a, b) => a + (b?.value || 0), 0) - c.total) > 1e-8)) errors.push("parts must sum to positive total");
-          if (m2.type !== "part_whole" && (Array.isArray(c.values) ? c.values : []).every((v) => v?.value === 0)) errors.push("data scale must be positive");
-        }
-        if (["process", "timeline", "layers", "relationship"].includes(m2.type)) {
-          if (!Array.isArray(c.items) || c.items.length < 2 || c.items.length > 4 || c.items.some((v) => !txt(v?.label))) errors.push("2..4 labelled items required");
-          if (m2.type === "timeline" && (Array.isArray(c.items) ? c.items : []).some((v) => !txt(v?.date))) errors.push("timeline items need dates");
-          if (m2.type === "relationship" && (!Array.isArray(c.edges) || !c.edges.length || c.edges.some((e2) => !Array.isArray(e2) || e2.length !== 2 || e2.some((i2) => !Number.isInteger(i2) || i2 < 0 || i2 >= c.items?.length) || e2[0] === e2[1]))) errors.push("relationship edges must reference distinct existing item indexes");
-        }
-        if (["before_after", "input_output", "ui_demo"].includes(m2.type) && (!txt(c.input) || !txt(c.output))) errors.push("input and output are required");
-        if (c.mappings && (!Array.isArray(c.mappings) || c.mappings.length < 1 || c.mappings.length > 3 || c.mappings.some((v) => !txt(v?.from) || !txt(v?.to)))) errors.push("mappings need 1..3 explicit from/to correspondences");
-        if (m2.type === "ui_demo" && !txt(c.action)) errors.push("UI demo needs an explicit action label");
-        if (Array.isArray(c.mappings) && c.mappings.some((item) => item?.fields !== void 0 && (!Array.isArray(item.fields) || !item.fields.length || item.fields.length > 2 || item.fields.some((v) => !txt(v) || !txt(item.from) || !txt(item.to) || !item.from.includes(v) || !item.to.includes(v))))) errors.push("mapping fields must contain 1..2 nonempty exact substrings of both from and to");
-        if (Array.isArray(c.items) && c.items.some((v) => v?.artifactKind && (!["frames", "checklist"].includes(v.artifactKind) || !Array.isArray(v.artifactItems) || v.artifactItems.length < 1 || v.artifactItems.length > 3 || v.artifactItems.some((t2) => !txt(t2))))) errors.push("artifactKind needs frames or checklist and 1..3 short artifactItems");
-        if (Array.isArray(c.items) && c.items.some((v) => v?.artifactVisuals !== void 0 && (!Array.isArray(v.artifactVisuals) || v.artifactVisuals.length !== v.artifactItems?.length || v.artifactVisuals.some((k) => !["bars", "flow", "check"].includes(k))))) errors.push("artifactVisuals must match artifactItems with bars, flow or check");
-        if (m2.type === "kinetic_type" && (!Array.isArray(c.lines) || !c.lines.length || c.lines.length > 3 || c.lines.some((v) => !txt(v)))) errors.push("1..3 short lines required");
-        if (m2.type === "kinetic_type" && c.emphasis !== void 0 && (!Array.isArray(c.emphasis) || c.emphasis.length !== c.lines?.length || c.emphasis.some((v, i2) => typeof v !== "string" || v && (!txt(c.lines?.[i2]) || !c.lines[i2].includes(v))))) errors.push("emphasis must align with lines and quote an exact substring (empty string means no emphasis)");
-        if (m2.type === "simulation" && (!Number.isInteger(c.capacity) || c.capacity < 2 || c.capacity > 12 || !Number.isFinite(c.arrival) || c.arrival <= 0 || !Number.isFinite(c.service) || c.service <= 0)) errors.push("simulation needs capacity 2..12 and positive finite arrival/service rates");
-        return errors;
-      }
-      const api2 = { TYPES, PALETTES, THEMES, CONTEXT_THEMES, resolveTheme, applyTheme, inspect, validateContent };
-      if (typeof module === "object" && module.exports) module.exports = api2;
-      else root.MOTION_GRAPHICS = api2;
-    })(typeof window === "object" ? window : globalThis);
-  }
-});
-
-// ../skills/storyboard/references/render-routing.js
-var require_render_routing = __commonJS({
-  "../skills/storyboard/references/render-routing.js"(exports, module) {
-    (function(root) {
-      "use strict";
-      const productionMode = () => typeof module === "object" && module.exports ? require_production_mode() : root.PRODUCTION_MODE;
-      const PURPOSES = { motion_explanation: "motion_html", portrait: "still_camera", atmosphere: "still_camera", place: "still_camera", detail: "still_camera", human_process: "character_html", mechanism: "object_html", physical_state: "object_html", comparison: "data_graph", trend: "data_graph", share: "data_graph", distribution: "data_graph", geographic: "data_graph", timeline: "data_graph", live_action: "generated_video", evidence_quote: "editorial_html", verdict: "editorial_html", archive: "stock_video" };
-      const ALTERNATIVES = { comparison: ["motion_html"], trend: ["motion_html"], share: ["motion_html"], timeline: ["motion_html"], live_action: ["stock_video"], atmosphere: ["stock_video"], place: ["stock_video"] };
-      const STILL_CAMERA_EFFECTS = ["focus-in", "rack-focus", "approach", "pull", "pan", "tilt", "push", "reveal", "parallax", "hold"];
-      const LABELS = { motion_html: "\uBAA8\uC158\uADF8\uB798\uD53D \xB7 HTML", still_camera: "\uC815\uC9C0 \uC774\uBBF8\uC9C0 \xB7 \uCE74\uBA54\uB77C \uBB34\uBE59", character_html: "3D \uCE90\uB9AD\uD130 \xB7 HTML", object_html: "3D \uC0AC\uBB3C \xB7 HTML", data_graph: "\uC218\uCE58\xB7\uADF8\uB798\uD504 \xB7 HTML", generated_video: "\uC601\uC0C1 \uC0DD\uC131", editorial_html: "\uC9E7\uC740 \uC778\uC6A9\xB7\uACB0\uB860 \xB7 HTML", stock_video: "\uC678\uBD80 \uC601\uC0C1 \xB7 \uBB34\uB8CC \uC18C\uC7AC" };
-      const CHARTS = { comparison: ["bar", "dot"], trend: ["line"], share: ["stacked-bar", "donut", "pie"], distribution: ["histogram"], geographic: ["map"], timeline: ["timeline"] };
-      const text5 = (x2) => typeof x2 === "string" && !!x2.trim();
-      function exempt(scene) {
-        return scene.type === "outro" || scene.visual?.reuse === void 0 && !scene.visual?.video && (["recording", "screencast"].includes(scene.visual?.source) || scene.visual?.picture === "recording");
-      }
-      function recommend(purpose) {
-        return PURPOSES[purpose] || null;
-      }
-      function modesFor(purpose) {
-        const d = PURPOSES[purpose];
-        return d ? [d].concat(ALTERNATIVES[purpose] || []) : [];
-      }
-      const httpUrl = (s2) => typeof s2 === "string" && /^https?:\/\/\S+$/.test(s2);
-      function checkLicense(v) {
-        const l = v && v.license, errors = [], bad = (s2) => errors.push("visual.license: " + s2);
-        if (!l || typeof l !== "object") return ["visual.license: a stock file records provider, url, license, licenseUrl, commercial, modify, attributionRequired and retrievedAt"];
-        if (!text5(l.provider)) bad("provider is required (pexels, pixabay, nasa, commons, kogl, \u2026)");
-        if (!httpUrl(l.url)) bad("url must be the item page where the license is shown");
-        if (!text5(l.license)) bad("license must name the license (Pexels License, CC0, CC BY 4.0, \uACF5\uACF5\uB204\uB9AC \uC81C1\uC720\uD615, \u2026)");
-        if (!httpUrl(l.licenseUrl)) bad("licenseUrl must link the license text");
-        if (l.commercial !== true) bad("commercial must be true \u2014 a monetized short is commercial use");
-        if (l.modify !== true) bad("modify must be true \u2014 trimming, grading and subtitles are modifications");
-        if (l.shareAlike === true) bad("share-alike material spreads its terms to the edited cut; use public domain, CC0, CC BY or a platform license");
-        if (typeof l.attributionRequired !== "boolean") bad("attributionRequired must be true or false");
-        if (l.attributionRequired === true && !text5(l.attribution)) bad("attribution text is required when the license asks for credit");
-        if (!Number.isFinite(Date.parse(l.retrievedAt))) bad("retrievedAt must be the download date (ISO)");
-        return errors;
-      }
-      function framePlan(scene) {
-        const v = scene.visual || {}, f3 = v.frames || {}, end = f3.end || v.video?.lastImagePath || v.lastImagePath || v.imagePair?.end || "";
-        return { mode: f3.mode || (end ? "first_last" : "first"), start: f3.start || v.bg || v.src || v.imagePair?.start || "", end, reason: f3.reason || "", endState: f3.endState || "" };
-      }
-      function checkFrames(scene, { draft = false, advice = [] } = {}) {
-        const v = scene.visual || {}, f3 = v.frames, p = framePlan(scene), errors = [];
-        const bad = (s2) => errors.push("visual.frames: " + s2);
-        if (f3) {
-          if (!["first", "first_last", "reference"].includes(f3.mode)) bad("mode must be first, first_last or reference");
-          if (f3.mode === "first_last" && !text5(f3.reason)) advice.push("visual.frames: record why this shot pins its end frame");
-          if (f3.mode === "first_last" && !text5(f3.endState)) advice.push("visual.frames: describe the visible final state");
-        }
-        const starts = [v.frames?.start, v.bg, v.imagePair?.start].filter(Boolean);
-        if (v.frames?.start && new Set(starts).size > 1) bad("the displayed start frame and visual.bg disagree");
-        const ends = [v.frames?.end, v.video?.lastImagePath, v.lastImagePath, v.imagePair?.end].filter(Boolean);
-        if (new Set(ends).size > 1) bad("the displayed end frame and generation lastImagePath disagree");
-        if (["first", "reference"].includes(p.mode) && p.end) bad("first-only mode cannot carry an end frame");
-        if (p.mode === "first_last") {
-          if (!draft && (!text5(p.start) || !text5(p.end))) bad("both start and end images are required before generation");
-          if (p.start && p.start === p.end) bad("start and end must be distinct images");
-        }
-        return errors.concat(checkImageReferences(scene, { draft }));
-      }
-      const IMAGE_ROLES = ["character", "bystander", "prop", "background", "style", "composition", "continuity"];
-      const IMAGE_USES = ["image", "video", "both"];
-      function hasStructuredImages2(scene) {
-        return scene.visual?.frames?.start !== void 0 || scene.visual?.references !== void 0;
-      }
-      function imageReferences(scene) {
-        const v = scene.visual || {};
-        if (Array.isArray(v.references)) return v.references;
-        const settings = v.video || (typeof v.clip === "object" ? v.clip : v);
-        return (Array.isArray(settings.referenceImagePaths) ? settings.referenceImagePaths : []).map((p, i2) => ({ id: "legacy-" + (i2 + 1), path: p, role: "continuity", use: "video", purpose: "Legacy reference; role not authored", legacy: true }));
-      }
-      function referenceConstraints(ref) {
-        return ["preserve", "avoid"].map((key) => Array.isArray(ref[key]) && ref[key].length ? (key === "preserve" ? "Preserve: " : "Do not take from this reference: ") + ref[key].join("; ") + "." : "").filter(Boolean).join(" ");
-      }
-      function checkImageReferences(scene, { draft = false } = {}) {
-        const v = scene.visual || {}, errors = [], bad = (s2) => errors.push("visual.references: " + s2);
-        if (v.references === void 0) return errors;
-        if (!Array.isArray(v.references)) {
-          bad("must be an array");
-          return errors;
-        }
-        if (!v.frames || !["first", "first_last", "reference"].includes(v.frames.mode)) bad("declare visual.frames.mode for explicit input planning");
-        const ids = /* @__PURE__ */ new Set();
-        v.references.forEach((ref, i2) => {
-          if (!ref || typeof ref !== "object" || Array.isArray(ref)) {
-            bad("entry " + i2 + " must be an object");
-            return;
-          }
-          if (!text5(ref.id) || ["start", "end"].includes(ref.id) || /^keyframe-/.test(ref.id) || ids.has(ref.id)) bad("entry " + i2 + " needs a unique id");
-          ids.add(ref.id);
-          if (!IMAGE_ROLES.includes(ref.role)) bad("entry " + i2 + " needs a supported role");
-          if (!IMAGE_USES.includes(ref.use)) bad("entry " + i2 + " needs use image, video or both");
-          if (!text5(ref.purpose)) bad("entry " + i2 + " needs a concrete purpose");
-          for (const key of ["preserve", "avoid"]) if (ref[key] !== void 0 && (!Array.isArray(ref[key]) || ref[key].some((item) => !text5(item)))) bad("entry " + i2 + " " + key + " needs non-empty text entries");
-          if (!draft && !text5(ref.path)) bad("entry " + i2 + " needs an image path before generation");
-          if (ref.path !== void 0 && (typeof ref.path !== "string" || /^[a-z][a-z0-9+.-]*:|^[/\\]{2}|[\x00-\x1f]/i.test(ref.path))) bad("entry " + i2 + " must use a local image path");
-        });
-        if (v.frames?.keyframes !== void 0) {
-          if (!Array.isArray(v.frames.keyframes) || !v.frames.keyframes.length || v.frames.keyframes.length > 6 || v.frames.mode !== "first_last") bad("keyframes need first_last with 1..6 intermediate states");
-          else v.frames.keyframes.forEach((key, i2) => {
-            if (!key || typeof key !== "object" || !Number.isFinite(key.atSeconds) || key.atSeconds <= 0 || !text5(key.state) || !draft && !text5(key.image)) bad("keyframe " + i2 + " needs time, state and image");
-          });
-        }
-        const settings = v.video || (typeof v.clip === "object" ? v.clip : v);
-        if (settings.referenceImagePaths !== void 0) {
-          const paths3 = v.references.filter((r2) => r2 && ["video", "both"].includes(r2.use)).map((r2) => r2.path);
-          if (JSON.stringify(paths3) !== JSON.stringify(settings.referenceImagePaths)) bad("legacy referenceImagePaths disagree with authored video references");
-        }
-        const videoOrAudio = [settings.referenceVideoPaths, settings.referenceVideoUrls, settings.referenceVideoTaskIds, settings.referenceAudioPaths, v.characterInputs].some((list) => Array.isArray(list) && list.length);
-        if (v.frames?.mode === "reference" && !videoOrAudio && !v.references.some((r2) => r2 && ["video", "both"].includes(r2.use))) bad("reference mode needs video references");
-        if (v.frames?.mode === "first" && !draft && !text5(framePlan(scene).start)) bad("first mode needs a start image");
-        return errors;
-      }
-      const PREVIZ_RENDERERS = ["blender", "threejs"];
-      const PREVIZ_HANDOFFS = ["reference_video", "frame_and_prompt"];
-      const localFile = (s2, ext) => text5(s2) && ext.test(s2) && !/^[a-z][a-z0-9+.-]*:/i.test(s2) && !/^[\/\\]/.test(s2) && !/(^|[\/\\])\.\.([\/\\]|$)/.test(s2);
-      function previzHandoff(scene) {
-        const v = scene.visual || {}, video2 = v.video || {}, p = video2.previz || {};
-        const engine2 = video2.engine || v.engine || "seedance";
-        return p.handoff || (engine2 === "host" ? "frame_and_prompt" : "reference_video");
-      }
-      function checkPreviz(scene, { draft = false, production = null, advice = [] } = {}) {
-        const v = scene.visual || {}, video2 = v.video, p = video2 && video2.previz, errors = [];
-        if (p === void 0) return errors;
-        const bad = (s2) => errors.push("visual.video.previz: " + s2);
-        if (!p || typeof p !== "object" || Array.isArray(p)) {
-          bad("must be the previz record { renderer, clip, firstFrame, sha256, fps, seconds, camera }");
-          return errors;
-        }
-        if (scene.shot?.render?.mode !== "generated_video") bad("a previz only belongs to a generated_video cut");
-        if (!PREVIZ_RENDERERS.includes(p.renderer)) bad("renderer must be blender (the blender_* bridge) or threejs (previz-template.html)");
-        else if (production?.previz?.renderer && p.renderer !== production.previz.renderer) bad('renderer "' + p.renderer + '" is not the one the user chose for this episode (PRODUCTION.previz.renderer "' + production.previz.renderer + '")');
-        if (!localFile(p.clip, /\.(mp4|mov)$/i)) bad("clip must be a storyboard-relative mp4/mov path (no scheme, no absolute path, no ..) \u2014 the rendered previz");
-        if (!localFile(p.firstFrame, /\.png$/i)) bad("firstFrame must be the storyboard-relative png of frame 1 (no scheme, no absolute path, no ..) \u2014 the composition the source still is edited from");
-        if (!draft && !/^[a-f0-9]{64}$/.test(p.sha256 || "")) bad("sha256 must identify the rendered previz bytes");
-        const astra = (video2.engine || v.engine) === "astra";
-        if (astra && video2.numFrames !== void 0) {
-          const frames = video2.numFrames, rate2 = video2.frameRate ?? 24;
-          if (!Number.isInteger(frames) || frames < 25 || frames > 361 || (frames - 1) % 8 !== 0)
-            bad("ASTRA numFrames must be 8k+1, from 25 through 361");
-          if (!Number.isInteger(rate2) || rate2 < 24 || rate2 > 60 || p.fps !== rate2 || !Number.isFinite(p.seconds) || Math.abs(p.seconds - frames / rate2) > 1e-6)
-            bad("ASTRA previz seconds and fps must match numFrames / frameRate exactly");
-        } else if (!Number.isInteger(p.seconds) || p.seconds < 2) bad("seconds must be a whole number \u2014 the cut length the clip was rendered at; ASTRA fractional seconds require numFrames");
-        if (!Number.isFinite(p.fps) || p.fps < 24 || p.fps > 60) bad("fps must be 24\u201360 (24 for frame-for-frame QA)");
-        const move = (s2) => String(s2 || "").trim().toLowerCase().replace(/\s+/g, " ");
-        if (!text5(p.camera?.movement)) bad("camera.movement records the move the clip performs, in the vocabulary of visual.camera.movement");
-        else if (text5(v.camera?.movement) && move(v.camera.movement) !== move(p.camera.movement)) bad('camera.movement "' + p.camera.movement + '" contradicts visual.camera.movement "' + v.camera.movement + '" \u2014 the prompt is written from the slot and would fight the clip; change the clip or the slot');
-        const engine2 = video2.engine || v.engine || "seedance", handoff = previzHandoff(scene);
-        if (!PREVIZ_HANDOFFS.includes(handoff)) bad("handoff must be reference_video (Seedance 2.x, the clip as Video 1) or frame_and_prompt (a host video tool that takes no clip)");
-        if (engine2 === "host") {
-          if (handoff !== "frame_and_prompt") bad('the host video tool takes no reference clip \u2014 handoff:"frame_and_prompt": the still is edited from firstFrame and the prompt carries the previz camera');
-          return errors;
-        }
-        if (handoff === "frame_and_prompt") return errors;
-        if (engine2 !== "seedance") bad('the previz travels on the Seedance reference route \u2014 set engine:"seedance"');
-        if (video2.modelPurpose !== "previz") bad('set modelPurpose:"previz"');
-        const refs = video2.referenceImagePaths;
-        if (!Array.isArray(refs) || !refs.length || refs[0] !== v.bg) bad('referenceImagePaths[0] must be the source still (visual.bg) \u2014 "Image 1 is the first frame"');
-        if (framePlan(scene).end) bad("no end frame \u2014 the reference route cannot carry last_frame");
-        if (!draft) {
-          const prompt = String(video2.prompt || "");
-          if (!/\bvideo\s*1\b/i.test(prompt)) advice.push('the prompt binds the clip as "Video 1" (2.5: "@Video 1")');
-          if (!/\bimage\s*1\b.{0,40}first frame|first frame.{0,40}\bimage\s*1\b/i.test(prompt)) advice.push('the prompt says "Image 1 is the first frame"');
-          if (!/camera (movement|path|motion)|blocking|trajectory/i.test(prompt)) advice.push("the prompt says what Video 1 supplies \u2014 camera movement, shot rhythm, subject trajectory, blocking");
-          if (!/(do not|don't|never) reference (its|the) visual content/i.test(prompt)) advice.push('the prompt closes the clay read with "Do not reference its visual content"');
-        }
-        return errors;
-      }
-      function checkScene(scene, { draft = false, production = null, format = root.FORMAT, advice = [] } = {}) {
-        if (exempt(scene)) return [];
-        const warn = (s2) => advice.push("shot.render: " + s2);
-        const r2 = scene.shot?.render, v = scene.visual || {}, errors = checkFrames(scene, { draft, advice }).concat(checkPreviz(scene, { draft, production, advice })), bad = (s2) => errors.push("shot.render: " + s2);
-        if (v.source === "stock") {
-          checkLicense(v).forEach((m2) => errors.push(m2));
-          if (text5(v.bgPrompt)) errors.push("visual.bgPrompt: a stock photo is a supplied file, not a generated one; drop bgPrompt");
-        }
-        if (!r2 || typeof r2 !== "object") return errors.concat(["shot.render: choose a supported mode and record purpose and reason before assets"]);
-        const pm = productionMode(), drone = pm?.isDrone(v.camera);
-        if (v.camera?.preset === "drone-flythrough" && !pm) bad("drone-flythrough requires production-mode.js");
-        if (pm) pm.droneSceneErrors(scene, { draft, advice }).forEach(bad);
-        const fullVideo = production?.mode === "full_video";
-        const options = modesFor(r2.purpose);
-        if (!options.length) warn("unknown purpose; use " + Object.keys(PURPOSES).join(", "));
-        if (!LABELS[r2.mode]) bad("unknown mode; use " + Object.keys(LABELS).join(", "));
-        else if (fullVideo && r2.mode !== "stock_video") {
-          if (r2.mode !== "generated_video") warn(r2.purpose + " requires generated_video, not " + r2.mode);
-        } else if (options.length && !options.includes(r2.mode) && !(drone && r2.purpose === "place" && r2.mode === "generated_video")) warn(r2.purpose + " requires " + options.join(" or ") + ", not " + r2.mode);
-        if (!text5(r2.reason) && !(fullVideo && r2.mode === "generated_video")) warn("reason must explain why this treatment conveys the cut");
-        if (scene.shot?.motionGraphic) {
-          const mg = typeof module === "object" && module.exports ? require_motion_graphics() : root.MOTION_GRAPHICS;
-          if (mg) {
-            const result = mg.inspect(scene);
-            result.errors.forEach(bad);
-            result.advice.forEach(warn);
-          } else warn("motion-graphics.js is missing from this storyboard");
-        }
-        if (r2.mode === "motion_html" && !scene.shot?.motionGraphic) bad("motion_html needs shot.motionGraphic");
-        const info = scene.shot?.infoType;
-        if (info === "statistic" && !["comparison", "trend", "share", "distribution", "geographic"].includes(r2.purpose)) warn("statistic needs a quantitative purpose");
-        if (info === "timeline" && r2.purpose !== "timeline") warn("timeline needs a timeline purpose");
-        if (info === "principle" && !["human_process", "mechanism", "physical_state"].includes(r2.purpose)) warn("principle needs a human process or a physical mechanism/state");
-        if (["human_process", "mechanism", "physical_state"].includes(r2.purpose) && info !== "principle") warn("explanation purposes require infoType principle");
-        if (CHARTS[r2.purpose] && info !== (r2.purpose === "timeline" ? "timeline" : "statistic")) warn("chart purpose and infoType disagree");
-        if (r2.mode === "still_camera") {
-          const camera = r2.camera, speed = scene.visual?.camera?.speed;
-          if (speed !== void 0 && !["very slow", "slow", "fast", "very fast"].includes(speed)) bad("still camera speed must be very slow, slow, fast or very fast");
-          if (speed === "fast" && scene.duration > 6) warn("fast still camera requires duration <= 6 seconds");
-          if (speed === "very fast" && scene.duration > 5) warn("very fast still camera requires duration <= 5 seconds");
-          const region2 = (p) => Array.isArray(p) && p.length === 4 && p.every(Number.isFinite) && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1 && p[2] > 0 && p[2] <= 1 && p[3] > 0 && p[3] <= 1;
-          if (!camera || !STILL_CAMERA_EFFECTS.includes(camera.effect)) bad("still camera needs a supported effect");
-          if (!text5(camera?.target) || !text5(camera?.reason)) warn("describe the camera target and content-based reason");
-          if (!draft && (camera?.effect === "tilt" || camera?.effect === "pan" && (camera.focusFrom !== void 0 || camera.focusTo !== void 0)) && (!region2(camera.focusFrom) || !region2(camera.focusTo))) bad(camera.effect + " needs focusFrom and focusTo \u2014 the picture it starts on and the picture it settles on, as normalized x,y,rx,ry from the actual image");
-          if (["pan", "tilt"].includes(camera?.effect) && region2(camera.focusFrom) && region2(camera.focusTo) && camera.focusFrom[0] === camera.focusTo[0] && camera.focusFrom[1] === camera.focusTo[1]) bad(camera.effect + " starts and ends on the same region; write where the window settles");
-          if (["reveal", "parallax"].includes(camera?.effect) && !text5(camera.layersPlan)) warn("layered camera needs a prepared foreground and clean-background plan");
-          if (!draft && ["focus-in", "rack-focus", "approach"].includes(camera?.effect) && !region2(camera.focusTo)) bad("focusTo needs normalized x,y,rx,ry from the actual image");
-          if (!draft && camera?.effect === "rack-focus" && !region2(camera.focusFrom)) bad("rack-focus needs a source focus region");
-          if (!draft && ["reveal", "parallax"].includes(camera?.effect) && (!Array.isArray(camera.layers) || !camera.layers.length)) bad("layered camera needs actual layer assets before production");
-        }
-        if (["character_html", "object_html"].includes(r2.mode) && !text5(r2.action)) warn("explanation needs a visible subject action, including before and after");
-        if (r2.mode === "character_html" && (!Array.isArray(r2.actors) || !r2.actors.length || r2.actors.some((a) => !text5(a)))) warn("character explanation needs actors who perform the action");
-        if (r2.mode === "object_html" && Array.isArray(r2.actors) && r2.actors.length) warn("object explanation must not add decorative actors");
-        if (r2.mode === "generated_video") {
-          if (fullVideo) {
-            if (!text5(r2.action) && ![scene.timeline?.action, scene.shot?.videoDesign?.action, v.action].some(text5)) warn("full video needs a visible action or a spatial camera reveal");
-          } else if (r2.motionEssential !== true || !text5(r2.whyNotStill) || !text5(r2.action)) warn("generated video needs essential continuous motion, action and whyNotStill");
-        }
-        if (r2.mode === "stock_video") {
-          if (!text5(r2.action)) warn("stock video needs action: what the viewer sees happen in the clip");
-          if (v.source !== "stock") bad('stock video needs visual.source "stock" with its license record');
-          if (v.in !== void 0 && !(Number.isFinite(v.in) && v.in >= 0)) bad("visual.in must be the trim start in seconds");
-          if (!draft) {
-            if (!/^footage\/[A-Za-z0-9._-]+\.(mp4|mov|m4v|webm)$/.test(String(v.clip || ""))) bad("stock video needs visual.clip under footage/ (mp4, mov, m4v or webm) before production");
-            if (v.video || v.slide || scene.type === "broll") bad("stock video is a supplied file; it cannot also be a generated or slide handoff");
-          }
-        }
-        if (r2.mode === "editorial_html") {
-          if (info !== "other") warn("an editorial quote/verdict uses infoType other");
-          if (!Number.isFinite(scene.duration) || scene.duration <= 0) bad("editorial duration must be finite and positive");
-          else if (scene.duration > 8) warn("a text-led quote/verdict usually needs at most 8 seconds");
-          if (r2.purpose === "evidence_quote" && (!text5(r2.evidence?.source) || !text5(r2.evidence?.quote))) bad("evidence_quote needs evidence.source and the exact evidence.quote");
-        }
-        if (r2.mode === "data_graph" || fullVideo && CHARTS[r2.purpose]) {
-          const data = r2.data;
-          if (!text5(data?.title) && !text5(scene.title)) bad("data graph needs data.title (or scene.title) naming the quantity being compared");
-          if (!data || !text5(data.source) || !text5(data.unit) || !CHARTS[r2.purpose]?.includes(data.chart)) bad("data needs a source, unit and chart suited to its purpose");
-          const values = data?.values;
-          if (!Array.isArray(values) || values.length < (data.chart === "map" ? 1 : 2) || values.some((p) => !p || !text5(p.label) || (r2.purpose === "timeline" ? !text5(p.date) : !(Number.isFinite(p.value) || data.chart === "map" && p.value === null)))) bad("data needs labelled finite source values: at least two, or one for a map (dated events for timeline; explicit null is missing map data)");
-          if (["bar", "histogram", "stacked-bar", "donut", "pie"].includes(data?.chart) && data.baseline !== 0) bad("length/area charts need baseline 0");
-          if (r2.purpose === "share" && Array.isArray(values) && (!Number.isFinite(data.total) || data.total <= 0 || values.some((p) => p?.value < 0) || Math.abs(values.reduce((sum, p) => sum + (p?.value || 0), 0) - data.total) > Math.abs(data.total) * 1e-9)) bad("part-to-whole values must sum to the stated total");
-          if (r2.purpose === "share" && data?.unit === "%" && data.total !== 100) bad("percentage shares need total 100");
-          checkData(data, (scene.narration || []).length, { wide: format === "youtube-long-16x9", advice }).forEach(bad);
-        }
-        if (!draft) {
-          const slide = v.slide, generated = v.reuse !== void 0 || !!v.video || scene.type === "broll" || scene.type === "quote" && !!v.clip;
-          if (r2.mode === "still_camera") {
-            if (!Number.isFinite(scene.duration) || scene.duration <= 0) bad("still camera needs a finite positive duration");
-            if (!text5(v.bg)) bad("still camera needs its source image");
-            if (generated) bad("still camera cannot hand off to generated video");
-            if (slide && slide.kind !== "camera") bad("a still-camera HTML wrapper must use kind camera, not an explanation kind");
-            if (!slide || slide.kind !== "camera" || slide.motion !== true) bad("still camera needs the shared camera HTML runtime for a verifiable image and camera handoff");
-          }
-          if (["character_html", "object_html", "data_graph", "motion_html"].includes(r2.mode)) {
-            if (generated) bad("an explanation cannot hand off to generated video");
-            if (!slide || slide.kind !== "diagram" || slide.motion !== true || slide.treatment !== "editorial") bad("explanation needs an editorial motion diagram");
-            if (r2.mode === "data_graph" && (slide?.subject?.kind !== "data" || slide?.object)) bad("graph explanation needs a data subject without a physical 3D object");
-            if (["character_html", "object_html"].includes(r2.mode) && (slide?.subject?.kind !== "object" || slide?.object?.renderer !== "mesh")) bad("physical explanation needs a real mesh object subject");
-          }
-          if (r2.mode === "generated_video" && (!generated || slide)) bad("generated video needs a video handoff without a slide");
-          if (r2.mode === "generated_video" && !fullVideo && !text5(v.why)) warn("visual.why can describe why video conveys the cut");
-          if (r2.mode === "generated_video" && v.video && v.reuse === void 0 && v.video.previz === void 0) warn("A Blender or three.js previz can guide camera and blocking; record visual.video.previz when supplying that reference to the model");
-          if (r2.mode === "editorial_html" && (generated || !slide || slide.kind !== "diagram" || slide.motion !== true || slide.treatment !== "editorial" || slide.subject?.kind !== "type" || slide.object)) bad("editorial quote/verdict needs a text subject on an editorial motion diagram");
-          if (r2.mode === "data_graph" && slide?.chartRenderer !== "svg-v1") bad("data graphs require chartRenderer svg-v1 and the shared chart template");
-        }
-        return errors;
-      }
-      function checkData(data, segments, { wide = false, advice = [] } = {}) {
-        if (!data) return [];
-        const errors = [], values = Array.isArray(data.values) ? data.values : [], labels = values.map((v) => v?.label);
-        if (new Set(labels).size !== labels.length) errors.push("chart labels must be unique");
-        if (labels.some((l) => !text5(l) || Array.from(l).length > 24)) errors.push("chart labels must have 1..24 characters; use concise source-faithful names");
-        const wrap = (value2, limit2) => {
-          const rows2 = [];
-          let line = "";
-          for (const word2 of String(value2).split(/\s+/).filter(Boolean)) {
-            const candidate2 = line ? line + " " + word2 : word2;
-            if (Array.from(candidate2).length <= limit2) {
-              line = candidate2;
-              continue;
-            }
-            if (line) {
-              rows2.push(line);
-              line = "";
-            }
-            let chars = Array.from(word2);
-            while (chars.length > limit2) {
-              rows2.push(chars.slice(0, limit2).join(""));
-              chars = chars.slice(limit2);
-            }
-            line = chars.join("");
-          }
-          if (line) rows2.push(line);
-          return rows2.length;
-        };
-        const max = data.chart === "map" ? data.map?.mode === "symbol" ? 12 : 250 : ["line", "histogram"].includes(data.chart) ? 12 : data.chart === "timeline" ? 4 : data.chart === "stacked-bar" ? 6 : ["bar", "dot"].includes(data.chart) ? 4 : 5;
-        if (values.length > max) advice.push("chart exceeds " + max + " marks; split the comparison into readable cuts");
-        if (["bar", "dot"].includes(data.chart) && values.reduce((sum, v) => sum + wrap(v?.label || "", 16) * 44 * 1.15 + 60.2, 0) > 496) advice.push("chart labels need more vertical space; shorten source-faithful labels or split the cut");
-        if (data.chart === "stacked-bar" && values.some((v) => Array.from(String(v?.label || "")).length > 12) && values.length > 4) advice.push("long share labels need at most four parts; shorten labels or split the cut");
-        if (["donut", "pie"].includes(data.chart)) {
-          if (values.reduce((sum, v) => sum + wrap(v?.label || "", 6) * 44 * 1.15 + 50, 0) > 600) advice.push("circular chart labels exceed the phone-height budget; shorten source-faithful labels or split the composition");
-          const minShare = wide ? 6 / (2 * Math.PI * Math.min(1158 * 0.235, 699 * 0.32)) : 84e-4;
-          if (values.some((v) => Number.isFinite(v?.value) && v.value / data.total < minShare)) advice.push("circular share below " + (minShare * 100).toFixed(2) + "%; separators cover it: combine only with source support or split the cut");
-        }
-        if (data.domain != null) {
-          const d = data.domain, finite2 = values.filter((v) => Number.isFinite(v?.value)).map((v) => v.value);
-          if (!Array.isArray(d) || d.length !== 2 || !d.every(Number.isFinite) || d[1] <= d[0] || d[0] > Math.min(0, ...finite2) || d[1] < Math.max(0, ...finite2)) errors.push("data.domain needs finite [lo,hi], lo <= min(0,values), hi >= max(0,values), hi > lo");
-        }
-        if (data.surface != null && !["paper", "ink"].includes(data.surface)) errors.push("chart surface must be paper or ink");
-        if (data.material != null && data.material !== "liquid-glass") errors.push("unsupported chart material");
-        if (data.material === "liquid-glass" && (data.chart !== "stacked-bar" || !data.reveal)) errors.push("liquid-glass currently needs a staged stacked-bar");
-        if (data.decimals != null && (!Number.isInteger(data.decimals) || data.decimals < 0 || data.decimals > 3)) errors.push("chart decimals must be 0..3");
-        if (data.chart === "line" || data.chart === "timeline") {
-          const dates = values.map((v) => {
-            const s2 = v?.date;
-            if (typeof s2 !== "string" || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(s2)) return NaN;
-            const full = s2.length === 4 ? s2 + "-01-01" : s2.length === 7 ? s2 + "-01" : s2, t2 = Date.parse(full);
-            return Number.isFinite(t2) && new Date(t2).toISOString().slice(0, 10) === full ? t2 : NaN;
-          });
-          if (dates.some((d, i2) => !Number.isFinite(d) || i2 > 0 && d <= dates[i2 - 1])) errors.push("time charts need strictly increasing ISO dates; spacing follows elapsed time");
-          if (data.chart === "timeline" && dates.some((d, i2) => i2 > 0 && (d - dates[i2 - 1]) / (dates[dates.length - 1] - dates[0]) < 0.27)) errors.push("timeline events overlap at phone size; split clustered events into a separate cut without changing their dates");
-        }
-        if (data.chart === "histogram" && values.some((v, i2) => !Number.isFinite(v?.from) || !Number.isFinite(v?.to) || v.to <= v.from || v.value < 0 || i2 > 0 && v.from !== values[i2 - 1].to || i2 > 0 && Math.abs(v.to - v.from - (values[0].to - values[0].from)) > 1e-9)) errors.push("histogram needs contiguous equal-width from/to bins and nonnegative frequencies");
-        if (data.chart === "map") errors.push(...checkMap(data));
-        const beats = data.beats;
-        if (data.reveal != null) {
-          const r2 = data.reveal, window2 = (w) => w && Number.isFinite(w.startMs) && Number.isFinite(w.endMs) && w.startMs >= 0 && w.endMs > w.startMs;
-          if (data.chart !== "stacked-bar" || !window2(r2.total) || !Array.isArray(r2.parts) || r2.parts.length !== values.length || new Set(r2.parts.map((p) => p?.label)).size !== values.length || r2.parts.some((p) => !labels.includes(p?.label) || !window2(p) || p.startMs < r2.total.endMs)) errors.push("staged share reveal needs a total window and one finite ordered window per source label after the total");
-          else if (r2.parts.some((p, i2) => i2 > 0 && p.startMs < r2.parts[i2 - 1].endMs)) errors.push("staged share reveal part windows must not overlap");
-        }
-        if (!Array.isArray(beats) || !beats.length || beats.length !== segments) errors.push("chart beats need one group, focus and insight per narration segment");
-        else beats.forEach((b, i2) => {
-          if (b?.group !== i2 + 1 || !Array.isArray(b.focus) || !b.focus.length || new Set(b.focus).size !== b.focus.length || b.focus.some((l) => !labels.includes(l)) || !text5(b.insight)) errors.push("chart beat " + (i2 + 1) + " needs its group, unique existing focus labels and a concrete insight");
-          if (data.chart === "map" && b?.focus?.length > 1) errors.push("map beats focus on one location at a time for unambiguous geographic labels");
-          const focus = (x2) => JSON.stringify(Array.isArray(x2) ? [...x2].sort() : x2);
-          if (i2 > 0 && focus(b?.focus) === focus(beats[i2 - 1]?.focus)) errors.push("chart beat " + (i2 + 1) + " repeats the same focus; shorten the cut or reveal another comparison");
-        });
-        return errors;
-      }
-      function checkMap(data) {
-        const errors = [], m2 = data.map || {}, values = Array.isArray(data.values) ? data.values : [];
-        if (!["choropleth", "symbol"].includes(m2.mode)) errors.push("map.mode must be choropleth or symbol");
-        if (!text5(m2.source) || !text5(m2.license)) errors.push("map needs boundary source and license attribution");
-        if (m2.projection !== "equal-area") errors.push("map.projection must be equal-area");
-        if (m2.mode === "choropleth" && !["rate", "density"].includes(m2.measure)) errors.push("choropleth needs a normalized rate or density; use symbol for counts");
-        if (data.unit === "%" && values.some((v) => v?.value > 100)) errors.push("percentage map values cannot exceed 100");
-        if (values.some((v) => v?.value !== null && (!Number.isFinite(v?.value) || v.value < 0)) || !values.some((v) => Number.isFinite(v?.value))) errors.push("map needs nonnegative values and at least one measured value; null means no data");
-        const features = m2.geojson?.features;
-        if (m2.geojson?.type !== "FeatureCollection" || !Array.isArray(features) || !features.length || features.length > 500) return [...errors, "map needs an inline GeoJSON FeatureCollection with 1..500 Polygon/MultiPolygon features"];
-        const ids = /* @__PURE__ */ new Set(), points = [];
-        let count = 0;
-        const coordinate = (p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
-        for (const f3 of features) {
-          if (f3?.type !== "Feature" || !text5(f3.id) || ids.has(f3.id)) errors.push("map features need unique string ids");
-          ids.add(f3?.id);
-          const g = f3?.geometry, polys = g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : null;
-          if (!Array.isArray(polys) || !polys.length) {
-            errors.push("map geometry must be Polygon or MultiPolygon");
-            continue;
-          }
-          for (const polygon of polys) {
-            if (!Array.isArray(polygon) || !polygon.length) {
-              errors.push("map polygon needs rings");
-              continue;
-            }
-            for (const ring of polygon) {
-              if (!Array.isArray(ring) || ring.length < 4 || ring.some((p) => !coordinate(p))) {
-                errors.push("map rings need at least four valid WGS84 coordinates");
-                continue;
-              }
-              count += ring.length;
-              if (count > 1e5) return [...errors, "simplify map boundaries to at most 100000 coordinates while preserving topology"];
-              for (const point of ring) points.push(point);
-              if (ring[0][0] !== ring.at(-1)[0] || ring[0][1] !== ring.at(-1)[1]) errors.push("map rings must close");
-              if (ring.some((p, i2) => i2 > 0 && Math.abs(p[0] - ring[i2 - 1][0]) > 180)) errors.push("split map geometry at the antimeridian before rendering");
-              const area = ring.slice(1).reduce((a, p, i2) => a + ring[i2][0] * p[1] - p[0] * ring[i2][1], 0);
-              if (Math.abs(area) < 1e-10) errors.push("map rings must enclose an area");
-            }
-          }
-        }
-        if (count > 1e5) errors.push("simplify map boundaries to at most 100000 coordinates while preserving topology");
-        if (m2.geojson.crs) errors.push("map coordinates must use WGS84 longitude/latitude without a custom CRS");
-        if (m2.mode === "choropleth") {
-          const regions = values.map((v) => v?.regionId);
-          if (regions.some((id3) => !ids.has(id3)) || new Set(regions).size !== regions.length) errors.push("choropleth values need unique regionId matches in the boundary features");
-        }
-        if (m2.mode === "symbol") {
-          if (values.some((v) => !coordinate([v?.longitude, v?.latitude]))) errors.push("map symbols need source-based longitude and latitude");
-          if (points.length) {
-            const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
-            const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-            if (values.some((v) => v?.longitude < minX || v?.longitude > maxX || v?.latitude < minY || v?.latitude > maxY)) errors.push("map symbol is outside the supplied geographic extent");
-          }
-        }
-        return [...new Set(errors)];
-      }
-      const normalize2 = (s2) => String(s2 || "").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
-      function checkEpisode(win, { advice = [] } = {}) {
-        const scenes = win.SCENES || [], errors = [], reasons = /* @__PURE__ */ new Map();
-        if (win.PRELUDE != null) errors.push("PRELUDE is outside the checked timeline; put the opening in SCENES with its route, duration and assets");
-        let textCount = 0, textSeconds = 0, total = 0;
-        scenes.forEach((s2, i2) => {
-          if (exempt(s2)) return;
-          total += Number.isFinite(s2.duration) ? s2.duration : 0;
-          const r2 = s2.shot?.render, slide = s2.visual?.slide;
-          const key = normalize2(r2?.reason);
-          if (key) {
-            const shots = reasons.get(key) || [];
-            shots.push(i2 + 1);
-            reasons.set(key, shots);
-          }
-          if (r2?.mode === "editorial_html" || slide?.subject?.kind === "type" || slide?.kind === "kinetic") {
-            textCount++;
-            textSeconds += Number.isFinite(s2.duration) ? s2.duration : 0;
-            if (!r2 || !["editorial_html", "motion_html"].includes(r2.mode)) errors.push("shot " + (i2 + 1) + ": text-led slides must use editorial_html; motionBeats cannot turn typography into subject motion");
-            if (s2.duration > 8) errors.push("shot " + (i2 + 1) + ": text-led slide exceeds 8 seconds");
-          }
-        });
-        for (const shots of reasons.values()) if (shots.length >= 3) errors.push("shots " + shots.join(", ") + ": repeated render reason; choose each cut from its own subject and visible change");
-        const long = win.FORMAT === "youtube-long-16x9";
-        if (!long && textCount > 2 || long && total > 0 && textSeconds / total > 0.2) errors.push("text-led slides dominate: at most 2 per short, or 20% of generated duration in long-form; use source images, acted processes or actual charts where the content calls for them");
-        advice.push(...errors);
-        return [];
-      }
-      const api2 = { PURPOSES, ALTERNATIVES, LABELS, STILL_CAMERA_EFFECTS, CHARTS, PREVIZ_RENDERERS, PREVIZ_HANDOFFS, IMAGE_ROLES, IMAGE_USES, referenceConstraints, hasStructuredImages: hasStructuredImages2, imageReferences, checkImageReferences, recommend, modesFor, checkLicense, exempt, framePlan, checkFrames, checkPreviz, previzHandoff, checkScene, checkData, checkMap, checkEpisode };
-      if (typeof module === "object" && module.exports) module.exports = api2;
-      else root.RENDER_ROUTING = api2;
-    })(typeof window === "object" ? window : globalThis);
   }
 });
 
@@ -103598,6 +103731,7 @@ var require_structure_contract = __commonJS({
           if (!sc || !posInt(sc.no)) bad("structure", "scene.no must be a positive integer");
           else if (sceneNos.has(sc.no)) bad("structure", "duplicate scene.no " + sc.no);
           else sceneNos.add(sc.no);
+          if (sc?.render !== void 0 && !RENDER_MODES.includes(sc.render?.mode)) bad("scene " + sc.no, "unsupported render mode");
           if (sc?.exitTransition !== void 0) {
             const effect = sc.exitTransition?.transition;
             if (effect === "end" && sc.no !== lastScene) bad("scene " + sc.no, "end is only valid after the final scene. Choose the edit into the next scene.");
@@ -103631,7 +103765,7 @@ var require_structure_contract = __commonJS({
             const where = "shot " + (i2 + 1), cast = castOf(s2), lines = Array.isArray(s2.narration) ? s2.narration : [];
             if (s2.scene === void 0) bad(where, "story_order: no scene \u2014 write the shot story with story_shot");
             if (!text5(s2.summary)) bad(where, "story_order: no summary \u2014 write the shot story with story_shot");
-            if (!cast && (lines.length || hasIcons(s2)))
+            if (!cast && (lines.length || hasIcons(s2, st.scenes.find((sc) => sc?.no === s2.scene))))
               bad(where, "story_order: " + (lines.length ? "lines" : "icon attributes") + " before characters \u2014 set the shot's characters with shot_characters");
             if (cast) lines.forEach((l) => {
               if (l && l.delivery === "on_screen" && l.speaker && cast.indexOf(l.speaker) === -1)
@@ -103641,9 +103775,10 @@ var require_structure_contract = __commonJS({
         }
         return out;
       }
-      function hasIcons(s2) {
+      function hasIcons(s2, scene) {
         const p = s2.shot || {};
-        return !!(p.render || p.size || p.angle || p.depth || Array.isArray(p.techniques) && p.techniques.length || s2.visual && s2.visual.frames);
+        const localRender = scene?.render ? Object.keys(p.render || {}).some((key) => !["mode", "purpose", "reason"].includes(key)) : p.render;
+        return !!(localRender || p.size || p.angle || p.depth || Array.isArray(p.techniques) && p.techniques.length || s2.visual && s2.visual.frames);
       }
       function castOf(s2) {
         const v = s2 && s2.visual || {};
@@ -104164,15 +104299,22 @@ var require_video_selection = __commonJS({
       const parts = require_scene_parts();
       const shotOwner = sceneNo === void 0 && (stored.SCENES || []).find((s2) => String(s2.id ?? s2.shot?.id) === shotId);
       const board = sceneNo !== void 0 ? parts.partView(stored, sceneNo, part) : shotOwner && parts.shotPart(stored, shotOwner) ? parts.partView(stored, shotOwner.scene, parts.shotPart(stored, shotOwner)) : stored;
-      if (verifyScene && sceneNo !== void 0 && stored.SCENES?.some((card) => card.scene === sceneNo)) verifyScene(stored, sceneNo);
       const production = board.PRODUCTION || {};
       const snapshot = readVideoSnapshot(root);
       const scenes = board.SCENES || [];
-      const storedMembers = sceneNo === void 0 ? scenes.filter((s2) => String(s2.id ?? s2.shot?.id) === shotId) : scenes.filter((s2) => s2.scene === sceneNo);
-      if (sceneNo === void 0 && storedMembers.length !== 1) throw new Error("shotId must identify exactly one storyboard shot");
       let scene = sceneNo === void 0 ? void 0 : board.STRUCTURE?.scenes?.find((s2) => s2.no === sceneNo);
+      const storedMembers = sceneNo === void 0 ? scenes.filter((s2) => String(s2.id ?? s2.shot?.id) === shotId) : scenes.filter((s2) => s2.scene === sceneNo && (!scene?.render || !["broll", "outro"].includes(s2.type)));
+      if (sceneNo === void 0 && storedMembers.length !== 1) throw new Error("shotId must identify exactly one storyboard shot");
       if (scene?.speakers !== void 0 && scene.frames === void 0 && !storedMembers.some((card) => card.timeline?.images?.some((pin) => pin.role === "start"))) scene = { ...scene, frames: {} };
       if (sceneNo !== void 0 && (!scene || !storedMembers.length)) throw new Error("sceneNo must identify a storyboard scene with shots");
+      if (!selectionOnly) {
+        const owner2 = scene || shotOwner && !["broll", "outro"].includes(shotOwner.type) && stored.STRUCTURE?.scenes?.find((row) => row.no === shotOwner.scene);
+        const routing = require_render_routing();
+        const membership = owner2 && (scene || owner2.render) ? (stored.SCENES || []).filter((card) => card.scene === owner2.no && !["broll", "outro"].includes(card.type)) : storedMembers;
+        const issue2 = routing.sceneVideoIssue(owner2, membership);
+        if (issue2) throw new Error("scene_video_mixed_media: " + issue2);
+      }
+      if (verifyScene && sceneNo !== void 0 && stored.SCENES?.some((card) => card.scene === sceneNo)) verifyScene(stored, sceneNo);
       for (const card of storedMembers) {
         const issue2 = shotSpeakerFinding(board, card, scenes.indexOf(card)) || shotBoundaryFinding(board, card, scenes.indexOf(card));
         if (issue2) throw new Error(issue2.what);
@@ -107986,6 +108128,7 @@ var require_location_assets = __commonJS({
       return readScenes(p);
     }
     function saveBoard(p, win) {
+      win = { ...win, SCENES: require_render_routing().sceneRenderShots(win, true) };
       const content = Object.entries(win).filter(([k]) => /^[A-Z][A-Z0-9_]*$/.test(k)).map(([k, v]) => "window." + k + " = " + JSON.stringify(v, null, 2) + ";").join("\n");
       const tmp = p + "." + process.pid + ".tmp";
       fs26.writeFileSync(tmp, content + "\n");
@@ -113865,6 +114008,8 @@ var NEVER = INVALID;
 
 // src/scenes-vm.ts
 import vm from "node:vm";
+import { createRequire } from "node:module";
+var loadSceneRuntime = createRequire(import.meta.url);
 var SCENES_VM_POLICY = Object.freeze({
   timeoutMs: 5e3,
   codeGeneration: Object.freeze({ strings: false, wasm: false })
@@ -113906,7 +114051,10 @@ function evaluateWindowScript(source3, options = {}) {
     if (!plain || typeof plain !== "object" || Array.isArray(plain)) {
       throw new Error("the script replaced window with a non-object");
     }
-    return plain;
+    const board = plain;
+    if (Array.isArray(board.SCENES))
+      board.SCENES = loadSceneRuntime("../../skills/storyboard/references/render-routing.js").sceneRenderShots(board);
+    return board;
   } catch (error2) {
     throw describeEvaluationError(error2, filename);
   }
@@ -115425,7 +115573,7 @@ function requireNaverKeys() {
 }
 
 // src/media-utils.ts
-import { createRequire as createRequire2 } from "node:module";
+import { createRequire as createRequire3 } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
 var ALLOWED_EXTENSIONS = {
@@ -115467,7 +115615,7 @@ async function saveBase64Image(base64Data, filePath) {
   return { filePath: resolved, size: stats.size };
 }
 function pcmToWav(pcmData, sampleRate, numChannels) {
-  return createRequire2(import.meta.url)("../../skills/_shared/audio-signal.js").pcmToWav(pcmData, sampleRate, numChannels);
+  return createRequire3(import.meta.url)("../../skills/_shared/audio-signal.js").pcmToWav(pcmData, sampleRate, numChannels);
 }
 function resolveOutputFile(outputDir, filename, kind) {
   if (/[/\\]/.test(filename) || filename.includes("..")) {
@@ -126412,7 +126560,7 @@ import { dirname as dirname11, join as join14, relative as relative2, sep } from
 // src/scene-camera-review.ts
 import { createHash as createHash6, randomUUID as randomUUID5 } from "node:crypto";
 import { mkdirSync as mkdirSync4, readFileSync as readFileSync9, rmSync as rmSync7, statSync as statSync5, writeFileSync as writeFileSync6 } from "node:fs";
-import { createRequire as createRequire5 } from "node:module";
+import { createRequire as createRequire6 } from "node:module";
 import { dirname as dirname5, join as join9, resolve as resolve4 } from "node:path";
 
 // src/routing-files.ts
@@ -126468,10 +126616,10 @@ function replaceBoardFile(directory3, temporary, target, expected) {
 }
 
 // src/video-prompt.ts
-import { createRequire as createRequire4 } from "node:module";
+import { createRequire as createRequire5 } from "node:module";
 
 // src/prompt-language.ts
-import { createRequire as createRequire3 } from "node:module";
+import { createRequire as createRequire4 } from "node:module";
 var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
 var delimiters = [['"', '"'], ["\u201C", "\u201D"], ["\u300C", "\u300D"], ["\u300E", "\u300F"], ["\xAB", "\xBB"], ["\u2018", "\u2019"], ["'", "'"]];
 function quotedSegments(prompt, lines = []) {
@@ -126490,7 +126638,7 @@ function nonEnglishOutsideQuotes(prompt, lines = []) {
   const match2 = prompt.slice(start).match(NON_LATIN_RUN);
   return match2 ? match2[0] : null;
 }
-var load2 = createRequire3(import.meta.url);
+var load2 = createRequire4(import.meta.url);
 function checkVoiceoverDirection(direction, lines, compiled = false) {
   const contract2 = load2("../../skills/_shared/voiceover-direction.js");
   contract2.checkVoiceoverDirection(direction, lines, compiled);
@@ -126499,7 +126647,7 @@ function checkVoiceoverDirection(direction, lines, compiled = false) {
 }
 
 // src/video-prompt.ts
-var load3 = createRequire4(import.meta.url);
+var load3 = createRequire5(import.meta.url);
 function referenceDescription(ref) {
   return [ref.purpose, load3("../../skills/storyboard/references/render-routing.js").referenceConstraints(ref)].filter(Boolean).join(" ");
 }
@@ -127015,7 +127163,7 @@ function compileVideoPrompt(shot, source3, names = {}, options = {}) {
 }
 
 // src/scene-camera-review.ts
-var load4 = createRequire5(import.meta.url);
+var load4 = createRequire6(import.meta.url);
 var text2 = external_exports.string().trim().min(1);
 var assessment = external_exports.object({
   shotIds: external_exports.array(text2).min(1),
@@ -127225,7 +127373,7 @@ function requireSceneCameraReviews(episode, board, sceneNumbers, guards) {
 }
 
 // src/msr-opening.ts
-import { createRequire as createRequire6 } from "node:module";
+import { createRequire as createRequire7 } from "node:module";
 var QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "\u2026"';
 var openingPositionsSchema = external_exports.array(external_exports.object({
   character: external_exports.string().trim().min(1).describe("Cast ID, or an English character name for a standalone render."),
@@ -127233,7 +127381,7 @@ var openingPositionsSchema = external_exports.array(external_exports.object({
   position: external_exports.string().trim().min(1).refine((value2) => !nonEnglishOutsideQuotes(value2), "Describe the opening position in English" + QUOTED_WORDS).describe("Where the viewer sees this person at the start: side, depth, posture or orientation, and a visible landmark. Describe an off-screen start explicitly.")
 }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
 var sceneText = external_exports.string().trim().min(1).refine((value2) => !nonEnglishOutsideQuotes(value2), "Write scene direction in English" + QUOTED_WORDS);
-var load5 = createRequire6(import.meta.url);
+var load5 = createRequire7(import.meta.url);
 var sceneDefaultsSchema = external_exports.object({
   camera: sceneText.refine((id3) => !!load5("../../skills/storyboard/references/scene-direction.js").movement(id3), "Choose a movement ID from the camera catalogue").optional(),
   cameraPolicy: sceneText.optional(),
@@ -127400,8 +127548,8 @@ import { createHash as createHash21, randomUUID as randomUUID12 } from "node:cry
 import { createHash as createHash7 } from "node:crypto";
 import { existsSync as existsSync6 } from "node:fs";
 import { resolve as resolve5 } from "node:path";
-import { createRequire as createRequire7 } from "node:module";
-var load6 = createRequire7(import.meta.url);
+import { createRequire as createRequire8 } from "node:module";
+var load6 = createRequire8(import.meta.url);
 var productionEvents = (events) => load6("../../skills/_shared/scene-acting.js").productionPerformance(events);
 function bystandersOf(shot) {
   const listed = shot.visual?.bystanders;
@@ -127480,7 +127628,7 @@ import { execFileSync as execFileSync17 } from "node:child_process";
 import { createHash as createHash16, randomUUID as randomUUID10 } from "node:crypto";
 import { existsSync as existsSync16, mkdirSync as mkdirSync5, realpathSync as realpathSync7, readFileSync as readFileSync20, renameSync as renameSync5, rmSync as rmSync12 } from "node:fs";
 import path20 from "node:path";
-import { createRequire as createRequire13 } from "node:module";
+import { createRequire as createRequire14 } from "node:module";
 
 // src/genai-scene.ts
 import { execFileSync as execFileSync8 } from "node:child_process";
@@ -128332,7 +128480,7 @@ function sceneArgsFromComposed(composed) {
 import path19 from "node:path";
 import { execFileSync as execFileSync16 } from "node:child_process";
 import { existsSync as existsSync15, realpathSync as realpathSync6, statSync as statSync16 } from "node:fs";
-import { createRequire as createRequire12 } from "node:module";
+import { createRequire as createRequire13 } from "node:module";
 
 // src/higgsfield-contract.ts
 var HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
@@ -129656,7 +129804,7 @@ var HOSTED_VIDEO_ROUTES = {
 };
 
 // src/video-registry.ts
-import { createRequire as createRequire9 } from "node:module";
+import { createRequire as createRequire10 } from "node:module";
 
 // src/local-video-models.ts
 var LOCAL_VIDEO_MODELS = {
@@ -131061,7 +131209,7 @@ async function generateWithReferences(request) {
 }
 
 // src/video-review.ts
-import { createRequire as createRequire8 } from "node:module";
+import { createRequire as createRequire9 } from "node:module";
 import path14 from "node:path";
 import { execFile as execFile4 } from "node:child_process";
 import { promisify as promisify4 } from "node:util";
@@ -131075,7 +131223,7 @@ async function refreshUpscaledReview(source3, verification = []) {
     return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error2 instanceof Error ? error2.message : String(error2)) };
   }
 }
-var review = () => createRequire8(import.meta.url)("../../skills/storyboard/references/video-production.js");
+var review = () => createRequire9(import.meta.url)("../../skills/storyboard/references/video-production.js");
 function higgsfieldDelivery(plan2, job) {
   return review().higgsfieldDelivery(plan2, job);
 }
@@ -131091,7 +131239,7 @@ function refreshVideoReview(episode) {
 }
 function refreshAudienceReview(boardDirectory) {
   try {
-    const data = createRequire8(import.meta.url)("../../skills/storyboard/references/audience-review-data.js");
+    const data = createRequire9(import.meta.url)("../../skills/storyboard/references/audience-review-data.js");
     data.refresh(boardDirectory);
   } catch {
     process.stderr.write("Audience audio preview needs a refresh.\n");
@@ -133756,7 +133904,7 @@ function resolveVideoDuration(tool2, input) {
 }
 
 // src/video-registry.ts
-var load7 = createRequire9(import.meta.url);
+var load7 = createRequire10(import.meta.url);
 function requiredCharacters(shot) {
   return load7("../../skills/_shared/scene-cast.js").requiredCharacters(shot);
 }
@@ -133995,9 +134143,9 @@ function isManagedVideoCall(tool2, input) {
 import path17 from "node:path";
 import { createHash as createHash14 } from "node:crypto";
 import { existsSync as existsSync13, realpathSync as realpathSync4, readFileSync as readFileSync18 } from "node:fs";
-import { createRequire as createRequire10 } from "node:module";
+import { createRequire as createRequire11 } from "node:module";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-var load8 = createRequire10(import.meta.url);
+var load8 = createRequire11(import.meta.url);
 var imageRouting = () => load8(fileURLToPath2(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
 var characterPanels = () => load8(fileURLToPath2(new URL("../../skills/channel/references/character-panels.js", import.meta.url)));
 function nearestRatio(width, height) {
@@ -134382,13 +134530,13 @@ import { createHash as createHash15 } from "node:crypto";
 import { existsSync as existsSync14, readFileSync as readFileSync19, realpathSync as realpathSync5 } from "node:fs";
 import { execFileSync as execFileSync15 } from "node:child_process";
 import path18 from "node:path";
-import { createRequire as createRequire11 } from "node:module";
+import { createRequire as createRequire12 } from "node:module";
 var speakerBindingSchema = external_exports.object({
   speaker: external_exports.string().trim().min(1),
   screenPosition: external_exports.enum(["left", "center", "right"]),
   description: external_exports.string().trim().min(1)
 }).strict();
-var load9 = createRequire11(import.meta.url);
+var load9 = createRequire12(import.meta.url);
 var object5 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
 var text3 = (value2) => typeof value2 === "string" ? value2.trim() : "";
 var stable2 = (value2) => Array.isArray(value2) ? value2.map(stable2) : value2 && typeof value2 === "object" ? Object.fromEntries(Object.entries(value2).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => [key, stable2(v)])) : value2;
@@ -134719,7 +134867,7 @@ function continuityRecord(strategy, speakers, warnings, basis) {
 }
 
 // src/scene-video.ts
-var load10 = createRequire12(import.meta.url);
+var load10 = createRequire13(import.meta.url);
 var temporal = (image2) => ["start", "keyframe", "end"].includes(image2.role) && !image2.reference;
 function projectedReferences(images, firstShotId) {
   return images.filter((image2) => !temporal(image2) && (image2.reference?.scope !== "scene" || image2.shotId === firstShotId));
@@ -135365,7 +135513,7 @@ async function checkSceneDeployment(request, tool2, args, requiredSeconds) {
 }
 
 // src/h3-scene.ts
-var load11 = createRequire13(import.meta.url);
+var load11 = createRequire14(import.meta.url);
 function scenePayoff(board, shotIds) {
   const story = board.STORY;
   const ref = story?.payoff, reveal = story?.reveal;
@@ -136006,7 +136154,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
 import * as fs15 from "node:fs";
 import { execFileSync as execFileSync20 } from "node:child_process";
 import path26 from "node:path";
-import { createRequire as createRequire16 } from "node:module";
+import { createRequire as createRequire17 } from "node:module";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
 import { createHash as createHash20, randomUUID as randomUUID11 } from "node:crypto";
 
@@ -136564,10 +136712,10 @@ function episodeHandoff(episode) {
 }
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire15 } from "node:module";
+import { createRequire as createRequire16 } from "node:module";
 import { realpathSync as realpathSync8 } from "node:fs";
 import path24 from "node:path";
-var load12 = createRequire15(import.meta.url);
+var load12 = createRequire16(import.meta.url);
 function unsupportedPin(shot, role2, frame2) {
   return new Error("scene_image_scope: Higgsfield cannot pin " + shot + " " + role2 + " at frame " + frame2 + ". Use a composition reference for this shot or pin a scene endpoint.");
 }
@@ -137023,7 +137171,7 @@ async function executeHiggsfield(quote, args) {
 }
 
 // src/video-routing.ts
-var load13 = createRequire16(import.meta.url);
+var load13 = createRequire17(import.meta.url);
 var shared = fileURLToPath6(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 function sceneProductionPrompt(direction, selection, operation) {
   return load13("../../skills/storyboard/references/production-mode.js").sceneProductionPrompt(direction, selection, operation);
@@ -137088,6 +137236,7 @@ function sceneVideoTiming(board, episode, only) {
   const { resolveVideoChoice, videoSlot } = load13("../../skills/storyboard/references/production-mode.js");
   const { sceneSpeechRoute } = load13("../../skills/_shared/scene-cast.js");
   const { shotCoverageSeconds } = load13(structurePath);
+  const { suppliedFootage } = load13("../../skills/storyboard/references/render-routing.js");
   const stillsOnly = ["no_video", "stills_only"].includes(String(board.PRODUCTION?.mode));
   const owners = board.STRUCTURE?.scenes;
   if (!Array.isArray(owners) || !Array.isArray(board.SCENES)) return [];
@@ -137103,9 +137252,9 @@ function sceneVideoTiming(board, episode, only) {
     return [{ view: board, owner, part: void 0 }];
   });
   return takes.flatMap(({ view: board2, owner, part }) => {
-    const members = (board2.SCENES ?? []).filter((card) => card && card.scene === owner.no);
-    const cards = members.filter((card) => card.shot?.render?.mode === "generated_video" || !stillsOnly && !card.shot?.render?.mode && card.type !== "outro");
-    if (!cards.length || cards.every((card) => card.visual?.reuse)) return [];
+    const members = (board2.SCENES ?? []).filter((card) => card?.scene === owner.no && (!owner.render || !["outro", "broll"].includes(card.type)));
+    const cards = members.filter((card) => (!owner.render || !suppliedFootage(card)) && (card.shot?.render?.mode === "generated_video" || !stillsOnly && !card.shot?.render?.mode));
+    if (!cards.length || cards.every((card) => suppliedFootage(card))) return [];
     const shotIds = members.map((card) => card.id);
     const fps = owner.videoDirection?.fps ?? 24;
     const durations = members.map((card) => shotCoverageSeconds(card, fps));
@@ -137157,7 +137306,7 @@ function sceneVideoTiming(board, episode, only) {
       let status = fit.status;
       if (fit.status === "fits") {
         if (!pacing && !owner.videoDirection?.durationSeconds && durations.some((n) => n === void 0)) status = "timing_unknown";
-        else if (cards.some((card) => card.visual?.reuse)) status = "mixed_media";
+        else if (cards.some((card) => suppliedFootage(card))) status = "mixed_media";
         else if (["astra-genai-desktop", LOCAL_DESKTOP_ENGINE].includes(selection.engine)) status = "limits_unknown";
       }
       return [{ ...base, knownSeconds: Number(need.toFixed(9)), engine: selection.engine, model: selection.model, resolution: selection.resolution, fps, tool: tool2, status, maxSeconds: fit.maxSeconds, finding }];
@@ -139794,9 +139943,13 @@ function manageWorkflow(raw) {
           const scenes = new Set(board.STRUCTURE?.scenes?.map((scene) => scene.no));
           const shots = (board.SCENES ?? []).filter((shot) => !["outro", "broll"].includes(shot?.type ?? ""));
           const gaps = shared2("../../skills/storyboard/references/structure-contract.js").outlineGaps(board);
+          const routing = shared2("../../skills/storyboard/references/render-routing.js");
+          const renderFindings2 = routing.directorRenderFindings(board);
+          for (const item of renderFindings2) gaps.push(item.where + " " + item.what);
           for (const shot of shots) {
             if (!scenes.has(shot.scene)) gaps.push("shot " + shot.id + " needs a storyboard scene");
-            const directed = shot.shot?.size || shot.timeline?.framing || shot.visual?.camera?.view || shot.shot?.composition && Object.keys(shot.shot.composition).length || shot.shot?.render?.mode && !["generated_video", "still_camera"].includes(shot.shot.render.mode);
+            if (!routing.isDirectedCard(shot)) continue;
+            const directed = shot.shot?.size || shot.timeline?.framing || shot.visual?.camera?.view || shot.shot?.composition && Object.keys(shot.shot.composition).length || ["motion_html", "data_graph", "character_html", "object_html", "editorial_html", "stock_video"].includes(shot.shot?.render?.mode) && shot.summary?.trim();
             if (!directed) gaps.push("shot " + shot.id + " needs its framing or graphic direction");
           }
           if (!shots.length || gaps.length) throw new Error("story_outline_required: " + (gaps.join("; ") || "direct at least one shot"));
@@ -140423,7 +140576,7 @@ function saveNativeImage(imagePath, bytes, expected) {
 import * as fs20 from "node:fs";
 import path30 from "node:path";
 import os2 from "node:os";
-import { createRequire as createRequire18 } from "node:module";
+import { createRequire as createRequire19 } from "node:module";
 import { fileURLToPath as fileURLToPath8 } from "node:url";
 
 // src/image-client.ts
@@ -140967,7 +141120,7 @@ function imageTransaction(directory3, openingSpendUsd, update) {
 }
 
 // src/image-routing.ts
-var load15 = createRequire18(import.meta.url);
+var load15 = createRequire19(import.meta.url);
 var selectionHelper = fileURLToPath8(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var imageContext = (directory3, assetId) => load15(selectionHelper).readImageContext(directory3, assetId);
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
@@ -141606,8 +141759,25 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
   for (const [id3, last] of positions) if (last.source.slice(last.end).trim())
     ctx.addIssue({ code: "custom", message: "Missing final words of locked sentence " + id3 });
 });
+var renderPurposeIds = (() => {
+  try {
+    return renderPurposes();
+  } catch {
+    return MISSING;
+  }
+})();
+var sceneRenderSchema = external_exports.object({
+  mode: tuple(V.RENDER_MODES).describe("Required for production handoff. Every authored shot and part inherits this medium."),
+  purpose: tuple(renderPurposeIds).optional().describe("Viewer purpose. Use live_action for a performance or motion_explanation for an abstract diagram."),
+  reason: nonEmpty.optional().describe("Director\u2019s explanation of what the chosen medium shows the viewer.")
+}).strict().describe("Choose the scene medium. Include the viewer purpose and a visible reason when explaining the choice. Content-only outlines may defer it.");
+var renderRouting = () => loadFromHere2(join13(REFERENCES_DIR, "render-routing.js"));
+function sceneRenderShots(win, forStorage = false) {
+  return renderRouting().sceneRenderShots(win, forStorage) ?? [];
+}
 var sceneSchema = external_exports.object({
   no: external_exports.number().int().positive().describe("Scene number \u2014 the value shots point at with `scene`"),
+  render: sceneRenderSchema.optional(),
   exitTransition: sceneExitSchema.optional(),
   referenceSplitFrom: external_exports.number().int().positive().optional().describe("Original scene number of a GenAI character-reference split"),
   locationId: nonEmpty.optional(),
@@ -141746,7 +141916,7 @@ var shotSchema = external_exports.object({
       beats: external_exports.array(external_exports.object({ at: external_exports.number().min(0).max(1), action: external_exports.string() }).passthrough()).optional(),
       content: external_exports.record(external_exports.unknown()).optional()
     }).passthrough().optional(),
-    render: external_exports.object({ mode: tuple(V.RENDER_MODES), purpose: external_exports.string().optional(), reason: external_exports.string().optional() }).passthrough().optional()
+    render: external_exports.object({ mode: tuple(V.RENDER_MODES).optional(), purpose: external_exports.string().optional(), reason: external_exports.string().optional() }).passthrough().optional()
   }).passthrough().optional(),
   sound: external_exports.record(external_exports.unknown()).transform((sound, ctx) => {
     if (sound.perspective !== void 0 && !perspectiveSchema.safeParse(sound.perspective).success)
@@ -142025,10 +142195,11 @@ function readStoryboard(args) {
     loadedAt: runtimeLoadedAt,
     loadedModuleSha256: runtimeModuleSha256,
     diskModuleSha256: createHash24("sha256").update(readFileSync31(runtimeFile)).digest("hex"),
-    features: ["boundaryReview", "sceneVideoTiming", "videoTiming", "imageFraming", "editImpact", "scenarioContinuity", "guideCoverage"],
+    features: ["sceneRenderFindings", "boundaryReview", "sceneVideoTiming", "videoTiming", "imageFraming", "editImpact", "scenarioContinuity", "guideCoverage"],
     referenceModules: "not_verified; module hashes exclude runtime-loaded skills and their require cache",
     note: "Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating."
   };
+  result.sceneRenderFindings = renderRouting().directorRenderFindings(win);
   result.readiness = boardReadiness(win, dirname10(file3));
   result.videoProduction = loadFromHere2(join13(REFERENCES_DIR, "video-production.js")).read(dirname10(file3), win);
   if (win.STORY?.authoring === "story-first") {
@@ -142228,6 +142399,9 @@ function applyTransition(shots, at2, change, scenes) {
   shots[at2] = { ...source3, transition: change.transition, edit: edit2 };
 }
 var reviewedBoardSchema = external_exports.string().regex(/^[a-f0-9]{64}$/).optional().describe("The validated storyboard revision the implementer read before writing this prompt");
+var scenePatchSchema = sceneSchema.extend({
+  render: sceneRenderSchema.nullish().describe("Set the scene medium, or pass null to clear it when playing supplied footage.")
+});
 var storyboardApplySchema = external_exports.object({
   expectedBoardRevision: reviewedBoardSchema,
   splitReferenceScenes: external_exports.boolean().optional().describe("Apply user-requested GenAI reference splits to an existing storyboard"),
@@ -142236,7 +142410,7 @@ var storyboardApplySchema = external_exports.object({
   set: external_exports.object({ structure: structureSchema.optional(), shots: external_exports.array(shotSchema).min(1) }).optional().describe("Replace the whole board \u2014 the structure and every shot. The way a new board is written"),
   structure: structureSchema.optional().describe("Replace window.STRUCTURE only"),
   sequences: external_exports.array(sequenceSchema).optional().describe("Upsert sequences by id"),
-  scenes: external_exports.array(sceneSchema).optional().describe("Upsert scenes by no"),
+  scenes: external_exports.array(scenePatchSchema).optional().describe("Upsert scenes by no. Use {no, render:null} to clear a superseded medium on a supplied scene."),
   sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
   shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
@@ -142300,7 +142474,7 @@ function serializeBoard(win, header = []) {
   const lines = header.filter((h2) => !/^\/\/\s*approved:/.test(h2));
   if (lines.length) lines.push("");
   for (const k of keys4) {
-    const value2 = k === "SCENES" && Array.isArray(win[k]) ? win[k].map((shot) => shot.id === void 0 ? shot : { id: shot.id, ...shot }) : win[k];
+    const value2 = k === "SCENES" && Array.isArray(win[k]) ? sceneRenderShots(win, true).map((shot) => shot.id === void 0 ? shot : { id: shot.id, ...shot }) : win[k];
     lines.push(`window.${k} = ${JSON.stringify(value2, null, 2)};`);
   }
   return lines.join("\n") + "\n";
@@ -142536,6 +142710,40 @@ function patchImageDrafts(shots, scenes, drafts) {
     shots[at2] = { ...shot, visual: { ...shot.visual, imagePromptDrafts: { ...shot.visual?.imagePromptDrafts, [role2]: prompt } } };
   }
 }
+function acceptLegacyRoute(owner, input, prior, choices) {
+  const conflict = () => {
+    throw new Error(`scene_render_conflict: change scene ${owner.no} with storyboard_scene or storyboard_apply.scenes[].render`);
+  };
+  const { mode, purpose, reason } = input;
+  if (owner.render) {
+    if (mode !== owner.render.mode || purpose !== void 0 && purpose !== owner.render.purpose || reason !== void 0 && reason !== owner.render.reason) conflict();
+    return;
+  }
+  let route2 = { mode, ...purpose && { purpose }, ...reason && { reason } };
+  const members = prior.filter((card) => card.scene === owner.no && renderRouting().isDirectedCard(card));
+  for (const existing of [choices.get(owner.no), ...members.map((card) => card.shot?.render)]) {
+    if (!existing?.mode) continue;
+    if (existing.mode !== mode || existing.purpose && route2.purpose && existing.purpose !== route2.purpose || existing.reason && route2.reason && existing.reason !== route2.reason) conflict();
+    if (existing.purpose) route2.purpose = existing.purpose;
+    if (existing.reason) route2.reason = existing.reason;
+  }
+  choices.set(owner.no, route2);
+}
+function resolveSceneRenderEdits(scenes, shots, previous) {
+  const byId = new Map(previous.map((card) => [card.id, card]));
+  const choices = /* @__PURE__ */ new Map();
+  const owners = new Map(scenes.map((scene) => [scene.no, scene]));
+  shots.forEach((card, index) => {
+    const input = card.shot?.render;
+    const owner = card.scene && owners.get(card.scene);
+    if (!owner || !input?.mode || !renderRouting().isDirectedCard(card)) return;
+    const prior = (card.id ? byId.get(card.id) : previous[index])?.shot?.render;
+    const { mode, purpose, reason } = input;
+    if (prior && mode === prior.mode && purpose === prior.purpose && reason === prior.reason) return;
+    acceptLegacyRoute(owner, { mode, purpose, reason }, previous, choices);
+  });
+  return choices.size ? scenes.map((scene) => choices.has(scene.no) ? { ...scene, render: choices.get(scene.no) } : scene) : scenes;
+}
 function applyPatch(win, patch, opts = {}) {
   const next = { ...win };
   if (patch.globals) for (const [k, v] of Object.entries(patch.globals)) {
@@ -142602,8 +142810,18 @@ function applyPatch(win, patch, opts = {}) {
   let sequences = st.sequences.slice();
   let scenes = st.scenes.slice();
   if (patch.sequences) sequences = upsertBy(sequences, patch.sequences, "id");
-  if (patch.scenes) scenes = upsertBy(scenes, patch.scenes.map((scene) => {
-    const old = scenes.find((existing) => existing.no === scene.no);
+  if (patch.scenes) scenes = upsertBy(scenes, patch.scenes.map((change) => {
+    const old = scenes.find((existing) => existing.no === change.no);
+    const { render, ...fields3 } = change;
+    if (render === null) {
+      if (!old) throw new Error("Unknown scene " + change.no);
+      const { render: previousRender, ...kept2 } = old;
+      return { ...kept2, ...fields3 };
+    }
+    let scene = render ? { ...fields3, render } : fields3;
+    if (old && scene.render && Object.keys(scene).every((key) => key === "no" || key === "render"))
+      return { ...old, render: scene.render };
+    if (!scene.render && old?.render) scene = { ...scene, render: old.render };
     if (scene.referenceSplitFrom === void 0 && old?.referenceSplitFrom) scene = { ...scene, referenceSplitFrom: old.referenceSplitFrom };
     if (scene.pictureBeats === void 0 && old?.pictureBeats) scene = { ...scene, pictureBeats: old.pictureBeats };
     if (scene.frames === void 0 && old?.frames) scene = { ...scene, frames: old.frames };
@@ -142692,6 +142910,14 @@ function applyPatch(win, patch, opts = {}) {
       shots[position] = { ...source3, shot: { ...source3.shot, eyeline: { ...e2, matchShot: index + 1 } } };
     }
   }
+  const clearedRoutes = new Map((patch.scenes ?? []).filter((sc) => sc.render === null).map((sc) => [sc.no, win.STRUCTURE?.scenes?.find((old) => old.no === sc.no)?.render?.mode]));
+  if (clearedRoutes.size) shots = shots.map((card) => {
+    const mode = card.scene && clearedRoutes.get(card.scene);
+    return mode && card.shot?.render?.mode === mode ? renderRouting().withSceneRender(card, {}, true) : card;
+  });
+  scenes = resolveSceneRenderEdits(scenes, shots, win.SCENES ?? []);
+  if (next.STRUCTURE) next.STRUCTURE = { ...next.STRUCTURE, scenes };
+  shots = sceneRenderShots({ ...next, SCENES: shots });
   const transitionTargets = /* @__PURE__ */ new Set();
   patchImageDrafts(shots, scenes, patch.imagePromptDrafts ?? []);
   for (const change of patch.transitions ?? []) {
@@ -143040,12 +143266,14 @@ function applyStoryboard(args, opts = {}) {
     const production = next.PRODUCTION;
     const partIssue = loadFromHere2(join13(REFERENCES_DIR, "scene-parts.js")).partProblems(scene, members)[0];
     if (partIssue) throw new Error(partIssue);
-    const changed = !previous || sameShape(scene.videoDirection) !== sameShape(previous.videoDirection) || sameShape(scene.parts) !== sameShape(previous.parts);
+    const changed = !previous || scene.render?.mode !== previous.render?.mode || sameShape(scene.videoDirection) !== sameShape(previous.videoDirection) || sameShape(scene.parts) !== sameShape(previous.parts);
     const h3 = () => {
+      if (scene.render && scene.render.mode !== "generated_video") return false;
+      if (!scene.render && !members.length && !scene.videoDirection && !scene.parts?.length) return false;
       const { readVideoSnapshot } = loadFromHere2(join13(PLUGIN_ROOT, "skills/_shared/video-selection.js"));
       const video2 = readVideoSnapshot(episode2)?.config.models.video ?? project2?.config?.models?.video;
       const { resolveVideoChoice } = loadFromHere2(join13(REFERENCES_DIR, "production-mode.js"));
-      const generated = members.length ? members.filter((card) => !card.visual?.reuse && (!card.shot?.render?.mode || card.shot.render.mode === "generated_video")) : [{}];
+      const generated = members.length ? members.filter((card) => renderRouting().isDirectedCard(card) && !renderRouting().suppliedFootage(card) && (!card.shot?.render?.mode || card.shot.render.mode === "generated_video")) : [{}];
       return Boolean((video2 || production?.videoModel || production?.videoProvider) && generated.some((card) => {
         const { selection } = resolveVideoChoice(production ?? {}, card, video2);
         return selection.engine === "astra-genai" && selection.model === "minimax-h3";
@@ -143114,7 +143342,17 @@ function applyStoryboard(args, opts = {}) {
       }), ...designated];
     }
   }
-  const promptScenes = loadFromHere2(join13(PLUGIN_ROOT, "skills/_shared/episode-authoring/prompt.js")).changedPromptScenes(win, next);
+  const { changedPromptScenes } = loadFromHere2(join13(PLUGIN_ROOT, "skills/_shared/episode-authoring/prompt.js"));
+  const promptScenes = changedPromptScenes(win, next);
+  if (promptScenes.length) {
+    const videoChanges = changedPromptScenes(win, next, true);
+    for (const scene of next.STRUCTURE?.scenes ?? []) {
+      if (!videoChanges.includes(scene.no)) continue;
+      const cards = (next.SCENES ?? []).filter((card) => card.scene === scene.no && !["broll", "outro"].includes(card.type));
+      const issue2 = renderRouting().sceneVideoIssue(scene, cards);
+      if (issue2) throw new Error("scene_video_mixed_media: scene " + scene.no + " " + issue2);
+    }
+  }
   if (editing.status.tracked) {
     const writingPrompts = promptScenes.length > 0;
     if (writingPrompts && (editing.status.stage !== "prompts" || readAuthoringStatus(episode, next).stage !== "prompts"))
@@ -143228,6 +143466,7 @@ var storySceneSchema = external_exports.object({
     place: nonEmpty,
     time: nonEmpty,
     locationId: nonEmpty.optional(),
+    render: sceneRenderSchema.optional(),
     exitTransition: sceneExitSchema,
     timeCue: nonEmpty.nullable().optional().describe("When the time differs from the scene before: what the viewer sees or hears that tells them \u2014 a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs."),
     event: nonEmpty.describe("The one thing that happens in this scene"),
@@ -143418,6 +143657,7 @@ function splitStoryScene(args, win, st) {
     if (!direction && pins.length) throw new Error("scene_split_timing: supply scene direction for the retained keyframes");
     return {
       ...scene,
+      ...source3.render && !scene.render ? { render: source3.render } : {},
       frames: scene.no === leftNo ? leftFrames : rightFrames,
       videoDirection: direction && { ...direction, fps, ...!direction.keyframes && pins.length ? { keyframes: pins } : {} }
     };
@@ -144170,7 +144410,8 @@ var shotIconsSchema = external_exports.object({
   path: outlinePath,
   shots: external_exports.array(external_exports.object({
     id: shotIdSchema,
-    render: external_exports.object({ mode: tuple(V.RENDER_MODES), purpose: nonEmpty.refine((v) => renderPurposes().includes(v), (v) => ({ message: `${v} is not a render purpose (render-routing.js PURPOSES)` })).optional(), reason: nonEmpty.optional() }).strict().optional().describe("Render route: shot.render"),
+    render: sceneRenderSchema.optional().describe("Compatibility input for the owning scene"),
+    motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
     size: tuple(V.SCALES).optional().describe("Optical scale of the opening crop"),
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
@@ -144205,11 +144446,21 @@ function writeShotIcons(args) {
   if (gaps.length) throw new Error("story_order: write the story and every shot's characters first (story_shot \u2192 shot_characters) \u2014 " + gaps.join("; "));
   const catalog2 = Object.fromEntries(techniqueContract().entries.map((entry2) => [String(entry2.id), entry2]));
   const field2 = (id3, name2) => catalog2[id3]?.category === "camera" ? catalog2[id3].fields[name2] : void 0;
-  const shots = (win.SCENES ?? []).slice();
+  const choices = /* @__PURE__ */ new Map();
+  for (const { id: id3, render } of args.shots) {
+    if (!render) continue;
+    const card = (win.SCENES ?? [])[shotIndex(win.SCENES ?? [], id3, "shot_icons")];
+    const owner = st.scenes.find((scene) => scene.no === card.scene);
+    if (owner && renderRouting().isDirectedCard(card)) acceptLegacyRoute(owner, render, win.SCENES ?? [], choices);
+  }
+  const structure = { ...st, scenes: st.scenes.map((sc) => choices.has(sc.no) ? { ...sc, render: choices.get(sc.no) } : sc) };
+  const shots = sceneRenderShots({ ...win, STRUCTURE: structure }).slice();
   const notes = [], unreasoned = [];
   const vertical = !/16x9/.test(String(win.FORMAT ?? ""));
-  for (const { id: id3, render, size, arrangement, cutRole, why, angle, view, backgroundView, backgroundPlate, optics, move, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+  for (const { id: id3, render, motionGraphic, size, arrangement, cutRole, why, angle, view, backgroundView, backgroundPlate, optics, move, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
     const index = shotIndex(shots, id3, "shot_icons");
+    if (render && (shots[index].scene === void 0 || !renderRouting().isDirectedCard(shots[index])))
+      shots[index] = renderRouting().withSceneRender(shots[index], render);
     const plan2 = { ...shots[index].shot ?? {} };
     const visual = { ...shots[index].visual ?? {} };
     const framing = () => JSON.stringify([
@@ -144228,20 +144479,9 @@ function writeShotIcons(args) {
       }).map((t2) => [t2.id, t2.from, t2.to])
     ]);
     const framedBefore = framing();
-    const routed = { ...plan2.render, ...render };
-    const previous = plan2.render?.mode;
-    if (render && previous && previous !== render.mode && !render.reason) delete routed.reason;
-    if (render && previous && previous !== render.mode) {
-      if (render.mode === "still_camera") {
-        if (Array.isArray(plan2.techniques)) plan2.techniques = plan2.techniques.filter((t2) => !field2(t2.id, "movement") && !field2(t2.id, "focus") && !field2(t2.id, "accent"));
-        const { movement: _movement, speed: _speed, amplitude: _amplitude, target: _target, path: _path, purpose: _purpose, cue: _cue, end: _end, ...camera } = visual.camera ?? {};
-        if (visual.camera) visual.camera = Object.keys(camera).length ? camera : void 0;
-      } else if (previous === "still_camera") {
-        delete routed.camera;
-        if (routed.motionIntent?.type === "intentional_still") delete routed.motionIntent;
-      }
-    }
-    if (render) plan2.render = routed;
+    if (motionGraphic === null) delete plan2.motionGraphic;
+    else if (motionGraphic) plan2.motionGraphic = motionGraphic;
+    const routed = plan2.render ?? {};
     if (size && size !== plan2.size && !why) delete plan2.why;
     if (size) {
       const prior = shotFraming().framing(shots[index]);
@@ -144440,7 +144680,7 @@ function writeShotIcons(args) {
     notes.push({ level: "warn", where: "shot_icons", what: `all ${videoSet.length} video shots this call set are held \u2014 the board does not show a move compared on any; a move earns its place where the subject travels, something enters, or the beat turns while the shot runs (action-direction.md step 2)` });
   for (const copy of shotDirection().copiedReasons(shots)) if (copy.shots.some((id3) => touched.has(id3)))
     notes.push({ level: "warn", where: "shot_icons", what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(", ")}): "${copy.text.slice(0, 80)}"` });
-  const result = writeOutline(args.path, sha2563, win, st, shots);
+  const result = writeOutline(args.path, sha2563, win, structure, shots);
   return { ...result, findings: [...result.findings, ...notes] };
 }
 var shotImageSchema = external_exports.object({
@@ -145626,6 +145866,10 @@ function writeStory(input) {
   if (result.status !== 0) throw new Error(result.stderr.trim() || "Story document writer failed");
   return JSON.parse(result.stdout);
 }
+function videoPromptIssue(board, scene) {
+  const cards = (board.SCENES ?? []).filter((card) => card.scene === scene.no && !["broll", "outro"].includes(card.type));
+  return load16(join14(PLUGIN_ROOT, "skills/storyboard/references/render-routing.js")).sceneVideoIssue(scene, cards);
+}
 function readPrompts({ episode }) {
   const dir = directoryFor(episode);
   const { win, sha256: sha2563 } = readBoard(dir);
@@ -145642,7 +145886,7 @@ function readPrompts({ episode }) {
     tracked,
     cameraReviews,
     imagePromptDrafts: (win.SCENES ?? []).flatMap((shot) => Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role2, prompt]) => ({ id: shot.id, role: role2, prompt }))),
-    videoPrompts: (win.STRUCTURE?.scenes ?? []).flatMap((scene) => [
+    videoPrompts: (win.STRUCTURE?.scenes ?? []).filter((scene) => !videoPromptIssue(win, scene)).flatMap((scene) => [
       { sceneNo: scene.no, prompt: scene.videoDirection?.prompt ?? null },
       ...(scene.parts ?? []).map((part, i2) => ({ sceneNo: scene.no, part: String.fromCharCode(66 + i2), prompt: part.videoDirection?.prompt ?? null }))
     ])
@@ -145663,6 +145907,8 @@ function writePrompts(input) {
   for (const { sceneNo, part, prompt } of input.videoPrompts ?? []) {
     const scene = scenes.find((row) => row.no === sceneNo);
     if (!scene) throw new Error("Unknown scene " + sceneNo);
+    const issue2 = videoPromptIssue(win, scene);
+    if (issue2) throw new Error("scene_video_mixed_media: scene " + sceneNo + " " + issue2);
     const key = sceneNo + "-" + (part ?? "A");
     if (targets.has(key)) throw new Error("Duplicate video prompt for " + key);
     targets.add(key);
@@ -145721,7 +145967,7 @@ var episodeAuthoringTools = [
 ];
 var storyboardAliases = [
   { name: "storyboard_sequence", source: "story_sequence", description: "Create or revise the episode sequences and their story purposes." },
-  { name: "storyboard_scene", source: "story_scene", description: "Direct scenes within sequences, including their exits and generation parts." },
+  { name: "storyboard_scene", source: "story_scene", description: "Direct a scene and its parts. Set scenes[].render once with mode, purpose and a visible reason, e.g. generated_video/live_action or motion_html/motion_explanation. Read storyboard_read.sceneRenderFindings before handoff." },
   { name: "storyboard_shot", source: "story_shot", description: "Add or revise ordered shot cards within a directed scene." }
 ];
 
@@ -146370,8 +146616,8 @@ import { tmpdir as tmpdir5 } from "node:os";
 import { extname as extname8, join as join16, resolve as resolve10 } from "node:path";
 
 // src/tts-models.ts
-import { createRequire as createRequire21 } from "node:module";
-var shared3 = () => createRequire21(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire22 } from "node:module";
+var shared3 = () => createRequire22(import.meta.url)("../../skills/_shared/tts-models.js");
 function getTtsModels() {
   return shared3().TTS_MODELS;
 }
@@ -146385,7 +146631,7 @@ function speechProvider(generator) {
 }
 
 // src/tts-execution.ts
-import { createRequire as createRequire22 } from "node:module";
+import { createRequire as createRequire23 } from "node:module";
 var executionId = new AsyncLocalStorage2();
 function withSpeechRequestId(id3, run2) {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(id3)) throw new Error("Invalid speech requestId");
@@ -146434,7 +146680,7 @@ function staleSlot(slot2) {
 function validateEpisodeSpeech(generator, args) {
   const context2 = args.speechContext;
   if (context2) requireReadyProject(context2.path);
-  createRequire22(import.meta.url)("../../skills/_shared/character-speech.js").validateSpeechContext(generator, args);
+  createRequire23(import.meta.url)("../../skills/_shared/character-speech.js").validateSpeechContext(generator, args);
 }
 async function executeSpeech(generator, args, run2) {
   validateEpisodeSpeech(generator, args);
@@ -147200,9 +147446,9 @@ var stagingSchema = external_exports.object({
 
 // src/character-manage.ts
 import { existsSync as existsSync31, mkdirSync as mkdirSync14, readFileSync as readFileSync35, writeFileSync as writeFileSync20 } from "node:fs";
-import { createRequire as createRequire23 } from "node:module";
+import { createRequire as createRequire24 } from "node:module";
 import path33 from "node:path";
-var load17 = createRequire23(import.meta.url);
+var load17 = createRequire24(import.meta.url);
 var catalog = () => load17("../../skills/_shared/character-identity.js");
 var pending = external_exports.object({ status: external_exports.literal("pending"), reason: external_exports.string().trim().min(1).max(2e3) }).strict();
 var basic = external_exports.union([external_exports.string().trim().min(1).max(2e3), pending]);
@@ -152227,13 +152473,6 @@ var motionTypes = (() => {
     return [];
   }
 })();
-var purposes = (() => {
-  try {
-    return renderPurposes();
-  } catch {
-    return [];
-  }
-})();
 var stillCameraEffects = (() => {
   try {
     return stillCameraEffectList();
@@ -152269,7 +152508,7 @@ var storyboardShotInput = {
   description: "Complete scenes-schema.md playback shot. On upsert, supply the complete shot; fields are not deep-merged. Extra visual and machine fields are preserved.",
   properties: {
     id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id. storyboard_apply assigns it; preserve it and do not edit it by hand." },
-    type: enumInput(storyboardVocabulary?.TYPES, "Playback role, distinct from shot.render.mode and the camera preset."),
+    type: enumInput(storyboardVocabulary?.TYPES, "Playback role, distinct from the scene render route and the camera preset."),
     scene: { type: "integer", minimum: 1, description: "Parent scene number in STRUCTURE." },
     duration: { type: "number", exclusiveMinimum: 0, description: "Shot duration for routes that time individual shots. On gateway H3, omit this field and set h3Pacing.seconds on the scene or part." },
     title: { type: "string", description: "Visible title where the shot treatment permits it." },
@@ -152278,7 +152517,7 @@ var storyboardShotInput = {
     shot: {
       type: "object",
       additionalProperties: true,
-      description: "Shot grammar and production route. Render mode chooses how to build the shot; visual.camera chooses how it is filmed; shot.depth chooses how many planes the viewer may read at once (L11).",
+      description: "Shot framing, action and execution details. The director sets the production route on scenes[].render.",
       properties: {
         techniques: { type: "array", description: "Authored choices from storyboard_read techniqueCatalog. Persist each technique id and this shot\u2019s reason. Match size/angle/camera fields to its fields; provider prompts consume its instructions. Icons do not verify actual footage.", items: { type: "object", additionalProperties: false, required: ["id", "reason"], properties: {
           id: { type: "string", ...techniqueIds.length ? { enum: techniqueIds } : {}, description: "Stable semantic technique id, including independent focus and viewpoint choices." },
@@ -152316,8 +152555,7 @@ var storyboardShotInput = {
         render: {
           type: "object",
           additionalProperties: true,
-          required: ["mode"],
-          description: "Production route. Select a supported route; explain artistic choices when useful. The skill guides medium and movement decisions.",
+          description: "Shot-specific render inputs. Set the production route on the scene. Older boards may include the route here.",
           properties: {
             mode: enumInput(storyboardVocabulary?.RENDER_MODES, "still_camera, generated_video, stock_video, or the supported HTML/data route. This is not the shot camera preset."),
             purpose: { type: "string", description: "Optional purpose for review. The skill guides route selection." },
@@ -156342,6 +156580,8 @@ For story-led scenes add turn, charge and out (skills/storyboard/references/stor
 
 For a new story, write pictureBeats in viewing order before allocating time. Include the visible trigger, a choice and the observable result wherever the viewer would otherwise have to guess. Combine evidence visible in one picture. Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. A scene is one place, one continuous stretch of time and one event; a new view, speaker or model limit never starts one. Before images, read boundaryReview.sceneBoundaries for joins in the same place and continuous time and flag them on existing boards. A scene longer than one model call, or with more voices than one call binds, is generated in parts: parts names the shot where each later part starts (at a completed action, reaction or thought from the candidates scene_duration_exceeded names) with that part's own videoDirection (prompt, referenceContinuity, h3Pacing, audio); the scene keeps its number. parts:null removes them. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Gateway MiniMax H3 requires videoDirection.referenceContinuity at scene authoring: describe the opening layout, the visible bridge to the closing layout, and ordered groups of cards that share each dramatic beat. Before making shot images, set directionDefaults for a shared camera technique, axis, continuity, lighting and attention. A shot can choose its own move, side or light. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
 
+Set render on the scene to choose the production route for all of its shots and parts.
+
 A new scene starts with audienceSound.decision undecided. Set use or none with the dramatic reason. For use, perspective identifies whose experience we hear. The shift names the line or action that reveals a change of feeling or expectation and how the cue follows it. The exit names the beat where it ends. All three notes are optional. Plan and time each chosen effect on its shot with storyboard_apply.audienceEffects.
 
 Set exitTransition on each outgoing scene, including the last. The review shows its icon and reel assembly applies it after the scene\u2019s last shot, across sequences too. For a portrait screen-recording edit, choose cut between scenes and end on the last. For a moving exit after native dialogue, reserve moving picture beyond the final spoken line. Read the final action into the next opening. Cut for an immediate answer or reaction, dissolve to carry an impression, and fade when the story closes or skips an interval. A generated part can enter with an explicit entryTransition, for example a jcut from a listener to a new speaker. Choose end for an ordinary ending.
@@ -156363,6 +156603,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
           sequence: { type: "string", description: "The sequence id this scene belongs to" },
           exitTransition: zodToJsonSchema(sceneExitSchema, { $refStrategy: "none" }),
           no: { type: "integer", minimum: 1, description: "Scene number, unique on the board" },
+          render: zodToJsonSchema(sceneSchema.shape.render.unwrap(), { $refStrategy: "none" }),
           pictureBeats: zodToJsonSchema(pictureBeatsSchema, { $refStrategy: "none" }),
           place: { type: "string", description: "One physical filming location. A change of location starts a new scene." },
           locationId: { type: "string", description: "Location sheet ID shared by the scene\u2019s picture shots." },
@@ -156640,9 +156881,9 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "shot_icons",
     title: "Set each shot's icon attributes (step 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it after every shot has its story and characters (story_shot \u2192 shot_characters), normally after shot_dialogue, set its render route, size, angle, opening view, move, focus, depth, frame plan and any edit between separate cards. Local file only; generates no media. Do NOT generate images or video here.
+    description: `Use it after every shot has its story and characters (story_shot \u2192 shot_characters), normally after shot_dialogue, to set its size, angle, opening view, move, focus, depth, frame plan and any edit between separate cards. Local file only; generates no media. Do NOT generate images or video here.
 
-Read shot-view.md and storyboard_read.techniqueCatalog for the visible subject, crop, viewpoint and reason.
+For motion_html, use shots[].motionGraphic for each shot\u2019s design. Choose the medium with storyboard_scene. Read shot-view.md and storyboard_read.techniqueCatalog for the visible subject, crop, viewpoint and reason.
 
 Set view with subject (visible evidence), reason, crop and mode. It writes visual.camera.view and shot.info. why is the size's reason and view.reason the viewpoint's; neither is copied into the other. The result names shots without a why and wide shots (els, ls, ws, fs) held with no reason; neither is refused. Subject and crop are English provider text. This view supersedes old opening framing, rear/pov flags and viewpoint/framing techniques in the image and video prompts. Left/right name the visible side of the subject; angle separately controls height. Set subjectId for a blocked actor or set object; ots also needs a different viewerId, pov only viewerId (what it sees stays in subject when no id stands for it). Built-set body inserts/ecu need target with the actual staged world point and vertical span; objects use their subjectId. Use storyboard_apply for blocking and closing camera endpoints.
 
@@ -156662,11 +156903,12 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
         path: { type: "string", description: "The storyboard directory or its scenes.js" },
         shots: { type: "array", minItems: 1, description: "Shots to set; omit an attribute to keep it", items: { type: "object", additionalProperties: false, required: ["id"], properties: {
           id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id" },
-          render: { type: "object", additionalProperties: false, required: ["mode"], description: "Render route icon", properties: {
-            mode: enumInput(storyboardVocabulary?.RENDER_MODES, "still_camera, generated_video, stock_video, or an HTML/data route (render-routing.md)"),
-            purpose: enumInput(purposes, "What the viewer needs from the cut"),
-            reason: { type: "string", description: "Optional. Why this cut takes this route when the route is this cut's own choice \u2014 a still, a card or a graph, or any route in a mixed-ratio episode. Leave it out for generated_video in a full_video episode: the episode already chose video, and a sentence restating that on every shot says nothing" }
-          } },
+          render: {
+            ...zodToJsonSchema(sceneSchema.shape.render.unwrap(), { $refStrategy: "none" }),
+            deprecated: true,
+            description: "Legacy input. A conflicting scene decision is refused. Use storyboard_scene or storyboard_apply.scenes to change the route."
+          },
+          motionGraphic: { anyOf: [storyboardShotInput.properties.shot.properties.motionGraphic, { type: "null" }], description: "For a motion_html scene, direct this shot with a type, viewer intent, evidence and ordered visible beats. Null clears this plan." },
           size: enumInput(storyboardVocabulary?.SCALES, "Optical shot size from extreme long shot to extreme close-up"),
           arrangement: { type: ["string", "null"], enum: ["single", "two", "three", "group", null] },
           cutRole: { type: ["string", "null"], enum: ["insert", "reaction", "cutaway", null] },
@@ -156817,7 +157059,7 @@ Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video 
 
 A new episode board starts with its story (story_sequence \u2192 story_scene \u2192 story_shot), then each shot's characters and lines (shot_characters \u2192 shot_dialogue), then its icon attributes (shot_icons), its structured action and sound. Image and video requests follow separately; storyboard_apply refuses to create a board inside an episode. Use it after those steps to add camera endpoints, blocking and visual plans (storyboard \xA74), and to change one thing later (scenes / sequences by key, shots by id \u2014 shotsById \xB7 insertShots.afterId \xB7 removeShotIds \u2014 or by position, globals for FORMAT \xB7 THEME \xB7 COMPREHENSION \xB7 STORY \xB7 PRODUCTION \xB7 MUSIC \xB7 SFX). Address shots by id once the board has them (every board written by this tool does): a review note names s0007, and positions shift with every insert; a patch mixes id and position addressing at its own peril \u2014 it is refused. Use transitions to change only the effect before selected shots without replacing their narration or visuals. dip fades out to black and fades the next scene in; prefer it for changes of place or time unless a specific cut calls for another effect. Use audienceEffects to plan, place or remove one audience-only post cue and sfxEntries to register its material. To generate one new cue with the saved music model on an older board, pass source:"music" in that cue\u2019s plan. Both edits require expectedSha256. Read level shots for currentTimingBasis, or audienceEndFor for a proposed end shot. One call carries the whole change \u2014 do not write scenes.js by hand and do not call this once per shot. dryRun:true validates without writing.
 storyboard_apply assigns stable shot ids (s0001\u2026) and advances STRUCTURE.nextShotId; preserve those ids and do not edit them by hand.
-Shot creation, upserts and inserts expose type, shot.render.mode, shot.videoDesign, visual.camera and the three plan records shot.eyeline \xB7 shot.composition \xB7 shot.depth in the input schema. shot.depth names the sharp subject or planes. Set listening perspective in sound.perspective, participant arrangement and cutRole separately from size. For a drone shot choose preset:"drone-flythrough", variant:"cinematic" or "fpv", and the trajectory. The preset does not change the episode style or select a paid model.
+Set scenes[].render once for all member shots. Shot creation, upserts and inserts expose type, shot.videoDesign, visual.camera and the three plan records shot.eyeline \xB7 shot.composition \xB7 shot.depth in the input schema. shot.depth names the sharp subject or planes. Set listening perspective in sound.perspective, participant arrangement and cutRole separately from size. For a drone shot choose preset:"drone-flythrough", variant:"cinematic" or "fpv", and the trajectory. The preset does not change the episode style or select a paid model.
 Do NOT pass a shot's visual plan through a summary \u2014 pass the object scenes-schema.md defines (visual \xB7 shot.space \xB7 visual.camera \xB7 visual.video \u2026); unknown keys on a shot pass through untouched. Nonblocking edit_* findings expose performed-speech changes, removed actions, inherited images and dangling prop-event shot ids. They require an editorial comparison, not regeneration or approval. Editing a board drops its stale \`// approved:\` line; existing task authorization is unchanged.
 
 Scene: { no, place, time, event, summary, charge: { open: "+"|"-", close: "+"|"-"|"++"|"--" }, turn, out? } \u2014 on a story-first board a scene without its one-sentence summary is refused (story_order). Production GenAI boards keep their authored scene boundaries and report the voice limit when a third speaker enters. Preview a user-requested reference split with splitReferenceScenes and dryRun. A one-take or single shot over the limit reports its cast and shot ID. Sequence: { id, title, purpose, question?, payoff?, scenes: [no\u2026] }. The reasons for each field are in scenes-schema.md \xA7structure.
@@ -156839,7 +157081,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
         },
         structure: { type: "object", description: "Replace window.STRUCTURE only" },
         sequences: { type: "array", items: { type: "object", description: "{ id, title, purpose, question?, payoff?, scenes }" }, description: "Upsert sequences by id" },
-        scenes: { type: "array", items: zodToJsonSchema(sceneSchema, { $refStrategy: "none" }), description: "Upsert scenes by no. Set exitTransition on each new scene. Omit music or audienceSound to keep its existing decision. Supplying audienceSound replaces the whole plan, including its optional perspective, shift and exit." },
+        scenes: { type: "array", items: zodToJsonSchema(scenePatchSchema, { $refStrategy: "none" }), description: "Upsert scenes by no. Supply just no and render to change an existing scene\u2019s production route. Use render:null to clear it for supplied footage. Set exitTransition on each new scene. Omit music or audienceSound to keep its existing decision. Supplying audienceSound replaces the whole plan, including its optional perspective, shift and exit." },
         sceneExits: { type: "array", minItems: 1, description: "Change just the outgoing scene edit by scene number, after its last generation part. Keeps its shots, parts and other scene settings.", items: {
           type: "object",
           additionalProperties: false,
@@ -157220,7 +157462,7 @@ import * as fs25 from "node:fs";
 import path37 from "node:path";
 import os4 from "node:os";
 import { execFileSync as execFileSync23 } from "node:child_process";
-import { createRequire as createRequire24 } from "node:module";
+import { createRequire as createRequire25 } from "node:module";
 import { fileURLToPath as fileURLToPath12 } from "node:url";
 
 // src/music-state.ts
@@ -157298,7 +157540,7 @@ function musicTransaction(directory3, openingSpendUsd, update) {
 }
 
 // src/music-routing.ts
-var load18 = createRequire24(import.meta.url);
+var load18 = createRequire25(import.meta.url);
 var selectionHelper2 = fileURLToPath12(new URL("../../skills/_shared/music-selection.js", import.meta.url));
 function refreshAudienceOutput(directory3, file3) {
   if (path37.dirname(file3) === path37.join(directory3, ".work/music/audience")) refreshAudienceReview(path37.join(directory3, "storyboard"));
@@ -157948,7 +158190,7 @@ import { createHash as createHash35, randomUUID as randomUUID20 } from "node:cry
 import { appendFileSync as appendFileSync3, copyFileSync as copyFileSync3, existsSync as existsSync39, mkdirSync as mkdirSync20, readFileSync as readFileSync43, writeFileSync as writeFileSync27, renameSync as renameSync10 } from "node:fs";
 import { basename as basename12, dirname as dirname14, join as join22, resolve as resolve14 } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { createRequire as createRequire27 } from "node:module";
+import { createRequire as createRequire28 } from "node:module";
 
 // src/voice-lock-config.ts
 var VOICE_LOCK_MODEL = "eleven_multilingual_sts_v2";
@@ -158073,7 +158315,7 @@ function compileSample(text5, acting, voice, turns) {
   const normalize2 = (value2) => value2.replace(/\s+/g, " ").trim();
   if (acting || normalize2(turns.map((turn) => turn.text).join(" ")) !== normalize2(text5)) throw new Error("Sample turns must reproduce sampleText with per-turn acting only");
   if (voice.engine !== "gemini" || !String(voice.model).startsWith("gemini-3.8-")) throw new Error("Per-turn sample acting requires Gemini 3.8 TTS");
-  const { directionSupport } = createRequire27(import.meta.url)("../../skills/_shared/scene-acting.js");
+  const { directionSupport } = createRequire28(import.meta.url)("../../skills/_shared/scene-acting.js");
   if (turns.some((turn) => !directionSupport(voice, turn.acting).supported)) throw new Error("Per-turn resolved vocal style exceeds the Gemini 3.8 limit of 500 characters; shorten the controls");
   const compiled = turns.map((turn) => compileActing(turn.text, turn.acting, voice));
   return { generator: "tts_gemini_38", generation: { ...compiled[0].generation, turns: compiled.flatMap((turn) => turn.generation.turns) } };
@@ -158082,7 +158324,7 @@ function refreshSheet(identityPath) {
   const folder = dirname14(identityPath);
   if (basename12(dirname14(folder)) !== "characters" || basename12(dirname14(dirname14(folder))) !== "assets") return void 0;
   try {
-    createRequire27(import.meta.url)("../../skills/channel/references/review-library.js").exportChannel(resolve14(folder, "../../.."));
+    createRequire28(import.meta.url)("../../skills/channel/references/review-library.js").exportChannel(resolve14(folder, "../../.."));
     return join22(folder, "index.html");
   } catch (error2) {
     return `sheet refresh failed: ${error2 instanceof Error ? error2.message : String(error2)}`;
@@ -158205,7 +158447,7 @@ function bindRegisteredVoice(args) {
   const chosen = audition.candidates.find((candidate2) => candidate2.id === selection.candidateId);
   if (!chosen || audition.status !== "selected" || chosen.tts.engine !== "astra-genai" || chosen.audioSha256 !== selection.audioSha256 || hash5(readFileSync43(chosen.audioPath)) !== chosen.audioSha256)
     throw new Error("voice_registration_sample_stale: the selected gateway sample or its bytes changed");
-  const handoff = createRequire27(import.meta.url)("../../skills/channel/references/character-sheet.js").selectedVoiceReference(source3, ttsSchema.parse(value2.tts));
+  const handoff = createRequire28(import.meta.url)("../../skills/channel/references/character-sheet.js").selectedVoiceReference(source3, ttsSchema.parse(value2.tts));
   if (handoff.voiceReference?.sha256 !== chosen.audioSha256) throw new Error("voice_registration_sample_stale: restore the selected sample settings before binding");
   const tts = ttsSchema.parse({ ...chosen.tts, voiceId: args.registeredVoiceId });
   const registration = {
@@ -158362,9 +158604,9 @@ import { execFileSync as execFileSync24, spawn as spawn3 } from "node:child_proc
 import { copyFileSync as copyFileSync4, existsSync as existsSync40, mkdirSync as mkdirSync21, mkdtempSync as mkdtempSync10, readFileSync as readFileSync44, realpathSync as realpathSync16, renameSync as renameSync11, rmSync as rmSync26, statSync as statSync28, writeFileSync as writeFileSync28, openSync as openSync7, readSync, closeSync as closeSync7 } from "node:fs";
 import { tmpdir as tmpdir8 } from "node:os";
 import { basename as basename13, dirname as dirname15, isAbsolute as isAbsolute5, join as join24, relative as relative3, resolve as resolve15, sep as sep3 } from "node:path";
-import { createRequire as createRequire29 } from "node:module";
+import { createRequire as createRequire30 } from "node:module";
 import { pathToFileURL } from "node:url";
-var load19 = createRequire29(import.meta.url);
+var load19 = createRequire30(import.meta.url);
 var COVER_REFS = join24(PLUGIN_ROOT, "skills", "generate-cover", "references");
 var TEMPLATE_FILE = join24(COVER_REFS, "cover-template.html");
 var MOTION_FONT_DIR = join24(PLUGIN_ROOT, "skills", "storyboard", "references", "motion-fonts");
@@ -165907,9 +166149,9 @@ function renderCapabilityStatus() {
 
 // src/character-panel.ts
 import { existsSync as existsSync47, readFileSync as readFileSync49, writeFileSync as writeFileSync34 } from "node:fs";
-import { createRequire as createRequire31 } from "node:module";
+import { createRequire as createRequire32 } from "node:module";
 import path42 from "node:path";
-var load21 = createRequire31(import.meta.url);
+var load21 = createRequire32(import.meta.url);
 var shared5 = (file3) => load21(`../../skills/${file3}`);
 var characterPanelSchema = external_exports.object({
   identityPath: external_exports.string().min(1).describe("<channel>/assets/characters/<id>/identity.md"),

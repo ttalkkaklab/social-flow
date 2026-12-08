@@ -129,7 +129,7 @@ function checkDir(dir, only, opts) {
   const scenesFile = path.resolve(dir, "scenes.js");
   try { delete require.cache[require.resolve(scenesFile)]; require(scenesFile); }   // 캐시 키는 실경로다 — 같은 프로세스에서 두 번 읽어도(selftest) 빈 배열이 안 나오게
   catch (e) { console.error(`scenes.js 를 읽지 못했다 — ${e.message}`); return 2; }
-  const SCENES = global.window.SCENES || [];
+  const SCENES = require('./render-routing.js').sceneRenderShots(global.window) || [];
   const sot = JSON.stringify(SCENES) + JSON.stringify(global.window.THEME || {});
 
   const slidesDir = path.join(dir, "slides");
