@@ -54891,36 +54891,7 @@ var loadFromHere = nodeModule.createRequire(import.meta.url);
 var helper = resolve4(dirname5(fileURLToPath4(import.meta.url)), "../../skills/_shared/project-settings.js");
 
 // src/scene-camera-review.ts
-import { createRequire as createRequire12 } from "node:module";
-var load10 = createRequire12(import.meta.url);
-var text2 = external_exports.string().trim().min(1);
-var assessment = external_exports.object({
-  shotIds: external_exports.array(text2).min(1),
-  observation: text2,
-  alternative: text2,
-  reason: text2,
-  modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why.")
-}).strict();
-var cameraAssessment = external_exports.object({
-  reviewer: text2,
-  independent: external_exports.literal(true),
-  verdict: external_exports.enum(["ready", "needs_changes"]),
-  assessments: external_exports.array(assessment).min(1),
-  corrections: text2.optional().describe("How the current scene resolves the previous open review.")
-}).strict();
-var pictureEvidence = external_exports.record(external_exports.object({ path: text2, sha256: external_exports.string().nullable() }));
-var receiptSchema4 = cameraAssessment.extend({
-  directionRevision: external_exports.string().optional(),
-  pictures: pictureEvidence.optional(),
-  version: external_exports.literal(1),
-  sceneNo: external_exports.number().int().positive(),
-  revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
-  reviewedAt: external_exports.string(),
-  correctedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
-});
-
-// src/production-workflow.ts
-import * as nodeModule3 from "node:module";
+import { createRequire as createRequire13 } from "node:module";
 
 // src/opening-review.ts
 import * as nodeModule2 from "node:module";
@@ -54976,9 +54947,9 @@ function evaluateWindowScript(source, options = {}) {
 }
 
 // src/opening-review.ts
-var load11 = nodeModule2.createRequire(import.meta.url);
+var load10 = nodeModule2.createRequire(import.meta.url);
 function hookFactorsContract() {
-  return load11("../../skills/storyboard/references/hook-factors.js");
+  return load10("../../skills/storyboard/references/hook-factors.js");
 }
 var hookFactorIds = (() => {
   try {
@@ -55117,7 +55088,36 @@ var effectFields = {
   audience: keys("intent", "timingBasis")
 };
 
+// src/scene-camera-review.ts
+var load11 = createRequire13(import.meta.url);
+var text2 = external_exports.string().trim().min(1);
+var assessment = external_exports.object({
+  shotIds: external_exports.array(text2).min(1),
+  observation: text2,
+  alternative: text2,
+  reason: text2,
+  modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why.")
+}).strict();
+var cameraAssessment = external_exports.object({
+  reviewer: text2,
+  independent: external_exports.literal(true),
+  verdict: external_exports.enum(["ready", "needs_changes"]),
+  assessments: external_exports.array(assessment).min(1),
+  corrections: text2.optional().describe("How the current scene resolves the previous open review.")
+}).strict();
+var pictureEvidence = external_exports.record(external_exports.object({ path: text2, sha256: external_exports.string().nullable() }));
+var receiptSchema4 = cameraAssessment.extend({
+  directionRevision: external_exports.string().optional(),
+  pictures: pictureEvidence.optional(),
+  version: external_exports.literal(1),
+  sceneNo: external_exports.number().int().positive(),
+  revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  reviewedAt: external_exports.string(),
+  correctedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
+});
+
 // src/production-workflow.ts
+import * as nodeModule3 from "node:module";
 var STAGES = [
   "characters",
   "text_storyboard",

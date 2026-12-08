@@ -307,7 +307,10 @@ test('director review pairs the outgoing picture with the next sound and identif
     incoming.sound = {effects:[{description:'A bell rings.',trigger:'Gate opens',atSeconds:.5}]};
     assert.equal(findings().length,1);
     incoming.sound.effects[0].atSeconds=.05;
-    assert.equal(findings().length,0);
+    for (const delivery of [undefined,'auto','native','input','post']) {
+      incoming.sound.effects[0].delivery = delivery;
+      assert.equal(findings().length,1);
+    }
     delete incoming.sound;
     delete incoming.performance;
     incoming.narration[0].acting.leadInSeconds=.08;

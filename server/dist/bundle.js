@@ -102476,6 +102476,8 @@ var require_structure_contract = __commonJS({
         const director = typeof module === "object" && module.exports ? require_scene_direction() : root.SCENE_DIRECTION;
         const owner = take === scene ? scene : { ...scene, videoDirection: { ...scene?.videoDirection, ...take?.videoDirection } };
         const direction = director.resolve(owner || {}, [shot]).shots[0];
+        const guides = Array.isArray(visual.guideFrames) ? visual.guideFrames : [];
+        const openingGuide = guides.find((guide) => guide?.triggers?.includes("opening"));
         return {
           scene: scene?.no,
           shotId: shot.id,
@@ -102483,7 +102485,9 @@ var require_structure_contract = __commonJS({
           time: scene?.time,
           summary: shot.summary,
           direction,
-          picture: opening ? design.before || shot.pictureSources?.shot_reference?.opening || shot.timeline?.framing : design.after || visual.frames?.endState,
+          picture: opening ? openingGuide?.picture || design.before || shot.pictureSources?.shot_reference?.opening || shot.pictureSources?.scene_start?.opening || shot.timeline?.framing : director.closingState(shot),
+          openingGuides: opening ? guides.filter((guide) => guide?.triggers?.includes("opening")) : void 0,
+          openingPositions: opening ? owner?.videoDirection?.openingPositions : void 0,
           takeComposition: opening ? owner?.videoDirection?.referenceContinuity?.opening : owner?.videoDirection?.referenceContinuity?.closing,
           subjects: visual.characters || visual.character,
           bystanders: visual.bystanders,
@@ -102509,6 +102513,7 @@ var require_structure_contract = __commonJS({
           effects,
           ambience: shot.sound?.ambience,
           sfx: shot.sound?.sfx,
+          nativeAudio: shot.sound?.audioSource !== "speech" && visual.video?.generateAudio !== false && (!plan2.render?.mode || plan2.render.mode === "generated_video"),
           sourceIn: shot.edit?.in ?? 0,
           sourceOut: shot.edit?.out ?? null,
           groupedSource: !!visual.video?.groupPlan,
@@ -102526,12 +102531,19 @@ var require_structure_contract = __commonJS({
         return direction.split(/[,;.!?。\n]|\b(?:but|except for)\b/iu).some((part) => {
           const cue = part.trim();
           if (!cue || /^(?:no\b|without\b|mute\b|none\b|silence\b|silent\b|(?:total(?:ly)?|complete(?:ly)?|dead)\s+silen|after\b|at\s+\d)/iu.test(cue)) return false;
+          if (/\b(?:does not|doesn't|never) (?:ring|sound|play|start)|\b(?:inaudible|silently|muted)\b/iu.test(cue)) return false;
           if (/\b(?:is|stays|remains|falls)\s+(?:completely\s+)?silent\b|\b(?:only silence|silence only|no audible sound|there is no sound)\b/iu.test(cue)) return false;
           if (/(?:무음|정적)(?:만|이|은|으로|\s|$)|(?:소리|음악|대사|효과음|배경음)(?:가|이|은|는|을|를)?\s*(?:없|안 들|들리지 않)/u.test(cue)) return false;
           return true;
         });
       }
-      function sceneEditReview(win, plan2 = sceneExitPlan(win)) {
+      function sceneEditReview(win, plan2 = sceneExitPlan(win), placedAudience) {
+        function incomingShot(shot, scene, take, edit2) {
+          const endpoint2 = editEndpoint(shot, scene, true, take);
+          if (endpoint2 && edit2.transition === "jcut" && placedAudience && endpoint2.effects.some((effect) => effect.audience))
+            endpoint2.placedOpeningEffects = placedAudience(shot, editTiming(edit2).movingHandleSeconds);
+          return endpoint2;
+        }
         const shots = (Array.isArray(win.SCENES) ? win.SCENES : []).filter(PLACED);
         const scenes = new Map((Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes : []).filter(Boolean).map((sc) => [sc.no, sc]));
         const order = [...plan2.exits.keys()];
@@ -102548,7 +102560,7 @@ var require_structure_contract = __commonJS({
               timing: editTiming(edit2),
               source: part.entryTransition ? "part" : "default",
               outgoing: editEndpoint(members[start - 1], scene, false, parts[p - 1] || scene),
-              incoming: editEndpoint(members[start], scene, true, part)
+              incoming: incomingShot(members[start], scene, part, edit2)
             };
           });
           const exit = plan2.exits.get(no);
@@ -102560,7 +102572,7 @@ var require_structure_contract = __commonJS({
             source: plan2.sources.get(no),
             partJoins,
             outgoing: editEndpoint(members.at(-1), scene, false, parts.at(-1) || scene),
-            incoming: next ? editEndpoint(shots.find((shot) => shot.scene === next.no), next, true) : null
+            incoming: next ? incomingShot(shots.find((shot) => shot.scene === next.no), next, next, exit) : null
           };
         });
       }
@@ -102580,8 +102592,8 @@ var require_structure_contract = __commonJS({
             const early = (seconds2) => Number.isFinite(seconds2) && seconds2 >= 0 && seconds2 < lead;
             const retained = (seconds2) => Number.isFinite(seconds2) && early(seconds2 - sourceIn) && (incoming.sourceOut == null || seconds2 < incoming.sourceOut) && !(sourceIn && incoming.groupedSource);
             const cue = incoming?.openingSound;
-            const audible = retained(cue?.atSeconds) && hasOpeningSound(cue?.description);
-            if (!incoming?.dialogue.some((line) => retained(line.atSeconds)) && !audible && !incoming?.effects.some((cue2) => cue2.audience ? early(cue2.atSeconds) && text5(cue2.sfx) : retained(cue2.atSeconds) && text5(cue2.trigger) && hasOpeningSound(cue2.description)))
+            const audible = incoming?.nativeAudio && retained(cue?.atSeconds) && hasOpeningSound(cue?.description);
+            if (!incoming?.dialogue.some((line) => retained(line.atSeconds)) && !audible && !incoming?.placedOpeningEffects?.some((effect) => early(effect.atSeconds)))
               add(where, "jcut_audio_missing", "Place the incoming line within the retained " + lead + "s picture lead or save its timed native openingSound with storyboard_shot. Check source trims and confirm a grouped clip\u2019s shot-local opening before relying on its sound.");
           }
           if (timing2.insertedHoldSeconds === 0 && /\d[\d.,]*\s*(?:초|秒|giây|segundos?|second(?:s|es)?|s\b)/iu.test([edit2.reason, edit2.continuity].join(" ")))
@@ -114613,7 +114625,22 @@ function openingSoundReader(board, directory3) {
     }
     return false;
   }
-  return (shot, scene, fps, sceneTime, cardStart, duration5, packet, missing, evidence) => {
+  function placedAudience(shot, effect, effects, at2, cut) {
+    postSound().checkDelivery(shot.id, effect);
+    const levels2 = { subtle: 10, normal: 6, strong: 3 };
+    const separation = finite(effect.separationLu ?? levels2[String(effect.intensity || "normal")]);
+    if (!value(effect.id) || !value(effect.sfx) || !value(obj(effect.audience).intent) || effects.filter((other) => other.id === effect.id).length !== 1 || effects.some((other) => ["input", "native"].includes(String(other.delivery)) && other.sfx === effect.sfx) || separation === void 0 || separation < 0 || separation > 30)
+      throw Error("The audience effect cannot be compiled");
+    clock ??= postSound().boardClock(board, directory3);
+    clock.bounds(shot.id, effect);
+    const placed = clock.row(shot.id, effect);
+    const window2 = obj(effect.end).shotId === shot.id && finite(obj(effect.end).atSeconds) !== void 0 ? Math.min(cut - at2, Number(obj(effect.end).atSeconds) - at2) : cut - at2;
+    const asset2 = placed.source;
+    if (placed.status !== "placed" || !asset2.available || !asset2.sha256 || asset2.derivation?.status === "invalid" || audible(asset2.path, finite(effect.sourceStartSeconds) ?? 0, window2) !== asset2.sha256)
+      throw Error("The audience effect needs a current placement and audible source");
+    return asset2;
+  }
+  function readShot(shot, scene, fps, sceneTime, cardStart, duration5, packet, missing, evidence) {
     if (packet.playback === "muted") return;
     const sound = obj(shot.sound), visual = obj(shot.visual), video2 = obj(visual.video), binding = obj(video2.speechBinding);
     const clip2 = value(video2.clip) ?? value(visual.clip) ?? value(obj(visual.reuse).clip);
@@ -114632,18 +114659,7 @@ function openingSoundReader(board, directory3) {
       }
       try {
         if (effect.audience) {
-          postSound().checkDelivery(shot.id, effect);
-          const levels2 = { subtle: 10, normal: 6, strong: 3 };
-          const separation = finite(effect.separationLu ?? levels2[String(effect.intensity || "normal")]);
-          if (!value(effect.id) || !value(effect.sfx) || !value(obj(effect.audience).intent) || effects.filter((other) => other.id === effect.id).length !== 1 || effects.some((other) => ["input", "native"].includes(String(other.delivery)) && other.sfx === effect.sfx) || separation === void 0 || separation < 0 || separation > 30)
-            throw Error("The audience effect cannot be compiled");
-          clock ??= postSound().boardClock(board, directory3);
-          clock.bounds(shot.id, effect);
-          const placed = clock.row(shot.id, effect);
-          const window2 = obj(effect.end).shotId === shot.id && finite(obj(effect.end).atSeconds) !== void 0 ? Math.min(cut - at2, Number(obj(effect.end).atSeconds) - at2) : cut - at2;
-          const asset2 = placed.source;
-          if (placed.status !== "placed" || !asset2.available || !asset2.sha256 || asset2.derivation?.status === "invalid" || audible(asset2.path, finite(effect.sourceStartSeconds) ?? 0, window2) !== asset2.sha256)
-            throw Error("The audience effect needs a current placement and audible source");
+          const asset2 = placedAudience(shot, effect, effects, at2, cut);
           evidence.push({ effect: effect.id, shot: shot.id, postSource: asset2.sha256 });
         } else {
           if (!clipSelected || !clip2 || !value(effect.trigger)) throw Error("This effect needs the retained source-video soundtrack");
@@ -114679,6 +114695,24 @@ function openingSoundReader(board, directory3) {
         issue2("Scene soundtrack retention or timing could not be verified");
       }
     }
+  }
+  return { readShot, placedAudience };
+}
+function placedJoinAudio(board, directory3) {
+  let reader;
+  return (shot, lead) => {
+    const effects = rows(obj(shot.sound).effects);
+    return effects.flatMap((effect) => {
+      const at2 = finite(effect.atSeconds);
+      if (!effect.audience || !value(effect.description) || !value(effect.trigger) || at2 === void 0 || at2 < 0 || at2 >= lead) return [];
+      try {
+        reader ??= openingSoundReader(board, directory3);
+        const asset2 = reader.placedAudience(shot, effect, effects, at2, lead);
+        return [{ id: effect.id, atSeconds: at2, sha256: asset2.sha256 }];
+      } catch {
+        return [];
+      }
+    });
   };
 }
 function readOpeningWitness(raw, board, ordered2, packet) {
@@ -114750,7 +114784,7 @@ function boardSource(path43, ledger, direction, selected, expectedSha) {
   const editPlan = load("../../skills/produce/references/edit-plan.js");
   const hooks = load("../../skills/storyboard/references/opening-hook.js");
   const recorded = rows(story.transcripts);
-  const readSound = openingSoundReader(board, dirname(file3));
+  const { readShot: readSound } = openingSoundReader(board, dirname(file3));
   const packet = audiencePacket(ledger), missing = [], openingShots = [], ownerEvidence = [];
   const rawWitness = obj(story.opening).reviewWitness;
   const first = ordered2[0];
@@ -127272,7 +127306,7 @@ function registeredPictures(episode, scene, cards, nextOpening, nextScene) {
     add("next-scene-start", nextScene?.frames?.start);
     add("next-shot-reference", nextOpening.referenceImage);
     add("next-shot-start", framePlan(nextOpening).start);
-    add("next-shot-guide", nextOpening.visual?.guideFrames?.[0]?.path);
+    nextOpening.visual?.guideFrames?.forEach((guide, i2) => add("next-shot-guide-" + i2, guide.path));
     add("next-shot-start-pin", nextOpening.timeline?.images?.find((pin) => pin.role === "start")?.path);
     compositions("next-shot", nextOpening);
   }
@@ -127298,13 +127332,14 @@ function cameraReviewPacket(episode, board, sceneNo) {
   if (!cards.length) throw new Error("camera_review_scene_missing: no shots in scene " + sceneNo);
   const { boardDirection } = load4("../../skills/_shared/episode-authoring/storyboard.js");
   const contract2 = load4("../../skills/storyboard/references/structure-contract.js");
-  const edits = contract2.sceneEditReview(board);
+  const edits = contract2.sceneEditReview(board, void 0, placedJoinAudio(board, join9(episode, "storyboard")));
   const edit2 = edits.find((row) => row.scene === sceneNo);
   const nextOpening = edit2?.incoming && board.SCENES?.find((shot) => shot.scene === edit2.nextScene && !["broll", "outro"].includes(shot.type ?? ""));
   const nextScene = edit2?.nextScene && board.STRUCTURE?.scenes.find((row) => row.no === edit2.nextScene);
   const directionRevision = routingHash([
     boardDirection({ FORMAT: board.FORMAT, STRUCTURE: { scenes: scene ? [scene] : [] }, SCENES: cards }),
     ...edit2 ? [edit2] : [],
+    ...nextOpening ? [boardDirection({ SCENES: [nextOpening] })] : [],
     cards.map((s2) => [s2.edit, s2.visual?.camera, s2.pictureSources?.shot_reference?.opening]),
     ...scene ? [scene, ...scene.parts ?? []].flatMap((part, i2) => {
       const end = part.videoDirection?.referenceContinuity?.closingReference;
@@ -138088,6 +138123,13 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
       plan2 = bindShotCharacters(plan2, resolved.context);
       plan2 = requiredPictureInputs(plan2, resolved.context);
       plan2 = withGuideFrameInputs(plan2, resolved.context);
+      const cueCards = resolved.context.sceneMembers ?? [resolved.context.shot];
+      if (cueCards.some((card) => card.openingSound)) {
+        const cueRows = withOpeningSoundCues("", cueCards).trim().split("\n");
+        const sent = plan2.sceneRequest?.prompt ?? String(plan2.args.prompt ?? "");
+        if (plan2.args.generateAudio === false || input.args.generateAudio === false || VIDEO_ADAPTERS[plan2.tool]?.voice === "supplied" || cueRows.some((cue) => !sent.includes(cue)))
+          throw new Error("scene_opening_sound_required: the selected video request must carry the timed opening cue on its native soundtrack");
+      }
       if (resolved.context.sceneDirection?.stagedAction) plan2 = withActionReferenceCoverage(plan2, resolved.context);
       return historical && !input.basedOnPlanId ? plan2 : bindRevision(plan2, input.basedOnPlanId);
     } catch (error2) {
@@ -139011,8 +139053,9 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   const promptSlots = scenePromptSlots(promptProfile.referenceLabels, numbered, voice.voiceContinuity?.speakers, mediaSlots);
   const motionLabels = motionReferences?.map((_, i2) => formatReferenceLabel(promptProfile.referenceLabels, "video", i2 + 1));
   const motionDirection = motionLabels?.length ? "Use " + motionLabels.join(", ") + " for camera movement and motion timing. Keep the cast, setting and dialogue from the storyboard." : "";
-  if (typeof voice.args.prompt === "string" && members.some((card) => card.openingSound))
-    voice = { ...voice, args: { ...voice.args, prompt: withOpeningSoundCues(voice.args.prompt, members) } };
+  const cueCards = context2.sceneMembers ?? [context2.shot];
+  if (typeof voice.args.prompt === "string" && cueCards.some((card) => card.openingSound))
+    voice = { ...voice, args: { ...voice.args, prompt: withOpeningSoundCues(voice.args.prompt, cueCards) } };
   if (motionDirection) voice = { ...voice, args: { ...voice.args, prompt: String(voice.args.prompt) + "\n" + motionDirection } };
   const script = lines.flatMap((line) => line.tts ? [line.tts] : []);
   const authored = input.prompt !== void 0;
@@ -139022,7 +139065,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     const listed = openingPositionsSchema.safeParse(voice.args.openingPositions);
     const positions = !listed.success ? void 0 : sceneRequest?.modelPacedCuts && voice.voiceContinuity?.speakers.length ? sceneCastProse("", listed.data, voice.voiceContinuity.speakers).positions : listed.data;
     const carried = (text5) => Boolean(text5 && composed2.includes(text5));
-    const resolved = resolveScenePrompt(withOpeningSoundCues(input.prompt, members), promptSlots, {
+    const resolved = resolveScenePrompt(withOpeningSoundCues(input.prompt, cueCards), promptSlots, {
       composed: composed2,
       strictReferences: Boolean(input.wholeScene || boardPrompt),
       header: openingPrompt("", positions),
@@ -140059,7 +140102,7 @@ function requireStoryOutline(episode, existing) {
   const violations = hooks.checkBoardHook(board, path27.dirname(file3));
   if (violations.length) throw new Error(violations.map((issue2) => issue2.what).join("; "));
   const contract2 = shared2("../../skills/storyboard/references/structure-contract.js");
-  const edits = contract2.sceneEditFindings(contract2.sceneEditReview(board)).filter((issue2) => issue2.level === "bad");
+  const edits = contract2.sceneEditFindings(contract2.sceneEditReview(board, void 0, placedJoinAudio(board, path27.dirname(file3)))).filter((issue2) => issue2.level === "bad");
   if (edits.length) throw new Error(edits.map((issue2) => issue2.code + " (" + issue2.where + "): " + issue2.what).join(" / "));
   if (board.STORY?.version === "story-v2") {
     const conflicts = (board.STRUCTURE?.scenes ?? []).flatMap((scene) => contract2.sceneGeography(board, scene.no).findings).concat(sceneDurationFindings(board, episode));
@@ -142062,7 +142105,7 @@ function boardReadiness(win, boardDir) {
     note: "Diagnostics only; no overall production-ready or visual-quality claim."
   };
 }
-function boundaryReview(win, playback, videoTiming, sceneTimings) {
+function boundaryReview(win, playback, videoTiming, sceneTimings, directory3) {
   const record4 = (value2) => value2 !== null && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
   const text5 = (value2) => typeof value2 === "string" && value2.trim() ? value2 : null;
   const source3 = win.SCENES || [];
@@ -142190,7 +142233,7 @@ function boundaryReview(win, playback, videoTiming, sceneTimings) {
       decision: "needs_editorial_review"
     };
   });
-  const exits = contract().sceneEditReview(win, sceneExits);
+  const exits = contract().sceneEditReview(win, sceneExits, placedJoinAudio(win, directory3));
   return {
     version: "shot-boundaries-v1",
     status: "not_reviewed",
@@ -142206,7 +142249,7 @@ function boundaryReview(win, playback, videoTiming, sceneTimings) {
 function readStoryboard(args) {
   const { win, file: file3, sha256: sha2563 } = readBoard(args.path);
   if (args.level === "direction") {
-    const sceneExits = contract().sceneEditReview(win);
+    const sceneExits = contract().sceneEditReview(win, void 0, placedJoinAudio(win, dirname10(file3)));
     return { file: file3, sha256: sha2563, format: String(win.FORMAT ?? "shorts-9x16"), direction: shotDirection().facts(win), sceneExits, sceneExitFindings: contract().sceneEditFindings(sceneExits) };
   }
   const result = contract().outline(win, args.level);
@@ -142300,7 +142343,7 @@ function readStoryboard(args) {
   result.crossSceneSharedPictures = [...pictured].filter(([, cards]) => new Set(cards.map((card) => card.scene)).size > 1).map(([image2, cards]) => ({ image: image2, cards }));
   result.guideCoverage = loadFromHere2(join13(REFERENCES_DIR, "guide-frames.js")).guideCoverage(win, dirname10(file3));
   result.scenarioContinuity = scenarioContinuity(file3, win);
-  result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings);
+  result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings, dirname10(file3));
   if (args.includeTechniques !== false) result.techniqueCatalog = {
     version: techniqueContract().VERSION,
     entries: techniqueContract().entries,
@@ -145647,7 +145690,7 @@ function checkStoryboard(args) {
   });
   for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
     structure.push({ level: "warn", where: "reasons", what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(", ")}): "${copy.text.slice(0, 80)}"` });
-  const edits = contract().sceneEditFindings(contract().sceneEditReview(win));
+  const edits = contract().sceneEditFindings(contract().sceneEditReview(win, void 0, placedJoinAudio(win, dirname10(file3))));
   structure.push(...edits.map((f3) => args.draft ? { ...f3, level: "warn" } : f3));
   const argv = [CHECK_SCENES_FILE, file3, "--json"];
   if (args.draft) argv.push("--draft");
@@ -157028,7 +157071,7 @@ Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video 
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     description: `Write a storyboard's scenes.js from a sequence \u2192 scene \u2192 shot model, or patch part of it, in one call. Every shot is checked against the shot schema (type and render.mode vocabularies, transition join, stable id format and uniqueness, camera input, line-crossing and motion-graphic records), the structure against its schema (version, typed scenes and sequences) and the story order, and the derived shot labels (sceneSlug \xB7 sequence) are written from the structure. Nothing is written when a violation is found \u2014 the findings come back instead. No creative or production rule runs on a write; storyboard_check runs them on request.
 
-A new episode board starts with its story (story_sequence \u2192 story_scene \u2192 story_shot), then each shot's characters and lines (shot_characters \u2192 shot_dialogue), then its icon attributes (shot_icons), its structured action and sound. Image and video requests follow separately; storyboard_apply refuses to create a board inside an episode. Use it after those steps to add camera endpoints, blocking and visual plans (storyboard \xA74), and to change one thing later (scenes / sequences by key, shots by id \u2014 shotsById \xB7 insertShots.afterId \xB7 removeShotIds \u2014 or by position, globals for FORMAT \xB7 THEME \xB7 COMPREHENSION \xB7 STORY \xB7 PRODUCTION \xB7 MUSIC \xB7 SFX). Address shots by id once the board has them (every board written by this tool does): a review note names s0007, and positions shift with every insert; a patch mixes id and position addressing at its own peril \u2014 it is refused. Use transitions to change only the effect before selected shots without replacing their narration or visuals. dip fades out to black and fades the next scene in; prefer it for changes of place or time unless a specific cut calls for another effect. Use audienceEffects to plan, place or remove one audience-only post cue and sfxEntries to register its material. To generate one new cue with the saved music model on an older board, pass source:"music" in that cue\u2019s plan. Both edits require expectedSha256. Read level shots for currentTimingBasis, or audienceEndFor for a proposed end shot. One call carries the whole change \u2014 do not write scenes.js by hand and do not call this once per shot. dryRun:true validates without writing.
+A new episode board starts with its story (story_sequence \u2192 story_scene \u2192 story_shot), then each shot's characters and lines (shot_characters \u2192 shot_dialogue), then its icon attributes (shot_icons), its structured action and sound. Image and video requests follow separately; storyboard_apply refuses to create a board inside an episode. Use it after those steps to add camera endpoints, blocking and visual plans (storyboard \xA74), and to change one thing later (scenes / sequences by key, shots by id \u2014 shotsById \xB7 insertShots.afterId \xB7 removeShotIds \u2014 or by position, globals for FORMAT \xB7 THEME \xB7 COMPREHENSION \xB7 STORY \xB7 PRODUCTION \xB7 MUSIC \xB7 SFX). Address shots by id once the board has them (every board written by this tool does): a review note names s0007, and positions shift with every insert; a patch mixes id and position addressing at its own peril \u2014 it is refused. Use sceneExits for the edit after each scene and parts[].entryTransition on the incoming take within a scene. Choose the edit from the departing picture, incoming picture and sound. A change of time or place can use a direct cut. Use a dip when the fade itself marks the break. Use audienceEffects to plan, place or remove one audience-only post cue and sfxEntries to register its material. To generate one new cue with the saved music model on an older board, pass source:"music" in that cue\u2019s plan. Both edits require expectedSha256. Read level shots for currentTimingBasis, or audienceEndFor for a proposed end shot. One call carries the whole change \u2014 do not write scenes.js by hand and do not call this once per shot. dryRun:true validates without writing.
 storyboard_apply assigns stable shot ids (s0001\u2026) and advances STRUCTURE.nextShotId; preserve those ids and do not edit them by hand.
 Shot creation, upserts and inserts expose type, shot.render.mode, shot.videoDesign, visual.camera and the three plan records shot.eyeline \xB7 shot.composition \xB7 shot.depth in the input schema. shot.depth names the sharp subject or planes. Set listening perspective in sound.perspective, participant arrangement and cutRole separately from size. For a drone shot choose preset:"drone-flythrough", variant:"cinematic" or "fpv", and the trajectory. The preset does not change the episode style or select a paid model.
 Do NOT pass a shot's visual plan through a summary \u2014 pass the object scenes-schema.md defines (visual \xB7 shot.space \xB7 visual.camera \xB7 visual.video \u2026); unknown keys on a shot pass through untouched. Nonblocking edit_* findings expose performed-speech changes, removed actions, inherited images and dangling prop-event shot ids. They require an editorial comparison, not regeneration or approval. Editing a board drops its stale \`// approved:\` line; existing task authorization is unchanged.

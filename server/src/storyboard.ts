@@ -13,7 +13,7 @@ import { readImageState } from './image-state.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { speakerBindingSchema } from './video-voice.js';
 import { resolvedDirection, expressionWords } from './video-prompt.js';
-import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, readOpeningReviewSummary, type HookPractice } from './opening-review.js';
+import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, placedJoinAudio, readOpeningReviewSummary, type HookPractice } from './opening-review.js';
 import { refreshAudienceReview, refreshVideoReview } from './video-review.js';
 import { characterPanels } from './video-image-inputs.js';
 /**
@@ -94,7 +94,7 @@ interface Contract {
   joinOwner(scene: Scene | undefined, previous: Shot | undefined, shot: Shot): 'model' | 'part' | 'scene' | 'card' | 'opening';
   modelJoin(shot: Shot): {transition: string; transitionCue?: string};
   sceneExitPlan(win: Board): {exits: Map<number, z.infer<typeof sceneExitSchema>>; incoming: Map<number, z.infer<typeof sceneExitSchema>>; sources:Map<number,string>};
-  sceneEditReview(win:Board, plan?:ReturnType<Contract['sceneExitPlan']>): Array<Record<string,unknown>>;
+  sceneEditReview(win:Board, plan?:ReturnType<Contract['sceneExitPlan']>, placedAudience?:ReturnType<typeof placedJoinAudio>): Array<Record<string,unknown>>;
   sceneEditFindings(review:Array<Record<string,unknown>>): Finding[];
   sceneBoundaries(win: Board, sceneTimings?: SceneTimings): Array<Record<string, unknown>>;
   sceneBoundaryFindings(win: Board, sceneTimings?: SceneTimings): Finding[];
@@ -566,7 +566,7 @@ function boardReadiness(win: Board, boardDir: string) {
 }
 
 /** Editorial evidence, not a cut classifier. Keep every playback join for the author's judgment. */
-function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming: unknown, sceneTimings: SceneTimings) {
+function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming: unknown, sceneTimings: SceneTimings, directory:string) {
   const record = (value: unknown): Record<string, unknown> =>
     value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
   const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : null;
@@ -684,7 +684,7 @@ function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming
       decision: 'needs_editorial_review',
     };
   });
-  const exits = contract().sceneEditReview(win, sceneExits);
+  const exits = contract().sceneEditReview(win, sceneExits, placedJoinAudio(win,directory));
   return { version: 'shot-boundaries-v1', status: 'not_reviewed', sceneRuns, shots, boundaries, sceneExits:exits, sceneExitFindings:contract().sceneEditFindings(exits), sceneBoundaries: contract().sceneBoundaries(win, sceneTimings),
     note: 'Signals are review prompts, never merge instructions or quality failures. Compare the complete scene, including offscreen action. Recompute a proposed continuous performance and its selected video route before claiming it fits; separate-shot timing is not merged capacity. No files or approvals are changed.' };
 }
@@ -694,7 +694,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   const { win, file, sha256 } = readBoard(args.path);
   // The direction plan alone, small enough to read whole: no tree, catalogue or review context.
   if (args.level === 'direction') {
-    const sceneExits = contract().sceneEditReview(win);
+    const sceneExits = contract().sceneEditReview(win, undefined, placedJoinAudio(win,dirname(file)));
     return {file, sha256, format:String(win.FORMAT ?? 'shorts-9x16'), direction:shotDirection().facts(win), sceneExits, sceneExitFindings:contract().sceneEditFindings(sceneExits)};
   }
   const result = contract().outline(win, args.level);
@@ -775,7 +775,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     guideCoverage(board: Board, directory: string): unknown;
   }).guideCoverage(win, dirname(file));
   result.scenarioContinuity = scenarioContinuity(file, win);
-  result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming, sceneTimings);
+  result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming, sceneTimings, dirname(file));
   if (args.includeTechniques !== false) result.techniqueCatalog = {
     version: techniqueContract().VERSION, entries: techniqueContract().entries, guides: techniqueContract().VALUES,
     selections: (win.SCENES || []).map((scene, i) => ({ id: scene.id, no: i + 1,
@@ -4291,7 +4291,7 @@ export function checkStoryboard(args: z.infer<typeof storyboardCheckSchema>): Ch
   // One sentence standing as the same reason on several shots is a copy, whatever field it sits in.
   for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
     structure.push({ level: 'warn', where: 'reasons', what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(', ')}): "${copy.text.slice(0, 80)}"` });
-  const edits = contract().sceneEditFindings(contract().sceneEditReview(win));
+  const edits = contract().sceneEditFindings(contract().sceneEditReview(win, undefined, placedJoinAudio(win,dirname(file))));
   structure.push(...edits.map(f => args.draft ? {...f, level:'warn' as const} : f));
   const argv = [CHECK_SCENES_FILE, file, '--json'];
   if (args.draft) argv.push('--draft');

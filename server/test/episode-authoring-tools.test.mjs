@@ -180,6 +180,14 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   const inherited = await prepare();
   assert.equal(inherited.status,'stale');
   assert.equal(inherited.sceneEdit.incoming.direction.cameraPolicy.value,'Hold at wheel height.');
+  const guide = picture => board('storyboard_shot',{shots:[{id:'s0002',scene:2,summary:'The courier approaches.',
+    guideFrames:[{triggers:['opening'],picture}]}]});
+  await guide('The courier waits on the left of the frame.');
+  reviewedFixture(episode,readBoard(dir).win,1);
+  await guide('The courier waits on the right of the frame.');
+  const reframed = await prepare();
+  assert.equal(reframed.status,'stale');
+  assert.equal(reframed.sceneEdit.incoming.picture,'The courier waits on the right of the frame.');
   await changeExit({transition:'jcut',reason:'Hear the bell over the falling key.'});
   const readEdit = () => call('storyboard_read',{path:dir,level:'direction'});
   assert.ok((await readEdit()).sceneExitFindings.some(f=>f.code==='jcut_audio_missing'));

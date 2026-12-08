@@ -13,7 +13,7 @@ import { readImageState } from './image-state.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { speakerBindingSchema } from './video-voice.js';
 import { resolvedDirection, expressionWords } from './video-prompt.js';
-import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, readOpeningReviewSummary } from './opening-review.js';
+import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, placedJoinAudio, readOpeningReviewSummary } from './opening-review.js';
 import { refreshAudienceReview, refreshVideoReview } from './video-review.js';
 import { characterPanels } from './video-image-inputs.js';
 /**
@@ -463,7 +463,7 @@ function boardReadiness(win, boardDir) {
         visualReview: 'not_reviewed', note: 'Diagnostics only; no overall production-ready or visual-quality claim.' };
 }
 /** Editorial evidence, not a cut classifier. Keep every playback join for the author's judgment. */
-function boundaryReview(win, playback, videoTiming, sceneTimings) {
+function boundaryReview(win, playback, videoTiming, sceneTimings, directory) {
     const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {};
     const text = (value) => typeof value === 'string' && value.trim() ? value : null;
     const source = win.SCENES || [];
@@ -585,7 +585,7 @@ function boundaryReview(win, playback, videoTiming, sceneTimings) {
             decision: 'needs_editorial_review',
         };
     });
-    const exits = contract().sceneEditReview(win, sceneExits);
+    const exits = contract().sceneEditReview(win, sceneExits, placedJoinAudio(win, directory));
     return { version: 'shot-boundaries-v1', status: 'not_reviewed', sceneRuns, shots, boundaries, sceneExits: exits, sceneExitFindings: contract().sceneEditFindings(exits), sceneBoundaries: contract().sceneBoundaries(win, sceneTimings),
         note: 'Signals are review prompts, never merge instructions or quality failures. Compare the complete scene, including offscreen action. Recompute a proposed continuous performance and its selected video route before claiming it fits; separate-shot timing is not merged capacity. No files or approvals are changed.' };
 }
@@ -594,7 +594,7 @@ export function readStoryboard(args) {
     const { win, file, sha256 } = readBoard(args.path);
     // The direction plan alone, small enough to read whole: no tree, catalogue or review context.
     if (args.level === 'direction') {
-        const sceneExits = contract().sceneEditReview(win);
+        const sceneExits = contract().sceneEditReview(win, undefined, placedJoinAudio(win, dirname(file)));
         return { file, sha256, format: String(win.FORMAT ?? 'shorts-9x16'), direction: shotDirection().facts(win), sceneExits, sceneExitFindings: contract().sceneEditFindings(sceneExits) };
     }
     const result = contract().outline(win, args.level);
@@ -681,7 +681,7 @@ export function readStoryboard(args) {
         .map(([image, cards]) => ({ image, cards }));
     result.guideCoverage = loadFromHere(join(REFERENCES_DIR, 'guide-frames.js')).guideCoverage(win, dirname(file));
     result.scenarioContinuity = scenarioContinuity(file, win);
-    result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings);
+    result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings, dirname(file));
     if (args.includeTechniques !== false)
         result.techniqueCatalog = {
             version: techniqueContract().VERSION, entries: techniqueContract().entries, guides: techniqueContract().VALUES,
@@ -4426,7 +4426,7 @@ export function checkStoryboard(args) {
     // One sentence standing as the same reason on several shots is a copy, whatever field it sits in.
     for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
         structure.push({ level: 'warn', where: 'reasons', what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(', ')}): "${copy.text.slice(0, 80)}"` });
-    const edits = contract().sceneEditFindings(contract().sceneEditReview(win));
+    const edits = contract().sceneEditFindings(contract().sceneEditReview(win, undefined, placedJoinAudio(win, dirname(file))));
     structure.push(...edits.map(f => args.draft ? { ...f, level: 'warn' } : f));
     const argv = [CHECK_SCENES_FILE, file, '--json'];
     if (args.draft)

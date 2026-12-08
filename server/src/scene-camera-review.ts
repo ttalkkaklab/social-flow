@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { replaceBoardFile, routingHash } from './routing-files.js';
+import { placedJoinAudio } from './opening-review.js';
 import type { Board, Scene, Shot } from './storyboard.js';
 import { resolvedDirection, sceneCameraMoves } from './video-prompt.js';
 
@@ -83,7 +84,7 @@ function registeredPictures(episode:string, scene:Scene|undefined, cards:Shot[],
     add('next-scene-start',nextScene?.frames?.start);
     add('next-shot-reference',nextOpening.referenceImage);
     add('next-shot-start',framePlan(nextOpening).start);
-    add('next-shot-guide',nextOpening.visual?.guideFrames?.[0]?.path);
+    nextOpening.visual?.guideFrames?.forEach((guide,i)=>add('next-shot-guide-'+i,guide.path));
     add('next-shot-start-pin',nextOpening.timeline?.images?.find(pin=>pin.role === 'start')?.path);
     compositions('next-shot',nextOpening);
   }
@@ -110,12 +111,13 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
   if (!cards.length) throw new Error('camera_review_scene_missing: no shots in scene ' + sceneNo);
   const { boardDirection } = load('../../skills/_shared/episode-authoring/storyboard.js');
   const contract = load('../../skills/storyboard/references/structure-contract.js');
-  const edits = contract.sceneEditReview(board);
+  const edits = contract.sceneEditReview(board,undefined,placedJoinAudio(board,join(episode,'storyboard')));
   const edit = edits.find((row:{scene:number}) => row.scene === sceneNo);
   const nextOpening = edit?.incoming && board.SCENES?.find(shot => shot.scene === edit.nextScene && !['broll','outro'].includes(shot.type ?? ''));
   const nextScene = edit?.nextScene && board.STRUCTURE?.scenes.find(row => row.no === edit.nextScene);
   const directionRevision = routingHash([boardDirection({FORMAT:board.FORMAT, STRUCTURE:{scenes:scene ? [scene] : []}, SCENES:cards}),
     ...(edit ? [edit] : []),
+    ...(nextOpening ? [boardDirection({SCENES:[nextOpening]})] : []),
     cards.map(s => [s.edit,s.visual?.camera,s.pictureSources?.shot_reference?.opening]),
     ...(scene ? [scene,...scene.parts ?? []].flatMap((part,i) => {
       const end = part.videoDirection?.referenceContinuity?.closingReference;

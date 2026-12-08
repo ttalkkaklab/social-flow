@@ -551,8 +551,13 @@
     const director = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
     const owner = take === scene ? scene : {...scene, videoDirection:{...scene?.videoDirection, ...take?.videoDirection}};
     const direction = director.resolve(owner || {}, [shot]).shots[0];
+    const guides = Array.isArray(visual.guideFrames) ? visual.guideFrames : [];
+    const openingGuide = guides.find(guide => guide?.triggers?.includes('opening'));
     return {scene:scene?.no, shotId:shot.id, place:scene?.place, time:scene?.time, summary:shot.summary, direction,
-      picture:opening ? design.before || shot.pictureSources?.shot_reference?.opening || shot.timeline?.framing : design.after || visual.frames?.endState,
+      picture:opening ? openingGuide?.picture || design.before || shot.pictureSources?.shot_reference?.opening || shot.pictureSources?.scene_start?.opening || shot.timeline?.framing : director.closingState(shot),
+      openingGuides:opening ? guides.filter(guide => guide?.triggers?.includes('opening'))
+        .map(({triggers, picture, required}) => ({triggers, picture, required})) : undefined,
+      openingPositions:opening ? owner?.videoDirection?.openingPositions : undefined,
       takeComposition:opening ? owner?.videoDirection?.referenceContinuity?.opening : owner?.videoDirection?.referenceContinuity?.closing,
       subjects:visual.characters || visual.character, bystanders:visual.bystanders, expression:visual.expression,
       framing:shot.timeline?.framing || plan.size, angle:plan.angle, arrangement:plan.arrangement, composition:plan.composition,
@@ -562,6 +567,8 @@
       action:shot.timeline?.action || visual.action || design.action || boundaryAction(shot, Array.isArray(shot.narration) ? shot.narration : [], !opening), dialogue,
       sound:[shot.sound?.diegetic, design.sound, visual.audio, visual.video?.promptSource?.sound].find(text),
       openingSound:shot.openingSound, takeSound:take?.videoDirection?.sound, effects, ambience:shot.sound?.ambience, sfx:shot.sound?.sfx,
+      nativeAudio:shot.sound?.audioSource !== 'speech' && visual.video?.generateAudio !== false &&
+        (!plan.render?.mode || plan.render.mode === 'generated_video'),
       sourceIn:shot.edit?.in ?? 0, sourceOut:shot.edit?.out ?? null, groupedSource:!!visual.video?.groupPlan,
       recordedSound:visual.reuse?.clip || take?.videoDirection?.audio?.path || null};
   }
@@ -579,13 +586,20 @@
     return direction.split(/[,;.!?。\n]|\b(?:but|except for)\b/iu).some(part => {
       const cue = part.trim();
       if (!cue || /^(?:no\b|without\b|mute\b|none\b|silence\b|silent\b|(?:total(?:ly)?|complete(?:ly)?|dead)\s+silen|after\b|at\s+\d)/iu.test(cue)) return false;
+      if (/\b(?:does not|doesn't|never) (?:ring|sound|play|start)|\b(?:inaudible|silently|muted)\b/iu.test(cue)) return false;
       if (/\b(?:is|stays|remains|falls)\s+(?:completely\s+)?silent\b|\b(?:only silence|silence only|no audible sound|there is no sound)\b/iu.test(cue)) return false;
       if (/(?:무음|정적)(?:만|이|은|으로|\s|$)|(?:소리|음악|대사|효과음|배경음)(?:가|이|은|는|을|를)?\s*(?:없|안 들|들리지 않)/u.test(cue)) return false;
       return true;
     });
   }
 
-  function sceneEditReview(win, plan = sceneExitPlan(win)) {
+  function sceneEditReview(win, plan = sceneExitPlan(win), placedAudience) {
+    function incomingShot(shot, scene, take, edit) {
+      const endpoint = editEndpoint(shot, scene, true, take);
+      if (endpoint && edit.transition === 'jcut' && placedAudience && endpoint.effects.some(effect => effect.audience))
+        endpoint.placedOpeningEffects = placedAudience(shot, editTiming(edit).movingHandleSeconds);
+      return endpoint;
+    }
     const shots = (Array.isArray(win.SCENES) ? win.SCENES : []).filter(PLACED);
     const scenes = new Map((Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes : []).filter(Boolean).map(sc => [sc.no, sc]));
     const order = [...plan.exits.keys()];
@@ -598,12 +612,12 @@
         const edit = part.entryTransition || {transition:'cut'};
         return {from:part.from, edit, timing:editTiming(edit), source:part.entryTransition ? 'part' : 'default',
           outgoing:editEndpoint(members[start - 1], scene, false, parts[p - 1] || scene),
-          incoming:editEndpoint(members[start], scene, true, part)};
+          incoming:incomingShot(members[start], scene, part, edit)};
       });
       const exit = plan.exits.get(no);
       return {scene:no, nextScene:next?.no ?? null, ...exit, timing:editTiming(exit), source:plan.sources.get(no), partJoins,
         outgoing:editEndpoint(members.at(-1), scene, false, parts.at(-1) || scene),
-        incoming:next ? editEndpoint(shots.find(shot => shot.scene === next.no), next, true) : null};
+        incoming:next ? incomingShot(shots.find(shot => shot.scene === next.no), next, next, exit) : null};
     });
   }
 
@@ -626,10 +640,9 @@
         const retained = seconds => Number.isFinite(seconds) && early(seconds - sourceIn) &&
           (incoming.sourceOut == null || seconds < incoming.sourceOut) && !(sourceIn && incoming.groupedSource);
         const cue = incoming?.openingSound;
-        const audible = retained(cue?.atSeconds) && hasOpeningSound(cue?.description);
+        const audible = incoming?.nativeAudio && retained(cue?.atSeconds) && hasOpeningSound(cue?.description);
         if (!incoming?.dialogue.some(line => retained(line.atSeconds)) && !audible &&
-            !incoming?.effects.some(cue => cue.audience ? early(cue.atSeconds) && text(cue.sfx)
-              : retained(cue.atSeconds) && text(cue.trigger) && hasOpeningSound(cue.description)))
+            !incoming?.placedOpeningEffects?.some(effect => early(effect.atSeconds)))
           add(where, 'jcut_audio_missing', 'Place the incoming line within the retained ' + lead + 's picture lead or save its timed native openingSound with storyboard_shot. Check source trims and confirm a grouped clip’s shot-local opening before relying on its sound.');
       }
       // Duration prose is a prompt to compare with the renderer. A number may describe action or dialogue.

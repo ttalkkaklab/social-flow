@@ -138,7 +138,18 @@ test('the outgoing review follows the next opening and shows the separate part e
   assert.equal(prepare().revision,packet.revision);
   board.SCENES[2].summary='The guard opens the gate.';
   assert.notEqual(prepare().directionRevision,packet.directionRevision);
+  const guides = board.SCENES[2].visual.guideFrames = [
+    {triggers:['reaction'],picture:'A late reaction.'},
+    {triggers:['opening'],picture:'The courier at screen left.'}];
+  const emptyGuide = prepare();
+  guides[1].path='gate.png';
+  assert.equal(prepare().directionRevision,emptyGuide.directionRevision);
+  const left = prepare();
+  assert.equal(left.sceneEdit.incoming.picture,guides[1].picture);
+  guides[1].picture='The courier at screen right.';
+  assert.notEqual(prepare().directionRevision,left.directionRevision);
   writeFileSync(join(folder,'gate.png'),'second picture');
+  assert.notEqual(prepare().pictures['next-shot-guide-1'].sha256,left.pictures['next-shot-guide-1'].sha256);
   for (const slot of ['next-shot-reference','next-shot-start','next-shot-composition-arch'])
     assert.notEqual(prepare().pictures[slot].sha256,packet.pictures[slot].sha256);
 });
