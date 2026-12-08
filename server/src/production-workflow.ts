@@ -16,10 +16,17 @@ export const STAGES = ['characters', 'text_storyboard', 'music_spotting', 'conte
 const stageSchema = z.enum(STAGES);
 const entrySchema = z.object({ images: z.array(z.string().min(1)).optional(), id: z.string().min(1), text: z.string().min(1), image: z.string().min(1).optional(), blend: z.string().min(1).optional(), video: z.string().min(1).optional() }).strict();
 const recordSchema = z.object({ stage: stageSchema, entries: z.array(entrySchema), notApplicable: z.string().optional(), hashes: z.record(z.string()).optional() }).passthrough();
-const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordSchema), authoring: z.object({ story: z.string().optional(), storyboard: z.string().optional() }).optional(), active: recordSchema.optional() }).passthrough();
+export const decisionReadSchema = z.object({
+  revision:z.string().regex(/^[a-f0-9]{64}$/), readerId:z.string().min(1), retelling:z.string().min(1),
+  adaptations:z.array(z.object({key:z.string().min(1),sourceQuote:z.string().min(1),shotQuote:z.string().min(1),
+    equivalent:z.boolean(),reason:z.string().min(1)}).strict()).optional(),
+  beatQuotes:z.array(z.string().min(1)).min(1), cost:z.string().min(1), unresolved:z.array(z.string()),
+}).strict();
+const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordSchema), authoring: z.object({ story: z.string().optional(), storyboard: z.string().optional(), storyRead:decisionReadSchema.optional(), storyboardRead:decisionReadSchema.optional() }).optional(), active: recordSchema.optional() }).passthrough();
 export const workflowSchema = z.object({
   episode: z.string().min(1), action: z.enum(['status', 'begin', 'complete', 'rewind']),
   expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  decisionRead: decisionReadSchema.optional(),
   authoringStage: z.enum(['story', 'storyboard']).optional(), stage: stageSchema.optional(), entries: z.array(entrySchema).optional(), notApplicable: z.string().optional(),
 }).strict();
 type State = z.infer<typeof stateSchema>;
@@ -92,6 +99,7 @@ export function manageWorkflow(raw: unknown) {
   const input = workflowSchema.parse(raw);
   if (input.action !== 'status') requireReadyProject(input.episode);
   const episode = fs.realpathSync(input.episode);
+  if (input.decisionRead && (!input.authoringStage || input.action !== 'complete')) throw Error('Use decisionRead with authoringStage completion.');
   if (input.expectedRevision && (input.action !== 'complete' || !input.authoringStage)) throw new Error('Use expectedRevision with authoringStage completion.');
   if (input.action === 'status') return progress(episode, readState(episode).state);
   if (input.authoringStage && (input.stage || !['complete','rewind'].includes(input.action))) throw new Error('Use authoringStage alone with complete or rewind.');
@@ -109,7 +117,8 @@ export function manageWorkflow(raw: unknown) {
       const sources: Record<string, string|null> = {};
       const dir = path.join(episode, 'storyboard');
       if (input.action === 'rewind') {
-        if (name === 'story') delete saved.story;
+        if (name === 'story') { delete saved.story; delete saved.storyRead; }
+        delete saved.storyboardRead;
         delete saved.storyboard;
       } else {
         const {board, hash} = boardSource(episode);
@@ -121,6 +130,22 @@ export function manageWorkflow(raw: unknown) {
           throw new Error('authoring_out_of_order: complete synopsis.md and scenario.md, then the directed shot board, before prompts.');
         if (!input.expectedRevision) throw new Error('expected_revision_required: pass the reviewed ' + name + ' revision from authoring status');
         if (revision !== input.expectedRevision) throw new Error('head_moved: reread ' + name + ' before completing its handoff');
+        const plans = shared('../../skills/_shared/episode-authoring/synopsis-plan.js');
+        const readSource = (name:string) => {
+          const content = fs.readFileSync(path.join(dir,name),'utf8');
+          if (createHash('sha256').update(content).digest('hex') !== status.documentHashes[name]) throw Error('head_moved: reread ' + name);
+          return content;
+        };
+        const synopsis = plans.savedSynopsis(readSource('synopsis.md'));
+        if (name === 'story' && saved.story !== revision) {
+          if (synopsis.findings.length) throw Error(synopsis.findings.map((f:{code:string;what:string}) => f.code + ': ' + f.what).join(' / '));
+          const scenario = readSource('scenario.md');
+          const beats = plans.scenarioBeatKeys(synopsis,scenario);
+          plans.requireDecisionRead(input.decisionRead,revision,beats.map((b:{text:string}) => [b.text]),
+            beats.filter((b:{priceEvidence:boolean}) => b.priceEvidence).map((b:{text:string})=>b.text));
+          saved.storyRead = input.decisionRead;
+          delete saved.storyboardRead;
+        }
         if (name === 'storyboard') {
           requireStoryOutline(episode, board);
           const scenes = new Set(board.STRUCTURE?.scenes?.map((scene:{no:number}) => scene.no));
@@ -149,6 +174,18 @@ export function manageWorkflow(raw: unknown) {
             const findings = shared('../../skills/storyboard/references/scenario-speech.js').speechFindings(dialogue);
             throw new Error('scenario_speech_changed: ' + findings.slice(0, 4).map((f:{where:string;what:string}) => f.where + ' ' + f.what).join(' / ') +
               '. Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.');
+          }
+          if (saved.storyboard !== revision) {
+            if (!synopsis.presentation) throw Error('synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.');
+            const beats = plans.scenarioBeatKeys(synopsis,readSource('scenario.md'));
+            const coverage = continuity.beatCoverage;
+            if (beats.some((b:{key:string}, i:number) => coverage?.[i]?.key !== b.key || !coverage[i].passages.length) ||
+                continuity.links.some((link:{status:string}) => link.status !== 'linked'))
+              throw Error('synopsis_beat_shot_required: bind the reviewed turns and their causes to performed actions or lines in shot order.');
+            const priceEvidence = coverage.flatMap((b:{passages:string[]},i:number) => beats[i].priceEvidence ? b.passages : []);
+            plans.requireDecisionRead(input.decisionRead,revision,coverage.map((b:{passages:string[]}) => b.passages),priceEvidence);
+            plans.requireAdaptationRead(coverage,input.decisionRead?.adaptations);
+            saved.storyboardRead = input.decisionRead;
           }
         }
         if (name === 'story' && saved.story !== revision) delete saved.storyboard;

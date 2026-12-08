@@ -17,12 +17,13 @@ function selectionFinding(value, where = 'STORY.primaryHookType') {
 }
 
 function checkSynopses(options, format) {
-  const findings = [], directions = new Set();
+  const findings = [], directions = new Set(), handoffs = {}, reviewPackets = {};
   if (!Array.isArray(options) || !options.length)
     findings.push(bad('hook_type_required', 'synopses', 'provide at least one synopsis'));
   else options.forEach((option, index) => {
     const where = 'synopses[' + index + ']';
-    const allowed = ['direction', 'text', 'primaryHookType', 'hookFactors'];
+    const firstFinding = findings.length;
+    const allowed = ['direction', 'text', 'primaryHookType', 'hookFactors', 'beats', 'beatModel', 'reading', 'displayLanguage'];
     for (const key of Object.keys(option || {})) {
       if (!allowed.includes(key)) findings.push(bad('synopsis_field', where + '.' + key, 'unknown synopsis field'));
     }
@@ -36,9 +37,15 @@ function checkSynopses(options, format) {
     if (issue) findings.push(issue);
     const factorIssue = factors.finding(option?.hookFactors, where + '.hookFactors');
     if (factorIssue) findings.push(factorIssue);
+    if (findings.length !== firstFinding) return;
+    const checked = require('../../_shared/episode-authoring/synopsis-plan.js').assessSynopsis(option);
+    findings.push(...checked.findings.map(f => ({...f, where:where + '.' + f.where})));
+    if (checked.packet) reviewPackets[direction] = checked.packet;
+    if (checked.presentation) handoffs[direction] = {revision:checked.revision, presentation:checked.presentation, document:checked.document};
   });
-  const result = { files: [], findings, violations: findings.length, warnings: 0 };
+  const result = { files: [], findings, violations: findings.length, warnings: 0, reviewPackets };
   if (findings.length) return result;
+  result.handoffs = handoffs;
   result.synopses = options;
   if (format) result.hookPractices = Object.fromEntries(options.map(option => [option.direction, factors.practices(option.hookFactors || [], format)]));
   return result;

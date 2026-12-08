@@ -294,6 +294,7 @@ export const pictureBeatsSchema = z.array(z.object({
   boundaryReasons: z.array(z.enum(['speaker','sentence','setup','visual'])).nonempty().optional(),
   sourceSpeech: z.object({sentenceId:nonEmpty, source:nonEmpty, text:nonEmpty, start:z.number().int().nonnegative(), end:z.number().int().positive()}).strict()
     .refine(span => span.end <= span.source.length && span.source.slice(span.start,span.end) === span.text, 'Use UTF-16 offsets into the exact source sentence').optional(),
+  scenarioEvidence: z.record(nonEmpty,nonEmpty).optional().describe('For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot.'),
   scenarioEvents: z.array(nonEmpty).optional().describe('Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.'),
 }).strict()).refine(beats => new Set(beats.map(beat => beat.key)).size === beats.length, 'Use each picture beat key once')
   .superRefine((beats,ctx) => {
@@ -4368,6 +4369,8 @@ export interface ScenarioCheckResult {
   findings: Array<{ level: 'bad' | 'warn'; code?: string; where: string; what: string }>;
   synopses?: Array<{ direction: string; text: string; primaryHookType: string; hookFactors?: string[] }>;
   hookPractices?: Record<string, HookPractice[]>;
+  reviewPackets?: Record<string, {revision:string; audienceText:string}>;
+  handoffs?: Record<string, {revision:string; presentation:string; document:string}>;
 }
 
 const scenarioCheckResultSchema = z.object({

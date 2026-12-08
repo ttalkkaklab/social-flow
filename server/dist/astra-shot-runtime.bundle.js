@@ -55159,11 +55159,27 @@ var STAGES = [
 var stageSchema2 = external_exports.enum(STAGES);
 var entrySchema = external_exports.object({ images: external_exports.array(external_exports.string().min(1)).optional(), id: external_exports.string().min(1), text: external_exports.string().min(1), image: external_exports.string().min(1).optional(), blend: external_exports.string().min(1).optional(), video: external_exports.string().min(1).optional() }).strict();
 var recordSchema = external_exports.object({ stage: stageSchema2, entries: external_exports.array(entrySchema), notApplicable: external_exports.string().optional(), hashes: external_exports.record(external_exports.string()).optional() }).passthrough();
-var stateSchema = external_exports.object({ version: external_exports.literal(2), completed: external_exports.array(recordSchema), authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional() }).optional(), active: recordSchema.optional() }).passthrough();
+var decisionReadSchema = external_exports.object({
+  revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  readerId: external_exports.string().min(1),
+  retelling: external_exports.string().min(1),
+  adaptations: external_exports.array(external_exports.object({
+    key: external_exports.string().min(1),
+    sourceQuote: external_exports.string().min(1),
+    shotQuote: external_exports.string().min(1),
+    equivalent: external_exports.boolean(),
+    reason: external_exports.string().min(1)
+  }).strict()).optional(),
+  beatQuotes: external_exports.array(external_exports.string().min(1)).min(1),
+  cost: external_exports.string().min(1),
+  unresolved: external_exports.array(external_exports.string())
+}).strict();
+var stateSchema = external_exports.object({ version: external_exports.literal(2), completed: external_exports.array(recordSchema), authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(), active: recordSchema.optional() }).passthrough();
 var workflowSchema = external_exports.object({
   episode: external_exports.string().min(1),
   action: external_exports.enum(["status", "begin", "complete", "rewind"]),
   expectedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
+  decisionRead: decisionReadSchema.optional(),
   authoringStage: external_exports.enum(["story", "storyboard"]).optional(),
   stage: stageSchema2.optional(),
   entries: external_exports.array(entrySchema).optional(),
@@ -55684,6 +55700,7 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
   setupId: nonEmpty.optional().describe("Camera setup for this opening. A cut to a different setup begins a new picture beat."),
   boundaryReasons: external_exports.array(external_exports.enum(["speaker", "sentence", "setup", "visual"])).nonempty().optional(),
   sourceSpeech: external_exports.object({ sentenceId: nonEmpty, source: nonEmpty, text: nonEmpty, start: external_exports.number().int().nonnegative(), end: external_exports.number().int().positive() }).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence").optional(),
+  scenarioEvidence: external_exports.record(nonEmpty, nonEmpty).optional().describe("For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot."),
   scenarioEvents: external_exports.array(nonEmpty).optional().describe("Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.")
 }).strict()).refine((beats) => new Set(beats.map((beat) => beat.key)).size === beats.length, "Use each picture beat key once").superRefine((beats, ctx) => {
   const positions = /* @__PURE__ */ new Map();

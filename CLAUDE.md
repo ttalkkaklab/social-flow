@@ -2,6 +2,10 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Show the five stages and beat sheet (owner directive, 2026-12-08)
+
+Present each authored or rewritten synopsis with the five answers, their supporting passages, the cost of the choice and the ordered beat sheet. Use the [synopsis handoff](skills/story/synopsis-handoff.md) for inline, episode, combined and unattended work. Each new story or storyboard completion binds the independent reading to the current revision and the performed evidence. Drafts and archival reads remain available.
+
 ## Scene-owned camera movement (owner directive, 2026-12-08)
 
 Direct generated camera movement in the scene's `directionDefaults.cameraMoves`, keyed to its picture beats. Record the motivating cue, subject, travel and landing. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. Fixed shots may have several pictures of changing action. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.

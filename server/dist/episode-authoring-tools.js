@@ -81,7 +81,9 @@ function readStory({ episode }) {
     const board = bytesAt(join(dir, 'scenes.js'));
     const detail = readDocument(join(dir, 'scenario.md'));
     const { prose, findings } = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/story.js')).scenarioDocument(detail.content);
-    return { synopsis: readDocument(join(dir, 'synopsis.md')), detail, ...(detail.content?.includes('{{dialogue:') ? { renderedDetail: prose } : {}), ...(findings.length ? { dialogueFindings: findings } : {}),
+    const synopsis = readDocument(join(dir, 'synopsis.md'));
+    const preview = synopsis.content && load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/synopsis-plan.js')).savedSynopsis(synopsis.content);
+    return { synopsis, ...(preview ? (preview.presentation ? { synopsisPresentation: preview.presentation } : { synopsisFindings: preview.findings }) : {}), detail, ...(detail.content?.includes('{{dialogue:') ? { renderedDetail: prose } : {}), ...(findings.length ? { dialogueFindings: findings } : {}),
         boardSha256: board === null ? null : hash(board) };
 }
 function writeStory(input) {
@@ -199,8 +201,8 @@ function authoringTool(name, title, description, schema, run) {
     return { tool, call: (args) => run(schema.parse(args)) };
 }
 export const episodeAuthoringTools = [
-    authoringTool('story_read', 'Read episode story', 'Read the episode synopsis, detailed story and their revision hashes.', episodeSchema, readStory),
-    authoringTool('story_write', 'Write episode story', 'Save prose or edit one spoken event in the detailed story. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
+    authoringTool('story_read', 'Read episode story', 'Read the episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
+    authoringTool('story_write', 'Write episode story', 'Save the checked synopsis document, a working draft or a detailed story. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
     authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.', cameraReview, reviewCamera),
     authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and the storyboard revisions.', episodeSchema, readPrompts),
     authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board.', promptWrite, writePrompts),

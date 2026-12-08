@@ -56,6 +56,13 @@
   return visual.reuse !== undefined || ['recording','screencast'].includes(visual.source) ||
    visual.picture === 'recording' || (visual.source === 'stock' && text(visual.clip));
  }
+ // Match the blind read and the story handoff to what the chosen medium will show.
+ function performedShotAction(card, scene) {
+  if (suppliedFootage(card) && text(card.visual?.action)) return card.visual.action.trim();
+  if ((scene?.render?.mode || card.shot?.render?.mode) === 'motion_html' && !suppliedFootage(card))
+   return (card.shot?.motionGraphic?.beats || []).map(beat => beat?.action).filter(text).join(' ');
+  return [card.timeline?.action, card.shot?.videoDesign?.action, card.visual?.action].find(text)?.trim() || '';
+ }
  function sceneVideoIssue(scene, cards) {
   const mode = scene?.render?.mode;
   if (mode && mode !== 'generated_video') return 'the scene render route is ' + mode;
@@ -547,7 +554,7 @@ if(r.mode==='data_graph'||(fullVideo&&CHARTS[r.purpose])){
   if((!long&&textCount>2)||(long&&total>0&&textSeconds/total>0.2))errors.push('text-led slides dominate: at most 2 per short, or 20% of generated duration in long-form; use source images, acted processes or actual charts where the content calls for them');
   advice.push(...errors); return [];
  }
- const api={withSceneRender,sceneRenderShots,isDirectedCard,suppliedFootage,sceneVideoIssue,directorRenderFindings,PURPOSES,ALTERNATIVES,LABELS,STILL_CAMERA_EFFECTS,CHARTS,PREVIZ_RENDERERS,PREVIZ_HANDOFFS,IMAGE_ROLES,IMAGE_USES,referenceConstraints,hasStructuredImages,imageReferences,checkImageReferences,recommend,modesFor,checkLicense,exempt,framePlan,checkFrames,checkPreviz,previzHandoff,checkScene,checkData,checkMap,checkEpisode};
+ const api={withSceneRender,sceneRenderShots,isDirectedCard,suppliedFootage,performedShotAction,sceneVideoIssue,directorRenderFindings,PURPOSES,ALTERNATIVES,LABELS,STILL_CAMERA_EFFECTS,CHARTS,PREVIZ_RENDERERS,PREVIZ_HANDOFFS,IMAGE_ROLES,IMAGE_USES,referenceConstraints,hasStructuredImages,imageReferences,checkImageReferences,recommend,modesFor,checkLicense,exempt,framePlan,checkFrames,checkPreviz,previzHandoff,checkScene,checkData,checkMap,checkEpisode};
 
  if(typeof module==='object'&&module.exports)module.exports=api;else root.RENDER_ROUTING=api;
 })(typeof window==='object'?window:globalThis);

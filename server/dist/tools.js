@@ -1,3 +1,4 @@
+import { decisionReadSchema } from './production-workflow.js';
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
@@ -18,6 +19,17 @@ import { guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSch
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema, openingWitnessSchema } from './opening-review.js';
+import beatFunctions from '../../skills/_shared/episode-authoring/beat-functions.json' with { type: 'json' };
+const passageProperty = { type: 'string', minLength: 1 };
+const stageEvidence = { type: 'object', additionalProperties: false, required: ['answer', 'beat', 'quote'], properties: {
+        answer: passageProperty, beat: { type: 'integer', minimum: 1 }, quote: passageProperty,
+    } };
+const synopsisStages = ['lack', 'goal', 'obstacle', 'choice', 'change'];
+const synopsisReading = { type: 'object', additionalProperties: false, required: ['readerId', 'revision', 'stages', 'cost', 'unresolved'], properties: {
+        readerId: passageProperty, revision: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+        stages: { type: 'object', additionalProperties: false, required: synopsisStages, properties: Object.fromEntries(synopsisStages.map(k => [k, stageEvidence])) },
+        cost: passageProperty, unresolved: { type: 'array', items: passageProperty },
+    } };
 const hookFactorsProperty = { type: 'array', uniqueItems: true, items: { type: 'string', enum: hookFactorIds },
     description: 'Selected creative factors in priority order for this story. An empty array clears them. Each has distinct short- and long-form synopsis and storyboard practices.' };
 /** Advertise only models that have not reached their shutdown date; the schema still rejects retired ones by name. */
@@ -3675,11 +3687,12 @@ Returns: a text block with the saved .wav path, model, duration, and generation 
         name: 'production_workflow',
         title: 'Record production stage progress',
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-        description: 'Record an episode\'s progress through the stages characters, text_storyboard, music_spotting, context_review, props, backgrounds, camera_review, blender_composition, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage\'s files; complete records them; rewind drops a stage\'s record. The one check left: a story-v2 text_storyboard completes only once every shot has its story and characters (story_outline_required). Use authoringStage with complete or rewind for the ordered story → storyboard → prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Complete against the reviewed storyRevision or boardRevision. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.',
+        description: 'Record an episode\'s progress through the stages characters, text_storyboard, music_spotting, context_review, props, backgrounds, camera_review, blender_composition, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage\'s files; complete records them; rewind drops a stage\'s record. The one check left: a story-v2 text_storyboard completes only once every shot has its story and characters (story_outline_required). Use authoringStage with complete or rewind for the ordered story → storyboard → prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.',
         inputSchema: { type: 'object', additionalProperties: false, required: ['episode', 'action'], properties: {
                 episode: { type: 'string', description: 'Absolute episode directory.' },
                 action: { type: 'string', description: 'Inspect, register, finish or invalidate a stage.', enum: ['status', 'begin', 'complete', 'rewind'] },
                 expectedRevision: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Required for authoringStage completion. Pass the storyRevision or boardRevision read with the draft being handed off.' },
+                decisionRead: zodToJsonSchema(decisionReadSchema, { $refStrategy: 'none' }),
                 authoringStage: { type: 'string', enum: ['story', 'storyboard'], description: 'Complete a reviewed authoring draft or rewind it and its dependent handoff. Omit stage. Story needs a synopsis.md draft and a detailed scenario.md; storyboard requires directed shots.' },
                 stage: { type: 'string', description: 'Production stage for begin, complete and rewind. Omit when using authoringStage.', enum: ['characters', 'text_storyboard', 'music_spotting', 'context_review', 'props', 'backgrounds', 'camera_review', 'blender_composition', 'image_storyboard', 'image_review', 'video', 'video_review'] },
                 entries: { type: 'array', description: 'The stage\'s files, registered on begin.', items: { type: 'object', additionalProperties: false, required: ['id', 'text'], properties: {
@@ -5270,18 +5283,23 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
         name: 'scenario_check',
         title: 'Check synopsis options or a selected scenario',
         annotations: HINT.local,
-        description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. Each inline synopsis option chooses one catalog ID. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
+        description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. For each inline candidate supply prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
         inputSchema: {
             type: 'object', additionalProperties: false,
             properties: {
                 path: { type: 'string', minLength: 1, description: 'Local candidates directory or its selected scenario.md. Use exactly one of path and synopses.' },
                 throughEvent: { type: 'integer', minimum: 1, description: 'Audience-only read through this 1-based performance event in a single scenario.md, including simultaneous action. Use with path alone.' },
-                authoring: { type: 'boolean', description: 'Require a primary hook on each newly authored or rewritten scenario file.' },
+                authoring: { type: 'boolean', description: 'Check a new or rewritten scenario against its selected synopsis, performed beats and primary hook.' },
                 format: { type: 'string', enum: ['shorts-9x16', 'youtube-long-16x9'], description: 'For inline synopses, return writing and shot practices for each selected hook factor in this format.' },
                 synopses: { type: 'array', minItems: 1, description: 'Synopsis-only options. Validation reads no files.', items: {
-                        type: 'object', additionalProperties: false, required: ['direction', 'text', 'primaryHookType'], properties: {
+                        type: 'object', additionalProperties: false, required: ['direction', 'text', 'primaryHookType', 'beats'], properties: {
                             direction: { type: 'string', pattern: '^D[1-9][0-9]*$' }, text: { type: 'string', minLength: 1 }, primaryHookType: { type: 'string', enum: primaryHookTypeIds },
                             hookFactors: hookFactorsProperty,
+                            displayLanguage: { type: 'string', enum: ['ko', 'en'], description: 'Headings in the delivered synopsis. The prose stays in the story language.' },
+                            beatModel: { type: 'string', enum: ['compact', 'snyder15'], description: 'Compact can combine functions and keeps the opening and change distinct. A full sheet has fifteen ordered turns.' },
+                            beats: { type: 'array', minItems: 2, items: { type: 'object', additionalProperties: false, required: ['functions', 'name', 'quote', 'turn'],
+                                    properties: { functions: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', enum: beatFunctions.map(row => row[0]) } }, name: passageProperty, quote: passageProperty, turn: passageProperty } } },
+                            reading: synopsisReading,
                         },
                     } },
             },

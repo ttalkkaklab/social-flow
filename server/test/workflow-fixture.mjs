@@ -1,3 +1,4 @@
+import synopsisPlan from '../../skills/_shared/episode-authoring/synopsis-plan.js';
 import { manageProject } from '../dist/project.js';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -33,4 +34,33 @@ export function setupProject(root, models = {}) {
     style:{preset:'webtoon'},production:{mode:'video_50',renderRatioVersion:1,format:'shorts-9x16',episodeBudgetUsd:5},
     sns:Object.fromEntries(['threads','instagram','facebook','youtube'].map(p=>[p,{enabled:false,status:'disabled'}])),
   }});
+}
+
+// A complete short handoff for tests that begin at the director or prompt writer.
+export function synopsisFixture(overrides = {}) {
+  const opening = 'One bus fare, two riders;';
+  const resolution = 'she pays his, walks home.';
+  const text = overrides.text || opening + ' ' + resolution;
+  const option = {direction:'D1',primaryHookType:'in_medias_res',...overrides,text,
+    beats:[
+      {name:'The last fare',functions:['opening_image','catalyst'],quote:opening,turn:'Two riders share a single fare.'},
+      {name:'The walk',functions:['finale','final_image'],quote:resolution,turn:'The courier gives up her ride.'},
+    ]};
+  const {packet} = synopsisPlan.assessSynopsis(option);
+  const answers = {lack:['One coin for the trip.','One bus fare',1],goal:['Catch the bus.','bus fare',1],
+    obstacle:['The other rider also needs a fare.','two riders',1],choice:['She sacrifices her ride.','she pays his',2],
+    change:['The child can ride and she walks.','walks home',2]};
+  option.reading = {revision:packet.revision,readerId:'fixture-reader',unresolved:[],cost:'walks home',
+    stages:Object.fromEntries(Object.entries(answers).map(([key,[answer,quote,beat]]) => [key,{answer,quote,beat}]))};
+  const ready = synopsisPlan.assessSynopsis(option);
+  if (!ready.document) throw Error(JSON.stringify(ready.findings));
+  const events = [{key:'fare',kind:'action',text:opening,basis:'invented'},
+    {key:'gift',kind:'action',text:resolution,requires:['fare'],basis:'invented'}];
+  return {option,events,...ready};
+}
+
+export function readFixture(revision) {
+  const {option} = synopsisFixture();
+  return {revision,readerId:'fixture-cold-reader',retelling:'The courier gives the child the fare and gives up her ride.',
+    beatQuotes:option.beats.map(beat=>beat.quote),cost:'walks home',unresolved:[]};
 }

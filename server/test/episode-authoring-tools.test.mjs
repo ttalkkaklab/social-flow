@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
-import { reviewedFixture, setupProject } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject, synopsisFixture, readFixture } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { readBoard } from '../dist/storyboard.js';
 import glossary from '../../skills/_shared/episode-authoring/glossary.js';
@@ -122,11 +122,17 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   writeFileSync(join(identity,'identity.md'),'# Narrator');
   writeFileSync(join(dir,'cast.json'), JSON.stringify({characters:[{id:'narrator',voiceOnly:true,
     source:'../../../assets/characters/narrator/identity.md'}]}));
+  const plan = synopsisFixture(), action = plan.option.text;
+  const scenario = {primaryHookType:plan.option.primaryHookType,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],
+    cast:[],beats:[{item:'Fare',events:plan.events}]};
   await call('story_write',{episode,expectedStoryboardSha256:null,
-    synopsis:{content:'A courier loses a key.',expectedSha256:null},detail});
+    synopsis:{content:plan.document,expectedSha256:null},
+    detail:{content:'---\nversion: scenario-v2\nchannel: c\ntopic: fare\ndirection: D1\n---\n```scenario-json\n'+JSON.stringify(scenario)+'\n```',expectedSha256:null}});
+  assert.equal((await call('story_read',{episode})).synopsisPresentation,plan.presentation);
   const workflow = args => call('production_workflow',{episode,...args});
   const status = async () => (await workflow({action:'status'})).authoringStatus;
-  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision});
+  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:readFixture(expectedRevision)});
+  await assert.rejects(workflow({action:'complete',authoringStage:'story',expectedRevision:(await status()).storyRevision}),/story_read_required/);
   await complete('story',(await status()).storyRevision);
   const board = async (name,args) => {
     const result = await ROUTES[name]({path:dir,...args});
@@ -134,12 +140,16 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   };
   await board('storyboard_sequence',{primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'Return',purpose:'Find the key.'}]});
   await board('storyboard_scene',{scenes:[{render:{mode:'generated_video',purpose:'live_action',reason:'See the key drop through the slot.'},no:1,sequence:'q1',place:'Post office',time:'Morning',speakers:[],
+    pictureBeats:[{key:'fare',summary:action,opening:'A coin in an open hand.',scenarioEvents:['fare','gift']}],
     summary:'The key drops.',event:'The key drops through the slot.',directionDefaults:{cameraMoves:[]},exitTransition:{transition:'end'},
     videoDirection:{openingPositions:[],emotion:'The missing key suggests a visitor.'}}]});
-  await board('storyboard_shot',{shots:[{scene:1,place:'Post office',summary:'The key drops through the mail slot.'}]});
+  await board('storyboard_shot',{shots:[{scene:1,pictureBeat:'fare',place:'Post office',summary:'The key drops through the mail slot.'}]});
   await board('shot_characters',{shots:[{id:'s0001',characters:[]}]});
   await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',frames:{mode:'first'},
     move:{id:'camera.static',reason:'Keep the key and the slot in view as the key drops.'}}]});
+  await board('shot_prompt',{id:'s0001',action:'She quietly waits.'});
+  await assert.rejects(complete('storyboard',(await status()).boardRevision),/synopsis_beat_shot_required/);
+  await board('shot_prompt',{id:'s0001',action});
   const changeExit = exitTransition => board('storyboard_apply',{draft:true,sceneExits:[{no:1,exitTransition}]});
   await changeExit({transition:'dissolve',reason:'The next room overlaps.'});
   await assert.rejects(complete('storyboard',(await status()).boardRevision), /final_scene_exit/);

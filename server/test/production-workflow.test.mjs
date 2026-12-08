@@ -7,7 +7,7 @@ import { manageProject } from '../dist/project.js';
 import { ROUTES } from '../dist/handlers.js';
 import { readBoard } from '../dist/storyboard.js';
 import { manageWorkflow } from '../dist/production-workflow.js';
-import { reviewedFixture, setupProject } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject, synopsisFixture, readFixture } from './workflow-fixture.mjs';
 import authoring from '../../skills/storyboard/references/episode-authoring.js';
 
 test('text storyboard completion checks the stored hook and reports an unreviewed opening honestly', t => {
@@ -54,9 +54,12 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   };
   const workflow = async args => JSON.parse(await tool('production_workflow', {episode,...args}));
   const status = async () => (await workflow({action:'status'})).authoringStatus;
-  const complete = async (name, expectedRevision) => workflow({action:'complete',authoringStage:name,expectedRevision});
+  const line = synopsisFixture().option.text;
+  const complete = async (name, expectedRevision) => workflow({action:'complete',authoringStage:name,expectedRevision,
+    ...(expectedRevision ? {decisionRead:readFixture(expectedRevision)} : {})});
   const sequences = [{id:'q1',title:'Return',purpose:'Discover who sent the letter.'}];
-  const scene = {sequence:'q1',no:1,speakers:[],place:'Post office',time:'Morning',directionDefaults:{cameraMoves:[]},
+  const scene = {sequence:'q1',no:1,speakers:['narrator'],place:'Post office',time:'Morning',directionDefaults:{cameraMoves:[]},
+    pictureBeats:[{key:'fare',summary:line,opening:'A courier at the window.',scenarioEvents:['fare','gift']}],
     event:'An envelope returns.',summary:'A torn envelope slides through the slot.', exitTransition:{transition:'end'}};
   const sequence = () => tool('story_sequence',{path:dir,sequences,primaryHookType:'in_medias_res'});
   assert.equal((await status()).nextRole, 'writer');
@@ -89,17 +92,26 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await assert.rejects(complete('storyboard'), /out_of_order/);
   await assert.rejects(complete('story'), /expected_revision_required/);
   const firstStory = (await status()).storyRevision;
-  writeFileSync(join(dir,'synopsis.md'), 'A courier tries to return a torn letter.');
+  await assert.rejects(complete('story',firstStory),/synopsis_plan_required/);
+  function savePlan(prefix, narrated = false) {
+    const initial = synopsisFixture();
+    const plan = prefix ? synopsisFixture({text:prefix + ' ' + initial.option.text}) : initial;
+    writeFileSync(join(dir,'synopsis.md'),plan.document);
+    const selected = {...scenario,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],beats:[{events:narrated ? plan.events.map(e =>
+      ({...e,kind:'narration',character:'narrator',delivery:'voiceover'})) : plan.events}]};
+    writeFileSync(join(dir,'scenario.md'),'---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify(selected) + '\n```\n');
+  }
+  savePlan();
   await assert.rejects(complete('story',firstStory), /head_moved/);
-  const currentStory = (await status()).storyRevision;
+  let currentStory = (await status()).storyRevision;
   await complete('story',currentStory);
   assert.equal((await status()).nextRole,'director');
   await sequence();
-  const direction = {openingPositions:[],emotion:'Curiosity.',prompt:'Hold on the torn envelope as the courier picks it up.'};
+  const direction = {openingPositions:[],emotion:'Curiosity.',prompt:'Hold on the torn envelope as the courier picks it up. The narrator says “' + line + '”'};
   await assert.rejects(tool('story_scene',{path:dir,scenes:[{...scene,videoDirection:direction}]}), /authoring_out_of_order/);
   scene.videoDirection = {openingPositions:[],emotion:'Curiosity.'};
   await tool('story_scene',{path:dir,scenes:[scene]});
-  await tool('story_shot',{path:dir,shots:[{scene:1,summary:scene.summary,place:scene.place}]});
+  await tool('story_shot',{path:dir,shots:[{scene:1,pictureBeat:'fare',summary:scene.summary,place:scene.place}]});
   await tool('shot_characters',{path:dir,shots:[{id:'s0001',characters:[]}]});
   await assert.rejects(complete('storyboard',(await status()).boardRevision),/framing/);
   await tool('shot_icons',{path:dir,shots:[{id:'s0001',size:'cu',angle:'eye',frames:{mode:'first'}}]});
@@ -115,6 +127,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await rejectHandoff(/motion_explanation calls for motion_html/);
   const setMode = mode => tool('storyboard_apply',{path:dir,draft:true,globals:{PRODUCTION:{...readBoard(dir).win.PRODUCTION,mode}}});
   await setMode('full_video');
+  await tool('shot_prompt',{path:dir,id:'s0001',action:line});
   await complete('storyboard',(await status()).boardRevision);
   const priorModeApproval = (await status()).boardRevision;
   await setMode('video_50');
@@ -125,10 +138,12 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await reviseRoute({mode:'motion_html',purpose:'motion_explanation',reason:'Trace the return path.'});
   await rejectHandoff(/scene 1 shot s0001.*motionGraphic/);
   const graphic = {version:1,type:'process',intent:'Trace where the letter went.',evidence:'metaphor',style:{},
-    beats:[{at:0,action:'The letter appears at the slot.'},{at:0.6,action:'The arrow reaches the return address.'}]};
+    beats:synopsisFixture().events.map((event,index) => ({at:index * 0.6,action:event.text}))};
   const graphicEdit = value => tool('shot_icons',{path:dir,shots:[{id:'s0001',motionGraphic:value}]});
   await graphicEdit({...graphic,beats:[]});
   await rejectHandoff(/ordered visible beats/);
+  await graphicEdit({...graphic,beats:[graphic.beats[0],{at:0.6,action:'The arrow stops.'}]});
+  await assert.rejects(complete('storyboard',(await status()).boardRevision),/synopsis_beat_shot_required/);
   await graphicEdit(graphic);
   assert.deepEqual(await report(),[]);
   await complete('storyboard',(await status()).boardRevision);
@@ -138,7 +153,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await tool('storyboard_scene',{path:dir,scenes:[{...scene,speakers:['narrator']}]});
   const graphicShot = readBoard(dir).win.SCENES[0];
   const recording = {...graphicShot,visual:{...graphicShot.visual,picture:'recording',source:'recording',
-    clip:'footage/s1-envelope.mp4',shot:'The opened flap.',action:'The flap swings shut.'}};
+    clip:'footage/s1-envelope.mp4',shot:'The opened flap.',action:line}};
   const replaceShot = shot => tool('storyboard_apply',{path:dir,draft:true,shotsById:[{id:shot.id,shot}]});
   await replaceShot({...recording,narration:[{speaker:'narrator',delivery:'voiceover',tts:'The flap closes.'}]});
   await rejectHandoff(/s0001.*native soundtrack/);
@@ -159,6 +174,11 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await graphicEdit(null);
   await rejectHandoff(/motionGraphic/);
   await reviseRoute({mode:'generated_video',purpose:'live_action',reason:'Hold the flap in view as it swings shut.'});
+  // The generated take now narrates the approved story. The graphic and recording above were silent.
+  savePlan(undefined,true);
+  currentStory = (await status()).storyRevision;
+  await complete('story',currentStory);
+  await tool('shot_dialogue',{path:dir,shots:[{id:'s0001',lines:[{speaker:'narrator',tts:line,delivery:'voiceover',spokenSeconds:3.6}]}]});
   const prompt = expectedBoardRevision => tool('shot_prompt',{path:dir,expectedBoardRevision,id:'s0001',action:'Hold as the flap opens.'});
   const apply = patch => tool('storyboard_apply',{path:dir,draft:true,expectedSha256:readBoard(dir).sha256,...patch});
   const patchShot = edit => {
@@ -221,7 +241,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   assert.equal((await status()).validatedRevisions.storyboard,null);
   await assert.rejects(tool('prompt_write',{episode,expectedBoardRevision:ready.boardRevision,expectedSha256:readBoard(dir).sha256,
     imagePromptDrafts:[{id:'s0001',role:'start',prompt:'A torn envelope.'}]}), /authoring_out_of_order/);
-  writeFileSync(join(dir,'synopsis.md'), 'A courier finds two letters.');
+  savePlan('Rain falls.',true);
   await assert.rejects(sequence(), /authoring_out_of_order/);
   await assert.rejects(tool('story_scene',{path:dir,scenes:[scene]}), /authoring_out_of_order/);
   await assert.rejects(patchShot(shot=>({...shot,summary:'Two envelopes arrive.'})), /authoring_out_of_order/);
@@ -236,7 +256,8 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await assert.rejects(apply({expectedBoardRevision:ready.boardRevision,imagePromptDrafts:[{id:'s0001',role:'start',prompt:'Show the torn corner.'}]}), /head_moved/);
   assert.deepEqual(readFileSync(boardFile), unchangedBoard);
   await prompt(revised.boardRevision);
-  await tool('story_shot',{path:dir,shots:[{scene:1,summary:'The slot shuts.',place:scene.place}]});
+  await tool('story_scene',{path:dir,scenes:[{...scene,pictureBeats:[...scene.pictureBeats,{key:'end',summary:'The slot shuts.',opening:'A closing mail slot.'}]}]});
+  await tool('story_shot',{path:dir,shots:[{scene:1,pictureBeat:'end',summary:'The slot shuts.',place:scene.place}]});
   await tool('story_scene',{path:dir,split:{beforeShot:'s0002'},scenes:[
     {...scene,exitTransition:{transition:'cut'}}, {...scene,no:2,event:'The slot shuts.',summary:'The slot shuts.'}]});
   assert.deepEqual(readBoard(dir).win.SCENES.map(shot=>shot.scene),[1,2]);
