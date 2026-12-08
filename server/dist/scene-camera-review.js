@@ -4,6 +4,8 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { replaceBoardFile, routingHash } from './routing-files.js';
+import { sceneImageDirection, startImageBasis } from './shot-image-basis.js';
+import { placedJoinAudio } from './opening-review.js';
 import { quotedSegments } from './prompt-language.js';
 import { cameraDrift, cameraPromptSections, resolvedDirection, sceneCameraMoves } from './video-prompt.js';
 const load = createRequire(import.meta.url);
@@ -163,7 +165,7 @@ function missingCameraDecisions(coverage, review) {
 }
 // Bind the compositions a reviewer could inspect. Newly generated pictures can fill empty
 // slots; replacing or removing an already reviewed picture requires another review.
-function registeredPictures(episode, scene, cards) {
+function registeredPictures(episode, scene, cards, nextOpening, nextScene) {
     const pictures = {};
     const digests = new Map();
     function add(slot, path) {
@@ -175,6 +177,23 @@ function registeredPictures(episode, scene, cards) {
             digests.set(file, stat?.isFile() ? createHash('sha256').update(readFileSync(file)).digest('hex') : null);
         }
         pictures[slot] = { path, sha256: digests.get(file) };
+    }
+    const { framePlan } = load('../../skills/storyboard/references/render-routing.js');
+    function compositions(prefix, card) {
+        const refs = card.visual?.references;
+        if (Array.isArray(refs))
+            for (const ref of refs) {
+                if (ref?.role === 'composition' && ['both', 'video'].includes(ref.use))
+                    add(prefix + '-composition-' + ref.id, ref.path);
+            }
+    }
+    if (nextOpening) {
+        add('next-scene-start', nextScene?.frames?.start);
+        add('next-shot-reference', nextOpening.referenceImage);
+        add('next-shot-start', framePlan(nextOpening).start);
+        nextOpening.visual?.guideFrames?.forEach((guide, i) => add('next-shot-guide-' + i, guide.path));
+        add('next-shot-start-pin', nextOpening.timeline?.images?.find(pin => pin.role === 'start')?.path);
+        compositions('next-shot', nextOpening);
     }
     for (const [i, take] of (scene ? [scene, ...scene.parts ?? []] : []).entries()) {
         add('take-' + i + '-start', take.frames?.start);
@@ -188,12 +207,7 @@ function registeredPictures(episode, scene, cards) {
         add(id + '-reference', card.referenceImage);
         card.visual?.guideFrames?.forEach((guide, index) => add(id + '-guide-' + index, guide.path));
         card.timeline?.images?.forEach((image, index) => add(id + '-pin-' + index, image.path));
-        const refs = card.visual?.references;
-        if (Array.isArray(refs))
-            for (const ref of refs) {
-                if (ref?.role === 'composition' && ['both', 'video'].includes(ref.use))
-                    add(id + '-composition-' + ref.id, ref.path);
-            }
+        compositions(id, card);
     }
     return pictures;
 }
@@ -203,7 +217,15 @@ export function cameraReviewPacket(episode, board, sceneNo) {
     if (!cards.length)
         throw new Error('camera_review_scene_missing: no shots in scene ' + sceneNo);
     const { boardDirection } = load('../../skills/_shared/episode-authoring/storyboard.js');
+    const contract = load('../../skills/storyboard/references/structure-contract.js');
+    const edits = contract.sceneEditReview(board, undefined, placedJoinAudio(board, join(episode, 'storyboard')));
+    const edit = edits.find((row) => row.scene === sceneNo);
+    const nextOpening = edit?.incoming && board.SCENES?.find(shot => shot.scene === edit.nextScene && !['broll', 'outro'].includes(shot.type ?? ''));
+    const nextScene = edit?.nextScene && board.STRUCTURE?.scenes.find(row => row.no === edit.nextScene);
     const directionRevision = routingHash([boardDirection({ FORMAT: board.FORMAT, STRUCTURE: { scenes: scene ? [scene] : [] }, SCENES: cards }),
+        ...(edit ? [edit] : []),
+        ...(nextOpening ? [boardDirection({ SCENES: [nextOpening] }),
+            startImageBasis(nextOpening, board.FORMAT, sceneImageDirection(board, nextOpening))] : []),
         cards.map(s => [s.edit, s.visual?.camera, s.pictureSources?.shot_reference?.opening]),
         ...(scene ? [scene, ...scene.parts ?? []].flatMap((part, i) => {
             const end = part.videoDirection?.referenceContinuity?.closingReference;
@@ -211,7 +233,7 @@ export function cameraReviewPacket(episode, board, sceneNo) {
         }) : [])]);
     const { record } = receiptAt(episode, sceneNo);
     const coverage = cameraCoverage(board, scene, cards);
-    const pictures = registeredPictures(episode, scene, cards);
+    const pictures = registeredPictures(episode, scene, cards, nextOpening, nextScene);
     for (const card of cards) {
         let previous;
         (card.visual?.guideFrames ?? []).forEach((guide, index) => {
@@ -238,10 +260,10 @@ export function cameraReviewPacket(episode, board, sceneNo) {
         design: s.shot?.videoDesign, guideFrames: s.visual?.guideFrames, opening: s.visual?.frames?.start,
         transition: s.timeline?.transitionCue ?? s.transitionCue ?? s.timeline?.transition, edit: s.edit,
     }));
-    return { sceneNo, revision, directionRevision, pictures, status, cameraCoverage: coverage, scene: { place: scene?.place, event: scene?.event, turn: scene?.turn,
+    return { sceneNo, revision, directionRevision, pictures, status, cameraCoverage: coverage, sceneEdit: edit, sceneEditFindings: edit ? contract.sceneEditFindings([edit]) : [], scene: { place: scene?.place, event: scene?.event, turn: scene?.turn,
             direction: scene?.directionDefaults, exit: scene?.exitTransition, pictures: scene?.pictureBeats,
             parts: scene ? [scene, ...scene.parts ?? []].map(p => ({ from: 'from' in p ? p.from : shots[0].id,
-                camera: p.videoDirection?.camera, continuity: p.videoDirection?.referenceContinuity })) : [] },
+                entryTransition: 'from' in p ? p.entryTransition ?? { transition: 'cut' } : undefined, camera: p.videoDirection?.camera, continuity: p.videoDirection?.referenceContinuity })) : [] },
         shots, lastReview: record };
 }
 export function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, input, expectedFileHash) {

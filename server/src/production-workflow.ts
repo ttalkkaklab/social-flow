@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { atomicJson, canonicalPath, replaceBoardFile } from './routing-files.js';
 import { sceneDurationFindings } from './video-routing.js';
 import { requireReadyProject } from './project.js';
-import { readOpeningReviewSummary } from './opening-review.js';
+import { placedJoinAudio, readOpeningReviewSummary } from './opening-review.js';
 
 /** Production tracking is independent of the ordered editorial handoffs. */
 export const STAGES = ['characters', 'text_storyboard', 'music_spotting', 'context_review', 'props', 'backgrounds',
@@ -201,8 +201,11 @@ function requireStoryOutline(episode: string, existing?: ReturnType<typeof board
   const hooks = load(fileURLToPath(new URL('../../skills/storyboard/references/opening-hook.js', import.meta.url)));
   const violations: { what: string }[] = hooks.checkBoardHook(board, path.dirname(file));
   if (violations.length) throw new Error(violations.map(issue => issue.what).join('; '));
+  const contract = shared('../../skills/storyboard/references/structure-contract.js');
+  const edits = contract.sceneEditFindings(contract.sceneEditReview(board,undefined,placedJoinAudio(board,path.dirname(file)))).filter((issue:{level:string}) => issue.level === 'bad');
+  if (edits.length) throw new Error(edits.map((issue:{code:string;where:string;what:string}) =>
+    issue.code + ' (' + issue.where + '): ' + issue.what).join(' / '));
   if (board.STORY?.version === 'story-v2') {
-    const contract = load(fileURLToPath(new URL('../../skills/storyboard/references/structure-contract.js', import.meta.url)));
     const conflicts = (board.STRUCTURE?.scenes ?? [])
       .flatMap((scene: {no:number}) => contract.sceneGeography(board, scene.no).findings)
       .concat(sceneDurationFindings(board, episode));

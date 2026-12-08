@@ -327,6 +327,7 @@
   }
   .shot-nav a[aria-current="location"] { box-shadow: inset 0 0 0 1px var(--accent); }
   .shot-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+  .shot-nav a .size-ico { width: 22px; height: 22px; margin-inline-start: 4px; flex: none; }
   .review-board .scene, .review-board .sec, .review-shots [id^="scene-"] { scroll-margin-top: var(--shot-nav-offset, 24px); }
   @media print { .shot-nav { display: none; } }
   .docnav {
@@ -648,6 +649,8 @@
   .scene-band-body > article.scene:last-child { margin-bottom: var(--s3); }
   .scene-camera-route { padding: var(--s4); margin-bottom: var(--s3); background: var(--card); border: 1px solid var(--hair); border-radius: var(--ds-radius-lg); }
   .scene-camera-route h3 { margin: 0; font-size: var(--t-body); }
+  .scene-camera-route .scene-overview-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); }
+  .scene-overview-head .scene-exit { align-self: center; margin: 0; }
   .scene-camera-route > p { margin: var(--s2) 0; white-space: pre-line; }
   .camera-anchors { display: flex; gap: var(--s3); overflow-x: auto; margin: var(--s3) 0 0; padding: 0 0 var(--s2); list-style: none; }
   .camera-anchors > li { flex: 0 0 min(15rem, 82%); border-inline-start: 2px solid var(--hair); padding-inline-start: var(--s3); font-size: var(--t-cap); overflow-wrap: anywhere; }
@@ -1663,6 +1666,7 @@ body:has(.ep-actions:not([hidden])) main.wrap {padding-bottom:calc(90px + env(sa
 <script src="./motion-graphics.js"></script>
 <script src="./production-mode.js"></script>
 <script src="./style-samples.js"></script>
+<script src="./scene-acting.js"></script>
 <script src="./structure-contract.js"></script>
 <script src="./story-performance.js"></script>
 <script src="./film-techniques.js"></script>
@@ -2157,7 +2161,7 @@ window.STORYBOARD_READY = (async function () {
       transitionNames: { cut: "Straight cut", dip: "Fade through black", "dip:white": "Fade through white", jcut: "Sound leads, then picture cuts", dissolve: "Cross dissolve", iris: "Circle reveal", blur: "Blur dissolve", zoom: "Zoom fade", push: "Slide reveal", whip: "Whip pan" },
       transitionHint: {
         cut: "Picture and sound change together, no added pre-roll. For a cut on action, an eyeline or composition match, or a reveal that lands on the new frame.",
-        jcut: "The next line starts over the continuing outgoing footage (0.24s), then the picture cuts. For two shots of one place and one moment, size or angle changed.",
+        jcut: "The incoming voice or sound starts while the departing picture still holds (default lead 0.24s). Use it to hear the caller while we watch the listener react.",
         dissolve: "The next picture melts up through the old one (0.40s). Time passed or the place changed, and the pictures should blend without black.",
         dip: "The old picture fades to black, then the next fades in (up to 0.30s each). A chapter or act break, a jump the story treats as a distance.",
         "dip:white": "The same fade through white — it reads as a flash.",
@@ -2525,7 +2529,7 @@ window.STORYBOARD_READY = (async function () {
       transitionNames: { cut: "바로 전환", dip: "검정 페이드", "dip:white": "흰색 페이드", jcut: "다음 목소리 먼저, 화면은 뒤에 전환", dissolve: "화면 겹치며 전환", iris: "원이 열리며 전환", blur: "흐려지며 전환", zoom: "확대하며 전환", push: "밀어내며 전환", whip: "빠르게 휘돌며 전환" },
       transitionHint: {
         cut: "그림과 소리가 함께 바뀝니다. 동작 연결, 시선·구도 맞춤, 새 화면에서 드러나는 공개에 씁니다.",
-        jcut: "다음 대사가 앞 화면 위에서 먼저 시작하고(0.24초) 화면이 뒤따라 바뀝니다. 같은 장소·같은 순간을 크기나 각도만 바꿔 이을 때 씁니다.",
+        jcut: "다음 씬의 목소리나 소리가 먼저 들리고 화면이 뒤따라 바뀝니다. 예를 들어 문밖의 목소리를 들으며 방 안에 있는 사람의 표정을 잠깐 더 봅니다. 기본 간격은 0.24초입니다.",
         dissolve: "다음 화면이 앞 화면을 뚫고 0.40초 동안 떠오릅니다. 시간이 흘렀거나 장소가 바뀌었는데 검정 없이 이을 때 씁니다.",
         dip: "앞 화면이 검정으로 사라진 뒤 다음 화면이 나타납니다(각 최대 0.30초). 장·막이 바뀌거나 이야기가 거리를 두고 건너뛸 때 씁니다.",
         "dip:white": "같은 페이드를 흰색으로 거칩니다. 섬광처럼 읽힙니다.",
@@ -3108,14 +3112,16 @@ window.STORYBOARD_READY = (async function () {
     return window.VIDEO_PRODUCTION_REVIEW.currentPlan((window.VIDEO_PRODUCTION || {}).candidates, grp.scene,
       ids || grp.items.map(function (item) { return item.s.id; }));
   }
-  function sceneCameraRouteHtml(scene, group, parts) {
+  function sceneCameraRouteHtml(scene, group, parts, exitIcon) {
     var ko = LANG === 'ko', route = scene?.directionDefaults?.cameraPolicy;
     var title = (parts.length ? T.sceneNamed(group.scene) + ' · ' : '') + (ko ? '씬 카메라 동선' : 'Scene camera path');
-    var html = '<section class="scene-camera-route" aria-label="' + esc(title) + '"><h3>' + esc(title) + '</h3><p>' +
-      (route ? copy(route) : (ko ? '씬 전체의 카메라 동선이 아직 기록되지 않았습니다.' : 'The scene camera path has not been recorded.')) + '</p>';
+    var heading = '<h3>' + esc(title) + '</h3>';
+    if (parts.length) heading = '<div class="scene-overview-head">' + heading + exitIcon + '</div>';
     var sceneMoves = scene?.directionDefaults?.cameraMoves;
+    var html = '<section class="scene-camera-route" aria-label="' + esc(title) + '">' + heading;
+    if (route || !Array.isArray(sceneMoves)) html += '<p>' +
+      (route ? copy(route) : (ko ? '씬 전체의 카메라 동선이 아직 기록되지 않았습니다.' : 'The scene camera path has not been recorded.')) + '</p>';
     if (Array.isArray(sceneMoves)) {
-      if (!route) html = '<section class="scene-camera-route" aria-label="' + esc(title) + '"><h3>' + esc(title) + '</h3>';
       html += '<p>' + (ko ? '이동 구간 밖에서는 카메라 고정' : 'Hold the camera outside the listed moves') + '</p>';
       sceneMoves.forEach(function (move) {
         var owner = group.items.find(function (item) { return item.s.pictureBeat === move.pictureBeat; });
@@ -3800,7 +3806,7 @@ window.STORYBOARD_READY = (async function () {
   /* Transition pictograms (scenes-schema §scene transition) — the old picture A on the left, the
      next picture B on the right; push and whip are drawn left → right and turned for the others. */
   var JOIN_KINDS = ["cut", "jcut", "dissolve", "dip", "dip:white", "iris", "blur", "zoom", "push", "whip"];
-  var JOIN_SECONDS = { jcut: .24, dissolve: .40, iris: .40, blur: .40, zoom: .32, push: .32, whip: .24 };
+  var JOIN_SECONDS = window.STRUCTURE_CONTRACT?.MOVING_JOIN_SECONDS || {};
   var JOIN_FAMILY = { cut: "t-cut", jcut: "t-cut", dissolve: "t-blend", dip: "t-blend", "dip:white": "t-blend", blur: "t-blend",
                       iris: "t-move", zoom: "t-move", push: "t-move", whip: "t-move" };
   var JOIN_TURN = { l2r: 0, u2d: 90, r2l: 180, d2u: 270 };
@@ -3834,13 +3840,16 @@ window.STORYBOARD_READY = (async function () {
     var kind = t === "dip:white" ? t : String(t || "").split(":")[0], dir = String(t || "").split(":")[1];
     return (T.transitionNames[kind] || t) + (kind !== "dip:white" && T.transitionDirs[dir] ? " · " + T.transitionDirs[dir] : "");
   }
-  function sceneExitIcon(group) {
+  function sceneExitIcon(group, scene) {
+    if (!scene && group.items.every(function (item) { return item.s.type === 'broll' || item.s.type === 'outro'; })) return '';
     var last = group.items.at(-1);
     var next = last && SCENES.slice(last.i + 1).find(function (shot) { return shot.type !== 'broll' && shot.type !== 'outro'; });
-    var exit = sceneExitPlan.exits.get(group.scene) || {transition:next ? next.transition || 'cut' : 'end'};
+    var exit = scene?.exitTransition || sceneExitPlan.exits.get(group.scene) || {transition:next ? next.transition || 'cut' : 'end'};
     var effect = exit.transition;
     var label = effect === 'end' ? (LANG === 'ko' ? '그대로 끝내기' : 'End on this shot') : joinName(effect);
     var title = (LANG === 'ko' ? '씬 전환 · 편집 · ' : 'Scene exit · edit · ') + label;
+    var source = !scene?.exitTransition && sceneExitPlan.sources?.get(group.scene);
+    if (source === 'inferred' || source === 'legacy_shot') title += ' · ' + (source === 'inferred' ? (LANG === 'ko' ? '자동 추정' : 'Inferred') : (LANG === 'ko' ? '이전 샷 설정' : 'Legacy shot edit'));
     if (exit.transitionSeconds !== undefined) title += ' · ' + exit.transitionSeconds + (LANG === 'ko' ? '초' : 's');
     return '<span class="scene-exit" data-transition="' + esc(effect) + '" title="' + esc([title, exit.reason, exit.continuity].filter(Boolean).join(' · ')) + '">' +
       joinIcon(effect) + '<span>' + esc(title) + '</span></span>';
@@ -6142,13 +6151,14 @@ window.STORYBOARD_READY = (async function () {
     }
     var parent = hasSceneField && stScene(grp.scene), parts = scenePartsOf(parent, grp);
     var players = hasSceneField ? scenePlayers(grp, parts) : [];
+    var exitIcon = hasSceneField ? sceneExitIcon(grp, parent) : '';
     var routeHtml = hasSceneField ? sceneRenderHtml(parent, grp.items) : '';
-    var cameraRoute = hasSceneField ? sceneCameraRouteHtml(parent, grp, parts) : '';
+    var cameraRoute = hasSceneField ? sceneCameraRouteHtml(parent, grp, parts, exitIcon) : '';
     if (parts.length) h += '<div id="scene-' + esc(String(grp.scene)) + '">' + cameraRoute;
-    (parts.length ? parts : [grp]).forEach(function (card,index) { renderSceneCard(card, parent, players, index === 0, index === parts.length - 1 || !parts.length, parts.length ? '' : cameraRoute, index === 0 ? routeHtml : ''); });
+    (parts.length ? parts : [grp]).forEach(function (card,index) { renderSceneCard(card, parent, players, index === 0, index === parts.length - 1 || !parts.length, parts.length ? '' : cameraRoute, index === 0 ? routeHtml : '', exitIcon); });
     if (parts.length) h += "</div>";
   });
-  function renderSceneCard(grp, parent, players, firstPart, lastPart, cameraRoute, routeHtml) {
+  function renderSceneCard(grp, parent, players, firstPart, lastPart, cameraRoute, routeHtml, exitIcon) {
     var entry = !lastPart && parent?.parts?.[grp.letter.charCodeAt(0) - 65]?.entryTransition;
     var partJoin = entry?.transition || 'cut';
     var sc = grp.scope || parent, coverage;
@@ -6178,7 +6188,7 @@ window.STORYBOARD_READY = (async function () {
            '<span class="scene-band-title">' + copy(scTitle) + "</span>" + routeHtml +
            (scTurn ? '<span class="scene-turn">' + copy(scTurn) + "</span>" : "") + clicheLane(grp.scene) +
            (scSummary ? '<p class="scene-band-synopsis">' + copy(scSummary) + "</p>" : "") +
-           sceneOutHtml(sc) + (lastPart ? sceneExitIcon(grp) : '<span class="scene-exit part-join" data-part-join="' + esc(partJoin) + '" title="' + esc(entry?.reason || '') + '">' + joinIcon(partJoin) +
+           sceneOutHtml(sc) + (lastPart ? exitIcon : '<span class="scene-exit part-join" data-part-join="' + esc(partJoin) + '" title="' + esc(entry?.reason || '') + '">' + joinIcon(partJoin) +
              (LANG === 'ko' ? '다음 파트 연결 · 편집 · ' : 'Next part · edit · ') + esc(entry ? joinName(partJoin) : (LANG === 'ko' ? '바로 전환' : 'straight cut')) + '</span>') + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + esc(guideStats) + "</span>" +
            '</summary><div class="scene-band-body">' + cameraRoute;
@@ -7100,12 +7110,15 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
     let scene, group, partLink;
     for (const node of targets) {
       const isBand = node.matches('.scene-band');
-      const sceneId = node.closest('[id^="scene-"]')?.id || '';
+      const sceneNode = node.closest('[id^="scene-"]');
+      const sceneId = sceneNode?.id || '';
       if (!scenes.has(sceneId)) {
         const name = sceneId.slice(6);
         const place = node.querySelector('.scene-band-kicker')?.textContent.trim();
         const label = sceneId ? sceneLabel + ' ' + name : shotLabel;
-        const sceneLink = sceneId ? link(sceneList, sceneId, name, [label, place].filter(Boolean).join(' · ')) : null;
+        const exit = sceneNode?.querySelector('.scene-exit[data-transition]');
+        const sceneLink = sceneId ? link(sceneList, sceneId, name, [label, place, exit?.textContent].filter(Boolean).join(' · ')) : null;
+        if (exit) sceneLink.append(exit.querySelector('svg').cloneNode(true));
         const list = row(shotLabel);
         list.setAttribute('role','group'); list.setAttribute('aria-label', sceneId ? label + ' · ' + shotLabel : shotLabel);
         scenes.set(sceneId, {list, link:sceneLink});

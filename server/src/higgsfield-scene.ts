@@ -5,7 +5,7 @@ import path from 'node:path';
 import { compileSceneTimeline, sceneCoverage, sceneTimelineWords } from './scene-video.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptTemplate } from './scene-prompt.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
-import { referenceDescription, referenceUsesByShot, attributeWords, videoTextPolicy } from './video-prompt.js';
+import { withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, videoTextPolicy } from './video-prompt.js';
 import { requiredCharacters } from './video-registry.js';
 import {
   continuityRecord,
@@ -291,7 +291,7 @@ export function composeHiggsfieldScene(
   const lines = turns.map((turn) => turn.text);
   const symbolic = (text: string) => scenePromptTemplate(text, binding, '', lines).promptTemplate;
   const composedTemplate = symbolic(composed);
-  const template = direction.prompt ?? composedTemplate;
+  const template = withOpeningSoundCues(direction.prompt ?? composedTemplate, cards);
   const resolved = resolveScenePrompt(template, binding, {strictReferences: true, composed: lines.join('\n'), lines});
   const error = resolved.issues.find(issue => issue.level === 'error');
   if (error) throw new Error(error.code + ': ' + error.detail);

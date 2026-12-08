@@ -4,9 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const carry = /^(jcut|dissolve|iris|blur|zoom|push:(l2r|r2l|u2d|d2u)|whip:(l2r|r2l|u2d|d2u))$/;
-const durations = {jcut:.24, dissolve:.40, iris:.40, blur:.40, zoom:.32, push:.32, whip:.24};
+const {MOVING_JOIN_SECONDS} = require('../../storyboard/references/structure-contract.js');
 function exitHandleSeconds(exit) {
-  return carry.test(exit?.transition) ? exit.transitionSeconds ?? durations[exit.transition.split(':')[0]] : 0;
+  return carry.test(exit?.transition) ? exit.transitionSeconds ?? MOVING_JOIN_SECONDS[exit.transition.split(':')[0]] : 0;
 }
 function seconds(value, fallback, label, max=2) {
   const n = value === undefined ? fallback : value;
@@ -115,13 +115,13 @@ function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
     }
     return [...rows[k].slice(0,4),Object.entries({...p.opts,...expected}).map(([key,value])=>key+'='+value).join(',')].join('\t');
   }).join('\n')+'\n';
-  return {cards:resolved, insertExits, ending:exits?.ending.transition ?? 'end', plan:plan.map(({opts,...p})=>p)};
+  return {cards:resolved, insertExits, ending:exits?.ending.transition ?? 'end', endingSource:exits?.sources.get(exits.finalNo) ?? 'inferred', plan:plan.map(({opts,...p})=>p)};
 }
 function write(work, scenes, options) {
   const source=fs.readFileSync(path.join(work,'cards.tsv'),'utf8');
   const result=compile(scenes,source,{...options,final:true});
   fs.writeFileSync(path.join(work,'cards.resolved.tsv'),result.cards);
-  fs.writeFileSync(path.join(work,'edit-plan.json'),JSON.stringify({version:1, cardsSha256:createHash('sha256').update(result.cards).digest('hex'), ending:result.ending, insertExits:result.insertExits, shots:result.plan},null,2)+'\n');
+  fs.writeFileSync(path.join(work,'edit-plan.json'),JSON.stringify({version:1, cardsSha256:createHash('sha256').update(result.cards).digest('hex'), ending:result.ending, endingSource:result.endingSource, insertExits:result.insertExits, shots:result.plan},null,2)+'\n');
   return result;
 }
 function preview(board, options) {

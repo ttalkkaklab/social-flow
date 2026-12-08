@@ -1,3 +1,4 @@
+(function (root) {
 'use strict';
 const TEXT_FIELDS = ['context', 'intent', 'emotion', 'vocal', 'visual'];
 function actingErrors(acting) {
@@ -293,4 +294,6 @@ function sceneVideoPrompt(performance, mode, scene = {}) {
   const visualDirection = value => performance.filter(line => line.kind !== 'action' && line.text).reduce((text,line) => text.split(line.text).join('the supplied speech'), String(value));
   return ['A clean cinematic image with an unobstructed scene and text-free surfaces.', route, visualDirection(sceneDirection(scene, performance)), ...beats, VIDEO_TEXT_POLICY].join('\n');
 }
-module.exports={estimateSpeechSeconds,estimateSpeech,speechLanguage,actingErrors,resolvedStyle,directionSupport,speechRevisionPayload,VIDEO_TEXT_POLICY,VIDEO_PROP_TEXT_POLICY,sceneVideoPrompt,planScenePerformance,sceneDirection,scenePerformancePayload,cameraLock,performanceBeats,hasCuedThought,withThoughtClock,productionPerformance};
+if (typeof module === 'object' && module.exports) module.exports={estimateSpeechSeconds,estimateSpeech,speechLanguage,actingErrors,resolvedStyle,directionSupport,speechRevisionPayload,VIDEO_TEXT_POLICY,VIDEO_PROP_TEXT_POLICY,sceneVideoPrompt,planScenePerformance,sceneDirection,scenePerformancePayload,cameraLock,performanceBeats,hasCuedThought,withThoughtClock,productionPerformance};
+else root.SCENE_ACTING = {planScenePerformance};
+})(typeof window !== "undefined" ? window : globalThis);

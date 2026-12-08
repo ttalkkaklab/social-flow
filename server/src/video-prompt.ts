@@ -430,12 +430,25 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
 type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id?: string; speed?:string; planned?:boolean; route?: {technique:string; cue:string; target:string; path:string; end:string; speed?:string} };
 type ResolvedRows = Record<string, ResolvedAttribute>;
 const directions = () => load('../../skills/storyboard/references/scene-direction.js') as {
+  openingSoundWords(card:unknown):string;
   framing(card:unknown): {size:string;angle:string;crop:string;cutRole:string;viewpoint:string}; framingTerms(card:unknown): string[]; opticsWords(camera:unknown): string;
   resolve(scene: unknown, cards: unknown[]): { defaults:ResolvedRows; common:ResolvedRows; shots:ResolvedRows[] };
   notes(card: unknown, accept:(cue:string)=>boolean, visualOnly:boolean, concise?:boolean, scenePrompt?:boolean, productionOnly?:boolean, untimed?:boolean): {actions:string[]; fallback:string[]; motion:string[]; blocking:string; sound:string; end:string; beats:string[]};
   withCameraDefaults(cards:Record<string,unknown>[], scenes:unknown): Record<string,unknown>[];
   labels:Record<string, [string,string]>; movement(id: string): string | undefined;
 };
+/** Bind timed native cues to the numbered shots in the actual adapter prompt. */
+export function withOpeningSoundCues(prompt:string, cards:Record<string,unknown>[]) {
+  // Prompt drafts can be saved from a previous request. Refresh the compiler's cue rows
+  // when the director moves or clears one, keeping the author's own paragraphs.
+  const base = prompt.split('\n').filter(line => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line)).join('\n');
+  const required = cards.flatMap((card,index) => {
+    const words = directions().openingSoundWords(card);
+    const line = 'Opening sound for shot ' + (index + 1) + '. ' + words;
+    return words ? [line] : [];
+  });
+  return [base,...required].join('\n');
+}
 export function resolvedDirection(scene: unknown, cards: unknown[]) { return directions().resolve(scene, cards); }
 export function framesSpeakingFace(card: Record<string,unknown>, speaker: string): boolean {
   const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);

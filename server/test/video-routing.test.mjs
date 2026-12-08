@@ -1283,14 +1283,29 @@ test('stored H3 dialogue binds each on-screen turn to its submitted face and voi
  const direction=f.board.STRUCTURE.scenes[0].videoDirection;
  f.board.SCENES[1].referenceImage='guest.png';
  direction.prompt='[Shot 1] {hero.voice} asks: "You came."\n[Shot 2] {guest.voice} replies: "I stayed."';
+ f.board.SCENES[0].openingSound={description:'A bicycle bell rings.',atSeconds:.08};
  f.save();
  const input={episode:f.episode,sceneNo:1,requestId:'speaker-links',maxCostUsd:0};
  const plan=planVideo(input,false);
+ assert.throws(()=>planVideo({...input,args:{generateAudio:false}},false),/scene_(?:opening_sound|dialogue_audio)_required/);
+ assert.match(plan.sceneRequest.prompt,/Opening sound for shot 1\. 0\.08 seconds after this shot opens: A bicycle bell rings\./);
  assert.match(plan.args.prompt,/shot 1, only hero \(\{hero.face\}\) speaks using \{hero.voice\}/);
  assert.match(plan.sceneRequest.prompt,/shot 2, only guest \(<Picture 2>\) speaks using <Audio 2>/);
  direction.prompt=direction.prompt.replace('{guest.voice} replies: ', '{hero.voice} replies:\n');
  f.save();
  assert.throws(()=>planVideo(input,false),/scene_dialogue_speaker/);
+ delete direction.prompt;
+ f.save();
+ direction.prompt=planVideo(input,false).args.prompt;
+ assert.equal(direction.prompt.match(/A bicycle bell rings\./g)?.length,1);
+ f.board.SCENES[0].openingSound={description:'A coin drops.',atSeconds:.16};
+ f.save();
+ const revised=planVideo(input,false).sceneRequest.prompt;
+ assert.doesNotMatch(revised,/bicycle bell/);
+ assert.match(revised,/Opening sound for shot 1\. 0\.16 seconds after this shot opens: A coin drops\./);
+ delete f.board.SCENES[0].openingSound;
+ f.save();
+ assert.doesNotMatch(planVideo(input,false).sceneRequest.prompt,/bicycle bell|coin drops/);
 });
 
 test('each part of a scene spends its own five attempts and pins its own take key', async t => {

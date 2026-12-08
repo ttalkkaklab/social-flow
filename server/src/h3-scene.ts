@@ -11,7 +11,7 @@ import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription, type SpeakerVoice } from './video-voice.js';
 import type { SceneVideoDirection } from './msr-opening.js';
-import { referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 
 const load = createRequire(import.meta.url);
 type Line = { id?:string; acting?:Parameters<typeof sceneVoiceDirection>[0]; speaker: string; tts: string; delivery: string; voiceoverKind?:string; audio?: {path?: string} };
@@ -619,7 +619,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       scoped = scoped.slice(0,at) + ' ' + cameraNotes[i] + ' ' + scoped.slice(at);
     }
   }
-  const prompt = stored === undefined ? scoped : [scoped, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n');
+  const prompt = withOpeningSoundCues(stored === undefined ? scoped :
+    [scoped, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards);
   if (!backgroundMusic) assertUnscoredPrompt(prompt,[...spoken]);
   if (stored !== undefined) {
     // The shared video planner binds visible cast after each adapter has assigned its final media slots.
