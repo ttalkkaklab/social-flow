@@ -3117,11 +3117,11 @@ window.STORYBOARD_READY = (async function () {
     var title = (parts.length ? T.sceneNamed(group.scene) + ' · ' : '') + (ko ? '씬 카메라 동선' : 'Scene camera path');
     var heading = '<h3>' + esc(title) + '</h3>';
     if (parts.length) heading = '<div class="scene-overview-head">' + heading + exitIcon + '</div>';
-    var html = '<section class="scene-camera-route" aria-label="' + esc(title) + '">' + heading + '<p>' +
-      (route ? copy(route) : (ko ? '씬 전체의 카메라 동선이 아직 기록되지 않았습니다.' : 'The scene camera path has not been recorded.')) + '</p>';
     var sceneMoves = scene?.directionDefaults?.cameraMoves;
+    var html = '<section class="scene-camera-route" aria-label="' + esc(title) + '">' + heading;
+    if (route || !Array.isArray(sceneMoves)) html += '<p>' +
+      (route ? copy(route) : (ko ? '씬 전체의 카메라 동선이 아직 기록되지 않았습니다.' : 'The scene camera path has not been recorded.')) + '</p>';
     if (Array.isArray(sceneMoves)) {
-      if (!route) html = '<section class="scene-camera-route" aria-label="' + esc(title) + '"><h3>' + esc(title) + '</h3>';
       html += '<p>' + (ko ? '이동 구간 밖에서는 카메라 고정' : 'Hold the camera outside the listed moves') + '</p>';
       sceneMoves.forEach(function (move) {
         var owner = group.items.find(function (item) { return item.s.pictureBeat === move.pictureBeat; });

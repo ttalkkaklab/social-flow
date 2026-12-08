@@ -508,6 +508,8 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   assert.doesNotMatch(first,/second\.png|Second draft/);
   assert.match(second, /<summary class="scene-band-head".*scene-notes-2-B-settings.*second\.png.*Second draft/s);
   assert.doesNotMatch(second, /first\.png|picked-A|stale-B|First draft|First take only/);
+  sc.directionDefaults = {cameraMoves:[]};
+  assert.match(render(), /class="scene-overview-head"><h3>[^<]+<\/h3><span class="scene-exit" data-transition="end"/);
   window.VIDEO_PRODUCTION_REVIEW.scenePlayback = (report, stored, scene, ids, part) => part ? undefined : 'whole.mp4';
   assert.match(render(), /src="whole\.mp4"/);
   assert.doesNotMatch(render(), /src="(?:first|second)\.mp4"/);
