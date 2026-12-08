@@ -11,3 +11,7 @@ Target: improve storyboard authoring until an independent director scores it at 
 | Objective gate | 25 | Full server check, skill lint and format lint all pass. A failing gate or a critical defect prevents a pass. |
 
 An editor may choose the same effect repeatedly. The score measures authoring and review behavior. It does not measure audience response or decoded episode footage.
+
+## Outcome
+
+The independent director awarded **98/100**, with zero critical defects. Earlier reviews identified late or unbound J-cut sounds and incoming pictures that could change without reopening the outgoing review. The plugin now checks the retained sound interval and uses the incoming shot's bound image brief and staging in the review. The real EP02 page shows the saved edit for every authored scene. See the [final director score and remaining limitation](verify-16.md).
