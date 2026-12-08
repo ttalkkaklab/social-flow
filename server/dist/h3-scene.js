@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { genaiSceneFrames, genaiSceneSchema, H3_FRAMES, sceneLabels, resolveScenePrompt } from './genai-scene.js';
 import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
+import { assertCameraParagraphs } from './scene-camera-review.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
@@ -417,7 +418,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         12 - slotCount - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0) : 9 - slotCount);
     const usedIds = new Set([...references.keys(), ...cast.keys(), ...shots.map(shot => shot.id), ...guidePictures.map(pic => pic.id)]);
     const rank = (tags) => tags.some(t => ['speaker', 'angle', 'action_start', 'reaction', 'result'].includes(t)) ? 0 : 1;
-    for (const frame of [...orderedFrames].sort((a, b) => Number(!!b.required) - Number(!!a.required) || rank(a.triggers) - rank(b.triggers) || a.index - b.index || a.shotIndex - b.shotIndex)) {
+    for (const frame of [...orderedFrames].sort((a, b) => Number(!!(b.required || b.cameraAnchor)) - Number(!!(a.required || a.cameraAnchor)) || rank(a.triggers) - rank(b.triggers) || a.index - b.index || a.shotIndex - b.shotIndex)) {
         const file = frameFiles.get(frame);
         if (!file)
             continue;
@@ -449,6 +450,25 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         cues.push(label + (phase ? ' (' + phase + ')' : ''));
         guideCues.set(frame.shotId, cues);
     }
+    const cameraNotes = coverage.shots.map((rows, index) => {
+        const camera = rows.camera;
+        if (!camera?.planned)
+            return '';
+        if (!camera.route)
+            return 'Hold the camera fixed for this setup.';
+        const anchors = orderedFrames.filter(frame => frame.shotIndex === index && frame.cameraAnchor);
+        if (anchors.length < 2 || anchors[0].cameraAnchor !== 'start' || anchors.at(-1)?.cameraAnchor !== 'end' ||
+            anchors.slice(1, -1).some(frame => frame.cameraAnchor !== 'via'))
+            throw new Error('scene_camera_anchors: ' + cards[index].id + ' needs ordered start, optional via, and end pictures.');
+        const pictures = anchors.map(frame => {
+            const label = selectedGuides.get(frame);
+            if (!label)
+                throw new Error('scene_camera_anchor_unbound: ' + frame.shotId + ' ' + frame.cameraAnchor +
+                    ' needs a picture slot. Keep the move together and split at a different setup if necessary.');
+            return frame.cameraAnchor + ' ' + label;
+        });
+        return attributeWords('camera', camera) + ' One uninterrupted camera move: ' + pictures.join(', ') + '.';
+    });
     const guideNotes = [...guideCues].map(([shotId, cues]) => 'Shot ' + (timeline.shotIds.indexOf(shotId) + 1) + ' follows these visual states in order: ' + cues.join(', ') + '.');
     const castVoices = [...cast.keys()].flatMap(id => voices.has(id) ? [voices.get(id)] : []);
     const guidance = castVoices.map((speaker, i) => {
@@ -617,7 +637,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             return introduction + ' ' + referenceUsesByShot(uses, timeline.shotIds);
         }),
         'Follow the described camera movement and actions in order.',
-        cards.length > 1 && 'Choose when to change views from the action, dialogue and reactions.',
+        cards.length > 1 && (cameraNotes.some(Boolean) ? 'Change views at the numbered shot boundaries. Play the guides within each setup continuously.' : 'Choose when to change views from the action, dialogue and reactions.'),
         ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Let each line finish naturally. Keep each voice across changes in emotion.'] : []),
         ...sharedBeats, ...beats, ...guideNotes,
         handleFrames && 'After the final line and action, keep filming the closing picture in motion without further speech. Stay in this setting through the last frame.',
@@ -639,7 +659,22 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         ...(stored.includes(policy) ? [] : [policy]),
         ...(stored.split('\n').some(line => line.trim() === music) ? [] : [music]),
     ];
-    const prompt = stored === undefined ? composedPrompt : [stored, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n');
+    let scoped = stored ?? composedPrompt;
+    if (cameraNotes.some(Boolean)) {
+        scoped = scoped.replace(/^(\s*)Shot (\d+):/gim, '$1[Shot $2]');
+        const headings = [...scoped.matchAll(/^\s*\[Shot (\d+)\]/gim)];
+        if (stored && owner)
+            assertCameraParagraphs(owner, cards, stored);
+        if (cards.length > 1 && (headings.length !== cards.length || headings.some((m, i) => Number(m[1]) !== i + 1)))
+            throw new Error('scene_camera_scope: use one numbered [Shot N] paragraph per setup so each camera anchor stays with its shot.');
+        for (let i = cards.length - 1; i >= 0; i--) {
+            if (!cameraNotes[i])
+                continue;
+            const at = headings[i] ? headings[i].index + headings[i][0].length : 0;
+            scoped = scoped.slice(0, at) + ' ' + cameraNotes[i] + ' ' + scoped.slice(at);
+        }
+    }
+    const prompt = stored === undefined ? scoped : [scoped, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n');
     if (!backgroundMusic)
         assertUnscoredPrompt(prompt, [...spoken]);
     if (stored !== undefined) {
@@ -647,7 +682,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         for (const ref of references.values())
             if (!prompt.includes('{' + ref.id + '.'))
                 warnings.push(`h3_picture_unnamed: ${ref.id} is sent as a reference that the stored prompt never names.`);
-        const sections = cameraPromptSections(stored, cards.length, false);
+        const sections = cameraPromptSections(scoped, cards.length, false);
         const cameraValues = coverage.shots.map(rows => {
             const value = rows.camera?.value;
             return value?.startsWith('camera.') ? load('../../skills/storyboard/references/scene-direction.js').movement(value) ?? value : value;
@@ -655,7 +690,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         // A shared movement can direct the whole take when each shot uses that setup.
         // A preamble summarizing several moves cannot attest which one happens in a given shot.
         const sameMove = cameraValues.every(value => value === cameraValues[0]);
-        const sharedSections = sameMove ? cameraPromptSections(stored, cards.length) : undefined;
+        const sharedSections = sameMove ? cameraPromptSections(scoped, cards.length) : undefined;
         if (!sections && cameraValues.some(Boolean))
             warnings.push('h3_camera_scope_unconfirmed: use one numbered paragraph per shot to compare the stored camera directions with the board.');
         for (const [i, card] of cards.entries()) {

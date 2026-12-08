@@ -324,7 +324,7 @@ and articulated parts at every frame, with 3D illustration or photoreal material
 curved arrows ([object authoring](skills/storyboard/references/mesh-objects.md)), held to the quality of
 `skills/storyboard/examples/reference-slide.html`. Generated video is
 reserved for essential continuous action, with no subtitles burned into the picture. **Every cut is chosen by purpose** (user directive 2026-09-06):
-the storyboard reads the narration first and writes `shot.render` — a still under a camera
+the director reads the scene first and writes `STRUCTURE.scenes[].render` — a still under a camera
 move, a 3D character scene, a 3D object scene, a data graph, or generated video — with the
 reason for the choice ([render routing](skills/storyboard/references/render-routing.md)). The
 opening goes through the same choice, so no cut is paid video merely because it starts the

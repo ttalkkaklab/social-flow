@@ -11,12 +11,21 @@ export const openingPositionsSchema = z.array(z.object({
 }).strict(), { required_error: 'openingPositions required: inspect the opening image and describe each character and its reference images' }).describe('Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.');
 const sceneText = z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Write scene direction in English' + QUOTED_WORDS);
 const load = createRequire(import.meta.url);
+const movingTechnique = sceneText.refine(id => {
+    const move = load('../../skills/storyboard/references/scene-direction.js').movement(id);
+    return !!move && move !== 'static';
+}, 'Choose a moving camera technique. Unlisted beats hold their framing.');
 export const sceneDefaultsSchema = z.object({
+    cameraMoves: z.array(z.object({
+        pictureBeat: z.string().trim().min(1).describe('Key of the scene picture beat containing this uninterrupted move'),
+        technique: movingTechnique, cue: sceneText, target: sceneText, path: sceneText, end: sceneText,
+        speed: z.enum(['slow', 'steady', 'fast']).optional(),
+    }).strict()).refine(rows => new Set(rows.map(row => row.pictureBeat)).size === rows.length, 'Give each moving setup one camera route').optional().describe('Scene-owned camera moves in viewing order. Use [] for a held scene. Unlisted beats hold. Each moving shot needs guideFrames marked cameraAnchor start, optional via, and end.'),
     camera: sceneText.refine(id => !!load('../../skills/storyboard/references/scene-direction.js').movement(id), 'Choose a movement ID from the camera catalogue').optional(),
     cameraPolicy: sceneText.optional(), depthPolicy: sceneText.optional(), lensPolicy: sceneText.optional(),
     soundPerspective: z.enum(['near', 'full']).optional(),
     axis: sceneText.optional(), continuity: sceneText.optional(), lighting: sceneText.optional(), attention: sceneText.optional(),
-}).strict().describe('Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Set camera for an inherited movement ID, axis for the initial screen side and soundPerspective for the default listening perspective. Local focus, framing and state changes coexist with scene rules.');
+}).strict().describe('Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.');
 const frame = z.number().int().nonnegative();
 export const transitionCueSchema = sceneText.describe('Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.');
 export const shotTimelineSchema = z.object({

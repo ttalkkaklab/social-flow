@@ -154,16 +154,23 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   const shotOwner = sceneNo === undefined && (stored.SCENES || []).find(s => String(s.id ?? s.shot?.id) === shotId);
   const board = sceneNo !== undefined ? parts.partView(stored, sceneNo, part)
     : shotOwner && parts.shotPart(stored, shotOwner) ? parts.partView(stored, shotOwner.scene, parts.shotPart(stored, shotOwner)) : stored;
-  if (verifyScene && sceneNo !== undefined && stored.SCENES?.some(card => card.scene === sceneNo)) verifyScene(stored, sceneNo);
   const production = board.PRODUCTION || {};
   const snapshot = readVideoSnapshot(root);
   const scenes = board.SCENES || [];
-  const storedMembers = sceneNo === undefined ? scenes.filter(s => String(s.id ?? s.shot?.id) === shotId)
-    : scenes.filter(s => s.scene === sceneNo);
-  if (sceneNo === undefined && storedMembers.length !== 1) throw new Error('shotId must identify exactly one storyboard shot');
   let scene = sceneNo === undefined ? undefined : board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
+  const storedMembers = sceneNo === undefined ? scenes.filter(s => String(s.id ?? s.shot?.id) === shotId)
+    : scenes.filter(s => s.scene === sceneNo && (!scene?.render || !['broll','outro'].includes(s.type)));
+  if (sceneNo === undefined && storedMembers.length !== 1) throw new Error('shotId must identify exactly one storyboard shot');
   if (scene?.speakers !== undefined && scene.frames === undefined && !storedMembers.some(card => card.timeline?.images?.some(pin => pin.role === 'start'))) scene = {...scene,frames:{}};
   if (sceneNo !== undefined && (!scene || !storedMembers.length)) throw new Error('sceneNo must identify a storyboard scene with shots');
+  if (!selectionOnly) {
+    const owner = scene || (shotOwner && !['broll','outro'].includes(shotOwner.type) && stored.STRUCTURE?.scenes?.find(row => row.no === shotOwner.scene));
+    const routing = require('../storyboard/references/render-routing.js');
+    const membership = owner && (scene || owner.render) ? (stored.SCENES || []).filter(card => card.scene === owner.no && !['broll','outro'].includes(card.type)) : storedMembers;
+    const issue = routing.sceneVideoIssue(owner, membership);
+    if (issue) throw new Error('scene_video_mixed_media: ' + issue);
+  }
+  if (verifyScene && sceneNo !== undefined && stored.SCENES?.some(card => card.scene === sceneNo)) verifyScene(stored, sceneNo);
   for (const card of storedMembers) {
     const issue = shotSpeakerFinding(board, card, scenes.indexOf(card)) || shotBoundaryFinding(board, card, scenes.indexOf(card));
     if (issue) throw new Error(issue.what);

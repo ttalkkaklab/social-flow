@@ -682,7 +682,7 @@ function reviewAnimatics(win,dir){
   return items;
 }
 function readBoard(p){const {readScenes}=require('../../autoproduce/references/cost-preview.js');return readScenes(p);}
-function saveBoard(p,win){const content=Object.entries(win).filter(([k])=>/^[A-Z][A-Z0-9_]*$/.test(k)).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v,null,2)+';').join('\n');const tmp=p+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,content+'\n');fs.renameSync(tmp,p);}
+function saveBoard(p,win){win={...win,SCENES:require('./render-routing.js').sceneRenderShots(win,true)};const content=Object.entries(win).filter(([k])=>/^[A-Z][A-Z0-9_]*$/.test(k)).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v,null,2)+';').join('\n');const tmp=p+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,content+'\n');fs.renameSync(tmp,p);}
 async function run(args,buildProxy){
   const {action}=args;
   if(action==='sheet_asset')return sheets.register(args,buildProxy,blender);

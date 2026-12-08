@@ -5,7 +5,7 @@ import * as nodeModule from 'node:module';
 import { dirname, join, relative, sep } from 'node:path';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import { cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
+import { assertCameraPrompt, cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
@@ -106,6 +106,10 @@ function writeStory(input) {
         throw new Error(result.stderr.trim() || 'Story document writer failed');
     return JSON.parse(result.stdout);
 }
+function videoPromptIssue(board, scene) {
+    const cards = (board.SCENES ?? []).filter(card => card.scene === scene.no && !['broll', 'outro'].includes(card.type));
+    return load(join(PLUGIN_ROOT, 'skills/storyboard/references/render-routing.js')).sceneVideoIssue(scene, cards);
+}
 function readPrompts({ episode }) {
     const dir = directoryFor(episode);
     const { win, sha256 } = readBoard(dir);
@@ -116,9 +120,11 @@ function readPrompts({ episode }) {
         return { sceneNo, status, revision };
     });
     return { sha256, boardRevision, validatedRevisions, tracked, cameraReviews,
-        imagePromptDrafts: (win.SCENES ?? []).flatMap(shot => Object.entries(shot.visual?.imagePromptDrafts ?? {})
-            .map(([role, prompt]) => ({ id: shot.id, role, prompt }))),
-        videoPrompts: (win.STRUCTURE?.scenes ?? []).flatMap(scene => [
+        imagePromptDrafts: (win.SCENES ?? []).flatMap(shot => [
+            ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role, prompt]) => ({ id: shot.id, role, prompt })),
+            ...(shot.visual?.guideFrames ?? []).flatMap((guide, i) => guide.prompt ? [{ id: shot.id, guideFrame: i + 1, prompt: guide.prompt }] : []),
+        ]),
+        videoPrompts: (win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene)).flatMap(scene => [
             { sceneNo: scene.no, prompt: scene.videoDirection?.prompt ?? null },
             ...(scene.parts ?? []).map((part, i) => ({ sceneNo: scene.no, part: String.fromCharCode(66 + i), prompt: part.videoDirection?.prompt ?? null })),
         ]),
@@ -143,10 +149,14 @@ function writePrompts(input) {
         const scene = scenes.find(row => row.no === sceneNo);
         if (!scene)
             throw new Error('Unknown scene ' + sceneNo);
+        const issue = videoPromptIssue(win, scene);
+        if (issue)
+            throw new Error('scene_video_mixed_media: scene ' + sceneNo + ' ' + issue);
         const key = sceneNo + '-' + (part ?? 'A');
         if (targets.has(key))
             throw new Error('Duplicate video prompt for ' + key);
         targets.add(key);
+        assertCameraPrompt(scene, (win.SCENES ?? []).filter(card => card.scene === sceneNo), prompt, part);
         if (part && !scene.parts?.length)
             throw new Error('Unknown scene part ' + key);
         if (part && part !== 'A') {
@@ -200,6 +210,6 @@ export const episodeAuthoringTools = [
 ];
 export const storyboardAliases = [
     { name: 'storyboard_sequence', source: 'story_sequence', description: 'Create or revise the episode sequences and their story purposes.' },
-    { name: 'storyboard_scene', source: 'story_scene', description: 'Direct scenes within sequences, including their exits and generation parts.' },
-    { name: 'storyboard_shot', source: 'story_shot', description: 'Add or revise ordered shot cards within a directed scene.' },
+    { name: 'storyboard_scene', source: 'story_scene', description: 'Direct camera movement per scene in directionDefaults.cameraMoves, keyed by pictureBeat. Set technique, cue, target, physical path and end. Unlisted setups hold. Bind start, optional via and end pictures on the corresponding shot. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Also set scene exits and generation parts.' },
+    { name: 'storyboard_shot', source: 'story_shot', description: 'Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Use ordinary guides for action in fixed shots.' },
 ];

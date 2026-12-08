@@ -129,3 +129,35 @@ keep a cut when its removal loses information, geography, performance or feasibl
 | Missing scene, cast, framing or timing | Read original scene and supply missing evidence; do not treat nulls as equality or a pass. |
 | B-roll inserted between two stored dialogue shots | Inspect actual three-way playback and audio timing; those dialogue shots are not adjacent. |
 | Merged speech while retained performance repeats a nod or points to old group 1 | Repair performance/group links and reread the scene before making images. |
+
+## Direct a scene camera move
+
+On `storyboard_scene`, plan the picture beat before the shot gets an ID. The following fields belong on the same scene.
+
+```json
+{
+  "pictureBeats": [{"key":"approach","summary":"Mira follows the porter to the arch.","opening":"The porter raises his lantern beside Mira."}],
+  "directionDefaults": {"cameraMoves":[{
+    "pictureBeat":"approach", "technique":"camera.follow", "cue":"The porter raises the lantern.",
+    "target":"Mira", "path":"Follow Mira along the wall and through the arch.",
+    "end":"Mira’s shoulder frames the boat beyond the arch."
+  }]}
+}
+```
+
+Allocate the card with `storyboard_shot.completeScene`. Read its assigned ID, then update that card with `storyboard_shot`. Example shot fields:
+
+```json
+{
+  "id":"s0007","scene":1,"summary":"Mira follows the porter through the arch.",
+  "guideFrames":[
+    {"cameraAnchor":"start","triggers":["opening"],"picture":"The porter raises his lantern beside Mira."},
+    {"cameraAnchor":"via","triggers":["continuity"],"picture":"The arch briefly hides the boat as Mira passes under it."},
+    {"cameraAnchor":"end","triggers":["result"],"picture":"Mira’s shoulder frames the boat beyond the arch."}
+  ]
+}
+```
+
+Write the path as physical travel. A cut to the boat from across the water starts another setup. A follow shot can curve behind Mira while staying with her. Let shared action groups describe the porter’s lantern or Mira’s steps.
+
+If the arch never obscures the destination and the path is clear, omit the via picture. On a fixed setup use ordinary guides for changes in light, expression or object state. Finish each anchor with `shot_image` and its one-based `guideFrame`. Read `storyboard_read.sceneCameraPlans` for missing or misplaced anchors. In `video_plan.requiredPictures`, match each anchor to the input actually bound on that shot. When the operation runs out of inputs, split at a different setup or choose a supported operation; the move retains its two ends and every required waypoint.

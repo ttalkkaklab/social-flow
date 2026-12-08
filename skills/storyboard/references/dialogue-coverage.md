@@ -69,34 +69,20 @@ resulting shot with `shot_icons`; then create its own opening image.
 
 ## Silent pictures and inner thoughts
 
-In an MSR project, use MSR only for physical dialogue
-(`on_screen`, or intentional `off_screen`). Silent shots and shots containing only
-`voiceover` use image2video, keeping the saved engine/model/resolution. Set
-`frames.mode:"first"`, not `reference`; use the composed shot image as the first frame.
-Never send inner thoughts as MSR prompt dialogue or a character voice reference.
-Separate a character's physical speech and inner thoughts into shots with their own
-route. Explicit silent/voiceover MSR plans report `msr_speech_route` before generation.
+Keep new episode speech on its generated video take. This includes on-camera lines,
+off-camera speech, narration and inner thoughts. Set the separate episode speech engine
+to `none`. A silent diagram or supplied recording can be cut between those takes.
 
-Set `voiceoverKind:"inner_thought"` on the line in `shot_dialogue`. It sets
-`delivery:"voiceover"` and keeps the thought out of model dialogue. Use the character's own speaker ID, not
-the narrator's. Retain its acting/performance metadata and explain the thought in the
-story/action. Give the visual prompt the gesture that triggers the thought and the other character’s ongoing action. Omit the words, vocal direction and an addressee from the picture prompt. Keep visible mouths closed during the thought. Let the listener react to the next audible line.
-Generate each line with the pinned character voice using the saved TTS provider, attach
-its real audio and measure it. Use `speech_manage` timing and `compose-speech.js` to
-place it at the authored lead-in, speech interval and tail-out alongside action beats.
-For a frame-specific onset, set the thought's line ID in `timeline.dialogueCues`.
-The mixer subtracts the shot's start frame and uses the scene frame rate. It retains
-the surrounding silence through the end of the shot. Save that cue on the storyboard
-before planning video. Render-time bindings may repeat the saved frame.
-Retime from measured audio before `video_plan`; plan video for the full composed/action
-duration and split if it exceeds the adapter limit. Never truncate a thought, accelerate
-speech silently, loop footage or freeze-pad a short clip to cover missing action.
+For a thought, set `voiceoverKind:"inner_thought"` in `shot_dialogue`. Use the thinking
+character’s ID and pinned voice. Describe the gesture that triggers the thought and the
+other character’s ongoing action in the picture direction. Keep visible mouths closed.
+Supply the exact words, speaker, private delivery and action cue in the native scene video
+request. Choose an operation that can produce this soundtrack. Split at a motivated cut
+if the selected operation runs out of time or voice slots.
 
-Use `generateAudio:false` for these image2video plans and `sound.audioSource:"speech"`
-for thought shots so assembly uses the composed TTS track, not an old MSR soundtrack.
-Silent shots need only a finite visual clock and no TTS call. If TTS is disabled or
-unconfigured, report the missing speech setup; do not invent a voice or send the thought
-to MSR instead. See [shot speech](../../produce/references/shot-speech.md).
+Listen to the returned take to verify the voice, words and timing against the action.
+Play its soundtrack with `sound.audioSource:"video"`. A rewritten line requires a new
+take. Existing source recordings can play their original audio.
 
 ## Worked cases
 
@@ -107,8 +93,7 @@ to MSR instead. See [shot speech](../../produce/references/shot-speech.md).
 - **A continues for three lines:** one sustained view can carry all three; the view may
   show A, the listener or a meaningful action. Do not add cutaways just to vary the sizes.
 - **Both faces readable:** keep both in frame and only the current speaker mouths the line.
-- **A thinks, then speaks:** thought close-up uses image2video plus A's timed TTS;
-  the next shot uses MSR for A's physical speech. The thought never animates a mouth.
+- **A thinks, then speaks:** hold on A’s closed mouth for the thought. Give the video model its exact words as private voiceover. In the next shot A says the audible reply with visible lip movement.
 - **Silent action/reaction:** image2video with no invented dialogue or TTS take.
 
 Re-export the canonical storyboard. Already usable clips remain reusable; these rules

@@ -3165,6 +3165,10 @@ function main() {
   const channelDir = path.basename(episodeRoot) === 'episodes' ? path.dirname(episodeRoot) : profilePath ? path.dirname(profilePath) : null;
   if (channelDir) require('../../channel/references/character-panels.js').boardPanelFindings(win, boardDir, channelDir).forEach(f =>
     findings.push({ level: 'warn', where: f.field || `character ${f.characterId}`, what: `[${f.domain}] ${f.message}` }));
+  if (win.STRUCTURE?.scenes) {
+    for (const item of require('./render-routing.js').directorRenderFindings(win, {allowLegacyShots:true}))
+      findings.push({...item, level: draft ? 'later' : 'bad'});
+  }
   const episodeAdvice = [];
   require('./render-routing.js').checkEpisode(win, {advice: episodeAdvice}).forEach(what =>
     findings.push({ level: 'bad', where: 'visual direction', what }));

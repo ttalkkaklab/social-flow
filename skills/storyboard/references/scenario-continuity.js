@@ -6,6 +6,7 @@ const {parseScenario} = require('./check-scenario.js');
 const {readContract, scenarioPrerequisites} = require('./scenario-v2.js');
 const {storyPerformance} = require('./story-performance.js');
 const {playbackEntries} = require('./shot-direction.js');
+const {performedShotAction} = require('./render-routing.js');
 const {compareScenarioSpeech, speechWords} = require('./scenario-speech.js');
 
 const words = s => speechWords(s.normalize('NFKC').toLowerCase().replace(/\p{P}+/gu,' '));
@@ -126,7 +127,7 @@ function picturePlacements(board, events, warn) {
   for (const [index, shot] of (board.SCENES ?? []).entries()) {
     if (!shot.pictureBeat || shot.type === 'broll' || shot.type === 'outro') continue;
     if (!cards.has(shot.scene)) cards.set(shot.scene, []);
-    const action = [shot.timeline?.action,shot.shot?.videoDesign?.action,shot.visual?.action].find(v => typeof v === 'string' && v.trim());
+    const action = performedShotAction(shot,sceneByNo.get(shot.scene));
     cards.get(shot.scene).push({action:action || '', beat:shot.pictureBeat, id:shot.id, index, playback:playbackIndex.get(index), performance:excerpts.get(index + 1) ?? []});
   }
   const sceneOrder = (board.STRUCTURE?.sequences ?? []).flatMap(sequence => sequence.scenes);

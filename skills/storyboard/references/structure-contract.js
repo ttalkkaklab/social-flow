@@ -1578,7 +1578,7 @@
     return {locationId, findings};
   }
 
-  function executionCheck(win) {
+  function executionCheck(win, draftingCamera = false) {
     const out = [], bad = (where, what) => out.push({level: 'bad', where, what});
     if (!win || !Array.isArray(win.SCENES)) return [{level:'bad',where:'board',what:'SCENES must be an array'}];
     const shots = win.SCENES, ids = new Map();
@@ -1638,12 +1638,19 @@
       if (!sc || !posInt(sc.no)) bad('structure', 'scene.no must be a positive integer');
       else if (sceneNos.has(sc.no)) bad('structure', 'duplicate scene.no ' + sc.no);
       else sceneNos.add(sc.no);
+      if (sc?.render !== undefined && !RENDER_MODES.includes(sc.render?.mode)) bad('scene ' + sc.no, 'unsupported render mode');
       if (sc?.exitTransition !== undefined) {
         const effect = sc.exitTransition?.transition;
         if (effect === 'end' && sc.no !== lastScene) bad('scene ' + sc.no, 'end is only valid after the final scene. Choose the edit into the next scene.');
         else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition');
       }
     });
+    for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion === 1 ||
+        shots.some(card => card?.scene === s.no && card.visual?.guideFrames?.some(frame => frame.cameraAnchor))))) {
+      const resolver = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
+      for (const problem of resolver.cameraPlanProblems(sc, shots.filter(s => s?.scene === sc.no), !draftingCamera, win.STORY?.sceneCameraVersion === 1))
+        out.push({level:draftingCamera && (problem.startsWith('scene_camera_anchors:') || problem.startsWith('scene_camera_plan_missing:')) ? 'warn' : 'bad', where:'scene ' + sc.no, what:problem});
+    }
     for (const no of sceneNos) out.push(...sceneGeography(win, no).findings);
     st.sequences.forEach(q => {
       if (!q || !text(q.id) || !Array.isArray(q.scenes)) { bad('structure', 'sequence requires id and scene references'); return; }
@@ -1667,7 +1674,7 @@
         const where = 'shot ' + (i+1), cast = castOf(s), lines = Array.isArray(s.narration) ? s.narration : [];
         if (s.scene === undefined) bad(where, 'story_order: no scene — write the shot story with story_shot');
         if (!text(s.summary)) bad(where, 'story_order: no summary — write the shot story with story_shot');
-        if (!cast && (lines.length || hasIcons(s)))
+        if (!cast && (lines.length || hasIcons(s, st.scenes.find(sc => sc?.no === s.scene))))
           bad(where, 'story_order: ' + (lines.length ? 'lines' : 'icon attributes') + ' before characters — set the shot\'s characters with shot_characters');
         if (cast) lines.forEach(l => {
           if (l && l.delivery === 'on_screen' && l.speaker && cast.indexOf(l.speaker) === -1)
@@ -1677,10 +1684,11 @@
     }
     return out;
   }
-  /** What the review's icon row shows: render route, size, angle, camera move and focus, depth, frame plan. */
-  function hasIcons(s) {
+  /** An inherited scene route is already available before the cast and shot direction. */
+  function hasIcons(s, scene) {
     const p = s.shot || {};
-    return !!(p.render || p.size || p.angle || p.depth || (Array.isArray(p.techniques) && p.techniques.length) || (s.visual && s.visual.frames));
+    const localRender = scene?.render ? Object.keys(p.render || {}).some(key => !['mode','purpose','reason'].includes(key)) : p.render;
+    return !!(localRender || p.size || p.angle || p.depth || (Array.isArray(p.techniques) && p.techniques.length) || (s.visual && s.visual.frames));
   }
   /** A shot's characters — visual.character, or a legacy visual.characters list; undefined until set. */
   function castOf(s) {

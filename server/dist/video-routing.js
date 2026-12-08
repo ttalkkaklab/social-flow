@@ -117,6 +117,7 @@ export function sceneVideoTiming(board, episode, only) {
     const { resolveVideoChoice, videoSlot } = load('../../skills/storyboard/references/production-mode.js');
     const { sceneSpeechRoute } = load('../../skills/_shared/scene-cast.js');
     const { shotCoverageSeconds } = load(structurePath);
+    const { suppliedFootage } = load('../../skills/storyboard/references/render-routing.js');
     const stillsOnly = ['no_video', 'stills_only'].includes(String(board.PRODUCTION?.mode));
     const owners = board.STRUCTURE?.scenes;
     if (!Array.isArray(owners) || !Array.isArray(board.SCENES))
@@ -135,10 +136,10 @@ export function sceneVideoTiming(board, episode, only) {
         return [{ view: board, owner, part: undefined }];
     });
     return takes.flatMap(({ view: board, owner, part }) => {
-        const members = (board.SCENES ?? []).filter(card => card && card.scene === owner.no);
-        const cards = members.filter(card => card.shot?.render?.mode === 'generated_video' ||
-            (!stillsOnly && !card.shot?.render?.mode && card.type !== 'outro'));
-        if (!cards.length || cards.every(card => card.visual?.reuse))
+        const members = (board.SCENES ?? []).filter(card => card?.scene === owner.no && (!owner.render || !['outro', 'broll'].includes(card.type)));
+        const cards = members.filter(card => (!owner.render || !suppliedFootage(card)) && (card.shot?.render?.mode === 'generated_video' ||
+            (!stillsOnly && !card.shot?.render?.mode)));
+        if (!cards.length || cards.every(card => suppliedFootage(card)))
             return [];
         const shotIds = members.map(card => card.id);
         const fps = owner.videoDirection?.fps ?? 24;
@@ -194,7 +195,7 @@ export function sceneVideoTiming(board, episode, only) {
             if (fit.status === 'fits') {
                 if (!pacing && !owner.videoDirection?.durationSeconds && durations.some(n => n === undefined))
                     status = 'timing_unknown';
-                else if (cards.some(card => card.visual?.reuse))
+                else if (cards.some(card => suppliedFootage(card)))
                     status = 'mixed_media';
                 else if (['astra-genai-desktop', LOCAL_DESKTOP_ENGINE].includes(selection.engine))
                     status = 'limits_unknown';
@@ -1015,10 +1016,19 @@ function adapterPictureField(plan, shotId, index, file, digest, opening) {
     }
 }
 function requiredPictureInputs(plan, context) {
-    if (context.board.STORY?.shotBoundaryVersion !== 1)
+    const owner = context.board.STRUCTURE?.scenes?.find(scene => scene.no === context.sceneNo);
+    const structured = owner?.directionDefaults?.cameraMoves !== undefined;
+    const requireOpenings = context.board.STORY?.shotBoundaryVersion === 1;
+    if (!requireOpenings && !structured)
         return plan;
     const cards = context.sceneMembers ?? [context.shot];
     const board = context.board;
+    if (structured) {
+        const members = (board.SCENES ?? []).filter(card => card.scene === owner.no);
+        const issues = load('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(owner, members, !plan.part);
+        if (issues.length)
+            throw new Error(issues.join('\n'));
+    }
     const { orderedSpeech } = load('../../skills/storyboard/references/scene-direction.js');
     const spoken = cards.flatMap(card => orderedSpeech(card)).filter(line => line.tts?.trim());
     if (spoken.length && (plan.voiceContinuity?.strategy === 'external_tts' || plan.voiceContinuity?.strategy === 'supplied_audio' ||
@@ -1045,12 +1055,23 @@ function requiredPictureInputs(plan, context) {
         if (beat?.sourceSpeech && source.narration?.map(line => line.tts).join(' ').trim() !== beat.sourceSpeech.text.trim())
             throw new Error('shot_source_speech_changed: restore the locked words on ' + shotId);
         const opening = source.referenceImage || contract.shotImage(board, source) || (!index && context.speechRoute?.opening);
-        const pictures = [{ role: 'opening', path: opening }, ...(source.visual?.guideFrames ?? []).flatMap((guide, i) => guide.required ? [{ role: 'guide-' + (i + 1), path: guide.path }] : [])];
+        const pictures = [...(requireOpenings ? [{ role: 'opening', path: opening }] : []),
+            ...(source.visual?.guideFrames ?? []).flatMap((guide, i) => {
+                if (structured && guide.cameraAnchor)
+                    return [{ role: 'camera-' + guide.cameraAnchor + '-' + (i + 1), path: guide.path }];
+                return requireOpenings && guide.required ? [{ role: 'guide-' + (i + 1), path: guide.path }] : [];
+            })];
+        let previousCameraDigest;
         for (const picture of pictures) {
             const local = picture.path && path.resolve(context.episode, 'storyboard', picture.path);
             if (!local || !fs.existsSync(local))
                 throw new Error('shot_image_required: draw ' + shotId + ' ' + picture.role + ' with shot_image.');
             const file = fs.realpathSync(local), digest = verifyImageFile(file).sha256;
+            if (picture.role.startsWith('camera-')) {
+                if (previousCameraDigest === digest)
+                    throw new Error('scene_camera_duplicate_picture: draw a distinct composition for ' + shotId + ' ' + picture.role + '.');
+                previousCameraDigest = digest;
+            }
             if (picture.role === 'opening') {
                 if (openingImageStale(board, source, picture.path))
                     throw new Error('shot_image_stale: regenerate the changed composition for ' + shotId);
@@ -1092,7 +1113,8 @@ function requiredPictureInputs(plan, context) {
                     field = 'medias[' + media + '].sourcePath';
             }
             else {
-                field = adapterPictureField(plan, shotId, index, file, digest, picture.role === 'opening');
+                const startingPicture = picture.role === 'opening' || picture.role.startsWith('camera-start-');
+                field = adapterPictureField(plan, shotId, index, file, digest, startingPicture);
             }
             if (!field) {
                 const splitAt = cards.length > 1 ? String(cards[index || 1].id) : undefined;

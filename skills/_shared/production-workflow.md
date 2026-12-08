@@ -87,7 +87,7 @@ input validation stay. Work in this order:
    An undecided music choice is reported on the review page and at assembly.
    Check `storyboard_read.audienceSpotting` against the lines and music. Plan each audience cue
    with `storyboard_apply.audienceEffects`, naming its trigger and release.
-4. Each shot's icon attributes (`shot_icons`): render route, size, angle, camera move,
+4. Set the medium, viewer purpose and reason with `storyboard_scene.scenes[].render` for all member shots and parts. For a diagram, write `shot_icons.shots[].motionGraphic` with its type, takeaway, evidence and visible beats. Review `storyboard_read.sceneRenderFindings` before completing the director’s revision. Set each shot's icon attributes with `shot_icons`: size, angle, camera move,
    focus, depth, frame plan (`reference` is MSR) and any edit between separately assembled cards (`next`). Within a generated take, write `storyboard_shot.transitionCue` for the model. Put the edit between scenes on the outgoing scene’s `exitTransition`.
    After lines and provisional camera staging, compare the uncut scene with every join
    using [shot boundary decisions](../storyboard/references/shot-boundaries.md). Read

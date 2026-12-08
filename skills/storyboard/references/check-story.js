@@ -46,7 +46,7 @@ try {
         const part = cards.get(scene)?.parts?.find(p => p.from === s.id);
         if (text(part?.videoDirection?.prompt)) out.push('authored part prompt: ' + part.videoDirection.prompt.trim());
       }
-      const action = [s.timeline?.action, s.shot?.videoDesign?.action, s.visual?.action].map(text).find(Boolean);
+      const action = require('./render-routing.js').performedShotAction(s,cards.get(s.scene));
       const faces = Object.entries(s.visual?.expression || {}).filter(([, cue]) => text(cue)).map(([id, cue]) => id + ' — ' + cue.trim());
       out.push(`shot ${i + 1}${text(s.id) ? ' (' + s.id + ')' : ''}${Number.isFinite(s.duration) ? ' · ' + s.duration + ' s' : ''}`,
         '  picture: ' + (action || '(no shot action written)'));

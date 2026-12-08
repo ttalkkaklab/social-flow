@@ -3,7 +3,7 @@
 const { digest } = require('./revision.js');
 
 // Detect new or revised prompt prose even when a general-purpose patch replaces a whole scene or shot.
-function changedPromptScenes(before, after) {
+function changedPromptScenes(before, after, videoOnly = false) {
   const prompts = board => {
     const entries = [];
     const add = (sceneNo, owners, fields) => fields.forEach((value, i) => {
@@ -14,8 +14,8 @@ function changedPromptScenes(before, after) {
       if (!members.has(shot.scene)) members.set(shot.scene, []);
       members.get(shot.scene).push(shot.id);
       const visual = shot.visual || {};
-      add(shot.scene, ['shot:' + shot.id], [visual.bgPrompt, visual.endPrompt, visual.video?.prompt, visual.video?.negativePrompt,
-        visual.prompt, visual.imagePromptDrafts, visual.negativePrompt]);
+      add(shot.scene, ['shot:' + shot.id], videoOnly ? [visual.video?.prompt, visual.video?.negativePrompt] : [visual.bgPrompt, visual.endPrompt, visual.video?.prompt, visual.video?.negativePrompt,
+        visual.prompt, visual.imagePromptDrafts, visual.negativePrompt, ...((visual.guideFrames || []).map(guide => guide.prompt))]);
     }
     for (const scene of board.STRUCTURE?.scenes || []) {
       const keys = ['scene:' + scene.no], shots = members.get(scene.no);

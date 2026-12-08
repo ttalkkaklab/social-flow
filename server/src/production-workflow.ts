@@ -151,11 +151,20 @@ export function manageWorkflow(raw: unknown) {
           const scenes = new Set(board.STRUCTURE?.scenes?.map((scene:{no:number}) => scene.no));
           const shots = (board.SCENES ?? []).filter((shot:{type?:string}) => !['outro','broll'].includes(shot?.type ?? ''));
           const gaps = shared('../../skills/storyboard/references/structure-contract.js').outlineGaps(board);
+          const routing = shared('../../skills/storyboard/references/render-routing.js');
+          const renderFindings = routing.directorRenderFindings(board) as Array<{where:string; what:string}>;
+          for (const item of renderFindings) gaps.push(item.where + ' ' + item.what);
           for (const shot of shots) {
             if (!scenes.has(shot.scene)) gaps.push('shot ' + shot.id + ' needs a storyboard scene');
+            if (!routing.isDirectedCard(shot)) continue;
             const directed = shot.shot?.size || shot.timeline?.framing || shot.visual?.camera?.view ||
-              shot.shot?.composition && Object.keys(shot.shot.composition).length || shot.shot?.render?.mode && !['generated_video','still_camera'].includes(shot.shot.render.mode);
+              shot.shot?.composition && Object.keys(shot.shot.composition).length ||
+              ['motion_html','data_graph','character_html','object_html','editorial_html','stock_video'].includes(shot.shot?.render?.mode) && shot.summary?.trim();
             if (!directed) gaps.push('shot ' + shot.id + ' needs its framing or graphic direction');
+          }
+          for (const scene of board.STRUCTURE?.scenes ?? []) {
+            const cards = shots.filter((shot:{scene?:number}) => shot.scene === scene.no);
+            gaps.push(...shared('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene,cards,true,board.STORY?.sceneCameraVersion === 1));
           }
           if (!shots.length || gaps.length) throw new Error('story_outline_required: ' + (gaps.join('; ') || 'direct at least one shot'));
           const continuity = shared('../../skills/storyboard/references/scenario-continuity.js').readScenarioContinuity(dir, board);
