@@ -3,12 +3,24 @@ name: review-camera
 description: >
   Reviews and improves cut direction; stops before images. Use only when the user asks for a camera review.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["mcp__social-flow__composition_check", "mcp__plugin_social-flow_social-flow__composition_check", "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply"]
+allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__composition_check", "mcp__plugin_social-flow_social-flow__composition_check", "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply"]
 ---
 
 # Review Camera
 
-Runs only when the user asks for it (user directive 2026-10-31); no other step waits on it.
+The full episode review runs on request. Every scene receives the following scoped check before its image or video prompts are authored.
+
+## Before authoring prompts
+
+Read `cameraCoverage.unresolvedShotIds` in the prepared scene. Read `cameraCoverage.routeProblems` and compare each scene move with the shot's ordered start, optional via and end guides. For new work, choose the move on `storyboard_scene.directionDefaults.cameraMoves`. Unlisted beats hold. The older shot movement is readable on legacy boards. Prepare the revised board before recording a ready verdict. An older board without `STORY.shotBoundaryVersion` can deliberately leave a shot's camera to the video model. Record that choice in its own single-shot assessment with `modelDiscretion:true`, describe what the audience must see, and explain why the model may choose the camera. A guaranteed hold requires an authored fixed camera.
+
+Call `scene_camera_review` with the episode, scene number and `action:"prepare"`. Give that scene packet to a fresh host reviewer. The reviewer compares the planned movement or hold with a plausible alternative, identifies where the audience first sees the evidence, and checks the route, guide pictures and joins across all parts. Record the review with `action:"record"`, the packet revision, reviewer identity, verdict and assessments covering every listed shot ID. Each assessment names a concrete observation, alternative and reason.
+
+Read `sceneEdit` in the packet. In the assessment for the outgoing shot, compare the last visible action with the next angle, subject arrangement, eyeline and sound perspective. Challenge the effect against a straight cut and check each explicit part entry. For a J-cut compare the first audible onset with the picture lead. A silent action or pause before the line can consume that lead. For a dip compare its fades and zero inserted hold with the written timing. Record a discrepancy as `needs_changes`.
+
+For an unresolved problem record `needs_changes`, return the issue to the director, and have a fresh reader check the revised scene before recording `ready`. Put what the recheck found in `review.corrections`. A justified hold can pass. The receipt follows the reviewed direction and the registered opening, landing and guide compositions. Replacing a reviewed picture, including its contents at the same path, requires a new check. A newly generated picture may fill a previously empty slot. Read-only inspection and historical takes remain available. The camera check certifies the host review of the plan; playback requires its own evidence.
+
+## Requested episode review
 Use `composition_check` for the current shot and its incoming cut. Follow [composition review](../review-composition/SKILL.md) for evidence and scope.
 Follow [the production order](../_shared/production-workflow.md).
 
@@ -16,7 +28,7 @@ Read
 [action direction](../storyboard/references/action-direction.md) and
 [shot continuity](../storyboard/references/shot-continuity.md) and
 [dialogue coverage](../storyboard/references/dialogue-coverage.md). Test its worked cases
-against each speaking shot: a single speaker across several lines, a reply on the next shot and a silent listener in a two-shot. Challenge a profile two-shot whose speaking mouth cannot be read. Inspect the whole sequence
+against each speaking shot: one speaker and at most one short spoken sentence per camera setup, a reply on the next shot and a silent listener in a two-shot. Challenge a profile two-shot whose speaking mouth cannot be read. Inspect the whole sequence
 for speech ownership, eyelines and preserved lines; these findings are guidance, not gates.
 
 Apply [scene attention](../storyboard/references/shot-view.md#plan-attention-across-the-scene).
@@ -40,7 +52,5 @@ viewer first notices, angle/size, focus endpoints, motivated movement or hold, a
 prop state, eyelines, action cue and final composition. Check consecutive cuts and missing
 coverage of causal events; do not equate a camera technique name with executable direction.
 
-Use an independent reviewer with fresh context. The author fixes named defects — render
-route, size, angle, move, focus, depth and frame plan with `shot_icons`; endpoints, blocking
-and eyelines with `storyboard_apply` — and the reviewer rechecks the entire affected sequence.
+Use an independent reviewer with fresh context. The author updates generated moves with `storyboard_scene`, sets framing and render options with `shot_icons`, and repairs guide compositions, blocking and eyelines with `storyboard_apply`. The reviewer then checks the entire affected sequence.
 If a missing event changes the story, fix the story layer first. Stop before image generation.

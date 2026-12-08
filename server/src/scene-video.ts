@@ -1,3 +1,5 @@
+import { takeCameraProblems } from './scene-camera-review.js';
+import type { Scene, Shot } from './storyboard.js';
 import { fasth3RenderFrames } from './fasth3-omni.js';
 // Frame numbers throughout this module are relative to the scene. Shot ends are exclusive.
 import path from 'node:path';
@@ -28,7 +30,7 @@ interface Member {
   narration?: { id?: string; speaker?: string; delivery?: string; voiceoverKind?: string; tts?: string; acting?: {direction?: string; vocal?:string; tags?:string[]} }[];
   shot?: { size?: string; angle?: string; videoDesign?: {before?: string; action?: string; sound?: string} };
   visual?: { action?: string; camera?: Record<string, unknown>;
-    guideFrames?: {path?:string; picture:string; triggers:string[]}[]; frames?: { mode?:string;
+    guideFrames?: {path?:string; cameraAnchor?:string; required?:boolean; picture:string; triggers:string[]}[]; frames?: { mode?:string;
     keyframes?: { image: string; atSeconds: number; state: string; strength?: number }[];
     storyboardKeyframes?: { file: string; startFrame?: number; startSeconds?: number; description?: string }[];
   }; video?: { openingPositions?: OpeningPosition[]; prompt?: string; promptSource?: { action?: string; sound?: string } } };
@@ -42,6 +44,10 @@ const english = (value?: string) => value && !nonEnglishOutsideQuotes(value) ? v
 
 export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<SceneVideoDirection>, board?: Record<string,unknown>, sceneNo = members[0]?.scene) {
   const owner = (board?.STRUCTURE as {scenes?: {no:number; directionDefaults?: unknown}[]} | undefined)?.scenes?.find(s => s.no === sceneNo);
+  if (owner) {
+    const problems = takeCameraProblems(owner as Scene,members as Shot[],scene as Scene['videoDirection']);
+    if (problems.length) throw new Error(problems.join('\n'));
+  }
   return resolvedDirection({directionDefaults:owner?.directionDefaults, videoDirection:scene}, members);
 }
 
@@ -210,11 +216,11 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     const used = new Set(files.map(file=>identities.get(file)));
     const count = seedance ? occupied.length : new Set(occupied.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
     let remaining = Math.max(0, options.orderedGuides.limit - count);
-    for (const {member,index,order,frame,relativePath,file} of candidates) {
+    for (const {member,index,order,frame,relativePath,file} of candidates.sort((a,b) => Number(!!(b.frame.required || b.frame.cameraAnchor))-Number(!!(a.frame.required || a.frame.cameraAnchor)))) {
       if (!remaining) break;
       const identity = identities.get(file);
       if (used.has(identity)) continue;
-      const phase = frame.triggers.map(trigger => trigger.replaceAll('_',' ')).join(' and ');
+      const phase = frame.cameraAnchor ? 'continuous camera move ' + frame.cameraAnchor : frame.triggers.map(trigger => trigger.replaceAll('_',' ')).join(' and ');
       const purpose = `Composition ${order+1} in shot ${index+1} (${phase}).`;
       const reference = {id:member.id+'-guide-'+(order+1),role:'composition',use:'video',scope:'shot_guide',path:relativePath,purpose};
       images.push({shotId:member.id,role:'composition',frame:shots[index].startFrame,path:file,reference});

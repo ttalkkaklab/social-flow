@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { setupProject } from './workflow-fixture.mjs';
+import { setupProject, reviewedFixture } from './workflow-fixture.mjs';
 import modelSettings from '../../skills/_shared/model-settings.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -355,6 +355,7 @@ test('a managed scene rejects an ambiguous copied portrait and accepts its regis
     'window.SB_DOC='+ JSON.stringify(doc) + ';window.PRODUCTION=' + JSON.stringify(auth) + ';\nwindow.STRUCTURE={scenes:[{no:1,frames:{start:"opening.png"},videoDirection:{emotion:"Iris waits.",openingPositions:[{character:"iris",images:[],position:"By the door."}]}}]};window.SCENES=' + JSON.stringify([shot,reply]) + ';',
   );
   save();
+  reviewedFixture(episode);
   const plan = () => ROUTES.video_plan({
     episode,
     sceneNo: 1,
@@ -375,6 +376,7 @@ test('a managed scene rejects an ambiguous copied portrait and accepts its regis
   shot.visual.references = [];
   shot.narration[0].delivery = 'on_screen';
   save();
+  reviewedFixture(episode);
   await f.run();
   const planned = await plan();
   assert.ok(!planned.isError,planned.content[0].text);

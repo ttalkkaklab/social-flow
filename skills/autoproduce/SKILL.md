@@ -106,6 +106,8 @@ not inherit a publishing schedule or automatic queue authorization.
 
 ## Coordinate the steps
 
+Apply the [synopsis and beat handoff](../story/synopsis-handoff.md) to every candidate. Include its checked presentation in the user-facing handoff before the director expands the selection.
+
 Read [the production order](../_shared/production-workflow.md) (user directive 2026-10-31).
 The author reads the [selected hook factors](../storyboard/references/hook-factor-authoring.md) for the episode format before writing the synopsis. Carry them into the selected scenario and use the corresponding storyboard practices when writing the shots. The author validates each synopsis candidate with `scenario_check`, runs its reality
 check and completes the [opening review](../storyboard/references/opening-review.md).
@@ -120,7 +122,7 @@ line that makes it possible into the [scene picture plan](../storyboard/referenc
 1. Storyboard: the story (`storyboard_sequence` → `storyboard_scene` → `storyboard_shot`), each shot's
    characters and lines (`shot_characters` → `shot_dialogue`), each scene's music decision
    (`story_music`), then its icon attributes (`shot_icons`). When writing each scene with
-   `storyboard_scene`, set its required `exitTransition` once after the final generation part. Within each take write any model cut cue on the incoming shot (`storyboard_shot.transitionCue`). For the scene exit prefer `dip` for a new place or time, `end` for a direct ending. Then give its `audienceSound` decision (`use` or `none`) and reason. Revisit it
+   `storyboard_scene`, choose its medium, viewer purpose and reason in `scenes[].render`. Direct a motion-graphic shot with `shot_icons.shots[].motionGraphic`. Resolve `storyboard_read.sceneRenderFindings` at handoff. Set its required `exitTransition` once after the final generation part. Within each take write any model cut cue on the incoming shot (`storyboard_shot.transitionCue`). Choose from the [ten scene exits](../storyboard/references/scenes-schema.md#scene-exits-and-cuts-within-a-take) by the outgoing action and the next opening picture and sound. Direct a part join on the incoming part. Read `storyboard_read(level:"direction").sceneExits` and resolve `sceneExitFindings` before marking the board complete. Then give its `audienceSound` decision (`use` or `none`) and reason. Revisit it
    after the lines and music. Read `storyboard_read.audienceSpotting` and plan the selected
    cues with `storyboard_apply.audienceEffects`. Prepare props and backgrounds with their images,
    after searching for and inspecting real pictures of each recognizable prop and background fixture, including signs and posted documents ([prop research](../storyboard/references/prop-research.md)).

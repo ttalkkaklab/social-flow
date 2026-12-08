@@ -286,8 +286,7 @@ saves `{engine:"astra-genai", model:"ltx-2.5-22b-distilled", operation:"referenc
 resolution:"1024x576"}` (16:9; `576x1024` for 9:16). The larger `1280x736` / `736x1280` is an
 explicit episode or shot override; see [model settings](model-settings.md) for the LTX grid and
 the H3 step budget at that size. `video_plan` uses the saved
-`operation` for physical dialogue when a call names none. Silent/voiceover-only
-shots resolve to image-to-video; thoughts use timed character TTS. A shot keeps the lines
+`operation` for physical dialogue when a call names none. Silent shots can use image-to-video. For a voiced thought, keep the exact words and private delivery on a native-soundtrack take. If the selected operation cannot perform that line, report the unsupported operation. A shot keeps the lines
 spoken in its view and one MSR render binds up to two pinned voices; set each camera setup's size and angle. A direct "LTX로 만들어줘"
 physical-dialogue request means `astra_genai_msr` with the character image, the dialogue in the prompt
 and the character's voice sample when one is pinned. The v2 operations preserve the saved

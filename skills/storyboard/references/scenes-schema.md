@@ -594,8 +594,8 @@ The four drop-off jobs map onto those three beats:
 
 | Job | Short-form beat | What it has to do | What kills it |
 |---|---|---|---|
-| **stop** | `hook` | 0–3 s: big title, a strong first frame, movement already in it — the cover's treatment comes from `shot.render` like any other cut (§cover), a gap the viewer can feel or a result worth staying for. Inside the first second the title and the figure are legible on the authored screen (the delivered video has no subtitles) | a first frame the thumb slides past; nothing legible in the first second |
-| **hold** | `drip` (every shot except the last drip) | pay one piece, open the next — the viewer is never done wondering. Every cut chosen by purpose (`shot.render`) — a still under its camera move, an HTML motion slide, or generated video where the movement is the content, inside the channel's generated-video ceiling | a drip that only explains; under a gap cover, dumping the whole answer on drip 1; a still that stands frozen |
+| **stop** | `hook` | 0–3 s: big title, a strong first frame, movement already in it — the cover takes its scene’s medium (§cover), a gap the viewer can feel or a result worth staying for. Inside the first second the title and the figure are legible on the authored screen (the delivered video has no subtitles) | a first frame the thumb slides past; nothing legible in the first second |
+| **hold** | `drip` (every shot except the last drip) | pay one piece, open the next — the viewer is never done wondering. Choose each scene’s medium by purpose — a still under its camera move, an HTML motion slide, or generated video where the movement is the content, inside the channel's generated-video ceiling | a drip that only explains; under a gap cover, dumping the whole answer on drip 1; a still that stands frozen |
 | **satisfy** | last `drip` | `COMPREHENSION.answer` is complete by here — under a gap cover this is the first place it lands, under a `spoiler` cover it is where the stated result has been made to hold up | a hook the drips can't keep; ending on explanation with no complete answer |
 | **close** | `cta` | after the answer, an earned closing line, one forwardable thing named in `shot.share`, and an optional relevant ask — the last sentence and the last frame designed together | an unpaid promise replaced with a poll or teaser; a close nobody would screenshot or quote; ending on the shared outro alone (which an outro-off channel cannot do at all) |
 
@@ -966,7 +966,7 @@ opening/ending images. Inspect them and the continuous result; display is not ce
 
 ## Fields common to every shot
 
-Every generated cut declares `shot.render` using [render-routing.md](render-routing.md).
+Declare the production route once in `STRUCTURE.scenes[].render` using [render-routing.md](render-routing.md).
 The supported modes (`render-routing.js` `PURPOSES`) are `still_camera`, `character_html`,
 `object_html`, `data_graph`, `motion_html` (a seekable abstract motion scene, §Motion graphic
 plan), `generated_video`, the limited `editorial_html` quote/verdict route, and `stock_video` (a
@@ -974,11 +974,10 @@ free stock or archive clip with its `visual.license` record, §stock material). 
 is a route for text-led quotes and verdicts; `visual.slide.treatment:"editorial"` is a slide
 treatment any HTML route may carry (§Motion diagram treatments).
 [visual-direction.md](visual-direction.md) defines repetition and text-duration limits;
-[chart-design.md](chart-design.md) defines data, focus beats and the shared chart renderer. The purpose and reason are required before assets; `infoType` remains
+[chart-design.md](chart-design.md) defines data, focus beats and the shared chart renderer. Include the viewer purpose and reason when explaining the medium. `infoType` remains
 the explanation category, while `render.mode` names the actual production route.
 
-What `render-routing.js` reads on `shot.render` (draft checks meaning; the full check also
-wants the handoff):
+The renderer combines the scene’s `mode`, `purpose` and `reason` with each shot’s execution details. Older scenes without a declared route use the original shot records.
 
 | Field | Required | Description |
 |---|---|---|
@@ -1133,7 +1132,7 @@ resolves supported generator arguments; `plan_video` carries the same acting con
 Legacy lines without `acting` keep baseline delivery. Neither the field nor a successful
 plan certifies the resulting expression or prosody. See the speech contract for examples.
 
-A shot can hold several lines by one speaker. Start a new shot before a different character speaks. Preserve line IDs across the cut. Keep the shots together in one generation request. If their voices exceed the model’s capacity, generate the scene in parts (`story_scene` `parts`) at the shot where the next pair of speakers begins; the scene keeps its number.
+A shot carries at most one short spoken sentence by one speaker in one camera setup. Start a new shot before a different character speaks. Preserve line IDs across the cut. Keep the shots together in one generation request. If their voices exceed the model’s capacity, generate the scene in parts (`story_scene` `parts`) at the shot where the next pair of speakers begins; the scene keeps its number.
 
 > The example and the character caps below are story-v1 guidance for resumed boards. A
 > `speechPlanVersion:1` board writes every entry in the shape above — `id`, `speaker`,
@@ -1336,7 +1335,7 @@ replaced the earlier mandatory video hook) and apply even to a channel that decl
 policy; a profile may raise, lower, or switch each off with `off`:
 
 - **`hook_video` (false)** — no mandatory generated-video opening. Every cut, including the
-  cover, uses `shot.render` from [render-routing.md](render-routing.md). An explicitly enabled
+  cover, uses the scene medium from [render-routing.md](render-routing.md). An explicitly enabled
   channel policy still requires a moving opening; design essential continuous action for it.
   Video caps and budget are ceilings, not quotas. Every generated cut writes `visual.why`,
   except in a `full_video` episode, where the episode chose video for every cut.
@@ -1406,7 +1405,7 @@ zooming the whole photo, ambient drift, subtitle animation and reveal swaps rema
   statLabel: "미신고 과태료 상한",            // qualifier within 18 chars
   narration: [ {tts,sub}, {tts,sub} ],      // 2 segments — ① the hook ② the hero stat
   visual: {
-    picture: "ai-video", overlay: "none",   // example only when shot.render selects generated_video — nothing is drawn over the clip
+    picture: "ai-video", overlay: "none",   // example only when the scene selects generated_video — nothing is drawn over the clip
     bg: "images/scene-1.png", bgPrompt: "…",  // the cover still — the thumbnail and the engine's source
     video: { prompt: "…", clip: ".work/motion/motion-i0.mp4" },   // §motion background — silent clip on the saved video model; the title lives in the thumbnail still and the platform text
     camera: { movement: "dolly in", speed: "slow", framing: "chest-up", end: "subject centred" }   // slow · steady · fast on a generated shot
@@ -1433,7 +1432,7 @@ zooming the whole photo, ambient drift, subtitle animation and reveal swaps rema
 - **The first frame has no logo, no intro sting, no greeting.** The stop is decided in 0–3 s:
   a big title (≤16 chars, the gradient chip), a strong first frame (on a short: the gap, the
   person, the figure — or, on a `spoiler` cover, the finished answer; on long-form answer-first:
-  the result), and purposeful movement already in it. Choose that movement with `shot.render`:
+  the result), and purposeful movement already in it. Follow the scene’s production route.
   a still-camera move, a character or object action, a data reveal, or essential continuous
   video. An explicit channel `hook_video` setting remains a constraint. Branding lives in the
   outro and the channel intro never sits in front of a short.
@@ -1818,15 +1817,15 @@ directing-grammar §6 rule 16 points here. What the audience sees is what the bu
 
 | What happened between the two shots | Write | What the audience sees |
 |---|---|---|
-| a cut on action, an eyeline/composition match, or a reveal that lands on the new frame | `"cut"` | a smash — picture and sound change together, zero added pre-roll |
+| a cut on action, an eyeline/composition match, or a reveal that lands on the new frame | `"cut"` | picture and sound change together at the edit |
 | a hard swerve — the answer is somewhere else, and the turn is the point | `"whip:<l2r\|r2l\|u2d\|d2u>"` | the old shot smears along the travel and is gone (0.24 s) |
 | the camera goes *in* — into the box, the building, the diagram | `"zoom"` | the old shot grows past the camera and thins out (0.32 s) |
 | a find — the shot names the thing the episode has been circling | `"iris"` | a circle opens out of the old shot onto the new one (0.40 s) |
 | a memory, a hypothetical, someone losing the thread | `"blur"` | the old shot smears sideways and melts (0.40 s) |
-| a chapter / act break, a jump the story treats as a distance | `"dip"` / `"dip:white"` | through black (or white) — a beat of nothing, 0.3 s down and 0.3 s up. White is a flash |
+| a chapter or act break, a jump the viewer should feel | `"dip"` / `"dip:white"` | the picture reaches black or white and immediately returns, with a default of up to 0.30 s on each side |
 | a list, a comparison, "meanwhile" — siblings, not a before and after | `"push:<l2r\|r2l\|u2d\|d2u>"` | the old shot slides off and uncovers the new one (0.32 s) |
 | time passed or the place changed, and the pictures should blend without black | `"dissolve"` | the new shot melts up **through** the old one for 0.40 s |
-| the same place and the same moment — two shots of one scene, size or angle changed | `"jcut"` | a cut with the sound leading: the next line starts on the continuing outgoing footage (0.24 s), then the picture cuts |
+| the incoming line or sound begins while the outgoing picture still carries its reaction | `"jcut"` | a cut with the sound leading: the next line starts on the continuing outgoing footage (0.24 s), then the picture cuts |
 
 Choose what the viewer should still see or hear at the boundary. For example:
 
@@ -1838,10 +1837,7 @@ Choose what the viewer should still see or hear at the boundary. For example:
 
 The [Oklahoma State film editing chapter](https://open.library.okstate.edu/introfilmtv/part/editing/) illustrates cuts, dissolves and fades. [Adobe’s split-edit guide](https://www.adobe.com/uk/creativecloud/video/discover/j-cut-and-l-cut.html) explains the audio lead. [Columbia’s iris glossary](https://filmglossary.ccnmtl.columbia.edu/term/iris-shot/) illustrates selective revelation. [StudioBinder’s whip-pan examples](https://www.studiobinder.com/blog/swish-pan-whip-pan-definition-film/) show how the direction of travel connects the two subjects.
 
-`jcut` is the last row on purpose. It is the right join only when nothing moved between the two
-shots except the camera; on every other boundary something did move — time, place, attention,
-the story's distance — and the join says which. Two shots of one room a moment apart are a
-`jcut`; the same room after lunch can use `dip` (or `dissolve` to blend without black); the same room in a flashback is a `blur`.
+A J-cut depends on what the audience hears first. Changing angle in the same room can take an ordinary cut. Across locations an alarm from the next room may start while the viewer still sees the listener. Leave the incoming sound on its own take. For a native non-speech cue, set the incoming shot's `openingSound` with its English description and `atSeconds` from the shot opening. A native effect listed only in `sound.effects` gives the reviewer context. Save its timed `openingSound` to send it to the model. An audience effect placed in post can lead the cut when its current audio file plays within the lead. For a spoken cue, check the line's onset after any silent action or anticipation. The outgoing take supplies moving footage through that lead.
 
 `dissolve` and `blur` are the same length and the same material, and they say different
 things: a dissolve means the two pictures belong to one world, a blur means someone's
@@ -1865,8 +1861,7 @@ post-roll is 0.12s; dip pre-roll is 0.30s. Sync footage keeps its original timin
 measured across every episode with the field, several give every single shot its own
 `scene` number, so "new scene → dissolve" would put one at every cut in half the channel.
 Use the recorded scene exit at a group boundary. Within the group write card edits only for separately assembled cards. `check-scenes.js` still warns
-on a `dissolve`, `dip`, `iris` or `blur` between two shots that share a `scene` number — the
-row for "same place and moment" is `jcut`, so either the join or the number is wrong there.
+on a `dissolve`, `dip`, `iris` or `blur` between two shots that share a `scene` number — check the intended change of time, attention or viewpoint before choosing the edit.
 
 **What produce does with it.** Every join is drawn inside one card's own encode — no
 cross-card xfade, so the concat stays stream-copy exact (`../produce/references/build-reel.sh`
@@ -2619,7 +2614,7 @@ line). Anything vaguer and the model fills the surface with squiggles that pass 
 read as slop the moment anyone pauses. Screen text for the viewer is a code-rendered overlay
 either way (absolute rule 10); this is about words that live inside the picture.
 
-- **When to use it**: on a short, **the cover when its `shot.render` picks video** (or when a
+- **When to use it**: on a short, **the cover when its scene uses generated video** (or when a
   channel explicitly turns `hook_video` on) — this is the form it takes, since the title stays
   code-rendered on top — and **any cut where the movement itself is the content**, with the
   reason written in `visual.why`. A place to show only the picture with nothing said is
@@ -2654,7 +2649,7 @@ either way (absolute rule 10); this is about words that live inside the picture.
   together; quote speech clips do not count. Going over the ceiling gets a red badge from the
   `storyboard.html` check strip.
 - **On any scene the cut plan routes to video** — since 2026-09-06 the cover goes through the
-  same `shot.render` choice as every other cut (§cover), and a channel's `hook_video` may require
+  same scene-medium choice as the rest of the board (§cover), and a channel's `hook_video` may require
   it; before that (2026-08-15) a video cover needed a per-episode user directive. For quote,
   `clip` plays that role. **Nothing is drawn over the clip** — no title, hero stat or caption
   (CLAUDE.md §Nothing is drawn over video): a video cover's title lives in the thumbnail still
@@ -2819,6 +2814,8 @@ unauthored episodes · English had 7 of 13, Fisher p≈1.2e-06 measured), so wit
 viewer has no way to reach the part they want in a 15-minute video.
 
 ### Filmed scenes — clips the user shot themselves (`visual.source: "recording"`)
+
+For a new directed board, keep the supplied clip’s original audio. Put any newly written or revised words on their generated video take with native audio. The narration-over fields below document playback of older boards.
 
 For long-form, **mixing generated and filmed scenes within one episode is the normal path**.
 Install screens, running results, and hands-on moments are better actually filmed than drawn,
@@ -3000,6 +2997,8 @@ Rules that follow from the route:
   instead of generating. In `full_video` it may be the source image of a generated cut.
 
 ### Screencast splice — one recorded screen inside an ordinary episode (`visual.source: "screencast"`)
+
+A new screencast insert can play its original sound or run silent between voiced video takes. The separate narration track described below belongs to historical boards.
 
 A filmed scene is a whole production mode: live voice, a filming contract, script.md, and in
 short-form the whole episode goes that way. But a lot of episodes need **one cut of a real

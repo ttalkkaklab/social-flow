@@ -159,20 +159,7 @@ observable scenes and before source-image prompts. Explicit content-only work de
    For these comparisons put the reason in the existing move reason and the cue and
    landing in the shot direction. A source picture showing the landing needs a new
    opening if the audience should see the change happen.
-3. Set the choice with `shot_icons` — `view` (subject, reason, crop, mode and any set target),
-   size, angle, camera move or still effect, focus,
-   depth, render route and frame plan. Size, view and a camera move each take this beat's own
-   reason. A hold, a plain cut, the episode's own route and a first or reference frame plan
-   need none; the route and the frame plan take one where they are this shot's choice (a card
-   in a full-video episode, a pinned end frame). It writes
-   `shot.techniques` and keeps `visual.camera.movement` consistent. Then write the actual
-   move on that shot with `move.target`, `move.path`, `move.on`, `move.speed`, optional `move.amplitude` and
-   `move.end`. The opening crop belongs in `visual.camera.view`. Use
-   `directionDefaults.cameraPolicy` for a rule that spans the scene and
-   `directionDefaults.camera` for a movement that shots may inherit. An explicit move or
-   hold applies only to its own shot. One scene request carries these beats in order. For rack focus name both subjects
-   and the focus order in `framing`/`end`, including the action cue or focus timing.
-   `shot.techniques[].reason` and `camera.purpose` explain the choice to the editor. Older plain pans and tracking shots may carry a literal “Follow … to …” path in the purpose. A static camera can still direct attention through focus/blocking.
+3. Set framing, view, focus, depth and the render mode with `shot_icons`. Author a generated move on the scene in `directionDefaults.cameraMoves`. Set its picture beat, technique, cue, target, physical path and landing. Put start and end guide pictures on that setup and add a via when two endpoints leave the travel ambiguous. A held setup can change focus or blocking. Still-camera effects and archived shot-owned moves retain their original fields. See the [director’s tool example](shot-boundaries.md#direct-a-scene-camera-move).
 4. A hold on acting stands without a sentence. Where a hold is chosen against a move
    (step 2), its reason is what the move would have cost in that beat; text copied across
    held shots, or action text copied into purpose, is not a decision.
@@ -328,7 +315,7 @@ The review displays planned lengths with unknown values intact. Its bars compare
 shot lengths, not absolute timecode. Actual assembly uses measured media and trims;
 generated source duration, usable edited duration and billed duration may differ.
 Respect adapter minimum frames and include retries in actual spending authorization.
-Prefer one coherent performance per generated shot. It may include several lines, gestures
+Prefer one coherent performance per generated shot. It may include one short spoken sentence, gestures
 and responses; an individual gesture or sentence is not a shot boundary. Keep it together
 while the frame conveys the event and the selected adapter can cover its full duration. Multi-cut generation is optional
 only when the selected adapter and inspected result support it; it does not replace

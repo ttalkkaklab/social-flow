@@ -1,11 +1,13 @@
 import { spawnSync } from 'node:child_process';
+import type {Board, Scene} from './storyboard.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import * as nodeModule from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
+import { assertCameraPrompt, cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
@@ -34,10 +36,27 @@ const promptWrite = episodeSchema.extend({
   videoPrompts:z.array(videoPrompt).min(1).optional(),
 }).refine(input => input.imagePromptDrafts || input.videoPrompts, 'Supply imagePromptDrafts or videoPrompts');
 
-function directoryFor(target: string) {
+const cameraReview = episodeSchema.extend({
+  sceneNo:z.number().int().positive(), action:z.enum(['prepare','record']),
+  expectedRevision:revision.optional().describe('For record, use the revision returned by prepare.'),
+  review:cameraAssessment.optional().describe('For record, supply the independent findings for every shot.'),
+}).refine(input => input.action === 'record'
+  ? input.expectedRevision !== undefined && input.review !== undefined
+  : input.expectedRevision === undefined && input.review === undefined,
+  'Supply expectedRevision and review together for record. Omit both for prepare.');
+function reviewCamera(input:z.infer<typeof cameraReview>) {
+  const {win,sha256} = readBoard(directoryFor(input.episode,true));
+  return input.action === 'prepare' ? cameraReviewPacket(input.episode,win,input.sceneNo)
+    : recordSceneCameraReview(input.episode,win,input.sceneNo,input.expectedRevision!,input.review!,sha256);
+}
+
+function directoryFor(target: string, allowCameraReviewCopy = false) {
   const project = requireReadyProject(target);
   const episode = realpathSync(target);
-  if (!lstatSync(target).isDirectory() || dirname(episode) !== project.paths.episodes)
+  const [owner,work,...copy] = relative(project.paths.episodes,episode).split(sep);
+  const productionCopy = allowCameraReviewCopy && owner !== '..' && work === '.work' && copy.length > 0 &&
+    lstatSync(join(project.paths.episodes,owner,'storyboard','scenes.js'),{throwIfNoEntry:false})?.isFile();
+  if (!lstatSync(target).isDirectory() || dirname(episode) !== project.paths.episodes && !productionCopy)
     throw new Error("Supply an episode in the configured project's episodes folder");
   const directory = join(episode, 'storyboard');
   if (!lstatSync(directory).isDirectory()) throw new Error('Expected a storyboard directory in the episode');
@@ -61,7 +80,9 @@ function readStory({episode}: z.infer<typeof episodeSchema>) {
   const board = bytesAt(join(dir, 'scenes.js'));
   const detail = readDocument(join(dir, 'scenario.md'));
   const {prose, findings} = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/story.js')).scenarioDocument(detail.content);
-  return {synopsis:readDocument(join(dir,'synopsis.md')), detail, ...(detail.content?.includes('{{dialogue:') ? {renderedDetail:prose} : {}), ...(findings.length ? {dialogueFindings:findings} : {}),
+  const synopsis = readDocument(join(dir,'synopsis.md'));
+  const preview = synopsis.content && load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/synopsis-plan.js')).savedSynopsis(synopsis.content);
+  return {synopsis, ...(preview ? (preview.presentation ? {synopsisPresentation:preview.presentation} : {synopsisFindings:preview.findings}) : {}), detail, ...(detail.content?.includes('{{dialogue:') ? {renderedDetail:prose} : {}), ...(findings.length ? {dialogueFindings:findings} : {}),
     boardSha256:board === null ? null : hash(board)};
 }
 function writeStory(input: z.infer<typeof storyWrite>) {
@@ -82,14 +103,25 @@ function writeStory(input: z.infer<typeof storyWrite>) {
   if (result.status !== 0) throw new Error(result.stderr.trim() || 'Story document writer failed');
   return JSON.parse(result.stdout);
 }
+function videoPromptIssue(board:Board, scene:Scene) {
+  const cards = (board.SCENES ?? []).filter(card => card.scene === scene.no && !['broll','outro'].includes(card.type));
+  return load(join(PLUGIN_ROOT,'skills/storyboard/references/render-routing.js')).sceneVideoIssue(scene, cards);
+}
 function readPrompts({episode}: z.infer<typeof episodeSchema>) {
   const dir = directoryFor(episode);
   const {win, sha256} = readBoard(dir);
   const {validatedRevisions, boardRevision, tracked} = readAuthoringStatus(dirname(dir), win);
-  return {sha256, boardRevision, validatedRevisions, tracked,
-    imagePromptDrafts:(win.SCENES ?? []).flatMap(shot => Object.entries(shot.visual?.imagePromptDrafts ?? {})
-      .map(([role,prompt]) => ({id:shot.id,role,prompt}))),
-    videoPrompts:(win.STRUCTURE?.scenes ?? []).flatMap(scene => [
+  const sceneNumbers = [...new Set((win.SCENES ?? []).map(s=>s.scene).filter((n):n is number=>typeof n === 'number'))];
+  const cameraReviews = sceneNumbers.map(n => {
+    const {sceneNo,status,revision} = cameraReviewPacket(episode,win,n);
+    return {sceneNo,status,revision};
+  });
+  return {sha256, boardRevision, validatedRevisions, tracked, cameraReviews,
+    imagePromptDrafts:(win.SCENES ?? []).flatMap(shot => [
+      ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role,prompt]) => ({id:shot.id,role,prompt})),
+      ...(shot.visual?.guideFrames ?? []).flatMap((guide,i) => guide.prompt ? [{id:shot.id,guideFrame:i+1,prompt:guide.prompt}] : []),
+    ]),
+    videoPrompts:(win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene)).flatMap(scene => [
       {sceneNo:scene.no, prompt:scene.videoDirection?.prompt ?? null},
       ...(scene.parts ?? []).map((part,i) => ({sceneNo:scene.no, part:String.fromCharCode(66+i), prompt:part.videoDirection?.prompt ?? null})),
     ]),
@@ -111,9 +143,12 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
   for (const {sceneNo, part, prompt} of input.videoPrompts ?? []) {
     const scene = scenes.find(row => row.no === sceneNo);
     if (!scene) throw new Error('Unknown scene ' + sceneNo);
+    const issue = videoPromptIssue(win, scene);
+    if (issue) throw new Error('scene_video_mixed_media: scene ' + sceneNo + ' ' + issue);
     const key = sceneNo + '-' + (part ?? 'A');
     if (targets.has(key)) throw new Error('Duplicate video prompt for ' + key);
     targets.add(key);
+    assertCameraPrompt(scene,(win.SCENES ?? []).filter(card => card.scene === sceneNo),prompt,part);
     if (part && !scene.parts?.length) throw new Error('Unknown scene part ' + key);
     if (part && part !== 'A') {
       const owner = scene.parts?.[part.charCodeAt(0) - 66];
@@ -124,6 +159,13 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
       scene.videoDirection.prompt = prompt;
     }
   }
+  const reviewedScenes = (input.videoPrompts ?? []).map(p=>p.sceneNo);
+  for (const draft of input.imagePromptDrafts ?? []) {
+    const shot = win.SCENES?.find(card=>card.id === draft.id);
+    if (shot?.scene === undefined) throw new Error('camera_review_scene_missing: place shot ' + draft.id + ' in a scene');
+    reviewedScenes.push(shot.scene);
+  }
+  requireSceneCameraReviews(input.episode,win,reviewedScenes,files);
   const source = serializeBoard(win, header);
   const temporary = file + '.' + randomUUID() + '.tmp';
   // The editorial revision includes story text on legacy boards too. Compare every source under the document lock.
@@ -144,8 +186,9 @@ function authoringTool<T extends z.ZodTypeAny>(name: string, title: string, desc
 }
 
 export const episodeAuthoringTools = [
-  authoringTool('story_read', 'Read episode story', 'Read the episode synopsis, detailed story and their revision hashes.', episodeSchema, readStory),
-  authoringTool('story_write', 'Write episode story', 'Save prose or edit one spoken event in the detailed story. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
+  authoringTool('story_read', 'Read episode story', 'Read the episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
+  authoringTool('story_write', 'Write episode story', 'Save the checked synopsis document, a working draft or a detailed story. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
+  authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.', cameraReview, reviewCamera),
   authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and the storyboard revisions.', episodeSchema, readPrompts),
   authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board.', promptWrite, writePrompts),
   authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up visual styles, filming techniques and their usage guides.', z.object({}).strict(),
@@ -154,6 +197,6 @@ export const episodeAuthoringTools = [
 
 export const storyboardAliases = [
   {name:'storyboard_sequence', source:'story_sequence', description:'Create or revise the episode sequences and their story purposes.'},
-  {name:'storyboard_scene', source:'story_scene', description:'Direct scenes within sequences, including their exits and generation parts.'},
-  {name:'storyboard_shot', source:'story_shot', description:'Add or revise ordered shot cards within a directed scene.'},
+  {name:'storyboard_scene', source:'story_scene', description:'Direct a scene and its outgoing edit. Set directionDefaults.cameraMoves by pictureBeat with the technique, cue, target, physical path and end. Unlisted setups hold. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.'},
+  {name:'storyboard_shot', source:'story_shot', description:'Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Use ordinary guides for action in fixed shots. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds.'},
 ];

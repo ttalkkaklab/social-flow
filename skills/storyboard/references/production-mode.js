@@ -88,6 +88,7 @@
     return { min, max: Math.max(min, max) };
   }
   const videoRender = scene => ['generated_video','stock_video'].includes(scene.shot?.render?.mode);
+  const hasRenderDecision = shot => Boolean(shot.shot?.render?.mode) || !eligible(shot) || reused(shot);
   // The chosen ratio is a planning target and the cost ceiling (owner decision 2026-10-18): the
   // band's upper count is enforced, the lower count is advice. Fewer video cuts than the target
   // is reported, never padded with video the story does not need.
@@ -95,8 +96,8 @@
     const scenes = win.SCENES || [], bounds = ratioBounds(win.PRODUCTION?.mode, scenes.length);
     if (!bounds) return [];
     const n = scenes.filter(videoRender).length;
-    const missing = scenes.some(s => !s.shot?.render?.mode);
-    if (missing) return ['render ratio requires render.mode on every shot'];
+    if (scenes.some(s => !hasRenderDecision(s)))
+      return ['render ratio requires a scene render.mode for every shot that needs a new medium'];
     if (n > bounds.max) return [`render ratio allows at most ${bounds.max} video shots of ${scenes.length} under ${win.PRODUCTION.mode}; got ${n}`];
     if (n < bounds.min) advice.push(`${n} of ${scenes.length} shots are video; the chosen ratio ${win.PRODUCTION.mode} aims at ${bounds.min}–${bounds.max}. That is fine when the story needs no more motion; report the shortfall instead of adding cuts`);
     return [];
@@ -648,7 +649,7 @@
       ? errors.concat(['Choose a production mode with a six-option cost comparison before generation']) : errors;
     if (!MODES[p.mode]) errors.push('PRODUCTION.mode must be one of ' + CHOICES.join(', ') + ' (hook_only, stills_only and hybrid are legacy)');
     if (p.renderRatioVersion !== undefined && p.renderRatioVersion !== 1) errors.push('renderRatioVersion must be 1');
-    if (bandContract(p) && (win.SCENES || []).every(s => s.shot?.render?.mode)) errors.push(...ratioErrors(win, { advice }));
+    if (bandContract(p) && (win.SCENES || []).every(hasRenderDecision)) errors.push(...ratioErrors(win, { advice }));
     // host = the CLI's own media tool (image_gen on Codex and Grok, image_to_video on Grok); absent reads as api.
     if (p.imageProvider !== undefined && !['host', 'api'].includes(p.imageProvider)) errors.push('PRODUCTION.imageProvider must be host or api');
     // astra = our own LTX-2.5 box (video-model-selection §ASTRA), a video provider label only: ASTRA GenAI

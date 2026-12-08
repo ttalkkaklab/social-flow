@@ -21,18 +21,32 @@ function readStory(markdown) {
   const lines = source.split('\n');
   const env = {};
   const tokens = md.parse(source, env);
-  const contracts = [], draft = [], text = [];
-  let hiddenDepth = 0;
+  const contracts = [], synopsisPlans = [], draft = [], text = [];
+  let hiddenDepth = 0, depth = 0;
+  const disclosures = [];
+  const visibleNow = () => !hiddenDepth && disclosures.every(row => row.inSummary);
+  const hasRawHtml = tokens.some(t => t.type === 'html_block' || t.children?.some(child => child.type === 'html_inline'));
   const html = new HtmlParser({
     onopentag(name, attrs) {
+      depth++;
+      const parent = disclosures.at(-1);
+      if (name === 'summary' && parent?.depth === depth - 1 && !parent.seenSummary) {
+        parent.seenSummary = true;
+        parent.inSummary = true;
+      }
+      if (name === 'details' && !Object.hasOwn(attrs,'open')) disclosures.push({depth, inSummary:false, seenSummary:false});
       if (hiddenDepth || hiddenTags.test(name) || Object.hasOwn(attrs, 'hidden') || hiddenStyle.test(attrs.style || '')) hiddenDepth++;
-      else if (blockBoundary.test(name)) text.push(' ');
+      else if (visibleNow() && blockBoundary.test(name)) text.push('\n');
     },
     onclosetag(name) {
       if (hiddenDepth) hiddenDepth--;
-      if (!hiddenDepth && blockBoundary.test(name)) text.push(' ');
+      const parent = disclosures.at(-1);
+      if (name === 'summary' && parent?.depth === depth - 1) parent.inSummary = false;
+      if (name === 'details' && parent?.depth === depth) disclosures.pop();
+      depth--;
+      if (visibleNow() && blockBoundary.test(name)) text.push('\n');
     },
-    ontext(value) { if (!hiddenDepth) text.push(value); },
+    ontext(value) { if (visibleNow()) text.push(value); },
   });
   let firstToken = 0, firstLine = 0;
   for (const [i, token] of tokens.entries()) {
@@ -43,8 +57,10 @@ function readStory(markdown) {
     if (token.type !== 'fence') continue;
     html.write(md.renderer.render(tokens.slice(firstToken, i), md.options, env));
     const [start, end] = token.map;
-    if (!hiddenDepth && token.level === 0 && /^```scenario-json[ \t]*$/.test(lines[start]))
+    if (visibleNow() && token.level === 0 && /^```scenario-json[ \t]*$/.test(lines[start]))
       contracts.push(lines.slice(start, end).join('\n'));
+    if (visibleNow() && token.level === 0 && lines[start].trimEnd() === '```synopsis-json' && lines[end - 1]?.trimEnd() === '```')
+      synopsisPlans.push(token.content);
     draft.push(lines.slice(firstLine, start).join('\n'));
     firstLine = end;
     firstToken = i + 1;
@@ -52,7 +68,8 @@ function readStory(markdown) {
   html.end(md.renderer.render(tokens.slice(firstToken), md.options, env));
   const visible = text.join('').replace(/\s+/g, ' ').trim();
   const prose = /[\p{L}\p{N}]/u.test(visible) ? [...draft, lines.slice(firstLine).join('\n')].join('\n\n').trim() : '';
-  return { prose, visible, contracts };
+  const paragraphs = text.join('').split(/\n+/).map(s => s.replace(/\s+/g,' ').trim()).filter(Boolean);
+  return { prose, visible, contracts, synopsisPlans, hasRawHtml, paragraphs };
 }
 
 function synopsisProse(markdown) {
@@ -208,4 +225,4 @@ function scenarioProse(markdown) {
   return scenarioDocument(markdown).prose;
 }
 
-module.exports = { synopsisProse, scenarioProse, scenarioDocument, editScenarioLine };
+module.exports = { readStory, synopsisProse, scenarioProse, scenarioDocument, editScenarioLine };

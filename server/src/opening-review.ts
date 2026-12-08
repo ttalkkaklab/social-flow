@@ -397,7 +397,27 @@ function openingSoundReader(board:Obj,directory:string) {
     }
     return false;
   }
-  return (shot:Obj,scene:Obj,fps:number,sceneTime:number,cardStart:number,duration:number,packet:Packet,missing:string[],evidence:Obj[]) => {
+  function placedAudience(shot:Obj,effect:Obj,effects:Obj[],at:number,cut:number) {
+    postSound().checkDelivery(shot.id,effect);
+    const levels:Record<string,number> = {subtle:10,normal:6,strong:3};
+    const separation = finite(effect.separationLu ?? levels[String(effect.intensity || 'normal')]);
+    if (!value(effect.id) || !value(effect.sfx) || !value(obj(effect.audience).intent) ||
+        effects.filter(other => other.id === effect.id).length !== 1 ||
+        effects.some(other => ['input','native'].includes(String(other.delivery)) && other.sfx === effect.sfx) ||
+        separation === undefined || separation < 0 || separation > 30)
+      throw Error('The audience effect cannot be compiled');
+    clock ??= postSound().boardClock(board,directory);
+    clock.bounds(shot.id,effect);
+    const placed = clock.row(shot.id,effect);
+    const window = obj(effect.end).shotId === shot.id && finite(obj(effect.end).atSeconds) !== undefined
+      ? Math.min(cut-at,Number(obj(effect.end).atSeconds)-at) : cut-at;
+    const asset = placed.source;
+    if (placed.status !== 'placed' || !asset.available || !asset.sha256 || asset.derivation?.status === 'invalid' ||
+        audible(asset.path,finite(effect.sourceStartSeconds) ?? 0,window) !== asset.sha256)
+      throw Error('The audience effect needs a current placement and audible source');
+    return asset;
+  }
+  function readShot(shot:Obj,scene:Obj,fps:number,sceneTime:number,cardStart:number,duration:number,packet:Packet,missing:string[],evidence:Obj[]) {
     if (packet.playback === 'muted') return;
     const sound = obj(shot.sound),visual = obj(shot.visual),video = obj(visual.video),binding = obj(video.speechBinding);
     const clip = value(video.clip) ?? value(visual.clip) ?? value(obj(visual.reuse).clip);
@@ -414,23 +434,7 @@ function openingSoundReader(board:Obj,directory:string) {
       if (!description || !value(effect.trigger) || at === undefined || at < 0) {issue('Unresolved effect description, trigger or onset');continue;}
       try {
         if (effect.audience) {
-          postSound().checkDelivery(shot.id,effect);
-          const levels:Record<string,number> = {subtle:10,normal:6,strong:3};
-          const separation = finite(effect.separationLu ?? levels[String(effect.intensity || 'normal')]);
-          if (!value(effect.id) || !value(effect.sfx) || !value(obj(effect.audience).intent) ||
-              effects.filter(other => other.id === effect.id).length !== 1 ||
-              effects.some(other => ['input','native'].includes(String(other.delivery)) && other.sfx === effect.sfx) ||
-              separation === undefined || separation < 0 || separation > 30)
-            throw Error('The audience effect cannot be compiled');
-          clock ??= postSound().boardClock(board,directory);
-          clock.bounds(shot.id,effect);
-          const placed = clock.row(shot.id,effect);
-          const window = obj(effect.end).shotId === shot.id && finite(obj(effect.end).atSeconds) !== undefined
-            ? Math.min(cut-at,Number(obj(effect.end).atSeconds)-at) : cut-at;
-          const asset = placed.source;
-          if (placed.status !== 'placed' || !asset.available || !asset.sha256 || asset.derivation?.status === 'invalid' ||
-              audible(asset.path,finite(effect.sourceStartSeconds) ?? 0,window) !== asset.sha256)
-            throw Error('The audience effect needs a current placement and audible source');
+          const asset = placedAudience(shot,effect,effects,at,cut);
           evidence.push({effect:effect.id,shot:shot.id,postSource:asset.sha256});
         } else {
           if (!clipSelected || !clip || !value(effect.trigger)) throw Error('This effect needs the retained source-video soundtrack');
@@ -465,6 +469,24 @@ function openingSoundReader(board:Obj,directory:string) {
         emit('Sound from the retained scene track.',at);
       } catch {issue('Scene soundtrack retention or timing could not be verified');}
     }
+  }
+  return {readShot, placedAudience};
+}
+
+// A post cue can lead the next picture once the mixer can place audible material in that interval.
+export function placedJoinAudio(board:Obj,directory:string) {
+  let reader:ReturnType<typeof openingSoundReader> | undefined;
+  return (shot:Obj, lead:number) => {
+    const effects = rows(obj(shot.sound).effects);
+    return effects.flatMap(effect => {
+      const at = finite(effect.atSeconds);
+      if (!effect.audience || !value(effect.description) || !value(effect.trigger) || at === undefined || at < 0 || at >= lead) return [];
+      try {
+        reader ??= openingSoundReader(board,directory);
+        const asset = reader.placedAudience(shot,effect,effects,at,lead);
+        return [{id:effect.id, atSeconds:at, sha256:asset.sha256}];
+      } catch { return []; }
+    });
   };
 }
 // A director can describe the preview window of an untimed take. The intervals
@@ -545,7 +567,7 @@ function boardSource(path: string, ledger: Ledger, direction: string, selected: 
   const editPlan = load('../../skills/produce/references/edit-plan.js') as { narrationPre(edit: Obj, transition: string, sync: boolean): number };
   const hooks = load('../../skills/storyboard/references/opening-hook.js') as {visibleCardText(board: Obj, shot: Obj): {first:string[];later:string[]} | null};
   const recorded = rows(story.transcripts);
-  const readSound = openingSoundReader(board,dirname(file));
+  const {readShot:readSound} = openingSoundReader(board,dirname(file));
   const packet = audiencePacket(ledger), missing: string[] = [], openingShots: Obj[] = [], ownerEvidence: Obj[] = [];
   const rawWitness = obj(story.opening).reviewWitness;
   const first = ordered[0];

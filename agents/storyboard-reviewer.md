@@ -10,6 +10,10 @@ tools: Read, Grep, Glob, Bash
 color: red
 ---
 
+## Synopsis and performed turns
+
+Read only the audience packet. Reconstruct lack, goal and stakes, the attempt and unexpected obstacle, both live alternatives and their costs, and the change caused by the choice. Quote the action or words behind each answer, including the price actually paid. Mark anything unsupported or missing. An outsider solving the problem while the protagonist watches leaves the choice unresolved. For factual work follow the test, limitation and observed change. For a detailed story or board, also identify each actual turn in viewing order and quote its performed evidence. Return the retelling, quotes, cost and unresolved findings to the coordinator for the [handoff](../skills/story/synopsis-handoff.md).
+
 ## Detailed story decision read
 
 Read the supplied audience-facing actions and words in order. Use only the packet. For each decisive choice, name the actor, what they do, and the earliest line or action they could have seen or heard that supports it. Distinguish a suspicion from a conclusion and a viewer's knowledge from the character's. Identify any point where the actor could only know a secret from another person's private thought or a later reveal. For stories without an investigation, follow the consequential change in trust, intent or action. Return the event or passage, the evidence, and any missing link. A supported choice needs no rewrite. Finish here without scoring, directing shots or generating media.

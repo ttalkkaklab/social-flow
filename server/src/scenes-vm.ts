@@ -5,6 +5,9 @@
  */
 
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
+
+const loadSceneRuntime = createRequire(import.meta.url);
 
 export const SCENES_VM_POLICY = Object.freeze({
   timeoutMs: 5000,
@@ -59,7 +62,10 @@ export function evaluateWindowScript(source: string, options: EvaluateWindowOpti
     if (!plain || typeof plain !== 'object' || Array.isArray(plain)) {
       throw new Error('the script replaced window with a non-object');
     }
-    return plain as Record<string, unknown>;
+    const board = plain as Record<string, unknown>;
+    if (Array.isArray(board.SCENES))
+      board.SCENES = loadSceneRuntime('../../skills/storyboard/references/render-routing.js').sceneRenderShots(board);
+    return board;
   } catch (error) {
     throw describeEvaluationError(error, filename);
   }

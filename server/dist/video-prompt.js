@@ -116,17 +116,63 @@ export function sceneCameraDirection(members, explicit) {
     return { instruction: '', bindings: [], warnings: ['scene_camera_unresolved: ' + cards +
                 ' — write the intended camera cue and landing for this take in English in story_scene.videoDirection.camera'] };
 }
-// Clear reversals in common directed moves. Free-form and compound choreography remains advisory.
-const directedMoves = [
-    /\bpan(?:s|ning)? left\b/i, /\bpan(?:s|ning)? right\b/i,
-    /\bcrane(?:s)? (?:up(?:ward[s]?)?|above)\b/i, /\bcrane(?:s)? down(?:ward[s]?)?\b/i,
-    /\btilt(?:s|ing)? up(?:wards?)?\b/i, /\btilt(?:s|ing)? down(?:wards?)?\b/i,
-    /\b(?:dolly|dollies|push(?:es|ing)?) in\b/i, /\b(?:dolly|dollies) out\b|\bpull(?:s|ing)? (?:back|out)\b/i,
-    /\bzoom(?:s|ing)? in\b/i, /\bzoom(?:s|ing)? out\b/i,
-    /\b(?:truck|track)(?:s|ing)? (?:parallel|sideways|alongside|laterally)\b/i,
-    /\btrack(?:s|ing)? backward\b/i,
-    /\b(?:track|follow)(?:s|ing)? (?:\w+ )?(?:from )?behind\b/i,
+// More specific physical moves come first. A drone pullback and a plain dolly out
+// both retreat, but only the former also climbs. Values are the catalogue's movement fields.
+const cameraMoves = [
+    ['dolly zoom', /\bdolly[- ]zoom\b|\b(?:doll(?:y|ies|ying)|mov(?:e|es|ing)|track(?:s|ing)?) (?:in|out|forward|back)\w* while zooming\b|\bzoom(?:s|ing)? (?:in|out) while dollying\b/i],
+    ['aerial backward and upward', /\bdrone pullback\b|\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b[^.!?;]*\b(?:ris(?:e|es|ing)|climb\w*|upward\w*|ascend\w*)\b|\b(?:ris(?:e|es|ing)|climb\w*|ascend\w*)\b[^.!?;]*\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b/i],
+    ['aerial dive', /\b(?:drone|aerial|fpv) div(?:e|es|ing)\b|\b(?:dives?|diving|pitches? (?:straight )?down)\b/i],
+    ['tracking mounted on the projectile', /\b(?:weapon|projectile)[- ]cam\b|\b(?:rid(?:e|es|ing) on|mounted (?:on|to)) (?:the |a |an |its )?(?:(?:paper|wooden|metal|blunt|foam|toy) )?(?:projectile|arrow|spear|bullet|dart)\b/i],
+    ['handheld body-mounted facing the subject', /\bsnorricam\b|\bbody[- ]mounted\b|\b(?:mounted|rigged|fixed|strapped) (?:to|on) (?:the |her |his |their |its )?(?:torso|chest|body)\b/i],
+    ['handheld relay', /\brelay\b|\b(?:swing|pass|hand|switch)(?:s|es|ing)?\b[^.!?;]*\b(?:next (?:fighter|person|subject|runner)|handoff|hand-off|from .+ to)\b/i],
+    ['tracking through openings', /\bpass[- ]through\b|\b(?:fl(?:y|ies)|track\w*|pass(?:es)?|glid\w*|travels?|moves?) (?:straight )?through (?:(?:each|successive|multiple|a series of|the|an?|another) )?(?:(?:open|narrow|wide|first|second|stone|wooden) )?(?:opening|doorway|window|arch(?:way)?|gap)s?\b/i],
+    ['dolly out blast', /\bblast pushback\b|\b(?:recoil\w*|(?:blast\w*|knock\w*|jolt\w*) (?:the camera )?(?:back|away))\b/i],
+    ['dolly in past foreground', /\bpush(?:es|ing)?(?: in)? past\b|\b(?:doll(?:y|ies|ying)|glid\w*|mov\w*) (?:in |forward )?past\b/i],
+    ['zoom in crash', /\b(?:crash|snap|whip)[- ]zoom\w*\b|\bzoom\w* in (?:sharply|rapidly|abruptly|in a snap)\b/i],
+    ['whip pan', /\b(?:whip|swish)[- ]pan\w*\b/i],
+    ['arc shot', /\b(?:arc(?:s|ing)?|orbit\w*|circl(?:e|es|ing))\b/i],
+    ['truck parallel to the subject', /\b(?:truck\w*|track\w*|follow\w*|glid\w*|mov(?:e|es|ing)|travels?|slides?)\b[^.!?;]{0,65}?\b(?:sideways|alongside|parallel|laterally|abreast|beside)\b|\b(?:track\w*|truck\w*|slides?|moves?) (?:to the )?(?:left|right)\b/i],
+    ['tracking backward in front of the subject', /\breverse[- ]tracking\b|\b(?:track\w* (?:backward\w*|back)|retreat\w* (?:ahead|in front)|back\w* (?:ahead|in front))\b/i],
+    ['tracking from behind', /\brear[- ]tracking\b|\b(?:follow\w*|track\w*|trail\w*)\b[^.!?;]{0,55}?\bbehind\b|\btrails? (?:her|him|them|the)\b/i],
+    ['zoom in', /\bzoom(?:s|ing)? (?:slowly )?in\b|\bnarrow\w* the (?:field of view|focal angle)\b/i],
+    ['zoom out', /\bzoom(?:s|ing)? out\b|\bwiden\w* the (?:field of view|focal angle)\b/i],
+    ['dolly in', /\b(?:doll(?:y|ies|ying)|push(?:es|ing)?) in\b|\b(?:mov(?:e|es|ing)|glid\w*|track\w*|travel\w*) (?:closer|forward\w*|toward\w*)\b|\bapproach(?:es|ing)?\b/i],
+    ['dolly out', /\b(?:doll(?:y|ies|ying)|pull(?:s|ing)?) (?:back|out|away)\b|\b(?:mov(?:e|es|ing)|glid\w*|travel\w*) (?:back\w*|away)\b|\bretreat(?:s|ing)?\b/i],
+    ['pan left', /\bpan(?:s|ning)? (?:to the )?left\b/i],
+    ['pan right', /\bpan(?:s|ning)? (?:to the )?right\b/i],
+    ['tilt up', /\btilt(?:s|ing)? up(?:ward[s]?)?\b/i],
+    ['tilt down', /\btilt(?:s|ing)? down(?:ward[s]?)?\b/i],
+    ['crane up', /\bcrane(?:s)? (?:up\w*|above)\b|\b(?:rises?|ascend\w*|climb\w*)\b/i],
+    ['crane down', /\bcrane(?:s)? down\w*\b|\b(?:descend\w*|lowers?)\b/i],
+    ['handheld', /\bhand[- ]?held\b|\boperated sway\b/i],
+    ['tracking', /\b(?:track(?:s|ing)?|truck(?:s|ing)?|follow(?:s|ing)?)\b/i],
+    ['pan', /\bpan(?:s|ning)?\b/i],
+    ['tilt', /\btilt(?:s|ing)?\b/i],
 ];
+const moveFamily = (words) => cameraMoves.find(([, evidence]) => evidence.test(words))?.[0];
+const cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
+const holdsCamera = (s) => !/\bzoom/i.test(s) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s);
+// Only an instruction to the camera can establish its travel. Remove actor clauses and
+// dialogue before looking for the movement, preserving simultaneous dolly and lens directions.
+function cameraPredicates(prose) {
+    const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
+    const predicates = [];
+    for (const sentence of prose.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' ').split(/[.!?;\n]+/)) {
+        const start = sentence.trim().replace(/^\[Shot \d+\]\s*/i, '');
+        if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start))
+            continue;
+        const subject = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
+        const camera = subject && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject.index))
+            ? start.slice(subject.index) : '';
+        const instruction = start.split(/,\s*/).find(part => imperative.test(part));
+        const predicate = imperative.test(start) ? start : camera || instruction;
+        if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate))
+            continue;
+        if (predicate)
+            predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
+    }
+    return predicates;
+}
 export function sceneVoiceDirection(acting, spoken, legacy = false) {
     const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
     const seen = new Set();
@@ -168,8 +214,9 @@ export function scenePromptText(scene, camera, timeline, lines, bindTurns, profi
     return [...ordered(), videoTextPolicy()].filter(Boolean).join('\n');
 }
 /** Split the numbered paragraphs of a saved take before comparing them with shot-level choices. */
-export function cameraPromptSections(prompt, shotCount) {
-    prompt = prompt.replace(/\{[\w.-]+\}/g, ' ');
+export function cameraPromptSections(prompt, shotCount, includeShared = true, keepReferences = false) {
+    if (!keepReferences)
+        prompt = prompt.replace(/\{[\w.-]+\}/g, ' ');
     const headings = [...prompt.matchAll(/^\s*(?:\[Shot (\d+)\]|Shot (\d+):)[ \t]*/gim)];
     if (!headings.length)
         return shotCount === 1 ? [prompt] : undefined;
@@ -178,7 +225,7 @@ export function cameraPromptSections(prompt, shotCount) {
     const shared = prompt.slice(0, headings[0].index);
     return headings.map((h, i) => {
         const body = prompt.slice(h.index + h[0].length, headings[i + 1]?.index);
-        return shared + '\n' + body;
+        return includeShared ? shared + '\n' + body : body;
     });
 }
 /** Report clear omissions, holds and reversals in uncompiled prompt text. */
@@ -186,24 +233,13 @@ export function cameraDrift(prompt, movement) {
     if (!movement.trim())
         return null;
     const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' ');
-    const clauses = prose.split(/[.!?;\n]+/).map(s => s.trim());
-    // Read the camera's predicate. Someone approaching or pushing a cart toward the camera is actor motion.
+    const clauses = prose.split(/[.!?;\n]+/);
+    const said = cameraPredicates(prose);
     const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
-    const said = clauses.map(s => {
-        const imperative = /^(?:(?:do not|never|slowly|steadily|quickly) )*(?:pan|dolly|push in|pull back|crane|tilt|zoom|truck|orbit|track|follow|whip pan)\b/i;
-        const camera = /\b(?:(?:static|locked(?:[- ]off)?|fixed) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(s);
-        const predicate = imperative.test(s) ? s : camera ? s.slice(camera.index) : '';
-        // The second half of a dolly zoom can follow "while" or "as".
-        const boundary = dollyZoom ? /\s+(?:while|as|so that)\s+(?!(?:(?:the )?(?:lens|camera) )?(?:zoom(?:s|ing)?|dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?)\b)/i : /\s+(?:while|as|so that)\s+/i;
-        return predicate.split(boundary)[0];
-    }).filter(Boolean);
-    // A zoom "from a fixed position" still moves; "movements" of the actors is not a camera move.
-    const holds = (s) => !/\bzoom/i.test(s) && /^(?:static|locked(?:[- ]off)?|fixed) camera\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s);
-    const moves = /\b(push(?:es|ing)?|pull(?:s|ing)?|dolly|dollies|truck(?:s|ing)?|track(?:s|ing)?|follow(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|crane(?:s)?|pedestal|orbit(?:s|ing)?|arc(?:s)?|circles?|approach(?:es)?|glides?|rises?|lowers?|handheld|body-mounted|whip|moves?|travels?|sweeps?|drifts?|recoils?|rides?|chases?|flies|swings?)\b/i;
-    const negated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
-    const moving = said.filter(s => moves.test(s) && !holds(s) && !negated.test(s));
+    const moving = said.filter(s => !holdsCamera(s) && !cameraNegated.test(s));
+    const families = moving.map(moveFamily).filter((family) => !!family);
     if (heldMove.test(movement.trim()))
-        return moving.length ? 'contradicted' : null;
+        return families.length || moving.some(s => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s)) ? 'contradicted' : null;
     const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
     if (clauses.some(s => fixedFrame.test(s) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s)))
         return 'contradicted';
@@ -215,18 +251,127 @@ export function cameraDrift(prompt, movement) {
             return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : 'contradicted';
         const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions);
         const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions);
-        if (said.some(holds) || (travel && /^(in|forwards?)$/i.test(travel[1]) !== inward) ||
+        if (said.some(holdsCamera) || (travel && /^(in|forwards?)$/i.test(travel[1]) !== inward) ||
             (lens && (lens[1].toLowerCase() === 'out') !== inward))
             return 'contradicted';
         return travel && lens ? null : 'missing';
     }
-    const expected = directedMoves.find(re => re.test(movement));
-    if (expected && !moving.some(s => expected.test(s)) &&
-        (moving.some(s => directedMoves.some(re => re.test(s))) || said.some(s => negated.test(s) && expected.test(s))))
+    const canonical = movement.trim().toLowerCase().replace(/-/g, ' ');
+    const expected = cameraMoves.find(([name]) => name === canonical)?.[0] || moveFamily(canonical);
+    const genericMatch = (broad, specific) => broad === 'tracking' ? /^(?:tracking|truck parallel)/.test(specific || '') :
+        (broad === 'pan' || broad === 'tilt') && specific?.startsWith(broad + ' ');
+    const matches = (actual) => expected === actual || genericMatch(expected, actual);
+    const axisMove = /^(pan|tilt|crane|zoom|dolly) (left|right|up|down|in|out)$/.exec(expected ?? '');
+    if (axisMove && families.includes(axisMove[1] + ' ' + oppositeSides[axisMove[2]]))
         return 'contradicted';
-    if (moving.length)
+    // Following a retreating subject around a curve still keeps the camera behind the subject.
+    if (expected === 'tracking from behind' && moving.some(s => /^(?:the )?(?:camera )?follows?\b/i.test(s) &&
+        /\bbehind\b/i.test(s) && !/\bin front of\b/i.test(s)))
         return null;
-    return said.some(holds) ? 'contradicted' : 'missing';
+    if (expected && families.some(matches))
+        return null;
+    if (expected && (families.some(family => !genericMatch(family, expected)) ||
+        said.some(s => cameraNegated.test(s) && matches(moveFamily(s)))))
+        return 'contradicted';
+    if (said.some(holdsCamera))
+        return 'contradicted';
+    return !expected && moving.some(s => s.toLowerCase().includes(canonical)) ? null : 'missing';
+}
+/** A whole-scene policy may name several moves. Compare only explicit camera instructions. */
+export function sceneCameraMoves(policy) {
+    const moves = cameraPredicates(policy).filter(p => !cameraNegated.test(p)).map(p => holdsCamera(p) ? 'static' : moveFamily(p));
+    return [...new Set(moves.filter((move) => !!move))];
+}
+const routeFillers = new Set('the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view'.split(' '));
+function routeWords(phrase) {
+    const tokens = phrase.toLowerCase().replace(/[’']s\b/g, '').match(/[a-z]+/g) ?? [];
+    return tokens.filter(word => !routeFillers.has(word)).map(word => word.replace(/(?:ies|s)$/u, suffix => suffix === 'ies' ? 'y' : ''));
+}
+// Keep the prepositions: the same two landmarks are present when a path is reversed.
+function routeLandmarks(phrase) {
+    const marks = /\b(with|beside|alongside|past|through|towards?|from|to|at|under|behind|along)\s+(?:the |a |an |her |his |their |its )?([^,.;:]+?)(?=\s+(?:with|beside|alongside|past|through|towards?|from|to|at|under|behind|along|and|then|before|when|until|while|as|on|in|into)\b|[,.;:]|$)/gi;
+    return Array.from(phrase.matchAll(marks), match => ({ relation: match[1].toLowerCase(), phrase: match[2], words: routeWords(match[2]) }));
+}
+// Read names only where the route identifies an actual subject: "Mina", "her view of
+// Mina" or "Mina’s cheek". A later line spoken by Mina cannot identify a different face.
+function namedLandmarks(phrase) {
+    const names = /(?:\b([A-Z][a-z]+(?:-[A-Z][a-z]+)*)[’']s\b|(?:^|\b(?:of|on|at|to|toward|towards|beside|with) )([A-Z][a-z]+(?:-[A-Z][a-z]+)*)\b)/g;
+    return Array.from(phrase.matchAll(names), match => match[1] || match[2]).filter(name => !/^(?:The|An?|At|On|To|From|Open|Start|End|Hold|Stop|Settle|Finish|Reach|Remain|He|Her|His|She|Their|It|Its)$/.test(name));
+}
+const oppositeSides = { left: 'right', right: 'left', in: 'out', out: 'in', east: 'west', west: 'east', north: 'south', south: 'north',
+    front: 'rear', rear: 'front', inner: 'outer', outer: 'inner', inside: 'outside', outside: 'inside', up: 'down', down: 'up', forward: 'backward', backward: 'forward' };
+function travelDirections(prose) {
+    const axis = /\b(?:(?:tracks?|trucks?|pans?|slides?|moves?|cranes?|tilts?|travels?|doll(?:y|ies)|heads?) (?:straight |directly )?|(?:towards?|to) (?:the )?)(?:(?:camera|screen)[- ])?(left|right|east|west|north|south|up|down|forward|backward)(?:ward)?s?\b/gi;
+    return new Set(Array.from(prose.matchAll(axis), m => m[1].toLowerCase()));
+}
+function qualifiedLandmarkConflict(planned, actual) {
+    const marks = /\b(left|right|east|west|north|south|front|rear|inner|outer|inside|outside)[- ](?:the |a |an )?([a-z]+)\b/gi;
+    const placed = /\b([a-z]+) (?:(?:remains?|stays?|is|still|visible|open) )*(?:at|on) (?:the |frame[- ]|screen[- ])?(left|right)\b/gi;
+    const landmarks = (line) => [
+        ...Array.from(line.matchAll(marks), match => [match[1], match[2]]),
+        ...Array.from(line.matchAll(placed), match => [match[2], match[1]]),
+    ];
+    const seen = landmarks(actual.toLowerCase());
+    return landmarks(planned.toLowerCase()).some(([side, noun]) => seen.some(([other, landmark]) => other === oppositeSides[side] && noun === landmark) &&
+        !seen.some(([other, landmark]) => other === side && noun === landmark));
+}
+/** Report landmarks needing editorial confirmation, never a failed semantic match on a paraphrase. */
+export function cameraPathUnconfirmed(paragraph, camera) {
+    const path = text(camera.path), target = text(camera.target), end = text(camera.end);
+    if (!path && !target && !end)
+        return false;
+    const prose = paragraph.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' ');
+    const route = cameraPredicates(prose).join('. ');
+    const actualDirections = travelDirections(route);
+    if ([...travelDirections(path)].some(side => actualDirections.has(oppositeSides[side])))
+        return true;
+    const planned = routeLandmarks(path);
+    const seen = routeLandmarks(route);
+    const destination = (relation) => /^(?:to|towards?)$/.test(relation);
+    const intendedSubject = namedLandmarks(target);
+    const namedGoal = [...new Set(planned.filter(mark => destination(mark.relation)).flatMap(mark => namedLandmarks(mark.phrase)))];
+    const goalNames = namedGoal.length ? namedGoal : intendedSubject;
+    const wrongSubject = (phrase, expected) => {
+        const names = namedLandmarks(phrase);
+        return names.length > 0 && expected.length > 0 && !names.some(name => expected.includes(name));
+    };
+    if (seen.some(mark => destination(mark.relation) && wrongSubject(mark.phrase, goalNames)))
+        return true;
+    const from = planned.filter(m => m.relation === 'from').flatMap(m => m.words);
+    const to = planned.filter(m => /^(?:to|towards?)$/.test(m.relation)).flatMap(m => m.words);
+    if (from.length && to.length && seen.some(mark => {
+        const starts = mark.relation === 'from';
+        if (!starts && !/^(?:to|towards?)$/.test(mark.relation))
+            return false;
+        const expected = starts ? from : to, opposite = starts ? to : from;
+        return mark.words.some(word => opposite.includes(word) && !expected.includes(word)) && !mark.words.some(word => expected.includes(word) && !opposite.includes(word));
+    }))
+        return true;
+    const states = prose.split(/[.;\n]/).filter(line => /^\s*(?:start|open|end|land|settle|stop|finish|hold|remain|reach|reveal)\b/i.test(line));
+    const landings = prose.match(/\b(?:ends?|lands?|settles?|stops?|finishes?|holds?|remains?|reaches|reach|ending|landing|settling|(?:wider|closer|closing|final) (?:composition|frame|view))\b[^.;\n]*/gi) ?? [];
+    const goal = seen.filter(mark => /^(?:to|towards?)$/.test(mark.relation)).map(mark => mark.phrase);
+    const endsAt = (landings.length ? landings : goal).join('. ');
+    if (qualifiedLandmarkConflict(end, endsAt))
+        return true;
+    const landingSubject = (line) => line.split(/[.,;]|\b(?:while|as|with|beside|behind)\b/i)[0];
+    const endNames = namedLandmarks(landingSubject(end));
+    if (landings.some(landing => wrongSubject(landingSubject(landing), endNames.length ? endNames : goalNames)))
+        return true;
+    const endpoint = /^(?:end|land|stop|settle|finish|hold) (?:on|at|inside|outside|beside|behind|under|beneath|in|with) ([^.,;]+)/i.exec(end);
+    if (endpoint) {
+        const named = routeWords(endpoint[1]), reached = new Set(routeWords(endsAt || route));
+        if (named.length && named.length <= 4 && !named.some(word => reached.has(word)))
+            return true;
+    }
+    if (qualifiedLandmarkConflict(path, route) || qualifiedLandmarkConflict(target, route))
+        return true;
+    const anchors = [routeWords(target), ...planned.map(mark => mark.words)].filter(words => words.length && words.length <= 5);
+    // A subject can reveal a landmark by crossing the lens during the camera command.
+    // A separate actor sentence naming the same prop does not establish camera travel.
+    const parallax = prose.split(/[.;\n]/).filter(line => cameraPredicates(line).length)
+        .flatMap(line => line.match(/\b(?:as|while)\b[^.;]*?\b(?:clears?|crosses?|passes?|leaves?|enters?|slides? (?:past|out of))\b[^.;]*?\b(?:frame|edge|lens)\b/gi) ?? []);
+    const evidence = new Set(routeWords([route, ...states, ...parallax].join(' ')));
+    return anchors.some(words => !words.some(word => evidence.has(word)));
 }
 export function shotVisualDirection(shot, concise = false) {
     const plan = object(shot.shot), camera = object(object(shot.visual).camera);
@@ -268,6 +413,18 @@ export function shotVisualDirection(shot, concise = false) {
     return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
 }
 const directions = () => load('../../skills/storyboard/references/scene-direction.js');
+/** Bind timed native cues to the numbered shots in the actual adapter prompt. */
+export function withOpeningSoundCues(prompt, cards) {
+    // Prompt drafts can be saved from a previous request. Refresh the compiler's cue rows
+    // when the director moves or clears one, keeping the author's own paragraphs.
+    const base = prompt.split('\n').filter(line => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line)).join('\n');
+    const required = cards.flatMap((card, index) => {
+        const words = directions().openingSoundWords(card);
+        const line = 'Opening sound for shot ' + (index + 1) + '. ' + words;
+        return words ? [line] : [];
+    });
+    return [base, ...required].join('\n');
+}
 export function resolvedDirection(scene, cards) { return directions().resolve(scene, cards); }
 export function framesSpeakingFace(card, speaker) {
     const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);
@@ -298,6 +455,8 @@ export function withSceneCamera(shot, scenes) {
 export function attributeWords(key, row, camera = {}) {
     if (key === 'soundPerspective')
         return row.value === 'near' ? 'Sound perspective: close to the subject.' : 'Sound perspective: hear the whole room.';
+    if (key === 'camera' && row.route)
+        return cameraMoveWords({ ...row.route, movement: row.value }) + ' ' + sentence('Final composition: ' + row.route.end);
     if (key === 'cameraPolicy')
         return sentence(row.value);
     if (key === 'camera')

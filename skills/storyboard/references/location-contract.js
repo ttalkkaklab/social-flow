@@ -53,25 +53,26 @@
     if(!Object.hasOwn(m.states,b.stateId))e.push('unknown location state');
     if(!Object.hasOwn(m.cameras,b.cameraId))e.push('unknown location camera');
     if(b.camera)e.push(...cameraErrors(b.camera));
-    if(!Array.isArray(b.mustShow)||b.mustShow.some(v=>!m.objects.some(o=>o.id===v)))e.push('mustShow contains unknown objects');
+    if(!Array.isArray(b.mustShow)||b.mustShow.some(v=>!m.objects.some(o=>o.id===v)&&!b.staging?.props?.some(p=>p.id===v)))e.push('mustShow contains unknown objects');
     if(b.endStateId!==undefined&&!Object.hasOwn(m.states,b.endStateId))e.push('unknown location end state');
     if(b.continuityGroup!==undefined&&(typeof b.continuityGroup!=='string'||!b.continuityGroup.trim()))e.push('continuityGroup must be nonempty');
     if(b.continuityBreak!==undefined&&(typeof b.continuityBreak!=='string'||!b.continuityBreak.trim()))e.push('continuityBreak needs an observed story reason');
-    e.push(...blockingErrors(b.blocking,m));
+    e.push(...blockingErrors(b.blocking,m,b.staging?.props));
     return e;
   }
   function resolvedObjects(m,stateId){return m.objects.map(o=>({...o,...(m.states[stateId]?.objects?.[o.id]||{})}));}
-  function blockingErrors(blocking,m){
+  function blockingErrors(blocking,m,props=[]){
     if(blocking===undefined)return [];
     if(!blocking||!Array.isArray(blocking.actors)||blocking.actors.length>32)return ['blocking.actors must contain 0..32 actors'];
-    const e=[],ids=new Set(m.objects.map(o=>o.id));
+    const propIds=new Set(props.map(p=>p.id));
+    const e=[],ids=new Set([...m.objects.map(o=>o.id),...propIds]);
     for(const a of blocking.actors){
       if(!a||!id(a.id)||ids.has(a.id)){e.push('invalid, duplicate or colliding blocking actor id');continue;}ids.add(a.id);
       if(!Number.isFinite(a.height)||a.height<.1||a.height>10||!/^#[a-f0-9]{6}$/i.test(a.color||''))e.push(a.id+': height 0.1..10 metres and hex color required');
       for(const [phase,p] of [['start',a.start],['end',a.end===undefined?a.start:a.end]]){
         if(!p||!vec(p.position)||!Number.isFinite(p.rotationZDeg)){e.push(a.id+': '+phase+' needs position and rotationZDeg');continue;}
         if(p.gazeTarget!==undefined&&typeof p.gazeTarget!=='string')e.push(a.id+': gazeTarget must be an actor or object id');
-        if(p.holds!==undefined&&(!Array.isArray(p.holds)||new Set(p.holds).size!==p.holds.length||p.holds.some(v=>!m.objects.some(o=>o.id===v))))e.push(a.id+': holds must name unique location objects');
+        if(p.holds!==undefined&&(!Array.isArray(p.holds)||new Set(p.holds).size!==p.holds.length||p.holds.some(v=>!propIds.has(v)&&!m.objects.some(o=>o.id===v))))e.push(a.id+': holds must name unique location objects');
       }
     }
     for(const a of blocking.actors){
@@ -86,6 +87,13 @@
   function point(m,b,id,phase){
     const actor=actorsAt(b.blocking,phase).find(a=>a.id===id);
     if(actor)return [actor.position[0],actor.position[1],actor.position[2]+actor.height*.93];
+    const prop=b.staging?.props?.find(p=>p.id===id);
+    if(prop){
+      const key=phase==='end'?prop.keys.at(-1):prop.keys[0];
+      if(key.space==='world')return key.position;
+      const wrist=b.staging.actors.find(a=>a.id===key.actor)?.hands?.find(h=>h.side===key.side);
+      return (phase==='end'?wrist?.keys.at(-1):wrist?.keys[0])?.position;
+    }
     return resolvedObjects(m,phase==='end'?(b.endStateId||b.stateId):b.stateId).find(o=>o.id===id)?.position;
   }
   function close(a,b){return Math.abs(a-b)<1e-4;}
@@ -105,6 +113,26 @@
         if(!sameAngle(actor.rotationZDeg,next.rotationZDeg))issues.push(actor.id+': body direction jumps at cut');
         if(actor.gazeTarget!==next.gazeTarget)issues.push(actor.id+': gaze target changes at cut');
         if(JSON.stringify([...(actor.holds||[])].sort())!==JSON.stringify([...(next.holds||[])].sort()))issues.push(actor.id+': held objects change at cut');
+      }
+    }
+    if(a.staging || b.staging){
+      for(const actor of a.staging?.actors||[]){
+        const next=b.staging?.actors.find(v=>v.id===actor.id);
+        if(!next || next.version!==actor.version)issues.push(actor.id+': staged character or sheet version changes at cut');
+        for(const hand of actor.hands||[]){
+          const incoming=next?.hands?.find(h=>h.side===hand.side);
+          if(incoming && !samePosition(hand.keys.at(-1).position,incoming.keys[0].position))
+            issues.push(actor.id+': '+hand.side+' wrist target jumps at cut');
+        }
+      }
+      const first=b.staging?.props||[], last=a.staging?.props||[];
+      for(const id of new Set([...first,...last].map(p=>p.id))){
+        const prev=last.find(p=>p.id===id), next=first.find(p=>p.id===id);
+        if(!prev || !next || prev.version!==next.version){issues.push(id+': staged prop or sheet version changes at cut');continue;}
+        const x=prev.keys.at(-1),y=next.keys[0];
+        if(x.space!==y.space || x.actor!==y.actor || x.side!==y.side || (x.position && !samePosition(x.position,y.position||[]))
+           || !(x.rotationDeg||[0,0,0]).every((v,i)=>sameAngle(v,(y.rotationDeg||[0,0,0])[i])))
+          issues.push(id+': prop placement or gripping hand changes at cut');
       }
     }
     const objects=resolvedObjects(previous.m,a.endStateId||a.stateId),nextObjects=resolvedObjects(current.m,b.stateId);

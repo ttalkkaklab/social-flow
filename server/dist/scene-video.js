@@ -1,3 +1,4 @@
+import { takeCameraProblems } from './scene-camera-review.js';
 import { fasth3RenderFrames } from './fasth3-omni.js';
 // Frame numbers throughout this module are relative to the scene. Shot ends are exclusive.
 import path from 'node:path';
@@ -24,6 +25,11 @@ function projectedReferences(images, firstShotId) {
 const english = (value) => value && !nonEnglishOutsideQuotes(value) ? value : '';
 export function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene) {
     const owner = board?.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
+    if (owner) {
+        const problems = takeCameraProblems(owner, members, scene);
+        if (problems.length)
+            throw new Error(problems.join('\n'));
+    }
     return resolvedDirection({ directionDefaults: owner?.directionDefaults, videoDirection: scene }, members);
 }
 export function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCoverage(raw, scene, board), options = {}) {
@@ -204,13 +210,13 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
         const used = new Set(files.map(file => identities.get(file)));
         const count = seedance ? occupied.length : new Set(occupied.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
         let remaining = Math.max(0, options.orderedGuides.limit - count);
-        for (const { member, index, order, frame, relativePath, file } of candidates) {
+        for (const { member, index, order, frame, relativePath, file } of candidates.sort((a, b) => Number(!!(b.frame.required || b.frame.cameraAnchor)) - Number(!!(a.frame.required || a.frame.cameraAnchor)))) {
             if (!remaining)
                 break;
             const identity = identities.get(file);
             if (used.has(identity))
                 continue;
-            const phase = frame.triggers.map(trigger => trigger.replaceAll('_', ' ')).join(' and ');
+            const phase = frame.cameraAnchor ? 'continuous camera move ' + frame.cameraAnchor : frame.triggers.map(trigger => trigger.replaceAll('_', ' ')).join(' and ');
             const purpose = `Composition ${order + 1} in shot ${index + 1} (${phase}).`;
             const reference = { id: member.id + '-guide-' + (order + 1), role: 'composition', use: 'video', scope: 'shot_guide', path: relativePath, purpose };
             images.push({ shotId: member.id, role: 'composition', frame: shots[index].startFrame, path: file, reference });

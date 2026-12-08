@@ -3,11 +3,16 @@ name: generate-cut-images
 description: >
   Makes or corrects shot images with character sheets. Stops before video. Uses the character sheets, place and props to compose shot images and scene endpoints. Use when images are requested or the episode order reaches them.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
+allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
   "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Generate Cut Images
+
+For a scene-owned camera move, draw the shot’s `guideFrames` marked `cameraAnchor` using `shot_image.guideFrame` in viewing order. Inspect both endpoints and every authored waypoint. A waypoint shares the shot’s action and dialogue.
+
+
+Before an implementer drafts a prompt or a planner composes one, check the scene’s current receipt with `scene_camera_review`. Follow the [camera review procedure](../review-camera/SKILL.md#before-authoring-prompts) for a missing, stale or unresolved review.
 
 When this request needs new image prompt text, dispatch a fresh episode implementer through the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Pass the completed board, frame roles and selected shots. Read the saved drafts with `prompt_read` for the selected shots and frame roles. Omit the explicit `prompt` on the authorized `shot_image` call to use that draft. An implementation packet can cover the full requested batch.
 
@@ -15,6 +20,11 @@ Before starting a new story's image batch, read `storyboard_read.scenarioContinu
 For each consequential response, locate the shot where its actor sees or hears
 the evidence. If either event has no picture or plays too late, correct the plan
 before rendering that sequence. A single take can carry the evidence and response.
+
+For a shot with a [staged Blender animatic](../storyboard/references/sheet-staging.md),
+use the composition PNG returned by `shot_image`: it pins the same camera and grip
+state as the preview. Keep the approved panels for identity, outfit and prop
+appearance. After changing the staging, refresh the preview before comparing the cut.
 
 Start each requested storyboard image, including an inserted shot or a likeness correction, with `shot_image`. For a host model, use its image tool after receiving the handoff.
 
@@ -210,4 +220,4 @@ head, hood or other body part. Describe the intended crop separately. Known Qwen
 routes use concise character reference roles instead of repeating the sheet's appearance.
 Scene lighting is authored per shot; the compiler does not add uniform brightness.
 
-Read each shot's ordered `visual.guideFrames` and `storyboard_read.guideCoverage`. Compose every distinct speaker, angle, action, reaction and result the director marked. Keep a listener visible for an off-screen voice and preserve screen direction through a moving shot. Use `shot_image.guideFrame` with the one-based index to adopt a supplemental picture at its own position. Inspect the row and its neighboring images before binding it. For the later video request inspect `video_plan.guideFrameInputs` to see which files the selected operation will actually receive.
+Read each shot's ordered `visual.guideFrames` and `storyboard_read.guideCoverage`. Draw a distinct opening for every new speaker, spoken sentence and camera setup, including an unchanged angle at the next sentence. Compose each additional required reaction and result the director marked. Keep a listener visible for an off-screen voice and preserve screen direction through a moving shot. Use `shot_image.guideFrame` with the one-based index to adopt a supplemental picture at its own position. Inspect the row and its neighboring images before binding it. For the later video request inspect `video_plan.guideFrameInputs` to see which files the selected operation will actually receive.
