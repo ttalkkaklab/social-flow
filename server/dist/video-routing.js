@@ -38,7 +38,7 @@ import { readImageMetadata } from './image-media.js';
 import { formatReferenceLabel, promptGuidance, referenceAdvice, scenePromptProfile, usesGeneratedVoice } from './scene-prompt-profile.js';
 import { prepareVideoVoice, sampleSeconds } from './video-voice.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
+import { withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
@@ -958,6 +958,14 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
             plan = bindShotCharacters(plan, resolved.context);
             plan = requiredPictureInputs(plan, resolved.context);
             plan = withGuideFrameInputs(plan, resolved.context);
+            const cueCards = resolved.context.sceneMembers ?? [resolved.context.shot];
+            if (cueCards.some(card => card.openingSound)) {
+                const cueRows = withOpeningSoundCues('', cueCards).trim().split('\n');
+                const sent = plan.sceneRequest?.prompt ?? String(plan.args.prompt ?? '');
+                if (plan.args.generateAudio === false || input.args.generateAudio === false ||
+                    VIDEO_ADAPTERS[plan.tool]?.voice === 'supplied' || cueRows.some(cue => !sent.includes(cue)))
+                    throw new Error('scene_opening_sound_required: the selected video request must carry the timed opening cue on its native soundtrack');
+            }
             if (resolved.context.sceneDirection?.stagedAction)
                 plan = withActionReferenceCoverage(plan, resolved.context);
             // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
@@ -1897,6 +1905,9 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
     const motionLabels = motionReferences?.map((_, i) => formatReferenceLabel(promptProfile.referenceLabels, 'video', i + 1));
     const motionDirection = motionLabels?.length ? 'Use ' + motionLabels.join(', ') +
         ' for camera movement and motion timing. Keep the cast, setting and dialogue from the storyboard.' : '';
+    const cueCards = context.sceneMembers ?? [context.shot];
+    if (typeof voice.args.prompt === 'string' && cueCards.some(card => card.openingSound))
+        voice = { ...voice, args: { ...voice.args, prompt: withOpeningSoundCues(voice.args.prompt, cueCards) } };
     if (motionDirection)
         voice = { ...voice, args: { ...voice.args, prompt: String(voice.args.prompt) + '\n' + motionDirection } };
     const script = lines.flatMap(line => line.tts ? [line.tts] : []);
@@ -1910,7 +1921,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
             ? sceneCastProse('', listed.data, voice.voiceContinuity.speakers).positions : listed.data;
         // A line or sentence the planner's own prompt carries is one this model's prompt is expected to carry.
         const carried = (text) => Boolean(text && composed.includes(text));
-        const resolved = resolveScenePrompt(input.prompt, promptSlots, { composed, strictReferences: Boolean(input.wholeScene || boardPrompt), header: openingPrompt('', positions),
+        const resolved = resolveScenePrompt(withOpeningSoundCues(input.prompt, cueCards), promptSlots, { composed, strictReferences: Boolean(input.wholeScene || boardPrompt), header: openingPrompt('', positions),
             limit: promptLimit, schemaLimit: videoPromptLimit(tool),
             lines: lines.map(line => line.tts?.trim()).filter((text) => carried(text)),
             sentences: [{ code: 'text_policy_missing', text: videoTextPolicy() }, { code: 'silent_direction_missing', text: silentSuffix }].filter(sentence => carried(sentence.text)) });

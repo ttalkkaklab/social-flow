@@ -122,6 +122,7 @@ function storyboardHtml(directory, check = false) {
     production = videoReview.read(dir, win || {});
   }
   const files = [['audience-review-data.js', previews.content], ...videoReview.exportFiles(dir, production), ['film-techniques.json', JSON.stringify({version:catalogue.VERSION, entries:catalogue.entries}, null, 2) + '\n'], ['location-review-data.js', 'window.LOCATION_REVIEW = ' + JSON.stringify(locationData).replace(/</g, '\\u003c') + ';\nwindow.LOCATION_GLB = ' + JSON.stringify(glbs) + ';\n'], ['storyboard.html', html], ['review-files.js', reviewData], ...HELPERS.map(name => [name, fs.readFileSync(path.join(__dirname, name))]),
+    ['scene-acting.js', fs.readFileSync(path.join(__dirname, '../../_shared/scene-acting.js'))],
     ...ASSETS.map(name => [name, fs.readFileSync(path.join(REVIEW_ASSETS, name))])];
   const changed = files.filter(([name, content]) => {
     const file = path.join(dir, name);

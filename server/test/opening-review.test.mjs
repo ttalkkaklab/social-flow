@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {runOpeningReview as run, readOpeningReviewSummary as summary} from '../dist/opening-review.js';
+import {runOpeningReview as run, readOpeningReviewSummary as summary, placedJoinAudio} from '../dist/opening-review.js';
 import {readBoard, readStoryboard, storySequenceSchema, writeStorySequences} from '../dist/storyboard.js';
 import {setupProject} from './workflow-fixture.mjs';
 
@@ -586,7 +586,9 @@ test('the blind board plays only placed audience effects and retained source-vid
   const {boardClock}=createRequire(import.meta.url)('../../skills/storyboard/references/audience-effects.js');
   bell.audience.timingBasis=boardClock(data,path).basis(shot.id,bell);
   entry=await prepare();assert.deepEqual(sounds(entry),['A bell rings.']);assert.deepEqual(entry.missing,[]);
+  assert.deepEqual(placedJoinAudio(data,path)(shot,.24),[{id:'bell',atSeconds:0,sha256:wavHash}]);
   bell.trigger='The lock opens.';assert.deepEqual(sounds(await prepare()),[]);
+  assert.deepEqual(placedJoinAudio(data,path)(shot,.24),[]);
   delete bell.audience; bell.delivery='native';
   shot.visual={video:{clip}};
   assert.deepEqual(sounds(await prepare()),[]);

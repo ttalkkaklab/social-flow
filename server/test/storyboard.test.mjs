@@ -2212,6 +2212,11 @@ describe('images and the video prompt follow the icon attributes', () => {
       {events:[{kind:'dialogue', character:'mina', text:'안녕'}]},
     ]})+'\n```\n');
     const status = () => manageWorkflow({episode,action:'status'}).authoringStatus;
+    // This image test starts with a historically approved story.
+    writeFileSync(join(episode,'.work','production-workflow.json'),JSON.stringify({version:2,completed:[],
+      authoring:{story:status().storyRevision}}));
+    assert.throws(()=>manageWorkflow({episode,action:'complete',authoringStage:'storyboard',expectedRevision:status().boardRevision}), /scene_exit_unconfirmed/);
+    applyStoryboard({path:dir,draft:true,sceneExits:[{no:1,exitTransition:{transition:'end'}}]});
     const reviewed = status().boardRevision;
     // This image-only regression resumes a previously reviewed legacy board.
     writeFileSync(join(episode,'.work','production-workflow.json'),JSON.stringify({version:2,completed:[],
@@ -2483,7 +2488,7 @@ describe('images and the video prompt follow the icon attributes', () => {
       { level: 'warn', where: 'shot 4', what: 'w' }, { level: 'bad', where: 'shot 2', what: 'w' }, { level: 'warn', where: 'scene 1', what: 'w' }]);
     assert.deepEqual(text.split('\n').map((line) => line.trim().replace(/\s+/g, ' ')), ['· shots 1–2, 4 w', '! shot 2 w', '· scene 1 w']);
     const read = readStoryboard({ path: dir, level: 'direction' });
-    assert.deepEqual(Object.keys(read), ['file', 'sha256', 'format', 'direction']);
+    assert.deepEqual(Object.keys(read), ['file', 'sha256', 'format', 'direction', 'sceneExits', 'sceneExitFindings']);
     assert.deepEqual([read.direction.shots, read.direction.sizes], [2, { ms: 1, mcu: 1 }]);
   });
   it('a route and a frame plan are accepted without reasons, and a new mode does not inherit the old reason', () => {

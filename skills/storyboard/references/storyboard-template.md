@@ -151,7 +151,7 @@ storyboard.md and script.md suffer is structurally impossible here.
 
 What the document shows:
 
-- **Scene heading** — Read the camera route and its ordered shots and guide pictures above the part cards. Record each scene’s outgoing `exitTransition` with `story_scene` and check its icon on the scene heading. The last generation part carries the edit into the next scene. Other part headings show the next part’s entry transition, a straight cut by default. Generated shot cards show the incoming model direction.
+- **Scene heading** — Record the outgoing edit in `exitTransition`. Its icon appears beside the scene number in navigation and on the scene heading. For a scene with several parts, the overview shows the exit above part A and the final part repeats it at the edit point. Earlier parts show the join into the next part, a straight cut by default. The camera path lists shots and guide pictures in order. Generated shot cards show the incoming model direction.
 
 - **Shot card** — one `SCENES[]` entry ([storyboard-design.md](storyboard-design.md) is the
   current layout). The header carries the shot's summary, its beat on a story-v1 board, and the

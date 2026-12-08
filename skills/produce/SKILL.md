@@ -219,7 +219,7 @@ Follow [delivery preflight and continuation](references/delivery-continuation.md
   backgrounds, no reveals; the voice is the user's own). The artifact names (reel.mp4 ·
   cover.jpg · build-report.txt; requested SRT separately) are the same, so §7.5–10 (the speed
   pass, phone QA, platform text, completion report) run unchanged — **a shooting edit ships sped up
-  too**, and `speedup.sh` reads the xfade join that builder makes on its own. Use screencast-pipeline.md's gate table.
+  too**, and `speedup.sh` reads the reported join to keep the outro at its recorded pace. An authored `end` cuts to the outro. Use screencast-pipeline.md's gate table.
   **`alignment.json` + landscape doesn't work.** `build-screencast.sh`'s band constants
   (BAND_MAX_H 900 · BAND_CY 880 · BAND_MIN_Y 460) and its background compositing are
   absolute portrait pixels and can't move to a landscape canvas. If you hit this
@@ -849,7 +849,7 @@ camera (`KB_EASE=linear` restores the old ramp). `auto` alternates in/out card t
 
 Read [cinematic-edit.md](references/cinematic-edit.md) before preparing video assets or
 assembling an episode. It defines source in-points, moving handles, narration margins and
-boundary review. Assembly reads each scene's outgoing `exitTransition` from scenes.js. A generated take contains its internal cuts. Join its parts with straight cuts and apply the scene exit once after the final part. For separately assembled cards, read the incoming card’s `transition` and `edit`. The builder automatically
+boundary review. Assembly reads each scene's outgoing `exitTransition` from scenes.js. A generated take contains its internal cuts. Use the next part’s `entryTransition`, which defaults to a straight cut, and apply the scene exit once after the final part. For separately assembled cards, read the incoming card’s `transition` and `edit`. The builder automatically
 compiles them into `cards.resolved.tsv`; a contradictory explicit card option blocks assembly.
 Do not hand-copy joins or use a separate concatenation exporter for delivery.
 

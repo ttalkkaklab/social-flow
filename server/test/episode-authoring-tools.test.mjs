@@ -150,6 +150,13 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await board('shot_prompt',{id:'s0001',action:'She quietly waits.'});
   await assert.rejects(complete('storyboard',(await status()).boardRevision),/synopsis_beat_shot_required/);
   await board('shot_prompt',{id:'s0001',action});
+  const changeExit = exitTransition => board('storyboard_apply',{draft:true,sceneExits:[{no:1,exitTransition}]});
+  await changeExit({transition:'dissolve',reason:'The next room overlaps.'});
+  await assert.rejects(complete('storyboard',(await status()).boardRevision), /final_scene_exit/);
+  const {sceneExits,sceneExitFindings} = await call('storyboard_read',{path:dir,level:'direction'});
+  assert.equal(sceneExits[0].source,'scene');
+  assert.equal(sceneExitFindings[0].code,'final_scene_exit');
+  await changeExit({transition:'end'});
   await complete('storyboard',(await status()).boardRevision);
   const read = () => call('prompt_read',{episode});
   const reviewed = await read();
@@ -162,6 +169,42 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   assert.equal(updated.videoPrompts[0].prompt,'Hold on the fallen key.');
   await workflow({action:'rewind',authoringStage:'storyboard'});
   await assert.rejects(write(updated.sha256),/authoring_out_of_order/);
+  await changeExit({transition:'cut'});
+  await board('storyboard_scene',{scenes:[{no:2,sequence:'q1',place:'Street',time:'Morning',event:'A visitor arrives.',
+    summary:'A visitor arrives.',speakers:[],exitTransition:{transition:'end'}}]});
+  await board('storyboard_shot',{shots:[{scene:2,place:'Street',summary:'The courier approaches.'},
+    {scene:2,place:'Street',summary:'The visitor turns.'}]});
+  await board('shot_characters',{shots:[{id:'s0002',characters:[]},{id:'s0003',characters:[]}]});
+  const prepare = async () => call('scene_camera_review',{episode,sceneNo:1,action:'prepare'});
+  reviewedFixture(episode,readBoard(dir).win,1);
+  await board('shot_icons',{shots:[{id:'s0003',angle:'high'}]});
+  assert.equal((await prepare()).status,'ready');
+  await board('shot_icons',{shots:[{id:'s0002',angle:'overhead',arrangement:'two',soundPerspective:'near'}]});
+  const changed = await prepare();
+  assert.equal(changed.status,'stale');
+  assert.deepEqual([changed.sceneEdit.incoming.angle,changed.sceneEdit.incoming.arrangement,changed.sceneEdit.incoming.soundPerspective],
+    ['overhead','two','near']);
+  reviewedFixture(episode,readBoard(dir).win,1);
+  await board('storyboard_scene',{scenes:[{no:2,sequence:'q1',place:'Street',time:'Morning',event:'A visitor arrives.',
+    summary:'A visitor arrives.',speakers:[],exitTransition:{transition:'end'},directionDefaults:{cameraPolicy:'Hold at wheel height.'}}]});
+  const inherited = await prepare();
+  assert.equal(inherited.status,'stale');
+  assert.equal(inherited.sceneEdit.incoming.direction.cameraPolicy.value,'Hold at wheel height.');
+  const guide = picture => board('storyboard_shot',{shots:[{id:'s0002',scene:2,summary:'The courier approaches.',
+    guideFrames:[{triggers:['opening'],picture}]}]});
+  await guide('The courier waits on the left of the frame.');
+  reviewedFixture(episode,readBoard(dir).win,1);
+  await guide('The courier waits on the right of the frame.');
+  const reframed = await prepare();
+  assert.equal(reframed.status,'stale');
+  assert.equal(reframed.sceneEdit.incoming.picture,'The courier waits on the right of the frame.');
+  await changeExit({transition:'jcut',reason:'Hear the bell over the falling key.'});
+  const readEdit = () => call('storyboard_read',{path:dir,level:'direction'});
+  assert.ok((await readEdit()).sceneExitFindings.some(f=>f.code==='jcut_audio_missing'));
+  await board('storyboard_shot',{shots:[{id:'s0002',scene:2,summary:'The courier approaches.',
+    openingSound:{description:'A bicycle bell rings.',atSeconds:.08}}]});
+  assert.equal((await readEdit()).sceneExitFindings.some(f=>f.code==='jcut_audio_missing'),false);
+  assert.equal((await readEdit()).sceneExits[0].incoming.openingSound.atSeconds,.08);
 });
 
 test('Storyboard aliases share their handlers and schemas, and Glossary returns the published catalogs', async () => {

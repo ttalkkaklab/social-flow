@@ -9,7 +9,7 @@ import { assertCameraParagraphs } from './scene-camera-review.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
-import { referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 /** Use the board's own performance resolver for the episode-wide, one-based payoff reference. */
 function scenePayoff(board, shotIds) {
@@ -674,7 +674,8 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             scoped = scoped.slice(0, at) + ' ' + cameraNotes[i] + ' ' + scoped.slice(at);
         }
     }
-    const prompt = stored === undefined ? scoped : [scoped, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n');
+    const prompt = withOpeningSoundCues(stored === undefined ? scoped :
+        [scoped, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards);
     if (!backgroundMusic)
         assertUnscoredPrompt(prompt, [...spoken]);
     if (stored !== undefined) {

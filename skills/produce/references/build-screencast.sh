@@ -14,7 +14,7 @@
 #                           the build does the repositioning
 #   <workdir>/cards/tN.png: (optional) scene title alpha overlay (screencast-overlay.html capture)
 #   <workdir>/bgm.wav     : background music (loops if shorter than the feature)
-#   <workdir>/outro.mp4   : (optional) shared outro — joined with xfade+acrossfade when present
+#   <workdir>/outro.mp4   : (optional) shared outro — an authored end cuts directly to it
 #   <workdir>/fonts/      : (optional) subtitle font ttf — libass can't read woff2
 # Output: <workdir>/reel.mp4 (clean master without subtitles)
 #         subs.srt (for publishing) · subs.ass (optional sidecar) · cover.jpg · build-report.txt
@@ -32,8 +32,9 @@ cd "$WORKDIR"
 node "$HERE/../../_shared/project-settings.js" require-ready "$(pwd -P)" >/dev/null
 
 # The aligned recording route cuts between source intervals and uses the channel's ending.
+ENDING=legacy
 if [ -f scenes.js ]; then
-  node - "$HERE" <<'JS'
+  ENDING=$(node - "$HERE" <<'JS'
 const {readScenes} = require(process.argv[2] + '/../../autoproduce/references/cost-preview.js');
 const {STRUCTURE} = readScenes('scenes.js');
 const last = STRUCTURE?.sequences?.flatMap(sequence => sequence.scenes).at(-1);
@@ -42,7 +43,9 @@ for (const scene of STRUCTURE?.scenes || []) {
   if (scene.exitTransition && scene.exitTransition.transition !== required)
     throw new Error('Screen recording scene ' + scene.no + ' needs exitTransition ' + required + ' for this edit route.');
 }
+console.log(STRUCTURE?.scenes?.find(scene => scene.no === last)?.exitTransition?.transition || 'legacy');
 JS
+  )
 fi
 
 # Format preset — same contract as build-reel.sh. Read **before** the inline defaults.
@@ -378,7 +381,11 @@ outro_on && OFF=$(awk -v t="$VT" -v x="$XFADE" 'BEGIN{printf "%.6f", t-x}')
 
 render() {                          # $1=clean output file; subtitles stay separate
   local OUT="$1"
-  if outro_on; then
+  if outro_on && [ "$ENDING" = end ]; then
+    ffmpeg -y -v error -i work/video.mp4 -i work/mix.wav -i "$OUTRO_ASSET" -filter_complex "
+      [0:v][1:a][2:v][2:a]concat=n=2:v=1:a=1[v][a]
+    " -map "[v]" -map "[a]" "${ENC[@]}" -sn "$OUT"
+  elif outro_on; then
     ffmpeg -y -v error -i work/video.mp4 -i work/mix.wav -i "$OUTRO_ASSET" -filter_complex "
       [0:v][2:v]xfade=transition=$XFADE_T:duration=$XFADE:offset=$OFF[v];
       [1:a][2:a]acrossfade=d=$XFADE:c1=tri:c2=tri[a]
@@ -389,7 +396,8 @@ render() {                          # $1=clean output file; subtitles stay separ
 }
 
 render reel.mp4
-if outro_on; then say "── outro splice: xfade ${XFADE_T} ${XFADE}s @ ${OFF}s"
+if outro_on && [ "$ENDING" = end ]; then say "── outro splice: scene exit end"
+elif outro_on; then say "── outro splice: xfade ${XFADE_T} ${XFADE}s @ ${OFF}s"
 else say "── no outro (OUTRO=0, the channel ships without one): muxing the main part alone"; fi
 
 rm -f reel-sub.mp4
