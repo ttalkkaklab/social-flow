@@ -54739,7 +54739,7 @@ var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketed
 var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
 // src/video-routing.ts
-import { createRequire as createRequire16 } from "node:module";
+import { createRequire as createRequire17 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // src/video-pricing.ts
@@ -54947,6 +54947,8 @@ var import_proper_lockfile2 = __toESM(require_proper_lockfile(), 1);
 
 // src/scenes-vm.ts
 import vm from "node:vm";
+import { createRequire as createRequire13 } from "node:module";
+var loadSceneRuntime = createRequire13(import.meta.url);
 var SCENES_VM_POLICY = Object.freeze({
   timeoutMs: 5e3,
   codeGeneration: Object.freeze({ strings: false, wasm: false })
@@ -54988,7 +54990,10 @@ function evaluateWindowScript(source, options = {}) {
     if (!plain || typeof plain !== "object" || Array.isArray(plain)) {
       throw new Error("the script replaced window with a non-object");
     }
-    return plain;
+    const board = plain;
+    if (Array.isArray(board.SCENES))
+      board.SCENES = loadSceneRuntime("../../skills/storyboard/references/render-routing.js").sceneRenderShots(board);
+    return board;
   } catch (error) {
     throw describeEvaluationError(error, filename);
   }
@@ -55167,11 +55172,11 @@ var workflowSchema = external_exports.object({
 var load12 = nodeModule3.createRequire(import.meta.url);
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire15 } from "node:module";
-var load13 = createRequire15(import.meta.url);
+import { createRequire as createRequire16 } from "node:module";
+var load13 = createRequire16(import.meta.url);
 
 // src/video-routing.ts
-var load14 = createRequire16(import.meta.url);
+var load14 = createRequire17(import.meta.url);
 var shared = fileURLToPath5(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath5(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath5(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -55317,7 +55322,7 @@ var h3JobSchema = generationSchema.extend({
 });
 
 // src/image-routing.ts
-import { createRequire as createRequire17 } from "node:module";
+import { createRequire as createRequire18 } from "node:module";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
 
 // src/image-client.ts
@@ -55490,7 +55495,7 @@ var imageJobSchema = external_exports.object({
 var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
 
 // src/image-routing.ts
-var load15 = createRequire17(import.meta.url);
+var load15 = createRequire18(import.meta.url);
 var selectionHelper = fileURLToPath6(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -55694,8 +55699,25 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
   for (const [id2, last] of positions) if (last.source.slice(last.end).trim())
     ctx.addIssue({ code: "custom", message: "Missing final words of locked sentence " + id2 });
 });
+var renderPurposeIds = (() => {
+  try {
+    return renderPurposes();
+  } catch {
+    return MISSING;
+  }
+})();
+var sceneRenderSchema = external_exports.object({
+  mode: tuple(V.RENDER_MODES).describe("Required for production handoff. Every authored shot and part inherits this medium."),
+  purpose: tuple(renderPurposeIds).optional().describe("Viewer purpose. Use live_action for a performance or motion_explanation for an abstract diagram."),
+  reason: nonEmpty.optional().describe("Director\u2019s explanation of what the chosen medium shows the viewer.")
+}).strict().describe("Choose the scene medium. Include the viewer purpose and a visible reason when explaining the choice. Content-only outlines may defer it.");
+var renderRouting = () => loadFromHere2(join6(REFERENCES_DIR, "render-routing.js"));
+function sceneRenderShots(win, forStorage = false) {
+  return renderRouting().sceneRenderShots(win, forStorage) ?? [];
+}
 var sceneSchema = external_exports.object({
   no: external_exports.number().int().positive().describe("Scene number \u2014 the value shots point at with `scene`"),
+  render: sceneRenderSchema.optional(),
   exitTransition: sceneExitSchema.optional(),
   referenceSplitFrom: external_exports.number().int().positive().optional().describe("Original scene number of a GenAI character-reference split"),
   locationId: nonEmpty.optional(),
@@ -55836,7 +55858,7 @@ var shotSchema = external_exports.object({
       beats: external_exports.array(external_exports.object({ at: external_exports.number().min(0).max(1), action: external_exports.string() }).passthrough()).optional(),
       content: external_exports.record(external_exports.unknown()).optional()
     }).passthrough().optional(),
-    render: external_exports.object({ mode: tuple(V.RENDER_MODES), purpose: external_exports.string().optional(), reason: external_exports.string().optional() }).passthrough().optional()
+    render: external_exports.object({ mode: tuple(V.RENDER_MODES).optional(), purpose: external_exports.string().optional(), reason: external_exports.string().optional() }).passthrough().optional()
   }).passthrough().optional(),
   sound: external_exports.record(external_exports.unknown()).transform((sound, ctx) => {
     if (sound.perspective !== void 0 && !perspectiveSchema.safeParse(sound.perspective).success)
@@ -55931,6 +55953,9 @@ var transitionPatchSchema = external_exports.object({
 }).strict().refine(...secondsOnMovingJoins).refine(...reasonOnChosenJoins);
 var nextTransitionSchema = external_exports.object(transitionFields).strict().refine(...secondsOnMovingJoins).refine(...reasonOnChosenJoins);
 var reviewedBoardSchema = external_exports.string().regex(/^[a-f0-9]{64}$/).optional().describe("The validated storyboard revision the implementer read before writing this prompt");
+var scenePatchSchema = sceneSchema.extend({
+  render: sceneRenderSchema.nullish().describe("Set the scene medium, or pass null to clear it when playing supplied footage.")
+});
 var storyboardApplySchema = external_exports.object({
   expectedBoardRevision: reviewedBoardSchema,
   splitReferenceScenes: external_exports.boolean().optional().describe("Apply user-requested GenAI reference splits to an existing storyboard"),
@@ -55939,7 +55964,7 @@ var storyboardApplySchema = external_exports.object({
   set: external_exports.object({ structure: structureSchema.optional(), shots: external_exports.array(shotSchema).min(1) }).optional().describe("Replace the whole board \u2014 the structure and every shot. The way a new board is written"),
   structure: structureSchema.optional().describe("Replace window.STRUCTURE only"),
   sequences: external_exports.array(sequenceSchema).optional().describe("Upsert sequences by id"),
-  scenes: external_exports.array(sceneSchema).optional().describe("Upsert scenes by no"),
+  scenes: external_exports.array(scenePatchSchema).optional().describe("Upsert scenes by no. Use {no, render:null} to clear a superseded medium on a supplied scene."),
   sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
   shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
@@ -56002,7 +56027,7 @@ function serializeBoard(win, header = []) {
   const lines = header.filter((h2) => !/^\/\/\s*approved:/.test(h2));
   if (lines.length) lines.push("");
   for (const k of keys2) {
-    const value = k === "SCENES" && Array.isArray(win[k]) ? win[k].map((shot) => shot.id === void 0 ? shot : { id: shot.id, ...shot }) : win[k];
+    const value = k === "SCENES" && Array.isArray(win[k]) ? sceneRenderShots(win, true).map((shot) => shot.id === void 0 ? shot : { id: shot.id, ...shot }) : win[k];
     lines.push(`window.${k} = ${JSON.stringify(value, null, 2)};`);
   }
   return lines.join("\n") + "\n";
@@ -56054,6 +56079,7 @@ var storySceneSchema = external_exports.object({
     place: nonEmpty,
     time: nonEmpty,
     locationId: nonEmpty.optional(),
+    render: sceneRenderSchema.optional(),
     exitTransition: sceneExitSchema,
     timeCue: nonEmpty.nullable().optional().describe("When the time differs from the scene before: what the viewer sees or hears that tells them \u2014 a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs."),
     event: nonEmpty.describe("The one thing that happens in this scene"),
@@ -56176,7 +56202,8 @@ var shotIconsSchema = external_exports.object({
   path: outlinePath,
   shots: external_exports.array(external_exports.object({
     id: shotIdSchema,
-    render: external_exports.object({ mode: tuple(V.RENDER_MODES), purpose: nonEmpty.refine((v) => renderPurposes().includes(v), (v) => ({ message: `${v} is not a render purpose (render-routing.js PURPOSES)` })).optional(), reason: nonEmpty.optional() }).strict().optional().describe("Render route: shot.render"),
+    render: sceneRenderSchema.optional().describe("Compatibility input for the owning scene"),
+    motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
     size: tuple(V.SCALES).optional().describe("Optical scale of the opening crop"),
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
@@ -56281,8 +56308,8 @@ function compileActing(text3, acting, voice) {
 }
 
 // src/tts-models.ts
-import { createRequire as createRequire20 } from "node:module";
-var shared2 = () => createRequire20(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire21 } from "node:module";
+var shared2 = () => createRequire21(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared2().resolveTtsModel(provider, model3);
 }

@@ -8,6 +8,9 @@ allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flo
 
 # Generate Cut Videos
 
+Read `storyboard_read` at `level:"scenes"` and select the scenes directed as `generated_video`. A `motion_html` scene uses its authored graphic beats in the slide builder. Preserve supplied recordings and the existing outro on their own playback routes.
+
+
 Before an implementer drafts a prompt or a planner composes one, check the scene’s current receipt with `scene_camera_review`. Follow the [camera review procedure](../review-camera/SKILL.md#before-authoring-prompts) for a missing, stale or unresolved review.
 
 Dispatch a fresh episode implementer for new or revised scene/part prompts using the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Pass only the completed board, selected scope, actual reference inputs and saved model constraints. Read the resulting prompt in the plan before approval. A previously approved, unchanged plan can resume directly with its original request ID.

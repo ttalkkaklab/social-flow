@@ -990,10 +990,13 @@ describe('story first, then characters and lines', () => {
     setupProject(dir,{video:{engine:'astra-genai',model:'minimax-h3',resolution:'576x1024'}});
     writeStorySequences({path:dir,primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'Gate',purpose:'Wait for the rider.'}]});
     const entry={exitTransition:{transition:'cut'}, sequence:'q1',no:1,place:'Gate',time:'Dawn',event:'A rider passes.',summary:'She misses the rider.'};
-    assert.throws(()=>writeStoryScenes({path:dir,scenes:[entry]}),/scene_reference_continuity/);
+    assert.ok(writeStoryScenes({path:dir,scenes:[entry]}).written);
+    assert.throws(()=>writeStoryScenes({path:dir,scenes:[{...entry,render:{mode:'generated_video'}}]}),/scene_reference_continuity/);
+    writeStoryScenes({path:dir,scenes:[{...entry,render:{mode:'motion_html',purpose:'motion_explanation'}}]});
+    assert.throws(() => applyStoryboard({path:dir,draft:true,scenes:[{no:1,render:{mode:'generated_video'}}]}),/scene_reference_continuity/);
     const referenceContinuity={opening:'She stands to the left of the gate.',bridge:'The rider passes through the gate.',
       closing:'The rider recedes beyond her.',groups:[{throughCard:2,action:'She calls to the rider.'}]};
-    writeStoryScenes(storySceneSchema.parse({path:dir,scenes:[{...entry,videoDirection:{openingPositions:[],emotion:'Surprise.',referenceContinuity}}]}));
+    writeStoryScenes(storySceneSchema.parse({path:dir,scenes:[{...entry,render:{mode:'generated_video'},videoDirection:{openingPositions:[],emotion:'Surprise.',referenceContinuity}}]}));
     assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].videoDirection.referenceContinuity,referenceContinuity);
   });
   it('story_scene writes the scene charge and refuses a sign the contract does not read', () => {
@@ -1495,20 +1498,40 @@ describe('clichés are chosen for the story and recorded on the board', () => {
 });
 
 describe('icon attributes come after every shot\'s characters', () => {
-  // Historical boards keep their editable shot-owned moves.
-  const storyBoard = () => {
+  // A story-first board with two shots in one scene and mina in the cast.
+  const storyBoard = (secondScene = false) => {
     const dir = tmp();
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
     const prior = readBoard(dir);
     delete prior.win.STORY.sceneCameraVersion;
     writeFileSync(prior.file,serializeBoard(prior.win,prior.header));
-    writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬' }] });
-    writeStoryShots({ path: dir, shots: [{ scene: 1, place:'숲', summary: 'a' }, { scene: 1, place:'숲', summary: 'b' }] });
+    writeStoryScenes({ path: dir, scenes: (secondScene ? [1, 2] : [1]).map(no => ({ sequence: 'q1', no, place: '숲', time: '낮', event: 'e', summary: '씬' })) });
+    writeStoryShots({ path: dir, shots: [{ scene: 1, place:'숲', summary: 'a' }, { scene: secondScene ? 2 : 1, place:'숲', summary: 'b' }] });
     castFile(dir, ['mina']);
     return dir;
   };
-  it('a move is a camera technique on a video cut and the still effect on a still cut', () => {
+  it('stores the route on the scene and applies it to existing and later shots', () => {
     const dir = storyBoard();
+    const scene = {sequence:'q1', no:1, place:'숲', time:'낮', event:'e', summary:'씬', exitTransition:{transition:'end'}};
+    const render = {mode:'motion_html', purpose:'motion_explanation', reason:'Show the order of the handoffs.'};
+    assert.ok(writeStoryScenes({path:dir, scenes:[{...scene, render}]}).written);
+    assert.ok(writeStoryShots({path:dir, shots:[{scene:1, place:'숲', summary:'c'}]}).written);
+    const board = readBoard(dir);
+    assert.deepEqual(board.win.SCENES.map(card => card.shot.render), [render, render, render]);
+    assert.equal(readFileSync(board.file, 'utf8').split('"motion_html"').length - 1, 1);
+    assert.ok(writeStoryScenes({path:dir, scenes:[scene]}).written);
+    const revised = {mode:'generated_video'};
+    assert.ok(applyStoryboard({path:dir, draft:true, scenes:[{no:1, render:revised}]}).written);
+    const current = readBoard(dir);
+    assert.deepEqual(current.win.STRUCTURE.scenes[0], {...board.win.STRUCTURE.scenes[0], render:revised});
+    assert.deepEqual(current.win.SCENES.map(card => card.shot.render), [revised, revised, revised]);
+    const first = current.win.SCENES[0];
+    assert.throws(() => applyStoryboard({path:dir, draft:true, shotsById:[{id:first.id, shot:{
+      ...first, shot:{...first.shot, render:{mode:'still_camera'}}}}]}), /scene_render_conflict/);
+    assert.equal(readBoard(dir).sha256, current.sha256);
+  });
+  it('a move is a camera technique on a video cut and the still effect on a still cut', () => {
+    const dir = storyBoard(true);
     writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina'] }] });
     assert.throws(() => writeShotIcons({ path: dir, shots: [{ id: 's0001', size: 'ms' }] }), /story_order.*s0002 has no characters/);
     writeShotCharacters({ path: dir, shots: [{ id: 's0002', characters: [] }] });
@@ -1535,10 +1558,11 @@ describe('icon attributes come after every shot\'s characters', () => {
     writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.dolly-in', reason: 'closer', target: 'her eyes' } }] });
     writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.dolly-in', reason: 'closer still' } }] });
     assert.equal(readBoard(dir).win.SCENES[0].visual.camera.target, 'her eyes');
-    writeShotIcons({ path: dir, shots: [
-      { id: 's0001', render: { mode: 'still_camera', reason: 'a held look' }, frames: { mode: 'first', reason: 'one picture' } },
-      { id: 's0002', render: { mode: 'generated_video', reason: 'the door opens' } },
-    ] });
+    applyStoryboard({path:dir, draft:true, scenes:[
+      {no:1, render:{mode:'still_camera', reason:'a held look'}},
+      {no:2, render:{mode:'generated_video', reason:'the door opens'}},
+    ]});
+    writeShotIcons({path:dir, shots:[{id:'s0001',frames:{mode:'first', reason:'one picture'}}]});
     const [held, opened] = readBoard(dir).win.SCENES;
     assert.deepEqual([held.shot.techniques, held.visual.camera, opened.shot.render.camera], [[], undefined, undefined]);
     // An authored camera move with no technique yet is the same move: its speed and target stay.
@@ -1553,7 +1577,7 @@ describe('icon attributes come after every shot\'s characters', () => {
     assert.equal(readBoard(dir).win.SCENES[0].shot.render.camera.target, undefined);
   });
   it('speed, rack focus subjects and a still hold land where the prompts and the renderer read them; a 9:16 board gets vertical notes', () => {
-    const dir = storyBoard();
+    const dir = storyBoard(true);
     writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina'] }, { id: 's0002', characters: [] }] });
     const tall = writeShotIcons({ path: dir, shots: [
       { id: 's0001', render: { mode: 'generated_video', reason: 'r' }, size: 'ls', move: { id: 'camera.side-tracking', reason: 'r', speed: 'slow', target: 'Mina' },
@@ -1587,7 +1611,7 @@ describe('icon attributes come after every shot\'s characters', () => {
     assert.ok(wide.findings.some((f) => f.level === 'warn' && f.where === 's0001' && /camera.rack-focus names no subjects/.test(f.what)));
   });
   it('beat accents ride on the move: set, replaced and removed without touching it, refused on a still cut', () => {
-    const dir = storyBoard();
+    const dir = storyBoard(true);
     writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina'] }, { id: 's0002', characters: [] }] });
     const set = writeShotIcons({ path: dir, shots: [
       { id: 's0001', render: { mode: 'generated_video', reason: 'r' }, move: { id: 'camera.static', reason: 'the frame she falls into' },
@@ -1769,8 +1793,8 @@ describe('images and the video prompt follow the icon attributes', () => {
   };
   const icons = (dir) => {
     const result = writeShotIcons({ path: dir, shots: [
-      { id: 's0001', render: { mode: 'generated_video', reason: 'r' }, size: 'ms', angle: 'eye', move: { id: 'camera.dolly-in', reason: 'r' }, frames: { mode: 'reference', reason: 'MSR' } },
-      { id: 's0002', render: { mode: 'generated_video', reason: 'r' }, size: 'mcu', angle: 'eye', frames: { mode: 'first_last', reason: 'r', endState: 'e' } },
+      { id: 's0001', render: { mode: 'generated_video', purpose:'live_action', reason:'The reply follows the moving hand.' }, size: 'ms', angle: 'eye', move: { id: 'camera.dolly-in', reason: 'r' }, frames: { mode: 'reference', reason: 'MSR' } },
+      { id: 's0002', render: { mode: 'generated_video', purpose:'live_action', reason:'The reply follows the moving hand.' }, size: 'mcu', angle: 'eye', frames: { mode: 'first_last', reason: 'r', endState: 'e' } },
     ] });
     reviewCamera(dir);
     return result;
@@ -1832,7 +1856,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.deepEqual(revised.slice(1,3).map(s => s.summary), pictureBeats.slice(1,3).map(b => b.summary));
     complete([]); assert.deepEqual(readBoard(dir).win.SCENES.map(s => s.id), ids);
     writeShotCharacters({path:dir, shots:[{id:'s0003',characters:[]},{id:'s0004',characters:[]}]});
-    writeShotIcons({path:dir,shots:['s0003','s0004'].map(id => ({id, render:{mode:'generated_video',reason:'insert'},size:'ms',angle:'eye',frames:{mode:'first_last',reason:'changes',endState:'A shadow crosses the stone.'}}))});
+    writeShotIcons({path:dir,shots:['s0003','s0004'].map(id => ({id, size:'ms',angle:'eye',frames:{mode:'first_last',reason:'changes',endState:'A shadow crosses the stone.'}}))});
     const req = make(dir, 's0003');
     assert.ok(req.prompt.includes(pictureBeats[1].opening));
     assert.ok(!req.prompt.includes(pictureBeats[2].opening));
@@ -1895,7 +1919,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(link.response.pictures[0].shots[0].id, 's0002');
     assert.ok(link.response.pictures[0].shots[0].performance.some(e => e.text === events[1].text));
     writeShotCharacters({path:dir, shots:[{id:'s0003', characters:[]}]});
-    writeShotIcons({path:dir, shots:[{id:'s0003', render:{mode:'generated_video', reason:'Insert'}, size:'cu', angle:'eye', frames:{mode:'reference', reason:'The ring in hand'}}]});
+    writeShotIcons({path:dir, shots:[{id:'s0003', size:'cu', angle:'eye', frames:{mode:'reference', reason:'The ring in hand'}}]});
     reviewCamera(dir);
     assert.equal(image().warnings.some(w => w.code === 'scenario_continuity'), false);
 
@@ -2469,8 +2493,12 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(readBoard(dir).win.SCENES[0].visual.frames.reason, 'the arrival must be pinned', 'the same mode keeps its reason');
     writeShotIcons({ path: dir, shots: [{ id: 's0001', frames: { mode: 'first' } }] });
     assert.equal(readBoard(dir).win.SCENES[0].visual.frames.reason, undefined);
-    writeShotIcons({ path: dir, shots: [{ id: 's0001', render: { mode: 'still_camera', reason: 'a quiet place' }, move: { id: 'push', reason: 'settle in' } }] });
-    writeShotIcons({ path: dir, shots: [{ id: 's0001', render: { mode: 'generated_video' } }] });
+    applyStoryboard({path:dir,draft:true,scenes:[{no:1,render:{mode:'still_camera',reason:'a quiet place'}}]});
+    writeShotIcons({path:dir,shots:[{id:'s0001',move:{id:'push',reason:'settle in'}}]});
+    const before = readBoard(dir);
+    assert.throws(() => writeShotIcons({path:dir,shots:[{id:'s0002',render:{mode:'generated_video'}}]}),/scene_render_conflict/);
+    assert.equal(readBoard(dir).sha256,before.sha256);
+    applyStoryboard({path:dir,draft:true,scenes:[{no:1,render:{mode:'generated_video'}}]});
     shot = readBoard(dir).win.SCENES[0];
     assert.deepEqual([shot.shot.render.mode, shot.shot.render.reason], ['generated_video', undefined]);
   });
@@ -2860,7 +2888,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.throws(() => shotImageRequest({ path: dir, id: 's0002', frame: 'start', prompt: 'p', location: 'room', props: ['key'] }), /image_references_unsupported.*takes 4/);
     chooseEpisodeImage(dir, { engine: 'mlx', model: 'Qwen-Image-2.1' }, 'Fixture: an MLX edit pack with nine references');
     assert.equal(shotImageRequest({ path: dir, id: 's0002', frame: 'start', prompt: 'p', location: 'room', props: ['key'] }).inputs.length, 5);
-    writeShotIcons({ path: dir, shots: [{ id: 's0002', render: { mode: 'motion_html', reason: 'a diagram' } }] });
+    applyStoryboard({path:dir,draft:true,scenes:[{no:1,render:{mode:'motion_html',reason:'a diagram'}}]});
     reviewCamera(dir);
     assert.throws(() => shotImageRequest({ path: dir, id: 's0002', frame: 'start', prompt: 'p' }), /shot_image: s0002 is a motion_html cut/);
   });
@@ -2890,7 +2918,11 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.match(panned.prompt, /slow pan right, with movement target the door/);
     assert.match(panned.prompt, /Frame the starting target/);
     assert.doesNotMatch(panned.prompt, /margin for the closer landing/);
-    writeShotIcons({ path: dir, shots: [{ id: 's0001', render: { mode: 'still_camera', reason: 'scan the source' }, move: { id: 'pan', reason: 'reveal the door', target: 'the door' } }] });
+    applyStoryboard({path:dir,draft:true,scenes:[{no:1,render:{mode:'still_camera',reason:'scan the source'}}]});
+    writeShotIcons({ path: dir, shots: [
+      { id: 's0001', move: { id: 'pan', reason: 'reveal the door', target: 'the door' } },
+      { id: 's0002', move: { id: 'hold', reason: 'Hold on her reply.' } },
+    ] });
     reviewCamera(dir);
     const still = shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'Mina waits.' });
     assert.match(still.prompt, /both the opening and closing regions in one continuous source canvas/);

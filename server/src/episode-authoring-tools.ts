@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import type {Board, Scene} from './storyboard.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import * as nodeModule from 'node:module';
@@ -100,6 +101,10 @@ function writeStory(input: z.infer<typeof storyWrite>) {
   if (result.status !== 0) throw new Error(result.stderr.trim() || 'Story document writer failed');
   return JSON.parse(result.stdout);
 }
+function videoPromptIssue(board:Board, scene:Scene) {
+  const cards = (board.SCENES ?? []).filter(card => card.scene === scene.no && !['broll','outro'].includes(card.type));
+  return load(join(PLUGIN_ROOT,'skills/storyboard/references/render-routing.js')).sceneVideoIssue(scene, cards);
+}
 function readPrompts({episode}: z.infer<typeof episodeSchema>) {
   const dir = directoryFor(episode);
   const {win, sha256} = readBoard(dir);
@@ -114,7 +119,7 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
       ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role,prompt]) => ({id:shot.id,role,prompt})),
       ...(shot.visual?.guideFrames ?? []).flatMap((guide,i) => guide.prompt ? [{id:shot.id,guideFrame:i+1,prompt:guide.prompt}] : []),
     ]),
-    videoPrompts:(win.STRUCTURE?.scenes ?? []).flatMap(scene => [
+    videoPrompts:(win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene)).flatMap(scene => [
       {sceneNo:scene.no, prompt:scene.videoDirection?.prompt ?? null},
       ...(scene.parts ?? []).map((part,i) => ({sceneNo:scene.no, part:String.fromCharCode(66+i), prompt:part.videoDirection?.prompt ?? null})),
     ]),
@@ -136,6 +141,8 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
   for (const {sceneNo, part, prompt} of input.videoPrompts ?? []) {
     const scene = scenes.find(row => row.no === sceneNo);
     if (!scene) throw new Error('Unknown scene ' + sceneNo);
+    const issue = videoPromptIssue(win, scene);
+    if (issue) throw new Error('scene_video_mixed_media: scene ' + sceneNo + ' ' + issue);
     const key = sceneNo + '-' + (part ?? 'A');
     if (targets.has(key)) throw new Error('Duplicate video prompt for ' + key);
     targets.add(key);
@@ -188,6 +195,6 @@ export const episodeAuthoringTools = [
 
 export const storyboardAliases = [
   {name:'storyboard_sequence', source:'story_sequence', description:'Create or revise the episode sequences and their story purposes.'},
-  {name:'storyboard_scene', source:'story_scene', description:'Direct camera movement per scene in directionDefaults.cameraMoves, keyed by pictureBeat. Set technique, cue, target, physical path and end. Unlisted setups hold. Bind start, optional via and end pictures on the corresponding shot. Also set scene exits and generation parts.'},
+  {name:'storyboard_scene', source:'story_scene', description:'Direct camera movement per scene in directionDefaults.cameraMoves, keyed by pictureBeat. Set technique, cue, target, physical path and end. Unlisted setups hold. Bind start, optional via and end pictures on the corresponding shot. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Also set scene exits and generation parts.'},
   {name:'storyboard_shot', source:'story_shot', description:'Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Use ordinary guides for action in fixed shots.'},
 ];

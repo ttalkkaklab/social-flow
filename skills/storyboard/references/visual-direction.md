@@ -10,8 +10,7 @@
 **Automatic execution:** [Automation guidance](../../_shared/automation-guidance.md) supersedes creative quality gates, repeated approvals and review-score requirements here. Keep the concrete guidance and truthful review state. Enforce only actual runtime dependencies and the scope of external-action authorization.
 
 
-Read the narration as a sequence of things the viewer must see. Write the route and reason
-for each cut separately. A topic, a noun or an available tool is not a visual brief.
+Read the narration as a sequence of things the viewer must see. Choose the medium and explain the reason once per scene. Direct the visible change on each shot. A topic, a noun or an available tool is not a visual brief.
 For narrated scenes, first apply [narration and visual grounding](narration-visual-grounding.md).
 Separate information carried by the voice from the picture's specific contribution;
 abstract claims and historical uncertainty do not require invented literal illustrations.
@@ -19,7 +18,7 @@ abstract claims and historical uncertainty do not require invented literal illus
 ## Plan a change the viewer can identify
 
 Use the shot table to state the subject, its visible change, composition and connection to
-the previous cut. Keep this explanation in `shot.render.reason`, the camera target/reason,
+the previous cut. Keep this explanation in the scene’s `render.reason`, the shot’s camera target and reason,
 the character/object action, or the chart beat; do not create another parallel manifest.
 
 - Identity, place, mood and a document detail use `still_camera`. Prepare a real image and

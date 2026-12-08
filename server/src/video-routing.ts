@@ -139,6 +139,7 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
   const {resolveVideoChoice, videoSlot} = load('../../skills/storyboard/references/production-mode.js');
   const {sceneSpeechRoute} = load('../../skills/_shared/scene-cast.js');
   const {shotCoverageSeconds} = load(structurePath) as {shotCoverageSeconds(card: NonNullable<Board['SCENES']>[number], fps: number): number | undefined};
+  const {suppliedFootage} = load('../../skills/storyboard/references/render-routing.js');
   const stillsOnly = ['no_video', 'stills_only'].includes(String((board.PRODUCTION as {mode?:string})?.mode));
   const owners = board.STRUCTURE?.scenes;
   if (!Array.isArray(owners) || !Array.isArray(board.SCENES)) return [];
@@ -154,10 +155,10 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
     return [{view:board, owner, part:undefined as string | undefined}];
   });
   return takes.flatMap<SceneTiming>(({view:board, owner, part}) => {
-    const members = (board.SCENES ?? []).filter(card => card && card.scene === owner.no);
-    const cards = members.filter(card => card.shot?.render?.mode === 'generated_video' ||
-      (!stillsOnly && !card.shot?.render?.mode && card.type !== 'outro'));
-    if (!cards.length || cards.every(card => card.visual?.reuse)) return [];
+    const members = (board.SCENES ?? []).filter(card => card?.scene === owner.no && (!owner.render || !['outro','broll'].includes(card.type)));
+    const cards = members.filter(card => (!owner.render || !suppliedFootage(card)) && (card.shot?.render?.mode === 'generated_video' ||
+      (!stillsOnly && !card.shot?.render?.mode)));
+    if (!cards.length || cards.every(card => suppliedFootage(card))) return [];
     const shotIds = members.map(card => card.id);
     const fps = owner.videoDirection?.fps ?? 24;
     const durations = members.map(card => shotCoverageSeconds(card, fps));
@@ -210,7 +211,7 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
       let status: string = fit.status;
       if (fit.status === 'fits') {
         if (!pacing && !owner.videoDirection?.durationSeconds && durations.some(n => n === undefined)) status = 'timing_unknown';
-        else if (cards.some(card => card.visual?.reuse)) status = 'mixed_media';
+        else if (cards.some(card => suppliedFootage(card))) status = 'mixed_media';
         else if (['astra-genai-desktop', LOCAL_DESKTOP_ENGINE].includes(selection.engine)) status = 'limits_unknown';
       }
       return [{...base, knownSeconds:Number(need.toFixed(9)), engine:selection.engine, model:selection.model, resolution:selection.resolution, fps, tool, status, maxSeconds:fit.maxSeconds, finding}];

@@ -133,12 +133,12 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
     assert.ok(!result.isError,result.content[0].text);
   };
   await board('storyboard_sequence',{primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'Return',purpose:'Find the key.'}]});
-  await board('storyboard_scene',{scenes:[{no:1,sequence:'q1',place:'Post office',time:'Morning',speakers:[],
+  await board('storyboard_scene',{scenes:[{render:{mode:'generated_video',purpose:'live_action',reason:'See the key drop through the slot.'},no:1,sequence:'q1',place:'Post office',time:'Morning',speakers:[],
     summary:'The key drops.',event:'The key drops through the slot.',directionDefaults:{cameraMoves:[]},exitTransition:{transition:'end'},
     videoDirection:{openingPositions:[],emotion:'The missing key suggests a visitor.'}}]});
   await board('storyboard_shot',{shots:[{scene:1,place:'Post office',summary:'The key drops through the mail slot.'}]});
   await board('shot_characters',{shots:[{id:'s0001',characters:[]}]});
-  await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',render:{mode:'generated_video'},frames:{mode:'first'},
+  await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',frames:{mode:'first'},
     move:{id:'camera.static',reason:'Keep the key and the slot in view as the key drops.'}}]});
   await complete('storyboard',(await status()).boardRevision);
   const read = () => call('prompt_read',{episode});

@@ -14,7 +14,7 @@ import { VIDEO_ADAPTERS } from './video-registry.js';
 import { DURATION_TOOLS } from './video-duration.js';
 import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
-import { guideFramesSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, renderPurposes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { guideFramesSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema, openingWitnessSchema } from './opening-review.js';
@@ -763,12 +763,6 @@ const motionTypes = (() => { try {
 catch {
     return [];
 } })();
-const purposes = (() => { try {
-    return renderPurposes();
-}
-catch {
-    return [];
-} })();
 const stillCameraEffects = (() => { try {
     return stillCameraEffectList();
 }
@@ -799,7 +793,7 @@ const storyboardShotInput = {
     description: 'Complete scenes-schema.md playback shot. On upsert, supply the complete shot; fields are not deep-merged. Extra visual and machine fields are preserved.',
     properties: {
         id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id. storyboard_apply assigns it; preserve it and do not edit it by hand.' },
-        type: enumInput(storyboardVocabulary?.TYPES, 'Playback role, distinct from shot.render.mode and the camera preset.'),
+        type: enumInput(storyboardVocabulary?.TYPES, 'Playback role, distinct from the scene render route and the camera preset.'),
         scene: { type: 'integer', minimum: 1, description: 'Parent scene number in STRUCTURE.' },
         duration: { type: 'number', exclusiveMinimum: 0, description: 'Shot duration for routes that time individual shots. On gateway H3, omit this field and set h3Pacing.seconds on the scene or part.' },
         title: { type: 'string', description: 'Visible title where the shot treatment permits it.' },
@@ -807,7 +801,7 @@ const storyboardShotInput = {
         beat: { type: 'string', description: 'Narrative beat in playback order. Recommended vocabulary is in the directing skill.' },
         shot: {
             type: 'object', additionalProperties: true,
-            description: 'Shot grammar and production route. Render mode chooses how to build the shot; visual.camera chooses how it is filmed; shot.depth chooses how many planes the viewer may read at once (L11).',
+            description: 'Shot framing, action and execution details. The director sets the production route on scenes[].render.',
             properties: {
                 techniques: { type: 'array', description: 'Authored choices from storyboard_read techniqueCatalog. Persist each technique id and this shot’s reason. Match size/angle/camera fields to its fields; provider prompts consume its instructions. Icons do not verify actual footage.', items: { type: 'object', additionalProperties: false, required: ['id', 'reason'], properties: {
                             id: { type: 'string', ...(techniqueIds.length ? { enum: techniqueIds } : {}), description: 'Stable semantic technique id, including independent focus and viewpoint choices.' },
@@ -837,8 +831,8 @@ const storyboardShotInput = {
                 space: { type: 'object', additionalProperties: true, description: 'Shot blocking and facing. Set continuity to establish a new layout for this and subsequent shots in the scene.' },
                 eyeline: eyelineInput, composition: compositionInput, depth: depthInput,
                 render: {
-                    type: 'object', additionalProperties: true, required: ['mode'],
-                    description: 'Production route. Select a supported route; explain artistic choices when useful. The skill guides medium and movement decisions.',
+                    type: 'object', additionalProperties: true,
+                    description: 'Shot-specific render inputs. Set the production route on the scene. Older boards may include the route here.',
                     properties: {
                         mode: enumInput(storyboardVocabulary?.RENDER_MODES, 'still_camera, generated_video, stock_video, or the supported HTML/data route. This is not the shot camera preset.'),
                         purpose: { type: 'string', description: 'Optional purpose for review. The skill guides route selection.' },
@@ -4731,7 +4725,9 @@ Returns: the file written or not, counts, and findings (! violation · warning).
 
 For story-led scenes add turn, charge and out (skills/storyboard/references/story-interest.md). Moving a scene removes it from its old sequence. An unknown sequence raises story_order. Story-first boards share story_sequence's cast checks (cast_required, cast_source_missing, character_panel_missing). Local file only.
 
-For a new story, write pictureBeats in viewing order before allocating time. Include the visible trigger, a choice and the observable result wherever the viewer would otherwise have to guess. Combine evidence visible in one picture. Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. A scene is one place, one continuous stretch of time and one event; a new view, speaker or model limit never starts one. Before images, read boundaryReview.sceneBoundaries for joins in the same place and continuous time and flag them on existing boards. A scene longer than one model call, or with more voices than one call binds, is generated in parts: parts names the shot where each later part starts (at a completed action, reaction or thought from the candidates scene_duration_exceeded names) with that part's own videoDirection (prompt, referenceContinuity, h3Pacing, audio); the scene keeps its number. parts:null removes them. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Gateway MiniMax H3 requires videoDirection.referenceContinuity at scene authoring: describe the opening layout, the visible bridge to the closing layout, and ordered groups of cards that share each dramatic beat. Direct each generated camera move on this scene in directionDefaults.cameraMoves, keyed by pictureBeat with technique, cue, target, path and end. Unlisted beats hold; [] means a fixed scene. On the moving shot supply guideFrames.cameraAnchor start, optional via, end. Read storyboard_read.sceneCameraPlans before prompts. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
+Write pictureBeats in viewing order before timing. Show the trigger, choice and result. Combine evidence that fits one picture. Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. A scene is one place, one continuous stretch of time and one event; a new view, speaker or model limit never starts one. Before images, read boundaryReview.sceneBoundaries for joins in the same place and continuous time and flag them on existing boards. A scene longer than one model call, or with more voices than one call binds, is generated in parts: parts names the shot where each later part starts (at a completed action, reaction or thought from the candidates scene_duration_exceeded names) with that part's own videoDirection (prompt, referenceContinuity, h3Pacing, audio); the scene keeps its number. parts:null removes them. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Gateway MiniMax H3 requires videoDirection.referenceContinuity at scene authoring: describe the opening layout, the visible bridge to the closing layout, and ordered groups of cards that share each dramatic beat. Direct each generated camera move on this scene in directionDefaults.cameraMoves, keyed by pictureBeat with technique, cue, target, path and end. Unlisted beats hold; [] means a fixed scene. On the moving shot supply guideFrames.cameraAnchor start, optional via, end. Read storyboard_read.sceneCameraPlans before prompts. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
+
+Set render on the scene to choose the production route for all of its shots and parts.
 
 A new scene starts with audienceSound.decision undecided. Set use or none with the dramatic reason. For use, perspective identifies whose experience we hear. The shift names the line or action that reveals a change of feeling or expectation and how the cue follows it. The exit names the beat where it ends. All three notes are optional. Plan and time each chosen effect on its shot with storyboard_apply.audienceEffects.
 
@@ -4752,6 +4748,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             sequence: { type: 'string', description: 'The sequence id this scene belongs to' },
                             exitTransition: zodToJsonSchema(sceneExitSchema, { $refStrategy: 'none' }),
                             no: { type: 'integer', minimum: 1, description: 'Scene number, unique on the board' },
+                            render: zodToJsonSchema(sceneSchema.shape.render.unwrap(), { $refStrategy: 'none' }),
                             pictureBeats: zodToJsonSchema(pictureBeatsSchema, { $refStrategy: 'none' }),
                             place: { type: 'string', description: 'One physical filming location. A change of location starts a new scene.' },
                             locationId: { type: 'string', description: 'Location sheet ID shared by the scene’s picture shots.' },
@@ -5000,9 +4997,9 @@ Returns: the file written or not, counts, and findings (! violation · warning).
         name: 'shot_icons',
         title: "Set each shot's icon attributes (step 3)",
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-        description: `Use it after every shot has its story and characters (story_shot → shot_characters), normally after shot_dialogue, set its render route, size, angle, opening view, move, focus, depth, frame plan and any edit between separate cards. Local file only; generates no media. Do NOT generate images or video here.
+        description: `Use it after every shot has its story and characters (story_shot → shot_characters), normally after shot_dialogue, to set its size, angle, opening view, move, focus, depth, frame plan and any edit between separate cards. Local file only; generates no media. Do NOT generate images or video here.
 
-Read shot-view.md and storyboard_read.techniqueCatalog for the visible subject, crop, viewpoint and reason.
+For motion_html, use shots[].motionGraphic for each shot’s design. Choose the medium with storyboard_scene. Read shot-view.md and storyboard_read.techniqueCatalog for the visible subject, crop, viewpoint and reason.
 
 Set view with subject (visible evidence), reason, crop and mode. It writes visual.camera.view and shot.info. why is the size's reason and view.reason the viewpoint's; neither is copied into the other. The result names shots without a why and wide shots (els, ls, ws, fs) held with no reason; neither is refused. Subject and crop are English provider text. This view supersedes old opening framing, rear/pov flags and viewpoint/framing techniques in the image and video prompts. Left/right name the visible side of the subject; angle separately controls height. Set subjectId for a blocked actor or set object; ots also needs a different viewerId, pov only viewerId (what it sees stays in subject when no id stands for it). Built-set body inserts/ecu need target with the actual staged world point and vertical span; objects use their subjectId. Use storyboard_apply for blocking and closing camera endpoints.
 
@@ -5021,11 +5018,9 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
                 path: { type: 'string', description: 'The storyboard directory or its scenes.js' },
                 shots: { type: 'array', minItems: 1, description: 'Shots to set; omit an attribute to keep it', items: { type: 'object', additionalProperties: false, required: ['id'], properties: {
                             id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id' },
-                            render: { type: 'object', additionalProperties: false, required: ['mode'], description: 'Render route icon', properties: {
-                                    mode: enumInput(storyboardVocabulary?.RENDER_MODES, 'still_camera, generated_video, stock_video, or an HTML/data route (render-routing.md)'),
-                                    purpose: enumInput(purposes, 'What the viewer needs from the cut'),
-                                    reason: { type: 'string', description: 'Optional. Why this cut takes this route when the route is this cut\'s own choice — a still, a card or a graph, or any route in a mixed-ratio episode. Leave it out for generated_video in a full_video episode: the episode already chose video, and a sentence restating that on every shot says nothing' },
-                                } },
+                            render: { ...zodToJsonSchema(sceneSchema.shape.render.unwrap(), { $refStrategy: 'none' }), deprecated: true,
+                                description: 'Legacy input. A conflicting scene decision is refused. Use storyboard_scene or storyboard_apply.scenes to change the route.' },
+                            motionGraphic: { anyOf: [storyboardShotInput.properties.shot.properties.motionGraphic, { type: 'null' }], description: 'For a motion_html scene, direct this shot with a type, viewer intent, evidence and ordered visible beats. Null clears this plan.' },
                             size: enumInput(storyboardVocabulary?.SCALES, 'Optical shot size from extreme long shot to extreme close-up'),
                             arrangement: { type: ['string', 'null'], enum: ['single', 'two', 'three', 'group', null] },
                             cutRole: { type: ['string', 'null'], enum: ['insert', 'reaction', 'cutaway', null] },
@@ -5163,7 +5158,7 @@ Do NOT inspect here. Use storyboard_read. Only still_camera and generated_video 
 
 A new episode board starts with its story (story_sequence → story_scene → story_shot), then each shot's characters and lines (shot_characters → shot_dialogue), then its icon attributes (shot_icons), its structured action and sound. Image and video requests follow separately; storyboard_apply refuses to create a board inside an episode. Use it after those steps to add camera endpoints, blocking and visual plans (storyboard §4), and to change one thing later (scenes / sequences by key, shots by id — shotsById · insertShots.afterId · removeShotIds — or by position, globals for FORMAT · THEME · COMPREHENSION · STORY · PRODUCTION · MUSIC · SFX). Address shots by id once the board has them (every board written by this tool does): a review note names s0007, and positions shift with every insert; a patch mixes id and position addressing at its own peril — it is refused. Use transitions to change only the effect before selected shots without replacing their narration or visuals. dip fades out to black and fades the next scene in; prefer it for changes of place or time unless a specific cut calls for another effect. Use audienceEffects to plan, place or remove one audience-only post cue and sfxEntries to register its material. To generate one new cue with the saved music model on an older board, pass source:"music" in that cue’s plan. Both edits require expectedSha256. Read level shots for currentTimingBasis, or audienceEndFor for a proposed end shot. One call carries the whole change — do not write scenes.js by hand and do not call this once per shot. dryRun:true validates without writing.
 storyboard_apply assigns stable shot ids (s0001…) and advances STRUCTURE.nextShotId; preserve those ids and do not edit them by hand.
-Shot creation, upserts and inserts expose type, shot.render.mode, shot.videoDesign, visual.camera and the three plan records shot.eyeline · shot.composition · shot.depth in the input schema. shot.depth names the sharp subject or planes. Set listening perspective in sound.perspective, participant arrangement and cutRole separately from size. For a drone shot choose preset:"drone-flythrough", variant:"cinematic" or "fpv", and the trajectory. The preset does not change the episode style or select a paid model.
+Set scenes[].render once for all member shots. Shot creation, upserts and inserts expose type, shot.videoDesign, visual.camera and the three plan records shot.eyeline · shot.composition · shot.depth in the input schema. shot.depth names the sharp subject or planes. Set listening perspective in sound.perspective, participant arrangement and cutRole separately from size. For a drone shot choose preset:"drone-flythrough", variant:"cinematic" or "fpv", and the trajectory. The preset does not change the episode style or select a paid model.
 Do NOT pass a shot's visual plan through a summary — pass the object scenes-schema.md defines (visual · shot.space · visual.camera · visual.video …); unknown keys on a shot pass through untouched. Nonblocking edit_* findings expose performed-speech changes, removed actions, inherited images and dangling prop-event shot ids. They require an editorial comparison, not regeneration or approval. Editing a board drops its stale \`// approved:\` line; existing task authorization is unchanged.
 
 Scene: { no, place, time, event, summary, charge: { open: "+"|"-", close: "+"|"-"|"++"|"--" }, turn, out? } — on a story-first board a scene without its one-sentence summary is refused (story_order). Production GenAI boards keep their authored scene boundaries and report the voice limit when a third speaker enters. Preview a user-requested reference split with splitReferenceScenes and dryRun. A one-take or single shot over the limit reports its cast and shot ID. Sequence: { id, title, purpose, question?, payoff?, scenes: [no…] }. The reasons for each field are in scenes-schema.md §structure.
@@ -5185,7 +5180,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                 },
                 structure: { type: 'object', description: 'Replace window.STRUCTURE only' },
                 sequences: { type: 'array', items: { type: 'object', description: '{ id, title, purpose, question?, payoff?, scenes }' }, description: 'Upsert sequences by id' },
-                scenes: { type: 'array', items: zodToJsonSchema(sceneSchema, { $refStrategy: 'none' }), description: 'Upsert scenes by no. Set exitTransition on each new scene. Omit music or audienceSound to keep its existing decision. Supplying audienceSound replaces the whole plan, including its optional perspective, shift and exit.' },
+                scenes: { type: 'array', items: zodToJsonSchema(scenePatchSchema, { $refStrategy: 'none' }), description: 'Upsert scenes by no. Supply just no and render to change an existing scene’s production route. Use render:null to clear it for supplied footage. Set exitTransition on each new scene. Omit music or audienceSound to keep its existing decision. Supplying audienceSound replaces the whole plan, including its optional perspective, shift and exit.' },
                 sceneExits: { type: 'array', minItems: 1, description: 'Change just the outgoing scene edit by scene number, after its last generation part. Keeps its shots, parts and other scene settings.', items: {
                         type: 'object', additionalProperties: false, required: ['no', 'exitTransition'], properties: {
                             no: { type: 'integer', minimum: 1 }, exitTransition: zodToJsonSchema(sceneExitSchema, { $refStrategy: 'none' }),
