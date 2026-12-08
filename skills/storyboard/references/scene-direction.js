@@ -72,7 +72,7 @@
   function openingSoundWords(card) {
     const cue = card.openingSound;
     return text(cue?.description) && Number.isFinite(cue.atSeconds)
-      ? (cue.atSeconds === 0 ? 'As this shot opens' : cue.atSeconds + ' seconds after this shot opens') + ': ' + cue.description : '';
+      ? (cue.atSeconds === 0 ? 'As this shot opens' : cue.atSeconds + ' seconds after this shot opens') + ': ' + cue.description.trim().replace(/\s+/g, ' ') : '';
   }
   function closingState(card) {
     const design = card.shot?.videoDesign;
@@ -148,11 +148,8 @@
       .map(beat => (!untimed && Number.isFinite(beat.at) ? 'At ' + beat.at + ' s into this shot: ' : '') + text(beat.state));
     if (untimed && design.motion?.kind === 'subject_action' && text(design.motion.subject))
       motion.unshift('Moving subject: ' + text(design.motion.subject).replace(/[.!?]+$/, '') + '.');
-    const room = text(card.sound?.diegetic) || text(design.sound) || text(visual.audio) || text(source.sound);
-    const cue = card.openingSound;
-    const onset = openingSoundWords(card);
     return {actions:actions.length ? actions : fallback.slice(0,1), fallback, motion,
-      blocking:text(design.before), sound:[onset, room !== cue?.description && room].filter(Boolean).join(' '),
+      blocking:text(design.before), sound:text(card.sound?.diegetic) || text(design.sound) || text(visual.audio) || text(source.sound),
       end:closingState(card), beats};
   }
   function base(scene = {}) {

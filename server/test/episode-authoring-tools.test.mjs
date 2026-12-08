@@ -186,8 +186,7 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await board('storyboard_shot',{shots:[{id:'s0002',scene:2,summary:'The courier approaches.',
     openingSound:{description:'A bicycle bell rings.',atSeconds:.08}}]});
   assert.equal((await readEdit()).sceneExitFindings.some(f=>f.code==='jcut_audio_missing'),false);
-  const {sceneShotNotes} = await import('../dist/video-prompt.js');
-  assert.match(sceneShotNotes(readBoard(dir).win.SCENES.find(s=>s.id==='s0002')).sound,/0\.08 seconds after this shot opens: A bicycle bell rings/);
+  assert.equal((await readEdit()).sceneExits[0].incoming.openingSound.atSeconds,.08);
 });
 
 test('Storyboard aliases share their handlers and schemas, and Glossary returns the published catalogs', async () => {

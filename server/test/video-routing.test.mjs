@@ -1293,6 +1293,18 @@ test('stored H3 dialogue binds each on-screen turn to its submitted face and voi
  direction.prompt=direction.prompt.replace('{guest.voice} replies: ', '{hero.voice} replies:\n');
  f.save();
  assert.throws(()=>planVideo(input,false),/scene_dialogue_speaker/);
+ delete direction.prompt;
+ f.save();
+ direction.prompt=planVideo(input,false).args.prompt;
+ assert.equal(direction.prompt.match(/A bicycle bell rings\./g)?.length,1);
+ f.board.SCENES[0].openingSound={description:'A coin drops.',atSeconds:.16};
+ f.save();
+ const revised=planVideo(input,false).sceneRequest.prompt;
+ assert.doesNotMatch(revised,/bicycle bell/);
+ assert.match(revised,/Opening sound for shot 1\. 0\.16 seconds after this shot opens: A coin drops\./);
+ delete f.board.SCENES[0].openingSound;
+ f.save();
+ assert.doesNotMatch(planVideo(input,false).sceneRequest.prompt,/bicycle bell|coin drops/);
 });
 
 test('each part of a scene spends its own five attempts and pins its own take key', async t => {

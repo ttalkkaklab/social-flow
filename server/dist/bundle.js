@@ -95314,7 +95314,7 @@ var require_scene_direction = __commonJS({
       }
       function openingSoundWords(card) {
         const cue = card.openingSound;
-        return text5(cue?.description) && Number.isFinite(cue.atSeconds) ? (cue.atSeconds === 0 ? "As this shot opens" : cue.atSeconds + " seconds after this shot opens") + ": " + cue.description : "";
+        return text5(cue?.description) && Number.isFinite(cue.atSeconds) ? (cue.atSeconds === 0 ? "As this shot opens" : cue.atSeconds + " seconds after this shot opens") + ": " + cue.description.trim().replace(/\s+/g, " ") : "";
       }
       function closingState(card) {
         const design = card.shot?.videoDesign;
@@ -95324,15 +95324,15 @@ var require_scene_direction = __commonJS({
         const visual = card.visual || {}, video2 = visual.video || {}, source3 = video2.promptSource || {};
         const design = card.shot?.videoDesign || {}, lines = card.narration || [];
         const spoken = lines.filter((line) => line.delivery !== "voiceover").map((line) => text5(line.tts)).filter(Boolean);
-        const redact = (cue2) => spoken.reduce((result, line) => result.split(line).join("the authored line"), cue2);
+        const redact = (cue) => spoken.reduce((result, line) => result.split(line).join("the authored line"), cue);
         const beats = [], groups = /* @__PURE__ */ new Set();
         function actionWords(event, i2) {
-          const cue2 = redact(text5(event.videoDirection) || (productionOnly ? "" : text5(event.text)));
-          if (!cue2 || !accept(cue2)) return;
+          const cue = redact(text5(event.videoDirection) || (productionOnly ? "" : text5(event.text)));
+          if (!cue || !accept(cue)) return;
           const duration5 = event.durationSeconds && !(scenePrompt && concise) ? " for " + event.durationSeconds + " s" : "";
           const withLine = event.withGroup && !scenePrompt ? " with speech group " + event.withGroup : "";
           const label = scenePrompt ? [event.character, duration5.trim()].filter(Boolean).join(" ") : concise ? [event.character, event.durationSeconds && event.durationSeconds + "s"].filter(Boolean).join(" ") : "Beat " + (i2 + 1) + (event.character ? " (" + event.character + ")" : "") + duration5;
-          return (label || withLine ? label + withLine + ": " : "") + cue2;
+          return (label || withLine ? label + withLine + ": " : "") + cue;
         }
         function addLine(line, group, prefix, event = {}) {
           if (!line) return;
@@ -95352,8 +95352,8 @@ var require_scene_direction = __commonJS({
           if (pauses) fields3.push(pauses);
           if (scenePrompt) for (const [index, action2] of (card.performance || []).entries()) {
             if (action2.kind !== "action" || action2.withGroup !== group) continue;
-            const cue2 = actionWords(action2, index);
-            if (cue2) fields3.push(cue2);
+            const cue = actionWords(action2, index);
+            if (cue) fields3.push(cue);
           }
           if (line.delivery === "voiceover") {
             if (fields3.length) beats.push(fields3.join(" "));
@@ -95367,15 +95367,15 @@ var require_scene_direction = __commonJS({
         (card.performance || []).forEach((event, i2) => {
           if (event.kind !== "action") return addLine(lines[event.group - 1], event.group, "Beat " + (i2 + 1) + " with ", event);
           if (scenePrompt && lines[event.withGroup - 1]) return;
-          const cue2 = actionWords(event, i2);
-          if (cue2) beats.push(cue2);
+          const cue = actionWords(event, i2);
+          if (cue) beats.push(cue);
         });
         lines.forEach((line, i2) => {
           if (!groups.has(i2 + 1)) addLine(line, i2 + 1, "With ");
         });
         const seen = /* @__PURE__ */ new Set();
-        const actions = [card.timeline?.action, design.action, productionOnly ? void 0 : visual.action, design.motion?.visibleChange].map(text5).filter((cue2) => {
-          const key = cue2.toLowerCase().replace(/[.!?\s]+$/, "");
+        const actions = [card.timeline?.action, design.action, productionOnly ? void 0 : visual.action, design.motion?.visibleChange].map(text5).filter((cue) => {
+          const key = cue.toLowerCase().replace(/[.!?\s]+$/, "");
           if (!key || seen.has(key)) return false;
           seen.add(key);
           return true;
@@ -95385,15 +95385,12 @@ var require_scene_direction = __commonJS({
         const motion = (design.motion?.beats || []).filter((beat) => text5(beat?.state)).map((beat) => (!untimed && Number.isFinite(beat.at) ? "At " + beat.at + " s into this shot: " : "") + text5(beat.state));
         if (untimed && design.motion?.kind === "subject_action" && text5(design.motion.subject))
           motion.unshift("Moving subject: " + text5(design.motion.subject).replace(/[.!?]+$/, "") + ".");
-        const room = text5(card.sound?.diegetic) || text5(design.sound) || text5(visual.audio) || text5(source3.sound);
-        const cue = card.openingSound;
-        const onset = openingSoundWords(card);
         return {
           actions: actions.length ? actions : fallback.slice(0, 1),
           fallback,
           motion,
           blocking: text5(design.before),
-          sound: [onset, room !== cue?.description && room].filter(Boolean).join(" "),
+          sound: text5(card.sound?.diegetic) || text5(design.sound) || text5(visual.audio) || text5(source3.sound),
           end: closingState(card),
           beats
         };
@@ -127029,12 +127026,12 @@ function shotVisualDirection(shot, concise = false) {
   return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
 }
 var directions = () => load3("../../skills/storyboard/references/scene-direction.js");
-function withOpeningSoundCues(prompt, cards, authored) {
-  const base = authored ? prompt.split("\n").filter((line) => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line)).join("\n") : prompt;
+function withOpeningSoundCues(prompt, cards) {
+  const base = prompt.split("\n").filter((line) => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line)).join("\n");
   const required2 = cards.flatMap((card, index) => {
     const words = directions().openingSoundWords(card);
     const line = "Opening sound for shot " + (index + 1) + ". " + words;
-    return words && (authored || !base.includes(words)) ? [line] : [];
+    return words ? [line] : [];
   });
   return [base, ...required2].join("\n");
 }
@@ -136107,7 +136104,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     ...stored.includes(policy) ? [] : [policy],
     ...stored.split("\n").some((line) => line.trim() === music) ? [] : [music]
   ];
-  const prompt = withOpeningSoundCues(stored === void 0 ? composedPrompt : [stored, ...added, ...guideNotes.filter((note) => !stored.includes(note))].join("\n"), cards, stored !== void 0);
+  const prompt = withOpeningSoundCues(stored === void 0 ? composedPrompt : [stored, ...added, ...guideNotes.filter((note) => !stored.includes(note))].join("\n"), cards);
   if (!backgroundMusic) assertUnscoredPrompt(prompt, [...spoken]);
   if (stored !== void 0) {
     for (const ref of references.values()) if (!prompt.includes("{" + ref.id + "."))
@@ -136983,7 +136980,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
   const lines = turns.map((turn) => turn.text);
   const symbolic = (text5) => scenePromptTemplate(text5, binding, "", lines).promptTemplate;
   const composedTemplate = symbolic(composed);
-  const template = withOpeningSoundCues(direction.prompt ?? composedTemplate, cards, direction.prompt !== void 0);
+  const template = withOpeningSoundCues(direction.prompt ?? composedTemplate, cards);
   const resolved = resolveScenePrompt(template, binding, { strictReferences: true, composed: lines.join("\n"), lines });
   const error2 = resolved.issues.find((issue2) => issue2.level === "error");
   if (error2) throw new Error(error2.code + ": " + error2.detail);
@@ -139015,7 +139012,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
   const motionLabels = motionReferences?.map((_, i2) => formatReferenceLabel(promptProfile.referenceLabels, "video", i2 + 1));
   const motionDirection = motionLabels?.length ? "Use " + motionLabels.join(", ") + " for camera movement and motion timing. Keep the cast, setting and dialogue from the storyboard." : "";
   if (typeof voice.args.prompt === "string" && members.some((card) => card.openingSound))
-    voice = { ...voice, args: { ...voice.args, prompt: withOpeningSoundCues(voice.args.prompt, members, false) } };
+    voice = { ...voice, args: { ...voice.args, prompt: withOpeningSoundCues(voice.args.prompt, members) } };
   if (motionDirection) voice = { ...voice, args: { ...voice.args, prompt: String(voice.args.prompt) + "\n" + motionDirection } };
   const script = lines.flatMap((line) => line.tts ? [line.tts] : []);
   const authored = input.prompt !== void 0;
@@ -139025,7 +139022,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     const listed = openingPositionsSchema.safeParse(voice.args.openingPositions);
     const positions = !listed.success ? void 0 : sceneRequest?.modelPacedCuts && voice.voiceContinuity?.speakers.length ? sceneCastProse("", listed.data, voice.voiceContinuity.speakers).positions : listed.data;
     const carried = (text5) => Boolean(text5 && composed2.includes(text5));
-    const resolved = resolveScenePrompt(withOpeningSoundCues(input.prompt, members, true), promptSlots, {
+    const resolved = resolveScenePrompt(withOpeningSoundCues(input.prompt, members), promptSlots, {
       composed: composed2,
       strictReferences: Boolean(input.wholeScene || boardPrompt),
       header: openingPrompt("", positions),

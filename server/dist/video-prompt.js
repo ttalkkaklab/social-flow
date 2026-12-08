@@ -407,14 +407,14 @@ export function shotVisualDirection(shot, concise = false) {
 }
 const directions = () => load('../../skills/storyboard/references/scene-direction.js');
 /** Bind timed native cues to the numbered shots in the actual adapter prompt. */
-export function withOpeningSoundCues(prompt, cards, authored) {
+export function withOpeningSoundCues(prompt, cards) {
     // Prompt drafts can be saved from a previous request. Refresh the compiler's cue rows
     // when the director moves or clears one, keeping the author's own paragraphs.
-    const base = authored ? prompt.split('\n').filter(line => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line)).join('\n') : prompt;
+    const base = prompt.split('\n').filter(line => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line)).join('\n');
     const required = cards.flatMap((card, index) => {
         const words = directions().openingSoundWords(card);
         const line = 'Opening sound for shot ' + (index + 1) + '. ' + words;
-        return words && (authored || !base.includes(words)) ? [line] : [];
+        return words ? [line] : [];
     });
     return [base, ...required].join('\n');
 }

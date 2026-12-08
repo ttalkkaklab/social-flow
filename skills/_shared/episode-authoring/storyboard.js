@@ -29,6 +29,7 @@ function directorShot(shot) {
   // Actions in a timed shot and their aliases on older cards all direct the performance.
   // Image files, observed reference bindings and generated prompt text stay outside the approval.
   const performance = {
+    openingSound: shot.openingSound || undefined,
     guideFrames: visual.guideFrames?.map(({triggers, picture, required}) => ({triggers, picture, required})),
     action: timing.action, visualAction: visual.action, opening: videoDesign?.before,
     designAction: videoDesign?.action, motion: videoDesign?.motion, closing: videoDesign?.after,

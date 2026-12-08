@@ -640,7 +640,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         ...(stored.split('\n').some(line => line.trim() === music) ? [] : [music]),
     ];
     const prompt = withOpeningSoundCues(stored === undefined ? composedPrompt :
-        [stored, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards, stored !== undefined);
+        [stored, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards);
     if (!backgroundMusic)
         assertUnscoredPrompt(prompt, [...spoken]);
     if (stored !== undefined) {

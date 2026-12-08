@@ -589,7 +589,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     ...(stored.split('\n').some(line => line.trim() === music) ? [] : [music]),
   ];
   const prompt = withOpeningSoundCues(stored === undefined ? composedPrompt :
-    [stored, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards, stored !== undefined);
+    [stored, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards);
   if (!backgroundMusic) assertUnscoredPrompt(prompt,[...spoken]);
   if (stored !== undefined) {
     // The shared video planner binds visible cast after each adapter has assigned its final media slots.
