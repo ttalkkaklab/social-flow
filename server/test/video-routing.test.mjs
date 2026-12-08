@@ -1836,6 +1836,23 @@ test('managed video plans can resume an active snapshot after a workspace Veo pr
   assert.throws(() => f.plan('missing-workspace'), /project_setup_required/);
 });
 
+test('a Seedance Flash camera move binds both scalar frame inputs', t => {
+ const f = fixture(t,{engine:'seedance',model:'dreamina-seedance-2-5-flash-261115',resolution:'720p'});
+ const dir = path.join(f.episode,'storyboard'), card = f.board.SCENES[0], scene = f.board.STRUCTURE.scenes[0];
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=blue:s=4x4','-frames:v','1',path.join(dir,'clock.png')]);
+ scene.pictureBeats = [{key:'clock'}];
+ scene.directionDefaults = {cameraMoves:[{pictureBeat:'clock',technique:'camera.tilt-up',cue:'The conductor raises a finger.',
+   target:'The station clock',path:'Tilt up along the tower.',end:'The clock fills the frame.'}]};
+ card.pictureBeat = 'clock';
+ card.visual.frames = {mode:'first_last',start:'opening.png',end:'clock.png',endState:'The clock fills the frame.'};
+ card.visual.guideFrames = [{cameraAnchor:'start',picture:'The base of the tower.',path:'opening.png',triggers:['opening']},
+   {cameraAnchor:'end',picture:'The clock face.',path:'clock.png',triggers:['result']}];
+ f.save();
+ const planned = planVideo({episode:f.episode,sceneNo:1,requestId:'flash-clock'},false);
+ assert.deepEqual(planned.requiredPictures.map(row => [row.role,row.field]),
+   [['camera-start-1','sourceImagePath'],['camera-end-2','lastImagePath']]);
+});
+
 test('the saved Flash model keeps its paired frames and recovers the original provider job', async t => {
  const model='dreamina-seedance-2-5-flash-261115', f=fixture(t,{engine:'seedance',model,resolution:'720p'});
  const card=f.board.SCENES[0], dir=path.join(f.episode,'storyboard');

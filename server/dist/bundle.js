@@ -138249,7 +138249,8 @@ function requiredPictureInputs(plan2, context2) {
         }));
         if (media2 >= 0) field2 = "medias[" + media2 + "].sourcePath";
       } else {
-        field2 = adapterPictureField(plan2, shotId, index, file3, digest6, picture2.role === "opening");
+        const startingPicture = picture2.role === "opening" || picture2.role.startsWith("camera-start-");
+        field2 = adapterPictureField(plan2, shotId, index, file3, digest6, startingPicture);
       }
       if (!field2) {
         const splitAt = cards.length > 1 ? String(cards[index || 1].id) : void 0;

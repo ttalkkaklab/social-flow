@@ -9,4 +9,6 @@
 
 The independently evaluated instance included the concurrent scene-medium changes. A fresh connection to each of the locally configured server and the Codex plugin cache returned the seven shot IDs, the follow move, its start and landing, and zero scene camera findings. The episode export passed its template check. The review covered image inputs and actual local plan previews. No video generation or playback quality was scored.
 
+A separate merge review found a Seedance Flash first/last-frame move whose correct starting input was being rejected. The routing check now recognizes the adapter's scalar first-frame argument for a move start and verifies both image fields in a dedicated regression.
+
 ASTRA_LOOP_RESULT: score=99 verdict=PASS p0=0 iter=3

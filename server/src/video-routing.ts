@@ -1080,7 +1080,8 @@ function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
         }));
         if (media >= 0) field = 'medias[' + media + '].sourcePath';
       } else {
-        field = adapterPictureField(plan,shotId,index,file,digest,picture.role === 'opening');
+        const startingPicture = picture.role === 'opening' || picture.role.startsWith('camera-start-');
+        field = adapterPictureField(plan,shotId,index,file,digest,startingPicture);
       }
       if (!field) {
         const splitAt = cards.length > 1 ? String(cards[index || 1].id) : undefined;
