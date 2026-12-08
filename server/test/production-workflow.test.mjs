@@ -56,7 +56,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   const status = async () => (await workflow({action:'status'})).authoringStatus;
   const complete = async (name, expectedRevision) => workflow({action:'complete',authoringStage:name,expectedRevision});
   const sequences = [{id:'q1',title:'Return',purpose:'Discover who sent the letter.'}];
-  const scene = {sequence:'q1',no:1,speakers:[],place:'Post office',time:'Morning',directionDefaults:{camera:'camera.static'},
+  const scene = {sequence:'q1',no:1,speakers:[],place:'Post office',time:'Morning',directionDefaults:{cameraMoves:[]},
     event:'An envelope returns.',summary:'A torn envelope slides through the slot.', exitTransition:{transition:'end'}};
   const sequence = () => tool('story_sequence',{path:dir,sequences,primaryHookType:'in_medias_res'});
   assert.equal((await status()).nextRole, 'writer');
@@ -95,7 +95,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await complete('story',currentStory);
   assert.equal((await status()).nextRole,'director');
   await sequence();
-  const direction = {openingPositions:[],emotion:'Curiosity.',prompt:'Follow the courier and hold on the torn envelope.'};
+  const direction = {openingPositions:[],emotion:'Curiosity.',prompt:'Hold on the torn envelope as the courier picks it up.'};
   await assert.rejects(tool('story_scene',{path:dir,scenes:[{...scene,videoDirection:direction}]}), /authoring_out_of_order/);
   scene.videoDirection = {openingPositions:[],emotion:'Curiosity.'};
   await tool('story_scene',{path:dir,scenes:[scene]});

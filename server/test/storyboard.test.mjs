@@ -357,6 +357,7 @@ describe('beat references through public shot edits', () => {
     writeShotCharacters({path:dir,shots:['s0001','s0002'].map(id => ({id,characters:['guard']}))});
     // Archived multi-sentence boards still support group remapping during migration.
     const archive = read();
+    delete archive.STORY.sceneCameraVersion;
     delete archive.STORY.shotBoundaryVersion;
     writeFileSync(join(dir,'scenes.js'),serializeBoard(archive));
     const line = (id, tts) => ({id,speaker:'guard',tts});
@@ -841,7 +842,7 @@ describe('story first, then characters and lines', () => {
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences });
     assert.equal(readBoard(dir).win.STORY.language, undefined);   // a board nobody named a language for reads as before
     writeStorySequences({ path: dir, language: 'ja', sequences });
-    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
+    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', sceneCameraVersion: 1, shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
     const other = writeStorySequences({ path: dir, language: 'en', sequences });
     assert.equal(readBoard(dir).win.STORY.language, 'ja');
     assert.ok(other.findings.some((f) => f.level === 'warn' && /^story_language/.test(f.what)));
@@ -913,7 +914,7 @@ describe('story first, then characters and lines', () => {
     assert.throws(() => writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬' }] }), /story_order/);
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
     assert.throws(() => writeStoryShots({ path: dir, shots: [{ scene: 1, summary: '샷' }] }), /story_order/);
-    writeStoryScenes({ path: dir, scenes: [1, 2].map((no) => ({ sequence: 'q1', no, place: '숲', time: '낮', event: 'e', summary: '씬 ' + no })) });
+    writeStoryScenes({ path: dir, scenes: [1, 2].map((no) => ({ sequence: 'q1', no, place: '숲', time: '낮', event: 'e', summary: '씬 ' + no, directionDefaults:{cameraMoves:[]} })) });
     // A scene that moves in time is named at the write until it says what the viewer gets.
     const uncued = writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 2, place: '숲', time: '이튿날 낮', event: 'e', summary: '씬 2' }] });
     assert.ok(uncued.board.some((line) => /^time moves at 1 of 1 scene joins .* no timeCue for scene 2/.test(line)));
@@ -1501,6 +1502,9 @@ describe('icon attributes come after every shot\'s characters', () => {
   const storyBoard = (secondScene = false) => {
     const dir = tmp();
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
+    const prior = readBoard(dir);
+    delete prior.win.STORY.sceneCameraVersion;
+    writeFileSync(prior.file,serializeBoard(prior.win,prior.header));
     writeStoryScenes({ path: dir, scenes: (secondScene ? [1, 2] : [1]).map(no => ({ sequence: 'q1', no, place: '숲', time: '낮', event: 'e', summary: '씬' })) });
     writeStoryShots({ path: dir, shots: [{ scene: 1, place:'숲', summary: 'a' }, { scene: secondScene ? 2 : 1, place:'숲', summary: 'b' }] });
     castFile(dir, ['mina']);
@@ -1766,6 +1770,9 @@ describe('images and the video prompt follow the icon attributes', () => {
     // Restore the saved model selection of an episode created before editorial handoffs.
     createRequire(import.meta.url)('../../skills/_shared/model-settings.js').snapshotSettings(root, join(dir,'..'));
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
+    const archive = readBoard(dir);
+    delete archive.win.STORY.sceneCameraVersion;
+    writeFileSync(archive.file,serializeBoard(archive.win,archive.header));
     writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: 'Room', time: '밤', event: 'e', summary: '씬',
       directionDefaults:{cameraPolicy:'Hold a fixed frame unless the shot specifies movement.'} }] });
     writeStoryShots({ path: dir, shots: [{ scene: 1, place:'Room', summary: 'a' }, { scene: 1, place:'Room', summary: 'b' }] });

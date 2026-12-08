@@ -3059,6 +3059,7 @@ window.STORYBOARD_READY = (async function () {
       content.push(detailControl(detailId, key, caption, icon, esc(value)));
     }
     Object.keys(rows).forEach(function (key) {
+      if (shot && sc.directionDefaults?.cameraMoves && ['camera','cameraPolicy'].includes(key)) return;
       if (still && !['axis','lighting','shotLight','continuity','continuityChange','attention','lensPolicy','depthPolicy','soundPerspective'].includes(key)) return;
       var row = rows[key], value = row.value, entry = row.id && window.FILM_TECHNIQUES.byId[row.id];
       var base = window.SCENE_DIRECTION.base(sc)[key];
@@ -3112,6 +3113,22 @@ window.STORYBOARD_READY = (async function () {
     var title = (parts.length ? T.sceneNamed(group.scene) + ' · ' : '') + (ko ? '씬 카메라 동선' : 'Scene camera path');
     var html = '<section class="scene-camera-route" aria-label="' + esc(title) + '"><h3>' + esc(title) + '</h3><p>' +
       (route ? copy(route) : (ko ? '씬 전체의 카메라 동선이 아직 기록되지 않았습니다.' : 'The scene camera path has not been recorded.')) + '</p>';
+    var sceneMoves = scene?.directionDefaults?.cameraMoves;
+    if (Array.isArray(sceneMoves)) {
+      if (!route) html = '<section class="scene-camera-route" aria-label="' + esc(title) + '"><h3>' + esc(title) + '</h3>';
+      html += '<p>' + (ko ? '이동 구간 밖에서는 카메라 고정' : 'Hold the camera outside the listed moves') + '</p>';
+      sceneMoves.forEach(function (move) {
+        var owner = group.items.find(function (item) { return item.s.pictureBeat === move.pictureBeat; });
+        if (!owner) return;
+        var entry = window.FILM_TECHNIQUES.byId[move.technique];
+        html += '<div class="scene-move"><b>' + esc([T.shotCap(owner.i+1), entry?.label[LANG] || move.technique].join(' · ')) +
+          '</b><p>' + [[ko ? '이동 계기' : 'Cue',move.cue],[ko ? '피사체' : 'Subject',move.target],
+            [ko ? '이동 경로' : 'Path',move.path],[ko ? '도착 구도' : 'Landing',move.end],[ko ? '속도' : 'Speed',move.speed]]
+            .filter(function (field) { return field[1]; }).map(function (field) {
+              return '<b>' + field[0] + '</b> · ' + copy(field[1]);
+            }).join('<br>') + '</p></div>';
+      });
+    }
     var steps = [];
     (parts.length ? parts : [group]).forEach(function (part, partIndex) {
       var scope = part.scope || scene || {};
@@ -3122,7 +3139,7 @@ window.STORYBOARD_READY = (async function () {
         var move = still ? shot.shot.render.camera?.effect : !mode || mode === 'generated_video' ?
           (row?.id && window.FILM_TECHNIQUES?.byId[row.id]?.label[LANG] || row?.value) : '';
         var cue = shot.timeline?.transitionCue || shot.transitionCue;
-        var transition = shot.timeline?.transition || shot.transition;
+        var transition = shot.timeline?.transition || shot.transition || (Array.isArray(sceneMoves) && !cue && (!mode || mode === 'generated_video') ? 'hard_cut' : '');
         var join;
         if (index === 0 && partIndex === 0) join = ko ? '시작 구도' : 'Opening';
         else if (index === 0) {
@@ -3146,12 +3163,14 @@ window.STORYBOARD_READY = (async function () {
           var checked = guides?.frames?.find(function (entry) { return entry.path === frame.path; });
           var picture = frame.picture || '', src = checked?.available === false ? '' : safeSrc(typeof frame.path === 'string' ? frame.path.trim() : '');
           var role = i > 0 || !frame.triggers?.includes('opening') ? (ko ? '같은 샷의 구도' : 'Guide within this shot') : '';
+          if (frame.cameraAnchor) role = ({start:ko ? '무빙 시작' : 'Move start', via:ko ? '무빙 계속 · 경유' : 'Continuous move · waypoint',
+            end:ko ? '무빙 계속 · 도착' : 'Continuous move · landing'})[frame.cameraAnchor] || role;
           if (!src && !picture && !role) return;
           step += '<figure>' + (role ? '<small>' + esc(role) + '</small>' : '') +
             (src ? '<img loading="lazy" alt="" src="' + esc(src) + '">' : '') +
             (picture ? '<figcaption>' + copy(picture) + '</figcaption>' : '') + '</figure>';
         });
-        if (still || !mode || mode === 'generated_video') {
+        if (still || !Array.isArray(sceneMoves) && (!mode || mode === 'generated_video')) {
           step += '<p><b>' + (still ? (ko ? '스틸 효과' : 'Still effect') : (ko ? '카메라' : 'Camera')) + '</b> · ' +
             (move ? copy(move) : (ko ? '미기록' : 'Not recorded')) + '</p>';
           if (!still) [camera.cue, camera.path || camera.target, camera.end].filter(Boolean).forEach(function (line) { step += '<p>' + copy(line) + '</p>'; });
@@ -6386,7 +6405,8 @@ window.STORYBOARD_READY = (async function () {
       guides.frames.forEach(function (f) {
         h += '<li>' + (f.available ? '<a href="' + esc(f.path) + '" target="_blank" rel="noopener"><img loading="lazy" width="180" alt="' +
           esc(f.picture) + '" src="' + esc(f.path) + '"></a>' : '<small>' + (LANG === 'ko' ? '이미지 대기' : 'Image pending') + '</small>') +
-          '<span><b>' + esc(f.triggers.map(function (t) {return guideNames[t];}).join(' · ')) + '</b> ' + esc(f.picture) + '</span></li>';
+          '<span><b>' + esc(f.cameraAnchor ? ({start:LANG === 'ko' ? '무빙 시작' : 'Move start',via:LANG === 'ko' ? '무빙 계속 · 경유' : 'Continuous move · waypoint',
+            end:LANG === 'ko' ? '무빙 계속 · 도착' : 'Continuous move · landing'})[f.cameraAnchor] : f.triggers.map(function (t) {return guideNames[t];}).join(' · ')) + '</b> ' + esc(f.picture) + '</span></li>';
       });
       h += '</ol></details>';
     }

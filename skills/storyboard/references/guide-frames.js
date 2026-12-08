@@ -27,7 +27,7 @@ function shotRows(win, card, directory, previous) {
   const explicit = Array.isArray(card.visual?.guideFrames) && card.visual.guideFrames.length > 0;
   const rows = explicit ? card.visual.guideFrames : [{triggers:['opening'], picture:card.summary || '', path:shotImage(win, card) || card.referenceImage}];
   const frames = rows.filter(row => row && typeof row.picture === 'string').map(row => ({
-    picture:row.picture.trim(), triggers:triggers.filter(t => row.triggers?.includes(t)),
+    picture:row.picture.trim(), ...(row.cameraAnchor ? {cameraAnchor:row.cameraAnchor} : {}), triggers:triggers.filter(t => row.triggers?.includes(t)),
     path:localPath(row.path) ? row.path : null, file:imageFile(directory, row.path)
   }));
   const reviewTriggers = required.filter(t => !frames.some(row => row.triggers.includes(t)));

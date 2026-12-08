@@ -30,7 +30,7 @@ function directorShot(shot) {
   // Actions in a timed shot and their aliases on older cards all direct the performance.
   // Image files, observed reference bindings and generated prompt text stay outside the approval.
   const performance = {
-    guideFrames: visual.guideFrames?.map(({triggers, picture, required}) => ({triggers, picture, required})),
+    guideFrames: visual.guideFrames?.map(({triggers, picture, required, cameraAnchor}) => ({triggers, picture, required, ...(cameraAnchor ? {cameraAnchor} : {})})),
     action: timing.action, visualAction: visual.action, opening: videoDesign?.before,
     designAction: videoDesign?.action, motion: videoDesign?.motion, closing: videoDesign?.after,
     endState: visual.frames?.endState, diegeticSound: shot.sound?.diegetic,

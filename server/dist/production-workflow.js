@@ -151,6 +151,10 @@ export function manageWorkflow(raw) {
                         if (!directed)
                             gaps.push('shot ' + shot.id + ' needs its framing or graphic direction');
                     }
+                    for (const scene of board.STRUCTURE?.scenes ?? []) {
+                        const cards = shots.filter((shot) => shot.scene === scene.no);
+                        gaps.push(...shared('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene, cards, true, board.STORY?.sceneCameraVersion === 1));
+                    }
                     if (!shots.length || gaps.length)
                         throw new Error('story_outline_required: ' + (gaps.join('; ') || 'direct at least one shot'));
                     const continuity = shared('../../skills/storyboard/references/scenario-continuity.js').readScenarioContinuity(dir, board);

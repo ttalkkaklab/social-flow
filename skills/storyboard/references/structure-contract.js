@@ -1578,7 +1578,7 @@
     return {locationId, findings};
   }
 
-  function executionCheck(win) {
+  function executionCheck(win, draftingCamera = false) {
     const out = [], bad = (where, what) => out.push({level: 'bad', where, what});
     if (!win || !Array.isArray(win.SCENES)) return [{level:'bad',where:'board',what:'SCENES must be an array'}];
     const shots = win.SCENES, ids = new Map();
@@ -1645,6 +1645,12 @@
         else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition');
       }
     });
+    for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion === 1 ||
+        shots.some(card => card?.scene === s.no && card.visual?.guideFrames?.some(frame => frame.cameraAnchor))))) {
+      const resolver = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
+      for (const problem of resolver.cameraPlanProblems(sc, shots.filter(s => s?.scene === sc.no), !draftingCamera, win.STORY?.sceneCameraVersion === 1))
+        out.push({level:draftingCamera && (problem.startsWith('scene_camera_anchors:') || problem.startsWith('scene_camera_plan_missing:')) ? 'warn' : 'bad', where:'scene ' + sc.no, what:problem});
+    }
     for (const no of sceneNos) out.push(...sceneGeography(win, no).findings);
     st.sequences.forEach(q => {
       if (!q || !text(q.id) || !Array.isArray(q.scenes)) { bad('structure', 'sequence requires id and scene references'); return; }

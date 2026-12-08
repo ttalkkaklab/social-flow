@@ -134,7 +134,7 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   };
   await board('storyboard_sequence',{primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'Return',purpose:'Find the key.'}]});
   await board('storyboard_scene',{scenes:[{render:{mode:'generated_video',purpose:'live_action',reason:'See the key drop through the slot.'},no:1,sequence:'q1',place:'Post office',time:'Morning',speakers:[],
-    summary:'The key drops.',event:'The key drops through the slot.',exitTransition:{transition:'end'},
+    summary:'The key drops.',event:'The key drops through the slot.',directionDefaults:{cameraMoves:[]},exitTransition:{transition:'end'},
     videoDirection:{openingPositions:[],emotion:'The missing key suggests a visitor.'}}]});
   await board('storyboard_shot',{shots:[{scene:1,place:'Post office',summary:'The key drops through the mail slot.'}]});
   await board('shot_characters',{shots:[{id:'s0001',characters:[]}]});

@@ -7,7 +7,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import { cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
+import { assertCameraPrompt, cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
@@ -115,8 +115,10 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
     return {sceneNo,status,revision};
   });
   return {sha256, boardRevision, validatedRevisions, tracked, cameraReviews,
-    imagePromptDrafts:(win.SCENES ?? []).flatMap(shot => Object.entries(shot.visual?.imagePromptDrafts ?? {})
-      .map(([role,prompt]) => ({id:shot.id,role,prompt}))),
+    imagePromptDrafts:(win.SCENES ?? []).flatMap(shot => [
+      ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role,prompt]) => ({id:shot.id,role,prompt})),
+      ...(shot.visual?.guideFrames ?? []).flatMap((guide,i) => guide.prompt ? [{id:shot.id,guideFrame:i+1,prompt:guide.prompt}] : []),
+    ]),
     videoPrompts:(win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene)).flatMap(scene => [
       {sceneNo:scene.no, prompt:scene.videoDirection?.prompt ?? null},
       ...(scene.parts ?? []).map((part,i) => ({sceneNo:scene.no, part:String.fromCharCode(66+i), prompt:part.videoDirection?.prompt ?? null})),
@@ -144,6 +146,7 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
     const key = sceneNo + '-' + (part ?? 'A');
     if (targets.has(key)) throw new Error('Duplicate video prompt for ' + key);
     targets.add(key);
+    assertCameraPrompt(scene,(win.SCENES ?? []).filter(card => card.scene === sceneNo),prompt,part);
     if (part && !scene.parts?.length) throw new Error('Unknown scene part ' + key);
     if (part && part !== 'A') {
       const owner = scene.parts?.[part.charCodeAt(0) - 66];
@@ -192,6 +195,6 @@ export const episodeAuthoringTools = [
 
 export const storyboardAliases = [
   {name:'storyboard_sequence', source:'story_sequence', description:'Create or revise the episode sequences and their story purposes.'},
-  {name:'storyboard_scene', source:'story_scene', description:'Direct a scene and its parts. Set scenes[].render once with mode, purpose and a visible reason, e.g. generated_video/live_action or motion_html/motion_explanation. Read storyboard_read.sceneRenderFindings before handoff.'},
-  {name:'storyboard_shot', source:'story_shot', description:'Add or revise ordered shot cards within a directed scene.'},
+  {name:'storyboard_scene', source:'story_scene', description:'Direct camera movement per scene in directionDefaults.cameraMoves, keyed by pictureBeat. Set technique, cue, target, physical path and end. Unlisted setups hold. Bind start, optional via and end pictures on the corresponding shot. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Also set scene exits and generation parts.'},
+  {name:'storyboard_shot', source:'story_shot', description:'Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Use ordinary guides for action in fixed shots.'},
 ];
