@@ -120,7 +120,7 @@ line that makes it possible into the [scene picture plan](../storyboard/referenc
 1. Storyboard: the story (`storyboard_sequence` → `storyboard_scene` → `storyboard_shot`), each shot's
    characters and lines (`shot_characters` → `shot_dialogue`), each scene's music decision
    (`story_music`), then its icon attributes (`shot_icons`). When writing each scene with
-   `storyboard_scene`, set its required `exitTransition` once after the final generation part. Within each take write any model cut cue on the incoming shot (`storyboard_shot.transitionCue`). For the scene exit prefer `dip` for a new place or time, `end` for a direct ending. Then give its `audienceSound` decision (`use` or `none`) and reason. Revisit it
+   `storyboard_scene`, set its required `exitTransition` once after the final generation part. Within each take write any model cut cue on the incoming shot (`storyboard_shot.transitionCue`). Choose from the [ten scene exits](../storyboard/references/scenes-schema.md#scene-exits-and-cuts-within-a-take) by the outgoing action and the next opening picture and sound. Direct a part join on the incoming part. Read `storyboard_read(level:"direction").sceneExits` and resolve `sceneExitFindings` before marking the board complete. Then give its `audienceSound` decision (`use` or `none`) and reason. Revisit it
    after the lines and music. Read `storyboard_read.audienceSpotting` and plan the selected
    cues with `storyboard_apply.audienceEffects`. Prepare props and backgrounds with their images,
    after searching for and inspecting real pictures of each recognizable prop and background fixture, including signs and posted documents ([prop research](../storyboard/references/prop-research.md)).

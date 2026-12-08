@@ -192,8 +192,11 @@ function requireStoryOutline(episode: string, existing?: ReturnType<typeof board
   const hooks = load(fileURLToPath(new URL('../../skills/storyboard/references/opening-hook.js', import.meta.url)));
   const violations: { what: string }[] = hooks.checkBoardHook(board, path.dirname(file));
   if (violations.length) throw new Error(violations.map(issue => issue.what).join('; '));
+  const contract = shared('../../skills/storyboard/references/structure-contract.js');
+  const edits = contract.sceneEditFindings(contract.sceneEditReview(board)).filter((issue:{level:string}) => issue.level === 'bad');
+  if (edits.length) throw new Error(edits.map((issue:{code:string;where:string;what:string}) =>
+    issue.code + ' (' + issue.where + '): ' + issue.what).join(' / '));
   if (board.STORY?.version === 'story-v2') {
-    const contract = load(fileURLToPath(new URL('../../skills/storyboard/references/structure-contract.js', import.meta.url)));
     const conflicts = (board.STRUCTURE?.scenes ?? [])
       .flatMap((scene: {no:number}) => contract.sceneGeography(board, scene.no).findings)
       .concat(sceneDurationFindings(board, episode));

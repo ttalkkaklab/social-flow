@@ -222,8 +222,11 @@ function requireStoryOutline(episode, existing) {
     const violations = hooks.checkBoardHook(board, path.dirname(file));
     if (violations.length)
         throw new Error(violations.map(issue => issue.what).join('; '));
+    const contract = shared('../../skills/storyboard/references/structure-contract.js');
+    const edits = contract.sceneEditFindings(contract.sceneEditReview(board)).filter((issue) => issue.level === 'bad');
+    if (edits.length)
+        throw new Error(edits.map((issue) => issue.code + ' (' + issue.where + '): ' + issue.what).join(' / '));
     if (board.STORY?.version === 'story-v2') {
-        const contract = load(fileURLToPath(new URL('../../skills/storyboard/references/structure-contract.js', import.meta.url)));
         const conflicts = (board.STRUCTURE?.scenes ?? [])
             .flatMap((scene) => contract.sceneGeography(board, scene.no).findings)
             .concat(sceneDurationFindings(board, episode));

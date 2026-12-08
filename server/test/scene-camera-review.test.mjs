@@ -117,3 +117,28 @@ test('a replacement of reviewed picture content, path or removal stales the rece
   delete card.visual.frames.start;
   assert.equal(prepare().status,'stale');
 });
+
+test('the outgoing review follows the next opening and shows the separate part edit', t => {
+  const episode = mkdtempSync(join(tmpdir(),'camera-join-'));
+  t.after(()=>rmSync(episode,{recursive:true,force:true}));
+  const folder = join(episode,'storyboard');
+  mkdirSync(folder);
+  const board = {STRUCTURE:{sequences:[{scenes:[4,2]}],scenes:[
+    {no:4,parts:[{from:'b',entryTransition:{transition:'push:l2r',reason:'Follow the cart.'}}],exitTransition:{transition:'dip',reason:'Night.'}},
+    {no:2,exitTransition:{transition:'end'}},
+  ]},SCENES:[{id:'a',scene:4},{id:'b',scene:4,summary:'The gate closes.'},
+    {id:'c',scene:2,summary:'The empty gate.',referenceImage:'gate.png',visual:{bg:'gate.png',
+      references:[{role:'composition',use:'both',id:'arch',path:'gate.png'}]}},{id:'d',scene:2}]};
+  writeFileSync(join(folder,'gate.png'),'first picture');
+  const prepare = () => cameraReviewPacket(episode,board,4);
+  const packet = prepare();
+  assert.equal(packet.sceneEdit.incoming.shotId,'c');
+  assert.equal(packet.sceneEdit.partJoins[0].edit.transition,'push:l2r');
+  board.SCENES[3].summary='Much later.';
+  assert.equal(prepare().revision,packet.revision);
+  board.SCENES[2].summary='The guard opens the gate.';
+  assert.notEqual(prepare().directionRevision,packet.directionRevision);
+  writeFileSync(join(folder,'gate.png'),'second picture');
+  for (const slot of ['next-shot-reference','next-shot-start','next-shot-composition-arch'])
+    assert.notEqual(prepare().pictures[slot].sha256,packet.pictures[slot].sha256);
+});

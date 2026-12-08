@@ -69,6 +69,11 @@
     lines.forEach((_, index) => groups.add(index));
     return Array.from(groups, index => lines[index]);
   }
+  function openingSoundWords(card) {
+    const cue = card.openingSound;
+    return text(cue?.description) && Number.isFinite(cue.atSeconds)
+      ? (cue.atSeconds === 0 ? 'As this shot opens' : cue.atSeconds + ' seconds after this shot opens') + ': ' + cue.description : '';
+  }
   function closingState(card) {
     const design = card.shot?.videoDesign;
     return text(design?.after) || text(card.visual?.frames?.endState) || text(card.visual?.video?.promptSource?.end) ||
@@ -143,8 +148,11 @@
       .map(beat => (!untimed && Number.isFinite(beat.at) ? 'At ' + beat.at + ' s into this shot: ' : '') + text(beat.state));
     if (untimed && design.motion?.kind === 'subject_action' && text(design.motion.subject))
       motion.unshift('Moving subject: ' + text(design.motion.subject).replace(/[.!?]+$/, '') + '.');
+    const room = text(card.sound?.diegetic) || text(design.sound) || text(visual.audio) || text(source.sound);
+    const cue = card.openingSound;
+    const onset = openingSoundWords(card);
     return {actions:actions.length ? actions : fallback.slice(0,1), fallback, motion,
-      blocking:text(design.before), sound:text(card.sound?.diegetic) || text(design.sound) || text(visual.audio) || text(source.sound),
+      blocking:text(design.before), sound:[onset, room !== cue?.description && room].filter(Boolean).join(' '),
       end:closingState(card), beats};
   }
   function base(scene = {}) {
@@ -201,7 +209,7 @@
     const common = Object.fromEntries(Object.entries(defaults).filter(([key]) => shots.every(rows => rows[key]?.source === 'scene')));
     return {defaults, common, shots};
   }
-  const api = {labels, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, closingState, notes, base, resolve, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
+  const api = {labels, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SCENE_DIRECTION = api;
 })(typeof window === 'object' ? window : globalThis);

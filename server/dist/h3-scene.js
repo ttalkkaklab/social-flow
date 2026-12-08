@@ -8,7 +8,7 @@ import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
-import { referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 /** Use the board's own performance resolver for the episode-wide, one-based payoff reference. */
 function scenePayoff(board, shotIds) {
@@ -639,7 +639,8 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         ...(stored.includes(policy) ? [] : [policy]),
         ...(stored.split('\n').some(line => line.trim() === music) ? [] : [music]),
     ];
-    const prompt = stored === undefined ? composedPrompt : [stored, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n');
+    const prompt = withOpeningSoundCues(stored === undefined ? composedPrompt :
+        [stored, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards, stored !== undefined);
     if (!backgroundMusic)
         assertUnscoredPrompt(prompt, [...spoken]);
     if (stored !== undefined) {

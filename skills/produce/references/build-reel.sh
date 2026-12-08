@@ -86,7 +86,7 @@
 #   <workdir>/bgm-drops.tsv : (optional) idx <TAB> seg — mute music while the segment is visible.
 #   <workdir>/sfx.tsv   : (optional, legacy) idx <TAB> seg <TAB> audio-file <TAB> bgm(on|off)
 #                         Only the bgm flag is read.
-#   <workdir>/outro.mp4 : (optional) shared outro — joined with a black fade when OUTRO=1 (the
+#   <workdir>/outro.mp4 : (optional) shared outro — uses the final scene's exit when OUTRO=1 (the
 #                         default) and the file is here (total length = feature + outro). OUTRO=0
 #                         muxes the feature alone; OUTRO=1 with no file stops the build
 #   <workdir>/fonts/    : (optional) subtitle fonts ttf/otf — libass can't read woff2
@@ -1698,13 +1698,13 @@ if outro_on; then
   OD=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUTRO_ASSET")
   FO=$(awk -v t="$VT" -v x="$XFADE" 'BEGIN{printf "%.6f", t-x}')
   VDUR=$(awk -v t="$VT" -v o="$OD" 'BEGIN{printf "%.6f", t+o}')
-  ENDING=$(node -p "require('./edit-plan.json').ending || 'end'")
+  ENDING=$(node -p "const p = require('./edit-plan.json'); p.endingSource === 'scene' ? p.ending : 'legacy'")
   BODY_FILTER="fade=t=out:st=$FO:d=$XFADE,"
   OUTRO_FILTER="fade=t=in:st=0:d=$XFADE,"
   BODY_AUDIO="afade=t=out:st=$FO:d=$XFADE,"
   OUTRO_AUDIO="afade=t=in:st=0:d=$XFADE,"
   case "$ENDING" in
-    cut) BODY_FILTER=""; OUTRO_FILTER=""; BODY_AUDIO=""; OUTRO_AUDIO="" ;;
+    cut|end) BODY_FILTER=""; OUTRO_FILTER=""; BODY_AUDIO=""; OUTRO_AUDIO="" ;;
     dip|dip:white)
       # The final picture (including a spliced recording) carries the outgoing fade.
       BODY_FILTER=""
@@ -1722,7 +1722,7 @@ if outro_on; then
   AUDSRC="work/asplice.wav"
 fi
 
-# Render the faded outro once for the clean master.
+# Render the outro with the final scene's chosen entrance.
 if outro_on; then
   ffmpeg -y -v error -i "$OUTRO_ASSET" \
     -vf "${OUTRO_FILTER}setsar=1,format=yuv420p" -an "${VENC[@]}" work/outro-fade.mp4
@@ -1745,7 +1745,7 @@ render() {                          # $1=clean output file; subtitles stay separ
 }
 
 render reel.mp4
-if outro_on && [ "$ENDING" != "end" ]; then say "── outro splice: scene exit $ENDING → total ${VDUR}s"
+if outro_on && [ "$ENDING" != "legacy" ]; then say "── outro splice: scene exit $ENDING → total ${VDUR}s"
 elif outro_on; then say "── outro splice: black fade ${XFADE}s @ ${FO}s → total ${VDUR}s"
 else say "── no outro (OUTRO=0, the channel ships without one): muxing the main part alone"; fi
 
@@ -1791,7 +1791,7 @@ avgate() {    # $1=file $2=role
   #       whole fade window, which keeps every count right while the logo hard-cuts in out
   #       of a frozen black (measured 2026-08-19). Sample brightness across the window and
   #       require it to move.
-  if outro_on && [ "$ENDING" != "cut" ]; then
+  if outro_on && [ -n "$OUTRO_FILTER" ]; then
     local SPREAD
     SPREAD=$(ffmpeg -v info -nostats -ss "$FO" -t "$(awk -v x="$XFADE" 'BEGIN{printf "%.3f", x*3}')" \
         -i "$F" -vf "signalstats,metadata=print:key=lavfi.signalstats.YAVG" -f null - 2>&1 \

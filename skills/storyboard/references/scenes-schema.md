@@ -1818,15 +1818,15 @@ directing-grammar §6 rule 16 points here. What the audience sees is what the bu
 
 | What happened between the two shots | Write | What the audience sees |
 |---|---|---|
-| a cut on action, an eyeline/composition match, or a reveal that lands on the new frame | `"cut"` | a smash — picture and sound change together, zero added pre-roll |
+| a cut on action, an eyeline/composition match, or a reveal that lands on the new frame | `"cut"` | picture and sound change together at the edit |
 | a hard swerve — the answer is somewhere else, and the turn is the point | `"whip:<l2r\|r2l\|u2d\|d2u>"` | the old shot smears along the travel and is gone (0.24 s) |
 | the camera goes *in* — into the box, the building, the diagram | `"zoom"` | the old shot grows past the camera and thins out (0.32 s) |
 | a find — the shot names the thing the episode has been circling | `"iris"` | a circle opens out of the old shot onto the new one (0.40 s) |
 | a memory, a hypothetical, someone losing the thread | `"blur"` | the old shot smears sideways and melts (0.40 s) |
-| a chapter / act break, a jump the story treats as a distance | `"dip"` / `"dip:white"` | through black (or white) — a beat of nothing, 0.3 s down and 0.3 s up. White is a flash |
+| a chapter or act break, a jump the viewer should feel | `"dip"` / `"dip:white"` | the picture reaches black or white and immediately returns, with a default of up to 0.30 s on each side |
 | a list, a comparison, "meanwhile" — siblings, not a before and after | `"push:<l2r\|r2l\|u2d\|d2u>"` | the old shot slides off and uncovers the new one (0.32 s) |
 | time passed or the place changed, and the pictures should blend without black | `"dissolve"` | the new shot melts up **through** the old one for 0.40 s |
-| the same place and the same moment — two shots of one scene, size or angle changed | `"jcut"` | a cut with the sound leading: the next line starts on the continuing outgoing footage (0.24 s), then the picture cuts |
+| the incoming line or sound begins while the outgoing picture still carries its reaction | `"jcut"` | a cut with the sound leading: the next line starts on the continuing outgoing footage (0.24 s), then the picture cuts |
 
 Choose what the viewer should still see or hear at the boundary. For example:
 
@@ -1838,10 +1838,7 @@ Choose what the viewer should still see or hear at the boundary. For example:
 
 The [Oklahoma State film editing chapter](https://open.library.okstate.edu/introfilmtv/part/editing/) illustrates cuts, dissolves and fades. [Adobe’s split-edit guide](https://www.adobe.com/uk/creativecloud/video/discover/j-cut-and-l-cut.html) explains the audio lead. [Columbia’s iris glossary](https://filmglossary.ccnmtl.columbia.edu/term/iris-shot/) illustrates selective revelation. [StudioBinder’s whip-pan examples](https://www.studiobinder.com/blog/swish-pan-whip-pan-definition-film/) show how the direction of travel connects the two subjects.
 
-`jcut` is the last row on purpose. It is the right join only when nothing moved between the two
-shots except the camera; on every other boundary something did move — time, place, attention,
-the story's distance — and the join says which. Two shots of one room a moment apart are a
-`jcut`; the same room after lunch can use `dip` (or `dissolve` to blend without black); the same room in a flashback is a `blur`.
+A J-cut depends on what the audience hears first. Changing angle in the same room can take an ordinary cut. Across locations an alarm from the next room may start while the viewer still sees the listener. Leave the incoming sound on its own take. For a native non-speech cue, set the incoming shot's `openingSound` with its English description and `atSeconds` from the shot opening. For a spoken cue, check the line's onset after any silent action or anticipation. The outgoing take supplies moving footage through that lead.
 
 `dissolve` and `blur` are the same length and the same material, and they say different
 things: a dissolve means the two pictures belong to one world, a blur means someone's
@@ -1865,8 +1862,7 @@ post-roll is 0.12s; dip pre-roll is 0.30s. Sync footage keeps its original timin
 measured across every episode with the field, several give every single shot its own
 `scene` number, so "new scene → dissolve" would put one at every cut in half the channel.
 Use the recorded scene exit at a group boundary. Within the group write card edits only for separately assembled cards. `check-scenes.js` still warns
-on a `dissolve`, `dip`, `iris` or `blur` between two shots that share a `scene` number — the
-row for "same place and moment" is `jcut`, so either the join or the number is wrong there.
+on a `dissolve`, `dip`, `iris` or `blur` between two shots that share a `scene` number — check the intended change of time, attention or viewpoint before choosing the edit.
 
 **What produce does with it.** Every join is drawn inside one card's own encode — no
 cross-card xfade, so the concat stays stream-copy exact (`../produce/references/build-reel.sh`

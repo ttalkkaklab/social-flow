@@ -1283,9 +1283,11 @@ test('stored H3 dialogue binds each on-screen turn to its submitted face and voi
  const direction=f.board.STRUCTURE.scenes[0].videoDirection;
  f.board.SCENES[1].referenceImage='guest.png';
  direction.prompt='[Shot 1] {hero.voice} asks: "You came."\n[Shot 2] {guest.voice} replies: "I stayed."';
+ f.board.SCENES[0].openingSound={description:'A bicycle bell rings.',atSeconds:.08};
  f.save();
  const input={episode:f.episode,sceneNo:1,requestId:'speaker-links',maxCostUsd:0};
  const plan=planVideo(input,false);
+ assert.match(plan.sceneRequest.prompt,/Opening sound for shot 1\. 0\.08 seconds after this shot opens: A bicycle bell rings\./);
  assert.match(plan.args.prompt,/shot 1, only hero \(\{hero.face\}\) speaks using \{hero.voice\}/);
  assert.match(plan.sceneRequest.prompt,/shot 2, only guest \(<Picture 2>\) speaks using <Audio 2>/);
  direction.prompt=direction.prompt.replace('{guest.voice} replies: ', '{hero.voice} replies:\n');

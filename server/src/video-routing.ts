@@ -40,7 +40,7 @@ import { formatReferenceLabel, promptGuidance, referenceAdvice, scenePromptProfi
 import { prepareVideoVoice, sampleSeconds, type VoiceContinuity } from './video-voice.js';
 import type { ToolResult } from './handlers.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
+import { withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings, type PromptImage, type PromptIssue } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack, type ReplayReference } from './voice-replay.js';
@@ -1786,6 +1786,8 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   const motionLabels = motionReferences?.map((_, i) => formatReferenceLabel(promptProfile.referenceLabels, 'video', i + 1));
   const motionDirection = motionLabels?.length ? 'Use ' + motionLabels.join(', ') +
     ' for camera movement and motion timing. Keep the cast, setting and dialogue from the storyboard.' : '';
+  if (typeof voice.args.prompt === 'string' && members.some(card => card.openingSound))
+    voice = {...voice,args:{...voice.args,prompt:withOpeningSoundCues(voice.args.prompt,members,false)}};
   if (motionDirection) voice = {...voice, args:{...voice.args, prompt:String(voice.args.prompt) + '\n' + motionDirection}};
   const script = lines.flatMap(line => line.tts ? [line.tts] : []);
   const authored = input.prompt !== undefined;
@@ -1798,7 +1800,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
       ? sceneCastProse('', listed.data, voice.voiceContinuity.speakers).positions : listed.data;
     // A line or sentence the planner's own prompt carries is one this model's prompt is expected to carry.
     const carried = (text?: string) => Boolean(text && composed.includes(text));
-    const resolved = resolveScenePrompt(input.prompt!, promptSlots, {composed, strictReferences:Boolean(input.wholeScene || boardPrompt), header:openingPrompt('', positions),
+    const resolved = resolveScenePrompt(withOpeningSoundCues(input.prompt!, members, true), promptSlots, {composed, strictReferences:Boolean(input.wholeScene || boardPrompt), header:openingPrompt('', positions),
       limit:promptLimit, schemaLimit:videoPromptLimit(tool),
       lines:lines.map(line => line.tts?.trim()).filter((text): text is string => carried(text)),
       sentences:[{code:'text_policy_missing', text:videoTextPolicy()}, {code:'silent_direction_missing', text:silentSuffix}].filter(sentence => carried(sentence.text))});

@@ -102,8 +102,8 @@ BG="#0b1020" $REF/build-screencast.sh .work   # → reel.mp4 (clean) · optional
   leftover `outro.mp4` under `OUTRO=0` is ignored by the builder and the speed pass alike. Flip the
   flag between the build and the pass and the pass stops — it reads the build report, not the file.
 - Then the **speed pass, which a shooting edit gets too** — `$REF/speedup.sh .work` (produce
-  §7.5). This builder joins the outro with an xfade, and the pass reads that from the report
-  line, so the outro tail still comes out at 1.0x; with `OUTRO=0` there is no tail and the whole
+  §7.5). The pass reads the reported edit. An explicit `end` keeps the full outro at
+  1.0x. Older recordings with an unspecified ending retain the xfade. With `OUTRO=0` the whole
   file speeds up. The default factor is 1.0, which preserves the
   user's recorded voice and timing. This builder has no rate normalization of its own.
   A user-requested 1.2x (`.work/speed-authorization.json`, tts-speed.md) raises a take at the 5~6
@@ -122,7 +122,7 @@ BG="#0b1020" $REF/build-screencast.sh .work   # → reel.mp4 (clean) · optional
 | `⚠ scene N duration > 20s` | split the scene (two cuts in alignment) or reshoot with tighter speech |
 | `⚠ overlay file missing` | capture missed — redo ② |
 | `⚠ main part > 180s` | tighten cuts or drop scenes |
-| Total length | the channel's band (`length_min_seconds`/`length_max_seconds`); unset, the preset's 35–120s stands, of which 35–75s is the recommendation, and 180s is the platform's own cap. This builder overlaps its xfade, so expect main + outro − 0.6s with the outro on, main alone with `OUTRO=0` — **measured on the speed pass's output** |
+| Total length | Use the channel's `length_min_seconds` and `length_max_seconds`, or the preset's 35–120s range (35–75s recommended, platform cap 180s). An authored end gives main + outro. A legacy xfade subtracts its overlap (default 0.6s). With `OUTRO=0` measure the main part alone. Measure the speed pass's output. |
 | `── no outro (OUTRO=0, …)` | Expected on a channel whose `shortform_outro` is off; with the outro on, **do not proceed** — fix `OUTRO` in `.work/format.env` and rebuild |
 | `✗ OUTRO=1 but <asset> isn't in the workdir` | **Do not proceed** — copy the outro under `format.env`'s `OUTRO_ASSET` name, or set `OUTRO=0` |
 | `✗ OUTRO=0 but the build spliced an outro` | **Do not proceed** — the flag changed after the build, so the spliced outro would be sped up with the feature. Rebuild under the flag you want |

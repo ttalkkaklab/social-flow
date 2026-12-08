@@ -5,7 +5,7 @@ import path from 'node:path';
 import { compileSceneTimeline, sceneCoverage, sceneTimelineWords } from './scene-video.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptTemplate } from './scene-prompt.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
-import { referenceDescription, referenceUsesByShot, attributeWords, videoTextPolicy } from './video-prompt.js';
+import { withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, videoTextPolicy } from './video-prompt.js';
 import { requiredCharacters } from './video-registry.js';
 import { continuityRecord, resolveCharacterVoice, sampleOverlapWarnings, sampleSeconds, voiceDescription, } from './video-voice.js';
 import { HIGGSFIELD_MODELS, } from './higgsfield-contract.js';
@@ -240,7 +240,7 @@ export function composeHiggsfieldScene(episode, board, cards, direction, options
     const lines = turns.map((turn) => turn.text);
     const symbolic = (text) => scenePromptTemplate(text, binding, '', lines).promptTemplate;
     const composedTemplate = symbolic(composed);
-    const template = direction.prompt ?? composedTemplate;
+    const template = withOpeningSoundCues(direction.prompt ?? composedTemplate, cards, direction.prompt !== undefined);
     const resolved = resolveScenePrompt(template, binding, { strictReferences: true, composed: lines.join('\n'), lines });
     const error = resolved.issues.find(issue => issue.level === 'error');
     if (error)

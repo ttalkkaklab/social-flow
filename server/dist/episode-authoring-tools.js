@@ -198,6 +198,6 @@ export const episodeAuthoringTools = [
 ];
 export const storyboardAliases = [
     { name: 'storyboard_sequence', source: 'story_sequence', description: 'Create or revise the episode sequences and their story purposes.' },
-    { name: 'storyboard_scene', source: 'story_scene', description: 'Direct scenes within sequences, including their exits and generation parts.' },
+    { name: 'storyboard_scene', source: 'story_scene', description: 'Direct a scene and its outgoing edit. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.' },
     { name: 'storyboard_shot', source: 'story_shot', description: 'Add or revise ordered shot cards within a directed scene.' },
 ];

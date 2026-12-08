@@ -406,6 +406,18 @@ export function shotVisualDirection(shot, concise = false) {
     return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
 }
 const directions = () => load('../../skills/storyboard/references/scene-direction.js');
+/** Bind timed native cues to the numbered shots in the actual adapter prompt. */
+export function withOpeningSoundCues(prompt, cards, authored) {
+    // Prompt drafts can be saved from a previous request. Refresh the compiler's cue rows
+    // when the director moves or clears one, keeping the author's own paragraphs.
+    const base = authored ? prompt.split('\n').filter(line => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line)).join('\n') : prompt;
+    const required = cards.flatMap((card, index) => {
+        const words = directions().openingSoundWords(card);
+        const line = 'Opening sound for shot ' + (index + 1) + '. ' + words;
+        return words && (authored || !base.includes(words)) ? [line] : [];
+    });
+    return [base, ...required].join('\n');
+}
 export function resolvedDirection(scene, cards) { return directions().resolve(scene, cards); }
 export function framesSpeakingFace(card, speaker) {
     const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);

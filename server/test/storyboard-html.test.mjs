@@ -479,6 +479,7 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   assert.doesNotMatch(page, /src="first\.mp4"/);
   assert.equal((page.match(/class="scene-camera-route"/g) || []).length,1);
   const [route, cardsHtml] = page.split('id="part-2A"');
+  assert.match(route, /class="scene-overview-head"[^]*?data-transition="end"[^>]*><svg/);
   assert.match(route,/Follow the letter to the desk\.[\s\S]*href="#shot-1"[\s\S]*href="#shot-2"[\s\S]*Part join · Default cut/);
   const [first,second] = ('id="part-2A"' + cardsHtml).split('id="part-2B"');
   assert.doesNotMatch(first, /class="scene-exit"/);
@@ -723,10 +724,13 @@ test('HTML creation and refresh keep one design while preserving episode metadat
   const dir = mkdtempSync(join(tmpdir(), 'sf-board-html-'));
   try {
     // No scenes, credentials, or network are required to create the review shell.
-    assert.equal(storyboardHtml(dir).length, 32 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir).length, 33 + FONT_ASSETS.length);
     assert.ok(existsSync(join(dir, 'episode-review-tabs.js')));
     assert.ok(existsSync(join(dir, 'scene-takes-data.js')));
     assert.ok(existsSync(join(dir, 'story-performance.js')));
+    const reviewWindow = {};
+    runInNewContext(readFileSync(join(dir,'scene-acting.js'),'utf8'), {window:reviewWindow});
+    assert.equal(typeof reviewWindow.SCENE_ACTING.planScenePerformance, 'function');
     assert.ok(existsSync(join(dir, 'scene-parts.js')));
     assert.ok(existsSync(join(dir,'audience-review-data.js')));
     assert.ok(existsSync(join(dir, 'ttalkkak-story.svg')));
@@ -757,7 +761,7 @@ test('check is read-only and malformed existing metadata is preserved for repair
   const root = mkdtempSync(join(tmpdir(), 'sf-board-html-check-'));
   try {
     const dir = join(root, 'storyboard');
-    assert.equal(storyboardHtml(dir, true).length, 32 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir, true).length, 33 + FONT_ASSETS.length);
     assert.equal(existsSync(dir), false);
     storyboardHtml(dir);
     const file = join(dir, 'storyboard.html');

@@ -93,7 +93,9 @@ interface Contract {
   sceneGeography(win: Board, no: number | undefined, proposed?: {id: string; location?: string}): {locationId?: string; findings: Finding[]};
   joinOwner(scene: Scene | undefined, previous: Shot | undefined, shot: Shot): 'model' | 'part' | 'scene' | 'card' | 'opening';
   modelJoin(shot: Shot): {transition: string; transitionCue?: string};
-  sceneExitPlan(win: Board): {exits: Map<number, z.infer<typeof sceneExitSchema>>; incoming: Map<number, z.infer<typeof sceneExitSchema>>};
+  sceneExitPlan(win: Board): {exits: Map<number, z.infer<typeof sceneExitSchema>>; incoming: Map<number, z.infer<typeof sceneExitSchema>>; sources:Map<number,string>};
+  sceneEditReview(win:Board, plan?:ReturnType<Contract['sceneExitPlan']>): Array<Record<string,unknown>>;
+  sceneEditFindings(review:Array<Record<string,unknown>>): Finding[];
   sceneBoundaries(win: Board, sceneTimings?: SceneTimings): Array<Record<string, unknown>>;
   sceneBoundaryFindings(win: Board, sceneTimings?: SceneTimings): Finding[];
   timeMoves(win: Board): Array<{ from: number; to: number; time: string; cue: string | null; transition: string }>;
@@ -254,8 +256,8 @@ const shotTransition = z.enum(['cut', 'dip', 'dip:white', 'jcut', 'dissolve', 'i
 const transitionFields = {
   transition: shotTransition,
   transitionSeconds: z.number().finite().min(.08).max(.8).optional(),
-  reason: nonEmpty.optional(),
-  continuity: nonEmpty.optional(),
+  reason: nonEmpty.optional().describe('Required for a chosen effect other than cut or end. Name what the viewer learns at this boundary.'),
+  continuity: nonEmpty.optional().describe('What the outgoing picture or sound carries into the next opening. A dip uses paired fades (default up to 0.30s each) and inserts no black or white hold.'),
 };
 type TransitionChange = { transition: string; transitionSeconds?: number; reason?: string; continuity?: string };
 // A reason belongs to a choice: a plain cut is the default join, any other join says why it is there.
@@ -409,9 +411,15 @@ const visualSchema = z.object({
 /** The stable shot id storyboard_apply assigns (R6): `s` + four or more digits. */
 export const shotIdSchema = z.string().regex(/^s\d{4,}$/);
 
+export const openingSoundSchema = z.object({
+  description: nonEmpty.refine(value => !nonEnglishOutsideQuotes(value), 'Describe the audible cue in English for the video model'),
+  atSeconds: z.number().finite().nonnegative().describe('Seconds from this shot opening to the first audible cue'),
+}).strict().nullable().describe('Native opening sound for a J-cut, such as a bicycle bell at 0.08 seconds. Null clears the cue.');
+
 export const shotSchema = z
   .object({
     id: shotIdSchema.optional(),
+    openingSound: openingSoundSchema.optional(),
     pictureBeat: nonEmpty.optional(),
     pictureSources: z.record(z.object({image:nonEmpty, opening:z.string(), basis:nonEmpty.optional()}).strict()).optional(),
     place: nonEmpty.optional(), locationId: nonEmpty.optional(),
@@ -670,13 +678,14 @@ function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming
       // Inserted footage has its own edit scheduling. A raw-array join is not proof of its playback join.
       incoming: spliced ? null : incoming,
       transitionOwner: spliced ? null : owner,
-      joinEvidence: spliced ? 'inspect_splice_edit' : 'authored_not_verified',
+      joinEvidence: spliced ? 'inspect_splice_edit' : owner === 'scene' ? sceneExits.sources.get(left.scene!) ?? 'unrecorded' : owner === 'part' && !partEntry ? 'default' : 'authored_not_verified',
       question: sameScene === false ? 'What time, place or event change motivates this boundary?' :
         'What would a continuous held or motivated moving frame lose here? Preserve an earned reveal, reaction or viewpoint.',
       decision: 'needs_editorial_review',
     };
   });
-  return { version: 'shot-boundaries-v1', status: 'not_reviewed', sceneRuns, shots, boundaries, sceneExits: Array.from(sceneExits.exits, ([scene, exit]) => ({scene, ...exit})), sceneBoundaries: contract().sceneBoundaries(win, sceneTimings),
+  const exits = contract().sceneEditReview(win, sceneExits);
+  return { version: 'shot-boundaries-v1', status: 'not_reviewed', sceneRuns, shots, boundaries, sceneExits:exits, sceneExitFindings:contract().sceneEditFindings(exits), sceneBoundaries: contract().sceneBoundaries(win, sceneTimings),
     note: 'Signals are review prompts, never merge instructions or quality failures. Compare the complete scene, including offscreen action. Recompute a proposed continuous performance and its selected video route before claiming it fits; separate-shot timing is not merged capacity. No files or approvals are changed.' };
 }
 
@@ -684,7 +693,10 @@ function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming
 export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Record<string, unknown> {
   const { win, file, sha256 } = readBoard(args.path);
   // The direction plan alone, small enough to read whole: no tree, catalogue or review context.
-  if (args.level === 'direction') return { file, sha256, format: String(win.FORMAT ?? 'shorts-9x16'), direction: shotDirection().facts(win) };
+  if (args.level === 'direction') {
+    const sceneExits = contract().sceneEditReview(win);
+    return {file, sha256, format:String(win.FORMAT ?? 'shorts-9x16'), direction:shotDirection().facts(win), sceneExits, sceneExitFindings:contract().sceneEditFindings(sceneExits)};
+  }
   const result = contract().outline(win, args.level);
   const story = win.STORY as { primaryHookType?: string; hookContractVersion?: number; hookFactors?: string[] } | undefined;
   const selected = hookContract().catalog.find(row => row.id === story?.primaryHookType);
@@ -2039,6 +2051,7 @@ export const storyShotSchema = z.object({
   shots: z.array(z.object({
     pictureBeat: nonEmpty.nullable().optional(),
     guideFrames: guideFramesSchema.optional(),
+    openingSound: openingSoundSchema.optional(),
     id: shotIdSchema.optional().describe('Revise this shot; without it a new shot is added at the end of its scene'),
     scene: z.number().int().positive().describe('The scene number — written first with story_scene'),
     place: nonEmpty.optional(), locationId: nonEmpty.optional(),
@@ -4278,6 +4291,8 @@ export function checkStoryboard(args: z.infer<typeof storyboardCheckSchema>): Ch
   // One sentence standing as the same reason on several shots is a copy, whatever field it sits in.
   for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
     structure.push({ level: 'warn', where: 'reasons', what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(', ')}): "${copy.text.slice(0, 80)}"` });
+  const edits = contract().sceneEditFindings(contract().sceneEditReview(win));
+  structure.push(...edits.map(f => args.draft ? {...f, level:'warn' as const} : f));
   const argv = [CHECK_SCENES_FILE, file, '--json'];
   if (args.draft) argv.push('--draft');
   let raw = '';

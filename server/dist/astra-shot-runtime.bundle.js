@@ -55627,8 +55627,8 @@ var shotTransition = external_exports.enum([
 var transitionFields = {
   transition: shotTransition,
   transitionSeconds: external_exports.number().finite().min(0.08).max(0.8).optional(),
-  reason: nonEmpty.optional(),
-  continuity: nonEmpty.optional()
+  reason: nonEmpty.optional().describe("Required for a chosen effect other than cut or end. Name what the viewer learns at this boundary."),
+  continuity: nonEmpty.optional().describe("What the outgoing picture or sound carries into the next opening. A dip uses paired fades (default up to 0.30s each) and inserts no black or white hold.")
 };
 var reasonOnChosenJoins = [(v) => v.transition === "cut" || !!v.reason, "a join other than a plain cut carries its reason"];
 var STILL_JOINS = ["cut", "dip", "dip:white"];
@@ -55754,8 +55754,13 @@ var visualSchema = external_exports.object({
   }).strict()).nonempty().optional()
 }).passthrough();
 var shotIdSchema = external_exports.string().regex(/^s\d{4,}$/);
+var openingSoundSchema = external_exports.object({
+  description: nonEmpty.refine((value) => !nonEnglishOutsideQuotes(value), "Describe the audible cue in English for the video model"),
+  atSeconds: external_exports.number().finite().nonnegative().describe("Seconds from this shot opening to the first audible cue")
+}).strict().nullable().describe("Native opening sound for a J-cut, such as a bicycle bell at 0.08 seconds. Null clears the cue.");
 var shotSchema = external_exports.object({
   id: shotIdSchema.optional(),
+  openingSound: openingSoundSchema.optional(),
   pictureBeat: nonEmpty.optional(),
   pictureSources: external_exports.record(external_exports.object({ image: nonEmpty, opening: external_exports.string(), basis: nonEmpty.optional() }).strict()).optional(),
   place: nonEmpty.optional(),
@@ -56054,6 +56059,7 @@ var storyShotSchema = external_exports.object({
   shots: external_exports.array(external_exports.object({
     pictureBeat: nonEmpty.nullable().optional(),
     guideFrames: guideFramesSchema.optional(),
+    openingSound: openingSoundSchema.optional(),
     id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
     scene: external_exports.number().int().positive().describe("The scene number \u2014 written first with story_scene"),
     place: nonEmpty.optional(),
