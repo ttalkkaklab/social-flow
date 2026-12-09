@@ -641,7 +641,8 @@ and the outro shows no sound decision. A span with a trigger on whole shots is `
 result, the page and the sound compile say so until its entrance and release are measured on
 the take, and `plays` shows the shots it opens and closes on with their sound and its fades.
 A brief with letters outside English reports `music_brief_language`. The spotting report
-states that new cues go to ACE whatever `models.music` holds. These report; none refuses.
+states that new cues go to ACE whatever `models.music` holds. These report; none refuses. Record:
+[loop 050](docs/loops/050-sound-spotting-read-back/loop.md).
 
 ## Authored scene prompts (user directive, 2026-11-24; bounded edits 2026-11-25)
 
