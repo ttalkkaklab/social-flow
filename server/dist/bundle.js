@@ -145252,9 +145252,9 @@ var musicTimeline = () => loadFromHere2(join13(PLUGIN_ROOT, "skills/produce/refe
 var musicSeconds = external_exports.number().finite().nonnegative();
 var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
 var dramaticCue = external_exports.object({
-  roles: cueRoles.optional(),
-  motifSubject: nonEmpty.optional(),
-  worldSource: nonEmpty.optional(),
+  roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. They open the ACE brief music_plan composes"),
+  motifSubject: nonEmpty.optional().describe("The person, faction or event a leitmotif stands for"),
+  worldSource: nonEmpty.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
 }).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
 var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
@@ -145426,7 +145426,8 @@ function writeStoryMusic(args) {
   const board = result.written ? readBoard(args.path).win : win;
   const report = musicTimeline().spottingReport(board, dirname10(file3)), project2 = projectMusic(dirname10(file3));
   const cues = Object.entries(board.MUSIC ?? {}).filter(([name2]) => !name2.startsWith("$"));
-  const used = new Set((board.MUSIC?.$timeline ?? []).map((span) => span.cue));
+  const plays = board.MUSIC?.$timeline ?? [];
+  const used = new Set(plays.map((span) => span.cue));
   const notes = [];
   for (const what of report.playbackFindings) notes.push({ level: "warn", where: "playback score", what });
   if (report.undecided.length) notes.push({ level: "warn", where: "music", what: `${report.undecided.length} scene(s) have no music decision \u2014 ${sceneList(report, report.undecided)}: choose a music source or none for each` });
@@ -145434,11 +145435,24 @@ function writeStoryMusic(args) {
   for (const [name2, cue] of cues) {
     if (!cue?.direction && !cue?.asset && !cue?.prompt && !cue?.prompts) notes.push({ level: "warn", where: `cue ${name2}`, what: "no prompt and no asset \u2014 produce has nothing to generate or fetch" });
     if (!used.has(name2)) notes.push({ level: "warn", where: `cue ${name2}`, what: "no span plays this cue" });
+    const motif = cue?.identity;
+    if (motif?.roles?.includes("leitmotif") && plays.filter((span) => span.cue === name2).length === 1)
+      notes.push({ level: "warn", code: "leitmotif_once", where: `cue ${name2}`, what: `the leitmotif for ${motif.motifSubject} plays once \u2014 spot its return from the same recording where ${motif.motifSubject} comes back` });
   }
+  const brief = (name2) => loadFromHere2(join13(PLUGIN_ROOT, "skills/_shared/music-spotting.js")).cueBrief(board, name2)?.prompt;
   return {
     ...result,
     findings: [...result.findings, ...notes],
-    spotting: { ...report, cues: cues.map(([name2, cue]) => ({ name: name2, source: cue?.asset ? "asset" : cue?.recording ? "ace" : cue?.identity ? "ace_pending" : "legacy_unknown", ...cue?.identity ? { identity: cue.identity } : {}, ...cue?.direction ? { direction: cue.direction } : {}, ...cue?.recording ? { recording: cue.recording } : {}, ...cue?.reason ? { reason: cue.reason } : {} })), direction: project2.direction }
+    spotting: { ...report, cues: cues.map(([name2, cue]) => ({
+      name: name2,
+      source: cue?.asset ? "asset" : cue?.recording ? "ace" : cue?.identity ? "ace_pending" : "legacy_unknown",
+      ...cue?.identity ? { identity: cue.identity } : {},
+      ...cue?.direction ? { direction: cue.direction } : {},
+      ...cue?.recording ? { recording: cue.recording } : {},
+      ...cue?.reason ? { reason: cue.reason } : {},
+      // The words music_plan hands to ACE for a cue still waiting for its recording: its roles, then its direction.
+      ...cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name2) } : {}
+    })), direction: project2.direction }
   };
 }
 var cliches = () => loadFromHere2(join13(REFERENCES_DIR, "cliches.js"));
@@ -148485,11 +148499,11 @@ var MUSIC_TOOLS = [
   {
     name: "music_plan",
     title: "Plan an ACE Music cue",
-    description: "Prepare an ACE Music host handoff for a score, song or audience effect. Supply the musical brief in args.prompt. Returns pending, the request ID and instructions for attaching the selected ACE download. If the service is unavailable keep the cue pending.",
+    description: "Prepare an ACE Music host handoff for a score, song or audience effect. For a storyboard cue pass the episode directory and the cue name as assetId: the brief opens with the cue's roles (underscore, leitmotif, ostinato, stinger) and the direction recorded with story_music, and args.prompt adds to it. Any other asset needs args.prompt, and the result notes that no cue matched. Returns pending, the brief in prompt, the request ID and instructions for attaching the selected ACE download. A cue that already has its recording is returned with it, so a returning motif reuses those bars. If the service is unavailable keep the cue pending.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       ...context,
-      args: { type: "object", additionalProperties: false, properties: { prompt: { type: "string" }, lyrics: { type: "string" }, seconds: { type: "number", exclusiveMinimum: 0 } }, required: ["prompt"] }
-    }, required: ["directory", "assetId", "requestId", "args"] },
+      args: { type: "object", additionalProperties: false, properties: { prompt: { type: "string", description: "Musical brief, or words added to a storyboard cue's own brief." }, lyrics: { type: "string" }, seconds: { type: "number", exclusiveMinimum: 0 } } }
+    }, required: ["directory", "assetId", "requestId"] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
@@ -158319,11 +158333,11 @@ Returns: set \u2014 the saved decision, its decisionSha256 and warnings; render 
     name: "story_music",
     title: "Decide each scene's music (music spotting)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset) and give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. For a score name perspective and audienceChange. Supply trigger and measured anchors or explicitly choose coverage whole_scene; sourceStartSeconds starts the cue later than its first second. Called with path alone it reports and writes nothing.
+    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset). Name what each new cue does in identity.roles: underscore sits under dialogue for explanation, settling feeling or joining scenes; leitmotif returns with a named person, faction or event; ostinato repeats one figure while tension, a chase or a countdown builds; stinger marks one reversal, discovery or shock on a measured action or word, so before a take exists plan it as an audience effect (storyboard_apply.audienceEffects). Give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. For a score name perspective and audienceChange. Supply trigger and measured anchors or explicitly choose coverage whole_scene; sourceStartSeconds starts the cue later than its first second. Called with path alone it reports and writes nothing.
 
 Do NOT leave a scene without a decision because silence is the default \u2014 a scene nobody decided reads undecided, and the report lists payoff and turn scenes first. Do NOT name another episode's file as a cue: an original cue is generated for this episode after the user authorizes the spend. For separate beats in one scene, give each an id, trigger and measured start/end; repeat its id to update only that beat. Use gain points for a release under a specific word. Compare the selected excerpt with the dry scene.
 
-Returns: the file written or not, counts, findings (! violation \xB7 warning), and the spotting report \u2014 each scene's decision, cue and mismatch, the undecided scenes, the cues, and the saved direction.`,
+Returns: the file written or not, counts, findings (! violation \xB7 warning), and the spotting report \u2014 each scene's decision, cue and mismatch, the undecided scenes, the cues with the ACE brief music_plan will hand over (aceBrief), and the saved direction.`,
     inputSchema: zodToJsonSchema(storyMusicSchema, { $refStrategy: "none" })
   },
   {
@@ -159092,6 +159106,8 @@ function musicTransaction(directory3, openingSpendUsd, update) {
 // src/music-routing.ts
 var load18 = createRequire25(import.meta.url);
 var selectionHelper2 = fileURLToPath12(new URL("../../skills/_shared/music-selection.js", import.meta.url));
+var spottingHelper = fileURLToPath12(new URL("../../skills/_shared/music-spotting.js", import.meta.url));
+var boardReader = fileURLToPath12(new URL("../../skills/_shared/scenes-vm.js", import.meta.url));
 function refreshAudienceOutput(directory3, file3) {
   if (path37.dirname(file3) === path37.join(directory3, ".work/music/audience")) refreshAudienceReview(path37.join(directory3, "storyboard"));
 }
@@ -159155,8 +159171,12 @@ function bindSelection3(tool2, input, selection) {
 function planAceMusic(raw) {
   const input = musicPlanSchema.parse(raw);
   const directory3 = fs25.realpathSync(input.directory);
-  const { prompt, lyrics, seconds: seconds2 } = input.args;
-  if (typeof prompt !== "string" || !prompt.trim()) throw new Error("ace_prompt_required: describe the cue and its musical shape");
+  const { prompt: typed, lyrics, seconds: seconds2 } = input.args;
+  const boardFile2 = path37.join(directory3, "storyboard/scenes.js");
+  const cue = !fs25.existsSync(boardFile2) ? null : load18(spottingHelper).cueBrief(load18(boardReader).evaluateWindowScript(fs25.readFileSync(boardFile2, "utf8")), input.assetId);
+  const prompt = [cue?.prompt, typeof typed === "string" ? typed.trim() : ""].filter(Boolean).join(" ");
+  if (!prompt) throw new Error("ace_prompt_required: describe the cue and its musical shape, or record its roles and direction with story_music");
+  const reuse = cue?.recording ? `This cue already has its selected recording (${cue.recording.songId}). A returning motif plays from it: add a story_music spot that starts at the wanted bars with sourceStartSeconds. Submit this brief only for a new take the user asked for. ` : "";
   return {
     ...aceMusicRoute,
     status: "pending",
@@ -159164,9 +159184,11 @@ function planAceMusic(raw) {
     assetId: input.assetId,
     requestId: input.requestId,
     prompt,
+    ...cue ? { roles: cue.roles } : { note: `No score cue named ${input.assetId} at ${boardFile2}: the brief is the typed words alone.` },
+    ...cue?.recording ? { recording: cue.recording } : {},
     ...typeof lyrics === "string" ? { lyrics } : {},
     ...typeof seconds2 === "number" ? { seconds: seconds2 } : {},
-    instructions: "Use the connected ACE Music service within the authorized budget. Before writing or revising lyrics read its lyrics skill. If unavailable keep this cue pending. Save the selected download under storyboard/audio and attach songId, relative file and SHA-256 to the named score or audience effect. Keep the exact downloaded bytes."
+    instructions: reuse + "Use the connected ACE Music service within the authorized budget. Before writing or revising lyrics read its lyrics skill. If unavailable keep this cue pending. Save the selected download under storyboard/audio and attach songId, relative file and SHA-256 to the named score or audience effect. Keep the exact downloaded bytes."
   };
 }
 function planMusic(raw) {

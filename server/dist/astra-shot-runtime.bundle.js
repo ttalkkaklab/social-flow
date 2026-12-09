@@ -56152,9 +56152,9 @@ var storyShotSchema = external_exports.object({
 var musicSeconds = external_exports.number().finite().nonnegative();
 var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
 var dramaticCue = external_exports.object({
-  roles: cueRoles.optional(),
-  motifSubject: nonEmpty.optional(),
-  worldSource: nonEmpty.optional(),
+  roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. They open the ACE brief music_plan composes"),
+  motifSubject: nonEmpty.optional().describe("The person, faction or event a leitmotif stands for"),
+  worldSource: nonEmpty.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
 }).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
 var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();

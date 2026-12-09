@@ -616,6 +616,20 @@ and place each beat against the observed action or spoken line. Compare music on
 the same accepted picture and carry the resolved intervals into delivery evidence.
 Treat feedback about this cut as episode-specific unless the user extends it.
 
+### Cue roles reach the brief (user directive, 2026-12-09)
+
+The four roles were labels: across the live boards no scene planned an audience cue, the
+latest episodes left every scene's music undecided, and each ACE brief was typed by hand.
+The director spots the sound: each scene's music decision, each new cue's `identity.roles`
+and the audience cues are part of the directed board. `music_plan` with a cue's name as
+`assetId` opens the ACE brief with those roles and the cue's `direction`; `story_music`
+returns the same words as `aceBrief`. An ostinato is ordered as one repeating figure. A
+stinger is planned as an audience effect, which holds it unplaced until its action is
+measured. A cue that has its recording comes back with it, so a
+leitmotif returns from the same bars, and one that plays once is reported
+(`leitmotif_once`). The review page shows the roles on each cue. These report; none
+refuses. Score stays out of the video prompt and comes from ACE.
+
 ## Authored scene prompts (user directive, 2026-11-24; bounded edits 2026-11-25)
 
 The planner composed every scene prompt from the shot cards, so the session could not adjust

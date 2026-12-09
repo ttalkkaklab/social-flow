@@ -465,7 +465,7 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   release at the spoken word or action. Choose dry when that works better. See
   [spotting and auditioning a scene](references/bgm-scoring.md#spotting-and-auditioning-a-scene).
   **Every scene has a music decision before assembly (user directive, 2026-11-14).** Run `story_music {path}` first and decide the scenes it lists as undecided, with the saved `direction` in view (storyboard §3 Music spotting). `$timeline: []` with no decisions means nobody chose, not that the episode has no score.
-  Write the ACE brief from the viewpoint, change, trigger, repeated motif, musical shape and space for speech. Select the actual passage against picture before attaching it.
+  Take the ACE brief from `music_plan` with the cue's name as `assetId`: it opens with the cue's roles and recorded direction. Add the viewpoint, trigger and space for speech in `args.prompt` when the cue lacks them. Select the actual passage against picture before attaching it.
   A cue comes back as long as the model makes it: read the measured duration, then set `sourceStartSeconds` or the span to fit. A span resting more than `maximumSeparationLu` (20) under the speech, or one that loops, is a `⚠ music` line in the build report.
 
   Historical boards can reuse their recorded channel beds and placed music files. Keep their original gain and cue instructions when rebuilding the same cut.

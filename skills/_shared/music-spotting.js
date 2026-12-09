@@ -46,4 +46,26 @@ function sourceMusicDirection(board, scene) {
   return sceneMusicSources(board, scene).map(source => `For ${source}, capture the physical handling and listener reactions. Leave its song silent for the editor.`).join(' ');
 }
 
-module.exports = { sceneCueLookup, selectedRecording, sceneMusicSources, sourceMusicDirection };
+// What each role asks of the recording. The spot decides where it plays.
+const ROLE_BRIEF = {
+  underscore: () => 'Underscore: a restrained bed that stays under speech, with no lead melody in the vocal range and even dynamics that hold through a fade at either end.',
+  leitmotif: cue => `Leitmotif for ${cue.identity.motifSubject}: state one short motif of three to six notes alone in the opening bars and keep its pitches, rhythm and instrument recognizable to the end.`,
+  ostinato: () => 'Ostinato: one figure of one or two bars repeated from the first beat with no new melody. Add or drop layers to change the tension and end on a clean stop.',
+  stinger: () => 'Stinger: isolated one-shot accents, each starting on its first sample and decaying to silence within three seconds, with two seconds of silence between them. No intro, bed or rhythm.',
+};
+const DIRECTION_LABELS = { mood: 'Mood', instruments: 'Instruments', tempo: 'Tempo', shape: 'Shape', dialogueSpace: 'Room for speech' };
+
+// The ACE brief of a storyboard cue: its roles first, then the musical choices recorded with it.
+function cueBrief(board, name) {
+  const cue = board?.MUSIC?.[name];
+  if (!cue || typeof cue !== 'object' || String(name).startsWith('$')) return null;
+  const roles = (cue.identity?.roles ?? []).filter(role => ROLE_BRIEF[role]);
+  const source = cue.identity?.worldSource;
+  const stop = text => /[.!?]$/.test(text.trim()) ? text.trim() : text.trim() + '.';
+  const prompt = [...roles.map(role => ROLE_BRIEF[role](cue)), source ? `Heard in the scene from ${source}.` : '',
+    ...Object.entries(DIRECTION_LABELS).flatMap(([key, label]) => typeof cue.direction?.[key] === 'string' ? [`${label}: ${stop(cue.direction[key])}`] : []),
+    roles.length && !source ? 'Instrumental, no voices.' : ''].filter(Boolean).join(' ');
+  return prompt ? { roles, prompt, ...(cue.recording ? { recording: cue.recording } : {}) } : null;
+}
+
+module.exports = { sceneCueLookup, selectedRecording, sceneMusicSources, sourceMusicDirection, cueBrief };

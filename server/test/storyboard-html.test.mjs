@@ -607,6 +607,8 @@ test('music lanes show one anchored span across scenes and label the score-free 
   assert.match(sceneCard(1), /data-length="1.2" data-skip="0" data-source-start="4"/);
   assert.match(sceneCard(2), /data-length="2" data-skip="1.2" data-source-start="4"/);
   assert.match(sceneCard(2), /<audio preload="metadata" src="\.\.\/\.\.\/\.\.\/assets\/piano.wav"/);
+  context.MUSIC.piano.identity = { roles: ['leitmotif', 'ostinato'], motifSubject: 'the king' };
+  assert.match(sceneCard(1), /leitmotif \(the king\) · ostinato/);
   context.MUSIC.piano.asset = 'changed';
   assert.doesNotMatch(sceneCard(2), /<audio /);
   assert.doesNotMatch(sceneCard(0), /score-track/);
