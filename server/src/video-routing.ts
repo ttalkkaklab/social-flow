@@ -840,6 +840,12 @@ export function planVideo(raw: unknown, persist = true): VideoPlan {
 }
 /** Only the complete request derived from this storyboard revision can enter production. */
 function storyboardPlan(input: PlanInput, resolved: ReturnType<typeof resolvePlanContext>, historical = false): VideoPlan {
+  const {context} = resolved;
+  const saved = context.sceneDirection?.prompt;
+  if (!historical && saved && context.sceneMembers) {
+    const owner = (context.board as Board).STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
+    checkStoredCamera(saved,owner,context.sceneMembers);
+  }
   const { prompt, ...fromBoard } = input;
   const plan = buildFittedPlan(fromBoard, resolved, false, historical);
   if (prompt !== undefined && prompt !== plan.promptTemplate && prompt !== plan.args.prompt && prompt !== plan.authoredPrompt)
@@ -941,12 +947,6 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
       const issue = load(structurePath).shotBoundaryFinding(board,card,i);
       if (issue) throw new Error(issue.what);
     }
-  }
-  const {context} = resolved;
-  const saved = context.sceneDirection?.prompt;
-  if (!historical && saved && context.sceneMembers) {
-    const owner = (context.board as Board).STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
-    checkStoredCamera(saved,owner,context.sceneMembers);
   }
   for (let step = 0; ; step++) {
     try {

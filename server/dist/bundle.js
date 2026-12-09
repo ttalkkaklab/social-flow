@@ -127220,21 +127220,30 @@ function cameraPromptSections(prompt, shotCount, includeShared = true, keepRefer
     return includeShared ? shared6 + "\n" + body : body;
   });
 }
+var boundCameraLine = /^[ \t]*\[Storyboard camera\] [^\r\n]* \[\/Storyboard camera\][ \t]*\r?$/m;
+function hasBoundCamera(prompt) {
+  return boundCameraLine.test(prompt);
+}
+function withoutOpeningCamera(section) {
+  const body = section.trimStart();
+  const match2 = boundCameraLine.exec(body);
+  return match2?.index === 0 ? body.slice(match2[0].length).trimStart() : body;
+}
 function bindDraftCamera(prompt, shots) {
-  if (!shots.some((shot) => shot.movement) && !/^Shot camera: /m.test(prompt)) return prompt;
+  if (!shots.some((shot) => shot.movement) && !hasBoundCamera(prompt)) return prompt;
   const sections = cameraPromptSections(prompt, shots.length, false, true);
   if (!sections) throw new Error("scene_camera_scope: expected " + shots.length + " numbered shot paragraphs for this part. Match each paragraph to its storyboard shot.");
   const headings = [...prompt.matchAll(/^[ \t]*(?:\[Shot \d+\]|Shot \d+:)[ \t]*/gim)];
   const preamble = headings.length ? prompt.slice(0, headings[0].index) : "";
   const bodies = sections.map((section, index) => {
     const shot = shots[index];
-    const body = section.replace(/^\s*Shot camera: [^\r\n]*(?:\r?\n|$)/u, "");
+    const body = withoutOpeningCamera(section);
     if (!shot.movement) return body;
     const movement = shot.technique && directions().movement(shot.technique) || shot.movement;
     if (cameraDrift(body, movement) === "contradicted" || cameraDrift(preamble, movement) === "contradicted")
       throw new Error("scene_camera_conflict: shot " + (index + 1) + " (" + shot.shotId + ") calls for " + movement + ".");
     const direction = [cameraMoveWords({ ...shot, movement }), shot.end && sentence("Final composition: " + shot.end)].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
-    return "Shot camera: " + direction + "\n" + body.trimStart();
+    return "[Storyboard camera] " + direction + " [/Storyboard camera]" + (body ? "\n" + body : "");
   });
   if (!headings.length) return bodies[0];
   return preamble + headings.map((heading, index) => heading[0].trimEnd() + "\n" + bodies[index].trimEnd()).join("\n");
@@ -127425,16 +127434,10 @@ function resolvedDirection(scene, cards) {
   return directions().resolve(scene, cards);
 }
 function checkStoredCamera(prompt, owner, cards) {
-  const managed = /^Shot camera: /m.test(prompt);
-  if (!managed && !/^\s*(?:\[Shot \d+\]|Shot \d+:)/im.test(prompt)) return;
   const rows2 = resolvedDirection(owner, cards).shots;
   const setups = cards.map((card, i2) => directions().cameraSetup(card, rows2[i2].camera));
-  if (!managed) {
-    if (setups.some((shot) => shot.movement) && !cameraPromptSections(prompt, cards.length, false))
-      throw new Error("scene_camera_scope: the saved prompt needs one numbered paragraph for each of the " + cards.length + " shots in this part.");
-    return;
-  }
-  if (bindDraftCamera(prompt, setups) !== prompt)
+  const bound = bindDraftCamera(prompt, setups);
+  if (hasBoundCamera(prompt) && bound !== prompt)
     throw new Error("scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.");
 }
 function framesSpeakingFace(card, speaker) {
@@ -136665,7 +136668,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     for (let i2 = cards.length - 1; i2 >= 0; i2--) {
       if (!cameraNotes[i2]) continue;
       const at2 = headings[i2] ? headings[i2].index + headings[i2][0].length : 0;
-      const body = scoped.slice(at2).replace(/^\s*Shot camera: [^\r\n]*(?:\r?\n|$)/u, "");
+      const body = withoutOpeningCamera(scoped.slice(at2));
       scoped = scoped.slice(0, at2) + " " + cameraNotes[i2] + " " + body;
     }
   }
@@ -138566,6 +138569,12 @@ async function checkPlanDeployment(plan2) {
   await checkSceneDeployment(plan2.sceneRequest, plan2.tool, plan2.args, seconds2);
 }
 function storyboardPlan(input, resolved, historical = false) {
+  const { context: context2 } = resolved;
+  const saved = context2.sceneDirection?.prompt;
+  if (!historical && saved && context2.sceneMembers) {
+    const owner = context2.board.STRUCTURE?.scenes.find((scene) => scene.no === context2.sceneNo);
+    checkStoredCamera(saved, owner, context2.sceneMembers);
+  }
   const { prompt, ...fromBoard } = input;
   const plan2 = buildFittedPlan(fromBoard, resolved, false, historical);
   if (prompt !== void 0 && prompt !== plan2.promptTemplate && prompt !== plan2.args.prompt && prompt !== plan2.authoredPrompt)
@@ -138650,12 +138659,6 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
       const issue2 = load13(structurePath).shotBoundaryFinding(board, card, i2);
       if (issue2) throw new Error(issue2.what);
     }
-  }
-  const { context: context2 } = resolved;
-  const saved = context2.sceneDirection?.prompt;
-  if (!historical && saved && context2.sceneMembers) {
-    const owner = context2.board.STRUCTURE?.scenes.find((scene) => scene.no === context2.sceneNo);
-    checkStoredCamera(saved, owner, context2.sceneMembers);
   }
   for (let step = 0; ; step++) {
     try {
@@ -146839,7 +146842,7 @@ function readPrompts({ episode }) {
     if (draft && !plan2.issue) {
       try {
         const bound = bindDraftCamera(draft, plan2.shots);
-        if (/^Shot camera: /m.test(draft) && bound !== draft)
+        if (hasBoundCamera(draft) && bound !== draft)
           return { ...plan2, cameraPromptIssue: "scene_camera_stale: save the prompt with the current shot camera directions." };
       } catch (error2) {
         return { ...plan2, cameraPromptIssue: error2.message };

@@ -8,7 +8,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
-import { bindDraftCamera } from './video-prompt.js';
+import { bindDraftCamera, hasBoundCamera } from './video-prompt.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
@@ -134,7 +134,7 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
     if (draft && !plan.issue) {
       try {
         const bound = bindDraftCamera(draft,plan.shots);
-        if (/^Shot camera: /m.test(draft) && bound !== draft)
+        if (hasBoundCamera(draft) && bound !== draft)
           return {...plan, cameraPromptIssue:'scene_camera_stale: save the prompt with the current shot camera directions.'};
       } catch (error) { return {...plan, cameraPromptIssue:(error as Error).message}; }
     }

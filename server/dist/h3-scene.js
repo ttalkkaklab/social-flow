@@ -9,7 +9,7 @@ import { assertCameraParagraphs } from './scene-camera-review.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
-import { withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { withoutOpeningCamera, withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 /** Use the board's own performance resolver for the episode-wide, one-based payoff reference. */
 function scenePayoff(board, shotIds) {
@@ -679,7 +679,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
                 continue;
             const at = headings[i] ? headings[i].index + headings[i][0].length : 0;
             // The H3 instruction also binds camera guide slots. Replace the saved camera line for this setup.
-            const body = scoped.slice(at).replace(/^\s*Shot camera: [^\r\n]*(?:\r?\n|$)/u, '');
+            const body = withoutOpeningCamera(scoped.slice(at));
             scoped = scoped.slice(0, at) + ' ' + cameraNotes[i] + ' ' + body;
         }
     }

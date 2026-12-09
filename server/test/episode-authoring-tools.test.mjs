@@ -138,8 +138,8 @@ test('Prompt routes compare both revisions and save only the requested frames, s
   assert.equal(next.boardRevision,first.boardRevision);
   assert.deepEqual(next.imagePromptDrafts,imagePromptDrafts);
   const [held,panned,untouched] = next.videoPrompts;
-  assert.match(held.prompt,/Shot camera: The camera holds a static frame\.\nThe key drops\./);
-  assert.match(panned.prompt,/Shot camera: [^\n]*right[^\n]*\nThe courier catches the key\./);
+  assert.match(held.prompt,/\[Storyboard camera\] The camera holds a static frame\. \[\/Storyboard camera\]\nThe key drops\./);
+  assert.match(panned.prompt,/\[Storyboard camera\] [^\n]*right[^\n]*\nThe courier catches the key\./);
   assert.deepEqual(untouched,{sceneNo:1,part:'C',prompt:'Third'});
   boards.SCENES[0].visual.imagePromptDrafts = {scene_start:'A brass key.'};
   boards.STRUCTURE.scenes[0].videoDirection.prompt = held.prompt;

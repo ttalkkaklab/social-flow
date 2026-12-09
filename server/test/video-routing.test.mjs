@@ -3070,6 +3070,7 @@ test('H3 previews the saved shot against its physical route before submitting', 
  assert.deepEqual(check('The camera trucks beside the wagon through the arch and stops on the inner street.','valid'),[]);
  assert.match(check('The wagon enters the inner street. The camera trucks alongside a flag on the roof.','wrong-route').join(' '),/h3_camera_path_unconfirmed: s1/);
  assert.match(check('The wagon crosses the arch. The camera pans right.','wrong-family').join(' '),/h3_camera_contradicted: s1/);
+ assert.throws(()=>planVideo({episode:f.episode,sceneNo:1,requestId:'production-wrong-family',maxCostUsd:0}),/scene_camera_conflict/);
  assert.match(check('The wagon moves through the arch to the inner street.','actor-only').join(' '),/h3_camera_missing: s1/);
  delete card.visual.camera;
  assert.match(check('The wagon enters town.','scene-policy').join(' '),/h3_camera_route_unconfirmed/);
@@ -4240,7 +4241,7 @@ test('a scene-owned move binds start, waypoint and landing to one H3 shot', t =>
  f.save();
  const compiled = make().sceneRequest.prompt;
  for (const text of [move.cue,move.path,move.end]) assert.equal(compiled.split(text).length-1, 1, text);
- assert.doesNotMatch(compiled,/Shot camera: /);
+ assert.doesNotMatch(compiled,/\[Storyboard camera\]/);
  scene.videoDirection.prompt = originalPrompt;
  const pathBefore = move.path;
  move.path = 'Cut to an overhead insert of the boat.';
