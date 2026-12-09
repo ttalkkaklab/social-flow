@@ -81,11 +81,20 @@ test('Prompt routes compare both revisions and save only the requested frames, s
   const boards = {SCENES:[1,2,3].map(i => ({id:'s000'+i,scene:1,summary:'The key turns.',visual:{bg:'existing.png'}})),
     STRUCTURE:{sequences:[{id:'q1',scenes:[1]}],scenes:[{no:1, place:'Office', summary:'A letter arrives.',
       videoDirection:{emotion:'Surprise',openingPositions:[],camera:'Hold',prompt:'Opening'},
-      parts:[{from:'s0002',frames:{start:'part.png'},videoDirection:{action:'Wait',prompt:'Second'}},
+      parts:[{from:'s0002',frames:{start:'part.png'},videoDirection:{action:'Wait',camera:'pan right',prompt:'Second'}},
         {from:'s0003',videoDirection:{sound:'Wind',prompt:'Third'}}]}]}, OTHER:{preserved:true}};
   writeFileSync(file,Object.entries(boards).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v)+';').join('\n'));
   const read = () => call('prompt_read',{episode});
   const first = await read();
+  assert.deepEqual(first.videoCameraPlans.map(({part,shots}) => [part,shots.map(s=>[s.shotId,s.technique])]), [
+    ['A',[['s0001','camera.static']]], ['B',[['s0002','camera.pan-right']]], ['C',[['s0003','camera.static']]],
+  ]);
+  assert.deepEqual(first.sceneCameraRanges[0].moves.map(({technique,ranges}) => [technique,ranges]), [
+    ['camera.static',[{part:'A',firstShot:1,lastShot:1},{part:'C',firstShot:3,lastShot:3}]],
+    ['camera.pan-right',[{part:'B',firstShot:2,lastShot:2}]],
+  ]);
+  const direction = await call('storyboard_read',{path:dir,level:'direction'});
+  assert.deepEqual(direction.sceneCameraRanges,first.sceneCameraRanges);
   const write = args => call('prompt_write',{episode,expectedSha256:first.sha256,expectedBoardRevision:first.boardRevision,...args});
   const imagePromptDrafts = [{id:'s0001',role:'scene_start',prompt:'A brass key.'}];
   await assert.rejects(write({imagePromptDrafts}), /authoring_out_of_order/);

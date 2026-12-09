@@ -12,7 +12,7 @@ import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
 import { replaceBoardFile } from './routing-files.js';
-import { patchImageDrafts, PLUGIN_ROOT, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
+import { boardCameraDirections, patchImageDrafts, PLUGIN_ROOT, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
 
 const load = nodeModule.createRequire(import.meta.url);
 const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
@@ -123,12 +123,17 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
     const {sceneNo,status,revision} = cameraReviewPacket(episode,win,n);
     return {sceneNo,status,revision};
   });
+  const videoScenes = (win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene));
+  const eligible = new Set(videoScenes.map(scene => scene.no));
+  const {sceneCameraRanges, cameraParts} = boardCameraDirections(win);
   return {sha256, boardRevision, validatedRevisions, tracked, cameraReviews,
+    sceneCameraRanges:sceneCameraRanges.filter(scene => eligible.has(scene.sceneNo)),
+    videoCameraPlans:cameraParts.filter(part => eligible.has(part.sceneNo)),
     imagePromptDrafts:(win.SCENES ?? []).flatMap(shot => [
       ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role,prompt]) => ({id:shot.id,role,prompt})),
       ...(shot.visual?.guideFrames ?? []).flatMap((guide,i) => guide.prompt ? [{id:shot.id,guideFrame:i+1,prompt:guide.prompt}] : []),
     ]),
-    videoPrompts:(win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene)).flatMap(scene => [
+    videoPrompts:videoScenes.flatMap(scene => [
       {sceneNo:scene.no, prompt:scene.videoDirection?.prompt ?? null},
       ...(scene.parts ?? []).map((part,i) => ({sceneNo:scene.no, part:String.fromCharCode(66+i), prompt:part.videoDirection?.prompt ?? null})),
     ]),
@@ -196,7 +201,7 @@ export const episodeAuthoringTools = [
   authoringTool('story_read', 'Read episode story', 'Read the five storyStages, episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
   authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
   authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.', cameraReview, reviewCamera),
-  authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and the storyboard revisions.', episodeSchema, readPrompts),
+  authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and storyboard revisions. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings.', episodeSchema, readPrompts),
   authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board.', promptWrite, writePrompts),
   authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up visual styles, filming techniques and their usage guides.', z.object({}).strict(),
     () => load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/glossary.js')).readGlossary()),

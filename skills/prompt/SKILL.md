@@ -8,7 +8,7 @@ allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flo
 
 # Prompt · 프롬프트
 
-Read the requested drafts with `prompt_read`. For new or revised wording, use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs) for an implementer assignment. Read the validated board with `storyboard_read`, identify the requested shots, scenes or parts and inspect the references used by the selected model.
+Read the requested drafts with `prompt_read`. Find the requested scene in `sceneCameraRanges`. Its movements and inclusive storyboard shot numbers match the Camera direction tab. Select the matching part in `videoCameraPlans` for the shot IDs, holds, cues, paths and landings. Write each setup in its own numbered paragraph, including consecutive shots that share one hold icon. For new or revised wording, use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs) for an implementer assignment. Read the validated board with `storyboard_read`, identify the requested shots, scenes or parts and inspect the references used by the selected model.
 
 Use the approved scene medium from `storyboard_read`. Write scene or part video prompts for `generated_video`. A `motion_html` scene uses the director’s shot-level graphic plan.
 

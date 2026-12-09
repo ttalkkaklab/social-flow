@@ -95461,7 +95461,53 @@ var require_scene_direction = __commonJS({
         const common7 = Object.fromEntries(Object.entries(defaults2).filter(([key]) => shots.every((rows2) => rows2[key]?.source === "scene" && (!["camera", "cameraPolicy"].includes(key) || !Array.isArray(scene?.directionDefaults?.cameraMoves)))));
         return { defaults: defaults2, common: common7, shots };
       }
-      const api2 = { labels, plannedCamera, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve: resolve19, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription };
+      function cameraSetup(card, row) {
+        const details = row?.planned ? row.route : card.visual?.camera;
+        const value2 = text5(row?.value);
+        const slug = value2.toLowerCase().replace(/[ _]+/g, "-");
+        const byName = catalogue().byId["camera." + slug];
+        const technique = row?.id || byName?.fields.movement && byName.id || value2 && catalogue().entries.find((entry2) => entry2.fields.movement === value2)?.id || (/^(?:fixed|hold|locked(?:[- ]off)?|static)(?: (?:camera|frame|shot))?[.!]?$/i.test(value2) ? "camera.static" : void 0);
+        const setup = { shotId: card.id, movement: row?.value || null };
+        if (technique) setup.technique = technique;
+        for (const key of ["cue", "target", "path", "end", "amplitude", "speed"]) {
+          const value3 = key === "speed" ? row?.speed : details?.[key];
+          if (text5(value3)) setup[key] = value3;
+        }
+        return setup;
+      }
+      function sceneCameraPlan(scene, groups) {
+        const routing = typeof module === "object" && module.exports ? require_render_routing() : root.RENDER_ROUTING;
+        const moves = /* @__PURE__ */ new Map();
+        const parts = groups.map(({ letter, scope = scene, items, issue: issue2 }) => {
+          const rows2 = resolve19(scope || {}, items.map((item) => item.s)).shots;
+          const shots = [];
+          let previous;
+          for (const [index, { s: card, i: i2 }] of items.entries()) {
+            const medium = scope?.render?.mode || card.shot?.render?.mode || "generated_video";
+            if (!["generated_video", "still_camera"].includes(medium) || !routing.isDirectedCard(card) || routing.suppliedFootage(card)) {
+              previous = void 0;
+              continue;
+            }
+            const setup = medium === "still_camera" ? { shotId: card.id, movement: card.shot?.render?.camera?.effect || null } : cameraSetup(card, rows2[index].camera);
+            const key = medium + ":" + (setup.technique || setup.movement || "");
+            const shotNo = i2 + 1;
+            shots.push({ ...setup, shotNo });
+            if (!moves.has(key)) moves.set(key, {
+              medium,
+              movement: setup.movement,
+              ...setup.technique ? { technique: setup.technique } : {},
+              ranges: []
+            });
+            const ranges = moves.get(key).ranges;
+            if (previous === key && ranges.at(-1).lastShot + 1 === shotNo) ranges.at(-1).lastShot = shotNo;
+            else ranges.push({ ...letter ? { part: letter } : {}, firstShot: shotNo, lastShot: shotNo });
+            previous = key;
+          }
+          return { ...letter ? { part: letter } : {}, shots, ...issue2 ? { issue: issue2 } : {} };
+        });
+        return { moves: [...moves.values()], parts };
+      }
+      const api2 = { labels, plannedCamera, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve: resolve19, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription };
       if (typeof module === "object" && module.exports) module.exports = api2;
       else root.SCENE_DIRECTION = api2;
     })(typeof window === "object" ? window : globalThis);
@@ -101562,10 +101608,7 @@ var require_shot_direction = __commonJS({
       function catalogue() {
         return typeof module === "object" && module.exports ? require_film_techniques() : root.FILM_TECHNIQUES;
       }
-      function cameraOf(scene, lang) {
-        const still = scene.shot?.render?.mode === "still_camera";
-        const camera = still ? scene.shot.render.camera : scene.visual?.camera;
-        const raw = still ? camera?.effect : camera?.movement;
+      function movementStyle(raw, still) {
         const value2 = normalized(raw);
         let row = MOVES.find((item) => item[1].test(value2));
         if (still) {
@@ -101584,10 +101627,20 @@ var require_shot_direction = __commonJS({
           const effect = effects[value2];
           row = effect ? [effect[0], null, effect[1], effect[2]] : null;
         }
+        return row;
+      }
+      function movementIcon(raw, still) {
+        return icon(movementStyle(raw, still)?.[0]);
+      }
+      function cameraOf(scene, lang) {
+        const still = scene.shot?.render?.mode === "still_camera";
+        const camera = still ? scene.shot.render.camera : scene.visual?.camera;
+        const raw = still ? camera?.effect : camera?.movement;
+        let row = movementStyle(raw, still);
         const authored = !still && catalogue()?.selected(scene).filter((item) => item.entry?.category === "camera");
         const specific = authored && (authored.find((item) => item.entry.fields.focus) || authored.find((item) => item.entry.fields.movement && item.id !== "camera.static") || authored.find((item) => item.entry.fields.viewpoint) || authored.find((item) => item.entry.fields.movement));
         if (specific) row = [specific.id, null, specific.entry.label.ko, specific.entry.label.en];
-        const label = row ? word2(lang, row[2], row[3]) : value2 ? word2(lang, "\uAE30\uD0C0 \uC774\uB3D9", "Custom move") : word2(lang, "\uC774\uB3D9 \uBBF8\uC124\uC815", "Move not planned");
+        const label = row ? word2(lang, row[2], row[3]) : normalized(raw) ? word2(lang, "\uAE30\uD0C0 \uC774\uB3D9", "Custom move") : word2(lang, "\uC774\uB3D9 \uBBF8\uC124\uC815", "Move not planned");
         return {
           key: row?.[0] || "other",
           label,
@@ -101881,7 +101934,7 @@ var require_shot_direction = __commonJS({
         if (f3.accentReview.some((row) => text5(row.action))) lines.push("Compare decisive timing and physical impacts in direction.accentReview with the action at normal speed. " + f3.accentReview.filter((row) => row.accents.length).length + " shots have an authored speed ramp or impact shake.");
         return lines;
       }
-      const api2 = { cameraOf, secondsOf, changedAxes, playbackEntries, summary: summary2, timeline, copiedReasons, held, facts, digest: digest6 };
+      const api2 = { cameraOf, movementIcon, secondsOf, changedAxes, playbackEntries, summary: summary2, timeline, copiedReasons, held, facts, digest: digest6 };
       if (typeof module === "object" && module.exports) module.exports = api2;
       else root.SHOT_DIRECTION = api2;
     })(typeof window === "object" ? window : globalThis);
@@ -104410,6 +104463,30 @@ var require_scene_parts = __commonJS({
           SCENES: board.SCENES.map((card) => card.scene !== sceneNo ? card : members.has(card.id) ? copies.find((copy) => copy.id === card.id) : { ...card, scene: void 0 })
         };
       }
+      function reviewParts(scene, items) {
+        const cards = items.map((item) => item.s);
+        const board = { STRUCTURE: { scenes: [scene] }, SCENES: cards };
+        return sceneParts2(scene, cards).map(({ letter, shotIds: ids }, index) => {
+          const members = new Set(ids);
+          const part = { letter, ids, items: items.filter((item) => members.has(item.s.id)) };
+          try {
+            const view = partView(board, scene.no, letter);
+            return { ...part, scope: view.STRUCTURE.scenes[0], board: view };
+          } catch (error2) {
+            const { no, place, time: time3, music, render, directionDefaults } = scene;
+            return { ...part, scope: {
+              no,
+              place,
+              time: time3,
+              music,
+              render,
+              directionDefaults,
+              ...index ? scene.parts[index - 1] : scene,
+              part: letter
+            }, issue: error2.message };
+          }
+        });
+      }
       function shotPart(board, shot) {
         const scene = board.STRUCTURE?.scenes?.find((row) => row.no === shot?.scene);
         if (!scene?.parts?.length) return;
@@ -104424,6 +104501,7 @@ var require_scene_parts = __commonJS({
         sceneParts: sceneParts2,
         partProblems,
         partView,
+        reviewParts,
         shotPart,
         spoken,
         rebaseStoryboardKeyframes,
@@ -142757,13 +142835,37 @@ function boundaryReview(win, playback, videoTiming, sceneTimings, directory3) {
     note: "Signals are review prompts, never merge instructions or quality failures. Compare the complete scene, including offscreen action. Recompute a proposed continuous performance and its selected video route before claiming it fits; separate-shot timing is not merged capacity. No files or approvals are changed."
   };
 }
+function boardCameraDirections(board) {
+  const items = sceneRenderShots(board).map((s2, i2) => ({ s: s2, i: i2 }));
+  const { reviewParts } = loadFromHere2(join13(REFERENCES_DIR, "scene-parts.js"));
+  const { sceneCameraPlan } = loadFromHere2(join13(REFERENCES_DIR, "scene-direction.js"));
+  const summaries = [];
+  const cameraParts = [];
+  for (const scene of board.STRUCTURE?.scenes ?? []) {
+    const members = items.filter((item) => item.s.scene === scene.no);
+    let groups;
+    try {
+      groups = reviewParts(scene, members);
+    } catch (error2) {
+      const issue2 = error2.message;
+      groups = [scene, ...scene.parts ?? []].map((_, i2) => ({ letter: String.fromCharCode(65 + i2), items: [], issue: issue2 }));
+    }
+    const plan2 = sceneCameraPlan(scene, groups.length ? groups : [{ items: members }]);
+    const issues = [...new Set(plan2.parts.flatMap((part) => part.issue ? [part.issue] : []))];
+    summaries.push({ sceneNo: scene.no, moves: plan2.moves, ...issues.length ? { issues } : {} });
+    cameraParts.push(...plan2.parts.map((part) => ({ sceneNo: scene.no, ...part })));
+  }
+  return { sceneCameraRanges: summaries, cameraParts };
+}
 function readStoryboard(args) {
   const { win, file: file3, sha256: sha2563 } = readBoard(args.path);
+  const { sceneCameraRanges } = boardCameraDirections(win);
   if (args.level === "direction") {
     const sceneExits = contract().sceneEditReview(win, void 0, placedJoinAudio(win, dirname10(file3)));
-    return { file: file3, sha256: sha2563, format: String(win.FORMAT ?? "shorts-9x16"), direction: shotDirection().facts(win), sceneExits, sceneExitFindings: contract().sceneEditFindings(sceneExits) };
+    return { file: file3, sha256: sha2563, format: String(win.FORMAT ?? "shorts-9x16"), direction: shotDirection().facts(win), sceneCameraRanges, sceneExits, sceneExitFindings: contract().sceneEditFindings(sceneExits) };
   }
   const result = contract().outline(win, args.level);
+  result.sceneCameraRanges = sceneCameraRanges;
   const story = win.STORY;
   const selected = hookContract().catalog.find((row) => row.id === story?.primaryHookType);
   result.primaryHookType = selected?.id ?? null;
@@ -142788,7 +142890,7 @@ function readStoryboard(args) {
     loadedAt: runtimeLoadedAt,
     loadedModuleSha256: runtimeModuleSha256,
     diskModuleSha256: createHash24("sha256").update(readFileSync31(runtimeFile)).digest("hex"),
-    features: ["sceneRenderFindings", "boundaryReview", "sceneCameraPlans", "sceneVideoTiming", "videoTiming", "imageFraming", "editImpact", "scenarioContinuity", "guideCoverage"],
+    features: ["sceneRenderFindings", "boundaryReview", "sceneCameraPlans", "sceneCameraRanges", "sceneVideoTiming", "videoTiming", "imageFraming", "editImpact", "scenarioContinuity", "guideCoverage"],
     referenceModules: "not_verified; module hashes exclude runtime-loaded skills and their require cache",
     note: "Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating."
   };
@@ -146542,17 +146644,22 @@ function readPrompts({ episode }) {
     const { sceneNo, status, revision: revision2 } = cameraReviewPacket(episode, win, n);
     return { sceneNo, status, revision: revision2 };
   });
+  const videoScenes = (win.STRUCTURE?.scenes ?? []).filter((scene) => !videoPromptIssue(win, scene));
+  const eligible = new Set(videoScenes.map((scene) => scene.no));
+  const { sceneCameraRanges, cameraParts } = boardCameraDirections(win);
   return {
     sha256: sha2563,
     boardRevision,
     validatedRevisions,
     tracked,
     cameraReviews,
+    sceneCameraRanges: sceneCameraRanges.filter((scene) => eligible.has(scene.sceneNo)),
+    videoCameraPlans: cameraParts.filter((part) => eligible.has(part.sceneNo)),
     imagePromptDrafts: (win.SCENES ?? []).flatMap((shot) => [
       ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role2, prompt]) => ({ id: shot.id, role: role2, prompt })),
       ...(shot.visual?.guideFrames ?? []).flatMap((guide, i2) => guide.prompt ? [{ id: shot.id, guideFrame: i2 + 1, prompt: guide.prompt }] : [])
     ]),
-    videoPrompts: (win.STRUCTURE?.scenes ?? []).filter((scene) => !videoPromptIssue(win, scene)).flatMap((scene) => [
+    videoPrompts: videoScenes.flatMap((scene) => [
       { sceneNo: scene.no, prompt: scene.videoDirection?.prompt ?? null },
       ...(scene.parts ?? []).map((part, i2) => ({ sceneNo: scene.no, part: String.fromCharCode(66 + i2), prompt: part.videoDirection?.prompt ?? null }))
     ])
@@ -146622,7 +146729,7 @@ var episodeAuthoringTools = [
   authoringTool("story_read", "Read episode story", "Read the five storyStages, episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.", cameraReview, reviewCamera),
-  authoringTool("prompt_read", "Read episode prompts", "Read shot image drafts, scene and part video prompts, and the storyboard revisions.", episodeSchema, readPrompts),
+  authoringTool("prompt_read", "Read episode prompts", "Read shot image drafts, scene and part video prompts, and storyboard revisions. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings.", episodeSchema, readPrompts),
   authoringTool("prompt_write", "Write episode prompts", "Save selected shot image or scene and part video prompts against the reviewed board.", promptWrite, writePrompts),
   authoringTool(
     "glossary_read",
@@ -157197,7 +157304,7 @@ The default techniqueCatalog provides the four filmmaking elements and per-techn
 Use it to inspect authoring.nextTask, nextRole and validatedRevisions. Before scenes.js exists, read production_workflow status. Choose level=outline to plan edits or level=full for raw shots.
 Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
-level=direction shows shot order, framing and lengths. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
+level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
 Do NOT use for validation. Run storyboard_check. Without window.STRUCTURE, read unplacedShots and add sequences and scenes.
 
@@ -157294,7 +157401,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
 
 For story-led scenes add turn, charge and out (skills/storyboard/references/story-interest.md). Moving a scene removes it from its old sequence. An unknown sequence raises story_order. Story-first boards share story_sequence's cast checks (cast_required, cast_source_missing, character_panel_missing). Local file only.
 
-Write pictureBeats in viewing order before timing. Show the trigger, choice and result. Combine evidence that fits one picture. Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. A scene is one place, one continuous stretch of time and one event; a new view, speaker or model limit never starts one. Before images, read boundaryReview.sceneBoundaries for joins in the same place and continuous time and flag them on existing boards. A scene longer than one model call, or with more voices than one call binds, is generated in parts: parts names the shot where each later part starts (at a completed action, reaction or thought from the candidates scene_duration_exceeded names) with that part's own videoDirection (prompt, referenceContinuity, h3Pacing, audio); the scene keeps its number. parts:null removes them. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Gateway MiniMax H3 requires videoDirection.referenceContinuity at scene authoring: describe the opening layout, the visible bridge to the closing layout, and ordered groups of cards that share each dramatic beat. Direct each generated camera move on this scene in directionDefaults.cameraMoves, keyed by pictureBeat with technique, cue, target, path and end. Unlisted beats hold; [] means a fixed scene. On the moving shot supply guideFrames.cameraAnchor start, optional via, end. Read storyboard_read.sceneCameraPlans before prompts. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
+Write pictureBeats in viewing order before timing. Show the trigger, choice and result. Combine evidence that fits one picture. Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. A scene is one place, one continuous stretch of time and one event; a new view, speaker or model limit never starts one. Before images, read boundaryReview.sceneBoundaries for joins in the same place and continuous time and flag them on existing boards. A scene longer than one model call, or with more voices than one call binds, is generated in parts: parts names the shot where each later part starts (at a completed action, reaction or thought from the candidates scene_duration_exceeded names) with that part's own videoDirection (prompt, referenceContinuity, h3Pacing, audio); the scene keeps its number. parts:null removes them. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Gateway MiniMax H3 requires videoDirection.referenceContinuity at scene authoring: describe the opening layout, the visible bridge to the closing layout, and ordered groups of cards that share each dramatic beat. Direct each generated camera move on this scene in directionDefaults.cameraMoves, keyed by pictureBeat with technique, cue, target, path and end. Unlisted beats hold; [] means a fixed scene. On the moving shot supply guideFrames.cameraAnchor start, optional via, end. Read sceneCameraPlans for guides and sceneCameraRanges for parts and shots. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
 
 Set render on the scene to choose the production route for all of its shots and parts.
 

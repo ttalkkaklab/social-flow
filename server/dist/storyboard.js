@@ -608,15 +608,41 @@ function boundaryReview(win, playback, videoTiming, sceneTimings, directory) {
     return { version: 'shot-boundaries-v1', status: 'not_reviewed', sceneRuns, shots, boundaries, sceneExits: exits, sceneExitFindings: contract().sceneEditFindings(exits), sceneBoundaries: contract().sceneBoundaries(win, sceneTimings),
         note: 'Signals are review prompts, never merge instructions or quality failures. Compare the complete scene, including offscreen action. Recompute a proposed continuous performance and its selected video route before claiming it fits; separate-shot timing is not merged capacity. No files or approvals are changed.' };
 }
+export function boardCameraDirections(board) {
+    const items = sceneRenderShots(board).map((s, i) => ({ s, i }));
+    const { reviewParts } = loadFromHere(join(REFERENCES_DIR, 'scene-parts.js'));
+    const { sceneCameraPlan } = loadFromHere(join(REFERENCES_DIR, 'scene-direction.js'));
+    const summaries = [];
+    const cameraParts = [];
+    for (const scene of board.STRUCTURE?.scenes ?? []) {
+        const members = items.filter(item => item.s.scene === scene.no);
+        let groups;
+        try {
+            groups = reviewParts(scene, members);
+        }
+        catch (error) {
+            // A draft may name a part boundary whose shot has not been written yet.
+            const issue = error.message;
+            groups = [scene, ...scene.parts ?? []].map((_, i) => ({ letter: String.fromCharCode(65 + i), items: [], issue }));
+        }
+        const plan = sceneCameraPlan(scene, groups.length ? groups : [{ items: members }]);
+        const issues = [...new Set(plan.parts.flatMap(part => part.issue ? [part.issue] : []))];
+        summaries.push({ sceneNo: scene.no, moves: plan.moves, ...(issues.length ? { issues } : {}) });
+        cameraParts.push(...plan.parts.map(part => ({ sceneNo: scene.no, ...part })));
+    }
+    return { sceneCameraRanges: summaries, cameraParts };
+}
 /** Read plans and recorded evidence without claiming to have inspected media or validated reviews. */
 export function readStoryboard(args) {
     const { win, file, sha256 } = readBoard(args.path);
+    const { sceneCameraRanges } = boardCameraDirections(win);
     // The direction plan alone, small enough to read whole: no tree, catalogue or review context.
     if (args.level === 'direction') {
         const sceneExits = contract().sceneEditReview(win, undefined, placedJoinAudio(win, dirname(file)));
-        return { file, sha256, format: String(win.FORMAT ?? 'shorts-9x16'), direction: shotDirection().facts(win), sceneExits, sceneExitFindings: contract().sceneEditFindings(sceneExits) };
+        return { file, sha256, format: String(win.FORMAT ?? 'shorts-9x16'), direction: shotDirection().facts(win), sceneCameraRanges, sceneExits, sceneExitFindings: contract().sceneEditFindings(sceneExits) };
     }
     const result = contract().outline(win, args.level);
+    result.sceneCameraRanges = sceneCameraRanges;
     const story = win.STORY;
     const selected = hookContract().catalog.find(row => row.id === story?.primaryHookType);
     result.primaryHookType = selected?.id ?? null;
@@ -639,7 +665,7 @@ export function readStoryboard(args) {
         contract: 'storyboard-integrity-v1', modulePath: runtimeFile,
         loadedAt: runtimeLoadedAt, loadedModuleSha256: runtimeModuleSha256,
         diskModuleSha256: createHash('sha256').update(readFileSync(runtimeFile)).digest('hex'),
-        features: ['sceneRenderFindings', 'boundaryReview', 'sceneCameraPlans', 'sceneVideoTiming', 'videoTiming', 'imageFraming', 'editImpact', 'scenarioContinuity', 'guideCoverage'],
+        features: ['sceneRenderFindings', 'boundaryReview', 'sceneCameraPlans', 'sceneCameraRanges', 'sceneVideoTiming', 'videoTiming', 'imageFraming', 'editImpact', 'scenarioContinuity', 'guideCoverage'],
         referenceModules: 'not_verified; module hashes exclude runtime-loaded skills and their require cache',
         note: 'Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating.',
     };

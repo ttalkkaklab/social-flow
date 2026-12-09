@@ -2492,7 +2492,7 @@ describe('images and the video prompt follow the icon attributes', () => {
       { level: 'warn', where: 'shot 4', what: 'w' }, { level: 'bad', where: 'shot 2', what: 'w' }, { level: 'warn', where: 'scene 1', what: 'w' }]);
     assert.deepEqual(text.split('\n').map((line) => line.trim().replace(/\s+/g, ' ')), ['· shots 1–2, 4 w', '! shot 2 w', '· scene 1 w']);
     const read = readStoryboard({ path: dir, level: 'direction' });
-    assert.deepEqual(Object.keys(read), ['file', 'sha256', 'format', 'direction', 'sceneExits', 'sceneExitFindings']);
+    assert.deepEqual(Object.keys(read), ['file', 'sha256', 'format', 'direction', 'sceneCameraRanges', 'sceneExits', 'sceneExitFindings']);
     assert.deepEqual([read.direction.shots, read.direction.sizes], [2, { ms: 1, mcu: 1 }]);
   });
   it('a route and a frame plan are accepted without reasons, and a new mode does not inherit the old reason', () => {

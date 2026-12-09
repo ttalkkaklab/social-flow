@@ -52,10 +52,7 @@
   const directions = () => typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
   const crop = shot => { const f = directions().framing(shot); return f.size || f.crop || '-'; };
   function catalogue() { return typeof module === 'object' && module.exports ? require('./film-techniques.js') : root.FILM_TECHNIQUES; }
-  function cameraOf(scene, lang) {
-    const still = scene.shot?.render?.mode === 'still_camera';
-    const camera = still ? scene.shot.render.camera : scene.visual?.camera;
-    const raw = still ? camera?.effect : camera?.movement;
+  function movementStyle(raw, still) {
     const value = normalized(raw);
     let row = MOVES.find(item => item[1].test(value));
     if (still) {
@@ -67,10 +64,18 @@
       const effect = effects[value];
       row = effect ? [effect[0], null, effect[1], effect[2]] : null;
     }
+    return row;
+  }
+  function movementIcon(raw, still) { return icon(movementStyle(raw, still)?.[0]); }
+  function cameraOf(scene, lang) {
+    const still = scene.shot?.render?.mode === 'still_camera';
+    const camera = still ? scene.shot.render.camera : scene.visual?.camera;
+    const raw = still ? camera?.effect : camera?.movement;
+    let row = movementStyle(raw, still);
     const authored = !still && catalogue()?.selected(scene).filter(item => item.entry?.category === 'camera');
     const specific = authored && (authored.find(item => item.entry.fields.focus) || authored.find(item => item.entry.fields.movement && item.id !== 'camera.static') || authored.find(item => item.entry.fields.viewpoint) || authored.find(item => item.entry.fields.movement));
     if (specific) row = [specific.id, null, specific.entry.label.ko, specific.entry.label.en];
-    const label = row ? word(lang, row[2], row[3]) : value ? word(lang, '기타 이동', 'Custom move') : word(lang, '이동 미설정', 'Move not planned');
+    const label = row ? word(lang, row[2], row[3]) : normalized(raw) ? word(lang, '기타 이동', 'Custom move') : word(lang, '이동 미설정', 'Move not planned');
     return { key: row?.[0] || 'other', label, raw: typeof raw === 'string' ? raw : '',
       medium: still ? word(lang, '스틸 효과', 'Still effect') : word(lang, '카메라 계획', 'Camera plan'),
       camera: camera || {}, still };
@@ -320,7 +325,7 @@
       f.accentReview.filter(row => row.accents.length).length + ' shots have an authored speed ramp or impact shake.');
     return lines;
   }
-  const api = { cameraOf, secondsOf, changedAxes, playbackEntries, summary, timeline, copiedReasons, held, facts, digest };
+  const api = { cameraOf, movementIcon, secondsOf, changedAxes, playbackEntries, summary, timeline, copiedReasons, held, facts, digest };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SHOT_DIRECTION = api;
 })(typeof window === 'object' ? window : globalThis);
