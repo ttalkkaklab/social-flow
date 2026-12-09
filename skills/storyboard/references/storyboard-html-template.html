@@ -6134,7 +6134,18 @@ window.STORYBOARD_READY = (async function () {
         (continuation ? '<small class="score-continuation">' + continuation + '</small>' : '');
     } else html += '<p>' + esc(anchorText(span.start) + " → " + anchorText(span.end)) + '</p>';
     var cue = MUSIC[span.cue];
-    return html + (cue && cue.reason ? '<p>' + copy(cue.reason) + '</p>' : '') + '</div>';
+    return html + cueRoles(cue) + (cue && cue.reason ? '<p>' + copy(cue.reason) + '</p>' : '') + '</div>';
+  }
+  // What the cue does for the audience: its recorded roles, the motif's subject and an in-scene source.
+  function cueRoles(cue) {
+    var id = cue && cue.identity;
+    if (!id) return "";
+    var ko = LANG === "ko", names = ko ? { underscore: "언더스코어", leitmotif: "라이트모티프", ostinato: "오스티나토", stinger: "스틴저" } : {};
+    var parts = (Array.isArray(id.roles) ? id.roles : []).map(function (role) {
+      return (names[role] || role) + (role === "leitmotif" && id.motifSubject ? " (" + id.motifSubject + ")" : "");
+    });
+    if (id.worldSource) parts.push((ko ? "극 중 음원 · " : "In-scene source · ") + id.worldSource);
+    return parts.length ? '<small class="score-continuation">' + esc(parts.join(" · ")) + '</small>' : "";
   }
   function musicCard(items, scene, total) {
     var ko = LANG === "ko", choice = scene && scene.music || {}, body = "", status = "";

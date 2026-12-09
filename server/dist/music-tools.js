@@ -18,10 +18,10 @@ export const MUSIC_TOOLS = [
                 model: { type: 'string', description: 'One exact model of that engine, e.g. lyria-3.5. Needs engine.' }
             } }, annotations: { readOnlyHint: true, openWorldHint: false } },
     { name: 'music_plan', title: 'Plan an ACE Music cue',
-        description: 'Prepare an ACE Music host handoff for a score, song or audience effect. Supply the musical brief in args.prompt. Returns pending, the request ID and instructions for attaching the selected ACE download. If the service is unavailable keep the cue pending.',
+        description: 'Prepare an ACE Music host handoff for a score, song or audience effect. For a storyboard cue pass the episode directory and the cue name as assetId: the brief opens with the cue\'s roles (underscore, leitmotif, ostinato, stinger) and the direction recorded with story_music, and args.prompt adds to it. Any other asset needs args.prompt, and the result notes that no cue matched. Returns pending, the brief in prompt, the request ID and instructions for attaching the selected ACE download. A cue that already has its recording is returned with it, so a returning motif reuses those bars. If the service is unavailable keep the cue pending.',
         inputSchema: { type: 'object', additionalProperties: false, properties: { ...context,
-                args: { type: 'object', additionalProperties: false, properties: { prompt: { type: 'string' }, lyrics: { type: 'string' }, seconds: { type: 'number', exclusiveMinimum: 0 } }, required: ['prompt'] },
-            }, required: ['directory', 'assetId', 'requestId', 'args'] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+                args: { type: 'object', additionalProperties: false, properties: { prompt: { type: 'string', description: 'Musical brief, or words added to a storyboard cue\'s own brief.' }, lyrics: { type: 'string' }, seconds: { type: 'number', exclusiveMinimum: 0 } } },
+            }, required: ['directory', 'assetId', 'requestId'] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
     { name: 'music_execute', title: 'Recover a historical music result',
         description: 'Read a previously completed managed recording by plan ID. New songs and instrumentals use the external ACE handoff returned by music_plan.',
         inputSchema: { type: 'object', additionalProperties: false, properties: { directory: context.directory,

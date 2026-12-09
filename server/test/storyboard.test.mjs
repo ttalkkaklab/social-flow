@@ -1300,7 +1300,10 @@ describe('music is decided scene by scene', () => {
     assert.equal(win.MUSIC.tension.prompt, undefined);
     assert.deepEqual(win.MUSIC.tension.direction,tension.direction);
     assert.deepEqual(r.spotting.undecided, []);
-    assert.deepEqual(r.spotting.cues, [{ name: 'tension', source: 'ace_pending', identity:tension.identity, direction:tension.direction, reason: '오해가 깊어진다' }]);
+    const [{ aceBrief, ...pendingCue }] = r.spotting.cues;
+    assert.deepEqual(pendingCue, { name: 'tension', source: 'ace_pending', identity:tension.identity, direction:tension.direction, reason: '오해가 깊어진다' });
+    // The report carries the words music_plan hands to ACE: the role first, then the recorded direction.
+    assert.match(aceBrief, /^Ostinato: .*Instruments: Low strings\. Tempo: 76 BPM\./);
 
     // Spotting one scene of a shared span again takes the span away and reopens the other scene.
     const again = writeStoryMusic({ path: dir, spots: [{ scenes: [2], decision: 'none', reason: '침묵이 답이다' }] });
@@ -1324,8 +1327,11 @@ describe('music is decided scene by scene', () => {
     assert.equal(storyMusicSchema.safeParse({path:dir,cues:[{...cue,identity:{roles:['leitmotif']}}]}).success,false);
     assert.throws(() => writeStoryMusic(storyMusicSchema.parse({path:dir,cues:[{...cue,identity:{roles:['stinger']}}],
       spots:[{...spot,coverage:'whole_scene'}]})), /stinger/);
-    place({id:'fin',trigger:'A ripple crosses the empty sea',start:{shotId:'s0002',atSeconds:0.2},end:{shotId:'s0003',atSeconds:1}});
-    place({scenes:[3],coverage:'whole_scene'});
+    const once = place({id:'fin',trigger:'A ripple crosses the empty sea',start:{shotId:'s0002',atSeconds:0.2},end:{shotId:'s0003',atSeconds:1}});
+    const returned = place({scenes:[3],coverage:'whole_scene'});
+    // A motif heard once has not returned yet; the second span answers the report.
+    assert.ok(once.findings.some(f => f.code === 'leitmotif_once'));
+    assert.ok(!returned.findings.some(f => f.code === 'leitmotif_once'));
     const board = readBoard(dir).win;
     assert.deepEqual(board.MUSIC.tension.identity,identity);
     assert.deepEqual(board.MUSIC.$timeline.map(s=>s.cue),['tension','tension']);
