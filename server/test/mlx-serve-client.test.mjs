@@ -235,6 +235,26 @@ describe('mlx generate — mocked fetch', () => {
     }
   });
 
+  it('a Qwen edit with three or more pictures reads them at 512 unless the call names a resolution', async t => {
+    const dir = mkdtempSync(join(tmpdir(), 'mlx-refres-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const src = join(dir, 'src.png');
+    writeFileSync(src, 'src-img');
+    const model = 'ddalcu/Qwen-Image-2.1-Turbo-MLX-Serve-8bit';
+    const sent = [];
+    globalThis.fetch = async (url, opts) => {
+      if (url.endsWith('/health')) return jsonResponse(200, { ok: true });
+      if (url.endsWith('/v1/models')) return jsonResponse(200, { data: [{ id: model, state: 'ready', capabilities: ['image'] }] });
+      sent.push(JSON.parse(String(opts.body)).ref_resolution);
+      return jsonResponse(200, { data: [{ b64_json: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=' }] });
+    };
+    const edit = (filename, extra) => editMlxImage({ prompt: 'p', imagePath: src, model, outputPath: dir, filename, ...extra });
+    await edit('one.png', { refImagePaths: [src] });
+    await edit('three.png', { refImagePaths: [src, src] });
+    await edit('named.png', { refImagePaths: [src, src], refResolution: 768 });
+    assert.deepEqual(sent, [undefined, 512, 768]);
+  });
+
   it('routes native Music 3 controls and measures the returned WAV independently of its duration cap', async t => {
     const model = 'ddalcu/MiniMax-Music3-MLX-Serve-8bit';
     const dir = mkdtempSync(join(tmpdir(), 'music3-'));

@@ -160,6 +160,7 @@
         "height",
         "steps",
         "seed",
+        "refResolution",
         "outputPath",
         "filename"
       ]

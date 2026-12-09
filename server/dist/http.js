@@ -1,14 +1,28 @@
+import { Agent } from 'undici';
 import { config } from './config.js';
+// Node's fetch gives up waiting for response headers after 300 s, whatever the abort signal
+// allows, so a longer wait needs its own agent. One agent per timeout value is kept.
+const UNDICI_HEADERS_TIMEOUT_MS = 300_000;
+const patientAgents = new Map();
+export function dispatcherFor(timeoutMs, dispatcher) {
+    if (dispatcher || timeoutMs <= UNDICI_HEADERS_TIMEOUT_MS)
+        return dispatcher;
+    let agent = patientAgents.get(timeoutMs);
+    if (!agent)
+        patientAgents.set(timeoutMs, agent = new Agent({ headersTimeout: timeoutMs, bodyTimeout: timeoutMs }));
+    return agent;
+}
 /**
  * Shared fetch wrapper — turns timeouts and network errors into a structured result.
  * The response body is returned verbatim, unparsed (the LLM consumer reads it directly).
  */
 export async function requestRaw(method, url, headers, body, timeoutMs, dispatcher) {
     const effectiveTimeoutMs = timeoutMs ?? config.requestTimeoutMs;
+    const agent = dispatcherFor(effectiveTimeoutMs, dispatcher);
     try {
         const res = await fetch(url, {
             method: method.toUpperCase(),
-            ...(dispatcher ? { dispatcher } : {}),
+            ...(agent ? { dispatcher: agent } : {}),
             headers: {
                 ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
                 ...headers,
@@ -35,10 +49,11 @@ export async function requestRaw(method, url, headers, body, timeoutMs, dispatch
  */
 export async function requestBytes(method, url, headers, body, timeoutMs, dispatcher) {
     const effectiveTimeoutMs = timeoutMs ?? config.requestTimeoutMs;
+    const agent = dispatcherFor(effectiveTimeoutMs, dispatcher);
     try {
         const res = await fetch(url, {
             method: method.toUpperCase(),
-            ...(dispatcher ? { dispatcher } : {}),
+            ...(agent ? { dispatcher: agent } : {}),
             headers: {
                 ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
                 ...headers,
