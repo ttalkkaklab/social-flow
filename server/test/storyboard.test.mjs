@@ -635,6 +635,21 @@ describe('applyPatch', () => {
   });
 });
 
+it('writes one shot opening and keeps an archived result available on unrelated edits', () => {
+  const opening = {triggers:['opening'],picture:'She holds the cup.'};
+  const result = {triggers:['result'],picture:'Her hand is empty.'};
+  const cards = board();
+  cards[0] = {...cards[0],visual:{...cards[0].visual,guideFrames:[opening,result]}};
+  const structurePlan = structure([scene(1),scene(2)]);
+  const create = () => applyPatch({},storyboardApplySchema.parse({path:'x',set:{structure:structurePlan,shots:cards}}));
+  assert.throws(create,/shot_opening_image/);
+  cards[0].visual.guideFrames = [opening];
+  const saved = create().win;
+  saved.SCENES[0].visual.guideFrames.push(result);
+  const readBack = applyPatch(saved,storyboardApplySchema.parse({path:'x',draft:true})).win;
+  assert.deepEqual(readBack.SCENES[0].visual.guideFrames,[opening,result]);
+});
+
 describe('file round trip', () => {
   it('serialises every global in schema order and keeps the header, minus the approval line', () => {
     const shots = board();
@@ -756,6 +771,8 @@ describe('story first, then characters and lines', () => {
     assert.equal(read().links[0].status, 'missing_shot');
     writeStoryShots({path:dir, completeScene:2, shots:[]});
     writeStoryShots({path:dir, completeScene:8, shots:[]});
+    assert.deepEqual(readBoard(dir).win.SCENES.find(shot => shot.scene === 8).visual.guideFrames,
+      [{triggers:['opening'],picture:'A red ring.'}]);
     assert.equal(read().links[0].status, 'linked');
     assert.deepEqual(readBoard(dir).win.SCENES.map(s => s.scene), [8,2]);
     events[1].requires = [];

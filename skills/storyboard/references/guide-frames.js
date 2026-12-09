@@ -4,10 +4,9 @@ const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {sceneParts, takeKey} = require('./scene-parts.js');
 const {shotImage} = require('./structure-contract.js');
-const {orderedSpeech, framing} = require('./scene-direction.js');
+const {orderedSpeech} = require('./scene-direction.js');
 
 const triggers = ['opening', 'speaker', 'angle', 'action_start', 'reaction', 'result', 'continuity'];
-const targetSeconds = 3;
 const localPath = value => typeof value === 'string' && value.trim() && !/^([A-Za-z][\w+.-]*:|\/\/)/.test(value);
 function imageFile(directory, name) {
   if (!localPath(name)) return null;
@@ -20,19 +19,24 @@ function shotRows(win, card, directory, previous) {
   const turns = orderedSpeech(card).map(line => line.speaker).filter(Boolean);
   const speakers = [...new Set(turns)];
   const speakerChanges = turns.filter((id,i) => id !== (i ? turns[i-1] : previous?.lastSpeaker));
-  const frame = framing(card);
-  const angle = [frame.angle,frame.viewpoint,frame.size,frame.arrangement].map(value => value || '').join('/');
-  const required = ['opening'];
-  if (previous && angle !== '///' && previous.angle !== '///' && angle !== previous.angle) required.push('angle');
   const explicit = Array.isArray(card.visual?.guideFrames) && card.visual.guideFrames.length > 0;
-  const rows = explicit ? card.visual.guideFrames : [{triggers:['opening'], picture:card.summary || '', path:shotImage(win, card) || card.referenceImage}];
+  const beat = win.STRUCTURE?.scenes?.find(scene => scene.no === card.scene)?.pictureBeats?.find(beat => beat.key === card.pictureBeat);
+  const openingPath = shotImage(win, card) || card.referenceImage;
+  const rows = explicit ? card.visual.guideFrames : [{triggers:['opening'], picture:beat?.opening || card.shot?.videoDesign?.before || card.summary || ''}];
   const frames = rows.filter(row => row && typeof row.picture === 'string').map(row => ({
     picture:row.picture.trim(), ...(row.cameraAnchor ? {cameraAnchor:row.cameraAnchor} : {}), triggers:triggers.filter(t => row.triggers?.includes(t)),
     path:localPath(row.path) ? row.path : null, file:imageFile(directory, row.path)
   }));
-  const reviewTriggers = required.filter(t => !frames.some(row => row.triggers.includes(t)));
-  if (frames.filter(row => row.triggers.includes('speaker')).length < speakerChanges.length) reviewTriggers.push('speaker');
-  return {shotId:card.id, speakers, lastSpeaker:turns.at(-1), speakerChanges, angle, explicit, frames, reviewTriggers};
+  const opening = frames.find(row => row.cameraAnchor === 'start' || row.triggers.includes('opening'));
+  if (opening && localPath(openingPath)) {
+    opening.path = openingPath;
+    opening.file = imageFile(directory, openingPath);
+  }
+  const reviewTriggers = opening ? [] : ['opening'];
+  // An opening already frames the incoming speaker and camera setup.
+  const speakerCues = frames.filter(row => row === opening || row.triggers.includes('speaker'));
+  if (speakerCues.length < speakerChanges.length) reviewTriggers.push('speaker');
+  return {shotId:card.id, speakers, lastSpeaker:turns.at(-1), speakerChanges, explicit, opening, frames, reviewTriggers};
 }
 // Count distinct planned compositions and local image files per take. An untimed reference
 // set has no measurable longest interval. Only a model request receipt can prove submission.
@@ -79,14 +83,16 @@ function guideCoverage(win, directory) {
       const seconds = direction.h3Pacing?.seconds ?? direction.durationSeconds ??
         (durations.every(n => Number.isFinite(n) && n > 0) ? durations.reduce((a,b) => a+b, 0) : null);
       sceneSeconds = sceneSeconds !== null && Number.isFinite(seconds) && seconds > 0 ? sceneSeconds + seconds : null;
-      const target = Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds / targetSeconds) : null;
+      const target = shots.length;
+      const openings = {total:target, present:shots.filter(shot => shot.opening?.file).length};
       const planned = new Set(frames.map(f => f.picture).filter(Boolean)).size;
       const paths = new Set(frames.map(f => f.file).filter(Boolean));
       for (const file of paths) globalFiles.add(file);
       const present = frames.filter(f => f.file).length;
-      parts.push({key:takeKey(scene.no,unit.letter),seconds,target,planned,uniqueFiles:paths.size,
+      parts.push({key:takeKey(scene.no,unit.letter),seconds,target,openings,planned,uniqueFiles:paths.size,
         present,pending:frames.length-present,duplicateFileUses:present-paths.size,
-        additionalPlans:target === null ? null : Math.max(0,target-planned),
+        additionalPlans:shots.filter(shot => !shot.opening?.picture).length,
+        additionalImages:target-openings.present,
         shots:shots.map(({shotId,explicit,reviewTriggers,speakerChanges,frames}) => ({shotId,explicit,reviewTriggers,speakerChanges,
           frames:frames.map(({file,...row}) => ({...row,available:!!file}))}))});
     }
@@ -109,9 +115,8 @@ function guideCoverage(win, directory) {
     const paths = part.shots.flatMap(s=>s.frames).filter(f=>f.available).map(f=>identity.get(fs.realpathSync(path.resolve(directory,f.path))));
     part.uniqueFiles = new Set(paths).size;
     part.duplicateFileUses = paths.length - part.uniqueFiles;
-    part.additionalImages = part.target === null ? null : Math.max(0, part.target - part.uniqueFiles);
   }
-  return {targetSeconds, distinctFiles:new Set(identity.values()).size, sceneDurations, sustainedSpeakers, parts};
+  return {distinctFiles:new Set(identity.values()).size, sceneDurations, sustainedSpeakers, parts};
 }
 function pictureIdentities(files) {
   // Only equal-length files can be identical. Hash collisions in size lazily so a

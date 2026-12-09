@@ -405,10 +405,10 @@ export const cameraSchema = z.record(z.unknown()).superRefine((value, ctx) => {
 const imagePromptRole = z.enum(['start','end','shot_reference','scene_start','scene_end']);
 export const guideFramesSchema = z.array(z.object({
   triggers: z.array(z.enum(['opening','speaker','angle','action_start','reaction','result','continuity'])).nonempty(),
-  picture: nonEmpty.describe('Visible subject, framing and changed state in this composition'),
+  picture: nonEmpty.describe('Visible subject and framing at the shot opening or a marked camera waypoint or landing'),
   prompt: nonEmpty.optional().describe('Saved image prompt for this guide, authored through prompt_write'),
   cameraAnchor: z.enum(['start','via','end']).optional().describe('A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot.'),
-  required: z.boolean().optional().describe('Require this composition in the video request, including an intermediate result or camera landing'),
+  required: z.boolean().optional().describe('Require this composition in the video request, including a camera waypoint or landing'),
   path: nonEmpty.optional().describe('Inspected local composition image relative to the storyboard'),
 }).strict());
 const visualSchema = z.object({
@@ -1657,6 +1657,20 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
       if (scope === 'scene' && (original || scenes.find(row => row.no === previous.scene)?.exitTransition)) throw new Error('Use sceneExits to edit the outgoing scene');
     }
     const plan = shot.shot;
+    const scene = scenes.find(row => row.no === shot.scene);
+    const mode = scene?.render?.mode ?? plan?.render?.mode;
+    if (scene && (!mode || mode === 'generated_video') && !['broll','outro'].includes(shot.type)) {
+      const guides = shot.visual?.guideFrames ?? [];
+      const previous = original?.visual?.guideFrames ?? [];
+      const roles = (rows: typeof guides) => rows.map(row => [row.cameraAnchor, row.triggers]);
+      if (guides.length && JSON.stringify(roles(guides)) !== JSON.stringify(roles(previous))) {
+        const [opening, ...rest] = guides;
+        if (!opening.triggers.includes('opening') || rest.some(row => row.triggers.includes('opening') || !['via','end'].includes(row.cameraAnchor ?? '')))
+          throw new Error('shot_opening_image: plan one opening per shot. Write continuous action and its result in shot_prompt. Put a cut on its own card. Reserve additional guides for a continuous camera move.');
+        if (rest.length && opening.cameraAnchor !== 'start')
+          throw new Error('shot_opening_image: mark the moving shot opening as its camera start.');
+      }
+    }
     if (plan?.size && plan.size !== original?.shot?.size && V.SIZES.includes(plan.size) && !V.SCALES.includes(plan.size))
       throw new Error('shot_size: use a physical scale for size and set viewpoint, arrangement and cutRole independently');
     if (plan?.angle === 'over' && original?.shot?.angle !== 'over')
@@ -2451,6 +2465,11 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     shots.forEach((shot, i) => { if (shot.scene !== undefined && order.indexOf(shot.scene) <= rank) at = i + 1; });
     return at;
   };
+  const plannedOpening = (scene: Scene | undefined, key: string | null | undefined): Shot['visual'] => {
+    if (scene?.render?.mode && scene.render.mode !== 'generated_video') return undefined;
+    const picture = scene?.pictureBeats?.find(beat => beat.key === key)?.opening;
+    return picture ? {guideFrames:[{triggers:['opening'], picture}]} : undefined;
+  };
   const origin = new Map<Shot, Shot>();
   for (const { id, pictureBeat, guideFrames, transitionCue, ...entry } of args.shots) {
     const owner = st.scenes.find(scene => scene.no === entry.scene);
@@ -2478,7 +2497,8 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
       shots.splice(old.scene === story.scene ? index : endOf(story.scene), 0, revised);
       continue;
     }
-    shots.splice(endOf(story.scene), 0, { type: 'points', ...story, ...(pictureBeat ? {pictureBeat} : {}), ...(guideFrames ? {visual:{guideFrames}} : {}) } as Shot);
+    const visual = guideFrames ? {guideFrames} : plannedOpening(owner, pictureBeat);
+    shots.splice(endOf(story.scene), 0, { type: 'points', ...story, ...(pictureBeat ? {pictureBeat} : {}), ...(visual ? {visual} : {}) } as Shot);
   }
   if (args.completeScene !== undefined) {
     const scene = st.scenes.find(row => row.no === args.completeScene);
@@ -2499,8 +2519,11 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
       const index = shots.findIndex(shot => shot.scene === scene.no && shot.pictureBeat === beat.key &&
         shot.type !== 'broll' && shot.type !== 'outro');
       if (index >= 0) at = index;
-      else shots.splice(at, 0, {type: 'points', scene: scene.no, pictureBeat: beat.key, summary: beat.summary,
-        ...(scene.locationId ? {locationId: scene.locationId} : {place:scene.place})});
+      else {
+        const visual = plannedOpening(scene, beat.key);
+        shots.splice(at, 0, {type:'points', scene:scene.no, pictureBeat:beat.key, summary:beat.summary,
+          ...(visual ? {visual} : {}), ...(scene.locationId ? {locationId:scene.locationId} : {place:scene.place})});
+      }
     }
   }
   for (const scene of st.scenes) {
@@ -4180,8 +4203,9 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
     const guideFrames = shots[index].visual?.guideFrames?.slice();
     const target = request.guideFrame - 1;
     if (!guideFrames?.[target]) throw new Error('shot_image_guide_missing: guide row no longer exists');
+    const opening = guideFrames[target].triggers.includes('opening') || guideFrames[target].cameraAnchor === 'start';
     guideFrames[target] = {...guideFrames[target], path:rel};
-    shots[index] = {...shots[index], visual:{...shots[index].visual, guideFrames}};
+    shots[index] = {...shots[index], ...(opening ? {referenceImage:rel} : {}), visual:{...shots[index].visual, guideFrames}};
     const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);
     return {...result, findings:[...result.findings,...notes]};
   }
@@ -4199,6 +4223,13 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
       if (opening && (sharedOpening || request.location || request.bystanders))
         shots[index] = {...shots[index], ...(sharedOpening ? {referenceImage:rel} : {}),
           visual:{...visual,...staging,...(request.bystanders ? {bystanders:request.bystanders} : {})}};
+    }
+    const card = shots[index];
+    const guides = card.visual?.guideFrames;
+    if (guides?.length && request.sceneImageRole !== 'scene_end' && (!card.referenceImage || card.referenceImage === rel)) {
+      const opening = guides.findIndex(row => row.triggers.includes('opening') || row.cameraAnchor === 'start');
+      if (opening >= 0) shots[index] = {...card, visual:{...card.visual,
+        guideFrames:guides.map((row,i) => i === opening ? {...row,path:rel} : row)}};
     }
     if (request.pictureOpening !== undefined && request.sceneImageRole !== 'scene_end') {
       const card = shots[index];

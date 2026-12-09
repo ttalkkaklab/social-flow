@@ -1873,10 +1873,12 @@
       .filter(s => s && !['broll','outro'].includes(s.type) && !castOf(s)).map(s => 'shot ' + (s.id || '?') + ' has no characters');
   }
   // A picture route draws its shot from a generated start image (and an end image when first_last).
-  const imageRoute = s => ['still_camera', 'generated_video'].includes(s.shot && s.shot.render && s.shot.render.mode);
+  const renderMode = (win, card) => win.STRUCTURE?.scenes?.find(scene => scene.no === card.scene)?.render?.mode ?? card.shot?.render?.mode;
+  const imageRoute = (win, card) => ['still_camera', 'generated_video'].includes(renderMode(win, card));
   function frameOwner(win, shot) {
-    if (shot.shot?.render?.mode !== 'generated_video') return undefined;
     const owner = win.STRUCTURE?.scenes?.find(scene => scene.no === shot.scene);
+    if ((owner?.render?.mode ?? shot.shot?.render?.mode) !== 'generated_video') return undefined;
+    if (owner?.render?.mode === 'generated_video') return owner;
     if (owner && (owner.frames !== undefined || owner.speakers !== undefined)) return owner;
     if (owner?.videoDirection?.referenceContinuity && text(shot.referenceImage)) {
       const production = typeof module === 'object' && module.exports ? require('./production-mode.js') : root.PRODUCTION_MODE;
@@ -1894,7 +1896,9 @@
       const opening = shot.timeline?.images?.find(pin => pin.role === 'start' && pin.frame === shot.timeline.startFrame);
       if (text(opening?.path)) return opening.path;
       const first = win.SCENES.find(card => card?.scene === owner.no);
-      return first === shot ? owner.frames?.start : undefined;
+      const guide = shot.visual?.guideFrames?.find(row => row.cameraAnchor === 'start' || row.triggers?.includes('opening'));
+      const part = owner.parts?.find(part => part.from === shot.id);
+      return (first === shot ? owner.frames?.start : part?.frames?.start) || guide?.path || shot.visual?.frames?.start;
     }
     return shot.timeline?.images?.find(pin => pin.role === 'start')?.path || framePlan(shot).start;
   }
@@ -1902,14 +1906,14 @@
   function iconGaps(win) {
     return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter(s => s && !['broll','outro'].includes(s.type)).flatMap(s => {
       const p = s.shot || {}, frames = s.visual && s.visual.frames;
-      if (!(p.render && p.render.mode)) return ['shot ' + (s.id || '?') + ' has no render route'];
-      return imageRoute(s) && !(p.size && p.angle && (frameOwner(win, s) || frames && frames.mode)) ? ['shot ' + (s.id || '?') + ' has no size, angle or frame plan'] : [];
+      if (!renderMode(win,s)) return ['shot ' + (s.id || '?') + ' has no render route'];
+      return imageRoute(win,s) && !(p.size && p.angle && (frameOwner(win, s) || frames && frames.mode)) ? ['shot ' + (s.id || '?') + ' has no size, angle or frame plan'] : [];
     });
   }
   /** Picture-route cards without their own image or any required legacy endpoint. */
   function imageGaps(win, sceneNo, available = () => true) {
     return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter(s =>
-      PLACED(s) && imageRoute(s) && (sceneNo === undefined || s.scene === sceneNo)).flatMap(s => {
+      PLACED(s) && imageRoute(win,s) && (sceneNo === undefined || s.scene === sceneNo)).flatMap(s => {
       const id = 'shot ' + (s.id || '?');
       const image = shotImage(win, s);
       const owner = frameOwner(win, s);

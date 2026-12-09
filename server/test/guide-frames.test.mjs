@@ -14,15 +14,16 @@ test('coverage distinguishes ordered compositions, unique pictures and missing m
   const report=guides.guideCoverage(win,dir), p=report.parts[0];
   assert.equal(report.distinctFiles,1);
   assert.deepEqual(report.sceneDurations,[{scene:1,parts:1,shots:1,seconds:10}]);
-  assert.deepEqual([p.target,p.planned,p.additionalPlans,p.present,p.uniqueFiles,p.pending,p.duplicateFileUses],[4,3,1,2,1,1,1]);
-  assert.equal(p.additionalImages,3);
+  assert.deepEqual([p.target,p.planned,p.additionalPlans,p.present,p.uniqueFiles,p.pending,p.duplicateFileUses],[1,3,0,2,1,1,1]);
+  assert.equal(p.additionalImages,0);
+  assert.deepEqual(p.openings,{total:1,present:1});
   assert.equal(p.shots.length,1);
   assert.deepEqual(p.shots[0].openingWindow,{earliest:0,latest:0,basis:'part_start'});
   win.SCENES.push({id:'s0002',type:'points',scene:1,summary:'She leaves.'});
   assert.deepEqual(guides.guideCoverage(win,dir).parts[0].shots[1].openingWindow,{earliest:0,latest:10,basis:'within_part'});
   delete win.STRUCTURE.scenes[0].videoDirection;
-  assert.equal(guides.guideCoverage(win,dir).parts[0].target,null);
-  assert.equal(guides.guideCoverage(win,dir).parts[0].additionalImages,null);
+  assert.equal(guides.guideCoverage(win,dir).parts[0].target,2);
+  assert.equal(guides.guideCoverage(win,dir).parts[0].additionalImages,1);
   assert.equal(guides.guideCoverage(win,dir).sceneDurations[0].seconds,null);
 });
 
@@ -40,7 +41,7 @@ test('opening windows follow the playback shots when scene owners were saved in 
   assert.equal(report.parts[1].shots[0].openingWindow.earliest, 9);
 });
 
-test('a filled picture slot cannot satisfy the cadence target with a copy of an earlier image', t => {
+test('an archived supplemental image does not add a second shot opening', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reused-pictures-'));
   t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
   fs.writeFileSync(path.join(dir,'wide.png'), 'same picture');
@@ -51,7 +52,8 @@ test('a filled picture slot cannot satisfy the cadence target with a copy of an 
     {triggers:['angle'],picture:'The seal fills the frame.',path:'insert.png'}
   ]}};
   const [part] = guides.guideCoverage({STRUCTURE:{scenes:[scene]},SCENES:[shot]},dir).parts;
-  assert.deepEqual([part.pending,part.additionalPlans,part.additionalImages],[0,0,1]);
+  assert.deepEqual([part.pending,part.additionalPlans,part.additionalImages],[0,0,0]);
+  assert.deepEqual(part.openings,{total:1,present:1});
 });
 
 test('each speaker change in an uninterrupted view needs its own composition cue', () => {
