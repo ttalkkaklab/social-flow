@@ -5,7 +5,7 @@ import os
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 from bpy_extras.object_utils import world_to_camera_view
 
 args = sys.argv[sys.argv.index('--') + 1:]
@@ -40,6 +40,9 @@ def camera(spec):
         bpy.context.collection.objects.link(cam)
     cam.location = spec['position']
     aim(cam, spec['target'])
+    if spec.get('rollDeg'):
+        roll = Quaternion((0, 0, 1), math.radians(spec['rollDeg']))
+        cam.rotation_euler = (cam.rotation_euler.to_quaternion() @ roll).to_euler()
     cam.data.lens = spec['lensMm']
     cam.data.sensor_width = 36
     cam.data.sensor_fit = 'HORIZONTAL'
@@ -209,6 +212,23 @@ def render_previz(actors, stage):
         marks.update(frames)
     routes = {a['id']: [{'at':0, **opening[a['id']]}, *a['via'], {'at':1, **ending[a['id']]}]
               for a in staging.get('actors', []) if a.get('via')}
+    camera_keys = [dict(k, at=math.ceil(k['at']*(scene.frame_end-1))/(scene.frame_end-1))
+                   for k in staging.get('camera', [])]
+    guides_at = {}
+    for mark in job.get('guideSubjects', []):
+        number = 1 + math.ceil(mark['at']*(scene.frame_end-1))
+        focuses = guides_at.setdefault(number, [])
+        # A visible face or hand establishes the actor in a detail shot.
+        detailed = {detail['actor'] for detail in [*mark.get('regions', []), *mark.get('hands', [])]}
+        focuses.extend({'id': name} for name in mark['ids'] if name not in detailed)
+        focuses.extend({'id': hand['actor'], 'hand': hand['side'], 'contact': mark.get('contact', [])}
+                       for hand in mark.get('hands', []))
+        focuses.extend({'id': region['actor'], 'region': region['part'], 'center': region.get('center')}
+                       for region in mark.get('regions', []))
+        if mark.get('framing'):
+            crop = mark['framing']
+            focuses.append({'id': crop['subjectId'], 'crop': crop, 'bodySpan': crop['bodySpan'],
+                            'fullBody': crop['size'] in ('fs','ls','ws','els')})
     # Sample the target point each frame so gaze and camera aiming share the path.
     for frame in range(1, scene.frame_end + 1):
         scene.frame_set(frame)
@@ -217,7 +237,7 @@ def render_previz(actors, stage):
                         for k in ['position', 'target']}}
         c['lensMm'] = first['lensMm'] + (last['lensMm']-first['lensMm'])*t
         if staging:
-            c.update(camera_sample(staging['camera'], t, staging.get('cameraInterpolation')))
+            c.update(camera_sample(camera_keys, t, staging.get('cameraInterpolation')))
             if (Vector(c['position'])-Vector(c['target'])).length < 1e-5:
                 raise ValueError('Camera passes through its aim point at frame ' + str(frame))
         cam = camera(c)
@@ -237,6 +257,11 @@ def render_previz(actors, stage):
         place_actors(actors, current, end_state if t == 1 else start_state)
         if staging:
             stage.apply(actors, t, current, frame)
+            if frame == 1:
+                for focus in job.get('openingSubjects', []):
+                    stage.check_subject(focus, actors, job, 'opening')
+            for focus in guides_at.get(frame, []):
+                stage.check_subject(focus, actors, job, 'guide frame '+str(frame))
         if staging and frame in marks:
             stage.observe(actors, frame)
         for root, head in actors.values():
@@ -268,8 +293,9 @@ def render_previz(actors, stage):
     if hasattr(ims, 'media_type'):
         ims.media_type = 'IMAGE'
     ims.file_format = 'PNG'
-    for name, frame in [('start', 1), ('middle', (scene.frame_end+1)//2),
-                        ('end', scene.frame_end)]:
+    guides = [('guide-' + str(mark['guideFrame']), 1 + math.ceil(mark['at'] * (scene.frame_end-1)))
+              for mark in job.get('waypoints', [])]
+    for name, frame in [('start', 1), ('middle', (scene.frame_end+1)//2), ('end', scene.frame_end), *guides]:
         scene.frame_set(frame)
         scene.render.filepath = os.path.join(out, name + '.png')
         bpy.ops.render.render(write_still=True)

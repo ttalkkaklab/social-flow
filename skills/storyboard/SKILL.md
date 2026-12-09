@@ -187,7 +187,7 @@ valid decision; this is writing guidance, not a score.
 
 **Production order (user directive, 2026-10-31):** Follow [production order](../_shared/production-workflow.md).
 The story tools enforce story order and cast readiness. Context, camera, image and video
-reviews and Blender compositions run only when the user asks. This skill writes the story, each shot's
+reviews of the full episode run on request. As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md), including for storyboard-only delivery. Return the playable animatic with the board. This skill writes the story, each shot's
 characters and lines and its icon attributes; [generate-cut-images](../generate-cut-images/SKILL.md)
 and [generate-cut-videos](../generate-cut-videos/SKILL.md) make the images, prompts and
 approved videos.
@@ -221,7 +221,7 @@ This pass is authoring guidance and carries no approval, score or stored-plan re
 First complete project setup and follow [production order](../_shared/production-workflow.md).
 Prepare characters with text (`character_manage`) and images (`character_panel`) → present the scenario → write the story
 (sequences → scenes → shot stories) → set each shot's characters and each character's lines →
-set each shot's icon attributes → prepare prop and background text/images → make each
+set each shot's icon attributes → render and inspect the Blender animatic → prepare prop and background text/images → make each
 scene’s opening and any ending image (`shot_image`) → save the opening positions and emotion in the scene’s `videoDirection`. Set `storyboard_scene.directionDefaults` before the shot images so their camera axis and lighting agree. A change of camera setup starts a new shot. A pan, tilt, dolly, zoom or an entrance during continuous filming stays on its shot. Set the total in `videoDirection.durationSeconds` or H3 pacing. Give each shot its framing, action and cut cue. Only an explicit one-take direction sets `videoDirection.oneTake`. A 15-second generation can contain several shots. Export the bundled review template. Each scene's video waits
 for the user's approval (`video_approve`); do not jump from a text plan directly to video.
 Scenario presentation is a progress update, not an approval request. In an interactive
@@ -234,7 +234,7 @@ which wait for the user's pick ([cliché use](references/cliche-use.md#6-recomme
 in that case wait for their answer. For an unattended run, save the same preview in
 `scenario.md` and include it in the run report. Do not invent a user approval.
 
-A storyboard request requires the shared HTML, even when no media generation is requested.
+Deliver the shared storyboard HTML with its playable Blender animatic on storyboard requests.
 Read [storyboard design](references/storyboard-design.md), generate with
 `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"`
 after changes. A custom HTML or Markdown-only
@@ -472,8 +472,7 @@ When a character leaves a shot later, `shot_characters` keeps their lines
 as `off_screen` and warns, and it warns when the start image shows the old cast; revise them
 with `shot_dialogue` and `shot_image`. The third step, once every shot has its characters, sets what the review's
 icon row shows with `shot_icons` (§4): size, angle, focus, depth
-and frame plan. The incoming generated shot carries its model cue. The outgoing scene carries its edit. Supply a moving setup’s start and landing with `storyboard_shot.guideFrames`. The fourth step,
-once every shot has its icon attributes and the props and backgrounds exist, makes each
+and frame plan. The incoming generated shot carries its model cue. The outgoing scene carries its edit. Supply a moving setup’s start and landing with `storyboard_shot.guideFrames`. Once a scene has its directed shots, render and inspect its Blender animatic. After the prop and background sheets are ready, make each
 picture shot's start image with `shot_image` from its characters' sheet panels, place and
 props. Render each required move composition with the one-based `shot_image.guideFrame`. The legacy `first_last` mode has its own endpoint slot. A place two or more picture shots share gets a 3D set before its shot images
 ([location assets](references/location-assets.md#sets-for-shared-places-and-their-sheet-panels)),
@@ -704,9 +703,7 @@ or its sound conveys the intended information. A prop cannot already be received
 source image when the shot needs to show its handoff.
 
 For recurring places, dialogue, entrances, travel or prop handoffs, plan one shared set.
-Blender compositions of that set ([location assets](references/location-assets.md),
-compose-blender) run only when the user asks; `shot_image` composes each start image from
-the sheets.
+Build the Blender set with [location assets](references/location-assets.md) and compose each shot from its own camera.
 The saved previz renderer applies only to optional animated video references.
 Bind each shot's camera and complete actor start/end blocking, including off-camera actors,
 body facing and gaze. Within a `continuityGroup`, carry the previous cut's end state into the
@@ -714,7 +711,7 @@ next start; explain time skips with `continuityBreak` and axis crossings with `l
 A flash-forward or flashback is a time break too: give each timeline a fixed visible code such
 as prop state, light or place ([story interest](references/story-interest.md) §2), never drawn text,
 and name it in `storyboard_scene.timeCue`.
-When the user asks for a Blender storyboard animatic, use [sheet staging](references/sheet-staging.md)
+For each directed scene, use [sheet staging](references/sheet-staging.md)
 before shot images. Read available sheet versions, select the camera cue and landing,
 stage actor routes, wrists and prop transfers, then render the scene or board with
 `location_manage animatic`. Inspect the move and the cut in playback. For requested

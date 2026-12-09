@@ -10,8 +10,8 @@ import { sceneDurationFindings } from './video-routing.js';
 import { requireReadyProject } from './project.js';
 import { placedJoinAudio, readOpeningReviewSummary } from './opening-review.js';
 /** Production tracking is independent of the ordered editorial handoffs. */
-export const STAGES = ['characters', 'text_storyboard', 'music_spotting', 'context_review', 'props', 'backgrounds',
-    'camera_review', 'blender_composition', 'image_storyboard', 'image_review', 'video', 'video_review'];
+export const STAGES = ['characters', 'text_storyboard', 'blender_composition', 'music_spotting', 'context_review', 'props', 'backgrounds',
+    'camera_review', 'image_storyboard', 'image_review', 'video', 'video_review'];
 const stageSchema = z.enum(STAGES);
 const entrySchema = z.object({ images: z.array(z.string().min(1)).optional(), id: z.string().min(1), text: z.string().min(1), image: z.string().min(1).optional(), blend: z.string().min(1).optional(), video: z.string().min(1).optional() }).strict();
 const recordSchema = z.object({ stage: stageSchema, entries: z.array(entrySchema), notApplicable: z.string().optional(), hashes: z.record(z.string()).optional() }).passthrough();
@@ -213,6 +213,7 @@ export function manageWorkflow(raw) {
                         plans.requireAdaptationRead(coverage, input.decisionRead?.adaptations);
                         saved.storyboardRead = input.decisionRead;
                     }
+                    shared('../../skills/storyboard/references/location-assets.js').requireStoryboardPreviz(board, dir);
                 }
                 if (name === 'story' && saved.story !== revision)
                     delete saved.storyboard;
@@ -245,6 +246,8 @@ export function manageWorkflow(raw) {
                 throw new Error('workflow_out_of_order: begin this stage first');
             if (stage === 'text_storyboard')
                 openingReview = requireStoryOutline(episode);
+            if (stage === 'blender_composition')
+                shared('../../skills/storyboard/references/location-assets.js').requireStoryboardPreviz(boardSource(episode).board, path.join(episode, 'storyboard'));
             const hashes = {};
             for (const entry of state.active.entries)
                 for (const file of [entry.text, entry.image, ...(entry.images ?? []), entry.blend, entry.video])

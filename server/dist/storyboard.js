@@ -304,6 +304,14 @@ export const guideFramesSchema = z.array(z.object({
     picture: nonEmpty.describe('Visible subject and framing at the shot opening or a marked camera waypoint or landing'),
     prompt: nonEmpty.optional().describe('Saved image prompt for this guide, authored through prompt_write'),
     cameraAnchor: z.enum(['start', 'via', 'end']).optional().describe('A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot.'),
+    visibleSubjects: z.array(nonEmpty).optional().describe('IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view.'),
+    visibleHands: z.array(z.object({ actor: nonEmpty, side: z.enum(['left', 'right', 'either']) }).strict()).nonempty().optional().describe('The staged wrists that the camera must show for an acting cue or handover.'),
+    visibleRegions: z.array(z.object({ actor: nonEmpty, part: z.enum(['head', 'face', 'eyes', 'mouth', 'chest', 'feet']), center: z.boolean().optional() }).strict()).nonempty().optional().describe('An actor and body region required in the picture. Set center when the feature is framed in the middle.'),
+    framing: z.object({
+        subjectId: nonEmpty,
+        size: z.enum(['els', 'ls', 'ws', 'fs', 'mfs', 'ms', 'mcu', 'cu', 'choker', 'ecu']),
+        position: z.enum(['left', 'center', 'right']).optional(),
+    }).strict().optional().describe('The subject, shot size and optional position required at this camera mark.'),
     required: z.boolean().optional().describe('Require this composition in the video request, including a camera waypoint or landing'),
     path: nonEmpty.optional().describe('Inspected local composition image relative to the storyboard'),
 }).strict());
@@ -2526,7 +2534,7 @@ export function writeStoryShots(args) {
             throw new Error('picture_plan_order: ' + coverage.issues.join('. '));
         if (!coverage.missing.length && !args.shots.length) {
             const result = applyStoryboard({ path: args.path, expectedSha256: sha256, draft: true, dryRun: true });
-            result.board?.push(`Scene ${scene.no} already has every planned picture; kept the existing cards.`);
+            result.board?.push(`Scene ${scene.no} already has every planned picture. Stage its shots and render the Blender animatic with location_manage before shot images.`);
             return result;
         }
         const members = shots.filter(shot => shot.scene === scene.no && !['broll', 'outro'].includes(shot.type));
@@ -2575,7 +2583,9 @@ export function writeStoryShots(args) {
         const at = target ? position.get(target) : undefined;
         return eyeline && at && at !== eyeline.matchShot ? { ...shot, shot: { ...shot.shot, eyeline: { ...eyeline, matchShot: at } } } : shot;
     });
-    return writeOutline(args.path, sha256, win, st, renumbered);
+    const result = writeOutline(args.path, sha256, win, st, renumbered);
+    result.board?.push('As each scene takes shape, bind its shot cameras and blocking with location_manage and render its Blender animatic before shot images.');
+    return result;
 }
 const musicTimeline = () => loadFromHere(join(PLUGIN_ROOT, 'skills/produce/references/music-timeline.js'));
 const musicSeconds = z.number().finite().nonnegative();
@@ -3829,6 +3839,7 @@ export function shotImageRequest(args) {
     const handoff = requirePromptHandoff(timingEpisode(scenesPath(args.path)), win);
     const cards = win.SCENES ?? [];
     const card = cards[shotIndex(cards, args.id, 'shot_image')];
+    locationContract().requireStoryboardPreviz(win, dirname(scenesPath(args.path)), card.scene);
     const owner = win.STRUCTURE?.scenes.find(scene => scene.no === card.scene);
     if (args.guideFrame && (args.role || args.frame === 'end' || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.preserve))
         throw new Error('shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references');
@@ -4035,7 +4046,7 @@ function buildShotImageRequest(args, win) {
     if (staged && typeof entry?.manifest !== 'string' && staged.id !== location)
         throw new Error('Staged camera and requested location differ; rebind this shot before generating');
     const setManifest = entry?.manifest ?? staged?.manifest;
-    const set = typeof setManifest === 'string' ? locationContract().shotFrame(win, shots.indexOf(shot), boardDir, { manifest: setManifest, cast, size: plan.size, angle: plan.angle, width, height }) : null;
+    const set = typeof setManifest === 'string' ? locationContract().shotFrame(win, shots.indexOf(shot), boardDir, { manifest: setManifest, guideFrame: args.guideFrame, cast, size: plan.size, angle: plan.angle, width, height }) : null;
     if (set)
         warnings.push(...set.warnings.map((what) => ({ level: 'warn', where: args.id, what })));
     else if (location && args.frame === 'start') {
@@ -4083,9 +4094,8 @@ function buildShotImageRequest(args, win) {
             warnings.push({ level: 'warn', where: args.id, what: `scene_composition_reference_missing: make and inspect the opening for ${otherShot.id} before composing its following shots; this request uses the authored staging and available location reference` });
         }
     }
-    // The renderer has no roll, so a dutch shot's render is level and the prompt alone tilts it.
     const lens = set ? `${set.camera.lensMm} mm lens` : '', dutch = plan.angle === 'dutch', guide = set?.renderer === 'threejs';
-    const composition = set && (args.frame === 'start' || set.endCamera) ? [{ id: `${args.id}-set`, path: set[args.frame].path, role: 'composition', use: 'image',
+    const composition = set && (args.frame === 'start' || set.endCamera) ? [{ id: `${args.id}-set`, path: (set.guideImage ?? set[args.frame]).path, role: 'composition', use: 'image',
             purpose: args.frame === 'end' ? `${guide ? 'a composition guide of ' : ''}the ${set.name} set from the closing camera (${set.endCamera.lensMm} mm lens), where every object${set.blocked ? ' and figure' : ''} stands when it ends`
                 : guide ? `a composition guide of the ${set.name} set seen from this shot's camera (${lens}): flat grey blocks stand for the architecture and furniture${set.blocked ? ' and each coloured figure for one person' : ''}; it fixes the viewpoint, framing${dutch ? '' : ', horizon'} and where every object${set.blocked ? ' and person' : ''} stands, and none of its colours or surfaces`
                     : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${dutch ? '' : ' and horizon'}, the architecture and where every object${set.blocked ? ' and coloured figure' : ''} stands; its plain unpainted surfaces are placeholders` }] : [];
@@ -4188,7 +4198,7 @@ function buildShotImageRequest(args, win) {
             ? ' Use only the head and hair above the collar; ignore clothing in this panel.'
             : /-(front|back)$/.test(character.id) ? ' Match the build and costume details, including collar, tie and sleeve state, unless the scene changes the outfit.' : '';
         const constraints = loadFromHere(join(REFERENCES_DIR, 'render-routing.js')).referenceConstraints(ref);
-        const purpose = args.guideFrame && composition.includes(ref) ? 'the set layout and its fixed landmarks; use the viewpoint and action described for this guide'
+        const purpose = args.guideFrame && composition.includes(ref) ? set?.guideImage ? 'the Blender camera, crop and staged positions at this guide frame' : 'the set layout and its fixed landmarks; use the viewpoint and action described for this guide'
             : ambiguousReverse && look.includes(ref) ? 'the materials and light of the location; the current camera determines visible landmarks' : ref.purpose;
         return `${label(i)} shows ${purpose}.${role} ${constraints}`;
     }).join(' ');
@@ -4230,7 +4240,7 @@ function buildShotImageRequest(args, win) {
                 : 'The authored composition below controls the final crop, headroom and subject screen placement. '}${guide
                 ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.`
                 : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}`
-                + (dutch ? ' Image 1 is level; tilt the whole picture to the dutch angle described below.' : '')
+                + (dutch && set.camera.rollDeg ? ' Preserve the camera roll shown in Image 1.' : dutch ? ' Image 1 is level; tilt the whole picture to the dutch angle described below.' : '')
                 + (look.some((ref) => ordered.includes(ref)) ? (guide ? ` Take the place's materials, colours, light and fixed details from ${at(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at(look[0])}.`) : '');
     const prompt = [args.guideFrame ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
             : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame ? '' : lock,
@@ -4382,6 +4392,7 @@ export function recordShotImage(args, request) {
     }
     const shots = (win.SCENES ?? []).slice();
     const index = shotIndex(shots, args.id, 'shot_image');
+    locationContract().requireStoryboardPreviz(win, dirname(scenesPath(args.path)), shots[index].scene);
     const visual = { ...(shots[index].visual ?? {}) };
     const rel = relative(dirname(scenesPath(args.path)), request.file);
     const frames = { ...visual.frames, [args.frame]: rel };
