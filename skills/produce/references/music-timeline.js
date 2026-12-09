@@ -20,7 +20,7 @@ function timelineFindings(music, shots) {
     const at = `MUSIC.$timeline[${index}]`;
     if (!record(span)) { findings.push(`${at} must be an object`); continue; }
     for (const key of Object.keys(span)) {
-      if (!['id', 'cue', 'start', 'end', 'sourceStartSeconds', 'fadeInSeconds', 'fadeOutSeconds', 'gain', 'trigger', 'reason'].includes(key)) findings.push(`${at}: unknown field ${key}`);
+      if (!['id', 'cue', 'start', 'end', 'sourceStartSeconds', 'fadeInSeconds', 'fadeOutSeconds', 'gain', 'trigger', 'reason', 'coverage', 'perspective', 'audienceChange'].includes(key)) findings.push(`${at}: unknown field ${key}`);
     }
     if (typeof span.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(span.id) || ids.has(span.id)) findings.push(`${at}: unique id required`);
     ids.add(span.id);
@@ -71,7 +71,11 @@ function spottingReport(board, directory) {
     (board?.STORY?.authoring === 'story-first' || planned.some(scene=>scene.music?.decision === 'none'));
   const scorePlan = board?.MUSIC?.$timeline === undefined && dryPlan ? {$timeline:[]} : board?.MUSIC;
   const playbackFindings = comparePlaybackScore(scorePlan, board?.SB_DOC?.playback?.scoreCues, undefined, undefined, directory);
-  return { scenes, playbackFindings, undecided: scenes.filter(scene => scene.decision === 'undecided').map(scene => scene.scene),
+  const {playbackEvidence, listeningEvidence} = require('./score-review.js');
+  const finalCut = playbackEvidence(board, directory);
+  if (finalCut.status === 'unverified') playbackFindings.push('Unverified final-cut music: ' + finalCut.reason);
+  if (finalCut.status === 'mismatch') playbackFindings.push(...finalCut.findings);
+  return { scenes, playbackFindings, finalCut, listening:listeningEvidence(directory), undecided: scenes.filter(scene => scene.decision === 'undecided').map(scene => scene.scene),
     mismatch: scenes.filter(scene => scene.mismatch).map(scene => scene.scene) };
 }
 
@@ -197,8 +201,8 @@ function renderTimeline(plan, rows, fps, length, target, output, mix = {}) {
       const total = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', source], { encoding: 'utf8' }).trim());
       if (!Number.isFinite(total)) continue;   // an unreadable length is the bed renderer's to report
       const available = total - (span.sourceStartSeconds ?? 0);
-      // Less than half a second of cue cannot be laid or looped: say so here, not as a bed-renderer failure.
-      if (span.sourceStartSeconds && available < 0.5) throw new Error(`${span.id}: sourceStartSeconds leaves ${Math.max(0, available).toFixed(2)}s of cue ${span.cue} (${total.toFixed(3)}s long) — start it earlier`);
+      // A short accent can use the remaining tail when it covers the entire authored hit.
+      if (available <= 0 || (span.sourceStartSeconds && available < Math.min(0.5, span.durationSeconds) - 0.001)) throw new Error(`${span.id}: sourceStartSeconds leaves ${Math.max(0, available).toFixed(2)}s of cue ${span.cue} (${total.toFixed(3)}s long) — start it earlier`);
       if (available < span.durationSeconds - 0.001)
         warnings.push(`${span.id}: cue ${span.cue} has ${available.toFixed(1)}s from its start point for a ${span.durationSeconds.toFixed(1)}s span, so it loops — prepare a longer cue or shorten the span`);
     }
@@ -206,12 +210,9 @@ function renderTimeline(plan, rows, fps, length, target, output, mix = {}) {
     const filters = [], labels = ['[0:a]'];
     for (const [index, span] of spans.entries()) {
       const cueList = path.join(directory, `cue-${index}.tsv`), bed = path.join(directory, `cue-${index}.wav`);
-      let source = copies.get(span.sourceSha256) ?? span.file;
-      if (span.sourceStartSeconds) {
-        // The span plays the cue from this point; the bed renderer then measures what is played.
-        source = path.join(directory, `source-${index}.wav`);
-        ffmpeg(['-ss', String(span.sourceStartSeconds), '-i', copies.get(span.sourceSha256) ?? span.file, '-c:a', 'pcm_f32le', source]);
-      }
+      // A loud unused tail must not lower the gain of the excerpt heard in the cut.
+      const source = path.join(directory, `source-${index}.wav`);
+      ffmpeg(['-ss', String(span.sourceStartSeconds ?? 0), '-i', copies.get(span.sourceSha256) ?? span.file, '-t', String(span.durationSeconds), '-c:a', 'pcm_f32le', source]);
       fs.writeFileSync(cueList, `0\t${source}\n`);
       execFileSync('bash', [path.join(__dirname, 'bgm-bed.sh'), bed, String(span.durationSeconds), String(target), cueList], { stdio: ['ignore', 'pipe', 'pipe'] });
       inputs.push('-i', bed);
@@ -281,7 +282,11 @@ if (require.main === module) {
       const plan = compileTimeline(board.MUSIC,board.SCENES,() => undefined);
       const spans = resolveTimeline(plan,rows,fps,length);
       const findings = comparePlaybackScore(board.MUSIC,playback.scoreCues,spans,fps,path.dirname(path.resolve(boardFile)));
-      console.log(JSON.stringify({findings, listening:'not_reviewed'}));
+      const {playbackEvidence} = require('./score-review.js');
+      const finalCut = playbackEvidence(board,path.dirname(path.resolve(boardFile)));
+      if (finalCut.status === 'unverified') findings.push('Unverified final-cut music: ' + finalCut.reason);
+      if (finalCut.status === 'mismatch') findings.push(...finalCut.findings);
+      console.log(JSON.stringify({findings, finalCut, listening:'not_reviewed'}));
       process.exitCode = findings.length ? 1 : 0;
       return;
     }

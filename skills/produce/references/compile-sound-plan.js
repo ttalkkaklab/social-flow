@@ -143,6 +143,7 @@ function cueFile(name) {
     return file;
   }
   if (typeof cue.asset === 'string' && cue.asset.trim()) return catalog('bgm', cue.asset.trim());
+  if (cue.identity) die(`ACE recording pending for ${name}: attach the selected song ID, file and hash`);
   const file = path.join(work, name === 'base' ? 'bgm.wav' : `bgm-${safeCell(name, 'music cue')}.wav`);
   if (!fs.existsSync(file)) die(`generated music cue "${name}" is missing at ${file}`);
   // A cue without `asset` is generated for this episode. A file with no receipt here was made for
@@ -150,7 +151,7 @@ function cueFile(name) {
   const owners = receipts.get(digest(fs.readFileSync(file)));
   if (owners?.size && !owners.has(name)) die(`music cue "${name}" uses a recording registered to ${[...owners].join(', ')}; select the correct recording or explicitly bind the reused take`);
   if (!owners)
-    warn(`music cue "${name}": ${file} has no generation receipt in this episode (.work/music-routing) — generate it with music_plan → music_execute, or name a channel asset; a file made for another episode is not this cue`);
+    warn(`music cue "${name}": ${file} has no generation receipt in this episode (.work/music-routing) — bind the selected ACE download and song ID, or name a channel asset; a file made for another episode is not this cue`);
   cueFiles.set(name, file);
   return file;
 }
@@ -164,9 +165,11 @@ function audienceFile(source) {
   const derivation = source.derivation;
   if (derivation?.status === 'invalid') die(`audience_derivation_invalid: ${source.assetId}: ${derivation.reason}`);
   if (!source.available) {
+    if (source.provider === 'ace') die(`ACE recording pending for audience effect ${source.assetId}; bind the downloaded recording before assembly`);
     if (source.kind === 'catalog') die(source.lookupError || `cannot resolve audience SFX catalog asset "${source.assetId}"`);
     die(`missing audience music: ${source.path} — use the music_plan handoff in storyboard_read.audienceEffects, then place the cue against that WAV`);
   }
+  if (source.provider === 'ace') return safeCell(source.path, 'ACE audience effect path');
   if (source.kind === 'music' && !checkedAudienceMusic.has(source.path)) {
     if (derivation) {
       const replay = spawnSync('python3', [preparer, source.directory, '--verify-receipt', derivation.receiptPath], { encoding: 'utf8' });
@@ -214,6 +217,7 @@ scenes.forEach((shot, idx) => {
       const separationLu = item.separationLu ?? intensitySeparation[item.intensity || 'normal'];
       if (!Number.isFinite(separationLu) || separationLu < 0 || separationLu > 30) die('invalid audience separationLu');
       audienceSpans.push({ shotId: shot.id, id: item.id, assetPath: file, sourceSha256: placed.source.sha256, separationLu,
+        ...(placed.source.songId ? {songId:placed.source.songId} : {}),
         ...(placed.source.derivation ? { derivation: { ...placed.source.derivation, status: 'reproduced' } } : {}),
         ...(item.sourceStartSeconds == null ? {} : { sourceStartSeconds: item.sourceStartSeconds }),
         ...(item.fadeInSeconds == null ? {} : { fadeInSeconds: item.fadeInSeconds }),

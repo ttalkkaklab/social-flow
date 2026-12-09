@@ -49,12 +49,7 @@ episode work, continue to that skill after setup without asking for the same cho
    `project_manage action:options` and `capability_status`. Follow
    [model settings](../_shared/model-settings.md) in the following order. **Genre → video model and credentials
    → BGM model and credentials, or no new music → image model and credentials → optional TTS**.
-   In the host's choice prompt, ask “Which model should make this project's music and
-   audience-only drones, risers or stingers?” Offer exact models from
-   `music_catalog` and the choice to reuse music or leave scenes unscored. Wait for the
-   answer unless the user already named the model or explicitly chose reuse.
-   Save the selected `models.music:{engine,model}` or `{engine:"none"}`.
-   If an existing project lacks this field, collect just the missing choice before continuing.
+   Save `models.music:{engine:"ace"}` for new music, or `{engine:"none"}` for existing music or intentionally unscored work. New musical effects also use ACE. A historical provider in an episode snapshot does not select a provider for new generation.
    Recommend ASTRA GenAI (`astra-genai` / `z-image-turbo`) for initial image selection,
    not local mflux; readable-text images require GPT Image 2.
    Complete each credential step before the next model question; follow the shared

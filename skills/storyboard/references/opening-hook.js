@@ -23,7 +23,7 @@ function checkSynopses(options, format) {
   else options.forEach((option, index) => {
     const where = 'synopses[' + index + ']';
     const firstFinding = findings.length;
-    const allowed = ['direction', 'text', 'primaryHookType', 'hookFactors', 'beats', 'beatModel', 'reading', 'displayLanguage'];
+    const allowed = ['direction', 'text', 'primaryHookType', 'hookFactors', 'beats', 'beatModel', 'reading', 'storyStages', 'displayLanguage'];
     for (const key of Object.keys(option || {})) {
       if (!allowed.includes(key)) findings.push(bad('synopsis_field', where + '.' + key, 'unknown synopsis field'));
     }

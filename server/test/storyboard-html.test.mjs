@@ -27,14 +27,14 @@ test('the scene heading shows the authored route or each distinct legacy route',
   assert.deepEqual(modes(heading({render:{mode:'motion_html'}},[])), ['motion_html']);
 });
 
-test('the part card shows image slots and distinct picture shortfall under the hyphenated take key', () => {
+test('the part card counts only representative shot openings under the hyphenated take key', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
   const stats = template.slice(template.indexOf('      var guideUnit ='),template.indexOf('      var scLen =',template.indexOf('      var guideUnit =')));
   const window = {SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'),REVIEW_GUIDES:{parts:[
-    {key:'3-B',shots:[{explicit:true}],present:4,pending:0,additionalImages:1}
+    {key:'3-B',openings:{present:2,total:3},present:4,pending:0}
   ]}};
   assert.equal(runInNewContext(stats+'\nguideStats',{window,grp:{scene:3,letter:'B',label:'3B'},LANG:'ko'}),
-    ' · 샷 이미지 4/4 · 추가 구도 1장 필요');
+    ' · 샷 시작 이미지 2/3');
 });
 
 test('a beat crossing scenes links both performed events and appears once at its result', () => {
@@ -267,22 +267,24 @@ test('a scene displays its requested video prompt only while the saved plan matc
   Object.assign(second,{scene:1,shot:{render:{mode:'generated_video'}}});
   const sceneCard = () => render('shotBodyHtml(first, [], true, 1)');
   context.safeSrc = file => file;
-  assert.match(sceneCard(),/Shot reference.*opening.png/s);
+  assert.match(sceneCard(),/Shot opening.*opening.png/s);
   const laterCard = render('shotBodyHtml(second, [], true, 2)');
-  assert.match(laterCard,/Shot image required/);
+  assert.match(laterCard,/Opening image pending/);
   assert.doesNotMatch(laterCard,/opening.png/);
   const graphic = render("shotBodyHtml({shot:{render:{mode:'data_graph'}}}, [], true, 3)");
   assert.doesNotMatch(graphic,/shot-frames|shot-refs/);
   first.referenceImage = 'guide.png';
-  assert.match(sceneCard(),/Shot reference.*guide.png/s);
+  assert.match(sceneCard(),/Shot opening.*guide.png/s);
   assert.doesNotMatch(sceneCard(),/shot-refs|opening.png/);
   assert.match(sceneCard(), /class="shot-frames"/);
   context.WIDE = true;
   assert.match(sceneCard(), /class="shot-frames wide"/);
-  const settings = () => render('sceneSettingsHtml(sc, grp, {})');
+  const settings = () => render('sceneSettingsHtml(sc, grp, {defaults:{},shots:[{},{}]})');
   context.window.SCENE_DIRECTION = require('../../skills/storyboard/references/scene-direction.js');
   Object.assign(context, { castName: String, charsOf: () => [] });
   context.sc = { frames: { start: 'opening.png', end: 'closing.png' }, speakerReferences: [{character: 'actor', path: 'portrait.png'}] };
+  context.window.FILM_TECHNIQUES = require('../../skills/storyboard/references/film-techniques.js');
+  Object.assign(context,{guideShots:new Map(),copy:String});
   const thumbnails = settings();
   assert.match(thumbnails, /<figure class="landscape"><a href="opening\.png"/);
   assert.match(thumbnails, /<figure class="landscape"><a href="closing\.png"/);
@@ -484,19 +486,36 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   const render = () => runInNewContext(exitIcons + partReader + '\nvar h = ""; [grp].forEach(function (grp) {' + loop +
     shot + '}); if (hasSceneField) h += "</div></details>"; } h', {
     sceneRenderHtml:()=>'<span data-render-mode="generated_video"></span>',sc,grp,SCENES:cards,sceneExitPlan:{exits:new Map([[2,{transition:'end'}]])},stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,esc:String,copy:String,
-    guideShots:new Map(),safeSrc:v=>v||'',T:{shotCap:n=>'Shot '+n,shotsN:n=>n+' shots',sceneNamed:n=>'Scene '+n,sceneKicker:'Scene'},
+    guideShots:new Map(),camIcon:id=>'<svg data-move="'+id+'"></svg>',safeSrc:v=>v||'',T:{shotCap:n=>'Shot '+n,shotsN:n=>n+' shots',sceneNamed:n=>'Scene '+n,sceneKicker:'Scene'},
     castName:String,charsOf:()=>[],clicheLane:()=>'',sceneOutHtml:()=>'',sceneDesignNotes:()=>'',audiencePlan:{scenes:[]},
     musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
   });
+  window.STAGING_ANIMATICS=[{scope:'2',clip:'scene-2.mp4',ranges:[{id:'first',start:0,end:2},{id:'second',start:2,end:5}],
+    parts:[{ids:['first'],clip:'scene-2-A.mp4'},{ids:['second'],clip:'scene-2-B.mp4'}]}];
+  window.FILM_TECHNIQUES = require('../../skills/storyboard/references/film-techniques.js');
+  window.SHOT_DIRECTION = require('../../skills/storyboard/references/shot-direction.js');
   const page = render();
+  const outro = runInNewContext(partReader + '\nsceneMediaHtml(grp, []) + scenePrevizHtml(grp)', {
+    grp:{items:[{s:{type:'outro',visual:{video:{clip:'../../../assets/outro/default.mp4'}}}}]},
+    window:{},LANG:'en',safeSrc:v=>v||'',esc:String,
+  });
+  assert.match(outro, /Actual video<\/h3><video[^>]*src="\.\.\/\.\.\/\.\.\/assets\/outro\/default\.mp4"/);
+  assert.match(outro, /Blender previz[^]*Uses the existing channel outro/);
+  assert.equal((page.match(/Actual video/g)||[]).length,2);
+  assert.match(page,/Blender previz[^]*?src="scene-2-A.mp4"/);
+  assert.match(page,/Blender previz[^]*?src="scene-2-B.mp4"/);
+  assert.doesNotMatch(page,/src="scene-2\.mp4/);
   assert.match(page, /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
   assert.doesNotMatch(page, /src="first\.mp4"/);
-  assert.equal((page.match(/class="scene-camera-route"/g) || []).length,1);
+  assert.doesNotMatch(page,/class="scene-camera-route"/);
   assert.equal((page.match(/data-render-mode="generated_video"/g) || []).length,1);
   const [route, cardsHtml] = page.split('id="part-2A"');
   assert.match(route, /class="scene-overview-head"[^]*?data-transition="end"[^>]*><svg/);
-  assert.match(route,/Follow the letter to the desk\.[\s\S]*href="#shot-1"[\s\S]*href="#shot-2"[\s\S]*Part join · Default cut/);
+  assert.doesNotMatch(route,/Follow the letter to the desk/);
+  assert.doesNotMatch(route,/class="camera-shots"/);
   const [first,second] = ('id="part-2A"' + cardsHtml).split('id="part-2B"');
+  assert.match(first,/id="scene-notes-2-A-camera"[^]*?Follow the letter to the desk/);
+  assert.doesNotMatch(second,/Follow the letter to the desk/);
   assert.doesNotMatch(first, /class="scene-exit"/);
   assert.match(first, /data-part-join="cut"/);
   assert.doesNotMatch(second, /data-part-join/);
@@ -505,11 +524,18 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   assert.match(second, /data-attribute="V2V"[^>]*aria-controls="scene-mode-2-B"/);
   assert.match(first, /id="part-2A"><summary class="scene-band-head".*class="scene-band-body"><section class="scene-take-gallery".*Latest video.*data-take-src="part-a\.mp4".*All takes.*scene-notes-2-A-settings.*first\.png.*First take only/s);
   assert.doesNotMatch(first, /picked-A|a\.json|Selected video ID/);
-  assert.doesNotMatch(first,/second\.png|Second draft/);
+  assert.doesNotMatch(first,/Second draft/);
   assert.match(second, /<summary class="scene-band-head".*scene-notes-2-B-settings.*second\.png.*Second draft/s);
   assert.doesNotMatch(second, /first\.png|picked-A|stale-B|First draft|First take only/);
   sc.directionDefaults = {cameraMoves:[]};
-  assert.match(render(), /class="scene-overview-head"><h3>[^<]+<\/h3><span class="scene-exit" data-transition="end"/);
+  const [partA,partB] = render().split('id="part-2B"');
+  assert.match(partA,/id="scene-notes-2-A-settings-tab"[^]*?id="scene-notes-2-A-camera-tab"[^]*?id="scene-notes-2-A-sound-tab"/);
+  const panel = partA.split('role="tabpanel" id="scene-notes-2-A-camera"')[1].split('role="tabpanel"')[0];
+  assert.equal((panel.match(/data-attribute="camera"/g)||[]).length,1);
+  assert.match(panel,/data-move="camera.static"/);
+  assert.match(panel,/class="camera-range" href="#shot-1"><b class="camera-range-part">2A<\/b> · Shot 1<\/a>/);
+  assert.match(panel,/class="camera-range" href="#shot-2"><b class="camera-range-part">2B<\/b> · Shot 2<\/a>/);
+  assert.doesNotMatch(partB,/id="scene-notes-2-B-camera|class="scene-camera-plan"/);
   window.VIDEO_PRODUCTION_REVIEW.scenePlayback = (report, stored, scene, ids, part) => part ? undefined : 'whole.mp4';
   assert.match(render(), /src="whole\.mp4"/);
   assert.doesNotMatch(render(), /src="(?:first|second)\.mp4"/);
@@ -521,33 +547,40 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   assert.equal((updated.match(/data-take-src="picked.mp4"/g)||[]).length,2);
 });
 
-test('the scene camera path keeps guides within their shot and distinguishes movement, holds and unrecorded joins', () => {
+test('the scene camera tab groups techniques and links their actual shot ranges and guides', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
-  const code = template.slice(template.indexOf('  function sceneCameraRouteHtml('),template.indexOf('  // A scene longer than one model call'));
-  const window = {SCENE_DIRECTION:require('../../skills/storyboard/references/scene-direction.js'),FILM_TECHNIQUES:require('../../skills/storyboard/references/film-techniques.js')};
-  const shot = {id:'hand',visual:{guideFrames:[
-    {triggers:['opening'],picture:'Hand by the sill',path:'sill.png'},
-    {triggers:['continuity'],picture:'Halfway to the drawer',path:'middle.png'},
-    {triggers:['result'],picture:'Hand on the pull',path:'missing.png'}
-  ],camera:{movement:'truck parallel to the subject',cue:'On the reach',path:'Truck alongside the glove.',end:'Stop at the pull.'}}};
-  const cards = [shot,{id:'read',transitionCue:'Cut when the panel appears.',visual:{camera:{movement:'static'}}},{id:'old',summary:'The actor walks.'}];
+  const code = template.slice(template.indexOf('  function detailControl('),template.indexOf('  // A scene longer than one model call'));
+  const window = {SHOT_DIRECTION:require('../../skills/storyboard/references/shot-direction.js'),SCENE_DIRECTION:require('../../skills/storyboard/references/scene-direction.js'),FILM_TECHNIQUES:require('../../skills/storyboard/references/film-techniques.js')};
+  const cards = [{id:'hand',pictureBeat:'reach',visual:{guideFrames:[
+    {cameraAnchor:'start',picture:'Hand by the sill',path:'sill.png'},
+    {cameraAnchor:'via',picture:'Halfway to the drawer',path:'middle.png'},
+    {cameraAnchor:'end',picture:'Hand on the pull',path:'missing.png'}
+  ],camera:{movement:'truck parallel to the subject',cue:'On the reach',end:'Stop at the pull.'}}},
+    {id:'read',visual:{camera:{movement:'static'}}},{id:'answer',visual:{camera:{movement:'locked-off'}}},{id:'old'}];
   const group = {scene:1,items:cards.map((s,i)=>({s,i}))};
-  const sc = {no:1,directionDefaults:{cameraPolicy:'Start at the sill <then> reach the pull.'}};
   const esc = text=>String(text).replaceAll('<','&lt;').replaceAll('>','&gt;');
-  const render = (scene, lang='en')=>runInNewContext(code+'\nsceneCameraRouteHtml(scene,group,[])',{
-    group,scene,window,LANG:lang,esc,copy:esc,safeSrc:s=>s,guideShots:new Map([['hand',{frames:[{path:'missing.png',available:false}]}]]),
+  const render = (scene={}, lang='en')=>runInNewContext(code+'\nsceneCameraPanel(scene,[group])',{
+    group,scene,window,LANG:lang,esc,copy:esc,safeSrc:s=>s,
+    camIcon:id=>'<svg data-move="'+id+'"></svg>',guideShots:new Map([['hand',{frames:[{path:'missing.png',available:false}]}]]),
     T:{shotCap:n=>'Shot '+n}
   });
-  const page = render(sc);
-  assert.match(page,/Start at the sill &lt;then&gt; reach the pull\.[\s\S]*Shot 1[\s\S]*sill.png[\s\S]*Guide within this shot[\s\S]*middle.png[\s\S]*Guide within this shot[\s\S]*Hand on the pull/);
-  assert.match(page,/On the reach[\s\S]*Truck alongside the glove[\s\S]*Stop at the pull[\s\S]*Shot 2[\s\S]*Cut when the panel appears[\s\S]*Static[\s\S]*Shot 3[\s\S]*Shot join not recorded/);
-  assert.equal((page.match(/<li>/g)||[]).length,3);
-  assert.doesNotMatch(page,/missing\.png|The actor walks/);
-  assert.match(render({},'ko'),/동선이 아직 기록되지 않았습니다/);
-  group.items = [{i:0,s:{id:'still',shot:{render:{mode:'still_camera',camera:{effect:'pan'}}}}}];
-  assert.match(render({}),/path has not been recorded[\s\S]*Still effect<\/b> · pan/);
-  group.items = [{i:0,s:{id:'legacy',summary:'The actor walks.'}}];
-  assert.match(render({}),/path has not been recorded[\s\S]*Camera<\/b> · Not recorded/);
+  const page = render();
+  assert.equal((page.match(/data-attribute="camera"/g)||[]).length,3);
+  for (const button of page.matchAll(/<button[^>]*data-attribute="camera"[^>]*>(.*?)<\/button>/g)) assert.match(button[1],/^<svg[^>]*>.*<\/svg>$/);
+  assert.match(page,/data-move="camera.side-tracking"[^]*?On the reach[^]*?Stop at the pull[^]*?sill.png[^]*?middle.png[^]*?Hand on the pull/);
+  assert.doesNotMatch(page,/missing\.png/);
+  assert.match(page,/href="#shot-2"[^]*?href="#shot-3"[^]*?class="camera-range" href="#shot-2">Shot 2–3<\/a>/);
+  cards.push({id:'return',visual:{camera:{movement:'static'}}});
+  group.items.push({s:cards.at(-1),i:4});
+  assert.match(render(),/Shot 2–3<\/a><a class="camera-range" href="#shot-5">Shot 5<\/a>/);
+  assert.match(render({},'ko'),/무빙 미정/);
+  const move = {pictureBeat:'reach',technique:'camera.pan-right',target:'the pull',cue:'When the bell rings',path:'Pan <right>',end:'Land on the hand.'};
+  const planned = render({directionDefaults:{cameraMoves:[move]}});
+  assert.match(planned,/data-move="camera.pan-right"[^]*?When the bell rings[^]*?Pan &lt;right&gt;[^]*?Land on the hand/);
+  assert.doesNotMatch(planned,/On the reach|Stop at the pull|Move not set/);
+  cards[0].shot = {render:{mode:'still_camera',camera:{effect:'pan'}}};
+  assert.match(render(),/Still effect · Pan/);
+  assert.doesNotMatch(render({render:{mode:'motion_html'}}),/class="camera-range"|data-attribute="camera"/);
 });
 
 test('music lanes show one anchored span across scenes and label the score-free opening', () => {
@@ -871,6 +904,10 @@ test('review export shows the synopsis before detailed events even before the bo
     runInNewContext(readFileSync(join(dir,'review-files.js'),'utf8'), {window:win});
     return win.EPISODE_AUTHORING;
   };
+  assert.equal(read().nextTask,'story_stages');
+  const stages = {lack:'An old lock.',goal:'Get home.',obstacle:'A key is bent.',choice:'Break the lock and pay for it.',change:'The door opens.'};
+  writeFileSync(join(dir,'story-stages.json'),JSON.stringify(stages));
+  assert.deepEqual({...read().storyStages},stages);
   assert.equal(read().nextTask,'detailed_story');
   const beats = [{item:'Door',events:[{kind:'action',text:'The key bends.'}]}];
   writeFileSync(join(dir,'scenario.md'), '```scenario-json\n'+JSON.stringify({beats})+'\n```');
@@ -888,8 +925,7 @@ test('review export shows the synopsis before detailed events even before the bo
 
 test('prompt review keeps authored image roles separate from generated prompts and the scene video', () => {
   const html = readFileSync(new URL('../../skills/storyboard/references/episode-review-tabs.js', import.meta.url),'utf8');
-  const code = html.slice(html.indexOf('function shotPromptItems('),html.indexOf('function mountEpisodeStages('));
-  const items = runInNewContext(code + '\nshotPromptItems');
+  const items = runInNewContext(html + '\nshotPromptItems');
   const visual = {imagePromptDrafts:{start:'Draft open',end:'Draft close',scene_start:'Draft scene open',
     scene_end:'Draft scene close',shot_reference:'Draft reference'},bgPrompt:'Rendered open',endPrompt:'Rendered close',
     video:{prompt:'Standalone video'}};

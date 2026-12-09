@@ -1,6 +1,6 @@
 import type { Board, Finding } from './storyboard.js';
 import { openingImageStale } from './shot-image-basis.js';
-import { composeH3Scene } from './h3-scene.js';
+import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
 import { bindRegisteredPanels, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords, type SceneRequest } from './scene-video.js';
 import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
 import { desktopGatewayKey } from './astra-genai-client.js';
@@ -40,7 +40,7 @@ import { formatReferenceLabel, promptGuidance, referenceAdvice, scenePromptProfi
 import { prepareVideoVoice, sampleSeconds, type VoiceContinuity } from './video-voice.js';
 import type { ToolResult } from './handlers.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
+import { checkStoredCamera, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings, type PromptImage, type PromptIssue } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack, type ReplayReference } from './voice-replay.js';
@@ -80,6 +80,7 @@ interface Selection { engine: string; model?: string; resolution?: string; host?
 interface SpeechRoute {speakers:string[]; operation:string; mode:'conditioned'|'reference'|'generated'|'picture'; external:boolean; opening?:string}
 interface Context {
   unavailableActionFaces?: string[];
+  legacyVoiceMix?: boolean;
   sceneMusicDecision?: 'score' | 'native' | 'none';
   nativeEpisodeSpeech?: boolean;
   speechRoute?: SpeechRoute;
@@ -839,6 +840,12 @@ export function planVideo(raw: unknown, persist = true): VideoPlan {
 }
 /** Only the complete request derived from this storyboard revision can enter production. */
 function storyboardPlan(input: PlanInput, resolved: ReturnType<typeof resolvePlanContext>, historical = false): VideoPlan {
+  const {context} = resolved;
+  const saved = context.sceneDirection?.prompt;
+  if (!historical && saved && context.sceneMembers) {
+    const owner = (context.board as Board).STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
+    checkStoredCamera(saved,owner,context.sceneMembers,context.selection.model === 'minimax-h3');
+  }
   const { prompt, ...fromBoard } = input;
   const plan = buildFittedPlan(fromBoard, resolved, false, historical);
   if (prompt !== undefined && prompt !== plan.promptTemplate && prompt !== plan.args.prompt && prompt !== plan.authoredPrompt)
@@ -948,6 +955,14 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
       plan = requiredPictureInputs(plan,resolved.context);
       plan = withGuideFrameInputs(plan,resolved.context);
       const cueCards = resolved.context.sceneMembers ?? [resolved.context.shot];
+      if (!historical && plan.args.generateAudio !== false && VIDEO_ADAPTERS[plan.tool]?.voice !== 'supplied') {
+        const words = cueCards.flatMap(card => Array.isArray(card.narration)
+          ? card.narration.map(line => String(line?.tts ?? '')).filter(Boolean) : []);
+        const prompts = new Set([plan.args.prompt, plan.sceneRequest?.prompt,
+          ...(Array.isArray(plan.args.shots) ? plan.args.shots.map(shot => shot?.prompt) : [])]);
+        const sources = load('../../skills/_shared/music-spotting.js').sceneMusicSources(resolved.context.board,cueCards[0]?.scene);
+        for (const prompt of prompts) if (typeof prompt === 'string') assertUnscoredPrompt(prompt,words,sources);
+      }
       if (cueCards.some(card => card.openingSound)) {
         const cueRows = withOpeningSoundCues('',cueCards).trim().split('\n');
         const sent = plan.sceneRequest?.prompt ?? String(plan.args.prompt ?? '');
@@ -1630,7 +1645,8 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
         shotVisualWords(members[0], coverage.shots[0], coverage.common, notes.end), notes.blocking, notes.action, ...notes.beats,
         notes.sound && 'Sound: ' + notes.sound,
         !coverage.common.soundPerspective && coverage.shots[0].soundPerspective && attributeWords('soundPerspective', coverage.shots[0].soundPerspective)].filter(Boolean);
-      const sceneText = scenePromptText(scene, sceneCamera?.instruction, [...new Set(details)].join(' '), lines, bindTurns, promptProfile);
+      const sourceSound = load('../../skills/_shared/music-spotting.js').sourceMusicDirection(context.board,context.sceneNo);
+      const sceneText = [scenePromptText(scene, sceneCamera?.instruction, [...new Set(details)].join(' '), lines, bindTurns, promptProfile), sourceSound].filter(Boolean).join(' ');
       callArgs = withPrompt(bindOpening ? sceneText : openingPrompt(sceneText, scene.openingPositions, index => formatReferenceLabel(promptProfile.referenceLabels, 'image', index)));
     }
   }
@@ -1743,7 +1759,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   if (modelVoice) bound.generateAudio = true;
   let images = bindImages(bound);
   const voiceContext = { ...context, shot, msrVoice: genaiSceneVoices(String(selection.model)), modelVoice, briefDelivery: Boolean(sceneTool) && fitStep >= 3,
-    bindSceneTurns: bindTurns && sceneRequest?.modelPacedCuts ? prepared?.bindSceneTurns : undefined };
+    legacyVoiceMix: context.legacyVoiceMix, bindSceneTurns: bindTurns && sceneRequest?.modelPacedCuts ? prepared?.bindSceneTurns : undefined };
   // A GenAI scene voices a speaker through a picture of that speaker; the image lane it is composed on says so in its own terms.
   const voiceFor = (callArgs: Record<string, unknown>, voiceContext: Parameters<typeof prepareVideoVoice>[2]) => {
     try { return prepareVideoVoice(tool, callArgs, voiceContext); }
@@ -1828,7 +1844,10 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
       ? sceneCastProse('', listed.data, voice.voiceContinuity.speakers).positions : listed.data;
     // A line or sentence the planner's own prompt carries is one this model's prompt is expected to carry.
     const carried = (text?: string) => Boolean(text && composed.includes(text));
-    const resolved = resolveScenePrompt(withOpeningSoundCues(input.prompt!, cueCards), promptSlots, {composed, strictReferences:Boolean(input.wholeScene || boardPrompt), header:openingPrompt('', positions),
+    const sourceSound = load('../../skills/_shared/music-spotting.js').sourceMusicDirection(context.board,context.sceneNo);
+    let template = withOpeningSoundCues(input.prompt!, cueCards);
+    if (sourceSound && !template.includes(sourceSound)) template += '\n' + sourceSound;
+    const resolved = resolveScenePrompt(template, promptSlots, {composed, strictReferences:Boolean(input.wholeScene || boardPrompt), header:openingPrompt('', positions),
       limit:promptLimit, schemaLimit:videoPromptLimit(tool),
       lines:lines.map(line => line.tts?.trim()).filter((text): text is string => carried(text)),
       sentences:[{code:'text_policy_missing', text:videoTextPolicy()}, {code:'silent_direction_missing', text:silentSuffix}].filter(sentence => carried(sentence.text))});
@@ -2139,6 +2158,9 @@ function rebuildPlan(plan: VideoPlan) {
     maxCostUsd:plan.maxCostUsd, tool:plan.tool, args:plan.sourceArgs ?? plan.args, purpose:plan.purpose,
     basedOnRequestId:plan.basedOnRequestId, basedOnPlanId:plan.basedOnPlanId, changeNote:plan.changeNote});
   const resolved = resolvePlanContext(input);
+  // Preserve the voice instructions of an already approved request when reproducing it.
+  resolved.context.legacyVoiceMix = [plan.args.prompt,plan.promptTemplate].some(prompt =>
+    typeof prompt === 'string' && prompt.includes('Use the mapped audio references for speaker identity; keep music and effects separate from speech.'));
   if (plan.requiredPictures) {
     const board = resolved.context.board;
     resolved.context.board = {...board,STORY:{...(board.STORY as object),shotBoundaryVersion:1}};

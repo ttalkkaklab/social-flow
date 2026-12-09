@@ -10,7 +10,8 @@ function audienceDelivery(events, segments, speed) {
     const anchor = segments.filter((s,i) => i === 0 || (end ? s.bodyStart < t - 1e-8 : s.bodyStart <= t + 1e-8)).at(-1);
     return (anchor.splicedStart + t - anchor.bodyStart) / speed;
   };
-  return events.map(({shotId,id,bodyStartSeconds,bodyEndSeconds,sourceStartSeconds,sourceEndSeconds,sourceSha256,effectiveFadeInSeconds,derivation}) => ({shotId,id,bodyStartSeconds,bodyEndSeconds,
+  return events.map(({shotId,id,bodyStartSeconds,bodyEndSeconds,sourceStartSeconds,sourceEndSeconds,sourceSha256,effectiveFadeInSeconds,derivation,songId}) => ({shotId,id,bodyStartSeconds,bodyEndSeconds,
+    ...(songId ? {songId} : {}),
     ...(sourceStartSeconds === undefined ? {} : {sourceStartSeconds, sourceEndSeconds, sourceSha256, effectiveFadeInSeconds}),
     ...(derivation ? {derivation} : {}),
     ...(segments?.length ? {deliveryStartSeconds:convert(bodyStartSeconds,false),deliveryEndSeconds:convert(bodyEndSeconds,true)} : {}),
@@ -38,6 +39,21 @@ function deliveryScore(spans, segments, speed, muted = []) {
     return {id, cue, songId, sourceSha256, sourceStartSeconds, bodyStartSeconds:startSeconds, bodyEndSeconds:endSeconds,
       ...(segments ? {deliveryRanges:ranges} : {}), listening:'not_reviewed'};
   });
+}
+// Compare the editor's cue rows with authored identities and the measured body clock.
+function scoreFindings(music, shots, proof, directory) {
+  const timeline = require('./music-timeline.js');
+  const findings = timeline.comparePlaybackScore(music,proof.music,undefined,undefined,directory);
+  if (findings.length || !proof.musicEdit || !Array.isArray(music?.$timeline)) return findings;
+  const {rows,fps,durationSeconds,segments,muted} = proof.musicEdit;
+  const expected = timeline.resolveTimeline(timeline.compileTimeline(music,shots,()=>undefined),rows,fps,durationSeconds);
+  const deliveries = deliveryScore(expected,segments,proof.speed,muted);
+  for (const span of deliveries) {
+    const placed = proof.music.find(row => row.id === span.id);
+    if (placed.bodyStartSeconds !== span.bodyStartSeconds || placed.bodyEndSeconds !== span.bodyEndSeconds ||
+        JSON.stringify(placed.deliveryRanges) !== JSON.stringify(span.deliveryRanges)) findings.push('Wrong delivery timing: ' + span.id);
+  }
+  return findings;
 }
 function record(work,speed){
   if(!Number.isFinite(speed)||speed<=0)throw new Error('Invalid delivery speed');
@@ -77,6 +93,8 @@ function record(work,speed){
       const segments = spliced ? JSON.parse(fs.readFileSync(path.join(work,'splice-check.json'),'utf8')).deliverySegments : [{bodyStart:0,splicedStart:0}];
       const muted = fs.readFileSync(path.join(work,'work/bgmgate.list'),'utf8').trim().split('\n').filter(Boolean)
         .map(line => line.split('\t').map(Number));
+      const rows = fs.readFileSync(path.join(work,'work/edit-timeline.tsv'),'utf8').trim().split('\n').map(line => line.split('\t').slice(0,3).map(Number));
+      provenance.musicEdit = {rows,fps:score.fps,durationSeconds:score.durationSeconds,segments,muted};
       provenance.music = deliveryScore(score.spans,segments,speed,muted);
       provenance.mixedScoreSha256 = assembled.mixedScoreSha256;
     }
@@ -128,8 +146,7 @@ function check(episode){
       const win = require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(board,'utf8'));
       if (Array.isArray(win.MUSIC?.$timeline)) {
         if (!Array.isArray(proof.music)) throw new Error('missing final score evidence; rebuild from the storyboard');
-        const actual = proof.music;
-        const findings = require('./music-timeline.js').comparePlaybackScore(win.MUSIC,actual);
+        const findings = scoreFindings(win.MUSIC,win.SCENES,proof,path.dirname(board));
         if (findings.length) throw new Error(findings.join('; '));
       }
       const gate=require('./check-final-tts.js'),n=gate.narration(board);
@@ -145,5 +162,5 @@ function check(episode){
     return null;
   }catch(e){return 'Delivery has no current assembly proof: '+e.message+'; rebuild through build-reel.sh and speedup.sh, then copy delivery-proof.json with the final files';}
 }
-module.exports={record,check,audienceDelivery,deliveryScore};
+module.exports={record,check,audienceDelivery,deliveryScore,scoreFindings};
 if(require.main===module){try{record(path.resolve(process.argv[2]||'.'),Number(process.argv[3]||1));}catch(e){console.error(e.message);process.exitCode=1;}}

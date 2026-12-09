@@ -5,9 +5,9 @@ description: >
   user asks to "이 주제로 영상 하나 만들어", "자동으로 쇼츠 만들어", "make a short end to end",
   "기존 스토리보드 개선", or an authorized growth loop refills its queue. Develops complete causal scenes,
   plans shots and content-led timing, then produces the media within saved choices and
-  spending limits. Storyboard stops at a plan; produce builds an existing approved board.
+  spending limits. Storyboard delivers the plan and its Blender preview; produce builds an existing approved board.
 argument-hint: "[episode-or-storyboard-path | channel topic]"
-allowed-tools: ["mcp__social-flow__story_read", "mcp__plugin_social-flow_social-flow__story_read", "mcp__social-flow__story_write", "mcp__plugin_social-flow_social-flow__story_write", "mcp__social-flow__storyboard_sequence", "mcp__plugin_social-flow_social-flow__storyboard_sequence", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__storyboard_shot", "mcp__plugin_social-flow_social-flow__storyboard_shot", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search",
+allowed-tools: ["mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage", "mcp__social-flow__story_read", "mcp__plugin_social-flow_social-flow__story_read", "mcp__social-flow__story_write", "mcp__plugin_social-flow_social-flow__story_write", "mcp__social-flow__storyboard_sequence", "mcp__plugin_social-flow_social-flow__storyboard_sequence", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__storyboard_shot", "mcp__plugin_social-flow_social-flow__storyboard_shot", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search",
   "mcp__social-flow__episode_cover", "mcp__plugin_social-flow_social-flow__episode_cover", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check", "mcp__social-flow__story_opening_review", "mcp__plugin_social-flow_social-flow__story_opening_review",
   "mcp__social-flow__character_manage", "mcp__social-flow__character_panel", "mcp__plugin_social-flow_social-flow__character_manage", "mcp__plugin_social-flow_social-flow__character_panel", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__music_catalog", "mcp__plugin_social-flow_social-flow__music_catalog", "mcp__social-flow__music_plan", "mcp__plugin_social-flow_social-flow__music_plan", "mcp__social-flow__music_execute", "mcp__plugin_social-flow_social-flow__music_execute", "mcp__social-flow__music_status", "mcp__plugin_social-flow_social-flow__music_status", "mcp__social-flow__music_generate_song", "mcp__plugin_social-flow_social-flow__music_generate_song", "mcp__social-flow__music_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__music_elevenlabs_generate", "mcp__social-flow__suno_generate", "mcp__plugin_social-flow_social-flow__suno_generate", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status", "Read", "Write", "Edit", "Glob", "Bash", "AskUserQuestion", "Agent", "mcp__social-flow__astra_genai_catalog", "mcp__plugin_social-flow_social-flow__astra_genai_catalog", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__tts_route", "mcp__social-flow__tts_catalog", "mcp__social-flow__tts_plan", "mcp__social-flow__tts_execute", "mcp__social-flow__tts_status", "mcp__plugin_social-flow_social-flow__tts_route", "mcp__plugin_social-flow_social-flow__tts_catalog", "mcp__plugin_social-flow_social-flow__tts_plan", "mcp__plugin_social-flow_social-flow__tts_execute", "mcp__plugin_social-flow_social-flow__tts_status", "mcp__social-flow__tts_astra_genai", "mcp__plugin_social-flow_social-flow__tts_astra_genai", "mcp__social-flow__story_intensity_plan", "mcp__plugin_social-flow_social-flow__story_intensity_plan", "mcp__social-flow__story_catharsis_plan", "mcp__plugin_social-flow_social-flow__story_catharsis_plan",
   "WebSearch", "WebFetch",
@@ -77,7 +77,7 @@ real adapter limits and approved budget. Canvas and length are separate choices.
 
 An invocation authorizes the requested local work; it does not authorize unbounded paid
 media generation or publication. Reuse existing spending authorization. A storyboard-only
-or benchmark request stops with plans even if it tests this automatic route.
+request stops with the directed board and its Blender animatic. A planning-only benchmark stops with plans even if it tests this automatic route.
 
 Read the channel profile and [project initialization](../project-init/SKILL.md). Reuse saved
 genre, model, style, ratio, format, voice and SNS targets. Create/snapshot a new episode with
@@ -94,7 +94,7 @@ produce's routing contract, never a direct adapter call.
 Prepare shared identities and export the [character sheets](../channel/references/character-identity.md#prepare-the-shared-sheet-before-episode-authoring)
 before text authoring. Follow [production order](../_shared/production-workflow.md):
 project setup and asset preparation, the story, characters and lines, icon attributes,
-images, video prompts, then each shot's approved video. Missing authorization blocks generation.
+the Blender animatic, shot images, video prompts, then each shot's approved video. Missing authorization blocks generation.
 `storyboard_sequence` waits for the episode cast in `storyboard/cast.json`, each character with its
 identity and, unless `voiceOnly`, its face, front and back panels; without authorization to make
 a missing panel, report it and stop before the story.
@@ -106,7 +106,7 @@ not inherit a publishing schedule or automatic queue authorization.
 
 ## Coordinate the steps
 
-Apply the [synopsis and beat handoff](../story/synopsis-handoff.md) to every candidate. Include its checked presentation in the user-facing handoff before the director expands the selection.
+Have the writer fill in the five story properties before drafting each candidate. Apply the [synopsis and beat handoff](../story/synopsis-handoff.md) to every candidate. Include its checked presentation in the user-facing handoff before the director expands the selection.
 
 Read [the production order](../_shared/production-workflow.md) (user directive 2026-10-31).
 The author reads the [selected hook factors](../storyboard/references/hook-factor-authoring.md) for the episode format before writing the synopsis. Carry them into the selected scenario and use the corresponding storyboard practices when writing the shots. The author validates each synopsis candidate with `scenario_check`, runs its reality
@@ -135,11 +135,11 @@ line that makes it possible into the [scene picture plan](../storyboard/referenc
    board, even if the synopsis passed. Reserve only the remaining shared revisions.
    Include an exhausted or incomplete review with the best available board and continue
    within the run's existing authorization.
-2. Complete the new scene’s picture beats with `storyboard_shot.completeScene`. Before generating media, read `storyboard_read.scenarioContinuity` and `pictureCoverage`. For each missing link, place its action or words in the right scene and bind the shot that delivers it. Invoke [generate-cut-images](../generate-cut-images/SKILL.md) to attach each picture shot's image and the chosen scene endpoints with `shot_image`.
+2. Complete the new scene’s picture beats with `storyboard_shot.completeScene`. Before generating media, read `storyboard_read.scenarioContinuity` and `pictureCoverage`. For each missing link, place its action or words in the right scene and bind the shot that delivers it. Run [compose-blender](../compose-blender/SKILL.md) as soon as the scene has its directed shots. Inspect the local animatic before any shot image. Invoke [generate-cut-images](../generate-cut-images/SKILL.md) to attach each picture shot's image and the chosen scene endpoints with `shot_image`.
 3. Invoke [generate-cut-videos](../generate-cut-videos/SKILL.md): one `storyboard_scene.videoDirection` and one `video_plan` with `sceneNo` per generated scene. Execute each approved scene once and reuse the original request ID to recover a pending job.
 
 [review-context](../review-context/SKILL.md), [review-camera](../review-camera/SKILL.md),
-[compose-blender](../compose-blender/SKILL.md), [review-cut-images](../review-cut-images/SKILL.md)
+[review-cut-images](../review-cut-images/SKILL.md)
 and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks. For a
 supplied existing episode, regenerate it in this order; preserve its story when the user
 asks to. Enforce real spending/attempt limits. The coordinator never writes a reviewer's verdict.

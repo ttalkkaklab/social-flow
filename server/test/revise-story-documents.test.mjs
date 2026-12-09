@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
+import {storyStages} from './workflow-fixture.mjs';
+
 const require = createRequire(import.meta.url);
 const cli = require.resolve('../../skills/storyboard/references/revise-story-documents.js');
 const { prepare } = require(cli);
@@ -27,7 +29,9 @@ function board(t) {
   writeFileSync(path.join(directory, 'cast.json'), JSON.stringify({ characters: [{ id: 'clerk', source: 'identity.md' }] }));
   writeFileSync(path.join(directory, 'identity.md'), 'The night clerk.');
   writeFileSync(path.join(root, 'research.md'), '## Verified\n| # | Claim | Source |\n|---|---|---|\n| 7 | The lock was changed. | Work order |\n');
-  return { directory, scenes, request: documents => ({ expectedStoryboardSha256: sha(scenes), documents }) };
+  const plan = JSON.stringify(storyStages);
+  writeFileSync(path.join(directory,'story-stages.json'),plan);
+  return { directory, scenes, request: documents => ({ expectedStoryboardSha256: sha(scenes), expectedStoryStagesSha256:sha(plan), documents }) };
 }
 
 function scenario(character = 'clerk', claim = 7) {
@@ -120,7 +124,7 @@ test('a synopsis can be written before scenes.js and the scenario follows the sy
   const {directory} = board(t);
   rmSync(path.join(directory,'scenes.js'));
   const doc = {name:'scenario.md', expectedSha256:null, content:scenario()};
-  const request = {expectedStoryboardSha256:null, documents:[doc]};
+  const request = {expectedStoryboardSha256:null, expectedStoryStagesSha256:sha(JSON.stringify(storyStages)), documents:[doc]};
   assert.throws(() => prepare(directory,request), /save the synopsis/);
   const draft = {name:'synopsis.md',expectedSha256:null,content:'An old key meets a new lock.'};
   for (const content of [wrappedCover, 'Synopsis\n  ========\n', '![][cover]\n\n[cover]: cover.png\n', '# Title only', '# Outline\n1. \n2.', '[source]: https://example.org', '<div data-role="draft"></div>'])

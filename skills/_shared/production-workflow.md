@@ -1,9 +1,6 @@
 # Production order
 
-For requested Blender previsualization, follow [sheet staging](../storyboard/references/sheet-staging.md)
-after the scene actions and before generating shot images. Render the local storyboard
-animatic and inspect its cut sequence. The video generation settings apply when
-producing the episode take.
+As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md). Render and play its local Blender animatic before shot images. A scene reel or full-board reel must cover the current shot order, cameras and blocking. A storyboard delivery includes the preview.
 
 ## Episode authoring handoffs
 
@@ -11,7 +8,7 @@ The session coordinates. For each authoring assignment, including revisions and 
 
 | Assignment | Give the fresh agent | Collect |
 | --- | --- | --- |
-| [Writer](../../agents/episode-writer.md) | The brief, story language, relevant canon, sourced material and locked decisions. For an expansion give the selected synopsis and its SHA. | A short synopsis, then the detailed story with the ordered actions and exact dialogue. In an episode these are `storyboard/synopsis.md` and `storyboard/scenario.md`. |
+| [Writer](../../agents/episode-writer.md) | The brief, story language, relevant canon, sourced material and locked decisions. For an expansion give the selected synopsis and its SHA. | The five story properties first, then a short synopsis and the detailed story with the ordered actions and exact dialogue. In an episode these are `storyboard/story-stages.json`, `storyboard/synopsis.md` and `storyboard/scenario.md`. |
 | [Director](../../agents/episode-director.md) | The checked detailed story, validated story revision, cast, asset sheets, and applicable format constraints. | The directed `storyboard/scenes.js`, with scenes, shots, framing, action, exact lines, cuts and scene or part duration. |
 | [Implementer](../../agents/episode-implementer.md) | The completed board, validated storyboard revision, selected model, necessary reference files and requested scenes, parts or shots. | Saved shot image drafts and/or native-sound video prompts for that scope. The speaker, exact line and delivery travel with the shot. |
 
@@ -23,7 +20,7 @@ Read the [story](../story/SKILL.md), [storyboard](../storyboard/SKILL.md) or [pr
 - **Codex.** Call the host `spawn_agent` tool. On the collaboration interface use `{"task_name":"episode_writer_1","fork_turns":"none","message":"…standalone task packet…"}`. Give every new assignment a unique task name. In its message explicitly tell the agent to read the absolute path of its bundled role file first. Use the same pattern for director and implementer. On an interface exposing `fork_context`, set it to `false` and send the packet in the tool's task/message argument. Wait for that agent's completion with the host wait tool.
 - Check that the host can start a new child without copying earlier turns. If it cannot, report the host, missing capability, affected role and last completed artifact. Leave the assignment pending. Role labels in the parent chat, reviewer verdicts and workflow writes cannot establish that a child ran.
 
-**Scope and resume.** For a chat-only synopsis dispatch the writer and return its checked prose. For an episode, read `production_workflow {episode,action:"status"}` and use `authoringStatus.nextRole` and `nextTask`. A synopsis-only request ends at the draft, a scenario-only request at the detailed story, and a board-only request at the directed board and its review page. Dispatch the implementer for requested prompts or a media job that needs new prompt text. An unchanged approved plan may proceed directly to its authorized production step. Follow an explicit user selection or approval boundary and reuse an existing approval only within its recorded scope.
+**Scope and resume.** For a chat-only synopsis dispatch the writer and return its checked prose. For an episode, read `production_workflow {episode,action:"status"}` and use `authoringStatus.nextRole` and `nextTask`. A synopsis-only request ends at the draft, a scenario-only request at the detailed story, and a board-only request at the directed board, its Blender animatic and its review page. Dispatch the implementer for requested prompts or a media job that needs new prompt text. An unchanged approved plan may proceed directly to its authorized production step. Follow an explicit user selection or approval boundary and reuse an existing approval only within its recorded scope.
 
 For each writer synopsis, obtain the independent five-stage reading and deliver its complete checked presentation, as described in the [synopsis and beat handoff](../story/synopsis-handoff.md). Supply the current decisionRead for both authoring-stage completions below. After the writer returns with a detailed story, dispatch a fresh [storyboard reviewer](../../agents/storyboard-reviewer.md#detailed-story-decision-read) using the host pattern above. Give the reader only the decision-read instructions and the audience text from `check-scenario.js <scenario.md> --text`. Keep the synopsis, author intentions and later production material outside its packet. Tie its findings to the source revision. Send a missing cause or misplaced reveal to the writer, then have a fresh reader check the affected decisions in the revised story. Report any unresolved choice at handoff. Synopsis-only requests retain the opening review.
 
@@ -57,7 +54,7 @@ The story tools enforce story order and cast readiness. The author completes the
 revising a synopsis and before handing it over or opening scenes. Choose one
 [primary hook](../storyboard/references/opening-hook-types.json) per candidate and carry
 the selected ID into the board. The [opening review](../storyboard/references/opening-review.md)
-runs after each completed synopsis and text board. Each scene receives the [independent camera check](../review-camera/SKILL.md#before-authoring-prompts) before prompt authoring. Full-episode reviews and Blender compositions run on request. Spending limits, generation authorization and adapter
+runs after each completed synopsis and text board. Each scene receives the [independent camera check](../review-camera/SKILL.md#before-authoring-prompts) before prompt authoring. Full-episode reviews run on request. Spending limits, generation authorization and adapter
 input validation stay. Work in this order:
 
 1. Characters — identity text (`character_manage`) and sheet images (`character_panel`, which draws
@@ -94,6 +91,7 @@ input validation stay. Work in this order:
    `storyboard_read.boundaryReview` and `videoTiming`, revise unnecessary boundaries, and
    preserve speech/performance/continuity before images. This is authoring, not a new gate.
    Set the actors' seats or marks, facing and fixed landmarks in `storyboard_scene.directionDefaults.continuity`, and the camera side and eyelines in `axis`. Set each shot's crop and viewpoint with `shot_icons.view`. Set a shot move only where it changes the default.
+   Render the required Blender animatic now. Reuse the staged opening and landing for each shot.
 5. Props and backgrounds — `SB_DOC.props` and `SB_DOC.locations` with their images.
    Before a prop's description or picture, look up the real thing — the rule or form that
    makes it genuine and saved pictures of actual examples — and record `research` on its
@@ -122,7 +120,7 @@ without `voiceOnly` has its face, front and back panels (`character_panel_missin
 story-first board `shot_characters` and `shot_dialogue` repeat that check, take the cast from
 `cast.json` alone and refuse a `voiceOnly` character on screen (`cast_voice_only`). A synopsis-only
 request ends with its checked prose, opening review receipt and findings.
-A text-only storyboard request ends after step 4 and its opening review,
+A storyboard request ends after step 4 with its local Blender animatic and opening review,
 with the cast's panels made first under spending authorization. An image request stops
 after step 6. Missing character media or
 spending authorization is reported, never silently bypassed.
@@ -133,12 +131,7 @@ spending authorization is reported, never silently bypassed.
 existing spending authorization, then records `visual.frames.start` and `visual.bg` (or
 `frames.end`), `visual.references`, `locationId` and `props`. One character's references are
 its face, headless front and headless back panels; two characters take each face, then
-each front. The place is the edit's first input: when its sheet names a built set
-(`SB_DOC.locations[].manifest`), that set's composition guide (three.js, or Blender's render when Blender is the saved previz renderer) from the shot's own camera — its size
-and angle, aimed at its cast where `location_manage bind` gave them blocking — and the sheet picture follows it as Image 2, a look reference, and stays out with a warning only when the model has no room after the characters' back panels give way;
-without a set the sheet picture leads, with a warning (`location-assets.md`, Shot frames). The
-render rides as `role:"composition"`, `use:"image"`, never into a video call, and
-`visual.locationFrame` records its camera and fingerprint, and once the picture is recorded its composition check against the guide (score, overlay; a warning under 0.25, never a refusal). The saved image model has to take every
+each front. Use each staged Blender shot’s composition guide for layout and the sheet panels for appearance. The guide travels as `role:"composition"`, `use:"image"`. The saved image model has to take every
 picture the frame composes (gpt-image up to 16; astra-genai-native or an MLX Qwen-Image-2.1
 pack up to 10; MLX FLUX.2 klein or Mage-Flow Edit up to 4); otherwise — a one-picture model
 such as astra-genai `z-image-turbo` included — it refuses with `image_references_unsupported`,
@@ -161,7 +154,7 @@ the start image rides in the background slot, and the plain place picture stays 
 ## Pre-prompt camera check and optional full reviews
 
 [review-context](../review-context/SKILL.md), the full [review-camera](../review-camera/SKILL.md) pass,
-[compose-blender](../compose-blender/SKILL.md), [review-cut-images](../review-cut-images/SKILL.md)
+[review-cut-images](../review-cut-images/SKILL.md)
 and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks for them.
 [generate-cut-images](../generate-cut-images/SKILL.md) is step 6 and
 [generate-cut-videos](../generate-cut-videos/SKILL.md) steps 7–8.

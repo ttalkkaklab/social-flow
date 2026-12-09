@@ -26,7 +26,12 @@ export const sheetAssetSchema = z.discriminatedUnion('kind', [
         grip: xyz.describe('Grip point in metres relative to the prop root, e.g. [0,0,0.08].'),
         source: source.optional(), parts: z.array(propPart).min(1).max(64).optional().describe('Build a compound silhouette instead of a single box. Use either parts or source.') }).strict(),
 ]);
-const cameraKey = z.object({ at, position: xyz, target: xyz, lensMm: z.number().min(10).max(300) }).strict();
+const rollDeg = z.number().finite().min(-180).max(180).optional();
+const cameraKey = z.union([
+    z.object({ at: z.literal(0), fromShot: z.literal(true), rollDeg }).strict().describe('Frame the opening from this shot’s size, angle, viewpoint and blocked subjects.'),
+    z.object({ at, position: xyz, target: xyz, lensMm: z.number().min(10).max(300), rollDeg,
+        guideFrame: z.number().int().positive().optional().describe('One-based via guide on this shot. Use when extra camera keys stage holds or travel between guides.') }).strict(),
+]);
 const handPath = z.object({ side, keys: keys(z.object({ at, position: xyz }).strict()) }).strict();
 const actor = z.object({ id, version, hands: z.array(handPath).max(2).optional(),
     via: z.array(z.object({ at, position: xyz, rotationZDeg: z.number().finite() }).strict()).max(32).optional()
