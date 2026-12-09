@@ -1,21 +1,57 @@
 'use strict';
 
-// The score for a scene can start on an earlier card and continue across the cut.
-function sceneCueLookup(board) {
+// Each span as the cards it plays over. An entrance at a card's end starts on the next card.
+function spanRanges(board) {
   const shots = Array.isArray(board?.SCENES) ? board.SCENES : [];
   const spans = Array.isArray(board?.MUSIC?.$timeline) ? board.MUSIC.$timeline : [];
   const at = id => shots.findIndex(shot => shot?.id === id);
-  const ranges = spans.flatMap(span => {
+  return spans.flatMap(span => {
     let first = at(span?.start?.shotId), last = at(span?.end?.shotId);
     if (first < 0 || last < 0) return [];
     if (span.start.atSeconds === 'end') first++;
     if (span.end.atSeconds === 0) last--;
-    return [{ cue: span.cue, first, last }];
-  });
+    return [{ cue: span.cue, first, last, span }];
+  }).sort((a, b) => a.first - b.first);
+}
+
+// The score for a scene can start on an earlier card and continue across the cut.
+function sceneCueLookup(board) {
+  const shots = Array.isArray(board?.SCENES) ? board.SCENES : [];
+  const ranges = spanRanges(board);
   return no => {
     const cards = shots.flatMap((shot, index) => shot?.scene === no ? [index] : []);
     return [...new Set(ranges.filter(range => cards.some(index => index >= range.first && index <= range.last)).map(range => range.cue))];
   };
+}
+
+// How far a span's anchors are settled. A span with a trigger that sits on cuts is a plan: no take
+// is measured yet, and its entrance and release inside those shots follow the trigger.
+function anchorState(span) {
+  if (span?.coverage === 'whole_scene') return 'whole_scene';
+  const onCut = anchor => anchor?.atSeconds === 0 || anchor?.atSeconds === 'end';
+  return onCut(span?.start) && onCut(span?.end) ? 'planned' : 'measured';
+}
+const PLACEMENT = {
+  whole_scene: 'whole scene',
+  measured: 'measured',
+  planned: 'planned: it holds whole shots until the take is measured, and the entrance and release inside them follow the trigger',
+};
+
+// What each span plays over, for the spotter to read against its reason: the cards, the spoken
+// lines under the music and the bars of the recording it asks for.
+function spanPlays(board) {
+  const shots = Array.isArray(board?.SCENES) ? board.SCENES : [];
+  return spanRanges(board).map(({ cue, first, last, span }) => {
+    const cards = shots.slice(first, last + 1);
+    const card = shot => [shot?.id, shot?.summary, shot?.sound?.diegetic ? `[sound: ${shot.sound.diegetic}]` : ''].filter(Boolean).join(' ');
+    return { span: span.id, cue, scenes: [...new Set(cards.map(shot => shot?.scene).filter(Number.isInteger))],
+      from: span.start, to: span.end, placement: PLACEMENT[anchorState(span)], ...(span.trigger ? { trigger: span.trigger } : {}),
+      shots: cards.length, opensOn: card(cards[0]), ...(cards.length > 1 ? { closesOn: card(cards[cards.length - 1]) } : {}),
+      underLines: cards.flatMap(shot => (Array.isArray(shot?.narration) ? shot.narration : [])
+        .filter(line => typeof line?.tts === 'string' && line.tts.trim()).map(line => `${shot.id} ${line.speaker ?? 'narrator'}: ${line.tts.trim()}`)),
+      bars: span.section ?? (span.sourceStartSeconds ? `from ${span.sourceStartSeconds}s of the recording` : "from the recording's first bar"),
+      fadeInSeconds: span.fadeInSeconds ?? 0, fadeOutSeconds: span.fadeOutSeconds ?? 0 };
+  });
 }
 
 // Use the downloaded bytes that were auditioned with the picture, including on
@@ -46,11 +82,14 @@ function sourceMusicDirection(board, scene) {
   return sceneMusicSources(board, scene).map(source => `For ${source}, capture the physical handling and listener reactions. Leave its song silent for the editor.`).join(' ');
 }
 
-// What each role asks of the recording. The spot decides where it plays.
+// What each role asks of the recording, in the order the brief states them. The spot decides where it plays.
 const ROLE_BRIEF = {
-  underscore: () => 'Underscore: a restrained bed that stays under speech, with no lead melody in the vocal range and even dynamics that hold through a fade at either end.',
   leitmotif: cue => `Leitmotif for ${cue.identity.motifSubject}: state one short motif of three to six notes alone in the opening bars and keep its pitches, rhythm and instrument recognizable to the end.`,
   ostinato: () => 'Ostinato: one figure of one or two bars repeated from the first beat with no new melody. Add or drop layers to change the tension and end on a clean stop.',
+  // A bed that carries a motif keeps it out of the voices' way; a bed alone has no lead line at all.
+  underscore: cue => cue.identity.roles.includes('leitmotif')
+    ? 'Underscore: where lines are spoken the motif continues as a restrained bed, played softly and outside the vocal range.'
+    : 'Underscore: a restrained bed that stays under speech, with no lead melody in the vocal range and even dynamics that hold through a fade at either end.',
   stinger: () => 'Stinger: isolated one-shot accents, each starting on its first sample and decaying to silence within three seconds, with two seconds of silence between them. No intro, bed or rhythm.',
 };
 const DIRECTION_LABELS = { mood: 'Mood', instruments: 'Instruments', tempo: 'Tempo', shape: 'Shape', dialogueSpace: 'Room for speech' };
@@ -62,10 +101,28 @@ function cueBrief(board, name) {
   const roles = (cue.identity?.roles ?? []).filter(role => ROLE_BRIEF[role]);
   const source = cue.identity?.worldSource;
   const stop = text => /[.!?]$/.test(text.trim()) ? text.trim() : text.trim() + '.';
-  const prompt = [...roles.map(role => ROLE_BRIEF[role](cue)), source ? `Heard in the scene from ${source}.` : '',
+  // The bars each entrance names, once each, so one recording holds every return the story plays.
+  const entrances = spanRanges(board).filter(range => range.cue === name);
+  const named = [...new Set(entrances.flatMap(range => typeof range.span.section === 'string' ? [range.span.section] : []))];
+  const sections = named.length ? [...(entrances.some(range => typeof range.span.section !== 'string') ? ['the opening bars'] : []), ...named] : [];
+  const prompt = [...Object.keys(ROLE_BRIEF).filter(role => roles.includes(role)).map(role => ROLE_BRIEF[role](cue)), source ? `Heard in the scene from ${source}.` : '',
     ...Object.entries(DIRECTION_LABELS).flatMap(([key, label]) => typeof cue.direction?.[key] === 'string' ? [`${label}: ${stop(cue.direction[key])}`] : []),
+    sections.length ? `Sections of the one recording, in story order: ${sections.map((text, i) => `(${i + 1}) ${text.trim().replace(/[.!?]$/, '')}`).join('; ')}.` : '',
     roles.length && !source ? 'Instrumental, no voices.' : ''].filter(Boolean).join(' ');
   return prompt ? { roles, prompt, ...(cue.recording ? { recording: cue.recording } : {}) } : null;
 }
 
-module.exports = { sceneCueLookup, selectedRecording, sceneMusicSources, sourceMusicDirection, cueBrief };
+// The ACE brief of a planned audience effect, found by its sound name or its effect id: the words
+// its plan recorded, as the board read hands them over.
+function audienceBrief(board, name) {
+  for (const shot of Array.isArray(board?.SCENES) ? board.SCENES : []) for (const effect of Array.isArray(shot?.sound?.effects) ? shot.sound.effects : []) {
+    if (!effect?.audience || (effect.sfx !== name && effect.id !== name)) continue;
+    const entry = Object.hasOwn(board.SFX || {}, effect.sfx) ? board.SFX[effect.sfx] : undefined;
+    const prompt = entry?.prompt || effect.description;
+    if (typeof prompt === 'string' && prompt.trim())
+      return { prompt: prompt.trim(), effect: { shotId: shot.id, id: effect.id, sfx: effect.sfx }, ...(entry?.recording ? { recording: entry.recording } : {}) };
+  }
+  return null;
+}
+
+module.exports = { sceneCueLookup, spanPlays, anchorState, selectedRecording, sceneMusicSources, sourceMusicDirection, cueBrief, audienceBrief };

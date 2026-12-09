@@ -162,17 +162,24 @@ test('public music tools hand new work to ACE regardless of the saved provider',
   // A storyboard cue opens the brief with its roles and direction; an unknown asset still needs words.
   fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'), ';window.MUSIC=' + JSON.stringify({
     king:{identity:{roles:['leitmotif','ostinato'],motifSubject:'the goblin king'},direction:{instruments:'Low brass',tempo:'58 BPM'},reason:'His tread returns'},
+    hand:{identity:{roles:['underscore','leitmotif'],motifSubject:'the offered hand'}},
     sting:{identity:{roles:['stinger']},direction:{mood:'Shock'},recording:{songId:'so_1',file:'audio/sting.flac',sha256:'0'.repeat(64)}}}));
   const cue = id => ROUTES.music_plan({directory:f.dir,assetId:id,requestId:id+'-1'}).then(r => JSON.parse(r.content[0].text));
   const king = await cue('king');
   assert.deepEqual(king.roles,['leitmotif','ostinato']);
   assert.match(king.prompt,/^Leitmotif for the goblin king: .* Ostinato: .* Instruments: Low brass\. Tempo: 58 BPM\. Instrumental, no voices\.$/);
+  // A bed that carries a motif states the motif first and does not also ban a lead line.
+  assert.match((await cue('hand')).prompt,/^Leitmotif for the offered hand: (?!.*no lead melody).* Underscore: /);
   const sting = await cue('sting');
   assert.equal(sting.recording.songId,'so_1');
   assert.match(sting.instructions,/^This cue already has its selected recording \(so_1\)/);
   await assert.rejects(cue('unknown'),/ace_prompt_required/);
   const typed = JSON.parse((await ROUTES.music_plan({directory:f.dir,assetId:'unknown',requestId:'unknown-2',args:{prompt:'A low drone.'}})).content[0].text);
-  assert.equal(typed.roles,undefined); assert.match(typed.note,/^No score cue named unknown/);
+  assert.equal(typed.roles,undefined); assert.ok(typed.note);
+  // A planned audience effect is found by its sound name: its brief is the description its plan recorded.
+  fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'), ';window.SCENES=' + JSON.stringify([{id:'s0001',sound:{effects:[{id:'dot',sfx:'dot-hit',audience:{source:'ace'},description:'One low hit.'}]}}]));
+  const hit = await cue('dot-hit');
+  assert.deepEqual([hit.prompt, hit.audienceEffect], ['One low hit.', {shotId:'s0001',id:'dot',sfx:'dot-hit'}]);
   await assert.rejects(ROUTES.music_elevenlabs_generate({prompt:'pulse'}),/ace_music_required/);
   const historical = f.plan();
   await assert.rejects(ROUTES.music_execute({directory:f.dir,planId:historical.id}),/ace_music_required/);

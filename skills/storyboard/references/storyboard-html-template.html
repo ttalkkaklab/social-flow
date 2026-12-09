@@ -2434,7 +2434,7 @@ window.STORYBOARD_READY = (async function () {
         preview: "씬 사운드 디자인", stem: "심리음만 듣기 · 스토리보드 시간 기준", audition: "이 구간 듣기", original: "원본 음원", absent: "음원 준비 전", error: "미리듣기를 열 수 없습니다",
         perspective: "누구의 시점인가", shift: "인물에게 생긴 변화", exit: "소리가 끝나는 순간",
         unrecorded: "결정 기록 없음", needsCue: "샷과 소리 미지정", conflict: "보드에 효과음이 남아 있음",
-        planned: "계획됨 · 시점 미정", placed: "페이지 갱신 시 배치 확인", stale: "재배치 필요", timing_unchecked: "배치 시점 미확인" },
+        planned: "계획됨 · 넣을 순간 미정", placed: "페이지 갱신 시 배치 확인", stale: "재배치 필요", timing_unchecked: "배치 시점 미확인" },
       musicCue: function (name) { return "음악 → " + name; },
       musicLane: function (names, gaps) { return "♪ " + names.join(" → ") + (gaps ? " · 비움 " + gaps + "곳" : ""); },
       cliche: {
@@ -3432,7 +3432,7 @@ window.STORYBOARD_READY = (async function () {
     var ko = LANG === "ko", prefix = "scene-notes-" + (grp.key || grp.scene);
     var tabs = [{ key: "settings", title: ko ? "설정정보" : "Settings", body: settings }];
     if (camera) tabs.push({ key: "camera", title: ko ? "카메라 연출" : "Camera direction", body: camera });
-    tabs.push({ key: "sound", title: ko ? "음악·심리음" : "Music & audience sound", body: '<div class="scene-notes-grid">' + audio + '</div>' });
+    if (audio !== null) tabs.push({ key: "sound", title: ko ? "음악·심리음" : "Music & audience sound", body: '<div class="scene-notes-grid">' + audio + '</div>' });
     if (prompt) tabs.push({ key: "prompt", title: ko ? "영상 프롬프트" : "Video prompt", body: prompt });
     var buttons = "", panels = "";
     tabs.forEach(function (tab, i) {
@@ -6048,7 +6048,7 @@ window.STORYBOARD_READY = (async function () {
     var first = SCENES.findIndex(function (s) { return s.id === span.start.shotId; });
     var last = SCENES.findIndex(function (s) { return s.id === span.end.shotId; });
     var atEnd = span.start.atSeconds === "end" || (first >= 0 && Number.isFinite(SCENES[first].duration) && span.start.atSeconds === SCENES[first].duration);
-    return { cue: span.cue, start: span.start, end: span.end, first: first, last: last, sourceStart: span.sourceStartSeconds || 0,
+    return { cue: span.cue, start: span.start, end: span.end, first: first, last: last, sourceStart: span.sourceStartSeconds || 0, section: span.section, trigger: span.trigger, coverage: span.coverage,
       playsFrom: first + (atEnd ? 1 : 0), playsThrough: last - (span.end.atSeconds === 0 ? 1 : 0) };
   }).filter(function (span) { return span.first >= 0 && span.last >= span.first; }) : null;
   function spansIn(items) {
@@ -6134,6 +6134,11 @@ window.STORYBOARD_READY = (async function () {
         (continuation ? '<small class="score-continuation">' + continuation + '</small>' : '');
     } else html += '<p>' + esc(anchorText(span.start) + " → " + anchorText(span.end)) + '</p>';
     var cue = MUSIC[span.cue];
+    // A span on whole shots with a trigger is a plan: its entrance and release are measured on the take.
+    function onCut(a) { return a.atSeconds === 0 || a.atSeconds === "end"; }
+    if (span.trigger) html += '<small class="score-continuation">' + esc((span.coverage !== "whole_scene" && onCut(span.start) && onCut(span.end) ?
+      (ko ? "계획 · 테이크에서 잴 순간 · " : "Planned · measured on the take at · ") : (ko ? "들어오는 순간 · " : "Enters on · ")) + span.trigger) + '</small>';
+    if (span.section) html += '<small class="score-continuation">' + esc((ko ? "녹음에서 쓸 대목 · " : "Bars of the recording · ") + span.section) + '</small>';
     return html + cueRoles(cue) + (cue && cue.reason ? '<p>' + copy(cue.reason) + '</p>' : '') + '</div>';
   }
   // What the cue does for the audience: its recorded roles, the motif's subject and an in-scene source.
@@ -6158,8 +6163,18 @@ window.STORYBOARD_READY = (async function () {
       body = spans.map(function (span) { return scoreCue(span, items, total); }).join("");
       if (!status && storyFirst) status = spans.length ? (ko ? "씬 결정 미기록" : "Decision not recorded") : (ko ? "음악 미정" : "Music undecided");
       if (!spans.length && !status) status = none;
-      if (choice.decision === "score" && !spans.length)
-        body = '<p class="note-warning">' + (ko ? "재생 구간 미지정" : "No span assigned") + '</p>';
+      if (choice.decision === "score" && !spans.length) {
+        // A scene generated in parts shows one card per part: say where the scene's music plays when it is not here.
+        var elsewhere = musicSpans.filter(function (span) {
+          return SCENES.some(function (shot, i) { return shot.scene === scene.no && i >= span.playsFrom && i <= span.playsThrough; });
+        });
+        if (elsewhere.length) {
+          status = ko ? "이 파트에는 없음" : "None in this part";
+          body = '<p>' + esc((ko ? "이 씬의 음악이 나오는 곳 · " : "This scene's music plays at · ") + elsewhere.map(function (span) {
+            return span.cue + " " + anchorText(span.start) + " → " + anchorText(span.end);
+          }).join(", ")) + '</p>';
+        } else body = '<p class="note-warning">' + (ko ? "재생 구간 미지정" : "No span assigned") + '</p>';
+      }
       if ((choice.decision === "none" || choice.decision === "native") && spans.length)
         body += '<p class="note-warning">' + (ko ? "이 씬에 재생 구간이 있습니다." : "A span plays in this scene.") + '</p>';
     } else if (musicAuthored || MUSIC && MUSIC.base) {
@@ -6292,7 +6307,9 @@ window.STORYBOARD_READY = (async function () {
       h += sceneMediaHtml(grp, takes);
       var settings = sceneSettingsHtml(sc, grp, coverage) + sceneDesignNotes(grp.scene);
       if (grp.issue) settings += '<p class="note-warning">' + esc(grp.issue) + '</p>';
-      h += sceneNotesHtml(grp, settings,
+      // The shared outro belongs to no story scene, so it takes no music or audience-sound decision.
+      var unspotted = !sc && grp.items.every(function (it) { return it.s.type === "outro"; });
+      h += sceneNotesHtml(grp, settings, unspotted ? null :
         musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow, grp.letter ? grp : null) +
         (DOC.audioNotes?.[grp.scene] ? '<div class="note">' + copy(DOC.audioNotes[grp.scene]) + '</div>' : ''),
         grp.letter ? partPromptHtml(grp) : sceneVideoPromptHtml(sc, grp), camera);

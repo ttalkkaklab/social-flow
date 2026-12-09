@@ -1333,10 +1333,20 @@ describe('music is decided scene by scene', () => {
     assert.throws(() => writeStoryMusic(storyMusicSchema.parse({path:dir,cues:[{...cue,identity:{roles:['stinger']}}],
       spots:[{...spot,coverage:'whole_scene'}]})), /stinger/);
     const once = place({id:'fin',trigger:'A ripple crosses the empty sea',start:{shotId:'s0002',atSeconds:0.2},end:{shotId:'s0003',atSeconds:1}});
-    const returned = place({scenes:[3],coverage:'whole_scene'});
+    const returned = place({scenes:[3],coverage:'whole_scene',section:'the closing bars'});
     // A motif heard once has not returned yet; the second span answers the report.
     assert.ok(once.findings.some(f => f.code === 'leitmotif_once'));
     assert.ok(!returned.findings.some(f => f.code === 'leitmotif_once'));
+    // The result reads each span back, and the bars a return names reach the brief.
+    const [first, second] = [2, 3].map(no => returned.spotting.scenes.find(scene => scene.scene === no).plays[0]);
+    assert.deepEqual([first.span, first.placement, first.bars, second.placement, second.bars, Array.isArray(second.underLines)], ['beat-2-fin', 'measured', "from the recording's first bar", 'whole scene', 'the closing bars', true]);
+    assert.deepEqual(returned.spotting.planned, []);
+    // On whole shots with a trigger a span is a plan until its take is measured; a brief in another script is reported.
+    const plan = writeStoryMusic(storyMusicSchema.parse({path:outline(),cues:[{...cue,identity:{...identity,motifSubject:'보이지 않는 상어'}}],
+      spots:[{...spot,id:'fin',trigger:'A ripple crosses the empty sea',start:{shotId:'s0002',atSeconds:0},end:{shotId:'s0003',atSeconds:'end'}}]}));
+    assert.deepEqual([plan.spotting.planned, plan.findings.some(f => f.code === 'music_brief_language')], [['beat-2-fin'], true]);
+    assert.ok(!returned.findings.some(f => f.code === 'music_brief_language'));
+    assert.match(returned.spotting.cues[0].aceBrief, /Sections of the one recording, in story order: \(1\) the opening bars; \(2\) the closing bars\./);
     const board = readBoard(dir).win;
     assert.deepEqual(board.MUSIC.tension.identity,identity);
     assert.deepEqual(board.MUSIC.$timeline.map(s=>s.cue),['tension','tension']);
@@ -3870,6 +3880,9 @@ it('round-trips perspective, shift and exit only while the scene uses audience s
   assert.equal(save(undefined).written, true);
   assert.deepEqual(stored(), newPlan);
   assert.deepEqual(spotted('outline'), { no: 1, ...newPlan, cues: [], needsCue: true });
+  // A patch that names only the decision leaves the directed scene as it was.
+  applyStoryboard(storyboardApplySchema.parse({ path: dir, draft: true, scenes: [{ no: 1, audienceSound: none }] }));
+  assert.deepEqual([stored(), readBoard(dir).win.STRUCTURE.scenes[0].summary], [none, story.summary]);
 });
 
 it('adds music to one legacy event while an earlier catalog cue stays placed over the original soundtrack', () => {

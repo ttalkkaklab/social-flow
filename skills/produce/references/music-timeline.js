@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { sceneCueLookup, selectedRecording } = require('../../_shared/music-spotting.js');
+const { sceneCueLookup, selectedRecording, anchorState } = require('../../_shared/music-spotting.js');
 const { musicEnvelopeFindings, musicEnvelopeFilter } = require('./sound-mix-contract.js');
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const seconds = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && Number(value.toFixed(3)) === value;
@@ -20,7 +20,7 @@ function timelineFindings(music, shots) {
     const at = `MUSIC.$timeline[${index}]`;
     if (!record(span)) { findings.push(`${at} must be an object`); continue; }
     for (const key of Object.keys(span)) {
-      if (!['id', 'cue', 'start', 'end', 'sourceStartSeconds', 'fadeInSeconds', 'fadeOutSeconds', 'gain', 'trigger', 'reason', 'coverage', 'perspective', 'audienceChange'].includes(key)) findings.push(`${at}: unknown field ${key}`);
+      if (!['id', 'cue', 'start', 'end', 'sourceStartSeconds', 'fadeInSeconds', 'fadeOutSeconds', 'gain', 'trigger', 'reason', 'coverage', 'perspective', 'audienceChange', 'section'].includes(key)) findings.push(`${at}: unknown field ${key}`);
     }
     if (typeof span.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(span.id) || ids.has(span.id)) findings.push(`${at}: unique id required`);
     ids.add(span.id);
@@ -38,6 +38,7 @@ function timelineFindings(music, shots) {
     for (const field of ['sourceStartSeconds', 'fadeInSeconds', 'fadeOutSeconds']) {
       if (span[field] !== undefined && !seconds(span[field])) findings.push(`${at}.${field} must use nonnegative whole milliseconds`);
     }
+    if (span.section !== undefined && (typeof span.section !== 'string' || !span.section.trim())) findings.push(`${at}.section names bars of the recording in words`);
     for (const message of musicEnvelopeFindings(span.gain)) findings.push(`${at}: ${message}`);
   }
   if (shots.some(shot => shot?.sound?.cue !== undefined || shot?.sound?.musicGain !== undefined))
@@ -75,7 +76,9 @@ function spottingReport(board, directory) {
   const finalCut = playbackEvidence(board, directory);
   if (finalCut.status === 'unverified') playbackFindings.push('Unverified final-cut music: ' + finalCut.reason);
   if (finalCut.status === 'mismatch') playbackFindings.push(...finalCut.findings);
-  return { scenes, playbackFindings, finalCut, listening:listeningEvidence(directory), undecided: scenes.filter(scene => scene.decision === 'undecided').map(scene => scene.scene),
+  // Spans still on whole shots with a trigger: their entrance and release wait for a measured take.
+  const onWholeShots = (Array.isArray(board?.MUSIC?.$timeline) ? board.MUSIC.$timeline : []).filter(span => record(span) && span.trigger && anchorState(span) === 'planned').map(span => span.id);
+  return { scenes, playbackFindings, finalCut, listening:listeningEvidence(directory), planned: onWholeShots, undecided: scenes.filter(scene => scene.decision === 'undecided').map(scene => scene.scene),
     mismatch: scenes.filter(scene => scene.mismatch).map(scene => scene.scene) };
 }
 

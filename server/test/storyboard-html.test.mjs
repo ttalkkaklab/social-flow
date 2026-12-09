@@ -613,6 +613,11 @@ test('music lanes show one anchored span across scenes and label the score-free 
   assert.match(sceneCard(2), /<audio preload="metadata" src="\.\.\/\.\.\/\.\.\/assets\/piano.wav"/);
   context.MUSIC.piano.identity = { roles: ['leitmotif', 'ostinato'], motifSubject: 'the king' };
   assert.match(sceneCard(1), /leitmotif \(the king\) · ostinato/);
+  // A part the scene's span does not reach says where the music plays, and a span shows the bars it names.
+  SCENES.forEach(s => { s.scene = 2; });
+  context.MUSIC.$timeline[0].section = 'the closing bars';
+  assert.match(runInNewContext(source + '\nmusicCard([{i:0,s:SCENES[0]}], {no:2,music:{decision:"score",reason:"regret"}})', context), /None in this part.*piano s0002 \+0.8s → s0003 end/);
+  assert.match(sceneCard(1), /Bars of the recording · the closing bars/);
   context.MUSIC.piano.asset = 'changed';
   assert.doesNotMatch(sceneCard(2), /<audio /);
   assert.doesNotMatch(sceneCard(0), /score-track/);
