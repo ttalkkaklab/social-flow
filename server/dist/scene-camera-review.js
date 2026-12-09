@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { replaceBoardFile, routingHash } from './routing-files.js';
-import { sceneImageDirection, startImageBasis } from './shot-image-basis.js';
+import { pictureOpening, sceneImageDirection, startImageBasis } from './shot-image-basis.js';
 import { placedJoinAudio } from './opening-review.js';
 import { quotedSegments } from './prompt-language.js';
 import { cameraDrift, cameraPromptSections, resolvedDirection, sceneCameraMoves } from './video-prompt.js';
@@ -226,7 +226,12 @@ export function cameraReviewPacket(episode, board, sceneNo) {
         ...(edit ? [edit] : []),
         ...(nextOpening ? [boardDirection({ SCENES: [nextOpening] }),
             startImageBasis(nextOpening, board.FORMAT, sceneImageDirection(board, nextOpening))] : []),
-        cards.map(s => [s.edit, s.visual?.camera, s.pictureSources?.shot_reference?.opening]),
+        // A picture bound to the current planned opening fills an empty slot; only an opening
+        // that differs from the plan, such as a picture of an earlier plan, changes the revision.
+        cards.map(s => {
+            const opening = s.pictureSources?.shot_reference?.opening;
+            return [s.edit, s.visual?.camera, opening === pictureOpening(s, scene) ? undefined : opening];
+        }),
         ...(scene ? [scene, ...scene.parts ?? []].flatMap((part, i) => {
             const end = part.videoDirection?.referenceContinuity?.closingReference;
             return end ? [[i, end]] : [];
