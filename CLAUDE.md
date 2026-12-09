@@ -2,9 +2,9 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
-## Blender animatic after shot direction (owner directive, 2026-12-09)
+## Blender animatic after shot direction (owner directive, 2026-12-09; stills for held cameras 2026-12-09)
 
-As soon as a storyboard scene has its directed shots, render its Blender animatic. Frame each shot from its size, angle, subject and camera side. Stage holds and camera moves from their opening through each cue and waypoint to the landing. Watch the cuts and correct the staging before generating shot images. Return the current scene reels or board reel with the storyboard. Follow [compose-blender](skills/compose-blender/SKILL.md). A provider’s optional motion-reference clip is a separate artifact.
+As soon as a storyboard scene has its directed shots, render its Blender animatic. Frame each shot from its size, angle, subject and camera side. Stage holds and camera moves from their opening through each cue and waypoint to the landing. A held camera is staged as its opening, middle and closing stills. A shot whose camera moves also gets a clip, and every shot gets one when the saved video route takes a motion reference clip (`clips:"all"`). Each scene or part has one contact sheet with a row per shot in cut order. Read the cuts on it, play the moves and correct the staging before generating shot images. A reworded card with the same set, camera and blocking keeps its rendered frames. Return the current contact sheets with the storyboard. The review page shows each scene's previz beside its video at the same size. Follow [compose-blender](skills/compose-blender/SKILL.md). A provider’s optional motion-reference clip is a separate artifact.
 
 ## Plan the five story stages before prose (owner directive, 2026-12-09)
 

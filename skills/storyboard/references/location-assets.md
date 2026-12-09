@@ -51,7 +51,7 @@ from the guide ranked first, 0.09 to 0.10 above the next picture).
 
 ## Spatial planning before storyboard images
 
-Once each scene has directed shots, use [sheet staging](sheet-staging.md) to bind the shared set, cast, props and the camera for every shot. Render the scene in cut order with `location_manage animatic`. Play it and check each opening, move and landing before any shot image. Reuse the set for the following shots in the same place. Keep actor identity, world facing and gaze separate from screen
+Once each scene has directed shots, use [sheet staging](sheet-staging.md) to bind the shared set, cast, props and the camera for every shot. Render the scene in cut order with `location_manage animatic`. Read its contact sheet, play each camera move and check each opening, move and landing before any shot image. Reuse the set for the following shots in the same place. Keep actor identity, world facing and gaze separate from screen
 left/right: a camera change can legitimately reverse a screen direction.
 
 Bind shots in a continuous sequence with the same `continuityGroup`. The location check

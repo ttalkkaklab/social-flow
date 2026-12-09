@@ -275,24 +275,27 @@ def render_previz(actors, stage):
     scene.frame_set(1)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'previz.blend'))
     ims = scene.render.image_settings
-    if hasattr(ims, 'media_type'):
-        ims.media_type = 'VIDEO'
-    ims.file_format = 'FFMPEG'
-    ims.color_mode = 'RGB'
-    scene.render.ffmpeg.format = 'MPEG4'
-    scene.render.ffmpeg.codec = 'H264'
-    scene.render.ffmpeg.constant_rate_factor = 'MEDIUM'
-    scene.render.ffmpeg.audio_codec = 'NONE'
-    scene.render.filepath = os.path.join(out, 'motion-')
-    bpy.ops.render.render(animation=True)
-    videos = [name for name in os.listdir(out)
-              if name.startswith('motion-') and name.endswith('.mp4')]
-    if len(videos) != 1:
-        raise RuntimeError('Expected one complete location previz video')
-    os.replace(os.path.join(out, videos[0]), os.path.join(out, 'previz.mp4'))
+    # A held camera is read from its stills. The clip is rendered for a camera move or a motion reference.
+    if job.get('clip', True):
+        if hasattr(ims, 'media_type'):
+            ims.media_type = 'VIDEO'
+        ims.file_format = 'FFMPEG'
+        ims.color_mode = 'RGB'
+        scene.render.ffmpeg.format = 'MPEG4'
+        scene.render.ffmpeg.codec = 'H264'
+        scene.render.ffmpeg.constant_rate_factor = 'MEDIUM'
+        scene.render.ffmpeg.audio_codec = 'NONE'
+        scene.render.filepath = os.path.join(out, 'motion-')
+        bpy.ops.render.render(animation=True)
+        videos = [name for name in os.listdir(out)
+                  if name.startswith('motion-') and name.endswith('.mp4')]
+        if len(videos) != 1:
+            raise RuntimeError('Expected one complete location previz video')
+        os.replace(os.path.join(out, videos[0]), os.path.join(out, 'previz.mp4'))
     if hasattr(ims, 'media_type'):
         ims.media_type = 'IMAGE'
     ims.file_format = 'PNG'
+    ims.color_mode = 'RGB'
     guides = [('guide-' + str(mark['guideFrame']), 1 + math.ceil(mark['at'] * (scene.frame_end-1)))
               for mark in job.get('waypoints', [])]
     for name, frame in [('start', 1), ('middle', (scene.frame_end+1)//2), ('end', scene.frame_end), *guides]:
