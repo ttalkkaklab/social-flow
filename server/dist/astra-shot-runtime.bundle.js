@@ -50426,7 +50426,7 @@ var referenceContinuitySchema = external_exports.object({
   "Reference continuity groups must end at increasing card numbers."
 );
 var sceneVideoDirectionSchema = external_exports.object({
-  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase or choreographed action. Prepare a composition for each shot and use the available picture slots for the cast and changes in action."),
+  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Each phase is its own shot, picture and video reference. Set false when no contact is staged; a new board requires true or false on every scene direction."),
   referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
@@ -55698,6 +55698,10 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
   summary: nonEmpty.describe("What the viewer sees here, in the story language"),
   opening: nonEmpty.refine((value) => !nonEnglishOutsideQuotes(value), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out."),
   setupId: nonEmpty.optional().describe("Camera setup for this opening. A cut to a different setup begins a new picture beat."),
+  action: external_exports.object({
+    exchange: nonEmpty.describe("Stable key of one cause and effect in this scene: a strike, a throw, a shot at goal"),
+    phase: external_exports.enum(["start", "change", "reaction"]).describe("start: the move begins, nothing touched yet. change: the instant of contact. reaction: its visible result on the one who received it.")
+  }).strict().optional().describe("On a staged action scene, the phase of an exchange this picture shows. Every exchange has one start, one change and at least one reaction, in that order, each on its own beat."),
   boundaryReasons: external_exports.array(external_exports.enum(["speaker", "sentence", "setup", "visual"])).nonempty().optional(),
   sourceSpeech: external_exports.object({ sentenceId: nonEmpty, source: nonEmpty, text: nonEmpty, start: external_exports.number().int().nonnegative(), end: external_exports.number().int().positive() }).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence").optional(),
   scenarioEvidence: external_exports.record(nonEmpty, nonEmpty).optional().describe("For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot."),

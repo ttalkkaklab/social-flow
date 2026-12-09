@@ -3471,7 +3471,10 @@ window.STORYBOARD_READY = (async function () {
       var shotImage = contract ? contract.shotImage(board, board === window ? s : board.SCENES.find(function (card) { return card.id === s.id; })) : s.referenceImage;
       var guide = s.visual?.guideFrames?.find(function (f) { return f.cameraAnchor === 'start' || f.triggers?.includes('opening'); });
       var openingText = guide?.picture || s.shot?.videoDesign?.before || owner.pictureBeats?.find(function (beat) { return beat.key === s.pictureBeat; })?.opening;
-      left = frameGroup + frameBox(shotImage, ko ? "샷 시작 구도" : "Shot opening", null,
+      // An action card names the instant its opening picture must show.
+      var phase = owner.pictureBeats?.find(function (beat) { return beat.key === s.pictureBeat; })?.action?.phase;
+      var phaseLabel = phase ? ' · ' + ({start: ko ? '액션 시작' : 'action start', change: ko ? '접촉 순간' : 'instant of contact', reaction: ko ? '반응' : 'reaction'})[phase] : '';
+      left = frameGroup + frameBox(shotImage, (ko ? "샷 시작 구도" : "Shot opening") + phaseLabel, null,
         ko ? "시작 이미지 대기" : "Opening image pending") + '</div>' + (openingText ? '<p class="shot-opening-caption">' + copy(openingText) + '</p>' : '');
     } else if (!route || route === 'generated_video') {
       // MSR flow: four character subjects, and the background slot carries the start image

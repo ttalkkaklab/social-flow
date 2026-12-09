@@ -246,6 +246,9 @@ test('a hand-edited decision is reported unreadable, and a page that never finis
   process.env.CHROME = fake;
   t.after(() => { if (before === undefined) delete process.env.CHROME; else process.env.CHROME = before; });
   await assert.rejects(renderCover(sb), /cover_chrome_failed: the cover page did not finish/);
+  // Chrome under load can print the whole document and then end its teardown with a non-zero code: the document is read.
+  writeFileSync(fake, '#!/bin/sh\necho \'<html><script type="application/json" id="measure">{"error":"probe"}</script></html>\'\nexit 2\n', { mode: 0o755 });
+  await assert.rejects(renderCover(sb), /cover_chrome_failed: probe/);
 });
 
 test('long-form renders the thumbnail and its Test & Compare variants', { skip: !chromePath() && 'no Chrome' }, async t => {

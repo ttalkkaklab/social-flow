@@ -2,6 +2,39 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Action exchanges (user directive, 2026-12-10)
+
+An action scene held its blow and its result inside one card: the picture showed the moment
+before, and the impact and the reaction reached the video model as words. So a scene whose event
+is a fight, a chase, a sports play or other staged contact sets `videoDirection.stagedAction: true`
+and plans each exchange in `pictureBeats` as three beats in order, each with
+`action: {exchange, phase}`: `start` (the move begins, nothing touched), `change` (the instant of
+contact) and `reaction` (its visible result; a second reaction beat is allowed). Each phase is its
+own shot with its own opening picture, and all three ride in the scene's video request as
+references. `story_shot` `completeScene` adds the cards.
+
+A board write refuses what it introduces: a staged scene without a whole exchange
+(`action_exchange_required`, `action_exchange_incomplete`), phases without the flag
+(`action_flag_required`), an action one-take (`action_one_take`), phase shots cut out of the
+order of their beats (`action_order`, also refused at `video_plan`), a part that starts inside an
+exchange (`scene_part_action_split`), and contact words in the scene's English direction with no
+`stagedAction` decision (`action_decision_required`; an explicit `false` is the author's record
+and stays reported). The word list misses plain wording, so a new board carries
+`STORY.actionDecisionVersion`: there every scene's `videoDirection` states `stagedAction` true or
+false whatever its words, `video_plan` refuses a scene with no decision, and no write drops the
+marker (`action_decision_version`). Older boards keep the word list. A scene that already read
+this way is reported, since its pictures and takes may exist. `shot_image` and `video_plan` refuse while a phase has no card (`action_shot_missing`).
+`shot_image` writes the phase into the image prompt and its basis. `video_plan` refuses a phase
+picture with no `shot_image` record, one drawn before its phase, two phases sharing one picture,
+a phase picture the request leaves out and a prompt, stored ones included, that does not state the
+phase in that shot or name its picture there (`action_picture_unrecorded`, `action_picture_stale`,
+`action_picture_duplicate`, `action_image_unbound`, `action_phase_unstated`,
+`action_picture_unnamed`). Split hints name a seam that keeps each exchange
+whole. `storyboard_read.actionCoverage` and the plan's `actionReferenceCoverage.exchanges` list
+the shot and picture of every phase. These checks read the inputs; whether a model follows the
+pictures is not measured. See [fight staging](skills/storyboard/references/action-direction.md#stage-a-fictional-fight)
+and [loop 050](docs/loops/050-action-exchanges/loop.md).
+
 ## Blender animatic after shot direction (owner directive, 2026-12-09; stills for held cameras 2026-12-09)
 
 As soon as a storyboard scene has its directed shots, render its Blender animatic. Frame each shot from its size, angle, subject and camera side. Stage holds and camera moves from their opening through each cue and waypoint to the landing. A held camera is staged as its opening, middle and closing stills. A shot whose camera moves also gets a clip, and every shot gets one when the saved video route takes a motion reference clip (`clips:"all"`). Each scene or part has one contact sheet with a row per shot in cut order. Read the cuts on it, play the moves and correct the staging before generating shot images. A reworded card with the same set, camera and blocking keeps its rendered frames. Return the current contact sheets with the storyboard. The review page shows each scene's previz beside its video at the same size. Follow [compose-blender](skills/compose-blender/SKILL.md). A provider’s optional motion-reference clip is a separate artifact.
@@ -16,7 +49,7 @@ Present each authored or rewritten synopsis with the five answers, their support
 
 ## Scene-owned camera movement (owner directive, 2026-12-08)
 
-Direct generated camera movement in the scene's `directionDefaults.cameraMoves`, keyed to its picture beats. Record the motivating cue, subject, travel and landing. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. Give every generated shot one representative opening. Describe gestures, reactions and the closing state in its video direction. A cut to a detail or another viewpoint gets its own card and opening. Count moving-camera waypoints separately from openings. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
+Direct generated camera movement in the scene's `directionDefaults.cameraMoves`, keyed to its picture beats. Record the motivating cue, subject, travel and landing. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. Give every generated shot one representative opening. Describe gestures, reactions and the closing state in its video direction; on a staged action scene the change and the reaction of each exchange are shots of their own (2026-12-10). A cut to a detail or another viewpoint gets its own card and opening. Count moving-camera waypoints separately from openings. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
 
 ## Generated shot boundaries (owner directive, 2026-12-07; whole sentences 2026-12-09)
 

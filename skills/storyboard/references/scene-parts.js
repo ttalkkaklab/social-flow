@@ -46,6 +46,9 @@ function partProblems(scene, cards) {
     if (scene.videoDirection?.audio && (!part.videoDirection?.audio || part.videoDirection.audio.path === scene.videoDirection.audio.path))
       problems.push(`scene_part_audio: scene ${scene.no} has a scene-length track; give part ${LETTERS[i + 1]} its own edited track, and the scene part A's`);
   }
+  // A part is its own generation, so an exchange's start, change and reaction stay in one part.
+  const split = (commonJS ? require('./action-exchanges.js') : root.ACTION_EXCHANGES)?.partProblem(scene, cards);
+  if (split) problems.push(split);
   return problems;
 }
 

@@ -122,7 +122,7 @@ keep a cut when its removal loses information, geography, performance or feasibl
 | Boss confirms identity, grants permission and sends regards | Use one card per spoken sentence. A pause or departure may stay with its sentence. |
 | Two people exchange several lines in a readable two-shot | Cut at each sentence, speaker change and new setup. For an explicit one-take, resolve the script conflict before authoring. |
 | Same face/size but an offscreen sound changes its meaning | Keep an earned reaction cut when timing/viewpoint supports it; matching metadata does not mandate merging. |
-| Block then counterattack, adjacent silent beats | Prefer continuous readable action; keep an insert/reverse only for a concrete contact or geography need. |
+| Block then counterattack, adjacent silent beats | On a staged action scene give the block its start, contact and reaction cards, then the counterattack its own three. Elsewhere prefer continuous readable action. |
 | Opposing OTS views have identical size and cast | Compare viewer/subject, axis, reveal and reaction; size/cast equality does not mean the same frame. |
 | Explicit time jump at the same location and with the same cast | Retain the time transition; do not merge on repeated identity. |
 | Continuous performance exceeds the selected adapter limit | Recompute overlapping action timing, then generate the scene in parts (`story_scene` `parts`) at a completed action. Keep an explicit one-take intact and report its limit with the requested duration. |

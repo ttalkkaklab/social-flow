@@ -98003,6 +98003,246 @@ var require_genai_scene_limits = __commonJS({
   }
 });
 
+// ../skills/storyboard/references/action-exchanges.js
+var require_action_exchanges = __commonJS({
+  "../skills/storyboard/references/action-exchanges.js"(exports, module) {
+    (function(root) {
+      "use strict";
+      const PHASES = ["start", "change", "reaction"];
+      const IMAGE_WORDS = {
+        start: "Action start: the move has begun and nothing has been touched yet. Show the body committed to the move and its target still as it was.",
+        change: "Action contact: this picture is the instant of contact itself. Show the blow, catch or collision landing in frame, not the moment before it.",
+        reaction: "Action reaction: the contact is over. Show its visible result on the one who received it."
+      };
+      const VIDEO_WORDS = {
+        start: "This shot opens as the move begins, before any contact, as its composition picture shows.",
+        change: "This shot opens on the instant of contact, as its composition picture shows.",
+        reaction: "This shot opens after the contact, on its visible result, as its composition picture shows."
+      };
+      const main2 = (card) => card && card.type !== "broll" && card.type !== "outro";
+      const planned = (scene) => (scene?.pictureBeats ?? []).filter((beat) => beat?.action);
+      function exchanges(scene) {
+        const rows2 = /* @__PURE__ */ new Map();
+        for (const beat of planned(scene)) {
+          const row = rows2.get(beat.action.exchange) ?? { key: beat.action.exchange, beats: [] };
+          row.beats.push({ key: beat.key, phase: beat.action.phase, opening: String(beat.opening ?? "") });
+          rows2.set(row.key, row);
+        }
+        return [...rows2.values()];
+      }
+      function structureProblem(scene) {
+        for (const { key, beats } of exchanges(scene)) {
+          const order = beats.map((beat) => beat.phase);
+          if (order.length < 3 || order.some((phase, i2) => phase !== (PHASES[i2] ?? "reaction")))
+            return `exchange "${key}" reads ${order.join(", ")}. Plan one start, one change and at least one reaction, in that order`;
+          if (new Set(beats.map((beat) => beat.opening.trim())).size !== beats.length)
+            return `exchange "${key}" repeats an opening. Each phase shows its own instant`;
+        }
+      }
+      function orderProblem(scene, cards) {
+        const beats = planned(scene), last = /* @__PURE__ */ new Map();
+        for (const card of cards.filter(main2)) {
+          const at2 = beats.findIndex((beat) => beat.key === card.pictureBeat);
+          if (at2 < 0) continue;
+          const { exchange, phase } = beats[at2].action, earlier = last.get(exchange);
+          if (earlier && at2 < earlier.at)
+            return `${card.id} shows the ${phase} of the exchange "${exchange}" after ${earlier.id} shows its ${earlier.phase}. Order the shots as the beats run: start, change, reaction`;
+          last.set(exchange, { at: at2, id: card.id, phase });
+        }
+      }
+      function staged(scene) {
+        const own = scene?.videoDirection?.stagedAction;
+        if (own !== void 0) return own;
+        return (scene?.parts ?? []).some((part) => part?.videoDirection?.stagedAction) ? true : void 0;
+      }
+      const BLOW = "punch(?:es|ed|ing)?|kick(?:s|ed|ing)?|slap(?:s|ped|ping)?|strik(?:e|es|ing)|struck|hit(?:s|ting)?|knock(?:s|ed|ing)?|smash(?:es|ed|ing)?|stab(?:s|bed|bing)?|slash(?:es|ed|ing)?|elbow(?:s|ed|ing)?|bit(?:e|es|ing)|smack(?:s|ed|ing)?|whack(?:s|ed|ing)?|pierc(?:e|es|ed|ing)|impal(?:e|es|ed|ing)|chok(?:e|es|ed|ing)|trip(?:s|ped|ping)?";
+      const FORCE = "push(?:es|ed|ing)?|flip(?:s|ped|ping)?|throws?|threw|hurls?|flings?|toss(?:es|ed)?|slams?|yanks?|drags?|grabs?|seiz(?:e|es)|chops?|clobbers?|wallops?|batters?|shoots?|chas(?:e|es|ed|ing)|pursu(?:e|es|ing)";
+      const NAMED = "punches|kicks|slaps|strikes|hits|knocks|smashes|stabs|slashes|elbows|bites|smacks|whacks|pierces|impales|chokes|trips|pushes|flips|throws|hurls|flings|tosses|slams|yanks|drags|grabs|seizes|chops|clobbers|wallops|batters|shoots|chases|pursues";
+      const PERSON = "guard|man|woman|boy|girl|soldier|knight|orc|goblin|king|queen|prince|princess|enemy|opponent|thief|robot|monster|player|defender|keeper|goalkeeper|boxer|fighter|rival|attacker|thug|bandit|warrior|runner|captain|officer|stranger|intruder|assassin|giant|dragon|beast|creature|wolf|bully|villain";
+      const BODY2 = "face|jaw|chest|head|stomach|gut|nose|cheek|ribs?|arm|leg|back|neck|throat|shoulder|temple|chin|shin|skull|mouth|belly|spine|hand|wrist|knee|ankle|ear|eye|groin|side|body";
+      const TARGET = PERSON + "|" + BODY2 + "|shield|helmet|armou?r|ball|shuttlecock|shuttle|puck|pins?|target|door";
+      const WEAPON = "spear|sword|blade|axe|fist|knuckles?|arrow|bolt|ball|shuttlecock|shuttle|puck|bullet|club|hammer|racket|bat|javelin|dagger|knife|rock|stone|whip|staff|mace|lance|bottle";
+      const ARRIVING = "blow|punch|kick|strike|slash|thrust|attack|tackle|" + WEAPON;
+      const ATTACK = "swing|" + ARRIVING;
+      const HIT = "slap|blow|punch|kick|jab|hook|uppercut|headbutt|chop|shove|smack|whack|beating|haymaker|strike";
+      const DET = "(?:(?:the|a|an|his|her|their|its)\\s+(?:[\\w'\u2019-]+\\s+){0,2}?)";
+      const THEM = "(?:him|her|them)(?=\\s*(?:[.,;:!?)]|$)|\\s+(?:to|onto|into|against|across|over|down|back|away|aside|off|out|through|by|with|from|hard|and|before|as|while|so|until|in|on|at|up|again|once|twice)\\b)";
+      const HANDED = "(?!\\s+(?:a|an|the|his|her|their|some)\\s)";
+      const SOMEONE = `(?:${THEM}|${DET}(?:${PERSON})\\b${HANDED})`;
+      const NOT_A_NAME = "Play|Enter|Send|Record|Start|Stop|Pause|Space|Save|Return|Escape|Delete|Tab|Shift|Publish|Upload|Like|Subscribe|Shot|Image|Audio|Video";
+      const WORDS = [
+        // Verbs and holds that are contact wherever they stand.
+        /\b(?:punch(?:ed|ing)|kick(?:ed|ing)|slap(?:ped|ping)|stab(?:bed|bing)|slash(?:ed|ing)|tackl(?:e|es|ed|ing)|headbutt(?:s|ed|ing)?|uppercuts?|shov(?:e|es|ed|ing)|pummel(?:s|ed|ing)?|parr(?:y|ies|ied|ying)|strangl(?:e|es|ed|ing)|wrestl(?:e|es|ed|ing)|grappl(?:e|es|ed|ing)|brawl(?:s|ed|ing)?|duel(?:s|ed|ing)?|sword ?fight(?:s|ing)?|fist ?fight(?:s|ing)?|counterattack(?:s|ed|ing)?|headlocks?|choke ?holds?|strangleholds?|arm ?locks?|arm ?bars?|suplex(?:es)?|takedowns?|haymakers?|body-?check(?:s|ed|ing)?|karate chops?|judo throws?)\b/gi,
+        /\b(?:by|around)\s+(?:the|his|her|their)\s+(?:throat|collar|scruff|hair)\b/gi,
+        // A blow at a person, by pronoun, by noun or by name.
+        new RegExp(`\\b(?:${BLOW})\\s+${THEM}`, "gi"),
+        new RegExp(`\\b(?:${BLOW})\\s+${DET}(?:${TARGET})\\b`, "gi"),
+        new RegExp(`\\b(?:${FORCE})\\s+${SOMEONE}`, "gi"),
+        new RegExp(`\\b(?:${NAMED})\\s+(?!(?:${NOT_A_NAME})\\b)[A-Z][a-z-]+\\b(?!['\u2019]s)${HANDED}`, "g"),
+        new RegExp(`\\b(?:fires?|shoots?|swings?|lunges?|charges?|leaps?|strikes?|slash(?:es)?|stabs?|swipes?|claws?)\\s+at\\s+${SOMEONE}`, "gi"),
+        new RegExp(`\\b(?:runs?|races?|sprints?|rush(?:es)?|charges?)\\s+after\\s+${SOMEONE}`, "gi"),
+        // A blow named as a thing: "a slap across the cheek", "gives the guard a kick".
+        new RegExp(`\\b(?:${HIT})\\s+(?:to|across|on|in|into|at|against)\\s+${DET}(?:${BODY2})\\b`, "gi"),
+        new RegExp(`\\b(?:giv(?:e|es|ing)|deal(?:s|ing)?|deliver(?:s|ing)?|land(?:s|ing)?|throw(?:s|ing)?|tak(?:e|es|ing)|aim(?:s|ing)?)\\s+(?:[\\w'\u2019-]+\\s+){0,3}?(?:a|an|the|another|one|two|three)\\s+(?:[\\w-]+\\s+){0,2}?(?:${HIT})s?\\b(?!\\s+(?:drum|of|line|bag|card|pad|stand|flip|start|off)\\b)`, "gi"),
+        /\b(?:slams?|crash(?:es|ed)?|smash(?:es|ed)?|collides?|clash(?:es|ed)?)\s+(?:into|against|through|with)\b/gi,
+        // A weapon, a ball or a blow that arrives.
+        new RegExp(`\\b(?:${ARRIVING})s?\\b[^.!?,;]{0,40}?\\b(?:strikes?|hits?|lands?|pierces?|slams?|smash(?:es)?|smacks?|cracks?|thuds?|crunch(?:es)?|meets?|sinks?|connects?|clash(?:es)?)\\b`, "gi"),
+        // A weapon or a ball sent on its way, something thrown at a person, and an attack met.
+        new RegExp(`\\b(?:throws?|hurls?|flings?|swings?|fires?|shoots?|looses|launch(?:es)?|serves?|spikes?|dunks?|smash(?:es)?|bowls?|pitch(?:es)?)\\s+${DET}?(?:${WEAPON}|punch|kick)\\b`, "gi"),
+        new RegExp(`\\b(?:throws?|threw|hurls?|flings?|toss(?:es)?|lobs?|swings?|fires?|shoots?)\\s+(?:[\\w'\u2019-]+\\s+){1,4}?at\\s+(?:(?:him|her|them)\\b|${DET}(?:${PERSON})\\b)`, "gi"),
+        new RegExp(`\\b(?:blocks?|dodg(?:e|es)|duck(?:s)? under|catch(?:es)?|deflects?)\\s+${DET}(?:${ATTACK})\\b`, "gi"),
+        /\b(?:throws?|hurls?|flings?|slams?|pins?|drags?)\s+(?:him|her|them)\s+(?:to|onto|across|into|against|over|down)\b/gi,
+        // A fight by name.
+        /\b(?:fight(?:s|ing)?|fought|spar(?:s|red|ring)?|attack(?:s|ed|ing)?|trad(?:e|es|ed|ing)\s+blows|exchang(?:e|es|ed|ing)\s+blows|(?:right|left)\s+hook|roundhouse|body ?slam(?:s|med)?|knock(?:s|ed)?\s+(?:him|her|them)\s+(?:out|down|over|back))\b/gi,
+        // A sports play.
+        /\b(?:scor(?:e|es|ed|ing)\s+(?:(?:a|an|the)\s+)?(?:[\w-]+\s+)?(?:goal|point|basket|run|touchdown|try)|home run|slam dunk|(?:shoots?|shot)\s+at\s+(?:the\s+)?goal|heads?\s+the\s+ball|(?:ball|puck|shuttlecock|shuttle)\b[^.!?]{0,40}?\b(?:into|in|past|over)\s+the\s+(?:net|goal|hoop|basket|fence|keeper|pins?))\b/gi,
+        /\b(?:(?:sav(?:e|es|ed|ing)|block(?:s|ed|ing)?|tak(?:e|es|ing)|miss(?:es|ed|ing)?|return(?:s|ed|ing)?)\s+(?:the|a|an|his|her|their)\s+(?:[\w-]+\s+)?(?:penalty|free kick|corner kick|header|spike|serve|volley)|intercept(?:s|ed|ing)?\s+(?:the|a)\s+pass|penalty (?:kick|shot|shoot-?out)|free kick|corner kick|dribbl(?:e|es|ed|ing)\s+past|volley(?:s|ed|ing)|serv(?:e|es|ed|ing)\s+an\s+ace|strik(?:e|es)\s+(?:him|her|them)?\s*out)\b/gi
+      ];
+      const OWN = /\b(?:(?:no|not|never|without|neither(?:\s+\w+){0,2})\s+(?:fight(?:s|ing)?|attack(?:s|ing)?)|fight(?:s|ing)?\s+(?:back\s+)?(?:tears|a smile|a laugh|the urge|sleep|for breath)|(?:heart|panic|asthma)\s+attack|(?:boot|foot|heel|shoe|hoof)\s?(?:steps?|falls?|strikes?)|(?:throws?|shoots?|casts?|fires?|toss(?:es)?|flash(?:es)?|giv(?:e|es))\s+(?:[\w'’-]+\s+){0,3}?(?:glance|look|smile|wink|glare|grin|nod|kiss|question|laugh|shout|word|sentence|line|answer|insult|accusation|warning|order|reply|remark|joke)s?\b|kick(?:s|ed|ing)?\s+(?:his|her|their)\s+(?:own\s+)?(?:legs?|foot|feet|heels?)|bit(?:e|es|ing)\s+(?:his|her|their)\s+(?:\w+\s+)?(?:lips?|nails?|tongue)|elbow(?:s|ed|ing)?\s+(?:his|her|their)\s+way)\b/gi;
+      const quoted = (words) => words.slice(0, 5).map((word2) => '"' + word2 + '"').join(", ");
+      function actionWords(texts) {
+        const found = /* @__PURE__ */ new Set();
+        for (const text5 of texts) {
+          const prose = String(text5).replace(/"[^"]*"|“[^”]*”/gu, " ").replace(OWN, " ");
+          for (const pattern of WORDS) for (const match2 of prose.matchAll(pattern)) found.add(match2[0].toLowerCase().replace(/\s+/g, " "));
+        }
+        return [...found];
+      }
+      function directionTexts(scene, cards) {
+        const continuity = (direction) => {
+          const plan2 = direction?.referenceContinuity;
+          return plan2 ? [plan2.opening, plan2.bridge, plan2.closing, ...(plan2.groups ?? []).map((group) => group?.action)] : [];
+        };
+        return [
+          ...(scene?.pictureBeats ?? []).map((beat) => beat?.opening),
+          ...[scene?.videoDirection, ...(scene?.parts ?? []).map((part) => part?.videoDirection)].flatMap((direction) => [direction?.emotion, direction?.action, direction?.sound, direction?.prompt, ...continuity(direction)]),
+          ...cards.filter(main2).flatMap((card) => [
+            card.shot?.videoDesign?.action,
+            card.shot?.videoDesign?.before,
+            card.shot?.videoDesign?.after,
+            card.visual?.video?.promptSource?.action,
+            card.visual?.video?.prompt,
+            card.visual?.action,
+            card.timeline?.action,
+            card.sound?.diegetic,
+            ...(card.visual?.guideFrames ?? []).map((frame2) => frame2?.picture)
+          ])
+        ].filter((value2) => typeof value2 === "string" && value2.trim());
+      }
+      function sceneIssue(scene, cards, story) {
+        if (!scene || scene.render?.mode && scene.render.mode !== "generated_video") return;
+        const issue2 = (code, detail) => ({ code, what: `${code}: scene ${scene.no} ${detail}` });
+        const decision = staged(scene), oneTake = scene.videoDirection?.oneTake;
+        const takeWords = "is one uninterrupted take, which cannot hold the start, change and reaction shots of an action. Remove oneTake, or set videoDirection.stagedAction false when no contact is staged.";
+        if (planned(scene).length) {
+          if (oneTake) return issue2("action_one_take", takeWords);
+          if (decision !== true) return issue2("action_flag_required", "plans an action exchange. Set videoDirection.stagedAction true so every phase picture is kept for the video request.");
+          const problem = structureProblem(scene);
+          if (problem) return issue2("action_exchange_incomplete", problem + ".");
+          const order = orderProblem(scene, cards);
+          return order ? issue2("action_order", order + ".") : void 0;
+        }
+        if (decision === true) {
+          if (oneTake) return issue2("action_one_take", takeWords);
+          return issue2("action_exchange_required", 'stages action. Plan each exchange in pictureBeats as three beats in order, each with action {exchange, phase}: "start" (the move begins), "change" (the instant of contact) and "reaction" (its visible result). story_shot completeScene then adds their shots.');
+        }
+        if (decision === void 0) {
+          const words = actionWords(directionTexts(scene, cards));
+          if (words.length) return { words, ...issue2("action_decision_required", `describes ${quoted(words)}. Set videoDirection.stagedAction true and plan the exchange in pictureBeats, or false when no physical contact is staged.`) };
+          if (story?.actionDecisionVersion === 1 && [scene.videoDirection, ...(scene.parts ?? []).map((part) => part?.videoDirection)].some(Boolean))
+            return issue2("action_decision_required", "has a video direction with " + DECIDE);
+        }
+      }
+      const DECIDE = "no stagedAction decision. Set videoDirection.stagedAction true and plan each exchange in pictureBeats, or false when the scene stages no fight, chase, sports play or other physical contact.";
+      function undecided(scene, story) {
+        if (story?.actionDecisionVersion !== 1 || !scene || scene.render?.mode && scene.render.mode !== "generated_video") return;
+        if (staged(scene) === void 0) return `action_decision_required: scene ${scene.no} has ${DECIDE}`;
+      }
+      function introduced(issue2, before) {
+        return !!issue2 && (issue2.code !== before?.code || (issue2.words ?? []).some((word2) => !(before.words ?? []).includes(word2)));
+      }
+      function phaseOf(scene, card) {
+        if (!main2(card) || !card.pictureBeat) return;
+        const beat = planned(scene).find((row) => row.key === card.pictureBeat);
+        return beat && { exchange: beat.action.exchange, phase: beat.action.phase, beat: beat.key, opening: String(beat.opening ?? "") };
+      }
+      function missingShots(scene, cards) {
+        return planned(scene).filter((beat) => !cards.some((card) => main2(card) && card.pictureBeat === beat.key)).map((beat) => `${beat.action.exchange} ${beat.action.phase} (${beat.key})`);
+      }
+      function spans(scene, cards) {
+        return exchanges(scene).flatMap(({ key, beats }) => {
+          const keys4 = new Set(beats.map((beat) => beat.key));
+          const at2 = cards.flatMap((card, index) => main2(card) && keys4.has(card.pictureBeat) ? [index] : []);
+          return at2.length ? [{ key, from: Math.min(...at2), through: Math.max(...at2) }] : [];
+        });
+      }
+      const within2 = (rows2, index) => rows2.find((span) => span.from < index && index <= span.through);
+      function exchangeAt(scene, cards, index) {
+        return within2(spans(scene, cards), index)?.key;
+      }
+      function safeStart(scene, cards, index) {
+        const rows2 = spans(scene, cards);
+        let at2 = index;
+        for (let span; span = within2(rows2, at2); ) at2 = span.from;
+        if (at2 > 0) return at2;
+        at2 = index;
+        for (let span; span = within2(rows2, at2); ) at2 = span.through + 1;
+        return at2 < cards.length ? at2 : void 0;
+      }
+      function partProblem(scene, cards) {
+        for (const part of scene?.parts ?? []) {
+          const index = cards.findIndex((card) => card.id === part.from);
+          const exchange = index > 0 ? exchangeAt(scene, cards, index) : void 0;
+          if (!exchange) continue;
+          const safe = safeStart(scene, cards, index);
+          return `scene_part_action_split: ${part.from} is inside the exchange "${exchange}" of scene ${scene.no}. A part starts at an exchange's first shot or after its last reaction` + (safe !== void 0 ? `; ${cards[safe].id} keeps it whole.` : ".");
+        }
+      }
+      function coverage2(scene, cards) {
+        return exchanges(scene).map(({ key, beats }) => ({ exchange: key, phases: beats.map((beat) => {
+          const card = cards.find((row) => main2(row) && row.pictureBeat === beat.key);
+          return { phase: beat.phase, beat: beat.key, shotId: card?.id ?? null, image: card?.referenceImage ?? null };
+        }) }));
+      }
+      function advice(scene, cards) {
+        const lines = [];
+        const issue2 = sceneIssue(scene, cards);
+        if (issue2) lines.push(issue2.what);
+        const missing = missingShots(scene, cards);
+        if (missing.length) lines.push(`Scene ${scene.no} has no shot for ${missing.join(", ")}. Run story_shot completeScene before its shot images.`);
+        if (staged(scene) === false) {
+          const words = actionWords(directionTexts(scene, cards));
+          if (words.length) lines.push(`Scene ${scene.no} is declared without staged action and describes ${quoted(words)}. Its impact and reaction reach the video model as words only.`);
+        }
+        return lines;
+      }
+      const api2 = {
+        PHASES,
+        IMAGE_WORDS,
+        VIDEO_WORDS,
+        exchanges,
+        staged,
+        actionWords,
+        directionTexts,
+        sceneIssue,
+        undecided,
+        orderProblem,
+        introduced,
+        phaseOf,
+        missingShots,
+        spans,
+        exchangeAt,
+        safeStart,
+        partProblem,
+        coverage: coverage2,
+        advice
+      };
+      if (typeof module === "object" && module.exports) module.exports = api2;
+      else root.ACTION_EXCHANGES = api2;
+    })(typeof globalThis !== "undefined" ? globalThis : exports);
+  }
+});
+
 // ../skills/_shared/scene-references.js
 var require_scene_references = __commonJS({
   "../skills/_shared/scene-references.js"(exports, module) {
@@ -98053,14 +98293,19 @@ var require_scene_references = __commonJS({
       }
       return groups;
     }
-    function referenceConflict(scene, groups) {
+    function referenceConflict(scene, groups, cards = []) {
       const oversized = groups.find((group2) => group2.characters.length > MAX_SCENE_CHARACTERS);
       if (!oversized && groups.length < 2) return;
+      const { safeStart } = require_action_exchanges();
+      const whole = (id3) => {
+        const at2 = cards.findIndex((card) => card.id === id3), safe = at2 > 0 ? safeStart(scene, cards, at2) : void 0;
+        return at2 > 0 ? safe === void 0 ? void 0 : cards[safe].id : id3;
+      };
       const oneTake = scene.videoDirection?.oneTake;
       const group = oversized ?? groups[1];
       const shotId = group.shotIds[0];
       const characters = oversized ? group.characters : unique([...groups[0].characters, ...group.firstShotCharacters]);
-      const reason = oneTake ? "The requested one-take needs a staging decision." : oversized ? "Split this shot at each change of speaker. Keep the turns in playback order." : "Start a part at " + shotId + " with story_scene parts.";
+      const reason = oneTake ? "The requested one-take needs a staging decision." : oversized ? "Split this shot at each change of speaker. Keep the turns in playback order." : whole(shotId) ? "Start a part at " + whole(shotId) + " with story_scene parts." : "Its action exchange cannot be divided between parts. Give the exchange fewer speakers.";
       const message = "scene_cast_exceeded: scene " + scene.no + ", shot " + shotId + " references " + characters.join(", ") + ". " + reason;
       return {
         code: "scene_cast_exceeded",
@@ -98068,7 +98313,7 @@ var require_scene_references = __commonJS({
         shotId,
         characters,
         groups,
-        splitBefore: oneTake || oversized ? [] : groups.slice(1).map((g) => g.shotIds[0]),
+        splitBefore: oneTake || oversized ? [] : [...new Set(groups.slice(1).map((g) => whole(g.shotIds[0])).filter(Boolean))],
         executable: false,
         videoSubmitted: false,
         message
@@ -98594,7 +98839,7 @@ var require_scene_cast = __commonJS({
       const ownerOf = (ref, card) => registry2.ownerOf(ref, card, speakers);
       const conditioning = audioRoute || scene.videoDirection?.audio && scene.videoDirection.audio.mode !== "mix";
       const groups = ltx2 && !perShot && !conditioning ? sceneReferenceGroups(scene, cards, registry2) : [];
-      const conflict = referenceConflict(scene, groups);
+      const conflict = referenceConflict(scene, groups, cards);
       if (conflict) throw Object.assign(new Error(conflict.message), { report: conflict });
       if (ltx2 && !perShot && cards.some((card) => card.visual?.characterInputs?.length)) {
         const { resolveShotCharacterInputs } = require_character_panels();
@@ -104350,6 +104595,8 @@ var require_scene_parts = __commonJS({
           if (scene.videoDirection?.audio && (!part.videoDirection?.audio || part.videoDirection.audio.path === scene.videoDirection.audio.path))
             problems.push(`scene_part_audio: scene ${scene.no} has a scene-length track; give part ${LETTERS[i2 + 1]} its own edited track, and the scene part A's`);
         }
+        const split = (commonJS ? require_action_exchanges() : root.ACTION_EXCHANGES)?.partProblem(scene, cards);
+        if (split) problems.push(split);
         return problems;
       }
       const castIds = (value2) => [].concat(value2 || []).map((person) => typeof person === "string" ? person : person?.id).filter(Boolean);
@@ -128239,9 +128486,16 @@ function imageDirections(win, shot) {
 function sceneImageDirection(win, shot, frame2 = "start") {
   const spatial = imageDirections(win, shot);
   const words = ["axis", "continuity", "continuityChange", "lighting", "shotLight", "attention", "depthPolicy", "lensPolicy"].flatMap((key) => spatial?.[key] ? [attributeWords(key, spatial[key])] : []);
-  const opening = frame2 === "start" && pictureOpening(shot, win.STRUCTURE?.scenes.find((scene) => scene.no === shot.scene));
+  const scene = win.STRUCTURE?.scenes.find((scene2) => scene2.no === shot.scene);
+  const opening = frame2 === "start" && pictureOpening(shot, scene);
   if (opening) words.push("Visible in this opening picture: " + opening);
+  const phase = frame2 === "start" && actionPhase(shot, scene);
+  if (phase) words.push(load4("../../skills/storyboard/references/action-exchanges.js").IMAGE_WORDS[phase.phase]);
   return words.join(" ");
+}
+function actionPhase(shot, scene) {
+  const { phaseOf } = load4("../../skills/storyboard/references/action-exchanges.js");
+  return phaseOf(scene, shot);
 }
 function pictureOpening(shot, scene) {
   const { boundPictureBeat } = load4("../../skills/storyboard/references/structure-contract.js");
@@ -128618,7 +128872,7 @@ function deliveryDirection(lines) {
 }
 function shotDirectionWords(shot, positions = shot.openingPositions ?? [], shared6 = /* @__PURE__ */ new Set()) {
   const opening = positions.map((person) => person.character + ": " + person.position.replace(/[.!?]+$/, "") + ".").join(" ");
-  return [opening && "At the start of this shot, " + opening, shot.framing, shot.blocking, shot.action].filter((value2) => value2 && !shared6.has(value2)).join(" ");
+  return [opening && "At the start of this shot, " + opening, shot.phase, shot.framing, shot.blocking, shot.action].filter((value2) => value2 && !shared6.has(value2)).join(" ");
 }
 function sceneTimelineWords(timeline, scene, options = {}) {
   const { boundTurns, describeDelivery, modelFacing } = options;
@@ -129618,7 +129872,7 @@ var referenceContinuitySchema = external_exports.object({
   "Reference continuity groups must end at increasing card numbers."
 );
 var sceneVideoDirectionSchema = external_exports.object({
-  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase or choreographed action. Prepare a composition for each shot and use the available picture slots for the cast and changes in action."),
+  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Each phase is its own shot, picture and video reference. Set false when no contact is staged; a new board requires true or false on every scene direction."),
   referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
@@ -136094,6 +136348,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
   const render = load10("../../skills/storyboard/references/render-routing.js");
   const { shotCoverageSeconds, modelJoin } = load10("../../skills/storyboard/references/structure-contract.js");
   const members = raw;
+  const actionExchanges3 = load10("../../skills/storyboard/references/action-exchanges.js");
   const fps = scene.fps ?? 24;
   if (scene.oneTake && members.length !== 1) throw new Error("scene_one_take: an uninterrupted camera setup must have one shot");
   const shotIds = members.map((s2) => s2.id);
@@ -136213,6 +136468,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
         ...warnings.length ? { warnings } : {}
       };
     });
+    const phase = actionExchanges3.phaseOf(board?.STRUCTURE?.scenes?.find((row) => row.no === raw[index].scene), raw[index]);
     return {
       shotId,
       startFrame,
@@ -136220,6 +136476,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
       transition,
       framing,
       action: action2,
+      ...phase ? { phase: actionExchanges3.VIDEO_WORDS[phase.phase] } : {},
       ...incoming.transitionCue ? { transitionCue: incoming.transitionCue } : {},
       ...concise && notes.end ? { closingState: notes.end } : {},
       ...positions?.length ? { openingPositions: positions } : {},
@@ -137028,7 +137285,9 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     if (direction.sourceVideoPath) free = Math.min(free, 12 - (9 - free) - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0));
     const middle = cards.slice(1, -1);
     const changes = new Set(continuity.groups.map((group) => cards[group.throughCard - 1]));
-    for (const card of [...middle.filter((card2) => changes.has(card2)), ...middle.filter((card2) => !changes.has(card2))]) {
+    const { phaseOf } = load11("../../skills/storyboard/references/action-exchanges.js");
+    const rank2 = (card) => phaseOf(owner, card) ? 0 : changes.has(card) ? 1 : 2;
+    for (const card of [...middle].sort((a, b) => rank2(a) - rank2(b))) {
       const shotId = String(card.id);
       const start2 = timeline.images.find((pin) => pin.shotId === shotId && pin.role === "start" && !pin.reference);
       const file3 = start2?.path ?? (typeof card.referenceImage === "string" ? realpathSync7(path20.resolve(dir, card.referenceImage)) : void 0);
@@ -138444,7 +138703,10 @@ function routingContext(episode, shotId, sceneNo, selectionOnly, part, reviewBef
       sceneNo,
       selectionOnly,
       part,
-      reviewBeforePrompt ? (board, no) => requireSceneCameraReviews(episode, board, [no]) : void 0
+      reviewBeforePrompt ? (board, no) => {
+        requireSceneCameraReviews(episode, board, [no]);
+        requireWholeExchanges(board, no);
+      } : void 0
     );
   } catch (error2) {
     if (!reviewBeforePrompt || sceneNo === void 0 || !(error2 instanceof reader.MissingSceneDirection)) throw error2;
@@ -138542,7 +138804,7 @@ function sceneVideoTiming(board, episode, only) {
       if (fit.status === "split_required") {
         let run2 = 0;
         const starts = durations.flatMap((seconds2, i2) => {
-          const start = i2 && run2 <= fit.maxSeconds ? [shotIds[i2] + " (A " + Number(run2.toFixed(2)) + " s)"] : [];
+          const start = i2 && run2 <= fit.maxSeconds && !actionExchanges().exchangeAt(owner, cards, i2) ? [shotIds[i2] + " (A " + Number(run2.toFixed(2)) + " s)"] : [];
           run2 += seconds2 ?? 0;
           return start;
         });
@@ -139292,6 +139554,7 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
       if (issue2) throw new Error(issue2.what);
     }
   }
+  if (!historical) requireActionShots(resolved.context);
   for (let step = 0; ; step++) {
     try {
       let plan2 = buildVideoPlan(input, resolved, persist, step);
@@ -139315,7 +139578,8 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
         if (plan2.args.generateAudio === false || input.args.generateAudio === false || VIDEO_ADAPTERS[plan2.tool]?.voice === "supplied" || cueRows.some((cue) => !sent.includes(cue)))
           throw new Error("scene_opening_sound_required: the selected video request must carry the timed opening cue on its native soundtrack");
       }
-      if (resolved.context.sceneDirection?.stagedAction) plan2 = withActionReferenceCoverage(plan2, resolved.context);
+      if (resolved.context.sceneDirection?.stagedAction || (resolved.context.sceneMembers ?? []).some((card) => actionPhase(card, contextScene(resolved.context))))
+        plan2 = withActionReferenceCoverage(plan2, resolved.context);
       return historical && !input.basedOnPlanId ? plan2 : bindRevision(plan2, input.basedOnPlanId);
     } catch (error2) {
       if (!resolved.sceneTool || input.prompt !== void 0 || step >= SCENE_FIT_STEPS.length - (resolved.context.sceneDirection?.stagedAction ? 1 : 0) || !(error2 instanceof Error) || !error2.message.startsWith("scene_prompt_too_long")) throw error2;
@@ -139442,7 +139706,8 @@ function requiredPictureInputs(plan2, context2) {
         field2 = adapterPictureField(plan2, shotId, index, file3, digest6, startingPicture);
       }
       if (!field2) {
-        const splitAt = cards.length > 1 ? String(cards[index || 1].id) : void 0;
+        const seam = cards.length > 1 ? actionExchanges().safeStart(owner, cards, index || 1) ?? 0 : 0;
+        const splitAt = seam ? String(cards[seam].id) : void 0;
         const message = "shot_image_unbound: " + shotId + " " + picture2.role + " has no composition input on " + plan2.tool + (splitAt ? ". Split the same scene into parts at " + splitAt + " and replan each part." : ". This operation must accept the required picture on this shot.");
         throw Object.assign(new Error(message), { report: {
           code: "shot_image_unbound",
@@ -139453,7 +139718,7 @@ function requiredPictureInputs(plan2, context2) {
           shotId,
           role: picture2.role,
           tool: plan2.tool,
-          ...splitAt ? { splitBefore: splitAt, shotGroups: [cards.slice(0, index || 1), cards.slice(index || 1)].map((group) => group.map((card2) => card2.id)) } : {}
+          ...splitAt ? { splitBefore: splitAt, shotGroups: [cards.slice(0, seam), cards.slice(seam)].map((group) => group.map((card2) => card2.id)) } : {}
         } });
       }
       inputs2.push({ shotId, role: picture2.role, path: file3, sha256: digest6, field: field2 });
@@ -139587,17 +139852,94 @@ function withGuideFrameInputs(plan2, context2) {
   const { id: _id, ...body } = planManifest(plan2);
   return { ...plan2, guideFrameInputs, id: hash3({ ...body, guideFrameInputs }) };
 }
+var actionExchanges = () => load13("../../skills/storyboard/references/action-exchanges.js");
+var contextScene = (context2) => context2.board.STRUCTURE?.scenes?.find((scene) => scene.no === context2.sceneNo);
+function requireActionShots(context2) {
+  const scene = contextScene(context2);
+  if (!scene) return;
+  const cards = (context2.board.SCENES ?? []).filter((card) => card.scene === scene.no || context2.part && card.scene === void 0);
+  const missing = actionExchanges().missingShots(scene, cards);
+  if (missing.length) throw new Error("action_shot_missing: scene " + scene.no + " has no shot for " + missing.join(", ") + ". Add them with story_shot completeScene and draw their pictures before planning the video.");
+}
+function requireWholeExchanges(board, sceneNo) {
+  const scene = board.STRUCTURE?.scenes?.find((row) => row.no === sceneNo);
+  const seam = scene && actionExchanges().partProblem(scene, (board.SCENES ?? []).filter((card) => card.scene === sceneNo));
+  if (seam) throw new Error(seam);
+  const open3 = actionExchanges().undecided(scene, board.STORY);
+  if (open3) throw new Error(open3);
+  const order = scene && actionExchanges().orderProblem(scene, (board.SCENES ?? []).filter((card) => card.scene === sceneNo));
+  if (order) throw new Error(`action_order: scene ${sceneNo} ${order}.`);
+}
 function withActionReferenceCoverage(plan2, context2) {
   const files3 = planPictureFiles(plan2);
-  const shots = (context2.sceneMembers ?? []).map((card) => {
-    const file3 = fs15.realpathSync(path26.resolve(context2.episode, "storyboard", String(card.referenceImage)));
+  const board = context2.board, scene = contextScene(context2);
+  const cards = context2.sceneMembers ?? [];
+  const contract2 = load13(structurePath);
+  const phased = [];
+  const shots = cards.map((card, index) => {
+    const shotId = String(card.id);
+    const source3 = (board.SCENES ?? []).find((shot) => shot.id === shotId) ?? card;
+    const phase = actionPhase(source3, scene);
+    const opening = phase ? source3.referenceImage || contract2.shotImage(board, source3) || !index && context2.speechRoute?.opening : card.referenceImage;
+    if (phase && !opening) throw new Error("shot_image_required: draw " + shotId + " (" + phase.exchange + " " + phase.phase + ") with shot_image.");
+    const file3 = fs15.realpathSync(path26.resolve(context2.episode, "storyboard", String(opening)));
     verifyImageFile(file3);
-    return { shotId: String(card.id), path: file3, fileInRequest: files3.has(file3) };
+    if (!phase) return { shotId, path: file3, fileInRequest: files3.has(file3) };
+    const label = shotId + " shows the " + phase.phase + ' of the exchange "' + phase.exchange + '"';
+    const record4 = Object.values(source3.pictureSources ?? {}).find((pin) => pin.image === opening);
+    const frame2 = source3.visual?.frames;
+    if (!record4?.basis && !(frame2?.start === opening && frame2?.startBasis)) throw new Error("action_picture_unrecorded: " + label + " and its picture " + opening + " has no record of the phase it was drawn for. Make it with shot_image. An attached picture takes one shot_image editExisting pass.");
+    if (record4?.basis && record4.opening !== phase.opening || openingImageStale(board, source3, String(opening)))
+      throw new Error("action_picture_stale: " + label + " and its picture was drawn before that phase or its opening was set. Draw it again with shot_image.");
+    if (!files3.has(file3)) {
+      const seam = cards.length > 1 ? actionExchanges().safeStart(scene, cards, index || 1) : void 0;
+      throw new Error("action_image_unbound: " + label + " and " + plan2.tool + " does not receive its picture." + (seam ? " Split the scene into parts at " + String(cards[seam].id) + ", which keeps each exchange whole, and replan each part." : " Free a picture slot or choose an operation that takes every shot picture."));
+    }
+    phased.push({ shotId, shotNo: index + 1, exchange: phase.exchange, phase: phase.phase, beat: phase.beat, file: file3 });
+    return { shotId, path: file3, fileInRequest: true, exchange: phase.exchange, phase: phase.phase };
   });
+  if (phased.length) {
+    const { pictureIdentities } = load13("../../skills/storyboard/references/guide-frames.js");
+    const identities = pictureIdentities(phased.map((row) => row.file));
+    const seen = /* @__PURE__ */ new Map();
+    for (const row of phased) {
+      const key = row.exchange + "\n" + identities.get(row.file), other = seen.get(key);
+      if (other) throw new Error("action_picture_duplicate: " + other + " and " + row.shotId + ' of the exchange "' + row.exchange + '" use the same picture. Draw each phase as its own instant.');
+      seen.set(key, row.shotId);
+    }
+    const sent = typeof plan2.args.prompt === "string" ? plan2.args.prompt : plan2.sceneRequest?.prompt ?? "";
+    const marks = [...sent.matchAll(/\[Shot (\d+)\]|(?:^|\n)[ \t]*Shot (\d+):/g)].map((mark) => ({ no: Number(mark[1] ?? mark[2]), at: mark.index }));
+    const cuts = sent.split("Then cut directly.");
+    const passage = (no) => {
+      const at2 = marks.findIndex((mark) => mark.no === no);
+      if (at2 >= 0) return sent.slice(marks[at2].at, marks[at2 + 1]?.at ?? sent.length);
+      return !marks.length && cuts.length === cards.length ? cuts[no - 1] : void 0;
+    };
+    const namedReferences = (Array.isArray(plan2.args.references) && /\{[\w.-]+\}/.test(sent) ? plan2.args.references : []).flatMap((ref) => typeof ref.id === "string" && typeof ref.imagePath === "string" && fs15.existsSync(ref.imagePath) ? [{ id: ref.id, file: fs15.realpathSync(ref.imagePath) }] : []);
+    let cursor = 0;
+    for (const row of phased) {
+      const words = actionExchanges().VIDEO_WORDS[row.phase], own = passage(row.shotNo);
+      const at2 = own === void 0 ? sent.indexOf(words, cursor) : own.includes(words) ? cursor : -1;
+      if (at2 < 0) throw new Error("action_phase_unstated: the video prompt does not say that " + row.shotId + " opens on the " + row.phase + ' of the exchange "' + row.exchange + '". Add this sentence to shot ' + row.shotNo + ": " + words);
+      if (own === void 0) cursor = at2 + words.length;
+      const named = namedReferences.find((ref) => ref.file === row.file);
+      if (named && !(own ?? sent).includes("{" + named.id + "."))
+        throw new Error("action_picture_unnamed: " + row.shotId + " opens on the " + row.phase + ' of the exchange "' + row.exchange + '" and the video prompt never names its picture in shot ' + row.shotNo + ". Add: Use {" + named.id + ".image} as the composition guide for this shot.");
+    }
+  }
   const distinctInputPictures = new Set([...files3].map((file3) => plan2.inputs[file3] ?? verifyImageFile(file3).sha256)).size;
   if (!distinctInputPictures && plan2.execution === "server")
     throw new Error("action_image_input_required: this operation has no bound picture for the staged action. Plan a compatible image input on the selected model.");
-  const actionReferenceCoverage = { distinctInputPictures, shots, ...context2.unavailableActionFaces ? { unavailableFaces: context2.unavailableActionFaces } : {} };
+  const exchanges = [...new Set(phased.map((row) => row.exchange))].map((exchange) => ({
+    exchange,
+    shots: phased.filter((row) => row.exchange === exchange).map(({ shotId, phase, beat }) => ({ shotId, phase, beat }))
+  }));
+  const actionReferenceCoverage = {
+    distinctInputPictures,
+    shots,
+    ...exchanges.length ? { exchanges } : {},
+    ...context2.unavailableActionFaces ? { unavailableFaces: context2.unavailableActionFaces } : {}
+  };
   const { id: _id, ...body } = planManifest(plan2);
   return { ...plan2, actionReferenceCoverage, id: hash3({ ...body, actionReferenceCoverage }) };
 }
@@ -143116,6 +143458,10 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
   summary: nonEmpty.describe("What the viewer sees here, in the story language"),
   opening: nonEmpty.refine((value2) => !nonEnglishOutsideQuotes(value2), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out."),
   setupId: nonEmpty.optional().describe("Camera setup for this opening. A cut to a different setup begins a new picture beat."),
+  action: external_exports.object({
+    exchange: nonEmpty.describe("Stable key of one cause and effect in this scene: a strike, a throw, a shot at goal"),
+    phase: external_exports.enum(["start", "change", "reaction"]).describe("start: the move begins, nothing touched yet. change: the instant of contact. reaction: its visible result on the one who received it.")
+  }).strict().optional().describe("On a staged action scene, the phase of an exchange this picture shows. Every exchange has one start, one change and at least one reaction, in that order, each on its own beat."),
   boundaryReasons: external_exports.array(external_exports.enum(["speaker", "sentence", "setup", "visual"])).nonempty().optional(),
   sourceSpeech: external_exports.object({ sentenceId: nonEmpty, source: nonEmpty, text: nonEmpty, start: external_exports.number().int().nonnegative(), end: external_exports.number().int().positive() }).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence").optional(),
   scenarioEvidence: external_exports.record(nonEmpty, nonEmpty).optional().describe("For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot."),
@@ -143703,6 +144049,11 @@ function readStoryboard(args) {
     };
   });
   result.crossSceneSharedPictures = [...pictured].filter(([, cards]) => new Set(cards.map((card) => card.scene)).size > 1).map(([image2, cards]) => ({ image: image2, cards }));
+  result.actionCoverage = (win.STRUCTURE?.scenes ?? []).flatMap((scene) => {
+    const members = (win.SCENES ?? []).filter((card) => card.scene === scene.no);
+    const exchanges = actionExchanges2().coverage(scene, members), open3 = actionExchanges2().advice(scene, members);
+    return exchanges.length || open3.length ? [{ scene: scene.no, exchanges, open: open3 }] : [];
+  });
   result.guideCoverage = loadFromHere2(join13(REFERENCES_DIR, "guide-frames.js")).guideCoverage(win, dirname10(file3));
   result.scenarioContinuity = scenarioContinuity(file3, win);
   result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings, dirname10(file3));
@@ -144517,6 +144868,8 @@ function applyPatch(win, patch, opts = {}) {
   const findings = [...referenceNotes, ...joinNotes, ...editImpact(win, next), ...clicheChoiceKept ? [clicheChoiceKept] : [], ...clicheModeChanged ? [clicheModeChanged] : []];
   if (win.STORY?.sceneCameraVersion === 1 && next.STORY?.sceneCameraVersion !== 1)
     findings.push({ level: "bad", code: "scene_camera_version", where: "STORY", what: "Keep sceneCameraVersion on a board with scene-owned camera moves." });
+  if (win.STORY?.actionDecisionVersion === 1 && next.STORY?.actionDecisionVersion !== 1)
+    findings.push({ level: "bad", code: "action_decision_version", where: "STORY", what: "Keep actionDecisionVersion on a board whose scenes state their stagedAction decision." });
   if (win.STORY?.shotBoundaryVersion === 1 && next.STORY?.shotBoundaryVersion !== 1)
     findings.push({ level: "bad", code: "shot_boundary_version", where: "STORY", what: "Keep shotBoundaryVersion on a board with required shot openings." });
   if (win.STORY?.scenePlaceVersion === 1 && next.STORY?.scenePlaceVersion !== 1)
@@ -144754,6 +145107,11 @@ function applyStoryboard(args, opts = {}) {
     const production = next.PRODUCTION;
     const partIssue = loadFromHere2(join13(REFERENCES_DIR, "scene-parts.js")).partProblems(scene, members)[0];
     if (partIssue) throw new Error(partIssue);
+    const actionIssue = actionExchanges2().sceneIssue(scene, members, next.STORY);
+    const cameFrom = new Set(members.map((card) => (win.SCENES ?? []).find((old) => old.id === card.id)?.scene).filter((no) => no !== void 0));
+    const earlier = cameFrom.size === 1 ? win.STRUCTURE?.scenes?.find((old) => old.no === [...cameFrom][0]) : previous;
+    if (actionIssue && actionExchanges2().introduced(actionIssue, earlier && actionExchanges2().sceneIssue(earlier, (win.SCENES ?? []).filter((card) => card.scene === earlier.no), win.STORY)))
+      throw new Error(actionIssue.what);
     const changed = !previous || scene.render?.mode !== previous.render?.mode || sameShape(scene.videoDirection) !== sameShape(previous.videoDirection) || sameShape(scene.parts) !== sameShape(previous.parts);
     const h3 = () => {
       if (scene.render && scene.render.mode !== "generated_video") return false;
@@ -145030,7 +145388,7 @@ function writeOutline(path43, sha2563, win, structure, shots, language, opening,
   const takesLanguage = !!language && story?.language === void 0 && !written;
   const editorial = { ...opening ? { opening } : {}, ...titlePlan ? { titlePlan } : {} };
   const globals = story ? takesLanguage || opening || titlePlan ? { STORY: { ...story, ...takesLanguage ? { language } : {}, ...editorial } } : void 0 : {
-    STORY: { version: "story-v2", authoring: "story-first", ...!written ? { sceneCameraVersion: 1, shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1 } : {}, ...speech ? { language: speech } : {}, ...editorial },
+    STORY: { version: "story-v2", authoring: "story-first", ...!written ? { sceneCameraVersion: 1, shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, actionDecisionVersion: 1 } : {}, ...speech ? { language: speech } : {}, ...editorial },
     ...handoff?.FORMAT && win.FORMAT === void 0 ? { FORMAT: handoff.FORMAT } : {},
     ...handoff?.PRODUCTION && win.PRODUCTION === void 0 ? { PRODUCTION: handoff.PRODUCTION } : {},
     // A type that applies clichés by default starts with an open record, so each write says it is undecided
@@ -145220,12 +145578,14 @@ function scenarioContinuity(file3, win) {
   const reader = loadFromHere2(join13(REFERENCES_DIR, "scenario-continuity.js"));
   return reader.readScenarioContinuity(dirname10(file3), win);
 }
+var actionExchanges2 = () => loadFromHere2(join13(REFERENCES_DIR, "action-exchanges.js"));
 function picturePlanAdvice(scene, win) {
+  const action2 = actionExchanges2().advice(scene, (win.SCENES ?? []).filter((card) => card.scene === scene.no));
   if (!scene.pictureBeats?.length) {
-    return win.STORY?.pictureCoverageVersion === 1 ? [`Scene ${scene.no}: plan the visible moments in story_scene.pictureBeats before making its shot pictures.`] : [];
+    return [...action2, ...win.STORY?.pictureCoverageVersion === 1 ? [`Scene ${scene.no}: plan the visible moments in story_scene.pictureBeats before making its shot pictures.`] : []];
   }
   const { missing, issues } = pictureCoverage(scene, win.SCENES ?? []);
-  return [...issues, ...missing.length ? [`Scene ${scene.no} needs pictures for ${missing.join(", ")}. Bind existing cards or use story_shot.completeScene.`] : []];
+  return [...action2, ...issues, ...missing.length ? [`Scene ${scene.no} needs pictures for ${missing.join(", ")}. Bind existing cards or use story_shot.completeScene.`] : []];
 }
 function pictureCoverage(scene, shots) {
   const beats = scene.pictureBeats ?? [];
@@ -146481,8 +146841,10 @@ function shotImageRequest(args) {
   const handoff = requirePromptHandoff(timingEpisode(scenesPath(args.path)), win);
   const cards = win.SCENES ?? [];
   const card = cards[shotIndex(cards, args.id, "shot_image")];
-  locationContract().requireStoryboardPreviz(win, dirname10(scenesPath(args.path)), card.scene);
   const owner = win.STRUCTURE?.scenes.find((scene) => scene.no === card.scene);
+  const unshot = owner ? actionExchanges2().missingShots(owner, cards.filter((member) => member.scene === owner.no)) : [];
+  if (unshot.length) throw new Error(`action_shot_missing: scene ${owner.no} has no shot for ${unshot.join(", ")}. Add them with story_shot completeScene before drawing its pictures.`);
+  locationContract().requireStoryboardPreviz(win, dirname10(scenesPath(args.path)), card.scene);
   if (args.guideFrame && (args.role || args.frame === "end" || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.preserve))
     throw new Error("shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references");
   const guide = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1] : void 0;
@@ -146514,12 +146876,20 @@ function shotImageRequest(args) {
     request.warnings.push({ level: "warn", code: "picture_coverage", where: `scene ${owner.no}`, what });
   const continuity = scenarioContinuity(scenesPath(args.path), win);
   request.warnings.push(...continuity.findings.filter((f3) => !f3.scenes.length || owner && f3.scenes.includes(owner.no)));
+  const phase = actionExchanges2().phaseOf(owner, card);
+  if (phase && frame2 === "start") request.warnings.push({
+    level: "warn",
+    code: "action_phase_check",
+    where: args.id,
+    what: `action_phase_check: ${args.id} is the ${phase.phase} of the exchange "${phase.exchange}". Before completing, compare the picture with: ${actionExchanges2().IMAGE_WORDS[phase.phase]}`
+  });
   if (adoptRole === "scene_start" || adoptRole === "shot_reference") {
     const opening = pictureOpening(card, owner);
     const source3 = card.pictureSources?.[adoptRole];
     const image2 = adoptRole === "scene_start" ? owner?.frames?.start : card.referenceImage;
     if (args.editExisting && !args.reframe) {
       if (source3 && source3.image === image2) request.pictureOpening = source3.opening;
+      else if (phase) request.pictureOpening = opening;
     } else if (openingGuide || card.pictureBeat || source3) request.pictureOpening = opening;
   }
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request, win);
@@ -147043,6 +147413,7 @@ function recordShotImage(args, request) {
     if (!owner || shots[index].scene !== owner.no) throw new Error("scene_image_scope: image owner changed");
     const staging = request.location ? { locationId: request.location } : {};
     const cardBefore = (win.SCENES ?? [])[index];
+    const sceneOpeningBefore = owner.frames?.start;
     const guide = cardBefore.visual?.guideFrames?.find((row) => row.triggers.includes("opening") || row.cameraAnchor === "start");
     const first = shots.find((card2) => card2.scene === owner.no && !["broll", "outro"].includes(card2.type));
     const take = first === shots[index] ? owner : owner.parts?.find((part) => part.from === args.id);
@@ -147080,7 +147451,10 @@ function recordShotImage(args, request) {
     }
     if (request.pictureOpening !== void 0 && request.sceneImageRole !== "scene_end") {
       const card2 = shots[index];
-      const basis = args.editExisting && !args.reframe ? card2.pictureSources?.[request.sceneImageRole]?.basis : win.STORY?.shotBoundaryVersion === 1 ? startImageBasis(card2, win.FORMAT, sceneImageDirection(win, card2)) : void 0;
+      const phase = actionExchanges2().phaseOf(owner, card2), prior = card2.pictureSources?.[request.sceneImageRole];
+      const edited = request.sceneImageRole === "scene_start" ? sceneOpeningBefore : cardBefore.referenceImage;
+      const current = () => startImageBasis(card2, win.FORMAT, sceneImageDirection(win, card2));
+      const basis = args.editExisting && !args.reframe ? phase && prior?.image !== edited ? current() : prior?.basis : win.STORY?.shotBoundaryVersion === 1 || phase ? current() : void 0;
       const pin = { image: rel, opening: request.pictureOpening, ...basis ? { basis } : {} };
       const pictureSources = { ...card2.pictureSources, [request.sceneImageRole]: pin };
       if (request.sceneImageRole === "scene_start" && card2.referenceImage === rel) pictureSources.shot_reference = pin;
@@ -147613,8 +147987,8 @@ var episodeAuthoringTools = [
 ];
 var storyboardAliases = [
   { name: "storyboard_sequence", source: "story_sequence", description: "Create or revise the episode sequences and their story purposes." },
-  { name: "storyboard_scene", source: "story_scene", description: "Direct a scene and its outgoing edit. Set directionDefaults.cameraMoves by pictureBeat with the technique, cue, target, physical path and end. Unlisted setups hold. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff." },
-  { name: "storyboard_shot", source: "story_shot", description: "Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
+  { name: "storyboard_scene", source: "story_scene", description: "Direct a scene and its outgoing edit. For staged action set videoDirection.stagedAction and plan each exchange as start, change and reaction pictureBeats with action {exchange, phase}. Set directionDefaults.cameraMoves by pictureBeat with the technique, cue, target, physical path and end. Unlisted setups hold. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff." },
+  { name: "storyboard_shot", source: "story_shot", description: "Bind a pictureBeat to one shot. completeScene adds the start, change and reaction shots of each action exchange. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
 ];
 
 // src/tiktok-client.ts
@@ -158282,7 +158656,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
 
 For story-led scenes add turn, charge and out (skills/storyboard/references/story-interest.md). Moving a scene removes it from its old sequence. An unknown sequence raises story_order. Story-first boards share story_sequence's cast checks (cast_required, cast_source_missing, character_panel_missing). Local file only.
 
-Write pictureBeats in viewing order before timing. Show the trigger, choice and result. Combine evidence that fits one picture. Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. A scene is one place, one continuous stretch of time and one event; a new view, speaker or model limit never starts one. Before images, read boundaryReview.sceneBoundaries for joins in the same place and continuous time and flag them on existing boards. A scene longer than one model call, or with more voices than one call binds, is generated in parts: parts names the shot where each later part starts (at a completed action, reaction or thought from the candidates scene_duration_exceeded names) with that part's own videoDirection (prompt, referenceContinuity, h3Pacing, audio); the scene keeps its number. parts:null removes them. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Gateway MiniMax H3 requires videoDirection.referenceContinuity at scene authoring: describe the opening layout, the visible bridge to the closing layout, and ordered groups of cards that share each dramatic beat. Direct each generated camera move on this scene in directionDefaults.cameraMoves, keyed by pictureBeat with technique, cue, target, path and end. Unlisted beats hold; [] means a fixed scene. On the moving shot supply guideFrames.cameraAnchor start, optional via, end. Read sceneCameraPlans for guides and sceneCameraRanges for parts and shots. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
+Write pictureBeats in viewing order before timing. Show the trigger, choice and result. Combine evidence that fits one picture. Staged action: see beat.action. Keep an action with its immediate reaction and consequence across shot changes. A silent insert or a different camera setup can stay in the same scene. Before timing a new outline, read each last action into the next opening. Keep an immediate reply or completed gesture in the same scene across shot or lyric changes. A scene is one place, one continuous stretch of time and one event; a new view, speaker or model limit never starts one. Before images, read boundaryReview.sceneBoundaries for joins in the same place and continuous time and flag them on existing boards. A scene longer than one model call, or with more voices than one call binds, is generated in parts: parts names the shot where each later part starts (at a completed action, reaction or thought from the candidates scene_duration_exceeded names) with that part's own videoDirection (prompt, referenceContinuity, h3Pacing, audio); the scene keeps its number. parts:null removes them. Declare everyone who speaks, including off-screen dialogue and voiceover, in stable cast order. Use [] for silence. Assign each designated face reference to its cast member, including a silent participant whose appearance matters. Gateway MiniMax H3 requires videoDirection.referenceContinuity at scene authoring: describe the opening layout, the visible bridge to the closing layout, and ordered groups of cards that share each dramatic beat. Direct each generated camera move on this scene in directionDefaults.cameraMoves, keyed by pictureBeat with technique, cue, target, path and end. Unlisted beats hold; [] means a fixed scene. On the moving shot supply guideFrames.cameraAnchor start, optional via, end. Read sceneCameraPlans for guides and sceneCameraRanges for parts and shots. For generated scenes, videoDirection records the opening positions, shared direction, scene fps and one continuous audio file with beat cues. Set oneTake only for an explicitly uninterrupted camera view. Place every setup on its own story_shot card.
 
 Set render on the scene to choose the production route for all of its shots and parts.
 
@@ -158347,7 +158721,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "story_shot",
     title: "Write shot stories (story step 3 of 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: `Use scene pictureBeats to plan the visible causes and changes a viewer needs. Bind existing cards with pictureBeat. With completeScene and shots:[] the writer inserts the missing moments in order and keeps existing cards. Inspect storyboard_read.pictureCoverage. Once the scene has its directed shots, use location_manage bind and animatic to render its cameras and blocking. Start a separate shot for each spoken sentence and speaker change, and whenever the camera composition or shot size changes. Keep each sentence whole on its shot, whatever its length; a view change waits for its end or becomes a continuous move. For a scene move add guideFrames with cameraAnchor start, optional via, and end to the same shot. Do not create another cut or spoken turn for a waypoint. Each shot has one opening image. Describe gestures, reactions and the closing state in shot_prompt. A cut to a detail gets its own shot and opening. Keep duration on the scene or part. Describe shots in order with action and cut cues. Bind a required opening composition for every shot with referenceImage or its opening frame. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. Each shot may cover one short sentence and a silent reaction in the same setup. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
+    description: `Use scene pictureBeats to plan the visible causes and changes a viewer needs. Bind existing cards with pictureBeat. With completeScene and shots:[] the writer inserts the missing moments in order and keeps existing cards. Inspect storyboard_read.pictureCoverage. Once the scene has its directed shots, use location_manage bind and animatic to render its cameras and blocking. Start a separate shot for each spoken sentence and speaker change, and whenever the camera composition or shot size changes. Keep each sentence whole on its shot, whatever its length; a view change waits for its end or becomes a continuous move. For a scene move add guideFrames with cameraAnchor start, optional via, and end to the same shot. Do not create another cut or spoken turn for a waypoint. Each shot has one opening image. Describe gestures, reactions and the closing state in shot_prompt. A cut to a detail gets its own shot and opening. On a staged action scene completeScene adds one card for the start, the change and the reaction of each exchange; shot_image and video_plan refuse while a phase has no card (action_shot_missing). Keep duration on the scene or part. Describe shots in order with action and cut cues. Bind a required opening composition for every shot with referenceImage or its opening frame. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. Each shot may cover one short sentence and a silent reaction in the same setup. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
 
 Use transitionCue on an incoming untimed shot for a model-directed cut within one take. Keep the opening shot of each scene or part free of a cut cue. Use shot_icons for untimed framing and camera moves. On a frame-timed route, use timeline.framing. For an incoming whip_pan or foreground_wipe, write timeline.transitionCue with the direction and landing or the occluding object and reveal. The model gets the cue as prose. Do NOT pass top-level characters, dialogue, narration, camera, visual fields or a title \u2014 the input refuses them; a shot's title is on-screen text, which a full_video cut never carries. Once every shot has its story, shot_characters and shot_dialogue come next, then shot_icons; on a board these tools started (STORY.authoring "story-first") storyboard_apply refuses a shot without scene and summary.
 
@@ -160665,7 +161039,7 @@ function chrome(args, until) {
     child.on("error", (e2) => finish(new Error(`cover_chrome_failed: ${e2.message}`)));
     child.on("close", (code) => {
       if (until && existsSync40(until)) finish();
-      else if (!until && code === 0) finish();
+      else if (!until && (code === 0 || /<\/html>\s*$/i.test(out))) finish();
       else finish(new Error(`cover_chrome_failed: Chrome exited ${code}${until ? " without writing the screenshot" : ""}`));
     });
   });

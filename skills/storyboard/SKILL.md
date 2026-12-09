@@ -247,7 +247,7 @@ findings before detailed shot work. Give the director the verified story and ass
 paths. Collect independent reviews from the read-only `storyboard-reviewer`.
 
 Save episode files under `data/<channel>/episodes/<topic>/`.
-For a fight, chase or other choreographed action, set `videoDirection.stagedAction: true` on the scene. Apply [fight staging](references/action-direction.md#stage-a-fictional-fight) when planning the action, reference pictures and camera.
+For a fight, chase, sports play or other staged contact, set `videoDirection.stagedAction: true` on the scene and plan each exchange in `pictureBeats` as a `start`, a `change` and a `reaction` beat with `action: {exchange, phase}`. Each becomes its own shot and opening picture. Every other scene's `videoDirection` says `stagedAction: false`; a new board refuses a direction without the decision. Read `storyboard_read.actionCoverage` for the shot and picture of every phase. Apply [fight staging](references/action-direction.md#stage-a-fictional-fight) when planning the action, reference pictures and camera.
 The review derives camera icons, cut connections and planned length bars from existing shot fields.
 For related cuts, use [shot continuity](references/shot-continuity.md): stage concrete
 opening/closing poses and shared blocking before choosing source images. Keep dependent

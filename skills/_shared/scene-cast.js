@@ -166,7 +166,7 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
   const ownerOf = (ref, card) => registry.ownerOf(ref, card, speakers);
   const conditioning = audioRoute || scene.videoDirection?.audio && scene.videoDirection.audio.mode !== 'mix';
   const groups = ltx && !perShot && !conditioning ? sceneReferenceGroups(scene, cards, registry) : [];
-  const conflict = referenceConflict(scene, groups);
+  const conflict = referenceConflict(scene, groups, cards);
   if (conflict) throw Object.assign(new Error(conflict.message), {report:conflict});
   if (ltx && !perShot && cards.some(card => card.visual?.characterInputs?.length)) {
     const {resolveShotCharacterInputs} = require('../channel/references/character-panels.js');

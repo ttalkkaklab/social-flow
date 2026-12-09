@@ -1,5 +1,5 @@
-import type { Board, Finding } from './storyboard.js';
-import { openingImageStale } from './shot-image-basis.js';
+import type { Board, Finding, Shot } from './storyboard.js';
+import { actionPhase, openingImageStale } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
 import { bindRegisteredPanels, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords, type SceneRequest } from './scene-video.js';
 import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
@@ -95,7 +95,7 @@ export function routingContext(episode: string, shotId?: string, sceneNo?: numbe
     MissingSceneDirection: new (...args: never[]) => Error & {members: Record<string,unknown>[]; selection: Selection; board: Record<string,unknown>};
   };
   try { return reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part,
-    reviewBeforePrompt ? (board, no) => requireSceneCameraReviews(episode, board, [no]) : undefined); }
+    reviewBeforePrompt ? (board, no) => { requireSceneCameraReviews(episode, board, [no]); requireWholeExchanges(board, no); } : undefined); }
   catch (error) {
     if (!reviewBeforePrompt || sceneNo === undefined || !(error instanceof reader.MissingSceneDirection)) throw error;
     if (error.selection.engine === 'astra-genai' && error.selection.model === 'minimax-h3' &&
@@ -198,7 +198,7 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
         // The story keeps its scene. Name where part B could start with part A inside one call; the author picks a completed action there.
         let run = 0;
         const starts = durations.flatMap((seconds, i) => {
-          const start = i && run <= fit.maxSeconds! ? [shotIds[i] + ' (A ' + Number(run.toFixed(2)) + ' s)'] : [];
+          const start = i && run <= fit.maxSeconds! && !actionExchanges().exchangeAt(owner, cards, i) ? [shotIds[i] + ' (A ' + Number(run.toFixed(2)) + ' s)'] : [];
           run += seconds ?? 0;
           return start;
         });
@@ -335,7 +335,8 @@ export const videoPlanSchema = z.object({ episode: z.string().min(1), sceneNo: z
   operation: z.string().optional(), tool: z.string().optional(), args: z.record(z.unknown()).default({}) }).strict();
 export const videoExecuteSchema = z.object({ episode: z.string().min(1), planId: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 export interface VideoPlan {
-  actionReferenceCoverage?: {distinctInputPictures:number; shots:{shotId:string; path:string; fileInRequest:boolean}[]; unavailableFaces?:string[]};
+  actionReferenceCoverage?: {distinctInputPictures:number; shots:{shotId:string; path:string; fileInRequest:boolean; exchange?:string; phase?:string}[];
+    exchanges?:{exchange:string; shots:{shotId:string; phase:string; beat:string}[]}[]; unavailableFaces?:string[]};
   h3BackgroundMusic?: boolean;
   viewingIntent?: ReturnType<typeof composeH3Scene>['viewingIntent'];
   higgsfieldQuote?: HiggsfieldQuote;
@@ -948,6 +949,7 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
       if (issue) throw new Error(issue.what);
     }
   }
+  if (!historical) requireActionShots(resolved.context);
   for (let step = 0; ; step++) {
     try {
       let plan = buildVideoPlan(input, resolved, persist, step);
@@ -970,7 +972,8 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
             VIDEO_ADAPTERS[plan.tool]?.voice === 'supplied' || cueRows.some(cue => !sent.includes(cue)))
           throw new Error('scene_opening_sound_required: the selected video request must carry the timed opening cue on its native soundtrack');
       }
-      if (resolved.context.sceneDirection?.stagedAction) plan = withActionReferenceCoverage(plan,resolved.context);
+      if (resolved.context.sceneDirection?.stagedAction || (resolved.context.sceneMembers ?? []).some(card => actionPhase(card as Shot,contextScene(resolved.context))))
+        plan = withActionReferenceCoverage(plan,resolved.context);
       // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
       return historical && !input.basedOnPlanId ? plan : bindRevision(plan, input.basedOnPlanId);
     }
@@ -1108,13 +1111,15 @@ function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
         field = adapterPictureField(plan,shotId,index,file,digest,startingPicture);
       }
       if (!field) {
-        const splitAt = cards.length > 1 ? String(cards[index || 1].id) : undefined;
+        // Propose a seam that keeps every action exchange in one part.
+        const seam = cards.length > 1 ? actionExchanges().safeStart(owner,cards,index || 1) ?? 0 : 0;
+        const splitAt = seam ? String(cards[seam].id) : undefined;
         const message = 'shot_image_unbound: ' + shotId + ' ' + picture.role + ' has no composition input on ' + plan.tool +
           (splitAt ? '. Split the same scene into parts at ' + splitAt + ' and replan each part.' :
             '. This operation must accept the required picture on this shot.');
         throw Object.assign(new Error(message),{report:{code:'shot_image_unbound',message,videoSubmitted:false,
           sceneNo:plan.sceneNo,part:plan.part,shotId,role:picture.role,tool:plan.tool,
-          ...(splitAt ? {splitBefore:splitAt,shotGroups:[cards.slice(0,index || 1),cards.slice(index || 1)].map(group => group.map(card => card.id))} : {})}});
+          ...(splitAt ? {splitBefore:splitAt,shotGroups:[cards.slice(0,seam),cards.slice(seam)].map(group => group.map(card => card.id))} : {})}});
       }
       inputs.push({shotId,role:picture.role,path:file,sha256:digest,field});
     }
@@ -1256,17 +1261,118 @@ function withGuideFrameInputs(plan: VideoPlan, context: Context): VideoPlan {
   return {...plan,guideFrameInputs,id:hash({...body,guideFrameInputs})};
 }
 
+const actionExchanges = () => load('../../skills/storyboard/references/action-exchanges.js') as {
+  missingShots(scene: unknown, cards: unknown[]): string[];
+  partProblem(scene: unknown, cards: unknown[]): string | undefined;
+  undecided(scene: unknown, story: unknown): string | undefined;
+  orderProblem(scene: unknown, cards: unknown[]): string | undefined;
+  safeStart(scene: unknown, cards: unknown[], index: number): number | undefined;
+  exchangeAt(scene: unknown, cards: unknown[], index: number): string | undefined;
+  VIDEO_WORDS: Record<string,string>;
+};
+const contextScene = (context: Context) => (context.board as Board).STRUCTURE?.scenes?.find(scene => scene.no === context.sceneNo);
+
+/** Every planned phase of the scene's exchanges has its shot before any part of the scene is planned. */
+function requireActionShots(context: Context) {
+  const scene = contextScene(context);
+  if (!scene) return;
+  // A part view detaches the other parts' cards from the scene. They are still its shots.
+  const cards = ((context.board as Board).SCENES ?? []).filter(card => card.scene === scene.no || context.part && card.scene === undefined);
+  const missing = actionExchanges().missingShots(scene,cards);
+  if (missing.length) throw new Error('action_shot_missing: scene ' + scene.no + ' has no shot for ' + missing.join(', ') +
+    '. Add them with story_shot completeScene and draw their pictures before planning the video.');
+}
+
+/** A board write refuses a part that starts inside an exchange, a missing decision and phase shots out of order. A board edited by hand is stopped before it is planned. */
+function requireWholeExchanges(board: Board, sceneNo: number) {
+  const scene = board.STRUCTURE?.scenes?.find(row => row.no === sceneNo);
+  const seam = scene && actionExchanges().partProblem(scene,(board.SCENES ?? []).filter(card => card.scene === sceneNo));
+  if (seam) throw new Error(seam);
+  const open = actionExchanges().undecided(scene,board.STORY);
+  if (open) throw new Error(open);
+  const order = scene && actionExchanges().orderProblem(scene,(board.SCENES ?? []).filter(card => card.scene === sceneNo));
+  if (order) throw new Error(`action_order: scene ${sceneNo} ${order}.`);
+}
+
+/**
+ * A staged action reports which shot pictures the request carries. Each phase of an exchange (start, change,
+ * reaction) must be there: drawn for that phase, distinct from its neighbours, in the request and named in the prompt.
+ */
 function withActionReferenceCoverage(plan: VideoPlan, context: Context): VideoPlan {
   const files = planPictureFiles(plan);
-  const shots = (context.sceneMembers ?? []).map(card => {
-    const file = fs.realpathSync(path.resolve(context.episode,'storyboard',String(card.referenceImage)));
+  const board = context.board as Board, scene = contextScene(context);
+  const cards = context.sceneMembers ?? [];
+  const contract = load(structurePath);
+  const phased: {shotId:string; shotNo:number; exchange:string; phase:string; beat:string; file:string}[] = [];
+  const shots = cards.map((card,index) => {
+    const shotId = String(card.id);
+    const source = (board.SCENES ?? []).find(shot => shot.id === shotId) ?? card as Shot;
+    const phase = actionPhase(source,scene);
+    const opening = phase ? source.referenceImage || contract.shotImage(board,source) || (!index && context.speechRoute?.opening) : card.referenceImage;
+    if (phase && !opening) throw new Error('shot_image_required: draw ' + shotId + ' (' + phase.exchange + ' ' + phase.phase + ') with shot_image.');
+    const file = fs.realpathSync(path.resolve(context.episode,'storyboard',String(opening)));
     verifyImageFile(file);
-    return {shotId:String(card.id),path:file,fileInRequest:files.has(file)};
+    if (!phase) return {shotId,path:file,fileInRequest:files.has(file)};
+    const label = shotId + ' shows the ' + phase.phase + ' of the exchange "' + phase.exchange + '"';
+    // shot_image records what a picture was drawn from: on the card's picture source, or on its start frame.
+    const record = Object.values(source.pictureSources ?? {}).find(pin => pin.image === opening);
+    const frame = source.visual?.frames as {start?:string; startBasis?:string} | undefined;
+    if (!record?.basis && !(frame?.start === opening && frame?.startBasis)) throw new Error('action_picture_unrecorded: ' + label + ' and its picture ' + opening +
+      ' has no record of the phase it was drawn for. Make it with shot_image. An attached picture takes one shot_image editExisting pass.');
+    if (record?.basis && record.opening !== phase.opening || openingImageStale(board,source,String(opening)))
+      throw new Error('action_picture_stale: ' + label + ' and its picture was drawn before that phase or its opening was set. Draw it again with shot_image.');
+    if (!files.has(file)) {
+      const seam = cards.length > 1 ? actionExchanges().safeStart(scene,cards,index || 1) : undefined;
+      throw new Error('action_image_unbound: ' + label + ' and ' + plan.tool + ' does not receive its picture.' +
+        (seam ? ' Split the scene into parts at ' + String(cards[seam].id) + ', which keeps each exchange whole, and replan each part.' :
+          ' Free a picture slot or choose an operation that takes every shot picture.'));
+    }
+    phased.push({shotId,shotNo:index + 1,exchange:phase.exchange,phase:phase.phase,beat:phase.beat,file});
+    return {shotId,path:file,fileInRequest:true,exchange:phase.exchange,phase:phase.phase};
   });
+  if (phased.length) {
+    const {pictureIdentities} = load('../../skills/storyboard/references/guide-frames.js') as {pictureIdentities(files:Iterable<string>):Map<string,string>};
+    const identities = pictureIdentities(phased.map(row => row.file));
+    const seen = new Map<string,string>();
+    for (const row of phased) {
+      const key = row.exchange + '\n' + identities.get(row.file), other = seen.get(key);
+      if (other) throw new Error('action_picture_duplicate: ' + other + ' and ' + row.shotId + ' of the exchange "' + row.exchange +
+        '" use the same picture. Draw each phase as its own instant.');
+      seen.set(key,row.shotId);
+    }
+    // The model is told which instant each of these pictures shows, in the planner's prompt and in a stored one: inside
+    // that shot's own passage where the prompt marks its shots, else in shot order.
+    const sent = typeof plan.args.prompt === 'string' ? plan.args.prompt : plan.sceneRequest?.prompt ?? '';
+    const marks = [...sent.matchAll(/\[Shot (\d+)\]|(?:^|\n)[ \t]*Shot (\d+):/g)].map(mark => ({no:Number(mark[1] ?? mark[2]),at:mark.index!}));
+    const cuts = sent.split('Then cut directly.');
+    const passage = (no: number) => {
+      const at = marks.findIndex(mark => mark.no === no);
+      if (at >= 0) return sent.slice(marks[at].at,marks[at + 1]?.at ?? sent.length);
+      return !marks.length && cuts.length === cards.length ? cuts[no - 1] : undefined;
+    };
+    const namedReferences = (Array.isArray(plan.args.references) && /\{[\w.-]+\}/.test(sent) ? plan.args.references as {id?:unknown; imagePath?:unknown}[] : [])
+      .flatMap(ref => typeof ref.id === 'string' && typeof ref.imagePath === 'string' && fs.existsSync(ref.imagePath) ? [{id:ref.id,file:fs.realpathSync(ref.imagePath)}] : []);
+    let cursor = 0;
+    for (const row of phased) {
+      const words = actionExchanges().VIDEO_WORDS[row.phase], own = passage(row.shotNo);
+      const at = own === undefined ? sent.indexOf(words,cursor) : own.includes(words) ? cursor : -1;
+      if (at < 0) throw new Error('action_phase_unstated: the video prompt does not say that ' + row.shotId + ' opens on the ' + row.phase +
+        ' of the exchange "' + row.exchange + '". Add this sentence to shot ' + row.shotNo + ': ' + words);
+      if (own === undefined) cursor = at + words.length;
+      // Where the request names its pictures, that shot also names the picture the sentence speaks of.
+      const named = namedReferences.find(ref => ref.file === row.file);
+      if (named && !(own ?? sent).includes('{' + named.id + '.'))
+        throw new Error('action_picture_unnamed: ' + row.shotId + ' opens on the ' + row.phase + ' of the exchange "' + row.exchange +
+          '" and the video prompt never names its picture in shot ' + row.shotNo + '. Add: Use {' + named.id + '.image} as the composition guide for this shot.');
+    }
+  }
   const distinctInputPictures = new Set([...files].map(file => plan.inputs[file] ?? verifyImageFile(file).sha256)).size;
   if (!distinctInputPictures && plan.execution === 'server')
     throw new Error('action_image_input_required: this operation has no bound picture for the staged action. Plan a compatible image input on the selected model.');
-  const actionReferenceCoverage = {distinctInputPictures,shots,...(context.unavailableActionFaces ? {unavailableFaces:context.unavailableActionFaces} : {})};
+  const exchanges = [...new Set(phased.map(row => row.exchange))].map(exchange => ({exchange,
+    shots:phased.filter(row => row.exchange === exchange).map(({shotId,phase,beat}) => ({shotId,phase,beat}))}));
+  const actionReferenceCoverage = {distinctInputPictures,shots,...(exchanges.length ? {exchanges} : {}),
+    ...(context.unavailableActionFaces ? {unavailableFaces:context.unavailableActionFaces} : {})};
   const {id:_id,...body} = planManifest(plan);
   return {...plan,actionReferenceCoverage,id:hash({...body,actionReferenceCoverage})};
 }

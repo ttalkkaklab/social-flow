@@ -27,9 +27,20 @@ export function sceneImageDirection(win: Board, shot: Shot, frame: 'start' | 'en
   const spatial = imageDirections(win, shot);
   const words = ['axis','continuity','continuityChange','lighting','shotLight','attention','depthPolicy','lensPolicy']
     .flatMap(key => spatial?.[key] ? [attributeWords(key, spatial[key])] : []);
-  const opening = frame === 'start' && pictureOpening(shot,win.STRUCTURE?.scenes.find(scene => scene.no === shot.scene));
+  const scene = win.STRUCTURE?.scenes.find(scene => scene.no === shot.scene);
+  const opening = frame === 'start' && pictureOpening(shot,scene);
   if (opening) words.push('Visible in this opening picture: ' + opening);
+  // An action card's picture is its phase of the exchange: the start, the contact itself or its result.
+  // These words also enter the image basis, so a picture made before its phase reads as stale.
+  const phase = frame === 'start' && actionPhase(shot,scene);
+  if (phase) words.push(load('../../skills/storyboard/references/action-exchanges.js').IMAGE_WORDS[phase.phase]);
   return words.join(' ');
+}
+export function actionPhase(shot:Shot, scene?:Scene) {
+  const {phaseOf} = load('../../skills/storyboard/references/action-exchanges.js') as {
+    phaseOf(scene:Scene | undefined,shot:Shot):{exchange:string; phase:'start'|'change'|'reaction'; beat:string; opening:string} | undefined;
+  };
+  return phaseOf(scene,shot);
 }
 export function pictureOpening(shot:Shot, scene?:Scene) {
   const {boundPictureBeat} = load('../../skills/storyboard/references/structure-contract.js') as {
