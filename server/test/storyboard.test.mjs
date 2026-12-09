@@ -878,7 +878,7 @@ describe('story first, then characters and lines', () => {
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences });
     assert.equal(readBoard(dir).win.STORY.language, undefined);   // a board nobody named a language for reads as before
     writeStorySequences({ path: dir, language: 'ja', sequences });
-    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', sceneCameraVersion: 1, shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
+    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', sceneCameraVersion: 2, shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
     const other = writeStorySequences({ path: dir, language: 'en', sequences });
     assert.equal(readBoard(dir).win.STORY.language, 'ja');
     assert.ok(other.findings.some((f) => f.level === 'warn' && /^story_language/.test(f.what)));
@@ -943,6 +943,74 @@ describe('story first, then characters and lines', () => {
     assert.throws(() => save({ ...plan, episodeNumber: 2 }), /episode_number_mismatch/);
     assert.throws(() => save({ ...plan, episodePrefix: 'EP' }), /episode_number_mismatch/);
     assert.equal(readStoryboard(storyboardReadSchema.parse({ path: dir })).title, 'EP-L01 · Winter song');
+  });
+
+  it('camera states need a version 2 board, which an older board reaches once and keeps', () => {
+    const dir = tmp();
+    writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: 'Open', purpose: 'Meet' }] });
+    const pictureBeats = ['arrive', 'notice', 'decide'].map(key => ({ key, summary: key, opening: 'A ' + key + ' frame.' }));
+    const base = { sequence: 'q1', no: 1, place: 'Room', time: 'Day', event: 'e', summary: 's', exitTransition: { transition: 'end' }, pictureBeats };
+    const states = {
+      cameraMoves: [{ pictureBeat: 'decide', technique: 'camera.dolly-in', cue: 'She looks up.', target: 'Mina', amplitude: 'micro', scale: 1.06 }],
+      cameraHolds: [{ pictureBeat: 'arrive', reason: 'The sign has to be read.' }], cameraRest: 'unset',
+    };
+    const write = (directionDefaults, extra = {}) => writeStoryScenes(storySceneSchema.parse({ path: dir, ...extra, scenes: [{ ...base, directionDefaults }] }));
+    const version = () => readBoard(dir).win.STORY.sceneCameraVersion;
+    const setVersion = value => writeFileSync(join(dir, 'scenes.js'), readFileSync(join(dir, 'scenes.js'), 'utf8').replace(/"sceneCameraVersion": \d/, '"sceneCameraVersion": ' + value));
+
+    // A new story-first board starts at 2, and a beat no list names still locks.
+    write({ cameraMoves: [] });
+    assert.equal(version(), 2);
+    writeStoryShots({ path: dir, shots: pictureBeats.map(beat => ({ scene: 1, place: 'Room', summary: beat.key, pictureBeat: beat.key })) });
+    const plans = () => readStoryboard(storyboardReadSchema.parse({ path: dir }));
+    assert.deepEqual(plans().sceneCameraPlans[0].shots.map(shot => shot.state), ['locked', 'locked', 'locked']);
+    assert.equal(plans().sceneCameraPlans[0].rest, 'locked');
+    const locked = write({ cameraMoves: [] });
+    assert.equal(locked.written, true);
+    assert.ok(locked.board.some(line => line.startsWith('camera_hold_unreasoned: ')), 'the write prints the unreasoned holds and still succeeds');
+
+    // On a version 1 board the same fields are refused until the scene tool raises it.
+    setVersion(1);
+    const refused = write(states);
+    assert.equal(refused.written, false);
+    assert.equal(refused.findings.find(f => f.level === 'bad')?.code, 'scene_camera_version');
+    assert.equal(write({ cameraMoves: [] }).written, true, 'a version 1 write without the new fields is unchanged');
+    assert.equal(version(), 1);
+    assert.equal(write(states, { sceneCameraVersion: 2 }).written, true);
+    assert.equal(version(), 2);
+    const read = plans();
+    assert.deepEqual(read.sceneCameraPlans[0].shots.map(shot => shot.state), ['hold', 'unset', 'micro']);
+    assert.deepEqual(read.cameraAdvice.map(row => row.code), ['camera_move_unset']);
+    assert.equal(write(states).written, true);
+    assert.equal(version(), 2, 'the board keeps its version on later writes');
+
+    // Once the micro dolly's shot has its picture, a write records the cropped guide beside it; no image call is made.
+    mkdirSync(join(dir, 'images'), { recursive: true });
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=64x36', '-frames:v', '1', join(dir, 'images/decide.png')]);
+    const decide = readBoard(dir).win.SCENES[2];
+    const pictured = applyStoryboard(storyboardApplySchema.parse({ path: dir, draft: true, shotsById: [{ id: decide.id, shot: { ...decide, referenceImage: 'images/decide.png' } }] }));
+    assert.equal(pictured.written, true);
+    const guide = readBoard(dir).win.SCENES[2].visual.cameraGuide;
+    assert.deepEqual({ role: guide.role, source: guide.source, scale: guide.scale }, { role: 'end', source: 'images/decide.png', scale: 1.06 });
+    assert.ok(existsSync(join(dir, guide.path)));
+    assert.equal(readBoard(dir).win.SCENES[2].visual.guideFrames.some(frame => frame.cameraAnchor), false, 'the crop is recorded, not drawn as an anchor');
+    write({ ...states, cameraMoves: [] });
+    assert.equal(readBoard(dir).win.SCENES[2].visual?.cameraGuide, undefined, 'the record goes when the move does');
+    write(states);
+    const lowered = applyStoryboard(storyboardApplySchema.parse({ path: dir, draft: true, globals: { STORY: { ...readBoard(dir).win.STORY, sceneCameraVersion: 1 } } }));
+    assert.equal(lowered.findings.find(f => f.level === 'bad')?.code, 'scene_camera_version');
+
+    // Input the scene tool cannot use is refused at the schema.
+    const move = states.cameraMoves[0];
+    for (const bad of [{ ...move, path: 'Along the aisle.' }, { ...move, scale: undefined }, { ...move, scale: 1.2 }, { ...move, scale: 0.95 }, { ...move, scale: 1.004 },
+      { ...move, technique: 'camera.pan-left', scale: undefined }, { ...move, technique: 'camera.handheld' }, { ...move, speed: 'fast' },
+      { pictureBeat: 'decide', technique: 'camera.dolly-in', cue: 'c.', target: 'Mina', path: 'p.', end: 'e.', scale: 1.05 },
+      { pictureBeat: 'decide', technique: 'camera.dolly-in', cue: 'c.', target: 'Mina' }])
+      assert.throws(() => write({ cameraMoves: [bad] }), /cameraMoves/, JSON.stringify(bad));
+    assert.throws(() => write({ cameraMoves: [], cameraHolds: [{ pictureBeat: 'arrive' }] }), /reason/);
+    assert.throws(() => write({ cameraMoves: [], cameraRest: 'free' }), /cameraRest/);
+    const both = write({ cameraMoves: [move], cameraHolds: [{ pictureBeat: 'decide', reason: 'Held.' }] });
+    assert.ok(both.findings.some(f => f.level === 'bad' && /scene_camera_conflict/.test(f.what)));
   });
 
   it('each layer needs the one before it, and a new shot plays at the end of its scene', () => {

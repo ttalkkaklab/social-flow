@@ -31,6 +31,8 @@ export interface PromptOptions {
   validateLanguage?: boolean;
   bindDialogueSeparately?: boolean;
   sceneAttributes?: ResolvedRows;
+  /** The scene left this beat's camera to the model (cameraRest unset); the plan reports it outside its signed body. */
+  cameraUnset?: boolean;
   /** The adapter's prompt limit. Past it the prompt drops its least needed sentences first; the camera, action, lines and text policy stay. */
   maxCharacters?: number;
 }
@@ -57,6 +59,23 @@ export function expressionWords(shot: Record<string, unknown>, names: Record<str
 
 const heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
 
+const microMoves: Record<string, [string, string, string]> = {
+  'dolly in': ['pushes in', 'toward', ''], 'dolly out': ['pulls back', 'from', ''],
+  'truck parallel to the subject': ['trucks sideways', 'alongside', ''], handheld: ['moves handheld', 'with', ', with only subtle breathing'],
+};
+/** Where a move lands: the authored composition, or for a micro move the same framing at its scale. */
+export function cameraLanding(camera: Record<string, unknown>): string {
+  const end = text(camera.end);
+  if (end || text(camera.amplitude) !== 'micro') return end;
+  const target = text(camera.target) || 'the subject', scale = Number(camera.scale);
+  const percent = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
+  return percent ? 'the same framing with ' + target + ' about ' + percent + '% ' + (scale > 1 ? 'larger' : 'smaller') : 'the same framing on ' + target;
+}
+/** Mark a scene's micro moves with the amplitude words of the model that will read them. */
+export function withMicroWording<T extends {camera?: ResolvedAttribute}>(rows: T, wording?: string): T {
+  return wording && rows.camera?.route?.amplitude === 'micro' ? {...rows, camera:{...rows.camera, wording}} : rows;
+}
+
 /** Only exact catalogue moves can be expanded without losing an authored path or action cue. */
 export function cameraMoveWords(camera: Record<string, unknown>): string {
   const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
@@ -64,6 +83,13 @@ export function cameraMoveWords(camera: Record<string, unknown>): string {
   const cue = text(camera.cue);
   if (cue) return sentence('Camera cue: ' + cue) + ' ' + cameraMoveWords({...camera, cue:undefined});
   if (heldMove.test(movement)) return 'The camera holds a static frame.';
+  const micro = text(camera.amplitude) === 'micro' && microMoves[movement.toLowerCase()];
+  if (micro) {
+    // Each vendor's guide has its own words for a small move; a model with none gets the plain verb and the landing.
+    const wording = text(camera.wording);
+    const size = wording === 'h3' ? ' with small amplitude at slow speed' : wording === 'seedance25' ? ' slightly' : '';
+    return sentence('The camera ' + micro[0] + size + ' ' + micro[1] + ' ' + (target || 'the subject') + micro[2]);
+  }
   const catalogue = load('../../skills/storyboard/references/film-techniques.js') as {
     entries: { fields: { movement?: string }; prompt?: string; pathPrompt?: string }[];
   };
@@ -249,7 +275,7 @@ export function cameraPromptSections(prompt: string, shotCount: number, includeS
 }
 
 export type ShotCameraSetup = {shotId?:string; movement:string|null; technique?:string; cue?:string; target?:string;
-  path?:string; end?:string; speed?:string; amplitude?:string};
+  path?:string; end?:string; speed?:string; amplitude?:string; scale?:number; wording?:string};
 
 // Only paired, standalone annotations belong to the storyboard writer.
 const boundCameraLine = /^[ \t]*\[Storyboard camera\] [^\r\n]* \[\/Storyboard camera\][ \t]*\r?$/m;
@@ -275,7 +301,7 @@ export function bindDraftCamera(prompt:string, shots:ShotCameraSetup[]) {
     const movement = shot.technique && directions().movement(shot.technique) || shot.movement;
     if (cameraDrift(body,movement) === 'contradicted' || cameraDrift(preamble,movement) === 'contradicted')
       throw new Error('scene_camera_conflict: shot ' + (index+1) + ' (' + shot.shotId + ') calls for ' + movement + '.');
-    const direction = [cameraMoveWords({...shot,movement}),shot.end && sentence('Final composition: ' + shot.end)]
+    const direction = [cameraMoveWords({...shot,movement}),cameraLanding(shot) && sentence('Final composition: ' + cameraLanding(shot))]
       .filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
     return '[Storyboard camera] ' + direction + ' [/Storyboard camera]' + (body ? '\n' + body : '');
   });
@@ -441,7 +467,7 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
   const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object).map(t => ({
     id: text(t.id), from: text(t.from), to: text(t.to), on: text(t.on), entry: catalogue.byId[text(t.id)],
   }));
-  const movement = text(camera.movement), settle = text(camera.end), moveWords = cameraMoveWords(camera);
+  const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
   const rack = picked.find(t => t.entry?.fields.focus);
   const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
     (rack.on ? ', cued by ' + rack.on : ''));
@@ -462,7 +488,8 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
   return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
 }
 
-type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id?: string; speed?:string; planned?:boolean; route?: {technique:string; cue:string; target:string; path:string; end:string; speed?:string} };
+type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id?: string; speed?:string; planned?:boolean; reason?:string; wording?:string;
+  route?: {technique:string; cue:string; target:string; path?:string; end?:string; speed?:string; amplitude?:string; scale?:number} };
 type ResolvedRows = Record<string, ResolvedAttribute>;
 const directions = () => load('../../skills/storyboard/references/scene-direction.js') as {
   openingSoundWords(card:unknown):string;
@@ -487,12 +514,16 @@ export function withOpeningSoundCues(prompt:string, cards:Record<string,unknown>
 }
 export function resolvedDirection(scene: unknown, cards: unknown[]) { return directions().resolve(scene, cards); }
 /** Fresh takes must use the shot order and camera lines the director last approved. */
-export function checkStoredCamera(prompt:string, owner:unknown, cards:Record<string,unknown>[], h3AddsPlannedMoves = false) {
+export function checkStoredCamera(prompt:string, owner:unknown, cards:Record<string,unknown>[], h3AddsPlannedMoves = false, wording?:string) {
   const rows = resolvedDirection(owner,cards).shots;
-  const setups = cards.map((card,i) => directions().cameraSetup(card,rows[i].camera));
+  const setups = cards.map((card,i) => microSetup(directions().cameraSetup(card,rows[i].camera),wording));
   checkDraftCamera(prompt,setups,rows.map(row => h3AddsPlannedMoves && !!row.camera?.planned));
 }
 
+/** A stored prompt words its micro moves for the model the episode saved. */
+export function microSetup<T extends ShotCameraSetup>(setup: T, wording?: string): T {
+  return wording && setup.amplitude === 'micro' ? {...setup, wording} : setup;
+}
 export function checkDraftCamera(prompt:string, setups:ShotCameraSetup[], suppliedByAdapter:boolean[] = []) {
   const bound = bindDraftCamera(prompt,setups);
   if (hasBoundCamera(prompt)) {
@@ -527,12 +558,14 @@ export function framesSpeakingFace(card: Record<string,unknown>, speaker: string
   const noPerson = !composition.subjectKind && view.subjectId !== speaker && views.withoutPeople(card);
   return views.subjectKind(camera.view, frame.size, noPerson, frame.cutRole) === 'person';
 }
-export function withSceneCamera(shot:Record<string,unknown>, scenes:unknown) {
-  return load('../../skills/_shared/scene-acting.js').withThoughtClock(directions().withCameraDefaults([shot], scenes)[0], scenes);
+export function withSceneCamera(shot:Record<string,unknown>, scenes:unknown, wording?:string) {
+  const card = directions().withCameraDefaults([shot], scenes)[0], camera = object(object(card.visual).camera);
+  const worded = wording && camera.amplitude === 'micro' ? {...card, visual:{...object(card.visual), camera:{...camera, wording}}} : card;
+  return load('../../skills/_shared/scene-acting.js').withThoughtClock(worded, scenes);
 }
 export function attributeWords(key: string, row: ResolvedAttribute, camera: Record<string,unknown> = {}) {
   if (key === 'soundPerspective') return row.value === 'near' ? 'Sound perspective: close to the subject.' : 'Sound perspective: hear the whole room.';
-  if (key === 'camera' && row.route) return cameraMoveWords({...row.route, movement:row.value}) + ' ' + sentence('Final composition: ' + row.route.end);
+  if (key === 'camera' && row.route) return cameraMoveWords({...row.route, movement:row.value, wording:row.wording}) + ' ' + sentence('Final composition: ' + cameraLanding(row.route));
   if (key === 'cameraPolicy') return sentence(row.value);
   if (key === 'camera') return row.id || row.source === 'shot'
     ? cameraMoveWords({...(row.source === 'shot' ? camera : {}), speed:row.speed, movement:row.source === 'shot' ? row.value : directions().movement(row.id!)}) : row.value;
@@ -656,7 +689,7 @@ export function compileVideoPrompt(shot: Record<string, unknown>, source: VideoP
     ...(cameraDrift([source.action, source.end].filter(Boolean).join('\n'), movement) === 'contradicted'
       ? ['camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera.'] : []),
     // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
-    ...(movement ? [] : ['camera_move_unset: no camera move is chosen, so the video model decides the camera — set shot_icons move (camera.static for a deliberate hold)']),
+    ...(movement || options.cameraUnset ? [] : ['camera_move_unset: no camera move is chosen, so the video model decides the camera — set shot_icons move (camera.static for a deliberate hold)']),
     ...(movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : []),
     ...bindings.filter(b => b.value !== undefined && b.via === 'unmapped' && b.attribute !== 'move').map(b => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
     ...(rack && !(rack.from && rack.to) ? ['the rack focus names no subjects — give focus.from and focus.to in shot_icons'] : []),

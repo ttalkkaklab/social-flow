@@ -11,7 +11,7 @@ import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
 import { replaceBoardFile } from './routing-files.js';
-import { bindScenePrompt, boardCameraDirections, patchImageDrafts, PLUGIN_ROOT, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
+import { bindScenePrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
 const load = nodeModule.createRequire(import.meta.url);
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
@@ -129,7 +129,7 @@ function readPrompts({ episode }) {
     });
     const videoScenes = (win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene));
     const eligible = new Set(videoScenes.map(scene => scene.no));
-    const { sceneCameraRanges, cameraParts } = boardCameraDirections(win);
+    const { sceneCameraRanges, cameraParts } = boardCameraDirections(win, episodeCameraWording(episode));
     const videoCameraPlans = cameraParts.filter(part => eligible.has(part.sceneNo)).map(plan => {
         const scene = videoScenes.find(scene => scene.no === plan.sceneNo);
         const owner = plan.part && plan.part !== 'A' ? scene.parts?.[plan.part.charCodeAt(0) - 66] : scene;
@@ -172,7 +172,7 @@ function writePrompts(input) {
     const scenes = win.STRUCTURE?.scenes ?? [];
     patchImageDrafts(win.SCENES ?? [], scenes, input.imagePromptDrafts ?? []);
     const targets = new Set();
-    const cameraParts = input.videoPrompts ? boardCameraDirections(win).cameraParts : [];
+    const cameraParts = input.videoPrompts ? boardCameraDirections(win, episodeCameraWording(input.episode)).cameraParts : [];
     for (const { sceneNo, part, prompt } of input.videoPrompts ?? []) {
         const scene = scenes.find(row => row.no === sceneNo);
         if (!scene)
@@ -232,6 +232,6 @@ export const episodeAuthoringTools = [
 ];
 export const storyboardAliases = [
     { name: 'storyboard_sequence', source: 'story_sequence', description: 'Create or revise the episode sequences and their story purposes.' },
-    { name: 'storyboard_scene', source: 'story_scene', description: 'Direct a scene and its outgoing edit. Set directionDefaults.cameraMoves by pictureBeat with the technique, cue, target, physical path and end. Unlisted setups hold. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.' },
+    { name: 'storyboard_scene', source: 'story_scene', description: 'Direct a scene and its outgoing edit. Give each picture beat a camera state in directionDefaults: a full move in cameraMoves with technique, cue, target, physical path and end; a micro move (amplitude "micro", scale on a dolly) for a wordless realization or decision; a reasoned hold in cameraHolds; cameraRest locked or unset for the rest. Pass sceneCameraVersion: 2 to raise a version 1 board. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.' },
     { name: 'storyboard_shot', source: 'story_shot', description: 'Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds.' },
 ];

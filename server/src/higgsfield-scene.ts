@@ -5,6 +5,7 @@ import path from 'node:path';
 import { compileSceneTimeline, sceneCoverage, sceneTimelineWords } from './scene-video.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptTemplate } from './scene-prompt.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
+import { microCameraWording } from './scene-prompt-profile.js';
 import { withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, videoTextPolicy } from './video-prompt.js';
 import { requiredCharacters } from './video-registry.js';
 import {
@@ -46,7 +47,7 @@ export function composeHiggsfieldScene(
       pinnedOpenings.add(card.id);
     }
   }
-  const coverage = sceneCoverage(cards, direction, board);
+  const coverage = sceneCoverage(cards, direction, board, undefined, microCameraWording(undefined, options.model));
   const spec = HIGGSFIELD_MODELS[options.model];
   const timeline = compileSceneTimeline(
     cards,

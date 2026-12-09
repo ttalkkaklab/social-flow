@@ -1822,10 +1822,10 @@
         else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition');
       }
     });
-    for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion === 1 ||
+    for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion >= 1 ||
         shots.some(card => card?.scene === s.no && card.visual?.guideFrames?.some(frame => frame.cameraAnchor))))) {
       const resolver = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
-      for (const problem of resolver.cameraPlanProblems(sc, shots.filter(s => s?.scene === sc.no), !draftingCamera, win.STORY?.sceneCameraVersion === 1))
+      for (const problem of resolver.cameraPlanProblems(sc, shots.filter(s => s?.scene === sc.no), !draftingCamera, win.STORY?.sceneCameraVersion >= 1))
         out.push({level:draftingCamera && (problem.startsWith('scene_camera_anchors:') || problem.startsWith('scene_camera_plan_missing:')) ? 'warn' : 'bad', where:'scene ' + sc.no, what:problem});
     }
     for (const no of sceneNos) out.push(...sceneGeography(win, no).findings);

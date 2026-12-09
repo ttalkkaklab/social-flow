@@ -3157,15 +3157,27 @@ window.STORYBOARD_READY = (async function () {
     Object.keys(labels).forEach(function (key) {
       if (setup[key]) html += '<p><b>' + labels[key] + '</b> · ' + copy(setup[key]) + '</p>';
     });
+    // Full move, micro move, reasoned hold, locked or left to the model, with the staged size change, travel and turn.
+    var state = window.SCENE_DIRECTION.cameraStateNote && window.SCENE_DIRECTION.cameraStateNote(scene, shot, LANG);
+    if (state) html += '<p class="camera-state" data-camera-state="' + state.state + '"><b>' + (ko ? '카메라 상태' : 'Camera state') + '</b> · ' +
+      copy([state.label].concat(state.detail).join(' · ')) + '</p>';
     var visual = shot.visual || {}, guides = guideShots.get(shot.id), frames = visual.guideFrames;
     if (!frames?.length) frames = [{
       picture:shot.pictureSources?.shot_reference?.opening || shot.shot?.videoDesign?.before,
       path:shot.referenceImage || visual.frames?.start || (first && scene?.frames?.start), triggers:['opening']
     }];
+    // A micro dolly's second composition is a crop of the shot picture: a push-in lands on it and a pull-back opens on it.
+    var crop = visual.cameraGuide;
+    if (crop && !frames.some(function (frame) { return frame && frame.cameraAnchor; })) {
+      var cropped = {cameraAnchor:crop.role, path:crop.path, derived:true,
+        picture:ko ? '샷 그림을 ' + crop.scale + '배로 잘라 만든 구도' : 'Cropped from the shot picture at scale ' + crop.scale};
+      var own = Object.assign({}, frames[0], {cameraAnchor:crop.role === 'end' ? 'start' : 'end'});
+      frames = crop.role === 'end' ? [own, cropped] : [cropped, own];
+    }
     frames.forEach(function (frame, i) {
       if (!frame) return;
-      var opening = frame.cameraAnchor === 'start' || frame.triggers?.includes('opening');
-      var checked = guides?.frames?.find(function (entry) {
+      var opening = !frame.derived && (frame.cameraAnchor === 'start' || frame.triggers?.includes('opening'));
+      var checked = !frame.derived && guides?.frames?.find(function (entry) {
         return opening ? entry.cameraAnchor === 'start' || entry.triggers?.includes('opening') : entry.path === frame.path;
       });
       var file = checked?.path || frame.path;
@@ -3212,7 +3224,12 @@ window.STORYBOARD_READY = (async function () {
     var span = groups.length > 1 ? '<h3 class="camera-scope"><span class="camera-scope-scene">' + esc(T.sceneNamed(sceneNo)) +
       '</span> · <span class="camera-range-part">' + esc(groups[0].label) + '</span>–<span class="camera-range-part">' +
       esc(groups.at(-1).label) + '</span></h3>' : '';
-    return '<div class="scene-camera-plan">' + span + notice +
+    // H3 takes the ordered directions and one length for the part, so the staged lengths are not its timing.
+    var production = window.PRODUCTION || {};
+    var pacing = (production.videoModel || production.modelSettings?.models?.video || {}).model === 'minimax-h3' && body
+      ? '<p class="camera-pacing">' + (ko ? 'H3는 파트 안에서 컷 시점과 카메라 속도를 스스로 정합니다. 애니매틱은 순서와 구도를 보여 줍니다.'
+        : 'H3 paces the cuts and the camera speed inside a part. The animatic shows order and composition, not timing.') + '</p>' : '';
+    return '<div class="scene-camera-plan">' + span + notice + pacing +
       (body ? '<ul class="camera-moves">' + body + '</ul>' :
         '<p>' + (ko ? '카메라 연출을 표시할 샷이 없습니다.' : 'No camera setups in this scene.') + '</p>') +
       (policy ? '<details><summary>' + (ko ? '씬 전체 촬영 의도' : 'Whole-scene camera direction') +
@@ -6473,7 +6490,10 @@ window.STORYBOARD_READY = (async function () {
       chips += chip(camIcon(cameraEntry.id), cameraEntry.label[LANG],
         [cameraEntry.label[LANG], shotCamera.speed, route.cue, route.path, route.end, moveWhy].filter(Boolean).join(' · '));
     }
-    var showMoveChip = photographic && !(scopedRows && scopedRows.camera);
+    // The scene's camera state for this shot: full or micro move, reasoned hold, locked or left to the model, with the staged measurements.
+    var stateNote = sc && photographic && window.SCENE_DIRECTION.cameraStateNote && window.SCENE_DIRECTION.cameraStateNote(sc, s, LANG);
+    if (stateNote) chips += chip('', stateNote.label + (stateNote.measured ? ' · ' + stateNote.detail[stateNote.detail.length - 1] : ''), stateNote.detail.join(' · '));
+    var showMoveChip = photographic && !(scopedRows && scopedRows.camera) && !(stateNote && stateNote.state === 'unset');
     if (showMoveChip && moveId) chips += chip(camIcon(moveId), window.FILM_TECHNIQUES.byId[moveId].label[LANG], camTitle(moveId) + (camRaw ? "\n" + camRaw : "") + (moveWhy ? "\n\n" + moveWhy : ""));
     else if (showMoveChip && !focusSel) {
       // A still effect reads its card the way the size and angle chips do (film-techniques.js VALUES.still).

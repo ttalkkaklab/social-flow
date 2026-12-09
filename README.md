@@ -434,7 +434,10 @@ subject viewpoint before rendering. See [asset sheets](skills/storyboard/referen
 Before image generation, store the scene's fixed positions, landmarks and axis in
 `storyboard_scene.directionDefaults`. `shot_image` puts that plan in the first shot's prompt
 and uses its saved image as a spatial reference for subsequent shots in the same location.
-The current shot supplies the next camera view, action and prop state.
+The current shot supplies the next camera view, action and prop state. The same field gives each
+picture beat its camera state: a full move or a micro move in `cameraMoves`, a hold with its reason in
+`cameraHolds`, and `cameraRest` (`locked` or `unset`) for the rest. A micro dolly's second composition
+is cropped from the shot picture.
 
 ## Scene video generation
 
