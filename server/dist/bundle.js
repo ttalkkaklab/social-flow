@@ -127433,12 +127433,27 @@ function withOpeningSoundCues(prompt, cards) {
 function resolvedDirection(scene, cards) {
   return directions().resolve(scene, cards);
 }
-function checkStoredCamera(prompt, owner, cards) {
+function checkStoredCamera(prompt, owner, cards, h3AddsPlannedMoves = false) {
   const rows2 = resolvedDirection(owner, cards).shots;
   const setups = cards.map((card, i2) => directions().cameraSetup(card, rows2[i2].camera));
+  checkDraftCamera(prompt, setups, rows2.map((row) => h3AddsPlannedMoves && !!row.camera?.planned));
+}
+function checkDraftCamera(prompt, setups, suppliedByAdapter = []) {
   const bound = bindDraftCamera(prompt, setups);
-  if (hasBoundCamera(prompt) && bound !== prompt)
-    throw new Error("scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.");
+  if (hasBoundCamera(prompt)) {
+    if (bound !== prompt) throw new Error("scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.");
+    return;
+  }
+  if (!setups.some((shot) => shot.movement)) return;
+  const sameMovement = setups.every((shot) => shot.movement === setups[0].movement);
+  const sections = cameraPromptSections(prompt, setups.length, sameMovement);
+  for (const [i2, shot] of setups.entries()) {
+    if (!shot.movement || suppliedByAdapter[i2]) continue;
+    const movement = shot.technique && directions().movement(shot.technique) || shot.movement;
+    const words = sections[i2];
+    const missing = heldMove.test(movement) ? !cameraPredicates(words).some(holdsCamera) : cameraDrift(words, movement) === "missing";
+    if (missing) throw new Error("scene_camera_missing: save the current camera direction for shot " + (i2 + 1) + " (" + shot.shotId + ") before planning a new take.");
+  }
 }
 function framesSpeakingFace(card, speaker) {
   const plan2 = object3(card.shot), camera = object3(object3(card.visual).camera), view = object3(camera.view);
@@ -138573,7 +138588,7 @@ function storyboardPlan(input, resolved, historical = false) {
   const saved = context2.sceneDirection?.prompt;
   if (!historical && saved && context2.sceneMembers) {
     const owner = context2.board.STRUCTURE?.scenes.find((scene) => scene.no === context2.sceneNo);
-    checkStoredCamera(saved, owner, context2.sceneMembers);
+    checkStoredCamera(saved, owner, context2.sceneMembers, context2.selection.model === "minimax-h3");
   }
   const { prompt, ...fromBoard } = input;
   const plan2 = buildFittedPlan(fromBoard, resolved, false, historical);
@@ -146841,9 +146856,7 @@ function readPrompts({ episode }) {
     const draft = owner?.videoDirection?.prompt;
     if (draft && !plan2.issue) {
       try {
-        const bound = bindDraftCamera(draft, plan2.shots);
-        if (hasBoundCamera(draft) && bound !== draft)
-          return { ...plan2, cameraPromptIssue: "scene_camera_stale: save the prompt with the current shot camera directions." };
+        checkDraftCamera(draft, plan2.shots);
       } catch (error2) {
         return { ...plan2, cameraPromptIssue: error2.message };
       }
@@ -146929,7 +146942,7 @@ var episodeAuthoringTools = [
   authoringTool("story_read", "Read episode story", "Read the five storyStages, episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.", cameraReview, reviewCamera),
-  authoringTool("prompt_read", "Read episode prompts", "Read shot image drafts, scene and part video prompts, and storyboard revisions. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings. cameraPromptIssue identifies stored drafts with wrong shot counts or conflicting moves.", episodeSchema, readPrompts),
+  authoringTool("prompt_read", "Read episode prompts", "Read shot image drafts, scene and part video prompts, and storyboard revisions. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings. cameraPromptIssue identifies stored drafts with wrong shot counts, missing directions or conflicting moves.", episodeSchema, readPrompts),
   authoringTool("prompt_write", "Write episode prompts", "Save selected shot image or scene and part video prompts against the reviewed board. Bind each camera direction inside its numbered shot paragraph and report conflicting directions.", promptWrite, writePrompts),
   authoringTool(
     "glossary_read",

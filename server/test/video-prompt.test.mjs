@@ -326,6 +326,7 @@ test('a saved part carries each camera cue and landing only in its own shot', ()
   assert.equal(bindDraftCamera(bound,setups),bound);
   const cards = setups.map(shot => ({id:shot.shotId,visual:{camera:shot}}));
   checkStoredCamera(bound,{},cards);
+  assert.throws(()=>checkStoredCamera(draft,{},cards),/scene_camera_missing/);
   assert.throws(()=>checkStoredCamera('The camera pans left. Bo watches.',{},cards),/scene_camera_scope/);
   assert.throws(()=>checkStoredCamera('[Shot 1] The camera dollies out.\n[Shot 2] Bo watches.',{},cards),/scene_camera_conflict/);
   const partial = [setups[0],{shotId:'face',movement:null}];

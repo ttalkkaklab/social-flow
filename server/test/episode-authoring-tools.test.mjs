@@ -155,7 +155,7 @@ test('Prompt routes compare both revisions and save only the requested frames, s
       videoPrompts:[{sceneNo:1,part:'A',prompt}]})])));
   assert.equal(race.filter(result => result.status === 'fulfilled').length,1);
   assert.match(race.find(result => result.status === 'rejected').reason.stderr,/head_moved/);
-  assert.match((await read()).videoPrompts[0].prompt,/static frame\.\n(?:First|Second) writer\.$/);
+  assert.match((await read()).videoPrompts[0].prompt,/static frame\. \[\/Storyboard camera\]\n(?:First|Second) writer\.$/);
 });
 
 test('Canonical storyboard routes hand a reviewed episode to the prompt writer', async t => {
@@ -210,7 +210,7 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await write(reviewed.sha256);
   const updated = await read();
   assert.deepEqual(updated.validatedRevisions,reviewed.validatedRevisions);
-  assert.match(updated.videoPrompts[0].prompt,/static frame\.\nHold on the fallen key\.$/);
+  assert.match(updated.videoPrompts[0].prompt,/static frame\. \[\/Storyboard camera\]\nHold on the fallen key\.$/);
   await workflow({action:'rewind',authoringStage:'storyboard'});
   await assert.rejects(write(updated.sha256),/authoring_out_of_order/);
   await changeExit({transition:'cut'});

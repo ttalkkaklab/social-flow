@@ -8,7 +8,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
-import { bindDraftCamera, hasBoundCamera } from './video-prompt.js';
+import { checkDraftCamera } from './video-prompt.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
@@ -132,11 +132,7 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
     const owner = plan.part && plan.part !== 'A' ? scene.parts?.[plan.part.charCodeAt(0)-66] : scene;
     const draft = owner?.videoDirection?.prompt;
     if (draft && !plan.issue) {
-      try {
-        const bound = bindDraftCamera(draft,plan.shots);
-        if (hasBoundCamera(draft) && bound !== draft)
-          return {...plan, cameraPromptIssue:'scene_camera_stale: save the prompt with the current shot camera directions.'};
-      } catch (error) { return {...plan, cameraPromptIssue:(error as Error).message}; }
+      try { checkDraftCamera(draft,plan.shots); } catch (error) { return {...plan, cameraPromptIssue:(error as Error).message}; }
     }
     return plan;
   });
@@ -212,7 +208,7 @@ export const episodeAuthoringTools = [
   authoringTool('story_read', 'Read episode story', 'Read the five storyStages, episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
   authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
   authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.', cameraReview, reviewCamera),
-  authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and storyboard revisions. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings. cameraPromptIssue identifies stored drafts with wrong shot counts or conflicting moves.', episodeSchema, readPrompts),
+  authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and storyboard revisions. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings. cameraPromptIssue identifies stored drafts with wrong shot counts, missing directions or conflicting moves.', episodeSchema, readPrompts),
   authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board. Bind each camera direction inside its numbered shot paragraph and report conflicting directions.', promptWrite, writePrompts),
   authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up visual styles, filming techniques and their usage guides.', z.object({}).strict(),
     () => load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/glossary.js')).readGlossary()),

@@ -844,7 +844,7 @@ function storyboardPlan(input: PlanInput, resolved: ReturnType<typeof resolvePla
   const saved = context.sceneDirection?.prompt;
   if (!historical && saved && context.sceneMembers) {
     const owner = (context.board as Board).STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
-    checkStoredCamera(saved,owner,context.sceneMembers);
+    checkStoredCamera(saved,owner,context.sceneMembers,context.selection.model === 'minimax-h3');
   }
   const { prompt, ...fromBoard } = input;
   const plan = buildFittedPlan(fromBoard, resolved, false, historical);

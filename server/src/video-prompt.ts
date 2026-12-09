@@ -487,12 +487,28 @@ export function withOpeningSoundCues(prompt:string, cards:Record<string,unknown>
 }
 export function resolvedDirection(scene: unknown, cards: unknown[]) { return directions().resolve(scene, cards); }
 /** Fresh takes must use the shot order and camera lines the director last approved. */
-export function checkStoredCamera(prompt:string, owner:unknown, cards:Record<string,unknown>[]) {
+export function checkStoredCamera(prompt:string, owner:unknown, cards:Record<string,unknown>[], h3AddsPlannedMoves = false) {
   const rows = resolvedDirection(owner,cards).shots;
   const setups = cards.map((card,i) => directions().cameraSetup(card,rows[i].camera));
+  checkDraftCamera(prompt,setups,rows.map(row => h3AddsPlannedMoves && !!row.camera?.planned));
+}
+
+export function checkDraftCamera(prompt:string, setups:ShotCameraSetup[], suppliedByAdapter:boolean[] = []) {
   const bound = bindDraftCamera(prompt,setups);
-  if (hasBoundCamera(prompt) && bound !== prompt)
-    throw new Error('scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.');
+  if (hasBoundCamera(prompt)) {
+    if (bound !== prompt) throw new Error('scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.');
+    return;
+  }
+  if (!setups.some(shot => shot.movement)) return;
+  const sameMovement = setups.every(shot => shot.movement === setups[0].movement);
+  const sections = cameraPromptSections(prompt,setups.length,sameMovement)!;
+  for (const [i,shot] of setups.entries()) {
+    if (!shot.movement || suppliedByAdapter[i]) continue;
+    const movement = shot.technique && directions().movement(shot.technique) || shot.movement;
+    const words = sections[i];
+    const missing = heldMove.test(movement) ? !cameraPredicates(words).some(holdsCamera) : cameraDrift(words,movement) === 'missing';
+    if (missing) throw new Error('scene_camera_missing: save the current camera direction for shot ' + (i+1) + ' (' + shot.shotId + ') before planning a new take.');
+  }
 }
 export function framesSpeakingFace(card: Record<string,unknown>, speaker: string): boolean {
   const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);

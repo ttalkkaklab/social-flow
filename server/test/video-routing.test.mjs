@@ -3288,7 +3288,14 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  assert.deepEqual(planVideo(input,false).args,paced.args);
  delete direction.h3Pacing; f.save();
  assert.equal(numbered(auto),auto.sceneRequest.prompt);
- direction.prompt='{hero.face} speaks in the voice of {hero.voice}: "You came."\nCut directly. {guest.face} speaks in the voice of {guest.voice}: "I stayed."';
+ const dialogue = ['{hero.face} speaks in the voice of {hero.voice}: "You came."',
+   'Cut directly. {guest.face} speaks in the voice of {guest.voice}: "I stayed."'];
+ direction.prompt=dialogue.join('\n'); f.save();
+ assert.throws(()=>planVideo(input),/scene_camera_scope/);
+ const numberedDraft = dialogue.map((line,i) => '[Shot '+(i+1)+'] '+line).join('\n');
+ direction.prompt=numberedDraft; f.save();
+ assert.throws(()=>planVideo(input),/scene_camera_missing/);
+ direction.prompt=bindDraftCamera(numberedDraft,[{shotId:f.board.SCENES[0].id,movement:'static'},{shotId:second.id,...tracking}]);
  f.save();
  const p=planVideo(input);
  assert.match(p.args.prompt,/"You came\."[\s\S]*"I stayed\."/);

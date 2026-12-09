@@ -461,12 +461,31 @@ export function withOpeningSoundCues(prompt, cards) {
 }
 export function resolvedDirection(scene, cards) { return directions().resolve(scene, cards); }
 /** Fresh takes must use the shot order and camera lines the director last approved. */
-export function checkStoredCamera(prompt, owner, cards) {
+export function checkStoredCamera(prompt, owner, cards, h3AddsPlannedMoves = false) {
     const rows = resolvedDirection(owner, cards).shots;
     const setups = cards.map((card, i) => directions().cameraSetup(card, rows[i].camera));
+    checkDraftCamera(prompt, setups, rows.map(row => h3AddsPlannedMoves && !!row.camera?.planned));
+}
+export function checkDraftCamera(prompt, setups, suppliedByAdapter = []) {
     const bound = bindDraftCamera(prompt, setups);
-    if (hasBoundCamera(prompt) && bound !== prompt)
-        throw new Error('scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.');
+    if (hasBoundCamera(prompt)) {
+        if (bound !== prompt)
+            throw new Error('scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.');
+        return;
+    }
+    if (!setups.some(shot => shot.movement))
+        return;
+    const sameMovement = setups.every(shot => shot.movement === setups[0].movement);
+    const sections = cameraPromptSections(prompt, setups.length, sameMovement);
+    for (const [i, shot] of setups.entries()) {
+        if (!shot.movement || suppliedByAdapter[i])
+            continue;
+        const movement = shot.technique && directions().movement(shot.technique) || shot.movement;
+        const words = sections[i];
+        const missing = heldMove.test(movement) ? !cameraPredicates(words).some(holdsCamera) : cameraDrift(words, movement) === 'missing';
+        if (missing)
+            throw new Error('scene_camera_missing: save the current camera direction for shot ' + (i + 1) + ' (' + shot.shotId + ') before planning a new take.');
+    }
 }
 export function framesSpeakingFace(card, speaker) {
     const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);
