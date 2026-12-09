@@ -782,15 +782,14 @@
     transform: translateY(-2px) rotate(45deg); transition: transform .15s;
   }
   .scene-band:not([open]) .scene-band-stats::after { transform: rotate(-45deg); }
-  .scene-take-gallery { display: grid; grid-template-columns: minmax(0,20rem) minmax(0,1fr); gap: clamp(16px,3vw,32px);
+  /* The scene's video and its Blender previz sit side by side at one size; the take history takes the rest. */
+  .scene-take-gallery { display: grid; grid-template-columns: minmax(0,20rem) minmax(0,20rem) minmax(0,1fr); gap: clamp(16px,3vw,32px);
     padding: clamp(12px,2vw,20px); border-bottom: 1px solid var(--hair); }
   .scene-take-gallery h3 { margin: 0; color: var(--text); font-size: var(--t-aux); }
-  .scene-actual, .scene-previz { padding: 12px clamp(12px,2vw,20px); }
-  .scene-actual h3, .scene-previz h3 { margin: 0 0 8px; font-size: var(--t-cap); }
-  .scene-actual video, .scene-previz video { display: block; width: 100%; max-height: 60vh; }
-  .scene-actual .scene-takes-empty, .scene-previz .scene-takes-empty { padding: 0; }
   .scene-takes-empty { margin: 0; padding: 12px clamp(12px,2vw,20px); color: var(--muted); font-size: var(--t-cap); }
-  .take-latest,.take-history { min-width: 0; }
+  .scene-take-gallery .scene-takes-empty { padding: 0; }
+  .take-latest,.take-previz,.take-history { min-width: 0; }
+  .take-latest > video { display: block; width: 100%; border-radius: 8px; background: #151821; }
   .take-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; margin-bottom: 6px; }
   .take-history-count { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
   .take-arrows { display: flex; gap: 4px; }
@@ -801,14 +800,18 @@
   .take-strip { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px 2px 8px; scroll-snap-type: x proximity; }
   .take-tile { display: grid; align-content: start; gap: 4px; flex: 0 0 7rem; min-width: 0; scroll-snap-align: start;
     padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t-cap); text-align: start; cursor: pointer; }
-  .take-latest .take-tile { width: 100%; }
+  .take-latest .take-tile,.take-previz .take-tile { width: 100%; }
   .take-picture { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: var(--take-aspect,16/9);
     overflow: hidden; border-radius: 8px; background: #151821; color: white; }
   .take-strip .take-picture { aspect-ratio: 16 / 9; }
-  .take-picture video { position: absolute; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .take-picture :is(video,img) { position: absolute; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   .take-picture::after { content: '▶'; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; padding-left: 2px;
     border-radius: 50%; color: white; background: rgb(0 0 0 / .66); font-size: 12px; }
-  .take-latest .take-picture::after { width: 42px; height: 42px; font-size: 17px; }
+  :is(.take-latest,.take-previz) .take-picture::after { width: 42px; height: 42px; font-size: 17px; }
+  .take-sheet .take-picture::after { content: '▦'; padding-left: 0; }
+  .take-moves { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .take-moves button { min-height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--card); color: var(--text); font: inherit; font-size: var(--t-cap); cursor: pointer; }
   .take-name { overflow-wrap: anywhere; line-height: 1.4; }
   .take-strip .take-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .take-selected { color: var(--accent-ink); font-weight: 700; }
@@ -825,10 +828,21 @@
   .take-dialog h2 { margin: 0; overflow-wrap: anywhere; font-size: 1rem; }
   .take-dialog button { flex: none; padding: 0 12px; }
   .take-dialog video { display: block; width: min(80rem,88vw); max-height: 76dvh; background: #111; }
+  .take-sheet-view { max-height: 76dvh; overflow: auto; }
+  .take-sheet-view > div { position: relative; width: min(64rem,88vw); }
+  .take-sheet-view img { display: block; width: 100%; height: auto; }
+  .take-sheet-view ol { position: absolute; inset: 0; display: grid; grid-auto-rows: 1fr; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+  .take-sheet-view li { justify-self: start; align-self: start; margin: 6px; padding: 1px 7px; border-radius: 4px;
+    background: rgba(8,10,16,.78); color: #fff; font-size: var(--t-cap); font-weight: 700; }
+  .take-dialog [hidden] { display: none; }
   .take-dialog [role=status]:empty { display: none; }
+  @container (max-width: 900px) {
+    .scene-take-gallery { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+    .take-history { grid-column: 1 / -1; }
+  }
   @container (max-width: 620px) {
     .scene-take-gallery { grid-template-columns: minmax(0,1fr); }
-    .take-latest { width: min(100%,20rem); }
+    .take-latest,.take-previz { width: min(100%,20rem); }
   }
   @container (max-width: 600px) {
     .scene-notes-grid { grid-template-columns: minmax(0, 1fr); }
@@ -3253,27 +3267,45 @@ window.STORYBOARD_READY = (async function () {
     var shot = grp.items.length === 1 && grp.items[0].s;
     return shot && shot.type === 'outro' && shot.scene == null && !shot.shot && safeSrc(shot.visual?.video?.clip);
   }
+  // The Blender previz of a scene or part, drawn as a tile beside the scene's video: its reel when every
+  // shot has a clip, else the contact sheet of staged stills with a button for each moving-camera clip.
   function scenePrevizHtml(grp) {
+    var ko = LANG === 'ko';
     var ids = new Set(grp.items.map(function (item) { return item.s.id; }));
-    var current = (window.STAGING_ANIMATICS || []).filter(function (r) { return safeSrc(r.clip); });
+    var current = (window.STAGING_ANIMATICS || []).filter(function (r) { return safeSrc(r.clip) || r.sheets?.length; });
     var reel = current.find(function (r) { return String(r.scope) === String(grp.scene); }) ||
       current.find(function (r) { return r.scope === 'board' && (ids.has(r.opening) || r.ranges?.some(function (s) { return ids.has(s.id); })); });
-    var label = LANG === 'ko' ? 'Blender 프리비즈' : 'Blender previz';
-    var status = sharedOutroClip(grp) ? (LANG === 'ko' ? '채널 공용 아웃트로 영상을 사용합니다.' : 'Uses the existing channel outro.') :
-      (LANG === 'ko' ? '프리비즈 렌더 대기 중' : 'Awaiting the Blender render');
+    var label = ko ? 'Blender 프리비즈' : 'Blender previz';
+    var status = sharedOutroClip(grp) ? (ko ? '채널 공용 아웃트로 영상을 사용합니다.' : 'Uses the existing channel outro.') :
+      (ko ? '프리비즈 렌더 대기 중' : 'Awaiting the Blender render');
     var part = reel?.parts?.find(function (p) { return p.ids.length === ids.size && p.ids.every(function (id) { return ids.has(id); }); });
     var whole = reel && reel.ranges?.length === ids.size && reel.ranges.every(function (s) { return ids.has(s.id); });
-    var clip = safeSrc(part?.clip || (whole && reel.clip));
-    return '<section class="scene-previz"><h3>' + label + '</h3>' + (clip ?
-      '<video controls playsinline preload="none" aria-label="' + label + '" src="' + esc(clip) + '"></video>' :
-      '<p class="scene-takes-empty">' + status + '</p>') + '</section>';
+    var clip = safeSrc(part?.clip || (whole && reel.clip)), sheet = safeSrc(part?.sheet), body;
+    function shotName(id) { return T.shotCap(grp.items.find(function (item) { return item.s.id === id; }).i + 1); }
+    function tile(kind, source, picture, name) {
+      var scene = T.sceneNamed(grp.label || grp.scene);
+      return '<button type="button" class="take-tile' + (kind === 'image' ? ' take-sheet' : '') + '" aria-haspopup="dialog" data-take-' + kind + '="' + esc(source) +
+        (kind === 'image' ? '" data-take-rows="' + esc(part.ids.map(shotName).join('|')) : '') + '" data-take-title="' + esc(scene + ' · ' + label) + '" title="' + esc(label) + '"><span class="take-picture">' + picture +
+        '</span><span class="take-name">' + esc(name + ' · ' + T.shotsN(ids.size)) + '</span></button>';
+    }
+    if (clip) body = tile('src', clip, '<video muted playsinline aria-hidden="true" tabindex="-1" preload="none"></video><span class="video-resolution"></span>',
+      ko ? '컷 순서 릴' : 'Reel in cut order');
+    else if (sheet) body = tile('image', sheet, '<img alt="" loading="lazy" src="' + esc(safeSrc(part.still) || sheet) + '">', ko ? '컷 순서 스틸' : 'Stills in cut order') +
+      '<div class="take-moves">' + (part.moves || []).filter(function (move) { return safeSrc(move.clip); }).map(function (move) {
+        var shot = shotName(move.id) + (ko ? ' 카메라 무브' : ' camera move');
+        return '<button type="button" aria-haspopup="dialog" data-take-src="' + esc(move.clip) + '" data-take-title="' +
+          esc(T.sceneNamed(grp.label || grp.scene) + ' · ' + shot) + '">▶ ' + esc(shot) + '</button>';
+      }).join('') + '</div>';
+    else body = '<p class="scene-takes-empty">' + status + '</p>';
+    return '<div class="take-previz"><div class="take-heading"><h3>' + label + '</h3></div>' + body + '</div>';
   }
   function sceneMediaHtml(grp, takes) {
     var outro = sharedOutroClip(grp);
-    if (!takes.length) return '<section class="scene-actual"><h3>' + (LANG === 'ko' ? '실제 영상' : 'Actual video') +
-      '</h3>' + (outro ? '<video controls playsinline preload="none" src="' + esc(outro) + '"></video>' :
-      '<p class="scene-takes-empty">' + (LANG === 'ko' ? '아직 재생할 테이크가 없습니다.' : 'No playable takes yet.') + '</p>') + '</section>';
     var ko = LANG === 'ko', scene = T.sceneNamed(grp.label || grp.scene);
+    var gallery = '<section class="scene-take-gallery" style="--take-aspect:' + (WIDE ? '16/9' : '9/16') + '" aria-label="' + esc(scene) + '">';
+    if (!takes.length) return gallery + '<div class="take-latest"><div class="take-heading"><h3>' + (ko ? '실제 영상' : 'Actual video') +
+      '</h3></div>' + (outro ? '<video controls playsinline preload="none" src="' + esc(outro) + '"></video>' :
+      '<p class="scene-takes-empty">' + (ko ? '아직 재생할 테이크가 없습니다.' : 'No playable takes yet.') + '</p>') + '</div>' + scenePrevizHtml(grp) + '</section>';
     var history = ko ? '전체 테이크' : 'All takes';
     var scopeNames = ko ? {scene:'씬 전체',shot:'샷',native:'무편집 원본',source:'편집 원본',previous:'이전 테이크',upscale:'업스케일본',sourceUpscale:'원본 업스케일'} :
       {scene:'Full scene',shot:'Shot',native:'Untrimmed',source:'Edit source',previous:'Earlier take',upscale:'Upscaled',sourceUpscale:'Upscaled source'};
@@ -3290,9 +3322,10 @@ window.STORYBOARD_READY = (async function () {
         (take.selected ? '<span class="take-selected">' + (ko ? '최종 선택' : 'Final selection') + '</span>' : '') + '</button>';
     }
     var prev = ko ? '이전 테이크 보기' : 'Scroll to earlier thumbnails', next = ko ? '다음 테이크 보기' : 'Scroll to more thumbnails';
-    return '<section class="scene-take-gallery" style="--take-aspect:' + (WIDE ? '16/9' : '9/16') + '" aria-label="' + esc(scene) + '">' +
+    return gallery +
       '<div class="take-latest"><div class="take-heading"><h3>' + (ko ? '실제 영상 · ' : 'Actual video · ') + (finalTake ? (ko ? '최종 영상' : 'Final video') : (ko ? '최신 영상' : 'Latest video')) + '</h3></div>' +
       (featured ? tile(featured) : '<p>' + (ko ? '현재 씬 구성으로 만든 영상이 없습니다.' : 'No video for the current scene edit.') + '</p>') + '</div>' +
+      scenePrevizHtml(grp) +
       '<div class="take-history"><div class="take-heading"><h3>' + history + ' <span class="take-history-count">' + takes.length + '</span></h3>' +
       '<div class="take-arrows" hidden><button type="button" data-slide="-1" aria-label="' + prev + '">‹</button>' +
       '<button type="button" data-slide="1" aria-label="' + next + '">›</button></div></div>' +
@@ -6245,7 +6278,7 @@ window.STORYBOARD_READY = (async function () {
           esc(LANG === 'ko' ? '캐릭터·소품 Blender 시트' : 'Character and prop Blender sheets') + '</a></p>';
       }
       var takes = sceneCardTakes(grp, players, firstPart);
-      h += sceneMediaHtml(grp, takes) + scenePrevizHtml(grp);
+      h += sceneMediaHtml(grp, takes);
       var settings = sceneSettingsHtml(sc, grp, coverage) + sceneDesignNotes(grp.scene);
       if (grp.issue) settings += '<p class="note-warning">' + esc(grp.issue) + '</p>';
       h += sceneNotesHtml(grp, settings,
@@ -6847,19 +6880,30 @@ window.STORYBOARD_READY = (async function () {
     takeDialog.className = 'take-dialog';
     takeDialog.setAttribute('aria-labelledby','take-dialog-title');
     takeDialog.innerHTML = '<header><h2 id="take-dialog-title"></h2><span class="video-resolution"></span><button type="button" autofocus>' +
-      (LANG === 'ko' ? '닫기' : 'Close') + '</button></header><video controls playsinline></video><p role="status"></p>';
+      (LANG === 'ko' ? '닫기' : 'Close') + '</button></header><video controls playsinline></video>' +
+      '<div class="take-sheet-view" hidden><div><img alt=""><ol></ol></div></div><p role="status"></p>';
     document.body.appendChild(takeDialog);
     var takePlayer = takeDialog.querySelector('video'), takeStatus = takeDialog.querySelector('[role="status"]'), takeOpener;
-    var dialogResolution = takeDialog.querySelector('.video-resolution');
+    var dialogResolution = takeDialog.querySelector('.video-resolution'), takeSheet = takeDialog.querySelector('.take-sheet-view');
     bindResolution(takePlayer,dialogResolution);
     app.addEventListener('click', function (event) {
-      var tile = event.target.closest('button[data-take-src]');
+      var tile = event.target.closest('button[data-take-src],button[data-take-image]');
       if (!tile) return;
+      var sheet = tile.dataset.takeImage;
       takeOpener = tile;
       takeStatus.textContent = '';
       dialogResolution.textContent = resolutionPending;
+      takePlayer.hidden = dialogResolution.hidden = !!sheet;
+      takeSheet.hidden = !sheet;
       takeDialog.querySelector('h2').textContent = tile.dataset.takeTitle;
       app.querySelectorAll('audio,video').forEach(function (media) { if (!media.paused) media.pause(); });
+      if (sheet) {
+        // The sheet has one row per shot in cut order: opening, middle and closing frame.
+        takeSheet.querySelector('ol').innerHTML = tile.dataset.takeRows.split('|').map(function (name) { return '<li>' + esc(name) + '</li>'; }).join('');
+        takeSheet.querySelector('img').src = sheet;
+        takeDialog.showModal();
+        return;
+      }
       takePlayer.src = tile.dataset.takeSrc;
       takeDialog.showModal();
       takePlayer.play().catch(function () { /* Native controls also allow manual playback. */ });
@@ -6877,6 +6921,7 @@ window.STORYBOARD_READY = (async function () {
       takePlayer.pause();
       takePlayer.removeAttribute('src');
       takePlayer.load();
+      takeSheet.querySelector('img').removeAttribute('src');
       takeOpener?.focus({preventScroll:true});
     });
     // Decode only the thumbnails in view, including those inside a scrolling strip.

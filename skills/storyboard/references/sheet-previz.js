@@ -142,6 +142,20 @@ function cameraWaypoints(shot,keys) {
   return guides.map((guideFrame,i)=>({guideFrame,at:marks[i].at}));
 }
 
+// One test decides whether a camera travels, turns, zooms or rolls between its keys: the direction
+// check and the choice to render a clip both read it.
+function cameraMoving(keys){
+  const aim=key=>{
+    const [x,y,z]=key.target.map((value,i)=>value-key.position[i]);
+    return [Math.atan2(x,y),Math.atan2(z,Math.hypot(x,y))];
+  };
+  return keys.slice(1).some((key,i)=>{
+    const a=keys[i],[yaw,pitch]=aim(key),[yaw0,pitch0]=aim(a),turn=yaw-yaw0;
+    return [Math.hypot(...key.position.map((value,j)=>value-a.position[j])),Math.atan2(Math.sin(turn),Math.cos(turn)),
+      pitch-pitch0,key.lensMm-a.lensMm,(key.rollDeg||0)-(a.rollDeg||0)].some(change=>Math.abs(change)>1e-6);
+  });
+}
+
 function stillMovement(camera){
   if(!camera?.effect)return;
   switch(camera.effect){
@@ -195,7 +209,7 @@ function checkCamera(scene, shot, keys) {
   const epsilon=1e-6;
   const total=field=>steps.reduce((sum,step)=>sum+step[field],0);
   const excursion=field=>steps.reduce((sum,step)=>sum+Math.abs(step[field]),0);
-  const moving=['travel','yaw','pitch','lens','roll'].some(field=>excursion(field)>epsilon);
+  const moving=cameraMoving(keys);
   if (/^(static|locked|fixed|hold)\b/.test(move)) {
     if (moving) fail('calls for a held camera. Keep its position, aim, roll and lens fixed.');
   } else if (move && move!=='optical focus' && !moving && (still || plan?.id || /^(pan|tilt|dolly|crane|pedestal|zoom|truck|tracking|arc|aerial|whip|handheld)\b/.test(move))) fail('needs camera keys for '+move+'.');
@@ -317,18 +331,56 @@ function framePlan(win, args) {
   return shots;
 }
 
+// The groups one model call renders: a scene, or each of its parts.
+function partIds(win, reel) {
+  return shotGroups(win,reel.sceneNo,reel.seconds).map(group=>group.shots.map(s=>s.id));
+}
+
+// Every shot's clip is rendered only where the episode's saved video route takes a motion reference clip.
+const MOTION_REFERENCE_TOOLS=new Set(['seedance_reference','fasth3_omni_reference']);
+function clipMode(dir, requested) {
+  if (requested!==undefined) {
+    if (requested!=='all' && requested!=='moves') throw new Error('clips is "moves" or "all"');
+    return requested;
+  }
+  try {
+    const video=read(path.join(dir,'..','.work','model-settings.json')).config.models.video;
+    const adapter=require('../../_shared/video-catalog.json').adapters.find(a=>a.engine===video.engine && a.operation===video.operation);
+    return MOTION_REFERENCE_TOOLS.has(adapter?.tool)?'all':'moves';
+  } catch { return 'moves'; }
+}
+
+// One row per shot in cut order: opening, middle and closing frame.
+function contactSheet(dir, rows, dest) {
+  const first=fs.readFileSync(path.resolve(dir,rows[0][0]));
+  const height=2*Math.round(320*first.readUInt32BE(20)/first.readUInt32BE(16)/2);
+  const files=rows.flat(), columns=rows[0].length;
+  const cells=files.map((_,i)=>'['+i+':v]scale=320:'+height+':force_original_aspect_ratio=decrease,pad=324:'+(height+4)+':-1:-1:color=black[c'+i+']');
+  const lines=rows.map((_,r)=>Array.from({length:columns},(_,c)=>'[c'+(r*columns+c)+']').join('')+'hstack=inputs='+columns+'[r'+r+']');
+  const stack=rows.length>1?rows.map((_,r)=>'[r'+r+']').join('')+'vstack=inputs='+rows.length+'[sheet]':'[r0]null[sheet]';
+  execFileSync('ffmpeg',['-nostdin','-v','error','-y',...files.flatMap(file=>['-i',path.resolve(dir,file)]),
+    '-filter_complex',[...cells,...lines,stack].join(';'),'-map','[sheet]','-frames:v','1',dest]);
+}
+
 function reviewPartClips(win,dir,reels,check) {
   return reels.map(reel=>{
     const record=win.SB_DOC.stagingAnimatics[reel.scope];
     const groups=shotGroups(win,record.sceneNo,record.seconds);
+    const folder=path.dirname(reel.clip||reel.sheets[0].path);
     const parts=groups.map(({scene,partIndex,shots})=>{
       const ids=shots.map(s=>s.id);
-      if(groups.length===1)return {ids,clip:reel.clip};
-      if(shots.length===1)return {ids,clip:shots[0].visual.stagingPreview.clip};
       const sources=shots.map(s=>s.visual.stagingPreview);
+      if(!sources.every(source=>source.clip)){
+        // Held shots are read from their stills. A shot whose camera moves keeps its own clip.
+        const sheet=reel.sheets?.find(item=>JSON.stringify(item.ids)===JSON.stringify(ids));
+        return {ids,sheet:sheet?.path,still:sources[0].start.path,
+          moves:shots.flatMap((s,i)=>sources[i].clip?[{id:s.id,clip:sources[i].clip}]:[])};
+      }
+      if(groups.length===1 && reel.clip)return {ids,clip:reel.clip};
+      if(shots.length===1)return {ids,clip:sources[0].clip};
       const digest=crypto.createHash('sha256').update(JSON.stringify(sources.map(s=>s.sha256))).digest('hex').slice(0,16);
       const label=String(Number(scene)||0)+String.fromCharCode(65+partIndex);
-      const clip=path.join(path.dirname(reel.clip),'part-'+label+'-'+digest+'.mp4');
+      const clip=path.join(folder,'part-'+label+'-'+digest+'.mp4');
       const dest=path.resolve(dir,clip),sum=dest+'.sha256';
       const current=fs.existsSync(dest) && fs.existsSync(sum) && fs.readFileSync(sum,'utf8').trim()===sha(dest);
       if(!current){
@@ -355,32 +407,46 @@ function reviewPartClips(win,dir,reels,check) {
 }
 
 function assemble(win, dir, args, render) {
-  const fps=args.fps??24, shots=framePlan(win,args);
+  const fps=args.fps??24, shots=framePlan(win,args), scope=args.sceneNo===undefined?'board':String(args.sceneNo);
+  // A reel asked for with every clip keeps them on its next render.
+  const clips=clipMode(dir,args.clips??win.SB_DOC?.stagingAnimatics?.[scope]?.clips);
   const output=fs.mkdtempSync(path.join(dir,'animatic-'));
   try {
     let startFrame=0;
     const ranges=[];
     for (const {s,frames} of shots) {
-      const preview=render(s,frames,fps);
+      const before=s.visual?.stagingPreview?.start?.path;
+      const preview=render(s,frames,fps,clips);
       ranges.push({shotId:s.id,startFrame,frames,firstFrame:preview.start.path,middleFrame:preview.middle.path,lastFrame:preview.end.path,
         cue:s.shot.location.staging.cue,landing:s.shot.location.staging.landing,
-        fingerprint:preview.fingerprint,clip:preview.clip,contact:preview.contact});
+        fingerprint:preview.fingerprint,...(preview.clip?{clip:preview.clip}:{}),reused:before===preview.start.path,contact:preview.contact});
       startFrame+=frames;
     }
-    // Each render uses the same review raster and frame rate. Feed ffmpeg only generated local filenames.
-    const concat=path.join(output,'clips.txt');
-    fs.writeFileSync(concat,ranges.map(r=>"file '../"+r.clip+"'").join('\n')+'\n');
-    const clip=path.join(output,'animatic.mp4');
-    execFileSync('ffmpeg',['-nostdin','-v','error','-f','concat','-safe','0','-i',concat,'-c','copy','-movflags','+faststart',clip]);
-    fs.unlinkSync(concat);
-    const report={clip,sha256:sha(clip),fps,frames:startFrame,seconds:startFrame/fps,shots:ranges};
+    const row=id=>{const r=ranges.find(range=>range.shotId===id);return [r.firstFrame,r.middleFrame,r.lastFrame];};
+    const sheets=shotGroups(win,args.sceneNo,args.seconds).map(({scene,partIndex,shots:list},i,groups)=>{
+      const label=String(Number(scene)||0)+(groups.filter(group=>group.scene===scene).length===1?'':String.fromCharCode(65+partIndex));
+      const file=path.join(output,'sheet-'+String(i+1).padStart(2,'0')+'-'+label+'.png');
+      const ids=list.map(s=>s.id);
+      contactSheet(dir,ids.map(row),file);
+      return {ids,path:path.relative(dir,file),sha256:sha(file)};
+    });
+    const report={sheets:sheets.map(sheet=>({ids:sheet.ids,path:path.resolve(dir,sheet.path)})),clips,fps,frames:startFrame,seconds:startFrame/fps,shots:ranges};
+    // A reel plays in cut order only when every shot has a clip. Feed ffmpeg only generated local filenames.
+    if (ranges.every(r=>r.clip)) {
+      const concat=path.join(output,'clips.txt');
+      fs.writeFileSync(concat,ranges.map(r=>"file '../"+r.clip+"'").join('\n')+'\n');
+      report.clip=path.join(output,'animatic.mp4');
+      execFileSync('ffmpeg',['-nostdin','-v','error','-f','concat','-safe','0','-i',concat,'-c','copy','-movflags','+faststart',report.clip]);
+      fs.unlinkSync(concat);
+      report.sha256=sha(report.clip);
+    }
     fs.writeFileSync(path.join(output,'animatic.json'),JSON.stringify(report,null,2)+'\n');
-    const scope=args.sceneNo===undefined?'board':String(args.sceneNo);
     win.SB_DOC??={};
     win.SB_DOC.stagingAnimatics={...win.SB_DOC.stagingAnimatics,[scope]:{
-      clip:path.relative(dir,clip),sha256:report.sha256,fps,sceneNo:args.sceneNo,seconds:args.seconds,
+      ...(report.clip?{clip:path.relative(dir,report.clip),sha256:report.sha256}:{}),sheets,
+      fps,sceneNo:args.sceneNo,seconds:args.seconds,...(clips==='all'?{clips}:{}),
       shots:ranges.map(({shotId,frames,fingerprint})=>({shotId,frames,fingerprint}))}};
     return report;
   } catch(e) { fs.rmSync(output,{recursive:true,force:true}); throw e; }
 }
-module.exports={register,catalog,bindStaging,sources,checkCamera,assemble,framePlan,needsStaging,reviewPartClips};
+module.exports={register,catalog,bindStaging,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips};

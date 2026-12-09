@@ -2581,7 +2581,7 @@ export function writeStoryShots(args) {
             throw new Error('picture_plan_order: ' + coverage.issues.join('. '));
         if (!coverage.missing.length && !args.shots.length) {
             const result = applyStoryboard({ path: args.path, expectedSha256: sha256, draft: true, dryRun: true });
-            result.board?.push(`Scene ${scene.no} already has every planned picture. Stage its shots and render the Blender animatic with location_manage before shot images.`);
+            result.board?.push(`Scene ${scene.no} already has every planned picture. Stage its shots in Blender and render their staging sheet with location_manage action animatic before shot images.`);
             return result;
         }
         const members = shots.filter(shot => shot.scene === scene.no && !['broll', 'outro'].includes(shot.type));
@@ -2631,7 +2631,7 @@ export function writeStoryShots(args) {
         return eyeline && at && at !== eyeline.matchShot ? { ...shot, shot: { ...shot.shot, eyeline: { ...eyeline, matchShot: at } } } : shot;
     });
     const result = writeOutline(args.path, sha256, win, st, renumbered);
-    result.board?.push('As each scene takes shape, bind its shot cameras and blocking with location_manage and render its Blender animatic before shot images.');
+    result.board?.push('As each scene takes shape, bind its shot cameras and blocking with location_manage and render its Blender staging sheet (action animatic) before shot images.');
     return result;
 }
 const musicTimeline = () => loadFromHere(join(PLUGIN_ROOT, 'skills/produce/references/music-timeline.js'));

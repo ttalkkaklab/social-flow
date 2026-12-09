@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
 const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,54}$/);
-const xyz = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]);
+// Fixed-length arrays, not tuples: a tuple publishes `items` as a list, which JSON Schema 2020-12 clients refuse.
+const xyz = z.array(z.number().finite()).length(3);
 const metres = z.number().positive().max(20);
-const dimensions = z.tuple([metres, metres, metres]);
+const dimensions = z.array(metres).length(3);
 const propPart = z.object({
   name:id, shape:z.enum(['box','cylinder','sphere']), size:dimensions,
   center:xyz, rotationDeg:xyz.optional(), color:z.string().regex(/^#[a-fA-F0-9]{6}$/).optional(),

@@ -491,19 +491,23 @@ test('a player for one scene part leaves the other part’s shot videos availabl
     musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
   });
   window.STAGING_ANIMATICS=[{scope:'2',clip:'scene-2.mp4',ranges:[{id:'first',start:0,end:2},{id:'second',start:2,end:5}],
-    parts:[{ids:['first'],clip:'scene-2-A.mp4'},{ids:['second'],clip:'scene-2-B.mp4'}]}];
+    parts:[{ids:['first'],clip:'scene-2-A.mp4'},{ids:['second'],sheet:'sheet-2B.png',still:'second-start.png',moves:[{id:'second',clip:'second-move.mp4'}]}]}];
   window.FILM_TECHNIQUES = require('../../skills/storyboard/references/film-techniques.js');
   window.SHOT_DIRECTION = require('../../skills/storyboard/references/shot-direction.js');
   const page = render();
-  const outro = runInNewContext(partReader + '\nsceneMediaHtml(grp, []) + scenePrevizHtml(grp)', {
+  const outro = runInNewContext(partReader + '\nsceneMediaHtml(grp, [])', {
     grp:{items:[{s:{type:'outro',visual:{video:{clip:'../../../assets/outro/default.mp4'}}}}]},
-    window:{},LANG:'en',safeSrc:v=>v||'',esc:String,
+    window:{},LANG:'en',WIDE:true,safeSrc:v=>v||'',esc:String,T:{sceneNamed:n=>'Scene '+n,shotsN:n=>n+' shots'},
   });
-  assert.match(outro, /Actual video<\/h3><video[^>]*src="\.\.\/\.\.\/\.\.\/assets\/outro\/default\.mp4"/);
+  assert.match(outro, /Actual video<\/h3><\/div><video[^>]*src="\.\.\/\.\.\/\.\.\/assets\/outro\/default\.mp4"/);
   assert.match(outro, /Blender previz[^]*Uses the existing channel outro/);
   assert.equal((page.match(/Actual video/g)||[]).length,2);
-  assert.match(page,/Blender previz[^]*?src="scene-2-A.mp4"/);
-  assert.match(page,/Blender previz[^]*?src="scene-2-B.mp4"/);
+  // The previz is a tile in the same gallery as the scene's video: a reel where every shot has a clip,
+  // else the contact sheet with one button per moving-camera clip.
+  assert.equal((page.match(/class="scene-take-gallery"/g)||[]).length,2);
+  assert.match(page,/class="take-latest">[^]*?class="take-previz">[^]*?data-take-src="scene-2-A\.mp4"/);
+  assert.match(page,/class="take-tile take-sheet"[^>]*data-take-image="sheet-2B\.png" data-take-rows="Shot 2"[^]*?<img[^>]*src="second-start\.png"/);
+  assert.match(page,/class="take-moves"><button[^>]*data-take-src="second-move\.mp4"[^>]*>▶ Shot 2 camera move/);
   assert.doesNotMatch(page,/src="scene-2\.mp4/);
   assert.match(page, /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
   assert.doesNotMatch(page, /src="first\.mp4"/);
