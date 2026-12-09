@@ -93,7 +93,8 @@ Round 2 findings:
 
 - One board. A round differs from the last by its director as well as by its build, and the two
   readers differed by up to five points, so three rounds do not separate the two causes.
-- Reader B met the bar exactly. Round 3's readers ran 16 and 17 executed checks, over the 12 the
+- Reader B met the bar exactly. Reader A's lines add up to 97 and its result line says 96; the
+  table keeps 96. Round 3's readers ran 16 and 17 executed checks, over the 12 the
   prompt requires, in 27 and 26 tool calls against the 35 it asks for.
 - Whether ACE follows the briefs and whether a planned span lands on its trigger are not measured.
 - The reports and boards stay in the local bench: they hold the channel's story text.
