@@ -17,7 +17,7 @@ Each generated shot needs a composition image before video planning. The scene o
 
 ## Plan the pictures before selecting the video operation
 
-Draw one representative opening for each generated shot. Bind the image with `shot_image` and the shot reference or scene opening role. Describe the action, reaction and closing state in `shot_prompt`. When the camera cuts to a hand or a listener, give that view a shot card and opening. When the hand rises inside a held view, keep the gesture in the video direction. If the next shot opens on the raised hand, its opening picture carries that state.
+Draw one representative opening for each generated shot. Bind the image with `shot_image` and the shot reference or scene opening role. Describe the action, reaction and closing state in `shot_prompt`. When the camera cuts to a hand or a listener, give that view a shot card and opening. A staged action scene always cuts at the start, the change and the reaction of each exchange, so each of the three has its card and its opening picture, and all three ride in the scene's video request. When the hand rises inside a held view, keep the gesture in the video direction. If the next shot opens on the raised hand, its opening picture carries that state.
 
 For an uninterrupted camera move, keep the start, any necessary waypoint and the landing on the same shot. The start doubles as the representative opening. Check `storyboard_read.guideCoverage.parts[].openings` for the number of ready shot openings in each take. The detailed frame list also retains camera guides and previously authored supplemental images.
 

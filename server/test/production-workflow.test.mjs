@@ -121,9 +121,9 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await assert.rejects(sequence(),/authoring_out_of_order/);
   writeFileSync(planFile,previousPlan);
   await sequence();
-  const direction = {openingPositions:[],emotion:'Curiosity.',prompt:'Hold on the torn envelope as the courier picks it up. The narrator says “' + line + '”'};
+  const direction = {stagedAction:false,openingPositions:[],emotion:'Curiosity.',prompt:'Hold on the torn envelope as the courier picks it up. The narrator says “' + line + '”'};
   await assert.rejects(tool('story_scene',{path:dir,scenes:[{...scene,videoDirection:direction}]}), /authoring_out_of_order/);
-  scene.videoDirection = {openingPositions:[],emotion:'Curiosity.'};
+  scene.videoDirection = {stagedAction:false,openingPositions:[],emotion:'Curiosity.'};
   await tool('story_scene',{path:dir,scenes:[scene]});
   await tool('story_shot',{path:dir,shots:[{scene:1,pictureBeat:'fare',summary:scene.summary,place:scene.place}]});
   await tool('shot_characters',{path:dir,shots:[{id:'s0001',characters:[]}]});

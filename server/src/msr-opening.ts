@@ -125,7 +125,7 @@ export const referenceContinuitySchema = z.object({
   'Reference continuity groups must end at increasing card numbers.');
 
 export const sceneVideoDirectionSchema = z.object({
-  stagedAction:z.boolean().optional().describe('Set true for a fight, chase or choreographed action. Prepare a composition for each shot and use the available picture slots for the cast and changes in action.'),
+  stagedAction:z.boolean().optional().describe('Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Each phase is its own shot, picture and video reference. Set false when no contact is staged; a new board requires true or false on every scene direction.'),
   referenceContinuity:referenceContinuitySchema.optional().describe('Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images.'),
   durationSeconds: z.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing:h3PacingSchema.optional().describe('Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views.'),

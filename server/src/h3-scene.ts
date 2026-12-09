@@ -351,7 +351,10 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     if (direction.sourceVideoPath) free = Math.min(free, 12 - (9 - free) - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0));
     const middle = cards.slice(1,-1);
     const changes = new Set(continuity.groups.map(group => cards[group.throughCard - 1]));
-    for (const card of [...middle.filter(card => changes.has(card)), ...middle.filter(card => !changes.has(card))]) {
+    // The start, change and reaction of an action exchange take their picture slots first.
+    const {phaseOf} = load('../../skills/storyboard/references/action-exchanges.js') as {phaseOf(scene:unknown, card:unknown):unknown};
+    const rank = (card: Record<string,unknown>) => phaseOf(owner,card) ? 0 : changes.has(card) ? 1 : 2;
+    for (const card of [...middle].sort((a,b) => rank(a) - rank(b))) {
       const shotId = String(card.id);
       const start = timeline.images.find(pin => pin.shotId === shotId && pin.role === 'start' && !pin.reference);
       const file = start?.path ?? (typeof card.referenceImage === 'string' ? realpathSync(path.resolve(dir,card.referenceImage)) : undefined);

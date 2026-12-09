@@ -21,6 +21,7 @@ import { config } from '../dist/config.js';
 import { refreshGenaiVideoCatalog } from '../dist/astra-genai-video.js';
 import { dispatchVideo, ROUTES } from '../dist/handlers.js';
 import {readBoard} from '../dist/storyboard.js';
+import { sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
 import { TOOLS } from '../dist/tools.js';
 import { astraGenaiBaseUrl } from '../dist/astra-genai-client.js';
 import { verifyHiggsfieldOutput } from '../dist/higgsfield-video.js';
@@ -1265,6 +1266,79 @@ test('staged action carries the shot pictures and their authored jobs across sce
    assert.throws(()=>planVideo(input,false),/action_composition_required.*s2/);
  });
 });
+test('an action exchange sends its start, change and reaction pictures with their phase sentences, or the plan is refused', t => {
+ const f=fixture(t,{operation:'reference',engine:'astra-genai',model:'minimax-h3',resolution:'544x960'}), dir=path.join(f.episode,'storyboard');
+ const paint=(file,color)=>execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color='+color+':s=16x16','-frames:v','1',path.join(dir,file+'.png')]);
+ for (const [file,color] of [['wind','red'],['land','blue'],['fall','white'],['table','yellow']]) paint(file,color);
+ // The reaction takes two views: the body falling, then the table it lands on.
+ const beats=[['wind','start','The orange robot draws its arm back.'],['land','change','The orange arm meets the blue chest plate.'],
+   ['fall','reaction','The blue robot tips backward.'],['table','reaction','The blue robot lies across the table.']]
+   .map(([key,phase,opening])=>({key,summary:key,opening,action:{exchange:'strike',phase}}));
+ const direction={stagedAction:true,openingPositions:[],emotion:'A sudden blow.',
+   referenceContinuity:{opening:'The robots face each other.',bridge:'The arm swings across.',closing:'The blue robot lies on the table.',groups:[{throughCard:4,action:'One blow lands.'}]}};
+ const scene={no:1,speakers:[],frames:{start:'wind.png'},pictureBeats:beats,videoDirection:direction};
+ f.board.STRUCTURE={scenes:[scene]};
+ f.board.SCENES=beats.map((beat,i)=>({id:'s'+(i+1),scene:1,duration:2,narration:[],pictureBeat:beat.key,referenceImage:beat.key+'.png',
+   shot:{size:'wide',angle:'eye'},visual:{action:['The arm swings.','The blow lands.','The robot falls.','The table shakes.'][i]}}));
+ // shot_image records what each picture was drawn from; these cards carry that record for the current phases.
+ const record=card=>{ card.pictureSources={shot_reference:{image:card.referenceImage,opening:beats.find(beat=>beat.key===card.pictureBeat).opening,
+   basis:startImageBasis(card,f.board.FORMAT,sceneImageDirection(f.board,card))}}; };
+ const [start,change,reaction]=f.board.SCENES;
+ f.board.SCENES.forEach(record); f.save();
+ const input={episode:f.episode,sceneNo:1,requestId:'strike',maxCostUsd:2};
+ const plan=planVideo(input,false);
+ const words=['as the move begins, before any contact','on the instant of contact','after the contact, on its visible result','after the contact, on its visible result'];
+ const paragraphs=plan.args.prompt.split(/\[Shot \d\]/).slice(1);
+ words.forEach((phrase,i)=>assert.ok(paragraphs[i].includes('This shot opens '+phrase),phrase));
+ assert.deepEqual(plan.actionReferenceCoverage.shots.map(row=>[row.phase,row.fileInRequest]),[['start',true],['change',true],['reaction',true],['reaction',true]]);
+ assert.deepEqual(plan.actionReferenceCoverage.exchanges,[{exchange:'strike',shots:['start','change','reaction','reaction'].map((phase,i)=>({shotId:'s'+(i+1),phase,beat:beats[i].key}))}]);
+ for (const file of ['wind','land','fall','table']) assert.ok([...plan.args.references,...plan.args.cast.flatMap(member=>member.images)].some(ref=>path.basename(ref.imagePath)===file+'.png'),file);
+ const refused=(pattern,change,undo)=>{ change(); f.save(); assert.throws(()=>planVideo(input,false),pattern); undo(); f.save(); };
+ // A phase with no card, an attached picture, a picture older than its phase and one picture for two phases.
+ refused(/action_shot_missing.*strike reaction \(fall\)/,()=>{ delete reaction.pictureBeat; },()=>{ reaction.pictureBeat='fall'; });
+ // A board with the version marker plans no take for a scene that has not said whether it stages action.
+ refused(/action_decision_required: scene 1 has no stagedAction decision/,()=>{ f.board.STORY={...f.board.STORY,actionDecisionVersion:1}; delete direction.stagedAction; scene.pictureBeats=[]; },
+   ()=>{ delete f.board.STORY.actionDecisionVersion; direction.stagedAction=true; scene.pictureBeats=beats; });
+ // Shots reordered so the reaction cuts before the change are refused before the plan.
+ const swap=()=>{ const cards=f.board.SCENES; [cards[1],cards[2]]=[cards[2],cards[1]]; };
+ refused(/action_order: scene 1 s2 shows the change of the exchange "strike" after s3 shows its reaction/,swap,swap);
+ refused(/action_picture_unrecorded: s2/,()=>{ delete change.pictureSources; },()=>record(change));
+ refused(/action_picture_stale: s2/,()=>{ change.pictureSources.shot_reference.basis='0'.repeat(64); },()=>record(change));
+ refused(/action_picture_stale: s3/,()=>{ beats[2].opening='The blue robot slides off the table.'; },()=>{ beats[2].opening='The blue robot tips backward.'; });
+ refused(/action_picture_duplicate: s2 and s3/,()=>{ fs.copyFileSync(path.join(dir,'land.png'),path.join(dir,'fall.png')); },()=>paint('fall','white'));
+ // A stored prompt is sent as written, so it states each phase itself.
+ const contact='This shot opens on the instant of contact, as its composition picture shows.';
+ refused(/action_phase_unstated.*s2 opens on the change/,()=>{ direction.prompt=plan.args.prompt.replace(contact,''); },()=>{ delete direction.prompt; });
+ refused(/action_picture_unnamed: s2 .*\{s2-composition\.image\}/,()=>{ direction.prompt=plan.args.prompt.replace('Use {s2-composition.image} as the composition guide for this shot.\n',''); },()=>{ delete direction.prompt; });
+ // The sentence belongs to its own shot: said under shot 1, it leaves shot 2 unstated.
+ refused(/action_phase_unstated.*Add this sentence to shot 2/,()=>{ direction.prompt=plan.args.prompt.replace(contact,'').replace('The arm swings.','The arm swings. '+contact); },()=>{ delete direction.prompt; });
+ direction.prompt=plan.args.prompt; f.save();
+ assert.equal(planVideo(input,false).args.prompt,plan.args.prompt);
+ delete direction.prompt;
+ // When the picture slots run out, the plan stops and names a seam that keeps the exchange whole.
+ paint('look','green');
+ f.board.SCENES.unshift({id:'s0',scene:1,duration:2,narration:[],referenceImage:'look.png',shot:{size:'wide',angle:'eye'},visual:{action:'The robots circle.'}});
+ direction.referenceContinuity.groups=[{throughCard:5,action:'One blow lands.'}];
+ scene.frames.start='look.png';
+ start.visual.references=[];
+ for (let i=0; i<5; i++) {
+   paint('light-'+i,'0x00aa0'+i);
+   start.visual.references.push({id:'light-'+i,role:'prop',use:'video',path:'light-'+i+'.png',purpose:'Keep this lamp design.'});
+ }
+ f.save();
+ assert.throws(()=>planVideo(input,false),/action_image_unbound: s3 shows the reaction of the exchange "strike".*parts at s1,/);
+ // That seam plans: part B carries the whole exchange. A seam inside the exchange is refused even on a board edited by hand.
+ scene.parts=[{from:'s1',videoDirection:{referenceContinuity:{...direction.referenceContinuity,groups:[{throughCard:4,action:'One blow lands.'}]}}}];
+ direction.referenceContinuity.groups=[{throughCard:1,action:'The robots circle.'}];
+ f.save();
+ assert.equal(planVideo({...input,part:'A'},false).actionReferenceCoverage.exchanges,undefined);
+ const partB=planVideo({...input,part:'B'},false);
+ assert.deepEqual(partB.actionReferenceCoverage.exchanges.map(row=>row.shots.map(shot=>shot.shotId)),[['s1','s2','s3','s4']]);
+ assert.equal(partB.args.prompt.match(/This shot opens /g).length,4);
+ scene.parts[0].from='s3'; f.save();
+ assert.throws(()=>planVideo({...input,part:'B'},false),/scene_part_action_split: s3 .*s1 keeps it whole/);
+});
+
 test('H3 binds each shot composition in its shot, keeps quoted prop words and never shortens an over-long board', async t => {
  const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
  const dir=path.join(f.episode,'storyboard'), direction=f.board.STRUCTURE.scenes[0].videoDirection;

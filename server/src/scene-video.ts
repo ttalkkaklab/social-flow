@@ -64,6 +64,8 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
   const render = load('../../skills/storyboard/references/render-routing.js');
   const {shotCoverageSeconds, modelJoin} = load('../../skills/storyboard/references/structure-contract.js') as {shotCoverageSeconds(card:Member, fps:number):number | undefined; modelJoin(card: Member):{transition:string; transitionCue?:string}};
   const members = raw as unknown as Member[];
+  const actionExchanges = load('../../skills/storyboard/references/action-exchanges.js') as {
+    phaseOf(scene:unknown, card:unknown):{phase:string} | undefined; VIDEO_WORDS:Record<string,string>};
   const fps = scene.fps ?? 24;
   if (scene.oneTake && members.length !== 1) throw new Error('scene_one_take: an uninterrupted camera setup must have one shot');
   const shotIds = members.map(s => s.id);
@@ -188,7 +190,10 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
         ...(frame !== undefined ? {frame} : {}), ...(voice ? {voice} : {}),
         ...(warnings.length ? {warnings} : {}) };
     });
+    // An action card says which instant of its exchange its composition picture shows.
+    const phase = actionExchanges.phaseOf((board as {STRUCTURE?:{scenes?:{no:number}[]}} | undefined)?.STRUCTURE?.scenes?.find(row => row.no === (raw[index] as {scene?:number}).scene), raw[index]);
     return { shotId, startFrame, endFrame, transition, framing, action,
+      ...(phase ? {phase:actionExchanges.VIDEO_WORDS[phase.phase]} : {}),
       ...(incoming.transitionCue ? {transitionCue:incoming.transitionCue} : {}),
       ...(concise && notes.end ? {closingState:notes.end} : {}),
       ...(positions?.length ? {openingPositions:positions} : {}), ...(blocking ? {blocking} : {}),

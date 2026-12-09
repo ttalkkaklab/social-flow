@@ -294,6 +294,10 @@ export const pictureBeatsSchema = z.array(z.object({
   opening: nonEmpty.refine(value => !nonEnglishOutsideQuotes(value), 'Write the visible opening in English')
     .describe('One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out.'),
   setupId: nonEmpty.optional().describe('Camera setup for this opening. A cut to a different setup begins a new picture beat.'),
+  action: z.object({
+    exchange: nonEmpty.describe('Stable key of one cause and effect in this scene: a strike, a throw, a shot at goal'),
+    phase: z.enum(['start','change','reaction']).describe('start: the move begins, nothing touched yet. change: the instant of contact. reaction: its visible result on the one who received it.'),
+  }).strict().optional().describe('On a staged action scene, the phase of an exchange this picture shows. Every exchange has one start, one change and at least one reaction, in that order, each on its own beat.'),
   boundaryReasons: z.array(z.enum(['speaker','sentence','setup','visual'])).nonempty().optional(),
   sourceSpeech: z.object({sentenceId:nonEmpty, source:nonEmpty, text:nonEmpty, start:z.number().int().nonnegative(), end:z.number().int().positive()}).strict()
     .refine(span => span.end <= span.source.length && span.source.slice(span.start,span.end) === span.text, 'Use UTF-16 offsets into the exact source sentence').optional(),
@@ -896,6 +900,12 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   });
   result.crossSceneSharedPictures = [...pictured].filter(([,cards]) => new Set(cards.map(card => card.scene)).size > 1)
     .map(([image, cards]) => ({image, cards}));
+  // Each staged exchange with the shot and picture of its start, change and reaction, and what is still open.
+  result.actionCoverage = (win.STRUCTURE?.scenes ?? []).flatMap(scene => {
+    const members = (win.SCENES ?? []).filter(card => card.scene === scene.no);
+    const exchanges = actionExchanges().coverage(scene, members), open = actionExchanges().advice(scene, members);
+    return exchanges.length || open.length ? [{scene:scene.no, exchanges, open}] : [];
+  });
   result.guideCoverage = (loadFromHere(join(REFERENCES_DIR, 'guide-frames.js')) as {
     guideCoverage(board: Board, directory: string): unknown;
   }).guideCoverage(win, dirname(file));
@@ -1795,6 +1805,8 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
   const findings: Finding[] = [...referenceNotes, ...joinNotes, ...editImpact(win, next), ...(clicheChoiceKept ? [clicheChoiceKept] : []), ...(clicheModeChanged ? [clicheModeChanged] : [])];
   if (sceneCameraVersion(next) < sceneCameraVersion(win) || sceneCameraVersion(next) !== sceneCameraVersion(win) && ![1,2].includes(sceneCameraVersion(next)))
     findings.push({level:'bad', code:'scene_camera_version', where:'STORY', what:'Keep sceneCameraVersion on a board with scene-owned camera moves.'});
+  if ((win.STORY as {actionDecisionVersion?:number})?.actionDecisionVersion === 1 && (next.STORY as {actionDecisionVersion?:number})?.actionDecisionVersion !== 1)
+    findings.push({level:'bad', code:'action_decision_version', where:'STORY', what:'Keep actionDecisionVersion on a board whose scenes state their stagedAction decision.'});
   // Reasoned holds, micro moves and unset beats change what an unlisted beat means, so a board opts in once.
   if (sceneCameraVersion(next) < 2) for (const scene of next.STRUCTURE?.scenes ?? []) {
     const previous = win.STRUCTURE?.scenes.find(old => old.no === scene.no);
@@ -2085,6 +2097,14 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { completingSho
     const production = next.PRODUCTION as {mode?:string; videoModel?:unknown; videoProvider?:string} | undefined;
     const partIssue = (loadFromHere(join(REFERENCES_DIR,'scene-parts.js')) as {partProblems(scene: Scene, cards: Shot[]): string[]}).partProblems(scene, members)[0];
     if (partIssue) throw new Error(partIssue);
+    // An action scene plans its start, change and reaction shots. A write refuses what it introduces;
+    // a scene that already read this way is reported, since its pictures and takes may exist.
+    // A split or an inserted scene renumbers the scenes after it, so the earlier state is the one scene these shots came from.
+    const actionIssue = actionExchanges().sceneIssue(scene, members, next.STORY);
+    const cameFrom = new Set(members.map(card => (win.SCENES ?? []).find(old => old.id === card.id)?.scene).filter(no => no !== undefined));
+    const earlier = cameFrom.size === 1 ? win.STRUCTURE?.scenes?.find(old => old.no === [...cameFrom][0]) : previous;
+    if (actionIssue && actionExchanges().introduced(actionIssue, earlier && actionExchanges().sceneIssue(earlier, (win.SCENES ?? []).filter(card => card.scene === earlier.no), win.STORY)))
+      throw new Error(actionIssue.what);
     const changed = !previous || scene.render?.mode !== previous.render?.mode || sameShape(scene.videoDirection) !== sameShape(previous.videoDirection) || sameShape(scene.parts) !== sameShape(previous.parts);
     const h3 = () => {
       if (scene.render && scene.render.mode !== 'generated_video') return false;
@@ -2365,7 +2385,7 @@ function writeOutline(path: string, sha256: string, win: Board, structure: Struc
   const takesLanguage = !!language && story?.language === undefined && !written;
   const editorial = { ...(opening ? { opening } : {}), ...(titlePlan ? { titlePlan } : {}) };
   const globals = story ? (takesLanguage || opening || titlePlan ? { STORY: { ...story, ...(takesLanguage ? { language } : {}), ...editorial } } : undefined) : {
-    STORY: { version: 'story-v2', authoring: 'story-first', ...(!written ? {sceneCameraVersion:2, shotBoundaryVersion:1, scenePlaceVersion:1, pictureCoverageVersion:1, scenarioContinuityVersion:1} : {}), ...(speech ? { language: speech } : {}), ...editorial },
+    STORY: { version: 'story-v2', authoring: 'story-first', ...(!written ? {sceneCameraVersion:2, shotBoundaryVersion:1, scenePlaceVersion:1, pictureCoverageVersion:1, scenarioContinuityVersion:1, actionDecisionVersion:1} : {}), ...(speech ? { language: speech } : {}), ...editorial },
     ...(handoff?.FORMAT && win.FORMAT === undefined ? { FORMAT: handoff.FORMAT } : {}),
     ...(handoff?.PRODUCTION && win.PRODUCTION === undefined ? { PRODUCTION: handoff.PRODUCTION } : {}),
     // A type that applies clichés by default starts with an open record, so each write says it is undecided
@@ -2554,13 +2574,24 @@ function scenarioContinuity(file: string, win: Board) {
   return reader.readScenarioContinuity(dirname(file), win);
 }
 
+const actionExchanges = () => loadFromHere(join(REFERENCES_DIR, 'action-exchanges.js')) as {
+  sceneIssue(scene: Scene, cards: Shot[], story?: unknown): {code: string; what: string; words?: string[]} | undefined;
+  introduced(issue: {code: string} | undefined, before: {code: string} | undefined): boolean;
+  advice(scene: Scene, cards: Shot[]): string[];
+  missingShots(scene: Scene, cards: Shot[]): string[];
+  phaseOf(scene: Scene | undefined, card: Shot): {exchange: string; phase: 'start'|'change'|'reaction'; beat: string; opening: string} | undefined;
+  coverage(scene: Scene, cards: Shot[]): Array<{exchange: string; phases: Array<{phase: string; beat: string; shotId: string | null; image: string | null}>}>;
+  IMAGE_WORDS: Record<string, string>;
+};
+
 function picturePlanAdvice(scene: Scene, win: Board): string[] {
+  const action = actionExchanges().advice(scene, (win.SCENES ?? []).filter(card => card.scene === scene.no));
   if (!scene.pictureBeats?.length) {
-    return (win.STORY as {pictureCoverageVersion?:number} | undefined)?.pictureCoverageVersion === 1
-      ? [`Scene ${scene.no}: plan the visible moments in story_scene.pictureBeats before making its shot pictures.`] : [];
+    return [...action, ...((win.STORY as {pictureCoverageVersion?:number} | undefined)?.pictureCoverageVersion === 1
+      ? [`Scene ${scene.no}: plan the visible moments in story_scene.pictureBeats before making its shot pictures.`] : [])];
   }
   const {missing, issues} = pictureCoverage(scene, win.SCENES ?? []);
-  return [...issues, ...(missing.length ? [`Scene ${scene.no} needs pictures for ${missing.join(', ')}. Bind existing cards or use story_shot.completeScene.`] : [])];
+  return [...action, ...issues, ...(missing.length ? [`Scene ${scene.no} needs pictures for ${missing.join(', ')}. Bind existing cards or use story_shot.completeScene.`] : [])];
 }
 
 function pictureCoverage(scene: Scene, shots: Shot[]) {
@@ -3879,8 +3910,11 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   const handoff = requirePromptHandoff(timingEpisode(scenesPath(args.path)), win);
   const cards = win.SCENES ?? [];
   const card = cards[shotIndex(cards,args.id,'shot_image')];
-  locationContract().requireStoryboardPreviz(win,dirname(scenesPath(args.path)),card.scene);
   const owner = win.STRUCTURE?.scenes.find(scene=>scene.no === card.scene);
+  // Every phase of the scene's action has its card before any of its pictures is drawn.
+  const unshot = owner ? actionExchanges().missingShots(owner, cards.filter(member => member.scene === owner.no)) : [];
+  if (unshot.length) throw new Error(`action_shot_missing: scene ${owner!.no} has no shot for ${unshot.join(', ')}. Add them with story_shot completeScene before drawing its pictures.`);
+  locationContract().requireStoryboardPreviz(win,dirname(scenesPath(args.path)),card.scene);
   if (args.guideFrame && (args.role || args.frame === 'end' || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.preserve))
     throw new Error('shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references');
   const guide = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1] : undefined;
@@ -3910,12 +3944,17 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
     request.warnings.push({level:'warn', code:'picture_coverage', where:`scene ${owner.no}`, what});
   const continuity = scenarioContinuity(scenesPath(args.path), win);
   request.warnings.push(...continuity.findings.filter(f => !f.scenes.length || owner && f.scenes.includes(owner.no)));
+  const phase = actionExchanges().phaseOf(owner, card);
+  if (phase && frame === 'start') request.warnings.push({level:'warn', code:'action_phase_check', where:args.id,
+    what:`action_phase_check: ${args.id} is the ${phase.phase} of the exchange "${phase.exchange}". Before completing, compare the picture with: ${actionExchanges().IMAGE_WORDS[phase.phase]}`});
   if (adoptRole === 'scene_start' || adoptRole === 'shot_reference') {
     const opening = pictureOpening(card,owner);
     const source = card.pictureSources?.[adoptRole];
     const image = adoptRole === 'scene_start' ? owner?.frames?.start : card.referenceImage;
     if (args.editExisting && !args.reframe) {
       if (source && source.image === image) request.pictureOpening = source.opening;
+      // An attached action picture has no record of its phase. This edit carries the phase words, so it starts one.
+      else if (phase) request.pictureOpening = opening;
     } else if (openingGuide || card.pictureBeat || source) request.pictureOpening = opening;
   }
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request, win);
@@ -4407,6 +4446,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
     if (!owner || shots[index].scene !== owner.no) throw new Error('scene_image_scope: image owner changed');
     const staging = request.location ? { locationId: request.location } : {};
     const cardBefore = (win.SCENES ?? [])[index];
+    const sceneOpeningBefore = owner.frames?.start;
     const guide = cardBefore.visual?.guideFrames?.find(row => row.triggers.includes('opening') || row.cameraAnchor === 'start');
     const first = shots.find(card => card.scene === owner.no && !['broll','outro'].includes(card.type));
     const take = first === shots[index] ? owner : owner.parts?.find(part => part.from === args.id);
@@ -4438,8 +4478,12 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
     }
     if (request.pictureOpening !== undefined && request.sceneImageRole !== 'scene_end') {
       const card = shots[index];
-      const basis = args.editExisting && !args.reframe ? card.pictureSources?.[request.sceneImageRole]?.basis :
-        (win.STORY as {shotBoundaryVersion?:number})?.shotBoundaryVersion === 1 ? startImageBasis(card,win.FORMAT,sceneImageDirection(win,card)) : undefined;
+      // An action card always records the basis its picture was made from, so a later phase change shows as stale.
+      const phase = actionExchanges().phaseOf(owner, card), prior = card.pictureSources?.[request.sceneImageRole];
+      const edited = request.sceneImageRole === 'scene_start' ? sceneOpeningBefore : cardBefore.referenceImage;
+      const current = () => startImageBasis(card,win.FORMAT,sceneImageDirection(win,card));
+      const basis = args.editExisting && !args.reframe ? (phase && prior?.image !== edited ? current() : prior?.basis) :
+        (win.STORY as {shotBoundaryVersion?:number})?.shotBoundaryVersion === 1 || phase ? current() : undefined;
       const pin = {image:rel,opening:request.pictureOpening,...(basis ? {basis} : {})};
       const pictureSources = {...card.pictureSources, [request.sceneImageRole]:pin};
       if (request.sceneImageRole === 'scene_start' && card.referenceImage === rel) pictureSources.shot_reference = pin;

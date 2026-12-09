@@ -27,15 +27,30 @@ explain a choice. Scene state does not rewrite the baseline character identity.
 
 ## Stage a fictional fight
 
-1. Set `videoDirection.stagedAction: true` on a fight, chase or choreographed action. Start with the geography. For a new exchange, show both characters and enough
+1. Set `videoDirection.stagedAction: true` on a fight, a chase, a sports play or any scene
+   whose event is physical contact. Plan each exchange in `pictureBeats` as three beats in
+   order, each with `action: {exchange, phase}`: `start` (the move begins and nothing is
+   touched yet), `change` (the instant of contact: the blow landing, the ball caught) and
+   `reaction` (its visible result on the one who received it: the face, the fall onto the
+   table). Add a second `reaction` beat when the face and the landing need separate views.
+   `storyboard_shot` `completeScene` adds one card for each beat, in beat order; a write
+   or a plan that cuts a later phase ahead of an earlier one is refused (`action_order`).
+   A board write refuses a staged scene that lacks a whole exchange, and asks for the
+   `stagedAction` decision when the scene's English direction names a blow, a throw or a
+   hit. On a new board every
+   scene's `videoDirection` states the decision, `false` when nothing of the kind is
+   staged, and `video_plan` waits for it (`action_decision_required`). An action scene is
+   not a one-take. Start with the geography. For a new exchange, show both characters and enough
    of the floor to read their separation. Give each character a distinct silhouette
    and an opening position relative to a set landmark. Carry screen direction, gaze,
    costume and visible prop state across cuts. When the camera crosses the action
    axis, show the crossing or re-establish both positions in a wider view.
 2. Write the visible cause, response and resulting state in the existing shot
-   directions. Give each shot one main change for the viewer to read. Keep exchanges
-   together when the same view makes cause and response clear. Favor a held frame or
-   simple tracking while the characters move quickly. Give a reaction shot time to
+   directions. Give each shot one main change for the viewer to read. Each phase card
+   opens on its own instant: the start card on the body committed to the move, the change
+   card on the contact itself and the reaction card on the result. Keep an exchange inside
+   one part: a part starts at an exchange's first shot or after its last reaction. Favor a
+   held frame or simple tracking while the characters move quickly. Give a reaction shot time to
    show what changed. For stylized effects, preserve a readable pose before the
    effect and a clear outcome after it.
 3. Use each reference for a specific job. Use identity images for appearance, shot
