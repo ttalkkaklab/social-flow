@@ -678,7 +678,9 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             if (!cameraNotes[i])
                 continue;
             const at = headings[i] ? headings[i].index + headings[i][0].length : 0;
-            scoped = scoped.slice(0, at) + ' ' + cameraNotes[i] + ' ' + scoped.slice(at);
+            // The H3 instruction also binds camera guide slots. Replace the saved camera line for this setup.
+            const body = scoped.slice(at).replace(/^\s*Shot camera: [^\r\n]*(?:\r?\n|$)/u, '');
+            scoped = scoped.slice(0, at) + ' ' + cameraNotes[i] + ' ' + body;
         }
     }
     const sourceSound = load('../../skills/_shared/music-spotting.js').sourceMusicDirection(board, cards[0]?.scene);

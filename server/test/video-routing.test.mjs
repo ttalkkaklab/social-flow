@@ -1,3 +1,4 @@
+import { bindDraftCamera } from '../dist/video-prompt.js';
 import { setupProject, png, reviewedFixture } from './workflow-fixture.mjs';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
@@ -4234,6 +4235,13 @@ test('a scene-owned move binds start, waypoint and landing to one H3 shot', t =>
  assert.deepEqual(plan.requiredPictures.map(p=>p.role),['camera-start-1','camera-via-2','camera-end-3']);
  assert.equal(new Set(plan.requiredPictures.map(p=>p.field)).size,3);
  assert.match(plan.args.prompt,/one uninterrupted camera move: start \{[^}]+\}, via \{[^}]+\}, end \{[^}]+\}/i);
+ const originalPrompt = scene.videoDirection.prompt;
+ scene.videoDirection.prompt = bindDraftCamera(originalPrompt,[{...move,shotId:card.id,movement:'tracking from behind'}]);
+ f.save();
+ const compiled = make().sceneRequest.prompt;
+ for (const text of [move.cue,move.path,move.end]) assert.equal(compiled.split(text).length-1, 1, text);
+ assert.doesNotMatch(compiled,/Shot camera: /);
+ scene.videoDirection.prompt = originalPrompt;
  const pathBefore = move.path;
  move.path = 'Cut to an overhead insert of the boat.';
  assert.throws(f.save,/scene_camera_conflict/);

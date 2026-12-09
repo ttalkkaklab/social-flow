@@ -248,6 +248,32 @@ export function cameraPromptSections(prompt: string, shotCount: number, includeS
   });
 }
 
+export type ShotCameraSetup = {shotId?:string; movement:string|null; technique?:string; cue?:string; target?:string;
+  path?:string; end?:string; speed?:string; amplitude?:string};
+
+/** Bind the current board setup inside its local shot paragraph, keeping the author's action and dialogue. */
+export function bindDraftCamera(prompt:string, shots:ShotCameraSetup[]) {
+  if (!shots.some(shot => shot.movement) && !/^Shot camera: /m.test(prompt)) return prompt;
+  const sections = cameraPromptSections(prompt,shots.length,false,true);
+  if (!sections) throw new Error('scene_camera_scope: expected ' + shots.length +
+    ' numbered shot paragraphs for this part. Match each paragraph to its storyboard shot.');
+  const headings = [...prompt.matchAll(/^[ \t]*(?:\[Shot \d+\]|Shot \d+:)[ \t]*/gim)];
+  const preamble = headings.length ? prompt.slice(0,headings[0].index) : '';
+  const bodies = sections.map((section,index) => {
+    const shot = shots[index];
+    const body = section.replace(/^\s*Shot camera: [^\r\n]*(?:\r?\n|$)/u,'');
+    if (!shot.movement) return body;
+    const movement = shot.technique && directions().movement(shot.technique) || shot.movement;
+    if (cameraDrift(body,movement) === 'contradicted' || cameraDrift(preamble,movement) === 'contradicted')
+      throw new Error('scene_camera_conflict: shot ' + (index+1) + ' (' + shot.shotId + ') calls for ' + movement + '.');
+    const direction = [cameraMoveWords({...shot,movement}),shot.end && sentence('Final composition: ' + shot.end)]
+      .filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+    return 'Shot camera: ' + direction + '\n' + body.trimStart();
+  });
+  if (!headings.length) return bodies[0];
+  return preamble + headings.map((heading,index) => heading[0].trimEnd() + '\n' + bodies[index].trimEnd()).join('\n');
+}
+
 /** Report clear omissions, holds and reversals in uncompiled prompt text. */
 export function cameraDrift(prompt: string, movement: string): 'missing' | 'contradicted' | null {
   if (!movement.trim()) return null;
@@ -432,6 +458,7 @@ type ResolvedRows = Record<string, ResolvedAttribute>;
 const directions = () => load('../../skills/storyboard/references/scene-direction.js') as {
   openingSoundWords(card:unknown):string;
   framing(card:unknown): {size:string;angle:string;crop:string;cutRole:string;viewpoint:string}; framingTerms(card:unknown): string[]; opticsWords(camera:unknown): string;
+  cameraSetup(card:unknown, row:ResolvedAttribute|undefined):ShotCameraSetup;
   resolve(scene: unknown, cards: unknown[]): { defaults:ResolvedRows; common:ResolvedRows; shots:ResolvedRows[] };
   notes(card: unknown, accept:(cue:string)=>boolean, visualOnly:boolean, concise?:boolean, scenePrompt?:boolean, productionOnly?:boolean, untimed?:boolean): {actions:string[]; fallback:string[]; motion:string[]; blocking:string; sound:string; end:string; beats:string[]};
   withCameraDefaults(cards:Record<string,unknown>[], scenes:unknown): Record<string,unknown>[];
@@ -450,6 +477,20 @@ export function withOpeningSoundCues(prompt:string, cards:Record<string,unknown>
   return [base,...required].join('\n');
 }
 export function resolvedDirection(scene: unknown, cards: unknown[]) { return directions().resolve(scene, cards); }
+/** Fresh takes must use the shot order and camera lines the director last approved. */
+export function checkStoredCamera(prompt:string, owner:unknown, cards:Record<string,unknown>[]) {
+  const managed = /^Shot camera: /m.test(prompt);
+  if (!managed && !/^\s*(?:\[Shot \d+\]|Shot \d+:)/im.test(prompt)) return;
+  const rows = resolvedDirection(owner,cards).shots;
+  const setups = cards.map((card,i) => directions().cameraSetup(card,rows[i].camera));
+  if (!managed) {
+    if (setups.some(shot => shot.movement) && !cameraPromptSections(prompt,cards.length,false))
+      throw new Error('scene_camera_scope: the saved prompt needs one numbered paragraph for each of the ' + cards.length + ' shots in this part.');
+    return;
+  }
+  if (bindDraftCamera(prompt,setups) !== prompt)
+    throw new Error('scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.');
+}
 export function framesSpeakingFace(card: Record<string,unknown>, speaker: string): boolean {
   const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);
   const frame = directions().framing(card), composition = object(plan.composition);

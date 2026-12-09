@@ -127220,6 +127220,25 @@ function cameraPromptSections(prompt, shotCount, includeShared = true, keepRefer
     return includeShared ? shared6 + "\n" + body : body;
   });
 }
+function bindDraftCamera(prompt, shots) {
+  if (!shots.some((shot) => shot.movement) && !/^Shot camera: /m.test(prompt)) return prompt;
+  const sections = cameraPromptSections(prompt, shots.length, false, true);
+  if (!sections) throw new Error("scene_camera_scope: expected " + shots.length + " numbered shot paragraphs for this part. Match each paragraph to its storyboard shot.");
+  const headings = [...prompt.matchAll(/^[ \t]*(?:\[Shot \d+\]|Shot \d+:)[ \t]*/gim)];
+  const preamble = headings.length ? prompt.slice(0, headings[0].index) : "";
+  const bodies = sections.map((section, index) => {
+    const shot = shots[index];
+    const body = section.replace(/^\s*Shot camera: [^\r\n]*(?:\r?\n|$)/u, "");
+    if (!shot.movement) return body;
+    const movement = shot.technique && directions().movement(shot.technique) || shot.movement;
+    if (cameraDrift(body, movement) === "contradicted" || cameraDrift(preamble, movement) === "contradicted")
+      throw new Error("scene_camera_conflict: shot " + (index + 1) + " (" + shot.shotId + ") calls for " + movement + ".");
+    const direction = [cameraMoveWords({ ...shot, movement }), shot.end && sentence("Final composition: " + shot.end)].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    return "Shot camera: " + direction + "\n" + body.trimStart();
+  });
+  if (!headings.length) return bodies[0];
+  return preamble + headings.map((heading, index) => heading[0].trimEnd() + "\n" + bodies[index].trimEnd()).join("\n");
+}
 function cameraDrift(prompt, movement) {
   if (!movement.trim()) return null;
   const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
@@ -127404,6 +127423,19 @@ function withOpeningSoundCues(prompt, cards) {
 }
 function resolvedDirection(scene, cards) {
   return directions().resolve(scene, cards);
+}
+function checkStoredCamera(prompt, owner, cards) {
+  const managed = /^Shot camera: /m.test(prompt);
+  if (!managed && !/^\s*(?:\[Shot \d+\]|Shot \d+:)/im.test(prompt)) return;
+  const rows2 = resolvedDirection(owner, cards).shots;
+  const setups = cards.map((card, i2) => directions().cameraSetup(card, rows2[i2].camera));
+  if (!managed) {
+    if (setups.some((shot) => shot.movement) && !cameraPromptSections(prompt, cards.length, false))
+      throw new Error("scene_camera_scope: the saved prompt needs one numbered paragraph for each of the " + cards.length + " shots in this part.");
+    return;
+  }
+  if (bindDraftCamera(prompt, setups) !== prompt)
+    throw new Error("scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.");
 }
 function framesSpeakingFace(card, speaker) {
   const plan2 = object3(card.shot), camera = object3(object3(card.visual).camera), view = object3(camera.view);
@@ -136633,7 +136665,8 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     for (let i2 = cards.length - 1; i2 >= 0; i2--) {
       if (!cameraNotes[i2]) continue;
       const at2 = headings[i2] ? headings[i2].index + headings[i2][0].length : 0;
-      scoped = scoped.slice(0, at2) + " " + cameraNotes[i2] + " " + scoped.slice(at2);
+      const body = scoped.slice(at2).replace(/^\s*Shot camera: [^\r\n]*(?:\r?\n|$)/u, "");
+      scoped = scoped.slice(0, at2) + " " + cameraNotes[i2] + " " + body;
     }
   }
   const sourceSound = load11("../../skills/_shared/music-spotting.js").sourceMusicDirection(board, cards[0]?.scene);
@@ -138617,6 +138650,12 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
       const issue2 = load13(structurePath).shotBoundaryFinding(board, card, i2);
       if (issue2) throw new Error(issue2.what);
     }
+  }
+  const { context: context2 } = resolved;
+  const saved = context2.sceneDirection?.prompt;
+  if (!historical && saved && context2.sceneMembers) {
+    const owner = context2.board.STRUCTURE?.scenes.find((scene) => scene.no === context2.sceneNo);
+    checkStoredCamera(saved, owner, context2.sceneMembers);
   }
   for (let step = 0; ; step++) {
     try {
@@ -142877,13 +142916,17 @@ function boundaryReview(win, playback, videoTiming, sceneTimings, directory3) {
   };
 }
 function boardCameraDirections(board) {
-  const items = sceneRenderShots(board).map((s2, i2) => ({ s: s2, i: i2 }));
+  const cards = sceneRenderShots(board);
+  const items = shotDirection().playbackEntries(cards).map(({ s: s2, i: i2, unscheduled }) => {
+    const host2 = s2.type === "broll" && !unscheduled && s2.after !== void 0 ? s2.after : i2;
+    return { s: s2, i: i2, scene: cards[host2].scene ?? host2 + 1 };
+  });
   const { reviewParts } = loadFromHere2(join13(REFERENCES_DIR, "scene-parts.js"));
   const { sceneCameraPlan } = loadFromHere2(join13(REFERENCES_DIR, "scene-direction.js"));
   const summaries = [];
   const cameraParts = [];
   for (const scene of board.STRUCTURE?.scenes ?? []) {
-    const members = items.filter((item) => item.s.scene === scene.no);
+    const members = items.filter((item) => item.scene === scene.no);
     let groups;
     try {
       groups = reviewParts(scene, members);
@@ -142897,6 +142940,12 @@ function boardCameraDirections(board) {
     cameraParts.push(...plan2.parts.map((part) => ({ sceneNo: scene.no, ...part })));
   }
   return { sceneCameraRanges: summaries, cameraParts };
+}
+function bindScenePrompt(scene, cards, plan2, prompt) {
+  if (plan2.issue) throw new Error(plan2.issue);
+  const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(prompt, plan2.shots));
+  assertCameraPrompt(scene, cards, bound, plan2.part);
+  return bound;
 }
 function readStoryboard(args) {
   const { win, file: file3, sha256: sha2563 } = readBoard(args.path);
@@ -144144,14 +144193,18 @@ function applyStoryboard(args, opts = {}) {
     if (promptScenes.some((n) => typeof n !== "number")) throw new Error("camera_review_scene_missing: place the prompt target in a scene");
     requireSceneCameraReviews(episode, opts.completingShotImage ? win : next, promptScenes, editing.files);
   }
-  for (const scene of next.STRUCTURE?.scenes ?? []) {
-    if (!scene.directionDefaults?.cameraMoves) continue;
-    const previous = win.STRUCTURE?.scenes?.find((row) => row.no === scene.no);
-    const cards = (next.SCENES ?? []).filter((card) => card.scene === scene.no);
-    for (const [i2, take] of [scene, ...scene.parts ?? []].entries()) {
-      const prior = "from" in take ? previous?.parts?.find((p) => p.from === take.from) : previous;
-      if (take.videoDirection?.prompt && take.videoDirection.prompt !== prior?.videoDirection?.prompt)
-        assertCameraPrompt(scene, cards, take.videoDirection.prompt, String.fromCharCode(65 + i2));
+  if (promptScenes.length) {
+    const { cameraParts } = boardCameraDirections(next);
+    for (const plan2 of cameraParts) {
+      if (!promptScenes.includes(plan2.sceneNo)) continue;
+      const scene = next.STRUCTURE.scenes.find((s2) => s2.no === plan2.sceneNo);
+      const take = plan2.part && plan2.part !== "A" ? scene.parts?.[plan2.part.charCodeAt(0) - 66] : scene;
+      const previous = win.STRUCTURE?.scenes?.find((s2) => s2.no === scene.no);
+      const prior = take && "from" in take ? previous?.parts?.find((p) => p.from === take.from) : previous;
+      if (take?.videoDirection?.prompt && take.videoDirection.prompt !== prior?.videoDirection?.prompt) {
+        const cards = (next.SCENES ?? []).filter((card) => card.scene === scene.no);
+        take.videoDirection.prompt = bindScenePrompt(scene, cards, plan2, take.videoDirection.prompt);
+      }
     }
   }
   const bad = findings.some((f3) => f3.level === "bad");
@@ -146779,6 +146832,21 @@ function readPrompts({ episode }) {
   const videoScenes = (win.STRUCTURE?.scenes ?? []).filter((scene) => !videoPromptIssue(win, scene));
   const eligible = new Set(videoScenes.map((scene) => scene.no));
   const { sceneCameraRanges, cameraParts } = boardCameraDirections(win);
+  const videoCameraPlans = cameraParts.filter((part) => eligible.has(part.sceneNo)).map((plan2) => {
+    const scene = videoScenes.find((scene2) => scene2.no === plan2.sceneNo);
+    const owner = plan2.part && plan2.part !== "A" ? scene.parts?.[plan2.part.charCodeAt(0) - 66] : scene;
+    const draft = owner?.videoDirection?.prompt;
+    if (draft && !plan2.issue) {
+      try {
+        const bound = bindDraftCamera(draft, plan2.shots);
+        if (/^Shot camera: /m.test(draft) && bound !== draft)
+          return { ...plan2, cameraPromptIssue: "scene_camera_stale: save the prompt with the current shot camera directions." };
+      } catch (error2) {
+        return { ...plan2, cameraPromptIssue: error2.message };
+      }
+    }
+    return plan2;
+  });
   return {
     sha256: sha2563,
     boardRevision,
@@ -146786,7 +146854,7 @@ function readPrompts({ episode }) {
     tracked,
     cameraReviews,
     sceneCameraRanges: sceneCameraRanges.filter((scene) => eligible.has(scene.sceneNo)),
-    videoCameraPlans: cameraParts.filter((part) => eligible.has(part.sceneNo)),
+    videoCameraPlans,
     imagePromptDrafts: (win.SCENES ?? []).flatMap((shot) => [
       ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role2, prompt]) => ({ id: shot.id, role: role2, prompt })),
       ...(shot.visual?.guideFrames ?? []).flatMap((guide, i2) => guide.prompt ? [{ id: shot.id, guideFrame: i2 + 1, prompt: guide.prompt }] : [])
@@ -146809,6 +146877,7 @@ function writePrompts(input) {
   const scenes = win.STRUCTURE?.scenes ?? [];
   patchImageDrafts(win.SCENES ?? [], scenes, input.imagePromptDrafts ?? []);
   const targets = /* @__PURE__ */ new Set();
+  const cameraParts = input.videoPrompts ? boardCameraDirections(win).cameraParts : [];
   for (const { sceneNo, part, prompt } of input.videoPrompts ?? []) {
     const scene = scenes.find((row) => row.no === sceneNo);
     if (!scene) throw new Error("Unknown scene " + sceneNo);
@@ -146817,16 +146886,12 @@ function writePrompts(input) {
     const key = sceneNo + "-" + (part ?? "A");
     if (targets.has(key)) throw new Error("Duplicate video prompt for " + key);
     targets.add(key);
-    assertCameraPrompt(scene, (win.SCENES ?? []).filter((card) => card.scene === sceneNo), prompt, part);
-    if (part && !scene.parts?.length) throw new Error("Unknown scene part " + key);
-    if (part && part !== "A") {
-      const owner = scene.parts?.[part.charCodeAt(0) - 66];
-      if (!owner) throw new Error("Unknown scene part " + key);
-      owner.videoDirection = { ...owner.videoDirection, prompt };
-    } else {
-      if (!scene.videoDirection) throw new Error("Set the scene video direction with storyboard_scene before its prompt");
-      scene.videoDirection.prompt = prompt;
-    }
+    const owner = part && part !== "A" ? scene.parts?.[part.charCodeAt(0) - 66] : scene;
+    if (!owner || part && !scene.parts?.length) throw new Error("Unknown scene part " + key);
+    if (owner === scene && !scene.videoDirection) throw new Error("Set the scene video direction with storyboard_scene before its prompt");
+    const plan2 = cameraParts.find((row) => row.sceneNo === sceneNo && (row.part ?? "A") === (part ?? "A"));
+    const bound = bindScenePrompt(scene, (win.SCENES ?? []).filter((card) => card.scene === sceneNo), plan2, prompt);
+    owner.videoDirection = { ...owner.videoDirection, prompt: bound };
   }
   const reviewedScenes = (input.videoPrompts ?? []).map((p) => p.sceneNo);
   for (const draft of input.imagePromptDrafts ?? []) {
@@ -146861,8 +146926,8 @@ var episodeAuthoringTools = [
   authoringTool("story_read", "Read episode story", "Read the five storyStages, episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.", cameraReview, reviewCamera),
-  authoringTool("prompt_read", "Read episode prompts", "Read shot image drafts, scene and part video prompts, and storyboard revisions. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings.", episodeSchema, readPrompts),
-  authoringTool("prompt_write", "Write episode prompts", "Save selected shot image or scene and part video prompts against the reviewed board.", promptWrite, writePrompts),
+  authoringTool("prompt_read", "Read episode prompts", "Read shot image drafts, scene and part video prompts, and storyboard revisions. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings. cameraPromptIssue identifies stored drafts with wrong shot counts or conflicting moves.", episodeSchema, readPrompts),
+  authoringTool("prompt_write", "Write episode prompts", "Save selected shot image or scene and part video prompts against the reviewed board. Bind each camera direction inside its numbered shot paragraph and report conflicting directions.", promptWrite, writePrompts),
   authoringTool(
     "glossary_read",
     "Read the filmmaking glossary",

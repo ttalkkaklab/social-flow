@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveUnknown, cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
+import { checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveUnknown, cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
 
 test('a directed dolly zoom couples travel with opposite lens movement', () => {
   const target = 'the witness';
@@ -311,4 +311,25 @@ test('camera evidence belongs to the numbered shot and its shared scene directio
   assert.equal(cameraPromptSections('Free prose', 2), undefined);
   assert.equal(cameraPromptSections('[Shot 1] One.\n[Shot 1] Again.', 2), undefined);
   assert.deepEqual(cameraPromptSections('Static camera.', 1), ['Static camera.']);
+});
+
+test('a saved part carries each camera cue and landing only in its own shot', () => {
+  const setups = [{shotId:'hand',movement:'dolly in',cue:'The thumb moves.',target:'the ring',
+    path:'Move from the doorway to the ring.',end:'The ring fills the frame.'},{shotId:'face',movement:'static'}];
+  const draft = '[Shot 1] Ava says "Wait."\n[Shot 2] Bo watches.';
+  const bound = bindDraftCamera(draft,setups);
+  const [first,second] = cameraPromptSections(bound,2,false);
+  for (const words of ['The thumb moves.','the ring','Move from the doorway','The ring fills the frame.','Ava says "Wait."'])
+    assert.ok(first.includes(words),words);
+  assert.match(second,/static frame/);
+  assert.doesNotMatch(second,/ring|thumb/);
+  assert.equal(bindDraftCamera(bound,setups),bound);
+  const cards = setups.map(shot => ({id:shot.shotId,visual:{camera:shot}}));
+  checkStoredCamera(bound,{},cards);
+  assert.throws(()=>checkStoredCamera('[Shot 1] Old draft.',{},cards),/scene_camera_scope/);
+  cards[1].visual.camera = {movement:'pan right'};
+  assert.throws(()=>checkStoredCamera(bound,{},cards),/scene_camera_stale/);
+  assert.doesNotMatch(bindDraftCamera(bound,[{shotId:'hand',movement:null},setups[1]]),/The thumb moves/);
+  assert.throws(()=>bindDraftCamera(draft.replace('Bo watches.','The camera pans right.'),setups),/scene_camera_conflict: shot 2/);
+  assert.throws(()=>bindDraftCamera('[Shot 1] Ava waits.',setups),/expected 2 numbered/);
 });
