@@ -150,7 +150,7 @@ export function manageWorkflow(raw) {
                         throw Error('head_moved: reread ' + name);
                     return content;
                 };
-                const synopsis = plans.savedSynopsis(readSource('synopsis.md'));
+                const synopsis = plans.savedSynopsis(readSource('synopsis.md'), { archived: name !== 'story' || saved.story === revision });
                 if (name === 'story' && saved.story !== revision) {
                     if (synopsis.findings.length)
                         throw Error(synopsis.findings.map((f) => f.code + ': ' + f.what).join(' / '));

@@ -140477,7 +140477,7 @@ function manageWorkflow(raw) {
           if (createHash21("sha256").update(content).digest("hex") !== status.documentHashes[name3]) throw Error("head_moved: reread " + name3);
           return content;
         };
-        const synopsis = plans.savedSynopsis(readSource("synopsis.md"));
+        const synopsis = plans.savedSynopsis(readSource("synopsis.md"), { archived: name2 !== "story" || saved.story === revision2 });
         if (name2 === "story" && saved.story !== revision2) {
           if (synopsis.findings.length) throw Error(synopsis.findings.map((f3) => f3.code + ": " + f3.what).join(" / "));
           if (!status.documentHashes["story-stages.json"]) throw Error("story_stages_required: save the five story properties before completing the story");
@@ -146490,10 +146490,11 @@ function readStory({ episode }) {
   const detail = readDocument(join14(dir, "scenario.md"));
   const { prose, findings } = load16(join14(PLUGIN_ROOT, "skills/_shared/episode-authoring/story.js")).scenarioDocument(detail.content);
   const synopsis = readDocument(join14(dir, "synopsis.md"));
-  const preview2 = synopsis.content && load16(join14(PLUGIN_ROOT, "skills/_shared/episode-authoring/synopsis-plan.js")).savedSynopsis(synopsis.content);
+  const plans = load16(join14(PLUGIN_ROOT, "skills/_shared/episode-authoring/synopsis-plan.js"));
+  const preview2 = synopsis.content && plans.savedSynopsis(synopsis.content);
   const stageFile = readDocument(join14(dir, "story-stages.json"));
   return {
-    storyStages: stageFile.content === null ? null : JSON.parse(stageFile.content),
+    ...plans.readStoryStages(stageFile.content),
     storyStagesSha256: stageFile.sha256,
     synopsis,
     ...preview2 ? preview2.presentation ? { synopsisPresentation: preview2.presentation } : { synopsisFindings: preview2.findings } : {},

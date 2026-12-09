@@ -9,6 +9,13 @@ test('a synopsis delivery needs ordered visible evidence and a reading of this c
   const read = input => plan.assessSynopsis(input);
   const saved = plan.savedSynopsis(document);
   assert.equal(saved.presentation,presentation);
+  assert.ok(plan.sameStoryStages(option.storyStages,{...option.storyStages,choice:' ' + option.storyStages.choice + ' '}));
+  const legacy = {...option,storyStages:undefined};
+  const archive = input => plan.assessSynopsis(input,{archived:true});
+  legacy.reading = {...option.reading,revision:archive({...legacy,reading:undefined}).packet.revision};
+  const historical = archive(legacy).document;
+  assert.ok(plan.savedSynopsis(historical).presentation);
+  assert.ok(plan.savedSynopsis(historical,{archived:false}).findings.some(f => f.code === 'story_stages_required'));
   assert.ok(read({...option,text:option.text+'\n\n<!-- Editor notes:'}).findings.some(f => f.code === 'synopsis_display'));
   const folded = {...option,text:option.text+'\n\n<details>\n<summary>Working title</summary>'};
   assert.ok(read(folded).findings.some(f => f.code === 'synopsis_display'));

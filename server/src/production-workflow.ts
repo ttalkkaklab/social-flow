@@ -136,7 +136,7 @@ export function manageWorkflow(raw: unknown) {
           if (createHash('sha256').update(content).digest('hex') !== status.documentHashes[name]) throw Error('head_moved: reread ' + name);
           return content;
         };
-        const synopsis = plans.savedSynopsis(readSource('synopsis.md'));
+        const synopsis = plans.savedSynopsis(readSource('synopsis.md'), {archived:name !== 'story' || saved.story === revision});
         if (name === 'story' && saved.story !== revision) {
           if (synopsis.findings.length) throw Error(synopsis.findings.map((f:{code:string;what:string}) => f.code + ': ' + f.what).join(' / '));
           if (!status.documentHashes['story-stages.json']) throw Error('story_stages_required: save the five story properties before completing the story');

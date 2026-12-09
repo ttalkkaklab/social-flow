@@ -44,6 +44,13 @@ test('Story routes enforce episode scope, document order and atomic batch precon
   await assert.rejects(write({storyStages:{...storyStages,lack:'  '}}));
   await write({storyStages,dryRun:true});
   assert.deepEqual(await read(),original);
+  const file = join(dir,'story-stages.json');
+  writeFileSync(file,'{');
+  const damaged = await read();
+  assert.equal(damaged.storyStageFindings[0].code,'story_stages_invalid');
+  assert.equal(damaged.storyStages,null);
+  assert.equal((await call('production_workflow',{episode,action:'status'})).authoringStatus.nextTask,'story_stages');
+  expectedStoryStagesSha256 = damaged.storyStagesSha256;
   const planned = await write({storyStages});
   expectedStoryStagesSha256 = planned.files[0].afterSha256;
   assert.deepEqual((await read()).storyStages,storyStages);

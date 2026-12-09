@@ -6,7 +6,7 @@ const { hash, digest } = require('./revision.js');
 const { synopsisProse, scenarioProse, scenarioDocument } = require('./story.js');
 const { boardDirection } = require('./storyboard.js');
 const { changedPrompts } = require('./prompt.js');
-const { savedSynopsis, storyStageFindings, sameStoryStages } = require('./synopsis-plan.js');
+const { savedSynopsis, readStoryStages, sameStoryStages } = require('./synopsis-plan.js');
 const tabs = require('./tabs.json');
 
 function documentText(file) {
@@ -23,8 +23,8 @@ function tracksAuthoring(episode, savedAuthoring) {
 function episodeAuthoring(dir, board = {}, saved = {}) {
   const synopsis = documentText(path.join(dir, 'synopsis.md')), scenario = documentText(path.join(dir, 'scenario.md'));
   const stageSource = documentText(path.join(dir, 'story-stages.json'));
-  const storyStages = stageSource === null ? null : JSON.parse(stageSource);
-  const hasPlan = !storyStageFindings(storyStages).length;
+  const stageData = readStoryStages(stageSource);
+  const {storyStages} = stageData;
   const draft = synopsisProse(synopsis), {prose:detail, findings:dialogueFindings} = scenarioDocument(scenario);
   const reviewed = draft ? savedSynopsis(synopsis) : null;
   // The synopsis includes the selected plan. A later plan edit reopens the synopsis;
@@ -37,7 +37,7 @@ function episodeAuthoring(dir, board = {}, saved = {}) {
   const boardComplete = storyComplete && !!boardRevision && saved.storyboard === boardRevision;
   const tab = boardComplete ? 'prompt' : storyComplete ? 'storyboard' : 'story';
   const stage = tab === 'prompt' ? 'prompts' : tab; // Existing workflow records use the plural stage.
-  return { tab, stage, storyStages, nextTask: !hasPlan && !storyComplete ? 'story_stages' : !draft || needsSynopsis ? 'synopsis' : !storyComplete ? 'detailed_story' : !boardComplete ? 'storyboard' : 'prompts',
+  return { tab, stage, ...stageData, nextTask: !storyStages && !storyComplete ? 'story_stages' : !draft || needsSynopsis ? 'synopsis' : !storyComplete ? 'detailed_story' : !boardComplete ? 'storyboard' : 'prompts',
     nextRole: tabs.find(entry => entry.id === tab).role,
     validatedRevisions: {story: storyComplete ? storyRevision : null, storyboard: boardComplete ? boardRevision : null},
     storyRevision, boardRevision, synopsis: reviewed?.presentation || draft, scenario: detail,

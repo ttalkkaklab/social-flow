@@ -36,8 +36,17 @@ function storyStageFindings(plan) {
   return [];
 }
 
+function readStoryStages(source) {
+  if (source === null) return {storyStages:null};
+  let plan;
+  try { plan = JSON.parse(source); }
+  catch { return {storyStages:null, storyStageFindings:[problem('story_stages_invalid','story-stages.json','Save the five properties as a JSON object.')]}; }
+  const findings = storyStageFindings(plan);
+  return findings.length ? {storyStages:null, storyStageFindings:findings} : {storyStages:plan};
+}
+
 function sameStoryStages(a, b) {
-  return stages.every(key => a?.[key] === b?.[key]);
+  return stages.every(key => typeof a?.[key] === 'string' && typeof b?.[key] === 'string' && a[key].trim() === b[key].trim());
 }
 
 function assessSynopsis(option, {archived = false} = {}) {
@@ -140,7 +149,7 @@ function assessSynopsis(option, {archived = false} = {}) {
   return {findings, revision:digest([revision,reading]), presentation, document};
 }
 
-function savedSynopsis(source) {
+function savedSynopsis(source, {archived = true} = {}) {
   const {prose,synopsisPlans} = readStory(source);
   if (synopsisPlans.length !== 1) return {findings:[problem('synopsis_plan_required','synopsis.md','Save the reviewed document returned by scenario_check.')]};
   let metadata;
@@ -151,7 +160,7 @@ function savedSynopsis(source) {
   const factors = require('../../storyboard/references/hook-factors.js').finding(option.hookFactors,'hookFactors');
   if (hook || factors || !/^D[1-9]\d*$/.test(option.direction))
     return {findings:[hook || factors || problem('synopsis_direction','direction','Select a valid synopsis direction.')]};
-  const result = assessSynopsis(option, {archived:true});
+  const result = assessSynopsis(option, {archived});
   return {...result, option};
 }
 
@@ -231,4 +240,4 @@ function requireAdaptationRead(coverage, comparisons = []) {
   }
 }
 
-module.exports = {stages, storyStageFindings, sameStoryStages, assessSynopsis, savedSynopsis, scenarioBeatKeys, requireDecisionRead, requireAdaptationRead};
+module.exports = {stages, readStoryStages, storyStageFindings, sameStoryStages, assessSynopsis, savedSynopsis, scenarioBeatKeys, requireDecisionRead, requireAdaptationRead};

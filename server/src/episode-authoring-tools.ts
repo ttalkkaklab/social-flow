@@ -84,9 +84,10 @@ function readStory({episode}: z.infer<typeof episodeSchema>) {
   const detail = readDocument(join(dir, 'scenario.md'));
   const {prose, findings} = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/story.js')).scenarioDocument(detail.content);
   const synopsis = readDocument(join(dir,'synopsis.md'));
-  const preview = synopsis.content && load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/synopsis-plan.js')).savedSynopsis(synopsis.content);
+  const plans = load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/synopsis-plan.js'));
+  const preview = synopsis.content && plans.savedSynopsis(synopsis.content);
   const stageFile = readDocument(join(dir,'story-stages.json'));
-  return {storyStages:stageFile.content === null ? null : JSON.parse(stageFile.content), storyStagesSha256:stageFile.sha256,
+  return {...plans.readStoryStages(stageFile.content), storyStagesSha256:stageFile.sha256,
     synopsis, ...(preview ? (preview.presentation ? {synopsisPresentation:preview.presentation} : {synopsisFindings:preview.findings}) : {}), detail, ...(detail.content?.includes('{{dialogue:') ? {renderedDetail:prose} : {}), ...(findings.length ? {dialogueFindings:findings} : {}),
     boardSha256:board === null ? null : hash(board)};
 }
