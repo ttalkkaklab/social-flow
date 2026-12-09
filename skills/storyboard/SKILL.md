@@ -27,7 +27,7 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Start the director from the checked detailed story. An explicit `/storyboard` keeps its existing scope: use the [story skill](../story/SKILL.md) for requested prose or missing story work, then continue only as far as the request asks. For board edits, read with `storyboard_read`, apply scoped changes with `storyboard_apply`, and verify with `storyboard_check`. Refresh the offline detail after each requested episode handoff.
 
-Read the [synopsis and beat handoff](../story/synopsis-handoff.md). When authoring missing prose, show each complete checked presentation. From the selected scenario, bind every `synopsisBeatEvents` key to its scene’s `pictureBeats[].scenarioEvents` in viewing order. Give the picture a shot owner (`storyboard_shot.pictureBeat`) and write its performed action with `shot_prompt` or its exact words with `shot_dialogue`. If the director translates or adapts an action, put its exact shot wording in the picture's `scenarioEvidence[eventKey]`. Inspect `storyboard_read.scenarioContinuity.beatCoverage`. Obtain the revision-bound audience read before the director hands off the board.
+Read the [synopsis and beat handoff](../story/synopsis-handoff.md). Before drafting missing prose, fill in the five story properties as directed in that handoff. Show each complete checked presentation. From the selected scenario, bind every `synopsisBeatEvents` key to its scene’s `pictureBeats[].scenarioEvents` in viewing order. Give the picture a shot owner (`storyboard_shot.pictureBeat`) and write its performed action with `shot_prompt` or its exact words with `shot_dialogue`. If the director translates or adapts an action, put its exact shot wording in the picture's `scenarioEvidence[eventKey]`. Inspect `storyboard_read.scenarioContinuity.beatCoverage`. Obtain the revision-bound audience read before the director hands off the board.
 
 Start a new episode with the selected scenario, including when the same request asks
 for every shot image. Tell the story in actions and actual words before choosing
@@ -81,11 +81,11 @@ the lines. Hold the board to these before detail work and again before delivery:
    place, time and event. Each part opens on the previous part's closing state: the same
    props in the same hands, the same posture and positions.
 
-**Direct the camera before splitting the scene into pictures.** Record the opening vantage, motivating action, route relative to a visible landmark, and landing in `directionDefaults.cameraPolicy`. A deliberate hold describes the change within its frame. Write `directionDefaults.cameraMoves` on the scene. Each move names its `pictureBeat` key, catalogue `technique`, motivating `cue`, `target`, physical `path` and visible `end`. Unlisted beats hold. Use `[]` for an entirely fixed scene. Bind that picture beat to one shot. On that shot write guide frames with `cameraAnchor:"start"`, optional `"via"` rows, and `"end"`. Mark a waypoint when a turn, occlusion or reveal would otherwise leave the route ambiguous. Actor gestures, light changes and prop states can have ordinary guides on a held shot. A new camera setup gets a cut. Start, via and end pictures stay in the same shot with one performance and its original speech. See the [director’s tool example](references/shot-boundaries.md#direct-a-scene-camera-move). Before prompt authoring, follow the [independent scene camera check](../review-camera/SKILL.md#before-authoring-prompts).
+**Direct the camera before splitting the scene into pictures.** Record the opening vantage, motivating action, route relative to a visible landmark, and landing in `directionDefaults.cameraPolicy`. A deliberate hold describes the change within its frame. Write `directionDefaults.cameraMoves` on the scene. Each move names its `pictureBeat` key, catalogue `technique`, motivating `cue`, `target`, physical `path` and visible `end`. Unlisted beats hold. Use `[]` for an entirely fixed scene. Bind that picture beat to one shot. On that shot write guide frames with `cameraAnchor:"start"`, optional `"via"` rows, and `"end"`. Mark a waypoint when a turn, occlusion or reveal would otherwise leave the route ambiguous. Describe gestures, changes in light and the final prop state in the video direction of a held shot. A new camera setup gets a cut. Start, via and end pictures stay in the same shot with one performance and its original speech. See the [director’s tool example](references/shot-boundaries.md#direct-a-scene-camera-move). Before prompt authoring, follow the [independent scene camera check](../review-camera/SKILL.md#before-authoring-prompts).
 
 **Plan the pictures before timing the scene.** For every new story scene, work from the scenario with its ending hidden at the point the viewer first encounters it. At each consequential change, ask what the person noticed, what made the first option fail or the choice possible, and what the next person saw that made them react. Name the physical evidence: where the object came from, who holds it, the landmark that stays put across a move, or the same posture on either side of a time cut. Only include questions this scene raises. A legible held composition can carry a cause and its reaction together. An intended ellipsis can land on a changed state; preserve the mystery and cue the place or time. For a one-take, plan one opening picture and put its later changes in the shot action.
 
-For every video model, mark the union of speaker, sentence and camera setup changes before choosing images. Allow zero spoken sentences on a silent shot. Aim for three seconds of speech and split above four seconds. Rephrase only unlocked dialogue. For locked words that cross a cut, bind exact ordered fragments to the same source sentence with pictureBeats[].sourceSpeech. Set setupId and boundaryReasons on the picture beats. A camera move can continue inside a shot. An editorial angle cut starts a card even with no speech. Mark guideFrames[].required on an indispensable action result or camera landing. Use storyboard_read.shotBoundaryFindings for the affected shot IDs and suggested spoken sentences. Before drawing, check the selected operation’s opening, endpoint, timed image and reference capacity in video_catalog. On an existing board, preview the repair with storyboard_apply dryRun, retain existing lines and assets, and set STORY.shotBoundaryVersion to 1 in the same revision-checked patch as the new cards.
+For every video model, mark the union of speaker, sentence and camera setup changes before choosing images. Allow zero spoken sentences on a silent shot. Aim for three seconds of speech and split above four seconds. Rephrase only unlocked dialogue. For locked words that cross a cut, bind exact ordered fragments to the same source sentence with pictureBeats[].sourceSpeech. Set setupId and boundaryReasons on the picture beats. A camera move can continue inside a shot. An editorial angle cut starts a card even with no speech. Give each card one representative opening image. When a gesture ends in the next shot’s opening pose, describe the gesture on the outgoing card and draw the next card’s opening once. Use storyboard_read.shotBoundaryFindings for the affected shot IDs and suggested spoken sentences. Before drawing, check the selected operation’s opening, endpoint, timed image and reference capacity in video_catalog. On an existing board, preview the repair with storyboard_apply dryRun, retain existing lines and assets, and set STORY.shotBoundaryVersion to 1 in the same revision-checked patch as the new cards.
 
 Write the necessary distinct opening pictures in viewing order as `storyboard_scene.scenes[].pictureBeats`. Each has a stable scene-local `key`, a `summary` in the story language and an English `opening` that can be photographed in one instant. For example, a jammed clock already running after a cut skips the discovery that motivated the repair. Show the stopped hands, the loose battery visible as the owner opens the back, then the hands moving again with the battery seated. A clock shown ticking over an intentional overnight cut needs only the time cue. Choose each picture for a visible change. Check longer performances against the three-second guide target.
 
@@ -187,7 +187,7 @@ valid decision; this is writing guidance, not a score.
 
 **Production order (user directive, 2026-10-31):** Follow [production order](../_shared/production-workflow.md).
 The story tools enforce story order and cast readiness. Context, camera, image and video
-reviews and Blender compositions run only when the user asks. This skill writes the story, each shot's
+reviews of the full episode run on request. As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md), including for storyboard-only delivery. Return the playable animatic with the board. This skill writes the story, each shot's
 characters and lines and its icon attributes; [generate-cut-images](../generate-cut-images/SKILL.md)
 and [generate-cut-videos](../generate-cut-videos/SKILL.md) make the images, prompts and
 approved videos.
@@ -221,7 +221,7 @@ This pass is authoring guidance and carries no approval, score or stored-plan re
 First complete project setup and follow [production order](../_shared/production-workflow.md).
 Prepare characters with text (`character_manage`) and images (`character_panel`) → present the scenario → write the story
 (sequences → scenes → shot stories) → set each shot's characters and each character's lines →
-set each shot's icon attributes → prepare prop and background text/images → make each
+set each shot's icon attributes → render and inspect the Blender animatic → prepare prop and background text/images → make each
 scene’s opening and any ending image (`shot_image`) → save the opening positions and emotion in the scene’s `videoDirection`. Set `storyboard_scene.directionDefaults` before the shot images so their camera axis and lighting agree. A change of camera setup starts a new shot. A pan, tilt, dolly, zoom or an entrance during continuous filming stays on its shot. Set the total in `videoDirection.durationSeconds` or H3 pacing. Give each shot its framing, action and cut cue. Only an explicit one-take direction sets `videoDirection.oneTake`. A 15-second generation can contain several shots. Export the bundled review template. Each scene's video waits
 for the user's approval (`video_approve`); do not jump from a text plan directly to video.
 Scenario presentation is a progress update, not an approval request. In an interactive
@@ -234,7 +234,7 @@ which wait for the user's pick ([cliché use](references/cliche-use.md#6-recomme
 in that case wait for their answer. For an unattended run, save the same preview in
 `scenario.md` and include it in the run report. Do not invent a user approval.
 
-A storyboard request requires the shared HTML, even when no media generation is requested.
+Deliver the shared storyboard HTML with its playable Blender animatic on storyboard requests.
 Read [storyboard design](references/storyboard-design.md), generate with
 `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"`
 after changes. A custom HTML or Markdown-only
@@ -472,8 +472,7 @@ When a character leaves a shot later, `shot_characters` keeps their lines
 as `off_screen` and warns, and it warns when the start image shows the old cast; revise them
 with `shot_dialogue` and `shot_image`. The third step, once every shot has its characters, sets what the review's
 icon row shows with `shot_icons` (§4): size, angle, focus, depth
-and frame plan. The incoming generated shot carries its model cue. The outgoing scene carries its edit. Supply a moving setup’s start and landing with `storyboard_shot.guideFrames`. The fourth step,
-once every shot has its icon attributes and the props and backgrounds exist, makes each
+and frame plan. The incoming generated shot carries its model cue. The outgoing scene carries its edit. Supply a moving setup’s start and landing with `storyboard_shot.guideFrames`. Once a scene has its directed shots, render and inspect its Blender animatic. After the prop and background sheets are ready, make each
 picture shot's start image with `shot_image` from its characters' sheet panels, place and
 props. Render each required move composition with the one-based `shot_image.guideFrame`. The legacy `first_last` mode has its own endpoint slot. A place two or more picture shots share gets a 3D set before its shot images
 ([location assets](references/location-assets.md#sets-for-shared-places-and-their-sheet-panels)),
@@ -502,6 +501,10 @@ that episode. Then give every scene one decision with its reason:
   other on one feeling share one spot, so the music runs unbroken across them.
 - `none`, where the lines or the room should be heard alone. The reason says why, e.g. "the
   refusal lands harder dry". Silence nobody decided reads `undecided` on the review page.
+
+First state what the audience knows and whose reaction matters. Choose the dry scene if dialogue and location sound already convey it. A threatening pulse before the character turns warns the audience. A simultaneous surprise leaves the approach dry until the impact. For a scored spot record these decisions in `perspective` and `audienceChange`. Use `trigger` with measured start/end (or `sync`), or explicitly choose `coverage:"whole_scene"` for a sustained passage. Plan the cue before rendering. Measure the anchors on the accepted take.
+
+Describe a new cue's `identity.roles` using underscore, leitmotif, ostinato and stinger. Roles can coexist. A leitmotif names its `motifSubject` and returns to the selected bars of the same recording. Set `identity.worldSource` for music played by a prop or performer. Name its `sourceScenes` to reserve the on-screen source before the cut has measured offsets. Put the physical action and its audible result in shot direction. For a post-produced radio song, describe the switch and the listener's movement and reserve the actual track for the edit. Keep every spoken line in native video. Place a one-shot audience stinger with the audience effect workflow below.
 
 Define each cue for this episode with `direction` (instruments, tempo, mood, shape, room for speech) and a `reason`, or name a channel bed as an `asset`. A cue made for
 another episode is not a cue for this one. A cue whose opening is quiet starts later with
@@ -700,9 +703,7 @@ or its sound conveys the intended information. A prop cannot already be received
 source image when the shot needs to show its handoff.
 
 For recurring places, dialogue, entrances, travel or prop handoffs, plan one shared set.
-Blender compositions of that set ([location assets](references/location-assets.md),
-compose-blender) run only when the user asks; `shot_image` composes each start image from
-the sheets.
+Build the Blender set with [location assets](references/location-assets.md) and compose each shot from its own camera.
 The saved previz renderer applies only to optional animated video references.
 Bind each shot's camera and complete actor start/end blocking, including off-camera actors,
 body facing and gaze. Within a `continuityGroup`, carry the previous cut's end state into the
@@ -710,7 +711,7 @@ next start; explain time skips with `continuityBreak` and axis crossings with `l
 A flash-forward or flashback is a time break too: give each timeline a fixed visible code such
 as prop state, light or place ([story interest](references/story-interest.md) §2), never drawn text,
 and name it in `storyboard_scene.timeCue`.
-When the user asks for a Blender storyboard animatic, use [sheet staging](references/sheet-staging.md)
+For each directed scene, use [sheet staging](references/sheet-staging.md)
 before shot images. Read available sheet versions, select the camera cue and landing,
 stage actor routes, wrists and prop transfers, then render the scene or board with
 `location_manage animatic`. Inspect the move and the cut in playback. For requested
@@ -835,6 +836,7 @@ wide ones held without a reason, lengths by size, the longest shots with their a
 and any sentence standing as the same reason on several shots.
 These are counts of what was written, not targets. Revisit the shots where the reading and
 the content disagree before exporting the review.
+Read `sceneCameraRanges` in the scene’s Camera direction tab beside Settings on its first part. Each icon lists the parts and storyboard shot ranges where that movement applies. Open the icon for individual cues and landings. Follow a range to its first shot.
 Read `direction.heldBeats` against the story before using the shot images. Where the
 attention changes, compare staying still with moving on the decisive word or gesture.
 Save the chosen move's cue and landing, or the reason both subjects need to stay in view.
@@ -944,4 +946,4 @@ information/action needs, not a diversity quota. Match canonical MS (waist-up), 
 both ids so the focus change survives the camera icon and provider prompt.
 Review actual images and footage before claiming the planned technique was achieved.
 
-Across video models, plan ordered shot images at speaker changes, camera changes and the start, reaction and visible result of an action. Budget roughly one distinct picture per three seconds of performance. For each sustained speaker run in the coverage report, identify what the listener learns, sees or does during each line. Stage any handover or consequence at the moment the words earn it. For the first promise, clue and payoff, check when the viewer can first reach the shot with `check-story.js BOARD --elapsed-before=SHOT_ID`. An untimed take gives an interval for its interior shots. Inspect the images the selected operation can receive and the unbound board pictures before rendering. See [scene video inputs](references/scene-video-inputs.md#plan-the-pictures-before-selecting-the-video-operation).
+Plan one representative opening at every new shot. Write the action and its result in the video direction. A cut to a reaction or a detail starts its own shot. A continuous move keeps its waypoints on the same card. For each sustained speaker run in the coverage report, identify what the listener learns, sees or does during each line. Stage any handover or consequence at the moment the words earn it. For the first promise, clue and payoff, check when the viewer can first reach the shot with `check-story.js BOARD --elapsed-before=SHOT_ID`. An untimed take gives an interval for its interior shots. Inspect the images the selected operation can receive and the unbound board pictures before rendering. See [scene video inputs](references/scene-video-inputs.md#plan-the-pictures-before-selecting-the-video-operation).

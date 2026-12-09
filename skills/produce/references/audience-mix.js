@@ -78,6 +78,7 @@ function main([mode, rate, seconds, boardFile, from, to]) {
     }
     for (const name of ['off','on']) fs.renameSync(path.join(tmp,name+'.mov'),label+'-'+name+'.mov');
   } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
+  if (music) require('./score-review.js').writeComparison(path.resolve(boardFile),from,to,process.cwd());
   console.log(JSON.stringify({ from,to,bodyStartSeconds:start,bodyEndSeconds:end,gainDb:gain,files:[label+'-off.mov',label+'-on.mov'],listening:'not_reviewed' }));
 }
 if (require.main === module) { try { main(process.argv.slice(2)); } catch(e) {console.error(e.message);process.exitCode=1;} }

@@ -22,7 +22,7 @@ The plugin has 39 skills. Four commands correspond to the episode review tabs.
 
 | Tab | Command | Scope | Public tools |
 | --- | --- | --- | --- |
-| 스토리 | [`/story`](skills/story/SKILL.md) | Writer drafts the synopsis, then expands the selected draft into a detailed story. | `story_read`, `story_write` |
+| 스토리 | [`/story`](skills/story/SKILL.md) | Writer plans lack, goal, obstacle, choice and change before drafting the synopsis, then expands the selection into a detailed story. | `story_read`, `story_write` |
 | 스토리보드 | [`/storyboard`](skills/storyboard/SKILL.md) | Director turns the detailed story into scenes and shots. | `storyboard_sequence`, `storyboard_scene`, `storyboard_shot`, `storyboard_read`, `storyboard_apply`, `storyboard_check` |
 | 프롬프트 | [`/prompt`](skills/prompt/SKILL.md) | Implementer writes image prompts for shots and video prompts for scenes or parts. | `scene_camera_review`, `prompt_read`, `prompt_write` |
 | 용어사전 | [`/glossary`](skills/glossary/SKILL.md) | Read-only lookup of terms and visual styles. | `glossary_read` |
@@ -45,10 +45,9 @@ An explicit `/storyboard` still accepts prose-only and combined story-to-board r
 <summary>Production order, shot direction and model settings</summary>
 
 Production follows this order: **project setup → characters (text + images) → story →
-each shot's characters and lines → icon attributes → props and backgrounds (text + images)
+each shot's characters and lines → icon attributes → Blender storyboard animatic → props and backgrounds (text + images)
 → each shot's start (and end) image → video prompt → each shot's video after the user's
-approval**. Only the story order is enforced (user directive, 2026-10-31); reviews and
-Blender compositions run on request. See [the production order](skills/_shared/production-workflow.md).
+approval**. Each directed scene needs a current Blender animatic before shot images. See [the production order](skills/_shared/production-workflow.md).
 
 
 [Content-led opening views](skills/storyboard/references/shot-view.md) connect the story's
@@ -546,7 +545,7 @@ the whole projection rather than a bill that has already partly arrived.
 | **Video** | deterministic HTML motion slides rendered locally with headless Chrome. Optional: `ltx_video_generate` (24fps, RAM-capped). Under Grok the CLI's own `image_to_video` is the setup-time recommendation (1–15 s, 720p ceiling, subscription allowance) | Seedance 2.x (ModelArk) per second · ASTRA GenAI (LTX) | …you use the HTML motion lane or the Grok host lane. The saved video model decides the paid engine. A channel can prohibit stills and still spend zero on generated video; Ken Burns does not count as true motion. mlx_video is not the default and is not on the Seedance face-policy table |
 | **Speech (TTS)** | Your own recording or local VoxCPM2 | Gemini TTS, gateway speech or ElevenLabs `eleven_v4` | Generate with the saved voice and record provenance. Local VoxCPM2 runs on Apple Silicon. |
 | **Transcription (STT)** | `stt_local_transcribe` — Qwen3-ASR via mlx, $0 (whisper.cpp fallback) | none | never — there is no paid STT path here |
-| **Music (BGM)** | MiniMax Music 3, Stable Audio 3 Medium or a reused channel bed | Saved Lyria / ElevenLabs / sunoapi.org model | …you reuse audio or choose an installed local pack |
+| **Music (BGM)** | Connected ACE Music or a reused channel bed | Recorded historical take | …you reuse audio or choose an installed local pack |
 
 A near-zero run is possible: local images, local transcription, no generated video, no
 BGM. Local VoxCPM2 can synthesize the dialogue. Each take records the selected model and review status. What you give up is a proper cover frame (it
@@ -685,7 +684,7 @@ continues across cuts without restarting, and follows one span-relative gain cur
 its authored exit. Assembly resolves actual rendered frame boundaries before mixing.
 New Gateway MiniMax H3 takes keep dialogue and environmental sound in the scene. Generate new background score with ACE Music and bind its song ID, file and SHA-256 to the storyboard cue. Existing takes with native score can still be selected and assembled. Compare a separate cue with the dry scene using `build-reel.sh WORK BOARD --music compare --from-shot ID --to-shot ID`.
 `$timeline:[]` needs no separate BGM file and retains audio from the take. `story_music` decides each
-scene (`native` for gateway H3 music, `score` for a separate cue, or `none`) against the channel's saved
+scene (`native` for a retained historical H3 score, `score` for a separate cue, or `none`) against the channel's saved
 `production.musicDirection`, so silence is a recorded choice; a span may start later in its cue
 (`sourceStartSeconds`), and the build reports an undecided scene, a cue file with no generation
 receipt in the episode and a span resting more than 20 LU under the speech. `story_music` takes
@@ -706,7 +705,7 @@ a short pitched cue that ends just before the start call.
 `storyboard_read.audienceSpotting` shows which decisions or cues still need attention.
 `storyboard_apply.audienceEffects` plans the sound and places it on the accepted cut, so a
 drone can start at a glance, carry over a cut and release before a line. Room tone and the
-music score have their own tracks. New audience drones, risers and stingers use the saved music model and play on the audience track. Physical sounds already heard in the video keep their original soundtrack. See [audience cue placement](skills/produce/references/video-sound.md#audience-effects).
+music score have their own tracks. New audience drones, risers and stingers use the connected ACE Music service and play on the audience track. Physical sounds already heard in the video keep their original soundtrack. See [audience cue placement](skills/produce/references/video-sound.md#audience-effects).
 
 An unverified playback check is recorded as `not_reviewed`; it does not hold the episode from
 the publish queue. These are editorial checks; completion-rate improvements require audience
@@ -991,11 +990,11 @@ platform gate and stay listed without tokens — the YouTube scout needs
 | Voice generation | `tts_elevenlabs_generate` / `tts_elevenlabs_dialogue` / `tts_elevenlabs_voices` | ElevenLabs (`ELEVENLABS_API_KEY`). Only `eleven_v4` is allowed for speech. Square-bracket acting tags, Stability/Similarity and timestamped output; no style/speed slider or SSML. Voice listing supports language/gender/accent filters, pagination and preview URLs. Supports /IPA/, documented 3-letter language codes, optional neighbor request IDs, PVC-as-IVC and Enterprise zero retention. Prefer ≤2,000 characters per Dialogue request; the 10,000 model ceiling is not a reliability promise. [v4 API contract](skills/_shared/elevenlabs-v4.md). Use current API pricing and save actual usage. |
 | Sound effects | `sfx_elevenlabs_generate` | ElevenLabs text→SFX (ELEVENLABS_API_KEY — `eleven_text_to_sound_v2`, 0.5–30 s, prompt influence, seamless loops for room-tone beds). The endpoint has no WAV format, so the server asks for PCM and writes the RIFF header itself: a mono 48 kHz WAV the builder reads directly, plus a `.json` provenance sidecar (tool, model, prompt, seconds, request id, date, rights). The storyboard names each effect in `window.SFX` and points shots at it with `sound.sfx`; produce generates each id **once into the channel catalog** (`assets/audio/sfx/<id>.wav`) and later episodes reuse it at $0. $0.12 per minute of generated audio on every plan; the Free tier is non-commercial. Which cuts get one: [scenes-schema §sound effects](skills/storyboard/references/scenes-schema.md#sound-effects-windowsfx-soundsfx) |
 | Speech recognition | `stt_local_transcribe` | Qwen3-ASR on-device via mlx-qwen3-asr/MLX (**no API key, no network, no billing — the default Korean STT**. Needs Apple Silicon + `uv tool install --python 3.12 "mlx-qwen3-asr[aligner]"`; the first call downloads ~3.4GB of weights. ingest runs the same engine and falls back to whisper.cpp without it) |
-| Music routing | `music_catalog` / `music_plan` / `music_execute` / `music_status` | Look up the saved model and adapter purpose. Pass the `directory` and `planId` from `music_plan` to `music_execute` for a verified 48 kHz stereo WAV. Use `requestId` with `music_status` after an interruption. [Contract](skills/_shared/music-routing.md) |
-| Google Lyria adapters | `music_generate_song` / `music_generate_clip` / `music_generate` / `music_generate_advanced` / `music_list_options` | Clip / 3.5 songs, 30-second clips, single-prompt or weighted-prompt RealTime instrumentals, and style suggestions, respectively. `GEMINI_API_KEY` |
+| Music routing | `music_catalog` / `music_plan` / `music_execute` / `music_status` | Read the ACE generation route. `music_plan` returns a pending host handoff. Attach the selected ACE download and song ID to the storyboard. Use `music_status` for historical provider receipts. [Contract](skills/_shared/music-routing.md) |
+| Google Lyria adapters | `music_generate_song` / `music_generate_clip` / `music_generate` / `music_generate_advanced` / `music_list_options` | Historical Lyria contracts. `music_list_options` suggests genres and instruments for a new ACE brief. |
 | ElevenLabs adapter | `music_elevenlabs_generate` | Official Eleven Music v2 / v2.5; prompt or composition plan. `ELEVENLABS_API_KEY` |
 | sunoapi.org tools | `suno_generate` / `suno_generate_lyrics` / `suno_credits` | sunoapi.org third-party V6 family, not Suno Platform. `suno_generate_sound` is refused: the provider documents no way to fetch a finished sounds task. `SUNO_API_KEY` |
-| Local MLX music | `mlx_music_generate` / `music_stable_audio_generate` | MiniMax Music 3 through MLX-Serve and Stable Audio 3 Medium through its MLX CLI. [Model settings, inputs and examples](skills/_shared/music-routing.md#local-music-on-apple-silicon) |
+| Local MLX music | `mlx_music_generate` / `music_stable_audio_generate` | MiniMax Music 3 through MLX-Serve and Stable Audio 3 Medium through its MLX CLI. [Model settings, inputs and examples](skills/_shared/music-routing.md#historical-recordings) |
 | 3D | `mlx_3d_generate` | MLX Core / mlx-serve (GLB from an image, consumed by the offline HTML mesh slide lane) |
 | 3D previz | `blender_scene_read` / `blender_scene_build` / `blender_camera_set` / `blender_object_animate` / `blender_pose_key` / `blender_motion_import` / `blender_render_previz` | **Optional before a generated video cut** (user directive 2026-09-11, optional since 2026-10-18) — the same plan renders in three.js through `previz-template.html` + `previz-runtime.js` when Blender is not installed. The local Blender, headless (**no API key, no network, no add-on, no GUI** — needs Blender 4.2+). Reads a .blend; builds a set of grey proxies — a person is a jointed mannequin on a 19-bone rig — plus dog·car·box·cylinder·sphere and GLB imports at the cut's frame range and resolution; places and keys the camera by location, look-at target and lens in metres, degrees and mm; keys objects and people's roots through space; poses a person by channel (raise, elbow, knee, bow …) or retargets a BVH/FBX motion-capture clip onto it, scaled, faced and floored; renders a clean H.264 previz plus stamped stills in Workbench or Eevee. Camera, blocking and body timing as numbers, iterated for free before any paid generation, then handed through `video_plan` → `video_execute` as the reference video of a Seedance 2.x cut — the hand-off (previz → camera and timing, still → first frame, sheets → look, prompt → acting) is in [blender-previz.md](skills/storyboard/references/blender-previz.md) §6 |
 | Growth review | `threads_draft_create` / `threads_review_submit` | Persist drafts and quote-grounded voice/purpose/flow reviews; no model API calls |
@@ -1070,7 +1069,7 @@ For offline speech on Apple Silicon, select mlx-audio with model VoxCPM2 and con
   against its stated target and records each finding; it does not become the default.
 - **Use WAV for assembly.** Keep provider timestamps and actual generated duration;
   resample sources where required. Attach each line’s audio and let `compose-speech.js` build the single-speaker track for each shot.
-- **BGM follows saved `models.music`** through `music_plan → music_execute`.
+- **New music uses connected ACE Music.** `music_plan` prepares a host handoff.
   Existing channel audio is reused first. See the [provider research](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-10-18-music-models/README.md)
   for official contracts, Korean support evidence and third-party boundaries.
 - **`tts_multi_speaker` on the flash model often rejects short dialogue scripts**
@@ -1338,11 +1337,10 @@ that the plugin created the project's incorrect code or settings.
 
 ## Production order and on-request reviews
 
-Checks were removed for speed (user directive, 2026-10-31): only the story order and the
-episode cast (2026-11-01) are enforced, and checks come back once the quality is known. An
+Render the Blender animatic as soon as a scene has its directed shots. An
 episode goes cast (`storyboard/cast.json`: each character's `identity.md` and, unless
 `voiceOnly`, its face, front and back panels) → story (`storyboard_sequence` → `storyboard_scene` → `storyboard_shot`, the cliché decision with `story_cliche`) → each shot's characters and lines
-(`shot_characters`, with each one's expression → `shot_dialogue`) → each scene's music decision (`story_music`) → icon attributes (`shot_icons`) → props and
+(`shot_characters`, with each one's expression → `shot_dialogue`) → each scene's music decision (`story_music`) → icon attributes (`shot_icons`) → Blender storyboard animatic → props and
 backgrounds → each shot's start image, and the end image a first_last shot needs
 (`shot_image`, generate-cut-images) → each scene’s opening positions and emotion (`storyboard_scene.videoDirection`) → one request per scene
 after the user's yes (`video_plan` → `video_approve` → `video_execute`, generate-cut-videos).
@@ -1350,7 +1348,7 @@ after the user's yes (`video_plan` → `video_approve` → `video_execute`, gene
 
 [review-composition](skills/review-composition/SKILL.md) compares a shot and its incoming cut using local images, hashes, camera roles and landmark evidence.
 
-review-context, review-camera, compose-blender, review-cut-images and review-cut-videos
+Full-episode review-context, review-camera, review-cut-images and review-cut-videos
 run only when the user asks, and accept an existing episode path; a review request never
 authorizes paid regeneration or publishing. `production_workflow` is an optional progress
 record. Spending limits, generation authorization and adapter input validation stay. See

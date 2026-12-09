@@ -2,13 +2,21 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Blender animatic after shot direction (owner directive, 2026-12-09)
+
+As soon as a storyboard scene has its directed shots, render its Blender animatic. Frame each shot from its size, angle, subject and camera side. Stage holds and camera moves from their opening through each cue and waypoint to the landing. Watch the cuts and correct the staging before generating shot images. Return the current scene reels or board reel with the storyboard. Follow [compose-blender](skills/compose-blender/SKILL.md). A provider’s optional motion-reference clip is a separate artifact.
+
+## Plan the five story stages before prose (owner directive, 2026-12-09)
+
+Before writing a story, fill in the protagonist’s lack, goal, obstacle, choice and change for that candidate. Save the selected episode plan before its synopsis. Display the properties at the top of the Story tab. See the [writer handoff](skills/story/synopsis-handoff.md#plan-before-drafting).
+
 ## Show the five stages and beat sheet (owner directive, 2026-12-08)
 
 Present each authored or rewritten synopsis with the five answers, their supporting passages, the cost of the choice and the ordered beat sheet. Use the [synopsis handoff](skills/story/synopsis-handoff.md) for inline, episode, combined and unattended work. Each new story or storyboard completion binds the independent reading to the current revision and the performed evidence. Drafts and archival reads remain available.
 
 ## Scene-owned camera movement (owner directive, 2026-12-08)
 
-Direct generated camera movement in the scene's `directionDefaults.cameraMoves`, keyed to its picture beats. Record the motivating cue, subject, travel and landing. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. Fixed shots may have several pictures of changing action. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
+Direct generated camera movement in the scene's `directionDefaults.cameraMoves`, keyed to its picture beats. Record the motivating cue, subject, travel and landing. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. Give every generated shot one representative opening. Describe gestures, reactions and the closing state in its video direction. A cut to a detail or another viewpoint gets its own card and opening. Count moving-camera waypoints separately from openings. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
 
 ## Generated shot boundaries (owner directive, 2026-12-07)
 
@@ -303,7 +311,7 @@ This is the publishing workflow, not a new backend quality gate.
 ## Production order (owner directive, 2026-10-19; checks removed 2026-10-31; cast gate 2026-11-01)
 
 Project setup must be ready before any episode authoring. Then characters (text + images),
-the story and its shots, props (text + images), backgrounds (text + images), the shots'
+the story and its shots, their Blender animatic, props (text + images), backgrounds (text + images), the shots'
 images, and finally video, in that order. Explicit text-only requests stop at text, but the
 episode cast comes first even then: `story_sequence` refuses to start a board inside an episode,
 and `story_scene`/`story_shot` refuse to continue a story-first one, until `storyboard/cast.json` names its characters, each with `assets/characters/<id>/identity.md`
@@ -320,9 +328,9 @@ The story tools enforce story order, cast readiness and the primary hook contrac
 `production_workflow` is an optional progress record:
 stages complete in any order and no other tool reads it. Image and video plans, storyboard
 writes, Blender renders and assembly no longer wait for workflow stages, independent
-reviews, Blender compositions or reviewed media. `storyboard_apply` protects board
+full-episode reviews or reviewed media. The current storyboard animatic is required at director handoff and before shot images. `storyboard_apply` protects board
 readability, story order and the primary hook. `storyboard_check` runs editorial checks on request.
-review-context, review-camera, compose-blender, review-cut-images and review-cut-videos run
+Full-episode review-context, review-camera, review-cut-images and review-cut-videos run
 only when the user asks. Spending limits, generation authorization, adapter input validation,
 `video_prompt_language`, `msr_character_limit` and the voice-lane rules stay. Existing
 episodes are regenerated in the new order rather than migrated.
@@ -535,13 +543,7 @@ on screen (`cast_voice_only`). Older boards keep their contract.
 `production_workflow` completes a story-v2 `text_storyboard` only with every shot story and
 every shot's characters written (`story_outline_required`).
 
-The fourth step makes each picture shot's start image with `shot_image`, from its characters'
-sheet panels (one character: face, headless front, headless back; two: each face, then each
-front), its place and props, with a prompt built from its size, angle, depth and techniques,
-the episode style and an English description. When the place's sheet names a built set
-(`SB_DOC.locations[].manifest`), Image 1 is that set's composition guide from a camera the shot's
-size and angle set, aimed at its cast's blocking, and the sheet image rides second for the look
-(2026-12-03, below); without a set the sheet image leads, with a warning. It runs
+After the Blender animatic, make each picture shot’s start image with `shot_image`. Its staged frame supplies composition. Character panels, location and prop sheets supply appearance. The shot’s size, angle, depth, techniques, episode style and English description inform the prompt. It runs
 `image_plan` → `image_execute` with the saved model. An end image follows only for a
 `first_last` shot (`frame:"end"`, edited from the start image). A model that takes one
 picture refuses (`image_references_unsupported`); the user chooses the replacement. The storyboard stores shot action, closing state and diegetic sound as attributes before or after shot images. A video request runs `video_plan` on the current scene and its ordered shots.
@@ -556,13 +558,7 @@ approval the user did not give.
 
 Shot images kept moving the camera and the people: no channel had built a set (0 of 319 boards),
 so each picture recomposed the room from one sheet panel and the prompt, and the front and back
-panels were drawn as two different rooms. A place two or more picture shots share now gets a
-3D set in the backgrounds step, before its shot images. `location_manage build` makes it with
-Blender, or with three.js when Blender is absent or `renderer:"threejs"` is given. `shot_image`
-renders the set from each shot's own camera as a composition guide — flat greys and one
-coloured figure per blocked person, drawn by three.js in headless Chrome — and sends it as
-Image 1 with the real place picture as Image 2 for materials, colours and light only.
-Blender's own render replaces the guide when it is the saved previz renderer. `location_manage match`
+panels were drawn as two different rooms. Build shared sets in Blender before the storyboard animatic. Bind camera and blocking per shot. The staged endpoints guide image composition and the sheets supply appearance. The standalone three.js guide remains available for location planning. `location_manage match`
 renders the sheet's front and back cameras so the panels are painted from the set, and scores
 existing panels against it. The guide camera holds everyone the shot shows (`visual.character`), seen from the view subject's bearing. On that
 lane Image 1 asks for the crop and each person's place on screen, and the prompt states the same placement in words

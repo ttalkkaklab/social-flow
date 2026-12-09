@@ -164,6 +164,8 @@ test('audience cues stay out of native and conditioned audio alongside scene sou
   const args = {prompt:'She looks up.'};
   const p = prepareVideoSound('astra_text2video',args,{effects:[...intent.effects,cue]});
   assert.deepEqual(p.sound.effects.map(e=>e.delivery),['native','post']);
+  const ace = prepareVideoSound('astra_text2video',args,{effects:[...intent.effects,{...cue,audience:{...cue.audience,source:'ace'}}]});
+  assert.deepEqual(ace.arguments,p.arguments);
   assert.match(p.arguments.prompt,/Bakelite/);
   assert.doesNotMatch(p.arguments.prompt,/synth|smile/);
   for (const delivery of ['input','native']) assert.throws(() => prepareVideoSound('astra_text2video',args,{effects:[{...cue,delivery}]}),/audience_delivery_conflict/);

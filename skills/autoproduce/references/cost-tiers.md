@@ -31,7 +31,7 @@ by `models.json` (`models.video`, `production.previzRenderer`); a growth plan's
 | Stills — cover, scene stills, slide art plates | the saved image model's `image.*` row | host tool at $0 on the allowance; gpt-image by its saved quality tier; Z-Image and MLX at $0. `cost-preview.js` reads the saved model for every still |
 | Generated video | the saved video model's row (`seedance.*`, `video.host`, `video.astra`, `video.mlx`) | Seedance bills the requested seconds; a reference-video lane bills input plus output seconds |
 | Narration | `tts.gemini-*` or `tts.elevenlabs*` by the saved speech model | quantity is characters ÷ 1000; ElevenLabs logs the metered header, not the text length (cost-tally.md) |
-| BGM | one 30s `music.lyria-clip` | variable-length `music.lyria-realtime` has no confirmed price, so its row is `?` and the report stops on it |
+| BGM | ACE Music usage from its receipt | Scope the estimate to the spotted cue and report an unconfirmed price as unknown. |
 | Ken Burns stills, HTML motion slides, ffmpeg assembly | free | the builder's work; no vendor call |
 
 Measured points worth keeping as history: a still-only short with one gpt high cover ran

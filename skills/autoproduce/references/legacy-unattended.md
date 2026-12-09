@@ -4,7 +4,7 @@ Read this file only when resuming an existing unversioned or story-v1 episode.
 Never use it to author or review a new scenario-v2/story-v2 episode. Current authorization,
 budget, speech and automation policies still override historical instructions here.
 The Lyria names in the historical BGM examples identify the adapters used for those files.
-Use the saved music model through [music routing](../../_shared/music-routing.md) for any new bed on a resumed episode.
+Use connected ACE Music through [music routing](../../_shared/music-routing.md) for any new bed on a resumed episode.
 For new work, return to the corresponding SKILL.md and character-scenarios.md.
 
 ## Contents
@@ -716,26 +716,8 @@ the price.
     after the §8 build `splice-clip.sh` shifts the later subtitles by the
     measured inserted length. **No palindrome loops** — the audio plays
     backwards.
-- **BGM** — **unattended runs take one bed**: the storyboard step leaves `window.MUSIC`
-  out and this step copies or generates a single `.work/bgm.wav`. If the channel has a
-  shared bed, just copy it.
-  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/channel/references/resolve-asset.py data/<channel> bgm default`
-  — if a path comes back, copy it to `.work/bgm.wav`. Otherwise, plan a 30-second instrumental bed with `music_plan` using the saved
-  model and pass its `directory` and `planId` to `music_execute` for `.work/bgm.wav`. Include
-  "leaves space for a spoken voiceover, no melody in the vocal frequency range"
-  in the prompt. To reuse the same tone next episode, copy it to
-  `assets/audio/bgm/default.wav` and add it to the catalog with its provenance in the
-  note (`<model> · <prompt> · <date>`, assets-catalog-template.md). One bed still
-  opens out of the way: the builder holds it a further 6 LU down under card 0
-  (`BGM_HOOK_LU`) and ramps back from card 1.
-  **No `window.MUSIC` cues unattended.** Cues are made with `music_generate`
-  (variable length), whose price is unconfirmed in `prices.tsv` — `cost-report.sh`
-  would answer "verdict unavailable" and §5 would abort the run (cost-tiers §BGM says
-  the same: the economy tier takes one bed, not cues). If a scenes.js arrives with
-  `window.MUSIC` anyway, remove it and every shot's `sound.cue` before §6 and go on
-  with one bed; cue-based scoring is the human produce path.
-  **Never call `suno_*` unattended** — vocals fight the narration. An episode
-  where the song is the content is the human produce path's `suno_generate`.
+- **BGM** — follow the scene decisions and measured cue boundaries. Keep the dry soundtrack for a scene marked `none`.
+  Reuse an approved channel bed when it fits the spot. For a new cue prepare a `music_plan` brief and submit it to connected ACE Music within the authorized budget. Attach the song ID, downloaded file and SHA-256. Keep a pending cue if ACE is unavailable. A resumed episode keeps its existing recordings and timeline.
   The level is not a decision here: the builder measures the narration, sets the
   bed 10 LU under it, and **stops the run if the separation lands under 4 LU**
   (produce `references/bgm-scoring.md`).

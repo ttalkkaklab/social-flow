@@ -9,6 +9,13 @@ test('a synopsis delivery needs ordered visible evidence and a reading of this c
   const read = input => plan.assessSynopsis(input);
   const saved = plan.savedSynopsis(document);
   assert.equal(saved.presentation,presentation);
+  assert.ok(plan.sameStoryStages(option.storyStages,{...option.storyStages,choice:' ' + option.storyStages.choice + ' '}));
+  const legacy = {...option,storyStages:undefined};
+  const archive = input => plan.assessSynopsis(input,{archived:true});
+  legacy.reading = {...option.reading,revision:archive({...legacy,reading:undefined}).packet.revision};
+  const historical = archive(legacy).document;
+  assert.ok(plan.savedSynopsis(historical).presentation);
+  assert.ok(plan.savedSynopsis(historical,{archived:false}).findings.some(f => f.code === 'story_stages_required'));
   assert.ok(read({...option,text:option.text+'\n\n<!-- Editor notes:'}).findings.some(f => f.code === 'synopsis_display'));
   const folded = {...option,text:option.text+'\n\n<details>\n<summary>Working title</summary>'};
   assert.ok(read(folded).findings.some(f => f.code === 'synopsis_display'));
@@ -20,6 +27,9 @@ test('a synopsis delivery needs ordered visible evidence and a reading of this c
   assert.equal(saved.revision,revision);
   for (const section of ['결핍','목표','장애물','선택','변화','비트 시트','선택의 대가']) assert.ok(presentation.includes(section));
   for (const key of ['lack','goal','obstacle','choice','change']) {
+    const unplanned = structuredClone(option);
+    delete unplanned.storyStages[key];
+    assert.ok(read(unplanned).findings.some(f => f.code === 'story_stages_required' && f.what.includes(key)));
     const draft = structuredClone(option);
     delete draft.reading.stages[key];
     assert.equal(read(draft).presentation,undefined);

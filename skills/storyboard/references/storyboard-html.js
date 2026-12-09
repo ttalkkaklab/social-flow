@@ -100,13 +100,16 @@ function storyboardHtml(directory, check = false) {
   const workflowFile = path.resolve(dir, '../.work/production-workflow.json');
   const saved = fs.existsSync(workflowFile) ? JSON.parse(fs.readFileSync(workflowFile, 'utf8')).authoring : {};
   const authoring = require('../../_shared/episode-authoring/index.js').episodeAuthoring(dir, win || {}, saved);
+  const reels = require('./location-assets.js').reviewAnimatics(win,dir);
+  const partPreviews = require('./sheet-previz.js').reviewPartClips(win,dir,reels,check);
   const reviewData = 'window.EPISODE_TABS = ' + JSON.stringify(require('../../_shared/episode-authoring/tabs.json')) + ';\n' +
+    'window.STORY_STAGE_FIELDS = ' + JSON.stringify(require('../../_shared/episode-authoring/story-stage-fields.json')) + ';\n' +
     'window.EPISODE_AUTHORING = ' + JSON.stringify(authoring).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_LOCALIZATION = ' + JSON.stringify(translations).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_HOOK_LABELS = ' + JSON.stringify(hookLabels).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_HOOK_FACTOR_LABELS = ' + JSON.stringify(factorLabels).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_OPENING = ' + JSON.stringify(openingReview).replace(/</g, '\\u003c') + ';\n' +
-    'window.STAGING_ANIMATICS = ' + JSON.stringify(require('./location-assets.js').reviewAnimatics(win,dir)).replace(/</g,'\\u003c') + ';\n' +
+    'window.STAGING_ANIMATICS = ' + JSON.stringify(partPreviews).replace(/</g,'\\u003c') + ';\n' +
     'window.LOCATION_DETAIL_LINKS = '+JSON.stringify(locationLinks).replace(/</g,'\\u003c')+';\n' +
     'window.REVIEW_PANEL_FINDINGS = ' + JSON.stringify(panelFindings).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_GUIDES = ' + JSON.stringify(require('./guide-frames.js').guideCoverage(win || {}, dir)).replace(/</g, '\\u003c') + ';\n' +

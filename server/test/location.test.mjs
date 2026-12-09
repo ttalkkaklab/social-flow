@@ -280,7 +280,8 @@ test('nobody blocked frames the set from the first camera\'s side and says the p
   assert.ok(Math.abs(walled.camera.position[2]-1.581)<.01,'at the same eye height');
   assert.ok(project(walled.camera,[-1,-1.5,1.7])[1]<1&&project(walled.camera,[-1,-1.5,0])[1]>-1,'still head to toe');
 });
-test('shotFrame renders the set once per camera and reuses the render',()=>{
+test('shotFrame renders the set once per camera and reuses the render',t=>{
+  t.mock.method(L,'requireStoryboardPreviz',()=>{}); // Exercise the standalone set guide and image comparison.
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-shot-frame-'));
   const blender=process.env.BLENDER;
   try{
@@ -349,7 +350,8 @@ test('shotFrame renders the set once per camera and reuses the render',()=>{
 
 const chrome=[process.env.CHROME,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>p&&fs.existsSync(p));
 test('without Blender a set builds, frames the shot with a three.js guide, sends the real place second and checks the picture against the guide',
-  {skip:!chrome,timeout:120000},()=>{
+  {skip:!chrome,timeout:120000},t=>{
+  t.mock.method(L,'requireStoryboardPreviz',()=>{}); // Exercise the standalone set guide and image comparison.
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-guide-set-'));
   try{
     const built=L.build({spec:structuredClone(spec),root:path.join(dir,'sets'),renderer:'threejs'}),m=L.load(built.manifest);
@@ -395,7 +397,7 @@ test('without Blender a set builds, frames the shot with a three.js guide, sends
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 
-test('a place two shots share without a set gets a build recommendation at shot_image',()=>{
+test('shot_image refuses even a single shot without a Blender animatic',()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-no-set-'));
   try{
     setupProject(dir);
@@ -403,9 +405,84 @@ test('a place two shots share without a set gets a build recommendation at shot_
     const shot=id=>({id,shot:{size:'ws',angle:'eye',render:{mode:'generated_video'}},visual:{character:[],locationId:'cafe',frames:{mode:'first_frame'}}});
     const write=shots=>fs.writeFileSync(path.join(board,'scenes.js'),`window.SCENES=${JSON.stringify(shots)};window.FORMAT="youtube-long-16x9";window.SB_DOC=${JSON.stringify({locations:[{id:'cafe',panels:{front:'front.png'}}]})};`);
     const codes=()=>shotImageRequest({path:board,id:'s0001',frame:'start',prompt:'The empty cafe.'}).warnings.map(w=>w.code);
-    write([shot('s0001')]);assert.ok(!codes().includes('location_set_recommended'));
-    write([shot('s0001'),shot('s0002')]);assert.ok(codes().includes('location_set_recommended'));
+    write([shot('s0001')]);assert.throws(codes,/blender_previz_required/);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('a staged opening follows the shot size and angle, and its keys must perform its scene move',()=>fixture(f=>{
+  const shot=f.win.SCENES[0], scene={no:1,directionDefaults:{cameraMoves:[]}};
+  f.win.STRUCTURE={scenes:[scene]};
+  shot.scene=1;shot.pictureBeat='door';
+  shot.shot={...shot.shot,size:'ws',angle:'high',render:{mode:'generated_video'}};
+  shot.visual={character:[]};
+  const staging={cue:'The door opens.',landing:'Hold on the doorway.',actors:[],props:[],camera:[{at:0,fromShot:true}]};
+  L.bind(f.win,0,f.boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',mustShow:['door'],staging});
+  const current=()=>L.context(f.win,0,f.boardDir);
+  const high=current().camera;
+  assert.ok(high.position[2]>high.target[2]);
+  shot.shot.size='cu';shot.shot.angle='low';
+  const low=current().camera;
+  assert.ok(low.position[2]<low.target[2]);
+  assert.notEqual(high.lensMm,low.lensMm);
+  scene.directionDefaults.cameraMoves=[{pictureBeat:'door',technique:'camera.pan-left'}];
+  assert.throws(current,/blender_camera_direction/);
+  shot.shot.angle='eye';shot.shot.location.mustShow=[];
+  const mark={at:0,position:[0,-2,1],target:[0,0,1],lensMm:40};
+  shot.shot.location.staging.camera=[mark,{...mark,at:1,target:[1,0,1]}];
+  assert.throws(current,/planned pan left/);
+  shot.shot.location.staging.camera[1].target=[-1,0,1];
+  assert.deepEqual(current().camera.end.target,[-1,0,1]);
+  scene.directionDefaults.cameraMoves=[];
+  assert.throws(current,/held camera/);
+}));
+
+test('camera trajectories reject contradictory landings and accept combined moves around a moving subject',()=>{
+  const {checkCamera}=require('../../skills/storyboard/references/sheet-previz.js');
+  const mark=(at,x,y,z,lensMm=40,target=[0,0,1])=>({at,position:[x,y,z],target,lensMm});
+  const a=mark(0,0,-4,1);
+  const testMove=(technique,keys,path)=>checkCamera({directionDefaults:{cameraMoves:[{pictureBeat:'turn',technique,path}]}},
+    {id:'s0001',pictureBeat:'turn',shot:{angle:'eye'}},keys);
+  for(const [id,keys] of [
+    ['pan-left',[a,{...a,at:.1,target:[-.001,0,1]},{...a,at:1,target:[2,0,1]}]],
+    ['tilt-down',[a,{...a,at:.1,target:[0,0,.99]},{...a,at:1,target:[0,0,2]}]],
+    ['dolly-in',[mark(0,-1.6,-3,1),mark(.18,-1.4,-3,1),mark(.5,-1.2,-3,1),mark(1,3,-3,1)]],
+    ['dolly-out',[mark(0,3,-3,1),mark(.3,-1,-3,1),mark(1,-1.6,-3,1)]],
+    ['arc',[a,mark(.5,0,-3,1),mark(1,0,-2,1)]],
+    ['arc',[a,mark(.3,0,-3.8,1),mark(.6,.005,-3.3,1),mark(1,0,-2.5,1)]],
+    ['whip-pan',[a,{...a,at:1,lensMm:75}]],
+    ['drone-pullback',[a,mark(1,0,-2,.5)]],
+    ['drone-pullback',[a,mark(1,0,-3,8)]],
+    ['dolly-zoom',[a,mark(1,0,-2,1,80)]],
+    ['dolly-in',[a,mark(1,0,-3,1,20)]],
+    ['dolly-out',[a,mark(1,0,-5,1,72)]],
+    ['slow-zoom-in',[a,mark(1,0,-6.8,1,45)]],
+    ['pan-right',[a,mark(1,-.95,-4,1,40,[-.63,0,1])]],
+    ['tilt-up',[a,mark(1,0,-4,.35,40,[0,0,.55])]],
+    ['crash-zoom',[a,mark(.5,0,-7,1,50),mark(1,0,-4,1,85)]],
+    ['side-tracking',[a,mark(1,0,-3,1)]],
+  ])assert.throws(()=>testMove('camera.'+id,keys),/blender_camera_direction/,id);
+  for(const [id,keys] of [
+    ['pan-left',[a,{...a,at:.1,target:[.05,0,1]},{...a,at:1,target:[-2,0,1]}]],
+    ['arc',[a,mark(.5,2,-3.5,1,40,[.5,0,1]),mark(1,4,-2,1,40,[1,0,1])]],
+    ['dolly-zoom',[a,mark(1,.1,-2,1,20)]],
+    ['slow-zoom-in',[a,mark(1,0,-4,1,65)]],
+    ['crash-zoom',[a,mark(.08,0,-4,1,85),mark(1,0,-4,1,85)]],
+    ['dolly-in',[a,mark(1,.4,-2,1,40,[.4,2,1])]],
+    ['dolly-out',[a,mark(1,.4,-6,1,40,[.4,-2,1])]],
+    ['whip-pan',[a,{...a,at:1,target:[3,0,1]}]],
+    ['drone-pullback',[a,mark(1,.5,-5,2)]],
+    ['side-tracking',[a,mark(1,1,-3.8,1,40,[1,0,1])]],
+  ])assert.doesNotThrow(()=>testMove('camera.'+id,keys),id);
+  const truckPan=[a,mark(1,-.95,-4,1,40,[-.63,0,1])];
+  assert.doesNotThrow(()=>testMove('camera.pan-right',truckPan,'Truck left while panning right.'));
+  assert.throws(()=>testMove('camera.pan-right',truckPan,'Pan right from a fixed camera station.'),/planned pan right/);
+  assert.throws(()=>testMove('camera.dolly-in',[a,mark(1,0,-3,1,60)],'Push in at unchanged focal length.'),/planned dolly in/);
+  for(const [angle,wrong,correct] of [['high',.901,2.4],['low',.899,.1]]){
+    const check=z=>checkCamera({}, {id:'s0002',shot:{angle}},
+      [mark(0,0,-3.25,z,35,[0,0,.9])]);
+    assert.throws(()=>check(wrong),/opening camera/,angle);
+    assert.doesNotThrow(()=>check(correct),angle);
+  }
 });
 
 test('sheet rigs, a wrist handover and marked set cameras survive a two-shot storyboard animatic',
@@ -438,9 +515,9 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       execFileSync(blenderBin,['-b',source,'--python-expr',"import bpy; s=bpy.context.scene; c=s.camera.copy(); s.collection.objects.link(c); c.location=(25,25,25); s.timeline_markers.new('sheet',frame=2).camera=c; bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)"]);
       location.assets.blend.sha256=L.fileHash(source);fs.writeFileSync(manifest,JSON.stringify(location));
       setupProject(dir);
-      const makeShot=id=>({id,scene:1,type:'points',summary:'Two people exchange a case.',shot:{size:'ms',angle:'eye',render:{mode:'generated_video'}},
+      const makeShot=id=>({id,scene:1,pictureBeat:id,type:'points',summary:'Two people exchange a case.',shot:{size:id==='s0001'?'fs':'cu',angle:id==='s0001'?'eye':'dutch',render:{mode:'generated_video'}},
         visual:{camera:{movement:'static'},character:[],frames:{mode:'first_frame'}}});
-      L.saveBoard(board,{FORMAT:'youtube-long-16x9',STRUCTURE:{version:STRUCTURE_VERSION,sequences:[{id:'q1',title:'Exchange',purpose:'Show the exchange',scenes:[1]}],scenes:[{no:1,place:'Workshop',locationId:m.id,time:'Noon',event:'They exchange a case',summary:'A handover.',charge:{open:'-',close:'+'},turn:'The receiver takes the case',videoDirection:{durationSeconds:3},parts:[{from:'s0002',videoDirection:{durationSeconds:1}}]}]},
+      L.saveBoard(board,{FORMAT:'youtube-long-16x9',STRUCTURE:{version:STRUCTURE_VERSION,sequences:[{id:'q1',title:'Exchange',purpose:'Show the exchange',scenes:[1]}],scenes:[{no:1,place:'Workshop',locationId:m.id,time:'Noon',event:'They exchange a case',summary:'A handover.',charge:{open:'-',close:'+'},turn:'The receiver takes the case',directionDefaults:{cameraMoves:[{pictureBeat:'s0001',technique:'camera.dolly-in',cue:'The case rises.',target:'The case',path:'Move closer.',end:'Both hands fill the frame.'}]},videoDirection:{durationSeconds:3},parts:[{from:'s0002',videoDirection:{durationSeconds:1}}]}]},
         SB_DOC:{locations:[{id:m.id,name:'Workshop'}],characters:[{id:'giver'},{id:'receiver'}],props:[{id:'case'}]},SCENES:[makeShot('s0001'),makeShot('s0002')]});
       const blocking={actors:[{id:'giver',height:1.7,color:'#dd8844',start:{position:[-.43,0,0],rotationZDeg:90,gazeTarget:'receiver'}},
         {id:'receiver',height:1.7,color:'#4388cc',start:{position:[.43,0,0],rotationZDeg:-90,gazeTarget:'giver'}}],axis:['giver','receiver']};
@@ -454,12 +531,21 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
         props:[{id:'case',version:1,keys:[atHand(0,'giver','right'),atHand(.5,'receiver','left')]}]};
       const bind=(shotId,staging)=>manageLocation({action:'bind',board,shotId,manifest,stateId:'day',cameraId:'wide',continuityGroup:'exchange',assetRoot,blocking,staging});
       await assert.rejects(bind('s0001',{...stage,camera:[stage.camera[1]]}),/start at 0/);
+      await assert.rejects(bind('s0001',{...stage,camera:[stage.camera[0]]}),/blender_camera_direction/);
+      const guided=readScenes(board);
+      guided.SCENES[0].visual.guideFrames=['start','via','via','end'].map((cameraAnchor,i)=>({
+        cameraAnchor,triggers:[['opening','angle','angle','result'][i]],picture:['The giver holds the case.','The giver extends a wrist.','Their hands meet.','The receiver holds the case.'][i]}));
+      L.saveBoard(board,guided);
+      stage.camera.splice(1,0,{...key(.18,[-1,-3.3,1.5],[0,0,1.1],35),guideFrame:2});
+      stage.camera[2].guideFrame=3;
       await bind('s0001',stage);
       const closing=structuredClone(stage);
-      closing.camera=[key(0,[.05,-1.5,1.3],[.22,-.20,1.15],48)];
+      closing.camera=[{...key(0,[.05,-1.5,1.3],[.22,-.20,1.15],48),rollDeg:10}];
       for(const actor of closing.actors){const hand=actor.hands[0];hand.keys=[wrist(0,hand.keys.at(-1).position)];}
       closing.props[0].keys=[atHand(0,'receiver','left')];
       await bind('s0002',closing);
+      const ask=()=>shotImageRequest({path:path.dirname(board),id:'s0001',frame:'start',prompt:'Two figures exchange the case.'});
+      assert.throws(ask,/blender_previz_required/);
       const result=await manageLocation({action:'animatic',board,sceneNo:1});
       assert.deepEqual(result.shots.map(r=>[r.shotId,r.startFrame,r.frames]),[['s0001',0,72],['s0002',72,24]]);
       assert.ok(fs.existsSync(result.reviewPage),result.reviewWarning);
@@ -468,6 +554,9 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       assert.ok(contact.gapMetres<.035,JSON.stringify(contact));
       assert.equal(contact.frame,37);
       assert.ok(result.shots.every(r=>r.contact.samples.every(v=>v.subjects.case.inFrame)));
+      const cameras=result.shots.map(row=>row.contact.samples.map(sample=>sample.camera));
+      assert.notDeepEqual(cameras[0][0].position,cameras[0].at(-1).position);
+      assert.ok(cameras[1].every(camera=>JSON.stringify(camera)===JSON.stringify(cameras[1][0])));
       const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_streams','-of','json',result.clip]));
       assert.equal(probe.streams.length,1);
       assert.equal(probe.streams[0].nb_read_frames,'96');
@@ -478,12 +567,239 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       assert.deepEqual(src.start,rec.start);
       assert.deepEqual(src.end,rec.end);
       assert.equal(src.camera.lensMm,35);
-      const request=shotImageRequest({path:path.dirname(board),id:'s0001',frame:'start',prompt:'Two figures exchange the case.'});
+      const directory=path.dirname(board);
+      const guides=[rec.start,rec.waypoints[2],rec.waypoints[3],rec.end];
+      for(const [i,expected] of guides.entries()){
+        const request=shotImageRequest({path:directory,id:'s0001',frame:'start',guideFrame:i+1});
+        assert.equal(request.refs.find(r=>r.role==='composition').path,expected.path);
+        assert.ok(request.inputs.some(p=>fs.realpathSync(p)===fs.realpathSync(path.resolve(directory,expected.path))));
+        assert.equal(L.fileHash(path.join(directory,expected.path)),expected.sha256);
+      }
+      assert.equal(new Set(guides.map(g=>g.sha256)).size,4);
+      // Decode the assembled reel and match each outgoing guide to its authored instant.
+      const rawFrame=(file,frame)=>execFileSync('ffmpeg',['-v','error','-i',file,'-vf',`select=eq(n\\,${frame}),scale=160:90`,
+        '-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','pipe:1']);
+      const guidePixels=guides.map(g=>rawFrame(path.join(directory,g.path),0));
+      for(const [i,frame] of [0,13,36,71].entries()){
+        const rendered=rawFrame(result.clip,frame);
+        const distances=guidePixels.map(pixels=>pixels.reduce((sum,v,j)=>sum+Math.abs(v-rendered[j]),0));
+        assert.equal(distances.indexOf(Math.min(...distances)),i,`guide for video frame ${frame+1}`);
+      }
+      for(const [index,frame] of [[1,14],[2,37]]){
+        const wrongWaypoint=structuredClone(saved);
+        wrongWaypoint.SCENES[0].shot.location.staging.camera[index].target=[-4,-1.8,1.1];
+        L.saveBoard(board,wrongWaypoint);
+        await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),new RegExp('guide frame '+frame+' subject .* is not visible'));
+        assert.throws(()=>shotImageRequest({path:directory,id:'s0001',frame:'start',guideFrame:index+1}),/blender_previz_required/);
+      }
+      const negativeSpace=structuredClone(saved);
+      negativeSpace.SCENES[0].visual.guideFrames[2].picture='Their hands meet in the empty space between them.';
+      L.saveBoard(board,negativeSpace);
+      await manageLocation({action:'animatic',board,sceneNo:1});
+      negativeSpace.SCENES[0].shot.location.staging.camera[2].target=[-4,-1.8,1.1];
+      L.saveBoard(board,negativeSpace);
+      await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/guide frame 37 subject .* is not visible/);
+      const hiddenWrist=structuredClone(saved);
+      hiddenWrist.SCENES[0].shot.location.staging.camera[1].target=[0,0,-.73];
+      L.saveBoard(board,hiddenWrist);
+      await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/guide frame 14 subject giver right hand is not visible/);
+      assert.throws(()=>shotImageRequest({path:directory,id:'s0001',frame:'start',guideFrame:2}),/blender_previz_required/);
+      const reaction=structuredClone(saved),reactionShot=reaction.SCENES[0];
+      reactionShot.visual.guideFrames[1].picture="The giver's face is centered as he looks up.";
+      reactionShot.shot.location.staging.camera[1].target=[-.43,0,1.61];
+      L.saveBoard(board,reaction);
+      await manageLocation({action:'animatic',board,sceneNo:1});
+      const faceRequest=()=>shotImageRequest({path:directory,id:'s0001',frame:'start',guideFrame:2});
+      const faceGuide=readScenes(board).SCENES[0].visual.stagingPreview.waypoints[2];
+      assert.equal(faceRequest().refs.find(r=>r.role==='composition').path,faceGuide.path);
+      reactionShot.shot.location.staging.camera[1].target=[0,0,-.73];
+      L.saveBoard(board,reaction);
+      await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/guide frame 14 subject giver face is not visible/);
+      assert.throws(faceRequest,/blender_previz_required/);
+      const tight=structuredClone(saved),tightShot=tight.SCENES[0],endKey=tightShot.shot.location.staging.camera.at(-1);
+      const wording="The dolly lands on a tight close-up of the receiver’s face, centered and filling the frame.";
+      const move=tight.STRUCTURE.scenes[0].directionDefaults.cameraMoves[0];
+      tightShot.visual.guideFrames[3].picture=wording;
+      tightShot.shot.location.staging.landing=wording;move.end=wording;move.target='The receiver';
+      endKey.target=[.43,0,1.60];endKey.lensMm=39;
+      L.saveBoard(board,tight);
+      const closeGuide=()=>shotImageRequest({path:directory,id:'s0001',frame:'start',guideFrame:4});
+      await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/guide frame 72 subject receiver does not match the choker crop/);
+      assert.throws(closeGuide,/blender_previz_required/);
+      for(const lens of [110,145]){
+        endKey.lensMm=lens;L.saveBoard(board,tight);
+        await manageLocation({action:'animatic',board,sceneNo:1});
+        assert.equal(closeGuide().refs.find(r=>r.role==='composition').path,readScenes(board).SCENES[0].visual.stagingPreview.end.path);
+      }
+      const partsBoard=structuredClone(saved),extraShot=structuredClone(partsBoard.SCENES[0]);
+      extraShot.id='s0099';partsBoard.SCENES.splice(1,0,extraShot);
+      const {reviewPartClips}=require('../../skills/storyboard/references/sheet-previz.js');
+      const review=()=>reviewPartClips(partsBoard,directory,[{scope:'1',clip:'combined.mp4'}],false)[0].parts;
+      const [firstPart,secondPart]=review();
+      assert.deepEqual(firstPart.ids,['s0001','s0099']);
+      assert.deepEqual(secondPart.ids,['s0002']);
+      const metadata=file=>JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0',
+        '-show_entries','stream=start_time,duration,nb_frames','-of','json',path.resolve(directory,file)])).streams[0];
+      assert.deepEqual([firstPart,secondPart].map(p=>{const v=metadata(p.clip);return [+v.start_time,+v.duration,+v.nb_frames];}),[[0,6,144],[0,1,24]]);
+      assert.deepEqual(review(),[firstPart,secondPart]);
+      const zoom=structuredClone(saved),zoomShot=zoom.SCENES[0],zoomRoute=zoom.STRUCTURE.scenes[0].directionDefaults.cameraMoves[0];
+      Object.assign(zoomRoute,{technique:'camera.slow-zoom-in',path:'From a fixed position the lens narrows on the exchange.'});
+      const zoomKeys=zoomShot.shot.location.staging.camera,origin=zoomKeys[0].position,focus=zoomKeys[0].target;
+      for(const k of zoomKeys){k.position=origin;k.target=focus;k.lensMm=35+20*k.at;}
+      L.saveBoard(board,zoom);
+      await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.doesNotThrow(closeGuide);
+      for(const k of zoomKeys){k.position=origin.map((p,i)=>p+.7*k.at*(p-focus[i]));k.lensMm=35+5*k.at;}
+      L.saveBoard(board,zoom);
+      await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/planned zoom in/);
+      assert.throws(closeGuide,/blender_previz_required/);
+      for(const [technique,axis,turn,drift] of [['pan-right',0,.32,-.95],['tilt-up',2,.2,-.65]]){
+        const rotation=structuredClone(saved),shot=rotation.SCENES[0],route=rotation.STRUCTURE.scenes[0].directionDefaults.cameraMoves[0];
+        Object.assign(route,{technique:'camera.'+technique,path:'Turn from a fixed camera station.'});
+        const keys=shot.shot.location.staging.camera;
+        for(const k of keys){
+          k.position=[...origin];k.target=[...focus];k.target[axis]+=turn*k.at;k.lensMm=35;
+        }
+        L.saveBoard(board,rotation);
+        await manageLocation({action:'animatic',board,sceneNo:1});
+        assert.doesNotThrow(closeGuide);
+        for(const k of keys){k.position[axis]+=drift*k.at;k.target[axis]+=drift*k.at;}
+        L.saveBoard(board,rotation);
+        await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/planned (pan right|tilt up)/);
+        assert.throws(closeGuide,/blender_previz_required/);
+      }
+      const offTarget=structuredClone(saved),drift=offTarget.SCENES[0];
+      drift.shot.location.staging.camera.at(-1).target=[-4,-1.8,1.1];
+      L.saveBoard(board,offTarget);
+      await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/guide frame 72 subject (case|receiver) is not visible/);
+      const landing=()=>shotImageRequest({path:directory,id:drift.id,frame:'start',guideFrame:4});
+      assert.throws(landing,/blender_previz_required/);
+      const reveal='The lens leaves both people behind and lands on the empty wall.';
+      drift.visual.guideFrames[3]={...drift.visual.guideFrames[3],picture:reveal,visibleSubjects:[]};
+      drift.shot.location.staging.landing=reveal;
+      offTarget.STRUCTURE.scenes[0].directionDefaults.cameraMoves[0].end=reveal;
+      L.saveBoard(board,offTarget);
+      await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.doesNotThrow(landing);
+      L.saveBoard(board,saved);
+      const withOutro=structuredClone(saved);
+      withOutro.SCENES.push({id:'s0003',type:'outro',visual:{video:{clip:'outro.mp4'}}});
+      assert.doesNotThrow(()=>L.requireStoryboardPreviz(withOutro,directory));
+      const pair=structuredClone(saved),twoShot=pair.SCENES[1];
+      twoShot.shot.size='fs';twoShot.shot.angle='eye';twoShot.visual.character=['giver','receiver'];
+      twoShot.shot.location.staging.camera=[{at:0,fromShot:true}];
+      const centered=L.context(pair,1,directory).camera;
+      const shift=(point,dx)=>[point[0]+dx,point[1],point[2]];
+      twoShot.shot.location.staging.camera=[key(0,shift(centered.position,1.72),shift(centered.target,1.72),centered.lensMm)];
+      L.saveBoard(board,pair);
+      await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/giver outside the opening crop/);
+      assert.throws(ask,/blender_previz_required/);
+      twoShot.shot.location.staging.camera=[key(0,centered.position,centered.target,centered.lensMm)];
+      L.saveBoard(board,pair);
+      const together=await manageLocation({action:'animatic',board,sceneNo:1});
+      const pairOpening=together.shots[1].contact.samples[0].subjects;
+      assert.ok(pairOpening.giver.inFrame&&pairOpening.receiver.inFrame);
+      assert.doesNotThrow(ask);
+      twoShot.shot.size='cu';twoShot.shot.location.staging.camera=[{at:0,fromShot:true}];
+      twoShot.visual.camera.view={mode:'pov',viewerId:'giver',subjectId:'receiver',subjectType:'person',subject:'The receiver',reason:'See the reaction.',crop:'Face and shoulders.'};
+      L.saveBoard(board,pair);
+      const pov=await manageLocation({action:'animatic',board,sceneNo:1});
+      const eyes=pov.shots[1].contact.samples[0].subjects;
+      assert.ok(eyes.receiver.inFrame&&!eyes.giver.inFrame);
+      const measured=structuredClone(saved),cu=measured.SCENES[1];
+      cu.shot.angle='eye';cu.shot.size='cu';
+      cu.visual.camera.view={mode:'front',subjectId:'giver',subjectType:'person',subject:'The giver',reason:'Read the reaction.',crop:'Face and shoulders.'};
+      cu.shot.location.staging.camera=[{at:0,fromShot:true}];
+      const opening=L.context(measured,1,directory).camera;
+      L.saveBoard(board,measured);
+      await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/opening subject giver is not visible.*receiver/);
+      assert.throws(ask,/blender_previz_required/);
+      const clear=structuredClone(measured);
+      clear.SCENES[1].shot.location.blocking.actors[1].start.position[1]+=.4;
+      L.saveBoard(board,clear);
+      const clearReel=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.equal(clearReel.shots[1].contact.samples[0].subjects.giver.inFrame,true);
+      assert.doesNotThrow(ask);
+      L.saveBoard(board,saved);
+      const measuredKey=(position,target,lensMm)=>{cu.shot.location.staging.camera=[key(0,position,target,lensMm)];};
+      measuredKey([0,-3,1.5],[0,-5,1.5],30);
+      assert.throws(()=>L.context(measured,1,directory),/outside the frame/);
+      measuredKey(opening.position,opening.target.map((v,i)=>v+(i===1?.05:0)),opening.lensMm);
+      assert.doesNotThrow(()=>L.context(measured,1,directory));
+      measuredKey(opening.position,opening.target,12);
+      assert.throws(()=>L.context(measured,1,directory),/authored crop/);
+      measuredKey(opening.position.map((v,i)=>i===0?2*opening.target[i]-v:v),opening.target,opening.lensMm);
+      assert.throws(()=>L.context(measured,1,directory),/wrong side/);
+      cu.shot.size='insert';cu.visual.camera.view={mode:'front',subjectId:'case',subjectType:'object',subject:'The case',reason:'Show the exchange.',crop:'The yellow case fills the frame.'};
+      cu.shot.location.staging.camera=[{at:0,fromShot:true}];
+      assert.deepEqual(L.context(measured,1,directory).camera.target,closing.actors[1].hands[0].keys[0].position);
+      const request=ask();
       assert.deepEqual(request.refs.find(r=>r.role==='composition').path,rec.start.path);
       assert.equal(L.reviewAnimatics(saved,path.dirname(board)).length,1);
+      for(const change of [
+        s=>{s.timeline={...s.timeline,action:'The receiver takes a step back.'};},
+        s=>{s.visual.action='The case falls to the floor.';},
+        s=>{s.shot.videoDesign={action:'The case falls to the floor.'};},
+        s=>{s.visual.props=['case'];},
+        s=>{s.visual.extras='A crowd blocks the exchange.';},
+        s=>{s.visual.video={promptSource:{action:'The giver leaves the room.'}};},
+        s=>{s.visual.expression={giver:'Crouched with his face hidden.'};},
+        s=>{s.visual.locationId='garden';},
+        s=>{s.shot.lineCrossing={to:'the opposite side of the counter'};},
+
+      ]){
+        const edited=structuredClone(saved);change(edited.SCENES[1]);
+        assert.throws(()=>L.requireStoryboardPreviz(edited,directory),/blender_previz_required/);
+      }
+      const heldBoard=structuredClone(saved);
+      heldBoard.STRUCTURE.scenes[0].render={mode:'still_camera',purpose:'detail',reason:'Study the case.'};
+      const still=heldBoard.SCENES[0],stillCamera={effect:'hold',target:'The case.',reason:'Read the handover.'};
+      still.shot.render={mode:'still_camera',camera:stillCamera};
+      const marks=still.shot.location.staging.camera;
+      for(const mark of marks)Object.assign(mark,{position:marks[0].position,target:marks[0].target,lensMm:35});
+      L.saveBoard(board,heldBoard);
+      await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.doesNotThrow(ask);
+      const changedEffect=readScenes(board);
+      changedEffect.SCENES[0].shot.render.camera={...stillCamera,effect:'pull',target:'Both people.'};
+      L.saveBoard(board,changedEffect);
+      assert.throws(ask,/blender_previz_required/);
+      await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/still pull/);
+      for(const mark of changedEffect.SCENES[0].shot.location.staging.camera)mark.lensMm=35-10*mark.at;
+      L.saveBoard(board,changedEffect);
+      const pull=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.equal(pull.shots[0].contact.samples.at(-1).camera.lensMm,25);
+      assert.doesNotThrow(ask);
+      L.saveBoard(board,saved);
+      const missing=path.join(directory,saved.SCENES[1].visual.stagingPreview.start.path);
+      const originalOpening=fs.readFileSync(missing);
+      fs.unlinkSync(missing);
+      assert.throws(ask,/blender_previz_required/);
+      fs.copyFileSync(path.join(directory,rec.start.path),request.file);
+      assert.throws(()=>recordShotImage({path:directory,id:'s0001',frame:'start'},request),/blender_previz_required/);
+      const repaired=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.equal(repaired.shots[0].firstFrame,rec.start.path);
+      assert.notEqual(repaired.shots[1].firstFrame,saved.SCENES[1].visual.stagingPreview.start.path);
+      assert.doesNotThrow(ask);
+      fs.writeFileSync(missing,originalOpening);
+      L.saveBoard(board,saved);
+      assert.doesNotThrow(ask);
       const stale=structuredClone(saved);
+      stale.SCENES[1].shot.size='ws';
+      assert.throws(()=>L.requireStoryboardPreviz(stale,path.dirname(board),1),/blender_previz_required/);
+      stale.SCENES[1].shot.size=saved.SCENES[1].shot.size;
       stale.STRUCTURE.scenes[0].videoDirection.durationSeconds=4;
       assert.equal(L.reviewAnimatics(stale,path.dirname(board)).length,0);
+      L.saveBoard(board,stale);
+      assert.throws(ask,/blender_previz_required/);
+      L.saveBoard(board,saved);
+      const clipBytes=fs.readFileSync(result.clip);
+      fs.appendFileSync(result.clip,'changed');
+      assert.throws(ask,/blender_previz_required/);
+      fs.writeFileSync(result.clip,clipBytes);
+      assert.doesNotThrow(ask);
+      const dutch="import bpy, math; from mathutils import Vector; s=bpy.context.scene; s.frame_set(24); c=s.camera; aim=(Vector((.22,-.20,1.15))-c.location).to_track_quat('-Z','Y'); assert abs(aim.rotation_difference(c.rotation_euler.to_quaternion()).angle-math.radians(10))<.001; assert c.data.lens==48";
+      execFileSync(blenderBin,['-b',path.resolve(path.dirname(board),saved.SCENES[1].visual.stagingPreview.blend),'--python-exit-code','1','--python-expr',dutch]);
       const py="import bpy; s=bpy.context.scene; s.frame_set(37); assert s.camera.name=='location-camera'; assert abs(s.camera.location.x+.6)<.03; assert not any(m.camera for m in s.timeline_markers)";
       execFileSync(blenderBin,['-b',path.resolve(path.dirname(board),rec.blend),'--python-exit-code','1','--python-expr',py]);
       const model=path.join(path.dirname(registered.manifest),'source.blend'),size=fs.statSync(model).size;

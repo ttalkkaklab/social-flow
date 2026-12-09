@@ -1,3 +1,4 @@
+import { bindDraftCamera } from '../dist/video-prompt.js';
 import { setupProject, png, reviewedFixture } from './workflow-fixture.mjs';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
@@ -178,6 +179,37 @@ test('single-shot scene keeps the performance and sound with and without frame-a
     for (const cue of ['Flip the envelope','Paper rustles','The envelope rests','Tap the brass bell twice','Soft window light','static frame','Close-up'])
       assert.ok(plan.args.prompt.includes(cue), cue + ' timed=' + timed + ': ' + plan.args.prompt);
   }
+});
+test('a new LTX scene rejects a generated score with every spotting decision', t => {
+  const f = fixture(t,{engine:'astra-genai',model:'ltx-2.5-22b-distilled',operation:'image',resolution:'576x1024'});
+  const shot = f.board.SCENES[0];
+  f.board.SCENES = [shot]; shot.scene = 1; shot.duration = 2;
+  shot.visual.frames = {mode:'first',start:'start.png'};
+  fs.writeFileSync(path.join(f.episode,'storyboard/start.png'),png);
+  const scene = {no:1,videoDirection:{openingPositions:[],emotion:'Doubt turns to hope.'}};
+  f.board.STRUCTURE = {scenes:[scene]};
+  for (const decision of [undefined,'none','score']) {
+    if (decision) scene.music = {decision,reason:'Let the paper draw attention'};
+    const plan = () => planVideo({episode:f.episode,sceneNo:1,requestId:'music-'+(decision || 'undecided'),args:{reserveUsd:0}},false);
+    shot.visual.video.promptSource = {action:'Flip the envelope.',sound:'Include an instrumental background score.'};
+    f.save(); assert.throws(plan,/scene_music_conflict/);
+    shot.visual.video.promptSource.sound = 'Only the paper rustles.';
+    f.save();
+    const dry = plan();
+    assert.equal(dry.tool,'astra_genai_scene');
+    assert.match(dry.args.prompt,/Only the paper rustles/);
+  }
+  f.board.MUSIC = {theme:{identity:{worldSource:'the tabletop radio',sourceScenes:[1]}}};
+  const radioPlan = () => planVideo({episode:f.episode,sceneNo:1,requestId:'source-radio',args:{reserveUsd:0}},false);
+  for (const text of ["The radio's music swells into the room.",'The radio’s song fills the gym.']) {
+    shot.visual.video.promptSource.sound = text;
+    f.save(); assert.throws(radioPlan,/editor supplies/);
+  }
+  shot.visual.video.promptSource = {action:'She tries to score a basket.',sound:'The radio switch clicks.'};
+  f.save();
+  const wire = radioPlan().args.prompt;
+  assert.match(wire,/score a basket/); assert.match(wire,/radio switch clicks/);
+  assert.match(wire,/tabletop radio.*Leave its song silent for the editor/);
 });
 const result={content:[{type:'text',text:'fixture media'}]};
 function writeTinyMp4(dir, filename, seconds = 1) {
@@ -2957,6 +2989,18 @@ test('new H3 takes preserve speech and source music while all new score goes to 
  assert.match(wire(first),/Music plays from the radio/);
  assert.match(wire(first),/You came/);
  assert.doesNotMatch(wire(first),/quiet instrumental background score/);
+ f.board.MUSIC = {theme:{identity:{worldSource:'the tabletop radio',sourceScenes:[1]}}};
+ scene.videoDirection.sound='The radio switch clicks and she turns toward it.';
+ f.save();
+ const radioPlan=plan('selected-radio');
+ assert.match(wire(radioPlan),/tabletop radio.*Leave its song silent/);
+ assert.match(wire(radioPlan),/radio switch clicks/);
+ assert.match(wire(radioPlan),/You came/);
+ scene.videoDirection.sound='Music plays from the tabletop radio.';
+ f.save(); assert.throws(()=>plan('generated-selected-radio'),/editor supplies/);
+ delete f.board.MUSIC;
+ scene.videoDirection.sound='Rain patters on the roof. Use a quiet instrumental background score after the door closes. Music plays from the radio.';
+ f.save();
  assert.equal(plan('default').id,first.id);
  assert.throws(()=>plan('take-override',{h3BackgroundMusic:true}),/scene_music_conflict/);
  assert.throws(()=>plan('invalid',{h3BackgroundMusic:'false'}),/boolean/);
@@ -3026,6 +3070,7 @@ test('H3 previews the saved shot against its physical route before submitting', 
  assert.deepEqual(check('The camera trucks beside the wagon through the arch and stops on the inner street.','valid'),[]);
  assert.match(check('The wagon enters the inner street. The camera trucks alongside a flag on the roof.','wrong-route').join(' '),/h3_camera_path_unconfirmed: s1/);
  assert.match(check('The wagon crosses the arch. The camera pans right.','wrong-family').join(' '),/h3_camera_contradicted: s1/);
+ assert.throws(()=>planVideo({episode:f.episode,sceneNo:1,requestId:'production-wrong-family',maxCostUsd:0}),/scene_camera_conflict/);
  assert.match(check('The wagon moves through the arch to the inner street.','actor-only').join(' '),/h3_camera_missing: s1/);
  delete card.visual.camera;
  assert.match(check('The wagon enters town.','scene-policy').join(' '),/h3_camera_route_unconfirmed/);
@@ -3243,7 +3288,14 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  assert.deepEqual(planVideo(input,false).args,paced.args);
  delete direction.h3Pacing; f.save();
  assert.equal(numbered(auto),auto.sceneRequest.prompt);
- direction.prompt='{hero.face} speaks in the voice of {hero.voice}: "You came."\nCut directly. {guest.face} speaks in the voice of {guest.voice}: "I stayed."';
+ const dialogue = ['{hero.face} speaks in the voice of {hero.voice}: "You came."',
+   'Cut directly. {guest.face} speaks in the voice of {guest.voice}: "I stayed."'];
+ direction.prompt=dialogue.join('\n'); f.save();
+ assert.throws(()=>planVideo(input),/scene_camera_scope/);
+ const numberedDraft = dialogue.map((line,i) => '[Shot '+(i+1)+'] '+line).join('\n');
+ direction.prompt=numberedDraft; f.save();
+ assert.throws(()=>planVideo(input),/scene_camera_missing/);
+ direction.prompt=bindDraftCamera(numberedDraft,[{shotId:f.board.SCENES[0].id,movement:'static'},{shotId:second.id,...tracking}]);
  f.save();
  const p=planVideo(input);
  assert.match(p.args.prompt,/"You came\."[\s\S]*"I stayed\."/);
@@ -4191,6 +4243,13 @@ test('a scene-owned move binds start, waypoint and landing to one H3 shot', t =>
  assert.deepEqual(plan.requiredPictures.map(p=>p.role),['camera-start-1','camera-via-2','camera-end-3']);
  assert.equal(new Set(plan.requiredPictures.map(p=>p.field)).size,3);
  assert.match(plan.args.prompt,/one uninterrupted camera move: start \{[^}]+\}, via \{[^}]+\}, end \{[^}]+\}/i);
+ const originalPrompt = scene.videoDirection.prompt;
+ scene.videoDirection.prompt = bindDraftCamera(originalPrompt,[{...move,shotId:card.id,movement:'tracking from behind'}]);
+ f.save();
+ const compiled = make().sceneRequest.prompt;
+ for (const text of [move.cue,move.path,move.end]) assert.equal(compiled.split(text).length-1, 1, text);
+ assert.doesNotMatch(compiled,/\[Storyboard camera\]/);
+ scene.videoDirection.prompt = originalPrompt;
  const pathBefore = move.path;
  move.path = 'Cut to an overhead insert of the boat.';
  assert.throws(f.save,/scene_camera_conflict/);

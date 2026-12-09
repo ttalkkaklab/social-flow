@@ -2,7 +2,7 @@
 
 ## Story to prompt handoff
 
-Write the synopsis draft in `synopsis.md`: who wants what, what changes, and where the episode ends. Expand that draft in `scenario.md` with the events in viewing order, the choices they cause, and the actual spoken lines. The Story tab shows these documents in that order. Use the detailed story to direct the storyboard. Build the prompts from the directed scenes and their generation parts. See the [episode authoring handoffs](../../_shared/production-workflow.md#episode-authoring-handoffs).
+Fill in the five properties in `story-stages.json` first. In order, record the protagonist’s lack, goal, obstacle, choice (including what they give up) and change. Write the synopsis draft in `synopsis.md`: who wants what, what changes, and where the episode ends. Expand that draft in `scenario.md` with the events in viewing order, the choices they cause, and the actual spoken lines. The Story tab shows these documents in that order. Use the detailed story to direct the storyboard. Build the prompts from the directed scenes and their generation parts. See the [episode authoring handoffs](../../_shared/production-workflow.md#episode-authoring-handoffs).
 
 ## Numbered episode titles
 
@@ -151,7 +151,7 @@ storyboard.md and script.md suffer is structurally impossible here.
 
 What the document shows:
 
-- **Scene heading** — Record the outgoing edit in `exitTransition`. Its icon appears beside the scene number in navigation and on the scene heading. For a scene with several parts, the overview shows the exit above part A and the final part repeats it at the edit point. Earlier parts show the join into the next part, a straight cut by default. The camera path lists shots and guide pictures in order. Generated shot cards show the incoming model direction.
+- **Scene heading** — Record the outgoing edit in `exitTransition`. Its icon appears beside the scene number in navigation and on the scene heading. For a scene with several parts, the overview shows the exit above part A and the final part repeats it at the edit point. Earlier parts show the join into the next part, a straight cut by default. Each scene has one Camera direction tab beside Settings on its first card. Each movement pictogram lists the parts and contiguous shot ranges that use it. A range links to its opening shot. Open the pictogram for the cues, paths, landings and guides for each setup. Generated shot cards show the incoming model direction.
 
 - **Shot card** — one `SCENES[]` entry ([storyboard-design.md](storyboard-design.md) is the
   current layout). The header carries the shot's summary, its beat on a story-v1 board, and the

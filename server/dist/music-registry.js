@@ -5,6 +5,7 @@ import { MINIMAX_MUSIC3_MODEL, mlxMusicGenerateSchema, mlxMusicSchemaForModel } 
 import { lyriaSongSchema, elevenMusicSchema } from './music-song-client.js';
 import { STABLE_AUDIO_MEDIUM, stableAudioSchema } from './stable-audio-mlx.js';
 import { adapterContracts } from './adapter-parameters.js';
+export const aceMusicRoute = { engine: 'ace', execution: 'host_handoff', unavailable: 'pending' };
 export const MUSIC_MODELS = [
     { engine: 'mlx', model: MINIMAX_MUSIC3_MODEL, tool: 'mlx_music_generate', vocals: true, duration: '1–360 seconds, upper bound', provider: 'Local MLX-Serve (8-bit)' },
     { engine: 'stable-audio-mlx', model: STABLE_AUDIO_MEDIUM, tool: 'music_stable_audio_generate', vocals: false, duration: 'Up to 380 seconds, sample-rounded', provider: 'Local Stability AI MLX CLI' },
@@ -74,7 +75,7 @@ export function musicAdapterContracts(engine, model) {
     return adapterContracts('music', matches, MUSIC_ADAPTERS, { engine, model });
 }
 export function musicCatalog() {
-    return { version: 1, revision: '2026-11-26', models: MUSIC_MODELS,
+    return { version: 1, revision: '2026-11-26', models: MUSIC_MODELS, generation: aceMusicRoute,
         noGeneration: { engine: 'none' },
         adapters: Object.entries(MUSIC_ADAPTERS).map(([tool, a]) => ({ tool, engine: a.engine, purpose: a.purpose, fixedModel: a.fixedModel, fields: Object.keys(shape(a.schema)) })),
         local: { engine: 'mlx', tool: 'mlx_music_generate', model: 'Exact installed MLX Core music pack ID; no automatic pack selection' },

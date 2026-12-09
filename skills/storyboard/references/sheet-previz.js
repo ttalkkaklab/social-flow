@@ -131,9 +131,148 @@ function sources(staging, dir) {
   });
 }
 
+function cameraWaypoints(shot,keys) {
+  const guides=(shot.visual?.guideFrames||[]).flatMap((g,i)=>g.cameraAnchor==='via'?[i+1]:[]);
+  const interior=keys.slice(1,-1);
+  const named=keys.filter(k=>k.guideFrame!==undefined);
+  if(!guides.length&&!named.length)return [];
+  const marks=named.length ? named : interior;
+  if(marks.length!==guides.length || marks.some((m,i)=>m.at<=0 || m.at>=1 || named.length&&m.guideFrame!==guides[i]))
+    throw new Error('blender_camera_direction: '+shot.id+' needs one ordered interior camera key for each via guide. Set guideFrame on those keys when there are additional marks.');
+  return guides.map((guideFrame,i)=>({guideFrame,at:marks[i].at}));
+}
+
+function stillMovement(camera){
+  if(!camera?.effect)return;
+  switch(camera.effect){
+    case 'hold': return 'static';
+    case 'approach': case 'focus-in': case 'push': return 'still push';
+    case 'pull': return 'still pull';
+    case 'pan': return camera.focusFrom?.[0]>camera.focusTo?.[0]?'pan left':'pan right';
+    case 'tilt': return camera.focusFrom?.[1]<camera.focusTo?.[1]?'tilt down':'tilt up';
+    case 'reveal': case 'parallax': return 'still lateral';
+    case 'rack-focus': return 'optical focus';
+  }
+}
+
+function checkCamera(scene, shot, keys) {
+  const direction = require('./scene-direction.js');
+  const plan = direction.resolve(scene,[shot]).shots[0].camera;
+  const still=(scene?.render?.mode||shot.shot?.render?.mode)==='still_camera'
+    ?stillMovement(shot.shot?.render?.camera):undefined;
+  const move = (still || direction.movement(plan?.id) || plan?.value || '').toLowerCase();
+  const opening = keys[0], angle = shot.shot?.angle;
+  const fail = message => { throw new Error('blender_camera_direction: '+shot.id+' '+message); };
+  const view = key => {
+    const [x,y,z] = key.target.map((value,i)=>value-key.position[i]);
+    return {yaw:Math.atan2(x,y), pitch:Math.atan2(z,Math.hypot(x,y))};
+  };
+  const {pitch} = view(opening);
+  const rad=Math.PI/180;
+  if (angle==='eye' && Math.abs(pitch)>45*rad || angle==='high' && pitch>-3*rad || angle==='low' && pitch<3*rad ||
+      angle==='overhead' && pitch > -80*rad || angle==='dutch' && Math.abs(opening.rollDeg||0)<.5)
+    fail('needs an opening camera matching its '+angle+' angle.');
+  const difference = (a,b) => a.map((v,i)=>v-b[i]);
+  const dot = (a,b) => a.reduce((sum,v,i)=>sum+v*b[i],0);
+  const range=(p,q)=>Math.hypot(...difference(p,q));
+  const steps = keys.slice(1).map((key,i)=>{
+    const a=keys[i], before=view(a), after=view(key), turn=after.yaw-before.yaw;
+    const delta=difference(key.position,a.position), aim=difference(a.target,a.position);
+    const horizontal=Math.hypot(aim[0],aim[1]);
+    // Measure the camera's approach to each fixation point from both positions. A truck
+    // crossing the target line does not become a push-in merely because it started off-axis.
+    const approach=target=>range(a.position,target)-range(key.position,target);
+    const logScale=target=>Math.log(Math.max(1e-6,range(a.position,target))/Math.max(1e-6,range(key.position,target)));
+    const groundApproach=target=>Math.hypot(a.position[0]-target[0],a.position[1]-target[1])
+      -Math.hypot(key.position[0]-target[0],key.position[1]-target[1]);
+    return {travel:Math.hypot(...delta), rise:delta[2], forward:(approach(a.target)+approach(key.target))/2,
+      groundForward:(groundApproach(a.target)+groundApproach(key.target))/2,
+      lateral:horizontal ? (delta[0]*aim[1]-delta[1]*aim[0])/horizontal : 0,
+      yaw:Math.atan2(Math.sin(turn),Math.cos(turn)), pitch:after.pitch-before.pitch,
+      scale:Math.log(key.lensMm/a.lensMm)+(logScale(a.target)+logScale(key.target))/2,
+      lens:key.lensMm-a.lensMm, roll:(key.rollDeg||0)-(a.rollDeg||0)};
+  });
+  const epsilon=1e-6;
+  const total=field=>steps.reduce((sum,step)=>sum+step[field],0);
+  const excursion=field=>steps.reduce((sum,step)=>sum+Math.abs(step[field]),0);
+  const moving=['travel','yaw','pitch','lens','roll'].some(field=>excursion(field)>epsilon);
+  if (/^(static|locked|fixed|hold)\b/.test(move)) {
+    if (moving) fail('calls for a held camera. Keep its position, aim, roll and lens fixed.');
+  } else if (move && move!=='optical focus' && !moving && (still || plan?.id || /^(pan|tilt|dolly|crane|pedestal|zoom|truck|tracking|arc|aerial|whip|handheld)\b/.test(move))) fail('needs camera keys for '+move+'.');
+
+  // Signed moves are judged across the path to the landing. A brief anticipation can precede the move.
+  const reject=()=>fail('needs camera keys that perform the planned '+move+'.');
+  const travel=total('travel'), forward=total('forward'), rise=total('rise');
+  const landing=keys.at(-1);
+  const angularPixel=2*Math.atan(18/opening.lensMm)/640;
+  const depthPixel=range(opening.position,opening.target)/640;
+  const axialTravel=Math.max(depthPixel,.05*travel);
+  const opticalZoom=/^zoom (in|out)\b/.test(move);
+  const rotatesOnHead=/^(pan (left|right)|tilt (up|down)|whip pan)$/.test(move);
+  const pathText=plan?.route?.path||shot.visual?.camera?.path||'';
+  const fixed=/\b(?:fixed|stationary|locked[ -]off) (?:camera|station|position|tripod)|\b(?:camera|station|position) (?:stays|remains|is) fixed\b/i.test(pathText);
+  const translation=/\b(?:doll(?:y|ies|ying)|truck(?:s|ing)?|track(?:s|ing)?|pedestal(?:s|ing)?|cran(?:e|es|ing))\s+(?:in|out|left|right|up|down|back(?:wards?)?|forward|alongside|with)\b/i.test(pathText);
+  const fixedStation=!still && (opticalZoom || fixed || (rotatesOnHead && !translation));
+  if(fixedStation && keys.some(key=>range(key.position,opening.position)>depthPixel))reject();
+  const fixedLens=/\b(?:unchanged|fixed|constant|same) (?:lens|focal length)|\b(?:lens|focal length) (?:stays|remains|is) (?:constant|fixed|unchanged)|\bwithout (?:a |any )?zoom(?:ing)?\b/i.test(pathText);
+  if(fixedLens && excursion('lens')>epsilon)reject();
+  if(move==='still push' || move==='still pull'){
+    const scale=key=>key.lensMm/range(key.position,key.target);
+    if(Math.log(scale(landing)/scale(opening))*(move==='still push'?1:-1)<1/640)reject();
+  }
+  if(move==='still lateral' && excursion('lateral')<depthPixel && excursion('yaw')<angularPixel)reject();
+  if (/^pan (left|right)$/.test(move) && total('yaw')*(move==='pan left'?-1:1)<angularPixel) reject();
+  if (/^tilt (up|down)$/.test(move) && total('pitch')*(move==='tilt up'?1:-1)<angularPixel) reject();
+  if (opticalZoom) {
+    const sign=move.startsWith('zoom in')?1:-1;
+    if(sign*Math.log(landing.lensMm/opening.lensMm)<1/640)reject();
+  }
+  if (move==='whip pan' && excursion('yaw')<Math.PI/36) reject();
+  if (/^(dolly|tracking|truck|arc|aerial|crane)\b/.test(move) && travel<=epsilon) reject();
+  if (/^dolly (in|out)\b/.test(move)){
+    const sign=move.startsWith('dolly in')?1:-1;
+    if(sign*forward<axialTravel || sign*total('scale')<1/640)reject();
+  }
+  if (/^(crane|pedestal) (up|down)$/.test(move) && rise*(move.endsWith('up')?1:-1)<axialTravel) reject();
+  if (move==='aerial backward and upward' && (rise<axialTravel || total('groundForward')>-axialTravel)) reject();
+  if (move==='aerial dive' && rise>=-epsilon) reject();
+  if (move==='truck parallel to the subject' && excursion('lateral')<Math.max(epsilon,.25*travel)) reject();
+  if (/^truck (left|right)$/.test(move) && total('lateral')*(move.endsWith('left')?-1:1)<=epsilon) reject();
+  if (move==='tracking backward in front of the subject' && forward>=-epsilon) reject();
+  if (move==='tracking from behind' && forward<=epsilon) reject();
+  const offset=key=>difference(key.position,key.target);
+  if (/^dolly zoom\b/.test(move)) {
+    const rangeChange=Math.log(Math.hypot(...offset(landing))/Math.hypot(...offset(opening)));
+    const zoom=Math.log(landing.lensMm/opening.lensMm);
+    if (Math.abs(forward)<=epsilon || Math.abs(rangeChange)<=epsilon ||
+        Math.abs(zoom-rangeChange)>Math.abs(rangeChange)*.5 ||
+        move.endsWith(' in') && forward<=epsilon || move.endsWith(' out') && forward>=-epsilon) reject();
+  }
+  if (move==='arc shot') {
+    // Measure both the change of viewing side and curvature in the moving subject's frame.
+    const points=keys.map(offset),cosine=(a,b)=>dot(a,b)/(Math.hypot(...a)*Math.hypot(...b));
+    const sweep=points.some((p,i)=>points.slice(i+1).some(q=>cosine(p,q)<Math.cos(3*Math.PI/180)));
+    let baseline=0,origin,axis;
+    for(const [i,p] of points.entries())for(const q of points.slice(i+1)){
+      const chord=difference(q,p),length=Math.hypot(...chord);
+      if(length>baseline){baseline=length;origin=p;axis=chord.map(x=>x/length);}
+    }
+    const bends=baseline>epsilon && points.some(p=>{
+      const v=difference(p,origin),along=dot(v,axis);
+      return Math.hypot(...v.map((x,i)=>x-along*axis[i]))>baseline*.005;
+    });
+    if(!sweep || !bends)reject();
+  }
+  return cameraWaypoints(shot,keys);
+}
+
+// A channel's already rendered, unassigned end card has no new shot direction.
+function needsStaging(shot){
+  return !(shot.type==='outro' && shot.scene==null && !shot.shot && shot.visual?.video?.clip);
+}
 function shotGroups(win, sceneNo, seconds) {
   const ordered=require('./shot-direction.js').playbackEntries(win.SCENES).map(item=>item.s);
-  const shots=ordered.filter(s=>sceneNo===undefined || s.scene===sceneNo);
+  const shots=ordered.filter(s=>needsStaging(s) && (sceneNo===undefined || s.scene===sceneNo));
   if (!shots.length) throw new Error('No shots in the requested scene');
   const groups=[], boundaries=new Map();
   for (const shot of shots) {
@@ -160,7 +299,10 @@ function shotGroups(win, sceneNo, seconds) {
 function framePlan(win, args) {
   const fps=args.fps??24, shots=[];
   for (const group of shotGroups(win,args.sceneNo,args.seconds)) {
-    const total=Math.round(group.seconds*fps), list=group.shots;
+    const list=group.shots;
+    // Preview timing belongs to the local reel before a scene has a production duration.
+    const seconds=group.seconds??list.reduce((sum,shot)=>sum+(shot.duration??2),0);
+    const total=Math.round(seconds*fps);
     if (!Number.isSafeInteger(total)||total<list.length*2) throw new Error('Set the scene/part duration (or pass seconds for a single scene); allow two frames per shot.');
     const weights=list.map(s=>s.shot.location.staging.weight??1), sum=weights.reduce((a,b)=>a+b,0);
     let before=0,cumulative=0;
@@ -173,6 +315,43 @@ function framePlan(win, args) {
     }
   }
   return shots;
+}
+
+function reviewPartClips(win,dir,reels,check) {
+  return reels.map(reel=>{
+    const record=win.SB_DOC.stagingAnimatics[reel.scope];
+    const groups=shotGroups(win,record.sceneNo,record.seconds);
+    const parts=groups.map(({scene,partIndex,shots})=>{
+      const ids=shots.map(s=>s.id);
+      if(groups.length===1)return {ids,clip:reel.clip};
+      if(shots.length===1)return {ids,clip:shots[0].visual.stagingPreview.clip};
+      const sources=shots.map(s=>s.visual.stagingPreview);
+      const digest=crypto.createHash('sha256').update(JSON.stringify(sources.map(s=>s.sha256))).digest('hex').slice(0,16);
+      const label=String(Number(scene)||0)+String.fromCharCode(65+partIndex);
+      const clip=path.join(path.dirname(reel.clip),'part-'+label+'-'+digest+'.mp4');
+      const dest=path.resolve(dir,clip),sum=dest+'.sha256';
+      const current=fs.existsSync(dest) && fs.existsSync(sum) && fs.readFileSync(sum,'utf8').trim()===sha(dest);
+      if(!current){
+        if(check)throw new Error('Refresh the storyboard to rebuild the part preview '+clip);
+        const temp=fs.mkdtempSync(path.join(path.dirname(dest),'.part-'));
+        try{
+          const list=path.join(temp,'clips.txt'),output=path.join(temp,'preview.mp4');
+          const lines=sources.map(source=>{
+            const relative=path.relative(temp,path.resolve(dir,source.clip));
+            if(/[\r\n]/.test(relative))throw new Error('Invalid shot clip path');
+            return "file '"+relative.replaceAll("'","'\\''")+"'";
+          });
+          fs.writeFileSync(list,lines.join('\n')+'\n');
+          execFileSync('ffmpeg',['-nostdin','-v','error','-f','concat','-safe','0','-i',list,'-c','copy','-movflags','+faststart',output]);
+          fs.writeFileSync(path.join(temp,'sha256'),sha(output)+'\n');
+          fs.renameSync(output,dest);
+          fs.renameSync(path.join(temp,'sha256'),sum);
+        }finally{fs.rmSync(temp,{recursive:true,force:true});}
+      }
+      return {ids,clip};
+    });
+    return {...reel,parts};
+  });
 }
 
 function assemble(win, dir, args, render) {
@@ -204,4 +383,4 @@ function assemble(win, dir, args, render) {
     return report;
   } catch(e) { fs.rmSync(output,{recursive:true,force:true}); throw e; }
 }
-module.exports={register,catalog,bindStaging,sources,assemble,framePlan};
+module.exports={register,catalog,bindStaging,sources,checkCamera,assemble,framePlan,needsStaging,reviewPartClips};

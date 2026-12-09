@@ -52923,7 +52923,7 @@ import * as path7 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.135.2",
+  version: "0.136.0",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -55145,12 +55145,12 @@ import * as nodeModule3 from "node:module";
 var STAGES = [
   "characters",
   "text_storyboard",
+  "blender_composition",
   "music_spotting",
   "context_review",
   "props",
   "backgrounds",
   "camera_review",
-  "blender_composition",
   "image_storyboard",
   "image_review",
   "video",
@@ -55795,10 +55795,18 @@ var cameraSchema = external_exports.record(external_exports.unknown()).superRefi
 var imagePromptRole = external_exports.enum(["start", "end", "shot_reference", "scene_start", "scene_end"]);
 var guideFramesSchema = external_exports.array(external_exports.object({
   triggers: external_exports.array(external_exports.enum(["opening", "speaker", "angle", "action_start", "reaction", "result", "continuity"])).nonempty(),
-  picture: nonEmpty.describe("Visible subject, framing and changed state in this composition"),
+  picture: nonEmpty.describe("Visible subject and framing at the shot opening or a marked camera waypoint or landing"),
   prompt: nonEmpty.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
-  required: external_exports.boolean().optional().describe("Require this composition in the video request, including an intermediate result or camera landing"),
+  visibleSubjects: external_exports.array(nonEmpty).optional().describe("IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view."),
+  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty, side: external_exports.enum(["left", "right", "either"]) }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
+  visibleRegions: external_exports.array(external_exports.object({ actor: nonEmpty, part: external_exports.enum(["head", "face", "eyes", "mouth", "chest", "feet"]), center: external_exports.boolean().optional() }).strict()).nonempty().optional().describe("An actor and body region required in the picture. Set center when the feature is framed in the middle."),
+  framing: external_exports.object({
+    subjectId: nonEmpty,
+    size: external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]),
+    position: external_exports.enum(["left", "center", "right"]).optional()
+  }).strict().optional().describe("The subject, shot size and optional position required at this camera mark."),
+  required: external_exports.boolean().optional().describe("Require this composition in the video request, including a camera waypoint or landing"),
   path: nonEmpty.optional().describe("Inspected local composition image relative to the storyboard")
 }).strict());
 var visualSchema = external_exports.object({
@@ -55903,6 +55911,7 @@ var shotSchema = external_exports.object({
 }).passthrough();
 var readLevelSchema = external_exports.enum(["outline", "scenes", "shots", "full", "direction"]);
 var audienceId = external_exports.string().trim().min(1);
+var aceRecordingSchema = external_exports.object({ songId: nonEmpty, file: nonEmpty, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 var cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
 var audienceEndForSchema = external_exports.object({ shotId: shotIdSchema, id: audienceId, endShotId: shotIdSchema.nullable() }).strict();
 var audienceKey = { shotId: shotIdSchema, id: audienceId };
@@ -55916,7 +55925,7 @@ var audienceEffectsSchema = external_exports.array(external_exports.discriminate
     trigger: audienceId.optional(),
     description: audienceId.optional(),
     release: audienceId.nullish(),
-    source: external_exports.literal("music").nullish().describe("Use the saved music model for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default."),
+    source: external_exports.enum(["ace", "music"]).nullish().describe("Use connected ACE Music for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default."),
     caseId: external_exports.string().regex(/^(00[1-9]|0[1-9]\d|1[01]\d|120)$/).nullish(),
     intensity: external_exports.enum(["subtle", "normal", "strong"]).nullish(),
     separationLu: seconds.max(30).nullish()
@@ -55936,9 +55945,10 @@ var audienceEffectsSchema = external_exports.array(external_exports.discriminate
 var sfxEntriesSchema = external_exports.record(cueId, external_exports.object({
   asset: cueId.optional(),
   prompt: audienceId.optional(),
+  recording: aceRecordingSchema.optional(),
   seconds: external_exports.number().min(0.5).max(30).optional(),
   loop: external_exports.boolean().optional()
-}).passthrough().refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
+}).passthrough().refine((v) => !v.recording || !v.asset, "an ACE recording and a catalog asset cannot own the same effect").refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
 var storyboardReadSchema = external_exports.object({
   path: external_exports.string().min(1).describe("The storyboard directory, or its scenes.js"),
   audienceEndFor: audienceEndForSchema.optional(),
@@ -55958,6 +55968,7 @@ var storyboardCheckSchema = external_exports.object({
   draft: external_exports.boolean().default(false).describe("The story pass (storyboard \xA74a) \u2014 machine-layer absences are deferred, not violations")
 });
 var scenarioCheckSchema = external_exports.union([
+  external_exports.object({ storyStages: external_exports.record(external_exports.unknown()) }).strict(),
   external_exports.object({ path: external_exports.string().min(1), authoring: external_exports.boolean().optional() }).strict(),
   external_exports.object({ path: external_exports.string().min(1), throughEvent: external_exports.number().int().positive() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.
@@ -56139,20 +56150,34 @@ var storyShotSchema = external_exports.object({
   }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline"))
 }).strict().refine((input) => input.shots.length > 0 || input.completeScene !== void 0, "Supply shot stories or complete a scene picture plan");
 var musicSeconds = external_exports.number().finite().nonnegative();
+var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
+var dramaticCue = external_exports.object({
+  roles: cueRoles.optional(),
+  motifSubject: nonEmpty.optional(),
+  worldSource: nonEmpty.optional(),
+  sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
+}).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
 var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
 var storyMusicSchema = external_exports.object({
   path: outlinePath,
   cues: external_exports.array(external_exports.object({
     name: external_exports.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, "a cue name starts with a letter and uses letters, digits, _ and -"),
     direction: external_exports.object({ mood: nonEmpty.optional(), instruments: nonEmpty.optional(), tempo: nonEmpty.optional(), shape: nonEmpty.optional(), dialogueSpace: nonEmpty.optional() }).strict().refine((value) => Object.keys(value).length > 0, "name at least one musical choice").optional(),
-    recording: external_exports.object({ songId: nonEmpty, file: nonEmpty, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict().optional().describe("Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file"),
+    identity: dramaticCue.optional(),
+    recording: aceRecordingSchema.optional().describe("Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file"),
     prompt: nonEmpty.optional().describe("Historical cue text for earlier clients"),
     asset: nonEmpty.optional().describe("A channel bed id (assets/audio/bgm/<id>.wav) used as it is"),
-    reason: nonEmpty.describe("What this cue does for the story, in one sentence")
-  }).strict().refine((cue) => [cue.direction, cue.prompt, cue.asset].filter((item) => item !== void 0).length === 1, { message: "choose one cue source: musical direction, an existing asset or a legacy prompt" })).optional(),
+    reason: nonEmpty.optional().describe("What this cue does for the story. Omit when attaching a recording to an existing brief.")
+  }).strict().refine((cue) => {
+    const sources = [cue.direction, cue.prompt, cue.asset].filter(Boolean).length;
+    return sources === 1 && !!cue.reason && !(cue.asset && cue.recording) || sources === 0 && !!cue.recording;
+  }, { message: "choose one cue source and reason, or attach a recording to an existing brief" })).optional(),
   spots: external_exports.array(external_exports.object({
     scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
     decision: external_exports.enum(["score", "native", "none"]),
+    coverage: external_exports.literal("whole_scene").optional().describe("Explicitly sustain the cue through every selected scene"),
+    perspective: nonEmpty.optional().describe("Whose experience the audience follows"),
+    audienceChange: nonEmpty.optional().describe("What the viewer learns or feels, and when"),
     reason: nonEmpty.describe("Why music plays here, or why this scene stays without it"),
     cue: nonEmpty.optional(),
     id: external_exports.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe("Stable beat name within a single scene"),
@@ -56999,7 +57024,7 @@ var effectSchema = external_exports.object({
     intent: external_exports.string().trim().min(1),
     caseId: external_exports.string().optional(),
     release: external_exports.string().optional(),
-    source: external_exports.literal("music").optional(),
+    source: external_exports.enum(["ace", "music"]).optional(),
     timingBasis: external_exports.string().optional()
   }).strict().optional(),
   end: external_exports.object({ shotId: external_exports.string().min(1), atSeconds: external_exports.union([external_exports.number().finite().nonnegative(), external_exports.literal("end")]) }).strict().optional(),

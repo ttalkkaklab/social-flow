@@ -1,7 +1,7 @@
 # Direct a Blender animatic from the storyboard
 
 Use the bundled `location_manage` tool. The storyboard animatic is a local, silent
-camera and blocking study. The stage can run before any shot image or video plan.
+camera and blocking study. Render it as soon as the scene has directed shots, before any shot image.
 Keep the approved sheet panels for identity and appearance. A rendered camera move
 can guide a later model take; inspect the take to see which movement it kept.
 
@@ -49,10 +49,10 @@ new version and select it explicitly when rebinding a shot.
    Identify what the audience should see first, which action changes their
    attention, and what they must see at the cut. Put the first decision in the
    board's opening view and the other two in `staging.cue` and `staging.landing`.
-2. Hold the camera when both the action and its reaction read in frame. For a
+2. Use an opening key `{"at":0,"fromShot":true}` to frame the blocked subjects with the shot’s size, angle and viewpoint. A measured key can specify the exact position, target and lens. Its opening must keep the directed subject in the crop and respect the indicated viewing side. For a held sheet prop, use its staged wrist mark or an explicit world-space detail target. Supply `rollDeg` for a Dutch angle. Check the opening crop, background side and eyelines in playback. Hold the camera when both the action and its reaction read in frame. For a
    pan, keep the camera position and change its target. For a dolly, move the
    camera; keep the lens fixed when a change of perspective is the point. For an
-   arc, add a side waypoint around the subject, then aim the landing. Use
+   arc, place the intermediate camera around the subject so the viewing side changes visibly before the landing. Use
    `cameraInterpolation:"smooth"` for a continuous eased move. Duplicate a
    transform at a later fraction to wait for the cue. Compare the actor axis with
    the previous camera. Stage the visible crossing when the camera changes sides.
@@ -75,7 +75,10 @@ This example assumes two registered character sheets (`mara` and `eli`), a
 registered `case` and an existing set with state `day` and camera `wide`. The
 camera passes to the side; both hands meet in front of the actors. Replace the room
 marks with measurements from the actual location. A single camera key at 0 holds;
-multiple camera keys span 0 to 1. Preview fractions describe the shot's progression;
+multiple camera keys span 0 to 1. Give each `cameraAnchor:"via"` guide its own
+interior key in storyboard order. If the move has extra marks, put the one-based
+`guideFrame` number on each guide's key. The start, via and end guide image
+requests use the corresponding rendered PNG. On a guide row, `visibleSubjects` lists the actor, prop or landmark IDs that must be visible at that instant. An empty list describes an intentionally empty composition. For hand actions, `visibleHands` takes the actor ID and side for each required wrist. For body or facial details, `visibleRegions` takes an actor ID, the pictured region and an optional `center` flag. When the camera changes scale, use `framing` to set the subject ID, shot size and optional screen position at the guide. Older guides resolve subjects from the picture, the staged handover at that instant, the camera route's target or the opening composition. Check the specified detail, exits and reveals at their marked instant. The review page plays each part from zero using the MP4 for its exact shot list. Preview fractions describe the shot's progression;
 the authored board keeps its scene or part length and its action-based cut cues.
 
 ```json
@@ -109,17 +112,16 @@ the authored board keeps its scene or part length and its action-based cut cues.
 
 Bind the other shots. Run `{"action":"animatic","board":"/show/episodes/exchange/storyboard/scenes.js","sceneNo":1,"fps":24}`.
 Omit `sceneNo` for the staged board. Shot weights divide the scene or part's
-available preview frames; the export lists their actual ranges. For a single group
+available preview frames (with no saved duration, the preview uses existing card durations or two seconds per untimed card); the export lists their actual ranges. For a single group
 with no saved duration, pass `seconds` as its preview length. The renderer leaves
-episode video settings and dialogue alone. Open the returned `reviewPage` to play
-the scene or full-board animatic at the first included shot. If an existing review
+episode video settings and dialogue alone. Open the returned `reviewPage`. Each scene or part has an actual-video section and a separate Blender player. A part starts and stops at its own range in the scene reel. Each section shows its own pending state until the corresponding media exists. If an existing review
 page cannot be refreshed, the tool returns the MP4 and its HTML export warning.
 
 Play the clip through the exchange and the cut. Inspect the opening, landing and
 intermediate mark where the prop should first be visible. For each shot the result
-includes a local clip and endpoint PNGs (relative to the board), the transfer
+includes the observed camera position, rotation and focal length at sampled frames, a local clip and endpoint PNGs (relative to the board), the transfer
 `gapMetres`, screen coordinates with bottom-left origin, centre-ray `blockedBy`
-and the wrist-to-target error in metres at sampled frames. A centre behind a hand
+and the wrist-to-target error in metres at sampled frames. Blender checks several points on the directed opening subject. If the foreground hides the whole crop, change the camera or the blocking and render again. A centre behind a hand
 may still leave most of a prop visible; inspect its silhouette in the image.
 Move actors closer if the hands cannot reach. Change the camera side, height or
 waypoint if the foreground hides the exchange. Rebind, render and compare. Use

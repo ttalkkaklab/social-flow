@@ -128,6 +128,20 @@ test('full builder adds timeline music after editing without requiring a default
     assert.deepEqual(samples(on,0,1),samples(off,0,1),'room and speech are identical before entry');
     assert.notDeepEqual(samples(on,2,3),samples(off,2,3),'the selected score changes the mix in its span');
     assert.ok(rms(off,2,3)>0.01,'dry preview retains the scene audio');
+    const listen = spawnSync(process.execPath,[path.join(refs,'score-review.js'),path.join(board,'scenes.js'),path.join(work,'music-comparison.json'),'on','The accent follows the reaction'],{encoding:'utf8'});
+    assert.equal(listen.status,0,listen.stderr);
+    const {listeningEvidence} = require(path.join(refs,'score-review.js'));
+    assert.equal(listeningEvidence(board).choice,'on');
+    const comparisonFile = path.join(work,'music-comparison.json');
+    const compare = require(path.join(refs,'score-review.js'));
+    compare.writeComparison(path.join(board,'scenes.js'),'s0001','s0002',work);
+    const second = spawnSync(process.execPath,[path.join(refs,'score-review.js'),path.join(board,'scenes.js'),
+      comparisonFile,'off','The pause carries the exchange'],{encoding:'utf8'});
+    assert.equal(second.status,0,second.stderr);
+    assert.deepEqual(listeningEvidence(board).reviews.map(r=>r.choice),['on','off']);
+    const saved = JSON.parse(readFileSync(path.join(board,'score-listening.json')));
+    writeFileSync(path.join(board,saved.reviews[0].comparison.media[1].file),'changed');
+    assert.equal(listeningEvidence(board).status,'stale');
     const rendered = JSON.parse(readFileSync(path.join(work, 'work/music-timeline-resolved.json'), 'utf8'));
     assert.equal(rendered.spans[0].startSeconds, 1.25);
     assert.equal(rendered.spans[0].endSeconds, 5);
@@ -247,4 +261,101 @@ test('custom playback cannot pass the right song ID with a substituted file, dig
       const result=audit(extra); assert.equal(result.status,1); assert.match(result.stdout,/recording/);
     }
   } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+
+test('the unused tail of a source does not set the gain of its audible excerpt', t => {
+  const dir = mkdtempSync(path.join(tmpdir(),'excerpt-gain-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const loudness = [];
+  for (const gain of [0.1,1]) {
+    const file = path.join(dir,'source.wav');
+    ff(['-f','lavfi','-i','sine=frequency=440:duration=8:sample_rate=48000',
+      '-af',`volume='if(lt(t,5),0.1,${gain})':eval=frame`,file]);
+    const report = renderTimeline(compileTimeline(music({sourceStartSeconds:1}),shots,()=>file),
+      rows,24,6,-30,path.join(dir,'bed.wav'));
+    loudness.push(report.spans[0].measuredLufs);
+    const short = {...span,start:{shotId:'s0001',atSeconds:0.2},end:{shotId:'s0001',atSeconds:0.36},
+      sourceStartSeconds:7.8,fadeInSeconds:0,fadeOutSeconds:0};
+    const hit = path.join(dir,'hit.wav');
+    renderTimeline(compileTimeline({...music(),$timeline:[short]},shots,()=>file),rows,24,6,-30,hit);
+    assert.ok(rms(pcm(hit),0.21,0.35) > 0.001);
+    assert.equal(rms(pcm(hit),0.37,1),0);
+  }
+  assert.ok(Math.abs(loudness[0]-loudness[1]) < 0.2,JSON.stringify(loudness));
+});
+
+test('an editor manifest is bound to the actual master and exposes undeclared music', t => {
+  const dir = mkdtempSync(path.join(tmpdir(),'score-export-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const board = {MUSIC:{$timeline:[]},SCENES:shots,SB_DOC:{playback:{video:'master.mp4',scoreCues:[]}}};
+  const master = path.join(dir,'master.mp4');
+  ff(['-f','lavfi','-i','color=s=32x32:r=24:d=6','-c:v','libx264',master]);
+  const manifest = {masterSha256:createHash('sha256').update(readFileSync(master)).digest('hex'),fps:24,clock:rows,scoreCues:[]};
+  const store = () => writeFileSync(path.join(dir,'score-export.json'),JSON.stringify(manifest));
+  const status = () => spottingReport(board,dir).finalCut.status;
+  assert.equal(status(),'unverified');
+  store(); assert.equal(status(),'manifest_matched');
+  manifest.scoreCues.push({id:'extra'});store();assert.equal(status(),'mismatch');
+  writeFileSync(master,'replacement');assert.equal(status(),'unverified');
+});
+
+test('a standard delivery must match the authored cue list, excerpt and edit clock', t => {
+  const episode = mkdtempSync(path.join(tmpdir(),'standard-score-'));
+  t.after(() => rmSync(episode,{recursive:true,force:true}));
+  const boardDir = path.join(episode,'storyboard'), out = path.join(episode,'output/video');
+  mkdirSync(boardDir); mkdirSync(out,{recursive:true});
+  const boardFile = path.join(boardDir,'scenes.js'), master = path.join(out,'video.mp4');
+  const hash = file => createHash('sha256').update(readFileSync(file)).digest('hex');
+  const board = {MUSIC:music(),SCENES:shots};
+  writeFileSync(boardFile,'window.SCENES='+JSON.stringify(shots)+'; window.MUSIC='+JSON.stringify(board.MUSIC));
+  ff(['-f','lavfi','-i','color=s=32x32:r=24:d=6','-c:v','libx264',master]);
+  const score = resolveTimeline(compileTimeline(board.MUSIC,shots,()=>undefined),rows,24,6);
+  const segments = [{bodyStart:0,splicedStart:0}];
+  const proof = {version:1,kind:'storyboard',editCheckSha256:'edit',assembledSha256:'assembly',speed:1,
+    scenesSha256:hash(boardFile),outputs:{'video.mp4':hash(master)},musicEdit:{rows,fps:24,durationSeconds:6,segments,muted:[]},
+    music:require(path.join(refs,'delivery-proof.js')).deliveryScore(score,segments,1)};
+  const evidence = () => {
+    writeFileSync(path.join(out,'delivery-proof.json'),JSON.stringify(proof));
+    return spottingReport(board,boardDir).finalCut;
+  };
+  assert.equal(evidence().status,'manifest_matched');
+  proof.music[0].deliveryRanges[0].startSeconds+=1;
+  assert.equal(evidence().status,'mismatch');
+  proof.music = [{id:'unplanned',cue:'extra'}];
+  assert.match(evidence().findings.join(' '),/Unplanned playback score/);
+});
+
+test('a replaced slide or picture asset invalidates its listening decision', t => {
+  const episode = mkdtempSync(path.join(tmpdir(),'slide-listening-'));
+  t.after(() => rmSync(episode,{recursive:true,force:true}));
+  const board = path.join(episode,'storyboard'), work = path.join(episode,'work');
+  const assets = path.join(board,'slides/assets');
+  mkdirSync(assets,{recursive:true}); mkdirSync(work);
+  const slide = path.join(board,'slides/a.html'), picture = path.join(assets,'picture.png');
+  writeFileSync(slide,'<img src="assets/picture.png">'); writeFileSync(picture,'picture A');
+  const boardFile = path.join(board,'scenes.js');
+  writeFileSync(boardFile,'window.SCENES=[{id:"s0001",visual:{slide:{file:"slides/a.html"}}}];');
+  for (const mode of ['off','on']) writeFileSync(path.join(work,'music-'+mode+'.mov'),mode);
+  const rendered = path.join(work,'r1.mp4');
+  writeFileSync(rendered,'Rendered slide A');
+  const renderedHash = createHash('sha256').update(readFileSync(rendered)).digest('hex');
+  writeFileSync(path.join(work,'build-plan-check.json'),JSON.stringify({mediaSha256:{[rendered]:renderedHash}}));
+  const ambient = path.join(work,'room.wav'), legacyBed = path.join(work,'bed.wav');
+  writeFileSync(ambient,'room sound'); writeFileSync(legacyBed,'legacy bed');
+  writeFileSync(path.join(work,'amb.tsv'),'0\troom.wav\n1\t-\n');
+  mkdirSync(path.join(work,'work'));
+  writeFileSync(path.join(work,'work/bgmcue.list'),'0.0000\tbed.wav\n');
+  const review = require(path.join(refs,'score-review.js'));
+  review.writeComparison(boardFile,'s0001','s0001',work);
+  execFileSync(process.execPath,[path.join(refs,'score-review.js'),boardFile,path.join(work,'music-comparison.json'),'off','Hold the silence']);
+  assert.equal(review.listeningEvidence(board).status,'reviewed');
+  writeFileSync(ambient,'different room'); assert.equal(review.listeningEvidence(board).status,'stale');
+  writeFileSync(ambient,'room sound');
+  writeFileSync(legacyBed,'different music'); assert.equal(review.listeningEvidence(board).status,'stale');
+  writeFileSync(legacyBed,'legacy bed');
+  writeFileSync(rendered,'Unexpected replacement'); assert.equal(review.listeningEvidence(board).status,'stale');
+  writeFileSync(rendered,'Rendered slide A');
+  writeFileSync(picture,'picture B'); assert.equal(review.listeningEvidence(board).status,'stale');
+  writeFileSync(picture,'picture A'); writeFileSync(slide,'<p>Different reveal</p>'); assert.equal(review.listeningEvidence(board).status,'stale');
 });

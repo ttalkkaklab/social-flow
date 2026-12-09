@@ -142,15 +142,8 @@ prices. A configured credential does not guarantee a successful generation.
    call; LTX takes no voice sample, so its spoken cuts use the pinned TTS track. Prices and
    field contracts: [API schemas](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-11-18-video-model-api-schemas/README.md).
 2. **BGM and audience-only tonal cues.** After the video model and its credential
-   check, ask which model should make new background music, drones, risers and stingers.
-   Read `music_catalog` and offer exact supported model IDs with their duration controls,
-   provider and credential status from `capability_status`. For MLX, offer an exact
-   installed music pack. Save the user's choice as `models.music:{engine,model}`. Also
-   offer “use existing music or leave scenes unscored” and save `models.music:{engine:"none"}`
-   if selected. This choice needs no provider credential. A video clip's own voices,
-   footsteps and other scene sounds stay with its soundtrack. Check the chosen music
-   provider before asking about images. Complete a missing music choice in older workspaces
-   before the next storyboard or video task. [Music routing](music-routing.md)
+   check, use connected ACE Music for new background music, drones, risers and stingers.
+   Save `models.music:{engine:"ace"}` or an explicit existing-music choice `{engine:"none"}`. Native episode dialogue and physical effects use the video soundtrack. Historical provider receipts remain available. [Music routing](music-routing.md)
 
 3. **Image model.** Recommend **ASTRA GenAI** first for images without readable
    text: save `engine:"astra-genai", model:"z-image-turbo"` after the user's choice.

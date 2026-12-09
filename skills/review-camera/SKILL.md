@@ -46,6 +46,7 @@ Use [shot boundary decisions](../storyboard/references/shot-boundaries.md) and
 `storyboard_read.boundaryReview` to challenge every playback join against an uninterrupted
 scene. Preserve justified cuts; fewer shots alone is not improvement.
 
+Read `storyboard_read(level:"direction").sceneCameraRanges` alongside the scene’s Camera direction tab. Check each icon’s part and shot ranges, including a hold that resumes after another move.
 Map every required audience-visible beat to one or more cuts. Export the camera plan
 separately from mutable scenes.js and give it to the reviewer. Inspect what the
 viewer first notices, angle/size, focus endpoints, motivated movement or hold, actor blocking,

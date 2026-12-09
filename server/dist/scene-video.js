@@ -283,7 +283,8 @@ export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, 
     const words = sceneTimelineWords(timeline, scene);
     const scopedDialogue = timeline.shots.some(s => s.dialogue?.length);
     const complete = scenePromptText(directedScene, shared, words, dialogue, scopedDialogue);
-    const suffix = (value) => [value, options.suffix].filter(Boolean).join(' ');
+    const sourceSound = load('../../skills/_shared/music-spotting.js').sourceMusicDirection(board, sceneNo);
+    const suffix = (value) => [value, options.suffix, sourceSound].filter(Boolean).join(' ');
     const prompt = suffix(openingPrompt(complete, scene.openingPositions));
     const providerTiming = { modelFacing: true, modelPacedCuts, cutTiming, writer: options.profile?.writer };
     const providerTimeline = sceneTimelineWords(fitted, scene, {
