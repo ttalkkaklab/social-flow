@@ -1,4 +1,4 @@
-import { openingImageStale } from './shot-image-basis.js';
+import { actionPhase, openingImageStale } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
 import { prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords } from './scene-video.js';
 import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
@@ -35,10 +35,11 @@ import { msrOutputContract, genaiScenePromptLimit, checkGenaiVideoOptions, getGe
 import { GenaiRequestError, requestGenai } from './astra-genai-client.js';
 import { hasSubjectInput, hasVideoSubjectReferences, prepareVideoImages, registeredVideoSubjects } from './video-image-inputs.js';
 import { readImageMetadata } from './image-media.js';
-import { formatReferenceLabel, promptGuidance, referenceAdvice, scenePromptProfile, usesGeneratedVoice } from './scene-prompt-profile.js';
+import { formatReferenceLabel, microCameraWording, promptGuidance, referenceAdvice, scenePromptProfile, usesGeneratedVoice } from './scene-prompt-profile.js';
 import { prepareVideoVoice, sampleSeconds } from './video-voice.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { checkStoredCamera, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
+import { checkStoredCamera, withMicroWording, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
+import { withMicroGuides } from './camera-guide.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
@@ -70,7 +71,14 @@ const CHANNEL_ASSET_RE = /^data\/[a-z0-9][a-z0-9-]*\/assets(\/|$)/;
 export function routingContext(episode, shotId, sceneNo, selectionOnly, part, reviewBeforePrompt = false) {
     const reader = load(shared);
     try {
-        return reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part, reviewBeforePrompt ? (board, no) => requireSceneCameraReviews(episode, board, [no]) : undefined);
+        const context = reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part, reviewBeforePrompt ? (board, no) => { requireSceneCameraReviews(episode, board, [no]); requireWholeExchanges(board, no); } : undefined);
+        // Planning, approval and execution read the same derived guides for a micro dolly. Only a one-shot take on an
+        // adapter with a last-frame input sends the pair as its first and last frame; every other route reads the guides.
+        if (selectionOnly)
+            return context;
+        const tool = sceneVideoTool(context.selection, context.speechRoute?.operation);
+        const oneShot = (context.sceneMembers ?? [context.shot]).length === 1;
+        return withMicroGuides(context, episode, oneShot && Boolean(tool && FRAME_FIELDS[tool]?.[1]));
     }
     catch (error) {
         if (!reviewBeforePrompt || sceneNo === undefined || !(error instanceof reader.MissingSceneDirection))
@@ -180,7 +188,7 @@ export function sceneVideoTiming(board, episode, only) {
                 // The story keeps its scene. Name where part B could start with part A inside one call; the author picks a completed action there.
                 let run = 0;
                 const starts = durations.flatMap((seconds, i) => {
-                    const start = i && run <= fit.maxSeconds ? [shotIds[i] + ' (A ' + Number(run.toFixed(2)) + ' s)'] : [];
+                    const start = i && run <= fit.maxSeconds && !actionExchanges().exchangeAt(owner, cards, i) ? [shotIds[i] + ' (A ' + Number(run.toFixed(2)) + ' s)'] : [];
                     run += seconds ?? 0;
                     return start;
                 });
@@ -708,6 +716,7 @@ function resolvePlanContext(input) {
         throw new Error('scene_split_required: video_plan takes one complete authored scene with every shot in its original order.');
     requireReadyProject(input.episode, { allowVideoSnapshot: true });
     requirePromptHandoff(input.episode);
+    // A micro dolly's second composition is cropped from its shot picture here, so every adapter below binds it like a drawn anchor.
     const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part, true);
     const geography = load(structurePath).sceneGeography(context.board, input.sceneNo);
     if (geography.findings.length)
@@ -834,7 +843,12 @@ export function planVideo(raw, persist = true) {
     const input = videoPlanSchema.parse(raw);
     input.purpose ??= 'final';
     const resolved = resolvePlanContext(input);
-    return persist ? saveVideoPlan(storyboardPlan(input, resolved)) : buildFittedPlan(input, resolved, false);
+    const plan = persist ? storyboardPlan(input, resolved) : buildFittedPlan(input, resolved, false);
+    // Camera reports ride beside the plan: they are outside the body an approval signs, so they never move a plan id.
+    const advice = load('../../skills/storyboard/references/scene-direction.js').cameraAdvice(resolved.context.board)
+        .filter(row => row.sceneNo === undefined || row.sceneNo === input.sceneNo).map(row => ({ code: row.code, detail: row.what }));
+    const advised = advice.length && plan.promptGuidance ? { ...plan, promptGuidance: { ...plan.promptGuidance, advice: [...plan.promptGuidance.advice, ...advice] } } : plan;
+    return persist ? saveVideoPlan(advised) : advised;
 }
 /** Only the complete request derived from this storyboard revision can enter production. */
 function storyboardPlan(input, resolved, historical = false) {
@@ -842,7 +856,7 @@ function storyboardPlan(input, resolved, historical = false) {
     const saved = context.sceneDirection?.prompt;
     if (!historical && saved && context.sceneMembers) {
         const owner = context.board.STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
-        checkStoredCamera(saved, owner, context.sceneMembers, context.selection.model === 'minimax-h3');
+        checkStoredCamera(saved, owner, context.sceneMembers, context.selection.model === 'minimax-h3', microCameraWording(undefined, context.selection.model, context.selection.engine));
     }
     const { prompt, ...fromBoard } = input;
     const plan = buildFittedPlan(fromBoard, resolved, false, historical);
@@ -958,6 +972,8 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
                 throw new Error(issue.what);
         }
     }
+    if (!historical)
+        requireActionShots(resolved.context);
     for (let step = 0;; step++) {
         try {
             let plan = buildVideoPlan(input, resolved, persist, step);
@@ -982,7 +998,7 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
                     VIDEO_ADAPTERS[plan.tool]?.voice === 'supplied' || cueRows.some(cue => !sent.includes(cue)))
                     throw new Error('scene_opening_sound_required: the selected video request must carry the timed opening cue on its native soundtrack');
             }
-            if (resolved.context.sceneDirection?.stagedAction)
+            if (resolved.context.sceneDirection?.stagedAction || (resolved.context.sceneMembers ?? []).some(card => actionPhase(card, contextScene(resolved.context))))
                 plan = withActionReferenceCoverage(plan, resolved.context);
             // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
             return historical && !input.basedOnPlanId ? plan : bindRevision(plan, input.basedOnPlanId);
@@ -1082,7 +1098,7 @@ function requiredPictureInputs(plan, context) {
         const pictures = [...(requireOpenings ? [{ role: 'opening', path: opening }] : []),
             ...(source.visual?.guideFrames ?? []).flatMap((guide, i) => {
                 if (structured && guide.cameraAnchor)
-                    return [{ role: 'camera-' + guide.cameraAnchor + '-' + (i + 1), path: guide.path }];
+                    return [{ role: 'camera-' + guide.cameraAnchor + '-' + (i + 1), path: guide.path, derived: guide.derived }];
                 return requireOpenings && guide.required ? [{ role: 'guide-' + (i + 1), path: guide.path }] : [];
             })];
         let previousCameraDigest;
@@ -1140,14 +1156,19 @@ function requiredPictureInputs(plan, context) {
                 const startingPicture = picture.role === 'opening' || picture.role.startsWith('camera-start-');
                 field = adapterPictureField(plan, shotId, index, file, digest, startingPicture);
             }
+            // A micro move's cropped guide is sent where the operation takes a second composition; elsewhere its landing sentence carries the move.
+            if (!field && 'derived' in picture && picture.derived)
+                continue;
             if (!field) {
-                const splitAt = cards.length > 1 ? String(cards[index || 1].id) : undefined;
+                // Propose a seam that keeps every action exchange in one part.
+                const seam = cards.length > 1 ? actionExchanges().safeStart(owner, cards, index || 1) ?? 0 : 0;
+                const splitAt = seam ? String(cards[seam].id) : undefined;
                 const message = 'shot_image_unbound: ' + shotId + ' ' + picture.role + ' has no composition input on ' + plan.tool +
                     (splitAt ? '. Split the same scene into parts at ' + splitAt + ' and replan each part.' :
                         '. This operation must accept the required picture on this shot.');
                 throw Object.assign(new Error(message), { report: { code: 'shot_image_unbound', message, videoSubmitted: false,
                         sceneNo: plan.sceneNo, part: plan.part, shotId, role: picture.role, tool: plan.tool,
-                        ...(splitAt ? { splitBefore: splitAt, shotGroups: [cards.slice(0, index || 1), cards.slice(index || 1)].map(group => group.map(card => card.id)) } : {}) } });
+                        ...(splitAt ? { splitBefore: splitAt, shotGroups: [cards.slice(0, seam), cards.slice(seam)].map(group => group.map(card => card.id)) } : {}) } });
             }
             inputs.push({ shotId, role: picture.role, path: file, sha256: digest, field });
         }
@@ -1304,17 +1325,119 @@ function withGuideFrameInputs(plan, context) {
     const { id: _id, ...body } = planManifest(plan);
     return { ...plan, guideFrameInputs, id: hash({ ...body, guideFrameInputs }) };
 }
+const actionExchanges = () => load('../../skills/storyboard/references/action-exchanges.js');
+const contextScene = (context) => context.board.STRUCTURE?.scenes?.find(scene => scene.no === context.sceneNo);
+/** Every planned phase of the scene's exchanges has its shot before any part of the scene is planned. */
+function requireActionShots(context) {
+    const scene = contextScene(context);
+    if (!scene)
+        return;
+    // A part view detaches the other parts' cards from the scene. They are still its shots.
+    const cards = (context.board.SCENES ?? []).filter(card => card.scene === scene.no || context.part && card.scene === undefined);
+    const missing = actionExchanges().missingShots(scene, cards);
+    if (missing.length)
+        throw new Error('action_shot_missing: scene ' + scene.no + ' has no shot for ' + missing.join(', ') +
+            '. Add them with story_shot completeScene and draw their pictures before planning the video.');
+}
+/** A board write refuses a part that starts inside an exchange, a missing decision and phase shots out of order. A board edited by hand is stopped before it is planned. */
+function requireWholeExchanges(board, sceneNo) {
+    const scene = board.STRUCTURE?.scenes?.find(row => row.no === sceneNo);
+    const seam = scene && actionExchanges().partProblem(scene, (board.SCENES ?? []).filter(card => card.scene === sceneNo));
+    if (seam)
+        throw new Error(seam);
+    const open = actionExchanges().undecided(scene, board.STORY);
+    if (open)
+        throw new Error(open);
+    const order = scene && actionExchanges().orderProblem(scene, (board.SCENES ?? []).filter(card => card.scene === sceneNo));
+    if (order)
+        throw new Error(`action_order: scene ${sceneNo} ${order}.`);
+}
+/**
+ * A staged action reports which shot pictures the request carries. Each phase of an exchange (start, change,
+ * reaction) must be there: drawn for that phase, distinct from its neighbours, in the request and named in the prompt.
+ */
 function withActionReferenceCoverage(plan, context) {
     const files = planPictureFiles(plan);
-    const shots = (context.sceneMembers ?? []).map(card => {
-        const file = fs.realpathSync(path.resolve(context.episode, 'storyboard', String(card.referenceImage)));
+    const board = context.board, scene = contextScene(context);
+    const cards = context.sceneMembers ?? [];
+    const contract = load(structurePath);
+    const phased = [];
+    const shots = cards.map((card, index) => {
+        const shotId = String(card.id);
+        const source = (board.SCENES ?? []).find(shot => shot.id === shotId) ?? card;
+        const phase = actionPhase(source, scene);
+        const opening = phase ? source.referenceImage || contract.shotImage(board, source) || (!index && context.speechRoute?.opening) : card.referenceImage;
+        if (phase && !opening)
+            throw new Error('shot_image_required: draw ' + shotId + ' (' + phase.exchange + ' ' + phase.phase + ') with shot_image.');
+        const file = fs.realpathSync(path.resolve(context.episode, 'storyboard', String(opening)));
         verifyImageFile(file);
-        return { shotId: String(card.id), path: file, fileInRequest: files.has(file) };
+        if (!phase)
+            return { shotId, path: file, fileInRequest: files.has(file) };
+        const label = shotId + ' shows the ' + phase.phase + ' of the exchange "' + phase.exchange + '"';
+        // shot_image records what a picture was drawn from: on the card's picture source, or on its start frame.
+        const record = Object.values(source.pictureSources ?? {}).find(pin => pin.image === opening);
+        const frame = source.visual?.frames;
+        if (!record?.basis && !(frame?.start === opening && frame?.startBasis))
+            throw new Error('action_picture_unrecorded: ' + label + ' and its picture ' + opening +
+                ' has no record of the phase it was drawn for. Make it with shot_image. An attached picture takes one shot_image editExisting pass.');
+        if (record?.basis && record.opening !== phase.opening || openingImageStale(board, source, String(opening)))
+            throw new Error('action_picture_stale: ' + label + ' and its picture was drawn before that phase or its opening was set. Draw it again with shot_image.');
+        if (!files.has(file)) {
+            const seam = cards.length > 1 ? actionExchanges().safeStart(scene, cards, index || 1) : undefined;
+            throw new Error('action_image_unbound: ' + label + ' and ' + plan.tool + ' does not receive its picture.' +
+                (seam ? ' Split the scene into parts at ' + String(cards[seam].id) + ', which keeps each exchange whole, and replan each part.' :
+                    ' Free a picture slot or choose an operation that takes every shot picture.'));
+        }
+        phased.push({ shotId, shotNo: index + 1, exchange: phase.exchange, phase: phase.phase, beat: phase.beat, file });
+        return { shotId, path: file, fileInRequest: true, exchange: phase.exchange, phase: phase.phase };
     });
+    if (phased.length) {
+        const { pictureIdentities } = load('../../skills/storyboard/references/guide-frames.js');
+        const identities = pictureIdentities(phased.map(row => row.file));
+        const seen = new Map();
+        for (const row of phased) {
+            const key = row.exchange + '\n' + identities.get(row.file), other = seen.get(key);
+            if (other)
+                throw new Error('action_picture_duplicate: ' + other + ' and ' + row.shotId + ' of the exchange "' + row.exchange +
+                    '" use the same picture. Draw each phase as its own instant.');
+            seen.set(key, row.shotId);
+        }
+        // The model is told which instant each of these pictures shows, in the planner's prompt and in a stored one: inside
+        // that shot's own passage where the prompt marks its shots, else in shot order.
+        const sent = typeof plan.args.prompt === 'string' ? plan.args.prompt : plan.sceneRequest?.prompt ?? '';
+        const marks = [...sent.matchAll(/\[Shot (\d+)\]|(?:^|\n)[ \t]*Shot (\d+):/g)].map(mark => ({ no: Number(mark[1] ?? mark[2]), at: mark.index }));
+        const cuts = sent.split('Then cut directly.');
+        const passage = (no) => {
+            const at = marks.findIndex(mark => mark.no === no);
+            if (at >= 0)
+                return sent.slice(marks[at].at, marks[at + 1]?.at ?? sent.length);
+            return !marks.length && cuts.length === cards.length ? cuts[no - 1] : undefined;
+        };
+        const namedReferences = (Array.isArray(plan.args.references) && /\{[\w.-]+\}/.test(sent) ? plan.args.references : [])
+            .flatMap(ref => typeof ref.id === 'string' && typeof ref.imagePath === 'string' && fs.existsSync(ref.imagePath) ? [{ id: ref.id, file: fs.realpathSync(ref.imagePath) }] : []);
+        let cursor = 0;
+        for (const row of phased) {
+            const words = actionExchanges().VIDEO_WORDS[row.phase], own = passage(row.shotNo);
+            const at = own === undefined ? sent.indexOf(words, cursor) : own.includes(words) ? cursor : -1;
+            if (at < 0)
+                throw new Error('action_phase_unstated: the video prompt does not say that ' + row.shotId + ' opens on the ' + row.phase +
+                    ' of the exchange "' + row.exchange + '". Add this sentence to shot ' + row.shotNo + ': ' + words);
+            if (own === undefined)
+                cursor = at + words.length;
+            // Where the request names its pictures, that shot also names the picture the sentence speaks of.
+            const named = namedReferences.find(ref => ref.file === row.file);
+            if (named && !(own ?? sent).includes('{' + named.id + '.'))
+                throw new Error('action_picture_unnamed: ' + row.shotId + ' opens on the ' + row.phase + ' of the exchange "' + row.exchange +
+                    '" and the video prompt never names its picture in shot ' + row.shotNo + '. Add: Use {' + named.id + '.image} as the composition guide for this shot.');
+        }
+    }
     const distinctInputPictures = new Set([...files].map(file => plan.inputs[file] ?? verifyImageFile(file).sha256)).size;
     if (!distinctInputPictures && plan.execution === 'server')
         throw new Error('action_image_input_required: this operation has no bound picture for the staged action. Plan a compatible image input on the selected model.');
-    const actionReferenceCoverage = { distinctInputPictures, shots, ...(context.unavailableActionFaces ? { unavailableFaces: context.unavailableActionFaces } : {}) };
+    const exchanges = [...new Set(phased.map(row => row.exchange))].map(exchange => ({ exchange,
+        shots: phased.filter(row => row.exchange === exchange).map(({ shotId, phase, beat }) => ({ shotId, phase, beat })) }));
+    const actionReferenceCoverage = { distinctInputPictures, shots, ...(exchanges.length ? { exchanges } : {}),
+        ...(context.unavailableActionFaces ? { unavailableFaces: context.unavailableActionFaces } : {}) };
     const { id: _id, ...body } = planManifest(plan);
     return { ...plan, actionReferenceCoverage, id: hash({ ...body, actionReferenceCoverage }) };
 }
@@ -1623,9 +1746,14 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
     const owners = context.board.STRUCTURE?.scenes;
     const cards = context.board.SCENES?.filter(card => card.scene === context.shot.scene) ?? [];
     const index = cards.findIndex(card => card.id === context.shot.id);
-    const sceneAttributes = !scene && resolvedDirection(owners?.find(owner => owner.no === context.shot.scene), index < 0 ? [context.shot] : cards.slice(0, index + 1)).shots.at(-1);
+    const cameraWording = microCameraWording(tool, selection.model);
+    // A beat the scene leaves to the model is reported beside the plan, not inside the signed warnings.
+    const cameraUnset = load('../../skills/storyboard/references/scene-direction.js').cameraState(owners?.find(owner => owner.no === context.shot.scene), context.shot) === 'unset';
+    const sceneRows = !scene && resolvedDirection(owners?.find(owner => owner.no === context.shot.scene), index < 0 ? [context.shot] : cards.slice(0, index + 1)).shots.at(-1);
+    const sceneAttributes = sceneRows && withMicroWording(sceneRows, cameraWording);
     const cardPlan = context.shot.shot;
-    const hasDirection = shotNotes.action || shotNotes.end || shotNotes.sound || shotNotes.beats.length || lines.length ||
+    // Leaving a beat's camera to the model is a direction of its scene: the card compiles, without a camera sentence.
+    const hasDirection = cameraUnset || shotNotes.action || shotNotes.end || shotNotes.sound || shotNotes.beats.length || lines.length ||
         (sceneAttributes && Object.keys(sceneAttributes).length) || cardPlan?.size || cardPlan?.angle || cardPlan?.depth ||
         cardPlan?.arrangement || cardPlan?.cutRole || cardPlan?.composition || cardPlan?.eyeline || cardPlan?.techniques ||
         context.shot.visual?.camera;
@@ -1669,7 +1797,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
     const promptLimit = sceneTool ? genaiScenePromptLimit(String(selection.model)) : tool === 'astra_genai_msr' || tool === 'astra_genai_img2video' ? 2000
         : tool ? videoPromptLimit(tool) : undefined;
     const source = { action: shotNotes.action, end: shotNotes.end, sound: shotNotes.sound };
-    const compileFor = (budget) => compileVideoPrompt(withSceneCamera(shot, owners), source, names, { mode, measureAudio, bindDialogueSeparately, sceneAttributes: sceneAttributes || undefined,
+    const compileFor = (budget) => compileVideoPrompt(withSceneCamera(shot, owners, cameraWording), source, names, { cameraUnset, mode, measureAudio, bindDialogueSeparately, sceneAttributes: sceneAttributes || undefined,
         ...(budget ? { maxCharacters: budget - (silentSuffix ? silentSuffix.length + 1 : 0) } : {}) });
     let compiled = !scene && (hasDirection || !video?.prompt) ? compileFor(promptLimit) : undefined;
     const withPrompt = (prompt) => {
@@ -1690,7 +1818,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         : guideMode === 'composition' ? 9 : undefined;
     const prepared = scene && context.timed ? prepareSceneRequest(context.sceneNo, members, scene, context.episode, lines, { bindDialogue: bindTurns, bindOpening, suffix: silentSuffix, guideMode, guideLimit,
         orderedGuides: tool === 'seedance_reference' && guideLimit ? { adapter: 'seedance', limit: guideLimit } : undefined, sceneMode: Boolean(sceneTool), fitStep,
-        profile: promptProfile,
+        profile: promptProfile, cameraWording: microCameraWording(tool, selection.model),
         namedReferencesOnly: tool === 'seedance_reference' || Boolean(tool && HOSTED_VIDEO_ROUTES[tool]?.subjectAssets) }, request => {
         try {
             return bindSceneAdapter(request, tool ?? 'host_external', selection.model, shot, input.args, context.episode, selection.resolution);
@@ -1703,7 +1831,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         }
     }, context.board) : undefined;
     const sceneRequest = prepared?.request;
-    const legacyCoverage = scene && !prepared ? sceneCoverage(members, scene, context.board, context.sceneNo) : undefined;
+    const legacyCoverage = scene && !prepared ? sceneCoverage(members, scene, context.board, context.sceneNo, microCameraWording(tool, selection.model)) : undefined;
     const sceneCamera = prepared?.camera ?? (legacyCoverage && sceneCameraDirection([], commonCameraWords(legacyCoverage.common)));
     const timedImages = prepared?.mapped.timedImages;
     if (scene) {

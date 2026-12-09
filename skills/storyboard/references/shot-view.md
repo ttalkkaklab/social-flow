@@ -120,6 +120,8 @@ prop, which anatomical hand acts, who stands on each screen side, and what has a
 happened. Anatomical left/right is not screen left/right. State a deliberate reverse or
 new axis when screen positions change. Show the moment before the planned movement;
 an opening that already completes it removes the action the video needs to perform.
+The `change` and `reaction` cards of an action exchange open on the contact and on its
+result, since the movement before each belongs to the card before it.
 That rule is about movement. The face opens in the shot's emotion (`shot_characters`
 `expression`): a video model keeps an opening expression far more readily than it changes one.
 

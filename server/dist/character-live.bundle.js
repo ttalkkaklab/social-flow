@@ -34615,20 +34615,48 @@ var load2 = createRequire2(import.meta.url);
 var movingTechnique = sceneText.refine((id2) => {
   const move = load2("../../skills/storyboard/references/scene-direction.js").movement(id2);
   return !!move && move !== "static";
-}, "Choose a moving camera technique. Unlisted beats hold their framing.");
+}, "Choose a moving camera technique. A beat that holds goes in cameraHolds or follows cameraRest.");
+var MICRO_TECHNIQUES = ["camera.dolly-in", "camera.dolly-out", "camera.side-tracking", "camera.handheld"];
+var cameraMoveSchema = external_exports.object({
+  pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
+  technique: movingTechnique,
+  cue: sceneText,
+  target: sceneText,
+  path: sceneText.optional().describe("Route of a full move. A micro move has none."),
+  end: sceneText.optional().describe("Landing composition. Required on a full move; on a micro move it replaces the landing derived from scale."),
+  speed: external_exports.enum(["slow", "steady", "fast"]).optional(),
+  amplitude: external_exports.enum(["full", "micro"]).optional().describe("full (default) is a move the viewer notices and needs cue, target, path and end with drawn start and end guides. micro is a barely noticed push, pull, sideways truck or handheld breath with cue and target; it draws nothing more."),
+  scale: external_exports.number().min(0.9).max(1.1).optional().describe("Subject size at the landing against the opening on a micro dolly: 1.06 pushes in 6%, 0.94 pulls back 6%. A push-in takes 1.01 to 1.10, a pull-back 0.90 to 0.99.")
+}).strict().superRefine((row, ctx) => {
+  const issue = (path7, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path7], message });
+  if (row.amplitude !== "micro") {
+    if (row.path === void 0) issue("path", "Required");
+    if (row.end === void 0) issue("end", "Required");
+    if (row.scale !== void 0) issue("scale", 'scale belongs to a micro dolly; set amplitude "micro"');
+    return;
+  }
+  if (!MICRO_TECHNIQUES.includes(row.technique)) issue("technique", "A micro move is " + MICRO_TECHNIQUES.join(", "));
+  if (row.path !== void 0) issue("path", "A micro move has no route; remove path");
+  if (row.speed !== void 0 && row.speed !== "slow") issue("speed", "A micro move is slow");
+  const dolly = row.technique === "camera.dolly-in" ? 1 : row.technique === "camera.dolly-out" ? -1 : 0;
+  if (!dolly && row.scale !== void 0) issue("scale", "scale applies to camera.dolly-in and camera.dolly-out");
+  if (dolly && row.scale === void 0) issue("scale", "A micro dolly needs scale between 0.90 and 1.10");
+  if (dolly > 0 && row.scale !== void 0 && row.scale < 1.01) issue("scale", "A push-in grows the subject: use a scale from 1.01 to 1.10");
+  if (dolly < 0 && row.scale !== void 0 && row.scale > 0.99) issue("scale", "A pull-back shrinks the subject: use a scale from 0.90 to 0.99");
+});
 var sceneDefaultsSchema = external_exports.object({
-  cameraMoves: external_exports.array(external_exports.object({
-    pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
-    technique: movingTechnique,
-    cue: sceneText,
-    target: sceneText,
-    path: sceneText,
-    end: sceneText,
-    speed: external_exports.enum(["slow", "steady", "fast"]).optional()
-  }).strict()).refine(
+  cameraMoves: external_exports.array(cameraMoveSchema).refine(
     (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
     "Give each moving setup one camera route"
-  ).optional().describe("Scene-owned camera moves in viewing order. Use [] for a held scene. Unlisted beats hold. Each moving shot needs guideFrames marked cameraAnchor start, optional via, and end."),
+  ).optional().describe("Scene-owned camera moves in viewing order. Use [] when no beat moves. A full move needs guideFrames marked cameraAnchor start, optional via, and end on its shot. A beat listed nowhere follows cameraRest."),
+  cameraHolds: external_exports.array(external_exports.object({
+    pictureBeat: external_exports.string().trim().min(1).describe("Key of the picture beat that holds"),
+    reason: sceneText.describe("One English sentence: why the audience stays in this held frame. It is kept on the board and is not sent to the video model.")
+  }).strict()).refine(
+    (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
+    "Give each held beat one reason"
+  ).optional().describe("Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
+  cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
   camera: sceneText.refine((id2) => !!load2("../../skills/storyboard/references/scene-direction.js").movement(id2), "Choose a movement ID from the camera catalogue").optional(),
   cameraPolicy: sceneText.optional(),
   depthPolicy: sceneText.optional(),
@@ -34638,7 +34666,7 @@ var sceneDefaultsSchema = external_exports.object({
   continuity: sceneText.optional(),
   lighting: sceneText.optional(),
   attention: sceneText.optional()
-}).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
+}).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
 var transitionCueSchema = sceneText.describe("Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.");
 var shotTimelineSchema = external_exports.object({
@@ -34712,7 +34740,7 @@ var referenceContinuitySchema = external_exports.object({
   "Reference continuity groups must end at increasing card numbers."
 );
 var sceneVideoDirectionSchema = external_exports.object({
-  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase or choreographed action. Prepare a composition for each shot and use the available picture slots for the cast and changes in action."),
+  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Each phase is its own shot, picture and video reference. Set false when no contact is staged; a new board requires true or false on every scene direction."),
   referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),

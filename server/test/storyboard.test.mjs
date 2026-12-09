@@ -586,7 +586,7 @@ describe('applyPatch', () => {
     const ok = applyPatch(base, storyboardApplySchema.parse({ path: 'x', shotsById: [{ id: 's0001', shot: board()[0] }], transitions: undefined }));
     assert.equal(ok.win.SCENES[0].id, 's0001');
   });
-  it('refuses a sentence the write splits and reports a split already on the board', () => {
+  it('refuses a sentence the write splits or adds and reports one already on the board', () => {
     const source = '좋네. 내일 신전에 같이 가서 확인해 보세.', part = '내일 신전에 같이 가서';
     const win = applyPatch({}, storyboardApplySchema.parse({ path: 'x', set: { structure: structure([scene(1), scene(2)]), shots: board() } })).win;
     win.STORY = {...win.STORY, shotBoundaryVersion:1, language:'ko'};
@@ -597,6 +597,11 @@ describe('applyPatch', () => {
     const introduced = bind(win);
     assert.equal(level(introduced), 'bad');
     assert.equal(level(bind(introduced.win)), 'warn');
+    const twice = win => applyPatch(win, storyboardApplySchema.parse({ path: 'x', shotsById: [{ id: 's0003', shot: {...win.SCENES[2], narration:[{tts:'좋네. 가 보세.'}]} }] }));
+    const twoSentences = result => result.findings.find(f => f.code === 'shot_multiple_sentences')?.level;
+    const added = twice(win);
+    assert.equal(twoSentences(added), 'bad');
+    assert.equal(twoSentences(twice(added.win)), 'warn');
   });
   it('assigns ids to inserts and never reuses a deleted number', () => {
     const base = applyPatch({}, storyboardApplySchema.parse({ path: 'x', set: { structure: structure([scene(1), scene(2)]), shots: board() } })).win;
@@ -873,7 +878,7 @@ describe('story first, then characters and lines', () => {
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences });
     assert.equal(readBoard(dir).win.STORY.language, undefined);   // a board nobody named a language for reads as before
     writeStorySequences({ path: dir, language: 'ja', sequences });
-    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', sceneCameraVersion: 1, shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
+    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', sceneCameraVersion: 2, shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, actionDecisionVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
     const other = writeStorySequences({ path: dir, language: 'en', sequences });
     assert.equal(readBoard(dir).win.STORY.language, 'ja');
     assert.ok(other.findings.some((f) => f.level === 'warn' && /^story_language/.test(f.what)));
@@ -940,6 +945,74 @@ describe('story first, then characters and lines', () => {
     assert.equal(readStoryboard(storyboardReadSchema.parse({ path: dir })).title, 'EP-L01 · Winter song');
   });
 
+  it('camera states need a version 2 board, which an older board reaches once and keeps', () => {
+    const dir = tmp();
+    writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: 'Open', purpose: 'Meet' }] });
+    const pictureBeats = ['arrive', 'notice', 'decide'].map(key => ({ key, summary: key, opening: 'A ' + key + ' frame.' }));
+    const base = { sequence: 'q1', no: 1, place: 'Room', time: 'Day', event: 'e', summary: 's', exitTransition: { transition: 'end' }, pictureBeats };
+    const states = {
+      cameraMoves: [{ pictureBeat: 'decide', technique: 'camera.dolly-in', cue: 'She looks up.', target: 'Mina', amplitude: 'micro', scale: 1.06 }],
+      cameraHolds: [{ pictureBeat: 'arrive', reason: 'The sign has to be read.' }], cameraRest: 'unset',
+    };
+    const write = (directionDefaults, extra = {}) => writeStoryScenes(storySceneSchema.parse({ path: dir, ...extra, scenes: [{ ...base, directionDefaults }] }));
+    const version = () => readBoard(dir).win.STORY.sceneCameraVersion;
+    const setVersion = value => writeFileSync(join(dir, 'scenes.js'), readFileSync(join(dir, 'scenes.js'), 'utf8').replace(/"sceneCameraVersion": \d/, '"sceneCameraVersion": ' + value));
+
+    // A new story-first board starts at 2, and a beat no list names still locks.
+    write({ cameraMoves: [] });
+    assert.equal(version(), 2);
+    writeStoryShots({ path: dir, shots: pictureBeats.map(beat => ({ scene: 1, place: 'Room', summary: beat.key, pictureBeat: beat.key })) });
+    const plans = () => readStoryboard(storyboardReadSchema.parse({ path: dir }));
+    assert.deepEqual(plans().sceneCameraPlans[0].shots.map(shot => shot.state), ['locked', 'locked', 'locked']);
+    assert.equal(plans().sceneCameraPlans[0].rest, 'locked');
+    const locked = write({ cameraMoves: [] });
+    assert.equal(locked.written, true);
+    assert.ok(locked.board.some(line => line.startsWith('camera_hold_unreasoned: ')), 'the write prints the unreasoned holds and still succeeds');
+
+    // On a version 1 board the same fields are refused until the scene tool raises it.
+    setVersion(1);
+    const refused = write(states);
+    assert.equal(refused.written, false);
+    assert.equal(refused.findings.find(f => f.level === 'bad')?.code, 'scene_camera_version');
+    assert.equal(write({ cameraMoves: [] }).written, true, 'a version 1 write without the new fields is unchanged');
+    assert.equal(version(), 1);
+    assert.equal(write(states, { sceneCameraVersion: 2 }).written, true);
+    assert.equal(version(), 2);
+    const read = plans();
+    assert.deepEqual(read.sceneCameraPlans[0].shots.map(shot => shot.state), ['hold', 'unset', 'micro']);
+    assert.deepEqual(read.cameraAdvice.map(row => row.code), ['camera_move_unset']);
+    assert.equal(write(states).written, true);
+    assert.equal(version(), 2, 'the board keeps its version on later writes');
+
+    // Once the micro dolly's shot has its picture, a write records the cropped guide beside it; no image call is made.
+    mkdirSync(join(dir, 'images'), { recursive: true });
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=64x36', '-frames:v', '1', join(dir, 'images/decide.png')]);
+    const decide = readBoard(dir).win.SCENES[2];
+    const pictured = applyStoryboard(storyboardApplySchema.parse({ path: dir, draft: true, shotsById: [{ id: decide.id, shot: { ...decide, referenceImage: 'images/decide.png' } }] }));
+    assert.equal(pictured.written, true);
+    const guide = readBoard(dir).win.SCENES[2].visual.cameraGuide;
+    assert.deepEqual({ role: guide.role, source: guide.source, scale: guide.scale }, { role: 'end', source: 'images/decide.png', scale: 1.06 });
+    assert.ok(existsSync(join(dir, guide.path)));
+    assert.equal(readBoard(dir).win.SCENES[2].visual.guideFrames.some(frame => frame.cameraAnchor), false, 'the crop is recorded, not drawn as an anchor');
+    write({ ...states, cameraMoves: [] });
+    assert.equal(readBoard(dir).win.SCENES[2].visual?.cameraGuide, undefined, 'the record goes when the move does');
+    write(states);
+    const lowered = applyStoryboard(storyboardApplySchema.parse({ path: dir, draft: true, globals: { STORY: { ...readBoard(dir).win.STORY, sceneCameraVersion: 1 } } }));
+    assert.equal(lowered.findings.find(f => f.level === 'bad')?.code, 'scene_camera_version');
+
+    // Input the scene tool cannot use is refused at the schema.
+    const move = states.cameraMoves[0];
+    for (const bad of [{ ...move, path: 'Along the aisle.' }, { ...move, scale: undefined }, { ...move, scale: 1.2 }, { ...move, scale: 0.95 }, { ...move, scale: 1.004 },
+      { ...move, technique: 'camera.pan-left', scale: undefined }, { ...move, technique: 'camera.handheld' }, { ...move, speed: 'fast' },
+      { pictureBeat: 'decide', technique: 'camera.dolly-in', cue: 'c.', target: 'Mina', path: 'p.', end: 'e.', scale: 1.05 },
+      { pictureBeat: 'decide', technique: 'camera.dolly-in', cue: 'c.', target: 'Mina' }])
+      assert.throws(() => write({ cameraMoves: [bad] }), /cameraMoves/, JSON.stringify(bad));
+    assert.throws(() => write({ cameraMoves: [], cameraHolds: [{ pictureBeat: 'arrive' }] }), /reason/);
+    assert.throws(() => write({ cameraMoves: [], cameraRest: 'free' }), /cameraRest/);
+    const both = write({ cameraMoves: [move], cameraHolds: [{ pictureBeat: 'decide', reason: 'Held.' }] });
+    assert.ok(both.findings.some(f => f.level === 'bad' && /scene_camera_conflict/.test(f.what)));
+  });
+
   it('each layer needs the one before it, and a new shot plays at the end of its scene', () => {
     const dir = tmp();
     assert.throws(() => writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬' }] }), /story_order/);
@@ -987,10 +1060,10 @@ describe('story first, then characters and lines', () => {
     writeStoryShots({path:dir,shots:[{scene:1,place:'Workshop', summary:'Lift the key.',timeline:timeline(0,24)},
       {scene:1,place:'Workshop', summary:'Turn the key.',timeline:timeline(24,60)},{scene:2,place:'Workshop', summary:'Walk inside.'},{scene:3,place:'Workshop', summary:'Cross the hall.'}]});
     applyStoryboard({path:dir,draft:true,globals:{SB_DOC:{audioNotes:{2:'The door closes.',3:'A distant echo.'}}}});
-    const specs=[{...scene,videoDirection:{emotion:'Expectant.',openingPositions:[],prompt:'Lift the key.'}},
-      {...scene,no:2,videoDirection:{emotion:'Relief.',openingPositions:[],prompt:'Turn the key.'}}];
+    const specs=[{...scene,videoDirection:{stagedAction:false,emotion:'Expectant.',openingPositions:[],prompt:'Lift the key.'}},
+      {...scene,no:2,videoDirection:{stagedAction:false,emotion:'Relief.',openingPositions:[],prompt:'Turn the key.'}}];
     const drafts=['first','second'].map(model=>({engine:'test',model,operation:'reference',prompt:model}));
-    assert.throws(()=>writeStoryScenes({path:dir,scenes:[{...scene,videoDirection:{emotion:'Concern.',openingPositions:[],promptDrafts:drafts}}]}),/scene_split_required/);
+    assert.throws(()=>writeStoryScenes({path:dir,scenes:[{...scene,videoDirection:{stagedAction:false,emotion:'Concern.',openingPositions:[],promptDrafts:drafts}}]}),/scene_split_required/);
     const before=readBoard(dir).sha256;
     assert.throws(()=>writeStoryScenes({path:dir,split:{beforeShot:'s0002'},scenes:specs.slice(1)}),/scene_split_prompts/);
     assert.equal(readBoard(dir).sha256,before);
@@ -1001,9 +1074,15 @@ describe('story first, then characters and lines', () => {
     const legacy = readBoard(dir);
     legacy.win.SCENES[1].visual = {character:[],frames:{mode:'first',start:'turn.png',
       storyboardKeyframes:[{file:'turn.png',startFrame:24},{file:'close.png',startFrame:36}]}};
+    // Scene 3 already reads as staged action with no exchange planned: the split renumbers it and it keeps writing.
+    legacy.win.STRUCTURE.scenes[2].videoDirection = {stagedAction:true, emotion:'A sudden blow.', openingPositions:[]};
     writeFileSync(legacy.file, serializeBoard(legacy.win, legacy.header));
+    // A split cannot introduce a staged scene without its exchange.
+    assert.throws(()=>writeStoryScenes(storySceneSchema.parse({path:dir,split:{beforeShot:'s0002'},
+      scenes:[specs[0],{...specs[1],videoDirection:{...specs[1].videoDirection,stagedAction:true}}]})),/action_exchange_required: scene 2/);
     const split = writeStoryScenes(storySceneSchema.parse({path:dir,split:{beforeShot:'s0002'},scenes:specs}));
     assert.ok(split.written, JSON.stringify(split.findings));
+    assert.equal(readBoard(dir).win.STRUCTURE.scenes.find(s=>s.no===4).videoDirection.stagedAction, true);
     writeStoryScenes(storySceneSchema.parse({path:dir,split:{beforeShot:'s0002',newSceneNo:2},scenes:specs}));
     const {win}=readBoard(dir);
     assert.deepEqual(win.STRUCTURE.sequences[0].scenes,[1,2,3]);
@@ -1011,6 +1090,11 @@ describe('story first, then characters and lines', () => {
     assert.deepEqual(win.STRUCTURE.sequences[1].scenes,[4]);
     assert.deepEqual(win.SB_DOC.audioNotes,{3:'The door closes.',4:'A distant echo.'});
     assert.deepEqual(win.SCENES.map(s=>[s.id,s.scene]),[['s0001',1],['s0002',2],['s0003',3],['s0004',4]]);
+    // A scene that takes a shot from the held scene cannot declare action without its exchange.
+    const borrowed = structuredClone(win.SCENES), structure = structuredClone(win.STRUCTURE);
+    borrowed.splice(2, 0, {...borrowed.pop(), scene:3});
+    structure.scenes.find(s=>s.no===3).videoDirection = {stagedAction:true, emotion:'A sudden blow.', openingPositions:[]};
+    assert.throws(()=>applyStoryboard({path:dir,draft:true,dryRun:true,expectedSha256:readBoard(dir).sha256,set:{structure,shots:borrowed}}),/action_exchange_required: scene 3/);
     assert.deepEqual([win.SCENES[1].timeline.startFrame,win.SCENES[1].timeline.endFrame,win.SCENES[1].timeline.transition],[0,36,'open']);
     assert.equal(win.STRUCTURE.scenes.find(s=>s.no===2).frames.start, 'turn.png');
     assert.deepEqual(win.SCENES[1].visual.frames.storyboardKeyframes.map(pin => pin.startFrame), [0, 12]);
@@ -1027,7 +1111,7 @@ describe('story first, then characters and lines', () => {
     assert.throws(() => applyStoryboard({path:dir,draft:true,scenes:[{no:1,render:{mode:'generated_video'}}]}),/scene_reference_continuity/);
     const referenceContinuity={opening:'She stands to the left of the gate.',bridge:'The rider passes through the gate.',
       closing:'The rider recedes beyond her.',groups:[{throughCard:2,action:'She calls to the rider.'}]};
-    writeStoryScenes(storySceneSchema.parse({path:dir,scenes:[{...entry,render:{mode:'generated_video'},videoDirection:{openingPositions:[],emotion:'Surprise.',referenceContinuity}}]}));
+    writeStoryScenes(storySceneSchema.parse({path:dir,scenes:[{...entry,render:{mode:'generated_video'},videoDirection:{stagedAction:false,openingPositions:[],emotion:'Surprise.',referenceContinuity}}]}));
     assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].videoDirection.referenceContinuity,referenceContinuity);
   });
   it('story_scene writes the scene charge and refuses a sign the contract does not read', () => {
@@ -1036,7 +1120,7 @@ describe('story first, then characters and lines', () => {
     const scene = { exitTransition:{transition:'cut'}, sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬', turn: '믿음이 깨진다' };
     writeStoryScenes(storySceneSchema.parse({ path: dir, scenes: [{ ...scene, charge: { open: '-', close: '--' } }] }));
     assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].charge, { open: '-', close: '--' });
-    const direction = { openingPositions: [], emotion: 'The empty courtroom falls quiet.' };
+    const direction = { stagedAction: false, openingPositions: [], emotion: 'The empty courtroom falls quiet.' };
     writeStoryScenes(storySceneSchema.parse({path:dir,scenes:[{...scene,videoDirection:direction}]}));
     writeStoryScenes({path:dir,scenes:[scene]});
     assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].videoDirection,direction);
@@ -1076,7 +1160,7 @@ describe('story first, then characters and lines', () => {
     const ids = readBoard(dir).win.SCENES.map(card => card.id);
     writeShotCharacters({path:dir,shots:ids.map((id,i) => ({id,characters:[actors[i % actors.length]]}))});
     writeShotDialogue({path:dir,shots:speakers.map((speaker,i) => ({id:ids[i],lines:[{speaker,tts:'Aye.'}]}))});
-    writeStoryScenes({path:dir,scenes:[{...scene,videoDirection:{openingPositions:[],emotion:'Relief follows the vote.'}}]});
+    writeStoryScenes({path:dir,scenes:[{...scene,videoDirection:{stagedAction:false,openingPositions:[],emotion:'Relief follows the vote.'}}]});
     const result = readBoard(dir).win, saved = result.STRUCTURE.scenes[0];
     assert.deepEqual(saved.speakers, speakers);
     assert.deepEqual(saved.speakerReferences, scene.speakerReferences);
@@ -1300,7 +1384,10 @@ describe('music is decided scene by scene', () => {
     assert.equal(win.MUSIC.tension.prompt, undefined);
     assert.deepEqual(win.MUSIC.tension.direction,tension.direction);
     assert.deepEqual(r.spotting.undecided, []);
-    assert.deepEqual(r.spotting.cues, [{ name: 'tension', source: 'ace_pending', identity:tension.identity, direction:tension.direction, reason: '오해가 깊어진다' }]);
+    const [{ aceBrief, ...pendingCue }] = r.spotting.cues;
+    assert.deepEqual(pendingCue, { name: 'tension', source: 'ace_pending', identity:tension.identity, direction:tension.direction, reason: '오해가 깊어진다' });
+    // The report carries the words music_plan hands to ACE: the role first, then the recorded direction.
+    assert.match(aceBrief, /^Ostinato: .*Instruments: Low strings\. Tempo: 76 BPM\./);
 
     // Spotting one scene of a shared span again takes the span away and reopens the other scene.
     const again = writeStoryMusic({ path: dir, spots: [{ scenes: [2], decision: 'none', reason: '침묵이 답이다' }] });
@@ -1324,8 +1411,21 @@ describe('music is decided scene by scene', () => {
     assert.equal(storyMusicSchema.safeParse({path:dir,cues:[{...cue,identity:{roles:['leitmotif']}}]}).success,false);
     assert.throws(() => writeStoryMusic(storyMusicSchema.parse({path:dir,cues:[{...cue,identity:{roles:['stinger']}}],
       spots:[{...spot,coverage:'whole_scene'}]})), /stinger/);
-    place({id:'fin',trigger:'A ripple crosses the empty sea',start:{shotId:'s0002',atSeconds:0.2},end:{shotId:'s0003',atSeconds:1}});
-    place({scenes:[3],coverage:'whole_scene'});
+    const once = place({id:'fin',trigger:'A ripple crosses the empty sea',start:{shotId:'s0002',atSeconds:0.2},end:{shotId:'s0003',atSeconds:1}});
+    const returned = place({scenes:[3],coverage:'whole_scene',section:'the closing bars'});
+    // A motif heard once has not returned yet; the second span answers the report.
+    assert.ok(once.findings.some(f => f.code === 'leitmotif_once'));
+    assert.ok(!returned.findings.some(f => f.code === 'leitmotif_once'));
+    // The result reads each span back, and the bars a return names reach the brief.
+    const [first, second] = [2, 3].map(no => returned.spotting.scenes.find(scene => scene.scene === no).plays[0]);
+    assert.deepEqual([first.span, first.placement, first.bars, second.placement, second.bars, Array.isArray(second.underLines)], ['beat-2-fin', 'measured', "from the recording's first bar", 'whole scene', 'the closing bars', true]);
+    assert.deepEqual(returned.spotting.planned, []);
+    // On whole shots with a trigger a span is a plan until its take is measured; a brief in another script is reported.
+    const plan = writeStoryMusic(storyMusicSchema.parse({path:outline(),cues:[{...cue,identity:{...identity,motifSubject:'보이지 않는 상어'}}],
+      spots:[{...spot,id:'fin',trigger:'A ripple crosses the empty sea',start:{shotId:'s0002',atSeconds:0},end:{shotId:'s0003',atSeconds:'end'}}]}));
+    assert.deepEqual([plan.spotting.planned, plan.findings.some(f => f.code === 'music_brief_language')], [['beat-2-fin'], true]);
+    assert.ok(!returned.findings.some(f => f.code === 'music_brief_language'));
+    assert.match(returned.spotting.cues[0].aceBrief, /Sections of the one recording, in story order: \(1\) the opening bars; \(2\) the closing bars\./);
     const board = readBoard(dir).win;
     assert.deepEqual(board.MUSIC.tension.identity,identity);
     assert.deepEqual(board.MUSIC.$timeline.map(s=>s.cue),['tension','tension']);
@@ -1937,6 +2037,59 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(TOOLS.find(t => t.name === 'story_scene').inputSchema.properties.scenes.items.properties.pictureBeats);
   });
 
+  it('refuses an action scene without its start, change and reaction, adds their shots and draws each for its phase', () => {
+    const {dir} = pictureBoard(); icons(dir);
+    const strike = [
+      {key:'wind', summary:'주먹을 든다.', opening:'Mina draws her fist back beside the door.', action:{exchange:'strike', phase:'start'}},
+      {key:'land', summary:'문을 친다.', opening:'The fist meets the door panel as it splinters.', action:{exchange:'strike', phase:'change'}},
+      {key:'burst', summary:'문이 열린다.', opening:'The broken door hangs open and Mina shakes out her hand.', action:{exchange:'strike', phase:'reaction'}},
+    ];
+    const base = {sequence:'q1', no:1, place:'Room', time:'밤', event:'e', summary:'씬', speakers:['mina'], exitTransition:{transition:'end'}};
+    const plan = extra => writeStoryScenes(storySceneSchema.parse({path:dir, scenes:[{...base, ...extra}]}));
+    const direction = {openingPositions:[], emotion:'A sudden blow.'}, staged = {videoDirection:{...direction, stagedAction:true}};
+    const before = readBoard(dir).sha256;
+    assert.throws(() => plan(staged), /action_exchange_required/);
+    assert.throws(() => plan({...staged, pictureBeats:strike.slice(0,2)}), /action_exchange_incomplete/);
+    assert.throws(() => plan({pictureBeats:strike}), /action_flag_required/);
+    // This board carries the version marker: a direction states the decision whatever its words, and no write drops the marker.
+    assert.throws(() => plan({videoDirection:direction}), /action_decision_required: scene 1 has a video direction/);
+    const story = {...readBoard(dir).win.STORY}; delete story.actionDecisionVersion;
+    const dropped = applyStoryboard({path:dir, draft:true, expectedSha256:before, globals:{STORY:story}});
+    assert.ok(!dropped.written && dropped.findings.some(finding => finding.code === 'action_decision_version'));
+    // Contact words with no decision ask for one. An explicit answer is the author's record.
+    const punch = [{key:'hit', summary:'친다.', opening:'Mina punches the door.'}];
+    assert.throws(() => plan({pictureBeats:punch}), /action_decision_required.*"punches the door"/);
+    assert.equal(readBoard(dir).sha256, before);
+    // A shot's own direction is read the same way.
+    assert.throws(() => writeShotPrompt({path:dir, id:'s0001', action:'Mina kicks the door in.'}), /action_decision_required.*"kicks the door"/);
+    assert.ok(plan({pictureBeats:punch, videoDirection:{...direction, stagedAction:false}}).board.some(line => /declared without staged action/.test(line)));
+    assert.ok(plan({...staged, pictureBeats:strike}).written);
+    // storyboard_apply goes through the same gate.
+    const saved = readBoard(dir), structure = structuredClone(saved.win.STRUCTURE);
+    structure.scenes[0].pictureBeats.pop();
+    assert.throws(() => applyStoryboard({path:dir, draft:true, expectedSha256:saved.sha256, structure}), /action_exchange_incomplete/);
+    // A phase with no card stops its scene's pictures; completeScene adds the card.
+    reviewCamera(dir);
+    assert.throws(() => shotImageRequest({path:dir, id:'s0001', frame:'start', prompt:'Mina waits.'}), /action_shot_missing.*strike start \(wind\)/);
+    writeStoryShots(storyShotSchema.parse({path:dir, completeScene:1, shots:[
+      {id:'s0001', scene:1, summary:'a', pictureBeat:'wind'}, {id:'s0002', scene:1, summary:'b', pictureBeat:'burst'}]}));
+    assert.deepEqual(readBoard(dir).win.SCENES.map(card => card.pictureBeat), ['wind','land','burst']);
+    const coverage = readStoryboard({path:dir, level:'full', includeTechniques:false}).actionCoverage[0];
+    assert.deepEqual(coverage.exchanges[0].phases.map(row => [row.phase, row.shotId]), [['start','s0001'],['change','s0003'],['reaction','s0002']]);
+    // A part cannot start between the blow and its result.
+    assert.throws(() => plan({...staged, pictureBeats:strike, parts:[{from:'s0002'}]}), /scene_part_action_split: s0002/);
+    writeShotCharacters({path:dir, shots:[{id:'s0003', characters:['mina']}]});
+    writeShotIcons({path:dir, shots:[{id:'s0003', size:'cu', angle:'eye', frames:{mode:'reference', reason:'r'}}]});
+    const request = make(dir, 's0003');
+    assert.ok(request.prompt.includes('this picture is the instant of contact itself'));
+    assert.ok(request.prompt.includes(strike[1].opening));
+    assert.ok(request.warnings.some(row => row.code === 'action_phase_check'));
+    const card = readBoard(dir).win.SCENES[1];
+    assert.equal(card.pictureSources.shot_reference.image, card.referenceImage);
+    assert.ok(card.pictureSources.shot_reference.basis);
+    assert.ok(make(dir, 's0001').prompt.includes('nothing has been touched yet'));
+  });
+
   it('carries independent scenario evidence into the picture plan before the first image', async () => {
     const {dir} = pictureBoard();
     icons(dir);
@@ -2083,7 +2236,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.throws(()=>write([bind('s0002','dusk')]), /picture_plan_key/);
     assert.equal(readBoard(dir).sha256,hash);
     const one = {sequence:'q1',no:2,place:'Porch',time:'Morning',event:'A nod.',summary:'s',
-      videoDirection:{openingPositions:[],emotion:'A moment of recognition.',oneTake:true},pictureBeats:[{key:'nod',summary:'They both smile.',opening:'Two friends share a smile.'}]};
+      videoDirection:{stagedAction:false,openingPositions:[],emotion:'A moment of recognition.',oneTake:true},pictureBeats:[{key:'nod',summary:'They both smile.',opening:'Two friends share a smile.'}]};
     writeStoryScenes({path:dir,scenes:[one]});
     write([],{completeScene:2});
     assert.equal(readBoard(dir).win.SCENES.filter(s=>s.scene===2).length,1);
@@ -2828,7 +2981,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     const {dir}=pictureBoard(); icons(dir);
     const input={sequence:'q1',no:1,place:'Room',time:'Night',event:'Meeting',summary:'Two people meet.'};
     make(dir,'s0001');
-    writeStoryScenes({path:dir,scenes:[{...input,videoDirection:{openingPositions:[],emotion:'Anticipation.'}}]});
+    writeStoryScenes({path:dir,scenes:[{...input,videoDirection:{stagedAction:false,openingPositions:[],emotion:'Anticipation.'}}]});
     assert.ok(readBoard(dir).win.STRUCTURE.scenes[0].videoOpeningSha256);
     writeStoryScenes({path:dir,scenes:[{...input,speakers:['mina']}]});
     const owner=readBoard(dir).win.STRUCTURE.scenes[0];
@@ -2867,7 +3020,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.match(board.SCENES[1].referenceImage,/shot_reference/);
     assert.deepEqual(imageGaps(board),[]);
     assert.ok(board.SCENES.every(card=>!card.visual.frames?.start && !card.visual.frames?.end));
-    const direction = {openingPositions:[],emotion:'Hope returns.'};
+    const direction = {stagedAction:false,openingPositions:[],emotion:'Hope returns.'};
     writeStoryScenes({path:dir,scenes:[{...input,videoDirection:direction}]});
     writeStoryScenes({path:dir,scenes:[{...input,frames:{start:'places/key.png'}}]});
     assert.equal(snapshot().STRUCTURE.scenes[0].videoOpeningSha256,createHash('sha256').update(png).digest('hex'));
@@ -3859,6 +4012,9 @@ it('round-trips perspective, shift and exit only while the scene uses audience s
   assert.equal(save(undefined).written, true);
   assert.deepEqual(stored(), newPlan);
   assert.deepEqual(spotted('outline'), { no: 1, ...newPlan, cues: [], needsCue: true });
+  // A patch that names only the decision leaves the directed scene as it was.
+  applyStoryboard(storyboardApplySchema.parse({ path: dir, draft: true, scenes: [{ no: 1, audienceSound: none }] }));
+  assert.deepEqual([stored(), readBoard(dir).win.STRUCTURE.scenes[0].summary], [none, story.summary]);
 });
 
 it('adds music to one legacy event while an earlier catalog cue stays placed over the original soundtrack', () => {

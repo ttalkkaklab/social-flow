@@ -23,7 +23,7 @@ const blockingSchema = z.object({
 export const locationSchema = z.object({
   action: z.enum(['sheet_asset', 'sheet_assets', 'animatic', 'build', 'read', 'sheet', 'bind', 'render', 'previz', 'approve', 'references', 'camera', 'check', 'receipt', 'review', 'match']),
   assetRoot: z.string().min(1).optional(), asset: sheetAssetSchema.optional(), staging: stagingSchema.optional(),
-  sceneNo: z.number().int().positive().optional(),
+  sceneNo: z.number().int().positive().optional(), clips: z.enum(['moves', 'all']).optional(),
   renderer: z.enum(['blender', 'threejs']).optional(), locationId: z.string().min(1).optional(), view: z.enum(['front', 'back']).optional(),
   verdict: z.enum(['pass','warning','fail']).optional(),
   provider: z.enum(['host','api','blender']).optional(), callId: z.string().optional(), referencePaths: z.array(z.string()).optional(),

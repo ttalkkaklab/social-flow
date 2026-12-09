@@ -491,19 +491,23 @@ test('a player for one scene part leaves the other part’s shot videos availabl
     musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
   });
   window.STAGING_ANIMATICS=[{scope:'2',clip:'scene-2.mp4',ranges:[{id:'first',start:0,end:2},{id:'second',start:2,end:5}],
-    parts:[{ids:['first'],clip:'scene-2-A.mp4'},{ids:['second'],clip:'scene-2-B.mp4'}]}];
+    parts:[{ids:['first'],clip:'scene-2-A.mp4'},{ids:['second'],sheet:'sheet-2B.png',still:'second-start.png',moves:[{id:'second',clip:'second-move.mp4'}]}]}];
   window.FILM_TECHNIQUES = require('../../skills/storyboard/references/film-techniques.js');
   window.SHOT_DIRECTION = require('../../skills/storyboard/references/shot-direction.js');
   const page = render();
-  const outro = runInNewContext(partReader + '\nsceneMediaHtml(grp, []) + scenePrevizHtml(grp)', {
+  const outro = runInNewContext(partReader + '\nsceneMediaHtml(grp, [])', {
     grp:{items:[{s:{type:'outro',visual:{video:{clip:'../../../assets/outro/default.mp4'}}}}]},
-    window:{},LANG:'en',safeSrc:v=>v||'',esc:String,
+    window:{},LANG:'en',WIDE:true,safeSrc:v=>v||'',esc:String,T:{sceneNamed:n=>'Scene '+n,shotsN:n=>n+' shots'},
   });
-  assert.match(outro, /Actual video<\/h3><video[^>]*src="\.\.\/\.\.\/\.\.\/assets\/outro\/default\.mp4"/);
+  assert.match(outro, /Actual video<\/h3><\/div><video[^>]*src="\.\.\/\.\.\/\.\.\/assets\/outro\/default\.mp4"/);
   assert.match(outro, /Blender previz[^]*Uses the existing channel outro/);
   assert.equal((page.match(/Actual video/g)||[]).length,2);
-  assert.match(page,/Blender previz[^]*?src="scene-2-A.mp4"/);
-  assert.match(page,/Blender previz[^]*?src="scene-2-B.mp4"/);
+  // The previz is a tile in the same gallery as the scene's video: a reel where every shot has a clip,
+  // else the contact sheet with one button per moving-camera clip.
+  assert.equal((page.match(/class="scene-take-gallery"/g)||[]).length,2);
+  assert.match(page,/class="take-latest">[^]*?class="take-previz">[^]*?data-take-src="scene-2-A\.mp4"/);
+  assert.match(page,/class="take-tile take-sheet"[^>]*data-take-image="sheet-2B\.png" data-take-rows="Shot 2"[^]*?<img[^>]*src="second-start\.png"/);
+  assert.match(page,/class="take-moves"><button[^>]*data-take-src="second-move\.mp4"[^>]*>▶ Shot 2 camera move/);
   assert.doesNotMatch(page,/src="scene-2\.mp4/);
   assert.match(page, /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
   assert.doesNotMatch(page, /src="first\.mp4"/);
@@ -578,6 +582,23 @@ test('the scene camera tab groups techniques and links their actual shot ranges 
   const planned = render({directionDefaults:{cameraMoves:[move]}});
   assert.match(planned,/data-move="camera.pan-right"[^]*?When the bell rings[^]*?Pan &lt;right&gt;[^]*?Land on the hand/);
   assert.doesNotMatch(planned,/On the reach|Stop at the pull|Move not set/);
+  // Each shot shows its camera state; a micro dolly shows its staged size change and both ends of the crop.
+  const pushed = {pictureBeat:'reach',technique:'camera.dolly-in',target:'the pull',cue:'When the bell rings',amplitude:'micro',scale:1.06};
+  cards[0].visual = {cameraGuide:{role:'end',path:'images/camera-guides/hand-crop.png',scale:1.06},
+    stagingPreview:{camera:{sizePercent:106,travelM:0.14,rotationDeg:0}}};
+  cards[0].referenceImage = 'hand.png';
+  cards[1].pictureBeat = 'read'; cards[2].pictureBeat = 'answer';
+  const states = render({pictureBeats:[{key:'reach'},{key:'read'},{key:'answer'}],
+    directionDefaults:{cameraMoves:[pushed],cameraHolds:[{pictureBeat:'read',reason:'The letter has to be read.'}],cameraRest:'unset'}});
+  assert.match(states,/data-camera-state="micro"><b>Camera state<\/b> · Micro move · scale 1\.06 · 106% · 0\.14 m · 0°/);
+  assert.match(states,/Move start[^]*?src="hand\.png"[^]*?Landing[^]*?src="images\/camera-guides\/hand-crop\.png"[^]*?Cropped from the shot picture at scale 1\.06/);
+  assert.match(states,/data-camera-state="hold"><b>Camera state<\/b> · Reasoned hold · The letter has to be read\./);
+  assert.match(states,/data-camera-state="unset"><b>Camera state<\/b> · Left to the model/);
+  assert.match(render({pictureBeats:[{key:'reach'}],directionDefaults:{cameraMoves:[]}},'ko'),/data-camera-state="locked"><b>카메라 상태<\/b> · 고정 \(이유 없음\)/);
+  assert.doesNotMatch(states,/class="camera-pacing"/);
+  window.PRODUCTION = {videoModel:{model:'minimax-h3'}};
+  assert.match(render(),/class="camera-pacing">H3 paces the cuts/);
+  delete window.PRODUCTION;
   cards[0].shot = {render:{mode:'still_camera',camera:{effect:'pan'}}};
   assert.match(render(),/Still effect · Pan/);
   assert.doesNotMatch(render({render:{mode:'motion_html'}}),/class="camera-range"|data-attribute="camera"/);
@@ -607,6 +628,13 @@ test('music lanes show one anchored span across scenes and label the score-free 
   assert.match(sceneCard(1), /data-length="1.2" data-skip="0" data-source-start="4"/);
   assert.match(sceneCard(2), /data-length="2" data-skip="1.2" data-source-start="4"/);
   assert.match(sceneCard(2), /<audio preload="metadata" src="\.\.\/\.\.\/\.\.\/assets\/piano.wav"/);
+  context.MUSIC.piano.identity = { roles: ['leitmotif', 'ostinato'], motifSubject: 'the king' };
+  assert.match(sceneCard(1), /leitmotif \(the king\) · ostinato/);
+  // A part the scene's span does not reach says where the music plays, and a span shows the bars it names.
+  SCENES.forEach(s => { s.scene = 2; });
+  context.MUSIC.$timeline[0].section = 'the closing bars';
+  assert.match(runInNewContext(source + '\nmusicCard([{i:0,s:SCENES[0]}], {no:2,music:{decision:"score",reason:"regret"}})', context), /None in this part.*piano s0002 \+0.8s → s0003 end/);
+  assert.match(sceneCard(1), /Bars of the recording · the closing bars/);
   context.MUSIC.piano.asset = 'changed';
   assert.doesNotMatch(sceneCard(2), /<audio /);
   assert.doesNotMatch(sceneCard(0), /score-track/);
