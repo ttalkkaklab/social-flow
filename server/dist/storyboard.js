@@ -409,6 +409,7 @@ export const shotSchema = z
     .passthrough();
 export const readLevelSchema = z.enum(['outline', 'scenes', 'shots', 'full', 'direction']);
 const audienceId = z.string().trim().min(1);
+const aceRecordingSchema = z.object({ songId: nonEmpty, file: nonEmpty, sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
 export const audienceEndForSchema = z.object({ shotId: shotIdSchema, id: audienceId, endShotId: shotIdSchema.nullable() }).strict();
 const audienceKey = { shotId: shotIdSchema, id: audienceId };
@@ -416,7 +417,7 @@ const seconds = z.number().finite().nonnegative();
 export const audienceEffectsSchema = z.array(z.discriminatedUnion('op', [
     z.object({ ...audienceKey, op: z.literal('plan'), sfx: cueId.optional(), intent: audienceId.optional(),
         trigger: audienceId.optional(), description: audienceId.optional(), release: audienceId.nullish(),
-        source: z.literal('music').nullish().describe('Use the saved music model for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default.'),
+        source: z.enum(['ace', 'music']).nullish().describe('Use connected ACE Music for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default.'),
         caseId: z.string().regex(/^(00[1-9]|0[1-9]\d|1[01]\d|120)$/).nullish(),
         intensity: z.enum(['subtle', 'normal', 'strong']).nullish(), separationLu: seconds.max(30).nullish() }).strict(),
     z.object({ ...audienceKey, op: z.literal('place'), atSeconds: seconds, timingBasis: z.string().regex(/^[a-f0-9]{64}$/),
@@ -427,8 +428,8 @@ export const audienceEffectsSchema = z.array(z.discriminatedUnion('op', [
     z.object({ ...audienceKey, op: z.literal('remove') }).strict(),
 ])).min(1);
 export const sfxEntriesSchema = z.record(cueId, z.object({ asset: cueId.optional(), prompt: audienceId.optional(),
-    seconds: z.number().min(0.5).max(30).optional(), loop: z.boolean().optional() })
-    .passthrough().refine(v => !!v.asset !== !!v.prompt, 'name either a channel asset or a generation prompt')
+    recording: aceRecordingSchema.optional(), seconds: z.number().min(0.5).max(30).optional(), loop: z.boolean().optional() })
+    .passthrough().refine(v => !v.recording || !v.asset, 'an ACE recording and a catalog asset cannot own the same effect').refine(v => !!v.asset !== !!v.prompt, 'name either a channel asset or a generation prompt')
     .refine(v => !v.loop || v.seconds === undefined || v.seconds >= 5, 'a loop needs at least five seconds'));
 function audienceSound() { return loadFromHere(join(REFERENCES_DIR, 'audience-effects.js')); }
 export const storyboardReadSchema = z.object({
@@ -647,8 +648,8 @@ export function readStoryboard(args) {
     result.readiness = boardReadiness(win, dirname(file));
     result.videoProduction = loadFromHere(join(REFERENCES_DIR, 'video-production.js')).read(dirname(file), win);
     if (win.STORY?.authoring === 'story-first') {
-        const { undecided, mismatch, playbackFindings } = musicTimeline().spottingReport(win, dirname(file));
-        result.musicSpotting = { undecided, mismatch, playbackFindings, note: 'Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it.' };
+        const { undecided, mismatch, playbackFindings, finalCut, listening } = musicTimeline().spottingReport(win, dirname(file));
+        result.musicSpotting = { undecided, mismatch, playbackFindings, finalCut, listening, note: 'Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it.' };
         const platforms = episodePlatforms(dirname(file));
         result.opening = { plan: win.STORY.opening ?? null, format: String(win.FORMAT ?? 'shorts-9x16'), platforms,
             reading: (() => { try {
@@ -2555,21 +2556,35 @@ export function writeStoryShots(args) {
 }
 const musicTimeline = () => loadFromHere(join(PLUGIN_ROOT, 'skills/produce/references/music-timeline.js'));
 const musicSeconds = z.number().finite().nonnegative();
+const cueRoles = z.array(z.enum(['underscore', 'leitmotif', 'ostinato', 'stinger'])).nonempty();
+const dramaticCue = z.object({
+    roles: cueRoles.optional(), motifSubject: nonEmpty.optional(), worldSource: nonEmpty.optional(),
+    sourceScenes: z.array(z.number().int().positive()).nonempty().optional(),
+}).strict().refine(v => v.roles || v.worldSource, 'Name a musical role or a source in the scene')
+    .refine(v => !v.sourceScenes || v.worldSource, 'Name the source that will play in these scenes')
+    .refine(v => !v.roles?.includes('leitmotif') || !!v.motifSubject, 'Name the person, threat or event represented by the motif');
 const musicAnchorSchema = z.object({ shotId: shotIdSchema, atSeconds: z.union([musicSeconds, z.literal('end')]) }).strict();
 export const storyMusicSchema = z.object({
     path: outlinePath,
     cues: z.array(z.object({
         name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'a cue name starts with a letter and uses letters, digits, _ and -'),
         direction: z.object({ mood: nonEmpty.optional(), instruments: nonEmpty.optional(), tempo: nonEmpty.optional(), shape: nonEmpty.optional(), dialogueSpace: nonEmpty.optional() }).strict().refine(value => Object.keys(value).length > 0, 'name at least one musical choice').optional(),
-        recording: z.object({ songId: nonEmpty, file: nonEmpty, sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional()
+        identity: dramaticCue.optional(),
+        recording: aceRecordingSchema.optional()
             .describe('Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file'),
         prompt: nonEmpty.optional().describe('Historical cue text for earlier clients'),
         asset: nonEmpty.optional().describe('A channel bed id (assets/audio/bgm/<id>.wav) used as it is'),
-        reason: nonEmpty.describe('What this cue does for the story, in one sentence'),
-    }).strict().refine((cue) => [cue.direction, cue.prompt, cue.asset].filter(item => item !== undefined).length === 1, { message: 'choose one cue source: musical direction, an existing asset or a legacy prompt' })).optional(),
+        reason: nonEmpty.optional().describe('What this cue does for the story. Omit when attaching a recording to an existing brief.'),
+    }).strict().refine(cue => {
+        const sources = [cue.direction, cue.prompt, cue.asset].filter(Boolean).length;
+        return (sources === 1 && !!cue.reason && !(cue.asset && cue.recording)) || (sources === 0 && !!cue.recording);
+    }, { message: 'choose one cue source and reason, or attach a recording to an existing brief' })).optional(),
     spots: z.array(z.object({
         scenes: z.array(z.number().int().positive()).min(1).describe('One scene, or scenes that follow each other and share one unbroken span'),
         decision: z.enum(['score', 'native', 'none']),
+        coverage: z.literal('whole_scene').optional().describe('Explicitly sustain the cue through every selected scene'),
+        perspective: nonEmpty.optional().describe('Whose experience the audience follows'),
+        audienceChange: nonEmpty.optional().describe('What the viewer learns or feels, and when'),
         reason: nonEmpty.describe('Why music plays here, or why this scene stays without it'),
         cue: nonEmpty.optional(),
         id: z.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe('Stable beat name within a single scene'),
@@ -2613,6 +2628,18 @@ export function writeStoryMusic(args) {
     const order = patchable ? st.sequences.flatMap((q) => q.scenes) : [];
     const music = { ...(win.MUSIC && typeof win.MUSIC === 'object' ? win.MUSIC : {}) };
     for (const { name, ...cue } of args.cues ?? []) {
+        if (cue.recording) {
+            loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/music-spotting.js')).selectedRecording(cue, dirname(file));
+            if (!cue.direction && !cue.asset && !cue.prompt) {
+                const existing = music[name];
+                if (!existing || existing.asset)
+                    throw new Error('Define the ACE musical brief before binding its recording');
+                music[name] = { ...existing, ...cue };
+                continue;
+            }
+        }
+        if (!cue.identity && !Object.hasOwn(music, name))
+            throw new Error('music_identity_required: name the musical roles of the new cue');
         // A cue is generated or fetched, never both: the source it had before goes with the change.
         const { direction: _direction, prompt: _prompt, prompts: _prompts, asset: _asset, recording: _recording, ...kept } = (music[name] ?? {});
         music[name] = { ...kept, ...cue };
@@ -2664,9 +2691,21 @@ export function writeStoryMusic(args) {
             for (const anchor of [start, end])
                 if (anchor && !cards.some((shot) => shot.id === anchor.shotId))
                     throw new Error(`story_music: ${anchor.shotId} is not a shot of scenes ${spot.scenes.join(', ')}`);
+            if (!spot.perspective || !spot.audienceChange)
+                throw new Error('music_spotting_required: identify the perspective and audienceChange before placing music');
+            if ((spot.coverage && (start || end || named)) || (!spot.coverage && (!start || !end || !spot.trigger)))
+                throw new Error('music_spotting_required: choose explicit whole_scene coverage or a trigger with measured start and end');
+            const stinger = cue.identity?.roles?.includes('stinger');
+            if (stinger && spot.coverage)
+                throw new Error('music_spotting_required: place the stinger on its measured action or word');
+            if (stinger) {
+                fadeIn ??= 0;
+                fadeOut ??= 0;
+            }
             span = named ? `beat-${spot.scenes[0]}-${spot.id}` : `scene-${spot.scenes.join('-')}`;
             timeline = timeline.filter((item) => item.id !== span);
-            timeline.push({ id: span, cue: spot.cue, ...(spot.trigger ? { trigger: spot.trigger, reason: spot.reason } : {}),
+            timeline.push({ id: span, cue: spot.cue, perspective: spot.perspective, audienceChange: spot.audienceChange,
+                reason: spot.reason, ...(spot.coverage ? { coverage: spot.coverage } : {}), ...(spot.trigger ? { trigger: spot.trigger } : {}),
                 start: start ?? { shotId: cards[0].id, atSeconds: 0 }, end: end ?? { shotId: cards[cards.length - 1].id, atSeconds: 'end' },
                 ...(spot.sourceStartSeconds ? { sourceStartSeconds: spot.sourceStartSeconds } : {}),
                 fadeInSeconds: fadeIn ?? 0.5, fadeOutSeconds: fadeOut ?? 1,
@@ -2705,10 +2744,8 @@ export function writeStoryMusic(args) {
         if (!used.has(name))
             notes.push({ level: 'warn', where: `cue ${name}`, what: 'no span plays this cue' });
     }
-    if (project.saved && !project.model && cues.some(([, cue]) => cue?.direction || cue?.prompt || cue?.prompts))
-        notes.push({ level: 'warn', where: 'music', what: 'no music model is saved (models.music) — choose one through project_manage before these cues are generated; a file made for another episode is not a substitute' });
     return { ...result, findings: [...result.findings, ...notes],
-        spotting: { ...report, cues: cues.map(([name, cue]) => ({ name, source: cue?.asset ? 'asset' : 'generated', ...(cue?.reason ? { reason: cue.reason } : {}) })), direction: project.direction } };
+        spotting: { ...report, cues: cues.map(([name, cue]) => ({ name, source: cue?.asset ? 'asset' : cue?.recording ? 'ace' : cue?.identity ? 'ace_pending' : 'legacy_unknown', ...(cue?.identity ? { identity: cue.identity } : {}), ...(cue?.direction ? { direction: cue.direction } : {}), ...(cue?.recording ? { recording: cue.recording } : {}), ...(cue?.reason ? { reason: cue.reason } : {}) })), direction: project.direction } };
 }
 const cliches = () => loadFromHere(join(REFERENCES_DIR, 'cliches.js'));
 /** A new episode board whose type applies clichés by default starts with an open record, so every write says it is undecided. */

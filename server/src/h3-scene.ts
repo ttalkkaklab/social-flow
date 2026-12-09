@@ -112,10 +112,10 @@ function mixDirection(text: string | undefined, cues: Set<string>, scope = ''): 
 
 // Check the actual wire text, including stored prompts, shot actions and scene
 // briefs. Recognize the music role regardless of which verb introduces it.
-function assertUnscoredPrompt(prompt: string, lines: string[]) {
+export function assertUnscoredPrompt(prompt: string, lines: string[], reservedSources: string[] = []) {
   const direction = promptSpans(prompt,lines).map(span => span.quoted ? ' ' : span.text).join('')
     .replace(/\{[\w-]+\.soundtrack\}/gi,' ');
-  const role = /\b(?:background (?:music|score|soundtrack)|non[- ]?diegetic (?:music|score|soundtrack|theme|cue)|(?:cinematic|film|instrumental|musical|orchestral) (?:music|score|soundtrack|cue|theme|sting)|underscore|bgm|music|score|soundtrack)\b/gi;
+  const role = /\b(?:background (?:music|score|soundtrack)|non[- ]?diegetic (?:music|score|soundtrack|theme|cue)|(?:cinematic|film|instrumental|musical|orchestral) (?:music|score|soundtrack|cue|theme|sting)|underscore|leitmotif|ostinato|(?:musical )?stinger|bgm|music|score|soundtrack|song|tune)\b/gi;
   const source = /\b(?:radio|speakers?|television|tv|phone|headphones|stereo|jukebox|sound system|band|orchestra|choir|musicians?|buskers?|singers?|\w+ists?|piano|violin|guitar|flute|organ|drums?|music box)\b/i;
   // In scoring notes the instrument often stands for the cue: "strings rise beneath her last words".
   const layer = /\b(?:strings|violins?|cellos?|brass|woodwinds?|piano|percussion|synths?|melody|ostinato|chords?)\b(?=\s+(?:(?:should|will|slowly|gently|gradually)\s+)*(?:(?:rises?|swells?|builds?|plays?|enters?|fades?(?: in| out)?)\s+)?(?:under(?:neath)?|beneath|over|behind)\s+(?:[\w'’-]+\s+){0,4}(?:words?|lines?|dialogue|reveal|scene|speech|voice|credits)\b)/gi;
@@ -131,14 +131,21 @@ function assertUnscoredPrompt(prompt: string, lines: string[]) {
       // the same sentence is evaluated independently.
       const origin = /^\s+(?:(?:is playing|(?:is|can be) heard|plays|comes|coming|playing|drifts|spills|emanates|filters)\s+)?(?:from|on|through)\s+((?:[\w-]+\s+){0,3}[\w-]+)/i.exec(after);
       const player = /([\w -]+?)\s+(?:plays?|is playing|emits?|broadcasts?|performs?)\s+(?:(?!(?:and|or|then|with)\b)[\w-]+\s+){0,3}$/i.exec(before);
-      if ((origin && source.test(origin[1])) || (player && source.test(player[1].trim().split(/\s+/).slice(-2).join(' ')))) continue;
-      if (/(?:['’]s\s+)$/i.test(before) && source.test(before.trim().split(/\s+/).at(-1) ?? '')) continue;
-      if (/^music$/i.test(match[0]) && /\b(?:radio|television|tv|stereo|jukebox)\s+$/i.test(before)) continue;
+      // A selected radio song is supplied in post. Keep its physical cause in the scene.
+      const possessive = /\b([\w-]+)['’]s\s+$/i.exec(before);
+      const deviceLabel = /\b(radio|television|tv|stereo|jukebox)\s+$/i.exec(before);
+      const location = origin?.[1] || player?.[1]?.trim().split(/\s+/).slice(-2).join(' ') || possessive?.[1] || deviceLabel?.[1];
+      const namedDevice = source.exec(location || '')?.[0].toLowerCase();
+      if (namedDevice && reservedSources.some(item => item.toLowerCase().split(/[^a-z]+/).includes(namedDevice)))
+        throw new Error('scene_music_conflict: the editor supplies the selected song from ' + namedDevice);
+      if (/^stinger$/i.test(match[0]) && /\b(?:bee|wasp|scorpion|hornet)(?:['’]s)?\s+$/i.test(before)) continue;
+      if (namedDevice) continue;
+      if (/^(?:song|tune)$/i.test(match[0]) && !/\b(?:add|compose|include|generate|overlay)\s+(?:(?:a|an|the|new|background)\s+)*$/i.test(before)) continue;
       // These words also name objects, sports actions and source-media slots.
       if (/^music$/i.test(match[0]) && (/^\s+(?:box|stand|sheets?|room|teacher|class|lesson|store|shop)\b/i.test(after) || /\bsheet\s+$/i.test(before))) continue;
-      if (/^score$/i.test(match[0]) && (/^\s+(?:a goal|a point|the winner|board|sheets?)\b/i.test(after) || /\b(?:game|match|test|exam|final|team|tied|check(?:s|ed)? the)\s+$/i.test(before) || /^\s*(?:is|reads|shows|reaches|:)\s*\d/i.test(after))) continue;
+      if (/^score$/i.test(match[0]) && (/^\s+(?:(?:a|the|another|their|her|his) (?:goal|point|basket|touchdown|run)|the winner|board|sheets?)\b/i.test(after) || /\b(?:game|match|test|exam|final|team|tied|check(?:s|ed)? the)\s+$/i.test(before) || /^\s*(?:is|reads|shows|reaches|:)\s*\d/i.test(after))) continue;
       if (/^soundtrack$/i.test(match[0]) && /\b(?:native|source|original|scene|continuous)\s+$/i.test(before)) continue;
-      throw new Error('scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from ACE');
+      throw new Error('scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from ACE: ' + clause.trim());
     }
   }
 }
@@ -619,8 +626,10 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       scoped = scoped.slice(0,at) + ' ' + cameraNotes[i] + ' ' + scoped.slice(at);
     }
   }
-  const prompt = withOpeningSoundCues(stored === undefined ? scoped :
+  const sourceSound = load('../../skills/_shared/music-spotting.js').sourceMusicDirection(board,cards[0]?.scene);
+  const nativePrompt = withOpeningSoundCues(stored === undefined ? scoped :
     [scoped, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards);
+  const prompt = [nativePrompt, sourceSound].filter(Boolean).join('\n');
   if (!backgroundMusic) assertUnscoredPrompt(prompt,[...spoken]);
   if (stored !== undefined) {
     // The shared video planner binds visible cast after each adapter has assigned its final media slots.

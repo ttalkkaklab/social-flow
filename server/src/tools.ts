@@ -18,7 +18,7 @@ import { DURATION_TOOLS } from './video-duration.js';
 import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
 import { CHANNEL_SLUG_RE } from './config.js';
-import { guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
@@ -1096,7 +1096,7 @@ Story: read the synopsis and detailed story with \`story_read\` and save prose w
 
 Storyboard: direct sequences, scenes and shots with \`storyboard_sequence\`, \`storyboard_scene\` and \`storyboard_shot\`. Use \`story_cliche\`, \`shot_characters\`, \`shot_dialogue\`, \`story_music\` and \`shot_icons\` for their named fields. Use \`shot_prompt\` for action, ending, sound and speaker bindings. Review and edit with \`storyboard_read\`, \`storyboard_apply\` and \`storyboard_check\`. Prompt: read and save shot image and scene or part video drafts with \`prompt_read\` and \`prompt_write\`. Glossary: look up visual styles and filming terms with \`glossary_read\` at any stage. Use \`shot_image\` for storyboard images, including Codex generation. When video is requested, use \`video_plan\` for the scene and its shots. Speech: \`speech_manage\` owns dialogue lines and audio bindings; \`tts_plan\` and \`tts_execute\` generate. Use \`tts_catalog\` for models and \`tts_status\` for receipts. Review: \`host_review\` prepares media evidence and records the host's own observations; it never scores.
 
-Images: \`image_catalog\` → \`image_plan\` → \`image_execute\`, then \`image_status\` after interruption. Preserve the saved model choice; legacy image adapters require imageContext for configured production. Host selections remain external handoffs. Music: \`music_catalog\` → \`music_plan\` → \`music_execute\` with the saved music model. Pass the returned \`planId\` to execution. Use \`music_status\` with the original \`requestId\` after an interruption. Sound effects: \`sfx_elevenlabs_generate\`. Free stock footage: \`stock_search\`. Research: serp_*, \`naver_search\`, datago_*, \`youtube_topic_scout\`.
+Images: \`image_catalog\` → \`image_plan\` → \`image_execute\`, then \`image_status\` after interruption. Preserve the saved model choice; legacy image adapters require imageContext for configured production. Host selections remain external handoffs. Music: use the connected ACE Music service for all new musical material. music_plan prepares a host handoff. Attach the selected download and song ID to the storyboard. Keep the cue pending if ACE is unavailable. Sound effects: \`sfx_elevenlabs_generate\`. Free stock footage: \`stock_search\`. Research: serp_*, \`naver_search\`, datago_*, \`youtube_topic_scout\`.
 
 TikTok: use \`tiktok_auth\` for OAuth, \`tiktok_upload\` for inbox drafts or \`tiktok_publish\` for approved Direct Post; each upload requires post-specific consent. Start private (SELF_ONLY), edit and verify the saved cover in ego lite, then make the same post public in the browser. If cover editing is blocked, keep it private. Direct Post completion is not public verification; never call tiktok_publish again to change visibility. Track the durable requestId with \`tiktok_status\`; never resubmit an uncertain request.
 
@@ -3938,7 +3938,7 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
             models: { type: 'object', additionalProperties: false, description: 'On first setup choose video and check credentials, then ask for the BGM and audience tonal-cue model from music_catalog or save music:{engine:"none"} for reuse or no score. Check the selected provider, then choose image and optional TTS (speech:{engine:"none"} to skip). Reuse saved choices.', properties: Object.fromEntries(['video', 'music', 'image', 'speech'].map(kind => [kind, {
               type: 'object', additionalProperties: false, description: `${kind} selection; fixed engines omit model, host uses host-managed.`,
               properties: {
-                engine: { type: 'string', enum: kind === 'video' ? ['host', ...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))] : kind === 'speech' ? ['none', 'gemini', 'elevenlabs', 'astra-genai', 'mlx-audio'] : kind === 'music' ? ['lyria', 'suno-api', 'elevenlabs', 'mlx', 'stable-audio-mlx', 'none'] : ['host', 'gpt-image', 'zimage', 'mlx', 'astra-genai', 'astra-genai-native'], description: 'Selected engine, e.g. host for an exposed host media tool.' },
+                engine: { type: 'string', enum: kind === 'video' ? ['host', ...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))] : kind === 'speech' ? ['none', 'gemini', 'elevenlabs', 'astra-genai', 'mlx-audio'] : kind === 'music' ? ['ace', 'lyria', 'suno-api', 'elevenlabs', 'mlx', 'stable-audio-mlx', 'none'] : ['host', 'gpt-image', 'zimage', 'mlx', 'astra-genai', 'astra-genai-native'], description: 'Selected engine, e.g. host for an exposed host media tool.' },
                 model: { type: 'string', description: 'Supported model ID, e.g. host-managed. Omit for astra, zimage and engine none (speech or music).' },
                 ...(!['speech', 'music'].includes(kind) ? { host: { type: 'string', description: 'Host CLI when engine is host, e.g. codex.' } } : {}),
                 ...(kind === 'video' ? { resolution: { type: 'string', description: 'Supported source resolution, e.g. 720p; GenAI takes WIDTHxHEIGHT: 576x1024 or 1024x576 by default, 736x1280 or 1280x736 when the user asks for the larger canvas.' },
@@ -4001,7 +4001,7 @@ Returns: a capability menu — video_generation, image_generation, tts, music_ge
     description: `List suggested genres, moods, and instruments for music generation.
 
 Use when the user asks what music styles are available (장르 목록) or wants inspiration. The lists are SUGGESTIONS, not a closed set — all music tools accept free-text descriptions beyond these. Read-only; makes no API call.
-Do NOT use to generate music — use music_plan → music_execute. The list is static; one call per session is enough.
+Prepare new cues with music_plan and submit the brief to connected ACE Music.
 
 Returns: categorized text lists — 32 genres, 25 moods, 22 instruments (non-exhaustive).`,
     inputSchema: {
@@ -5109,44 +5109,12 @@ Returns: set — the saved decision, its decisionSha256 and warnings; render —
     name: 'story_music',
     title: 'Decide each scene\'s music (music spotting)',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset) and give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. A scored scene plays from its first shot to its last unless start and end name a shot and a time inside it; sourceStartSeconds starts the cue later than its first second. Called with path alone it reports and writes nothing.
+    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset) and give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. For a score name perspective and audienceChange. Supply trigger and measured anchors or explicitly choose coverage whole_scene; sourceStartSeconds starts the cue later than its first second. Called with path alone it reports and writes nothing.
 
 Do NOT leave a scene without a decision because silence is the default — a scene nobody decided reads undecided, and the report lists payoff and turn scenes first. Do NOT name another episode's file as a cue: an original cue is generated for this episode after the user authorizes the spend. For separate beats in one scene, give each an id, trigger and measured start/end; repeat its id to update only that beat. Use gain points for a release under a specific word. Compare the selected excerpt with the dry scene.
 
 Returns: the file written or not, counts, findings (! violation · warning), and the spotting report — each scene's decision, cue and mismatch, the undecided scenes, the cues, and the saved direction.`,
-    inputSchema: {
-      type: 'object', additionalProperties: false,
-      properties: {
-        path: { type: 'string', description: 'The storyboard directory or its scenes.js' },
-        cues: { type: 'array', description: 'Named cues to add or revise', items: { type: 'object', additionalProperties: false, required: ['name', 'reason'], properties: {
-          name: { type: 'string', pattern: '^[a-zA-Z][a-zA-Z0-9_-]*$', description: 'Cue name, e.g. "tension"' },
-          direction: { type: 'object', additionalProperties: false, minProperties: 1, properties: Object.fromEntries(['mood','instruments','tempo','shape','dialogueSpace'].map(key => [key, { type: 'string', minLength: 1 }])) },
-          recording: { type: 'object', additionalProperties: false, required: ['songId','file','sha256'], properties: { songId: {type:'string'}, file: {type:'string',description:'Downloaded ACE file relative to storyboard'}, sha256: {type:'string',pattern:'^[a-f0-9]{64}$'} } },
-          prompt: { type: 'string', description: 'Historical input for earlier clients' },
-          asset: { type: 'string', description: 'A channel bed id (assets/audio/bgm/<id>.wav) used as it is. Give this or direction' },
-          reason: { type: 'string', description: 'What this cue does for the story, in one sentence' },
-        } } },
-        spots: { type: 'array', description: 'One decision per scene, or per run of scenes sharing a span', items: { type: 'object', additionalProperties: false, required: ['scenes', 'decision', 'reason'], properties: {
-          scenes: { type: 'array', minItems: 1, items: { type: 'integer', minimum: 1 }, description: 'Scene numbers; several only when they follow each other in playback order' },
-          decision: { type: 'string', enum: ['score', 'native', 'none'], description: 'native retains an existing scored H3 take, score plays a separate cue, and none leaves the scene unscored' },
-          reason: { type: 'string', description: 'Why music plays here, or why this scene stays without it' },
-          id: { type: 'string', pattern: '^[a-zA-Z0-9_-]+$', description: 'A named beat needs one scene, a trigger and start/end anchors. Other beats survive edits.' },
-          sync: { type:'object', additionalProperties:false, required:['shotId','atSeconds','leadSeconds','releaseSeconds'], description:'Alternative to explicit start/end: place the cue before a measured word or action and fade from that instant', properties:{shotId:{type:'string'},atSeconds:{type:'number',minimum:0},leadSeconds:{type:'number',minimum:0},releaseSeconds:{type:'number',minimum:0}} },
-          trigger: { type: 'string', description: 'The observed action or spoken words used to place this excerpt' },
-          gain: { type: 'array', items: { type:'object', additionalProperties:false, required:['atSeconds','gainDb'], properties:{atSeconds:{type:'number',minimum:0},gainDb:{type:'number',minimum:-60,maximum:12}} } },
-          cue: { type: 'string', description: 'The cue a scored spot plays' },
-          start: { type: 'object', additionalProperties: false, required: ['shotId', 'atSeconds'], description: 'Where the music enters; default is the first shot at 0', properties: {
-            shotId: { type: 'string', pattern: '^s\\d{4,}$' }, atSeconds: { description: 'Seconds from the shot start, or "end"', anyOf: [{ type: 'number', minimum: 0 }, { type: 'string', enum: ['end'] }] } } },
-          end: { type: 'object', additionalProperties: false, required: ['shotId', 'atSeconds'], description: 'Where the music leaves; default is the end of the last shot', properties: {
-            shotId: { type: 'string', pattern: '^s\\d{4,}$' }, atSeconds: { description: 'Seconds from the shot start, or "end"', anyOf: [{ type: 'number', minimum: 0 }, { type: 'string', enum: ['end'] }] } } },
-          sourceStartSeconds: { type: 'number', minimum: 0, description: 'Start the cue this far into its file, e.g. past a quiet opening or for a later section of one motif' },
-          fadeInSeconds: { type: 'number', minimum: 0, description: 'Default 0.5' },
-          fadeOutSeconds: { type: 'number', minimum: 0, description: 'Default 1' },
-          gainDb: { type: 'number', minimum: -60, maximum: 12, description: 'Level against the measured bed; omit for 0 dB. The build reports a span that ends up too quiet' },
-        } } },
-      },
-      required: ['path'],
-    },
+    inputSchema: zodToJsonSchema(storyMusicSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
   },
   {
     name: 'story_cliche',
@@ -5729,14 +5697,8 @@ const musicContextSchema = { type: 'object', description: 'Managed music context
 for (const tool of TOOLS) {
   const adapter = MUSIC_ADAPTERS[tool.name];
   if (!adapter) continue;
-  tool.description = adapter.purpose + ' For configured production, use music_plan → music_execute. Direct calls in that context require musicContext. ' + tool.description;
+  tool.description = 'Historical endpoint for ' + tool.name + '. New songs, scores and musical effects use the connected ACE Music service. Call music_plan for a host handoff.';
   tool.inputSchema.properties = { ...tool.inputSchema.properties, musicContext: musicContextSchema };
-  if (tool.name === 'suno_generate_sound') tool.description = 'Refused before submission: sunoapi.org documents no way to fetch a finished sounds task, so a billed sound could not be collected. Use music_catalog and explicitly select a supported V6 instrumental song instead. Does not automatically substitute models.';
-  if (tool.name === 'suno_generate') {
-    tool.inputSchema.properties.model = { type: 'string', enum: [...SUNO_V6_MODELS], default: DEFAULT_SUNO_MODEL, description: 'sunoapi.org third-party model ID, not a Suno Platform identifier.' };
-    tool.inputSchema.properties.lyrics = { type: 'string', maxLength: 5000, description: 'Lyrics, e.g. [Verse] followed by Korean lyrics. Preferred over prompt in custom mode.' };
-    tool.description = 'Generate songs using sunoapi.org, a third-party provider. Configured calls require musicContext. Use music_catalog to inspect choices; do NOT treat this as the Suno Platform official API. Returns local tracks and provider task ID. V6 custom mode requires style, lyrics or negativeTags; duration is 10–360 seconds. Non-custom mode requires style or lyrics; prompt alone is insufficient. Old V4/V5 models are retired.';
-  }
 }
 
 TOOLS.push(...UPSCALE_TOOLS);

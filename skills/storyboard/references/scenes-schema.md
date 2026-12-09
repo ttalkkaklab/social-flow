@@ -2323,14 +2323,12 @@ window.MUSIC = {
 };
 ```
 
-Each key names a cue. For new music, produce looks up the saved model in `music_catalog`,
-translates the cue's musical direction into its supported fields and calls `music_plan`
-and `music_execute`. Use `bpm`, `scale` and `seed` where the selected adapter supports them. `asset` skips generation and
+Each key names a cue. For new music, write the role and direction in `story_music`. Prepare the ACE brief with `music_plan`, send it to the connected ACE service and attach the selected download with its song ID and SHA-256. `asset` skips generation and
 uses a channel bed instead — the id `resolve-asset.py <channel dir> bgm <id>` resolves, which is
 `assets/audio/bgm/<id>.wav`. produce works out how long each cue has to run from the shots that use
 it; don't write a length.
 
-**`prompts` instead of `prompt`** hands Lyria the format it is built for — a weighted blend:
+**Historical Lyria cues** can contain a weighted blend:
 
 ```js
 tense: { prompts: [{ text: "warm low strings, leaves space for a spoken voiceover, no melody in the vocal range", weight: 1.0 },
@@ -2339,8 +2337,7 @@ tense: { prompts: [{ text: "warm low strings, leaves space for a spoken voiceove
 ```
 
 Each entry is `{ text, weight }`; weight is any non-zero number, 1.0 is the vendor's starting point
-and only the ratios matter. With a saved Lyria RealTime model, pass `prompts` in the plan's
-`args` and `density` and `brightness` (0–1) in `args.config`. Two cues that share their text and differ only in
+and only the ratios matter. Archived plans store weights in `args.prompts` and synthesis controls in `args.config`. Two cues that share their text and differ only in
 weights and density move less at the crossfade than two written from scratch — that is how a body
 cue and its tenser variant come from one material. A cue carries `prompt` or `prompts`, not both;
 a cue with neither and no `asset` is an error (`check-scenes.js`).
@@ -3873,12 +3870,11 @@ a one-millisecond fade. Omit either field on a later placement to keep it, or pa
 `null` to clear it. Playback stops when the WAV runs out. Choose
 a WAV long enough to reach the release, with any rising pitch, swell or changing texture
 already in the recording. For a new instrumental cue write its music direction in
-`sfxEntries[id].prompt`. The detailed board read returns its source for the saved music
-model. Its WAV plays independently of `MUSIC.$timeline`. A registered channel sound
+`sfxEntries[id].prompt`. The detailed board read returns its pending ACE Music source. Its WAV plays independently of `MUSIC.$timeline`. A registered channel sound
 can be reused with `sfxEntries[id].asset`. Keep physical sounds already present in the
 selected video on its soundtrack. Plan, place and remove through `storyboard_apply.audienceEffects`.
 On an existing board, `{op:"plan",source:"music",...}` sets `effect.audience.source` on
-that event alone. It uses the saved music model even when the same ID exists in the
+that event alone. Bind the ACE download in the SFX entry even when the same ID exists in the
 channel catalog. Omit `source` on a later edit to keep the choice or pass `null` to
 restore the board's default. A scene's `audienceSound` records the editorial decision
 independently. Both edits work on older boards with no `STORY.audienceSoundVersion`.

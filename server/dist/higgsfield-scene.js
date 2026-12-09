@@ -240,7 +240,8 @@ export function composeHiggsfieldScene(episode, board, cards, direction, options
     const lines = turns.map((turn) => turn.text);
     const symbolic = (text) => scenePromptTemplate(text, binding, '', lines).promptTemplate;
     const composedTemplate = symbolic(composed);
-    const template = withOpeningSoundCues(direction.prompt ?? composedTemplate, cards);
+    const sourceSound = load('../../skills/_shared/music-spotting.js').sourceMusicDirection(board, cards[0]?.scene);
+    const template = [withOpeningSoundCues(direction.prompt ?? composedTemplate, cards), sourceSound].filter(Boolean).join('\n');
     const resolved = resolveScenePrompt(template, binding, { strictReferences: true, composed: lines.join('\n'), lines });
     const error = resolved.issues.find(issue => issue.level === 'error');
     if (error)

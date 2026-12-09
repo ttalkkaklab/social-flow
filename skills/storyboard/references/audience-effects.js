@@ -30,7 +30,7 @@ function boardClock(board, dir, channel) {
   // Reused ids identify one timbre and one file, even when the shots phrase their directions differently.
   const firstDescription = new Map();
   for (const shot of order) for (const effect of Array.isArray(shot?.sound?.effects) ? shot.sound.effects : []) {
-    if (effect?.audience && (effect.audience.source === 'music' || (marked && !board.SFX?.[effect.sfx]?.asset)) &&
+    if (effect?.audience && (['music','ace'].includes(effect.audience.source) || (marked && !board.SFX?.[effect.sfx]?.asset)) &&
         effect.description && !firstDescription.has(effect.sfx))
       firstDescription.set(effect.sfx, effect.description);
   }
@@ -78,9 +78,16 @@ function boardClock(board, dir, channel) {
   }
   function sourceFor(effect) {
     const id = effect.sfx;
-    const music = effect.audience.source === 'music';
+    const ace = effect.audience.source === 'ace';
+    const music = ace || effect.audience.source === 'music';
     const entry = Object.hasOwn(board.SFX || {}, id) ? board.SFX[id] : undefined;
     if (!marked && !music) return catalogAsset(entry?.asset || id);
+    if (entry?.recording) {
+      const file = require('../../_shared/music-spotting.js').selectedRecording(entry, dir);
+      return { kind:'music', provider:'ace', songId:entry.recording.songId, assetId:id, path:file, available:true };
+    }
+    if (ace) return {kind:'music', provider:'ace', assetId:id, requestId:'audience-' + id, directory:episode, available:false, path:null,
+      prompt:entry?.prompt || effect.description, ...(entry?.seconds ? {seconds:entry.seconds} : {})};
     if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(id) ||
         (entry?.asset != null && (typeof entry.asset !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(entry.asset))))
       throw new Error('audience_asset_id_invalid: use a lowercase catalog id');
@@ -174,7 +181,15 @@ function patch(board, dir, args) {
     const book = { ...board.SFX };
     for (const [id, entry] of Object.entries(args.sfxEntries)) {
       if (Object.hasOwn(book, id)) {
-        if (canonical(book[id]) !== canonical(entry)) fail('audience_id_conflict', 'SFX', id, 'choose a new asset variant');
+        const { recording: previousRecording, ...previous } = book[id];
+        const { recording, ...next } = entry;
+        if (recording && canonical(previous) === canonical(next)) {
+          require('../../_shared/music-spotting.js').selectedRecording(entry, dir);
+          if (canonical(previousRecording) !== canonical(recording)) {
+            book[id] = entry;
+            changed.push({ sfx:id });
+          }
+        } else if (canonical(book[id]) !== canonical(entry)) fail('audience_id_conflict', 'SFX', id, 'choose a new asset variant');
       } else { Object.defineProperty(book, id, { value: entry, enumerable: true, configurable: true, writable: true }); changed.push({ sfx: id }); }
     }
     board.SFX = book;
@@ -201,6 +216,8 @@ function patch(board, dir, args) {
         }
         if (![e.sfx,e.description,e.trigger,e.audience.intent].every(v => typeof v === 'string' && v.trim()))
           fail('audience_plan_invalid', shotId, id, 'new plan needs sfx, description, trigger and intent');
+        if (!old && (e.audience.source === 'music' ||
+            (!e.audience.source && clock.row(shotId,e).source.kind === 'music'))) e.audience.source = 'ace';
       } else {
         if (!old) fail('audience_plan_invalid', shotId, id, 'plan this effect first');
         for (const k of ['end','fadeOutSeconds','sourceStartSeconds','fadeInSeconds']) {
