@@ -647,17 +647,21 @@
   .scene-band-body > .scene-workbench { margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
   .scene-band-body > :is(.production-review,.beat-notes,article.scene) { margin-inline: clamp(10px, 2vw, 20px); }
   .scene-band-body > article.scene:last-child { margin-bottom: var(--s3); }
-  .scene-camera-route { padding: var(--s4); margin-bottom: var(--s3); background: var(--card); border: 1px solid var(--hair); border-radius: var(--ds-radius-lg); }
-  .scene-camera-route h3 { margin: 0; font-size: var(--t-body); }
-  .scene-camera-route .scene-overview-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); }
+  .scene-overview-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); margin-bottom: var(--s3); }
   .scene-overview-head .scene-exit { align-self: center; margin: 0; }
-  .scene-camera-route > p { margin: var(--s2) 0; white-space: pre-line; }
-  .camera-anchors { display: flex; gap: var(--s3); overflow-x: auto; margin: var(--s3) 0 0; padding: 0 0 var(--s2); list-style: none; }
-  .camera-anchors > li { flex: 0 0 min(15rem, 82%); border-inline-start: 2px solid var(--hair); padding-inline-start: var(--s3); font-size: var(--t-cap); overflow-wrap: anywhere; }
-  .camera-anchors figure { margin: var(--s2) 0; }
-  .camera-anchors img { display: block; width: auto; max-width: 100%; max-height: 7rem; border-radius: var(--ds-radius-sm); }
-  .camera-anchors p { margin: var(--s1) 0; }
-  .camera-anchors small { color: var(--muted); }
+  .scene-camera-plan { padding: clamp(12px, 2vw, 20px); }
+  .camera-scope { font-size: var(--t-body); margin: 0 0 var(--s2); }
+  .camera-moves { list-style: none; padding: 0; margin: 0; }
+  .camera-moves > li { display: flex; align-items: center; gap: var(--s3); padding-block: var(--s2); }
+  .camera-moves > li + li { border-top: 1px solid var(--hair); }
+  .camera-moves .scene-direction-icon { flex: none; }
+  .camera-ranges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+  .camera-range { padding: 4px 8px; border-radius: var(--ds-radius-sm); background: var(--sunk); color: var(--accent-ink); font-size: var(--t-cap); font-variant-numeric: tabular-nums; }
+  .scene-camera-plan > details { margin-top: var(--s3); font-size: var(--t-cap); }
+  .camera-shots { margin: 0; padding: 0; list-style: none; }
+  .camera-shots li + li { margin-top: var(--s3); }
+  .camera-shots p, .camera-shots figure { margin: var(--s1) 0; }
+  .camera-shots img { display: block; width: auto; max-width: 100%; max-height: 7rem; border-radius: var(--ds-radius-sm); }
   .scene-missing-title { margin: 16px 16px 0; font-size: 1rem; }
   .scene-tab-bar { display: flex; padding: 10px clamp(12px, 2vw, 20px); border-bottom: 1px solid var(--hair); }
   .scene-tab-list { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px; gap: 2px; border-radius: 12px; background: var(--sunk); }
@@ -1083,7 +1087,7 @@
   .size-ico:is(.f-thing,.c-rise) { --tone: #805b22; --tint: #f6eedc; }
   .scene-direction-icon:is([data-attribute="story"],[data-attribute="end"],[data-attribute="continuity"],[data-attribute="T2V"]),
   .size-ico:is(.s-look,.c-travel) { --tone: #8a5039; --tint: #f6e9e2; }
-  .scene-direction-icon > svg.size-ico { width: 24px; height: 24px; padding: 0; color: inherit; background: none; box-shadow: none; border-radius: 0; }
+  .scene-direction-icon > svg { width: 24px; height: 24px; padding: 0; color: inherit; background: none; box-shadow: none; border-radius: 0; }
   .scene-direction-icon:has(.generation-label) { display: inline-flex; align-items: center; gap: 4px; width: auto; }
   .generation-label { font-size: var(--t-cap); font-weight: 700; }
   .scene-direction-icon:hover, .scene-direction-icon[aria-expanded="true"] { background: color-mix(in srgb, var(--tone) 12%, var(--tint)); border-color: var(--tone); }
@@ -2961,7 +2965,11 @@ window.STORYBOARD_READY = (async function () {
       if (!active.isConnected) { close(); return; }
       var r = active.getBoundingClientRect(), box = panel.getBoundingClientRect();
       panel.style.left = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - box.width - 8)) + 'px';
-      panel.style.top = (r.bottom + box.height <= innerHeight - 8 ? r.bottom : Math.max(8, r.top - box.height)) + 'px';
+      var above = r.top - 8, below = innerHeight - r.bottom - 8;
+      var openBelow = panel.scrollHeight + 2 <= below || below >= above;
+      panel.style.maxHeight = Math.max(0, Math.min(innerHeight - 16, openBelow ? below : above)) + 'px';
+      panel.style.top = openBelow ? Math.max(8, r.bottom) + 'px' : 'auto';
+      panel.style.bottom = openBelow ? 'auto' : Math.max(8, innerHeight - r.top) + 'px';
     }
     function show(button) {
       clearTimeout(timer);
@@ -3119,108 +3127,91 @@ window.STORYBOARD_READY = (async function () {
     return window.VIDEO_PRODUCTION_REVIEW.currentPlan((window.VIDEO_PRODUCTION || {}).candidates, grp.scene,
       ids || grp.items.map(function (item) { return item.s.id; }));
   }
-  function sceneCameraRouteHtml(scene, group, parts, exitIcon) {
-    var ko = LANG === 'ko', route = scene?.directionDefaults?.cameraPolicy;
-    var title = (parts.length ? T.sceneNamed(group.scene) + ' · ' : '') + (ko ? '씬 카메라 동선' : 'Scene camera path');
-    var heading = '<h3>' + esc(title) + '</h3>';
-    if (parts.length) heading = '<div class="scene-overview-head">' + heading + exitIcon + '</div>';
-    var sceneMoves = scene?.directionDefaults?.cameraMoves;
-    var html = '<section class="scene-camera-route" aria-label="' + esc(title) + '">' + heading;
-    if (route || !Array.isArray(sceneMoves)) html += '<p>' +
-      (route ? copy(route) : (ko ? '씬 전체의 카메라 동선이 아직 기록되지 않았습니다.' : 'The scene camera path has not been recorded.')) + '</p>';
-    if (Array.isArray(sceneMoves)) {
-      html += '<p>' + (ko ? '이동 구간 밖에서는 카메라 고정' : 'Hold the camera outside the listed moves') + '</p>';
-      sceneMoves.forEach(function (move) {
-        var owner = group.items.find(function (item) { return item.s.pictureBeat === move.pictureBeat; });
-        if (!owner) return;
-        var entry = window.FILM_TECHNIQUES.byId[move.technique];
-        html += '<div class="scene-move"><b>' + esc([T.shotCap(owner.i+1), entry?.label[LANG] || move.technique].join(' · ')) +
-          '</b><p>' + [[ko ? '이동 계기' : 'Cue',move.cue],[ko ? '피사체' : 'Subject',move.target],
-            [ko ? '이동 경로' : 'Path',move.path],[ko ? '도착 구도' : 'Landing',move.end],[ko ? '속도' : 'Speed',move.speed]]
-            .filter(function (field) { return field[1]; }).map(function (field) {
-              return '<b>' + field[0] + '</b> · ' + copy(field[1]);
-            }).join('<br>') + '</p></div>';
+  function cameraShotDetail(item, setup, scene, first) {
+    var shot = item.s, ko = LANG === 'ko', num = item.i + 1;
+    var html = '<li><a href="#shot-' + num + '">' + esc(T.shotCap(num)) + '</a>';
+    var cue = shot.timeline?.transitionCue || shot.transitionCue, transition = shot.timeline?.transition || shot.transition;
+    var join = {hard_cut:ko ? '컷' : 'Cut', on_cue:ko ? '동작에 맞춰 전환' : 'On cue', whip_pan:ko ? '휩 팬' : 'Whip pan',
+      foreground_wipe:ko ? '전경 와이프' : 'Foreground wipe', fade:ko ? '페이드' : 'Fade'}[transition];
+    if (cue || (transition && !first)) html += '<p>' + [transition && !first && (join || joinName(transition)), cue].filter(Boolean).map(copy).join(' · ') + '</p>';
+    var labels = ko ? {cue:'이동 계기',target:'피사체',path:'이동 경로',end:'도착 구도',speed:'속도',amplitude:'이동 폭'} :
+      {cue:'Cue',target:'Subject',path:'Path',end:'Landing',speed:'Speed',amplitude:'Extent'};
+    Object.keys(labels).forEach(function (key) {
+      if (setup[key]) html += '<p><b>' + labels[key] + '</b> · ' + copy(setup[key]) + '</p>';
+    });
+    var visual = shot.visual || {}, guides = guideShots.get(shot.id), frames = visual.guideFrames;
+    if (!frames?.length) frames = [{
+      picture:shot.pictureSources?.shot_reference?.opening || shot.shot?.videoDesign?.before,
+      path:shot.referenceImage || visual.frames?.start || (first && scene?.frames?.start), triggers:['opening']
+    }];
+    frames.forEach(function (frame, i) {
+      if (!frame) return;
+      var opening = frame.cameraAnchor === 'start' || frame.triggers?.includes('opening');
+      var checked = guides?.frames?.find(function (entry) {
+        return opening ? entry.cameraAnchor === 'start' || entry.triggers?.includes('opening') : entry.path === frame.path;
       });
-    }
-    var steps = [];
-    (parts.length ? parts : [group]).forEach(function (part, partIndex) {
-      var scope = part.scope || scene || {};
-      var resolved = window.SCENE_DIRECTION.resolve(scope, part.items.map(function (item) { return item.s; }));
-      part.items.forEach(function (item, index) {
-        var shot = item.s, visual = shot.visual || {}, camera = visual.camera || {}, row = resolved.shots[index].camera;
-        var mode = shot.shot?.render?.mode, still = mode === 'still_camera';
-        var move = still ? shot.shot.render.camera?.effect : !mode || mode === 'generated_video' ?
-          (row?.id && window.FILM_TECHNIQUES?.byId[row.id]?.label[LANG] || row?.value) : '';
-        var cue = shot.timeline?.transitionCue || shot.transitionCue;
-        var transition = shot.timeline?.transition || shot.transition || (Array.isArray(sceneMoves) && !cue && (!mode || mode === 'generated_video') ? 'hard_cut' : '');
-        var join;
-        if (index === 0 && partIndex === 0) join = ko ? '시작 구도' : 'Opening';
-        else if (index === 0) {
-          var entry = scene.parts[partIndex - 1]?.entryTransition;
-          join = (ko ? '파트 연결 · ' : 'Part join · ') + (entry ? joinName(entry.transition) : (ko ? '기본 컷' : 'Default cut'));
-          if (entry?.reason) join += ' · ' + entry.reason;
-        } else {
-          var named = {hard_cut:ko ? '컷' : 'Cut', on_cue:ko ? '동작에 맞춰 전환' : 'On cue', whip_pan:ko ? '휩 팬' : 'Whip pan',
-            foreground_wipe:ko ? '전경 와이프' : 'Foreground wipe', fade:ko ? '페이드' : 'Fade'}[transition];
-          join = [named || (transition && joinName(transition)), cue].filter(Boolean).join(' · ') ||
-            (scope.videoDirection?.oneTake ? (ko ? '같은 테이크' : 'Continuous take') : (ko ? '샷 연결 미기록' : 'Shot join not recorded'));
-        }
-        var num = item.i + 1, partLabel = part.letter ? part.label + ' · ' : '';
-        var step = '<li><a href="#shot-' + num + '">' + esc(partLabel + T.shotCap(num)) + '</a><p>' + copy(join) + '</p>';
-        var guides = guideShots.get(shot.id), frames = visual.guideFrames;
-        if (!Array.isArray(frames) || !frames.length) frames = [{
-          picture:shot.pictureSources?.shot_reference?.opening || shot.shot?.videoDesign?.before,
-          path:shot.referenceImage || visual.frames?.start || (index === 0 && scope.frames?.start), triggers:['opening']}];
-        frames.forEach(function (frame, i) {
-          if (!frame) return;
-          var opening = frame.cameraAnchor === 'start' || frame.triggers?.includes('opening');
-          var checked = guides?.frames?.find(function (entry) {
-            return opening ? entry.cameraAnchor === 'start' || entry.triggers?.includes('opening') : entry.path === frame.path;
-          });
-          var file = checked?.path || frame.path;
-          var picture = frame.picture || '', src = checked?.available === false ? '' : safeSrc(typeof file === 'string' ? file.trim() : '');
-          var role = i > 0 || !frame.triggers?.includes('opening') ? (ko ? '같은 샷의 구도' : 'Guide within this shot') : '';
-          if (frame.cameraAnchor) role = ({start:ko ? '무빙 시작' : 'Move start', via:ko ? '무빙 계속 · 경유' : 'Continuous move · waypoint',
-            end:ko ? '무빙 계속 · 도착' : 'Continuous move · landing'})[frame.cameraAnchor] || role;
-          if (!src && !picture && !role) return;
-          step += '<figure>' + (role ? '<small>' + esc(role) + '</small>' : '') +
-            (src ? '<img loading="lazy" alt="" src="' + esc(src) + '">' : '') +
-            (picture ? '<figcaption>' + copy(picture) + '</figcaption>' : '') + '</figure>';
-        });
-        if (still || !Array.isArray(sceneMoves) && (!mode || mode === 'generated_video')) {
-          step += '<p><b>' + (still ? (ko ? '스틸 효과' : 'Still effect') : (ko ? '카메라' : 'Camera')) + '</b> · ' +
-            (move ? copy(move) : (ko ? '미기록' : 'Not recorded')) + '</p>';
-          if (!still) [camera.cue, camera.path || camera.target, camera.end].filter(Boolean).forEach(function (line) { step += '<p>' + copy(line) + '</p>'; });
-        }
-        steps.push(step + '</li>');
+      var file = checked?.path || frame.path;
+      var src = checked?.available === false || typeof file !== 'string' ? '' : safeSrc(file.trim());
+      var role = {start:ko ? '무빙 시작' : 'Move start', via:ko ? '경유 구도' : 'Waypoint',
+        end:ko ? '도착 구도' : 'Landing'}[frame.cameraAnchor] || (i ? (ko ? '같은 샷의 구도' : 'Guide within this shot') : '');
+      if (src || frame.picture || role) html += '<figure>' + (role ? '<small>' + esc(role) + '</small>' : '') +
+        (src ? '<img loading="lazy" alt="" src="' + esc(src) + '">' : '') +
+        (frame.picture ? '<figcaption>' + copy(frame.picture) + '</figcaption>' : '') + '</figure>';
+    });
+    return html + '</li>';
+  }
+  function sceneCameraPanel(scene, groups) {
+    var ko = LANG === 'ko', sceneNo = groups[0].scene;
+    var issues = Array.from(new Set(groups.map(function (g) { return g.issue; }).filter(Boolean)));
+    var notice = issues.map(function (issue) { return '<p>' + esc(issue) + '</p>'; }).join('');
+    if (groups.length === 1 && groups[0].issue && !groups[0].letter) return '<div class="scene-camera-plan">' + notice + '</div>';
+    var plan = window.SCENE_DIRECTION.sceneCameraPlan(scene, groups), details = new Map();
+    groups.forEach(function (group, index) {
+      var setups = new Map(plan.parts[index].shots.map(function (shot) { return [shot.shotNo, shot]; }));
+      group.items.forEach(function (item, i) {
+        var num = item.i + 1;
+        if (setups.has(num)) details.set(num, cameraShotDetail(item, setups.get(num), group.scope || scene, i === 0));
       });
     });
-    return html + (steps.length ? '<ol class="camera-anchors">' + steps.join('') + '</ol>' : '') + '</section>';
+    var policy = scene?.directionDefaults?.cameraPolicy;
+    var body = plan.moves.map(function (move) {
+      var still = move.medium === 'still_camera';
+      var entry = still ? window.FILM_TECHNIQUES.guide('still', move.movement) : window.FILM_TECHNIQUES.byId[move.technique];
+      var name = entry?.label[LANG] || move.movement || (ko ? '무빙 미정' : 'Move not set');
+      if (still) name = (ko ? '스틸 효과 · ' : 'Still effect · ') + name;
+      var shots = '';
+      var links = move.ranges.map(function (range) {
+        for (var n = range.firstShot; n <= range.lastShot; n++) shots += details.get(n);
+        var label = T.shotCap(range.firstShot) + (range.firstShot === range.lastShot ? '' : '–' + range.lastShot);
+        return '<a class="camera-range" href="#shot-' + range.firstShot + '">' +
+          (range.part ? '<b class="camera-range-part">' + esc(String(sceneNo) + range.part) + '</b> · ' : '') + esc(label) + '</a>';
+      }).join('');
+      var title = (ko ? '카메라 무빙 · ' : 'Camera movement · ') + name;
+      var glyph = move.technique && camIcon(move.technique) || window.SHOT_DIRECTION.movementIcon(move.movement, still);
+      return '<li>' + detailControl('scene-camera-' + sceneNo + '-' + move.ranges[0].firstShot, 'camera', title,
+        glyph, '<ol class="camera-shots">' + shots + '</ol>', true) + '<div class="camera-ranges">' + links + '</div></li>';
+    }).join('');
+    var span = groups.length > 1 ? '<h3 class="camera-scope"><span class="camera-scope-scene">' + esc(T.sceneNamed(sceneNo)) +
+      '</span> · <span class="camera-range-part">' + esc(groups[0].label) + '</span>–<span class="camera-range-part">' +
+      esc(groups.at(-1).label) + '</span></h3>' : '';
+    return '<div class="scene-camera-plan">' + span + notice +
+      (body ? '<ul class="camera-moves">' + body + '</ul>' :
+        '<p>' + (ko ? '카메라 연출을 표시할 샷이 없습니다.' : 'No camera setups in this scene.') + '</p>') +
+      (policy ? '<details><summary>' + (ko ? '씬 전체 촬영 의도' : 'Whole-scene camera direction') +
+        '</summary><p>' + copy(policy) + '</p></details>' : '') + '</div>';
   }
   // A scene longer than one model call is generated in parts (scene-parts.js). The scene keeps its number;
   // its own fields direct part A and each later part carries its own prompt.
   function scenePartsOf(sc, grp) {
     if (!sc?.parts?.length) return [];
-    var cards = grp.items.map(function (item) { return item.s; });
-    var board = {STRUCTURE:{scenes:[sc]}, SCENES:cards}, parts;
-    try { parts = window.SCENE_PARTS.sceneParts(sc, cards); } catch { return []; }
-    return parts.map(function (part, index) {
-      var ids = part.shotIds, letter = part.letter, label = String(grp.scene) + letter;
-      var items = grp.items.filter(function (item) { return ids.includes(item.s.id); });
+    var parts;
+    try { parts = window.SCENE_PARTS.reviewParts(sc, grp.items); } catch (error) { grp.issue = error.message; return []; }
+    return parts.map(function (part) {
+      var label = String(grp.scene) + part.letter, items = part.items;
       var segment = (DOC.productionSegments || []).find(function (entry) {
         return entry.label === label && entry.start === items[0].i + 1 && entry.end === items[items.length - 1].i + 1;
       });
-      var view, scene, issue;
-      try {
-        view = window.SCENE_PARTS.partView(board, grp.scene, letter);
-        scene = view.STRUCTURE.scenes[0];
-      } catch (error) {
-        // A draft with conflicting boundary frames still shows its own declared fields.
-        scene = Object.assign({no:sc.no, place:sc.place, time:sc.time, music:sc.music}, index ? sc.parts[index - 1] : sc, {part:letter});
-        issue = error.message;
-      }
-      return {scene:grp.scene, key:grp.scene + '-' + letter, label:label, letter:letter, ids:ids, items:items,
-        title:segment?.title, slug:grp.slug, scope:scene, board:view, issue:issue};
+      return Object.assign({}, part, {scene:grp.scene, key:grp.scene + '-' + part.letter, label:label, title:segment?.title, slug:grp.slug});
     });
   }
   function scenePlayers(grp, parts) {
@@ -3327,8 +3318,14 @@ window.STORYBOARD_READY = (async function () {
       (approved && plan && plan.requestId === approved.requestId ? '<p>' +
         esc((ko ? "승인 기록 · " : "Approval record · ") + approved.requestId + " · " + String(approved.at).slice(0,10)) + '</p>' : '') + '</section>';
   }
-  function sceneSettingsHtml(sc, grp, defaults) {
-    var ko = LANG === 'ko', settings = '', controls = sc ? directionAttributes(sc, defaults) : '';
+  function sceneSettingsHtml(sc, grp, coverage) {
+    var ko = LANG === 'ko', settings = '', controls = '';
+    if (sc) {
+      var defaults = Object.assign({}, coverage.defaults);
+      delete defaults.camera;
+      delete defaults.cameraPolicy;
+      controls = directionAttributes(sc, defaults);
+    }
     var speakers = new Set(sc && sc.speakers || []), visible = new Set(), extras = new Set();
     grp.items.forEach(function (item) {
       var shot = item.s, vis = shot.visual || {};
@@ -3373,12 +3370,11 @@ window.STORYBOARD_READY = (async function () {
 
     return body ? '<div class="scene-notes">' + body + '</div>' : '';
   }
-  function sceneNotesHtml(grp, settings, audio, prompt) {
+  function sceneNotesHtml(grp, settings, audio, prompt, camera) {
     var ko = LANG === "ko", prefix = "scene-notes-" + (grp.key || grp.scene);
-    var tabs = [
-      { key: "settings", title: ko ? "설정정보" : "Settings", body: settings },
-      { key: "sound", title: ko ? "음악·심리음" : "Music & audience sound", body: '<div class="scene-notes-grid">' + audio + '</div>' }
-    ];
+    var tabs = [{ key: "settings", title: ko ? "설정정보" : "Settings", body: settings }];
+    if (camera) tabs.push({ key: "camera", title: ko ? "카메라 연출" : "Camera direction", body: camera });
+    tabs.push({ key: "sound", title: ko ? "음악·심리음" : "Music & audience sound", body: '<div class="scene-notes-grid">' + audio + '</div>' });
     if (prompt) tabs.push({ key: "prompt", title: ko ? "영상 프롬프트" : "Video prompt", body: prompt });
     var buttons = "", panels = "";
     tabs.forEach(function (tab, i) {
@@ -6176,12 +6172,18 @@ window.STORYBOARD_READY = (async function () {
     var players = hasSceneField ? scenePlayers(grp, parts) : [];
     var exitIcon = hasSceneField ? sceneExitIcon(grp, parent) : '';
     var routeHtml = hasSceneField ? sceneRenderHtml(parent, grp.items) : '';
-    var cameraRoute = hasSceneField ? sceneCameraRouteHtml(parent, grp, parts, exitIcon) : '';
-    if (parts.length) h += '<div id="scene-' + esc(String(grp.scene)) + '">' + cameraRoute;
-    (parts.length ? parts : [grp]).forEach(function (card,index) { renderSceneCard(card, parent, players, index === 0, index === parts.length - 1 || !parts.length, parts.length ? '' : cameraRoute, index === 0 ? routeHtml : '', exitIcon); });
+    if (parts.length) {
+      h += '<div id="scene-' + esc(String(grp.scene)) + '"><div class="scene-overview-head"><b>' +
+        esc(T.sceneNamed(grp.scene)) + '</b>' + exitIcon + '</div>';
+    }
+    var cards = parts.length ? parts : [grp];
+    var camera = hasSceneField ? sceneCameraPanel(parent, cards) : '';
+    cards.forEach(function (card,index) {
+      renderSceneCard(card, parent, players, index === 0, index === cards.length - 1, index === 0 ? routeHtml : '', exitIcon, index === 0 ? camera : '');
+    });
     if (parts.length) h += "</div>";
   });
-  function renderSceneCard(grp, parent, players, firstPart, lastPart, cameraRoute, routeHtml, exitIcon) {
+  function renderSceneCard(grp, parent, players, firstPart, lastPart, routeHtml, exitIcon, camera) {
     var entry = !lastPart && parent?.parts?.[grp.letter.charCodeAt(0) - 65]?.entryTransition;
     var partJoin = entry?.transition || 'cut';
     var sc = grp.scope || parent, coverage;
@@ -6212,7 +6214,7 @@ window.STORYBOARD_READY = (async function () {
            sceneOutHtml(sc) + (lastPart ? exitIcon : '<span class="scene-exit part-join" data-part-join="' + esc(partJoin) + '" title="' + esc(entry?.reason || '') + '">' + joinIcon(partJoin) +
              (LANG === 'ko' ? '다음 파트 연결 · 편집 · ' : 'Next part · edit · ') + esc(entry ? joinName(partJoin) : (LANG === 'ko' ? '바로 전환' : 'straight cut')) + '</span>') + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + esc(guideStats) + "</span>" +
-           '</summary><div class="scene-band-body">' + cameraRoute;
+           '</summary><div class="scene-band-body">';
       if (firstPart && safeSrc(parent?.blenderSheetReview)) {
         h += '<p><a class="shot-references__link" href="' + esc(parent.blenderSheetReview) + '">' +
           esc(LANG === 'ko' ? '캐릭터·소품 Blender 시트' : 'Character and prop Blender sheets') + '</a></p>';
@@ -6226,12 +6228,12 @@ window.STORYBOARD_READY = (async function () {
         h += '<details class="scene-note"><summary>' + esc(label) + '</summary><video controls playsinline preload="none" style="width:100%;max-height:60vh" aria-label="' + esc(label) + '" src="' + esc(reel.clip) + '"></video></details>';
       });
       h += sceneMediaHtml(grp, takes);
-      var settings = sceneSettingsHtml(sc, grp, coverage.defaults) + sceneDesignNotes(grp.scene);
+      var settings = sceneSettingsHtml(sc, grp, coverage) + sceneDesignNotes(grp.scene);
       if (grp.issue) settings += '<p class="note-warning">' + esc(grp.issue) + '</p>';
       h += sceneNotesHtml(grp, settings,
         musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow, grp.letter ? grp : null) +
         (DOC.audioNotes?.[grp.scene] ? '<div class="note">' + copy(DOC.audioNotes[grp.scene]) + '</div>' : ''),
-        grp.letter ? partPromptHtml(grp) : sceneVideoPromptHtml(sc, grp));
+        grp.letter ? partPromptHtml(grp) : sceneVideoPromptHtml(sc, grp), camera);
       if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG,
         grp.scene, CONTENT.language, takes.length > 0, DOC.scenePlayback?.[grp.scene]?.requestIds, grp.letter ? grp : null);
     }
@@ -6512,7 +6514,6 @@ window.STORYBOARD_READY = (async function () {
   audiencePlan.scenes.forEach(function (row) {
     if (hasSceneField && shotGroups.some(function (group) { return group.scene === row.no; })) return;
     h += '<section class="scene-workbench"><h3 class="scene-missing-title">' + esc(T.sceneNamed(row.no)) + '</h3>' +
-      sceneCameraRouteHtml(stScene(row.no), {scene:row.no, items:[]}, []) +
       audienceCard(row.no, row) + '</section>';
   });
 

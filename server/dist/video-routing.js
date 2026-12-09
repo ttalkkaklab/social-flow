@@ -38,7 +38,7 @@ import { readImageMetadata } from './image-media.js';
 import { formatReferenceLabel, promptGuidance, referenceAdvice, scenePromptProfile, usesGeneratedVoice } from './scene-prompt-profile.js';
 import { prepareVideoVoice, sampleSeconds } from './video-voice.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
+import { checkStoredCamera, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
@@ -838,6 +838,12 @@ export function planVideo(raw, persist = true) {
 }
 /** Only the complete request derived from this storyboard revision can enter production. */
 function storyboardPlan(input, resolved, historical = false) {
+    const { context } = resolved;
+    const saved = context.sceneDirection?.prompt;
+    if (!historical && saved && context.sceneMembers) {
+        const owner = context.board.STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
+        checkStoredCamera(saved, owner, context.sceneMembers, context.selection.model === 'minimax-h3');
+    }
     const { prompt, ...fromBoard } = input;
     const plan = buildFittedPlan(fromBoard, resolved, false, historical);
     if (prompt !== undefined && prompt !== plan.promptTemplate && prompt !== plan.args.prompt && prompt !== plan.authoredPrompt)

@@ -198,6 +198,25 @@ function partView(board, sceneNo, letter) {
       : members.has(card.id) ? copies.find(copy => copy.id === card.id) : {...card, scene:undefined})};
 }
 
+// Preserve episode shot numbers while resolving each part's own direction for readers and the review page.
+function reviewParts(scene, items) {
+  const cards = items.map(item => item.s);
+  const board = {STRUCTURE:{scenes:[scene]}, SCENES:cards};
+  return sceneParts(scene,cards).map(({letter,shotIds:ids},index) => {
+    const members = new Set(ids);
+    const part = {letter, ids, items:items.filter(item => members.has(item.s.id))};
+    try {
+      const view = partView(board, scene.no, letter);
+      return {...part, scope:view.STRUCTURE.scenes[0], board:view};
+    } catch (error) {
+      // A draft with conflicting boundary frames still shows its own declared fields.
+      const {no,place,time,music,render,directionDefaults} = scene;
+      return {...part, scope:{no, place, time, music, render, directionDefaults,
+        ...(index ? scene.parts[index - 1] : scene), part:letter}, issue:error.message};
+    }
+  });
+}
+
 /** The part a shot belongs to, or undefined in a scene generated in one call. */
 function shotPart(board, shot) {
   const scene = board.STRUCTURE?.scenes?.find(row => row.no === shot?.scene);
@@ -206,7 +225,7 @@ function shotPart(board, shot) {
   return sceneParts(scene, cards).find(part => part.shotIds.includes(shot.id))?.letter;
 }
 
-const api = {LETTERS, TAKE_FIELDS, takeKey, takeLabel, sceneParts, partProblems, partView, shotPart,
+const api = {LETTERS, TAKE_FIELDS, takeKey, takeLabel, sceneParts, partProblems, partView, reviewParts, shotPart,
   spoken, rebaseStoryboardKeyframes, splitOpening, assignGroups};
 if (commonJS) module.exports = api;
 else root.SCENE_PARTS = api;

@@ -839,6 +839,7 @@ wide ones held without a reason, lengths by size, the longest shots with their a
 and any sentence standing as the same reason on several shots.
 These are counts of what was written, not targets. Revisit the shots where the reading and
 the content disagree before exporting the review.
+Read `sceneCameraRanges` in the scene’s Camera direction tab beside Settings on its first part. Each icon lists the parts and storyboard shot ranges where that movement applies. Open the icon for individual cues and landings. Follow a range to its first shot.
 Read `direction.heldBeats` against the story before using the shot images. Where the
 attention changes, compare staying still with moving on the decisive word or gesture.
 Save the chosen move's cue and landing, or the reason both subjects need to stay in view.

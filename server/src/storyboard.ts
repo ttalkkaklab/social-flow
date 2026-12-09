@@ -12,7 +12,7 @@ import { imageContext } from './image-routing.js';
 import { readImageState } from './image-state.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { speakerBindingSchema } from './video-voice.js';
-import { resolvedDirection, expressionWords } from './video-prompt.js';
+import { bindDraftCamera, resolvedDirection, expressionWords, type ShotCameraSetup } from './video-prompt.js';
 import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, placedJoinAudio, readOpeningReviewSummary, type HookPractice } from './opening-review.js';
 import { refreshAudienceReview, refreshVideoReview } from './video-review.js';
 import { characterPanels } from './video-image-inputs.js';
@@ -151,7 +151,7 @@ export function techniqueContract(): TechniqueContract {
 }
 interface CopiedReason { field: string; text: string; shots: string[] }
 /** The direction plan as counts and the sentences that repeat as a reason (shot-direction.js). */
-function shotDirection(): { facts(board: unknown): Record<string, unknown>; digest(board: unknown): string[]; playbackEntries(scenes: unknown[]): Array<{ s: Shot }>; copiedReasons(scenes: unknown, least?: number): CopiedReason[]; held(scenes: unknown): { sizes: Record<string, number>; wideWithoutReason: string[] } } {
+function shotDirection(): { facts(board: unknown): Record<string, unknown>; digest(board: unknown): string[]; playbackEntries(scenes: unknown[]): Array<{ s: Shot; i:number; unscheduled?:boolean }>; copiedReasons(scenes: unknown, least?: number): CopiedReason[]; held(scenes: unknown): { sizes: Record<string, number>; wideWithoutReason: string[] } } {
   return loadFromHere(join(REFERENCES_DIR, 'shot-direction.js')) as ReturnType<typeof shotDirection>;
 }
 export const techniqueSelectionSchema = z.array(z.object({
@@ -706,15 +706,57 @@ function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming
     note: 'Signals are review prompts, never merge instructions or quality failures. Compare the complete scene, including offscreen action. Recompute a proposed continuous performance and its selected video route before claiming it fits; separate-shot timing is not merged capacity. No files or approvals are changed.' };
 }
 
+type CameraPart = {part?:string; shots:ShotCameraSetup[]; issue?:string};
+type CameraGroup = {items:{s:Shot; i:number}[]; letter?:string; scope?:Scene; issue?:string};
+type CameraPlan = {parts:CameraPart[]; moves:{medium:string; movement:string|null; technique?:string;
+  ranges:{part?:string; firstShot:number; lastShot:number}[]}[]};
+
+export function boardCameraDirections(board:Board) {
+  const cards = sceneRenderShots(board);
+  const items = shotDirection().playbackEntries(cards).map(({s,i,unscheduled}) => {
+    const host = s.type === 'broll' && !unscheduled && s.after !== undefined ? s.after : i;
+    return {s, i, scene:cards[host].scene ?? host + 1};
+  });
+  const {reviewParts} = loadFromHere(join(REFERENCES_DIR,'scene-parts.js'));
+  const {sceneCameraPlan} = loadFromHere(join(REFERENCES_DIR,'scene-direction.js'));
+  const summaries = [];
+  const cameraParts = [];
+  for (const scene of board.STRUCTURE?.scenes ?? []) {
+    const members = items.filter(item => item.scene === scene.no);
+    let groups:CameraGroup[];
+    try {
+      groups = reviewParts(scene,members);
+    } catch (error) {
+      // A draft may name a part boundary whose shot has not been written yet.
+      const issue = (error as Error).message;
+      groups = [scene, ...scene.parts ?? []].map((_,i) => ({letter:String.fromCharCode(65+i), items:[], issue}));
+    }
+    const plan:CameraPlan = sceneCameraPlan(scene, groups.length ? groups : [{items:members}]);
+    const issues = [...new Set(plan.parts.flatMap(part => part.issue ? [part.issue] : []))];
+    summaries.push({sceneNo:scene.no, moves:plan.moves, ...(issues.length ? {issues} : {})});
+    cameraParts.push(...plan.parts.map(part => ({sceneNo:scene.no, ...part})));
+  }
+  return {sceneCameraRanges:summaries, cameraParts};
+}
+
+export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string) {
+  if (plan.issue) throw new Error(plan.issue);
+  const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(prompt,plan.shots));
+  assertCameraPrompt(scene,cards,bound,plan.part);
+  return bound;
+}
+
 /** Read plans and recorded evidence without claiming to have inspected media or validated reviews. */
 export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Record<string, unknown> {
   const { win, file, sha256 } = readBoard(args.path);
+  const {sceneCameraRanges} = boardCameraDirections(win);
   // The direction plan alone, small enough to read whole: no tree, catalogue or review context.
   if (args.level === 'direction') {
     const sceneExits = contract().sceneEditReview(win, undefined, placedJoinAudio(win,dirname(file)));
-    return {file, sha256, format:String(win.FORMAT ?? 'shorts-9x16'), direction:shotDirection().facts(win), sceneExits, sceneExitFindings:contract().sceneEditFindings(sceneExits)};
+    return {file, sha256, format:String(win.FORMAT ?? 'shorts-9x16'), direction:shotDirection().facts(win), sceneCameraRanges, sceneExits, sceneExitFindings:contract().sceneEditFindings(sceneExits)};
   }
   const result = contract().outline(win, args.level);
+  result.sceneCameraRanges = sceneCameraRanges;
   const story = win.STORY as { primaryHookType?: string; hookContractVersion?: number; hookFactors?: string[] } | undefined;
   const selected = hookContract().catalog.find(row => row.id === story?.primaryHookType);
   result.primaryHookType = selected?.id ?? null;
@@ -737,7 +779,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     contract: 'storyboard-integrity-v1', modulePath: runtimeFile,
     loadedAt: runtimeLoadedAt, loadedModuleSha256: runtimeModuleSha256,
     diskModuleSha256: createHash('sha256').update(readFileSync(runtimeFile)).digest('hex'),
-    features: ['sceneRenderFindings', 'boundaryReview', 'sceneCameraPlans', 'sceneVideoTiming', 'videoTiming', 'imageFraming', 'editImpact', 'scenarioContinuity', 'guideCoverage'],
+    features: ['sceneRenderFindings', 'boundaryReview', 'sceneCameraPlans', 'sceneCameraRanges', 'sceneVideoTiming', 'videoTiming', 'imageFraming', 'editImpact', 'scenarioContinuity', 'guideCoverage'],
     referenceModules: 'not_verified; module hashes exclude runtime-loaded skills and their require cache',
     note: 'Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating.',
   };
@@ -2068,14 +2110,18 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { completingSho
     // Completing an already prepared image adopts its result and the exact earlier prompt.
     requireSceneCameraReviews(episode,opts.completingShotImage ? win : next,promptScenes as number[],editing.files);
   }
-  for (const scene of next.STRUCTURE?.scenes ?? []) {
-    if (!scene.directionDefaults?.cameraMoves) continue;
-    const previous = win.STRUCTURE?.scenes?.find(row => row.no === scene.no);
-    const cards = (next.SCENES ?? []).filter(card => card.scene === scene.no);
-    for (const [i,take] of [scene,...scene.parts ?? []].entries()) {
-      const prior = 'from' in take ? previous?.parts?.find(p => p.from === take.from) : previous;
-      if (take.videoDirection?.prompt && take.videoDirection.prompt !== prior?.videoDirection?.prompt)
-        assertCameraPrompt(scene,cards,take.videoDirection.prompt,String.fromCharCode(65+i));
+  if (promptScenes.length) {
+    const {cameraParts} = boardCameraDirections(next);
+    for (const plan of cameraParts) {
+      if (!promptScenes.includes(plan.sceneNo)) continue;
+      const scene = next.STRUCTURE!.scenes.find(s => s.no === plan.sceneNo)!;
+      const take = plan.part && plan.part !== 'A' ? scene.parts?.[plan.part.charCodeAt(0)-66] : scene;
+      const previous = win.STRUCTURE?.scenes?.find(s => s.no === scene.no);
+      const prior = take && 'from' in take ? previous?.parts?.find(p => p.from === take.from) : previous;
+      if (take?.videoDirection?.prompt && take.videoDirection.prompt !== prior?.videoDirection?.prompt) {
+        const cards = (next.SCENES ?? []).filter(card => card.scene === scene.no);
+        take.videoDirection.prompt = bindScenePrompt(scene,cards,plan,take.videoDirection.prompt);
+      }
     }
   }
   const bad = findings.some((f) => f.level === 'bad');
