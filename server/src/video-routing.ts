@@ -40,7 +40,7 @@ import { formatReferenceLabel, promptGuidance, referenceAdvice, scenePromptProfi
 import { prepareVideoVoice, sampleSeconds, type VoiceContinuity } from './video-voice.js';
 import type { ToolResult } from './handlers.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
+import { checkStoredCamera, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings, type PromptImage, type PromptIssue } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack, type ReplayReference } from './voice-replay.js';
@@ -840,6 +840,12 @@ export function planVideo(raw: unknown, persist = true): VideoPlan {
 }
 /** Only the complete request derived from this storyboard revision can enter production. */
 function storyboardPlan(input: PlanInput, resolved: ReturnType<typeof resolvePlanContext>, historical = false): VideoPlan {
+  const {context} = resolved;
+  const saved = context.sceneDirection?.prompt;
+  if (!historical && saved && context.sceneMembers) {
+    const owner = (context.board as Board).STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
+    checkStoredCamera(saved,owner,context.sceneMembers,context.selection.model === 'minimax-h3');
+  }
   const { prompt, ...fromBoard } = input;
   const plan = buildFittedPlan(fromBoard, resolved, false, historical);
   if (prompt !== undefined && prompt !== plan.promptTemplate && prompt !== plan.args.prompt && prompt !== plan.authoredPrompt)

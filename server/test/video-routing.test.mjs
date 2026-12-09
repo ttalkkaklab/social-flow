@@ -1,3 +1,4 @@
+import { bindDraftCamera } from '../dist/video-prompt.js';
 import { setupProject, png, reviewedFixture } from './workflow-fixture.mjs';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
@@ -3069,6 +3070,7 @@ test('H3 previews the saved shot against its physical route before submitting', 
  assert.deepEqual(check('The camera trucks beside the wagon through the arch and stops on the inner street.','valid'),[]);
  assert.match(check('The wagon enters the inner street. The camera trucks alongside a flag on the roof.','wrong-route').join(' '),/h3_camera_path_unconfirmed: s1/);
  assert.match(check('The wagon crosses the arch. The camera pans right.','wrong-family').join(' '),/h3_camera_contradicted: s1/);
+ assert.throws(()=>planVideo({episode:f.episode,sceneNo:1,requestId:'production-wrong-family',maxCostUsd:0}),/scene_camera_conflict/);
  assert.match(check('The wagon moves through the arch to the inner street.','actor-only').join(' '),/h3_camera_missing: s1/);
  delete card.visual.camera;
  assert.match(check('The wagon enters town.','scene-policy').join(' '),/h3_camera_route_unconfirmed/);
@@ -3286,7 +3288,14 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  assert.deepEqual(planVideo(input,false).args,paced.args);
  delete direction.h3Pacing; f.save();
  assert.equal(numbered(auto),auto.sceneRequest.prompt);
- direction.prompt='{hero.face} speaks in the voice of {hero.voice}: "You came."\nCut directly. {guest.face} speaks in the voice of {guest.voice}: "I stayed."';
+ const dialogue = ['{hero.face} speaks in the voice of {hero.voice}: "You came."',
+   'Cut directly. {guest.face} speaks in the voice of {guest.voice}: "I stayed."'];
+ direction.prompt=dialogue.join('\n'); f.save();
+ assert.throws(()=>planVideo(input),/scene_camera_scope/);
+ const numberedDraft = dialogue.map((line,i) => '[Shot '+(i+1)+'] '+line).join('\n');
+ direction.prompt=numberedDraft; f.save();
+ assert.throws(()=>planVideo(input),/scene_camera_missing/);
+ direction.prompt=bindDraftCamera(numberedDraft,[{shotId:f.board.SCENES[0].id,movement:'static'},{shotId:second.id,...tracking}]);
  f.save();
  const p=planVideo(input);
  assert.match(p.args.prompt,/"You came\."[\s\S]*"I stayed\."/);
@@ -4234,6 +4243,13 @@ test('a scene-owned move binds start, waypoint and landing to one H3 shot', t =>
  assert.deepEqual(plan.requiredPictures.map(p=>p.role),['camera-start-1','camera-via-2','camera-end-3']);
  assert.equal(new Set(plan.requiredPictures.map(p=>p.field)).size,3);
  assert.match(plan.args.prompt,/one uninterrupted camera move: start \{[^}]+\}, via \{[^}]+\}, end \{[^}]+\}/i);
+ const originalPrompt = scene.videoDirection.prompt;
+ scene.videoDirection.prompt = bindDraftCamera(originalPrompt,[{...move,shotId:card.id,movement:'tracking from behind'}]);
+ f.save();
+ const compiled = make().sceneRequest.prompt;
+ for (const text of [move.cue,move.path,move.end]) assert.equal(compiled.split(text).length-1, 1, text);
+ assert.doesNotMatch(compiled,/\[Storyboard camera\]/);
+ scene.videoDirection.prompt = originalPrompt;
  const pathBefore = move.path;
  move.path = 'Cut to an overhead insert of the boat.';
  assert.throws(f.save,/scene_camera_conflict/);

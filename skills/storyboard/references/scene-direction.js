@@ -279,7 +279,54 @@
     const common = Object.fromEntries(Object.entries(defaults).filter(([key]) => shots.every(rows => rows[key]?.source === 'scene' && (!['camera','cameraPolicy'].includes(key) || !Array.isArray(scene?.directionDefaults?.cameraMoves)))));
     return {defaults, common, shots};
   }
-  const api = {labels, plannedCamera, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
+  // Both the offline movement controls and prompt_read consume the compiler's resolved camera row.
+  function cameraSetup(card, row) {
+    const details = row?.planned ? row.route : card.visual?.camera;
+    const value = text(row?.value);
+    const slug = value.toLowerCase().replace(/[ _]+/g, '-');
+    const byName = catalogue().byId['camera.' + slug];
+    const technique = row?.id || (byName?.fields.movement && byName.id) ||
+      (value && catalogue().entries.find(entry => entry.fields.movement === value)?.id) ||
+      (/^(?:fixed|hold|locked(?:[- ]off)?|static)(?: (?:camera|frame|shot))?[.!]?$/i.test(value) ? 'camera.static' : undefined);
+    const setup = {shotId:card.id, movement:row?.value || null};
+    if (technique) setup.technique = technique;
+    for (const key of ['cue','target','path','end','amplitude','speed']) {
+      const value = key === 'speed' ? row?.speed : details?.[key];
+      if (text(value)) setup[key] = value;
+    }
+    return setup;
+  }
+  function sceneCameraPlan(scene, groups) {
+    const routing = typeof module === 'object' && module.exports ? require('./render-routing.js') : root.RENDER_ROUTING;
+    const moves = new Map();
+    const parts = groups.map(({letter, scope = scene, items, issue}) => {
+      const rows = resolve(scope || {}, items.map(item => item.s)).shots;
+      const shots = [];
+      let previous;
+      for (const [index, {s:card, i}] of items.entries()) {
+        const medium = scope?.render?.mode || card.shot?.render?.mode || 'generated_video';
+        if (!['generated_video','still_camera'].includes(medium) || !routing.isDirectedCard(card) || routing.suppliedFootage(card)) {
+          previous = undefined;
+          continue;
+        }
+        const setup = medium === 'still_camera'
+          ? {shotId:card.id, movement:card.shot?.render?.camera?.effect || null}
+          : cameraSetup(card, rows[index].camera);
+        const key = medium + ':' + (setup.technique || setup.movement || '');
+        const shotNo = i + 1;
+        shots.push({...setup, shotNo});
+        if (!moves.has(key)) moves.set(key, {medium, movement:setup.movement,
+          ...(setup.technique ? {technique:setup.technique} : {}), ranges:[]});
+        const ranges = moves.get(key).ranges;
+        if (previous === key && ranges.at(-1).lastShot + 1 === shotNo) ranges.at(-1).lastShot = shotNo;
+        else ranges.push({...(letter ? {part:letter} : {}), firstShot:shotNo, lastShot:shotNo});
+        previous = key;
+      }
+      return {...(letter ? {part:letter} : {}), shots, ...(issue ? {issue} : {})};
+    });
+    return {moves:[...moves.values()], parts};
+  }
+  const api = {labels, plannedCamera, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SCENE_DIRECTION = api;
 })(typeof window === 'object' ? window : globalThis);
