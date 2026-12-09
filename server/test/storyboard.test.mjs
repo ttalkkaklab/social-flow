@@ -635,6 +635,21 @@ describe('applyPatch', () => {
   });
 });
 
+it('writes one shot opening and keeps an archived result available on unrelated edits', () => {
+  const opening = {triggers:['opening'],picture:'She holds the cup.'};
+  const result = {triggers:['result'],picture:'Her hand is empty.'};
+  const cards = board();
+  cards[0] = {...cards[0],visual:{...cards[0].visual,guideFrames:[opening,result]}};
+  const structurePlan = structure([scene(1),scene(2)]);
+  const create = () => applyPatch({},storyboardApplySchema.parse({path:'x',set:{structure:structurePlan,shots:cards}}));
+  assert.throws(create,/shot_opening_image/);
+  cards[0].visual.guideFrames = [opening];
+  const saved = create().win;
+  saved.SCENES[0].visual.guideFrames.push(result);
+  const readBack = applyPatch(saved,storyboardApplySchema.parse({path:'x',draft:true})).win;
+  assert.deepEqual(readBack.SCENES[0].visual.guideFrames,[opening,result]);
+});
+
 describe('file round trip', () => {
   it('serialises every global in schema order and keeps the header, minus the approval line', () => {
     const shots = board();
@@ -756,6 +771,8 @@ describe('story first, then characters and lines', () => {
     assert.equal(read().links[0].status, 'missing_shot');
     writeStoryShots({path:dir, completeScene:2, shots:[]});
     writeStoryShots({path:dir, completeScene:8, shots:[]});
+    assert.deepEqual(readBoard(dir).win.SCENES.find(shot => shot.scene === 8).visual.guideFrames,
+      [{triggers:['opening'],picture:'A red ring.'}]);
     assert.equal(read().links[0].status, 'linked');
     assert.deepEqual(readBoard(dir).win.SCENES.map(s => s.scene), [8,2]);
     events[1].requires = [];
@@ -2197,6 +2214,33 @@ describe('images and the video prompt follow the icon attributes', () => {
     const completed = await ROUTES.shot_image({ path: dir, id: args.id, action: 'complete', requestId, usedReferenceImages });
     assert.equal(completed.isError, false);
     assert.equal(readBoard(dir).win.SCENES[0].visual.frames.start, 'images/' + requestId + '.png');
+  });
+  it('uses the selected opening guide in the shot and the video take that begins there', () => {
+    const {dir} = pictureBoard(); icons(dir);
+    const board = readBoard(dir).win;
+    const scene = board.STRUCTURE.scenes[0];
+    scene.frames = {start:'places/room.png'};
+    scene.parts = [{from:'s0002',frames:{start:'places/key.png'}}];
+    for (const card of board.SCENES) {
+      card.visual.guideFrames = [{triggers:['opening'],picture:'Mina stands by the window.'}];
+    }
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(board));
+    const a = make(dir,'s0001','start',{guideFrame:1});
+    const b = make(dir,'s0002','start',{guideFrame:1});
+    const verify = (letter, request) => {
+      const saved = readBoard(dir).win;
+      const part = sceneParts.partView(saved,1,letter);
+      const card = part.SCENES.find(card => card.scene === 1);
+      const selected = 'images/' + request.requestId + '.png';
+      assert.equal(part.STRUCTURE.scenes[0].frames.start,selected);
+      assert.equal(card.visual.guideFrames[0].path,selected);
+      assert.equal(card.referenceImage,selected);
+      assert.equal(card.pictureSources.shot_reference.image,selected);
+      if (letter === 'A') assert.equal(card.pictureSources.scene_start.image,selected);
+    };
+    verify('A',a); verify('B',b);
+    const replacement = make(dir,'s0002','start',{role:'shot_reference'});
+    verify('A',a); verify('B',replacement);
   });
   it('generates an indexed guide from its own composition and adopts only that row on host completion', async () => {
     const {dir} = pictureBoard(); icons(dir);

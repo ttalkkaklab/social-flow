@@ -102688,7 +102688,7 @@ var require_structure_contract = __commonJS({
         const owner = take === scene ? scene : { ...scene, videoDirection: { ...scene?.videoDirection, ...take?.videoDirection } };
         const direction = director.resolve(owner || {}, [shot]).shots[0];
         const pictureBeat = boundPictureBeat(shot, scene);
-        const renderMode = scene?.render?.mode ?? plan2.render?.mode;
+        const renderMode2 = scene?.render?.mode ?? plan2.render?.mode;
         const guides = Array.isArray(visual.guideFrames) ? visual.guideFrames : [];
         const openingGuides = guides.filter((guide) => guide?.triggers?.includes("opening") || guide?.cameraAnchor === "start");
         const openingGuide = openingGuides.find((guide) => guide.cameraAnchor === "start") || openingGuides[0];
@@ -102728,7 +102728,7 @@ var require_structure_contract = __commonJS({
           effects,
           ambience: shot.sound?.ambience,
           sfx: shot.sound?.sfx,
-          nativeAudio: shot.sound?.audioSource !== "speech" && visual.video?.generateAudio !== false && (!renderMode || renderMode === "generated_video"),
+          nativeAudio: shot.sound?.audioSource !== "speech" && visual.video?.generateAudio !== false && (!renderMode2 || renderMode2 === "generated_video"),
           fps,
           sourceIn: shot.edit?.in ?? 0,
           sourceOut: shot.edit?.out ?? null,
@@ -104072,10 +104072,12 @@ var require_structure_contract = __commonJS({
       function castGaps(win) {
         return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter((s2) => s2 && !["broll", "outro"].includes(s2.type) && !castOf(s2)).map((s2) => "shot " + (s2.id || "?") + " has no characters");
       }
-      const imageRoute = (s2) => ["still_camera", "generated_video"].includes(s2.shot && s2.shot.render && s2.shot.render.mode);
+      const renderMode = (win, card) => win.STRUCTURE?.scenes?.find((scene) => scene.no === card.scene)?.render?.mode ?? card.shot?.render?.mode;
+      const imageRoute = (win, card) => ["still_camera", "generated_video"].includes(renderMode(win, card));
       function frameOwner(win, shot) {
-        if (shot.shot?.render?.mode !== "generated_video") return void 0;
         const owner = win.STRUCTURE?.scenes?.find((scene) => scene.no === shot.scene);
+        if ((owner?.render?.mode ?? shot.shot?.render?.mode) !== "generated_video") return void 0;
+        if (owner?.render?.mode === "generated_video") return owner;
         if (owner && (owner.frames !== void 0 || owner.speakers !== void 0)) return owner;
         if (owner?.videoDirection?.referenceContinuity && text5(shot.referenceImage)) {
           const production = typeof module === "object" && module.exports ? require_production_mode() : root.PRODUCTION_MODE;
@@ -104093,19 +104095,22 @@ var require_structure_contract = __commonJS({
           const opening = shot.timeline?.images?.find((pin) => pin.role === "start" && pin.frame === shot.timeline.startFrame);
           if (text5(opening?.path)) return opening.path;
           const first = win.SCENES.find((card) => card?.scene === owner.no);
-          return first === shot ? owner.frames?.start : void 0;
+          const guide = shot.visual?.guideFrames?.find((row) => row.cameraAnchor === "start" || row.triggers?.includes("opening"));
+          const part = owner.parts?.find((part2) => part2.from === shot.id);
+          const stored = shot.shot?.render?.mode === "generated_video" && (owner.frames !== void 0 || owner.speakers !== void 0) ? shot.visual?.frames?.start : framePlan(shot).start;
+          return (first === shot ? owner.frames?.start : part?.frames?.start) || guide?.path || stored;
         }
         return shot.timeline?.images?.find((pin) => pin.role === "start")?.path || framePlan(shot).start;
       }
       function iconGaps(win) {
         return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter((s2) => s2 && !["broll", "outro"].includes(s2.type)).flatMap((s2) => {
           const p = s2.shot || {}, frames = s2.visual && s2.visual.frames;
-          if (!(p.render && p.render.mode)) return ["shot " + (s2.id || "?") + " has no render route"];
-          return imageRoute(s2) && !(p.size && p.angle && (frameOwner(win, s2) || frames && frames.mode)) ? ["shot " + (s2.id || "?") + " has no size, angle or frame plan"] : [];
+          if (!renderMode(win, s2)) return ["shot " + (s2.id || "?") + " has no render route"];
+          return imageRoute(win, s2) && !(p.size && p.angle && (frameOwner(win, s2) || frames && frames.mode)) ? ["shot " + (s2.id || "?") + " has no size, angle or frame plan"] : [];
         });
       }
       function imageGaps(win, sceneNo, available = () => true) {
-        return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter((s2) => PLACED(s2) && imageRoute(s2) && (sceneNo === void 0 || s2.scene === sceneNo)).flatMap((s2) => {
+        return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter((s2) => PLACED(s2) && imageRoute(win, s2) && (sceneNo === void 0 || s2.scene === sceneNo)).flatMap((s2) => {
           const id3 = "shot " + (s2.id || "?");
           const image2 = shotImage(win, s2);
           const owner = frameOwner(win, s2);
@@ -142419,10 +142424,10 @@ var cameraSchema = external_exports.record(external_exports.unknown()).superRefi
 var imagePromptRole = external_exports.enum(["start", "end", "shot_reference", "scene_start", "scene_end"]);
 var guideFramesSchema = external_exports.array(external_exports.object({
   triggers: external_exports.array(external_exports.enum(["opening", "speaker", "angle", "action_start", "reaction", "result", "continuity"])).nonempty(),
-  picture: nonEmpty.describe("Visible subject, framing and changed state in this composition"),
+  picture: nonEmpty.describe("Visible subject and framing at the shot opening or a marked camera waypoint or landing"),
   prompt: nonEmpty.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
-  required: external_exports.boolean().optional().describe("Require this composition in the video request, including an intermediate result or camera landing"),
+  required: external_exports.boolean().optional().describe("Require this composition in the video request, including a camera waypoint or landing"),
   path: nonEmpty.optional().describe("Inspected local composition image relative to the storyboard")
 }).strict());
 var visualSchema = external_exports.object({
@@ -143634,13 +143639,27 @@ function applyPatch(win, patch, opts = {}) {
     const original = priorById.get(shot.id) ?? (!originalShots[index]?.id ? originalShots[index] : void 0);
     if (shot.transition && shot.transition !== original?.transition) {
       const previous = next.SCENES[index - 1];
-      const scope = contract().joinOwner(scenes.find((scene) => scene.no === shot.scene), previous, shot);
+      const scope = contract().joinOwner(scenes.find((scene2) => scene2.no === shot.scene), previous, shot);
       if (scope === "opening") throw new Error("The opening shot of a generated take has no incoming edit");
       if (scope === "model") throw new Error("Use transitionCue on the incoming generated shot");
       if (scope === "part") throw new Error("Set entryTransition on the incoming scene part");
       if (scope === "scene" && (original || scenes.find((row) => row.no === previous.scene)?.exitTransition)) throw new Error("Use sceneExits to edit the outgoing scene");
     }
     const plan2 = shot.shot;
+    const scene = scenes.find((row) => row.no === shot.scene);
+    const mode = scene?.render?.mode ?? plan2?.render?.mode;
+    if (scene && (!mode || mode === "generated_video") && !["broll", "outro"].includes(shot.type)) {
+      const guides = shot.visual?.guideFrames ?? [];
+      const previous = original?.visual?.guideFrames ?? [];
+      const roles = (rows2) => rows2.map((row) => [row.cameraAnchor, row.triggers]);
+      if (guides.length && JSON.stringify(roles(guides)) !== JSON.stringify(roles(previous))) {
+        const [opening, ...rest] = guides;
+        if (!opening.triggers.includes("opening") || rest.some((row) => row.triggers.includes("opening") || !["via", "end"].includes(row.cameraAnchor ?? "")))
+          throw new Error("shot_opening_image: plan one opening per shot. Write continuous action and its result in shot_prompt. Put a cut on its own card. Reserve additional guides for a continuous camera move.");
+        if (rest.length && opening.cameraAnchor !== "start")
+          throw new Error("shot_opening_image: mark the moving shot opening as its camera start.");
+      }
+    }
     if (plan2?.size && plan2.size !== original?.shot?.size && V.SIZES.includes(plan2.size) && !V.SCALES.includes(plan2.size))
       throw new Error("shot_size: use a physical scale for size and set viewpoint, arrangement and cutRole independently");
     if (plan2?.angle === "over" && original?.shot?.angle !== "over")
@@ -144389,6 +144408,11 @@ function writeStoryShots(args) {
     });
     return at2;
   };
+  const plannedOpening = (scene, key) => {
+    if (scene?.render?.mode && scene.render.mode !== "generated_video") return void 0;
+    const picture2 = scene?.pictureBeats?.find((beat) => beat.key === key)?.opening;
+    return picture2 ? { guideFrames: [{ triggers: ["opening"], picture: picture2 }] } : void 0;
+  };
   const origin = /* @__PURE__ */ new Map();
   for (const { id: id3, pictureBeat, guideFrames, transitionCue, ...entry2 } of args.shots) {
     const owner = st.scenes.find((scene) => scene.no === entry2.scene);
@@ -144419,7 +144443,8 @@ function writeStoryShots(args) {
       shots.splice(old.scene === story.scene ? index : endOf(story.scene), 0, revised);
       continue;
     }
-    shots.splice(endOf(story.scene), 0, { type: "points", ...story, ...pictureBeat ? { pictureBeat } : {}, ...guideFrames ? { visual: { guideFrames } } : {} });
+    const visual = guideFrames ? { guideFrames } : plannedOpening(owner, pictureBeat);
+    shots.splice(endOf(story.scene), 0, { type: "points", ...story, ...pictureBeat ? { pictureBeat } : {}, ...visual ? { visual } : {} });
   }
   if (args.completeScene !== void 0) {
     const scene = st.scenes.find((row) => row.no === args.completeScene);
@@ -144438,13 +144463,17 @@ function writeStoryShots(args) {
     for (const beat of [...scene.pictureBeats].reverse()) {
       const index = shots.findIndex((shot) => shot.scene === scene.no && shot.pictureBeat === beat.key && shot.type !== "broll" && shot.type !== "outro");
       if (index >= 0) at2 = index;
-      else shots.splice(at2, 0, {
-        type: "points",
-        scene: scene.no,
-        pictureBeat: beat.key,
-        summary: beat.summary,
-        ...scene.locationId ? { locationId: scene.locationId } : { place: scene.place }
-      });
+      else {
+        const visual = plannedOpening(scene, beat.key);
+        shots.splice(at2, 0, {
+          type: "points",
+          scene: scene.no,
+          pictureBeat: beat.key,
+          summary: beat.summary,
+          ...visual ? { visual } : {},
+          ...scene.locationId ? { locationId: scene.locationId } : { place: scene.place }
+        });
+      }
     }
   }
   for (const scene of st.scenes) {
@@ -145508,13 +145537,14 @@ function shotImageSourceBasis(path43, id3, request, win = readOutline(path43).wi
     ...refsFor(cast),
     ...extras.flatMap((actor3) => refsFor([actor3]).filter((ref) => ref.wardrobe === "fitting" && ref.id.endsWith("-front")))
   ].map((ref) => ({ id: ref.id, path: resolve9(boardDir, ref.path), wardrobe: ref.wardrobe, defaultOutfit: ref.defaultOutfit })) : void 0;
-  const sceneBasis = request.sceneImageRole ? {
-    scene: win.STRUCTURE?.scenes.find((scene2) => scene2.no === shot.scene)?.frames,
-    members: (win.SCENES ?? []).filter((card) => card.scene === shot.scene).map((card) => card.id),
-    role: request.sceneImageRole,
-    speakers: win.STRUCTURE?.scenes.find((scene2) => scene2.no === shot.scene)?.speakers
-  } : void 0;
   const scene = win.STRUCTURE?.scenes.find((row) => row.no === shot.scene);
+  const sceneBasis = request.sceneImageRole ? {
+    scene: scene?.frames,
+    members: (win.SCENES ?? []).filter((card) => card.scene === shot.scene).map((card) => card.id),
+    ...request.guideFrame ? { parts: scene?.parts?.map((part) => [part.from, part.frames]) } : {},
+    role: request.sceneImageRole,
+    speakers: scene?.speakers
+  } : void 0;
   const opener = scene && request.sceneImageRole === "shot_reference" ? sceneImageOpening(win, scene) : void 0;
   const staging = request.stagingVersion ? {
     direction: sceneImageDirection(win, shot),
@@ -145567,23 +145597,26 @@ function shotImageRequest(args) {
     if (card.scene === void 0) throw new Error("camera_review_scene_missing: place shot " + args.id + " in a scene");
     requireSceneCameraReviews(episode, win, [card.scene]);
   }
+  const renderMode = owner?.render?.mode ?? card.shot?.render?.mode;
+  const openingGuide = owner && (!renderMode || renderMode === "generated_video") && (guide?.cameraAnchor === "start" || guide?.triggers.includes("opening"));
+  const adoptRole = role2 ?? (openingGuide ? "shot_reference" : void 0);
   const request = {
     ...buildShotImageRequest({ ...args, frame: frame2, role: role2, prompt }, win),
     stagingVersion: 3,
     ...args.guideFrame ? { guideFrame: args.guideFrame } : {},
-    ...role2 ? { sceneImageRole: role2, sceneNo: card.scene } : {}
+    ...adoptRole ? { sceneImageRole: adoptRole, sceneNo: card.scene } : {}
   };
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request.warnings.push({ level: "warn", code: "picture_coverage", where: `scene ${owner.no}`, what });
   const continuity = scenarioContinuity(scenesPath(args.path), win);
   request.warnings.push(...continuity.findings.filter((f3) => !f3.scenes.length || owner && f3.scenes.includes(owner.no)));
-  if (role2 === "scene_start" || role2 === "shot_reference") {
+  if (adoptRole === "scene_start" || adoptRole === "shot_reference") {
     const opening = pictureOpening(card, owner);
-    const source3 = card.pictureSources?.[role2];
-    const image2 = role2 === "scene_start" ? owner?.frames?.start : card.referenceImage;
+    const source3 = card.pictureSources?.[adoptRole];
+    const image2 = adoptRole === "scene_start" ? owner?.frames?.start : card.referenceImage;
     if (args.editExisting && !args.reframe) {
       if (source3 && source3.image === image2) request.pictureOpening = source3.opening;
-    } else if (card.pictureBeat || source3) request.pictureOpening = opening;
+    } else if (openingGuide || card.pictureBeat || source3) request.pictureOpening = opening;
   }
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request, win);
   return { ...request, sourceBasis, ...handoff.tracked ? { boardRevision: handoff.boardRevision } : {}, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...request.inputs, ...request.originalInputs ?? []])].map((file3) => [file3, createHash24("sha256").update(readFileSync31(file3)).digest("hex")])) };
@@ -146093,14 +146126,30 @@ function recordShotImage(args, request) {
     const target = request.guideFrame - 1;
     if (!guideFrames?.[target]) throw new Error("shot_image_guide_missing: guide row no longer exists");
     guideFrames[target] = { ...guideFrames[target], path: rel };
+    visual.guideFrames = guideFrames;
     shots[index] = { ...shots[index], visual: { ...shots[index].visual, guideFrames } };
-    const result2 = applyShotPromptEdits(args.path, sha2563, win, st, shots, request.boardRevision);
-    return { ...result2, findings: [...result2.findings, ...notes] };
+    if (!request.sceneImageRole) {
+      const result2 = applyShotPromptEdits(args.path, sha2563, win, st, shots, request.boardRevision);
+      return { ...result2, findings: [...result2.findings, ...notes] };
+    }
   }
   if (request.sceneImageRole) {
     const owner = st.scenes.find((scene) => scene.no === request.sceneNo);
     if (!owner || shots[index].scene !== owner.no) throw new Error("scene_image_scope: image owner changed");
     const staging = request.location ? { locationId: request.location } : {};
+    const cardBefore = (win.SCENES ?? [])[index];
+    const guide = cardBefore.visual?.guideFrames?.find((row) => row.triggers.includes("opening") || row.cameraAnchor === "start");
+    const first = shots.find((card2) => card2.scene === owner.no && !["broll", "outro"].includes(card2.type));
+    const take = first === shots[index] ? owner : owner.parts?.find((part) => part.from === args.id);
+    const sharedGuide = request.sceneImageRole === "shot_reference" && guide && (request.guideFrame || take?.frames?.start && take.frames.start === (cardBefore.referenceImage || guide.path));
+    if (sharedGuide) {
+      if (take) take.frames = { ...take.frames, start: rel };
+      const timeline = shots[index].timeline;
+      if (timeline?.images) shots[index] = { ...shots[index], timeline: {
+        ...timeline,
+        images: timeline.images.map((pin) => pin.role === "start" && pin.frame === timeline.startFrame ? { ...pin, path: rel } : pin)
+      } };
+    }
     if (request.sceneImageRole === "shot_reference") {
       shots[index] = { ...shots[index], referenceImage: rel, visual: { ...visual, ...staging, ...request.bystanders ? { bystanders: request.bystanders } : {} } };
     } else {
@@ -146115,13 +146164,23 @@ function recordShotImage(args, request) {
           visual: { ...visual, ...staging, ...request.bystanders ? { bystanders: request.bystanders } : {} }
         };
     }
+    const card = shots[index];
+    const guides = card.visual?.guideFrames;
+    if (guides?.length && request.sceneImageRole !== "scene_end" && (!card.referenceImage || card.referenceImage === rel)) {
+      const opening = guides.findIndex((row) => row.triggers.includes("opening") || row.cameraAnchor === "start");
+      if (opening >= 0) shots[index] = { ...card, visual: {
+        ...card.visual,
+        guideFrames: guides.map((row, i2) => i2 === opening ? { ...row, path: rel } : row)
+      } };
+    }
     if (request.pictureOpening !== void 0 && request.sceneImageRole !== "scene_end") {
-      const card = shots[index];
-      const basis = args.editExisting && !args.reframe ? card.pictureSources?.[request.sceneImageRole]?.basis : win.STORY?.shotBoundaryVersion === 1 ? startImageBasis(card, win.FORMAT, sceneImageDirection(win, card)) : void 0;
+      const card2 = shots[index];
+      const basis = args.editExisting && !args.reframe ? card2.pictureSources?.[request.sceneImageRole]?.basis : win.STORY?.shotBoundaryVersion === 1 ? startImageBasis(card2, win.FORMAT, sceneImageDirection(win, card2)) : void 0;
       const pin = { image: rel, opening: request.pictureOpening, ...basis ? { basis } : {} };
-      const pictureSources = { ...card.pictureSources, [request.sceneImageRole]: pin };
-      if (request.sceneImageRole === "scene_start" && card.referenceImage === rel) pictureSources.shot_reference = pin;
-      shots[index] = { ...card, pictureSources };
+      const pictureSources = { ...card2.pictureSources, [request.sceneImageRole]: pin };
+      if (request.sceneImageRole === "scene_start" && card2.referenceImage === rel) pictureSources.shot_reference = pin;
+      if (sharedGuide && take === owner) pictureSources.scene_start = pin;
+      shots[index] = { ...card2, pictureSources };
     }
     const result2 = applyShotPromptEdits(args.path, sha2563, win, st, shots, request.boardRevision);
     return { ...result2, findings: [...result2.findings, ...notes] };
@@ -146635,7 +146694,7 @@ var episodeAuthoringTools = [
 var storyboardAliases = [
   { name: "storyboard_sequence", source: "story_sequence", description: "Create or revise the episode sequences and their story purposes." },
   { name: "storyboard_scene", source: "story_scene", description: "Direct a scene and its outgoing edit. Set directionDefaults.cameraMoves by pictureBeat with the technique, cue, target, physical path and end. Unlisted setups hold. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff." },
-  { name: "storyboard_shot", source: "story_shot", description: "Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Use ordinary guides for action in fixed shots. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
+  { name: "storyboard_shot", source: "story_shot", description: "Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
 ];
 
 // src/tiktok-client.ts
@@ -157359,7 +157418,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "story_shot",
     title: "Write shot stories (story step 3 of 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: `Use scene pictureBeats to plan the visible causes and changes a viewer needs. Bind existing cards with pictureBeat. With completeScene and shots:[] the writer inserts the missing moments in order and keeps existing cards. Inspect storyboard_read.pictureCoverage and the actual pictures. Start a separate shot for each spoken sentence, speaker change or cut to a new camera setup. Aim for three seconds of speech and split above four. For a scene move add guideFrames with cameraAnchor start, optional via, and end to the same shot. Do not create another cut or spoken turn for a waypoint. Ordinary actor or prop changes use unmarked guides. Keep duration on the scene or part. Describe shots in order with action and cut cues. Bind a required opening composition for every shot with referenceImage or its opening frame. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. Each shot may cover one short sentence and a silent reaction in the same setup. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
+    description: `Use scene pictureBeats to plan the visible causes and changes a viewer needs. Bind existing cards with pictureBeat. With completeScene and shots:[] the writer inserts the missing moments in order and keeps existing cards. Inspect storyboard_read.pictureCoverage and the actual pictures. Start a separate shot for each spoken sentence, speaker change or cut to a new camera setup. Aim for three seconds of speech and split above four. For a scene move add guideFrames with cameraAnchor start, optional via, and end to the same shot. Do not create another cut or spoken turn for a waypoint. Each shot has one opening image. Describe gestures, reactions and the closing state in shot_prompt. A cut to a detail gets its own shot and opening. Keep duration on the scene or part. Describe shots in order with action and cut cues. Bind a required opening composition for every shot with referenceImage or its opening frame. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. Each shot may cover one short sentence and a silent reaction in the same setup. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
 
 Use transitionCue on an incoming untimed shot for a model-directed cut within one take. Keep the opening shot of each scene or part free of a cut cue. Use shot_icons for untimed framing and camera moves. On a frame-timed route, use timeline.framing. For an incoming whip_pan or foreground_wipe, write timeline.transitionCue with the direction and landing or the occluding object and reveal. The model gets the cue as prose. Do NOT pass top-level characters, dialogue, narration, camera, visual fields or a title \u2014 the input refuses them; a shot's title is on-screen text, which a full_video cut never carries. Once every shot has its story, shot_characters and shot_dialogue come next, then shot_icons; on a board these tools started (STORY.authoring "story-first") storyboard_apply refuses a shot without scene and summary.
 

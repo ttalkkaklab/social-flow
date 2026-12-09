@@ -12,7 +12,7 @@ Present each authored or rewritten synopsis with the five answers, their support
 
 ## Scene-owned camera movement (owner directive, 2026-12-08)
 
-Direct generated camera movement in the scene's `directionDefaults.cameraMoves`, keyed to its picture beats. Record the motivating cue, subject, travel and landing. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. Fixed shots may have several pictures of changing action. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
+Direct generated camera movement in the scene's `directionDefaults.cameraMoves`, keyed to its picture beats. Record the motivating cue, subject, travel and landing. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. Give every generated shot one representative opening. Describe gestures, reactions and the closing state in its video direction. A cut to a detail or another viewpoint gets its own card and opening. Count moving-camera waypoints separately from openings. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
 
 ## Generated shot boundaries (owner directive, 2026-12-07)
 

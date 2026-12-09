@@ -55795,10 +55795,10 @@ var cameraSchema = external_exports.record(external_exports.unknown()).superRefi
 var imagePromptRole = external_exports.enum(["start", "end", "shot_reference", "scene_start", "scene_end"]);
 var guideFramesSchema = external_exports.array(external_exports.object({
   triggers: external_exports.array(external_exports.enum(["opening", "speaker", "angle", "action_start", "reaction", "result", "continuity"])).nonempty(),
-  picture: nonEmpty.describe("Visible subject, framing and changed state in this composition"),
+  picture: nonEmpty.describe("Visible subject and framing at the shot opening or a marked camera waypoint or landing"),
   prompt: nonEmpty.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
-  required: external_exports.boolean().optional().describe("Require this composition in the video request, including an intermediate result or camera landing"),
+  required: external_exports.boolean().optional().describe("Require this composition in the video request, including a camera waypoint or landing"),
   path: nonEmpty.optional().describe("Inspected local composition image relative to the storyboard")
 }).strict());
 var visualSchema = external_exports.object({
