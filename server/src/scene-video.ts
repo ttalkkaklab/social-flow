@@ -9,7 +9,7 @@ import { existsSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { z } from 'zod';
 import { openingPrompt, shotTimelineSchema, type OpeningPosition, type SceneVideoDirection } from './msr-opening.js';
-import { referenceDescription, referenceUsesByShot, resolvedDirection, attributeWords, commonCameraWords, sceneShotNotes, shotVisualParts, shotVisualWords, sceneCameraDirection, scenePromptText, sceneVoiceDirection, type VisualPartKind } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, resolvedDirection, withMicroWording, attributeWords, commonCameraWords, sceneShotNotes, shotVisualParts, shotVisualWords, sceneCameraDirection, scenePromptText, sceneVoiceDirection, type VisualPartKind } from './video-prompt.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
 import { sceneTimelineWords } from './scene-prompt.js';
 import { formatReferenceLabel, type ScenePromptProfile } from './scene-prompt-profile.js';
@@ -42,19 +42,22 @@ function projectedReferences(images: SceneImage[], firstShotId: string) {
 }
 const english = (value?: string) => value && !nonEnglishOutsideQuotes(value) ? value : '';
 
-export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<SceneVideoDirection>, board?: Record<string,unknown>, sceneNo = members[0]?.scene) {
+export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<SceneVideoDirection>, board?: Record<string,unknown>, sceneNo = members[0]?.scene, cameraWording?: string) {
   const owner = (board?.STRUCTURE as {scenes?: {no:number; directionDefaults?: unknown}[]} | undefined)?.scenes?.find(s => s.no === sceneNo);
   if (owner) {
     const problems = takeCameraProblems(owner as Scene,members as Shot[],scene as Scene['videoDirection']);
     if (problems.length) throw new Error(problems.join('\n'));
   }
-  return resolvedDirection({directionDefaults:owner?.directionDefaults, videoDirection:scene}, members);
+  const coverage = resolvedDirection({directionDefaults:owner?.directionDefaults, videoDirection:scene}, members);
+  return cameraWording ? {...coverage, shots:coverage.shots.map(rows => withMicroWording(rows,cameraWording))} : coverage;
 }
 
 interface TimelineOptions {
   namedReferencesOnly?:boolean; guideMode?:'composition'|'background'; guideLimit?:number;
   orderedGuides?:{limit:number; adapter:'seedance'|'higgsfield'}; referenceOnlyGuides?:boolean;
   concise?:boolean; bindSingleShotDialogue?:boolean; untimedH3?:boolean;
+  /** Amplitude words of the selected model for a micro camera move. */
+  cameraWording?:string;
 }
 export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), options: TimelineOptions = {}) {
   const {namedReferencesOnly,guideMode,guideLimit,concise = false,bindSingleShotDialogue,untimedH3 = false} = options;
@@ -275,7 +278,7 @@ export function prepareSceneRequest<T>(
   mapInputs: (request: SceneRequest) => T,
   board?: Record<string, unknown>,
 ) {
-  const coverage = sceneCoverage(members, scene, board, sceneNo);
+  const coverage = sceneCoverage(members, scene, board, sceneNo, options.cameraWording);
   const owner = (board?.STRUCTURE as {scenes?: {no:number; speakers?:string[]; frames?:unknown}[]} | undefined)?.scenes?.find(s => s.no === sceneNo);
   load('../../skills/_shared/scene-cast.js').sceneCast(owner ?? {no:sceneNo},members);
   const ownsFrames = owner?.frames !== undefined || owner?.speakers !== undefined;

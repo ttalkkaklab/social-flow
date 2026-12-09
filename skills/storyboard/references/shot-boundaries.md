@@ -162,3 +162,17 @@ Allocate the card with `storyboard_shot.completeScene`. Read its assigned ID, th
 Write the path as physical travel. A cut to the boat from across the water starts another setup. A follow shot can curve behind Mira while staying with her. Let shared action groups describe the porter’s lantern or Mira’s steps.
 
 If the arch never obscures the destination and the path is clear, omit the via picture. On a fixed setup write changes in light, expression and object state as video action. Draw the opening of the next setup at its cut. Finish each anchor with `shot_image` and its one-based `guideFrame`. Read `storyboard_read.sceneCameraPlans` for missing or misplaced anchors. In `video_plan.requiredPictures`, match each anchor to the input actually bound on that shot. When the operation runs out of inputs, split at a different setup or choose a supported operation; the move retains its two ends and every required waypoint.
+
+The other beats of the scene take a state too. A wordless decision can breathe, a spoken line holds for its reason and the rest lock or go to the model:
+
+```json
+{
+  "directionDefaults": {
+    "cameraMoves":[{"pictureBeat":"decide", "technique":"camera.dolly-in", "cue":"Mira lowers the letter.", "target":"Mira", "amplitude":"micro", "scale":1.06}],
+    "cameraHolds":[{"pictureBeat":"answer", "reason":"Her line carries the beat."}],
+    "cameraRest":"locked"
+  }
+}
+```
+
+The micro dolly draws no anchor. `video_plan` crops its second composition from the shot picture and binds both ends where the operation takes a second picture; elsewhere the landing sentence carries the move. `storyboard_read.sceneCameraPlans[].shots[].state` and `cameraAdvice` show each shot's state and what the board reports about it.

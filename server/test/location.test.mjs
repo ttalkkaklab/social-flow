@@ -446,6 +446,45 @@ test('a staged opening follows the shot size and angle, and its keys must perfor
   assert.throws(current,/held camera/);
 }));
 
+test('a micro move is staged from its opening: a dolly by its scale, eased at both ends, with the measurements the review shows',()=>fixture(f=>{
+  const shot=f.win.SCENES[0], micro={pictureBeat:'door',technique:'camera.dolly-in',cue:'The door opens.',target:'the door',amplitude:'micro',scale:1.08};
+  const scene={no:1,directionDefaults:{cameraMoves:[micro]}};
+  f.win.STRUCTURE={scenes:[scene]};
+  shot.scene=1;shot.pictureBeat='door';
+  shot.shot={...shot.shot,size:'ws',angle:'eye',render:{mode:'generated_video'}};
+  shot.visual={character:[]};
+  const staging={cue:'The door opens.',landing:'Hold on the doorway.',actors:[],props:[],camera:[{at:0,fromShot:true}]};
+  L.bind(f.win,0,f.boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',mustShow:[],staging});
+  const staged=()=>L.context(f.win,0,f.boardDir).b.staging;
+  const range=key=>Math.hypot(...key.position.map((v,i)=>v-key.target[i]));
+  const measure=keys=>require('../../skills/storyboard/references/scene-direction.js').measureCameraKeys(keys);
+  const push=staged();
+  assert.equal(push.cameraInterpolation,'smooth');
+  assert.deepEqual(push.camera.map(key=>key.at),[0,1]);
+  assert.ok(Math.abs(range(push.camera[0])/range(push.camera[1])-1.08)<1e-9);
+  assert.deepEqual(push.camera[1].target,push.camera[0].target);
+  const opening=range(push.camera[0]);
+  assert.deepEqual(measure(push.camera),{sizePercent:108,travelM:Number((opening*(1-1/1.08)).toFixed(2)),rotationDeg:0});
+  // Authored waypoints do not stretch a micro dolly past its scale.
+  const mark=push.camera[0];
+  shot.shot.location.staging.camera=[mark,{...mark,at:1,position:mark.target.map((v,i)=>v+(mark.position[i]-v)/3)}];
+  assert.ok(Math.abs(range(staged().camera[1])-opening/1.08)<1e-9);
+  shot.shot.location.staging.camera=[{at:0,fromShot:true}];
+  Object.assign(micro,{technique:'camera.dolly-out',scale:.92});
+  assert.ok(Math.abs(range(staged().camera[1])-opening/.92)<1e-9);
+  // A micro truck or handheld frame with only its opening staged moves a few percent of the subject distance.
+  delete micro.scale;micro.technique='camera.side-tracking';
+  const truck=staged().camera;
+  assert.equal(measure(truck).sizePercent,100);
+  assert.ok(Math.abs(Math.hypot(...truck[1].position.map((v,i)=>v-truck[0].position[i]))-opening*.04)<1e-9);
+  micro.technique='camera.handheld';
+  assert.deepEqual(staged().camera[1].target,staged().camera[0].target);
+  // A full move and a held beat keep the keys as authored.
+  scene.directionDefaults.cameraMoves=[];
+  assert.equal(staged().cameraInterpolation,undefined);
+  assert.equal(staged().camera.length,1);
+}));
+
 test('camera trajectories reject contradictory landings and accept combined moves around a moving subject',()=>{
   const {checkCamera}=require('../../skills/storyboard/references/sheet-previz.js');
   const mark=(at,x,y,z,lensMm=40,target=[0,0,1])=>({at,position:[x,y,z],target,lensMm});
@@ -601,6 +640,9 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       const saved=readScenes(board),rec=saved.SCENES[0].visual.stagingPreview;
       assert.equal(saved.SCENES[0].duration,undefined);
       assert.equal(saved.SCENES[0].visual.video,undefined);
+      // Every staged shot records its size change, travel and turn; a held camera reads 100%, 0 m, 0°.
+      assert.ok(rec.camera.travelM>0 && Number.isFinite(rec.camera.sizePercent) && Number.isFinite(rec.camera.rotationDeg));
+      assert.deepEqual(saved.SCENES[1].visual.stagingPreview.camera,{sizePercent:100,travelM:0,rotationDeg:0});
       const src=L.shotFrame(saved,0,path.dirname(board),{manifest:saved.SCENES[0].shot.location.manifest,cast:['giver','receiver'],width:1280,height:720});
       assert.deepEqual(src.start,rec.start);
       assert.deepEqual(src.end,rec.end);

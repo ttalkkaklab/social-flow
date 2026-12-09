@@ -47,9 +47,9 @@ Before writing a story, fill in the protagonist’s lack, goal, obstacle, choice
 
 Present each authored or rewritten synopsis with the five answers, their supporting passages, the cost of the choice and the ordered beat sheet. Use the [synopsis handoff](skills/story/synopsis-handoff.md) for inline, episode, combined and unattended work. Each new story or storyboard completion binds the independent reading to the current revision and the performed evidence. Drafts and archival reads remain available.
 
-## Scene-owned camera movement (owner directive, 2026-12-08)
+## Scene-owned camera movement (owner directive, 2026-12-08; four camera states and cropped micro guides 2026-12-10)
 
-Direct generated camera movement in the scene's `directionDefaults.cameraMoves`, keyed to its picture beats. Record the motivating cue, subject, travel and landing. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. Give every generated shot one representative opening. Describe gestures, reactions and the closing state in its video direction; on a staged action scene the change and the reaction of each exchange are shots of their own (2026-12-10). A cut to a detail or another viewpoint gets its own card and opening. Count moving-camera waypoints separately from openings. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
+Direct generated camera movement in the scene's `directionDefaults`, keyed to its picture beats. Each beat is a full move, a micro move, a hold with its reason (`cameraHolds`), or the scene's `cameraRest`: `locked`, or `unset` to leave the camera to the video model (2026-12-10). For a full move record the motivating cue, subject, travel and landing in `cameraMoves`. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. A micro move (`amplitude:"micro"`) records its cue and subject. A micro dolly adds a `scale`, and its second composition is cropped from the shot picture, so no extra image is generated (2026-12-10). A board started before the four states takes them after `storyboard_scene` raises it with `sceneCameraVersion: 2`. Board writes, `storyboard_read` and `video_plan` report holds with no reason, beats left to the model, travel verbs in a policy whose beats hold, a staged route that turns past its technique or loses its target, a repeated technique and a held turn; none refuses. Give every generated shot one representative opening. Describe gestures, reactions and the closing state in its video direction; on a staged action scene the change and the reaction of each exchange are shots of their own (2026-12-10). A cut to a detail or another viewpoint gets its own card and opening. Count moving-camera waypoints separately from openings. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
 
 ## Generated shot boundaries (owner directive, 2026-12-07; whole sentences 2026-12-09)
 
@@ -662,6 +662,20 @@ measured. A cue that has its recording comes back with it, so a
 leitmotif returns from the same bars, and one that plays once is reported
 (`leitmotif_once`). The review page shows the roles on each cue. These report; none
 refuses. Score stays out of the video prompt and comes from ACE.
+
+2026-12-10, from a test on EP03: a `story_music` write returns what each span plays over
+(`plays`: its shots, the spoken lines under the music and the bars it asks for), to read against
+the reason. A return that plays other bars than the cue's opening names them in the spot's
+`section` before the recording exists; the brief lists them and the page shows them.
+`music_plan` with an audience effect's `sfx` name returns the description its plan recorded.
+`storyboard_apply` `scenes:[{no, audienceSound}]` records that decision alone on a directed
+scene. On the review page a part the scene's span does not reach says where the music plays,
+and the outro shows no sound decision. A span with a trigger on whole shots is `planned`: the
+result, the page and the sound compile say so until its entrance and release are measured on
+the take, and `plays` shows the shots it opens and closes on with their sound and its fades.
+A brief with letters outside English reports `music_brief_language`. The spotting report
+states that new cues go to ACE whatever `models.music` holds. These report; none refuses. Record:
+[loop 050](docs/loops/050-sound-spotting-read-back/loop.md).
 
 ## Authored scene prompts (user directive, 2026-11-24; bounded edits 2026-11-25)
 

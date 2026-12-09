@@ -3869,8 +3869,8 @@ for a gradual entrance within the playable excerpt. A cut into the source uses a
 a one-millisecond fade. Omit either field on a later placement to keep it, or pass
 `null` to clear it. Playback stops when the WAV runs out. Choose
 a WAV long enough to reach the release, with any rising pitch, swell or changing texture
-already in the recording. For a new instrumental cue write its music direction in
-`sfxEntries[id].prompt`. The detailed board read returns its pending ACE Music source. Its WAV plays independently of `MUSIC.$timeline`. A registered channel sound
+already in the recording. For a new instrumental cue the ACE brief is
+`sfxEntries[id].prompt` when one is written, else the plan's `description`. The detailed board read and `music_plan` with the `sfx` name return it as the pending ACE Music source. Its WAV plays independently of `MUSIC.$timeline`. A registered channel sound
 can be reused with `sfxEntries[id].asset`. Keep physical sounds already present in the
 selected video on its soundtrack. Plan, place and remove through `storyboard_apply.audienceEffects`.
 On an existing board, `{op:"plan",source:"music",...}` sets `effect.audience.source` on

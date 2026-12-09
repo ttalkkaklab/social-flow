@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveUnknown, cameraMoveWords, shotVisualWords, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
+import { attributeWords, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveUnknown, cameraMoveWords, resolvedDirection, sceneCameraMoves, shotVisualWords, withMicroWording, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
+import { microCameraWording } from '../dist/scene-prompt-profile.js';
 
 test('a directed dolly zoom couples travel with opposite lens movement', () => {
   const target = 'the witness';
@@ -342,4 +343,46 @@ test('a saved part carries each camera cue and landing only in its own shot', ()
   assert.doesNotMatch(bindDraftCamera(bound,[{shotId:'hand',movement:null},setups[1]]),/The thumb moves/);
   assert.throws(()=>bindDraftCamera(draft.replace('Bo watches.','The camera pans right.'),setups),/scene_camera_conflict: shot 2/);
   assert.throws(()=>bindDraftCamera('[Shot 1] Ava waits.',setups),/expected 2 numbered/);
+});
+
+test('a micro move is worded for the model that reads it and a held or unset beat for its state', () => {
+  const scene = directionDefaults => ({no:1, pictureBeats:[{key:'decide'}], directionDefaults});
+  const card = {id:'s0001', scene:1, pictureBeat:'decide'};
+  const words = (directionDefaults, wording) => {
+    const rows = withMicroWording(resolvedDirection(scene(directionDefaults), [card]).shots[0], wording);
+    return rows.camera ? attributeWords('camera', rows.camera) : '';
+  };
+  const micro = (technique, scale) => ({cameraMoves:[{pictureBeat:'decide', technique, cue:'She looks up.', target:'Mina', amplitude:'micro', ...(scale ? {scale} : {})}]});
+  const push = micro('camera.dolly-in', 1.06);
+  // MiniMax H3, Seedance 2.5, then LTX and Veo, which take no amplitude word and land on the end composition.
+  assert.equal(microCameraWording('astra_genai_scene', 'minimax-h3'), 'h3');
+  assert.equal(microCameraWording('seedance_reference', 'dreamina-seedance-2-5-260615'), 'seedance25');
+  assert.equal(microCameraWording(undefined, 'seedance_2_5'), 'seedance25');
+  for (const [tool, model] of [['astra_genai_scene', 'ltx-2.5-22b-distilled'], ['veo_reference', 'veo-3.1-generate-001'], ['seedance_reference', 'dreamina-seedance-2-0-260128']])
+    assert.equal(microCameraWording(tool, model), undefined, tool);
+  assert.equal(words(push, 'h3'), 'Camera cue: She looks up. The camera pushes in with small amplitude at slow speed toward Mina. Final composition: the same framing with Mina about 6% larger.');
+  assert.equal(words(push, 'seedance25'), 'Camera cue: She looks up. The camera pushes in slightly toward Mina. Final composition: the same framing with Mina about 6% larger.');
+  assert.equal(words(push), 'Camera cue: She looks up. The camera pushes in toward Mina. Final composition: the same framing with Mina about 6% larger.');
+  assert.match(words(micro('camera.dolly-out', 0.94), 'h3'), /pulls back with small amplitude at slow speed from Mina\. Final composition: the same framing with Mina about 6% smaller\.$/);
+  assert.match(words(micro('camera.side-tracking'), 'seedance25'), /trucks sideways slightly alongside Mina\. Final composition: the same framing on Mina\.$/);
+  assert.match(words(micro('camera.handheld')), /moves handheld with Mina, with only subtle breathing\./);
+  // The plan's own detectors read each sentence as the move it planned.
+  for (const [technique, movement, scale] of [['camera.dolly-in', 'dolly in', 1.06], ['camera.dolly-out', 'dolly out', 0.94], ['camera.side-tracking', 'truck parallel to the subject'], ['camera.handheld', 'handheld']])
+    for (const wording of ['h3', 'seedance25', undefined]) {
+      const sentence = words(micro(technique, scale), wording);
+      assert.equal(cameraDrift(sentence, movement), null, sentence);
+      assert.deepEqual(sceneCameraMoves(sentence), [movement], sentence);
+    }
+  // A reasoned hold and a locked rest write the static sentence; an unset beat writes none; a full move reads as before.
+  assert.equal(words({cameraMoves:[], cameraHolds:[{pictureBeat:'decide', reason:'Her line carries the beat.'}]}), 'The camera holds a static frame.');
+  assert.equal(words({cameraMoves:[]}), 'The camera holds a static frame.');
+  assert.equal(words({cameraMoves:[], cameraRest:'locked'}), 'The camera holds a static frame.');
+  assert.equal(words({cameraMoves:[], cameraRest:'unset'}), '');
+  const full = {cameraMoves:[{pictureBeat:'decide', technique:'camera.dolly-in', cue:'She looks up.', target:'Mina', path:'Straight along the aisle.', end:'Mina in close-up.'}]};
+  assert.equal(words(full, 'h3'), 'Camera cue: She looks up. The camera pushes in toward Mina. Straight along the aisle. Final composition: Mina in close-up.');
+  // A stored prompt binds the same words, and goes stale when the saved model changes.
+  const bound = bindDraftCamera('She looks up from the letter.', [{shotId:'s0001', movement:'dolly in', technique:'camera.dolly-in', cue:'She looks up.', target:'Mina', amplitude:'micro', scale:1.06, wording:'h3'}]);
+  assert.match(bound, /^\[Storyboard camera\] Camera cue: She looks up\. The camera pushes in with small amplitude at slow speed toward Mina\. Final composition: the same framing with Mina about 6% larger\. \[\/Storyboard camera\]/);
+  assert.doesNotThrow(() => checkStoredCamera(bound, scene(push), [card], false, 'h3'));
+  assert.throws(() => checkStoredCamera(bound, scene(push), [card], false, 'seedance25'), /scene_camera_stale/);
 });

@@ -55,6 +55,15 @@ function seedanceSeries(model: unknown): '2.0' | '2.5' | undefined {
   return model.startsWith('dreamina-seedance-2-5-') ? '2.5' : model.startsWith('dreamina-seedance-2-0-') ? '2.0' : undefined;
 }
 
+/** The amplitude words a vendor's own guide gives for a small camera move. A model with none lands on the end composition. */
+export type MicroCameraWording = 'h3' | 'seedance25';
+export function microCameraWording(tool?: string, model?: unknown, engine?: string): MicroCameraWording | undefined {
+  const writer = tool ? scenePromptProfile(tool, model).writer : undefined;
+  if (writer === 'hostedH3' || writer === 'fastH3' || writer === 'gatewayH3' || !tool && (model === 'minimax-h3' || engine === 'minimax')) return 'h3';
+  const seedance25 = seedanceSeries(model) === '2.5' || typeof model === 'string' && model.startsWith('seedance_2_5');
+  return (writer === 'seedance' || !tool) && seedance25 ? 'seedance25' : undefined;
+}
+
 /** The writing sentence, reference page and recommended ranges for one adapter and, where the guides differ, one model. */
 export function promptGuidance(tool?: string, model?: unknown): PromptGuidance {
   const profile = scenePromptProfile(tool, model);
