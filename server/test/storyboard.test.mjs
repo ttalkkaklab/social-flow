@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { after, describe, it } from 'node:test';
+import { after, beforeEach, describe, it } from 'node:test';
 
 import {
   STRUCTURE_VERSION,
@@ -1809,6 +1809,8 @@ describe('icon attributes come after every shot\'s characters', () => {
 });
 
 describe('images and the video prompt follow the icon attributes', () => {
+  // These image-adapter tests isolate composition and adoption. location.test renders the real prerequisite.
+  beforeEach(t => t.mock.method(createRequire(import.meta.url)('../../skills/storyboard/references/location-assets.js'), 'requireStoryboardPreviz', () => {}));
   // A project whose episode board has an MSR shot and a first_last shot with mina, her sheet panels and a room.
   const reviewCamera = dir => reviewedFixture(join(dir, '..'));
   const pictureBoard = () => {

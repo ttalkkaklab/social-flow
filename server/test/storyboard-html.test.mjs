@@ -490,9 +490,21 @@ test('a player for one scene part leaves the other part’s shot videos availabl
     castName:String,charsOf:()=>[],clicheLane:()=>'',sceneOutHtml:()=>'',sceneDesignNotes:()=>'',audiencePlan:{scenes:[]},
     musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
   });
+  window.STAGING_ANIMATICS=[{scope:'2',clip:'scene-2.mp4',ranges:[{id:'first',start:0,end:2},{id:'second',start:2,end:5}],
+    parts:[{ids:['first'],clip:'scene-2-A.mp4'},{ids:['second'],clip:'scene-2-B.mp4'}]}];
   window.FILM_TECHNIQUES = require('../../skills/storyboard/references/film-techniques.js');
   window.SHOT_DIRECTION = require('../../skills/storyboard/references/shot-direction.js');
   const page = render();
+  const outro = runInNewContext(partReader + '\nsceneMediaHtml(grp, []) + scenePrevizHtml(grp)', {
+    grp:{items:[{s:{type:'outro',visual:{video:{clip:'../../../assets/outro/default.mp4'}}}}]},
+    window:{},LANG:'en',safeSrc:v=>v||'',esc:String,
+  });
+  assert.match(outro, /Actual video<\/h3><video[^>]*src="\.\.\/\.\.\/\.\.\/assets\/outro\/default\.mp4"/);
+  assert.match(outro, /Blender previz[^]*Uses the existing channel outro/);
+  assert.equal((page.match(/Actual video/g)||[]).length,2);
+  assert.match(page,/Blender previz[^]*?src="scene-2-A.mp4"/);
+  assert.match(page,/Blender previz[^]*?src="scene-2-B.mp4"/);
+  assert.doesNotMatch(page,/src="scene-2\.mp4/);
   assert.match(page, /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
   assert.doesNotMatch(page, /src="first\.mp4"/);
   assert.doesNotMatch(page,/class="scene-camera-route"/);

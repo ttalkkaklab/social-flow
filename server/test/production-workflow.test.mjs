@@ -1,3 +1,4 @@
+import locations from '../../skills/storyboard/references/location-assets.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -34,9 +35,14 @@ test('text storyboard completion checks the stored hook and reports an unreviewe
   saveStory({ version: 'story-v1' });
   manageWorkflow({ ...stage, action: 'begin' });
   assert.equal(manageWorkflow({ ...stage, action: 'complete' }).openingReview, undefined);
+  const previz = {episode,stage:'blender_composition'};
+  manageWorkflow({...previz,action:'begin'});
+  assert.throws(()=>manageWorkflow({...previz,action:'complete'}),/blender_previz_required/);
+  assert.equal(manageWorkflow({episode,action:'status'}).active.stage,previz.stage);
 });
 
 test('episode handoffs bind each role to reviewed sources and reject mixed or premature edits through the tools', async t => {
+  t.mock.method(locations,'requireStoryboardPreviz',()=>{});
   const workspace = mkdtempSync(join(tmpdir(), 'sf-authoring-'));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
   setupProject(workspace);

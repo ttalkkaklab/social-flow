@@ -51,16 +51,7 @@ from the guide ranked first, 0.09 to 0.10 above the next picture).
 
 ## Spatial planning before storyboard images
 
-For a requested moving storyboard, [sheet staging](sheet-staging.md) binds reusable
-cast rigs, wrist targets, props and camera waypoints in the set. The storyboard
-`animatic` action assembles local shot previews in playback order. The endpoint-only
-blocking below remains available for boards with simple location proxies.
-
-When a recurring place gets a built set, build it once after the story's scene actions are
-settled. Place all actors and the important objects in world coordinates; `shot_image` then
-renders the set from each shot's size and angle as the start image's Image 1, so no separate
-render step runs before images. A grey board or a wide, close-up and reverse comparison is a
-composition the user asks for, not a gate. Without a set the place's sheet image leads. Keep actor identity, world facing and gaze separate from screen
+Once each scene has directed shots, use [sheet staging](sheet-staging.md) to bind the shared set, cast, props and the camera for every shot. Render the scene in cut order with `location_manage animatic`. Play it and check each opening, move and landing before any shot image. Reuse the set for the following shots in the same place. Keep actor identity, world facing and gaze separate from screen
 left/right: a camera change can legitimately reverse a screen direction.
 
 Bind shots in a continuous sequence with the same `continuityGroup`. The location check
@@ -146,19 +137,7 @@ A generated video's grey motion previz and the location still share the same num
 
 ## Shot frames for shot_image
 
-When a background sheet names its built set (`SB_DOC.locations[].manifest`), `shot_image` does
-not send the sheet picture as the start image's composition. `shotFrame` renders the set from
-the camera the shot's own `size` and `angle` ask for and makes that render Image 1, the edit
-source. By default the render is the set's composition guide, drawn by three.js in headless
-Chrome (`location-guide.js`, `--use-mock-keychain`): flat greys — walls light, floors dark,
-furniture between — and one coloured figure per blocked person, with the same 36 mm horizontal
-sensor and camera numbers as Blender, plus a people-only mask (`<frame>-mask.png`) and each
-person's screen box (`boxes.json`). It carries no look, so the real place comes from the sheet
-picture. Blender renders the set's own colours instead when `PRODUCTION.previz.renderer` is
-`blender` and the set has a Blender build. Each render runs locally at $0 and is cached under
-`storyboard/locations/<shot>-frame-<fingerprint>/` (start and end poses, the renderer in the
-fingerprint); the same set, state, blocking, camera and renderer reuse it. A render failure
-stops with `location_render_failed` and never falls back to the sheet picture.
+The staged Blender endpoints supply the composition for shot images. Sheet panels supply appearance. For an opening key with `fromShot:true`, `shotCamera` frames the shot’s blocked subjects. Explicit camera keys carry a measured setup, lens and roll. The offline set guide can also render an unstaged view for planning.
 
 `shotCamera` builds the camera:
 

@@ -1,3 +1,4 @@
+import locations from '../../skills/storyboard/references/location-assets.js';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -201,6 +202,8 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   assert.equal(sceneExits[0].source,'scene');
   assert.equal(sceneExitFindings[0].code,'final_scene_exit');
   await changeExit({transition:'end'});
+  await assert.rejects(complete('storyboard',(await status()).boardRevision), /blender_previz_required/);
+  t.mock.method(locations,'requireStoryboardPreviz',()=>{});
   await complete('storyboard',(await status()).boardRevision);
   const read = () => call('prompt_read',{episode});
   const reviewed = await read();

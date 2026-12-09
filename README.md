@@ -45,10 +45,9 @@ An explicit `/storyboard` still accepts prose-only and combined story-to-board r
 <summary>Production order, shot direction and model settings</summary>
 
 Production follows this order: **project setup → characters (text + images) → story →
-each shot's characters and lines → icon attributes → props and backgrounds (text + images)
+each shot's characters and lines → icon attributes → Blender storyboard animatic → props and backgrounds (text + images)
 → each shot's start (and end) image → video prompt → each shot's video after the user's
-approval**. Only the story order is enforced (user directive, 2026-10-31); reviews and
-Blender compositions run on request. See [the production order](skills/_shared/production-workflow.md).
+approval**. Each directed scene needs a current Blender animatic before shot images. See [the production order](skills/_shared/production-workflow.md).
 
 
 [Content-led opening views](skills/storyboard/references/shot-view.md) connect the story's
@@ -1338,11 +1337,10 @@ that the plugin created the project's incorrect code or settings.
 
 ## Production order and on-request reviews
 
-Checks were removed for speed (user directive, 2026-10-31): only the story order and the
-episode cast (2026-11-01) are enforced, and checks come back once the quality is known. An
+Render the Blender animatic as soon as a scene has its directed shots. An
 episode goes cast (`storyboard/cast.json`: each character's `identity.md` and, unless
 `voiceOnly`, its face, front and back panels) → story (`storyboard_sequence` → `storyboard_scene` → `storyboard_shot`, the cliché decision with `story_cliche`) → each shot's characters and lines
-(`shot_characters`, with each one's expression → `shot_dialogue`) → each scene's music decision (`story_music`) → icon attributes (`shot_icons`) → props and
+(`shot_characters`, with each one's expression → `shot_dialogue`) → each scene's music decision (`story_music`) → icon attributes (`shot_icons`) → Blender storyboard animatic → props and
 backgrounds → each shot's start image, and the end image a first_last shot needs
 (`shot_image`, generate-cut-images) → each scene’s opening positions and emotion (`storyboard_scene.videoDirection`) → one request per scene
 after the user's yes (`video_plan` → `video_approve` → `video_execute`, generate-cut-videos).
@@ -1350,7 +1348,7 @@ after the user's yes (`video_plan` → `video_approve` → `video_execute`, gene
 
 [review-composition](skills/review-composition/SKILL.md) compares a shot and its incoming cut using local images, hashes, camera roles and landmark evidence.
 
-review-context, review-camera, compose-blender, review-cut-images and review-cut-videos
+Full-episode review-context, review-camera, review-cut-images and review-cut-videos
 run only when the user asks, and accept an existing episode path; a review request never
 authorizes paid regeneration or publishing. `production_workflow` is an optional progress
 record. Spending limits, generation authorization and adapter input validation stay. See

@@ -55145,12 +55145,12 @@ import * as nodeModule3 from "node:module";
 var STAGES = [
   "characters",
   "text_storyboard",
+  "blender_composition",
   "music_spotting",
   "context_review",
   "props",
   "backgrounds",
   "camera_review",
-  "blender_composition",
   "image_storyboard",
   "image_review",
   "video",
@@ -55798,6 +55798,14 @@ var guideFramesSchema = external_exports.array(external_exports.object({
   picture: nonEmpty.describe("Visible subject and framing at the shot opening or a marked camera waypoint or landing"),
   prompt: nonEmpty.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
+  visibleSubjects: external_exports.array(nonEmpty).optional().describe("IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view."),
+  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty, side: external_exports.enum(["left", "right", "either"]) }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
+  visibleRegions: external_exports.array(external_exports.object({ actor: nonEmpty, part: external_exports.enum(["head", "face", "eyes", "mouth", "chest", "feet"]), center: external_exports.boolean().optional() }).strict()).nonempty().optional().describe("An actor and body region required in the picture. Set center when the feature is framed in the middle."),
+  framing: external_exports.object({
+    subjectId: nonEmpty,
+    size: external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]),
+    position: external_exports.enum(["left", "center", "right"]).optional()
+  }).strict().optional().describe("The subject, shot size and optional position required at this camera mark."),
   required: external_exports.boolean().optional().describe("Require this composition in the video request, including a camera waypoint or landing"),
   path: nonEmpty.optional().describe("Inspected local composition image relative to the storyboard")
 }).strict());

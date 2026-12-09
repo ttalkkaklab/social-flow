@@ -86,6 +86,9 @@ def mix(a, b, u):
 
 def camera_sample(keys, t, style):
     fields = ['position', 'target', 'lensMm']
+    if any(key.get('rollDeg') for key in keys):
+        fields.append('rollDeg')
+        keys = [dict(key, rollDeg=key.get('rollDeg', 0)) for key in keys]
     if style != 'smooth' or len(keys) < 2:
         return sample(keys, t, fields)
     i = next((i for i in range(len(keys)-1) if t <= keys[i+1]['at']), len(keys)-2)
@@ -107,7 +110,7 @@ def camera_sample(keys, t, style):
         return ((2*u**3-3*u*u+1)*value(i) + (u**3-2*u*u+u)*span*tangent(i)
                 + (-2*u**3+3*u*u)*value(i+1) + (u**3-u*u)*span*tangent(i+1))
 
-    return {f: [component(f, j) for j in range(3)] if f != 'lensMm' else component(f,None)
+    return {f: [component(f, j) for j in range(3)] if f in ('position', 'target') else component(f,None)
             for f in fields}
 
 
@@ -195,32 +198,138 @@ class SheetStage:
                 head.keyframe_insert(data_path='rotation_quaternion', frame=frame)
         bpy.context.view_layer.update()
 
+    def sightline(self, name, point):
+        scene = bpy.context.scene
+        screen = world_to_camera_view(scene, scene.camera, point)
+        delta = point-scene.camera.location
+        blocker, surface_gap = None, None
+        if delta.length > .0001:
+            hit, surface, _, _, obj, _ = scene.ray_cast(bpy.context.evaluated_depsgraph_get(),
+                scene.camera.location, delta.normalized(), distance=delta.length-.0001)
+            if hit:
+                while obj.parent:
+                    obj = obj.parent
+                owner = obj.name.removeprefix('actor-').removeprefix('sheet-prop-')
+                if owner != name:
+                    blocker = owner
+                    surface_gap = (surface-point).length
+        return {'blockedBy':blocker, 'surfaceGap':surface_gap, 'xy':[round(screen.x,3), round(screen.y,3)],
+                'inFrame':screen.z > 0 and 0 <= screen.x <= 1 and 0 <= screen.y <= 1}
+
+    def check_subject(self, focus, actors, job, moment):
+        name = focus['id']
+        camera = bpy.context.scene.camera.matrix_world.to_quaternion()
+        right, up = camera @ Vector((1,0,0)), camera @ Vector((0,1,0))
+        if focus.get('region'):
+            root, head = actors[name]
+            height = next(a['height'] for a in job['blocking']['actors'] if a['id']==name)
+            region = focus['region']
+            if region in ('head', 'face', 'eyes', 'mouth'):
+                # The head marker carries both the pupil height and the performed gaze.
+                level = {'head':0, 'face':-.015, 'eyes':.015, 'mouth':-.048}[region]
+                depth = 0 if region=='head' else -.067
+                marks = [head.matrix_world @ (height*Vector((x, depth, level+z)))
+                         for x in (-.031, 0, .031) for z in (-.01, .01)]
+                facing = head.matrix_world.to_quaternion() @ Vector((0,-1,0))
+                to_camera = (bpy.context.scene.camera.location-head.matrix_world.translation).normalized()
+                if region!='head' and facing.dot(to_camera)<-.45:
+                    marks = []
+            else:
+                level, width = (.63, .095) if region=='chest' else (.045, .105)
+                marks = [root.matrix_world @ (height*Vector((x, -.05, level+z)))
+                         for x in (-width, width) for z in (-.02,.02)]
+        elif focus.get('hand'):
+            rig, bones = self.rigs[name]
+            sides = ('left', 'right') if focus['hand']=='either' else (focus['hand'],)
+            marks = []
+            for side in sides:
+                bone = rig.pose.bones[bones[side]]
+                if bone.parent:
+                    marks.append(rig.matrix_world @ bone.parent.head.lerp(bone.head, .88))
+                for fraction in (0, .4, .8):
+                    marks.append(rig.matrix_world @ bone.head.lerp(bone.tail, fraction))
+        elif focus.get('detail'):
+            detail = focus['detail']
+            marks = [Vector(detail['point']) + detail['span'] * (x*right + y*up)
+                     for x in (-.15, 0, .15) for y in (-.15, 0, .15)]
+        elif name in actors:
+            height = next(a['height'] for a in job['blocking']['actors'] if a['id']==name)
+            low, high = focus.get('bodySpan', [0,1])
+            low, high = max(.05,low), min(.98,high)
+            foot = actors[name][0].matrix_world.translation
+            if focus.get('fullBody'):
+                for fraction in (.025,.98):
+                    point = foot + Vector((0,0,height*fraction))
+                    screen = world_to_camera_view(bpy.context.scene, bpy.context.scene.camera, point)
+                    if screen.z <= 0 or not (-.01 <= screen.x <= 1.01 and -.01 <= screen.y <= 1.01):
+                        raise ValueError('blender_camera_direction: full shot crops '+name+' at the '+moment+'.')
+            marks = [foot + Vector((0,0,height*(low+t*(high-low)))) + x*height*right
+                     for t in (.18,.5,.82) for x in (-.04,0,.04)]
+            if 'bodySpan' not in focus and name in self.rigs:
+                rig, bones = self.rigs[name]
+                for side in ('left','right'):
+                    wrist = rig.matrix_world @ rig.pose.bones[bones[side]].matrix
+                    marks.append(wrist.translation)
+        else:
+            root = self.props[name][0] if name in self.props else bpy.data.objects.get(name)
+            meshes = [obj for obj in [root, *root.children_recursive] if obj.type=='MESH' and not obj.hide_render] if root else []
+            marks = []
+            for obj in meshes:
+                corners = [Vector(corner) for corner in obj.bound_box]
+                center = sum(corners, Vector()) / 8
+                marks.extend(obj.matrix_world @ center.lerp(corner,.65) for corner in corners)
+                marks.append(obj.matrix_world @ center)
+        crop = focus.get('crop')
+        if crop:
+            scene = bpy.context.scene
+            def project(point):
+                return world_to_camera_view(scene, scene.camera, point)
+            if name in actors:
+                lo, hi = crop['bodySpan']
+                center = foot + Vector((0,0,height*min(.98,(lo+hi)/2)))
+                span = up * (height*(hi-lo))
+                apparent = abs(project(center+span/2).y-project(center-span/2).y)
+                fits = (.40 if crop['size']=='choker' else .52) <= apparent <= 1.85
+            else:
+                points = [project(p) for p in marks]
+                apparent = max((max(v[i] for v in points)-min(v[i] for v in points)
+                               for i in (0,1)), default=0) if points else 0
+                minimum, maximum = {'els':(.005,.23),'ls':(.02,.45),'ws':(.02,.45),'fs':(.35,1.25),
+                    'mfs':(.35,1.65),'ms':(.35,2),'mcu':(.42,2.5),'cu':(.50,4),'choker':(.65,6),'ecu':(.75,100)}[crop['size']]
+                fits = minimum <= apparent <= maximum
+                center = sum(marks,Vector())/len(marks) if marks else scene.camera.location
+            if not fits:
+                raise ValueError('blender_camera_direction: '+moment+' subject '+name+' does not match the '+crop['size']+' crop.')
+            if crop.get('position'):
+                left, right = {'left':(0,.44),'center':(.30,.70),'right':(.56,1)}[crop['position']]
+                if not left <= project(center).x <= right:
+                    raise ValueError('blender_camera_direction: '+moment+' subject '+name+' misses the '+crop['position']+' of the frame.')
+        rays = [self.sightline(name, point) for point in marks]
+        # Two wrists and the held prop can cover each other at the shared grip.
+        contacts = focus.get('contact', [])
+        if focus.get('center'):
+            rays = [ray for ray in rays if all(.3 <= v <= .7 for v in ray['xy'])]
+        if not any(ray['inFrame'] and (ray['blockedBy'] is None or
+                   (ray['blockedBy'] in contacts and ray['surfaceGap'] <= .09)) for ray in rays):
+            blockers = sorted({r['blockedBy'] for r in rays if r['inFrame'] and r['blockedBy']})
+            label = name + (' '+focus['hand']+' hand' if focus.get('hand') else '') + (' '+focus['region'] if focus.get('region') else '')
+            raise ValueError('blender_camera_direction: '+moment+' subject '+label+' is not visible. Check the crop and blocking'
+                             + (' in front of '+', '.join(blockers) if blockers else '')+'.')
+
     def observe(self, actors, frame):
         scene = bpy.context.scene
         points = {aid:head.matrix_world.translation for aid, (_,head) in actors.items()}
         points.update({pid:root.matrix_world @ grip for pid,(root,grip,_) in self.props.items()})
-        subjects = {}
-        for name, point in points.items():
-            screen = world_to_camera_view(scene, scene.camera, point)
-            delta = point-scene.camera.location
-            blocker = None
-            if delta.length > .0001:
-                hit, _, _, _, obj, _ = scene.ray_cast(bpy.context.evaluated_depsgraph_get(),
-                    scene.camera.location, delta.normalized(), distance=delta.length-.0001)
-                if hit:
-                    while obj.parent:
-                        obj = obj.parent
-                    owner = obj.name.removeprefix('actor-').removeprefix('sheet-prop-')
-                    if owner != name:
-                        blocker = owner
-            subjects[name] = {'blockedBy':blocker, 'xy':[round(screen.x,3), round(screen.y,3)],
-                              'inFrame':screen.z > 0 and 0 <= screen.x <= 1 and 0 <= screen.y <= 1}
+        subjects = {name:self.sightline(name, point) for name,point in points.items()}
         reach = {}
         for target, _, aid, side in self.hands:
             rig, bones = self.rigs[aid]
             wrist = (rig.matrix_world @ rig.pose.bones[bones[side]].matrix).translation
             reach[aid + '.' + side] = round((wrist-target.location).length, 4)
-        self.samples.append({'frame':frame,'subjects':subjects,'wristErrorMetres':reach})
+        cam = scene.camera
+        camera = {'position':list(cam.matrix_world.translation),
+                  'rotationQuaternion':list(cam.matrix_world.to_quaternion()), 'lensMm':cam.data.lens}
+        self.samples.append({'frame':frame,'camera':camera,'subjects':subjects,'wristErrorMetres':reach})
 
     def report(self, out):
         with open(os.path.join(out,'staging.json'),'w',encoding='utf-8') as stream:
