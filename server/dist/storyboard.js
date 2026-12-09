@@ -207,7 +207,7 @@ export const pictureBeatsSchema = z.array(z.object({
         const prior = positions.get(span.sentenceId);
         if (prior && prior.source !== span.source || span.start < (prior?.end ?? 0) ||
             span.source.slice(prior?.end ?? 0, span.start).trim()) {
-            ctx.addIssue({ code: 'custom', path: [i, 'sourceSpeech'], message: 'Keep fragments of each locked sentence complete, in order and from the same source.' });
+            ctx.addIssue({ code: 'custom', path: [i, 'sourceSpeech'], message: 'Keep the spans of each locked line complete, in order and from the same source.' });
         }
         positions.set(span.sentenceId, { source: span.source, end: span.end });
     }
@@ -731,7 +731,8 @@ export function readStoryboard(args) {
                 shotId: shot.id, pictureBeat: shot.pictureBeat, anchors: shot.visual?.guideFrames?.flatMap((frame, i) => frame.cameraAnchor ? [{ guideFrame: i + 1, role: frame.cameraAnchor, picture: frame.picture, path: frame.path }] : []) ?? [],
             })), findings: loadFromHere(join(REFERENCES_DIR, 'scene-direction.js')).cameraPlanProblems(scene, members, true, win.STORY?.sceneCameraVersion === 1) };
     });
-    result.shotBoundaryFindings = (win.SCENES ?? []).flatMap((shot, i) => [contract().shotSpeakerFinding(win, shot, i), contract().shotBoundaryFinding(boundaryPreview, shot, i)].filter(Boolean));
+    result.shotBoundaryFindings = (win.SCENES ?? []).flatMap((shot, i) => [contract().shotSpeakerFinding(win, shot, i), contract().shotBoundaryFinding(boundaryPreview, shot, i),
+        contract().shotSentenceFinding(boundaryPreview, shot, i)].filter(Boolean));
     const pictured = new Map();
     result.pictureCoverage = (win.STRUCTURE?.scenes ?? []).filter(scene => scene.pictureBeats ||
         win.STORY?.pictureCoverageVersion === 1).map(scene => {
@@ -1717,6 +1718,11 @@ export function applyPatch(win, patch, opts = {}) {
         // A write refuses only an unreadable board and the story order (user directive 2026-10-31); storyboard_check
         // runs every other rule on request. A story outline may hold sequences and scenes before its first shot story.
         findings.push(...contract().executionCheck(next, opts.outline || patch.draft).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
+        // A write refuses a sentence it splits. A split already on the board is reported: its media may be cut to it.
+        const hadSplit = new Set((win.SCENES ?? []).map((shot, i) => contract().shotSentenceFinding(win, shot, i)?.where));
+        for (const f of findings)
+            if (f.code === 'shot_sentence_split' && !hadSplit.has(f.where))
+                f.level = 'bad';
     }
     findings.push(...timings.flatMap(row => row.finding ? [row.finding] : []));
     return { win: next, findings, synced };

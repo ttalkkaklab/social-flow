@@ -315,7 +315,7 @@ The review displays planned lengths with unknown values intact. Its bars compare
 shot lengths, not absolute timecode. Actual assembly uses measured media and trims;
 generated source duration, usable edited duration and billed duration may differ.
 Respect adapter minimum frames and include retries in actual spending authorization.
-Prefer one coherent performance per generated shot. It may include one short spoken sentence, gestures
+Prefer one coherent performance per generated shot. It may include one whole spoken sentence, gestures
 and responses; an individual gesture or sentence is not a shot boundary. Keep it together
 while the frame conveys the event and the selected adapter can cover its full duration. Multi-cut generation is optional
 only when the selected adapter and inspected result support it; it does not replace

@@ -225,17 +225,28 @@ test('a mid-scene turn drives the shot labels and the outline tree, and preserve
   assert.deepEqual(structure.replayReferences(win),[]);
 });
 
-test('a generated shot has one short spoken sentence and one camera setup', () => {
+test('a generated shot has one whole spoken sentence and one camera setup', () => {
   const board = {STORY:{shotBoundaryVersion:1,language:'ko'}};
   const finding = (tts, visual) => structure.shotBoundaryFinding(board,{id:'s0001',narration:[{tts}],visual},0)?.code;
   assert.equal(finding('문이 열렸어. 누가 왔어.'),'shot_multiple_sentences');
-  assert.equal(finding('문이 열려 있어서 먼저 들어간 사람이 누구였는지 다시 보러 왔어'),'shot_speech_too_long');
+  assert.equal(finding('문이 열려 있어서 먼저 들어간 사람이 누구였는지 다시 보러 왔어'),undefined);
   assert.equal(finding('Dr. Kim paid 3.5.'),undefined);
   assert.equal(finding('열렸어…'),undefined);
   assert.equal(finding('',{guideFrames:[{triggers:['opening']},{triggers:['angle']}]}),'shot_setup_change');
   assert.equal(finding('',{action:'She whispers, cut to a close-up of her hand.'}),'shot_setup_change');
+  assert.equal(finding('',{action:'She lifts the cup. Close-up of her fingers on the rim.'}),'shot_setup_change');
   assert.equal(finding('',{action:'She whispers "Cut to the chase."'}),undefined);
   assert.equal(finding('',{action:'Orbit the table and settle above her hand.'}),undefined);
+  assert.equal(finding('',{action:'Push in from the doorway to a close-up of her hand.'}),undefined);
+  assert.equal(finding('',{action:'Close-up of the dial. Wide shot at the end as the camera pulls back.'}),undefined);
+
+  const source = '좋네. 내일 신전에 같이 가서 확인해 보세.';
+  const split = (text) => structure.shotSentenceFinding({STORY:board.STORY, STRUCTURE:{scenes:[{no:1,pictureBeats:[
+    {key:'line',sourceSpeech:{sentenceId:'go',source,text,start:source.indexOf(text),end:source.indexOf(text)+text.length}}]}]}},
+    {id:'s0001',scene:1,pictureBeat:'line',narration:[{tts:text}]},0);
+  assert.equal(split('좋네.'),undefined);
+  assert.equal(split('내일 신전에 같이 가서 확인해 보세.'),undefined);
+  assert.deepEqual([split('내일 신전에 같이 가서')?.level,split('확인해 보세.')?.code],['warn','shot_sentence_split']);
 });
 
 test('locked sentence fragments cover the source in order and retain punctuation across cuts', async () => {

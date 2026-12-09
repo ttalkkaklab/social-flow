@@ -103809,6 +103809,23 @@ var require_structure_contract = __commonJS({
           unscheduledShots: shots.flatMap((s2, i2) => scheduled.has(i2) ? [] : [shotRow(s2, i2)])
         };
       }
+      function spokenSentences(words, language) {
+        const normalized = words.replace(
+          /\b(?:Dr|Mr|Ms|Mrs|Prof|Sr|Jr|St)\.|(?:\b[A-Za-z]\.){2,}|\.{3,}/gi,
+          (term) => term.replaceAll(".", "\xB7")
+        );
+        let segmenter;
+        try {
+          segmenter = new Intl.Segmenter(language || void 0, { granularity: "sentence" });
+        } catch {
+          segmenter = new Intl.Segmenter(void 0, { granularity: "sentence" });
+        }
+        const segmented = normalized.replace(/\.([”’"']?\s+)(?=\p{Ll})/gu, "!$1");
+        return [...segmenter.segment(segmented)].filter(({ segment }) => /[\p{L}\p{N}]/u.test(segment)).map((row) => {
+          const start = row.index + row.segment.length - row.segment.trimStart().length;
+          return { start, end: row.index + row.segment.trimEnd().length, text: words.slice(row.index, row.index + row.segment.length).trim() };
+        });
+      }
       function shotBoundaryFinding(win, shot, index) {
         if (win.STORY?.shotBoundaryVersion !== 1 || shot.shot?.render?.mode && shot.shot.render.mode !== "generated_video") return;
         const where = shot.id || "shot " + (index + 1);
@@ -103821,42 +103838,40 @@ var require_structure_contract = __commonJS({
           shot.timeline?.action,
           shot.timeline?.framing
         ].filter(text5);
-        const changesSetup = (direction) => /(?:^\s*|\bthen\s+|[,.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i.test(direction.replace(/"[^"]*"|“[^”]*”/gu, ""));
+        const changesSetup = (direction) => {
+          const prose = direction.replace(/"[^"]*"|“[^”]*”/gu, "");
+          if (/(?:^\s*|\bthen\s+|[,.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i.test(prose)) return true;
+          const size = /(?:\bthen\s+|[.;]\s+)(?:an? |the )?(?:extreme |tight(?:er)? |wide(?:r)? )?(?:close[- ]?up|(?:wide|long|medium|two)[- ]shot)\b/gi;
+          const travel = /\b(?:camera|pull(?:s|ing)? (?:back|out)|push(?:es|ing)? in|doll(?:y|ies|ying)|zoom(?:s|ing)?|track(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|crane(?:s|d)?|orbit(?:s|ing)?|glid(?:e|es|ing)|drift(?:s|ing)?|eas(?:e|es|ing))\b/i;
+          return [...prose.matchAll(size)].some((found) => !travel.test(prose.slice(found.index).replace(/^[.;]\s*/, "").split(/[.;]/)[0]));
+        };
         if (guides.slice(1).some((frame2) => frame2.triggers?.includes("angle")) || directions2.some(changesSetup))
-          return issue2("shot_setup_change", "needs a separate card and opening for the next camera setup. Keep a continuous camera move on this card.");
+          return issue2("shot_setup_change", "needs a separate card and opening when the camera composition or shot size changes. Keep a continuous camera move on this card.");
         const lines = (shot.narration || []).filter((line) => text5(line?.tts));
         if (!lines.length) return;
-        const language = win.STORY.language;
         const scene = win.STRUCTURE?.scenes?.find((row) => row.no === shot.scene);
         const span = boundPictureBeat(shot, scene)?.sourceSpeech;
         if (span && lines.map((line) => line.tts).join(" ").trim() !== span.text.trim())
-          return issue2("shot_source_speech_changed", "does not match the exact spoken fragment of " + span.sentenceId);
+          return issue2("shot_source_speech_changed", "does not match the exact spoken words of " + span.sentenceId);
         const words = lines.map((line) => line.tts).join(" ").replace(/\[[^\]]*\]/g, "").trim();
-        const normalized = words.replace(
-          /\b(?:Dr|Mr|Ms|Mrs|Prof|Sr|Jr|St)\.|(?:\b[A-Za-z]\.){2,}|\.{3,}/gi,
-          (term) => term.replaceAll(".", "\xB7")
-        );
-        let segmenter;
-        try {
-          segmenter = new Intl.Segmenter(language || void 0, { granularity: "sentence" });
-        } catch {
-          segmenter = new Intl.Segmenter(void 0, { granularity: "sentence" });
-        }
-        const segmented = normalized.replace(/\.([”’"']?\s+)(?=\p{Ll})/gu, "!$1");
-        const segments = [...segmenter.segment(segmented)].filter(({ segment }) => /[\p{L}\p{N}]/u.test(segment));
+        const segments = spokenSentences(words, win.STORY.language);
         if (segments.length > 1 || lines.length > 1 && !lines.every((line) => line.sentenceId && line.sentenceId === lines[0].sentenceId))
           return {
-            ...issue2("shot_multiple_sentences", "needs one short spoken sentence per shot. Preserve the words and order when splitting the cards."),
-            suggestedSentences: segments.length > 1 ? segments.map((row) => words.slice(row.index, row.index + row.segment.length).trim()) : lines.map((line) => line.tts)
+            ...issue2("shot_multiple_sentences", "needs one spoken sentence per shot. Preserve the words and order when splitting the cards."),
+            suggestedSentences: segments.length > 1 ? segments.map((row) => row.text) : lines.map((line) => line.tts)
           };
-        if (typeof module === "object" && module.exports && /[\p{L}\p{N}]/u.test(words)) {
-          const estimate = require_scene_acting().estimateSpeech(words, language);
-          const timed = lines.every((line) => Number.isFinite(line.spokenSeconds) && line.spokenSeconds > 0);
-          const seconds2 = timed ? lines.reduce((sum, line) => sum + line.spokenSeconds, 0) : estimate?.seconds;
-          if (!timed && (!estimate || !estimate.calibrated && seconds2 >= 3.5 && seconds2 <= 4))
-            return issue2("shot_speech_timing_required", "needs a rehearsed spokenSeconds value for this delivery.");
-          if (seconds2 > 4) return issue2("shot_speech_too_long", "takes " + seconds2 + "s (" + (timed ? "authored duration" : "speech estimate") + "). Aim for 3s. Split before the next clause and keep locked words in order.");
-        }
+      }
+      function shotSentenceFinding(win, shot, index) {
+        if (win.STORY?.shotBoundaryVersion !== 1) return;
+        const scene = win.STRUCTURE?.scenes?.find((row) => row.no === shot.scene);
+        const span = boundPictureBeat(shot, scene)?.sourceSpeech;
+        if (!span || !text5(span.source) || !text5(span.text)) return;
+        const start = span.start + span.text.length - span.text.trimStart().length;
+        const end = span.start + span.text.trimEnd().length;
+        const whole = spokenSentences(span.source, win.STORY.language);
+        if (whole.some((row) => row.start === start) && whole.some((row) => row.end === end)) return;
+        const where = shot.id || "shot " + (index + 1);
+        return { level: "warn", code: "shot_sentence_split", where, what: "shot_sentence_split: " + where + " holds part of a spoken sentence of " + span.sentenceId + ". Keep each sentence whole on one shot. Add a shot where the speaker, sentence, camera composition or shot size changes." };
       }
       function shotSpeakerFinding(win, shot, index) {
         const speakers = /* @__PURE__ */ new Set();
@@ -104005,6 +104020,8 @@ var require_structure_contract = __commonJS({
           if (speakerIssue) out.push(speakerIssue);
           const boundaryIssue = shotBoundaryFinding(win, s2, i2);
           if (boundaryIssue) out.push(boundaryIssue);
+          const sentenceIssue = shotSentenceFinding(win, s2, i2);
+          if (sentenceIssue) out.push(sentenceIssue);
           if (s2.id !== void 0) {
             if (typeof s2.id !== "string" || !/^s\d{4,}$/.test(s2.id)) bad(where, "id: expected s followed by at least four digits (for example s0001)");
             else if (ids.has(s2.id)) bad(where, `id: duplicate ${s2.id} (already used by shot ${ids.get(s2.id)})`);
@@ -104268,6 +104285,7 @@ var require_structure_contract = __commonJS({
         shotCoverageSeconds,
         shotSpeakerFinding,
         shotBoundaryFinding,
+        shotSentenceFinding,
         executionCheck,
         guidedCheck,
         castOf,
@@ -143008,7 +143026,7 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
     if (!span) continue;
     const prior = positions.get(span.sentenceId);
     if (prior && prior.source !== span.source || span.start < (prior?.end ?? 0) || span.source.slice(prior?.end ?? 0, span.start).trim()) {
-      ctx.addIssue({ code: "custom", path: [i2, "sourceSpeech"], message: "Keep fragments of each locked sentence complete, in order and from the same source." });
+      ctx.addIssue({ code: "custom", path: [i2, "sourceSpeech"], message: "Keep the spans of each locked line complete, in order and from the same source." });
     }
     positions.set(span.sentenceId, { source: span.source, end: span.end });
   }
@@ -143559,7 +143577,11 @@ function readStoryboard(args) {
       anchors: shot.visual?.guideFrames?.flatMap((frame2, i2) => frame2.cameraAnchor ? [{ guideFrame: i2 + 1, role: frame2.cameraAnchor, picture: frame2.picture, path: frame2.path }] : []) ?? []
     })), findings: loadFromHere2(join13(REFERENCES_DIR, "scene-direction.js")).cameraPlanProblems(scene, members, true, win.STORY?.sceneCameraVersion === 1) };
   });
-  result.shotBoundaryFindings = (win.SCENES ?? []).flatMap((shot, i2) => [contract().shotSpeakerFinding(win, shot, i2), contract().shotBoundaryFinding(boundaryPreview, shot, i2)].filter(Boolean));
+  result.shotBoundaryFindings = (win.SCENES ?? []).flatMap((shot, i2) => [
+    contract().shotSpeakerFinding(win, shot, i2),
+    contract().shotBoundaryFinding(boundaryPreview, shot, i2),
+    contract().shotSentenceFinding(boundaryPreview, shot, i2)
+  ].filter(Boolean));
   const pictured = /* @__PURE__ */ new Map();
   result.pictureCoverage = (win.STRUCTURE?.scenes ?? []).filter((scene) => scene.pictureBeats || win.STORY?.pictureCoverageVersion === 1).map((scene) => {
     const coverage2 = pictureCoverage(scene, win.SCENES ?? []);
@@ -144413,6 +144435,8 @@ function applyPatch(win, patch, opts = {}) {
     synced = contract().sync(next);
     findings.push(...contract().sceneBoundaryFindings(next, timings));
     findings.push(...contract().executionCheck(next, opts.outline || patch.draft).filter((f3) => shots.length || !opts.outline || f3.where !== "board"));
+    const hadSplit = new Set((win.SCENES ?? []).map((shot, i2) => contract().shotSentenceFinding(win, shot, i2)?.where));
+    for (const f3 of findings) if (f3.code === "shot_sentence_split" && !hadSplit.has(f3.where)) f3.level = "bad";
   }
   findings.push(...timings.flatMap((row) => row.finding ? [row.finding] : []));
   return { win: next, findings, synced };
@@ -158200,7 +158224,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "story_shot",
     title: "Write shot stories (story step 3 of 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: `Use scene pictureBeats to plan the visible causes and changes a viewer needs. Bind existing cards with pictureBeat. With completeScene and shots:[] the writer inserts the missing moments in order and keeps existing cards. Inspect storyboard_read.pictureCoverage. Once the scene has its directed shots, use location_manage bind and animatic to render its cameras and blocking. Start a separate shot for each spoken sentence, speaker change or cut to a new camera setup. Aim for three seconds of speech and split above four. For a scene move add guideFrames with cameraAnchor start, optional via, and end to the same shot. Do not create another cut or spoken turn for a waypoint. Each shot has one opening image. Describe gestures, reactions and the closing state in shot_prompt. A cut to a detail gets its own shot and opening. Keep duration on the scene or part. Describe shots in order with action and cut cues. Bind a required opening composition for every shot with referenceImage or its opening frame. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. Each shot may cover one short sentence and a silent reaction in the same setup. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
+    description: `Use scene pictureBeats to plan the visible causes and changes a viewer needs. Bind existing cards with pictureBeat. With completeScene and shots:[] the writer inserts the missing moments in order and keeps existing cards. Inspect storyboard_read.pictureCoverage. Once the scene has its directed shots, use location_manage bind and animatic to render its cameras and blocking. Start a separate shot for each spoken sentence and speaker change, and whenever the camera composition or shot size changes. Keep each sentence whole on its shot, whatever its length; a view change waits for its end or becomes a continuous move. For a scene move add guideFrames with cameraAnchor start, optional via, and end to the same shot. Do not create another cut or spoken turn for a waypoint. Each shot has one opening image. Describe gestures, reactions and the closing state in shot_prompt. A cut to a detail gets its own shot and opening. Keep duration on the scene or part. Describe shots in order with action and cut cues. Bind a required opening composition for every shot with referenceImage or its opening frame. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. Each shot may cover one short sentence and a silent reaction in the same setup. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
 
 Use transitionCue on an incoming untimed shot for a model-directed cut within one take. Keep the opening shot of each scene or part free of a cut cue. Use shot_icons for untimed framing and camera moves. On a frame-timed route, use timeline.framing. For an incoming whip_pan or foreground_wipe, write timeline.transitionCue with the direction and landing or the occluding object and reveal. The model gets the cue as prose. Do NOT pass top-level characters, dialogue, narration, camera, visual fields or a title \u2014 the input refuses them; a shot's title is on-screen text, which a full_video cut never carries. Once every shot has its story, shot_characters and shot_dialogue come next, then shot_icons; on a board these tools started (STORY.authoring "story-first") storyboard_apply refuses a shot without scene and summary.
 
@@ -158367,7 +158391,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "shot_dialogue",
     title: "Write each shot's lines by character",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: `Write at most one short spoken sentence in one camera setup per shot after shot_characters. Aim for three seconds of speech and split above four.
+    description: `Write at most one spoken sentence in one camera setup per shot after shot_characters. Keep the sentence whole on its shot, whatever its length; a view change waits for its end or becomes a continuous move.
 
 Before writing, read the exchange in order from each speaker's current knowledge: who hears this, what earlier event triggers it, and what response does the speaker want now? A future proposal or scene outcome cannot motivate an earlier reply. Set the actual addressee in performance.to through storyboard_apply; do not assume every line addresses the audience. Use check-story.js --text/--map for review so listeners and event order survive export. See storyboard's causal-dialogue reference. This guidance is editorial, not an automated judgment of meaning.
 

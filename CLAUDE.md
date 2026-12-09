@@ -18,9 +18,9 @@ Present each authored or rewritten synopsis with the five answers, their support
 
 Direct generated camera movement in the scene's `directionDefaults.cameraMoves`, keyed to its picture beats. Record the motivating cue, subject, travel and landing. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. Give every generated shot one representative opening. Describe gestures, reactions and the closing state in its video direction. A cut to a detail or another viewpoint gets its own card and opening. Count moving-camera waypoints separately from openings. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
 
-## Generated shot boundaries (owner directive, 2026-12-07)
+## Generated shot boundaries (owner directive, 2026-12-07; whole sentences 2026-12-09)
 
-Across video models, open a shot at each new speaker, spoken sentence or cut to a different camera setup. Combine simultaneous boundaries. Aim for three seconds of speech and split above four. Preserve locked words in order across a natural clause break. A continuous camera move can stay in one shot. Draw every opening and bind it in the compiled video request. When an operation runs out of composition inputs, generate the same scene in parts at an existing cut. Keep the exact words in the native soundtrack.
+Across video models, open a shot at each new speaker and spoken sentence, and whenever the camera composition or shot size changes. Combine simultaneous boundaries. Keep each spoken sentence whole on one shot, whatever its length; a line's duration never opens a shot, and a view change waits for the sentence's end or becomes a continuous move (2026-12-09). Board writes refuse a shot that newly holds part of a sentence (`shot_sentence_split`; a split already on the board is reported, since its media may be cut to it) and a card whose direction changes composition or size (`shot_setup_change`). A continuous camera move can stay in one shot. Draw every opening and bind it in the compiled video request. When an operation runs out of composition inputs, generate the same scene in parts at an existing cut. Keep the exact words in the native soundtrack.
 
 ## Scene camera review before prompts (owner directive, 2026-12-07)
 
