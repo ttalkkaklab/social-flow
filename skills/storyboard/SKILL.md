@@ -506,7 +506,7 @@ that episode. Then give every scene one decision with its reason:
 - `none`, where the lines or the room should be heard alone. The reason says why, e.g. "the
   refusal lands harder dry". Silence nobody decided reads `undecided` on the review page.
 
-First state what the audience knows and whose reaction matters. Choose the dry scene if dialogue and location sound already convey it. A threatening pulse before the character turns warns the audience. A simultaneous surprise leaves the approach dry until the impact. For a scored spot record these decisions in `perspective` and `audienceChange`. Use `trigger` with measured start/end (or `sync`), or explicitly choose `coverage:"whole_scene"` for a sustained passage. Plan the cue before rendering. Measure the anchors on the accepted take.
+First state what the audience knows and whose reaction matters. Choose the dry scene if dialogue and location sound already convey it. A threatening pulse before the character turns warns the audience. A simultaneous surprise leaves the approach dry until the impact. For a scored spot record these decisions in `perspective` and `audienceChange`. Use `trigger` with start/end anchors (or `sync`), or explicitly choose `coverage:"whole_scene"` for a sustained passage. Plan the cue before rendering with anchors at shot boundaries, and measure them on the accepted take. A span with a trigger on whole shots is `planned`: the trigger names the action or word where the music enters or stops inside them, and the report and the sound compiler list it until its anchors are measured. The write result lists what each span plays over as `plays`: the shots it opens and closes on with their sound, the spoken lines under the music, the bars it asks for and its fades. Read it against the reason and move the anchors where they differ. Write `motifSubject` and `direction` in English: they become the ACE brief (`music_brief_language` reports other letters).
 
 Describe a new cue's `identity.roles` using underscore, leitmotif, ostinato and stinger. Roles can coexist.
 
@@ -517,12 +517,16 @@ Describe a new cue's `identity.roles` using underscore, leitmotif, ostinato and 
 | `ostinato` | One short figure repeated insistently | Tension, impatience, a chase, a countdown |
 | `stinger` | One short accent, a chord or a hit | A reversal, a discovery, a shock, the decisive blow. Plan it as an audience effect (below) |
 
-Only the audience hears these four. Music the characters also hear (a café speaker, a radio, earphones, a festival band) is diegetic: give it `identity.worldSource`. The roles open the ACE brief: `music_plan` with the cue's name as `assetId` composes it from the roles and `direction`, and the spotting report shows it as `aceBrief`. An ostinato is ordered as one repeating figure. A stinger has one home before a take exists: the audience effect plan holds it unplaced until its action is measured, where a `story_music` span would loop the accent across its shot. Give a score cue the `stinger` role only for an accent placed on a measured action or word. A leitmotif is recorded once, and a cue that already has its recording comes back from `music_plan` with it. The report names a leitmotif that plays only once (`leitmotif_once`). A leitmotif names its `motifSubject` and returns to the selected bars of the same recording. Set `identity.worldSource` for music played by a prop or performer. Name its `sourceScenes` to reserve the on-screen source before the cut has measured offsets. Put the physical action and its audible result in shot direction. For a post-produced radio song, describe the switch and the listener's movement and reserve the actual track for the edit. Keep every spoken line in native video. Place a one-shot audience stinger with the audience effect workflow below.
+Only the audience hears these four. Music the characters also hear (a café speaker, a radio, earphones, a festival band) is diegetic: give it `identity.worldSource`. The roles open the ACE brief: `music_plan` with the cue's name as `assetId` composes it from the roles and `direction`, and the spotting report shows it as `aceBrief`. An ostinato is ordered as one repeating figure. A stinger has one home before a take exists: the audience effect plan holds it unplaced until its action is measured, where a `story_music` span would loop the accent across its shot. `music_plan` with the effect's `sfx` name as `assetId` returns its brief, the plan's `description`. Give a score cue the `stinger` role only for an accent placed on a measured action or word. A leitmotif is recorded once, and a cue that already has its recording comes back from `music_plan` with it. The report names a leitmotif that plays only once (`leitmotif_once`). A leitmotif names its `motifSubject` and returns to the selected bars of the same recording. Set `identity.worldSource` for music played by a prop or performer. Name its `sourceScenes` to reserve the on-screen source before the cut has measured offsets. Put the physical action and its audible result in shot direction. For a post-produced radio song, describe the switch and the listener's movement and reserve the actual track for the edit. Keep every spoken line in native video. Place a one-shot audience stinger with the audience effect workflow below.
 
 Define each cue for this episode with `direction` (instruments, tempo, mood, shape, room for speech) and a `reason`, or name a channel bed as an `asset`. A cue made for
 another episode is not a cue for this one. A cue whose opening is quiet starts later with
 `sourceStartSeconds`, and one motif serves several scenes by starting each span at a different
-point of the same file. `start` and `end` move the entrance and exit inside a shot. Gain curves
+point of the same file. Before the recording exists there is no second to name: say which bars
+an entrance plays in the spot's `section` ("the closing bars, where the figure resolves"). The
+brief lists those sections so the one recording holds them, the page shows them, and the edit
+turns each into `sourceStartSeconds` once the recording is selected. An entrance with neither
+starts at the first bar. `start` and `end` move the entrance and exit inside a shot. Gain curves
 and overlapping spans go through `storyboard_apply` on `window.MUSIC.$timeline` afterwards
 (scenes-schema §Music cues). For separate beats in one scene use one `spots[].id` per beat with its `trigger`, measured
 start/end and optional span-relative `gain` curve. Reusing the id revises only that beat.
@@ -537,7 +541,8 @@ the review page and the build report say which scenes are still open. Legacy
 boards that play one bed keep `sound.cue` (scenes-schema §Placing cues on a story board).
 
 **Audience-only sound.** Revisit each scene's `audienceSound` once the lines, shots and music
-are known. Read `storyboard_read.audienceSpotting` for undecided scenes, uses still missing a
+are known. On a directed scene change the decision alone with `storyboard_apply`
+`scenes:[{no, audienceSound}]`, which keeps the rest of the scene. Read `storyboard_read.audienceSpotting` for undecided scenes, uses still missing a
 cue and cues on scenes marked `none`. Record room sound in scene sound or shot diegetic sound. Still cards
 can use existing room tone in `sound.ambience`. A musical underscore belongs in
 `story_music`. A drone that comes in when a listener's face changes

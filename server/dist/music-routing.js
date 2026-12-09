@@ -90,14 +90,16 @@ export function planAceMusic(raw) {
     const { prompt: typed, lyrics, seconds } = input.args;
     // A storyboard cue opens the brief with its roles and recorded musical choices. Typed words add to them.
     const boardFile = path.join(directory, 'storyboard/scenes.js');
-    const cue = !fs.existsSync(boardFile) ? null : load(spottingHelper)
-        .cueBrief(load(boardReader).evaluateWindowScript(fs.readFileSync(boardFile, 'utf8')), input.assetId);
+    const helper = load(spottingHelper);
+    const board = fs.existsSync(boardFile) ? load(boardReader).evaluateWindowScript(fs.readFileSync(boardFile, 'utf8')) : null;
+    // A score cue by its name, else a planned audience effect by its sound name or effect id.
+    const cue = board ? helper.cueBrief(board, input.assetId) ?? helper.audienceBrief(board, input.assetId) : null;
     const prompt = [cue?.prompt, typeof typed === 'string' ? typed.trim() : ''].filter(Boolean).join(' ');
     if (!prompt)
         throw new Error('ace_prompt_required: describe the cue and its musical shape, or record its roles and direction with story_music');
     const reuse = cue?.recording ? `This cue already has its selected recording (${cue.recording.songId}). A returning motif plays from it: add a story_music spot that starts at the wanted bars with sourceStartSeconds. Submit this brief only for a new take the user asked for. ` : '';
     return { ...aceMusicRoute, status: 'pending', directory, assetId: input.assetId, requestId: input.requestId,
-        prompt, ...(cue ? { roles: cue.roles } : { note: `No score cue named ${input.assetId} at ${boardFile}: the brief is the typed words alone.` }),
+        prompt, ...(cue?.effect ? { audienceEffect: cue.effect } : cue ? { roles: cue.roles } : { note: `No score cue or audience effect named ${input.assetId} at ${boardFile}: the brief is the typed words alone.` }),
         ...(cue?.recording ? { recording: cue.recording } : {}),
         ...(typeof lyrics === 'string' ? { lyrics } : {}), ...(typeof seconds === 'number' ? { seconds } : {}),
         instructions: reuse + 'Use the connected ACE Music service within the authorized budget. Before writing or revising lyrics read its lyrics skill. If unavailable keep this cue pending. Save the selected download under storyboard/audio and attach songId, relative file and SHA-256 to the named score or audience effect. Keep the exact downloaded bytes.' };
