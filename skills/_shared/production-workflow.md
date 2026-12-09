@@ -1,6 +1,6 @@
 # Production order
 
-As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md). Render and play its local Blender animatic before shot images. A scene reel or full-board reel must cover the current shot order, cameras and blocking. A storyboard delivery includes the preview.
+As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md). Render and read its local Blender animatic before shot images: a contact sheet of each shot's opening, middle and closing frame, with a clip for each camera move. A scene or full-board render must cover the current shot order, cameras and blocking. A storyboard delivery includes the preview.
 
 ## Episode authoring handoffs
 

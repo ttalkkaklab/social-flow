@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {locationSchema} from '../dist/location.js';
+import {TOOLS} from '../dist/tools.js';
 import {shotImageRequest,recordShotImage,STRUCTURE_VERSION} from '../dist/storyboard.js';
 import {setupProject,png} from './workflow-fixture.mjs';
 const require=createRequire(import.meta.url);
@@ -30,6 +31,15 @@ test('MCP location schema accepts shared blocking/previz and refuses malformed e
   const b=blocking();b.actors[0].end.position=[0,1];
   assert.equal(locationSchema.safeParse({action:'bind',blocking:b}).success,false);
   assert.equal(locationSchema.safeParse({action:'previz',seconds:Infinity}).success,false);
+  // A tuple publishes `items` as a list, which JSON Schema 2020-12 clients refuse; they then drop the whole tool.
+  const lists=[];
+  (function walk(node,at){
+    if(!node || typeof node!=='object')return;
+    if(Array.isArray(node.items))lists.push(at);
+    for(const [key,value] of Object.entries(node))walk(value,at+'/'+key);
+  })(TOOLS.find(tool=>tool.name==='location_manage').inputSchema,'');
+  assert.deepEqual(lists,[]);
+  assert.equal(locationSchema.safeParse({action:'sheet_asset',asset:{kind:'prop',id:'cup',version:1,size:[.1,.1],color:'#aaaaaa',grip:[0,0,0]}}).success,false);
 });
 test('blocking validates actor identity, floor poses, gaze targets and held object IDs',()=>{
   assert.deepEqual(C.blockingErrors(blocking(),spec),[]);
@@ -485,6 +495,23 @@ test('camera trajectories reject contradictory landings and accept combined move
   }
 });
 
+test('every shot gets a clip only where the saved video route takes a motion reference clip',()=>{
+  const {clipMode}=require('../../skills/storyboard/references/sheet-previz.js');
+  const episode=fs.mkdtempSync(path.join(os.tmpdir(),'clip-mode-')),board=path.join(episode,'storyboard');
+  try {
+    fs.mkdirSync(path.join(episode,'.work'));
+    const route=video=>{
+      fs.writeFileSync(path.join(episode,'.work','model-settings.json'),JSON.stringify({config:{models:{video}}}));
+      return clipMode(board);
+    };
+    assert.equal(clipMode(board),'moves');
+    assert.equal(route({engine:'astra-genai',operation:'image',model:'minimax-h3'}),'moves');
+    assert.equal(route({engine:'seedance',operation:'reference'}),'all');
+    assert.equal(route({engine:'mlx',operation:'reference'}),'all');
+    assert.equal(clipMode(board,'moves'),'moves');
+  } finally {fs.rmSync(episode,{recursive:true,force:true});}
+});
+
 test('sheet rigs, a wrist handover and marked set cameras survive a two-shot storyboard animatic',
   {skip:!fs.existsSync(blenderBin),timeout:180000},async()=>{
     const {manageLocation}=await import('../dist/location.js');
@@ -546,7 +573,18 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       await bind('s0002',closing);
       const ask=()=>shotImageRequest({path:path.dirname(board),id:'s0001',frame:'start',prompt:'Two figures exchange the case.'});
       assert.throws(ask,/blender_previz_required/);
-      const result=await manageLocation({action:'animatic',board,sceneNo:1});
+      // A moving camera renders its clip. The held shot is staged as stills, and each part gets a contact sheet.
+      const stills=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.equal(stills.clips,'moves');
+      assert.equal(stills.clip,undefined);
+      assert.deepEqual(stills.shots.map(r=>!!r.clip),[true,false]);
+      assert.deepEqual(stills.sheets.map(sheet=>sheet.ids),[['s0001'],['s0002']]);
+      assert.equal(fs.readFileSync(stills.sheets[0].path).readUInt32BE(16),972);
+      assert.doesNotThrow(()=>L.requireStoryboardPreviz(readScenes(board),path.dirname(board)));
+      const movingClip=path.join(path.dirname(board),stills.shots[0].clip);
+      const result=await manageLocation({action:'animatic',board,sceneNo:1,clips:'all'});
+      assert.equal(result.shots[0].reused,true);
+      assert.equal(path.join(path.dirname(board),result.shots[0].clip),movingClip);
       assert.deepEqual(result.shots.map(r=>[r.shotId,r.startFrame,r.frames]),[['s0001',0,72],['s0002',72,24]]);
       assert.ok(fs.existsSync(result.reviewPage),result.reviewWarning);
       assert.match(fs.readFileSync(path.join(path.dirname(board),'review-files.js'),'utf8'),/window\.STAGING_ANIMATICS = \[\{"scope":"1"/);
@@ -635,6 +673,10 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       extraShot.id='s0099';partsBoard.SCENES.splice(1,0,extraShot);
       const {reviewPartClips}=require('../../skills/storyboard/references/sheet-previz.js');
       const review=()=>reviewPartClips(partsBoard,directory,[{scope:'1',clip:'combined.mp4'}],false)[0].parts;
+      const heldPart=structuredClone(saved);
+      delete heldPart.SCENES[1].visual.stagingPreview.clip;
+      assert.deepEqual(reviewPartClips(heldPart,directory,[{scope:'1',sheets:[{ids:['s0001'],path:'a.png'},{ids:['s0002'],path:'b.png'}]}],false)[0].parts,
+        [{ids:['s0001'],clip:rec.clip},{ids:['s0002'],sheet:'b.png',still:saved.SCENES[1].visual.stagingPreview.start.path,moves:[]}]);
       const [firstPart,secondPart]=review();
       assert.deepEqual(firstPart.ids,['s0001','s0099']);
       assert.deepEqual(secondPart.ids,['s0002']);
@@ -798,6 +840,21 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       assert.throws(ask,/blender_previz_required/);
       fs.writeFileSync(result.clip,clipBytes);
       assert.doesNotThrow(ask);
+      // A reel and its shot previews written before contact sheets and render keys stay current.
+      const legacy=structuredClone(saved);
+      delete legacy.SB_DOC.stagingAnimatics[1].sheets;
+      for(const shot of legacy.SCENES)delete shot.visual.stagingPreview.renderKey;
+      assert.doesNotThrow(()=>L.requireStoryboardPreviz(legacy,directory));
+      // Rewording a card asks for the staging again. The same set, camera and blocking keep their rendered frames.
+      const reworded=structuredClone(saved);
+      reworded.SCENES[1].visual.action='The receiver nods once.';
+      L.saveBoard(board,reworded);
+      assert.throws(ask,/blender_previz_required/);
+      const restaged=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.deepEqual(restaged.shots.map(r=>r.reused),[true,true]);
+      assert.equal(restaged.shots[1].firstFrame,saved.SCENES[1].visual.stagingPreview.start.path);
+      assert.doesNotThrow(ask);
+      L.saveBoard(board,saved);
       const dutch="import bpy, math; from mathutils import Vector; s=bpy.context.scene; s.frame_set(24); c=s.camera; aim=(Vector((.22,-.20,1.15))-c.location).to_track_quat('-Z','Y'); assert abs(aim.rotation_difference(c.rotation_euler.to_quaternion()).angle-math.radians(10))<.001; assert c.data.lens==48";
       execFileSync(blenderBin,['-b',path.resolve(path.dirname(board),saved.SCENES[1].visual.stagingPreview.blend),'--python-exit-code','1','--python-expr',dutch]);
       const py="import bpy; s=bpy.context.scene; s.frame_set(37); assert s.camera.name=='location-camera'; assert abs(s.camera.location.x+.6)<.03; assert not any(m.camera for m in s.timeline_markers)";

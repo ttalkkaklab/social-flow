@@ -187,7 +187,7 @@ valid decision; this is writing guidance, not a score.
 
 **Production order (user directive, 2026-10-31):** Follow [production order](../_shared/production-workflow.md).
 The story tools enforce story order and cast readiness. Context, camera, image and video
-reviews of the full episode run on request. As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md), including for storyboard-only delivery. Return the playable animatic with the board. This skill writes the story, each shot's
+reviews of the full episode run on request. As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md), including for storyboard-only delivery. Return its contact sheets, and the clip of each moving camera, with the board. This skill writes the story, each shot's
 characters and lines and its icon attributes; [generate-cut-images](../generate-cut-images/SKILL.md)
 and [generate-cut-videos](../generate-cut-videos/SKILL.md) make the images, prompts and
 approved videos.
@@ -234,7 +234,7 @@ which wait for the user's pick ([cliché use](references/cliche-use.md#6-recomme
 in that case wait for their answer. For an unattended run, save the same preview in
 `scenario.md` and include it in the run report. Do not invent a user approval.
 
-Deliver the shared storyboard HTML with its playable Blender animatic on storyboard requests.
+Deliver the shared storyboard HTML with its Blender animatic (contact sheets, and clips for moving cameras) on storyboard requests.
 Read [storyboard design](references/storyboard-design.md), generate with
 `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"`
 after changes. A custom HTML or Markdown-only
@@ -723,7 +723,7 @@ and name it in `storyboard_scene.timeCue`.
 For each directed scene, use [sheet staging](references/sheet-staging.md)
 before shot images. Read available sheet versions, select the camera cue and landing,
 stage actor routes, wrists and prop transfers, then render the scene or board with
-`location_manage animatic`. Inspect the move and the cut in playback. For requested
+`location_manage animatic`. Read each cut on the contact sheet and play each camera move. For requested
 static compositions use `render`. The optional production motion reference uses
 `previz` on the same Blender set. Camera, actor or endpoint changes invalidate those
 references. Continuity findings guide corrections without a new approval gate; record only

@@ -453,7 +453,9 @@ the shared location controls composition. Actual generated images still need ins
 
 For a moving storyboard before AI images, register reusable character rigs and prop
 grips with `location_manage sheet_asset`, bind their sheet versions and camera marks,
-then run `animatic`. The local MP4 and storyboard player show the cut sequence.
+then run `animatic`. Each scene or part gets a contact sheet with a row per shot (opening, middle
+and closing frame), and a shot whose camera moves gets a clip. The storyboard page shows them
+beside the scene's video.
 The result includes wrist reach, prop contact distances and sampled visibility.
 See [direct a Blender animatic](skills/storyboard/references/sheet-staging.md).
 
