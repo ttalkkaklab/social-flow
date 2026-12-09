@@ -465,45 +465,10 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   release at the spoken word or action. Choose dry when that works better. See
   [spotting and auditioning a scene](references/bgm-scoring.md#spotting-and-auditioning-a-scene).
   **Every scene has a music decision before assembly (user directive, 2026-11-14).** Run `story_music {path}` first and decide the scenes it lists as undecided, with the saved `direction` in view (storyboard §3 Music spotting). `$timeline: []` with no decisions means nobody chose, not that the episode has no score.
-  **A cue with musical direction is generated for this episode.** At music generation, compose the selected model’s input from the cue’s mood, instruments, tempo, shape and dialogue space. Older cues can supply a saved prompt. When its file is missing, quote the cues with `music_plan` and ask the user once for the spend; never fill it with a file from another episode or cue. The compiler reports a cue file with no `music_execute` receipt in this episode's `.work/music-routing`. Reuse a channel bed by naming it as the cue's `asset`.
+  Write the ACE brief from the viewpoint, change, trigger, repeated motif, musical shape and space for speech. Select the actual passage against picture before attaching it.
   A cue comes back as long as the model makes it: read the measured duration, then set `sourceStartSeconds` or the span to fit. A span resting more than `maximumSeparationLu` (20) under the speech, or one that loops, is a `⚠ music` line in the build report.
 
-  **Legacy board with no scene decisions or `window.MUSIC`** — a one-bed episode. An undecided story-first board stays dry:
-  ```bash
-  ASSET=${CLAUDE_PLUGIN_ROOT}/skills/channel/references/resolve-asset.py
-  if BGM=$(python3 "$ASSET" data/<channel> bgm default 2>/dev/null); then
-    cp "$BGM" .work/bgm.wav
-  else
-    # generate only when there isn't one — to reuse it next episode, copy it to
-    # assets/audio/bgm/default.wav and register it with its provenance in the note:
-    #   resolve-asset.py --ensure data/<channel> bgm default audio/bgm/default.wav "lyria-clip · <prompt> · <date>"
-    # (assets-catalog-template.md — the note is what answers a claim or a rights question later)
-    : # saved music model: music_plan → music_execute → .work/bgm.wav
-  fi
-  ```
-
-  **With `window.MUSIC`**, one file per cue. `base` (or the channel's shared bed when there is no
-  `base`) becomes `.work/bgm.wav`; every other cue becomes `.work/bgm-<name>.wav`. A cue with
-  `asset` comes from `resolve-asset.py <channel dir> bgm <id>` instead of being generated. A cue
-  with `prompts` uses weighted control only when the saved model is Lyria RealTime. Translate musical intent into the selected adapter schema; never switch engines to fit a cue field. **Do not put the local path in the cue's `asset`**: `asset` is a channel catalog id that `resolve-asset.py` resolves, and a path there fails or silently falls back to the channel's `default.wav`.
-  **Ask for the length the cue has to fill** — trimmed TTS of its shots + ~1 s a shot of card
-  padding + the 2 s handover (bgm-scoring.md §2; the last cue needs no handover). A cue that
-  comes up short loops at the boundary and `bed.log` prints the exact span to regenerate at.
-
-  On a legacy board without `$mix`, `sound.effects` or `sound.silence` or `sound.musicGain`, continue to write **`.work/bgm.tsv`** by hand — `idx <TAB> audio-file`, one row per shot that changes the cue:
-  ```
-  4	bgm-tense.wav
-  ```
-  `idx` is the **card idx** — 0-based, the shot's array position in scenes.js, the same number
-  `sfx.tsv` and `chapters.tsv` use (`broll` and `outro` are spliced in after the build and are
-  not cards). Paths are relative to `.work/`.
-  A shot with `sound.drop` creates a segment row in `bgm-drops.tsv`. Legacy `sfx.tsv`
-  still supplies music-off flags. The audio-file column has no playback effect.
-  `build-reel.sh` runs `compile-sound-plan.js` before reading the mix. The compiler
-  records generated manifests in `.work/sound-plan.json` and preserves edited files.
-  **The level is not a knob here.** The builder measures the narration and sets the bed
-  `BGM_SEP` LU under it (10 by default), clamps the bed's true peak, and warns if the
-  voice-to-bed separation **while the voice is up** lands under the configured review threshold.
+  Historical boards can reuse their recorded channel beds and placed music files. Keep their original gain and cue instructions when rebuilding the same cut.
   Use `sound.musicGain` for shot-relative gain curves and `$mix.ducking` for threshold,
   wet mix and detector lookahead as well as ratio/attack/release. Existing boards keep their defaults. The hook is handled there
   too: card 0 sits a further `BGM_HOOK_LU` (6) down and ramps back from card 1, so the opening
@@ -515,17 +480,8 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   `DUCK_ATTACK` / `DUCK_RELEASE`. Where those numbers come from, and which parts of this are
   evidence and which are our own practice: [bgm-scoring.md](references/bgm-scoring.md).
 
-  Follow [music routing](../_shared/music-routing.md): `music_catalog → music_plan →
-  music_execute`, with `music_status` after interruptions. The episode snapshot's
-  `models.music` selects Lyria, ElevenLabs, sunoapi.org or an installed MLX music pack.
-  Missing music settings require only that choice; they do not invalidate old boards.
-  Reuse a channel bed (an `asset` cue) before generating; a file made for another episode's cue is not reuse. Use instrumental settings for narration beds.
-  Reserve the authorized music allocation before each paid call, including both Suno
-  variants. Never switch providers after a failure. The router returns verified 48 kHz
-  stereo WAV and measured duration with `not_reviewed`; listening is not an execution gate.
-  `suno-api` means sunoapi.org, not the official Suno Platform. The retired V5 sound
-  adapter is disabled; choose a saved V6 model and an instrumental `suno_generate` plan.
-- **Audience-only sound.** Read `storyboard_read.audienceSpotting` for scene decisions and `audienceEffects` on a shots-level read for source details. On a new board, an original psychological cue uses `music_plan → music_execute` with the project's music model. Reuse a chosen catalog asset when available. Place the resulting sound on the accepted reaction with `storyboard_apply.audienceEffects`. Keep the cue on the audience track even when the scene's BGM decision is `none`. [Placement and A/B playback](references/video-sound.md#audience-effects)
+  Follow [music routing](../_shared/music-routing.md) for the ACE handoff and recording identity. Compare the same accepted picture and native sound with music on and off. Record the audible difference in the [score review](references/bgm-scoring.md#final-mix-evidence).
+- **Audience-only sound.** Read `storyboard_read.audienceSpotting`. An original musical stinger, riser or drone uses ACE. Bind its downloaded recording in `sfxEntries` and place the event with `storyboard_apply.audienceEffects`. A selected catalog sound can be reused. Leave location sound in the video. [Placement](references/video-sound.md#audience-effects)
   Generate a missing asset only for a used audience cue. Describe physical actions and room
   sound in the video prompt and keep the accepted video soundtrack.
   Listen to a new effect once before it goes into the manifest — a whoosh with a tail under
@@ -545,10 +501,7 @@ was using. The convention's source of truth is
 printf 'image.gpt-image-2.high\t1\tproduce: cover background regenerated\n'          >> .work/cost-tally.tsv
 printf 'seedance.2-0.1080p\t4\tproduce: b-roll a1 — requested 4s, used 4s\n'         >> .work/cost-tally.tsv
 printf 'seedance.2-0-video.1080p\t10\tproduce: motion background i3 — 5s cut + 5s previz (completion_tokens 486000)\n' >> .work/cost-tally.tsv
-printf 'music.lyria-realtime\t90\tproduce: BGM cue "base" 90s — unit price unconfirmed\n' >> .work/cost-tally.tsv
-# one line per cue in window.MUSIC — a three-cue episode is three calls, not one
-printf 'music.suno-generate\t1\tproduce: Suno full song, 1 call (2 tracks)\n'        >> .work/cost-tally.tsv
-printf 'music.suno-sound\t1\tproduce: Suno loop BGM\n'                                >> .work/cost-tally.tsv
+# Record actual ACE usage and its billing basis from the generation receipt.
 ```
 
 One place where the unit is easy to get wrong.
@@ -558,11 +511,7 @@ One place where the unit is easy to get wrong.
   value is converted from the official example price, so comparing the two later checks the
   conversion.
 
-**BGM is an item whose unit price hasn't been confirmed.** Lyria RealTime, which
-`music_generate` calls, has no row in the official price list (confirmed 2026-08-15). Write
-it into the ledger anyway — write 0 or leave the line out and that episode's cost quietly
-shrinks. The report exiting 1 is the correct behavior, and §10 reports it as "1 item excluded
-from the total".
+Record the ACE receipt and its billing units. Report an unknown price separately when the price table lacks an entry.
 
 **Carry on the decision log too** (`.work/decisions.tsv`, started by storyboard —
 [decision-log.md](../autoproduce/references/decision-log.md)). Produce is where most of the
@@ -571,7 +520,7 @@ because a key was missing. A fallback that reaches the deliverable without a lin
 an unexplained difference between the storyboard's plan and the video.
 
 ```bash
-printf 'produce\tmusic_source\tepisode BGM\tmusic_execute\tsaved music model; instrumental bed; measured output\n' >> .work/decisions.tsv
+printf 'produce\tmusic_source\tepisode BGM\tACE Music\tACE Music; selected instrumental excerpt\n' >> .work/decisions.tsv
 printf 'produce\tfallback\tmotion background i3\thold\tARK_API_KEY absent for the saved Seedance model — waiting for the key, no silent engine switch; recorded in build-report.txt\n' >> .work/decisions.tsv
 ```
 

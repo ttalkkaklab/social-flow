@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { MUSIC_ADAPTERS, MUSIC_MODELS, parseMusicArgs } from './music-registry.js';
+import { aceMusicRoute, MUSIC_ADAPTERS, MUSIC_MODELS, parseMusicArgs } from './music-registry.js';
 import { assertSelection } from './adapter-parameters.js';
 
 import { stableAudioRuntime } from './stable-audio-mlx.js';
@@ -80,6 +80,18 @@ function bindSelection(tool: string, input: Record<string, unknown>, selection: 
   }
   return args;
 }
+// The connected host owns ACE credentials and generation. This server only plans the handoff.
+export { aceMusicRoute };
+export function planAceMusic(raw: unknown) {
+  const input = musicPlanSchema.parse(raw);
+  const directory = fs.realpathSync(input.directory);
+  const { prompt, lyrics, seconds } = input.args;
+  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('ace_prompt_required: describe the cue and its musical shape');
+  return { ...aceMusicRoute, status: 'pending', directory, assetId: input.assetId, requestId: input.requestId,
+    prompt, ...(typeof lyrics === 'string' ? { lyrics } : {}), ...(typeof seconds === 'number' ? { seconds } : {}),
+    instructions: 'Use the connected ACE Music service within the authorized budget. Before writing or revising lyrics read its lyrics skill. If unavailable keep this cue pending. Save the selected download under storyboard/audio and attach songId, relative file and SHA-256 to the named score or audience effect. Keep the exact downloaded bytes.' };
+}
+
 export function planMusic(raw: unknown): MusicPlan {
   gate('music_plan');
   const input = musicPlanSchema.parse(raw);
@@ -120,7 +132,7 @@ export function musicPlanSummary(plan: MusicPlan) {
   return { ...summary, planId: plan.id, fields: Object.keys(args), review: 'not_reviewed' };
 }
 export type MusicDispatch = (tool: string, args: Record<string, unknown>) => Promise<ToolResult>;
-export async function executeMusic(raw: unknown, dispatch: MusicDispatch): Promise<ToolResult> {
+export async function executeMusic(raw: unknown, dispatch: MusicDispatch, archiveOnly = false): Promise<ToolResult> {
   gate('music_execute');
   const input = musicExecuteSchema.parse(raw);
   requireReadyProject(input.directory);
@@ -139,6 +151,7 @@ export async function executeMusic(raw: unknown, dispatch: MusicDispatch): Promi
     }
     throw new Error('music_request_pending: inspect music_status; never resubmit this request ID');
   }
+  if (archiveOnly) throw new Error('ace_music_required: use music_plan for an ACE handoff');
   const context = musicContext(directory, plan.assetId);
   if (context.revision !== plan.contextRevision) throw new Error('music_plan_stale: selection or authorization changed');
   const fresh = planMusic({ directory, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd });

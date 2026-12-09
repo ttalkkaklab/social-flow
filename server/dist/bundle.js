@@ -95507,7 +95507,7 @@ var require_scene_direction = __commonJS({
         });
         return { moves: [...moves.values()], parts };
       }
-      const api2 = { labels, plannedCamera, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve: resolve19, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription };
+      const api2 = { labels, plannedCamera, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve: resolve19, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription };
       if (typeof module === "object" && module.exports) module.exports = api2;
       else root.SCENE_DIRECTION = api2;
     })(typeof window === "object" ? window : globalThis);
@@ -101061,6 +101061,11 @@ var require_music_catalog = __commonJS({
           provider: "ElevenLabs official"
         }
       ],
+      generation: {
+        engine: "ace",
+        execution: "host_handoff",
+        unavailable: "pending"
+      },
       noGeneration: {
         engine: "none"
       },
@@ -101260,7 +101265,7 @@ var require_model_settings = __commonJS({
       video: VIDEO_ENGINES,
       speech: ["none", "gemini", "elevenlabs", "astra-genai", "mlx-audio"],
       image: ["host", "gpt-image", "zimage", "mlx", "astra-genai", "astra-genai-native"],
-      music: ["lyria", "suno-api", "elevenlabs", "mlx", "stable-audio-mlx", "none"]
+      music: ["ace", "lyria", "suno-api", "elevenlabs", "mlx", "stable-audio-mlx", "none"]
     };
     var RETIRED_ELEVENLABS_MODELS = ["eleven_multilingual_v2", "eleven_v3", "eleven_v3_conversational", "eleven_flash_v2_5", "eleven_turbo_v2_5"];
     function retiredSpeech(choice2) {
@@ -101345,8 +101350,8 @@ var require_model_settings = __commonJS({
         for (const [key, value2] of Object.entries(choice2)) {
           if (!FIELDS[kind].includes(key) || !nonempty2(value2)) throw new Error(`Invalid ${kind}.${key}`);
         }
-        if (choice2.engine === "none") {
-          if (Object.keys(choice2).length !== 1) throw new Error(`${kind}.none accepts only engine; omit model`);
+        if (choice2.engine === "none" || kind === "music" && choice2.engine === "ace") {
+          if (Object.keys(choice2).length !== 1) throw new Error(`${kind}.${choice2.engine} accepts only engine; omit model`);
           continue;
         }
         const fixed = ["zimage", "astra"].includes(choice2.engine) || retired && choice2.engine === "supertonic";
@@ -102741,7 +102746,7 @@ var require_structure_contract = __commonJS({
         const owner = take === scene ? scene : { ...scene, videoDirection: { ...scene?.videoDirection, ...take?.videoDirection } };
         const direction = director.resolve(owner || {}, [shot]).shots[0];
         const pictureBeat = boundPictureBeat(shot, scene);
-        const renderMode = scene?.render?.mode ?? plan2.render?.mode;
+        const renderMode2 = scene?.render?.mode ?? plan2.render?.mode;
         const guides = Array.isArray(visual.guideFrames) ? visual.guideFrames : [];
         const openingGuides = guides.filter((guide) => guide?.triggers?.includes("opening") || guide?.cameraAnchor === "start");
         const openingGuide = openingGuides.find((guide) => guide.cameraAnchor === "start") || openingGuides[0];
@@ -102781,7 +102786,7 @@ var require_structure_contract = __commonJS({
           effects,
           ambience: shot.sound?.ambience,
           sfx: shot.sound?.sfx,
-          nativeAudio: shot.sound?.audioSource !== "speech" && visual.video?.generateAudio !== false && (!renderMode || renderMode === "generated_video"),
+          nativeAudio: shot.sound?.audioSource !== "speech" && visual.video?.generateAudio !== false && (!renderMode2 || renderMode2 === "generated_video"),
           fps,
           sourceIn: shot.edit?.in ?? 0,
           sourceOut: shot.edit?.out ?? null,
@@ -104125,10 +104130,12 @@ var require_structure_contract = __commonJS({
       function castGaps(win) {
         return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter((s2) => s2 && !["broll", "outro"].includes(s2.type) && !castOf(s2)).map((s2) => "shot " + (s2.id || "?") + " has no characters");
       }
-      const imageRoute = (s2) => ["still_camera", "generated_video"].includes(s2.shot && s2.shot.render && s2.shot.render.mode);
+      const renderMode = (win, card) => win.STRUCTURE?.scenes?.find((scene) => scene.no === card.scene)?.render?.mode ?? card.shot?.render?.mode;
+      const imageRoute = (win, card) => ["still_camera", "generated_video"].includes(renderMode(win, card));
       function frameOwner(win, shot) {
-        if (shot.shot?.render?.mode !== "generated_video") return void 0;
         const owner = win.STRUCTURE?.scenes?.find((scene) => scene.no === shot.scene);
+        if ((owner?.render?.mode ?? shot.shot?.render?.mode) !== "generated_video") return void 0;
+        if (owner?.render?.mode === "generated_video") return owner;
         if (owner && (owner.frames !== void 0 || owner.speakers !== void 0)) return owner;
         if (owner?.videoDirection?.referenceContinuity && text5(shot.referenceImage)) {
           const production = typeof module === "object" && module.exports ? require_production_mode() : root.PRODUCTION_MODE;
@@ -104146,19 +104153,22 @@ var require_structure_contract = __commonJS({
           const opening = shot.timeline?.images?.find((pin) => pin.role === "start" && pin.frame === shot.timeline.startFrame);
           if (text5(opening?.path)) return opening.path;
           const first = win.SCENES.find((card) => card?.scene === owner.no);
-          return first === shot ? owner.frames?.start : void 0;
+          const guide = shot.visual?.guideFrames?.find((row) => row.cameraAnchor === "start" || row.triggers?.includes("opening"));
+          const part = owner.parts?.find((part2) => part2.from === shot.id);
+          const stored = shot.shot?.render?.mode === "generated_video" && (owner.frames !== void 0 || owner.speakers !== void 0) ? shot.visual?.frames?.start : framePlan(shot).start;
+          return (first === shot ? owner.frames?.start : part?.frames?.start) || guide?.path || stored;
         }
         return shot.timeline?.images?.find((pin) => pin.role === "start")?.path || framePlan(shot).start;
       }
       function iconGaps(win) {
         return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter((s2) => s2 && !["broll", "outro"].includes(s2.type)).flatMap((s2) => {
           const p = s2.shot || {}, frames = s2.visual && s2.visual.frames;
-          if (!(p.render && p.render.mode)) return ["shot " + (s2.id || "?") + " has no render route"];
-          return imageRoute(s2) && !(p.size && p.angle && (frameOwner(win, s2) || frames && frames.mode)) ? ["shot " + (s2.id || "?") + " has no size, angle or frame plan"] : [];
+          if (!renderMode(win, s2)) return ["shot " + (s2.id || "?") + " has no render route"];
+          return imageRoute(win, s2) && !(p.size && p.angle && (frameOwner(win, s2) || frames && frames.mode)) ? ["shot " + (s2.id || "?") + " has no size, angle or frame plan"] : [];
         });
       }
       function imageGaps(win, sceneNo, available = () => true) {
-        return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter((s2) => PLACED(s2) && imageRoute(s2) && (sceneNo === void 0 || s2.scene === sceneNo)).flatMap((s2) => {
+        return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter((s2) => PLACED(s2) && imageRoute(win, s2) && (sceneNo === void 0 || s2.scene === sceneNo)).flatMap((s2) => {
           const id3 = "shot " + (s2.id || "?");
           const image2 = shotImage(win, s2);
           const owner = frameOwner(win, s2);
@@ -119559,6 +119569,7 @@ function assertSelection(kind, selection, expected) {
 }
 
 // src/music-registry.ts
+var aceMusicRoute = { engine: "ace", execution: "host_handoff", unavailable: "pending" };
 var MUSIC_MODELS = [
   { engine: "mlx", model: MINIMAX_MUSIC3_MODEL, tool: "mlx_music_generate", vocals: true, duration: "1\u2013360 seconds, upper bound", provider: "Local MLX-Serve (8-bit)" },
   { engine: "stable-audio-mlx", model: STABLE_AUDIO_MEDIUM, tool: "music_stable_audio_generate", vocals: false, duration: "Up to 380 seconds, sample-rounded", provider: "Local Stability AI MLX CLI" },
@@ -119663,6 +119674,7 @@ function musicCatalog() {
     version: 1,
     revision: "2026-11-26",
     models: MUSIC_MODELS,
+    generation: aceMusicRoute,
     noGeneration: { engine: "none" },
     adapters: Object.entries(MUSIC_ADAPTERS).map(([tool2, a]) => ({ tool: tool2, engine: a.engine, purpose: a.purpose, fixedModel: a.fixedModel, fields: Object.keys(shape(a.schema)) })),
     local: { engine: "mlx", tool: "mlx_music_generate", model: "Exact installed MLX Core music pack ID; no automatic pack selection" },
@@ -131783,7 +131795,7 @@ import * as path15 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.135.2",
+  version: "0.136.0",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -135358,7 +135370,8 @@ function prepareVideoVoice(tool2, input, context2) {
         prompt.push("Each speaker says each written line once. After the final syllable their lips settle. The rest of the shot contains only the planned action, ambience and effects.");
         warnings.push("Listen past the last line for words copied from the voice sample. Check voiceReferenceCheck in the delivery receipt before comparing speaker identity.");
       }
-      prompt.push("Keep the authored visual roles of reference videos, but do not inherit their voices or dialogue. Use the mapped audio references for speaker identity; keep music and effects separate from speech. Keep each speaker assigned to their own voice reference.");
+      const mix = context2.legacyVoiceMix ? "keep music and effects separate from speech" : "keep location sounds clear under speech";
+      prompt.push(`Keep the authored visual roles of reference videos, but do not inherit their voices or dialogue. Use the mapped audio references for speaker identity; ${mix}. Keep each speaker assigned to their own voice reference.`);
       warnings.push("Reference voice is imitation, not preservation of the original WAV or exact speech timing.");
     }
   }
@@ -135606,7 +135619,8 @@ function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options
   const words = sceneTimelineWords(timeline, scene);
   const scopedDialogue = timeline.shots.some((s2) => s2.dialogue?.length);
   const complete = scenePromptText(directedScene, shared6, words, dialogue, scopedDialogue);
-  const suffix = (value2) => [value2, options.suffix].filter(Boolean).join(" ");
+  const sourceSound = load10("../../skills/_shared/music-spotting.js").sourceMusicDirection(board, sceneNo);
+  const suffix = (value2) => [value2, options.suffix, sourceSound].filter(Boolean).join(" ");
   const prompt = suffix(openingPrompt(complete, scene.openingPositions));
   const providerTiming = { modelFacing: true, modelPacedCuts, cutTiming, writer: options.profile?.writer };
   const providerTimeline = sceneTimelineWords(fitted, scene, {
@@ -136120,9 +136134,9 @@ function mixDirection(text5, cues, scope = "") {
     return sentence2.replace(/,\s*no (?:background (?:music|score)|music|bgm)([.!?;]?)$/i, "$1");
   }).filter(Boolean).join(" ");
 }
-function assertUnscoredPrompt(prompt, lines) {
+function assertUnscoredPrompt(prompt, lines, reservedSources = []) {
   const direction = promptSpans(prompt, lines).map((span) => span.quoted ? " " : span.text).join("").replace(/\{[\w-]+\.soundtrack\}/gi, " ");
-  const role2 = /\b(?:background (?:music|score|soundtrack)|non[- ]?diegetic (?:music|score|soundtrack|theme|cue)|(?:cinematic|film|instrumental|musical|orchestral) (?:music|score|soundtrack|cue|theme|sting)|underscore|bgm|music|score|soundtrack)\b/gi;
+  const role2 = /\b(?:background (?:music|score|soundtrack)|non[- ]?diegetic (?:music|score|soundtrack|theme|cue)|(?:cinematic|film|instrumental|musical|orchestral) (?:music|score|soundtrack|cue|theme|sting)|underscore|leitmotif|ostinato|(?:musical )?stinger|bgm|music|score|soundtrack|song|tune)\b/gi;
   const source3 = /\b(?:radio|speakers?|television|tv|phone|headphones|stereo|jukebox|sound system|band|orchestra|choir|musicians?|buskers?|singers?|\w+ists?|piano|violin|guitar|flute|organ|drums?|music box)\b/i;
   const layer = /\b(?:strings|violins?|cellos?|brass|woodwinds?|piano|percussion|synths?|melody|ostinato|chords?)\b(?=\s+(?:(?:should|will|slowly|gently|gradually)\s+)*(?:(?:rises?|swells?|builds?|plays?|enters?|fades?(?: in| out)?)\s+)?(?:under(?:neath)?|beneath|over|behind)\s+(?:[\w'’-]+\s+){0,4}(?:words?|lines?|dialogue|reveal|scene|speech|voice|credits)\b)/gi;
   for (const clause of direction.split(/[.!?;\n]/)) {
@@ -136132,13 +136146,19 @@ function assertUnscoredPrompt(prompt, lines) {
       if (negative && !/\b(?:until|except|unless|then)\b/i.test(after)) continue;
       const origin = /^\s+(?:(?:is playing|(?:is|can be) heard|plays|comes|coming|playing|drifts|spills|emanates|filters)\s+)?(?:from|on|through)\s+((?:[\w-]+\s+){0,3}[\w-]+)/i.exec(after);
       const player = /([\w -]+?)\s+(?:plays?|is playing|emits?|broadcasts?|performs?)\s+(?:(?!(?:and|or|then|with)\b)[\w-]+\s+){0,3}$/i.exec(before);
-      if (origin && source3.test(origin[1]) || player && source3.test(player[1].trim().split(/\s+/).slice(-2).join(" "))) continue;
-      if (/(?:['’]s\s+)$/i.test(before) && source3.test(before.trim().split(/\s+/).at(-1) ?? "")) continue;
-      if (/^music$/i.test(match2[0]) && /\b(?:radio|television|tv|stereo|jukebox)\s+$/i.test(before)) continue;
+      const possessive = /\b([\w-]+)['’]s\s+$/i.exec(before);
+      const deviceLabel = /\b(radio|television|tv|stereo|jukebox)\s+$/i.exec(before);
+      const location2 = origin?.[1] || player?.[1]?.trim().split(/\s+/).slice(-2).join(" ") || possessive?.[1] || deviceLabel?.[1];
+      const namedDevice = source3.exec(location2 || "")?.[0].toLowerCase();
+      if (namedDevice && reservedSources.some((item) => item.toLowerCase().split(/[^a-z]+/).includes(namedDevice)))
+        throw new Error("scene_music_conflict: the editor supplies the selected song from " + namedDevice);
+      if (/^stinger$/i.test(match2[0]) && /\b(?:bee|wasp|scorpion|hornet)(?:['’]s)?\s+$/i.test(before)) continue;
+      if (namedDevice) continue;
+      if (/^(?:song|tune)$/i.test(match2[0]) && !/\b(?:add|compose|include|generate|overlay)\s+(?:(?:a|an|the|new|background)\s+)*$/i.test(before)) continue;
       if (/^music$/i.test(match2[0]) && (/^\s+(?:box|stand|sheets?|room|teacher|class|lesson|store|shop)\b/i.test(after) || /\bsheet\s+$/i.test(before))) continue;
-      if (/^score$/i.test(match2[0]) && (/^\s+(?:a goal|a point|the winner|board|sheets?)\b/i.test(after) || /\b(?:game|match|test|exam|final|team|tied|check(?:s|ed)? the)\s+$/i.test(before) || /^\s*(?:is|reads|shows|reaches|:)\s*\d/i.test(after))) continue;
+      if (/^score$/i.test(match2[0]) && (/^\s+(?:(?:a|the|another|their|her|his) (?:goal|point|basket|touchdown|run)|the winner|board|sheets?)\b/i.test(after) || /\b(?:game|match|test|exam|final|team|tied|check(?:s|ed)? the)\s+$/i.test(before) || /^\s*(?:is|reads|shows|reaches|:)\s*\d/i.test(after))) continue;
       if (/^soundtrack$/i.test(match2[0]) && /\b(?:native|source|original|scene|continuous)\s+$/i.test(before)) continue;
-      throw new Error("scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from ACE");
+      throw new Error("scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from ACE: " + clause.trim());
     }
   }
 }
@@ -136616,7 +136636,9 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
       scoped = scoped.slice(0, at2) + " " + cameraNotes[i2] + " " + scoped.slice(at2);
     }
   }
-  const prompt = withOpeningSoundCues(stored === void 0 ? scoped : [scoped, ...added, ...guideNotes.filter((note) => !stored.includes(note))].join("\n"), cards);
+  const sourceSound = load11("../../skills/_shared/music-spotting.js").sourceMusicDirection(board, cards[0]?.scene);
+  const nativePrompt = withOpeningSoundCues(stored === void 0 ? scoped : [scoped, ...added, ...guideNotes.filter((note) => !stored.includes(note))].join("\n"), cards);
+  const prompt = [nativePrompt, sourceSound].filter(Boolean).join("\n");
   if (!backgroundMusic) assertUnscoredPrompt(prompt, [...spoken]);
   if (stored !== void 0) {
     for (const ref of references.values()) if (!prompt.includes("{" + ref.id + "."))
@@ -137492,7 +137514,8 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
   const lines = turns.map((turn) => turn.text);
   const symbolic = (text5) => scenePromptTemplate(text5, binding, "", lines).promptTemplate;
   const composedTemplate = symbolic(composed);
-  const template = withOpeningSoundCues(direction.prompt ?? composedTemplate, cards);
+  const sourceSound = load12("../../skills/_shared/music-spotting.js").sourceMusicDirection(board, cards[0]?.scene);
+  const template = [withOpeningSoundCues(direction.prompt ?? composedTemplate, cards), sourceSound].filter(Boolean).join("\n");
   const resolved = resolveScenePrompt(template, binding, { strictReferences: true, composed: lines.join("\n"), lines });
   const error2 = resolved.issues.find((issue2) => issue2.level === "error");
   if (error2) throw new Error(error2.code + ": " + error2.detail);
@@ -138602,6 +138625,16 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
       plan2 = requiredPictureInputs(plan2, resolved.context);
       plan2 = withGuideFrameInputs(plan2, resolved.context);
       const cueCards = resolved.context.sceneMembers ?? [resolved.context.shot];
+      if (!historical && plan2.args.generateAudio !== false && VIDEO_ADAPTERS[plan2.tool]?.voice !== "supplied") {
+        const words = cueCards.flatMap((card) => Array.isArray(card.narration) ? card.narration.map((line) => String(line?.tts ?? "")).filter(Boolean) : []);
+        const prompts = /* @__PURE__ */ new Set([
+          plan2.args.prompt,
+          plan2.sceneRequest?.prompt,
+          ...Array.isArray(plan2.args.shots) ? plan2.args.shots.map((shot) => shot?.prompt) : []
+        ]);
+        const sources = load13("../../skills/_shared/music-spotting.js").sceneMusicSources(resolved.context.board, cueCards[0]?.scene);
+        for (const prompt of prompts) if (typeof prompt === "string") assertUnscoredPrompt(prompt, words, sources);
+      }
       if (cueCards.some((card) => card.openingSound)) {
         const cueRows = withOpeningSoundCues("", cueCards).trim().split("\n");
         const sent = plan2.sceneRequest?.prompt ?? String(plan2.args.prompt ?? "");
@@ -139367,7 +139400,8 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
         notes.sound && "Sound: " + notes.sound,
         !coverage2.common.soundPerspective && coverage2.shots[0].soundPerspective && attributeWords("soundPerspective", coverage2.shots[0].soundPerspective)
       ].filter(Boolean);
-      const sceneText2 = scenePromptText(scene, sceneCamera?.instruction, [...new Set(details)].join(" "), lines, bindTurns, promptProfile);
+      const sourceSound = load13("../../skills/_shared/music-spotting.js").sourceMusicDirection(context2.board, context2.sceneNo);
+      const sceneText2 = [scenePromptText(scene, sceneCamera?.instruction, [...new Set(details)].join(" "), lines, bindTurns, promptProfile), sourceSound].filter(Boolean).join(" ");
       callArgs = withPrompt(bindOpening ? sceneText2 : openingPrompt(sceneText2, scene.openingPositions, (index2) => formatReferenceLabel(promptProfile.referenceLabels, "image", index2)));
     }
   }
@@ -139487,6 +139521,7 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     msrVoice: genaiSceneVoices(String(selection.model)),
     modelVoice,
     briefDelivery: Boolean(sceneTool) && fitStep >= 3,
+    legacyVoiceMix: context2.legacyVoiceMix,
     bindSceneTurns: bindTurns && sceneRequest?.modelPacedCuts ? prepared?.bindSceneTurns : void 0
   };
   const voiceFor = (callArgs2, voiceContext2) => {
@@ -139564,7 +139599,10 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     const listed = openingPositionsSchema.safeParse(voice.args.openingPositions);
     const positions = !listed.success ? void 0 : sceneRequest?.modelPacedCuts && voice.voiceContinuity?.speakers.length ? sceneCastProse("", listed.data, voice.voiceContinuity.speakers).positions : listed.data;
     const carried = (text5) => Boolean(text5 && composed2.includes(text5));
-    const resolved = resolveScenePrompt(withOpeningSoundCues(input.prompt, cueCards), promptSlots, {
+    const sourceSound = load13("../../skills/_shared/music-spotting.js").sourceMusicDirection(context2.board, context2.sceneNo);
+    let template = withOpeningSoundCues(input.prompt, cueCards);
+    if (sourceSound && !template.includes(sourceSound)) template += "\n" + sourceSound;
+    const resolved = resolveScenePrompt(template, promptSlots, {
       composed: composed2,
       strictReferences: Boolean(input.wholeScene || boardPrompt),
       header: openingPrompt("", positions),
@@ -139902,6 +139940,7 @@ function rebuildPlan(plan2) {
     changeNote: plan2.changeNote
   });
   const resolved = resolvePlanContext(input);
+  resolved.context.legacyVoiceMix = [plan2.args.prompt, plan2.promptTemplate].some((prompt) => typeof prompt === "string" && prompt.includes("Use the mapped audio references for speaker identity; keep music and effects separate from speech."));
   if (plan2.requiredPictures) {
     const board = resolved.context.board;
     resolved.context.board = { ...board, STORY: { ...board.STORY, shotBoundaryVersion: 1 } };
@@ -142497,10 +142536,10 @@ var cameraSchema = external_exports.record(external_exports.unknown()).superRefi
 var imagePromptRole = external_exports.enum(["start", "end", "shot_reference", "scene_start", "scene_end"]);
 var guideFramesSchema = external_exports.array(external_exports.object({
   triggers: external_exports.array(external_exports.enum(["opening", "speaker", "angle", "action_start", "reaction", "result", "continuity"])).nonempty(),
-  picture: nonEmpty.describe("Visible subject, framing and changed state in this composition"),
+  picture: nonEmpty.describe("Visible subject and framing at the shot opening or a marked camera waypoint or landing"),
   prompt: nonEmpty.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
-  required: external_exports.boolean().optional().describe("Require this composition in the video request, including an intermediate result or camera landing"),
+  required: external_exports.boolean().optional().describe("Require this composition in the video request, including a camera waypoint or landing"),
   path: nonEmpty.optional().describe("Inspected local composition image relative to the storyboard")
 }).strict());
 var visualSchema = external_exports.object({
@@ -142605,6 +142644,7 @@ var shotSchema = external_exports.object({
 }).passthrough();
 var readLevelSchema = external_exports.enum(["outline", "scenes", "shots", "full", "direction"]);
 var audienceId = external_exports.string().trim().min(1);
+var aceRecordingSchema = external_exports.object({ songId: nonEmpty, file: nonEmpty, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 var cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
 var audienceEndForSchema = external_exports.object({ shotId: shotIdSchema, id: audienceId, endShotId: shotIdSchema.nullable() }).strict();
 var audienceKey = { shotId: shotIdSchema, id: audienceId };
@@ -142618,7 +142658,7 @@ var audienceEffectsSchema = external_exports.array(external_exports.discriminate
     trigger: audienceId.optional(),
     description: audienceId.optional(),
     release: audienceId.nullish(),
-    source: external_exports.literal("music").nullish().describe("Use the saved music model for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default."),
+    source: external_exports.enum(["ace", "music"]).nullish().describe("Use connected ACE Music for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default."),
     caseId: external_exports.string().regex(/^(00[1-9]|0[1-9]\d|1[01]\d|120)$/).nullish(),
     intensity: external_exports.enum(["subtle", "normal", "strong"]).nullish(),
     separationLu: seconds.max(30).nullish()
@@ -142638,9 +142678,10 @@ var audienceEffectsSchema = external_exports.array(external_exports.discriminate
 var sfxEntriesSchema = external_exports.record(cueId, external_exports.object({
   asset: cueId.optional(),
   prompt: audienceId.optional(),
+  recording: aceRecordingSchema.optional(),
   seconds: external_exports.number().min(0.5).max(30).optional(),
   loop: external_exports.boolean().optional()
-}).passthrough().refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
+}).passthrough().refine((v) => !v.recording || !v.asset, "an ACE recording and a catalog asset cannot own the same effect").refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
 function audienceSound() {
   return loadFromHere2(join13(REFERENCES_DIR, "audience-effects.js"));
 }
@@ -142898,8 +142939,8 @@ function readStoryboard(args) {
   result.readiness = boardReadiness(win, dirname10(file3));
   result.videoProduction = loadFromHere2(join13(REFERENCES_DIR, "video-production.js")).read(dirname10(file3), win);
   if (win.STORY?.authoring === "story-first") {
-    const { undecided, mismatch, playbackFindings } = musicTimeline().spottingReport(win, dirname10(file3));
-    result.musicSpotting = { undecided, mismatch, playbackFindings, note: "Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it." };
+    const { undecided, mismatch, playbackFindings, finalCut, listening } = musicTimeline().spottingReport(win, dirname10(file3));
+    result.musicSpotting = { undecided, mismatch, playbackFindings, finalCut, listening, note: "Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it." };
     const platforms = episodePlatforms(dirname10(file3));
     result.opening = {
       plan: win.STORY.opening ?? null,
@@ -143736,13 +143777,27 @@ function applyPatch(win, patch, opts = {}) {
     const original = priorById.get(shot.id) ?? (!originalShots[index]?.id ? originalShots[index] : void 0);
     if (shot.transition && shot.transition !== original?.transition) {
       const previous = next.SCENES[index - 1];
-      const scope = contract().joinOwner(scenes.find((scene) => scene.no === shot.scene), previous, shot);
+      const scope = contract().joinOwner(scenes.find((scene2) => scene2.no === shot.scene), previous, shot);
       if (scope === "opening") throw new Error("The opening shot of a generated take has no incoming edit");
       if (scope === "model") throw new Error("Use transitionCue on the incoming generated shot");
       if (scope === "part") throw new Error("Set entryTransition on the incoming scene part");
       if (scope === "scene" && (original || scenes.find((row) => row.no === previous.scene)?.exitTransition)) throw new Error("Use sceneExits to edit the outgoing scene");
     }
     const plan2 = shot.shot;
+    const scene = scenes.find((row) => row.no === shot.scene);
+    const mode = scene?.render?.mode ?? plan2?.render?.mode;
+    if (scene && (!mode || mode === "generated_video") && !["broll", "outro"].includes(shot.type)) {
+      const guides = shot.visual?.guideFrames ?? [];
+      const previous = original?.visual?.guideFrames ?? [];
+      const roles = (rows2) => rows2.map((row) => [row.cameraAnchor, row.triggers]);
+      if (guides.length && JSON.stringify(roles(guides)) !== JSON.stringify(roles(previous))) {
+        const [opening, ...rest] = guides;
+        if (!opening.triggers.includes("opening") || rest.some((row) => row.triggers.includes("opening") || !["via", "end"].includes(row.cameraAnchor ?? "")))
+          throw new Error("shot_opening_image: plan one opening per shot. Write continuous action and its result in shot_prompt. Put a cut on its own card. Reserve additional guides for a continuous camera move.");
+        if (rest.length && opening.cameraAnchor !== "start")
+          throw new Error("shot_opening_image: mark the moving shot opening as its camera start.");
+      }
+    }
     if (plan2?.size && plan2.size !== original?.shot?.size && V.SIZES.includes(plan2.size) && !V.SCALES.includes(plan2.size))
       throw new Error("shot_size: use a physical scale for size and set viewpoint, arrangement and cutRole independently");
     if (plan2?.angle === "over" && original?.shot?.angle !== "over")
@@ -144491,6 +144546,11 @@ function writeStoryShots(args) {
     });
     return at2;
   };
+  const plannedOpening = (scene, key) => {
+    if (scene?.render?.mode && scene.render.mode !== "generated_video") return void 0;
+    const picture2 = scene?.pictureBeats?.find((beat) => beat.key === key)?.opening;
+    return picture2 ? { guideFrames: [{ triggers: ["opening"], picture: picture2 }] } : void 0;
+  };
   const origin = /* @__PURE__ */ new Map();
   for (const { id: id3, pictureBeat, guideFrames, transitionCue, ...entry2 } of args.shots) {
     const owner = st.scenes.find((scene) => scene.no === entry2.scene);
@@ -144521,7 +144581,8 @@ function writeStoryShots(args) {
       shots.splice(old.scene === story.scene ? index : endOf(story.scene), 0, revised);
       continue;
     }
-    shots.splice(endOf(story.scene), 0, { type: "points", ...story, ...pictureBeat ? { pictureBeat } : {}, ...guideFrames ? { visual: { guideFrames } } : {} });
+    const visual = guideFrames ? { guideFrames } : plannedOpening(owner, pictureBeat);
+    shots.splice(endOf(story.scene), 0, { type: "points", ...story, ...pictureBeat ? { pictureBeat } : {}, ...visual ? { visual } : {} });
   }
   if (args.completeScene !== void 0) {
     const scene = st.scenes.find((row) => row.no === args.completeScene);
@@ -144540,13 +144601,17 @@ function writeStoryShots(args) {
     for (const beat of [...scene.pictureBeats].reverse()) {
       const index = shots.findIndex((shot) => shot.scene === scene.no && shot.pictureBeat === beat.key && shot.type !== "broll" && shot.type !== "outro");
       if (index >= 0) at2 = index;
-      else shots.splice(at2, 0, {
-        type: "points",
-        scene: scene.no,
-        pictureBeat: beat.key,
-        summary: beat.summary,
-        ...scene.locationId ? { locationId: scene.locationId } : { place: scene.place }
-      });
+      else {
+        const visual = plannedOpening(scene, beat.key);
+        shots.splice(at2, 0, {
+          type: "points",
+          scene: scene.no,
+          pictureBeat: beat.key,
+          summary: beat.summary,
+          ...visual ? { visual } : {},
+          ...scene.locationId ? { locationId: scene.locationId } : { place: scene.place }
+        });
+      }
     }
   }
   for (const scene of st.scenes) {
@@ -144579,20 +144644,34 @@ function writeStoryShots(args) {
 }
 var musicTimeline = () => loadFromHere2(join13(PLUGIN_ROOT, "skills/produce/references/music-timeline.js"));
 var musicSeconds = external_exports.number().finite().nonnegative();
+var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
+var dramaticCue = external_exports.object({
+  roles: cueRoles.optional(),
+  motifSubject: nonEmpty.optional(),
+  worldSource: nonEmpty.optional(),
+  sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
+}).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
 var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
 var storyMusicSchema = external_exports.object({
   path: outlinePath,
   cues: external_exports.array(external_exports.object({
     name: external_exports.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, "a cue name starts with a letter and uses letters, digits, _ and -"),
     direction: external_exports.object({ mood: nonEmpty.optional(), instruments: nonEmpty.optional(), tempo: nonEmpty.optional(), shape: nonEmpty.optional(), dialogueSpace: nonEmpty.optional() }).strict().refine((value2) => Object.keys(value2).length > 0, "name at least one musical choice").optional(),
-    recording: external_exports.object({ songId: nonEmpty, file: nonEmpty, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict().optional().describe("Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file"),
+    identity: dramaticCue.optional(),
+    recording: aceRecordingSchema.optional().describe("Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file"),
     prompt: nonEmpty.optional().describe("Historical cue text for earlier clients"),
     asset: nonEmpty.optional().describe("A channel bed id (assets/audio/bgm/<id>.wav) used as it is"),
-    reason: nonEmpty.describe("What this cue does for the story, in one sentence")
-  }).strict().refine((cue) => [cue.direction, cue.prompt, cue.asset].filter((item) => item !== void 0).length === 1, { message: "choose one cue source: musical direction, an existing asset or a legacy prompt" })).optional(),
+    reason: nonEmpty.optional().describe("What this cue does for the story. Omit when attaching a recording to an existing brief.")
+  }).strict().refine((cue) => {
+    const sources = [cue.direction, cue.prompt, cue.asset].filter(Boolean).length;
+    return sources === 1 && !!cue.reason && !(cue.asset && cue.recording) || sources === 0 && !!cue.recording;
+  }, { message: "choose one cue source and reason, or attach a recording to an existing brief" })).optional(),
   spots: external_exports.array(external_exports.object({
     scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
     decision: external_exports.enum(["score", "native", "none"]),
+    coverage: external_exports.literal("whole_scene").optional().describe("Explicitly sustain the cue through every selected scene"),
+    perspective: nonEmpty.optional().describe("Whose experience the audience follows"),
+    audienceChange: nonEmpty.optional().describe("What the viewer learns or feels, and when"),
     reason: nonEmpty.describe("Why music plays here, or why this scene stays without it"),
     cue: nonEmpty.optional(),
     id: external_exports.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe("Stable beat name within a single scene"),
@@ -144633,6 +144712,17 @@ function writeStoryMusic(args) {
   const order = patchable ? st.sequences.flatMap((q) => q.scenes) : [];
   const music = { ...win.MUSIC && typeof win.MUSIC === "object" ? win.MUSIC : {} };
   for (const { name: name2, ...cue } of args.cues ?? []) {
+    if (cue.recording) {
+      loadFromHere2(join13(PLUGIN_ROOT, "skills/_shared/music-spotting.js")).selectedRecording(cue, dirname10(file3));
+      if (!cue.direction && !cue.asset && !cue.prompt) {
+        const existing = music[name2];
+        if (!existing || existing.asset) throw new Error("Define the ACE musical brief before binding its recording");
+        music[name2] = { ...existing, ...cue };
+        continue;
+      }
+    }
+    if (!cue.identity && !Object.hasOwn(music, name2))
+      throw new Error("music_identity_required: name the musical roles of the new cue");
     const { direction: _direction, prompt: _prompt, prompts: _prompts, asset: _asset, recording: _recording, ...kept } = music[name2] ?? {};
     music[name2] = { ...kept, ...cue };
   }
@@ -144677,12 +144767,26 @@ function writeStoryMusic(args) {
         throw new Error(`story_order: scenes ${spot.scenes.join(", ")} need their shots (with ids) first \u2014 write them with story_shot`);
       for (const anchor of [start, end])
         if (anchor && !cards.some((shot) => shot.id === anchor.shotId)) throw new Error(`story_music: ${anchor.shotId} is not a shot of scenes ${spot.scenes.join(", ")}`);
+      if (!spot.perspective || !spot.audienceChange)
+        throw new Error("music_spotting_required: identify the perspective and audienceChange before placing music");
+      if (spot.coverage && (start || end || named) || !spot.coverage && (!start || !end || !spot.trigger))
+        throw new Error("music_spotting_required: choose explicit whole_scene coverage or a trigger with measured start and end");
+      const stinger = cue.identity?.roles?.includes("stinger");
+      if (stinger && spot.coverage) throw new Error("music_spotting_required: place the stinger on its measured action or word");
+      if (stinger) {
+        fadeIn ??= 0;
+        fadeOut ??= 0;
+      }
       span = named ? `beat-${spot.scenes[0]}-${spot.id}` : `scene-${spot.scenes.join("-")}`;
       timeline = timeline.filter((item) => item.id !== span);
       timeline.push({
         id: span,
         cue: spot.cue,
-        ...spot.trigger ? { trigger: spot.trigger, reason: spot.reason } : {},
+        perspective: spot.perspective,
+        audienceChange: spot.audienceChange,
+        reason: spot.reason,
+        ...spot.coverage ? { coverage: spot.coverage } : {},
+        ...spot.trigger ? { trigger: spot.trigger } : {},
         start: start ?? { shotId: cards[0].id, atSeconds: 0 },
         end: end ?? { shotId: cards[cards.length - 1].id, atSeconds: "end" },
         ...spot.sourceStartSeconds ? { sourceStartSeconds: spot.sourceStartSeconds } : {},
@@ -144725,12 +144829,10 @@ function writeStoryMusic(args) {
     if (!cue?.direction && !cue?.asset && !cue?.prompt && !cue?.prompts) notes.push({ level: "warn", where: `cue ${name2}`, what: "no prompt and no asset \u2014 produce has nothing to generate or fetch" });
     if (!used.has(name2)) notes.push({ level: "warn", where: `cue ${name2}`, what: "no span plays this cue" });
   }
-  if (project2.saved && !project2.model && cues.some(([, cue]) => cue?.direction || cue?.prompt || cue?.prompts))
-    notes.push({ level: "warn", where: "music", what: "no music model is saved (models.music) \u2014 choose one through project_manage before these cues are generated; a file made for another episode is not a substitute" });
   return {
     ...result,
     findings: [...result.findings, ...notes],
-    spotting: { ...report, cues: cues.map(([name2, cue]) => ({ name: name2, source: cue?.asset ? "asset" : "generated", ...cue?.reason ? { reason: cue.reason } : {} })), direction: project2.direction }
+    spotting: { ...report, cues: cues.map(([name2, cue]) => ({ name: name2, source: cue?.asset ? "asset" : cue?.recording ? "ace" : cue?.identity ? "ace_pending" : "legacy_unknown", ...cue?.identity ? { identity: cue.identity } : {}, ...cue?.direction ? { direction: cue.direction } : {}, ...cue?.recording ? { recording: cue.recording } : {}, ...cue?.reason ? { reason: cue.reason } : {} })), direction: project2.direction }
   };
 }
 var cliches = () => loadFromHere2(join13(REFERENCES_DIR, "cliches.js"));
@@ -145610,13 +145712,14 @@ function shotImageSourceBasis(path43, id3, request, win = readOutline(path43).wi
     ...refsFor(cast),
     ...extras.flatMap((actor3) => refsFor([actor3]).filter((ref) => ref.wardrobe === "fitting" && ref.id.endsWith("-front")))
   ].map((ref) => ({ id: ref.id, path: resolve9(boardDir, ref.path), wardrobe: ref.wardrobe, defaultOutfit: ref.defaultOutfit })) : void 0;
-  const sceneBasis = request.sceneImageRole ? {
-    scene: win.STRUCTURE?.scenes.find((scene2) => scene2.no === shot.scene)?.frames,
-    members: (win.SCENES ?? []).filter((card) => card.scene === shot.scene).map((card) => card.id),
-    role: request.sceneImageRole,
-    speakers: win.STRUCTURE?.scenes.find((scene2) => scene2.no === shot.scene)?.speakers
-  } : void 0;
   const scene = win.STRUCTURE?.scenes.find((row) => row.no === shot.scene);
+  const sceneBasis = request.sceneImageRole ? {
+    scene: scene?.frames,
+    members: (win.SCENES ?? []).filter((card) => card.scene === shot.scene).map((card) => card.id),
+    ...request.guideFrame ? { parts: scene?.parts?.map((part) => [part.from, part.frames]) } : {},
+    role: request.sceneImageRole,
+    speakers: scene?.speakers
+  } : void 0;
   const opener = scene && request.sceneImageRole === "shot_reference" ? sceneImageOpening(win, scene) : void 0;
   const staging = request.stagingVersion ? {
     direction: sceneImageDirection(win, shot),
@@ -145669,23 +145772,26 @@ function shotImageRequest(args) {
     if (card.scene === void 0) throw new Error("camera_review_scene_missing: place shot " + args.id + " in a scene");
     requireSceneCameraReviews(episode, win, [card.scene]);
   }
+  const renderMode = owner?.render?.mode ?? card.shot?.render?.mode;
+  const openingGuide = owner && (!renderMode || renderMode === "generated_video") && (guide?.cameraAnchor === "start" || guide?.triggers.includes("opening"));
+  const adoptRole = role2 ?? (openingGuide ? "shot_reference" : void 0);
   const request = {
     ...buildShotImageRequest({ ...args, frame: frame2, role: role2, prompt }, win),
     stagingVersion: 3,
     ...args.guideFrame ? { guideFrame: args.guideFrame } : {},
-    ...role2 ? { sceneImageRole: role2, sceneNo: card.scene } : {}
+    ...adoptRole ? { sceneImageRole: adoptRole, sceneNo: card.scene } : {}
   };
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request.warnings.push({ level: "warn", code: "picture_coverage", where: `scene ${owner.no}`, what });
   const continuity = scenarioContinuity(scenesPath(args.path), win);
   request.warnings.push(...continuity.findings.filter((f3) => !f3.scenes.length || owner && f3.scenes.includes(owner.no)));
-  if (role2 === "scene_start" || role2 === "shot_reference") {
+  if (adoptRole === "scene_start" || adoptRole === "shot_reference") {
     const opening = pictureOpening(card, owner);
-    const source3 = card.pictureSources?.[role2];
-    const image2 = role2 === "scene_start" ? owner?.frames?.start : card.referenceImage;
+    const source3 = card.pictureSources?.[adoptRole];
+    const image2 = adoptRole === "scene_start" ? owner?.frames?.start : card.referenceImage;
     if (args.editExisting && !args.reframe) {
       if (source3 && source3.image === image2) request.pictureOpening = source3.opening;
-    } else if (card.pictureBeat || source3) request.pictureOpening = opening;
+    } else if (openingGuide || card.pictureBeat || source3) request.pictureOpening = opening;
   }
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request, win);
   return { ...request, sourceBasis, ...handoff.tracked ? { boardRevision: handoff.boardRevision } : {}, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...request.inputs, ...request.originalInputs ?? []])].map((file3) => [file3, createHash24("sha256").update(readFileSync31(file3)).digest("hex")])) };
@@ -146195,14 +146301,30 @@ function recordShotImage(args, request) {
     const target = request.guideFrame - 1;
     if (!guideFrames?.[target]) throw new Error("shot_image_guide_missing: guide row no longer exists");
     guideFrames[target] = { ...guideFrames[target], path: rel };
+    visual.guideFrames = guideFrames;
     shots[index] = { ...shots[index], visual: { ...shots[index].visual, guideFrames } };
-    const result2 = applyShotPromptEdits(args.path, sha2563, win, st, shots, request.boardRevision);
-    return { ...result2, findings: [...result2.findings, ...notes] };
+    if (!request.sceneImageRole) {
+      const result2 = applyShotPromptEdits(args.path, sha2563, win, st, shots, request.boardRevision);
+      return { ...result2, findings: [...result2.findings, ...notes] };
+    }
   }
   if (request.sceneImageRole) {
     const owner = st.scenes.find((scene) => scene.no === request.sceneNo);
     if (!owner || shots[index].scene !== owner.no) throw new Error("scene_image_scope: image owner changed");
     const staging = request.location ? { locationId: request.location } : {};
+    const cardBefore = (win.SCENES ?? [])[index];
+    const guide = cardBefore.visual?.guideFrames?.find((row) => row.triggers.includes("opening") || row.cameraAnchor === "start");
+    const first = shots.find((card2) => card2.scene === owner.no && !["broll", "outro"].includes(card2.type));
+    const take = first === shots[index] ? owner : owner.parts?.find((part) => part.from === args.id);
+    const sharedGuide = request.sceneImageRole === "shot_reference" && guide && (request.guideFrame || take?.frames?.start && take.frames.start === (cardBefore.referenceImage || guide.path));
+    if (sharedGuide) {
+      if (take) take.frames = { ...take.frames, start: rel };
+      const timeline = shots[index].timeline;
+      if (timeline?.images) shots[index] = { ...shots[index], timeline: {
+        ...timeline,
+        images: timeline.images.map((pin) => pin.role === "start" && pin.frame === timeline.startFrame ? { ...pin, path: rel } : pin)
+      } };
+    }
     if (request.sceneImageRole === "shot_reference") {
       shots[index] = { ...shots[index], referenceImage: rel, visual: { ...visual, ...staging, ...request.bystanders ? { bystanders: request.bystanders } : {} } };
     } else {
@@ -146217,13 +146339,23 @@ function recordShotImage(args, request) {
           visual: { ...visual, ...staging, ...request.bystanders ? { bystanders: request.bystanders } : {} }
         };
     }
+    const card = shots[index];
+    const guides = card.visual?.guideFrames;
+    if (guides?.length && request.sceneImageRole !== "scene_end" && (!card.referenceImage || card.referenceImage === rel)) {
+      const opening = guides.findIndex((row) => row.triggers.includes("opening") || row.cameraAnchor === "start");
+      if (opening >= 0) shots[index] = { ...card, visual: {
+        ...card.visual,
+        guideFrames: guides.map((row, i2) => i2 === opening ? { ...row, path: rel } : row)
+      } };
+    }
     if (request.pictureOpening !== void 0 && request.sceneImageRole !== "scene_end") {
-      const card = shots[index];
-      const basis = args.editExisting && !args.reframe ? card.pictureSources?.[request.sceneImageRole]?.basis : win.STORY?.shotBoundaryVersion === 1 ? startImageBasis(card, win.FORMAT, sceneImageDirection(win, card)) : void 0;
+      const card2 = shots[index];
+      const basis = args.editExisting && !args.reframe ? card2.pictureSources?.[request.sceneImageRole]?.basis : win.STORY?.shotBoundaryVersion === 1 ? startImageBasis(card2, win.FORMAT, sceneImageDirection(win, card2)) : void 0;
       const pin = { image: rel, opening: request.pictureOpening, ...basis ? { basis } : {} };
-      const pictureSources = { ...card.pictureSources, [request.sceneImageRole]: pin };
-      if (request.sceneImageRole === "scene_start" && card.referenceImage === rel) pictureSources.shot_reference = pin;
-      shots[index] = { ...card, pictureSources };
+      const pictureSources = { ...card2.pictureSources, [request.sceneImageRole]: pin };
+      if (request.sceneImageRole === "scene_start" && card2.referenceImage === rel) pictureSources.shot_reference = pin;
+      if (sharedGuide && take === owner) pictureSources.scene_start = pin;
+      shots[index] = { ...card2, pictureSources };
     }
     const result2 = applyShotPromptEdits(args.path, sha2563, win, st, shots, request.boardRevision);
     return { ...result2, findings: [...result2.findings, ...notes] };
@@ -146742,7 +146874,7 @@ var episodeAuthoringTools = [
 var storyboardAliases = [
   { name: "storyboard_sequence", source: "story_sequence", description: "Create or revise the episode sequences and their story purposes." },
   { name: "storyboard_scene", source: "story_scene", description: "Direct a scene and its outgoing edit. Set directionDefaults.cameraMoves by pictureBeat with the technique, cue, target, physical path and end. Unlisted setups hold. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff." },
-  { name: "storyboard_shot", source: "story_shot", description: "Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Use ordinary guides for action in fixed shots. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
+  { name: "storyboard_shot", source: "story_shot", description: "Bind a pictureBeat to one shot. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
 ];
 
 // src/tiktok-client.ts
@@ -147724,41 +147856,38 @@ var context = {
 var MUSIC_TOOLS = [
   {
     name: "music_catalog",
-    title: "Inspect music models",
-    description: "List music models and the purpose of each provider adapter. Use this to select BGM or song models, inspect duration controls, or choose engine:none to reuse existing music or leave scenes unscored. Returns exact model IDs, adapter fields and sources without a provider call. Filter by engine and optionally model to get parameters.common and parameters.options as JSON Schema. For a new track, pass the selected adapter fields to music_plan.",
+    title: "Read music routes",
+    description: "Read the ACE Music generation route and historical adapter contracts. Use music_plan for new work.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
-      engine: { type: "string", enum: ["lyria", "suno-api", "elevenlabs", "mlx", "stable-audio-mlx"], description: "Music engine as saved in models.music.engine, e.g. lyria." },
+      engine: { type: "string", enum: ["ace", "lyria", "suno-api", "elevenlabs", "mlx", "stable-audio-mlx"], description: "Music engine as saved in models.music.engine, e.g. lyria." },
       model: { type: "string", description: "One exact model of that engine, e.g. lyria-3.5. Needs engine." }
     } },
     annotations: { readOnlyHint: true, openWorldHint: false }
   },
   {
     name: "music_plan",
-    title: "Plan music from saved settings",
-    description: "Create a local music plan from the saved model and any episode or shot override. Use music_catalog to find the adapter fields for args. Checks the inputs and records reference hashes, the cost estimate and the final WAV path without a provider call. Pass the returned directory and planId to music_execute to generate the track. The id field is an alias for planId.",
+    title: "Plan an ACE Music cue",
+    description: "Prepare an ACE Music host handoff for a score, song or audience effect. Supply the musical brief in args.prompt. Returns pending, the request ID and instructions for attaching the selected ACE download. If the service is unavailable keep the cue pending.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       ...context,
-      engine: { type: "string", description: "Optional assertion of the saved music engine. A different saved engine refuses the plan (music_selection_mismatch); a plan never switches the selection." },
-      model: { type: "string", description: "Optional assertion of the saved music model, checked the same way." },
-      tool: { type: "string", enum: ["music_generate_song", "music_generate_clip", "music_generate", "music_generate_advanced", "music_elevenlabs_generate", "suno_generate", "mlx_music_generate", "music_stable_audio_generate"], description: "Optional adapter; must match saved model. Default comes from music_catalog." },
-      args: { type: "object", description: 'Selected adapter fields, e.g. {prompt:"Soft piano",instrumental:true,filename:"bgm.wav"} for Lyria song. Unknown fields fail.' }
+      args: { type: "object", additionalProperties: false, properties: { prompt: { type: "string" }, lyrics: { type: "string" }, seconds: { type: "number", exclusiveMinimum: 0 } }, required: ["prompt"] }
     }, required: ["directory", "assetId", "requestId", "args"] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
     name: "music_execute",
-    title: "Generate an authorized music plan",
-    description: "Generate music from a saved plan; API calls incur charges. Rechecks selection and input hashes, reserves budget/concurrency atomically, and decodes audio into 48kHz stereo WAV. Returns measured duration/hash and not_reviewed provenance. Completed requests reuse files; ambiguous submissions never retry. Do NOT use to check a pending job \u2014 use music_status.",
+    title: "Recover a historical music result",
+    description: "Read a previously completed managed recording by plan ID. New songs and instrumentals use the external ACE handoff returned by music_plan.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       directory: context.directory,
-      planId: { type: "string", pattern: "^[a-f0-9]{64}$", description: "64-character SHA-256 ID returned by music_plan." }
+      planId: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Plan ID recorded by an earlier managed music request." }
     }, required: ["directory", "planId"] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
   },
   {
     name: "music_status",
     title: "Inspect or reconcile a music request",
-    description: "Read a local music receipt, resume an interrupted Suno request from its recorded task ID, or update an ambiguous request after verified provider termination and billing evidence. Returns status, reservation, provider ID and output metadata. read and reconcile call no provider; resume only re-queries and downloads the existing task. Never certifies listening quality. Do NOT use to submit audio \u2014 use music_execute. Neither action resubmits; use a new attempt ID only after reconciliation.",
+    description: "Read a local music receipt, resume an interrupted Suno request from its recorded task ID, or update an ambiguous request after verified provider termination and billing evidence. Returns status, reservation, provider ID and output metadata. read and reconcile call no provider; resume only re-queries and downloads the existing task. Never certifies listening quality. Use music_plan and connected ACE Music for new audio. Neither action resubmits; use a new attempt ID only after reconciliation.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       directory: context.directory,
       requestId: context.requestId,
@@ -153473,7 +153602,7 @@ Story: read the synopsis and detailed story with \`story_read\` and save prose w
 
 Storyboard: direct sequences, scenes and shots with \`storyboard_sequence\`, \`storyboard_scene\` and \`storyboard_shot\`. Use \`story_cliche\`, \`shot_characters\`, \`shot_dialogue\`, \`story_music\` and \`shot_icons\` for their named fields. Use \`shot_prompt\` for action, ending, sound and speaker bindings. Review and edit with \`storyboard_read\`, \`storyboard_apply\` and \`storyboard_check\`. Prompt: read and save shot image and scene or part video drafts with \`prompt_read\` and \`prompt_write\`. Glossary: look up visual styles and filming terms with \`glossary_read\` at any stage. Use \`shot_image\` for storyboard images, including Codex generation. When video is requested, use \`video_plan\` for the scene and its shots. Speech: \`speech_manage\` owns dialogue lines and audio bindings; \`tts_plan\` and \`tts_execute\` generate. Use \`tts_catalog\` for models and \`tts_status\` for receipts. Review: \`host_review\` prepares media evidence and records the host's own observations; it never scores.
 
-Images: \`image_catalog\` \u2192 \`image_plan\` \u2192 \`image_execute\`, then \`image_status\` after interruption. Preserve the saved model choice; legacy image adapters require imageContext for configured production. Host selections remain external handoffs. Music: \`music_catalog\` \u2192 \`music_plan\` \u2192 \`music_execute\` with the saved music model. Pass the returned \`planId\` to execution. Use \`music_status\` with the original \`requestId\` after an interruption. Sound effects: \`sfx_elevenlabs_generate\`. Free stock footage: \`stock_search\`. Research: serp_*, \`naver_search\`, datago_*, \`youtube_topic_scout\`.
+Images: \`image_catalog\` \u2192 \`image_plan\` \u2192 \`image_execute\`, then \`image_status\` after interruption. Preserve the saved model choice; legacy image adapters require imageContext for configured production. Host selections remain external handoffs. Music: use the connected ACE Music service for all new musical material. music_plan prepares a host handoff. Attach the selected download and song ID to the storyboard. Keep the cue pending if ACE is unavailable. Sound effects: \`sfx_elevenlabs_generate\`. Free stock footage: \`stock_search\`. Research: serp_*, \`naver_search\`, datago_*, \`youtube_topic_scout\`.
 
 TikTok: use \`tiktok_auth\` for OAuth, \`tiktok_upload\` for inbox drafts or \`tiktok_publish\` for approved Direct Post; each upload requires post-specific consent. Start private (SELF_ONLY), edit and verify the saved cover in ego lite, then make the same post public in the browser. If cover editing is blocked, keep it private. Direct Post completion is not public verification; never call tiktok_publish again to change visibility. Track the durable requestId with \`tiktok_status\`; never resubmit an uncertain request.
 
@@ -156379,7 +156508,7 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
               additionalProperties: false,
               description: `${kind} selection; fixed engines omit model, host uses host-managed.`,
               properties: {
-                engine: { type: "string", enum: kind === "video" ? ["host", ...new Set(Object.values(VIDEO_ADAPTERS).map((adapter2) => adapter2.engine))] : kind === "speech" ? ["none", "gemini", "elevenlabs", "astra-genai", "mlx-audio"] : kind === "music" ? ["lyria", "suno-api", "elevenlabs", "mlx", "stable-audio-mlx", "none"] : ["host", "gpt-image", "zimage", "mlx", "astra-genai", "astra-genai-native"], description: "Selected engine, e.g. host for an exposed host media tool." },
+                engine: { type: "string", enum: kind === "video" ? ["host", ...new Set(Object.values(VIDEO_ADAPTERS).map((adapter2) => adapter2.engine))] : kind === "speech" ? ["none", "gemini", "elevenlabs", "astra-genai", "mlx-audio"] : kind === "music" ? ["ace", "lyria", "suno-api", "elevenlabs", "mlx", "stable-audio-mlx", "none"] : ["host", "gpt-image", "zimage", "mlx", "astra-genai", "astra-genai-native"], description: "Selected engine, e.g. host for an exposed host media tool." },
                 model: { type: "string", description: "Supported model ID, e.g. host-managed. Omit for astra, zimage and engine none (speech or music)." },
                 ...!["speech", "music"].includes(kind) ? { host: { type: "string", description: "Host CLI when engine is host, e.g. codex." } } : {},
                 ...kind === "video" ? {
@@ -156448,7 +156577,7 @@ Returns: a capability menu \u2014 video_generation, image_generation, tts, music
     description: `List suggested genres, moods, and instruments for music generation.
 
 Use when the user asks what music styles are available (\uC7A5\uB974 \uBAA9\uB85D) or wants inspiration. The lists are SUGGESTIONS, not a closed set \u2014 all music tools accept free-text descriptions beyond these. Read-only; makes no API call.
-Do NOT use to generate music \u2014 use music_plan \u2192 music_execute. The list is static; one call per session is enough.
+Prepare new cues with music_plan and submit the brief to connected ACE Music.
 
 Returns: categorized text lists \u2014 32 genres, 25 moods, 22 instruments (non-exhaustive).`,
     inputSchema: {
@@ -157466,7 +157595,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "story_shot",
     title: "Write shot stories (story step 3 of 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: `Use scene pictureBeats to plan the visible causes and changes a viewer needs. Bind existing cards with pictureBeat. With completeScene and shots:[] the writer inserts the missing moments in order and keeps existing cards. Inspect storyboard_read.pictureCoverage and the actual pictures. Start a separate shot for each spoken sentence, speaker change or cut to a new camera setup. Aim for three seconds of speech and split above four. For a scene move add guideFrames with cameraAnchor start, optional via, and end to the same shot. Do not create another cut or spoken turn for a waypoint. Ordinary actor or prop changes use unmarked guides. Keep duration on the scene or part. Describe shots in order with action and cut cues. Bind a required opening composition for every shot with referenceImage or its opening frame. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. Each shot may cover one short sentence and a silent reaction in the same setup. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
+    description: `Use scene pictureBeats to plan the visible causes and changes a viewer needs. Bind existing cards with pictureBeat. With completeScene and shots:[] the writer inserts the missing moments in order and keeps existing cards. Inspect storyboard_read.pictureCoverage and the actual pictures. Start a separate shot for each spoken sentence, speaker change or cut to a new camera setup. Aim for three seconds of speech and split above four. For a scene move add guideFrames with cameraAnchor start, optional via, and end to the same shot. Do not create another cut or spoken turn for a waypoint. Each shot has one opening image. Describe gestures, reactions and the closing state in shot_prompt. A cut to a detail gets its own shot and opening. Keep duration on the scene or part. Describe shots in order with action and cut cues. Bind a required opening composition for every shot with referenceImage or its opening frame. Set scene endpoints on story_scene.frames and exact shot anchors on timeline.images, with their scene frame and role. Record one scene-length soundtrack in story_scene.videoDirection.audio. Use it after story_scene to write each provisional shot as one sentence summarizing a coherent performance in its scene. Each shot may cover one short sentence and a silent reaction in the same setup. Name the visible cause, discovery or changed behavior before choosing the cast; avoid a scene made only of speaker A / speaker B summaries. Revisit boundaries after shot_dialogue using storyboard_read.boundaryReview.sceneRuns (the uninterrupted scene) and boundaries (hold, reframe or cut); inspect performanceTiming and videoTiming before images. Without an id the shot is added at the end of its scene and gets a stable id (s0001\u2026); with an id that shot's scene and summary are revised and everything else on it is kept; a new scene moves it to the end of that scene. Refused (story_order) before any scene exists or for a scene outside a sequence. A story-first episode board also repeats story_sequence's cast check (cast_required, cast_source_missing, character_panel_missing). Local file only; no image, speech or prompt.
 
 Use transitionCue on an incoming untimed shot for a model-directed cut within one take. Keep the opening shot of each scene or part free of a cut cue. Use shot_icons for untimed framing and camera moves. On a frame-timed route, use timeline.framing. For an incoming whip_pan or foreground_wipe, write timeline.transitionCue with the direction and landing or the occluding object and reveal. The model gets the cue as prose. Do NOT pass top-level characters, dialogue, narration, camera, visual fields or a title \u2014 the input refuses them; a shot's title is on-screen text, which a full_video cut never carries. Once every shot has its story, shot_characters and shot_dialogue come next, then shot_icons; on a board these tools started (STORY.authoring "story-first") storyboard_apply refuses a shot without scene and summary.
 
@@ -157561,49 +157690,12 @@ Returns: set \u2014 the saved decision, its decisionSha256 and warnings; render 
     name: "story_music",
     title: "Decide each scene's music (music spotting)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset) and give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. A scored scene plays from its first shot to its last unless start and end name a shot and a time inside it; sourceStartSeconds starts the cue later than its first second. Called with path alone it reports and writes nothing.
+    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset) and give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. For a score name perspective and audienceChange. Supply trigger and measured anchors or explicitly choose coverage whole_scene; sourceStartSeconds starts the cue later than its first second. Called with path alone it reports and writes nothing.
 
 Do NOT leave a scene without a decision because silence is the default \u2014 a scene nobody decided reads undecided, and the report lists payoff and turn scenes first. Do NOT name another episode's file as a cue: an original cue is generated for this episode after the user authorizes the spend. For separate beats in one scene, give each an id, trigger and measured start/end; repeat its id to update only that beat. Use gain points for a release under a specific word. Compare the selected excerpt with the dry scene.
 
 Returns: the file written or not, counts, findings (! violation \xB7 warning), and the spotting report \u2014 each scene's decision, cue and mismatch, the undecided scenes, the cues, and the saved direction.`,
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        path: { type: "string", description: "The storyboard directory or its scenes.js" },
-        cues: { type: "array", description: "Named cues to add or revise", items: { type: "object", additionalProperties: false, required: ["name", "reason"], properties: {
-          name: { type: "string", pattern: "^[a-zA-Z][a-zA-Z0-9_-]*$", description: 'Cue name, e.g. "tension"' },
-          direction: { type: "object", additionalProperties: false, minProperties: 1, properties: Object.fromEntries(["mood", "instruments", "tempo", "shape", "dialogueSpace"].map((key) => [key, { type: "string", minLength: 1 }])) },
-          recording: { type: "object", additionalProperties: false, required: ["songId", "file", "sha256"], properties: { songId: { type: "string" }, file: { type: "string", description: "Downloaded ACE file relative to storyboard" }, sha256: { type: "string", pattern: "^[a-f0-9]{64}$" } } },
-          prompt: { type: "string", description: "Historical input for earlier clients" },
-          asset: { type: "string", description: "A channel bed id (assets/audio/bgm/<id>.wav) used as it is. Give this or direction" },
-          reason: { type: "string", description: "What this cue does for the story, in one sentence" }
-        } } },
-        spots: { type: "array", description: "One decision per scene, or per run of scenes sharing a span", items: { type: "object", additionalProperties: false, required: ["scenes", "decision", "reason"], properties: {
-          scenes: { type: "array", minItems: 1, items: { type: "integer", minimum: 1 }, description: "Scene numbers; several only when they follow each other in playback order" },
-          decision: { type: "string", enum: ["score", "native", "none"], description: "native retains an existing scored H3 take, score plays a separate cue, and none leaves the scene unscored" },
-          reason: { type: "string", description: "Why music plays here, or why this scene stays without it" },
-          id: { type: "string", pattern: "^[a-zA-Z0-9_-]+$", description: "A named beat needs one scene, a trigger and start/end anchors. Other beats survive edits." },
-          sync: { type: "object", additionalProperties: false, required: ["shotId", "atSeconds", "leadSeconds", "releaseSeconds"], description: "Alternative to explicit start/end: place the cue before a measured word or action and fade from that instant", properties: { shotId: { type: "string" }, atSeconds: { type: "number", minimum: 0 }, leadSeconds: { type: "number", minimum: 0 }, releaseSeconds: { type: "number", minimum: 0 } } },
-          trigger: { type: "string", description: "The observed action or spoken words used to place this excerpt" },
-          gain: { type: "array", items: { type: "object", additionalProperties: false, required: ["atSeconds", "gainDb"], properties: { atSeconds: { type: "number", minimum: 0 }, gainDb: { type: "number", minimum: -60, maximum: 12 } } } },
-          cue: { type: "string", description: "The cue a scored spot plays" },
-          start: { type: "object", additionalProperties: false, required: ["shotId", "atSeconds"], description: "Where the music enters; default is the first shot at 0", properties: {
-            shotId: { type: "string", pattern: "^s\\d{4,}$" },
-            atSeconds: { description: 'Seconds from the shot start, or "end"', anyOf: [{ type: "number", minimum: 0 }, { type: "string", enum: ["end"] }] }
-          } },
-          end: { type: "object", additionalProperties: false, required: ["shotId", "atSeconds"], description: "Where the music leaves; default is the end of the last shot", properties: {
-            shotId: { type: "string", pattern: "^s\\d{4,}$" },
-            atSeconds: { description: 'Seconds from the shot start, or "end"', anyOf: [{ type: "number", minimum: 0 }, { type: "string", enum: ["end"] }] }
-          } },
-          sourceStartSeconds: { type: "number", minimum: 0, description: "Start the cue this far into its file, e.g. past a quiet opening or for a later section of one motif" },
-          fadeInSeconds: { type: "number", minimum: 0, description: "Default 0.5" },
-          fadeOutSeconds: { type: "number", minimum: 0, description: "Default 1" },
-          gainDb: { type: "number", minimum: -60, maximum: 12, description: "Level against the measured bed; omit for 0 dB. The build reports a span that ends up too quiet" }
-        } } }
-      },
-      required: ["path"]
-    }
+    inputSchema: zodToJsonSchema(storyMusicSchema, { $refStrategy: "none" })
   },
   {
     name: "story_cliche",
@@ -158277,14 +158369,8 @@ var musicContextSchema = { type: "object", description: "Managed music context; 
 for (const tool2 of TOOLS) {
   const adapter2 = MUSIC_ADAPTERS[tool2.name];
   if (!adapter2) continue;
-  tool2.description = adapter2.purpose + " For configured production, use music_plan \u2192 music_execute. Direct calls in that context require musicContext. " + tool2.description;
+  tool2.description = "Historical endpoint for " + tool2.name + ". New songs, scores and musical effects use the connected ACE Music service. Call music_plan for a host handoff.";
   tool2.inputSchema.properties = { ...tool2.inputSchema.properties, musicContext: musicContextSchema };
-  if (tool2.name === "suno_generate_sound") tool2.description = "Refused before submission: sunoapi.org documents no way to fetch a finished sounds task, so a billed sound could not be collected. Use music_catalog and explicitly select a supported V6 instrumental song instead. Does not automatically substitute models.";
-  if (tool2.name === "suno_generate") {
-    tool2.inputSchema.properties.model = { type: "string", enum: [...SUNO_V6_MODELS], default: DEFAULT_SUNO_MODEL, description: "sunoapi.org third-party model ID, not a Suno Platform identifier." };
-    tool2.inputSchema.properties.lyrics = { type: "string", maxLength: 5e3, description: "Lyrics, e.g. [Verse] followed by Korean lyrics. Preferred over prompt in custom mode." };
-    tool2.description = "Generate songs using sunoapi.org, a third-party provider. Configured calls require musicContext. Use music_catalog to inspect choices; do NOT treat this as the Suno Platform official API. Returns local tracks and provider task ID. V6 custom mode requires style, lyrics or negativeTags; duration is 10\u2013360 seconds. Non-custom mode requires style or lyrics; prompt alone is insufficient. Old V4/V5 models are retired.";
-  }
 }
 TOOLS.push(...UPSCALE_TOOLS);
 TOOLS.push(...TIKTOK_TOOLS);
@@ -158437,6 +158523,23 @@ function bindSelection3(tool2, input, selection) {
   }
   return args;
 }
+function planAceMusic(raw) {
+  const input = musicPlanSchema.parse(raw);
+  const directory3 = fs25.realpathSync(input.directory);
+  const { prompt, lyrics, seconds: seconds2 } = input.args;
+  if (typeof prompt !== "string" || !prompt.trim()) throw new Error("ace_prompt_required: describe the cue and its musical shape");
+  return {
+    ...aceMusicRoute,
+    status: "pending",
+    directory: directory3,
+    assetId: input.assetId,
+    requestId: input.requestId,
+    prompt,
+    ...typeof lyrics === "string" ? { lyrics } : {},
+    ...typeof seconds2 === "number" ? { seconds: seconds2 } : {},
+    instructions: "Use the connected ACE Music service within the authorized budget. Before writing or revising lyrics read its lyrics skill. If unavailable keep this cue pending. Save the selected download under storyboard/audio and attach songId, relative file and SHA-256 to the named score or audience effect. Keep the exact downloaded bytes."
+  };
+}
 function planMusic(raw) {
   gate2("music_plan");
   const input = musicPlanSchema.parse(raw);
@@ -158482,11 +158585,7 @@ function planMusic(raw) {
   atomicJson(path37.join(context2.directory, ".work/music-routing/plans", plan2.id + ".json"), plan2);
   return plan2;
 }
-function musicPlanSummary(plan2) {
-  const { args, sourceArgs: _source, ...summary2 } = plan2;
-  return { ...summary2, planId: plan2.id, fields: Object.keys(args), review: "not_reviewed" };
-}
-async function executeMusic(raw, dispatch) {
+async function executeMusic(raw, dispatch, archiveOnly = false) {
   gate2("music_execute");
   const input = musicExecuteSchema.parse(raw);
   requireReadyProject(input.directory);
@@ -158505,6 +158604,7 @@ async function executeMusic(raw, dispatch) {
     }
     throw new Error("music_request_pending: inspect music_status; never resubmit this request ID");
   }
+  if (archiveOnly) throw new Error("ace_music_required: use music_plan for an ACE handoff");
   const context2 = musicContext(directory3, plan2.assetId);
   if (context2.revision !== plan2.contextRevision) throw new Error("music_plan_stale: selection or authorization changed");
   const fresh = planMusic({ directory: directory3, assetId: plan2.assetId, requestId: plan2.requestId, tool: plan2.tool, args: plan2.sourceArgs, reserveUsd: plan2.quote.reserveUsd });
@@ -158579,28 +158679,6 @@ async function executeMusic(raw, dispatch) {
       detail: { requestId: plan2.requestId, planId: plan2.id, reserveUsd: plan2.quote.reserveUsd }
     });
   }
-}
-async function routeLegacyMusic(tool2, raw, dispatch) {
-  gate2(tool2);
-  const { musicContext: context2, ...args } = external_exports.record(external_exports.unknown()).parse(raw);
-  if (context2 !== void 0) {
-    const input = musicPlanSchema.pick({ directory: true, assetId: true, requestId: true, reserveUsd: true }).strict().parse(context2);
-    const plan2 = planMusic({ ...input, tool: tool2, args });
-    return executeMusic({ directory: plan2.directory, planId: plan2.id }, dispatch);
-  }
-  for (const location2 of [args.outputPath, process.cwd()].filter((v) => typeof v === "string")) {
-    let dir = canonicalPath(path37.resolve(location2));
-    for (; ; ) {
-      if (fs25.existsSync(path37.join(dir, ".work/model-settings.json")) || fs25.existsSync(path37.join(dir, ".social-flow/models.json")) || fs25.existsSync(path37.join(dir, "storyboard/scenes.js")))
-        throw new Error("music_context_required: pass directory, assetId and requestId for configured production");
-      const parent = path37.dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
-    }
-  }
-  const parsed = parseMusicArgs(tool2, args);
-  inputFiles3(parsed, process.cwd());
-  return dispatch(tool2, parsed);
 }
 async function resumeMusic2(raw) {
   gate2("music_status");
@@ -168341,20 +168419,9 @@ TIPS for better results:
 - Combine genre + mood for more specific output (e.g., "calm jazz", "energetic techno")
 - Specify instruments for desired sound palette
 - Use BPM to control tempo (60=slow, 120=moderate, 180=fast)
-- Check the saved model's inputs with music_catalog. Pass the directory and planId from music_plan to music_execute.
-- For a saved Lyria RealTime model, request 5\u2013300 seconds with durationSeconds.
-- For BGM under narration, ask for space in the vocal frequency range
-
-LYRIA REALTIME CONTROLS (music_plan args.config for weighted prompts):
-- guidance (0-6): How closely to follow the prompt (higher = more faithful)
-- density (0-1): Note density (0=sparse, 1=dense)
-- brightness (0-1): Tonal brightness (0=dark, 1=bright)
-- temperature (0-3, model default 1.1): Creativity level (higher = more experimental)
-- scale: Musical key (e.g., C_MAJOR_A_MINOR \u2014 each value covers a major key and its relative minor)
-- topK (1-1000, model default 40): Sampling constraint
-- seed (0-2147483647): Reproducibility \u2014 the ONLY way to regenerate the same music
-- muteBass/muteDrums/onlyBassAndDrums: Rhythm section control
-- musicGenerationMode: QUALITY (default) | DIVERSITY | VOCALIZATION`
+- Write the dramatic trigger and leave space for spoken words.
+- Use music_plan for the brief, then generate with the connected ACE Music service. Keep the cue pending if unavailable.
+- Attach the selected download, song ID and SHA-256 to the named cue.`
     );
   },
   // ── music generation (Suno / sunoapi.org) ──
@@ -168816,19 +168883,21 @@ ROUTES.shot_image = async (args) => {
 };
 var musicDispatch = Object.fromEntries(Object.keys(MUSIC_ADAPTERS).map((name2) => [name2, ROUTES[name2]]));
 var dispatchMusic = (name2, args) => musicDispatch[name2](args);
-for (const name2 of Object.keys(MUSIC_ADAPTERS)) ROUTES[name2] = (args) => routeLegacyMusic(name2, args, dispatchMusic);
+for (const name2 of Object.keys(MUSIC_ADAPTERS)) ROUTES[name2] = async () => {
+  throw new Error("ace_music_required: use the connected ACE Music service for new music");
+};
 ROUTES.music_catalog = async (args) => {
   const { engine: engine2, model: model3 } = catalogQuery("model").parse(args ?? {});
-  return text4(JSON.stringify(engine2 ? musicAdapterContracts(engine2, model3) : musicCatalog(), null, 2));
+  return text4(JSON.stringify(engine2 === "ace" ? aceMusicRoute : engine2 ? musicAdapterContracts(engine2, model3) : musicCatalog(), null, 2));
 };
-ROUTES.music_plan = async (args) => text4(JSON.stringify(musicPlanSummary(planMusic(args)), null, 2));
-ROUTES.music_execute = (args) => executeMusic(args, dispatchMusic);
+ROUTES.music_plan = async (args) => text4(JSON.stringify(planAceMusic(args), null, 2));
+ROUTES.music_execute = (args) => executeMusic(args, dispatchMusic, true);
 ROUTES.music_status = async (args) => args?.action === "resume" ? resumeMusic2(args) : text4(JSON.stringify(musicStatus(args), null, 2));
 
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.135.2" },
+  { name: "social-flow", version: "0.136.0" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {

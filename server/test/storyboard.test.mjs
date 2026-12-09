@@ -635,6 +635,21 @@ describe('applyPatch', () => {
   });
 });
 
+it('writes one shot opening and keeps an archived result available on unrelated edits', () => {
+  const opening = {triggers:['opening'],picture:'She holds the cup.'};
+  const result = {triggers:['result'],picture:'Her hand is empty.'};
+  const cards = board();
+  cards[0] = {...cards[0],visual:{...cards[0].visual,guideFrames:[opening,result]}};
+  const structurePlan = structure([scene(1),scene(2)]);
+  const create = () => applyPatch({},storyboardApplySchema.parse({path:'x',set:{structure:structurePlan,shots:cards}}));
+  assert.throws(create,/shot_opening_image/);
+  cards[0].visual.guideFrames = [opening];
+  const saved = create().win;
+  saved.SCENES[0].visual.guideFrames.push(result);
+  const readBack = applyPatch(saved,storyboardApplySchema.parse({path:'x',draft:true})).win;
+  assert.deepEqual(readBack.SCENES[0].visual.guideFrames,[opening,result]);
+});
+
 describe('file round trip', () => {
   it('serialises every global in schema order and keeps the header, minus the approval line', () => {
     const shots = board();
@@ -756,6 +771,8 @@ describe('story first, then characters and lines', () => {
     assert.equal(read().links[0].status, 'missing_shot');
     writeStoryShots({path:dir, completeScene:2, shots:[]});
     writeStoryShots({path:dir, completeScene:8, shots:[]});
+    assert.deepEqual(readBoard(dir).win.SCENES.find(shot => shot.scene === 8).visual.guideFrames,
+      [{triggers:['opening'],picture:'A red ring.'}]);
     assert.equal(read().links[0].status, 'linked');
     assert.deepEqual(readBoard(dir).win.SCENES.map(s => s.scene), [8,2]);
     events[1].requires = [];
@@ -1249,7 +1266,7 @@ describe('music is decided scene by scene', () => {
     writeStoryShots({ path: dir, shots: [{ scene: 1, place:'숲', summary: 'a' }, { scene: 2, place:'숲', summary: 'b' }, { scene: 2, place:'숲', summary: 'c' }, { scene: 3, place:'숲', summary: 'd' }] });
     return dir;
   };
-  const tension = { name: 'tension', direction: { instruments:'Low strings', tempo:'76 BPM', dialogueSpace:'Leave room for speech' }, reason: '오해가 깊어진다' };
+  const tension = { name: 'tension', identity:{roles:['ostinato']}, direction: { instruments:'Low strings', tempo:'76 BPM', dialogueSpace:'Leave room for speech' }, reason: '오해가 깊어진다' };
 
   it('records score or none with its reason, writes the span, and lists what is still open', () => {
     const dir = outline();
@@ -1261,17 +1278,17 @@ describe('music is decided scene by scene', () => {
 
     const r = writeStoryMusic(storyMusicSchema.parse({ path: dir, cues: [tension], spots: [
       { scenes: [1], decision: 'none', reason: '대사만 듣게 한다' },
-      { scenes: [2, 3], decision: 'score', cue: 'tension', reason: '오해가 풀릴 때까지', sourceStartSeconds: 4, gainDb: -2 }] }));
+      { scenes: [2, 3], decision: 'score', coverage: 'whole_scene', perspective: 'listener', audienceChange: 'The listener recognizes the letter', cue: 'tension', reason: '오해가 풀릴 때까지', sourceStartSeconds: 4, gainDb: -2 }] }));
     assert.equal(r.written, true);
     const { win } = readBoard(dir);
-    assert.deepEqual(win.MUSIC.$timeline, [{ id: 'scene-2-3', cue: 'tension', start: { shotId: 's0002', atSeconds: 0 }, end: { shotId: 's0004', atSeconds: 'end' },
+    assert.deepEqual(win.MUSIC.$timeline, [{ id: 'scene-2-3', cue: 'tension', perspective:'listener', audienceChange:'The listener recognizes the letter', coverage:'whole_scene', reason:'오해가 풀릴 때까지', start: { shotId: 's0002', atSeconds: 0 }, end: { shotId: 's0004', atSeconds: 'end' },
       sourceStartSeconds: 4, fadeInSeconds: 0.5, fadeOutSeconds: 1, gain: [{ atSeconds: 0, gainDb: -2 }] }]);
     assert.deepEqual(win.STRUCTURE.scenes.map((s) => s.music), [{ decision: 'none', reason: '대사만 듣게 한다' },
       { decision: 'score', reason: '오해가 풀릴 때까지', span: 'scene-2-3' }, { decision: 'score', reason: '오해가 풀릴 때까지', span: 'scene-2-3' }]);
     assert.equal(win.MUSIC.tension.prompt, undefined);
     assert.deepEqual(win.MUSIC.tension.direction,tension.direction);
     assert.deepEqual(r.spotting.undecided, []);
-    assert.deepEqual(r.spotting.cues, [{ name: 'tension', source: 'generated', reason: '오해가 깊어진다' }]);
+    assert.deepEqual(r.spotting.cues, [{ name: 'tension', source: 'ace_pending', identity:tension.identity, direction:tension.direction, reason: '오해가 깊어진다' }]);
 
     // Spotting one scene of a shared span again takes the span away and reopens the other scene.
     const again = writeStoryMusic({ path: dir, spots: [{ scenes: [2], decision: 'none', reason: '침묵이 답이다' }] });
@@ -1284,9 +1301,41 @@ describe('music is decided scene by scene', () => {
     assert.ok(again.findings.some((f) => f.where === 'cue tension' && /no span plays this cue/.test(f.what)));
   });
 
+  it('places suspense from the viewer perspective and reuses the returning threat', () => {
+    const dir = outline(), identity = {roles:['leitmotif','ostinato'], motifSubject:'The unseen shark'};
+    const cue = {...tension,identity};
+    const spot = {scenes:[2],decision:'score',cue:'tension',reason:'Let the audience anticipate the threat',
+      perspective:'The viewer sees the empty water',audienceChange:'Only the viewer expects an attack'};
+    const place = extra => writeStoryMusic(storyMusicSchema.parse({path:dir,cues:[cue],spots:[{...spot,...extra}]}));
+    assert.throws(() => place({}), /coverage/);
+    assert.throws(() => place({coverage:'whole_scene',perspective:undefined}), /perspective/);
+    assert.equal(storyMusicSchema.safeParse({path:dir,cues:[{...cue,identity:{roles:['leitmotif']}}]}).success,false);
+    assert.throws(() => writeStoryMusic(storyMusicSchema.parse({path:dir,cues:[{...cue,identity:{roles:['stinger']}}],
+      spots:[{...spot,coverage:'whole_scene'}]})), /stinger/);
+    place({id:'fin',trigger:'A ripple crosses the empty sea',start:{shotId:'s0002',atSeconds:0.2},end:{shotId:'s0003',atSeconds:1}});
+    place({scenes:[3],coverage:'whole_scene'});
+    const board = readBoard(dir).win;
+    assert.deepEqual(board.MUSIC.tension.identity,identity);
+    assert.deepEqual(board.MUSIC.$timeline.map(s=>s.cue),['tension','tension']);
+    assert.equal(board.MUSIC.$timeline[0].perspective,spot.perspective);
+    assert.equal(board.MUSIC.$timeline[0].start.atSeconds,0.2);
+    writeFileSync(join(dir,'approved.wav'),'selected audio');
+    const recording={songId:'so_theme',file:'approved.wav',sha256:createHash('sha256').update('selected audio').digest('hex')};
+    writeStoryMusic(storyMusicSchema.parse({path:dir,cues:[{name:'tension',recording}]}));
+    const attached = readBoard(dir).win.MUSIC.tension;
+    assert.deepEqual(attached.identity,identity);
+    assert.deepEqual(attached.direction,tension.direction);
+    assert.deepEqual(attached.recording,recording);
+    assert.equal(writeStoryMusic({path:dir}).spotting.cues[0].source,'ace');
+    const legacyBoard = readBoard(dir).win;
+    legacyBoard.MUSIC.tension = {prompt:'Strings',reason:'An archived score'};
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(legacyBoard));
+    assert.equal(writeStoryMusic({path:dir}).spotting.cues[0].source,'legacy_unknown');
+  });
+
   it('keeps independently timed beats in one scene and removes every owned beat when the scene goes dry', () => {
     const dir = outline(), point = atSeconds => ({shotId:'s0002',atSeconds});
-    const beat = {scenes:[2], decision:'score', cue:'tension', reason:'Attention shifts to the speaker',
+    const beat = {scenes:[2], decision:'score', perspective:'listener', audienceChange:'The listener recognizes the letter', cue:'tension', reason:'Attention shifts to the speaker',
       id:'entrance', trigger:'One second before the first word', start:point(0.2), end:point(1.7),
       fadeInSeconds:0, fadeOutSeconds:0.5, gain:[{atSeconds:0,gainDb:0},{atSeconds:1,gainDb:-8}]};
     const write = (spots,cues) => writeStoryMusic(storyMusicSchema.parse({path:dir,spots,cues}));
@@ -1311,7 +1360,7 @@ describe('music is decided scene by scene', () => {
 
   it('refuses a cue nobody defined, scenes that do not follow each other and an anchor outside the scene', () => {
     const dir = outline();
-    const spot = { scenes: [2], decision: 'score', cue: 'tension', reason: 'r' };
+    const spot = { scenes: [2], decision: 'score', coverage: 'whole_scene', perspective: 'listener', audienceChange: 'The listener recognizes the letter', cue: 'tension', reason: 'r' };
     assert.throws(() => writeStoryMusic({ path: dir, spots: [spot] }), /a scored spot names a cue defined in cues/);
     assert.throws(() => writeStoryMusic({ path: dir, cues: [tension], spots: [{ ...spot, scenes: [1, 3] }] }), /follow each other/);
     assert.throws(() => writeStoryMusic({ path: dir, cues: [tension], spots: [{ ...spot, start: { shotId: 's0001', atSeconds: 0 } }] }), /s0001 is not a shot of scenes 2/);
@@ -1340,7 +1389,7 @@ describe('music is decided scene by scene', () => {
       settings: { production: { ...ready.config.production, musicDirection: [note] } } });
     mkdirSync(dir, { recursive: true });
     outline(dir);
-    const r = writeStoryMusic({ path: dir, cues: [tension], spots: [{ scenes: [1, 2, 3], decision: 'score', cue: 'tension', reason: 'r' }] });
+    const r = writeStoryMusic({ path: dir, cues: [tension], spots: [{ scenes: [1, 2, 3], decision: 'score', coverage: 'whole_scene', perspective: 'listener', audienceChange: 'The listener recognizes the letter', cue: 'tension', reason: 'r' }] });
     assert.deepEqual(r.spotting.direction, [note]);
     assert.deepEqual(ready.config.models.music, { engine: 'none' });
   });
@@ -2197,6 +2246,33 @@ describe('images and the video prompt follow the icon attributes', () => {
     const completed = await ROUTES.shot_image({ path: dir, id: args.id, action: 'complete', requestId, usedReferenceImages });
     assert.equal(completed.isError, false);
     assert.equal(readBoard(dir).win.SCENES[0].visual.frames.start, 'images/' + requestId + '.png');
+  });
+  it('uses the selected opening guide in the shot and the video take that begins there', () => {
+    const {dir} = pictureBoard(); icons(dir);
+    const board = readBoard(dir).win;
+    const scene = board.STRUCTURE.scenes[0];
+    scene.frames = {start:'places/room.png'};
+    scene.parts = [{from:'s0002',frames:{start:'places/key.png'}}];
+    for (const card of board.SCENES) {
+      card.visual.guideFrames = [{triggers:['opening'],picture:'Mina stands by the window.'}];
+    }
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(board));
+    const a = make(dir,'s0001','start',{guideFrame:1});
+    const b = make(dir,'s0002','start',{guideFrame:1});
+    const verify = (letter, request) => {
+      const saved = readBoard(dir).win;
+      const part = sceneParts.partView(saved,1,letter);
+      const card = part.SCENES.find(card => card.scene === 1);
+      const selected = 'images/' + request.requestId + '.png';
+      assert.equal(part.STRUCTURE.scenes[0].frames.start,selected);
+      assert.equal(card.visual.guideFrames[0].path,selected);
+      assert.equal(card.referenceImage,selected);
+      assert.equal(card.pictureSources.shot_reference.image,selected);
+      if (letter === 'A') assert.equal(card.pictureSources.scene_start.image,selected);
+    };
+    verify('A',a); verify('B',b);
+    const replacement = make(dir,'s0002','start',{role:'shot_reference'});
+    verify('A',a); verify('B',replacement);
   });
   it('generates an indexed guide from its own composition and adopts only that row on host completion', async () => {
     const {dir} = pictureBoard(); icons(dir);
@@ -3798,8 +3874,14 @@ it('adds music to one legacy event while an earlier catalog cue stays placed ove
   let [prior, added] = read();
   assert.deepEqual([prior.status, prior.source.kind, added.status, added.source.kind], ['placed', 'catalog', 'planned', 'music']);
   assert.equal(added.source.prompt, plan.description);
-  mkdirSync(join(work, 'music/audience'), { recursive: true });
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=180:duration=0.5', added.source.path]);
+  assert.equal(added.source.provider,'ace');
+  assert.equal(added.source.available,false);
+  mkdirSync(join(dir,'audio'));
+  const audio = join(dir,'audio/recognition.wav');
+  execFileSync('ffmpeg', ['-v','error','-f','lavfi','-i','sine=frequency=180:duration=0.5',audio]);
+  const recording = {songId:'so_recognition',file:'audio/recognition.wav',sha256:createHash('sha256').update(readFileSync(audio)).digest('hex')};
+  apply({sfxEntries:{hum:{prompt:plan.description,recording}}});
+  [prior,added] = read();
   const key = { shotId: plan.shotId, id: plan.id };
   const place = { op: 'place', ...key, atSeconds: 1.5, timingBasis: read()[1].currentTimingBasis };
   assert.throws(() => apply({ audienceEffects: [{ ...place, sourceStartSeconds: .25, fadeInSeconds: .4 }] }), /entrance fade/);
@@ -3824,7 +3906,7 @@ it('adds music to one legacy event while an earlier catalog cue stays placed ove
   assert.equal(result.STORY, undefined);
   assert.deepEqual(result.SCENES[0].sound.effects.slice(0, 2), [native, old]);
   assert.equal(result.SCENES[0].sound.audioSource, 'video');
-  assert.equal(result.SCENES[0].sound.effects[2].audience.source, 'music');
+  assert.equal(result.SCENES[0].sound.effects[2].audience.source, 'ace');
   apply({ audienceEffects: [{ op: 'plan', ...key, intent: 'recognition' }] });
   assert.equal(read()[1].status, 'placed');
   apply({ audienceEffects: [{ op: 'plan', ...key, source: null }] });

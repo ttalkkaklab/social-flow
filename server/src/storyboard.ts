@@ -405,10 +405,10 @@ export const cameraSchema = z.record(z.unknown()).superRefine((value, ctx) => {
 const imagePromptRole = z.enum(['start','end','shot_reference','scene_start','scene_end']);
 export const guideFramesSchema = z.array(z.object({
   triggers: z.array(z.enum(['opening','speaker','angle','action_start','reaction','result','continuity'])).nonempty(),
-  picture: nonEmpty.describe('Visible subject, framing and changed state in this composition'),
+  picture: nonEmpty.describe('Visible subject and framing at the shot opening or a marked camera waypoint or landing'),
   prompt: nonEmpty.optional().describe('Saved image prompt for this guide, authored through prompt_write'),
   cameraAnchor: z.enum(['start','via','end']).optional().describe('A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot.'),
-  required: z.boolean().optional().describe('Require this composition in the video request, including an intermediate result or camera landing'),
+  required: z.boolean().optional().describe('Require this composition in the video request, including a camera waypoint or landing'),
   path: nonEmpty.optional().describe('Inspected local composition image relative to the storyboard'),
 }).strict());
 const visualSchema = z.object({
@@ -517,6 +517,7 @@ export type Shot = z.infer<typeof shotSchema>;
 export const readLevelSchema = z.enum(['outline', 'scenes', 'shots', 'full', 'direction']);
 
 const audienceId = z.string().trim().min(1);
+const aceRecordingSchema = z.object({ songId: nonEmpty, file: nonEmpty, sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
 export const audienceEndForSchema = z.object({ shotId: shotIdSchema, id: audienceId, endShotId: shotIdSchema.nullable() }).strict();
 const audienceKey = { shotId: shotIdSchema, id: audienceId };
@@ -524,7 +525,7 @@ const seconds = z.number().finite().nonnegative();
 export const audienceEffectsSchema = z.array(z.discriminatedUnion('op', [
   z.object({ ...audienceKey, op: z.literal('plan'), sfx: cueId.optional(), intent: audienceId.optional(),
     trigger: audienceId.optional(), description: audienceId.optional(), release: audienceId.nullish(),
-    source: z.literal('music').nullish().describe('Use the saved music model for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default.'),
+    source: z.enum(['ace','music']).nullish().describe('Use connected ACE Music for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default.'),
     caseId: z.string().regex(/^(00[1-9]|0[1-9]\d|1[01]\d|120)$/).nullish(),
     intensity: z.enum(['subtle','normal','strong']).nullish(), separationLu: seconds.max(30).nullish() }).strict(),
   z.object({ ...audienceKey, op: z.literal('place'), atSeconds: seconds, timingBasis: z.string().regex(/^[a-f0-9]{64}$/),
@@ -535,8 +536,8 @@ export const audienceEffectsSchema = z.array(z.discriminatedUnion('op', [
   z.object({ ...audienceKey, op: z.literal('remove') }).strict(),
 ])).min(1);
 export const sfxEntriesSchema = z.record(cueId, z.object({ asset: cueId.optional(), prompt: audienceId.optional(),
-  seconds: z.number().min(0.5).max(30).optional(), loop: z.boolean().optional() })
-  .passthrough().refine(v => !!v.asset !== !!v.prompt, 'name either a channel asset or a generation prompt')
+  recording: aceRecordingSchema.optional(), seconds: z.number().min(0.5).max(30).optional(), loop: z.boolean().optional() })
+  .passthrough().refine(v => !v.recording || !v.asset, 'an ACE recording and a catalog asset cannot own the same effect').refine(v => !!v.asset !== !!v.prompt, 'name either a channel asset or a generation prompt')
   .refine(v => !v.loop || v.seconds === undefined || v.seconds >= 5, 'a loop needs at least five seconds'));
 function audienceSound() { return loadFromHere(join(REFERENCES_DIR, 'audience-effects.js')); }
 
@@ -775,8 +776,8 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   result.readiness = boardReadiness(win, dirname(file));
   result.videoProduction = (loadFromHere(join(REFERENCES_DIR, 'video-production.js')) as { read(dir: string, board: unknown): unknown }).read(dirname(file), win);
   if ((win.STORY as { authoring?: unknown } | undefined)?.authoring === 'story-first') {
-    const { undecided, mismatch, playbackFindings } = musicTimeline().spottingReport(win, dirname(file));
-    result.musicSpotting = { undecided, mismatch, playbackFindings, note: 'Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it.' };
+    const { undecided, mismatch, playbackFindings, finalCut, listening } = musicTimeline().spottingReport(win, dirname(file));
+    result.musicSpotting = { undecided, mismatch, playbackFindings, finalCut, listening, note: 'Scenes with no music decision, and scenes whose decision the timeline contradicts. story_music records each decision; nothing waits for it.' };
     const platforms = episodePlatforms(dirname(file));
     result.opening = { plan: (win.STORY as { opening?: OpeningPlan }).opening ?? null, format: String(win.FORMAT ?? 'shorts-9x16'), platforms,
       reading: (() => { try { return openingReading(win, platforms); } catch { return []; } })(),
@@ -1688,6 +1689,20 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
       if (scope === 'scene' && (original || scenes.find(row => row.no === previous.scene)?.exitTransition)) throw new Error('Use sceneExits to edit the outgoing scene');
     }
     const plan = shot.shot;
+    const scene = scenes.find(row => row.no === shot.scene);
+    const mode = scene?.render?.mode ?? plan?.render?.mode;
+    if (scene && (!mode || mode === 'generated_video') && !['broll','outro'].includes(shot.type)) {
+      const guides = shot.visual?.guideFrames ?? [];
+      const previous = original?.visual?.guideFrames ?? [];
+      const roles = (rows: typeof guides) => rows.map(row => [row.cameraAnchor, row.triggers]);
+      if (guides.length && JSON.stringify(roles(guides)) !== JSON.stringify(roles(previous))) {
+        const [opening, ...rest] = guides;
+        if (!opening.triggers.includes('opening') || rest.some(row => row.triggers.includes('opening') || !['via','end'].includes(row.cameraAnchor ?? '')))
+          throw new Error('shot_opening_image: plan one opening per shot. Write continuous action and its result in shot_prompt. Put a cut on its own card. Reserve additional guides for a continuous camera move.');
+        if (rest.length && opening.cameraAnchor !== 'start')
+          throw new Error('shot_opening_image: mark the moving shot opening as its camera start.');
+      }
+    }
     if (plan?.size && plan.size !== original?.shot?.size && V.SIZES.includes(plan.size) && !V.SCALES.includes(plan.size))
       throw new Error('shot_size: use a physical scale for size and set viewpoint, arrangement and cutRole independently');
     if (plan?.angle === 'over' && original?.shot?.angle !== 'over')
@@ -2482,6 +2497,11 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     shots.forEach((shot, i) => { if (shot.scene !== undefined && order.indexOf(shot.scene) <= rank) at = i + 1; });
     return at;
   };
+  const plannedOpening = (scene: Scene | undefined, key: string | null | undefined): Shot['visual'] => {
+    if (scene?.render?.mode && scene.render.mode !== 'generated_video') return undefined;
+    const picture = scene?.pictureBeats?.find(beat => beat.key === key)?.opening;
+    return picture ? {guideFrames:[{triggers:['opening'], picture}]} : undefined;
+  };
   const origin = new Map<Shot, Shot>();
   for (const { id, pictureBeat, guideFrames, transitionCue, ...entry } of args.shots) {
     const owner = st.scenes.find(scene => scene.no === entry.scene);
@@ -2509,7 +2529,8 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
       shots.splice(old.scene === story.scene ? index : endOf(story.scene), 0, revised);
       continue;
     }
-    shots.splice(endOf(story.scene), 0, { type: 'points', ...story, ...(pictureBeat ? {pictureBeat} : {}), ...(guideFrames ? {visual:{guideFrames}} : {}) } as Shot);
+    const visual = guideFrames ? {guideFrames} : plannedOpening(owner, pictureBeat);
+    shots.splice(endOf(story.scene), 0, { type: 'points', ...story, ...(pictureBeat ? {pictureBeat} : {}), ...(visual ? {visual} : {}) } as Shot);
   }
   if (args.completeScene !== undefined) {
     const scene = st.scenes.find(row => row.no === args.completeScene);
@@ -2530,8 +2551,11 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
       const index = shots.findIndex(shot => shot.scene === scene.no && shot.pictureBeat === beat.key &&
         shot.type !== 'broll' && shot.type !== 'outro');
       if (index >= 0) at = index;
-      else shots.splice(at, 0, {type: 'points', scene: scene.no, pictureBeat: beat.key, summary: beat.summary,
-        ...(scene.locationId ? {locationId: scene.locationId} : {place:scene.place})});
+      else {
+        const visual = plannedOpening(scene, beat.key);
+        shots.splice(at, 0, {type:'points', scene:scene.no, pictureBeat:beat.key, summary:beat.summary,
+          ...(visual ? {visual} : {}), ...(scene.locationId ? {locationId:scene.locationId} : {place:scene.place})});
+      }
     }
   }
   for (const scene of st.scenes) {
@@ -2570,27 +2594,41 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
 // each decision carries its reason. A scene nobody decided reads `undecided`, so silence is a
 // choice somebody made. Nothing waits for this step; the report says what is still open.
 
-type SpottingReport = { scenes: Array<{ scene: number; payoff?: boolean; turn?: boolean }>; undecided: number[]; mismatch: number[]; playbackFindings: string[] };
+type SpottingReport = { scenes: Array<{ scene: number; payoff?: boolean; turn?: boolean }>; undecided: number[]; mismatch: number[]; playbackFindings: string[]; finalCut: unknown; listening: unknown };
 const musicTimeline = () => loadFromHere(join(PLUGIN_ROOT, 'skills/produce/references/music-timeline.js')) as {
   timelineFindings(music: unknown, shots: Shot[]): string[];
   spottingReport(board: Board, directory?:string): SpottingReport;
 };
 const musicSeconds = z.number().finite().nonnegative();
+const cueRoles = z.array(z.enum(['underscore', 'leitmotif', 'ostinato', 'stinger'])).nonempty();
+const dramaticCue = z.object({
+  roles: cueRoles.optional(), motifSubject: nonEmpty.optional(), worldSource: nonEmpty.optional(),
+  sourceScenes: z.array(z.number().int().positive()).nonempty().optional(),
+}).strict().refine(v => v.roles || v.worldSource, 'Name a musical role or a source in the scene')
+  .refine(v => !v.sourceScenes || v.worldSource, 'Name the source that will play in these scenes')
+  .refine(v => !v.roles?.includes('leitmotif') || !!v.motifSubject, 'Name the person, threat or event represented by the motif');
 const musicAnchorSchema = z.object({ shotId: shotIdSchema, atSeconds: z.union([musicSeconds, z.literal('end')]) }).strict();
 export const storyMusicSchema = z.object({
   path: outlinePath,
   cues: z.array(z.object({
     name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'a cue name starts with a letter and uses letters, digits, _ and -'),
     direction: z.object({ mood: nonEmpty.optional(), instruments: nonEmpty.optional(), tempo: nonEmpty.optional(), shape: nonEmpty.optional(), dialogueSpace: nonEmpty.optional() }).strict().refine(value => Object.keys(value).length > 0, 'name at least one musical choice').optional(),
-    recording: z.object({ songId: nonEmpty, file: nonEmpty, sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional()
+    identity: dramaticCue.optional(),
+    recording: aceRecordingSchema.optional()
       .describe('Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file'),
     prompt: nonEmpty.optional().describe('Historical cue text for earlier clients'),
     asset: nonEmpty.optional().describe('A channel bed id (assets/audio/bgm/<id>.wav) used as it is'),
-    reason: nonEmpty.describe('What this cue does for the story, in one sentence'),
-  }).strict().refine((cue) => [cue.direction, cue.prompt, cue.asset].filter(item => item !== undefined).length === 1, { message: 'choose one cue source: musical direction, an existing asset or a legacy prompt' })).optional(),
+    reason: nonEmpty.optional().describe('What this cue does for the story. Omit when attaching a recording to an existing brief.'),
+  }).strict().refine(cue => {
+    const sources = [cue.direction,cue.prompt,cue.asset].filter(Boolean).length;
+    return (sources === 1 && !!cue.reason && !(cue.asset && cue.recording)) || (sources === 0 && !!cue.recording);
+  }, { message: 'choose one cue source and reason, or attach a recording to an existing brief' })).optional(),
   spots: z.array(z.object({
     scenes: z.array(z.number().int().positive()).min(1).describe('One scene, or scenes that follow each other and share one unbroken span'),
     decision: z.enum(['score', 'native', 'none']),
+    coverage: z.literal('whole_scene').optional().describe('Explicitly sustain the cue through every selected scene'),
+    perspective: nonEmpty.optional().describe('Whose experience the audience follows'),
+    audienceChange: nonEmpty.optional().describe('What the viewer learns or feels, and when'),
     reason: nonEmpty.describe('Why music plays here, or why this scene stays without it'),
     cue: nonEmpty.optional(),
     id: z.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe('Stable beat name within a single scene'),
@@ -2633,6 +2671,17 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
   const order = patchable ? st.sequences.flatMap((q) => q.scenes) : [];
   const music: Record<string, unknown> = { ...(win.MUSIC && typeof win.MUSIC === 'object' ? win.MUSIC as Record<string, unknown> : {}) };
   for (const { name, ...cue } of args.cues ?? []) {
+    if (cue.recording) {
+      loadFromHere(join(PLUGIN_ROOT,'skills/_shared/music-spotting.js')).selectedRecording(cue, dirname(file));
+      if (!cue.direction && !cue.asset && !cue.prompt) {
+        const existing = music[name] as Record<string,unknown> | undefined;
+        if (!existing || existing.asset) throw new Error('Define the ACE musical brief before binding its recording');
+        music[name] = {...existing,...cue};
+        continue;
+      }
+    }
+    if (!cue.identity && !Object.hasOwn(music, name))
+      throw new Error('music_identity_required: name the musical roles of the new cue');
     // A cue is generated or fetched, never both: the source it had before goes with the change.
     const { direction: _direction, prompt: _prompt, prompts: _prompts, asset: _asset, recording: _recording, ...kept } = (music[name] ?? {}) as Record<string, unknown>;
     music[name] = { ...kept, ...cue };
@@ -2678,9 +2727,17 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
         throw new Error(`story_order: scenes ${spot.scenes.join(', ')} need their shots (with ids) first — write them with story_shot`);
       for (const anchor of [start, end])
         if (anchor && !cards.some((shot) => shot.id === anchor.shotId)) throw new Error(`story_music: ${anchor.shotId} is not a shot of scenes ${spot.scenes.join(', ')}`);
+      if (!spot.perspective || !spot.audienceChange)
+        throw new Error('music_spotting_required: identify the perspective and audienceChange before placing music');
+      if ((spot.coverage && (start || end || named)) || (!spot.coverage && (!start || !end || !spot.trigger)))
+        throw new Error('music_spotting_required: choose explicit whole_scene coverage or a trigger with measured start and end');
+      const stinger = (cue as { identity?: { roles?: string[] } }).identity?.roles?.includes('stinger');
+      if (stinger && spot.coverage) throw new Error('music_spotting_required: place the stinger on its measured action or word');
+      if (stinger) { fadeIn ??= 0; fadeOut ??= 0; }
       span = named ? `beat-${spot.scenes[0]}-${spot.id}` : `scene-${spot.scenes.join('-')}`;
       timeline = timeline.filter((item) => item.id !== span);
-      timeline.push({ id: span, cue: spot.cue, ...(spot.trigger ? { trigger: spot.trigger, reason: spot.reason } : {}),
+      timeline.push({ id: span, cue: spot.cue, perspective: spot.perspective, audienceChange: spot.audienceChange,
+        reason: spot.reason, ...(spot.coverage ? { coverage: spot.coverage } : {}), ...(spot.trigger ? { trigger: spot.trigger } : {}),
         start: start ?? { shotId: cards[0].id, atSeconds: 0 }, end: end ?? { shotId: cards[cards.length - 1].id, atSeconds: 'end' },
         ...(spot.sourceStartSeconds ? { sourceStartSeconds: spot.sourceStartSeconds } : {}),
         fadeInSeconds: fadeIn ?? 0.5, fadeOutSeconds: fadeOut ?? 1,
@@ -2712,10 +2769,9 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
     if (!cue?.direction && !cue?.asset && !cue?.prompt && !cue?.prompts) notes.push({ level: 'warn', where: `cue ${name}`, what: 'no prompt and no asset — produce has nothing to generate or fetch' });
     if (!used.has(name)) notes.push({ level: 'warn', where: `cue ${name}`, what: 'no span plays this cue' });
   }
-  if (project.saved && !project.model && cues.some(([, cue]) => cue?.direction || cue?.prompt || cue?.prompts))
-    notes.push({ level: 'warn', where: 'music', what: 'no music model is saved (models.music) — choose one through project_manage before these cues are generated; a file made for another episode is not a substitute' });
+
   return { ...result, findings: [...result.findings, ...notes],
-    spotting: { ...report, cues: cues.map(([name, cue]) => ({ name, source: cue?.asset ? 'asset' : 'generated', ...(cue?.reason ? { reason: cue.reason } : {}) })), direction: project.direction } };
+    spotting: { ...report, cues: cues.map(([name, cue]) => ({ name, source: cue?.asset ? 'asset' : cue?.recording ? 'ace' : cue?.identity ? 'ace_pending' : 'legacy_unknown', ...(cue?.identity ? {identity:cue.identity} : {}), ...(cue?.direction ? {direction:cue.direction} : {}), ...(cue?.recording ? {recording:cue.recording} : {}), ...(cue?.reason ? { reason: cue.reason } : {}) })), direction: project.direction } };
 }
 
 // ── Clichés as story material (user directive 2026-11-18) ───────
@@ -3664,13 +3720,14 @@ function shotImageSourceBasis(path: string, id: string, request: ShotImageReques
   const panels = request.canonicalPanels ? [...refsFor(cast),
     ...extras.flatMap(actor => refsFor([actor]).filter(ref => ref.wardrobe === 'fitting' && ref.id.endsWith('-front')))]
     .map(ref => ({ id: ref.id, path: resolve(boardDir, ref.path), wardrobe: ref.wardrobe, defaultOutfit: ref.defaultOutfit })) : undefined;
+  const scene = win.STRUCTURE?.scenes.find(row => row.no === shot.scene);
   const sceneBasis = request.sceneImageRole ? {
-    scene: win.STRUCTURE?.scenes.find(scene => scene.no === shot.scene)?.frames,
+    scene: scene?.frames,
     members: (win.SCENES ?? []).filter(card=>card.scene===shot.scene).map(card=>card.id),
-    role:request.sceneImageRole, speakers:win.STRUCTURE?.scenes.find(scene=>scene.no===shot.scene)?.speakers,
+    ...(request.guideFrame ? {parts:scene?.parts?.map(part => [part.from,part.frames])} : {}),
+    role:request.sceneImageRole, speakers:scene?.speakers,
   } : undefined;
   // Keep pending requests written by older builds valid under their original input contract.
-  const scene = win.STRUCTURE?.scenes.find(row => row.no === shot.scene);
   const opener = scene && request.sceneImageRole === 'shot_reference' ? sceneImageOpening(win, scene) : undefined;
   const staging = request.stagingVersion ? {
     direction: sceneImageDirection(win, shot),
@@ -3720,20 +3777,24 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
     if (card.scene === undefined) throw new Error('camera_review_scene_missing: place shot ' + args.id + ' in a scene');
     requireSceneCameraReviews(episode,win,[card.scene]);
   }
+  const renderMode = owner?.render?.mode ?? card.shot?.render?.mode;
+  const openingGuide = owner && (!renderMode || renderMode === 'generated_video') &&
+    (guide?.cameraAnchor === 'start' || guide?.triggers.includes('opening'));
+  const adoptRole = role ?? (openingGuide ? 'shot_reference' : undefined);
   const request: ShotImageRequest = {...buildShotImageRequest({...args, frame, role, prompt},win), stagingVersion: 3,
     ...(args.guideFrame ? {guideFrame:args.guideFrame} : {}),
-    ...(role ? {sceneImageRole:role,sceneNo:card.scene} : {})};
+    ...(adoptRole ? {sceneImageRole:adoptRole,sceneNo:card.scene} : {})};
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request.warnings.push({level:'warn', code:'picture_coverage', where:`scene ${owner.no}`, what});
   const continuity = scenarioContinuity(scenesPath(args.path), win);
   request.warnings.push(...continuity.findings.filter(f => !f.scenes.length || owner && f.scenes.includes(owner.no)));
-  if (role === 'scene_start' || role === 'shot_reference') {
+  if (adoptRole === 'scene_start' || adoptRole === 'shot_reference') {
     const opening = pictureOpening(card,owner);
-    const source = card.pictureSources?.[role];
-    const image = role === 'scene_start' ? owner?.frames?.start : card.referenceImage;
+    const source = card.pictureSources?.[adoptRole];
+    const image = adoptRole === 'scene_start' ? owner?.frames?.start : card.referenceImage;
     if (args.editExisting && !args.reframe) {
       if (source && source.image === image) request.pictureOpening = source.opening;
-    } else if (card.pictureBeat || source) request.pictureOpening = opening;
+    } else if (openingGuide || card.pictureBeat || source) request.pictureOpening = opening;
   }
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request, win);
   return { ...request, sourceBasis, ...(handoff.tracked ? {boardRevision:handoff.boardRevision} : {}), inputHashes: Object.fromEntries([...new Set([...request.inputs, ...(request.originalInputs ?? [])])].map(file =>
@@ -4212,14 +4273,29 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
     const target = request.guideFrame - 1;
     if (!guideFrames?.[target]) throw new Error('shot_image_guide_missing: guide row no longer exists');
     guideFrames[target] = {...guideFrames[target], path:rel};
+    visual.guideFrames = guideFrames;
     shots[index] = {...shots[index], visual:{...shots[index].visual, guideFrames}};
-    const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);
-    return {...result, findings:[...result.findings,...notes]};
+    if (!request.sceneImageRole) {
+      const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);
+      return {...result, findings:[...result.findings,...notes]};
+    }
   }
   if (request.sceneImageRole) {
     const owner = st.scenes.find(scene => scene.no === request.sceneNo);
     if (!owner || shots[index].scene !== owner.no) throw new Error('scene_image_scope: image owner changed');
     const staging = request.location ? { locationId: request.location } : {};
+    const cardBefore = (win.SCENES ?? [])[index];
+    const guide = cardBefore.visual?.guideFrames?.find(row => row.triggers.includes('opening') || row.cameraAnchor === 'start');
+    const first = shots.find(card => card.scene === owner.no && !['broll','outro'].includes(card.type));
+    const take = first === shots[index] ? owner : owner.parts?.find(part => part.from === args.id);
+    const sharedGuide = request.sceneImageRole === 'shot_reference' && guide &&
+      (request.guideFrame || take?.frames?.start && take.frames.start === (cardBefore.referenceImage || guide.path));
+    if (sharedGuide) {
+      if (take) take.frames = {...take.frames,start:rel};
+      const timeline = shots[index].timeline;
+      if (timeline?.images) shots[index] = {...shots[index], timeline:{...timeline,
+        images:timeline.images.map(pin => pin.role === 'start' && pin.frame === timeline.startFrame ? {...pin,path:rel} : pin)}};
+    }
     if (request.sceneImageRole === 'shot_reference') {
       shots[index] = {...shots[index], referenceImage:rel, visual:{...visual, ...staging, ...(request.bystanders ? {bystanders:request.bystanders} : {})}};
     } else {
@@ -4231,6 +4307,13 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
         shots[index] = {...shots[index], ...(sharedOpening ? {referenceImage:rel} : {}),
           visual:{...visual,...staging,...(request.bystanders ? {bystanders:request.bystanders} : {})}};
     }
+    const card = shots[index];
+    const guides = card.visual?.guideFrames;
+    if (guides?.length && request.sceneImageRole !== 'scene_end' && (!card.referenceImage || card.referenceImage === rel)) {
+      const opening = guides.findIndex(row => row.triggers.includes('opening') || row.cameraAnchor === 'start');
+      if (opening >= 0) shots[index] = {...card, visual:{...card.visual,
+        guideFrames:guides.map((row,i) => i === opening ? {...row,path:rel} : row)}};
+    }
     if (request.pictureOpening !== undefined && request.sceneImageRole !== 'scene_end') {
       const card = shots[index];
       const basis = args.editExisting && !args.reframe ? card.pictureSources?.[request.sceneImageRole]?.basis :
@@ -4238,6 +4321,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
       const pin = {image:rel,opening:request.pictureOpening,...(basis ? {basis} : {})};
       const pictureSources = {...card.pictureSources, [request.sceneImageRole]:pin};
       if (request.sceneImageRole === 'scene_start' && card.referenceImage === rel) pictureSources.shot_reference = pin;
+      if (sharedGuide && take === owner) pictureSources.scene_start = pin;
       shots[index] = {...card, pictureSources};
     }
     const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);

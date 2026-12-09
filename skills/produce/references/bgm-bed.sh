@@ -42,7 +42,10 @@ dur() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
 
 # Integrated loudness and true peak in one analysis pass. loudnorm's JSON is on stderr.
 measure() {
-  ffmpeg -hide_banner -nostats -v info -i "$1" -af loudnorm=print_format=json -f null - 2>&1 \
+  local LAPS=0 ANALYSIS="$2"
+  # R128 needs a 400 ms block. Repeat a short hit for measurement only.
+  if awk -v d="$2" 'BEGIN{exit !(d < 0.5)}'; then LAPS=-1; ANALYSIS=1; fi
+  ffmpeg -hide_banner -nostats -v info -stream_loop "$LAPS" -t "$ANALYSIS" -i "$1" -af loudnorm=print_format=json -f null - 2>&1 \
     | tr -d ' \t"' | awk -F: '$1=="input_i"{gsub(/,/,"",$2); i=$2} $1=="input_tp"{gsub(/,/,"",$2); t=$2} END{print i, t}'
 }
 
@@ -56,7 +59,7 @@ render_seg() {
     return
   fi
   D=$(dur "$SRC")
-  read -r I TP <<< "$(measure "$SRC")"
+  read -r I TP <<< "$(measure "$SRC" "$D")"
   case "$I" in ''|*[!0-9.+-]*) echo "✗ bgm-bed: could not measure $SRC" >&2; exit 1;; esac
   awk -v i="$I" 'BEGIN{exit !(i > -60)}' \
     || { echo "✗ bgm-bed: $SRC is silent (integrated ${I} LUFS)" >&2; exit 1; }

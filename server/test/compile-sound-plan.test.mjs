@@ -342,3 +342,22 @@ it('hands new audience material to saved music and mixes the receipted WAV only 
   cue.sfx = '../outside';
   assert.throws(row, /audience_asset_id_invalid/);
 });
+
+
+it('imports a musical audience accent from ACE and invalidates placement on a changed recording', async () => {
+  const {boardClock,patch} = (await import('../../skills/storyboard/references/audience-effects.js')).default;
+  const p = room(), audio = join(p.board,'accent.wav');
+  writeFileSync(audio,'accepted bytes');
+  const recording={songId:'so_accent',file:'accent.wav',sha256:createHash('sha256').update('accepted bytes').digest('hex')};
+  const b={STORY:{audienceSoundVersion:1},SCENES:[{id:'s0001',duration:2}]};
+  patch(b,p.board,{sfxEntries:{hit:{prompt:'One dry pluck'}},audienceEffects:[{op:'plan',shotId:'s0001',id:'shock',sfx:'hit',source:'ace',intent:'Recognize the face',trigger:'Eyes meet',description:'One dry pluck'}]});
+  const e=b.SCENES[0].sound.effects[0];
+  const inspect=()=>boardClock(b,p.board,p.channel).row('s0001',e);
+  assert.equal(inspect().source.available,false);
+  patch(b,p.board,{sfxEntries:{hit:{prompt:'One dry pluck',recording}}});
+  const row=inspect();
+  assert.equal(row.source.songId,'so_accent');
+  assert.equal(row.source.sha256,recording.sha256);
+  writeFileSync(audio,'other bytes');
+  assert.throws(inspect,/Selected ACE file changed/);
+});

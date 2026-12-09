@@ -27,6 +27,7 @@ const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(stab
 const fileHash = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
 interface VoiceContext {
+  legacyVoiceMix?: boolean;
   bindSceneTurns?: (prompt:string, turns:string[]) => string;
   /** A scene fitted to its model's prompt cap leaves each line's delivery cue out. */
   briefDelivery?: boolean;
@@ -391,7 +392,8 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
         prompt.push('Each speaker says each written line once. After the final syllable their lips settle. The rest of the shot contains only the planned action, ambience and effects.');
         warnings.push('Listen past the last line for words copied from the voice sample. Check voiceReferenceCheck in the delivery receipt before comparing speaker identity.');
       }
-      prompt.push('Keep the authored visual roles of reference videos, but do not inherit their voices or dialogue. Use the mapped audio references for speaker identity; keep music and effects separate from speech. Keep each speaker assigned to their own voice reference.');
+      const mix = context.legacyVoiceMix ? 'keep music and effects separate from speech' : 'keep location sounds clear under speech';
+      prompt.push(`Keep the authored visual roles of reference videos, but do not inherit their voices or dialogue. Use the mapped audio references for speaker identity; ${mix}. Keep each speaker assigned to their own voice reference.`);
       warnings.push('Reference voice is imitation, not preservation of the original WAV or exact speech timing.');
     }
   }

@@ -27,14 +27,14 @@ test('the scene heading shows the authored route or each distinct legacy route',
   assert.deepEqual(modes(heading({render:{mode:'motion_html'}},[])), ['motion_html']);
 });
 
-test('the part card shows image slots and distinct picture shortfall under the hyphenated take key', () => {
+test('the part card counts only representative shot openings under the hyphenated take key', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
   const stats = template.slice(template.indexOf('      var guideUnit ='),template.indexOf('      var scLen =',template.indexOf('      var guideUnit =')));
   const window = {SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'),REVIEW_GUIDES:{parts:[
-    {key:'3-B',shots:[{explicit:true}],present:4,pending:0,additionalImages:1}
+    {key:'3-B',openings:{present:2,total:3},present:4,pending:0}
   ]}};
   assert.equal(runInNewContext(stats+'\nguideStats',{window,grp:{scene:3,letter:'B',label:'3B'},LANG:'ko'}),
-    ' · 샷 이미지 4/4 · 추가 구도 1장 필요');
+    ' · 샷 시작 이미지 2/3');
 });
 
 test('a beat crossing scenes links both performed events and appears once at its result', () => {
@@ -267,14 +267,14 @@ test('a scene displays its requested video prompt only while the saved plan matc
   Object.assign(second,{scene:1,shot:{render:{mode:'generated_video'}}});
   const sceneCard = () => render('shotBodyHtml(first, [], true, 1)');
   context.safeSrc = file => file;
-  assert.match(sceneCard(),/Shot reference.*opening.png/s);
+  assert.match(sceneCard(),/Shot opening.*opening.png/s);
   const laterCard = render('shotBodyHtml(second, [], true, 2)');
-  assert.match(laterCard,/Shot image required/);
+  assert.match(laterCard,/Opening image pending/);
   assert.doesNotMatch(laterCard,/opening.png/);
   const graphic = render("shotBodyHtml({shot:{render:{mode:'data_graph'}}}, [], true, 3)");
   assert.doesNotMatch(graphic,/shot-frames|shot-refs/);
   first.referenceImage = 'guide.png';
-  assert.match(sceneCard(),/Shot reference.*guide.png/s);
+  assert.match(sceneCard(),/Shot opening.*guide.png/s);
   assert.doesNotMatch(sceneCard(),/shot-refs|opening.png/);
   assert.match(sceneCard(), /class="shot-frames"/);
   context.WIDE = true;
