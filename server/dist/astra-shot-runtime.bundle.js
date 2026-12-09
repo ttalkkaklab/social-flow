@@ -55709,7 +55709,7 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
     if (!span) continue;
     const prior = positions.get(span.sentenceId);
     if (prior && prior.source !== span.source || span.start < (prior?.end ?? 0) || span.source.slice(prior?.end ?? 0, span.start).trim()) {
-      ctx.addIssue({ code: "custom", path: [i2, "sourceSpeech"], message: "Keep fragments of each locked sentence complete, in order and from the same source." });
+      ctx.addIssue({ code: "custom", path: [i2, "sourceSpeech"], message: "Keep the spans of each locked line complete, in order and from the same source." });
     }
     positions.set(span.sentenceId, { source: span.source, end: span.end });
   }

@@ -43,7 +43,7 @@ generation. A real time jump or new event can earn a cut in the same room.
    Check [dialogue coverage](dialogue-coverage.md): a different speaker’s reply starts a new shot in the same scene request. That shot's attention subject may be a meaningful action, listener, detail or space instead
    of the speaker's face. Choose a reverse when the face carries the change; never force a two-shot or
    relabel a visible hidden-mouth speaker as offscreen merely to reduce cuts.
-   A new spoken sentence or camera setup starts a new shot. A glance or pause can stay in the same shot. Intentional
+   A new spoken sentence starts a new shot, and so does every change of camera composition or shot size. Keep a sentence whole on its shot; its length is no reason to cut. A view change waits for the sentence's end or becomes a continuous move on the same shot. A glance or pause can stay in the same shot. Intentional
    reaction shots, reveals, POVs and spatial clarification can earn a cut even with the
    same speaker and framing.
 4. Read `transitionOwner` for each boundary. At a scene boundary set the outgoing scene’s `exitTransition`. At a part boundary read its entryTransition; omitted entries join with a straight cut. Inside a generated take write the incoming shot’s `transitionCue` or its timed timeline.
@@ -118,6 +118,7 @@ keep a cut when its removal loses information, geography, performance or feasibl
 | --- | --- |
 | One student introduces a report, then announces entry in the same locked camera | Cut at the second sentence and choose the view that shows the discovery. |
 | Refusing a question, then stating a condition, same speaker and listener | Use one card for each complete spoken sentence and preserve the full answer. |
+| One long sentence runs past four seconds in a held frame | Keep it on one card. Add a card only if the composition or shot size changes. |
 | Boss confirms identity, grants permission and sends regards | Use one card per spoken sentence. A pause or departure may stay with its sentence. |
 | Two people exchange several lines in a readable two-shot | Cut at each sentence, speaker change and new setup. For an explicit one-take, resolve the script conflict before authoring. |
 | Same face/size but an offscreen sound changes its meaning | Keep an earned reaction cut when timing/viewpoint supports it; matching metadata does not mandate merging. |

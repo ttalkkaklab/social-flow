@@ -586,6 +586,18 @@ describe('applyPatch', () => {
     const ok = applyPatch(base, storyboardApplySchema.parse({ path: 'x', shotsById: [{ id: 's0001', shot: board()[0] }], transitions: undefined }));
     assert.equal(ok.win.SCENES[0].id, 's0001');
   });
+  it('refuses a sentence the write splits and reports a split already on the board', () => {
+    const source = '좋네. 내일 신전에 같이 가서 확인해 보세.', part = '내일 신전에 같이 가서';
+    const win = applyPatch({}, storyboardApplySchema.parse({ path: 'x', set: { structure: structure([scene(1), scene(2)]), shots: board() } })).win;
+    win.STORY = {...win.STORY, shotBoundaryVersion:1, language:'ko'};
+    win.STRUCTURE.scenes[0].pictureBeats = ['좋네.', part, '확인해 보세.'].map((text,i) => ({key:'b' + i, summary:'왕이 말한다', opening:'The king speaks.',
+      sourceSpeech:{sentenceId:'go', source, text, start:source.indexOf(text), end:source.indexOf(text) + text.length}}));
+    const bind = win => applyPatch(win, storyboardApplySchema.parse({ path: 'x', shotsById: [{ id: 's0001', shot: {...win.SCENES[0], pictureBeat:'b1'} }] }));
+    const level = result => result.findings.find(f => f.code === 'shot_sentence_split')?.level;
+    const introduced = bind(win);
+    assert.equal(level(introduced), 'bad');
+    assert.equal(level(bind(introduced.win)), 'warn');
+  });
   it('assigns ids to inserts and never reuses a deleted number', () => {
     const base = applyPatch({}, storyboardApplySchema.parse({ path: 'x', set: { structure: structure([scene(1), scene(2)]), shots: board() } })).win;
     const inserted = applyPatch(base, storyboardApplySchema.parse({ path: 'x', insertShots: [{ after: 0, shots: [board()[0]] }] }));

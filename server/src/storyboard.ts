@@ -101,6 +101,7 @@ interface Contract {
   timeMoves(win: Board): Array<{ from: number; to: number; time: string; cue: string | null; transition: string }>;
   timeDigest(win: Board): string[];
   shotBoundaryFinding(win: Board, shot: Shot, index: number): Finding | undefined;
+  shotSentenceFinding(win: Board, shot: Shot, index: number): Finding | undefined;
   shotSpeakerFinding(win: Board, shot: Shot, index: number): Finding | undefined;
   executionCheck(win: Board, draftingCamera?: boolean): Finding[];
   guidedCheck(win: Board, opts?: { draft?: boolean; sceneTimings?: SceneTimings }): Finding[];
@@ -305,7 +306,7 @@ export const pictureBeatsSchema = z.array(z.object({
       const prior = positions.get(span.sentenceId);
       if (prior && prior.source !== span.source || span.start < (prior?.end ?? 0) ||
           span.source.slice(prior?.end ?? 0,span.start).trim()) {
-        ctx.addIssue({code:'custom',path:[i,'sourceSpeech'],message:'Keep fragments of each locked sentence complete, in order and from the same source.'});
+        ctx.addIssue({code:'custom',path:[i,'sourceSpeech'],message:'Keep the spans of each locked line complete, in order and from the same source.'});
       }
       positions.set(span.sentenceId,{source:span.source,end:span.end});
     }
@@ -826,7 +827,8 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     })), findings:loadFromHere(join(REFERENCES_DIR,'scene-direction.js')).cameraPlanProblems(scene,members,true,(win.STORY as {sceneCameraVersion?:number})?.sceneCameraVersion === 1)};
   });
   result.shotBoundaryFindings = (win.SCENES ?? []).flatMap((shot,i) =>
-    [contract().shotSpeakerFinding(win,shot,i), contract().shotBoundaryFinding(boundaryPreview,shot,i)].filter(Boolean));
+    [contract().shotSpeakerFinding(win,shot,i), contract().shotBoundaryFinding(boundaryPreview,shot,i),
+      contract().shotSentenceFinding(boundaryPreview,shot,i)].filter(Boolean));
   const pictured = new Map<string, Array<{scene:number; key:string; shotId:string}>>();
   result.pictureCoverage = (win.STRUCTURE?.scenes ?? []).filter(scene => scene.pictureBeats ||
     (win.STORY as {pictureCoverageVersion?:number} | undefined)?.pictureCoverageVersion === 1).map(scene => {
@@ -1766,6 +1768,9 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
     // A write refuses only an unreadable board and the story order (user directive 2026-10-31); storyboard_check
     // runs every other rule on request. A story outline may hold sequences and scenes before its first shot story.
     findings.push(...contract().executionCheck(next,opts.outline || patch.draft).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
+    // A write refuses a sentence it splits. A split already on the board is reported: its media may be cut to it.
+    const hadSplit = new Set((win.SCENES ?? []).map((shot,i) => contract().shotSentenceFinding(win,shot,i)?.where));
+    for (const f of findings) if (f.code === 'shot_sentence_split' && !hadSplit.has(f.where)) f.level = 'bad';
   }
   findings.push(...timings.flatMap(row => row.finding ? [row.finding] : []));
   return { win: next, findings, synced };

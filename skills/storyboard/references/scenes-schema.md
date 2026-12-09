@@ -1132,7 +1132,7 @@ resolves supported generator arguments; `plan_video` carries the same acting con
 Legacy lines without `acting` keep baseline delivery. Neither the field nor a successful
 plan certifies the resulting expression or prosody. See the speech contract for examples.
 
-A shot carries at most one short spoken sentence by one speaker in one camera setup. Start a new shot before a different character speaks. Preserve line IDs across the cut. Keep the shots together in one generation request. If their voices exceed the model’s capacity, generate the scene in parts (`story_scene` `parts`) at the shot where the next pair of speakers begins; the scene keeps its number.
+A shot carries at most one spoken sentence by one speaker in one camera setup. The sentence stays whole on that shot, whatever its length. A change of camera composition or shot size opens another shot. Start a new shot before a different character speaks. Preserve line IDs across the cut. Keep the shots together in one generation request. If their voices exceed the model’s capacity, generate the scene in parts (`story_scene` `parts`) at the shot where the next pair of speakers begins; the scene keeps its number.
 
 > The example and the character caps below are story-v1 guidance for resumed boards. A
 > `speechPlanVersion:1` board writes every entry in the shape above — `id`, `speaker`,
