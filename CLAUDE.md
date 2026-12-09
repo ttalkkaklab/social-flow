@@ -630,6 +630,19 @@ leitmotif returns from the same bars, and one that plays once is reported
 (`leitmotif_once`). The review page shows the roles on each cue. These report; none
 refuses. Score stays out of the video prompt and comes from ACE.
 
+2026-12-10, from a test on EP03: a `story_music` write returns what each span plays over
+(`plays`: its shots, the spoken lines under the music and the bars it asks for), to read against
+the reason. A return that plays other bars than the cue's opening names them in the spot's
+`section` before the recording exists; the brief lists them and the page shows them.
+`music_plan` with an audience effect's `sfx` name returns the description its plan recorded.
+`storyboard_apply` `scenes:[{no, audienceSound}]` records that decision alone on a directed
+scene. On the review page a part the scene's span does not reach says where the music plays,
+and the outro shows no sound decision. A span with a trigger on whole shots is `planned`: the
+result, the page and the sound compile say so until its entrance and release are measured on
+the take, and `plays` shows the shots it opens and closes on with their sound and its fades.
+A brief with letters outside English reports `music_brief_language`. The spotting report
+states that new cues go to ACE whatever `models.music` holds. These report; none refuses.
+
 ## Authored scene prompts (user directive, 2026-11-24; bounded edits 2026-11-25)
 
 The planner composed every scene prompt from the shot cards, so the session could not adjust

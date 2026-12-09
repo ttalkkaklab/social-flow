@@ -1493,8 +1493,10 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
       return {...kept, ...fields};
     }
     let scene: Scene = render ? {...fields, render} : fields;
-    if (old && scene.render && Object.keys(scene).every(key => key === 'no' || key === 'render'))
-      return {...old, render:scene.render};
+    // A patch that names only the scene's route or its audience-sound decision changes that field
+    // on the directed scene; every other patch replaces the scene.
+    if (old && (scene.render || scene.audienceSound) && Object.keys(scene).every(key => ['no', 'render', 'audienceSound'].includes(key)))
+      return {...old, ...scene};
     if (!scene.render && old?.render) scene = {...scene, render:old.render};
     if (scene.referenceSplitFrom === undefined && old?.referenceSplitFrom) scene = {...scene, referenceSplitFrom:old.referenceSplitFrom};
     if (scene.pictureBeats === undefined && old?.pictureBeats) scene = {...scene, pictureBeats:old.pictureBeats};
@@ -2624,7 +2626,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
 // each decision carries its reason. A scene nobody decided reads `undecided`, so silence is a
 // choice somebody made. Nothing waits for this step; the report says what is still open.
 
-type SpottingReport = { scenes: Array<{ scene: number; payoff?: boolean; turn?: boolean }>; undecided: number[]; mismatch: number[]; playbackFindings: string[]; finalCut: unknown; listening: unknown };
+type SpottingReport = { scenes: Array<{ scene: number; payoff?: boolean; turn?: boolean }>; undecided: number[]; mismatch: number[]; planned: string[]; playbackFindings: string[]; finalCut: unknown; listening: unknown };
 const musicTimeline = () => loadFromHere(join(PLUGIN_ROOT, 'skills/produce/references/music-timeline.js')) as {
   timelineFindings(music: unknown, shots: Shot[]): string[];
   spottingReport(board: Board, directory?:string): SpottingReport;
@@ -2633,7 +2635,7 @@ const musicSeconds = z.number().finite().nonnegative();
 const cueRoles = z.array(z.enum(['underscore', 'leitmotif', 'ostinato', 'stinger'])).nonempty();
 const dramaticCue = z.object({
   roles: cueRoles.optional().describe('What the cue does for the audience; roles can coexist. They open the ACE brief music_plan composes'),
-  motifSubject: nonEmpty.optional().describe('The person, faction or event a leitmotif stands for'),
+  motifSubject: nonEmpty.optional().describe('The person, faction or event a leitmotif stands for, in English: it opens the ACE brief'),
   worldSource: nonEmpty.optional().describe('The prop or performer that plays this music in the scene, heard by the characters too'),
   sourceScenes: z.array(z.number().int().positive()).nonempty().optional(),
 }).strict().refine(v => v.roles || v.worldSource, 'Name a musical role or a source in the scene')
@@ -2669,6 +2671,7 @@ export const storyMusicSchema = z.object({
     trigger: nonEmpty.optional().describe('Visible action or exact spoken words used to measure the entrance and release'),
     gain: z.array(z.object({ atSeconds: musicSeconds, gainDb: z.number().finite().min(-60).max(12) }).strict()).optional(),
     start: musicAnchorSchema.optional(), end: musicAnchorSchema.optional(),
+    section: nonEmpty.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
     sourceStartSeconds: musicSeconds.optional(), fadeInSeconds: musicSeconds.optional(), fadeOutSeconds: musicSeconds.optional(),
     gainDb: z.number().finite().min(-60).max(12).optional(),
   }).strict()).optional(),
@@ -2772,6 +2775,7 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
         reason: spot.reason, ...(spot.coverage ? { coverage: spot.coverage } : {}), ...(spot.trigger ? { trigger: spot.trigger } : {}),
         start: start ?? { shotId: cards[0].id, atSeconds: 0 }, end: end ?? { shotId: cards[cards.length - 1].id, atSeconds: 'end' },
         ...(spot.sourceStartSeconds ? { sourceStartSeconds: spot.sourceStartSeconds } : {}),
+        ...(spot.section ? { section: spot.section } : {}),
         fadeInSeconds: fadeIn ?? 0.5, fadeOutSeconds: fadeOut ?? 1,
         ...(spot.gain ? { gain: spot.gain } : spot.gainDb === undefined ? {} : { gain: [{ atSeconds: 0, gainDb: spot.gainDb }] }) });
     } else if (Object.keys(spot).some((key) => !['scenes', 'decision', 'reason'].includes(key))) {
@@ -2798,20 +2802,28 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
   for (const what of report.playbackFindings) notes.push({ level: 'warn', where: 'playback score', what });
   if (report.undecided.length) notes.push({ level: 'warn', where: 'music', what: `${report.undecided.length} scene(s) have no music decision — ${sceneList(report, report.undecided)}: choose a music source or none for each` });
   if (report.mismatch.length) notes.push({ level: 'warn', where: 'music', what: `the timeline disagrees with the decision on scenes ${sceneList(report, report.mismatch)} — spot them again` });
+  const spotting = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/music-spotting.js')) as { cueBrief(board: unknown, name: string): { prompt: string } | null; spanPlays(board: unknown): Array<{ scenes: number[] }> };
+  const brief = (name: string) => spotting.cueBrief(board, name)?.prompt;
   for (const [name, cue] of cues) {
     if (!cue?.direction && !cue?.asset && !cue?.prompt && !cue?.prompts) notes.push({ level: 'warn', where: `cue ${name}`, what: 'no prompt and no asset — produce has nothing to generate or fetch' });
     if (!used.has(name)) notes.push({ level: 'warn', where: `cue ${name}`, what: 'no span plays this cue' });
     // A motif is recognized on its return. One entrance is a theme nobody hears again.
     const motif = (cue?.identity as { roles?: string[]; motifSubject?: string } | undefined);
+    // The brief goes to ACE as written, so its words are English like every other generation prompt.
+    const foreign = cue?.identity && !cue.asset && !cue.recording ? nonEnglishOutsideQuotes(brief(name) ?? '') : null;
+    if (foreign) notes.push({ level: 'warn', code: 'music_brief_language', where: `cue ${name}`, what: `"${foreign}" is not English — write motifSubject and direction in English, since they become the ACE brief` });
     if (motif?.roles?.includes('leitmotif') && plays.filter((span) => span.cue === name).length === 1)
       notes.push({ level: 'warn', code: 'leitmotif_once', where: `cue ${name}`, what: `the leitmotif for ${motif.motifSubject} plays once — spot its return from the same recording where ${motif.motifSubject} comes back` });
   }
-  const brief = (name: string) => (loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/music-spotting.js')) as { cueBrief(board: unknown, name: string): { prompt: string } | null }).cueBrief(board, name)?.prompt;
+  // Under each scored scene, what its spans play over, to read against the reason just written.
+  const spanReadout = spotting.spanPlays(board);
 
   return { ...result, findings: [...result.findings, ...notes],
-    spotting: { ...report, cues: cues.map(([name, cue]) => ({ name, source: cue?.asset ? 'asset' : cue?.recording ? 'ace' : cue?.identity ? 'ace_pending' : 'legacy_unknown', ...(cue?.identity ? {identity:cue.identity} : {}), ...(cue?.direction ? {direction:cue.direction} : {}), ...(cue?.recording ? {recording:cue.recording} : {}), ...(cue?.reason ? { reason: cue.reason } : {}),
+    spotting: { ...report, scenes: report.scenes.map(scene => { const here = spanReadout.filter(play => play.scenes.includes(scene.scene)); return here.length ? { ...scene, plays: here } : scene; }), cues: cues.map(([name, cue]) => ({ name, source: cue?.asset ? 'asset' : cue?.recording ? 'ace' : cue?.identity ? 'ace_pending' : 'legacy_unknown', ...(cue?.identity ? {identity:cue.identity} : {}), ...(cue?.direction ? {direction:cue.direction} : {}), ...(cue?.recording ? {recording:cue.recording} : {}), ...(cue?.reason ? { reason: cue.reason } : {}),
       // The words music_plan hands to ACE for a cue still waiting for its recording: its roles, then its direction.
-      ...(cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name) } : {}) })), direction: project.direction } };
+      ...(cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name) } : {}) })), direction: project.direction,
+      // The saved music model does not choose the provider of a new cue: every new recording comes from ACE.
+      route: 'New cues are recorded with the connected ACE Music service, whatever models.music holds.' } };
 }
 
 // ── Clichés as story material (user directive 2026-11-18) ───────
