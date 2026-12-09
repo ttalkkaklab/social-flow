@@ -582,6 +582,23 @@ test('the scene camera tab groups techniques and links their actual shot ranges 
   const planned = render({directionDefaults:{cameraMoves:[move]}});
   assert.match(planned,/data-move="camera.pan-right"[^]*?When the bell rings[^]*?Pan &lt;right&gt;[^]*?Land on the hand/);
   assert.doesNotMatch(planned,/On the reach|Stop at the pull|Move not set/);
+  // Each shot shows its camera state; a micro dolly shows its staged size change and both ends of the crop.
+  const pushed = {pictureBeat:'reach',technique:'camera.dolly-in',target:'the pull',cue:'When the bell rings',amplitude:'micro',scale:1.06};
+  cards[0].visual = {cameraGuide:{role:'end',path:'images/camera-guides/hand-crop.png',scale:1.06},
+    stagingPreview:{camera:{sizePercent:106,travelM:0.14,rotationDeg:0}}};
+  cards[0].referenceImage = 'hand.png';
+  cards[1].pictureBeat = 'read'; cards[2].pictureBeat = 'answer';
+  const states = render({pictureBeats:[{key:'reach'},{key:'read'},{key:'answer'}],
+    directionDefaults:{cameraMoves:[pushed],cameraHolds:[{pictureBeat:'read',reason:'The letter has to be read.'}],cameraRest:'unset'}});
+  assert.match(states,/data-camera-state="micro"><b>Camera state<\/b> · Micro move · scale 1\.06 · 106% · 0\.14 m · 0°/);
+  assert.match(states,/Move start[^]*?src="hand\.png"[^]*?Landing[^]*?src="images\/camera-guides\/hand-crop\.png"[^]*?Cropped from the shot picture at scale 1\.06/);
+  assert.match(states,/data-camera-state="hold"><b>Camera state<\/b> · Reasoned hold · The letter has to be read\./);
+  assert.match(states,/data-camera-state="unset"><b>Camera state<\/b> · Left to the model/);
+  assert.match(render({pictureBeats:[{key:'reach'}],directionDefaults:{cameraMoves:[]}},'ko'),/data-camera-state="locked"><b>카메라 상태<\/b> · 고정 \(이유 없음\)/);
+  assert.doesNotMatch(states,/class="camera-pacing"/);
+  window.PRODUCTION = {videoModel:{model:'minimax-h3'}};
+  assert.match(render(),/class="camera-pacing">H3 paces the cuts/);
+  delete window.PRODUCTION;
   cards[0].shot = {render:{mode:'still_camera',camera:{effect:'pan'}}};
   assert.match(render(),/Still effect · Pan/);
   assert.doesNotMatch(render({render:{mode:'motion_html'}}),/class="camera-range"|data-attribute="camera"/);

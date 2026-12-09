@@ -472,18 +472,31 @@ move while the other dials stayed at their defaults.
 | height | `pedestal up` / crane up | closing a scene — the person shrinks as the frame rises | endings |
 | height | `dolly out` + rising (drone pull-back) | scale — the person stays centred, the space keeps widening | two moves; write the reason beside it, or pick one |
 | height | `static` at `low` / `high` / `overhead` | see §3 — the angle does the work and the camera stays still | `static` is a decision, not an empty slot |
-| viewpoint | `handheld` | presence · unease · the documentary feel — and it cuts the AI look | micro-shake only; it reads real |
+| viewpoint | `handheld` | presence · unease · the documentary feel | micro-shake only; a visible shake reads as a fault in a generated clip |
 | viewpoint | snorricam (camera fixed to the body) | a mind coming apart — the person locked, the world shaking | no vendor row — write `handheld` in `movement` and describe the body-locked frame in `framing` |
 | viewpoint | Set `view.mode: "pov"` and identify the observer in `viewerId`. | See the action from that person’s eyes. | Name the visible subject and select its crop. |
 | viewpoint | Set `view.mode: "rear"`. | Withhold the face. | Set the crop and camera movement separately. |
 | focus | rack focus | Shift sharpness from one subject to another when the cue occurs. | Set `shot_icons.focus.from`, `to` and `on`. Select the camera movement independently. |
 | distortion · focus | `dutch` (in `shot.angle`, camera static) | something is wrong | see §3 — story-specific reason written |
-| distortion · focus | push past (dolly through a doorway, a window) | a scene change done by camera instead of by cut | no vendor row (no `push`) — `movement: dolly in`, the doorway in `framing`, the far room in `end` |
+| distortion · focus | push past (dolly through a doorway, a window) | a scene change done by camera instead of by cut | the field takes `dolly in` and the compiled sentence says the camera pushes in — the doorway in `framing`, the far room in `end` |
 | — | `static` | the default body register; what every other move is measured against | "not moving" is a choice |
 
 - **One move per cut.** Two moves in one clip make the model hesitate and the frame dither. The
   engine file carries the per-model nuance (the default model teaches combinations; 2.0 asks
   for one) — the storyboard writes one unless a reason sits beside the second.
+- **A micro move is a breath, not travel.** On a board whose scenes own the camera, a row with
+  `amplitude:"micro"` is a dolly in or out at `scale` 0.9–1.1, or a side-tracking or handheld
+  breath. Put it on a wordless realization or decision, at most one in a scene. The compiled
+  sentence uses the model's own words for a small move: "pushes in with small amplitude at slow
+  speed" on MiniMax H3, "pushes in slightly" on Seedance 2.5, and the plain verb with a landing
+  sentence on LTX, Veo and the rest. A micro dolly's second composition is a crop of the shot
+  picture, so no extra picture is drawn.
+- **Ease both ends.** A move that starts and stops at full speed reads mechanical. A staged
+  micro dolly eases in and out; for a full move set `cameraInterpolation:"smooth"` unless the
+  beat needs a measured truck or a deliberate stop.
+- **Hold where the frame is being read.** A spoken line, words on screen and a composition the
+  story returns to keep a fixed camera. Record the reason in `cameraHolds`; a hold with no
+  reason is reported, and `cameraRest:"unset"` leaves a beat to the video model.
 - **Start a long take with one clear move.** Combine moves when the selected adapter and authored path support them; inspect the whole result.
 - **Choose when the move starts and ends.** A held opening can let the viewer notice a hand before a pan follows it. A tracking shot can open at running speed. Give the start and end compositions and specify a pause only when the beat calls for one. Blender previz has its own keyed handles (§6.1).
 - **A pan or tilt strobes before it blurs** `[course]`. At 24 fps a 90° pan in under 3–4 s
@@ -604,7 +617,7 @@ scene that needs a held view uses an authored hold rather than alternating effec
 | hidden information revealed (숨은 정보 공개) | A scale that keeps the foreground and background legible, or a close-up of the detail | `eye` | `rack focus` / `static` | `in` + `focus` at the detail | action-led | the object's sound | an insert replaces three lines |
 | the rhythm of travel (이동의 리듬) | `fs`/`ms` | `eye` | `truck` | `pan` in the travel's direction | action-led | footsteps, passing space | |
 | inside the character · immersion (몰입·1인칭) | Scale the visible subject to the detail the audience needs. | `eye` | `tracking` if following | `in` + `drift` | action-led | breathing, footsteps | Set the observer in `view.mode: "pov"`, or choose `rear` to follow behind a character. |
-| presence · this is real (현장감·실재) | `mcu`/`ms` | `eye` | `handheld` | `hold` + `drift` | action-led | room tone | cuts the AI look |
+| presence · this is real (현장감·실재) | `mcu`/`ms` | `eye` | `handheld` | `hold` + `drift` | action-led | room tone | keep the shake small |
 | trust · a person telling me (신뢰 — talking head, speech clip) | `mcu` | **`eye`** | `static` | `hold` + `drift` | action-led | voice clean | `[study]` the default for hook cuts and quote clips |
 | withhold · let them imagine (감추기·상상) | A close-up can hold the back of the head. | `eye` | `static` | `hold` + `drift` | action-led | footsteps stop | Set `view.mode: "rear"` to withhold the face. |
 | transition · impact (전환·타격) | any | `eye` | `whip pan` / push past | `punch`, or a plain cut | action-led | whoosh or a hard cut | |
@@ -806,7 +819,7 @@ Warnings, not blocks — the reviewer and the person at the approval step weigh 
   0.47 s median, a re-hook every 15 s on the cut. Rule 15 here, the word-cue subtitle mode in
   produce, the scene-transition table in scenes-schema, and rule 16 here.
 - [AI video camera technique research](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-08-15-ai-video-camera-technique/index.html)
-  (2026-08-15): vendor camera vocabulary (no `push`/`orbit`); move → valence/arousal not
+  (2026-08-15): vendor camera vocabulary for the move field (no `push`/`orbit`; the compiled sentence may say "pushes in"); move → valence/arousal not
   supported (p=.84 / p=.21), immersion yes (p=.006) on unset cuts; angle → bigger/stronger
   (p<.001), eye level most trusted in talking heads (p=.007); close-up frequency inverted U.
 - Still-lane survey (2026-08-25, all `[blog]` practitioner grade — no perceptual measurements

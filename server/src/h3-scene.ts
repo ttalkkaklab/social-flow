@@ -173,7 +173,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const continuity = direction.referenceContinuity;
   if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
     throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
-  const coverage = sceneCoverage(cards, direction, board);
+  const coverage = sceneCoverage(cards, direction, board, undefined, 'h3');
   if (direction.motionReferencePaths?.length && !direction.sourceVideoPath)
     throw new Error('scene_inputs_unsupported: gateway H3 scene mode accepts pictures. For an edit of a specific clip, set sourceVideoPath. For a new scene, use the clip to compose the shot pictures.');
   if (direction.audio || direction.keyframes?.length ||
@@ -426,6 +426,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     if (!camera?.planned) return '';
     if (!camera.route) return 'Hold the camera fixed for this setup.';
     const anchors = orderedFrames.filter(frame => frame.shotIndex === index && frame.cameraAnchor);
+    // A micro truck or handheld breath has no second composition to name.
+    if (!anchors.length && camera.route.amplitude === 'micro') return attributeWords('camera',camera);
     if (anchors.length < 2 || anchors[0].cameraAnchor !== 'start' || anchors.at(-1)?.cameraAnchor !== 'end' ||
         anchors.slice(1,-1).some(frame => frame.cameraAnchor !== 'via'))
       throw new Error('scene_camera_anchors: ' + cards[index].id + ' needs ordered start, optional via, and end pictures.');

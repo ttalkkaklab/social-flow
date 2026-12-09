@@ -142,12 +142,13 @@ function cameraCoverage(board, scene, cards) {
             return [];
         const camera = resolvedDirection(scene, [card]).shots[0]?.camera;
         const still = card.shot?.render?.camera;
+        // A scene that sets cameraRest "unset" has decided to leave its unlisted beats to the model.
         const decided = mode === 'still_camera' ? !!still?.effect :
-            camera?.id || hasMove(card.visual?.camera?.movement) || hasMove(partCamera) ||
+            camera?.id || load('../../skills/storyboard/references/scene-direction.js').cameraState(scene, card) === 'unset' || hasMove(card.visual?.camera?.movement) || hasMove(partCamera) ||
                 hasMove(scene?.directionDefaults?.cameraPolicy) || hasMove(card.visual?.camera?.path) || hasMove(card.timeline?.framing);
         return decided ? [] : [card.id ?? 'shot-' + (index + 1)];
     });
-    const routeProblems = load('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene, cards, true, board.STORY?.sceneCameraVersion === 1);
+    const routeProblems = load('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene, cards, true, (board.STORY?.sceneCameraVersion ?? 0) >= 1);
     if (scene?.directionDefaults?.cameraMoves) {
         const parts = load('../../skills/storyboard/references/scene-parts.js').sceneParts(scene, cards);
         for (const [index, take] of [scene, ...scene.parts ?? []].entries()) {

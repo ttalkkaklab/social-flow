@@ -57,14 +57,29 @@ function context(win,index,dir){
     const opening=()=>shotCamera(m,{stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
       width:camera.width,height:camera.height,side:camera,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
       view,backgroundView:s.visual?.camera?.backgroundView,propSubject:openingProp(view,b.staging,sheetModels)});
-    const keys=b.staging.camera.map(key=>{
+    let keys=b.staging.camera.map(key=>{
       if(!key.fromShot)return key;
       if(s.timeline?.framing&&!s.shot?.size&&!s.visual?.camera?.view)
         throw new Error('blender_camera_direction: '+s.id+' has text-only framing. Set its shot size and angle or supply a measured opening camera.');
       const {position,target,lensMm}=opening().camera;
       return {at:0,position,target,lensMm,rollDeg:key.rollDeg};
     });
-    b={...b,staging:{...b.staging,camera:keys}};
+    // A micro dolly travels the distance its scale implies, eased at both ends: the subject is `scale` times its opening size at the landing.
+    const micro=scene?.directionDefaults?.cameraMoves?.find(r=>r.pictureBeat===s.pictureBeat);
+    const microDolly=require('./scene-direction.js').microDolly(micro);
+    const eased=micro?.amplitude==='micro'&&(microDolly||keys.length===1);
+    if(eased){
+      const {position,target}=keys[0], offset=position.map((v,i)=>v-target[i]);
+      let end={position:target.map((v,i)=>v+offset[i]/micro.scale)};
+      if(!microDolly){
+        // A micro truck with only its opening staged slides 4% of the subject distance sideways with its aim; a handheld frame drifts 1% around a fixed aim.
+        const handheld=micro.technique==='camera.handheld', reach=Math.hypot(...offset)*(handheld?.01:.04), ground=Math.hypot(offset[0],offset[1]);
+        const side=ground>1e-6?[-offset[1]/ground*reach,offset[0]/ground*reach,0]:[reach,0,0];
+        end={position:position.map((v,i)=>v+side[i]),...(handheld?{}:{target:target.map((v,i)=>v+side[i])})};
+      }
+      keys=[{...keys[0],at:0},{...keys[0],at:1,...end}];
+    }
+    b={...b,staging:{...b.staging,camera:keys,...(eased?{cameraInterpolation:'smooth'}:{})}};
     const pose=({position,target,lensMm,rollDeg})=>({position,target,lensMm,rollDeg:rollDeg??0});
     for(const key of keys)assert(C.cameraErrors({...camera,...pose(key)}));
     if(!s.shot.location.staging.camera[0].fromShot && (view || s.visual?.camera?.backgroundView || b.mustShow.length || s.shot.angle==='ground' || cast.some(id=>actors.some(a=>a.id===id)))){
@@ -321,7 +336,13 @@ function stagingClip(win,index,dir,frames,fps,clips){
   if(!/^s\d{4,}$/.test(ctx.s.id)) throw new Error('Stable shot id required');
   const scale=640/Math.max(ctx.camera.width,ctx.camera.height);
   const camera={...ctx.camera,width:2*Math.max(1,Math.round(ctx.camera.width*scale/2)),height:2*Math.max(1,Math.round(ctx.camera.height*scale/2))};
-  if(currentPreview(ctx,dir,fingerprint,frames,fps,clips))return ctx.s.visual.stagingPreview;
+  // Size change, travel and turn of the staged camera, read by the review page and the route-shape report.
+  const measured=require('./scene-direction.js').measureCameraKeys(ctx.b.staging.camera);
+  const withMeasure=record=>measured?{...record,camera:measured}:record;
+  if(currentPreview(ctx,dir,fingerprint,frames,fps,clips)){
+    if(measured&&JSON.stringify(ctx.s.visual.stagingPreview.camera)!==JSON.stringify(measured))ctx.s.visual.stagingPreview=withMeasure(ctx.s.visual.stagingPreview);
+    return ctx.s.visual.stagingPreview;
+  }
   const clip=needsClip(ctx,clips);
   const subjects={openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx)};
   // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
@@ -333,7 +354,7 @@ function stagingClip(win,index,dir,frames,fps,clips){
   const old=ctx.s.visual?.stagingPreview;
   if(old?.renderKey===renderKey && previewFiles(ctx,dir,old)){
     // The words changed and the staging did not: the same frames answer for the current card.
-    const record={...old,fingerprint,fps,frames};
+    const record=withMeasure({...old,fingerprint,fps,frames});
     ctx.s.visual.stagingPreview=record;
     const location=keep(ctx.s.visual.location);
     ctx.s.visual.location={...location,frames:{...location.frames,start:record.start,end:record.end}};
@@ -343,10 +364,10 @@ function stagingClip(win,index,dir,frames,fps,clips){
   try {
     blender({...renderJob(ctx),action:'previz',camera,output,fps,frameEnd:frames,clip,fingerprint,waypoints:ctx.waypoints,...subjects});
     const frame=name=>({path:relative+'/'+name+'.png',sha256:fileHash(path.join(output,name+'.png'))});
-    const record={fingerprint,renderKey,start:frame('start'),middle:frame('middle'),end:frame('end'),
+    const record=withMeasure({fingerprint,renderKey,start:frame('start'),middle:frame('middle'),end:frame('end'),
       ...(clip?{clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4'))}:{}),
       waypoints:Object.fromEntries(ctx.waypoints.map(w=>[w.guideFrame,frame('guide-'+w.guideFrame)])),
-      blend:relative+'/previz.blend',contact:read(path.join(output,'staging.json')),fps,frames};
+      blend:relative+'/previz.blend',contact:read(path.join(output,'staging.json')),fps,frames});
     ctx.s.visual??={};
     ctx.s.visual.stagingPreview=record;
     const location=keep(ctx.s.visual.location);
