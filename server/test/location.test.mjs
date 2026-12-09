@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {locationSchema} from '../dist/location.js';
+import {TOOLS} from '../dist/tools.js';
 import {shotImageRequest,recordShotImage,STRUCTURE_VERSION} from '../dist/storyboard.js';
 import {setupProject,png} from './workflow-fixture.mjs';
 const require=createRequire(import.meta.url);
@@ -30,6 +31,15 @@ test('MCP location schema accepts shared blocking/previz and refuses malformed e
   const b=blocking();b.actors[0].end.position=[0,1];
   assert.equal(locationSchema.safeParse({action:'bind',blocking:b}).success,false);
   assert.equal(locationSchema.safeParse({action:'previz',seconds:Infinity}).success,false);
+  // A tuple publishes `items` as a list, which JSON Schema 2020-12 clients refuse; they then drop the whole tool.
+  const lists=[];
+  (function walk(node,at){
+    if(!node || typeof node!=='object')return;
+    if(Array.isArray(node.items))lists.push(at);
+    for(const [key,value] of Object.entries(node))walk(value,at+'/'+key);
+  })(TOOLS.find(tool=>tool.name==='location_manage').inputSchema,'');
+  assert.deepEqual(lists,[]);
+  assert.equal(locationSchema.safeParse({action:'sheet_asset',asset:{kind:'prop',id:'cup',version:1,size:[.1,.1],color:'#aaaaaa',grip:[0,0,0]}}).success,false);
 });
 test('blocking validates actor identity, floor poses, gaze targets and held object IDs',()=>{
   assert.deepEqual(C.blockingErrors(blocking(),spec),[]);
