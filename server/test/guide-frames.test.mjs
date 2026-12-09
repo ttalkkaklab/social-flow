@@ -41,6 +41,25 @@ test('opening windows follow the playback shots when scene owners were saved in 
   assert.equal(report.parts[1].shots[0].openingWindow.earliest, 9);
 });
 
+test('coverage counts legacy generated openings and keeps graphic shots in playback order', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shot-openings-'));
+  t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
+  fs.writeFileSync(path.join(dir,'room.png'),'room');
+  const board = {STRUCTURE:{scenes:[{no:1,render:{mode:'generated_video'}}, {no:2}]},SCENES:[
+    {id:'room',scene:1,type:'points',visual:{bg:'room.png'}},
+    {id:'map',scene:2,type:'points',shot:{render:{mode:'motion_html'}}},
+    {id:'door',scene:2,type:'points',shot:{render:{mode:'generated_video'}}}
+  ]};
+  const [room, mixed] = guides.guideCoverage(board,dir).parts;
+  assert.deepEqual(room.openings,{total:1,present:1});
+  assert.deepEqual(mixed.openings,{total:1,present:0});
+  assert.deepEqual(mixed.shots.map(shot => shot.shotId),['map','door']);
+  assert.equal(mixed.additionalImages,1);
+  assert.equal(mixed.additionalPlans,1);
+  board.STRUCTURE.scenes[1].render = {mode:'motion_html'};
+  assert.deepEqual(guides.guideCoverage(board,dir).parts[1].openings,{total:0,present:0});
+});
+
 test('an archived supplemental image does not add a second shot opening', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reused-pictures-'));
   t.after(() => fs.rmSync(dir, {recursive:true, force:true}));

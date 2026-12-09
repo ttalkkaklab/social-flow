@@ -61,6 +61,8 @@ function guideCoverage(win, directory) {
     let previous;
     const byId = new Map(cards.map(card => {
       const shot = shotRows(win, card, directory, previous);
+      const mode = scene.render?.mode ?? card.shot?.render?.mode;
+      shot.needsOpening = !mode || mode === 'generated_video';
       previous = shot;
       return [card.id, shot];
     }));
@@ -83,15 +85,16 @@ function guideCoverage(win, directory) {
       const seconds = direction.h3Pacing?.seconds ?? direction.durationSeconds ??
         (durations.every(n => Number.isFinite(n) && n > 0) ? durations.reduce((a,b) => a+b, 0) : null);
       sceneSeconds = sceneSeconds !== null && Number.isFinite(seconds) && seconds > 0 ? sceneSeconds + seconds : null;
-      const target = shots.length;
-      const openings = {total:target, present:shots.filter(shot => shot.opening?.file).length};
+      const generated = shots.filter(shot => shot.needsOpening);
+      const target = generated.length;
+      const openings = {total:target, present:generated.filter(shot => shot.opening?.file).length};
       const planned = new Set(frames.map(f => f.picture).filter(Boolean)).size;
       const paths = new Set(frames.map(f => f.file).filter(Boolean));
       for (const file of paths) globalFiles.add(file);
       const present = frames.filter(f => f.file).length;
       parts.push({key:takeKey(scene.no,unit.letter),seconds,target,openings,planned,uniqueFiles:paths.size,
         present,pending:frames.length-present,duplicateFileUses:present-paths.size,
-        additionalPlans:shots.filter(shot => !shot.opening?.picture).length,
+        additionalPlans:generated.filter(shot => !shot.opening?.picture).length,
         additionalImages:target-openings.present,
         shots:shots.map(({shotId,explicit,reviewTriggers,speakerChanges,frames}) => ({shotId,explicit,reviewTriggers,speakerChanges,
           frames:frames.map(({file,...row}) => ({...row,available:!!file}))}))});

@@ -6191,7 +6191,7 @@ window.STORYBOARD_READY = (async function () {
       var dir = sc?.videoDirection;
       var guideUnit = (window.REVIEW_GUIDES?.parts || []).find(function (unit) { return unit.key === window.SCENE_PARTS.takeKey(grp.scene, grp.letter); });
       var openings = guideUnit?.openings;
-      var guideStats = openings ? ' · ' + (LANG === 'ko' ? '샷 시작 이미지 ' : 'Shot openings ') + openings.present + '/' + openings.total : '';
+      var guideStats = openings?.total ? ' · ' + (LANG === 'ko' ? '샷 시작 이미지 ' : 'Shot openings ') + openings.present + '/' + openings.total : '';
       var scLen = dir?.h3Pacing?.seconds ?? dir?.durationSeconds;
       if (!Number.isFinite(scLen)) scLen = grp.items.reduce(function (n, it) {
         return n === null || typeof it.s.duration !== "number" ? null : n + it.s.duration;

@@ -1898,7 +1898,9 @@
       const first = win.SCENES.find(card => card?.scene === owner.no);
       const guide = shot.visual?.guideFrames?.find(row => row.cameraAnchor === 'start' || row.triggers?.includes('opening'));
       const part = owner.parts?.find(part => part.from === shot.id);
-      return (first === shot ? owner.frames?.start : part?.frames?.start) || guide?.path || shot.visual?.frames?.start;
+      const stored = shot.shot?.render?.mode === 'generated_video' && (owner.frames !== undefined || owner.speakers !== undefined)
+        ? shot.visual?.frames?.start : framePlan(shot).start;
+      return (first === shot ? owner.frames?.start : part?.frames?.start) || guide?.path || stored;
     }
     return shot.timeline?.images?.find(pin => pin.role === 'start')?.path || framePlan(shot).start;
   }

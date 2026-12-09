@@ -3656,13 +3656,14 @@ function shotImageSourceBasis(path: string, id: string, request: ShotImageReques
   const panels = request.canonicalPanels ? [...refsFor(cast),
     ...extras.flatMap(actor => refsFor([actor]).filter(ref => ref.wardrobe === 'fitting' && ref.id.endsWith('-front')))]
     .map(ref => ({ id: ref.id, path: resolve(boardDir, ref.path), wardrobe: ref.wardrobe, defaultOutfit: ref.defaultOutfit })) : undefined;
+  const scene = win.STRUCTURE?.scenes.find(row => row.no === shot.scene);
   const sceneBasis = request.sceneImageRole ? {
-    scene: win.STRUCTURE?.scenes.find(scene => scene.no === shot.scene)?.frames,
+    scene: scene?.frames,
     members: (win.SCENES ?? []).filter(card=>card.scene===shot.scene).map(card=>card.id),
-    role:request.sceneImageRole, speakers:win.STRUCTURE?.scenes.find(scene=>scene.no===shot.scene)?.speakers,
+    ...(request.guideFrame ? {parts:scene?.parts?.map(part => [part.from,part.frames])} : {}),
+    role:request.sceneImageRole, speakers:scene?.speakers,
   } : undefined;
   // Keep pending requests written by older builds valid under their original input contract.
-  const scene = win.STRUCTURE?.scenes.find(row => row.no === shot.scene);
   const opener = scene && request.sceneImageRole === 'shot_reference' ? sceneImageOpening(win, scene) : undefined;
   const staging = request.stagingVersion ? {
     direction: sceneImageDirection(win, shot),
@@ -3712,20 +3713,24 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
     if (card.scene === undefined) throw new Error('camera_review_scene_missing: place shot ' + args.id + ' in a scene');
     requireSceneCameraReviews(episode,win,[card.scene]);
   }
+  const renderMode = owner?.render?.mode ?? card.shot?.render?.mode;
+  const openingGuide = owner && (!renderMode || renderMode === 'generated_video') &&
+    (guide?.cameraAnchor === 'start' || guide?.triggers.includes('opening'));
+  const adoptRole = role ?? (openingGuide ? 'shot_reference' : undefined);
   const request: ShotImageRequest = {...buildShotImageRequest({...args, frame, role, prompt},win), stagingVersion: 3,
     ...(args.guideFrame ? {guideFrame:args.guideFrame} : {}),
-    ...(role ? {sceneImageRole:role,sceneNo:card.scene} : {})};
+    ...(adoptRole ? {sceneImageRole:adoptRole,sceneNo:card.scene} : {})};
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request.warnings.push({level:'warn', code:'picture_coverage', where:`scene ${owner.no}`, what});
   const continuity = scenarioContinuity(scenesPath(args.path), win);
   request.warnings.push(...continuity.findings.filter(f => !f.scenes.length || owner && f.scenes.includes(owner.no)));
-  if (role === 'scene_start' || role === 'shot_reference') {
+  if (adoptRole === 'scene_start' || adoptRole === 'shot_reference') {
     const opening = pictureOpening(card,owner);
-    const source = card.pictureSources?.[role];
-    const image = role === 'scene_start' ? owner?.frames?.start : card.referenceImage;
+    const source = card.pictureSources?.[adoptRole];
+    const image = adoptRole === 'scene_start' ? owner?.frames?.start : card.referenceImage;
     if (args.editExisting && !args.reframe) {
       if (source && source.image === image) request.pictureOpening = source.opening;
-    } else if (card.pictureBeat || source) request.pictureOpening = opening;
+    } else if (openingGuide || card.pictureBeat || source) request.pictureOpening = opening;
   }
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request, win);
   return { ...request, sourceBasis, ...(handoff.tracked ? {boardRevision:handoff.boardRevision} : {}), inputHashes: Object.fromEntries([...new Set([...request.inputs, ...(request.originalInputs ?? [])])].map(file =>
@@ -4203,16 +4208,30 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
     const guideFrames = shots[index].visual?.guideFrames?.slice();
     const target = request.guideFrame - 1;
     if (!guideFrames?.[target]) throw new Error('shot_image_guide_missing: guide row no longer exists');
-    const opening = guideFrames[target].triggers.includes('opening') || guideFrames[target].cameraAnchor === 'start';
     guideFrames[target] = {...guideFrames[target], path:rel};
-    shots[index] = {...shots[index], ...(opening ? {referenceImage:rel} : {}), visual:{...shots[index].visual, guideFrames}};
-    const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);
-    return {...result, findings:[...result.findings,...notes]};
+    visual.guideFrames = guideFrames;
+    shots[index] = {...shots[index], visual:{...shots[index].visual, guideFrames}};
+    if (!request.sceneImageRole) {
+      const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);
+      return {...result, findings:[...result.findings,...notes]};
+    }
   }
   if (request.sceneImageRole) {
     const owner = st.scenes.find(scene => scene.no === request.sceneNo);
     if (!owner || shots[index].scene !== owner.no) throw new Error('scene_image_scope: image owner changed');
     const staging = request.location ? { locationId: request.location } : {};
+    const cardBefore = (win.SCENES ?? [])[index];
+    const guide = cardBefore.visual?.guideFrames?.find(row => row.triggers.includes('opening') || row.cameraAnchor === 'start');
+    const first = shots.find(card => card.scene === owner.no && !['broll','outro'].includes(card.type));
+    const take = first === shots[index] ? owner : owner.parts?.find(part => part.from === args.id);
+    const sharedGuide = request.sceneImageRole === 'shot_reference' && guide &&
+      (request.guideFrame || take?.frames?.start && take.frames.start === (cardBefore.referenceImage || guide.path));
+    if (sharedGuide) {
+      if (take) take.frames = {...take.frames,start:rel};
+      const timeline = shots[index].timeline;
+      if (timeline?.images) shots[index] = {...shots[index], timeline:{...timeline,
+        images:timeline.images.map(pin => pin.role === 'start' && pin.frame === timeline.startFrame ? {...pin,path:rel} : pin)}};
+    }
     if (request.sceneImageRole === 'shot_reference') {
       shots[index] = {...shots[index], referenceImage:rel, visual:{...visual, ...staging, ...(request.bystanders ? {bystanders:request.bystanders} : {})}};
     } else {
@@ -4238,6 +4257,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
       const pin = {image:rel,opening:request.pictureOpening,...(basis ? {basis} : {})};
       const pictureSources = {...card.pictureSources, [request.sceneImageRole]:pin};
       if (request.sceneImageRole === 'scene_start' && card.referenceImage === rel) pictureSources.shot_reference = pin;
+      if (sharedGuide && take === owner) pictureSources.scene_start = pin;
       shots[index] = {...card, pictureSources};
     }
     const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);
