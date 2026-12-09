@@ -82,6 +82,7 @@ after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 function finishStory(dir, primaryHookType = 'in_medias_res', hookFactors) {
   const episode = join(dir, '..');
   const plan = synopsisFixture({primaryHookType,hookFactors});
+  writeFileSync(join(dir,'story-stages.json'),JSON.stringify(plan.option.storyStages));
   writeFileSync(join(dir,'synopsis.md'),plan.document);
   const scenario = {primaryHookType,hookFactors,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],beats:[{events:plan.events}]};
   writeFileSync(join(dir, 'scenario.md'), '---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify(scenario) + '\n```\n');
@@ -1698,6 +1699,8 @@ describe('icon attributes come after every shot\'s characters', () => {
     assert.throws(start, /cast_source_missing: mina/);
     castFile(dir, ['mina', 'narrator'], { root: join(root, 'data/c'), voiceOnly: ['narrator'] });
     assert.throws(start, /authoring_out_of_order/);
+    createRequire(import.meta.url)('../../skills/_shared/model-settings.js').snapshotSettings(root,episode);
+    assert.throws(start,/save the five story properties/);
     finishStory(dir);
     assert.equal(start().written, true);
     rmSync(join(root, 'data/c/assets/characters/mina/face.png'));
@@ -1770,6 +1773,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeFileSync(join(dir, 'places/key.png'), png);
     // Restore the saved model selection of an episode created before editorial handoffs.
     createRequire(import.meta.url)('../../skills/_shared/model-settings.js').snapshotSettings(root, join(dir,'..'));
+    writeFileSync(join(dir,'story-stages.json'),JSON.stringify(synopsisFixture().option.storyStages));
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
     const archive = readBoard(dir);
     delete archive.win.STORY.sceneCameraVersion;
@@ -3553,6 +3557,9 @@ describe('primary opening hook', () => {
 describe('scenario_check runner', () => {
   it('checks every inline candidate before handoff without writing a project or requiring cast', () => {
     const option = synopsisFixture({primaryHookType:'sensory_pattern'}).option;
+    const preflight = storyStages => checkScenario(scenarioCheckSchema.parse({storyStages}));
+    assert.equal(preflight(option.storyStages).violations,0);
+    assert.match(preflight({...option.storyStages,obstacle:' '}).findings[0].what,/obstacle/);
     const check = synopses => checkScenario(scenarioCheckSchema.parse({synopses}));
     assert.deepEqual(check([option, synopsisFixture({primaryHookType:'sensory_pattern',direction:'D2'}).option]).synopses.map(x => x.primaryHookType), ['sensory_pattern','sensory_pattern']);
     const result = check([option, {direction:'D1',text:' ',primaryHookType:['sensory_pattern']}]);

@@ -103044,7 +103044,7 @@ var require_structure_contract = __commonJS({
             if (st.sequences.length === 1 && text5(cq) && overlap(q.question, cq) < 0.3)
               warn(where, `question "${q.question.trim()}" is not COMPREHENSION.question ("${String(cq).trim()}") \u2014 a short's one sequence holds the episode's question; two different questions means one of them is not asked or not paid (rule 8)`);
           }
-          const answer = win.COMPREHENSION && win.COMPREHENSION.answer;
+          const answer2 = win.COMPREHENSION && win.COMPREHENSION.answer;
           const branches = win.COMPREHENSION && Array.isArray(win.COMPREHENSION.branches) ? win.COMPREHENSION.branches : [];
           if (posInt(q.payoff) && text5(q.question) && st.sequences.length >= 2) {
             const br = branches.find((b) => b && text5(b.question) && overlap(b.question, q.question) >= 0.3);
@@ -103052,14 +103052,14 @@ var require_structure_contract = __commonJS({
             if (payShot && payShot.s.scene !== q.payoff)
               warn(where, `payoff is scene ${q.payoff} but COMPREHENSION.branches says this question pays in shot ${br.pay}, which sits in scene ${payShot.s.scene} \u2014 one ledger; the payoff is the scene where the answer completes, not a later scene that comments on it (rule 8)`);
           }
-          if (!performanceStory && posInt(q.payoff) && text5(answer) && st.sequences.length === 1) {
+          if (!performanceStory && posInt(q.payoff) && text5(answer2) && st.sequences.length === 1) {
             const linesOf = (no) => placed.filter((x2) => x2.s.scene === no).map((x2) => (x2.s.narration || []).map((seg) => seg && (seg.tts || seg.sub) || "").join(" ")).join(" ");
-            const paid = overlap(answer, linesOf(q.payoff));
-            const best = q.scenes.map((no) => ({ no, v: overlap(answer, linesOf(no)) })).sort((a, b) => b.v - a.v)[0];
+            const paid = overlap(answer2, linesOf(q.payoff));
+            const best = q.scenes.map((no) => ({ no, v: overlap(answer2, linesOf(no)) })).sort((a, b) => b.v - a.v)[0];
             if (best && best.no !== q.payoff && paid < 0.3 && best.v >= paid + 0.15)
               warn(where, `payoff is scene ${q.payoff} but scene ${best.no}'s lines say the answer \u2014 the payoff is the scene whose lines complete COMPREHENSION.answer; when the answer lands earlier, cut that scene at its turn (rule 4) rather than moving the payoff later`);
             else {
-              const clauses = String(answer).split(/[,，]|\s(?:그래서|그리고|그런데)\s|(?<=[가-힣])고\s/).map((c) => c.trim()).filter((c) => bare(c).length >= 6);
+              const clauses = String(answer2).split(/[,，]|\s(?:그래서|그리고|그런데)\s|(?<=[가-힣])고\s/).map((c) => c.trim()).filter((c) => bare(c).length >= 6);
               const early = clauses.map((c) => {
                 const bestC = q.scenes.map((no) => ({ no, v: overlap(c, linesOf(no)) })).sort((a, b) => b.v - a.v)[0];
                 return { c, bestC, atPay: overlap(c, linesOf(q.payoff)) };
@@ -140477,9 +140477,12 @@ function manageWorkflow(raw) {
           if (createHash21("sha256").update(content).digest("hex") !== status.documentHashes[name3]) throw Error("head_moved: reread " + name3);
           return content;
         };
-        const synopsis = plans.savedSynopsis(readSource("synopsis.md"));
+        const synopsis = plans.savedSynopsis(readSource("synopsis.md"), { archived: name2 !== "story" || saved.story === revision2 });
         if (name2 === "story" && saved.story !== revision2) {
           if (synopsis.findings.length) throw Error(synopsis.findings.map((f3) => f3.code + ": " + f3.what).join(" / "));
+          if (!status.documentHashes["story-stages.json"]) throw Error("story_stages_required: save the five story properties before completing the story");
+          const stageIssues = plans.storyStageFindings(JSON.parse(readSource("story-stages.json")));
+          if (stageIssues.length) throw Error(stageIssues[0].code + ": " + stageIssues[0].what);
           const scenario = readSource("scenario.md");
           const beats = plans.scenarioBeatKeys(synopsis, scenario);
           plans.requireDecisionRead(
@@ -142948,6 +142951,7 @@ var storyboardCheckSchema = external_exports.object({
   draft: external_exports.boolean().default(false).describe("The story pass (storyboard \xA74a) \u2014 machine-layer absences are deferred, not violations")
 });
 var scenarioCheckSchema = external_exports.union([
+  external_exports.object({ storyStages: external_exports.record(external_exports.unknown()) }).strict(),
   external_exports.object({ path: external_exports.string().min(1), authoring: external_exports.boolean().optional() }).strict(),
   external_exports.object({ path: external_exports.string().min(1), throughEvent: external_exports.number().int().positive() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.
@@ -143854,6 +143858,11 @@ function applyStoryboard(args, opts = {}) {
   const episode = timingEpisode(file3);
   const editing = authoringGuard(episode, win);
   const episodeBoard = basename9(dirname10(file3)) === "storyboard" && workflowEpisode(dirname10(file3));
+  if (!exists && episodeBoard) {
+    if (editing.status.nextTask === "story_stages")
+      throw new Error("authoring_out_of_order: save the five story properties with story_write before starting an episode board");
+    editing.files[join13(dirname10(file3), "story-stages.json")] = editing.status.documentHashes["story-stages.json"];
+  }
   if ((editing.status.tracked || !exists && (episodeBoard && !existsSync27(join13(episode, ".work/model-settings.json")) || existsSync27(join13(dirname10(file3), "synopsis.md")))) && editing.status.stage === "story")
     throw new Error("authoring_out_of_order: complete the current synopsis and detailed story before directing the board");
   const previousDoc = win.SB_DOC;
@@ -146271,6 +146280,11 @@ var scenarioCheckResultSchema = external_exports.object({
   }))
 });
 function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
+  if ("storyStages" in args) {
+    const { storyStageFindings } = loadFromHere2(join13(PLUGIN_ROOT, "skills/_shared/episode-authoring/synopsis-plan.js"));
+    const findings = storyStageFindings(args.storyStages);
+    return { files: [], violations: findings.length, warnings: 0, findings };
+  }
   if ("synopses" in args) return hookContract().checkSynopses(args.synopses, args.format);
   const prefix = "throughEvent" in args;
   const flags = prefix ? ["--text", "--through=" + args.throughEvent] : ["--json", ...args.authoring ? ["--authoring"] : []];
@@ -146408,13 +146422,17 @@ var lineEdit = external_exports.object({
   speaker: external_exports.object({ character: external_exports.string().min(1), label: external_exports.string().min(1) }).strict().optional()
 }).strict();
 var detailDocument = external_exports.union([document2, external_exports.object({ expectedSha256: revision, lineEdit }).strict()]);
+var answer = external_exports.string().trim().min(1);
+var storyStages = external_exports.object({ lack: answer, goal: answer, obstacle: answer, choice: answer, change: answer }).strict();
 var storyWrite = episodeSchema.extend({
   expectedStoryboardSha256: revision.nullable(),
   expectedSynopsisSha256: revision.nullable().optional(),
+  expectedStoryStagesSha256: revision.nullable().optional(),
+  storyStages: storyStages.optional(),
   synopsis: document2.optional(),
   detail: detailDocument.optional(),
   dryRun: external_exports.boolean().optional()
-}).refine((input) => input.synopsis || input.detail, "Supply synopsis or detail");
+}).refine((input) => input.storyStages || input.synopsis || input.detail, "Supply storyStages, synopsis or detail");
 var videoPrompt = external_exports.object({
   sceneNo: external_exports.number().int().positive(),
   part: external_exports.string().regex(/^[A-Z]$/).optional(),
@@ -146448,7 +146466,7 @@ function directoryFor(target, allowCameraReviewCopy = false) {
     throw new Error("Supply an episode in the configured project's episodes folder");
   const directory3 = join14(episode, "storyboard");
   if (!lstatSync(directory3).isDirectory()) throw new Error("Expected a storyboard directory in the episode");
-  for (const name2 of ["scenes.js", "synopsis.md", "scenario.md"]) {
+  for (const name2 of ["scenes.js", "story-stages.json", "synopsis.md", "scenario.md"]) {
     const info = lstatSync(join14(directory3, name2), { throwIfNoEntry: false });
     if (info && !info.isFile()) throw new Error("Expected a regular file: " + name2);
   }
@@ -146472,8 +146490,12 @@ function readStory({ episode }) {
   const detail = readDocument(join14(dir, "scenario.md"));
   const { prose, findings } = load16(join14(PLUGIN_ROOT, "skills/_shared/episode-authoring/story.js")).scenarioDocument(detail.content);
   const synopsis = readDocument(join14(dir, "synopsis.md"));
-  const preview2 = synopsis.content && load16(join14(PLUGIN_ROOT, "skills/_shared/episode-authoring/synopsis-plan.js")).savedSynopsis(synopsis.content);
+  const plans = load16(join14(PLUGIN_ROOT, "skills/_shared/episode-authoring/synopsis-plan.js"));
+  const preview2 = synopsis.content && plans.savedSynopsis(synopsis.content);
+  const stageFile = readDocument(join14(dir, "story-stages.json"));
   return {
+    ...plans.readStoryStages(stageFile.content),
+    storyStagesSha256: stageFile.sha256,
     synopsis,
     ...preview2 ? preview2.presentation ? { synopsisPresentation: preview2.presentation } : { synopsisFindings: preview2.findings } : {},
     detail,
@@ -146483,7 +146505,7 @@ function readStory({ episode }) {
   };
 }
 function writeStory(input) {
-  const { episode, dryRun, synopsis, detail, ...guards } = input;
+  const { episode, dryRun, synopsis, detail, storyStages: storyStages2, ...guards } = input;
   const dir = directoryFor(episode);
   let detailed = detail;
   if (detail && "lineEdit" in detail) {
@@ -146492,7 +146514,11 @@ function writeStory(input) {
     const story = load16(join14(PLUGIN_ROOT, "skills/_shared/episode-authoring/story.js"));
     detailed = { content: story.editScenarioLine(current.content, detail.lineEdit), expectedSha256: detail.expectedSha256 };
   }
-  const documents = [...synopsis ? [{ name: "synopsis.md", ...synopsis }] : [], ...detailed ? [{ name: "scenario.md", ...detailed }] : []];
+  const documents = [
+    ...storyStages2 ? [{ name: "story-stages.json", content: JSON.stringify(storyStages2, null, 2) + "\n", expectedSha256: guards.expectedStoryStagesSha256 }] : [],
+    ...synopsis ? [{ name: "synopsis.md", ...synopsis }] : [],
+    ...detailed ? [{ name: "scenario.md", ...detailed }] : []
+  ];
   const command = join14(REFERENCES_DIR, "revise-story-documents.js");
   const result = spawnSync3(
     process.execPath,
@@ -146593,8 +146619,8 @@ function authoringTool(name2, title, description, schema2, run2) {
   return { tool: tool2, call: (args) => run2(schema2.parse(args)) };
 }
 var episodeAuthoringTools = [
-  authoringTool("story_read", "Read episode story", "Read the episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
-  authoringTool("story_write", "Write episode story", "Save the checked synopsis document, a working draft or a detailed story. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
+  authoringTool("story_read", "Read episode story", "Read the five storyStages, episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
+  authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.", cameraReview, reviewCamera),
   authoringTool("prompt_read", "Read episode prompts", "Read shot image drafts, scene and part video prompts, and the storyboard revisions.", episodeSchema, readPrompts),
   authoringTool("prompt_write", "Write episode prompts", "Save selected shot image or scene and part video prompts against the reviewed board.", promptWrite, writePrompts),
@@ -148517,6 +148543,15 @@ var beat_functions_default = [
   ["break_into_three", "Break into Three", "3\uB9C9 \uC9C4\uC785"],
   ["finale", "Finale", "\uC808\uC815\uACFC \uD574\uACB0"],
   ["final_image", "Final Image", "\uB9C8\uC9C0\uB9C9 \uC774\uBBF8\uC9C0"]
+];
+
+// ../skills/_shared/episode-authoring/story-stage-fields.json
+var story_stage_fields_default = [
+  { key: "lack", en: ["Lack", "What does the protagonist lack?", "Empathy and emotional connection"], ko: ["\uACB0\uD54D", "\uC8FC\uC778\uACF5\uC5D0\uAC8C \uBB34\uC5C7\uC774 \uBD80\uC871\uD55C\uAC00?", "\uACF5\uAC10\uACFC \uAC10\uC815\uC801 \uC5F0\uACB0"] },
+  { key: "goal", en: ["Goal", "What does the protagonist want to gain?", "Story direction"], ko: ["\uBAA9\uD45C", "\uC8FC\uC778\uACF5\uC740 \uBB34\uC5C7\uC744 \uC5BB\uC73C\uB824 \uD558\uB294\uAC00?", "\uC774\uC57C\uAE30\uC758 \uBC29\uD5A5 \uC124\uC815"] },
+  { key: "obstacle", en: ["Obstacle", "What stands in the protagonist\u2019s way?", "Conflict and tension"], ko: ["\uC7A5\uC560\uBB3C", "\uBB34\uC5C7\uC774 \uBAA9\uD45C \uB2EC\uC131\uC744 \uBC29\uD574\uD558\uB294\uAC00?", "\uAC08\uB4F1\uACFC \uAE34\uC7A5\uAC10 \uD615\uC131"] },
+  { key: "choice", en: ["Choice", "What does the protagonist choose and give up?", "Character and values"], ko: ["\uC120\uD0DD", "\uC8FC\uC778\uACF5\uC740 \uBB34\uC5C7\uC744 \uC120\uD0DD\uD558\uACE0 \uD3EC\uAE30\uD558\uB294\uAC00?", "\uC778\uBB3C\uC758 \uBCF8\uC9C8\uACFC \uAC00\uCE58\uAD00 \uD45C\uCD9C"] },
+  { key: "change", en: ["Change", "What has changed by the end?", "Emotional payoff and meaning"], ko: ["\uBCC0\uD654", "\uACB0\uAD6D \uBB34\uC5C7\uC774 \uB2EC\uB77C\uC84C\uB294\uAC00?", "\uAC10\uC815\uC801 \uBCF4\uC0C1\uACFC \uBA54\uC2DC\uC9C0 \uC804\uB2EC"] }
 ];
 
 // src/tts-client.ts
@@ -152482,7 +152517,13 @@ var stageEvidence = { type: "object", additionalProperties: false, required: ["a
   beat: { type: "integer", minimum: 1 },
   quote: passageProperty
 } };
-var synopsisStages = ["lack", "goal", "obstacle", "choice", "change"];
+var synopsisStages = story_stage_fields_default.map((field2) => field2.key);
+var storyStagesProperty = {
+  type: "object",
+  additionalProperties: false,
+  required: synopsisStages,
+  properties: Object.fromEntries(story_stage_fields_default.map((field2) => [field2.key, { ...passageProperty, description: field2.en[1] }]))
+};
 var synopsisReading = { type: "object", additionalProperties: false, required: ["readerId", "revision", "stages", "cost", "unresolved"], properties: {
   readerId: passageProperty,
   revision: { type: "string", pattern: "^[a-f0-9]{64}$" },
@@ -157858,19 +157899,20 @@ Returns: counts (violations \xB7 warnings \xB7 deferred) and two lists \u2014 st
     name: "scenario_check",
     title: "Check synopsis options or a selected scenario",
     annotations: HINT.local,
-    description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. For each inline candidate supply prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
+    description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
-        path: { type: "string", minLength: 1, description: "Local candidates directory or its selected scenario.md. Use exactly one of path and synopses." },
+        storyStages: { ...storyStagesProperty, description: "Check the five properties before writing inline prose. Supply this alone." },
+        path: { type: "string", minLength: 1, description: "Local candidates directory or its selected scenario.md. Supply one of path, storyStages or synopses." },
         throughEvent: { type: "integer", minimum: 1, description: "Audience-only read through this 1-based performance event in a single scenario.md, including simultaneous action. Use with path alone." },
         authoring: { type: "boolean", description: "Check a new or rewritten scenario against its selected synopsis, performed beats and primary hook." },
         format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "For inline synopses, return writing and shot practices for each selected hook factor in this format." },
         synopses: { type: "array", minItems: 1, description: "Synopsis-only options. Validation reads no files.", items: {
           type: "object",
           additionalProperties: false,
-          required: ["direction", "text", "primaryHookType", "beats"],
+          required: ["direction", "text", "primaryHookType", "beats", "storyStages"],
           properties: {
             direction: { type: "string", pattern: "^D[1-9][0-9]*$" },
             text: { type: "string", minLength: 1 },
@@ -157884,6 +157926,7 @@ Returns: counts (violations \xB7 warnings \xB7 deferred) and two lists \u2014 st
               required: ["functions", "name", "quote", "turn"],
               properties: { functions: { type: "array", minItems: 1, uniqueItems: true, items: { type: "string", enum: beat_functions_default.map((row) => row[0]) } }, name: passageProperty, quote: passageProperty, turn: passageProperty }
             } },
+            storyStages: storyStagesProperty,
             reading: synopsisReading
           }
         } }

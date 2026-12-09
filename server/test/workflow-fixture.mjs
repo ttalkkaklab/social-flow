@@ -36,12 +36,18 @@ export function setupProject(root, models = {}) {
   }});
 }
 
+export const storyStages = {
+  lack:'The courier has one fare left.', goal:'She wants to catch the last bus.',
+  obstacle:'The child ahead of her has lost his fare.', choice:'She pays for him and gives up her seat.',
+  change:'He rides home and she walks.',
+};
+
 // A complete short handoff for tests that begin at the director or prompt writer.
 export function synopsisFixture(overrides = {}) {
   const opening = 'One bus fare, two riders;';
   const resolution = 'she pays his, walks home.';
   const text = overrides.text || opening + ' ' + resolution;
-  const option = {direction:'D1',primaryHookType:'in_medias_res',...overrides,text,
+  const option = {storyStages,direction:'D1',primaryHookType:'in_medias_res',...overrides,text,
     beats:[
       {name:'The last fare',functions:['opening_image','catalyst'],quote:opening,turn:'Two riders share a single fare.'},
       {name:'The walk',functions:['finale','final_image'],quote:resolution,turn:'The courier gives up her ride.'},

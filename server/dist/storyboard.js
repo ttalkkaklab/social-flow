@@ -778,6 +778,7 @@ export const storyboardCheckSchema = z.object({
     draft: z.boolean().default(false).describe('The story pass (storyboard §4a) — machine-layer absences are deferred, not violations'),
 });
 export const scenarioCheckSchema = z.union([
+    z.object({ storyStages: z.record(z.unknown()) }).strict(),
     z.object({ path: z.string().min(1), authoring: z.boolean().optional() }).strict(),
     z.object({ path: z.string().min(1), throughEvent: z.number().int().positive() }).strict(),
     // Return a located finding for each incomplete option, as with the file-backed checker.
@@ -1885,6 +1886,11 @@ export function applyStoryboard(args, opts = {}) {
     const episode = timingEpisode(file);
     const editing = authoringGuard(episode, win);
     const episodeBoard = basename(dirname(file)) === 'storyboard' && workflowEpisode(dirname(file));
+    if (!exists && episodeBoard) {
+        if (editing.status.nextTask === 'story_stages')
+            throw new Error('authoring_out_of_order: save the five story properties with story_write before starting an episode board');
+        editing.files[join(dirname(file), 'story-stages.json')] = editing.status.documentHashes['story-stages.json'];
+    }
     if ((editing.status.tracked || (!exists && ((episodeBoard && !existsSync(join(episode, '.work/model-settings.json'))) || existsSync(join(dirname(file), 'synopsis.md'))))) && editing.status.stage === 'story')
         throw new Error('authoring_out_of_order: complete the current synopsis and detailed story before directing the board');
     const previousDoc = win.SB_DOC;
@@ -4529,6 +4535,11 @@ const scenarioCheckResultSchema = z.object({
 /** scenario_check — run check-scenario.js and preserve its JSON contract. Exit 1 is a
  * valid result with P0 findings; exit 3 is an invalid target and becomes a tool error. */
 export function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
+    if ('storyStages' in args) {
+        const { storyStageFindings } = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/synopsis-plan.js'));
+        const findings = storyStageFindings(args.storyStages);
+        return { files: [], violations: findings.length, warnings: 0, findings };
+    }
     if ('synopses' in args)
         return hookContract().checkSynopses(args.synopses, args.format);
     const prefix = 'throughEvent' in args;

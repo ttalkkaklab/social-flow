@@ -1,0 +1,7 @@
+[
+  {"key":"lack","en":["Lack","What does the protagonist lack?","Empathy and emotional connection"],"ko":["결핍","주인공에게 무엇이 부족한가?","공감과 감정적 연결"]},
+  {"key":"goal","en":["Goal","What does the protagonist want to gain?","Story direction"],"ko":["목표","주인공은 무엇을 얻으려 하는가?","이야기의 방향 설정"]},
+  {"key":"obstacle","en":["Obstacle","What stands in the protagonist’s way?","Conflict and tension"],"ko":["장애물","무엇이 목표 달성을 방해하는가?","갈등과 긴장감 형성"]},
+  {"key":"choice","en":["Choice","What does the protagonist choose and give up?","Character and values"],"ko":["선택","주인공은 무엇을 선택하고 포기하는가?","인물의 본질과 가치관 표출"]},
+  {"key":"change","en":["Change","What has changed by the end?","Emotional payoff and meaning"],"ko":["변화","결국 무엇이 달라졌는가?","감정적 보상과 메시지 전달"]}
+]

@@ -871,6 +871,10 @@ test('review export shows the synopsis before detailed events even before the bo
     runInNewContext(readFileSync(join(dir,'review-files.js'),'utf8'), {window:win});
     return win.EPISODE_AUTHORING;
   };
+  assert.equal(read().nextTask,'story_stages');
+  const stages = {lack:'An old lock.',goal:'Get home.',obstacle:'A key is bent.',choice:'Break the lock and pay for it.',change:'The door opens.'};
+  writeFileSync(join(dir,'story-stages.json'),JSON.stringify(stages));
+  assert.deepEqual({...read().storyStages},stages);
   assert.equal(read().nextTask,'detailed_story');
   const beats = [{item:'Door',events:[{kind:'action',text:'The key bends.'}]}];
   writeFileSync(join(dir,'scenario.md'), '```scenario-json\n'+JSON.stringify({beats})+'\n```');
@@ -888,8 +892,7 @@ test('review export shows the synopsis before detailed events even before the bo
 
 test('prompt review keeps authored image roles separate from generated prompts and the scene video', () => {
   const html = readFileSync(new URL('../../skills/storyboard/references/episode-review-tabs.js', import.meta.url),'utf8');
-  const code = html.slice(html.indexOf('function shotPromptItems('),html.indexOf('function mountEpisodeStages('));
-  const items = runInNewContext(code + '\nshotPromptItems');
+  const items = runInNewContext(html + '\nshotPromptItems');
   const visual = {imagePromptDrafts:{start:'Draft open',end:'Draft close',scene_start:'Draft scene open',
     scene_end:'Draft scene close',shot_reference:'Draft reference'},bgPrompt:'Rendered open',endPrompt:'Rendered close',
     video:{prompt:'Standalone video'}};

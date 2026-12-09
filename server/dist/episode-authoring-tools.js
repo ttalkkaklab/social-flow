@@ -21,10 +21,13 @@ const lineEdit = z.object({
     speaker: z.object({ character: z.string().min(1), label: z.string().min(1) }).strict().optional(),
 }).strict();
 const detailDocument = z.union([document, z.object({ expectedSha256: revision, lineEdit }).strict()]);
+const answer = z.string().trim().min(1);
+const storyStages = z.object({ lack: answer, goal: answer, obstacle: answer, choice: answer, change: answer }).strict();
 const storyWrite = episodeSchema.extend({
     expectedStoryboardSha256: revision.nullable(), expectedSynopsisSha256: revision.nullable().optional(),
+    expectedStoryStagesSha256: revision.nullable().optional(), storyStages: storyStages.optional(),
     synopsis: document.optional(), detail: detailDocument.optional(), dryRun: z.boolean().optional(),
-}).refine(input => input.synopsis || input.detail, 'Supply synopsis or detail');
+}).refine(input => input.storyStages || input.synopsis || input.detail, 'Supply storyStages, synopsis or detail');
 const videoPrompt = z.object({ sceneNo: z.number().int().positive(), part: z.string().regex(/^[A-Z]$/).optional(),
     prompt: sceneVideoDirectionSchema.shape.prompt.unwrap() }).strict();
 const promptWrite = episodeSchema.extend({
@@ -55,7 +58,7 @@ function directoryFor(target, allowCameraReviewCopy = false) {
     const directory = join(episode, 'storyboard');
     if (!lstatSync(directory).isDirectory())
         throw new Error('Expected a storyboard directory in the episode');
-    for (const name of ['scenes.js', 'synopsis.md', 'scenario.md']) {
+    for (const name of ['scenes.js', 'story-stages.json', 'synopsis.md', 'scenario.md']) {
         const info = lstatSync(join(directory, name), { throwIfNoEntry: false });
         if (info && !info.isFile())
             throw new Error('Expected a regular file: ' + name);
@@ -82,12 +85,15 @@ function readStory({ episode }) {
     const detail = readDocument(join(dir, 'scenario.md'));
     const { prose, findings } = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/story.js')).scenarioDocument(detail.content);
     const synopsis = readDocument(join(dir, 'synopsis.md'));
-    const preview = synopsis.content && load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/synopsis-plan.js')).savedSynopsis(synopsis.content);
-    return { synopsis, ...(preview ? (preview.presentation ? { synopsisPresentation: preview.presentation } : { synopsisFindings: preview.findings }) : {}), detail, ...(detail.content?.includes('{{dialogue:') ? { renderedDetail: prose } : {}), ...(findings.length ? { dialogueFindings: findings } : {}),
+    const plans = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/synopsis-plan.js'));
+    const preview = synopsis.content && plans.savedSynopsis(synopsis.content);
+    const stageFile = readDocument(join(dir, 'story-stages.json'));
+    return { ...plans.readStoryStages(stageFile.content), storyStagesSha256: stageFile.sha256,
+        synopsis, ...(preview ? (preview.presentation ? { synopsisPresentation: preview.presentation } : { synopsisFindings: preview.findings }) : {}), detail, ...(detail.content?.includes('{{dialogue:') ? { renderedDetail: prose } : {}), ...(findings.length ? { dialogueFindings: findings } : {}),
         boardSha256: board === null ? null : hash(board) };
 }
 function writeStory(input) {
-    const { episode, dryRun, synopsis, detail, ...guards } = input;
+    const { episode, dryRun, synopsis, detail, storyStages, ...guards } = input;
     const dir = directoryFor(episode);
     let detailed = detail;
     if (detail && 'lineEdit' in detail) {
@@ -97,7 +103,8 @@ function writeStory(input) {
         const story = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/story.js'));
         detailed = { content: story.editScenarioLine(current.content, detail.lineEdit), expectedSha256: detail.expectedSha256 };
     }
-    const documents = [...(synopsis ? [{ name: 'synopsis.md', ...synopsis }] : []), ...(detailed ? [{ name: 'scenario.md', ...detailed }] : [])];
+    const documents = [...(storyStages ? [{ name: 'story-stages.json', content: JSON.stringify(storyStages, null, 2) + '\n', expectedSha256: guards.expectedStoryStagesSha256 }] : []),
+        ...(synopsis ? [{ name: 'synopsis.md', ...synopsis }] : []), ...(detailed ? [{ name: 'scenario.md', ...detailed }] : [])];
     const command = join(REFERENCES_DIR, 'revise-story-documents.js');
     const result = spawnSync(process.execPath, [command, dir, '-', ...(dryRun ? ['--dry-run'] : [])], { input: JSON.stringify({ ...guards, documents }), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
     if (result.error)
@@ -201,8 +208,8 @@ function authoringTool(name, title, description, schema, run) {
     return { tool, call: (args) => run(schema.parse(args)) };
 }
 export const episodeAuthoringTools = [
-    authoringTool('story_read', 'Read episode story', 'Read the episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
-    authoringTool('story_write', 'Write episode story', 'Save the checked synopsis document, a working draft or a detailed story. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
+    authoringTool('story_read', 'Read episode story', 'Read the five storyStages, episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
+    authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
     authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.', cameraReview, reviewCamera),
     authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and the storyboard revisions.', episodeSchema, readPrompts),
     authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board.', promptWrite, writePrompts),

@@ -22,7 +22,7 @@ The plugin has 39 skills. Four commands correspond to the episode review tabs.
 
 | Tab | Command | Scope | Public tools |
 | --- | --- | --- | --- |
-| 스토리 | [`/story`](skills/story/SKILL.md) | Writer drafts the synopsis, then expands the selected draft into a detailed story. | `story_read`, `story_write` |
+| 스토리 | [`/story`](skills/story/SKILL.md) | Writer plans lack, goal, obstacle, choice and change before drafting the synopsis, then expands the selection into a detailed story. | `story_read`, `story_write` |
 | 스토리보드 | [`/storyboard`](skills/storyboard/SKILL.md) | Director turns the detailed story into scenes and shots. | `storyboard_sequence`, `storyboard_scene`, `storyboard_shot`, `storyboard_read`, `storyboard_apply`, `storyboard_check` |
 | 프롬프트 | [`/prompt`](skills/prompt/SKILL.md) | Implementer writes image prompts for shots and video prompts for scenes or parts. | `scene_camera_review`, `prompt_read`, `prompt_write` |
 | 용어사전 | [`/glossary`](skills/glossary/SKILL.md) | Read-only lookup of terms and visual styles. | `glossary_read` |

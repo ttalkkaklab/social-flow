@@ -11,7 +11,7 @@ The session coordinates. For each authoring assignment, including revisions and 
 
 | Assignment | Give the fresh agent | Collect |
 | --- | --- | --- |
-| [Writer](../../agents/episode-writer.md) | The brief, story language, relevant canon, sourced material and locked decisions. For an expansion give the selected synopsis and its SHA. | A short synopsis, then the detailed story with the ordered actions and exact dialogue. In an episode these are `storyboard/synopsis.md` and `storyboard/scenario.md`. |
+| [Writer](../../agents/episode-writer.md) | The brief, story language, relevant canon, sourced material and locked decisions. For an expansion give the selected synopsis and its SHA. | The five story properties first, then a short synopsis and the detailed story with the ordered actions and exact dialogue. In an episode these are `storyboard/story-stages.json`, `storyboard/synopsis.md` and `storyboard/scenario.md`. |
 | [Director](../../agents/episode-director.md) | The checked detailed story, validated story revision, cast, asset sheets, and applicable format constraints. | The directed `storyboard/scenes.js`, with scenes, shots, framing, action, exact lines, cuts and scene or part duration. |
 | [Implementer](../../agents/episode-implementer.md) | The completed board, validated storyboard revision, selected model, necessary reference files and requested scenes, parts or shots. | Saved shot image drafts and/or native-sound video prompts for that scope. The speaker, exact line and delivery travel with the shot. |
 

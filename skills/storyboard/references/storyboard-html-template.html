@@ -1617,6 +1617,11 @@
 #ep-settings[hidden],.ep-pane[hidden],#app[hidden] {display:none!important}
 .ep-pane {max-width:84ch}
 .ep-prose + .ep-prose {margin-top:2rem;border-top:1px solid var(--review-line);padding-top:1rem}
+.ep-stage-plan ol {list-style:decimal-leading-zero;padding-inline-start:2rem}
+.ep-stage-plan li {padding:.55rem 0 .7rem .4rem}
+.ep-stage-plan li::marker {color:var(--muted);font-variant-numeric:tabular-nums}
+.ep-stage-plan h3, .ep-stage-plan p {margin:0}
+.ep-stage-question {color:var(--muted);font-size:.9em}
 .ep-prose p {white-space:pre-line}
 .ep-prose {line-height:1.85;word-break:keep-all}
 .ep-actions {position:fixed;z-index:42;right:max(24px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));}

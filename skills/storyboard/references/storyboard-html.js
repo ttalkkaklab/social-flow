@@ -101,6 +101,7 @@ function storyboardHtml(directory, check = false) {
   const saved = fs.existsSync(workflowFile) ? JSON.parse(fs.readFileSync(workflowFile, 'utf8')).authoring : {};
   const authoring = require('../../_shared/episode-authoring/index.js').episodeAuthoring(dir, win || {}, saved);
   const reviewData = 'window.EPISODE_TABS = ' + JSON.stringify(require('../../_shared/episode-authoring/tabs.json')) + ';\n' +
+    'window.STORY_STAGE_FIELDS = ' + JSON.stringify(require('../../_shared/episode-authoring/story-stage-fields.json')) + ';\n' +
     'window.EPISODE_AUTHORING = ' + JSON.stringify(authoring).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_LOCALIZATION = ' + JSON.stringify(translations).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_HOOK_LABELS = ' + JSON.stringify(hookLabels).replace(/</g, '\\u003c') + ';\n' +
