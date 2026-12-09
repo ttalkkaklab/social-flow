@@ -1718,11 +1718,17 @@ export function applyPatch(win, patch, opts = {}) {
         // A write refuses only an unreadable board and the story order (user directive 2026-10-31); storyboard_check
         // runs every other rule on request. A story outline may hold sequences and scenes before its first shot story.
         findings.push(...contract().executionCheck(next, opts.outline || patch.draft).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
-        // A write refuses a sentence it splits. A split already on the board is reported: its media may be cut to it.
-        const hadSplit = new Set((win.SCENES ?? []).map((shot, i) => contract().shotSentenceFinding(win, shot, i)?.where));
-        for (const f of findings)
-            if (f.code === 'shot_sentence_split' && !hadSplit.has(f.where))
+        // A write refuses a sentence it splits and a card it gives a second sentence or setup. One already on the board
+        // is reported: its media may be cut to it.
+        const held = new Set((win.SCENES ?? []).flatMap((shot, i) => [contract().shotSentenceFinding(win, shot, i),
+            contract().shotBoundaryFinding(win, shot, i)]).map(f => f && f.code + ' ' + f.where));
+        for (const f of findings) {
+            const before = held.has(f.code + ' ' + f.where);
+            if (f.code === 'shot_sentence_split' && !before)
                 f.level = 'bad';
+            else if (before && f.level === 'bad')
+                f.level = 'warn';
+        }
     }
     findings.push(...timings.flatMap(row => row.finding ? [row.finding] : []));
     return { win: next, findings, synced };
