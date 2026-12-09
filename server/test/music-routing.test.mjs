@@ -147,3 +147,20 @@ test('Stable Audio reserves zero and binds a relative inpainting source to its c
   fs.writeFileSync(file, changed);
   await assert.rejects(f.run(plan, () => assert.fail('stale input reached generation')), /music_plan_stale/);
 });
+
+
+test('public music tools hand new work to ACE regardless of the saved provider', async t => {
+  const { ROUTES } = await import('../dist/handlers.js');
+  const f = fixture(t);
+  const pending = JSON.parse((await ROUTES.music_plan({directory:f.dir,assetId:'pulse',requestId:'pulse-1',args:{prompt:'Two low notes closing in'}})).content[0].text);
+  const options = (await ROUTES.music_list_options({})).content[0].text;
+  assert.match(options,/connected ACE Music/);
+  assert.doesNotMatch(options,/music_execute/);
+  assert.equal(pending.engine,'ace');
+  assert.equal(pending.status,'pending');
+  assert.equal(pending.prompt,'Two low notes closing in');
+  await assert.rejects(ROUTES.music_elevenlabs_generate({prompt:'pulse'}),/ace_music_required/);
+  const historical = f.plan();
+  await assert.rejects(ROUTES.music_execute({directory:f.dir,planId:historical.id}),/ace_music_required/);
+  assert.equal(fs.existsSync(path.join(f.dir,'.work/music-routing/state.json')),false);
+});

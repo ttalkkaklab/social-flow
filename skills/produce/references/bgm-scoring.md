@@ -121,7 +121,7 @@ happen to end on its own downbeat clicks once per lap. Measured on our 90s meleo
 in a single sample at 90.00s. `bgm-bed.sh` crossfades the bed onto itself instead
 (`BGM_LOOP_XF`, 2.0s). In a synthetic reproduction the butt-join left a sample jump 4.4× the
 local median at every lap; the crossfaded render left none. The better fix is still to not loop
-at all. When the saved model is Lyria RealTime, `music_plan` accepts a requested duration of up to 300 seconds.
+at all. Request enough material in the ACE brief and measure the selected download.
 
 ### Effects and room tone — measured like the bed
 
@@ -240,7 +240,7 @@ Our working defaults, all of them ours to overturn:
 
 Use connected ACE Music for new episode score, and bind the selected recording as described above. For existing provider jobs, see [music routing](../../_shared/music-routing.md).
 Name a channel bed as the cue's `asset` only when its dramatic role fits the scene; otherwise the
-cue is generated for this episode, and a file made for another episode's cue is not used. Translate prompt intent into the selected adapter's native fields.
+cue is generated for this episode, and a file made for another episode's cue is not used. Include the viewpoint, entry, musical role and exit in the ACE brief.
 The Lyria examples below document historical cues. Output duration is measured;
 the builder handles looping and placement. Provider controls are requests, not proof that
 a generated track follows every transition or preserves a motif.
@@ -254,8 +254,7 @@ Changing `bpm` or `scale` mid-stream needs a context reset, and the vendor recom
 prompt changes because transitions "can be a bit abrupt".
 
 `window.MUSIC` takes that format directly — `prompts: [{ text, weight }]` with `density` and
-`brightness`. For a saved Lyria RealTime model, pass the weights in `args.prompts`
-and the controls in `args.config` to `music_plan` (scenes-schema §music cues). Two
+`brightness`. Archived Lyria plans stored weights in `args.prompts` and controls in `args.config`. Two
 cues that share their text and differ in weights move less at the crossfade than two written
 from scratch.
 
@@ -323,3 +322,10 @@ it is not semantic phrase detection. A curve spanning a pause is the explicit wa
 an unwanted rise there. Fixed EQ remains optional; no dynamic frequency-selective ducking is
 implemented. Review on a phone, in mono and at modest volume when listening is requested.
 Measure and report the final file; a numeric pass is not a claim that it was heard.
+
+
+### Final mix evidence
+
+For a custom final cut, export `score-export.json` beside scenes.js from the actual edit decision list. Include `masterSha256` of the final MP4, its `fps`, its final card `clock` (rows of card index, first frame and frame count), and the editor's `scoreCues` (each span's ID, cue, song ID, source hash, source offset, start frame and exclusive end frame). Keep the selected MP4 under `SB_DOC.playback.video`. An empty list attests to the editor's separate music track only. Without a matching manifest or standard delivery proof the board reports the master as unverified.
+
+After `--music compare`, play both previews. Run `node skills/produce/references/score-review.js BOARD/scenes.js WORK/music-comparison.json on|off "What changed at the action or word"`. The saved choice covers those shots. A changed cut, take, recording or preview needs a fresh comparison. When the dry mix wins, remove the unwanted spot with story_music and rebuild the final cut. Signal levels and file hashes do not certify listening.

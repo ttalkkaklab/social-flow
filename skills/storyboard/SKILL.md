@@ -503,6 +503,10 @@ that episode. Then give every scene one decision with its reason:
 - `none`, where the lines or the room should be heard alone. The reason says why, e.g. "the
   refusal lands harder dry". Silence nobody decided reads `undecided` on the review page.
 
+First state what the audience knows and whose reaction matters. Choose the dry scene if dialogue and location sound already convey it. A threatening pulse before the character turns warns the audience. A simultaneous surprise leaves the approach dry until the impact. For a scored spot record these decisions in `perspective` and `audienceChange`. Use `trigger` with measured start/end (or `sync`), or explicitly choose `coverage:"whole_scene"` for a sustained passage. Plan the cue before rendering. Measure the anchors on the accepted take.
+
+Describe a new cue's `identity.roles` using underscore, leitmotif, ostinato and stinger. Roles can coexist. A leitmotif names its `motifSubject` and returns to the selected bars of the same recording. Set `identity.worldSource` for music played by a prop or performer. Name its `sourceScenes` to reserve the on-screen source before the cut has measured offsets. Put the physical action and its audible result in shot direction. For a post-produced radio song, describe the switch and the listener's movement and reserve the actual track for the edit. Keep every spoken line in native video. Place a one-shot audience stinger with the audience effect workflow below.
+
 Define each cue for this episode with `direction` (instruments, tempo, mood, shape, room for speech) and a `reason`, or name a channel bed as an `asset`. A cue made for
 another episode is not a cue for this one. A cue whose opening is quiet starts later with
 `sourceStartSeconds`, and one motif serves several scenes by starting each span at a different

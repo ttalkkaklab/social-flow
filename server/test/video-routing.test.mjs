@@ -179,6 +179,37 @@ test('single-shot scene keeps the performance and sound with and without frame-a
       assert.ok(plan.args.prompt.includes(cue), cue + ' timed=' + timed + ': ' + plan.args.prompt);
   }
 });
+test('a new LTX scene rejects a generated score with every spotting decision', t => {
+  const f = fixture(t,{engine:'astra-genai',model:'ltx-2.5-22b-distilled',operation:'image',resolution:'576x1024'});
+  const shot = f.board.SCENES[0];
+  f.board.SCENES = [shot]; shot.scene = 1; shot.duration = 2;
+  shot.visual.frames = {mode:'first',start:'start.png'};
+  fs.writeFileSync(path.join(f.episode,'storyboard/start.png'),png);
+  const scene = {no:1,videoDirection:{openingPositions:[],emotion:'Doubt turns to hope.'}};
+  f.board.STRUCTURE = {scenes:[scene]};
+  for (const decision of [undefined,'none','score']) {
+    if (decision) scene.music = {decision,reason:'Let the paper draw attention'};
+    const plan = () => planVideo({episode:f.episode,sceneNo:1,requestId:'music-'+(decision || 'undecided'),args:{reserveUsd:0}},false);
+    shot.visual.video.promptSource = {action:'Flip the envelope.',sound:'Include an instrumental background score.'};
+    f.save(); assert.throws(plan,/scene_music_conflict/);
+    shot.visual.video.promptSource.sound = 'Only the paper rustles.';
+    f.save();
+    const dry = plan();
+    assert.equal(dry.tool,'astra_genai_scene');
+    assert.match(dry.args.prompt,/Only the paper rustles/);
+  }
+  f.board.MUSIC = {theme:{identity:{worldSource:'the tabletop radio',sourceScenes:[1]}}};
+  const radioPlan = () => planVideo({episode:f.episode,sceneNo:1,requestId:'source-radio',args:{reserveUsd:0}},false);
+  for (const text of ["The radio's music swells into the room.",'The radio’s song fills the gym.']) {
+    shot.visual.video.promptSource.sound = text;
+    f.save(); assert.throws(radioPlan,/editor supplies/);
+  }
+  shot.visual.video.promptSource = {action:'She tries to score a basket.',sound:'The radio switch clicks.'};
+  f.save();
+  const wire = radioPlan().args.prompt;
+  assert.match(wire,/score a basket/); assert.match(wire,/radio switch clicks/);
+  assert.match(wire,/tabletop radio.*Leave its song silent for the editor/);
+});
 const result={content:[{type:'text',text:'fixture media'}]};
 function writeTinyMp4(dir, filename, seconds = 1) {
   fs.mkdirSync(dir, {recursive:true});
@@ -2957,6 +2988,18 @@ test('new H3 takes preserve speech and source music while all new score goes to 
  assert.match(wire(first),/Music plays from the radio/);
  assert.match(wire(first),/You came/);
  assert.doesNotMatch(wire(first),/quiet instrumental background score/);
+ f.board.MUSIC = {theme:{identity:{worldSource:'the tabletop radio',sourceScenes:[1]}}};
+ scene.videoDirection.sound='The radio switch clicks and she turns toward it.';
+ f.save();
+ const radioPlan=plan('selected-radio');
+ assert.match(wire(radioPlan),/tabletop radio.*Leave its song silent/);
+ assert.match(wire(radioPlan),/radio switch clicks/);
+ assert.match(wire(radioPlan),/You came/);
+ scene.videoDirection.sound='Music plays from the tabletop radio.';
+ f.save(); assert.throws(()=>plan('generated-selected-radio'),/editor supplies/);
+ delete f.board.MUSIC;
+ scene.videoDirection.sound='Rain patters on the roof. Use a quiet instrumental background score after the door closes. Music plays from the radio.';
+ f.save();
  assert.equal(plan('default').id,first.id);
  assert.throws(()=>plan('take-override',{h3BackgroundMusic:true}),/scene_music_conflict/);
  assert.throws(()=>plan('invalid',{h3BackgroundMusic:'false'}),/boolean/);

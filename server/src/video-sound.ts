@@ -17,7 +17,7 @@ const effectSchema = z.object({
   sfx: z.string().min(1).optional(),
   atSeconds: z.number().finite().nonnegative().optional(),
   separationLu: z.number().finite().min(0).max(30).optional(),
-  audience: z.object({ intent: z.string().trim().min(1), caseId: z.string().optional(), release: z.string().optional(), source: z.literal('music').optional(),
+  audience: z.object({ intent: z.string().trim().min(1), caseId: z.string().optional(), release: z.string().optional(), source: z.enum(['ace','music']).optional(),
     timingBasis: z.string().optional() }).strict().optional(),
   end: z.object({ shotId: z.string().min(1), atSeconds: z.union([z.number().finite().nonnegative(), z.literal('end')]) }).strict().optional(),
   fadeInSeconds: z.number().finite().nonnegative().optional(), fadeOutSeconds: z.number().finite().nonnegative().optional(),

@@ -383,7 +383,8 @@ export function prepareVideoVoice(tool, input, context) {
                 prompt.push('Each speaker says each written line once. After the final syllable their lips settle. The rest of the shot contains only the planned action, ambience and effects.');
                 warnings.push('Listen past the last line for words copied from the voice sample. Check voiceReferenceCheck in the delivery receipt before comparing speaker identity.');
             }
-            prompt.push('Keep the authored visual roles of reference videos, but do not inherit their voices or dialogue. Use the mapped audio references for speaker identity; keep music and effects separate from speech. Keep each speaker assigned to their own voice reference.');
+            const mix = context.legacyVoiceMix ? 'keep music and effects separate from speech' : 'keep location sounds clear under speech';
+            prompt.push(`Keep the authored visual roles of reference videos, but do not inherit their voices or dialogue. Use the mapped audio references for speaker identity; ${mix}. Keep each speaker assigned to their own voice reference.`);
             warnings.push('Reference voice is imitation, not preservation of the original WAV or exact speech timing.');
         }
     }

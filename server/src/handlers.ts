@@ -7,7 +7,7 @@ import { generateLocalVideo } from './local-video-models.js';
 import { manageWorkflow } from './production-workflow.js';
 import { generateStableAudio } from './stable-audio-mlx.js';
 import { MUSIC_ADAPTERS, musicCatalog, musicAdapterContracts } from './music-registry.js';
-import { planMusic, musicPlanSummary, executeMusic, musicStatus, resumeMusic, routeLegacyMusic } from './music-routing.js';
+import { planAceMusic, aceMusicRoute, executeMusic, musicStatus, resumeMusic } from './music-routing.js';
 import { generateLyriaSong, generateElevenMusic } from './music-song-client.js';
 import { IMAGE_ADAPTERS, imageCatalog, imageAdapterContracts } from './image-registry.js';
 import { planImage, imagePlanSummary, executeImage, routeLegacyImage, imageStatus } from './image-routing.js';
@@ -1426,19 +1426,9 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
         `- Combine genre + mood for more specific output (e.g., "calm jazz", "energetic techno")\n` +
         `- Specify instruments for desired sound palette\n` +
         `- Use BPM to control tempo (60=slow, 120=moderate, 180=fast)\n` +
-        `- Check the saved model's inputs with music_catalog. Pass the directory and planId from music_plan to music_execute.\n` +
-        `- For a saved Lyria RealTime model, request 5–300 seconds with durationSeconds.\n` +
-        `- For BGM under narration, ask for space in the vocal frequency range\n\n` +
-        `LYRIA REALTIME CONTROLS (music_plan args.config for weighted prompts):\n` +
-        `- guidance (0-6): How closely to follow the prompt (higher = more faithful)\n` +
-        `- density (0-1): Note density (0=sparse, 1=dense)\n` +
-        `- brightness (0-1): Tonal brightness (0=dark, 1=bright)\n` +
-        `- temperature (0-3, model default 1.1): Creativity level (higher = more experimental)\n` +
-        `- scale: Musical key (e.g., C_MAJOR_A_MINOR — each value covers a major key and its relative minor)\n` +
-        `- topK (1-1000, model default 40): Sampling constraint\n` +
-        `- seed (0-2147483647): Reproducibility — the ONLY way to regenerate the same music\n` +
-        `- muteBass/muteDrums/onlyBassAndDrums: Rhythm section control\n` +
-        `- musicGenerationMode: QUALITY (default) | DIVERSITY | VOCALIZATION`,
+        `- Write the dramatic trigger and leave space for spoken words.\n` +
+        `- Use music_plan for the brief, then generate with the connected ACE Music service. Keep the cue pending if unavailable.\n` +
+        `- Attach the selected download, song ID and SHA-256 to the named cue.`,
     );
   },
 
@@ -1862,11 +1852,11 @@ ROUTES.shot_image = async args => {
 // Music adapters cannot bypass saved selection or reservations in a configured workspace.
 const musicDispatch = Object.fromEntries(Object.keys(MUSIC_ADAPTERS).map(name => [name, ROUTES[name]]));
 const dispatchMusic = (name: string, args: Record<string, unknown>) => musicDispatch[name](args);
-for (const name of Object.keys(MUSIC_ADAPTERS)) ROUTES[name] = args => routeLegacyMusic(name, args, dispatchMusic);
+for (const name of Object.keys(MUSIC_ADAPTERS)) ROUTES[name] = async () => { throw new Error('ace_music_required: use the connected ACE Music service for new music'); };
 ROUTES.music_catalog = async args => {
   const { engine, model } = catalogQuery('model').parse(args ?? {});
-  return text(JSON.stringify(engine ? musicAdapterContracts(engine, model) : musicCatalog(), null, 2));
+  return text(JSON.stringify(engine === 'ace' ? aceMusicRoute : engine ? musicAdapterContracts(engine, model) : musicCatalog(), null, 2));
 };
-ROUTES.music_plan = async args => text(JSON.stringify(musicPlanSummary(planMusic(args)), null, 2));
-ROUTES.music_execute = args => executeMusic(args, dispatchMusic);
+ROUTES.music_plan = async args => text(JSON.stringify(planAceMusic(args), null, 2));
+ROUTES.music_execute = args => executeMusic(args, dispatchMusic, true);
 ROUTES.music_status = async args => (args as { action?: unknown })?.action === 'resume' ? resumeMusic(args) : text(JSON.stringify(musicStatus(args), null, 2));

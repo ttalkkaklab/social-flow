@@ -111,7 +111,7 @@ verdict — unattended-lifecycle.md#cap-check).
 - `!! unknown key` — our mistake. Align the key name with `prices.tsv` and
   rerun.
 - `!! price unconfirmed` — an item whose price the vendor doesn't publish.
-  Right now that's exactly one: **`music.lyria-realtime` (produce §3's BGM)**.
+  One historical example is **`music.lyria-realtime`**. Use the ACE receipt for new episode score.
   In this case the total line still prints, but it's missing that one item, so
   report it as **"total $X + 1 item excluded from the tally (BGM 90s)"**.
   Don't write it as 0 and don't delete the line.

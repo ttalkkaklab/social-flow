@@ -180,12 +180,11 @@ server binds the call to the saved video model and resolution (a different engin
 
 Reuse the approved `<slug>-sonic-logo.wav` by copying it to `.work/sonic.wav`.
 If no logo is available and §1 selected native sound only, continue to §7.
-For a new logo, read the saved model's inputs with `music_catalog` and describe
-the rise, impact and decay as a 2–3s instrumental. Call `music_plan` with the
-absolute intro asset directory, `assetId:"sonic-logo"` and a stable `requestId`.
-Within the authorized budget, pass the returned `directory` and `planId` to
-`music_execute`. Prepare `.work/sonic.wav` from the generated WAV for the mix.
-After an interruption, check that request with `music_status`.
+For a new logo, describe the rise, impact and decay as a 2–3s instrumental in
+`music_plan`. Use the absolute intro asset directory, `assetId:"sonic-logo"` and a stable
+`requestId`. Send the brief to connected ACE Music within the authorized budget. Save
+the selected download and song ID with the channel asset and prepare `.work/sonic.wav`
+from that file. Leave the request pending if ACE is unavailable.
 
 **Voice tag (optional — when the user wants one)**: premix a TTS reading of
 the channel name, delivered with impact, into the sting. Use `tts_plan` and `tts_execute` with the selected speech model. Fix a **tag-specific voice and delivery** in the brief (it
