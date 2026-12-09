@@ -144536,8 +144536,15 @@ function applyPatch(win, patch, opts = {}) {
     synced = contract().sync(next);
     findings.push(...contract().sceneBoundaryFindings(next, timings));
     findings.push(...contract().executionCheck(next, opts.outline || patch.draft).filter((f3) => shots.length || !opts.outline || f3.where !== "board"));
-    const hadSplit = new Set((win.SCENES ?? []).map((shot, i2) => contract().shotSentenceFinding(win, shot, i2)?.where));
-    for (const f3 of findings) if (f3.code === "shot_sentence_split" && !hadSplit.has(f3.where)) f3.level = "bad";
+    const held = new Set((win.SCENES ?? []).flatMap((shot, i2) => [
+      contract().shotSentenceFinding(win, shot, i2),
+      contract().shotBoundaryFinding(win, shot, i2)
+    ]).map((f3) => f3 && f3.code + " " + f3.where));
+    for (const f3 of findings) {
+      const before2 = held.has(f3.code + " " + f3.where);
+      if (f3.code === "shot_sentence_split" && !before2) f3.level = "bad";
+      else if (before2 && f3.level === "bad") f3.level = "warn";
+    }
   }
   findings.push(...timings.flatMap((row) => row.finding ? [row.finding] : []));
   return { win: next, findings, synced };
