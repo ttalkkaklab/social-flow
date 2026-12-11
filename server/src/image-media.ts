@@ -37,6 +37,16 @@ export function imageMetadata(bytes: Buffer): ImageMetadata {
   return { width, height, mimeType, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 export function readImageMetadata(file: string): ImageMetadata { return imageMetadata(readFileSync(file)); }
+/** Hash the displayed first frame. PAM carries dimensions, 16-bit colour and alpha in the hashed stream. */
+export function imagePixelHash(file: string): string {
+  readImageMetadata(file);
+  const output = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-xerror', '-abort_on', 'empty_output', '-protocol_whitelist', 'file,pipe',
+    '-i', file, '-map', '0:v:0', '-frames:v', '1', '-c:v', 'pam', '-pix_fmt', 'rgba64be',
+    '-f', 'hash', '-hash', 'sha256', 'pipe:1'], {encoding:'utf8', timeout:30_000});
+  const digest = /^SHA256=([0-9a-f]{64})$/i.exec(output.trim());
+  if (!digest) throw new Error('image_invalid: could not hash the pixels of ' + file);
+  return digest[1];
+}
 /** Decode one frame before marking an output complete; no visual-quality judgment. */
 export function verifyImageFile(file: string): ImageMetadata {
   const metadata = readImageMetadata(file);

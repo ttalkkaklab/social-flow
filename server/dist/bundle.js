@@ -117915,6 +117915,37 @@ function imageMetadata(bytes) {
 function readImageMetadata(file3) {
   return imageMetadata(readFileSync3(file3));
 }
+function imagePixelHash(file3) {
+  readImageMetadata(file3);
+  const output2 = execFileSync3("ffmpeg", [
+    "-nostdin",
+    "-v",
+    "error",
+    "-xerror",
+    "-abort_on",
+    "empty_output",
+    "-protocol_whitelist",
+    "file,pipe",
+    "-i",
+    file3,
+    "-map",
+    "0:v:0",
+    "-frames:v",
+    "1",
+    "-c:v",
+    "pam",
+    "-pix_fmt",
+    "rgba64be",
+    "-f",
+    "hash",
+    "-hash",
+    "sha256",
+    "pipe:1"
+  ], { encoding: "utf8", timeout: 3e4 });
+  const digest6 = /^SHA256=([0-9a-f]{64})$/i.exec(output2.trim());
+  if (!digest6) throw new Error("image_invalid: could not hash the pixels of " + file3);
+  return digest6[1];
+}
 function verifyImageFile(file3) {
   const metadata = readImageMetadata(file3);
   execFileSync3("ffmpeg", ["-v", "error", "-xerror", "-i", file3, "-frames:v", "1", "-f", "null", "-"], { timeout: 3e4, stdio: "pipe" });
@@ -137234,6 +137265,67 @@ async function checkSceneDeployment(request, tool2, args, requiredSeconds) {
     fail6("Selected Desktop model does not offer a duration covering the whole scene at this resolution, frame rate and aspect ratio");
 }
 
+// src/h3-action.ts
+function frameArea(clause) {
+  const edges = clause.matchAll(/\b(top|bottom|left|right)(?: edge| side)? of (?:the |this |that )?(?:frame|screen|image)\b|\b(?:frame|screen)[ -](top|bottom|left|right)\b/gi);
+  const areas = new Set(Array.from(edges, (match2) => (match2[1] ?? match2[2]).toLowerCase()));
+  if (/\bforeground\b/i.test(clause)) areas.add("foreground");
+  if (areas.size === 1) return areas.values().next().value;
+}
+function conflictingArea(clauses) {
+  const empty = /* @__PURE__ */ new Set(), occupied = /* @__PURE__ */ new Set(), alwaysEmpty = /* @__PURE__ */ new Set();
+  for (const clause of clauses) {
+    const area = frameArea(clause);
+    if (!area) continue;
+    if (/\b(?:not|never|without|except|if|unless|once|when|until|initially|then|at first)\b/i.test(clause)) continue;
+    if (/\b(?:empty|clear|vacant)\b/i.test(clause)) {
+      if (!/\b(?:keep|remains?|stays?|throughout|entire (?:shot|take)|at all times)\b/i.test(clause) || /\b(?:empty|clear|vacant)\s+(?:of|except|around|for)\b/i.test(clause)) continue;
+      empty.add(area);
+      if (/\b(?:frame|screen|image|foreground|edge|bottom|top|left|right)\s+(?:(?:is|stays|remains|completely|entirely|totally)\s+)*(?:empty|vacant)\s+(?:throughout(?: (?:the|this|that|same|whole|entire))* (?:shot|take)|at all times|for the (?:whole|entire) (?:shot|take))\b/i.test(clause))
+        alwaysEmpty.add(area);
+    } else if (/\b(?:show|visible|appears?|occup(?:y|ies)|fill(?:s)?|bobs?|enters?|in view)\b/i.test(clause) && !/\b(?:no|avoid|hide|exclude)\b/i.test(clause)) occupied.add(area);
+  }
+  for (const area of occupied) if (alwaysEmpty.has(area)) return { area, wholeShot: true };
+  for (const area of occupied) if (empty.has(area)) return { area, wholeShot: false };
+}
+function replayCue(clause) {
+  if (/\b(?:do not|don['’]t|never|without|avoid|no)\s+(?:(?:a|an|ever)\s+)?(?:replay|repeat|restart)/i.test(clause)) return false;
+  return /\b(?:replay|repeat|restart)(?:s|ing)? (?:the |that |this )?(?:(?:very )?same|previous|preceding|entire)\b/i.test(clause) || /\b(?:replay|repeat|restart)(?:s|ing)?\b[^.!?]{0,75}\bfrom (?:its|the) (?:beginning|start)\b/i.test(clause);
+}
+function h3ActionCutWarnings(prompt, shots, dialogue) {
+  const visual = promptSpans(prompt, dialogue).map((span) => span.quoted ? " " : span.text).join("");
+  const cuts = visual.split("Then cut directly.");
+  const sections = cameraPromptSections(visual, shots.length, false) ?? (cuts.length === shots.length && !/\[Shot \d+\]|^Shot \d+:/im.test(visual) ? cuts : void 0);
+  if (!sections) return ["action_cut_scope_unconfirmed: Number the shot paragraphs to check action continuity and foreground directions at each cut."];
+  const warnings = [];
+  let previousActions = [];
+  let contactBeforeCut = false;
+  for (const [index, section] of sections.entries()) {
+    const shot = shots[index], previous = shots[index - 1];
+    const clauses = section.split(/[.!?;\n]+|(?:,\s*(?:and\s+)?|\band\s+)(?=(?:keep|leave|show)\b)/i).map((s2) => s2.trim()).filter(Boolean);
+    const conflict = conflictingArea(clauses);
+    if (conflict) {
+      const message = "action_framing_conflict: " + shot.id + " shows a subject in the " + conflict.area + " and asks to keep that area empty. Specify what stays visible there.";
+      if (conflict.wholeShot) throw new Error(message);
+      warnings.push(message);
+    }
+    if (/\b(?:POV|point[- ]of[- ]view|first[- ]person)\b/i.test(section) && clauses.some((clause) => /\bforeground\b/i.test(clause) && /\b(?:empty|clear|free of)\b/i.test(clause)) && !clauses.some((clause) => frameArea(clause) && !/\b(?:no|never|without|exclude|hide|empty|clear|free of)\b/i.test(clause))) {
+      warnings.push("action_pov_anchor_unconfirmed: " + shot.id + " asks for a clear foreground in a POV shot. Name the visible cue that identifies the observer if the shot needs one.");
+    }
+    const actions = clauses.filter(
+      (clause) => /\b(?:taps|presses|lands|catches|collides|touches|strikes|bounces|hits|falls)\b/i.test(clause) && !/\b(?:sound|continues|keeps|again|another|second|before|until|without)\b/i.test(clause)
+    ).map((clause) => clause.toLowerCase().replace(/\s+/g, " "));
+    const phaseOverlap = previous?.phase === "start" && shot.phase === "change" && contactBeforeCut;
+    const markedReplay = /\b(?:intentional|deliberate|instant|slow[- ]motion|editorial) replay\b/i.test(section);
+    if (previous && !markedReplay && (!shot.exchange || previous.exchange === shot.exchange) && (phaseOverlap || clauses.some(replayCue) || shot.exchange && actions.some((action2) => previousActions.includes(action2)))) {
+      warnings.push("action_cut_replay: " + previous.id + " \u2192 " + shot.id + " may show the same event twice. Check the outgoing action and the incoming pose. Keep a deliberate replay as directed.");
+    }
+    previousActions = actions;
+    contactBeforeCut = clauses.some((clause) => /\b(?:hits|strikes|makes contact|collides|touches down|lands)\b[^.!?]{0,70}\b(?:before (?:the|we) cut|then cut)\b/i.test(clause) && !/\b(?:never|not|before (?:it|they|he|she)|almost|nearly)\b/i.test(clause));
+  }
+  return warnings;
+}
+
 // src/h3-scene.ts
 var load11 = createRequire14(import.meta.url);
 function scenePayoff(board, shotIds) {
@@ -137373,6 +137465,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   if (timeline.frameCount > H3_FRAMES.max)
     throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
   const owner = board.STRUCTURE?.scenes?.find((scene2) => scene2.no === cards.at(-1)?.scene);
+  const actionShots = cards.map((card) => ({ id: String(card.id), ...actionPhase(card, owner) }));
   const { exitHandleSeconds } = load11("../../skills/produce/references/edit-plan.js");
   const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
   const pacedFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
@@ -137706,6 +137799,11 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
       if (shot.transitionCue || !["open", "hard_cut"].includes(shot.transition))
         paragraph.push(sceneTransitionWords(shot));
       paragraph.push(shotDirectionWords({ ...shot, action: actions[start] }));
+      const current = actionShots[start], next = actionShots[start + 1];
+      if (current.phase === "start" && next?.phase === "change" && next.exchange === current.exchange)
+        paragraph.push("Show the motion up to the last instant before contact, then cut.");
+      if (actionShots[start].phase === "change")
+        paragraph.push("Carry the motion forward from contact into the immediate response.");
       const shotSound = mixDirection(shot.sound, musicCues, `Shot ${start + 1} score: `);
       if (shotSound) paragraph.push("Sound: " + shotSound);
       paragraph.push(...turns[start].map((line) => linePrompt(line, cards[start])));
@@ -137817,6 +137915,8 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     }
   }
   const sourceSound = load11("../../skills/_shared/music-spotting.js").sourceMusicDirection(board, cards[0]?.scene);
+  if (direction.stagedAction || actionShots.some((shot) => shot.phase))
+    warnings.push(...h3ActionCutWarnings(scoped, actionShots, [...spoken]));
   const nativePrompt = withOpeningSoundCues(stored === void 0 ? scoped : [scoped, ...added, ...guideNotes.filter((note) => !stored.includes(note))].join("\n"), cards);
   const prompt = [nativePrompt, sourceSound].filter(Boolean).join("\n");
   if (!backgroundMusic) assertUnscoredPrompt(prompt, [...spoken]);
@@ -139406,7 +139506,8 @@ function recordScenePrompt(plan2) {
   const changedReferencePrompt = plan2.voiceContinuity?.strategy === "reference_voice" && ["astra_genai_scene", "astra_genai_img2video", "astra_genai_msr", "seedance_reference"].includes(plan2.tool);
   const h3Scene = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
   const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
-  const revision2 = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v5" : ".h3-music-off-v5" : "") + ".camera-path-v1.reference-roles-v1.cast-v1";
+  const actionCutVersion = h3Scene && plan2.authoredPrompt === void 0 && plan2.actionReferenceCoverage?.exchanges?.length ? ".action-cut-v1" : "";
+  const revision2 = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v5" : ".h3-music-off-v5" : "") + ".camera-path-v1.reference-roles-v1.cast-v1" + actionCutVersion;
   const file3 = path27.join(plan2.episode, ".work/video-routing/scene-prompts", takeKey(plan2.sceneNo, plan2.part), revision2);
   const digest6 = hash3(plan2.args.prompt);
   fs16.mkdirSync(path27.dirname(file3), { recursive: true });
@@ -140257,6 +140358,7 @@ function withActionReferenceCoverage(plan2, context2) {
   const cards = context2.sceneMembers ?? [];
   const contract3 = load14(structurePath);
   const phased = [];
+  const phasePictures = /* @__PURE__ */ new Map();
   const shots = cards.map((card, index) => {
     const shotId = String(card.id);
     const source3 = (board.SCENES ?? []).find((shot) => shot.id === shotId) ?? card;
@@ -140264,8 +140366,10 @@ function withActionReferenceCoverage(plan2, context2) {
     const opening = phase ? source3.referenceImage || contract3.shotImage(board, source3) || !index && context2.speechRoute?.opening : card.referenceImage;
     if (phase && !opening) throw new Error("shot_image_required: draw " + shotId + " (" + phase.exchange + " " + phase.phase + ") with shot_image.");
     const file3 = fs16.realpathSync(path27.resolve(context2.episode, "storyboard", String(opening)));
-    verifyImageFile(file3);
-    if (!phase) return { shotId, path: file3, fileInRequest: files3.has(file3) };
+    if (!phase) {
+      verifyImageFile(file3);
+      return { shotId, path: file3, fileInRequest: files3.has(file3) };
+    }
     const label = shotId + " shows the " + phase.phase + ' of the exchange "' + phase.exchange + '"';
     const record4 = Object.values(source3.pictureSources ?? {}).find((pin) => pin.image === opening);
     const frame2 = source3.visual?.frames;
@@ -140276,18 +140380,14 @@ function withActionReferenceCoverage(plan2, context2) {
       const seam = cards.length > 1 ? actionExchanges().safeStart(scene, cards, index || 1) : void 0;
       throw new Error("action_image_unbound: " + label + " and " + plan2.tool + " does not receive its picture." + (seam ? " Split the scene into parts at " + String(cards[seam].id) + ", which keeps each exchange whole, and replan each part." : " Free a picture slot or choose an operation that takes every shot picture."));
     }
+    const pictureKey = phase.exchange + "\n" + imagePixelHash(file3);
+    const previous = phasePictures.get(pictureKey);
+    if (previous) throw new Error("action_picture_duplicate: " + previous + " and " + shotId + ' of the exchange "' + phase.exchange + '" show the same pixels. Draw each phase as its own instant.');
+    phasePictures.set(pictureKey, shotId);
     phased.push({ shotId, shotNo: index + 1, exchange: phase.exchange, phase: phase.phase, beat: phase.beat, file: file3 });
     return { shotId, path: file3, fileInRequest: true, exchange: phase.exchange, phase: phase.phase };
   });
   if (phased.length) {
-    const { pictureIdentities } = load14("../../skills/storyboard/references/guide-frames.js");
-    const identities = pictureIdentities(phased.map((row) => row.file));
-    const seen = /* @__PURE__ */ new Map();
-    for (const row of phased) {
-      const key = row.exchange + "\n" + identities.get(row.file), other = seen.get(key);
-      if (other) throw new Error("action_picture_duplicate: " + other + " and " + row.shotId + ' of the exchange "' + row.exchange + '" use the same picture. Draw each phase as its own instant.');
-      seen.set(key, row.shotId);
-    }
     const sent = typeof plan2.args.prompt === "string" ? plan2.args.prompt : plan2.sceneRequest?.prompt ?? "";
     const marks = [...sent.matchAll(/\[Shot (\d+)\]|(?:^|\n)[ \t]*Shot (\d+):/g)].map((mark) => ({ no: Number(mark[1] ?? mark[2]), at: mark.index }));
     const cuts = sent.split("Then cut directly.");
