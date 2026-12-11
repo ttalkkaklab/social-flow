@@ -508,14 +508,14 @@ var require_graceful_fs = __commonJS({
         return close;
       })(fs8.close);
       fs8.closeSync = (function(fs$closeSync) {
-        function closeSync2(fd) {
+        function closeSync3(fd) {
           fs$closeSync.apply(fs8, arguments);
           resetQueue();
         }
-        Object.defineProperty(closeSync2, previousSymbol, {
+        Object.defineProperty(closeSync3, previousSymbol, {
           value: fs$closeSync
         });
-        return closeSync2;
+        return closeSync3;
       })(fs8.closeSync);
       if (/\bgfs4\b/i.test(process.env.NODE_DEBUG || "")) {
         process.on("exit", function() {
@@ -51013,13 +51013,13 @@ var receiptSchema = cameraAssessment.extend({
 
 // src/fasth3-omni.ts
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync as readFileSync2, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync2, readdirSync, rmSync as rmSync2, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as join2 } from "node:path";
 
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { closeSync as closeSync2, mkdtempSync, openSync as openSync2, readFileSync, readSync, rmSync } from "node:fs";
 function imageMetadata(bytes) {
   let width = 0, height = 0, mimeType = "";
   if (bytes.length >= 33 && bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) && bytes.toString("ascii", 12, 16) === "IHDR") {
@@ -51109,7 +51109,7 @@ function ffmpeg(args) {
 }
 function buildFasth3Body(raw) {
   const r2 = fasth3OmniSchema.parse(raw);
-  const temp = mkdtempSync(join2(tmpdir(), "fasth3-refs-"));
+  const temp = mkdtempSync2(join2(tmpdir(), "fasth3-refs-"));
   let encodedBytes = 0;
   const encode = (file2) => {
     encodedBytes += 4 * Math.ceil(statSync(file2).size / 3);
@@ -51160,7 +51160,7 @@ function buildFasth3Body(raw) {
       ref_audios: audios
     };
   } finally {
-    rmSync(temp, { recursive: true, force: true });
+    rmSync2(temp, { recursive: true, force: true });
   }
 }
 
@@ -52366,7 +52366,7 @@ var HOSTED_VIDEO_ROUTES = {
 import { createRequire as createRequire9 } from "node:module";
 
 // src/mlx-serve-client.ts
-import { existsSync as existsSync3, mkdtempSync as mkdtempSync2, readFileSync as readFileSync4, rmSync as rmSync2, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync3, mkdtempSync as mkdtempSync3, readFileSync as readFileSync4, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
 var import_undici3 = __toESM(require_undici(), 1);
 
 // src/image-models.ts
