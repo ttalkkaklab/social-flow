@@ -1123,7 +1123,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load16();
+          load17();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1183,7 +1183,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load16 = function load17() {
+      load17 = function load18() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1200,7 +1200,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load16;
+      module.exports.load = load17;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1236,7 +1236,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load16;
+    var load17;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -2492,7 +2492,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load16;
+    exports.load = load17;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -2628,7 +2628,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load16() {
+    function load17() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -2666,7 +2666,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load16;
+    exports.load = load17;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -2808,7 +2808,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load16() {
+    function load17() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -2953,7 +2953,7 @@ var require_dist = __commonJS({
     var https_1 = __require("https");
     __exportStar(require_helpers(), exports);
     var INTERNAL = /* @__PURE__ */ Symbol("AgentBaseInternalState");
-    var Agent3 = class extends http3.Agent {
+    var Agent4 = class extends http3.Agent {
       constructor(opts) {
         super(opts);
         this[INTERNAL] = {};
@@ -3064,7 +3064,7 @@ var require_dist = __commonJS({
         }
       }
     };
-    exports.Agent = Agent3;
+    exports.Agent = Agent4;
   }
 });
 
@@ -29724,7 +29724,7 @@ var require_agent = __commonJS({
     function defaultFactory(origin, opts) {
       return opts && opts.connections === 1 ? new Client(origin, opts) : new Pool(origin, opts);
     }
-    var Agent3 = class extends DispatcherBase {
+    var Agent4 = class extends DispatcherBase {
       constructor({ factory = defaultFactory, maxOrigins = Infinity, connect, ...options } = {}) {
         if (typeof factory !== "function") {
           throw new InvalidArgumentError("factory must be a function.");
@@ -29833,7 +29833,7 @@ var require_agent = __commonJS({
         return allClientStats;
       }
     };
-    module.exports = Agent3;
+    module.exports = Agent4;
   }
 });
 
@@ -30539,7 +30539,7 @@ var require_proxy_agent = __commonJS({
   "node_modules/undici/lib/dispatcher/proxy-agent.js"(exports, module) {
     "use strict";
     var { kProxy, kClose, kDestroy, kDispatch } = require_symbols();
-    var Agent3 = require_agent();
+    var Agent4 = require_agent();
     var Pool = require_pool();
     var DispatcherBase = require_dispatcher_base();
     var { InvalidArgumentError, RequestAbortedError, SecureProxyConnectionError } = require_errors();
@@ -30670,7 +30670,7 @@ var require_proxy_agent = __commonJS({
         } else {
           this[kClient] = clientFactory(url, { connect });
         }
-        this[kAgent] = new Agent3({
+        this[kAgent] = new Agent4({
           ...opts,
           factory,
           connect: async (opts2, callback) => {
@@ -30798,7 +30798,7 @@ var require_env_http_proxy_agent = __commonJS({
     var DispatcherBase = require_dispatcher_base();
     var { kClose, kDestroy, kClosed, kDestroyed, kDispatch, kNoProxyAgent, kHttpProxyAgent, kHttpsProxyAgent } = require_symbols();
     var ProxyAgent = require_proxy_agent();
-    var Agent3 = require_agent();
+    var Agent4 = require_agent();
     var DEFAULT_PORTS = {
       "http:": 80,
       "https:": 443
@@ -30811,7 +30811,7 @@ var require_env_http_proxy_agent = __commonJS({
         super();
         this.#opts = opts;
         const { httpProxy, httpsProxy, noProxy, ...agentOpts } = opts;
-        this[kNoProxyAgent] = new Agent3(agentOpts);
+        this[kNoProxyAgent] = new Agent4(agentOpts);
         const HTTP_PROXY = httpProxy ?? process.env.http_proxy ?? process.env.HTTP_PROXY;
         if (HTTP_PROXY) {
           this[kHttpProxyAgent] = new ProxyAgent({ ...agentOpts, uri: HTTP_PROXY });
@@ -33509,7 +33509,7 @@ var require_mock_agent = __commonJS({
   "node_modules/undici/lib/mock/mock-agent.js"(exports, module) {
     "use strict";
     var { kClients } = require_symbols();
-    var Agent3 = require_agent();
+    var Agent4 = require_agent();
     var {
       kAgent,
       kMockAgentSet,
@@ -33547,7 +33547,7 @@ var require_mock_agent = __commonJS({
         if (opts?.agent && typeof opts.agent.dispatch !== "function") {
           throw new InvalidArgumentError("Argument opts.agent must implement Agent");
         }
-        const agent = opts?.agent ? opts.agent : new Agent3(opts);
+        const agent = opts?.agent ? opts.agent : new Agent4(opts);
         this[kAgent] = agent;
         this[kClients] = agent[kClients];
         this[kOptions] = mockOptions;
@@ -34154,7 +34154,7 @@ var require_snapshot_recorder = __commonJS({
 var require_snapshot_agent = __commonJS({
   "node_modules/undici/lib/mock/snapshot-agent.js"(exports, module) {
     "use strict";
-    var Agent3 = require_agent();
+    var Agent4 = require_agent();
     var MockAgent = require_mock_agent();
     var { SnapshotRecorder } = require_snapshot_recorder();
     var WrapHandler = require_wrap_handler();
@@ -34205,7 +34205,7 @@ var require_snapshot_agent = __commonJS({
         });
         this[kSnapshotLoaded] = false;
         if (this[kSnapshotMode] === "record" || this[kSnapshotMode] === "update" || this[kSnapshotMode] === "playback" && opts.excludeUrls && opts.excludeUrls.length > 0) {
-          this[kRealAgent] = new Agent3(opts);
+          this[kRealAgent] = new Agent4(opts);
         }
         if ((this[kSnapshotMode] === "playback" || this[kSnapshotMode] === "update") && this[kSnapshotPath]) {
           this.loadSnapshots().catch(() => {
@@ -34444,9 +34444,9 @@ var require_global2 = __commonJS({
     var globalDispatcher = /* @__PURE__ */ Symbol.for("undici.globalDispatcher.2");
     var legacyGlobalDispatcher = /* @__PURE__ */ Symbol.for("undici.globalDispatcher.1");
     var { InvalidArgumentError } = require_errors();
-    var Agent3 = require_agent();
+    var Agent4 = require_agent();
     if (getGlobalDispatcher() === void 0) {
-      setGlobalDispatcher(new Agent3());
+      setGlobalDispatcher(new Agent4());
     }
     function setGlobalDispatcher(agent) {
       if (!agent || typeof agent.dispatch !== "function") {
@@ -45661,7 +45661,7 @@ var require_undici = __commonJS({
     var Pool = require_pool();
     var BalancedPool = require_balanced_pool();
     var RoundRobinPool = require_round_robin_pool();
-    var Agent3 = require_agent();
+    var Agent4 = require_agent();
     var ProxyAgent = require_proxy_agent();
     var Socks5ProxyAgent = require_socks5_proxy_agent();
     var EnvHttpProxyAgent = require_env_http_proxy_agent();
@@ -45688,7 +45688,7 @@ var require_undici = __commonJS({
     module.exports.Pool = Pool;
     module.exports.BalancedPool = BalancedPool;
     module.exports.RoundRobinPool = RoundRobinPool;
-    module.exports.Agent = Agent3;
+    module.exports.Agent = Agent4;
     module.exports.ProxyAgent = ProxyAgent;
     module.exports.Socks5ProxyAgent = Socks5ProxyAgent;
     module.exports.EnvHttpProxyAgent = EnvHttpProxyAgent;
@@ -45961,12 +45961,31 @@ function expressionWords(shot, names = {}) {
   return Object.entries(object(object(shot.visual).expression)).filter(([, cue]) => text(cue)).map(([id2, cue]) => `${names[id2] && !nonEnglishOutsideQuotes(names[id2]) ? names[id2] : id2}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
 }
 var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
+var microMoves = {
+  "dolly in": ["pushes in", "toward", ""],
+  "dolly out": ["pulls back", "from", ""],
+  "truck parallel to the subject": ["trucks sideways", "alongside", ""],
+  handheld: ["moves handheld", "with", ", with only subtle breathing"]
+};
+function cameraLanding(camera) {
+  const end = text(camera.end);
+  if (end || text(camera.amplitude) !== "micro") return end;
+  const target = text(camera.target) || "the subject", scale = Number(camera.scale);
+  const percent2 = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
+  return percent2 ? "the same framing with " + target + " about " + percent2 + "% " + (scale > 1 ? "larger" : "smaller") : "the same framing on " + target;
+}
 function cameraMoveWords(camera) {
   const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
   if (!movement) return "";
   const cue = text(camera.cue);
   if (cue) return sentence("Camera cue: " + cue) + " " + cameraMoveWords({ ...camera, cue: void 0 });
   if (heldMove.test(movement)) return "The camera holds a static frame.";
+  const micro = text(camera.amplitude) === "micro" && microMoves[movement.toLowerCase()];
+  if (micro) {
+    const wording = text(camera.wording);
+    const size = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
+    return sentence("The camera " + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
+  }
   const catalogue = load2("../../skills/storyboard/references/film-techniques.js");
   const name2 = movement.toLowerCase().replace(/-/g, " ");
   const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
@@ -46119,7 +46138,7 @@ function shotVisualDirection(shot, concise = false) {
     on: text(t2.on),
     entry: catalogue.byId[text(t2.id)]
   }));
-  const movement = text(camera.movement), settle = text(camera.end), moveWords = cameraMoveWords(camera);
+  const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
   const rack = picked.find((t2) => t2.entry?.fields.focus);
   const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : ""));
   const size = words.frameSizeWords(frame2.size, camera, views.withoutPeople(shot), frame2.cutRole) || !viewWords && frame2.crop || "", angle = words.ANGLE_WORDS[frame2.angle];
@@ -46146,7 +46165,7 @@ function resolvedDirection(scene, cards) {
 }
 function attributeWords(key, row, camera = {}) {
   if (key === "soundPerspective") return row.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
-  if (key === "camera" && row.route) return cameraMoveWords({ ...row.route, movement: row.value }) + " " + sentence("Final composition: " + row.route.end);
+  if (key === "camera" && row.route) return cameraMoveWords({ ...row.route, movement: row.value, wording: row.wording }) + " " + sentence("Final composition: " + cameraLanding(row.route));
   if (key === "cameraPolicy") return sentence(row.value);
   if (key === "camera") return row.id || row.source === "shot" ? cameraMoveWords({ ...row.source === "shot" ? camera : {}, speed: row.speed, movement: row.source === "shot" ? row.value : directions().movement(row.id) }) : row.value;
   return nonEnglishOutsideQuotes(row.value) ? "" : sentence(directions().labels[key][1] + ": " + row.value);
@@ -46242,7 +46261,7 @@ function compileVideoPrompt(shot, source, names = {}, options = {}) {
     ...fitWarnings,
     ...cameraDrift([source.action, source.end].filter(Boolean).join("\n"), movement) === "contradicted" ? ["camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera."] : [],
     // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
-    ...movement ? [] : ["camera_move_unset: no camera move is chosen, so the video model decides the camera \u2014 set shot_icons move (camera.static for a deliberate hold)"],
+    ...movement || options.cameraUnset ? [] : ["camera_move_unset: no camera move is chosen, so the video model decides the camera \u2014 set shot_icons move (camera.static for a deliberate hold)"],
     ...movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [],
     ...bindings.filter((b) => b.value !== void 0 && b.via === "unmapped" && b.attribute !== "move").map((b) => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
     ...rack && !(rack.from && rack.to) ? ["the rack focus names no subjects \u2014 give focus.from and focus.to in shot_icons"] : []
@@ -50329,20 +50348,48 @@ var load4 = createRequire4(import.meta.url);
 var movingTechnique = sceneText.refine((id2) => {
   const move = load4("../../skills/storyboard/references/scene-direction.js").movement(id2);
   return !!move && move !== "static";
-}, "Choose a moving camera technique. Unlisted beats hold their framing.");
+}, "Choose a moving camera technique. A beat that holds goes in cameraHolds or follows cameraRest.");
+var MICRO_TECHNIQUES = ["camera.dolly-in", "camera.dolly-out", "camera.side-tracking", "camera.handheld"];
+var cameraMoveSchema = external_exports.object({
+  pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
+  technique: movingTechnique,
+  cue: sceneText,
+  target: sceneText,
+  path: sceneText.optional().describe("Route of a full move. A micro move has none."),
+  end: sceneText.optional().describe("Landing composition. Required on a full move; on a micro move it replaces the landing derived from scale."),
+  speed: external_exports.enum(["slow", "steady", "fast"]).optional(),
+  amplitude: external_exports.enum(["full", "micro"]).optional().describe("full (default) is a move the viewer notices and needs cue, target, path and end with drawn start and end guides. micro is a barely noticed push, pull, sideways truck or handheld breath with cue and target; it draws nothing more."),
+  scale: external_exports.number().min(0.9).max(1.1).optional().describe("Subject size at the landing against the opening on a micro dolly: 1.06 pushes in 6%, 0.94 pulls back 6%. A push-in takes 1.01 to 1.10, a pull-back 0.90 to 0.99.")
+}).strict().superRefine((row, ctx) => {
+  const issue = (path11, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path11], message });
+  if (row.amplitude !== "micro") {
+    if (row.path === void 0) issue("path", "Required");
+    if (row.end === void 0) issue("end", "Required");
+    if (row.scale !== void 0) issue("scale", 'scale belongs to a micro dolly; set amplitude "micro"');
+    return;
+  }
+  if (!MICRO_TECHNIQUES.includes(row.technique)) issue("technique", "A micro move is " + MICRO_TECHNIQUES.join(", "));
+  if (row.path !== void 0) issue("path", "A micro move has no route; remove path");
+  if (row.speed !== void 0 && row.speed !== "slow") issue("speed", "A micro move is slow");
+  const dolly = row.technique === "camera.dolly-in" ? 1 : row.technique === "camera.dolly-out" ? -1 : 0;
+  if (!dolly && row.scale !== void 0) issue("scale", "scale applies to camera.dolly-in and camera.dolly-out");
+  if (dolly && row.scale === void 0) issue("scale", "A micro dolly needs scale between 0.90 and 1.10");
+  if (dolly > 0 && row.scale !== void 0 && row.scale < 1.01) issue("scale", "A push-in grows the subject: use a scale from 1.01 to 1.10");
+  if (dolly < 0 && row.scale !== void 0 && row.scale > 0.99) issue("scale", "A pull-back shrinks the subject: use a scale from 0.90 to 0.99");
+});
 var sceneDefaultsSchema = external_exports.object({
-  cameraMoves: external_exports.array(external_exports.object({
-    pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
-    technique: movingTechnique,
-    cue: sceneText,
-    target: sceneText,
-    path: sceneText,
-    end: sceneText,
-    speed: external_exports.enum(["slow", "steady", "fast"]).optional()
-  }).strict()).refine(
+  cameraMoves: external_exports.array(cameraMoveSchema).refine(
     (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
     "Give each moving setup one camera route"
-  ).optional().describe("Scene-owned camera moves in viewing order. Use [] for a held scene. Unlisted beats hold. Each moving shot needs guideFrames marked cameraAnchor start, optional via, and end."),
+  ).optional().describe("Scene-owned camera moves in viewing order. Use [] when no beat moves. A full move needs guideFrames marked cameraAnchor start, optional via, and end on its shot. A beat listed nowhere follows cameraRest."),
+  cameraHolds: external_exports.array(external_exports.object({
+    pictureBeat: external_exports.string().trim().min(1).describe("Key of the picture beat that holds"),
+    reason: sceneText.describe("One English sentence: why the audience stays in this held frame. It is kept on the board and is not sent to the video model.")
+  }).strict()).refine(
+    (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
+    "Give each held beat one reason"
+  ).optional().describe("Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
+  cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
   camera: sceneText.refine((id2) => !!load4("../../skills/storyboard/references/scene-direction.js").movement(id2), "Choose a movement ID from the camera catalogue").optional(),
   cameraPolicy: sceneText.optional(),
   depthPolicy: sceneText.optional(),
@@ -50352,7 +50399,7 @@ var sceneDefaultsSchema = external_exports.object({
   continuity: sceneText.optional(),
   lighting: sceneText.optional(),
   attention: sceneText.optional()
-}).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
+}).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
 var transitionCueSchema = sceneText.describe("Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.");
 var shotTimelineSchema = external_exports.object({
@@ -50426,7 +50473,7 @@ var referenceContinuitySchema = external_exports.object({
   "Reference continuity groups must end at increasing card numbers."
 );
 var sceneVideoDirectionSchema = external_exports.object({
-  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase or choreographed action. Prepare a composition for each shot and use the available picture slots for the cast and changes in action."),
+  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Each phase is its own shot, picture and video reference. Set false when no contact is staged; a new board requires true or false on every scene direction."),
   referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
@@ -52320,7 +52367,7 @@ import { createRequire as createRequire9 } from "node:module";
 
 // src/mlx-serve-client.ts
 import { existsSync as existsSync3, mkdtempSync as mkdtempSync2, readFileSync as readFileSync4, rmSync as rmSync2, writeFileSync as writeFileSync3 } from "node:fs";
-var import_undici2 = __toESM(require_undici(), 1);
+var import_undici3 = __toESM(require_undici(), 1);
 
 // src/image-models.ts
 var GPT_IMAGE_MODELS = [
@@ -52374,12 +52421,22 @@ function validateMlxImageOperation(model3, operation, args) {
 }
 
 // src/http.ts
+var import_undici2 = __toESM(require_undici(), 1);
+var UNDICI_HEADERS_TIMEOUT_MS = 3e5;
+var patientAgents = /* @__PURE__ */ new Map();
+function dispatcherFor(timeoutMs, dispatcher) {
+  if (dispatcher || timeoutMs <= UNDICI_HEADERS_TIMEOUT_MS) return dispatcher;
+  let agent = patientAgents.get(timeoutMs);
+  if (!agent) patientAgents.set(timeoutMs, agent = new import_undici2.Agent({ headersTimeout: timeoutMs, bodyTimeout: timeoutMs }));
+  return agent;
+}
 async function requestRaw(method, url, headers2, body, timeoutMs, dispatcher) {
   const effectiveTimeoutMs = timeoutMs ?? config.requestTimeoutMs;
+  const agent = dispatcherFor(effectiveTimeoutMs, dispatcher);
   try {
     const res2 = await fetch(url, {
       method: method.toUpperCase(),
-      ...dispatcher ? { dispatcher } : {},
+      ...agent ? { dispatcher: agent } : {},
       headers: {
         ...body !== void 0 ? { "Content-Type": "application/json" } : {},
         ...headers2
@@ -52402,10 +52459,10 @@ async function requestRaw(method, url, headers2, body, timeoutMs, dispatcher) {
 var MLX_LOAD_TIMEOUT_MS = 10 * 6e4;
 var MLX_IMAGE_TIMEOUT_MS = 15 * 6e4;
 var MLX_MUSIC_TIMEOUT_MS = 30 * 6e4;
-var musicTransport = new import_undici2.Agent({ headersTimeout: MLX_MUSIC_TIMEOUT_MS, bodyTimeout: MLX_MUSIC_TIMEOUT_MS });
+var musicTransport = new import_undici3.Agent({ headersTimeout: MLX_MUSIC_TIMEOUT_MS, bodyTimeout: MLX_MUSIC_TIMEOUT_MS });
 var MLX_VIDEO_TIMEOUT_MS = 20 * 6e4;
 var H3_RENDER_TIMEOUT_MS = 90 * 6e4;
-var h3RenderTransport = new import_undici2.Agent({ headersTimeout: H3_RENDER_TIMEOUT_MS, bodyTimeout: H3_RENDER_TIMEOUT_MS });
+var h3RenderTransport = new import_undici3.Agent({ headersTimeout: H3_RENDER_TIMEOUT_MS, bodyTimeout: H3_RENDER_TIMEOUT_MS });
 var MLX_MESH_TIMEOUT_MS = 15 * 6e4;
 var MAX_VIDEO_RGB_BYTES = 768 * 1024 * 1024;
 var MLX_IMAGE_DIMENSION_STEP = 16;
@@ -52465,6 +52522,7 @@ var mlxImageEditSchema = external_exports.object({
   height: imageDimension.optional(),
   steps: external_exports.number().int().min(1).max(100).optional(),
   seed: external_exports.number().int().min(0).optional(),
+  refResolution: external_exports.number().int().min(256).max(1024).optional().describe("Qwen-Image only: the side each input picture is read at (server default 1024). Three or more pictures default to 512."),
   outputPath: external_exports.string().optional(),
   filename: bareFilenameSchema("image").optional()
 }).superRefine((value, ctx) => {
@@ -54941,7 +54999,7 @@ var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketed
 var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
 // src/video-routing.ts
-import { createRequire as createRequire17 } from "node:module";
+import { createRequire as createRequire18 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // src/video-pricing.ts
@@ -55133,6 +55191,10 @@ function charUnits(args) {
 // src/video-pricing.ts
 var PRICE_FILE = fileURLToPath3(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
 
+// src/camera-guide.ts
+import { createRequire as createRequire14 } from "node:module";
+var load12 = createRequire14(import.meta.url);
+
 // src/project.ts
 import * as nodeModule2 from "node:module";
 import { dirname as dirname5, join as join5, resolve as resolve4 } from "node:path";
@@ -55185,14 +55247,14 @@ var workflowSchema = external_exports.object({
   entries: external_exports.array(entrySchema).optional(),
   notApplicable: external_exports.string().optional()
 }).strict();
-var load12 = nodeModule3.createRequire(import.meta.url);
+var load13 = nodeModule3.createRequire(import.meta.url);
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire16 } from "node:module";
-var load13 = createRequire16(import.meta.url);
+import { createRequire as createRequire17 } from "node:module";
+var load14 = createRequire17(import.meta.url);
 
 // src/video-routing.ts
-var load14 = createRequire17(import.meta.url);
+var load15 = createRequire18(import.meta.url);
 var shared = fileURLToPath5(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath5(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath5(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -55223,7 +55285,7 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
-  load14("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+  load15("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
     model: model3,
     scene,
@@ -55338,7 +55400,7 @@ var h3JobSchema = generationSchema.extend({
 });
 
 // src/image-routing.ts
-import { createRequire as createRequire18 } from "node:module";
+import { createRequire as createRequire19 } from "node:module";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
 
 // src/image-client.ts
@@ -55511,7 +55573,7 @@ var imageJobSchema = external_exports.object({
 var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
 
 // src/image-routing.ts
-var load15 = createRequire18(import.meta.url);
+var load16 = createRequire19(import.meta.url);
 var selectionHelper = fileURLToPath6(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -55698,6 +55760,10 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
   summary: nonEmpty.describe("What the viewer sees here, in the story language"),
   opening: nonEmpty.refine((value) => !nonEnglishOutsideQuotes(value), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out."),
   setupId: nonEmpty.optional().describe("Camera setup for this opening. A cut to a different setup begins a new picture beat."),
+  action: external_exports.object({
+    exchange: nonEmpty.describe("Stable key of one cause and effect in this scene: a strike, a throw, a shot at goal"),
+    phase: external_exports.enum(["start", "change", "reaction"]).describe("start: the move begins, nothing touched yet. change: the instant of contact. reaction: its visible result on the one who received it.")
+  }).strict().optional().describe("On a staged action scene, the phase of an exchange this picture shows. Every exchange has one start, one change and at least one reaction, in that order, each on its own beat."),
   boundaryReasons: external_exports.array(external_exports.enum(["speaker", "sentence", "setup", "visual"])).nonempty().optional(),
   sourceSpeech: external_exports.object({ sentenceId: nonEmpty, source: nonEmpty, text: nonEmpty, start: external_exports.number().int().nonnegative(), end: external_exports.number().int().positive() }).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence").optional(),
   scenarioEvidence: external_exports.record(nonEmpty, nonEmpty).optional().describe("For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot."),
@@ -55709,7 +55775,7 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
     if (!span) continue;
     const prior = positions.get(span.sentenceId);
     if (prior && prior.source !== span.source || span.start < (prior?.end ?? 0) || span.source.slice(prior?.end ?? 0, span.start).trim()) {
-      ctx.addIssue({ code: "custom", path: [i2, "sourceSpeech"], message: "Keep fragments of each locked sentence complete, in order and from the same source." });
+      ctx.addIssue({ code: "custom", path: [i2, "sourceSpeech"], message: "Keep the spans of each locked line complete, in order and from the same source." });
     }
     positions.set(span.sentenceId, { source: span.source, end: span.end });
   }
@@ -56102,6 +56168,7 @@ var storySequenceSchema = external_exports.object({
 var storySceneSchema = external_exports.object({
   expectedBoardRevision: reviewedBoardSchema,
   path: outlinePath,
+  sceneCameraVersion: external_exports.literal(2).optional().describe("Raise a sceneCameraVersion 1 board to 2 with this write, so its scenes can take cameraHolds, cameraRest and micro moves. Beats listed nowhere keep locking until a scene sets cameraRest. A board never goes back."),
   split: external_exports.object({
     beforeShot: shotIdSchema.describe("First existing shot of the second scene. The first scene must retain at least one shot."),
     newSceneNo: external_exports.number().int().positive().optional().describe("Number of the second part in playback order. By default the two parts and all following scenes are numbered consecutively.")
@@ -56152,9 +56219,9 @@ var storyShotSchema = external_exports.object({
 var musicSeconds = external_exports.number().finite().nonnegative();
 var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
 var dramaticCue = external_exports.object({
-  roles: cueRoles.optional(),
-  motifSubject: nonEmpty.optional(),
-  worldSource: nonEmpty.optional(),
+  roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. They open the ACE brief music_plan composes"),
+  motifSubject: nonEmpty.optional().describe("The person, faction or event a leitmotif stands for, in English: it opens the ACE brief"),
+  worldSource: nonEmpty.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
 }).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
 var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
@@ -56186,6 +56253,7 @@ var storyMusicSchema = external_exports.object({
     gain: external_exports.array(external_exports.object({ atSeconds: musicSeconds, gainDb: external_exports.number().finite().min(-60).max(12) }).strict()).optional(),
     start: musicAnchorSchema.optional(),
     end: musicAnchorSchema.optional(),
+    section: nonEmpty.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
     sourceStartSeconds: musicSeconds.optional(),
     fadeInSeconds: musicSeconds.optional(),
     fadeOutSeconds: musicSeconds.optional(),
@@ -56356,8 +56424,8 @@ function compileActing(text3, acting, voice) {
 }
 
 // src/tts-models.ts
-import { createRequire as createRequire21 } from "node:module";
-var shared2 = () => createRequire21(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire22 } from "node:module";
+var shared2 = () => createRequire22(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared2().resolveTtsModel(provider, model3);
 }

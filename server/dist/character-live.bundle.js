@@ -9769,7 +9769,7 @@ var require_agent = __commonJS({
     function defaultFactory(origin, opts) {
       return opts && opts.connections === 1 ? new Client(origin, opts) : new Pool(origin, opts);
     }
-    var Agent2 = class extends DispatcherBase {
+    var Agent3 = class extends DispatcherBase {
       constructor({ factory = defaultFactory, maxOrigins = Infinity, connect, ...options } = {}) {
         if (typeof factory !== "function") {
           throw new InvalidArgumentError("factory must be a function.");
@@ -9878,7 +9878,7 @@ var require_agent = __commonJS({
         return allClientStats;
       }
     };
-    module.exports = Agent2;
+    module.exports = Agent3;
   }
 });
 
@@ -10584,7 +10584,7 @@ var require_proxy_agent = __commonJS({
   "node_modules/undici/lib/dispatcher/proxy-agent.js"(exports, module) {
     "use strict";
     var { kProxy, kClose, kDestroy, kDispatch } = require_symbols();
-    var Agent2 = require_agent();
+    var Agent3 = require_agent();
     var Pool = require_pool();
     var DispatcherBase = require_dispatcher_base();
     var { InvalidArgumentError, RequestAbortedError, SecureProxyConnectionError } = require_errors();
@@ -10715,7 +10715,7 @@ var require_proxy_agent = __commonJS({
         } else {
           this[kClient] = clientFactory(url, { connect });
         }
-        this[kAgent] = new Agent2({
+        this[kAgent] = new Agent3({
           ...opts,
           factory,
           connect: async (opts2, callback) => {
@@ -10843,7 +10843,7 @@ var require_env_http_proxy_agent = __commonJS({
     var DispatcherBase = require_dispatcher_base();
     var { kClose, kDestroy, kClosed, kDestroyed, kDispatch, kNoProxyAgent, kHttpProxyAgent, kHttpsProxyAgent } = require_symbols();
     var ProxyAgent = require_proxy_agent();
-    var Agent2 = require_agent();
+    var Agent3 = require_agent();
     var DEFAULT_PORTS = {
       "http:": 80,
       "https:": 443
@@ -10856,7 +10856,7 @@ var require_env_http_proxy_agent = __commonJS({
         super();
         this.#opts = opts;
         const { httpProxy, httpsProxy, noProxy, ...agentOpts } = opts;
-        this[kNoProxyAgent] = new Agent2(agentOpts);
+        this[kNoProxyAgent] = new Agent3(agentOpts);
         const HTTP_PROXY = httpProxy ?? process.env.http_proxy ?? process.env.HTTP_PROXY;
         if (HTTP_PROXY) {
           this[kHttpProxyAgent] = new ProxyAgent({ ...agentOpts, uri: HTTP_PROXY });
@@ -13554,7 +13554,7 @@ var require_mock_agent = __commonJS({
   "node_modules/undici/lib/mock/mock-agent.js"(exports, module) {
     "use strict";
     var { kClients } = require_symbols();
-    var Agent2 = require_agent();
+    var Agent3 = require_agent();
     var {
       kAgent,
       kMockAgentSet,
@@ -13592,7 +13592,7 @@ var require_mock_agent = __commonJS({
         if (opts?.agent && typeof opts.agent.dispatch !== "function") {
           throw new InvalidArgumentError("Argument opts.agent must implement Agent");
         }
-        const agent = opts?.agent ? opts.agent : new Agent2(opts);
+        const agent = opts?.agent ? opts.agent : new Agent3(opts);
         this[kAgent] = agent;
         this[kClients] = agent[kClients];
         this[kOptions] = mockOptions;
@@ -14199,7 +14199,7 @@ var require_snapshot_recorder = __commonJS({
 var require_snapshot_agent = __commonJS({
   "node_modules/undici/lib/mock/snapshot-agent.js"(exports, module) {
     "use strict";
-    var Agent2 = require_agent();
+    var Agent3 = require_agent();
     var MockAgent = require_mock_agent();
     var { SnapshotRecorder } = require_snapshot_recorder();
     var WrapHandler = require_wrap_handler();
@@ -14250,7 +14250,7 @@ var require_snapshot_agent = __commonJS({
         });
         this[kSnapshotLoaded] = false;
         if (this[kSnapshotMode] === "record" || this[kSnapshotMode] === "update" || this[kSnapshotMode] === "playback" && opts.excludeUrls && opts.excludeUrls.length > 0) {
-          this[kRealAgent] = new Agent2(opts);
+          this[kRealAgent] = new Agent3(opts);
         }
         if ((this[kSnapshotMode] === "playback" || this[kSnapshotMode] === "update") && this[kSnapshotPath]) {
           this.loadSnapshots().catch(() => {
@@ -14489,9 +14489,9 @@ var require_global2 = __commonJS({
     var globalDispatcher = /* @__PURE__ */ Symbol.for("undici.globalDispatcher.2");
     var legacyGlobalDispatcher = /* @__PURE__ */ Symbol.for("undici.globalDispatcher.1");
     var { InvalidArgumentError } = require_errors();
-    var Agent2 = require_agent();
+    var Agent3 = require_agent();
     if (getGlobalDispatcher() === void 0) {
-      setGlobalDispatcher(new Agent2());
+      setGlobalDispatcher(new Agent3());
     }
     function setGlobalDispatcher(agent) {
       if (!agent || typeof agent.dispatch !== "function") {
@@ -25706,7 +25706,7 @@ var require_undici = __commonJS({
     var Pool = require_pool();
     var BalancedPool = require_balanced_pool();
     var RoundRobinPool = require_round_robin_pool();
-    var Agent2 = require_agent();
+    var Agent3 = require_agent();
     var ProxyAgent = require_proxy_agent();
     var Socks5ProxyAgent = require_socks5_proxy_agent();
     var EnvHttpProxyAgent = require_env_http_proxy_agent();
@@ -25733,7 +25733,7 @@ var require_undici = __commonJS({
     module.exports.Pool = Pool;
     module.exports.BalancedPool = BalancedPool;
     module.exports.RoundRobinPool = RoundRobinPool;
-    module.exports.Agent = Agent2;
+    module.exports.Agent = Agent3;
     module.exports.ProxyAgent = ProxyAgent;
     module.exports.Socks5ProxyAgent = Socks5ProxyAgent;
     module.exports.EnvHttpProxyAgent = EnvHttpProxyAgent;
@@ -34615,20 +34615,48 @@ var load2 = createRequire2(import.meta.url);
 var movingTechnique = sceneText.refine((id2) => {
   const move = load2("../../skills/storyboard/references/scene-direction.js").movement(id2);
   return !!move && move !== "static";
-}, "Choose a moving camera technique. Unlisted beats hold their framing.");
+}, "Choose a moving camera technique. A beat that holds goes in cameraHolds or follows cameraRest.");
+var MICRO_TECHNIQUES = ["camera.dolly-in", "camera.dolly-out", "camera.side-tracking", "camera.handheld"];
+var cameraMoveSchema = external_exports.object({
+  pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
+  technique: movingTechnique,
+  cue: sceneText,
+  target: sceneText,
+  path: sceneText.optional().describe("Route of a full move. A micro move has none."),
+  end: sceneText.optional().describe("Landing composition. Required on a full move; on a micro move it replaces the landing derived from scale."),
+  speed: external_exports.enum(["slow", "steady", "fast"]).optional(),
+  amplitude: external_exports.enum(["full", "micro"]).optional().describe("full (default) is a move the viewer notices and needs cue, target, path and end with drawn start and end guides. micro is a barely noticed push, pull, sideways truck or handheld breath with cue and target; it draws nothing more."),
+  scale: external_exports.number().min(0.9).max(1.1).optional().describe("Subject size at the landing against the opening on a micro dolly: 1.06 pushes in 6%, 0.94 pulls back 6%. A push-in takes 1.01 to 1.10, a pull-back 0.90 to 0.99.")
+}).strict().superRefine((row, ctx) => {
+  const issue = (path7, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path7], message });
+  if (row.amplitude !== "micro") {
+    if (row.path === void 0) issue("path", "Required");
+    if (row.end === void 0) issue("end", "Required");
+    if (row.scale !== void 0) issue("scale", 'scale belongs to a micro dolly; set amplitude "micro"');
+    return;
+  }
+  if (!MICRO_TECHNIQUES.includes(row.technique)) issue("technique", "A micro move is " + MICRO_TECHNIQUES.join(", "));
+  if (row.path !== void 0) issue("path", "A micro move has no route; remove path");
+  if (row.speed !== void 0 && row.speed !== "slow") issue("speed", "A micro move is slow");
+  const dolly = row.technique === "camera.dolly-in" ? 1 : row.technique === "camera.dolly-out" ? -1 : 0;
+  if (!dolly && row.scale !== void 0) issue("scale", "scale applies to camera.dolly-in and camera.dolly-out");
+  if (dolly && row.scale === void 0) issue("scale", "A micro dolly needs scale between 0.90 and 1.10");
+  if (dolly > 0 && row.scale !== void 0 && row.scale < 1.01) issue("scale", "A push-in grows the subject: use a scale from 1.01 to 1.10");
+  if (dolly < 0 && row.scale !== void 0 && row.scale > 0.99) issue("scale", "A pull-back shrinks the subject: use a scale from 0.90 to 0.99");
+});
 var sceneDefaultsSchema = external_exports.object({
-  cameraMoves: external_exports.array(external_exports.object({
-    pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
-    technique: movingTechnique,
-    cue: sceneText,
-    target: sceneText,
-    path: sceneText,
-    end: sceneText,
-    speed: external_exports.enum(["slow", "steady", "fast"]).optional()
-  }).strict()).refine(
+  cameraMoves: external_exports.array(cameraMoveSchema).refine(
     (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
     "Give each moving setup one camera route"
-  ).optional().describe("Scene-owned camera moves in viewing order. Use [] for a held scene. Unlisted beats hold. Each moving shot needs guideFrames marked cameraAnchor start, optional via, and end."),
+  ).optional().describe("Scene-owned camera moves in viewing order. Use [] when no beat moves. A full move needs guideFrames marked cameraAnchor start, optional via, and end on its shot. A beat listed nowhere follows cameraRest."),
+  cameraHolds: external_exports.array(external_exports.object({
+    pictureBeat: external_exports.string().trim().min(1).describe("Key of the picture beat that holds"),
+    reason: sceneText.describe("One English sentence: why the audience stays in this held frame. It is kept on the board and is not sent to the video model.")
+  }).strict()).refine(
+    (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
+    "Give each held beat one reason"
+  ).optional().describe("Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
+  cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
   camera: sceneText.refine((id2) => !!load2("../../skills/storyboard/references/scene-direction.js").movement(id2), "Choose a movement ID from the camera catalogue").optional(),
   cameraPolicy: sceneText.optional(),
   depthPolicy: sceneText.optional(),
@@ -34638,7 +34666,7 @@ var sceneDefaultsSchema = external_exports.object({
   continuity: sceneText.optional(),
   lighting: sceneText.optional(),
   attention: sceneText.optional()
-}).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
+}).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
 var transitionCueSchema = sceneText.describe("Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.");
 var shotTimelineSchema = external_exports.object({
@@ -34712,7 +34740,7 @@ var referenceContinuitySchema = external_exports.object({
   "Reference continuity groups must end at increasing card numbers."
 );
 var sceneVideoDirectionSchema = external_exports.object({
-  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase or choreographed action. Prepare a composition for each shot and use the available picture slots for the cast and changes in action."),
+  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Each phase is its own shot, picture and video reference. Set false when no contact is staged; a new board requires true or false on every scene direction."),
   referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
@@ -34850,6 +34878,9 @@ var package_default = {
     "live-native-ssh.py"
   ]
 };
+
+// src/http.ts
+var import_undici2 = __toESM(require_undici(), 1);
 
 // src/media-utils.ts
 import * as fs from "node:fs";

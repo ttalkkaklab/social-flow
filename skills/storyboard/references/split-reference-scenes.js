@@ -66,14 +66,14 @@ function splitReferenceScenes(board, previous, boardDir, includeExisting = false
       for (const {letter} of parts) {
         const view = partView({...board, STRUCTURE:{...structure, scenes:structure.scenes.map(row => row.no === scene.no ? scene : row)}}, scene.no, letter);
         const own = view.STRUCTURE.scenes.find(row => row.no === scene.no), members = view.SCENES.filter(card => card.scene === scene.no);
-        const conflict = referenceConflict(own, sceneReferenceGroups(own, members, registry));
+        const conflict = referenceConflict(own, sceneReferenceGroups(own, members, registry), members);
         if (conflict) findings.push({...conflict, level:'warn', where:'scene ' + takeKey(scene.no, letter),
           what:conflict.message.replace('scene ' + scene.no, 'scene ' + takeKey(scene.no, letter))});
       }
       continue;
     }
     const groups = sceneReferenceGroups(scene, cards, registry);
-    const conflict = referenceConflict(scene, groups);
+    const conflict = referenceConflict(scene, groups, cards);
     if (!conflict) continue;
     // An unrelated edit does not recut an archived board. An explicit repair can apply the same parts.
     if (!includeExisting && prior && usesGenai(previous, before, saved) && !waitingForCast(prior, before) && JSON.stringify(groups) === JSON.stringify(sceneReferenceGroups(prior, before, referenceOwners(previous, boardDir))) &&

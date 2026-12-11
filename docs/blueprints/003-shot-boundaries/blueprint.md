@@ -10,7 +10,7 @@ The shot tool in server/src/tools.ts permits several lines by one speaker in a h
 
 ## 3. Boundary decisions
 
-Walk performed actions and audible words in playback order. Open a new shot before another character speaks, before another complete sentence begins, or at a cut to a new setup. Apply all three to dialogue, narration, off-camera speech and inner thoughts. Coincident boundaries produce one cut. A silent shot has zero sentences. A line that continues across an angle cut retains one source identity and plays once across its ordered fragments.
+Walk performed actions and audible words in playback order. Open a new shot before another character speaks, before another complete sentence begins, or at a cut to a new setup. Apply all three to dialogue, narration, off-camera speech and inner thoughts. Coincident boundaries produce one cut. A silent shot has zero sentences. A line of several sentences retains one source identity and plays once across its ordered sentence cards. A sentence stays whole on one card: a view change waits for its end or becomes a continuous move (2026-12-09).
 
 Treat a reverse, insert, or cut from a frontal view to an overhead view as a new setup. A continuous pan, orbit, focus pull or zoom can retain one setup and use additional guides. If a one-take instruction conflicts with a mandatory cut, surface the exact conflicting sentence or setup at authoring.
 
@@ -18,7 +18,7 @@ Treat a reverse, insert, or cut from a frontal view to an overhead view as a new
 
 Propose a three-second target and a four-second split threshold for estimated spoken delivery including deliberate pauses. These are initial editorial settings, independent of the scene's guide-image density. Use measured reference delivery when available, then the existing language-aware estimate. Expose the estimate source. For an uncalibrated language near the threshold, request an author timing estimate before accepting the result. Keep authored durations on the scene or part.
 
-Segment by board language and check against authored utterance boundaries. Dialogue fields can contain several sentences, and several records can form one sentence. Handle abbreviations, decimals, quotations, ellipses and punctuation-free speech. For a long sentence, draft shorter complete sentences during scenario writing. For locked wording, preserve the text and distribute it over a natural clause boundary with an explicit continuation. Report a conflict if exact wording admits no usable break.
+Segment by board language and check against authored utterance boundaries. Dialogue fields can contain several sentences, and several records can form one sentence. Handle abbreviations, decimals, quotations, ellipses and punctuation-free speech. A long sentence stays on one card, whatever its length. Refuse a write that leaves part of a sentence on a card (`shot_sentence_split`). Report a card already split on the board, since its media may be cut to it.
 
 ## 5. Board contract
 

@@ -96,7 +96,7 @@ function deliveryDirection(lines) {
 /** Place an authored camera setup, the people in it and their action in the same beat. */
 export function shotDirectionWords(shot, positions = shot.openingPositions ?? [], shared = new Set()) {
     const opening = positions.map(person => person.character + ': ' + person.position.replace(/[.!?]+$/, '') + '.').join(' ');
-    return [opening && 'At the start of this shot, ' + opening, shot.framing, shot.blocking, shot.action]
+    return [opening && 'At the start of this shot, ' + opening, shot.phase, shot.framing, shot.blocking, shot.action]
         .filter(value => value && !shared.has(value)).join(' ');
 }
 /** Render the same ordered shots for the storyboard and the selected provider. Frame ends are exclusive. */

@@ -54,17 +54,24 @@ function sceneReferenceGroups(scene, cards, registry) {
   return groups;
 }
 
-function referenceConflict(scene, groups) {
+function referenceConflict(scene, groups, cards = []) {
   const oversized = groups.find(group => group.characters.length > MAX_SCENE_CHARACTERS);
   if (!oversized && groups.length < 2) return;
+  // A part never starts inside an action exchange: move such a start to a seam that keeps it whole, or name none.
+  const {safeStart} = require('../storyboard/references/action-exchanges.js');
+  const whole = id => {
+    const at = cards.findIndex(card => card.id === id), safe = at > 0 ? safeStart(scene, cards, at) : undefined;
+    return at > 0 ? safe === undefined ? undefined : cards[safe].id : id;
+  };
   const oneTake = scene.videoDirection?.oneTake;
   const group = oversized ?? groups[1];
   const shotId = group.shotIds[0];
   const characters = oversized ? group.characters : unique([...groups[0].characters, ...group.firstShotCharacters]);
   const reason = oneTake ? 'The requested one-take needs a staging decision.'
-    : oversized ? 'Split this shot at each change of speaker. Keep the turns in playback order.' : 'Start a part at ' + shotId + ' with story_scene parts.';
+    : oversized ? 'Split this shot at each change of speaker. Keep the turns in playback order.' : whole(shotId) ? 'Start a part at ' + whole(shotId) + ' with story_scene parts.'
+      : 'Its action exchange cannot be divided between parts. Give the exchange fewer speakers.';
   const message = 'scene_cast_exceeded: scene ' + scene.no + ', shot ' + shotId + ' references ' + characters.join(', ') + '. ' + reason;
-  return {code:'scene_cast_exceeded', sceneNo:scene.no, shotId, characters, groups, splitBefore:oneTake || oversized ? [] : groups.slice(1).map(g => g.shotIds[0]),
+  return {code:'scene_cast_exceeded', sceneNo:scene.no, shotId, characters, groups, splitBefore:oneTake || oversized ? [] : [...new Set(groups.slice(1).map(g => whole(g.shotIds[0])).filter(Boolean))],
     executable:false, videoSubmitted:false, message};
 }
 

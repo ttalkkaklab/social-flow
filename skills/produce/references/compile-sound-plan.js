@@ -68,7 +68,8 @@ function warn(message) { warnings.push(message); process.stderr.write(`compile-s
 // A board written with the story tools decides music per scene (story_music). Silence nobody
 // decided is reported here; the build goes on.
 if (win.STORY?.authoring === 'story-first' || hasDecisions) {
-  const { undecided, mismatch } = spottingReport({...win, MUSIC:music},path.dirname(source));
+  const { undecided, mismatch, planned } = spottingReport({...win, MUSIC:music},path.dirname(source));
+  if (planned.length) warn(`${planned.length} music span(s) still sit on whole shots (${planned.join(', ')}) — measure each entrance and release on the take against its trigger with story_music, or leave one where the cut is the moment`);
   if (undecided.length) warn(`${undecided.length} scene(s) have no music decision (scenes ${undecided.join(', ')}) — record a music decision with story_music`);
   if (mismatch.length) die(`the music timeline disagrees with the decision on scenes ${mismatch.join(', ')} — spot them again with story_music`);
 }

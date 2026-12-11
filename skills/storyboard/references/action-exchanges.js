@@ -1,0 +1,264 @@
+(function (root) {
+'use strict';
+// An action scene shows each exchange on three kinds of shot (user directive 2026-12-10): the move
+// starting, the change it makes (the blow landing, the ball caught) and the reaction (the face, the
+// body hitting the table). The scene plans them as picture beats carrying `action: {exchange, phase}`,
+// so each phase has its own card, its own opening picture and its own reference in the video request.
+
+const PHASES = ['start', 'change', 'reaction'];
+const IMAGE_WORDS = {
+  start: 'Action start: the move has begun and nothing has been touched yet. Show the body committed to the move and its target still as it was.',
+  change: 'Action contact: this picture is the instant of contact itself. Show the blow, catch or collision landing in frame, not the moment before it.',
+  reaction: 'Action reaction: the contact is over. Show its visible result on the one who received it.',
+};
+const VIDEO_WORDS = {
+  start: 'This shot opens as the move begins, before any contact, as its composition picture shows.',
+  change: 'This shot opens on the instant of contact, as its composition picture shows.',
+  reaction: 'This shot opens after the contact, on its visible result, as its composition picture shows.',
+};
+const main = card => card && card.type !== 'broll' && card.type !== 'outro';
+const planned = scene => (scene?.pictureBeats ?? []).filter(beat => beat?.action);
+
+/** The scene's exchanges in the order their first beat appears, each with its beats in viewing order. */
+function exchanges(scene) {
+  const rows = new Map();
+  for (const beat of planned(scene)) {
+    const row = rows.get(beat.action.exchange) ?? {key:beat.action.exchange, beats:[]};
+    row.beats.push({key:beat.key, phase:beat.action.phase, opening:String(beat.opening ?? '')});
+    rows.set(row.key, row);
+  }
+  return [...rows.values()];
+}
+
+function structureProblem(scene) {
+  for (const {key, beats} of exchanges(scene)) {
+    const order = beats.map(beat => beat.phase);
+    if (order.length < 3 || order.some((phase, i) => phase !== (PHASES[i] ?? 'reaction')))
+      return `exchange "${key}" reads ${order.join(', ')}. Plan one start, one change and at least one reaction, in that order`;
+    if (new Set(beats.map(beat => beat.opening.trim())).size !== beats.length)
+      return `exchange "${key}" repeats an opening. Each phase shows its own instant`;
+  }
+}
+
+/** The shots of an exchange cut in the order of its beats: a card that shows an earlier phase never follows a later one. */
+function orderProblem(scene, cards) {
+  const beats = planned(scene), last = new Map();
+  for (const card of cards.filter(main)) {
+    const at = beats.findIndex(beat => beat.key === card.pictureBeat);
+    if (at < 0) continue;
+    const {exchange, phase} = beats[at].action, earlier = last.get(exchange);
+    if (earlier && at < earlier.at)
+      return `${card.id} shows the ${phase} of the exchange "${exchange}" after ${earlier.id} shows its ${earlier.phase}. Order the shots as the beats run: start, change, reaction`;
+    last.set(exchange, {at, id:card.id, phase});
+  }
+}
+
+/** The author's decision: true, false, or undefined while nobody has decided. A part can carry it. */
+function staged(scene) {
+  const own = scene?.videoDirection?.stagedAction;
+  if (own !== undefined) return own;
+  return (scene?.parts ?? []).some(part => part?.videoDirection?.stagedAction) ? true : undefined;
+}
+
+// ponytail: an English word list over the direction fields the schema keeps in English. It misses
+// story-language summaries and oblique wording, and it flags a door slammed in anger. A "kick",
+// "punch" or "slap" with no object is left alone: on the live boards those were a drum, a bass line
+// and a sheet of paper. It only asks for a decision; the author's stagedAction true or false is the
+// record. Widen the lists when a missed scene turns up.
+const BLOW = 'punch(?:es|ed|ing)?|kick(?:s|ed|ing)?|slap(?:s|ped|ping)?|strik(?:e|es|ing)|struck|hit(?:s|ting)?|knock(?:s|ed|ing)?|smash(?:es|ed|ing)?|stab(?:s|bed|bing)?|slash(?:es|ed|ing)?|elbow(?:s|ed|ing)?|bit(?:e|es|ing)|smack(?:s|ed|ing)?|whack(?:s|ed|ing)?|pierc(?:e|es|ed|ing)|impal(?:e|es|ed|ing)|chok(?:e|es|ed|ing)|trip(?:s|ped|ping)?';
+// Force used on a person. These verbs also move a chair or a page, so they count only with a person as their object.
+const FORCE = 'push(?:es|ed|ing)?|flip(?:s|ped|ping)?|throws?|threw|hurls?|flings?|toss(?:es|ed)?|slams?|yanks?|drags?|grabs?|seiz(?:e|es)|chops?|clobbers?|wallops?|batters?|shoots?|chas(?:e|es|ed|ing)|pursu(?:e|es|ing)';
+// With a name as the object only the third person counts: "At the knock Mina turns" is no blow.
+const NAMED = 'punches|kicks|slaps|strikes|hits|knocks|smashes|stabs|slashes|elbows|bites|smacks|whacks|pierces|impales|chokes|trips|pushes|flips|throws|hurls|flings|tosses|slams|yanks|drags|grabs|seizes|chops|clobbers|wallops|batters|shoots|chases|pursues';
+const PERSON = 'guard|man|woman|boy|girl|soldier|knight|orc|goblin|king|queen|prince|princess|enemy|opponent|thief|robot|monster|player|defender|keeper|goalkeeper|boxer|fighter|rival|attacker|thug|bandit|warrior|runner|captain|officer|stranger|intruder|assassin|giant|dragon|beast|creature|wolf|bully|villain';
+const BODY = 'face|jaw|chest|head|stomach|gut|nose|cheek|ribs?|arm|leg|back|neck|throat|shoulder|temple|chin|shin|skull|mouth|belly|spine|hand|wrist|knee|ankle|ear|eye|groin|side|body';
+const TARGET = PERSON + '|' + BODY + '|shield|helmet|armou?r|ball|shuttlecock|shuttle|puck|pins?|target|door';
+const WEAPON = 'spear|sword|blade|axe|fist|knuckles?|arrow|bolt|ball|shuttlecock|shuttle|puck|bullet|club|hammer|racket|bat|javelin|dagger|knife|rock|stone|whip|staff|mace|lance|bottle';
+const ARRIVING = 'blow|punch|kick|strike|slash|thrust|attack|tackle|' + WEAPON;
+const ATTACK = 'swing|' + ARRIVING;
+const HIT = 'slap|blow|punch|kick|jab|hook|uppercut|headbutt|chop|shove|smack|whack|beating|haymaker|strike';
+const DET = '(?:(?:the|a|an|his|her|their|its)\\s+(?:[\\w\'’-]+\\s+){0,2}?)';
+// "pushes her away" and "throws him." name a person; "pushes her chair" and "throws him a towel" do not.
+const THEM = '(?:him|her|them)(?=\\s*(?:[.,;:!?)]|$)|\\s+(?:to|onto|into|against|across|over|down|back|away|aside|off|out|through|by|with|from|hard|and|before|as|while|so|until|in|on|at|up|again|once|twice)\\b)';
+const HANDED = '(?!\\s+(?:a|an|the|his|her|their|some)\\s)';
+const SOMEONE = `(?:${THEM}|${DET}(?:${PERSON})\\b${HANDED})`;
+const NOT_A_NAME = 'Play|Enter|Send|Record|Start|Stop|Pause|Space|Save|Return|Escape|Delete|Tab|Shift|Publish|Upload|Like|Subscribe|Shot|Image|Audio|Video';
+const WORDS = [
+  // Verbs and holds that are contact wherever they stand.
+  /\b(?:punch(?:ed|ing)|kick(?:ed|ing)|slap(?:ped|ping)|stab(?:bed|bing)|slash(?:ed|ing)|tackl(?:e|es|ed|ing)|headbutt(?:s|ed|ing)?|uppercuts?|shov(?:e|es|ed|ing)|pummel(?:s|ed|ing)?|parr(?:y|ies|ied|ying)|strangl(?:e|es|ed|ing)|wrestl(?:e|es|ed|ing)|grappl(?:e|es|ed|ing)|brawl(?:s|ed|ing)?|duel(?:s|ed|ing)?|sword ?fight(?:s|ing)?|fist ?fight(?:s|ing)?|counterattack(?:s|ed|ing)?|headlocks?|choke ?holds?|strangleholds?|arm ?locks?|arm ?bars?|suplex(?:es)?|takedowns?|haymakers?|body-?check(?:s|ed|ing)?|karate chops?|judo throws?)\b/gi,
+  /\b(?:by|around)\s+(?:the|his|her|their)\s+(?:throat|collar|scruff|hair)\b/gi,
+  // A blow at a person, by pronoun, by noun or by name.
+  new RegExp(`\\b(?:${BLOW})\\s+${THEM}`, 'gi'),
+  new RegExp(`\\b(?:${BLOW})\\s+${DET}(?:${TARGET})\\b`, 'gi'),
+  new RegExp(`\\b(?:${FORCE})\\s+${SOMEONE}`, 'gi'),
+  new RegExp(`\\b(?:${NAMED})\\s+(?!(?:${NOT_A_NAME})\\b)[A-Z][a-z-]+\\b(?!['’]s)${HANDED}`, 'g'),
+  new RegExp(`\\b(?:fires?|shoots?|swings?|lunges?|charges?|leaps?|strikes?|slash(?:es)?|stabs?|swipes?|claws?)\\s+at\\s+${SOMEONE}`, 'gi'),
+  new RegExp(`\\b(?:runs?|races?|sprints?|rush(?:es)?|charges?)\\s+after\\s+${SOMEONE}`, 'gi'),
+  // A blow named as a thing: "a slap across the cheek", "gives the guard a kick".
+  new RegExp(`\\b(?:${HIT})\\s+(?:to|across|on|in|into|at|against)\\s+${DET}(?:${BODY})\\b`, 'gi'),
+  new RegExp(`\\b(?:giv(?:e|es|ing)|deal(?:s|ing)?|deliver(?:s|ing)?|land(?:s|ing)?|throw(?:s|ing)?|tak(?:e|es|ing)|aim(?:s|ing)?)\\s+(?:[\\w'’-]+\\s+){0,3}?(?:a|an|the|another|one|two|three)\\s+(?:[\\w-]+\\s+){0,2}?(?:${HIT})s?\\b(?!\\s+(?:drum|of|line|bag|card|pad|stand|flip|start|off)\\b)`, 'gi'),
+  /\b(?:slams?|crash(?:es|ed)?|smash(?:es|ed)?|collides?|clash(?:es|ed)?)\s+(?:into|against|through|with)\b/gi,
+  // A weapon, a ball or a blow that arrives.
+  new RegExp(`\\b(?:${ARRIVING})s?\\b[^.!?,;]{0,40}?\\b(?:strikes?|hits?|lands?|pierces?|slams?|smash(?:es)?|smacks?|cracks?|thuds?|crunch(?:es)?|meets?|sinks?|connects?|clash(?:es)?)\\b`, 'gi'),
+  // A weapon or a ball sent on its way, something thrown at a person, and an attack met.
+  new RegExp(`\\b(?:throws?|hurls?|flings?|swings?|fires?|shoots?|looses|launch(?:es)?|serves?|spikes?|dunks?|smash(?:es)?|bowls?|pitch(?:es)?)\\s+${DET}?(?:${WEAPON}|punch|kick)\\b`, 'gi'),
+  new RegExp(`\\b(?:throws?|threw|hurls?|flings?|toss(?:es)?|lobs?|swings?|fires?|shoots?)\\s+(?:[\\w'’-]+\\s+){1,4}?at\\s+(?:(?:him|her|them)\\b|${DET}(?:${PERSON})\\b)`, 'gi'),
+  new RegExp(`\\b(?:blocks?|dodg(?:e|es)|duck(?:s)? under|catch(?:es)?|deflects?)\\s+${DET}(?:${ATTACK})\\b`, 'gi'),
+  /\b(?:throws?|hurls?|flings?|slams?|pins?|drags?)\s+(?:him|her|them)\s+(?:to|onto|across|into|against|over|down)\b/gi,
+  // A fight by name.
+  /\b(?:fight(?:s|ing)?|fought|spar(?:s|red|ring)?|attack(?:s|ed|ing)?|trad(?:e|es|ed|ing)\s+blows|exchang(?:e|es|ed|ing)\s+blows|(?:right|left)\s+hook|roundhouse|body ?slam(?:s|med)?|knock(?:s|ed)?\s+(?:him|her|them)\s+(?:out|down|over|back))\b/gi,
+  // A sports play.
+  /\b(?:scor(?:e|es|ed|ing)\s+(?:(?:a|an|the)\s+)?(?:[\w-]+\s+)?(?:goal|point|basket|run|touchdown|try)|home run|slam dunk|(?:shoots?|shot)\s+at\s+(?:the\s+)?goal|heads?\s+the\s+ball|(?:ball|puck|shuttlecock|shuttle)\b[^.!?]{0,40}?\b(?:into|in|past|over)\s+the\s+(?:net|goal|hoop|basket|fence|keeper|pins?))\b/gi,
+  /\b(?:(?:sav(?:e|es|ed|ing)|block(?:s|ed|ing)?|tak(?:e|es|ing)|miss(?:es|ed|ing)?|return(?:s|ed|ing)?)\s+(?:the|a|an|his|her|their)\s+(?:[\w-]+\s+)?(?:penalty|free kick|corner kick|header|spike|serve|volley)|intercept(?:s|ed|ing)?\s+(?:the|a)\s+pass|penalty (?:kick|shot|shoot-?out)|free kick|corner kick|dribbl(?:e|es|ed|ing)\s+past|volley(?:s|ed|ing)|serv(?:e|es|ed|ing)\s+an\s+ace|strik(?:e|es)\s+(?:him|her|them)?\s*out)\b/gi,
+];
+
+// Not contact: "No fighting.", a mover's own body ("kicks her leg high", "bites his lip", "elbows their way through"), a feeling
+// ("fights back tears"), footsteps ("boot strikes land on the steps") and a look ("throws a glance at the guard").
+// "battle" and "combat" stay off the list: on the live boards they were "after the battle", "battle gear" and "no combat".
+const OWN = /\b(?:(?:no|not|never|without|neither(?:\s+\w+){0,2})\s+(?:fight(?:s|ing)?|attack(?:s|ing)?)|fight(?:s|ing)?\s+(?:back\s+)?(?:tears|a smile|a laugh|the urge|sleep|for breath)|(?:heart|panic|asthma)\s+attack|(?:boot|foot|heel|shoe|hoof)\s?(?:steps?|falls?|strikes?)|(?:throws?|shoots?|casts?|fires?|toss(?:es)?|flash(?:es)?|giv(?:e|es))\s+(?:[\w'’-]+\s+){0,3}?(?:glance|look|smile|wink|glare|grin|nod|kiss|question|laugh|shout|word|sentence|line|answer|insult|accusation|warning|order|reply|remark|joke)s?\b|kick(?:s|ed|ing)?\s+(?:his|her|their)\s+(?:own\s+)?(?:legs?|foot|feet|heels?)|bit(?:e|es|ing)\s+(?:his|her|their)\s+(?:\w+\s+)?(?:lips?|nails?|tongue)|elbow(?:s|ed|ing)?\s+(?:his|her|their)\s+way)\b/gi;
+const quoted = words => words.slice(0, 5).map(word => '"' + word + '"').join(', ');
+
+/** Words in the scene's English direction that read as staged contact. */
+function actionWords(texts) {
+  const found = new Set();
+  for (const text of texts) {
+    const prose = String(text).replace(/"[^"]*"|“[^”]*”/gu, ' ').replace(OWN, ' ');
+    for (const pattern of WORDS) for (const match of prose.matchAll(pattern)) found.add(match[0].toLowerCase().replace(/\s+/g, ' '));
+  }
+  return [...found];
+}
+
+function directionTexts(scene, cards) {
+  const continuity = direction => {
+    const plan = direction?.referenceContinuity;
+    return plan ? [plan.opening, plan.bridge, plan.closing, ...(plan.groups ?? []).map(group => group?.action)] : [];
+  };
+  return [
+    ...(scene?.pictureBeats ?? []).map(beat => beat?.opening),
+    ...[scene?.videoDirection, ...(scene?.parts ?? []).map(part => part?.videoDirection)]
+      .flatMap(direction => [direction?.emotion, direction?.action, direction?.sound, direction?.prompt, ...continuity(direction)]),
+    ...cards.filter(main).flatMap(card => [card.shot?.videoDesign?.action, card.shot?.videoDesign?.before, card.shot?.videoDesign?.after,
+      card.visual?.video?.promptSource?.action, card.visual?.video?.prompt, card.visual?.action, card.timeline?.action, card.sound?.diegetic,
+      ...(card.visual?.guideFrames ?? []).map(frame => frame?.picture)]),
+  ].filter(value => typeof value === 'string' && value.trim());
+}
+
+/**
+ * What a board write may not introduce on a generated scene, as {code, what}. A scene that already
+ * reads this way keeps writing and is reported: its pictures and takes may exist.
+ */
+function sceneIssue(scene, cards, story) {
+  if (!scene || scene.render?.mode && scene.render.mode !== 'generated_video') return;
+  const issue = (code, detail) => ({code, what:`${code}: scene ${scene.no} ${detail}`});
+  const decision = staged(scene), oneTake = scene.videoDirection?.oneTake;
+  const takeWords = 'is one uninterrupted take, which cannot hold the start, change and reaction shots of an action. Remove oneTake, or set videoDirection.stagedAction false when no contact is staged.';
+  if (planned(scene).length) {
+    if (oneTake) return issue('action_one_take', takeWords);
+    if (decision !== true) return issue('action_flag_required', 'plans an action exchange. Set videoDirection.stagedAction true so every phase picture is kept for the video request.');
+    const problem = structureProblem(scene);
+    if (problem) return issue('action_exchange_incomplete', problem + '.');
+    const order = orderProblem(scene, cards);
+    return order ? issue('action_order', order + '.') : undefined;
+  }
+  if (decision === true) {
+    if (oneTake) return issue('action_one_take', takeWords);
+    return issue('action_exchange_required', 'stages action. Plan each exchange in pictureBeats as three beats in order, each with action {exchange, phase}: "start" (the move begins), "change" (the instant of contact) and "reaction" (its visible result). story_shot completeScene then adds their shots.');
+  }
+  if (decision === undefined) {
+    const words = actionWords(directionTexts(scene, cards));
+    if (words.length) return {words, ...issue('action_decision_required', `describes ${quoted(words)}. Set videoDirection.stagedAction true and plan the exchange in pictureBeats, or false when no physical contact is staged.`)};
+    // The word list has a ceiling, so a board that carries actionDecisionVersion states the decision with every video direction.
+    if (story?.actionDecisionVersion === 1 && [scene.videoDirection, ...(scene.parts ?? []).map(part => part?.videoDirection)].some(Boolean))
+      return issue('action_decision_required', 'has a video direction with ' + DECIDE);
+  }
+}
+
+const DECIDE = 'no stagedAction decision. Set videoDirection.stagedAction true and plan each exchange in pictureBeats, or false when the scene stages no fight, chase, sports play or other physical contact.';
+
+/** On a board that carries actionDecisionVersion, a generated scene states its decision before a take is planned. */
+function undecided(scene, story) {
+  if (story?.actionDecisionVersion !== 1 || !scene || scene.render?.mode && scene.render.mode !== 'generated_video') return;
+  if (staged(scene) === undefined) return `action_decision_required: scene ${scene.no} has ${DECIDE}`;
+}
+
+/** Whether a write introduced this issue: another code than the scene had, or contact words it did not have. */
+function introduced(issue, before) {
+  return !!issue && (issue.code !== before?.code || (issue.words ?? []).some(word => !(before.words ?? []).includes(word)));
+}
+
+/** The action phase a card shows, from the picture beat it is bound to. */
+function phaseOf(scene, card) {
+  if (!main(card) || !card.pictureBeat) return;
+  const beat = planned(scene).find(row => row.key === card.pictureBeat);
+  return beat && {exchange:beat.action.exchange, phase:beat.action.phase, beat:beat.key, opening:String(beat.opening ?? '')};
+}
+
+/** Planned phases that no card shows yet. */
+function missingShots(scene, cards) {
+  return planned(scene).filter(beat => !cards.some(card => main(card) && card.pictureBeat === beat.key))
+    .map(beat => `${beat.action.exchange} ${beat.action.phase} (${beat.key})`);
+}
+
+/** Each exchange's first and last card position among the given cards. */
+function spans(scene, cards) {
+  return exchanges(scene).flatMap(({key, beats}) => {
+    const keys = new Set(beats.map(beat => beat.key));
+    const at = cards.flatMap((card, index) => main(card) && keys.has(card.pictureBeat) ? [index] : []);
+    return at.length ? [{key, from:Math.min(...at), through:Math.max(...at)}] : [];
+  });
+}
+const within = (rows, index) => rows.find(span => span.from < index && index <= span.through);
+
+/** The exchange a part starting at this card would cut through. */
+function exchangeAt(scene, cards, index) { return within(spans(scene, cards), index)?.key; }
+
+/** The nearest card at or before `index` where a part can start with every exchange whole, else the first one after. */
+function safeStart(scene, cards, index) {
+  const rows = spans(scene, cards);
+  let at = index;
+  for (let span; (span = within(rows, at));) at = span.from;
+  if (at > 0) return at;
+  at = index;
+  for (let span; (span = within(rows, at));) at = span.through + 1;
+  return at < cards.length ? at : undefined;
+}
+
+/** A part that starts inside an exchange, as a message. */
+function partProblem(scene, cards) {
+  for (const part of scene?.parts ?? []) {
+    const index = cards.findIndex(card => card.id === part.from);
+    const exchange = index > 0 ? exchangeAt(scene, cards, index) : undefined;
+    if (!exchange) continue;
+    const safe = safeStart(scene, cards, index);
+    return `scene_part_action_split: ${part.from} is inside the exchange "${exchange}" of scene ${scene.no}. A part starts at an exchange's first shot or after its last reaction` +
+      (safe !== undefined ? `; ${cards[safe].id} keeps it whole.` : '.');
+  }
+}
+
+/** Each exchange with the card and picture of every phase, for storyboard_read and the plan report. */
+function coverage(scene, cards) {
+  return exchanges(scene).map(({key, beats}) => ({exchange:key, phases:beats.map(beat => {
+    const card = cards.find(row => main(row) && row.pictureBeat === beat.key);
+    return {phase:beat.phase, beat:beat.key, shotId:card?.id ?? null, image:card?.referenceImage ?? null};
+  })}));
+}
+
+/** What every board write prints about a scene's action. */
+function advice(scene, cards) {
+  const lines = [];
+  const issue = sceneIssue(scene, cards);
+  if (issue) lines.push(issue.what);
+  const missing = missingShots(scene, cards);
+  if (missing.length) lines.push(`Scene ${scene.no} has no shot for ${missing.join(', ')}. Run story_shot completeScene before its shot images.`);
+  if (staged(scene) === false) {
+    const words = actionWords(directionTexts(scene, cards));
+    if (words.length) lines.push(`Scene ${scene.no} is declared without staged action and describes ${quoted(words)}. Its impact and reaction reach the video model as words only.`);
+  }
+  return lines;
+}
+
+const api = {PHASES, IMAGE_WORDS, VIDEO_WORDS, exchanges, staged, actionWords, directionTexts, sceneIssue, undecided, orderProblem, introduced, phaseOf,
+  missingShots, spans, exchangeAt, safeStart, partProblem, coverage, advice};
+if (typeof module === 'object' && module.exports) module.exports = api;
+else root.ACTION_EXCHANGES = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

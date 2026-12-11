@@ -1,4 +1,4 @@
-import type { Dispatcher } from 'undici';
+import { Agent, type Dispatcher } from 'undici';
 import { config } from './config.js';
 
 export interface ApiResult {
@@ -6,6 +6,17 @@ export interface ApiResult {
   status: number;
   /** The response body verbatim (JSON string or text) */
   body: string;
+}
+
+// Node's fetch gives up waiting for response headers after 300 s, whatever the abort signal
+// allows, so a longer wait needs its own agent. One agent per timeout value is kept.
+const UNDICI_HEADERS_TIMEOUT_MS = 300_000;
+const patientAgents = new Map<number, Agent>();
+export function dispatcherFor(timeoutMs: number, dispatcher?: Dispatcher): Dispatcher | undefined {
+  if (dispatcher || timeoutMs <= UNDICI_HEADERS_TIMEOUT_MS) return dispatcher;
+  let agent = patientAgents.get(timeoutMs);
+  if (!agent) patientAgents.set(timeoutMs, agent = new Agent({headersTimeout:timeoutMs, bodyTimeout:timeoutMs}));
+  return agent;
 }
 
 /**
@@ -21,10 +32,11 @@ export async function requestRaw(
   dispatcher?: Dispatcher,
 ): Promise<ApiResult> {
   const effectiveTimeoutMs = timeoutMs ?? config.requestTimeoutMs;
+  const agent = dispatcherFor(effectiveTimeoutMs, dispatcher);
   try {
     const res = await fetch(url, {
       method: method.toUpperCase(),
-      ...(dispatcher ? {dispatcher} : {}),
+      ...(agent ? {dispatcher:agent} : {}),
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...headers,
@@ -58,10 +70,11 @@ export async function requestBytes(
   dispatcher?: Dispatcher,
 ): Promise<{ ok: boolean; status: number; bytes: Buffer; contentType: string }> {
   const effectiveTimeoutMs = timeoutMs ?? config.requestTimeoutMs;
+  const agent = dispatcherFor(effectiveTimeoutMs, dispatcher);
   try {
     const res = await fetch(url, {
       method: method.toUpperCase(),
-      ...(dispatcher ? { dispatcher } : {}),
+      ...(agent ? { dispatcher: agent } : {}),
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...headers,

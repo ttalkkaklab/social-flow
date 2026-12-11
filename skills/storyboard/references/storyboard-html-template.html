@@ -782,15 +782,14 @@
     transform: translateY(-2px) rotate(45deg); transition: transform .15s;
   }
   .scene-band:not([open]) .scene-band-stats::after { transform: rotate(-45deg); }
-  .scene-take-gallery { display: grid; grid-template-columns: minmax(0,20rem) minmax(0,1fr); gap: clamp(16px,3vw,32px);
+  /* The scene's video and its Blender previz sit side by side at one size; the take history takes the rest. */
+  .scene-take-gallery { display: grid; grid-template-columns: minmax(0,20rem) minmax(0,20rem) minmax(0,1fr); gap: clamp(16px,3vw,32px);
     padding: clamp(12px,2vw,20px); border-bottom: 1px solid var(--hair); }
   .scene-take-gallery h3 { margin: 0; color: var(--text); font-size: var(--t-aux); }
-  .scene-actual, .scene-previz { padding: 12px clamp(12px,2vw,20px); }
-  .scene-actual h3, .scene-previz h3 { margin: 0 0 8px; font-size: var(--t-cap); }
-  .scene-actual video, .scene-previz video { display: block; width: 100%; max-height: 60vh; }
-  .scene-actual .scene-takes-empty, .scene-previz .scene-takes-empty { padding: 0; }
   .scene-takes-empty { margin: 0; padding: 12px clamp(12px,2vw,20px); color: var(--muted); font-size: var(--t-cap); }
-  .take-latest,.take-history { min-width: 0; }
+  .scene-take-gallery .scene-takes-empty { padding: 0; }
+  .take-latest,.take-previz,.take-history { min-width: 0; }
+  .take-latest > video { display: block; width: 100%; border-radius: 8px; background: #151821; }
   .take-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; margin-bottom: 6px; }
   .take-history-count { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
   .take-arrows { display: flex; gap: 4px; }
@@ -801,14 +800,18 @@
   .take-strip { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px 2px 8px; scroll-snap-type: x proximity; }
   .take-tile { display: grid; align-content: start; gap: 4px; flex: 0 0 7rem; min-width: 0; scroll-snap-align: start;
     padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t-cap); text-align: start; cursor: pointer; }
-  .take-latest .take-tile { width: 100%; }
+  .take-latest .take-tile,.take-previz .take-tile { width: 100%; }
   .take-picture { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: var(--take-aspect,16/9);
     overflow: hidden; border-radius: 8px; background: #151821; color: white; }
   .take-strip .take-picture { aspect-ratio: 16 / 9; }
-  .take-picture video { position: absolute; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .take-picture :is(video,img) { position: absolute; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   .take-picture::after { content: '▶'; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; padding-left: 2px;
     border-radius: 50%; color: white; background: rgb(0 0 0 / .66); font-size: 12px; }
-  .take-latest .take-picture::after { width: 42px; height: 42px; font-size: 17px; }
+  :is(.take-latest,.take-previz) .take-picture::after { width: 42px; height: 42px; font-size: 17px; }
+  .take-sheet .take-picture::after { content: '▦'; padding-left: 0; }
+  .take-moves { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .take-moves button { min-height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--card); color: var(--text); font: inherit; font-size: var(--t-cap); cursor: pointer; }
   .take-name { overflow-wrap: anywhere; line-height: 1.4; }
   .take-strip .take-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .take-selected { color: var(--accent-ink); font-weight: 700; }
@@ -825,10 +828,21 @@
   .take-dialog h2 { margin: 0; overflow-wrap: anywhere; font-size: 1rem; }
   .take-dialog button { flex: none; padding: 0 12px; }
   .take-dialog video { display: block; width: min(80rem,88vw); max-height: 76dvh; background: #111; }
+  .take-sheet-view { max-height: 76dvh; overflow: auto; }
+  .take-sheet-view > div { position: relative; width: min(64rem,88vw); }
+  .take-sheet-view img { display: block; width: 100%; height: auto; }
+  .take-sheet-view ol { position: absolute; inset: 0; display: grid; grid-auto-rows: 1fr; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+  .take-sheet-view li { justify-self: start; align-self: start; margin: 6px; padding: 1px 7px; border-radius: 4px;
+    background: rgba(8,10,16,.78); color: #fff; font-size: var(--t-cap); font-weight: 700; }
+  .take-dialog [hidden] { display: none; }
   .take-dialog [role=status]:empty { display: none; }
+  @container (max-width: 900px) {
+    .scene-take-gallery { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+    .take-history { grid-column: 1 / -1; }
+  }
   @container (max-width: 620px) {
     .scene-take-gallery { grid-template-columns: minmax(0,1fr); }
-    .take-latest { width: min(100%,20rem); }
+    .take-latest,.take-previz { width: min(100%,20rem); }
   }
   @container (max-width: 600px) {
     .scene-notes-grid { grid-template-columns: minmax(0, 1fr); }
@@ -2420,7 +2434,7 @@ window.STORYBOARD_READY = (async function () {
         preview: "씬 사운드 디자인", stem: "심리음만 듣기 · 스토리보드 시간 기준", audition: "이 구간 듣기", original: "원본 음원", absent: "음원 준비 전", error: "미리듣기를 열 수 없습니다",
         perspective: "누구의 시점인가", shift: "인물에게 생긴 변화", exit: "소리가 끝나는 순간",
         unrecorded: "결정 기록 없음", needsCue: "샷과 소리 미지정", conflict: "보드에 효과음이 남아 있음",
-        planned: "계획됨 · 시점 미정", placed: "페이지 갱신 시 배치 확인", stale: "재배치 필요", timing_unchecked: "배치 시점 미확인" },
+        planned: "계획됨 · 넣을 순간 미정", placed: "페이지 갱신 시 배치 확인", stale: "재배치 필요", timing_unchecked: "배치 시점 미확인" },
       musicCue: function (name) { return "음악 → " + name; },
       musicLane: function (names, gaps) { return "♪ " + names.join(" → ") + (gaps ? " · 비움 " + gaps + "곳" : ""); },
       cliche: {
@@ -3143,15 +3157,27 @@ window.STORYBOARD_READY = (async function () {
     Object.keys(labels).forEach(function (key) {
       if (setup[key]) html += '<p><b>' + labels[key] + '</b> · ' + copy(setup[key]) + '</p>';
     });
+    // Full move, micro move, reasoned hold, locked or left to the model, with the staged size change, travel and turn.
+    var state = window.SCENE_DIRECTION.cameraStateNote && window.SCENE_DIRECTION.cameraStateNote(scene, shot, LANG);
+    if (state) html += '<p class="camera-state" data-camera-state="' + state.state + '"><b>' + (ko ? '카메라 상태' : 'Camera state') + '</b> · ' +
+      copy([state.label].concat(state.detail).join(' · ')) + '</p>';
     var visual = shot.visual || {}, guides = guideShots.get(shot.id), frames = visual.guideFrames;
     if (!frames?.length) frames = [{
       picture:shot.pictureSources?.shot_reference?.opening || shot.shot?.videoDesign?.before,
       path:shot.referenceImage || visual.frames?.start || (first && scene?.frames?.start), triggers:['opening']
     }];
+    // A micro dolly's second composition is a crop of the shot picture: a push-in lands on it and a pull-back opens on it.
+    var crop = visual.cameraGuide;
+    if (crop && !frames.some(function (frame) { return frame && frame.cameraAnchor; })) {
+      var cropped = {cameraAnchor:crop.role, path:crop.path, derived:true,
+        picture:ko ? '샷 그림을 ' + crop.scale + '배로 잘라 만든 구도' : 'Cropped from the shot picture at scale ' + crop.scale};
+      var own = Object.assign({}, frames[0], {cameraAnchor:crop.role === 'end' ? 'start' : 'end'});
+      frames = crop.role === 'end' ? [own, cropped] : [cropped, own];
+    }
     frames.forEach(function (frame, i) {
       if (!frame) return;
-      var opening = frame.cameraAnchor === 'start' || frame.triggers?.includes('opening');
-      var checked = guides?.frames?.find(function (entry) {
+      var opening = !frame.derived && (frame.cameraAnchor === 'start' || frame.triggers?.includes('opening'));
+      var checked = !frame.derived && guides?.frames?.find(function (entry) {
         return opening ? entry.cameraAnchor === 'start' || entry.triggers?.includes('opening') : entry.path === frame.path;
       });
       var file = checked?.path || frame.path;
@@ -3198,7 +3224,12 @@ window.STORYBOARD_READY = (async function () {
     var span = groups.length > 1 ? '<h3 class="camera-scope"><span class="camera-scope-scene">' + esc(T.sceneNamed(sceneNo)) +
       '</span> · <span class="camera-range-part">' + esc(groups[0].label) + '</span>–<span class="camera-range-part">' +
       esc(groups.at(-1).label) + '</span></h3>' : '';
-    return '<div class="scene-camera-plan">' + span + notice +
+    // H3 takes the ordered directions and one length for the part, so the staged lengths are not its timing.
+    var production = window.PRODUCTION || {};
+    var pacing = (production.videoModel || production.modelSettings?.models?.video || {}).model === 'minimax-h3' && body
+      ? '<p class="camera-pacing">' + (ko ? 'H3는 파트 안에서 컷 시점과 카메라 속도를 스스로 정합니다. 애니매틱은 순서와 구도를 보여 줍니다.'
+        : 'H3 paces the cuts and the camera speed inside a part. The animatic shows order and composition, not timing.') + '</p>' : '';
+    return '<div class="scene-camera-plan">' + span + notice + pacing +
       (body ? '<ul class="camera-moves">' + body + '</ul>' :
         '<p>' + (ko ? '카메라 연출을 표시할 샷이 없습니다.' : 'No camera setups in this scene.') + '</p>') +
       (policy ? '<details><summary>' + (ko ? '씬 전체 촬영 의도' : 'Whole-scene camera direction') +
@@ -3253,27 +3284,45 @@ window.STORYBOARD_READY = (async function () {
     var shot = grp.items.length === 1 && grp.items[0].s;
     return shot && shot.type === 'outro' && shot.scene == null && !shot.shot && safeSrc(shot.visual?.video?.clip);
   }
+  // The Blender previz of a scene or part, drawn as a tile beside the scene's video: its reel when every
+  // shot has a clip, else the contact sheet of staged stills with a button for each moving-camera clip.
   function scenePrevizHtml(grp) {
+    var ko = LANG === 'ko';
     var ids = new Set(grp.items.map(function (item) { return item.s.id; }));
-    var current = (window.STAGING_ANIMATICS || []).filter(function (r) { return safeSrc(r.clip); });
+    var current = (window.STAGING_ANIMATICS || []).filter(function (r) { return safeSrc(r.clip) || r.sheets?.length; });
     var reel = current.find(function (r) { return String(r.scope) === String(grp.scene); }) ||
       current.find(function (r) { return r.scope === 'board' && (ids.has(r.opening) || r.ranges?.some(function (s) { return ids.has(s.id); })); });
-    var label = LANG === 'ko' ? 'Blender 프리비즈' : 'Blender previz';
-    var status = sharedOutroClip(grp) ? (LANG === 'ko' ? '채널 공용 아웃트로 영상을 사용합니다.' : 'Uses the existing channel outro.') :
-      (LANG === 'ko' ? '프리비즈 렌더 대기 중' : 'Awaiting the Blender render');
+    var label = ko ? 'Blender 프리비즈' : 'Blender previz';
+    var status = sharedOutroClip(grp) ? (ko ? '채널 공용 아웃트로 영상을 사용합니다.' : 'Uses the existing channel outro.') :
+      (ko ? '프리비즈 렌더 대기 중' : 'Awaiting the Blender render');
     var part = reel?.parts?.find(function (p) { return p.ids.length === ids.size && p.ids.every(function (id) { return ids.has(id); }); });
     var whole = reel && reel.ranges?.length === ids.size && reel.ranges.every(function (s) { return ids.has(s.id); });
-    var clip = safeSrc(part?.clip || (whole && reel.clip));
-    return '<section class="scene-previz"><h3>' + label + '</h3>' + (clip ?
-      '<video controls playsinline preload="none" aria-label="' + label + '" src="' + esc(clip) + '"></video>' :
-      '<p class="scene-takes-empty">' + status + '</p>') + '</section>';
+    var clip = safeSrc(part?.clip || (whole && reel.clip)), sheet = safeSrc(part?.sheet), body;
+    function shotName(id) { return T.shotCap(grp.items.find(function (item) { return item.s.id === id; }).i + 1); }
+    function tile(kind, source, picture, name) {
+      var scene = T.sceneNamed(grp.label || grp.scene);
+      return '<button type="button" class="take-tile' + (kind === 'image' ? ' take-sheet' : '') + '" aria-haspopup="dialog" data-take-' + kind + '="' + esc(source) +
+        (kind === 'image' ? '" data-take-rows="' + esc(part.ids.map(shotName).join('|')) : '') + '" data-take-title="' + esc(scene + ' · ' + label) + '" title="' + esc(label) + '"><span class="take-picture">' + picture +
+        '</span><span class="take-name">' + esc(name + ' · ' + T.shotsN(ids.size)) + '</span></button>';
+    }
+    if (clip) body = tile('src', clip, '<video muted playsinline aria-hidden="true" tabindex="-1" preload="none"></video><span class="video-resolution"></span>',
+      ko ? '컷 순서 릴' : 'Reel in cut order');
+    else if (sheet) body = tile('image', sheet, '<img alt="" loading="lazy" src="' + esc(safeSrc(part.still) || sheet) + '">', ko ? '컷 순서 스틸' : 'Stills in cut order') +
+      '<div class="take-moves">' + (part.moves || []).filter(function (move) { return safeSrc(move.clip); }).map(function (move) {
+        var shot = shotName(move.id) + (ko ? ' 카메라 무브' : ' camera move');
+        return '<button type="button" aria-haspopup="dialog" data-take-src="' + esc(move.clip) + '" data-take-title="' +
+          esc(T.sceneNamed(grp.label || grp.scene) + ' · ' + shot) + '">▶ ' + esc(shot) + '</button>';
+      }).join('') + '</div>';
+    else body = '<p class="scene-takes-empty">' + status + '</p>';
+    return '<div class="take-previz"><div class="take-heading"><h3>' + label + '</h3></div>' + body + '</div>';
   }
   function sceneMediaHtml(grp, takes) {
     var outro = sharedOutroClip(grp);
-    if (!takes.length) return '<section class="scene-actual"><h3>' + (LANG === 'ko' ? '실제 영상' : 'Actual video') +
-      '</h3>' + (outro ? '<video controls playsinline preload="none" src="' + esc(outro) + '"></video>' :
-      '<p class="scene-takes-empty">' + (LANG === 'ko' ? '아직 재생할 테이크가 없습니다.' : 'No playable takes yet.') + '</p>') + '</section>';
     var ko = LANG === 'ko', scene = T.sceneNamed(grp.label || grp.scene);
+    var gallery = '<section class="scene-take-gallery" style="--take-aspect:' + (WIDE ? '16/9' : '9/16') + '" aria-label="' + esc(scene) + '">';
+    if (!takes.length) return gallery + '<div class="take-latest"><div class="take-heading"><h3>' + (ko ? '실제 영상' : 'Actual video') +
+      '</h3></div>' + (outro ? '<video controls playsinline preload="none" src="' + esc(outro) + '"></video>' :
+      '<p class="scene-takes-empty">' + (ko ? '아직 재생할 테이크가 없습니다.' : 'No playable takes yet.') + '</p>') + '</div>' + scenePrevizHtml(grp) + '</section>';
     var history = ko ? '전체 테이크' : 'All takes';
     var scopeNames = ko ? {scene:'씬 전체',shot:'샷',native:'무편집 원본',source:'편집 원본',previous:'이전 테이크',upscale:'업스케일본',sourceUpscale:'원본 업스케일'} :
       {scene:'Full scene',shot:'Shot',native:'Untrimmed',source:'Edit source',previous:'Earlier take',upscale:'Upscaled',sourceUpscale:'Upscaled source'};
@@ -3290,9 +3339,10 @@ window.STORYBOARD_READY = (async function () {
         (take.selected ? '<span class="take-selected">' + (ko ? '최종 선택' : 'Final selection') + '</span>' : '') + '</button>';
     }
     var prev = ko ? '이전 테이크 보기' : 'Scroll to earlier thumbnails', next = ko ? '다음 테이크 보기' : 'Scroll to more thumbnails';
-    return '<section class="scene-take-gallery" style="--take-aspect:' + (WIDE ? '16/9' : '9/16') + '" aria-label="' + esc(scene) + '">' +
+    return gallery +
       '<div class="take-latest"><div class="take-heading"><h3>' + (ko ? '실제 영상 · ' : 'Actual video · ') + (finalTake ? (ko ? '최종 영상' : 'Final video') : (ko ? '최신 영상' : 'Latest video')) + '</h3></div>' +
       (featured ? tile(featured) : '<p>' + (ko ? '현재 씬 구성으로 만든 영상이 없습니다.' : 'No video for the current scene edit.') + '</p>') + '</div>' +
+      scenePrevizHtml(grp) +
       '<div class="take-history"><div class="take-heading"><h3>' + history + ' <span class="take-history-count">' + takes.length + '</span></h3>' +
       '<div class="take-arrows" hidden><button type="button" data-slide="-1" aria-label="' + prev + '">‹</button>' +
       '<button type="button" data-slide="1" aria-label="' + next + '">›</button></div></div>' +
@@ -3399,7 +3449,7 @@ window.STORYBOARD_READY = (async function () {
     var ko = LANG === "ko", prefix = "scene-notes-" + (grp.key || grp.scene);
     var tabs = [{ key: "settings", title: ko ? "설정정보" : "Settings", body: settings }];
     if (camera) tabs.push({ key: "camera", title: ko ? "카메라 연출" : "Camera direction", body: camera });
-    tabs.push({ key: "sound", title: ko ? "음악·심리음" : "Music & audience sound", body: '<div class="scene-notes-grid">' + audio + '</div>' });
+    if (audio !== null) tabs.push({ key: "sound", title: ko ? "음악·심리음" : "Music & audience sound", body: '<div class="scene-notes-grid">' + audio + '</div>' });
     if (prompt) tabs.push({ key: "prompt", title: ko ? "영상 프롬프트" : "Video prompt", body: prompt });
     var buttons = "", panels = "";
     tabs.forEach(function (tab, i) {
@@ -3438,7 +3488,10 @@ window.STORYBOARD_READY = (async function () {
       var shotImage = contract ? contract.shotImage(board, board === window ? s : board.SCENES.find(function (card) { return card.id === s.id; })) : s.referenceImage;
       var guide = s.visual?.guideFrames?.find(function (f) { return f.cameraAnchor === 'start' || f.triggers?.includes('opening'); });
       var openingText = guide?.picture || s.shot?.videoDesign?.before || owner.pictureBeats?.find(function (beat) { return beat.key === s.pictureBeat; })?.opening;
-      left = frameGroup + frameBox(shotImage, ko ? "샷 시작 구도" : "Shot opening", null,
+      // An action card names the instant its opening picture must show.
+      var phase = owner.pictureBeats?.find(function (beat) { return beat.key === s.pictureBeat; })?.action?.phase;
+      var phaseLabel = phase ? ' · ' + ({start: ko ? '액션 시작' : 'action start', change: ko ? '접촉 순간' : 'instant of contact', reaction: ko ? '반응' : 'reaction'})[phase] : '';
+      left = frameGroup + frameBox(shotImage, (ko ? "샷 시작 구도" : "Shot opening") + phaseLabel, null,
         ko ? "시작 이미지 대기" : "Opening image pending") + '</div>' + (openingText ? '<p class="shot-opening-caption">' + copy(openingText) + '</p>' : '');
     } else if (!route || route === 'generated_video') {
       // MSR flow: four character subjects, and the background slot carries the start image
@@ -6015,7 +6068,7 @@ window.STORYBOARD_READY = (async function () {
     var first = SCENES.findIndex(function (s) { return s.id === span.start.shotId; });
     var last = SCENES.findIndex(function (s) { return s.id === span.end.shotId; });
     var atEnd = span.start.atSeconds === "end" || (first >= 0 && Number.isFinite(SCENES[first].duration) && span.start.atSeconds === SCENES[first].duration);
-    return { cue: span.cue, start: span.start, end: span.end, first: first, last: last, sourceStart: span.sourceStartSeconds || 0,
+    return { cue: span.cue, start: span.start, end: span.end, first: first, last: last, sourceStart: span.sourceStartSeconds || 0, section: span.section, trigger: span.trigger, coverage: span.coverage,
       playsFrom: first + (atEnd ? 1 : 0), playsThrough: last - (span.end.atSeconds === 0 ? 1 : 0) };
   }).filter(function (span) { return span.first >= 0 && span.last >= span.first; }) : null;
   function spansIn(items) {
@@ -6101,7 +6154,23 @@ window.STORYBOARD_READY = (async function () {
         (continuation ? '<small class="score-continuation">' + continuation + '</small>' : '');
     } else html += '<p>' + esc(anchorText(span.start) + " → " + anchorText(span.end)) + '</p>';
     var cue = MUSIC[span.cue];
-    return html + (cue && cue.reason ? '<p>' + copy(cue.reason) + '</p>' : '') + '</div>';
+    // A span on whole shots with a trigger is a plan: its entrance and release are measured on the take.
+    function onCut(a) { return a.atSeconds === 0 || a.atSeconds === "end"; }
+    if (span.trigger) html += '<small class="score-continuation">' + esc((span.coverage !== "whole_scene" && onCut(span.start) && onCut(span.end) ?
+      (ko ? "계획 · 테이크에서 잴 순간 · " : "Planned · measured on the take at · ") : (ko ? "들어오는 순간 · " : "Enters on · ")) + span.trigger) + '</small>';
+    if (span.section) html += '<small class="score-continuation">' + esc((ko ? "녹음에서 쓸 대목 · " : "Bars of the recording · ") + span.section) + '</small>';
+    return html + cueRoles(cue) + (cue && cue.reason ? '<p>' + copy(cue.reason) + '</p>' : '') + '</div>';
+  }
+  // What the cue does for the audience: its recorded roles, the motif's subject and an in-scene source.
+  function cueRoles(cue) {
+    var id = cue && cue.identity;
+    if (!id) return "";
+    var ko = LANG === "ko", names = ko ? { underscore: "언더스코어", leitmotif: "라이트모티프", ostinato: "오스티나토", stinger: "스틴저" } : {};
+    var parts = (Array.isArray(id.roles) ? id.roles : []).map(function (role) {
+      return (names[role] || role) + (role === "leitmotif" && id.motifSubject ? " (" + id.motifSubject + ")" : "");
+    });
+    if (id.worldSource) parts.push((ko ? "극 중 음원 · " : "In-scene source · ") + id.worldSource);
+    return parts.length ? '<small class="score-continuation">' + esc(parts.join(" · ")) + '</small>' : "";
   }
   function musicCard(items, scene, total) {
     var ko = LANG === "ko", choice = scene && scene.music || {}, body = "", status = "";
@@ -6114,8 +6183,18 @@ window.STORYBOARD_READY = (async function () {
       body = spans.map(function (span) { return scoreCue(span, items, total); }).join("");
       if (!status && storyFirst) status = spans.length ? (ko ? "씬 결정 미기록" : "Decision not recorded") : (ko ? "음악 미정" : "Music undecided");
       if (!spans.length && !status) status = none;
-      if (choice.decision === "score" && !spans.length)
-        body = '<p class="note-warning">' + (ko ? "재생 구간 미지정" : "No span assigned") + '</p>';
+      if (choice.decision === "score" && !spans.length) {
+        // A scene generated in parts shows one card per part: say where the scene's music plays when it is not here.
+        var elsewhere = musicSpans.filter(function (span) {
+          return SCENES.some(function (shot, i) { return shot.scene === scene.no && i >= span.playsFrom && i <= span.playsThrough; });
+        });
+        if (elsewhere.length) {
+          status = ko ? "이 파트에는 없음" : "None in this part";
+          body = '<p>' + esc((ko ? "이 씬의 음악이 나오는 곳 · " : "This scene's music plays at · ") + elsewhere.map(function (span) {
+            return span.cue + " " + anchorText(span.start) + " → " + anchorText(span.end);
+          }).join(", ")) + '</p>';
+        } else body = '<p class="note-warning">' + (ko ? "재생 구간 미지정" : "No span assigned") + '</p>';
+      }
       if ((choice.decision === "none" || choice.decision === "native") && spans.length)
         body += '<p class="note-warning">' + (ko ? "이 씬에 재생 구간이 있습니다." : "A span plays in this scene.") + '</p>';
     } else if (musicAuthored || MUSIC && MUSIC.base) {
@@ -6245,10 +6324,12 @@ window.STORYBOARD_READY = (async function () {
           esc(LANG === 'ko' ? '캐릭터·소품 Blender 시트' : 'Character and prop Blender sheets') + '</a></p>';
       }
       var takes = sceneCardTakes(grp, players, firstPart);
-      h += sceneMediaHtml(grp, takes) + scenePrevizHtml(grp);
+      h += sceneMediaHtml(grp, takes);
       var settings = sceneSettingsHtml(sc, grp, coverage) + sceneDesignNotes(grp.scene);
       if (grp.issue) settings += '<p class="note-warning">' + esc(grp.issue) + '</p>';
-      h += sceneNotesHtml(grp, settings,
+      // The shared outro belongs to no story scene, so it takes no music or audience-sound decision.
+      var unspotted = !sc && grp.items.every(function (it) { return it.s.type === "outro"; });
+      h += sceneNotesHtml(grp, settings, unspotted ? null :
         musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow, grp.letter ? grp : null) +
         (DOC.audioNotes?.[grp.scene] ? '<div class="note">' + copy(DOC.audioNotes[grp.scene]) + '</div>' : ''),
         grp.letter ? partPromptHtml(grp) : sceneVideoPromptHtml(sc, grp), camera);
@@ -6412,7 +6493,10 @@ window.STORYBOARD_READY = (async function () {
       chips += chip(camIcon(cameraEntry.id), cameraEntry.label[LANG],
         [cameraEntry.label[LANG], shotCamera.speed, route.cue, route.path, route.end, moveWhy].filter(Boolean).join(' · '));
     }
-    var showMoveChip = photographic && !(scopedRows && scopedRows.camera);
+    // The scene's camera state for this shot: full or micro move, reasoned hold, locked or left to the model, with the staged measurements.
+    var stateNote = sc && photographic && window.SCENE_DIRECTION.cameraStateNote && window.SCENE_DIRECTION.cameraStateNote(sc, s, LANG);
+    if (stateNote) chips += chip('', stateNote.label + (stateNote.measured ? ' · ' + stateNote.detail[stateNote.detail.length - 1] : ''), stateNote.detail.join(' · '));
+    var showMoveChip = photographic && !(scopedRows && scopedRows.camera) && !(stateNote && stateNote.state === 'unset');
     if (showMoveChip && moveId) chips += chip(camIcon(moveId), window.FILM_TECHNIQUES.byId[moveId].label[LANG], camTitle(moveId) + (camRaw ? "\n" + camRaw : "") + (moveWhy ? "\n\n" + moveWhy : ""));
     else if (showMoveChip && !focusSel) {
       // A still effect reads its card the way the size and angle chips do (film-techniques.js VALUES.still).
@@ -6847,19 +6931,30 @@ window.STORYBOARD_READY = (async function () {
     takeDialog.className = 'take-dialog';
     takeDialog.setAttribute('aria-labelledby','take-dialog-title');
     takeDialog.innerHTML = '<header><h2 id="take-dialog-title"></h2><span class="video-resolution"></span><button type="button" autofocus>' +
-      (LANG === 'ko' ? '닫기' : 'Close') + '</button></header><video controls playsinline></video><p role="status"></p>';
+      (LANG === 'ko' ? '닫기' : 'Close') + '</button></header><video controls playsinline></video>' +
+      '<div class="take-sheet-view" hidden><div><img alt=""><ol></ol></div></div><p role="status"></p>';
     document.body.appendChild(takeDialog);
     var takePlayer = takeDialog.querySelector('video'), takeStatus = takeDialog.querySelector('[role="status"]'), takeOpener;
-    var dialogResolution = takeDialog.querySelector('.video-resolution');
+    var dialogResolution = takeDialog.querySelector('.video-resolution'), takeSheet = takeDialog.querySelector('.take-sheet-view');
     bindResolution(takePlayer,dialogResolution);
     app.addEventListener('click', function (event) {
-      var tile = event.target.closest('button[data-take-src]');
+      var tile = event.target.closest('button[data-take-src],button[data-take-image]');
       if (!tile) return;
+      var sheet = tile.dataset.takeImage;
       takeOpener = tile;
       takeStatus.textContent = '';
       dialogResolution.textContent = resolutionPending;
+      takePlayer.hidden = dialogResolution.hidden = !!sheet;
+      takeSheet.hidden = !sheet;
       takeDialog.querySelector('h2').textContent = tile.dataset.takeTitle;
       app.querySelectorAll('audio,video').forEach(function (media) { if (!media.paused) media.pause(); });
+      if (sheet) {
+        // The sheet has one row per shot in cut order: opening, middle and closing frame.
+        takeSheet.querySelector('ol').innerHTML = tile.dataset.takeRows.split('|').map(function (name) { return '<li>' + esc(name) + '</li>'; }).join('');
+        takeSheet.querySelector('img').src = sheet;
+        takeDialog.showModal();
+        return;
+      }
       takePlayer.src = tile.dataset.takeSrc;
       takeDialog.showModal();
       takePlayer.play().catch(function () { /* Native controls also allow manual playback. */ });
@@ -6877,6 +6972,7 @@ window.STORYBOARD_READY = (async function () {
       takePlayer.pause();
       takePlayer.removeAttribute('src');
       takePlayer.load();
+      takeSheet.querySelector('img').removeAttribute('src');
       takeOpener?.focus({preventScroll:true});
     });
     // Decode only the thumbnails in view, including those inside a scrolling strip.

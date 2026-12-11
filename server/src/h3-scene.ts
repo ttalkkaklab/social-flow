@@ -173,7 +173,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const continuity = direction.referenceContinuity;
   if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
     throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
-  const coverage = sceneCoverage(cards, direction, board);
+  const coverage = sceneCoverage(cards, direction, board, undefined, 'h3');
   if (direction.motionReferencePaths?.length && !direction.sourceVideoPath)
     throw new Error('scene_inputs_unsupported: gateway H3 scene mode accepts pictures. For an edit of a specific clip, set sourceVideoPath. For a new scene, use the clip to compose the shot pictures.');
   if (direction.audio || direction.keyframes?.length ||
@@ -351,7 +351,10 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     if (direction.sourceVideoPath) free = Math.min(free, 12 - (9 - free) - voices.size - 1 - (direction.motionReferencePaths?.length ?? 0));
     const middle = cards.slice(1,-1);
     const changes = new Set(continuity.groups.map(group => cards[group.throughCard - 1]));
-    for (const card of [...middle.filter(card => changes.has(card)), ...middle.filter(card => !changes.has(card))]) {
+    // The start, change and reaction of an action exchange take their picture slots first.
+    const {phaseOf} = load('../../skills/storyboard/references/action-exchanges.js') as {phaseOf(scene:unknown, card:unknown):unknown};
+    const rank = (card: Record<string,unknown>) => phaseOf(owner,card) ? 0 : changes.has(card) ? 1 : 2;
+    for (const card of [...middle].sort((a,b) => rank(a) - rank(b))) {
       const shotId = String(card.id);
       const start = timeline.images.find(pin => pin.shotId === shotId && pin.role === 'start' && !pin.reference);
       const file = start?.path ?? (typeof card.referenceImage === 'string' ? realpathSync(path.resolve(dir,card.referenceImage)) : undefined);
@@ -426,6 +429,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     if (!camera?.planned) return '';
     if (!camera.route) return 'Hold the camera fixed for this setup.';
     const anchors = orderedFrames.filter(frame => frame.shotIndex === index && frame.cameraAnchor);
+    // A micro truck or handheld breath has no second composition to name.
+    if (!anchors.length && camera.route.amplitude === 'micro') return attributeWords('camera',camera);
     if (anchors.length < 2 || anchors[0].cameraAnchor !== 'start' || anchors.at(-1)?.cameraAnchor !== 'end' ||
         anchors.slice(1,-1).some(frame => frame.cameraAnchor !== 'via'))
       throw new Error('scene_camera_anchors: ' + cards[index].id + ' needs ordered start, optional via, and end pictures.');

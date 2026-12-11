@@ -21,6 +21,7 @@ import { config } from '../dist/config.js';
 import { refreshGenaiVideoCatalog } from '../dist/astra-genai-video.js';
 import { dispatchVideo, ROUTES } from '../dist/handlers.js';
 import {readBoard} from '../dist/storyboard.js';
+import { sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
 import { TOOLS } from '../dist/tools.js';
 import { astraGenaiBaseUrl } from '../dist/astra-genai-client.js';
 import { verifyHiggsfieldOutput } from '../dist/higgsfield-video.js';
@@ -1265,6 +1266,79 @@ test('staged action carries the shot pictures and their authored jobs across sce
    assert.throws(()=>planVideo(input,false),/action_composition_required.*s2/);
  });
 });
+test('an action exchange sends its start, change and reaction pictures with their phase sentences, or the plan is refused', t => {
+ const f=fixture(t,{operation:'reference',engine:'astra-genai',model:'minimax-h3',resolution:'544x960'}), dir=path.join(f.episode,'storyboard');
+ const paint=(file,color)=>execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color='+color+':s=16x16','-frames:v','1',path.join(dir,file+'.png')]);
+ for (const [file,color] of [['wind','red'],['land','blue'],['fall','white'],['table','yellow']]) paint(file,color);
+ // The reaction takes two views: the body falling, then the table it lands on.
+ const beats=[['wind','start','The orange robot draws its arm back.'],['land','change','The orange arm meets the blue chest plate.'],
+   ['fall','reaction','The blue robot tips backward.'],['table','reaction','The blue robot lies across the table.']]
+   .map(([key,phase,opening])=>({key,summary:key,opening,action:{exchange:'strike',phase}}));
+ const direction={stagedAction:true,openingPositions:[],emotion:'A sudden blow.',
+   referenceContinuity:{opening:'The robots face each other.',bridge:'The arm swings across.',closing:'The blue robot lies on the table.',groups:[{throughCard:4,action:'One blow lands.'}]}};
+ const scene={no:1,speakers:[],frames:{start:'wind.png'},pictureBeats:beats,videoDirection:direction};
+ f.board.STRUCTURE={scenes:[scene]};
+ f.board.SCENES=beats.map((beat,i)=>({id:'s'+(i+1),scene:1,duration:2,narration:[],pictureBeat:beat.key,referenceImage:beat.key+'.png',
+   shot:{size:'wide',angle:'eye'},visual:{action:['The arm swings.','The blow lands.','The robot falls.','The table shakes.'][i]}}));
+ // shot_image records what each picture was drawn from; these cards carry that record for the current phases.
+ const record=card=>{ card.pictureSources={shot_reference:{image:card.referenceImage,opening:beats.find(beat=>beat.key===card.pictureBeat).opening,
+   basis:startImageBasis(card,f.board.FORMAT,sceneImageDirection(f.board,card))}}; };
+ const [start,change,reaction]=f.board.SCENES;
+ f.board.SCENES.forEach(record); f.save();
+ const input={episode:f.episode,sceneNo:1,requestId:'strike',maxCostUsd:2};
+ const plan=planVideo(input,false);
+ const words=['as the move begins, before any contact','on the instant of contact','after the contact, on its visible result','after the contact, on its visible result'];
+ const paragraphs=plan.args.prompt.split(/\[Shot \d\]/).slice(1);
+ words.forEach((phrase,i)=>assert.ok(paragraphs[i].includes('This shot opens '+phrase),phrase));
+ assert.deepEqual(plan.actionReferenceCoverage.shots.map(row=>[row.phase,row.fileInRequest]),[['start',true],['change',true],['reaction',true],['reaction',true]]);
+ assert.deepEqual(plan.actionReferenceCoverage.exchanges,[{exchange:'strike',shots:['start','change','reaction','reaction'].map((phase,i)=>({shotId:'s'+(i+1),phase,beat:beats[i].key}))}]);
+ for (const file of ['wind','land','fall','table']) assert.ok([...plan.args.references,...plan.args.cast.flatMap(member=>member.images)].some(ref=>path.basename(ref.imagePath)===file+'.png'),file);
+ const refused=(pattern,change,undo)=>{ change(); f.save(); assert.throws(()=>planVideo(input,false),pattern); undo(); f.save(); };
+ // A phase with no card, an attached picture, a picture older than its phase and one picture for two phases.
+ refused(/action_shot_missing.*strike reaction \(fall\)/,()=>{ delete reaction.pictureBeat; },()=>{ reaction.pictureBeat='fall'; });
+ // A board with the version marker plans no take for a scene that has not said whether it stages action.
+ refused(/action_decision_required: scene 1 has no stagedAction decision/,()=>{ f.board.STORY={...f.board.STORY,actionDecisionVersion:1}; delete direction.stagedAction; scene.pictureBeats=[]; },
+   ()=>{ delete f.board.STORY.actionDecisionVersion; direction.stagedAction=true; scene.pictureBeats=beats; });
+ // Shots reordered so the reaction cuts before the change are refused before the plan.
+ const swap=()=>{ const cards=f.board.SCENES; [cards[1],cards[2]]=[cards[2],cards[1]]; };
+ refused(/action_order: scene 1 s2 shows the change of the exchange "strike" after s3 shows its reaction/,swap,swap);
+ refused(/action_picture_unrecorded: s2/,()=>{ delete change.pictureSources; },()=>record(change));
+ refused(/action_picture_stale: s2/,()=>{ change.pictureSources.shot_reference.basis='0'.repeat(64); },()=>record(change));
+ refused(/action_picture_stale: s3/,()=>{ beats[2].opening='The blue robot slides off the table.'; },()=>{ beats[2].opening='The blue robot tips backward.'; });
+ refused(/action_picture_duplicate: s2 and s3/,()=>{ fs.copyFileSync(path.join(dir,'land.png'),path.join(dir,'fall.png')); },()=>paint('fall','white'));
+ // A stored prompt is sent as written, so it states each phase itself.
+ const contact='This shot opens on the instant of contact, as its composition picture shows.';
+ refused(/action_phase_unstated.*s2 opens on the change/,()=>{ direction.prompt=plan.args.prompt.replace(contact,''); },()=>{ delete direction.prompt; });
+ refused(/action_picture_unnamed: s2 .*\{s2-composition\.image\}/,()=>{ direction.prompt=plan.args.prompt.replace('Use {s2-composition.image} as the composition guide for this shot.\n',''); },()=>{ delete direction.prompt; });
+ // The sentence belongs to its own shot: said under shot 1, it leaves shot 2 unstated.
+ refused(/action_phase_unstated.*Add this sentence to shot 2/,()=>{ direction.prompt=plan.args.prompt.replace(contact,'').replace('The arm swings.','The arm swings. '+contact); },()=>{ delete direction.prompt; });
+ direction.prompt=plan.args.prompt; f.save();
+ assert.equal(planVideo(input,false).args.prompt,plan.args.prompt);
+ delete direction.prompt;
+ // When the picture slots run out, the plan stops and names a seam that keeps the exchange whole.
+ paint('look','green');
+ f.board.SCENES.unshift({id:'s0',scene:1,duration:2,narration:[],referenceImage:'look.png',shot:{size:'wide',angle:'eye'},visual:{action:'The robots circle.'}});
+ direction.referenceContinuity.groups=[{throughCard:5,action:'One blow lands.'}];
+ scene.frames.start='look.png';
+ start.visual.references=[];
+ for (let i=0; i<5; i++) {
+   paint('light-'+i,'0x00aa0'+i);
+   start.visual.references.push({id:'light-'+i,role:'prop',use:'video',path:'light-'+i+'.png',purpose:'Keep this lamp design.'});
+ }
+ f.save();
+ assert.throws(()=>planVideo(input,false),/action_image_unbound: s3 shows the reaction of the exchange "strike".*parts at s1,/);
+ // That seam plans: part B carries the whole exchange. A seam inside the exchange is refused even on a board edited by hand.
+ scene.parts=[{from:'s1',videoDirection:{referenceContinuity:{...direction.referenceContinuity,groups:[{throughCard:4,action:'One blow lands.'}]}}}];
+ direction.referenceContinuity.groups=[{throughCard:1,action:'The robots circle.'}];
+ f.save();
+ assert.equal(planVideo({...input,part:'A'},false).actionReferenceCoverage.exchanges,undefined);
+ const partB=planVideo({...input,part:'B'},false);
+ assert.deepEqual(partB.actionReferenceCoverage.exchanges.map(row=>row.shots.map(shot=>shot.shotId)),[['s1','s2','s3','s4']]);
+ assert.equal(partB.args.prompt.match(/This shot opens /g).length,4);
+ scene.parts[0].from='s3'; f.save();
+ assert.throws(()=>planVideo({...input,part:'B'},false),/scene_part_action_split: s3 .*s1 keeps it whole/);
+});
+
 test('H3 binds each shot composition in its shot, keeps quoted prop words and never shortens an over-long board', async t => {
  const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'288x512'},[72,72]);
  const dir=path.join(f.episode,'storyboard'), direction=f.board.STRUCTURE.scenes[0].videoDirection;
@@ -1898,6 +1972,55 @@ test('a Seedance Flash camera move binds both scalar frame inputs', t => {
  const planned = planVideo({episode:f.episode,sceneNo:1,requestId:'flash-clock'},false);
  assert.deepEqual(planned.requiredPictures.map(row => [row.role,row.field]),
    [['camera-start-1','sourceImagePath'],['camera-end-2','lastImagePath']]);
+});
+
+test('a micro push-in binds its opening and a crop of it, with advice kept outside the approved plan', t => {
+ const f = fixture(t,{engine:'seedance',model:'dreamina-seedance-2-5-flash-261115',resolution:'720p'});
+ const dir = path.join(f.episode,'storyboard'), card = f.board.SCENES[0], scene = f.board.STRUCTURE.scenes[0];
+ execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','testsrc=s=64x36','-frames:v','1',path.join(dir,'opening.png')]);
+ scene.pictureBeats = [{key:'clock'}];
+ scene.directionDefaults = {cameraMoves:[{pictureBeat:'clock',technique:'camera.dolly-in',cue:'The conductor raises a finger.',
+   target:'the conductor',amplitude:'micro',scale:1.08}]};
+ card.pictureBeat = 'clock';
+ f.board.STORY = {shotBoundaryVersion:1,sceneCameraVersion:2};
+ f.board.STRUCTURE.scenes[1].directionDefaults = {cameraMoves:[]};
+ f.save();
+ const plan = (requestId, directionDefaults, keep = false) => {
+   if (directionDefaults) { scene.directionDefaults = directionDefaults; f.save(); }
+   return planVideo({episode:f.episode,sceneNo:1,requestId},keep);
+ };
+ // Approval rebuilds the plan from the board and has to find the same crop.
+ const approve = row => approveVideo({episode:f.episode,planIds:[row.id],request:'Approve this take.'});
+ const planned = plan('micro-push',undefined,true);
+ approve(planned);
+ // The opening is the first frame and its crop the last: no second picture was drawn.
+ assert.deepEqual(planned.requiredPictures.map(row => [row.role,row.field]),
+   [['opening','sourceImagePath'],['camera-start-1','sourceImagePath'],['camera-end-2','lastImagePath']]);
+ assert.equal(planned.args.sourceImagePath, path.join(dir,'opening.png'));
+ assert.match(path.relative(dir, planned.args.lastImagePath), /^images\/camera-guides\/s1-[0-9a-f]{16}\.png$/);
+ assert.match(planned.args.prompt, /The camera pushes in slightly toward the conductor\. Closing frame: the same framing with the conductor about 8% larger\./);
+ assert.equal(readBoard(dir).win.SCENES[0].visual.guideFrames, undefined, 'planning writes no anchor onto the board');
+ // A pull-back opens on the crop and lands on the picture.
+ const pulled = plan('micro-pull', {cameraMoves:[{...scene.directionDefaults.cameraMoves[0],technique:'camera.dolly-out',scale:.92}]}, true);
+ approve(pulled);
+ assert.equal(pulled.args.lastImagePath, path.join(dir,'opening.png'));
+ assert.match(path.relative(dir, pulled.args.sourceImagePath), /^images\/camera-guides\//);
+ assert.equal(pulled.requiredPictures.find(row => row.role === 'opening').path, pulled.args.sourceImagePath, 'the shot opens on the crop');
+ assert.match(pulled.args.prompt, /The camera pulls back slightly from the conductor\./);
+ // A locked beat and a reasoned hold send the same request; only the report beside the plan differs.
+ const codes = row => row.promptGuidance.advice.map(advice => advice.code);
+ const locked = plan('locked', {cameraMoves:[]}), held = plan('held', {cameraMoves:[],cameraHolds:[{pictureBeat:'clock',reason:'The clock has to be read.'}]});
+ assert.match(locked.args.prompt, /The camera holds a static frame\./);
+ assert.equal(held.args.prompt, locked.args.prompt);
+ assert.deepEqual([codes(locked), codes(held)], [['camera_hold_unreasoned'], []]);
+ // A beat left to the model compiles with no camera sentence, and the report stays outside what an approval signs.
+ const unset = plan('unset', {cameraMoves:[],cameraRest:'unset'});
+ assert.doesNotMatch(unset.args.prompt, /camera/i);
+ assert.deepEqual(codes(unset), ['camera_move_unset']);
+ assert.doesNotMatch(JSON.stringify([unset.warnings ?? [], unset.directionWarnings ?? []]), /camera_move_unset/);
+ const stored = planVideo({episode:f.episode,sceneNo:1,requestId:'unset-saved'});
+ assert.deepEqual(codes(stored), ['camera_move_unset']);
+ assert.equal('promptGuidance' in JSON.parse(fs.readFileSync(path.join(f.episode,'.work/video-routing/plans',stored.id + '.json'),'utf8')), false);
 });
 
 test('the saved Flash model keeps its paired frames and recovers the original provider job', async t => {
@@ -4192,6 +4315,111 @@ test('a stored H3 prompt can refer to the stable ID of a middle storyboard pictu
  const named=planVideo(input,false);
  assert.ok(named.args.references.some(row=>row.id==='s0911' && row.imagePath===file));
  assert.match(named.args.prompt,/Match \{s0911\.image\}/);
+});
+
+test('a micro pull-back on the first speaking shot travels as reference pictures on Seedance and Higgsfield scenes', async t => {
+ for (const video of [{engine:'seedance',model:'dreamina-seedance-2-5-flash-261115',resolution:'720p'},{engine:'higgsfield',model:'seedance_2_5',resolution:'720p'}]) await t.test(video.engine, async t => {
+  const seedance = video.engine === 'seedance';
+  const f = await pinnedSpeakerScene(t,'reference',['hero','guest'],video,...(seedance ? [[60,60],3] : [[72,72]]));
+  const dir = path.join(f.episode,'storyboard'), scene = f.board.STRUCTURE.scenes[0], [first, second] = f.board.SCENES;
+  if (seedance) {
+    for (const card of f.board.SCENES) {
+      const character = card.narration[0].speaker, sheet = path.join(f.root,'assets/characters',character);
+      fs.mkdirSync(sheet,{recursive:true});
+      for (const view of ['face','front']) fs.copyFileSync(path.join(dir,character+'.png'),path.join(sheet,view+'.png'));
+      fs.writeFileSync(path.join(sheet,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'},front:{file:'front.png'}}}));
+      registeredFace(t,sheet,'asset-'+character);
+      f.board.SB_DOC.characters.find(person => person.id === character).voiceReference.imagePaths = [path.join(sheet,'face.png')];
+      card.visual.character = character;
+      card.visual.characterInputs = [{character,bodyView:'front'}];
+    }
+    delete scene.speakerReferences;
+  } else f.board.FORMAT = 'shorts-9x16';
+  for (const [file, source] of [['opening.png','testsrc=s=64x36'],['second.png','smptebars=s=64x36']])
+    execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i',source,'-frames:v','1',path.join(dir,file)]);
+  second.referenceImage = 'second.png';
+  f.board.STORY = {...f.board.STORY,shotBoundaryVersion:1,sceneCameraVersion:2};
+  scene.pictureBeats = [{key:'ask'},{key:'answer'}];
+  first.pictureBeat = 'ask'; second.pictureBeat = 'answer';
+  scene.directionDefaults = {cameraMoves:[{pictureBeat:'ask',technique:'camera.dolly-out',cue:'The host looks up.',target:'the host',amplitude:'micro',scale:.94}]};
+  f.save();
+  const plan = planVideo({episode:f.episode,sceneNo:1,requestId:'pull-first',...(seedance ? {wholeScene:true} : {maxCostUsd:1,args:{maxCredits:43}})},seedance);
+  // The shot opens on its crop and lands on the scene picture. Neither route can pin an ending to a frame, so both travel as references.
+  assert.deepEqual(plan.requiredPictures.filter(row => row.shotId === first.id).map(row => [row.role,path.relative(dir,row.path).startsWith('images/camera-guides/')]),
+    [['opening',true],['camera-start-1',true],['camera-end-2',false]]);
+  assert.match(plan.args.prompt, /The camera pulls back slightly from the host\./);
+  assert.match(plan.args.prompt, /You came\.[\s\S]*I stayed\./);
+  if (seedance) approveVideo({episode:f.episode,planIds:[plan.id],request:'Approve this take.'});
+ });
+});
+
+test('a scene with a hold, a micro move and an unset beat compiles each state for H3 and for LTX', async t => {
+ for (const model of ['minimax-h3','ltx-2.5-22b-distilled']) await t.test(model, async t => {
+  const f = await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model,resolution:model==='minimax-h3'?'288x512':'576x1024'});
+  const [host, guest] = f.board.SCENES;
+  const dir = path.join(f.episode,'storyboard'), scene = f.board.STRUCTURE.scenes[0];
+  f.board.STORY = {...f.board.STORY,shotBoundaryVersion:1};
+  guest.referenceImage = 'guest.png';
+  host.narration[0].tts = 'Wait.';
+  guest.narration[0].tts = 'Yes.';
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc=s=64x36','-frames:v','1',path.join(dir,'key.png')]);
+  const insert = {id:'insert',scene:1,duration:2,shot:{size:'cu',angle:'eye'},referenceImage:'key.png',visual:{action:'The key turns.'}};
+  f.board.SCENES.splice(1,0,insert);
+  scene.pictureBeats = [{key:'ask'},{key:'key'},{key:'answer'}];
+  host.pictureBeat = 'ask'; insert.pictureBeat = 'key'; guest.pictureBeat = 'answer';
+  scene.directionDefaults = {cameraMoves:[{pictureBeat:'key',technique:'camera.dolly-in',cue:'The key turns.',target:'the key',amplitude:'micro',scale:1.06}],
+    cameraHolds:[{pictureBeat:'ask',reason:'Her line carries the beat.'}],cameraRest:'unset'};
+  if (scene.videoDirection.referenceContinuity) scene.videoDirection.referenceContinuity.groups[0].throughCard = 3;
+  if (model==='minimax-h3') scene.videoDirection.h3Pacing = {seconds:9};
+  f.save();
+  const plan = planVideo({episode:f.episode,sceneNo:1,requestId:'four-states',maxCostUsd:0},false);
+  const prompt = plan.args.prompt, crop = plan.guideFrameInputs.at(-1);
+  assert.match(crop.path, /^images\/camera-guides\/insert-[0-9a-f]{16}\.png$/);
+  assert.deepEqual(plan.promptGuidance.advice.filter(row => row.code.startsWith('camera_')).map(row => row.code), ['camera_move_unset']);
+  if (model === 'minimax-h3') {
+    const [, held, micro, unset] = prompt.split(/\[Shot \d\]/);
+    assert.match(held, /Hold the camera fixed for this setup\.[\s\S]*The camera holds a static frame\./);
+    assert.match(micro, /The camera pushes in with small amplitude at slow speed toward the key\. Final composition: the same framing with the key about 6% larger\. One uninterrupted camera move: start \{insert-composition\.image\}, end \{insert-guide-2\.image\}\./);
+    assert.doesNotMatch(unset.split('Closing state:')[0], /camera/i);
+    assert.equal(crop.status, 'in_request');
+    assert.ok(plan.requiredPictures.some(row => row.shotId === 'insert' && row.role === 'camera-end-2' && path.relative(dir,row.path) === crop.path));
+  } else {
+    // LTX takes one picture per shot: the move travels in words and the crop stays on the board.
+    const [held, micro, unset] = prompt.split('Relief.')[1].split('Then cut directly.');
+    assert.match(held, /The camera holds a static frame\./);
+    assert.match(micro, /The camera pushes in toward the key\. Final composition: the same framing with the key about 6% larger\./);
+    assert.doesNotMatch(unset.split('Keep the entire video image')[0], /camera/i);
+    assert.equal(crop.status, 'board_only');
+    assert.equal(plan.requiredPictures.some(row => row.role === 'camera-end-2'), false);
+  }
+  if (model === 'minimax-h3') {
+    // The prompt tool binds each state in this model's wording, and the stored prompt plans and is approved with no camera report.
+    const read = JSON.parse((await ROUTES.prompt_read({episode:f.episode})).content[0].text);
+    const draft = plan.promptTemplate.replace('Follow the described camera movement and actions in order.\n','').replace(/Shot 2 follows these visual states in order:[^\n]*\n/,'');
+    const wrote = await ROUTES.prompt_write({episode:f.episode,expectedSha256:read.sha256,expectedBoardRevision:read.boardRevision,videoPrompts:[{sceneNo:1,prompt:draft}]});
+    assert.ok(!wrote.isError, wrote.content[0].text);
+    const [, held, micro, unset] = readBoard(dir).win.STRUCTURE.scenes[0].videoDirection.prompt.split(/\[Shot \d\]/);
+    assert.match(held, /\[Storyboard camera\] The camera holds a static frame\. \[\/Storyboard camera\]/);
+    assert.match(micro, /\[Storyboard camera\] Camera cue: The key turns\. The camera pushes in with small amplitude at slow speed toward the key\. Final composition: the same framing with the key about 6% larger\. \[\/Storyboard camera\]/);
+    assert.doesNotMatch(unset, /\[Storyboard camera\]/);
+    const stored = planVideo({episode:f.episode,sceneNo:1,requestId:'stored',maxCostUsd:0});
+    assert.doesNotMatch(JSON.stringify([stored.warnings ?? [], stored.directionWarnings ?? []]), /h3_camera_|scene_camera_stale/);
+    approveVideo({episode:f.episode,planIds:[stored.id],request:'Approve this take.'});
+  }
+  // A pull-back opens its shot on the crop: on the insert, and on the speaking shot whose picture is the scene opening.
+  // The crop is a guide, never an ending the route cannot send, and each plan is approved as planned.
+  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','smptebars=s=64x36','-frames:v','1',path.join(dir,'opening.png')]);
+  for (const [beat, id] of [['key','insert'],['ask',host.id]]) {
+    scene.directionDefaults = {cameraMoves:[{pictureBeat:beat,technique:'camera.dolly-out',cue:'The key turns.',target:'the key',amplitude:'micro',scale:.94}]};
+    f.save();
+    const pulled = planVideo({episode:f.episode,sceneNo:1,requestId:'pull-'+id,maxCostUsd:0});
+    assert.match(path.relative(dir, pulled.requiredPictures.find(row => row.shotId === id && row.role === 'opening').path), /^images\/camera-guides\//, id);
+    assert.match(pulled.args.prompt, /The camera pulls back (?:with small amplitude at slow speed )?from the key\./);
+    assert.match(pulled.args.prompt, /"Wait\."[\s\S]*"Yes\."/);
+    assert.doesNotMatch(JSON.stringify(pulled.directionWarnings ?? []), /scene_picture_omitted/);
+    approveVideo({episode:f.episode,planIds:[pulled.id],request:'Approve this take.'});
+  }
+ });
 });
 
 test('strict H3 binds every shot opening in its own paragraph and refuses a missing required guide', async t => {

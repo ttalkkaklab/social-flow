@@ -57,14 +57,29 @@ function context(win,index,dir){
     const opening=()=>shotCamera(m,{stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
       width:camera.width,height:camera.height,side:camera,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
       view,backgroundView:s.visual?.camera?.backgroundView,propSubject:openingProp(view,b.staging,sheetModels)});
-    const keys=b.staging.camera.map(key=>{
+    let keys=b.staging.camera.map(key=>{
       if(!key.fromShot)return key;
       if(s.timeline?.framing&&!s.shot?.size&&!s.visual?.camera?.view)
         throw new Error('blender_camera_direction: '+s.id+' has text-only framing. Set its shot size and angle or supply a measured opening camera.');
       const {position,target,lensMm}=opening().camera;
       return {at:0,position,target,lensMm,rollDeg:key.rollDeg};
     });
-    b={...b,staging:{...b.staging,camera:keys}};
+    // A micro dolly travels the distance its scale implies, eased at both ends: the subject is `scale` times its opening size at the landing.
+    const micro=scene?.directionDefaults?.cameraMoves?.find(r=>r.pictureBeat===s.pictureBeat);
+    const microDolly=require('./scene-direction.js').microDolly(micro);
+    const eased=micro?.amplitude==='micro'&&(microDolly||keys.length===1);
+    if(eased){
+      const {position,target}=keys[0], offset=position.map((v,i)=>v-target[i]);
+      let end={position:target.map((v,i)=>v+offset[i]/micro.scale)};
+      if(!microDolly){
+        // A micro truck with only its opening staged slides 4% of the subject distance sideways with its aim; a handheld frame drifts 1% around a fixed aim.
+        const handheld=micro.technique==='camera.handheld', reach=Math.hypot(...offset)*(handheld?.01:.04), ground=Math.hypot(offset[0],offset[1]);
+        const side=ground>1e-6?[-offset[1]/ground*reach,offset[0]/ground*reach,0]:[reach,0,0];
+        end={position:position.map((v,i)=>v+side[i]),...(handheld?{}:{target:target.map((v,i)=>v+side[i])})};
+      }
+      keys=[{...keys[0],at:0},{...keys[0],at:1,...end}];
+    }
+    b={...b,staging:{...b.staging,camera:keys,...(eased?{cameraInterpolation:'smooth'}:{})}};
     const pose=({position,target,lensMm,rollDeg})=>({position,target,lensMm,rollDeg:rollDeg??0});
     for(const key of keys)assert(C.cameraErrors({...camera,...pose(key)}));
     if(!s.shot.location.staging.camera[0].fromShot && (view || s.visual?.camera?.backgroundView || b.mustShow.length || s.shot.angle==='ground' || cast.some(id=>actors.some(a=>a.id===id)))){
@@ -301,33 +316,62 @@ function render(win,index,dir){
 function renderJob(ctx){
   if(!ctx.m.assets.blend)throw new Error('location_blender_required: '+ctx.m.id+' was built without Blender; render and previz need a Blender build, and shot images use its three.js guide');
   return {...(ctx.b.staging?{staging:ctx.b.staging,sheetModels:ctx.sheetModels}:{}),manifest:ctx.m,blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,blocking:ctx.b.blocking||null};}
-function currentPreview(ctx,dir,fingerprint,frames,fps){
-  const preview=ctx.s.visual?.stagingPreview;
-  if(!preview||preview.fingerprint!==fingerprint||preview.frames!==frames||preview.fps!==fps)return false;
-  const files=[preview.start,preview.middle,preview.end,{path:preview.clip,sha256:preview.sha256},
+// Bump when the Blender scripts draw the same job differently.
+const RENDER_VERSION=1;
+const needsClip=(ctx,clips)=>clips==='all'||sheets.cameraMoving(ctx.b.staging.camera);
+function previewFiles(ctx,dir,preview){
+  const files=[preview.start,preview.middle,preview.end,...(preview.clip?[{path:preview.clip,sha256:preview.sha256}]:[]),
     ...ctx.waypoints.map(w=>preview.waypoints?.[w.guideFrame])];
   return files.every(f=>f?.sha256 && fs.existsSync(safe(dir,f.path)) && fileHash(safe(dir,f.path))===f.sha256);
 }
+function currentPreview(ctx,dir,fingerprint,frames,fps,clips){
+  const preview=ctx.s.visual?.stagingPreview;
+  if(!preview||preview.fingerprint!==fingerprint||preview.frames!==frames||preview.fps!==fps)return false;
+  if(!preview.clip && needsClip(ctx,clips))return false;
+  return previewFiles(ctx,dir,preview);
+}
 // A storyboard preview has its own playback clock. It never edits provider inputs or authored shot durations.
-function stagingClip(win,index,dir,frames,fps){
+function stagingClip(win,index,dir,frames,fps,clips){
   const ctx=context(win,index,dir), fingerprint=signature(ctx);
   if(!/^s\d{4,}$/.test(ctx.s.id)) throw new Error('Stable shot id required');
   const scale=640/Math.max(ctx.camera.width,ctx.camera.height);
   const camera={...ctx.camera,width:2*Math.max(1,Math.round(ctx.camera.width*scale/2)),height:2*Math.max(1,Math.round(ctx.camera.height*scale/2))};
-  if(currentPreview(ctx,dir,fingerprint,frames,fps))return ctx.s.visual.stagingPreview;
+  // Size change, travel and turn of the staged camera, read by the review page and the route-shape report.
+  const measured=require('./scene-direction.js').measureCameraKeys(ctx.b.staging.camera);
+  const withMeasure=record=>measured?{...record,camera:measured}:record;
+  if(currentPreview(ctx,dir,fingerprint,frames,fps,clips)){
+    if(measured&&JSON.stringify(ctx.s.visual.stagingPreview.camera)!==JSON.stringify(measured))ctx.s.visual.stagingPreview=withMeasure(ctx.s.visual.stagingPreview);
+    return ctx.s.visual.stagingPreview;
+  }
+  const clip=needsClip(ctx,clips);
+  const subjects={openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx)};
+  // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
+  const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
+  const renderKey=digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
+    models:ctx.sheetModels.map(model=>model.sha256),manifest:ctx.b.manifestSha256,stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,
+    blocking:ctx.b.blocking||null,camera,waypoints:ctx.waypoints,...subjects,clip,frames,...(clip?{fps}:{})});
+  const keep=location=>({...(location?.fingerprint===fingerprint?location:{}),fingerprint,renderer:'blender'});
+  const old=ctx.s.visual?.stagingPreview;
+  if(old?.renderKey===renderKey && previewFiles(ctx,dir,old)){
+    // The words changed and the staging did not: the same frames answer for the current card.
+    const record=withMeasure({...old,fingerprint,fps,frames});
+    ctx.s.visual.stagingPreview=record;
+    const location=keep(ctx.s.visual.location);
+    ctx.s.visual.location={...location,frames:{...location.frames,start:record.start,end:record.end}};
+    return record;
+  }
   const relative='locations/'+ctx.s.id+'-stage-'+crypto.randomBytes(8).toString('hex'), output=safe(dir,relative);
   try {
-    blender({...renderJob(ctx),action:'previz',camera,output,fps,frameEnd:frames,fingerprint,waypoints:ctx.waypoints,
-      openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx)});
+    blender({...renderJob(ctx),action:'previz',camera,output,fps,frameEnd:frames,clip,fingerprint,waypoints:ctx.waypoints,...subjects});
     const frame=name=>({path:relative+'/'+name+'.png',sha256:fileHash(path.join(output,name+'.png'))});
-    const record={fingerprint,start:frame('start'),middle:frame('middle'),end:frame('end'),clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4')),
+    const record=withMeasure({fingerprint,renderKey,start:frame('start'),middle:frame('middle'),end:frame('end'),
+      ...(clip?{clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4'))}:{}),
       waypoints:Object.fromEntries(ctx.waypoints.map(w=>[w.guideFrame,frame('guide-'+w.guideFrame)])),
-      blend:relative+'/previz.blend',contact:read(path.join(output,'staging.json')),fps,frames};
+      blend:relative+'/previz.blend',contact:read(path.join(output,'staging.json')),fps,frames});
     ctx.s.visual??={};
     ctx.s.visual.stagingPreview=record;
-    const location=ctx.s.visual.location;
-    ctx.s.visual.location={...(location?.fingerprint===fingerprint?location:{}),fingerprint,renderer:'blender',
-      frames:{...(location?.fingerprint===fingerprint?location.frames:{}),start:record.start,end:record.end}};
+    const location=keep(ctx.s.visual.location);
+    ctx.s.visual.location={...location,frames:{...location.frames,start:record.start,end:record.end}};
     return record;
   } catch(e) {fs.rmSync(output,{recursive:true,force:true}); throw e;}
 }
@@ -735,7 +779,7 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
   if(bound?.staging){
     const ctx=context(win,index,dir), fingerprint=signature(ctx);
     const guide=s.visual?.stagingPreview;
-    if(!guide || guide.fingerprint!==fingerprint)throw new Error('blender_previz_required: render the current animatic for '+s.id);
+    if(!guide || guide.fingerprint!==fingerprint)throw new Error('blender_previz_required: render the current staging sheet for '+s.id+' with location_manage action animatic');
     const anchor=s.visual.guideFrames?.[guideFrame-1]?.cameraAnchor;
     const guideImage=anchor==='via'?guide.waypoints?.[guideFrame]:anchor==='start'||anchor==='end'?guide[anchor]:undefined;
     if(anchor&&!guideImage)throw new Error('blender_previz_required: missing camera guide '+guideFrame+' for '+s.id);
@@ -900,29 +944,32 @@ function reviewAnimatics(win,dir,sceneNo){
         const old=reel.shots[i];
         if(s.id!==old.shotId || frames!==old.frames)return false;
         const ctx=context(win,win.SCENES.indexOf(s),dir), fingerprint=signature(ctx);
-        return fingerprint===old.fingerprint && currentPreview(ctx,dir,fingerprint,frames,reel.fps);
+        return fingerprint===old.fingerprint && currentPreview(ctx,dir,fingerprint,frames,reel.fps,reel.clips);
       }))continue;
-      if(fileHash(safe(dir,reel.clip))===reel.sha256){
+      // A reel made before contact sheets has its clip alone.
+      const files=[...(reel.clip?[{path:reel.clip,sha256:reel.sha256}]:[]),...(reel.sheets||[])];
+      if(reel.sheets && JSON.stringify(reel.sheets.map(sheet=>sheet.ids))!==JSON.stringify(sheets.partIds(win,reel)))continue;
+      if(files.length && files.every(f=>fileHash(safe(dir,f.path))===f.sha256)){
         let frame=0;
         const ranges=shots.map(({s,frames})=>{
           const start=frame/reel.fps;frame+=frames;
           return {id:s.id,start,end:frame/reel.fps};
         });
-        items.push({scope,clip:reel.clip,opening:shots[0].s.id,ranges});
+        items.push({scope,...(reel.clip?{clip:reel.clip}:{}),...(reel.sheets?{sheets:reel.sheets.map(({ids,path})=>({ids,path}))}:{}),opening:shots[0].s.id,ranges});
       }
     }catch{ /* A review export can still open older boards with missing or changed sheet assets. */ }
   }
   return items;
 }
 function requireStoryboardPreviz(win,dir,sceneNo){
-  if(!win.SCENES?.length)throw new Error('blender_previz_required: direct the scene and its shots before rendering their Blender animatic');
+  if(!win.SCENES?.length)throw new Error('blender_previz_required: direct the scene and its shots before staging them in Blender');
   const required = sceneNo===undefined ? new Set((win.SCENES||[]).filter(sheets.needsStaging).map(s=>s.scene)) : new Set([sceneNo]);
   const reels = reviewAnimatics(win,dir,sceneNo);
   if(reels.some(reel=>reel.scope==='board'))return;
   for(const reel of reels)required.delete(Number(reel.scope));
   if(required.size){
     const scenes=[...required].map(no=>no===undefined?'unassigned shots':'scene '+no).join(', ');
-    throw new Error('blender_previz_required: '+scenes+' needs a current Blender storyboard animatic. Bind the shot staging and render with location_manage action animatic.');
+    throw new Error('blender_previz_required: '+scenes+' needs a current Blender staging sheet. Bind the shot staging and render with location_manage action animatic.');
   }
 }
 function readBoard(p){const {readScenes}=require('../../autoproduce/references/cost-preview.js');return readScenes(p);}
@@ -937,7 +984,7 @@ async function run(args,buildProxy){
   const p=path.resolve(args.board),dir=path.dirname(p),initialHash=fileHash(p),win=readBoard(p),index=win.SCENES.findIndex(s=>s.id===args.shotId);
   if(['bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
   let result;
-  if(action==='animatic')result=sheets.assemble(win,dir,args,(shot,frames,fps)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps));
+  if(action==='animatic')result=sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips));
   else if(action==='bind')result=bind(win,index,dir,args);
   else if(action==='render')result=render(win,index,dir);
   else if(action==='previz')result=previz(win,index,dir,args);
@@ -956,7 +1003,7 @@ async function run(args,buildProxy){
       execFileSync(process.execPath,[path.join(__dirname,'storyboard-html.js'),dir],{stdio:['ignore','pipe','pipe']});
       result.reviewPage=path.join(dir,'storyboard.html');
     } catch(e){
-      result.reviewWarning='Animatic rendered; storyboard HTML export failed: '+e.message;
+      result.reviewWarning='Staging rendered; storyboard HTML export failed: '+e.message;
     }
   }
   return result;

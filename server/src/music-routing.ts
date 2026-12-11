@@ -24,6 +24,8 @@ const load = createRequire(import.meta.url);
 interface Selection { engine: string; model?: string;  }
 interface Context { directory: string; assetId: string; selection: Selection; source: string; revision: string; authorization?: unknown }
 const selectionHelper = fileURLToPath(new URL('../../skills/_shared/music-selection.js', import.meta.url));
+const spottingHelper = fileURLToPath(new URL('../../skills/_shared/music-spotting.js', import.meta.url));
+const boardReader = fileURLToPath(new URL('../../skills/_shared/scenes-vm.js', import.meta.url));
 function refreshAudienceOutput(directory: string, file: string): void {
   if (path.dirname(file) === path.join(directory, '.work/music/audience')) refreshAudienceReview(path.join(directory, 'storyboard'));
 }
@@ -85,11 +87,22 @@ export { aceMusicRoute };
 export function planAceMusic(raw: unknown) {
   const input = musicPlanSchema.parse(raw);
   const directory = fs.realpathSync(input.directory);
-  const { prompt, lyrics, seconds } = input.args;
-  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('ace_prompt_required: describe the cue and its musical shape');
+  const { prompt: typed, lyrics, seconds } = input.args;
+  // A storyboard cue opens the brief with its roles and recorded musical choices. Typed words add to them.
+  const boardFile = path.join(directory, 'storyboard/scenes.js');
+  type Brief = { roles?: string[]; prompt: string; recording?: { songId?: string }; effect?: { shotId: string; id: string; sfx: string } };
+  const helper = load(spottingHelper) as { cueBrief(board: unknown, name: string): Brief | null; audienceBrief(board: unknown, name: string): Brief | null };
+  const board = fs.existsSync(boardFile) ? (load(boardReader) as { evaluateWindowScript(source: string): unknown }).evaluateWindowScript(fs.readFileSync(boardFile, 'utf8')) : null;
+  // A score cue by its name, else a planned audience effect by its sound name or effect id.
+  const cue = board ? helper.cueBrief(board, input.assetId) ?? helper.audienceBrief(board, input.assetId) : null;
+  const prompt = [cue?.prompt, typeof typed === 'string' ? typed.trim() : ''].filter(Boolean).join(' ');
+  if (!prompt) throw new Error('ace_prompt_required: describe the cue and its musical shape, or record its roles and direction with story_music');
+  const reuse = cue?.recording ? `This cue already has its selected recording (${cue.recording.songId}). A returning motif plays from it: add a story_music spot that starts at the wanted bars with sourceStartSeconds. Submit this brief only for a new take the user asked for. ` : '';
   return { ...aceMusicRoute, status: 'pending', directory, assetId: input.assetId, requestId: input.requestId,
-    prompt, ...(typeof lyrics === 'string' ? { lyrics } : {}), ...(typeof seconds === 'number' ? { seconds } : {}),
-    instructions: 'Use the connected ACE Music service within the authorized budget. Before writing or revising lyrics read its lyrics skill. If unavailable keep this cue pending. Save the selected download under storyboard/audio and attach songId, relative file and SHA-256 to the named score or audience effect. Keep the exact downloaded bytes.' };
+    prompt, ...(cue?.effect ? { audienceEffect: cue.effect } : cue ? { roles: cue.roles } : { note: `No score cue or audience effect named ${input.assetId} at ${boardFile}: the brief is the typed words alone.` }),
+    ...(cue?.recording ? { recording: cue.recording } : {}),
+    ...(typeof lyrics === 'string' ? { lyrics } : {}), ...(typeof seconds === 'number' ? { seconds } : {}),
+    instructions: reuse + 'Use the connected ACE Music service within the authorized budget. Before writing or revising lyrics read its lyrics skill. If unavailable keep this cue pending. Save the selected download under storyboard/audio and attach songId, relative file and SHA-256 to the named score or audience effect. Keep the exact downloaded bytes.' };
 }
 
 export function planMusic(raw: unknown): MusicPlan {

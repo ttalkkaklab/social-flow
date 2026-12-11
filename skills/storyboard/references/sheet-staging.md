@@ -1,7 +1,8 @@
 # Direct a Blender animatic from the storyboard
 
 Use the bundled `location_manage` tool. The storyboard animatic is a local, silent
-camera and blocking study. Render it as soon as the scene has directed shots, before any shot image.
+camera and blocking study: stills for a held camera, a clip for a camera that moves.
+Render it as soon as the scene has directed shots, before any shot image.
 Keep the approved sheet panels for identity and appearance. A rendered camera move
 can guide a later model take; inspect the take to see which movement it kept.
 
@@ -114,12 +115,26 @@ Bind the other shots. Run `{"action":"animatic","board":"/show/episodes/exchange
 Omit `sceneNo` for the staged board. Shot weights divide the scene or part's
 available preview frames (with no saved duration, the preview uses existing card durations or two seconds per untimed card); the export lists their actual ranges. For a single group
 with no saved duration, pass `seconds` as its preview length. The renderer leaves
-episode video settings and dialogue alone. Open the returned `reviewPage`. Each scene or part has an actual-video section and a separate Blender player. A part starts and stops at its own range in the scene reel. Each section shows its own pending state until the corresponding media exists. If an existing review
-page cannot be refreshed, the tool returns the MP4 and its HTML export warning.
+episode video settings and dialogue alone.
 
-Play the clip through the exchange and the cut. Inspect the opening, landing and
+The result's `sheets` holds one contact sheet per scene or part: a row per shot in cut
+order with its opening, middle and closing frame. A held camera renders those stills
+alone. A shot whose camera travels, turns, zooms or rolls also renders its clip. With
+`"clips":"all"` every shot renders a clip and the result adds the reel MP4; that is the
+default when the episode's saved video route takes a motion reference clip, and a reel
+rendered that way keeps it on the next render. A shot whose set, camera keys, blocking,
+sheet versions, staged subjects and preview frames are unchanged keeps its frames
+(`reused` on its row), so rewording a card restages it without Blender.
+
+Open the returned `reviewPage`. Each scene or part shows its video and, beside it at the
+same size, its Blender previz: the contact sheet with a button for each moving camera's
+clip, or the reel when every shot has a clip. Each tile shows its own pending state until
+the corresponding media exists. If an existing review page cannot be refreshed, the tool
+returns the sheets and its HTML export warning.
+
+Read the sheet through the exchange and the cut, and play each move. Inspect the opening, landing and
 intermediate mark where the prop should first be visible. For each shot the result
-includes the observed camera position, rotation and focal length at sampled frames, a local clip and endpoint PNGs (relative to the board), the transfer
+includes the observed camera position, rotation and focal length at sampled frames, endpoint PNGs and any clip (relative to the board), the transfer
 `gapMetres`, screen coordinates with bottom-left origin, centre-ray `blockedBy`
 and the wrist-to-target error in metres at sampled frames. Blender checks several points on the directed opening subject. If the foreground hides the whole crop, change the camera or the blocking and render again. A centre behind a hand
 may still leave most of a prop visible; inspect its silhouette in the image.

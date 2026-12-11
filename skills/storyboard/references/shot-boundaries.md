@@ -43,7 +43,7 @@ generation. A real time jump or new event can earn a cut in the same room.
    Check [dialogue coverage](dialogue-coverage.md): a different speaker’s reply starts a new shot in the same scene request. That shot's attention subject may be a meaningful action, listener, detail or space instead
    of the speaker's face. Choose a reverse when the face carries the change; never force a two-shot or
    relabel a visible hidden-mouth speaker as offscreen merely to reduce cuts.
-   A new spoken sentence or camera setup starts a new shot. A glance or pause can stay in the same shot. Intentional
+   A new spoken sentence starts a new shot, and so does every change of camera composition or shot size. Keep a sentence whole on its shot; its length is no reason to cut. A view change waits for the sentence's end or becomes a continuous move on the same shot. A glance or pause can stay in the same shot. Intentional
    reaction shots, reveals, POVs and spatial clarification can earn a cut even with the
    same speaker and framing.
 4. Read `transitionOwner` for each boundary. At a scene boundary set the outgoing scene’s `exitTransition`. At a part boundary read its entryTransition; omitted entries join with a straight cut. Inside a generated take write the incoming shot’s `transitionCue` or its timed timeline.
@@ -118,10 +118,11 @@ keep a cut when its removal loses information, geography, performance or feasibl
 | --- | --- |
 | One student introduces a report, then announces entry in the same locked camera | Cut at the second sentence and choose the view that shows the discovery. |
 | Refusing a question, then stating a condition, same speaker and listener | Use one card for each complete spoken sentence and preserve the full answer. |
+| One long sentence runs past four seconds in a held frame | Keep it on one card. Add a card only if the composition or shot size changes. |
 | Boss confirms identity, grants permission and sends regards | Use one card per spoken sentence. A pause or departure may stay with its sentence. |
 | Two people exchange several lines in a readable two-shot | Cut at each sentence, speaker change and new setup. For an explicit one-take, resolve the script conflict before authoring. |
 | Same face/size but an offscreen sound changes its meaning | Keep an earned reaction cut when timing/viewpoint supports it; matching metadata does not mandate merging. |
-| Block then counterattack, adjacent silent beats | Prefer continuous readable action; keep an insert/reverse only for a concrete contact or geography need. |
+| Block then counterattack, adjacent silent beats | On a staged action scene give the block its start, contact and reaction cards, then the counterattack its own three. Elsewhere prefer continuous readable action. |
 | Opposing OTS views have identical size and cast | Compare viewer/subject, axis, reveal and reaction; size/cast equality does not mean the same frame. |
 | Explicit time jump at the same location and with the same cast | Retain the time transition; do not merge on repeated identity. |
 | Continuous performance exceeds the selected adapter limit | Recompute overlapping action timing, then generate the scene in parts (`story_scene` `parts`) at a completed action. Keep an explicit one-take intact and report its limit with the requested duration. |
@@ -161,3 +162,17 @@ Allocate the card with `storyboard_shot.completeScene`. Read its assigned ID, th
 Write the path as physical travel. A cut to the boat from across the water starts another setup. A follow shot can curve behind Mira while staying with her. Let shared action groups describe the porter’s lantern or Mira’s steps.
 
 If the arch never obscures the destination and the path is clear, omit the via picture. On a fixed setup write changes in light, expression and object state as video action. Draw the opening of the next setup at its cut. Finish each anchor with `shot_image` and its one-based `guideFrame`. Read `storyboard_read.sceneCameraPlans` for missing or misplaced anchors. In `video_plan.requiredPictures`, match each anchor to the input actually bound on that shot. When the operation runs out of inputs, split at a different setup or choose a supported operation; the move retains its two ends and every required waypoint.
+
+The other beats of the scene take a state too. A wordless decision can breathe, a spoken line holds for its reason and the rest lock or go to the model:
+
+```json
+{
+  "directionDefaults": {
+    "cameraMoves":[{"pictureBeat":"decide", "technique":"camera.dolly-in", "cue":"Mira lowers the letter.", "target":"Mira", "amplitude":"micro", "scale":1.06}],
+    "cameraHolds":[{"pictureBeat":"answer", "reason":"Her line carries the beat."}],
+    "cameraRest":"locked"
+  }
+}
+```
+
+The micro dolly draws no anchor. `video_plan` crops its second composition from the shot picture and binds both ends where the operation takes a second picture; elsewhere the landing sentence carries the move. `storyboard_read.sceneCameraPlans[].shots[].state` and `cameraAdvice` show each shot's state and what the board reports about it.
