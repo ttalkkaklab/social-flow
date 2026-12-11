@@ -14,6 +14,7 @@ test('an action cut flags a repeated event or a start already ending on contact'
   assert.deepEqual(review('She presses the button.','She presses the button.',[shots[0],{...shots[1],exchange:'door'}]),[]);
   assert.deepEqual(review('The ball approaches.','The coach says “Replay the very same bounce from its beginning.”'),[]);
   assert.deepEqual(review('She presses the button.','Instant replay: repeat the same press from another angle.'),[]);
+  assert.deepEqual(review('She presses the button.','\nSound: Repeat the previous bell from its beginning.'),[]);
   assert.match(h3ActionCutWarnings('She presses the button. Then cut directly. She presses the button.',shots,[])[0],/action_cut_replay: approach → contact/);
 });
 
@@ -22,6 +23,9 @@ test('a foreground conflict belongs to one area of one shot', () => {
   assert.deepEqual(review('','The reins appear in the foreground. The top of the frame stays empty.'),[]);
   assert.deepEqual(review('','Show the reins in the foreground. Keep the foreground clear of other horses.'),[]);
   assert.deepEqual(review('','Initially the foreground is empty. The reins enter the foreground.'),[]);
+  for (const action of ['Nothing enters the foreground.', 'Show the rider beyond the foreground.', 'A rider is visible behind the foreground.'])
+    assert.deepEqual(review('',action+' Keep the foreground empty throughout the shot.'),[]);
+  assert.deepEqual(review('','Keep the foreground empty throughout the shot.\nSound: Footsteps fill the foreground.'),[]);
   assert.deepEqual(review('','Show the reins at frame bottom. Keep everything from frame bottom to frame top empty throughout the shot if the reins disappear.'),[]);
   assert.deepEqual(review('','The reins appear in the foreground. The foreground stays empty throughout.'),['action_framing_conflict']);
   assert.throws(()=>review('','Show the reins at frame bottom. Keep the bottom of the frame completely empty throughout the same shot.'),/action_framing_conflict: contact/);

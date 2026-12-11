@@ -27,8 +27,9 @@ function conflictingArea(clauses) {
             if (/\b(?:frame|screen|image|foreground|edge|bottom|top|left|right)\s+(?:(?:is|stays|remains|completely|entirely|totally)\s+)*(?:empty|vacant)\s+(?:throughout(?: (?:the|this|that|same|whole|entire))* (?:shot|take)|at all times|for the (?:whole|entire) (?:shot|take))\b/i.test(clause))
                 alwaysEmpty.add(area);
         }
-        else if (/\b(?:show|visible|appears?|occup(?:y|ies)|fill(?:s)?|bobs?|enters?|in view)\b/i.test(clause) &&
-            !/\b(?:no|avoid|hide|exclude)\b/i.test(clause))
+        else if (!/\b(?:no|nothing|nobody|avoid|hide|exclude|outside|beyond|behind|above|below|away from|clear of)\b/i.test(clause) &&
+            /\b(?:show|visible|appears?|occup(?:y|ies)|fill(?:s)?|bobs?|enters?|in view)\b/i.test(clause) &&
+            /\b(?:in|at|along|across|occup(?:y|ies)|fill(?:s)?|enters?)\s+(?:(?:the|this|that|very|lower|upper)\s+)*(?:foreground|frame[ -](?:top|bottom|left|right)|(?:top|bottom|left|right)\b)/i.test(clause))
             occupied.add(area);
     }
     for (const area of occupied)
@@ -55,7 +56,8 @@ export function h3ActionCutWarnings(prompt, shots, dialogue) {
     const warnings = [];
     let previousActions = [];
     let contactBeforeCut = false;
-    for (const [index, section] of sections.entries()) {
+    for (const [index, body] of sections.entries()) {
+        const section = body.replace(/^[ \t]*(?:Sound|Shot \d+ score):[^\r\n]*/gim, '');
         const shot = shots[index], previous = shots[index - 1];
         const clauses = section.split(/[.!?;\n]+|(?:,\s*(?:and\s+)?|\band\s+)(?=(?:keep|leave|show)\b)/i).map(s => s.trim()).filter(Boolean);
         const conflict = conflictingArea(clauses);
