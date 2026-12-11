@@ -426,7 +426,9 @@ function chrome(args, until) {
         child.on('close', code => {
             if (until && existsSync(until))
                 finish();
-            else if (!until && code === 0)
+            // --dump-dom prints the document before teardown. On a loaded machine Chrome's teardown watchdog
+            // ends the process with a non-zero code after that, and the printed document is still whole.
+            else if (!until && (code === 0 || /<\/html>\s*$/i.test(out)))
                 finish();
             else
                 finish(new Error(`cover_chrome_failed: Chrome exited ${code}${until ? ' without writing the screenshot' : ''}`));

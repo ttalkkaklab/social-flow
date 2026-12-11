@@ -187,7 +187,7 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await board('storyboard_scene',{scenes:[{render:{mode:'generated_video',purpose:'live_action',reason:'See the key drop through the slot.'},no:1,sequence:'q1',place:'Post office',time:'Morning',speakers:[],
     pictureBeats:[{key:'fare',summary:action,opening:'A coin in an open hand.',scenarioEvents:['fare','gift']}],
     summary:'The key drops.',event:'The key drops through the slot.',directionDefaults:{cameraMoves:[]},exitTransition:{transition:'end'},
-    videoDirection:{openingPositions:[],emotion:'The missing key suggests a visitor.'}}]});
+    videoDirection:{stagedAction:false,openingPositions:[],emotion:'The missing key suggests a visitor.'}}]});
   await board('storyboard_shot',{shots:[{scene:1,pictureBeat:'fare',place:'Post office',summary:'The key drops through the mail slot.'}]});
   await board('shot_characters',{shots:[{id:'s0001',characters:[]}]});
   await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',frames:{mode:'first'},

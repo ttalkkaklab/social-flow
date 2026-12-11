@@ -118,6 +118,24 @@ test('a replacement of reviewed picture content, path or removal stales the rece
   assert.equal(prepare().status,'stale');
 });
 
+test('binding a picture of the current planned opening keeps the receipt; a picture of another opening stales it', t => {
+  const episode = mkdtempSync(join(tmpdir(),'camera-binding-'));
+  t.after(()=>rmSync(episode,{recursive:true,force:true}));
+  mkdirSync(join(episode,'storyboard'));
+  writeFileSync(join(episode,'storyboard','scenes.js'),'window.SCENES=[]');
+  const opening = 'The gate stands shut under the arch.';
+  const card = {id:'gate',scene:1,pictureBeat:'shut',visual:{camera:{movement:'static'}}};
+  const board = {SCENES:[card],STRUCTURE:{scenes:[{no:1,pictureBeats:[{key:'shut',summary:'문이 닫혀 있다',opening}]}]}};
+  const prepare = () => cameraReviewPacket(episode,board,1);
+  recordSceneCameraReview(episode,board,1,prepare().revision,{reviewer:'Independent reader',independent:true,verdict:'ready',
+    assessments:[{shotIds:['gate'],observation:'The arch frames the gate.',alternative:'A push toward the gate.',reason:'Hold to show the gate.'}]});
+  card.referenceImage = 'images/gate-v1.png';
+  card.pictureSources = {shot_reference:{image:'images/gate-v1.png',opening}};
+  assert.equal(prepare().status,'ready');
+  card.pictureSources.shot_reference.opening = 'The gate stands open.';
+  assert.equal(prepare().status,'stale');
+});
+
 test('the outgoing review follows the next opening and shows the separate part edit', t => {
   const episode = mkdtempSync(join(tmpdir(),'camera-join-'));
   t.after(()=>rmSync(episode,{recursive:true,force:true}));

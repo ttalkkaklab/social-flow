@@ -71,7 +71,10 @@ a missing detail target is corrected from the opening blocking, never replaced w
 Check that `crop` names actual frame boundaries rather than repeating `subject` or an action.
 Read the neighbouring ending/opening states before a batch: preserve anatomical hand,
 prop ownership and screen sides, or describe the motivated change of axis. The starting
-image must leave the planned action to happen. A background panel supplies appearance
+image must leave the planned action to happen. An action exchange is the exception: its
+`change` card opens on the contact itself and its `reaction` card on the result, and
+`shot_image` writes that phase into the prompt and returns `action_phase_check` with what
+the picture must show. A background panel supplies appearance
 and directional geography; its full room and all landmarks need not fit a tight crop.
 The implementer writes the image draft in English: who is where, doing what, facing which way, with which
 expression and light, at the moment the shot opens (for an end image, the closing moment
@@ -219,4 +222,4 @@ head, hood or other body part. Describe the intended crop separately. Known Qwen
 routes use concise character reference roles instead of repeating the sheet's appearance.
 Scene lighting is authored per shot; the compiler does not add uniform brightness.
 
-Read each shot's ordered `visual.guideFrames` and `storyboard_read.guideCoverage`. Draw a distinct opening for every new speaker, spoken sentence and camera setup, including an unchanged angle at the next sentence. Draw each shot opening once. Keep a held shot’s reaction and result in the video direction. A cut to either has its own shot opening. Keep a listener visible for an off-screen voice and preserve screen direction through a moving shot. Use `shot_image.guideFrame` with the one-based index to adopt a supplemental picture at its own position. Inspect the row and its neighboring images before binding it. For the later video request inspect `video_plan.guideFrameInputs` to see which files the selected operation will actually receive.
+Read each shot's ordered `visual.guideFrames` and `storyboard_read.guideCoverage`. Draw a distinct opening for every new speaker, spoken sentence and camera setup, including an unchanged angle at the next sentence. Draw each shot opening once. Keep a held shot’s reaction and result in the video direction. A cut to either has its own shot opening. On a staged action scene the start, the change and the reaction of each exchange are separate cards, so each has its own opening. `shot_image` refuses (`action_shot_missing`) while a planned phase has no card. Keep a listener visible for an off-screen voice and preserve screen direction through a moving shot. Use `shot_image.guideFrame` with the one-based index to adopt a supplemental picture at its own position. Inspect the row and its neighboring images before binding it. For the later video request inspect `video_plan.guideFrameInputs` to see which files the selected operation will actually receive.

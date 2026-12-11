@@ -7,7 +7,7 @@ import { existsSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { z } from 'zod';
 import { openingPrompt, shotTimelineSchema } from './msr-opening.js';
-import { referenceDescription, referenceUsesByShot, resolvedDirection, attributeWords, commonCameraWords, sceneShotNotes, shotVisualParts, shotVisualWords, sceneCameraDirection, scenePromptText, sceneVoiceDirection } from './video-prompt.js';
+import { referenceDescription, referenceUsesByShot, resolvedDirection, withMicroWording, attributeWords, commonCameraWords, sceneShotNotes, shotVisualParts, shotVisualWords, sceneCameraDirection, scenePromptText, sceneVoiceDirection } from './video-prompt.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
 import { sceneTimelineWords } from './scene-prompt.js';
 import { formatReferenceLabel } from './scene-prompt-profile.js';
@@ -23,20 +23,22 @@ function projectedReferences(images, firstShotId) {
     return images.filter(image => !temporal(image) && (image.reference?.scope !== 'scene' || image.shotId === firstShotId));
 }
 const english = (value) => value && !nonEnglishOutsideQuotes(value) ? value : '';
-export function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene) {
+export function sceneCoverage(members, scene, board, sceneNo = members[0]?.scene, cameraWording) {
     const owner = board?.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
     if (owner) {
         const problems = takeCameraProblems(owner, members, scene);
         if (problems.length)
             throw new Error(problems.join('\n'));
     }
-    return resolvedDirection({ directionDefaults: owner?.directionDefaults, videoDirection: scene }, members);
+    const coverage = resolvedDirection({ directionDefaults: owner?.directionDefaults, videoDirection: scene }, members);
+    return cameraWording ? { ...coverage, shots: coverage.shots.map(rows => withMicroWording(rows, cameraWording)) } : coverage;
 }
 export function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCoverage(raw, scene, board), options = {}) {
     const { namedReferencesOnly, guideMode, guideLimit, concise = false, bindSingleShotDialogue, untimedH3 = false } = options;
     const render = load('../../skills/storyboard/references/render-routing.js');
     const { shotCoverageSeconds, modelJoin } = load('../../skills/storyboard/references/structure-contract.js');
     const members = raw;
+    const actionExchanges = load('../../skills/storyboard/references/action-exchanges.js');
     const fps = scene.fps ?? 24;
     if (scene.oneTake && members.length !== 1)
         throw new Error('scene_one_take: an uninterrupted camera setup must have one shot');
@@ -179,7 +181,10 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
                 ...(frame !== undefined ? { frame } : {}), ...(voice ? { voice } : {}),
                 ...(warnings.length ? { warnings } : {}) };
         });
+        // An action card says which instant of its exchange its composition picture shows.
+        const phase = actionExchanges.phaseOf(board?.STRUCTURE?.scenes?.find(row => row.no === raw[index].scene), raw[index]);
         return { shotId, startFrame, endFrame, transition, framing, action,
+            ...(phase ? { phase: actionExchanges.VIDEO_WORDS[phase.phase] } : {}),
             ...(incoming.transitionCue ? { transitionCue: incoming.transitionCue } : {}),
             ...(concise && notes.end ? { closingState: notes.end } : {}),
             ...(positions?.length ? { openingPositions: positions } : {}), ...(blocking ? { blocking } : {}),
@@ -261,7 +266,7 @@ export function bindRegisteredPanels(scene, episode, board) {
 }
 /** Compile once, then present the complete scene to the selected adapter's input mapper. */
 export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options, mapInputs, board) {
-    const coverage = sceneCoverage(members, scene, board, sceneNo);
+    const coverage = sceneCoverage(members, scene, board, sceneNo, options.cameraWording);
     const owner = board?.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
     load('../../skills/_shared/scene-cast.js').sceneCast(owner ?? { no: sceneNo }, members);
     const ownsFrames = owner?.frames !== undefined || owner?.speakers !== undefined;

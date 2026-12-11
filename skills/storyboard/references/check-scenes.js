@@ -1603,7 +1603,8 @@ function check(win, fmt, opts) {
         bad(at, 'a cue is an object — { prompt } · { prompts: [{ text, weight }] } · { asset } (scenes-schema §music cues)');
         return;
       }
-      checkAudioLicense(c, at, isShort, bad, warn);
+      // An ACE brief owes no record before its take exists, and the selected take is recorded as `recording`.
+      if (c.direction === undefined || c.license !== undefined || c.provenance !== undefined) checkAudioLicense(c, at, isShort, bad, warn);
       if (c.direction !== undefined) {
         const choices = ['mood','instruments','tempo','shape','dialogueSpace'];
         if (!c.direction || typeof c.direction !== 'object' || !Object.keys(c.direction).length ||

@@ -110,7 +110,7 @@ function deliveryDirection(lines: Dialogue): string {
 /** Place an authored camera setup, the people in it and their action in the same beat. */
 export function shotDirectionWords(shot: SceneShot, positions = shot.openingPositions ?? [], shared: ReadonlySet<string | undefined> = new Set()) {
   const opening = positions.map(person => person.character + ': ' + person.position.replace(/[.!?]+$/, '') + '.').join(' ');
-  return [opening && 'At the start of this shot, ' + opening, shot.framing, shot.blocking, shot.action]
+  return [opening && 'At the start of this shot, ' + opening, shot.phase, shot.framing, shot.blocking, shot.action]
     .filter(value => value && !shared.has(value)).join(' ');
 }
 

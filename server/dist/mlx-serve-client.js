@@ -131,6 +131,8 @@ export const mlxImageEditSchema = z.object({
     height: imageDimension.optional(),
     steps: z.number().int().min(1).max(100).optional(),
     seed: z.number().int().min(0).optional(),
+    refResolution: z.number().int().min(256).max(1024).optional()
+        .describe('Qwen-Image only: the side each input picture is read at (server default 1024). Three or more pictures default to 512.'),
     outputPath: z.string().optional(),
     filename: bareFilenameSchema('image').optional(),
 }).superRefine((value, ctx) => {
@@ -570,6 +572,12 @@ export async function editMlxImage(request) {
         body.seed = request.seed;
     if (refs.length)
         body.ref_images = refs;
+    // Each picture read at 1024 adds about 4,000 sequence rows: on 2026-12-10 seven pictures ran past
+    // 15 minutes at 1024 and took 174 s at 512, with face and costume still carried.
+    // ponytail: fixed threshold by picture count; make it a saved image option if quality needs 1024.
+    const refResolution = request.refResolution ?? (refs.length >= 2 ? 512 : undefined);
+    if (refResolution !== undefined && mlxImageFamily(resolved.model) === 'qwen-2.1')
+        body.ref_resolution = refResolution;
     const outFile = resolveOutputFile(request.outputPath || process.cwd(), request.filename || `mlx_edit_${Date.now()}.png`, 'image');
     const result = await postImage(body, outFile);
     if (result.success) {

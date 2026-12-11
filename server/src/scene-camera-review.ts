@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { replaceBoardFile, routingHash } from './routing-files.js';
-import { sceneImageDirection, startImageBasis } from './shot-image-basis.js';
+import { pictureOpening, sceneImageDirection, startImageBasis } from './shot-image-basis.js';
 import { placedJoinAudio } from './opening-review.js';
 import type { Board, Scene, Shot } from './storyboard.js';
 import { quotedSegments } from './prompt-language.js';
@@ -130,12 +130,13 @@ function cameraCoverage(board:Board, scene:Scene|undefined, cards:Shot[]) {
     if (mode && mode !== 'generated_video' && mode !== 'still_camera') return [];
     const camera = resolvedDirection(scene,[card]).shots[0]?.camera;
     const still = card.shot?.render?.camera as {effect?:string}|undefined;
+    // A scene that sets cameraRest "unset" has decided to leave its unlisted beats to the model.
     const decided = mode === 'still_camera' ? !!still?.effect :
-      camera?.id || hasMove(card.visual?.camera?.movement) || hasMove(partCamera) ||
+      camera?.id || load('../../skills/storyboard/references/scene-direction.js').cameraState(scene,card) === 'unset' || hasMove(card.visual?.camera?.movement) || hasMove(partCamera) ||
       hasMove(scene?.directionDefaults?.cameraPolicy) || hasMove(card.visual?.camera?.path) || hasMove(card.timeline?.framing);
     return decided ? [] : [card.id ?? 'shot-' + (index+1)];
   });
-  const routeProblems: string[] = load('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene,cards,true,(board.STORY as {sceneCameraVersion?:number})?.sceneCameraVersion === 1);
+  const routeProblems: string[] = load('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene,cards,true,((board.STORY as {sceneCameraVersion?:number})?.sceneCameraVersion ?? 0) >= 1);
   if (scene?.directionDefaults?.cameraMoves) {
     const parts = load('../../skills/storyboard/references/scene-parts.js').sceneParts(scene,cards) as {shotIds:string[]}[];
     for (const [index,take] of [scene,...scene.parts ?? []].entries()) {
@@ -213,7 +214,12 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
     ...(edit ? [edit] : []),
     ...(nextOpening ? [boardDirection({SCENES:[nextOpening]}),
       startImageBasis(nextOpening,board.FORMAT,sceneImageDirection(board,nextOpening))] : []),
-    cards.map(s => [s.edit,s.visual?.camera,s.pictureSources?.shot_reference?.opening]),
+    // A picture bound to the current planned opening fills an empty slot; only an opening
+    // that differs from the plan, such as a picture of an earlier plan, changes the revision.
+    cards.map(s => {
+      const opening = s.pictureSources?.shot_reference?.opening;
+      return [s.edit,s.visual?.camera,opening === pictureOpening(s,scene) ? undefined : opening];
+    }),
     ...(scene ? [scene,...scene.parts ?? []].flatMap((part,i) => {
       const end = part.videoDirection?.referenceContinuity?.closingReference;
       return end ? [[i,end]] : [];

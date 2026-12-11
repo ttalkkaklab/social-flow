@@ -1565,26 +1565,8 @@
 
   }
 
-  function shotBoundaryFinding(win, shot, index) {
-    if (win.STORY?.shotBoundaryVersion !== 1 || shot.shot?.render?.mode && shot.shot.render.mode !== 'generated_video') return;
-    const where = shot.id || 'shot ' + (index + 1);
-    const issue = (code, detail) => ({level:'bad', code, where, what:code + ': ' + where + ' ' + detail});
-    const guides = shot.visual?.guideFrames || [];
-    const directions = [shot.shot?.videoDesign?.action, shot.visual?.video?.promptSource?.action,
-      shot.visual?.action, shot.timeline?.action, shot.timeline?.framing].filter(text);
-    const changesSetup = direction => /(?:^\s*|\bthen\s+|[,.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i
-      .test(direction.replace(/"[^"]*"|“[^”]*”/gu,''));
-    if (guides.slice(1).some(frame => frame.triggers?.includes('angle')) ||
-        directions.some(changesSetup))
-      return issue('shot_setup_change', 'needs a separate card and opening for the next camera setup. Keep a continuous camera move on this card.');
-    const lines = (shot.narration || []).filter(line => text(line?.tts));
-    if (!lines.length) return;
-    const language = win.STORY.language;
-    const scene = win.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
-    const span = boundPictureBeat(shot, scene)?.sourceSpeech;
-    if (span && lines.map(line => line.tts).join(' ').trim() !== span.text.trim())
-      return issue('shot_source_speech_changed', 'does not match the exact spoken fragment of ' + span.sentenceId);
-    const words = lines.map(line => line.tts).join(' ').replace(/\[[^\]]*\]/g, '').trim();
+  // Sentence spans of spoken words, with offsets into the given text.
+  function spokenSentences(words, language) {
     // Protect initials, honorifics and ellipses before ICU looks for sentence endings.
     const normalized = words.replace(/\b(?:Dr|Mr|Ms|Mrs|Prof|Sr|Jr|St)\.|(?:\b[A-Za-z]\.){2,}|\.{3,}/gi,
       term => term.replaceAll('.', '·'));
@@ -1592,19 +1574,57 @@
     try { segmenter = new Intl.Segmenter(language || undefined, {granularity:'sentence'}); }
     catch { segmenter = new Intl.Segmenter(undefined, {granularity:'sentence'}); }
     const segmented = normalized.replace(/\.([”’"']?\s+)(?=\p{Ll})/gu,'!$1');
-    const segments = [...segmenter.segment(segmented)].filter(({segment}) => /[\p{L}\p{N}]/u.test(segment));
+    return [...segmenter.segment(segmented)].filter(({segment}) => /[\p{L}\p{N}]/u.test(segment)).map(row => {
+      const start = row.index + row.segment.length - row.segment.trimStart().length;
+      return {start, end:row.index + row.segment.trimEnd().length, text:words.slice(row.index,row.index + row.segment.length).trim()};
+    });
+  }
+
+  function shotBoundaryFinding(win, shot, index) {
+    if (win.STORY?.shotBoundaryVersion !== 1 || shot.shot?.render?.mode && shot.shot.render.mode !== 'generated_video') return;
+    const where = shot.id || 'shot ' + (index + 1);
+    const issue = (code, detail) => ({level:'bad', code, where, what:code + ': ' + where + ' ' + detail});
+    const guides = shot.visual?.guideFrames || [];
+    const directions = [shot.shot?.videoDesign?.action, shot.visual?.video?.promptSource?.action,
+      shot.visual?.action, shot.timeline?.action, shot.timeline?.framing].filter(text);
+    // A cut, or a later sentence that names another shot size without camera travel, is a second setup.
+    // A continuous move that lands on another size stays on its card.
+    const changesSetup = direction => {
+      const prose = direction.replace(/"[^"]*"|“[^”]*”/gu,'');
+      if (/(?:^\s*|\bthen\s+|[,.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i.test(prose)) return true;
+      const size = /(?:\bthen\s+|[.;]\s+)(?:an? |the )?(?:extreme |tight(?:er)? |wide(?:r)? )?(?:close[- ]?up|(?:wide|long|medium|two)[- ]shot)\b/gi;
+      const travel = /\b(?:camera|pull(?:s|ing)? (?:back|out)|push(?:es|ing)? in|doll(?:y|ies|ying)|zoom(?:s|ing)?|track(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|crane(?:s|d)?|orbit(?:s|ing)?|glid(?:e|es|ing)|drift(?:s|ing)?|eas(?:e|es|ing))\b/i;
+      return [...prose.matchAll(size)].some(found => !travel.test(prose.slice(found.index).replace(/^[.;]\s*/,'').split(/[.;]/)[0]));
+    };
+    if (guides.slice(1).some(frame => frame.triggers?.includes('angle')) ||
+        directions.some(changesSetup))
+      return issue('shot_setup_change', 'needs a separate card and opening when the camera composition or shot size changes. Keep a continuous camera move on this card.');
+    const lines = (shot.narration || []).filter(line => text(line?.tts));
+    if (!lines.length) return;
+    const scene = win.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
+    const span = boundPictureBeat(shot, scene)?.sourceSpeech;
+    if (span && lines.map(line => line.tts).join(' ').trim() !== span.text.trim())
+      return issue('shot_source_speech_changed', 'does not match the exact spoken words of ' + span.sentenceId);
+    const words = lines.map(line => line.tts).join(' ').replace(/\[[^\]]*\]/g, '').trim();
+    const segments = spokenSentences(words, win.STORY.language);
     if (segments.length > 1 || lines.length > 1 && !lines.every(line => line.sentenceId && line.sentenceId === lines[0].sentenceId))
-      return {...issue('shot_multiple_sentences', 'needs one short spoken sentence per shot. Preserve the words and order when splitting the cards.'),
-        suggestedSentences:segments.length > 1 ? segments.map(row => words.slice(row.index,row.index + row.segment.length).trim()) : lines.map(line => line.tts)};
-    if (typeof module === 'object' && module.exports && /[\p{L}\p{N}]/u.test(words)) {
-      const estimate = require('../../_shared/scene-acting.js').estimateSpeech(words, language);
-      const timed = lines.every(line => Number.isFinite(line.spokenSeconds) && line.spokenSeconds > 0);
-      const seconds = timed ? lines.reduce((sum,line) => sum + line.spokenSeconds, 0) : estimate?.seconds;
-      if (!timed && (!estimate || !estimate.calibrated && seconds >= 3.5 && seconds <= 4))
-        return issue('shot_speech_timing_required', 'needs a rehearsed spokenSeconds value for this delivery.');
-      if (seconds > 4) return issue('shot_speech_too_long', 'takes ' + seconds + 's (' + (timed ? 'authored duration' : 'speech estimate') +
-        '). Aim for 3s. Split before the next clause and keep locked words in order.');
-    }
+      return {...issue('shot_multiple_sentences', 'needs one spoken sentence per shot. Preserve the words and order when splitting the cards.'),
+        suggestedSentences:segments.length > 1 ? segments.map(row => row.text) : lines.map(line => line.tts)};
+  }
+
+  // A sentence stays whole on its shot. Length never splits one (owner directive, 2026-12-09).
+  function shotSentenceFinding(win, shot, index) {
+    if (win.STORY?.shotBoundaryVersion !== 1) return;
+    const scene = win.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
+    const span = boundPictureBeat(shot, scene)?.sourceSpeech;
+    if (!span || !text(span.source) || !text(span.text)) return;
+    const start = span.start + span.text.length - span.text.trimStart().length;
+    const end = span.start + span.text.trimEnd().length;
+    const whole = spokenSentences(span.source, win.STORY.language);
+    if (whole.some(row => row.start === start) && whole.some(row => row.end === end)) return;
+    const where = shot.id || 'shot ' + (index + 1);
+    return {level:'warn', code:'shot_sentence_split', where, what:'shot_sentence_split: ' + where + ' holds part of a spoken sentence of ' + span.sentenceId +
+      '. Keep each sentence whole on one shot. Add a shot where the speaker, sentence, camera composition or shot size changes.'};
   }
 
   // Check a source card before scene planning flattens its lines across cuts.
@@ -1751,6 +1771,8 @@
       if (speakerIssue) out.push(speakerIssue);
       const boundaryIssue = shotBoundaryFinding(win, s, i);
       if (boundaryIssue) out.push(boundaryIssue);
+      const sentenceIssue = shotSentenceFinding(win, s, i);
+      if (sentenceIssue) out.push(sentenceIssue);
       if (s.id !== undefined) {
         if (typeof s.id !== 'string' || !/^s\d{4,}$/.test(s.id)) bad(where, 'id: expected s followed by at least four digits (for example s0001)');
         else if (ids.has(s.id)) bad(where, `id: duplicate ${s.id} (already used by shot ${ids.get(s.id)})`);
@@ -1800,10 +1822,10 @@
         else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition');
       }
     });
-    for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion === 1 ||
+    for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion >= 1 ||
         shots.some(card => card?.scene === s.no && card.visual?.guideFrames?.some(frame => frame.cameraAnchor))))) {
       const resolver = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
-      for (const problem of resolver.cameraPlanProblems(sc, shots.filter(s => s?.scene === sc.no), !draftingCamera, win.STORY?.sceneCameraVersion === 1))
+      for (const problem of resolver.cameraPlanProblems(sc, shots.filter(s => s?.scene === sc.no), !draftingCamera, win.STORY?.sceneCameraVersion >= 1))
         out.push({level:draftingCamera && (problem.startsWith('scene_camera_anchors:') || problem.startsWith('scene_camera_plan_missing:')) ? 'warn' : 'bad', where:'scene ' + sc.no, what:problem});
     }
     for (const no of sceneNos) out.push(...sceneGeography(win, no).findings);
@@ -1967,7 +1989,7 @@
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, shotSentenceFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);
