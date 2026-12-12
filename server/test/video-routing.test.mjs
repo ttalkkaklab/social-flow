@@ -1354,6 +1354,19 @@ test('an action exchange sends its start, change and reaction pictures with thei
  const words=['as the move begins, before any contact','on the instant of contact','after the contact, on its visible result','after the contact, on its visible result'];
  const paragraphs=plan.args.prompt.split(/\[Shot \d\]/).slice(1);
  words.forEach((phrase,i)=>assert.ok(paragraphs[i].includes('This shot opens '+phrase),phrase));
+ assert.match(paragraphs[0],/last instant before contact/);
+ assert.match(paragraphs[1],/from contact into the immediate response/);
+ const oldPrompt=plan.args.prompt.replace('Show the motion up to the last instant before contact, then cut.\n','')
+   .replace('Carry the motion forward from contact into the immediate response.\n','');
+ assert.notEqual(oldPrompt,plan.args.prompt);
+ const lockDir=path.join(f.episode,'.work/video-routing/scene-prompts','1');
+ const oldLock=path.join(lockDir,plan.contextRevision+(plan.voiceContinuity?'.voice-v2':'')+'.h3-music-off-v5.camera-path-v1.reference-roles-v1.cast-v1');
+ fs.mkdirSync(lockDir,{recursive:true});
+ fs.writeFileSync(oldLock,digest(JSON.stringify(oldPrompt)));
+ assert.equal(planVideo(input,true).args.prompt,plan.args.prompt);
+ assert.equal(fs.readFileSync(oldLock,'utf8'),digest(JSON.stringify(oldPrompt)));
+ assert.equal(fs.readFileSync(oldLock+'.action-cut-v1','utf8'),digest(JSON.stringify(plan.args.prompt)));
+ assert.ok(!plan.directionWarnings.some(line=>/^action_(cut_replay|framing_conflict)/.test(line)));
  assert.deepEqual(plan.actionReferenceCoverage.shots.map(row=>[row.phase,row.fileInRequest]),[['start',true],['change',true],['reaction',true],['reaction',true]]);
  assert.deepEqual(plan.actionReferenceCoverage.exchanges,[{exchange:'strike',shots:['start','change','reaction','reaction'].map((phase,i)=>({shotId:'s'+(i+1),phase,beat:beats[i].key}))}]);
  for (const file of ['wind','land','fall','table']) assert.ok([...plan.args.references,...plan.args.cast.flatMap(member=>member.images)].some(ref=>path.basename(ref.imagePath)===file+'.png'),file);
@@ -1370,6 +1383,25 @@ test('an action exchange sends its start, change and reaction pictures with thei
  refused(/action_picture_stale: s2/,()=>{ change.pictureSources.shot_reference.basis='0'.repeat(64); },()=>record(change));
  refused(/action_picture_stale: s3/,()=>{ beats[2].opening='The blue robot slides off the table.'; },()=>{ beats[2].opening='The blue robot tips backward.'; });
  refused(/action_picture_duplicate: s2 and s3/,()=>{ fs.copyFileSync(path.join(dir,'land.png'),path.join(dir,'fall.png')); },()=>paint('fall','white'));
+ refused(/action_picture_duplicate: s2 and s3/,()=>{
+   execFileSync('ffmpeg',['-y','-v','error','-i',path.join(dir,'land.png'),'-frames:v','1','-compression_level','0',path.join(dir,'fall.png')]);
+   assert.notDeepEqual(fs.readFileSync(path.join(dir,'land.png')),fs.readFileSync(path.join(dir,'fall.png')));
+ },()=>paint('fall','white'));
+ // Review the submitted prose for both saved overrides and compiled card directions.
+ const replay='Replay the very same button tap from its beginning.';
+ const conflict='Show the horse ears at the bottom of the frame. Keep the bottom of that frame completely empty throughout the same shot.';
+ direction.prompt=plan.args.prompt.replace('[Shot 3]','[Shot 3] '+conflict);
+ f.save();
+ assert.throws(()=>planVideo(input,false),/action_framing_conflict: s3/);
+ direction.prompt=plan.args.prompt.replace('[Shot 2]','[Shot 2] '+replay);
+ f.save();
+ const savedWarnings=planVideo(input,false).directionWarnings;
+ assert.ok(savedWarnings.some(line=>line.startsWith('action_cut_replay: s1 → s2')));
+ delete direction.prompt;
+ const original=change.visual.action;
+ change.visual.action=replay; record(change); f.save();
+ assert.ok(planVideo(input,false).directionWarnings.some(line=>line.startsWith('action_cut_replay: s1 → s2')));
+ change.visual.action=original; record(change); f.save();
  // A stored prompt is sent as written, so it states each phase itself.
  const contact='This shot opens on the instant of contact, as its composition picture shows.';
  refused(/action_phase_unstated.*s2 opens on the change/,()=>{ direction.prompt=plan.args.prompt.replace(contact,''); },()=>{ delete direction.prompt; });

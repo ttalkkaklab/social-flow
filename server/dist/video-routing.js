@@ -51,7 +51,7 @@ import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.
 import { composeHiggsfieldScene } from './higgsfield-scene.js';
 import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOutput, verifyHiggsfieldOutput } from './higgsfield-video.js';
 import { higgsfieldOptions, model as higgsfieldModel } from './higgsfield-contract.js';
-import { verifyImageFile } from './image-media.js';
+import { imagePixelHash, verifyImageFile } from './image-media.js';
 const load = createRequire(import.meta.url);
 const shared = fileURLToPath(new URL('../../skills/_shared/video-selection.js', import.meta.url));
 function sceneProductionPrompt(direction, selection, operation) {
@@ -453,7 +453,8 @@ function recordScenePrompt(plan) {
     const h3Scene = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
     const promptVersion = plan.selection.model === 'minimax-h3' && plan.voiceContinuity ? '.voice-v2'
         : changedReferencePrompt ? '.reference-voice-v2' : '';
-    const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1';
+    const actionCutVersion = h3Scene && plan.authoredPrompt === undefined && plan.actionReferenceCoverage?.exchanges?.length ? '.action-cut-v1' : '';
+    const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion;
     const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
     const digest = hash(plan.args.prompt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1376,6 +1377,7 @@ function withActionReferenceCoverage(plan, context) {
     const cards = context.sceneMembers ?? [];
     const contract = load(structurePath);
     const phased = [];
+    const phasePictures = new Map();
     const shots = cards.map((card, index) => {
         const shotId = String(card.id);
         const source = (board.SCENES ?? []).find(shot => shot.id === shotId) ?? card;
@@ -1384,9 +1386,10 @@ function withActionReferenceCoverage(plan, context) {
         if (phase && !opening)
             throw new Error('shot_image_required: draw ' + shotId + ' (' + phase.exchange + ' ' + phase.phase + ') with shot_image.');
         const file = fs.realpathSync(path.resolve(context.episode, 'storyboard', String(opening)));
-        verifyImageFile(file);
-        if (!phase)
+        if (!phase) {
+            verifyImageFile(file);
             return { shotId, path: file, fileInRequest: files.has(file) };
+        }
         const label = shotId + ' shows the ' + phase.phase + ' of the exchange "' + phase.exchange + '"';
         // shot_image records what a picture was drawn from: on the card's picture source, or on its start frame.
         const record = Object.values(source.pictureSources ?? {}).find(pin => pin.image === opening);
@@ -1402,29 +1405,33 @@ function withActionReferenceCoverage(plan, context) {
                 (seam ? ' Split the scene into parts at ' + String(cards[seam].id) + ', which keeps each exchange whole, and replan each part.' :
                     ' Free a picture slot or choose an operation that takes every shot picture.'));
         }
+        const pictureKey = phase.exchange + '\n' + imagePixelHash(file);
+        const previous = phasePictures.get(pictureKey);
+        if (previous)
+            throw new Error('action_picture_duplicate: ' + previous + ' and ' + shotId + ' of the exchange "' + phase.exchange +
+                '" show the same pixels. Draw each phase as its own instant.');
+        phasePictures.set(pictureKey, shotId);
         phased.push({ shotId, shotNo: index + 1, exchange: phase.exchange, phase: phase.phase, beat: phase.beat, file });
         return { shotId, path: file, fileInRequest: true, exchange: phase.exchange, phase: phase.phase };
     });
     if (phased.length) {
-        const { pictureIdentities } = load('../../skills/storyboard/references/guide-frames.js');
         // On a shot-video board the other phases of an exchange are other calls, and the call view keeps the scene's
         // other shots with no scene number. Their drawn pictures are compared all the same.
-        const drawnElsewhere = !shotVideo().isShotVideo(board) ? [] : (board.SCENES ?? []).flatMap(card => {
-            const phase = card.scene === undefined && !cards.some(own => own.id === card.id) ? actionPhase(card, scene) : undefined;
-            const picture = phase && phased.some(row => row.exchange === phase.exchange) && (card.referenceImage || contract.shotImage(board, card));
-            const file = picture && path.resolve(context.episode, 'storyboard', String(picture));
-            return file && fs.existsSync(file) ? [{ shotId: String(card.id), exchange: phase.exchange, file: fs.realpathSync(file) }] : [];
-        });
-        const storyOrder = new Map((board.SCENES ?? []).map((card, index) => [String(card.id), index]));
-        const drawn = drawnElsewhere.length ? [...drawnElsewhere, ...phased].sort((a, b) => storyOrder.get(a.shotId) - storyOrder.get(b.shotId)) : phased;
-        const identities = pictureIdentities(drawn.map(row => row.file));
-        const seen = new Map();
-        for (const row of drawn) {
-            const key = row.exchange + '\n' + identities.get(row.file), other = seen.get(key);
-            if (other)
-                throw new Error('action_picture_duplicate: ' + other + ' and ' + row.shotId + ' of the exchange "' + row.exchange +
-                    '" use the same picture. Draw each phase as its own instant.');
-            seen.set(key, row.shotId);
+        if (shotVideo().isShotVideo(board)) {
+            const storyOrder = new Map((board.SCENES ?? []).map((card, at) => [String(card.id), at]));
+            for (const card of board.SCENES ?? []) {
+                const phase = card.scene === undefined && !cards.some(own => own.id === card.id) ? actionPhase(card, scene) : undefined;
+                const picture = phase && phased.some(row => row.exchange === phase.exchange) && (card.referenceImage || contract.shotImage(board, card));
+                const file = picture && path.resolve(context.episode, 'storyboard', String(picture));
+                if (!file || !fs.existsSync(file))
+                    continue;
+                const previous = phasePictures.get(phase.exchange + '\n' + imagePixelHash(fs.realpathSync(file)));
+                if (!previous)
+                    continue;
+                const [first, second] = [previous, String(card.id)].sort((a, b) => storyOrder.get(a) - storyOrder.get(b));
+                throw new Error('action_picture_duplicate: ' + first + ' and ' + second + ' of the exchange "' + phase.exchange +
+                    '" show the same pixels. Draw each phase as its own instant.');
+            }
         }
         // The model is told which instant each of these pictures shows, in the planner's prompt and in a stored one: inside
         // that shot's own passage where the prompt marks its shots, else in shot order.

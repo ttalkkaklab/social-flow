@@ -67,6 +67,10 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    source in `sound`. One way to stage a stylized impact is anticipation, contact,
    a brief held pose, release, reaction and recovery. Pick the beats the shot needs.
    A short hold can reveal the silhouette before a flash or dust obscures it.
+   For one continuous exchange, carry the starting motion to just before contact.
+   Open the next shot at contact and show its immediate result. Write the two sides
+   of the cut together. If a POV matters, name the detail that puts the viewer there:
+   in a saddle POV the rider's reins or the horse's ears can move at the bottom of the frame.
    Let the style guide the effect, such as a smear in animation or settling cloth
    in live action. Set duration once for the scene or part and cue cuts by the event.
    If two flashes interrupt the same exchange, describe what the viewer sees and
@@ -98,6 +102,10 @@ the visible flash or contact. In the last two seconds, follow the characters
 themselves. Verify the intended movement or held pose even when dust or the camera
 keeps moving. Compare the outgoing and incoming pose, screen side and momentum
 at each join. Repair the smallest editable interval and recheck both joins.
+For a suspected double contact, step through the outgoing and incoming frames at
+the native frame rate. Look for the first visible response appearing twice and for
+the subject silhouettes merging as the camera changes. An intentional replay
+should read as such at normal speed.
 For an authorized comparison, keep the board, duration and seed fixed where
 supported. Change one reference or effect and compare usable footage. Recheck the
 chosen moment once the delivery-resolution take is ready.

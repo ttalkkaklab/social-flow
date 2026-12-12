@@ -7,6 +7,8 @@ import { genaiSceneFrames, genaiSceneSchema, H3_FRAMES, sceneLabels, resolveScen
 import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { assertCameraParagraphs } from './scene-camera-review.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
+import { actionPhase } from './shot-image-basis.js';
+import { h3ActionCutWarnings } from './h3-action.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
 import { withoutOpeningCamera, withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
@@ -197,6 +199,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     // h3Pacing sets the take's length; it never shortens the shots the board asks one request to hold.
     if (timeline.frameCount > H3_FRAMES.max)
         throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
+    const actionShots = cards.map(card => ({ id: String(card.id), ...actionPhase(card, owner) }));
     const { exitHandleSeconds } = load('../../skills/produce/references/edit-plan.js');
     const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
     const pacedFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
@@ -574,6 +577,11 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
                 paragraph.push(sceneTransitionWords(shot));
             paragraph.push(shotDirectionWords({ ...shot, action: actions[start] }));
+            const current = actionShots[start], next = actionShots[start + 1];
+            if (current.phase === 'start' && next?.phase === 'change' && next.exchange === current.exchange)
+                paragraph.push('Show the motion up to the last instant before contact, then cut.');
+            if (actionShots[start].phase === 'change')
+                paragraph.push('Carry the motion forward from contact into the immediate response.');
             const shotSound = mixDirection(shot.sound, musicCues, `Shot ${start + 1} score: `);
             if (shotSound)
                 paragraph.push('Sound: ' + shotSound);
@@ -703,6 +711,8 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         }
     }
     const sourceSound = load('../../skills/_shared/music-spotting.js').sourceMusicDirection(board, cards[0]?.scene);
+    if (direction.stagedAction || actionShots.some(shot => shot.phase))
+        warnings.push(...h3ActionCutWarnings(scoped, actionShots, [...spoken]));
     const nativePrompt = withOpeningSoundCues(stored === undefined ? scoped :
         [scoped, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards);
     const prompt = [nativePrompt, sourceSound].filter(Boolean).join('\n');
