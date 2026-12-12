@@ -6,6 +6,8 @@ Render it as soon as the scene has directed shots, before any shot image.
 Keep the approved sheet panels for identity and appearance. A rendered camera move
 can guide a later model take; inspect the take to see which movement it kept.
 
+A shot-video board (`STORY.shotVideoVersion`) has no parts: each scene gets one contact sheet, and a shot's share of the reel is its own `duration`.
+
 ## Build the sheets
 
 Read the character's body description and panels or the prop's current appearance,

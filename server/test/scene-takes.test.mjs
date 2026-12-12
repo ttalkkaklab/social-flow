@@ -30,6 +30,12 @@ test('a scene generated in parts plays one pinned take per part, in board order'
   assert.throws(() => selectedSceneTakes(board, shots), /scene_take_stale/);
   write({scenes:[{no:1}]});
   assert.equal(selectedSceneTakes(board, shots).length, 1);
+  // On a shot-video board each shot pins its own take, keyed by the shot, and a take of the whole scene matches nothing.
+  const shotVideo = () => fs.appendFileSync(path.join(board, 'scenes.js'), 'window.STORY={shotVideoVersion:1};');
+  shotVideo();
+  assert.throws(() => selectedSceneTakes(board, shots), /scene_take_stale/);
+  state({'1-s2':pin('s2', ['s2'], 's2.mp4'), '1-s1':pin('s1', ['s1'], 's1.mp4'), '1-s3':pin('s3', ['s3'], 's3.mp4')});
+  assert.deepEqual(selectedSceneTakes(board, shots).map(take => [take.clip, take.shotIds]), [['s1.mp4', ['s1']], ['s2.mp4', ['s2']], ['s3.mp4', ['s3']]]);
 });
 
 test('a recovered 4K worker output must match its gateway reservation and its verified parent', t => {

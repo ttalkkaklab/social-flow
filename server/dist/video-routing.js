@@ -18,7 +18,7 @@ import { config, disabledToolPatterns, disabledToolsFile, mlxServeConfigured, ml
 import { resolveToolGate } from './tool-gate.js';
 import { framesForSeconds } from './astra-video-client.js';
 import { assessVideoDuration, DURATION_TOOLS, resolveVideoDuration } from './video-duration.js';
-import { voiceReferenceLimit, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, requiredCharacters, parseVideoArgs, videoPromptLimit } from './video-registry.js';
+import { voiceReferenceLimit, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, sceneRouteTool, requiredCharacters, parseVideoArgs, videoPromptLimit } from './video-registry.js';
 import { ltxApiAudioSeconds } from './ltx-api-video.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { buildMinimaxBody, minimaxImg2VideoSchema, minimaxReferenceSchema } from './minimax-video.js';
@@ -66,6 +66,7 @@ const partsPath = fileURLToPath(new URL('../../skills/storyboard/references/scen
 const sceneParts = () => load(partsPath);
 /** "3" for a scene generated in one call, "3-B" for a part. */
 const takeKey = (sceneNo, part) => sceneParts().takeKey(sceneNo, part);
+const shotVideo = () => load('../../skills/storyboard/references/shot-video.js');
 /** Channel assets (intro clips, logo motion, growth images) live here; they have no episode or shot. */
 const CHANNEL_ASSET_RE = /^data\/[a-z0-9][a-z0-9-]*\/assets(\/|$)/;
 export function routingContext(episode, shotId, sceneNo, selectionOnly, part, reviewBeforePrompt = false) {
@@ -94,9 +95,9 @@ export function routingContext(episode, shotId, sceneNo, selectionOnly, part, re
         throw error;
     }
 }
-/** The adapter a storyboard scene is planned for. On the GenAI engine every scene is one scene-mode request (user directive 2026-11-25). */
+/** The adapter a storyboard scene is planned for. On the GenAI engine every scene is one scene-mode request (user directive 2026-11-25): its adapter declares sceneRoute. */
 export function sceneVideoTool(selection, operation = selection.operation) {
-    return selection.engine === 'astra-genai' ? 'astra_genai_scene' : selectedVideoTool(selection, operation);
+    return sceneRouteTool(selection.engine) ?? selectedVideoTool(selection, operation);
 }
 export function selectedVideoTool(selection, operation = selection.operation) {
     if (operation === 'image' && selection.engine === 'mlx' && selection.model && localVideoStrategy('ltx_video_generate')?.acceptsModel(selection.model))
@@ -133,11 +134,11 @@ export function sceneVideoTiming(board, episode, only) {
     // A scene generated in parts is timed one part, one model call, at a time.
     const takes = owners.filter(owner => owner && (only === undefined || owner.no === only)).flatMap(owner => {
         try {
-            const parts = sceneParts().sceneParts(owner, (board.SCENES ?? []).filter(card => card?.scene === owner.no));
-            if (parts.length)
-                return parts.map(({ letter }) => {
-                    const view = sceneParts().partView(board, owner.no, letter);
-                    return { view, owner: view.STRUCTURE.scenes.find(row => row.no === owner.no), part: letter };
+            const units = sceneParts().sceneUnits(board, owner, (board.SCENES ?? []).filter(card => card?.scene === owner.no));
+            if (units.length)
+                return units.map(({ key }) => {
+                    const view = sceneParts().partView(board, owner.no, key);
+                    return { view, owner: view.STRUCTURE.scenes.find(row => row.no === owner.no), part: key };
                 });
         }
         catch { /* Board writes name an invalid part boundary. */ }
@@ -195,9 +196,10 @@ export function sceneVideoTiming(board, episode, only) {
                 finding = { level: 'bad', code: 'scene_duration_exceeded', where,
                     what: 'scene_duration_exceeded: ' + where + ' (' + shotIds.join(', ') + ') needs at least ' + knownSeconds +
                         's' + (handle ? ' plus ' + handle + 's of outgoing picture' : '') + '; ' + (selection.model ?? selection.engine) + ' allows ' + fit.maxSeconds + 's for one request. ' +
-                        (part ? 'Move its part boundaries or add a part with story_scene parts.'
-                            : 'Generate it in parts: give story_scene parts the shot where part B starts, at a completed action, reaction or thought' +
-                                (starts.length ? '. Part A fits one call when B starts at ' + starts.join(', ') + '.' : '.')) };
+                        (part && shotVideo().isShotVideo(board) ? 'One shot is one model call here: shorten it or cut it into two shots at a completed action.'
+                            : part ? 'Move its part boundaries or add a part with story_scene parts.'
+                                : 'Generate it in parts: give story_scene parts the shot where part B starts, at a completed action, reaction or thought' +
+                                    (starts.length ? '. Part A fits one call when B starts at ' + starts.join(', ') + '.' : '.')) };
             }
             let status = fit.status;
             if (fit.status === 'fits') {
@@ -324,7 +326,7 @@ function stable(value) {
 const hash = (value) => createHash('sha256').update(JSON.stringify(stable(value))).digest('hex');
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 export const videoPlanSchema = z.object({ episode: z.string().min(1), sceneNo: z.number().int().positive(), requestId: idSchema,
-    part: z.string().regex(/^[A-Z]$/).optional(),
+    part: idSchema.optional().describe('The part letter of a scene generated in parts, or the shot id on a board that generates each shot as its own call.'),
     purpose: z.enum(['draft', 'final', 'revision']).optional(),
     basedOnRequestId: idSchema.optional(), basedOnPlanId: z.string().regex(/^[a-f0-9]{64}$/).optional(), changeNote: z.string().min(1).max(1000).optional(),
     maxCostUsd: z.number().nonnegative().finite().optional(),
@@ -743,7 +745,7 @@ function resolvePlanContext(input) {
     const route = context.speechRoute;
     // A scene on the GenAI engine is one scene-mode request (user directive 2026-11-25). It is composed as one LTX MSR render,
     // the prompt the gateway's scene mode compiles to, and handed to the scene adapter at the end of planning.
-    const sceneTool = context.selection.engine === 'astra-genai' ? 'astra_genai_scene' : undefined;
+    const sceneTool = sceneRouteTool(context.selection.engine);
     if (sceneTool) {
         if (input.tool && input.tool !== sceneTool)
             throw new Error('scene_render_selection: GenAI scenes are planned for ' + sceneTool);
@@ -800,7 +802,7 @@ async function prepareManagedPlan(input) {
     const { context } = resolved;
     if (context.selection.engine === 'astra-genai')
         await refreshGenaiVideoCatalog();
-    let plan = storyboardPlan(input, resolved);
+    let plan = withBoardAdvice(storyboardPlan(input, resolved), context, input.sceneNo);
     if (plan.tool === 'higgsfield_scene') {
         checkVideoEnvironment(plan.tool);
         const quote = await quoteHiggsfield(plan.id, plan.args, plan.inputs);
@@ -819,7 +821,7 @@ async function prepareManagedPlan(input) {
         const duration = await checkDesktopOffering(plan.args, minimum);
         if (minimum !== undefined && duration !== plan.args.durationSeconds) {
             const { requiredSeconds: _required, ...args } = input.args;
-            plan = storyboardPlan({ ...input, args: { ...args, durationSeconds: duration } }, resolved);
+            plan = withBoardAdvice(storyboardPlan({ ...input, args: { ...args, durationSeconds: duration } }, resolved), context, input.sceneNo);
         }
     }
     await checkPlanDeployment(plan);
@@ -843,12 +845,21 @@ export function planVideo(raw, persist = true) {
     const input = videoPlanSchema.parse(raw);
     input.purpose ??= 'final';
     const resolved = resolvePlanContext(input);
-    const plan = persist ? storyboardPlan(input, resolved) : buildFittedPlan(input, resolved, false);
-    // Camera reports ride beside the plan: they are outside the body an approval signs, so they never move a plan id.
-    const advice = load('../../skills/storyboard/references/scene-direction.js').cameraAdvice(resolved.context.board)
-        .filter(row => row.sceneNo === undefined || row.sceneNo === input.sceneNo).map(row => ({ code: row.code, detail: row.what }));
-    const advised = advice.length && plan.promptGuidance ? { ...plan, promptGuidance: { ...plan.promptGuidance, advice: [...plan.promptGuidance.advice, ...advice] } } : plan;
-    return persist ? saveVideoPlan(advised) : advised;
+    const plan = withBoardAdvice(persist ? storyboardPlan(input, resolved) : buildFittedPlan(input, resolved, false), resolved.context, input.sceneNo);
+    return persist ? saveVideoPlan(plan) : plan;
+}
+/** Reports that ride beside a plan. They are outside the body an approval signs, so they never move a plan id. */
+function withBoardAdvice(plan, context, sceneNo) {
+    const advice = load('../../skills/storyboard/references/scene-direction.js').cameraAdvice(context.board)
+        .filter(row => row.sceneNo === undefined || row.sceneNo === sceneNo).map(row => ({ code: row.code, detail: row.what }));
+    // A model renders a shot on its own clip grid (video-registry.ts clipFrames). What the take holds beyond the shot is the edit's to cut.
+    const shot = shotVideo().isShotVideo(context.board) ? context.sceneMembers?.[0] : undefined;
+    const held = shot ? Math.round(shotVideo().heldSeconds(shot, context.board.STORY?.language) * 100) / 100 : 0;
+    if (shot && plan.sceneDurationSeconds !== undefined && plan.sceneDurationSeconds - held >= 0.5)
+        advice.push({ code: 'shot_take_handle', detail: (held ? `${shot.id} holds ${held} s of lines and stated action` : `${shot.id} states no line and no length`) +
+                ` and its take renders ${Math.round(plan.sceneDurationSeconds * 100) / 100} s, the length the model renders for it. ` +
+                'Direct what fills the take in the shot\'s action and closing state. The take is kept whole: choose the cut with the card\'s edit.in and edit.out after watching it.' });
+    return advice.length && plan.promptGuidance ? { ...plan, promptGuidance: { ...plan.promptGuidance, advice: [...plan.promptGuidance.advice, ...advice] } } : plan;
 }
 /** Only the complete request derived from this storyboard revision can enter production. */
 function storyboardPlan(input, resolved, historical = false) {
@@ -1057,13 +1068,13 @@ function adapterPictureField(plan, shotId, index, file, digest, opening) {
 }
 function requiredPictureInputs(plan, context) {
     const owner = context.board.STRUCTURE?.scenes?.find(scene => scene.no === context.sceneNo);
-    const structured = owner?.directionDefaults?.cameraMoves !== undefined;
+    const structured = owner?.directionDefaults?.cameraMoves !== undefined || (context.sceneMembers ?? []).some(card => card.shot?.cameraWork);
     const requireOpenings = context.board.STORY?.shotBoundaryVersion === 1;
     if (!requireOpenings && !structured)
         return plan;
     const cards = context.sceneMembers ?? [context.shot];
     const board = context.board;
-    if (structured) {
+    if (structured && owner) {
         const members = (board.SCENES ?? []).filter(card => card.scene === owner.no);
         const issues = load('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(owner, members, !plan.part);
         if (issues.length)
@@ -1113,7 +1124,10 @@ function requiredPictureInputs(plan, context) {
                 previousCameraDigest = digest;
             }
             if (picture.role === 'opening') {
-                if (openingImageStale(board, source, picture.path))
+                // shot_image recorded the picture against the stored card in its whole scene; the call's view of it leaves out
+                // the scene's other shots and, on a shot-video board, the cue sentences the call does not read.
+                const kept = context.storedBoard ?? board;
+                if (openingImageStale(kept, kept.SCENES?.find(shot => shot.id === shotId) ?? source, picture.path))
                     throw new Error('shot_image_stale: regenerate the changed composition for ' + shotId);
                 const previous = openings.get(digest);
                 if (previous && previous !== shotId)
@@ -1393,9 +1407,19 @@ function withActionReferenceCoverage(plan, context) {
     });
     if (phased.length) {
         const { pictureIdentities } = load('../../skills/storyboard/references/guide-frames.js');
-        const identities = pictureIdentities(phased.map(row => row.file));
+        // On a shot-video board the other phases of an exchange are other calls, and the call view keeps the scene's
+        // other shots with no scene number. Their drawn pictures are compared all the same.
+        const drawnElsewhere = !shotVideo().isShotVideo(board) ? [] : (board.SCENES ?? []).flatMap(card => {
+            const phase = card.scene === undefined && !cards.some(own => own.id === card.id) ? actionPhase(card, scene) : undefined;
+            const picture = phase && phased.some(row => row.exchange === phase.exchange) && (card.referenceImage || contract.shotImage(board, card));
+            const file = picture && path.resolve(context.episode, 'storyboard', String(picture));
+            return file && fs.existsSync(file) ? [{ shotId: String(card.id), exchange: phase.exchange, file: fs.realpathSync(file) }] : [];
+        });
+        const storyOrder = new Map((board.SCENES ?? []).map((card, index) => [String(card.id), index]));
+        const drawn = drawnElsewhere.length ? [...drawnElsewhere, ...phased].sort((a, b) => storyOrder.get(a.shotId) - storyOrder.get(b.shotId)) : phased;
+        const identities = pictureIdentities(drawn.map(row => row.file));
         const seen = new Map();
-        for (const row of phased) {
+        for (const row of drawn) {
             const key = row.exchange + '\n' + identities.get(row.file), other = seen.get(key);
             if (other)
                 throw new Error('action_picture_duplicate: ' + other + ' and ' + row.shotId + ' of the exchange "' + row.exchange +
@@ -2283,6 +2307,9 @@ function authorization(context) {
             openingSpendUsd: z.number().finite().nonnegative().optional() }).strict().parse(p.videoAuthorization);
         return auth;
     }
+    if (p.approval === undefined)
+        throw new Error('video_authorization_required: record the user\'s spending instruction for this episode\'s video as ' +
+            'PRODUCTION.videoAuthorization {reference, maxUsd, maxConcurrent} before executing a plan. A route that quotes nothing still needs the record, with maxUsd 0.');
     const approval = z.object({ kind: z.enum(['user', 'standing']), reference: z.string().min(1), at: z.string().min(1), quoteFingerprint: z.string().min(1) }).passthrough().parse(p.approval);
     if (!Number.isFinite(Date.parse(approval.at)))
         throw new Error('Invalid spending approval date');
@@ -2643,7 +2670,7 @@ export async function routeLegacyVideo(tool, raw, dispatch) {
     if (args.omniReferenceTaskType === 'edit' && [args.referenceAudioPaths, args.referenceAudioUrls].some(value => Array.isArray(value) && value.length))
         throw new Error('post_lipsync_forbidden: an audio-guided edit of existing footage cannot supply scene dialogue');
     if (videoContext !== undefined) {
-        const ctx = z.object({ episode: z.string().min(1), sceneNo: z.number().int().positive(), part: z.string().regex(/^[A-Z]$/).optional(), requestId: idSchema }).strict().parse(videoContext);
+        const ctx = z.object({ episode: z.string().min(1), sceneNo: z.number().int().positive(), part: idSchema.optional(), requestId: idSchema }).strict().parse(videoContext);
         const plan = await planManagedVideo({ ...ctx, tool, args });
         return executeVideo({ episode: plan.episode, planId: plan.id }, dispatch);
     }

@@ -76,7 +76,7 @@ created: <YYYY-MM-DD>
 
 Read the guide pictures in order. At each join, identify a continuous move or the cut to a new setup. For example: truck beside a rampart until the near tower clears the distant keep. Cut to the wagon at axle height. Rise until the traveler looks up at the arch. The wheel and the face can be two guides for one crane move.
 
-**Scene video** — one request per scene or generation part. Carry the route and its cuts across the parts.
+**Scene video** — one request per scene or generation part. Carry the route and its cuts across the parts. On a shot-video board (`STORY.shotVideoVersion`) one request renders one shot: each shot states its length, its opening positions (`shot_prompt`) and any prompt of its own, and the scene's `videoDirection` keeps what its shots share (`stagedAction`, `sound`, `dialogueVoice`, `fps`) and its emotional arc, which is sent to no call.
 - Opening image and positions — <cast ID, subject panels, viewer’s side, depth, posture and landmark for each person, including silent listeners>
 - Emotion — <how each character feels as the exchange unfolds>
 - Essential action and sound — <what the cast does and what the audience hears>

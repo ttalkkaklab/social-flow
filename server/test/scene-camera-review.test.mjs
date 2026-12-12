@@ -45,6 +45,34 @@ test('a ready verdict needs an actual camera decision for each shot, including l
   assert.equal(packet().status,'stale');
 });
 
+test('on a shot-video board a ready verdict needs each shot\'s own camera work, whatever the scene policy says', t => {
+  const episode = mkdtempSync(join(tmpdir(),'camera-shot-video-'));
+  t.after(()=>rmSync(episode,{recursive:true,force:true}));
+  mkdirSync(join(episode,'storyboard'));
+  // No shotBoundaryVersion: a scene board of this age may leave a shot to the model. A shot-video board never does.
+  const board = {STORY:{shotVideoVersion:1}, STRUCTURE:{scenes:[{no:1,directionDefaults:{cameraPolicy:'Dolly in on the raised seal.'}}]}, SCENES:[
+    {id:'cart',scene:1,shot:{cameraWork:{technique:'camera.static',reason:'The cart waits at the gate.'},videoDesign:{before:'The cart stands.',action:'The camera glides forward as the courier climbs down.',after:'She stands.'}}},
+    {id:'gate',scene:1,shot:{}},
+  ]};
+  writeFileSync(join(episode,'storyboard/scenes.js'),'window.SCENES = '+JSON.stringify(board.SCENES)+';');
+  const packet=()=>cameraReviewPacket(episode,board,1);
+  const review={reviewer:'Second director',independent:true,verdict:'ready',assessments:['cart','gate'].map(id=>({shotIds:[id],
+    observation:'The seal faces the courier.',alternative:'Track her hand.',reason:'Let the seal remain readable.'}))};
+  const record=()=>recordSceneCameraReview(episode,board,1,packet().revision,review);
+  assert.deepEqual(packet().cameraCoverage.unresolvedShotIds,['gate']);
+  assert.equal(packet().cameraCoverage.allowsModelDiscretion,false);
+  assert.deepEqual(packet().shots.map(shot=>shot.cameraWork?.technique),['camera.static',undefined]);
+  board.SCENES[1].shot.cameraWork={technique:'camera.static',reason:'The seal is read.'};
+  // The held shot's own action moves the camera: its words are read against its camera work.
+  assert.throws(record,/scene_camera_conflict: cart/);
+  board.SCENES[0].shot.videoDesign.action='The courier climbs down.';
+  record();
+  delete board.SCENES[1].shot.cameraWork;
+  assert.throws(record,/camera_review_direction_missing: state the camera work of gate with shot_icons move/);
+  review.assessments[1].modelDiscretion=true;
+  assert.throws(record,/camera_review_discretion_scope/);
+});
+
 test('each scene needs a challenge and a rechecked correction; other scenes and new prompt wording keep the receipt', t => {
   const episode = mkdtempSync(join(tmpdir(),'camera-review-'));
   t.after(()=>rmSync(episode,{recursive:true,force:true}));

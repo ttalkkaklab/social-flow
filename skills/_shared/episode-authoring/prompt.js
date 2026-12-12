@@ -14,7 +14,8 @@ function changedPromptScenes(before, after, videoOnly = false) {
       if (!members.has(shot.scene)) members.set(shot.scene, []);
       members.get(shot.scene).push(shot.id);
       const visual = shot.visual || {};
-      add(shot.scene, ['shot:' + shot.id], videoOnly ? [visual.video?.prompt, visual.video?.negativePrompt] : [visual.bgPrompt, visual.endPrompt, visual.video?.prompt, visual.video?.negativePrompt,
+      // A shot of a shot-video board keeps its own authored call prompt in videoDirection.prompt.
+      add(shot.scene, ['shot:' + shot.id], videoOnly ? [visual.video?.prompt, visual.video?.negativePrompt, shot.videoDirection?.prompt] : [visual.bgPrompt, visual.endPrompt, visual.video?.prompt, visual.video?.negativePrompt, shot.videoDirection?.prompt,
         visual.prompt, visual.imagePromptDrafts, visual.negativePrompt, ...((visual.guideFrames || []).map(guide => guide.prompt))]);
     }
     for (const scene of board.STRUCTURE?.scenes || []) {

@@ -29,12 +29,15 @@ test('the scene heading shows the authored route or each distinct legacy route',
 
 test('the part card counts only representative shot openings under the hyphenated take key', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
-  const stats = template.slice(template.indexOf('      var guideUnit ='),template.indexOf('      var scLen =',template.indexOf('      var guideUnit =')));
+  const stats = template.slice(template.indexOf('      var shotUnits ='),template.indexOf('      var scLen =',template.indexOf('      var shotUnits =')));
   const window = {SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'),REVIEW_GUIDES:{parts:[
-    {key:'3-B',openings:{present:2,total:3},present:4,pending:0}
+    {key:'3-B',openings:{present:2,total:3},present:4,pending:0},
+    {key:'3-s1',openings:{present:1,total:1}},{key:'3-s2',openings:{present:0,total:1}}
   ]}};
-  assert.equal(runInNewContext(stats+'\nguideStats',{window,grp:{scene:3,letter:'B',label:'3B'},LANG:'ko'}),
-    ' · 샷 시작 이미지 2/3');
+  const count = context => runInNewContext(stats+'\nguideStats',{window,sc:{no:3},LANG:'ko',...context});
+  assert.equal(count({SHOT_VIDEO_BOARD:false,grp:{scene:3,letter:'B',label:'3B'}}), ' · 샷 시작 이미지 2/3');
+  // A shot-video board has one unit per shot: the scene band adds them up.
+  assert.equal(count({SHOT_VIDEO_BOARD:true,grp:{scene:3,items:[{s:{id:'s1'}},{s:{id:'s2'}}]}}), ' · 샷 시작 이미지 1/2');
 });
 
 test('a beat crossing scenes links both performed events and appears once at its result', () => {
@@ -188,7 +191,7 @@ test('offline review shows the selected Veo asset slots before and after a tool 
   runInNewContext(readFileSync(join(directory, 'production-mode.js'), 'utf8'), {window});
   const template = readFileSync(join(directory, 'storyboard.html'), 'utf8');
   const select = template.slice(template.indexOf('  function reviewVideoSelection'), template.indexOf('  function clipPromptOf'));
-  const lanes = template.slice(template.indexOf('  var REF_LANES ='), template.indexOf('  var REF_ROLE ='));
+  const lanes = template.slice(template.indexOf('  var REF_LANE_NAMES ='), template.indexOf('  var REF_ROLE ='));
   const context = {window, LANG: 'en', shot: {id: 's1', visual: {video: {}}}, fp: {mode: 'reference'}};
   window.REVIEW_VIDEO_SNAPSHOT = {engine: 'ltx-api', model: 'ltx-2-5-pro'};
   const video = {engine: 'veo', model: 'veo-3.1-fast-generate-001', operation: 'reference'};
@@ -212,7 +215,7 @@ test('a scene displays its requested video prompt only while the saved plan matc
   const plan = { sceneNo: 1, shotIds: [first.id, second.id], prompt: 'Saved <take>', requestId: 'take-1', stale: false };
   const context = { LANG: 'en', window: { VIDEO_PRODUCTION: { candidates: [plan] }, VIDEO_PRODUCTION_REVIEW: review },
     grp: { scene: 1, items: [first, second].map((s, i) => ({ s, i })) }, sc: { videoDirection: { sound: 'Street noise' } },
-    first, second, WIDE: false, REF_LANES: {}, refLane: () => ({ name: 'Test model', slots: 0 }),
+    first, second, WIDE: false, SHOT_VIDEO_BOARD: false, refLane: () => ({ name: 'Test model', slots: 0 }),
     safeSrc: () => '', esc: s => String(s).replaceAll('<', '&lt;'),
     T: { shotCap: n => 'Shot ' + n, sceneNamed: n => 'Scene ' + n }, DOC: {}, OFF_GLYPH: '' };
   const render = expression => runInNewContext(functions + '\n' + expression, context);
@@ -485,7 +488,7 @@ test('a player for one scene part leaves the other part’s shot videos availabl
     }};
   const render = () => runInNewContext(exitIcons + partReader + '\nvar h = ""; [grp].forEach(function (grp) {' + loop +
     shot + '}); if (hasSceneField) h += "</div></details>"; } h', {
-    sceneRenderHtml:()=>'<span data-render-mode="generated_video"></span>',sc,grp,SCENES:cards,sceneExitPlan:{exits:new Map([[2,{transition:'end'}]])},stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,esc:String,copy:String,
+    sceneRenderHtml:()=>'<span data-render-mode="generated_video"></span>',sc,grp,SCENES:cards,sceneExitPlan:{exits:new Map([[2,{transition:'end'}]])},stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,SHOT_VIDEO_BOARD:false,ownCall:false,esc:String,copy:String,
     guideShots:new Map(),camIcon:id=>'<svg data-move="'+id+'"></svg>',safeSrc:v=>v||'',T:{shotCap:n=>'Shot '+n,shotsN:n=>n+' shots',sceneNamed:n=>'Scene '+n,sceneKicker:'Scene'},
     castName:String,charsOf:()=>[],clicheLane:()=>'',sceneOutHtml:()=>'',sceneDesignNotes:()=>'',audiencePlan:{scenes:[]},
     musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
@@ -564,7 +567,7 @@ test('the scene camera tab groups techniques and links their actual shot ranges 
   const group = {scene:1,items:cards.map((s,i)=>({s,i}))};
   const esc = text=>String(text).replaceAll('<','&lt;').replaceAll('>','&gt;');
   const render = (scene={}, lang='en')=>runInNewContext(code+'\nsceneCameraPanel(scene,[group])',{
-    group,scene,window,LANG:lang,esc,copy:esc,safeSrc:s=>s,
+    group,scene,window,LANG:lang,esc,copy:esc,safeSrc:s=>s,SHOT_VIDEO_BOARD:false,
     camIcon:id=>'<svg data-move="'+id+'"></svg>',guideShots:new Map([['hand',{frames:[{path:'missing.png',available:false}]}]]),
     T:{shotCap:n=>'Shot '+n}
   });
@@ -802,7 +805,7 @@ test('HTML creation and refresh keep one design while preserving episode metadat
   const dir = mkdtempSync(join(tmpdir(), 'sf-board-html-'));
   try {
     // No scenes, credentials, or network are required to create the review shell.
-    assert.equal(storyboardHtml(dir).length, 33 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir).length, 34 + FONT_ASSETS.length);
     assert.ok(existsSync(join(dir, 'episode-review-tabs.js')));
     assert.ok(existsSync(join(dir, 'scene-takes-data.js')));
     assert.ok(existsSync(join(dir, 'story-performance.js')));
@@ -839,7 +842,7 @@ test('check is read-only and malformed existing metadata is preserved for repair
   const root = mkdtempSync(join(tmpdir(), 'sf-board-html-check-'));
   try {
     const dir = join(root, 'storyboard');
-    assert.equal(storyboardHtml(dir, true).length, 33 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir, true).length, 34 + FONT_ASSETS.length);
     assert.equal(existsSync(dir), false);
     storyboardHtml(dir);
     const file = join(dir, 'storyboard.html');

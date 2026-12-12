@@ -189,6 +189,11 @@ export function manageWorkflow(raw) {
                         const cards = shots.filter((shot) => shot.scene === scene.no);
                         gaps.push(...shared('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene, cards, true, (board.STORY?.sceneCameraVersion ?? 0) >= 1));
                     }
+                    // A shot-video board is directed once every generated shot states its camera work.
+                    const undirected = shared('../../skills/storyboard/references/shot-video.js').missingCameraWork(board);
+                    if (undirected.length)
+                        throw new Error('shot_camera_required: state the camera work of ' + undirected.join(', ') +
+                            ' with shot_icons move before completing the storyboard. A held frame is camera.static with its reason.');
                     if (!shots.length || gaps.length)
                         throw new Error('story_outline_required: ' + (gaps.join('; ') || 'direct at least one shot'));
                     const continuity = shared('../../skills/storyboard/references/scenario-continuity.js').readScenarioContinuity(dir, board);

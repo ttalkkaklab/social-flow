@@ -3,6 +3,7 @@
 const commonJS = typeof module === 'object' && module.exports;
 const { orderedSpeech } = commonJS ? require('./scene-direction.js') : root.SCENE_DIRECTION;
 const { framePlan } = commonJS ? require('./render-routing.js') : root.RENDER_ROUTING;
+const shotVideo = commonJS ? require('./shot-video.js') : root.SHOT_VIDEO;
 const spoken = cards => [...new Set(cards.flatMap(orderedSpeech).filter(line => line.tts?.trim()).map(line => line.speaker).filter(Boolean))];
 
 // A storyboard scene is one place, one continuous stretch of time and one event (user directive
@@ -31,6 +32,15 @@ function sceneParts(scene, cards) {
   if (at.length >= LETTERS.length) throw new Error(`scene_part_boundary: scene ${scene.no} has more parts than letters`);
   const edges = [0, ...at, ids.length];
   return edges.slice(0, -1).map((start, i) => ({letter:LETTERS[i], shotIds:ids.slice(start, edges[i + 1])}));
+}
+
+/**
+ * The scene's generation units in playback order, [{key, shotIds}]: its shots on a shot-video board
+ * (shot-video.js), else its parts keyed by letter. [] when one call covers the whole scene.
+ */
+function sceneUnits(board, scene, cards) {
+  return shotVideo.isShotVideo(board) ? shotVideo.shotUnits(cards)
+    : sceneParts(scene, cards).map(({letter, shotIds}) => ({key:letter, shotIds}));
 }
 
 /** Write-time problems with a scene's parts, as messages. */
@@ -161,10 +171,17 @@ function assignGroups(scene, groups, cards, numbers) {
  * The board as one model call sees a part: the scene record carries the part's direction, opening
  * and speakers, its shots keep the scene number with timelines counted from the part's first frame,
  * and the scene's other shots carry no scene number. A scene without parts returns the board itself.
+ * On a shot-video board the unit is one shot and `letter` is its shot id.
  */
 function partView(board, sceneNo, letter) {
+  if (shotVideo.isShotVideo(board)) return shotVideo.shotCallView(board, sceneNo, letter);
   const scene = board.STRUCTURE?.scenes?.find(row => row.no === sceneNo);
   if (!scene) return board;
+  // Only shotCallView marks a scene as one shot's call. A flag typed into another board's file is not read.
+  if (scene.shotUnit !== undefined) {
+    const {shotUnit:_typed, ...plain} = scene;
+    return partView({...board, STRUCTURE:{...board.STRUCTURE, scenes:board.STRUCTURE.scenes.map(row => row === scene ? plain : row)}}, sceneNo, letter);
+  }
   const cards = (board.SCENES ?? []).filter(card => card.scene === sceneNo);
   const parts = sceneParts(scene, cards);
   if (!parts.length) {
@@ -220,15 +237,16 @@ function reviewParts(scene, items) {
   });
 }
 
-/** The part a shot belongs to, or undefined in a scene generated in one call. */
+/** The unit a shot belongs to: its part letter, its own id on a shot-video board, or undefined in a scene generated in one call. */
 function shotPart(board, shot) {
   const scene = board.STRUCTURE?.scenes?.find(row => row.no === shot?.scene);
+  if (scene && shotVideo.isShotVideo(board)) return shot.id;
   if (!scene?.parts?.length) return;
   const cards = (board.SCENES ?? []).filter(card => card.scene === scene.no);
   return sceneParts(scene, cards).find(part => part.shotIds.includes(shot.id))?.letter;
 }
 
-const api = {LETTERS, TAKE_FIELDS, takeKey, takeLabel, sceneParts, partProblems, partView, reviewParts, shotPart,
+const api = {LETTERS, TAKE_FIELDS, takeKey, takeLabel, sceneParts, sceneUnits, partProblems, partView, reviewParts, shotPart,
   spoken, rebaseStoryboardKeyframes, splitOpening, assignGroups};
 if (commonJS) module.exports = api;
 else root.SCENE_PARTS = api;

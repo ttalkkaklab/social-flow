@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
-const {sceneParts, takeKey} = require('./scene-parts.js');
+const {sceneUnits, takeKey} = require('./scene-parts.js');
 const {shotImage} = require('./structure-contract.js');
 const {orderedSpeech} = require('./scene-direction.js');
 
@@ -52,7 +52,7 @@ function guideCoverage(win, directory) {
   for (const [sceneNo, cards] of cardsByScene) {
     const scene = owners.get(sceneNo);
     let units;
-    try { units = sceneParts(scene, cards); } catch (error) {
+    try { units = sceneUnits(win, scene, cards); } catch (error) {
       parts.push({key:String(scene.no), error:error.message});
       sceneDurations.push({scene:scene.no, parts:null, shots:cards.length, seconds:null});
       continue;
@@ -78,7 +78,8 @@ function guideCoverage(win, directory) {
     }
     let sceneSeconds = 0;
     for (const [i, unit] of units.entries()) {
-      const direction = (!i ? scene : scene.parts[i-1]).videoDirection || {};
+      // A part states its own length; a shot of a shot-video board is as long as its card.
+      const direction = (unit.key === unit.shotIds[0] ? undefined : !i ? scene : scene.parts[i-1])?.videoDirection || {};
       const shots = unit.shotIds.map(id => byId.get(id));
       const frames = shots.flatMap(row => row.frames);
       const durations = cards.filter(card => unit.shotIds.includes(card.id)).map(card => card.duration);
@@ -92,7 +93,7 @@ function guideCoverage(win, directory) {
       const paths = new Set(frames.map(f => f.file).filter(Boolean));
       for (const file of paths) globalFiles.add(file);
       const present = frames.filter(f => f.file).length;
-      parts.push({key:takeKey(scene.no,unit.letter),seconds,target,openings,planned,uniqueFiles:paths.size,
+      parts.push({key:takeKey(scene.no,unit.key),seconds,target,openings,planned,uniqueFiles:paths.size,
         present,pending:frames.length-present,duplicateFileUses:present-paths.size,
         additionalPlans:generated.filter(shot => !shot.opening?.picture).length,
         additionalImages:target-openings.present,

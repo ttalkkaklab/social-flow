@@ -270,6 +270,12 @@
         "exactAudioPreservation": false,
         "review": "not_reviewed"
       },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "slots": 0
+        }
+      },
       "fields": [
         "prompt",
         "model",
@@ -519,6 +525,32 @@
         "suppliedSpeech": "unsupported",
         "exactAudioPreservation": false,
         "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 9
+        },
+        "dreamina-seedance-2-5-260628": {
+          "start": "guide",
+          "slots": 30
+        },
+        "dreamina-seedance-2-5-flash-261115": {
+          "start": "guide",
+          "slots": 10
+        },
+        "dreamina-seedance-2-0-260128": {
+          "start": "guide",
+          "slots": 9
+        },
+        "dreamina-seedance-2-0-fast-260128": {
+          "start": "guide",
+          "slots": 9
+        },
+        "dreamina-seedance-2-0-mini-260615": {
+          "start": "guide",
+          "slots": 9
+        }
       },
       "fields": [
         "prompt",
@@ -1110,6 +1142,16 @@
         "exactAudioPreservation": false,
         "review": "not_reviewed"
       },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "slots": 0
+        },
+        "ltx-2.5-22b-distilled": {
+          "start": "first_frame",
+          "slots": 5
+        }
+      },
       "fields": [
         "seed",
         "numInferenceSteps",
@@ -1246,6 +1288,28 @@
         "exactAudioPreservation": false,
         "review": "not_reviewed"
       },
+      "sceneRoute": true,
+      "pictureInputs": {
+        "minimax-h3": {
+          "start": "guide",
+          "slots": 9,
+          "people": 2
+        },
+        "ltx-2.5-22b-distilled": {
+          "start": "first_frame",
+          "slots": 5,
+          "people": 2
+        }
+      },
+      "clipFrames": {
+        "minimax-h3": {
+          "min": 124,
+          "max": 345,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        }
+      },
       "fields": [
         "model",
         "prompt",
@@ -1300,6 +1364,13 @@
         "suppliedSpeech": "unsupported",
         "exactAudioPreservation": false,
         "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 5,
+          "people": 4
+        }
       },
       "fields": [
         "prompt",
@@ -1702,6 +1773,12 @@
         "suppliedSpeech": "unsupported",
         "exactAudioPreservation": false,
         "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 9
+        }
       },
       "fields": [
         "prompt",
@@ -2538,6 +2615,12 @@
         "exactAudioPreservation": false,
         "review": "not_reviewed"
       },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "slots": 0
+        }
+      },
       "fields": [
         "model",
         "prompt",
@@ -2666,6 +2749,24 @@
         "suppliedSpeech": "unsupported",
         "exactAudioPreservation": false,
         "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "none",
+          "slots": 0
+        },
+        "veo-3.1-generate-001": {
+          "start": "none",
+          "slots": 3
+        },
+        "veo-3.1-fast-generate-001": {
+          "start": "none",
+          "slots": 3
+        },
+        "veo-3.1-lite-generate-001": {
+          "start": "none",
+          "slots": 0
+        }
       },
       "fields": [
         "model",
@@ -2923,6 +3024,12 @@
         "exactAudioPreservation": false,
         "review": "not_reviewed"
       },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "slots": 0
+        }
+      },
       "fields": [
         "prompt",
         "model",
@@ -2971,6 +3078,12 @@
         "suppliedSpeech": "unsupported",
         "exactAudioPreservation": false,
         "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 9
+        }
       },
       "fields": [
         "prompt",
@@ -3021,6 +3134,12 @@
         "exactAudioPreservation": false,
         "review": "not_reviewed"
       },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "slots": 0
+        }
+      },
       "fields": [
         "prompt",
         "model",
@@ -3065,6 +3184,12 @@
         "suppliedSpeech": "unsupported",
         "exactAudioPreservation": false,
         "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 9
+        }
       },
       "fields": [
         "prompt",

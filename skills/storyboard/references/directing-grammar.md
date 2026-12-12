@@ -496,7 +496,9 @@ move while the other dials stayed at their defaults.
   beat needs a measured truck or a deliberate stop.
 - **Hold where the frame is being read.** A spoken line, words on screen and a composition the
   story returns to keep a fixed camera. Record the reason in `cameraHolds`; a hold with no
-  reason is reported, and `cameraRest:"unset"` leaves a beat to the video model.
+  reason is reported, and `cameraRest:"unset"` leaves a beat to the video model. On a shot-video
+  board the reason is written on the shot (`shot_icons` `move` `{id:"camera.static", reason}`), a hold
+  without one is refused and no beat is left to the model.
 - **Start a long take with one clear move.** Combine moves when the selected adapter and authored path support them; inspect the whole result.
 - **Choose when the move starts and ends.** A held opening can let the viewer notice a hand before a pan follows it. A tracking shot can open at running speed. Give the start and end compositions and specify a pause only when the beat calls for one. Blender previz has its own keyed handles (§6.1).
 - **A pan or tilt strobes before it blurs** `[course]`. At 24 fps a 90° pan in under 3–4 s

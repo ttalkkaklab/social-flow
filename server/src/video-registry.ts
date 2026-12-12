@@ -10,7 +10,9 @@ import { resolveVideoDuration } from './video-duration.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { minimaxImg2VideoSchema, minimaxReferenceSchema, MINIMAX_MODELS } from './minimax-video.js';
 import { formatReferenceLabel, promptGuidance, scenePromptProfile, sceneWritingGuide } from './scene-prompt-profile.js';
-import { GENAI_SCENE_MODELS, genaiSceneSchema } from './genai-scene.js';
+import { GENAI_SCENE_MODELS, genaiSceneSchema, H3_FRAMES, H3_SCENE_PICTURES, LTX_SCENE_LIMITS } from './genai-scene.js';
+import { VEO_CONSTRAINTS } from './veo-video.js';
+import sceneLimits from '../../skills/_shared/genai-scene-limits.json' with { type: 'json' };
 export { referenceLabel } from './scene-prompt-profile.js';
 import { heygenImg2VideoSchema, heygenReferenceSchema } from './heygen-video.js';
 import { adapterContracts } from './adapter-parameters.js';
@@ -54,9 +56,61 @@ export interface VideoAdapter {
   voiceOnSubjects?: true;
   /** The deployed backend decides whether a voice sample is taken. */
   voiceByBackend?: true;
+  /** Every storyboard scene on this engine is planned through this adapter, whatever operation its inputs select. */
+  sceneRoute?: true;
+}
+/**
+ * The pictures one request takes beside its prompt. `start` says what a shot's start image does there:
+ * the clip opens on it (`first_frame`), it is one of the reference pictures and uses a slot (`guide`),
+ * or it is not sent (`none`). `people` limits how many of the slots show a person.
+ */
+export interface PictureInputs { start: 'first_frame' | 'guide' | 'none'; slots: number; people?: number }
+const guided = (slots: number, people?: number): PictureInputs => ({ start: 'guide', slots, ...(people ? { people } : {}) });
+const OPENING_ONLY: Record<string, PictureInputs> = { '*': { start: 'first_frame', slots: 0 } };
+const seedanceSlots = Object.entries(seedance.SEEDANCE_MODEL_SPECS).map(([model, spec]) => [model, spec.referenceImages[1]] as const);
+/**
+ * Picture inputs by adapter and model ('*': every model). The catalog and the storyboard review page read
+ * this one table; each number is the limit its adapter's schema enforces (video-registry.test.mjs compares them).
+ */
+const PICTURE_INPUTS: Readonly<Record<string, Record<string, PictureInputs>>> = {
+  seedance_img2video: OPENING_ONLY, minimax_img2video: OPENING_ONLY, heygen_img2video: OPENING_ONLY, veo_img2video: OPENING_ONLY,
+  seedance_reference: { '*': guided(Math.min(...seedanceSlots.map(([, slots]) => slots))), ...Object.fromEntries(seedanceSlots.map(([model, slots]) => [model, guided(slots)])) },
+  astra_genai_scene: {
+    'minimax-h3': guided(H3_SCENE_PICTURES, sceneLimits.maxCharacterImages),
+    'ltx-2.5-22b-distilled': { start: 'first_frame', slots: LTX_SCENE_LIMITS.subjects + LTX_SCENE_LIMITS.backgrounds, people: sceneLimits.maxCharacterImages },
+  },
+  astra_genai_msr: { '*': guided(5, 4) },
+  // Subject and background references ride the distilled model's MSR conditioning; the other models open on the start image alone.
+  astra_genai_img2video: { ...OPENING_ONLY, 'ltx-2.5-22b-distilled': { start: 'first_frame', slots: 5 } },
+  fasth3_omni_reference: { '*': guided(9) },
+  minimax_reference: { '*': guided(9) },
+  heygen_reference: { '*': guided(9) },
+  veo_reference: { '*': { start: 'none', slots: 0 }, ...Object.fromEntries(Object.entries(VEO_CONSTRAINTS).map(([model, spec]) => [model, { start: 'none', slots: spec.maxAssetImages } as PictureInputs])) },
+};
+/**
+ * The clip lengths one request renders, in frames: `offset + step·k`, never fewer than `min`. An adapter with no
+ * entry delivers the storyboard's own frames. A shot shorter than the shortest clip is rendered at that length,
+ * and what its take holds beyond the shot is cut in the edit (shot-video.js takeSeconds).
+ */
+export interface ClipFrames { min: number; max: number; step: number; offset: number; fps: number }
+const CLIP_FRAMES: Readonly<Record<string, Record<string, ClipFrames>>> = {
+  astra_genai_scene: { 'minimax-h3': H3_FRAMES },
+};
+/** The clip grid of one adapter for a model, or undefined when its clip has the storyboard's length. */
+export function clipFrames(tool: string, model?: string): ClipFrames | undefined {
+  return model ? CLIP_FRAMES[tool]?.[model] : undefined;
+}
+/** The adapter every storyboard scene on an engine is planned through, when the engine has one. */
+export function sceneRouteTool(engine: string): string | undefined {
+  return Object.keys(VIDEO_ADAPTERS).find(tool => VIDEO_ADAPTERS[tool].engine === engine && VIDEO_ADAPTERS[tool].sceneRoute);
+}
+/** The picture inputs of one adapter for a model, or undefined when the adapter declares none. */
+export function pictureInputs(tool: string, model?: string): PictureInputs | undefined {
+  const byModel = PICTURE_INPUTS[tool];
+  return byModel && (model && byModel[model] || byModel['*']);
 }
 /** What an adapter says about itself. The catalog and the capability functions below only read these. */
-type Facts = Pick<VideoAdapter, 'modelConstraints' | 'timedImages' | 'replacement' | 'pinnedVoices' | 'voiceOnSubjects' | 'voiceByBackend'>;
+type Facts = Pick<VideoAdapter, 'modelConstraints' | 'timedImages' | 'replacement' | 'pinnedVoices' | 'voiceOnSubjects' | 'voiceByBackend' | 'sceneRoute'>;
 const entry = (engine: string, deployment: string, operation: string, schema: z.ZodTypeAny, facts: Facts = {}): VideoAdapter =>
   ({ engine, deployment, operation, schema, voice: operation === 'audio' ? 'supplied' : 'none', ...facts });
 const reference = (engine: string, deployment: string, schema: z.ZodTypeAny, facts: Facts = {}): VideoAdapter =>
@@ -113,7 +167,7 @@ export const VIDEO_ADAPTERS: Readonly<Record<string, VideoAdapter>> = Object.fre
     modelConstraints: { models: ['ltx-2.5-22b-dev', 'ltx-2.5-22b-distilled'],
       note: 'Up to eight temporal images including endpoints on gateways with keyframes support. Length equals the audio, at most 361 frames per fps. Mono/stereo wav, mp3, m4a or ogg; 3+ channels 422. Sample rate kept: AAC standard 7350-96000 Hz only, others 422. Data URI at most 15,000,000 base64 characters.' } }),
   // A storyboard scene on the GenAI engine: one scene-mode request through the common API (user directive 2026-11-25).
-  astra_genai_scene: reference('astra-genai', 'genai-generations', genaiSceneSchema, { pinnedVoices: { 'ltx-2.5-22b-distilled': 2, 'minimax-h3': 2 }, voiceOnSubjects: true, modelConstraints: {
+  astra_genai_scene: reference('astra-genai', 'genai-generations', genaiSceneSchema, { sceneRoute: true, pinnedVoices: { 'ltx-2.5-22b-distilled': 2, 'minimax-h3': 2 }, voiceOnSubjects: true, modelConstraints: {
     models: GENAI_SCENE_MODELS,
     note: 'One POST /v1/generations mode:"scene" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Production: pictures of at most two speaking people and two character images total; a silent person reaches the clip through the shot pictures. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.' } }),
   astra_genai_msr: reference('astra-genai', 'genai-generations', genaiMsrSchema, { pinnedVoices: 2, voiceByBackend: true, modelConstraints: {
@@ -200,7 +254,7 @@ export function sceneInputCapabilities(tool: string) {
 const videoCatalogRow = (tool: string, a: VideoAdapter) => ({ tool, engine: a.engine, deployment: a.deployment, operation: a.operation,
   sceneInputs: sceneInputCapabilities(tool), sceneCutTiming: scenePromptProfile(tool).cutTiming, sceneWritingGuide: sceneWritingGuide(scenePromptProfile(tool)),
   ...(promptGuidance(tool).reference ? { promptReference: promptGuidance(tool).reference } : {}),
-  voice: videoVoiceCapabilities(tool), ...(a.replacement ? { deprecated: true, replacement: a.replacement } : {}),
+  voice: videoVoiceCapabilities(tool), ...(a.sceneRoute ? { sceneRoute: true } : {}), ...(PICTURE_INPUTS[tool] ? { pictureInputs: PICTURE_INPUTS[tool] } : {}), ...(CLIP_FRAMES[tool] ? { clipFrames: CLIP_FRAMES[tool] } : {}), ...(a.replacement ? { deprecated: true, replacement: a.replacement } : {}),
   fields: keys(a.schema), modelConstraints: a.modelConstraints ?? { note: 'Use video_plan; deployment-specific schema is authoritative' } });
 export function videoCatalog() {
   return {

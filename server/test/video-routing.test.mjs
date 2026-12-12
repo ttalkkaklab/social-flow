@@ -53,11 +53,12 @@ function sceneGateway(t) {
  return {calls, submitted};
 }
 // What the gateway's validation answers for a scene body: its rendered frame count, numbered prompt and cut frames.
-function compileScene({input, parameters}) {
- const labels = sceneLabels({cast:input.cast.map(member => ({...member, voicePath:member.voice?.uri})), references:input.references});
+function compileScene({model, input, parameters}) {
+ const labels = sceneLabels({model, cast:input.cast.map(member => ({...member, voicePath:member.voice?.uri})), references:input.references});
  let start = 0;
  const shots = input.shots.map(shot => { const at = start; start += Math.round(shot.seconds * parameters.fps); return {id:shot.id, start_frame:at}; });
- return {resolved:{num_frames:genaiSceneFrames(start), prompt:resolveScenePrompt(input.prompt, labels), labels, shots}, warnings:[]};
+ const h3 = model === 'minimax-h3' ? {workflow:'draft_544', num_inference_steps:6, width:parameters.width, height:parameters.height} : {};
+ return {resolved:{num_frames:genaiSceneFrames(start, model), prompt:resolveScenePrompt(input.prompt, labels), labels, shots, ...h3}, warnings:[]};
 }
 test('a snapshot or a saved plan cannot authorize work in an unconfigured directory', async t => {
   const f = fixture(t), plan = f.plan();
@@ -1089,6 +1090,59 @@ test('H3 preserves a declared silent listener in a free picture slot without giv
  assert.equal(plan.directionWarnings.some(w=>w.startsWith('scene_cast_unreferenced:')),false);
 });
 
+test('a shot-video board plans one shot per call with its own speaker, length and camera work', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},[168,72]);
+ f.board.SCENES[1].referenceImage='guest.png';
+ for (const card of f.board.SCENES) card.shot.videoDesign={before:'They face each other at the door.',action:card.visual.action,after:'They hold the look.'};
+ Object.assign(f.board,require('../../skills/storyboard/references/shot-video-raise.js').raiseToShotVideo(f.board).board);
+ const shotVideo=require('../../skills/storyboard/references/shot-video.js');
+ const plan=(part,requestId=part)=>planVideo({episode:f.episode,sceneNo:1,part,requestId:'shot-'+requestId,maxCostUsd:0},false);
+ // A shot states its camera work and its action before its call; the camera review cannot pass without the first.
+ assert.throws(()=>f.save(),/camera_review_direction_missing: state the camera work of s1, s2 with shot_icons move/);
+ assert.throws(()=>plan('s1'),/shot_camera_required: state the camera work of s1 /);
+ for (const card of f.board.SCENES) card.shot.cameraWork={technique:'camera.static',reason:'The line lands on a still frame.'};
+ // No length is asked of a shot. The first states a staged action of seven seconds; the second states none
+ // and its call follows its line.
+ delete f.board.SCENES[1].duration;
+ const stated={before:f.board.SCENES[1].shot.videoDesign.before};
+ delete f.board.SCENES[1].shot.videoDesign.before;
+ f.save();
+ assert.throws(()=>plan('s2'),/shot_action_required/);
+ f.board.SCENES[1].shot.videoDesign.before=stated.before;
+ f.save();
+ assert.throws(()=>plan(undefined,'none'),/scene_shot_required/);
+ assert.throws(()=>plan('B'),/scene_shot_required/);
+ const first=plan('s1'), second=plan('s2');
+ assert.deepEqual([first.part,first.shotIds,second.part,second.shotIds],['s1',['s1'],'s2',['s2']]);
+ // Each call carries the one person who speaks in it, and only that shot's line.
+ assert.deepEqual(first.args.cast.map(person=>[person.id,Boolean(person.voicePath)]),[['hero',true]]);
+ assert.deepEqual(second.args.cast.map(person=>[person.id,Boolean(person.voicePath)]),[['guest',true]]);
+ assert.match(numbered(first),/"You came\."/);
+ assert.doesNotMatch(numbered(first),/I stayed/);
+ // The call renders what the shot holds on H3's clip grid (17k+5 frames, 124 at least): the stated seven seconds become
+ // 175 frames and a short line the shortest clip. The take is kept whole, and a take half a second or more past what
+ // its shot holds is reported for the edit to cut.
+ assert.deepEqual([first.args.shots[0].frames,second.args.shots[0].frames],[175,124]);
+ assert.deepEqual([first,second].map(p=>p.sceneDurationSeconds),[7,1].map(seconds=>shotVideo.takeSeconds(seconds,videoCatalog().adapters.find(row=>row.tool==='astra_genai_scene').clipFrames['minimax-h3'])));
+ assert.deepEqual([first,second].map(p=>p.promptGuidance.advice.filter(row=>row.code==='shot_take_handle').length),[0,1]);
+ // The video_plan tool plans through the gateway and carries the same report, outside the id an approval signs.
+ const managed=await planManagedVideo({episode:f.episode,sceneNo:1,part:'s2',requestId:'shot-s2',maxCostUsd:0});
+ assert.deepEqual([managed.id,managed.promptGuidance.advice.some(row=>row.code==='shot_take_handle')],[second.id,true]);
+ assert.notEqual(first.id,second.id);
+ // A held shot's call names no camera movement to follow, and the plan's own prompt saved on the shot is sent
+ // with its camera sentence stated once.
+ assert.match(first.promptTemplate,/^Hold the camera fixed for this setup\./);
+ assert.doesNotMatch(first.promptTemplate,/camera movement/);
+ f.board.SCENES[0].videoDirection={prompt:first.promptTemplate};
+ f.save();
+ assert.equal(plan('s1','stored').promptTemplate.match(/Hold the camera fixed for this setup\./g).length,1);
+ // The call words its camera work once, at its opening: the shot paragraph repeats neither a hold nor a move.
+ assert.doesNotMatch(first.promptTemplate,/The camera holds a static frame/);
+ f.board.SCENES[1].shot.cameraWork={technique:'camera.handheld',cue:'The guest steps closer.',target:'the guest',amplitude:'micro'};
+ f.save();
+ assert.equal(plan('s2','moving').promptTemplate.match(/Camera cue: The guest steps closer\./g).length,1);
+});
+
 test('staged action binds both registered silent leads and keeps a shot-specific change to the same face', async t => {
  for (const model of ['minimax-h3','ltx-2.5-22b-distilled']) await t.test(model,async t => {
    const f=await pinnedSpeakerScene(t,'reference',['blue','orange'],{engine:'astra-genai',model,resolution:'544x960'},[72,72]);
@@ -1115,6 +1169,16 @@ test('staged action binds both registered silent leads and keeps a shot-specific
    assert.deepEqual(partial.actionReferenceCoverage.unavailableFaces,['orange']);
    assert.deepEqual(partial.args.cast.map(member=>member.id),['blue']);
    assert.ok(partial.actionReferenceCoverage.shots.every(row=>row.fileInRequest));
+   // Raised to a shot-video board, a shot's call opens where shot_prompt recorded its people: LTX prints the
+   // positions, and H3, which prints none, opens on the shot's opening state.
+   Object.assign(f.board,require('../../skills/storyboard/references/shot-video-raise.js').raiseToShotVideo(f.board).board);
+   for (const card of f.board.SCENES) card.shot={...card.shot,cameraWork:{technique:'camera.static',reason:'The look holds.'},
+     videoDesign:{before:'The robots face each other.',action:card.visual.action,after:'They hold the look.'}};
+   const [opening]=f.board.SCENES;
+   opening.visual.video={...opening.visual.video,openingPositions:[{character:'blue',images:[],position:'Blue stands at the east gate.'},{character:'orange',images:[],position:'Orange waits by the well.'}]};
+   f.save();
+   const own=planVideo({episode:f.episode,sceneNo:1,part:opening.id,requestId:'own-opening',maxCostUsd:0},false);
+   assert.equal(/Blue stands at the east gate\./.test(own.args.prompt),model!=='minimax-h3');
  });
 });
 
@@ -1266,7 +1330,7 @@ test('staged action carries the shot pictures and their authored jobs across sce
    assert.throws(()=>planVideo(input,false),/action_composition_required.*s2/);
  });
 });
-test('an action exchange sends its start, change and reaction pictures with their phase sentences, or the plan is refused', t => {
+test('an action exchange sends its start, change and reaction pictures with their phase sentences, or the plan is refused', async t => {
  const f=fixture(t,{operation:'reference',engine:'astra-genai',model:'minimax-h3',resolution:'544x960'}), dir=path.join(f.episode,'storyboard');
  const paint=(file,color)=>execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color='+color+':s=16x16','-frames:v','1',path.join(dir,file+'.png')]);
  for (const [file,color] of [['wind','red'],['land','blue'],['fall','white'],['table','yellow']]) paint(file,color);
@@ -1337,6 +1401,24 @@ test('an action exchange sends its start, change and reaction pictures with thei
  assert.equal(partB.args.prompt.match(/This shot opens /g).length,4);
  scene.parts[0].from='s3'; f.save();
  assert.throws(()=>planVideo({...input,part:'B'},false),/scene_part_action_split: s3 .*s1 keeps it whole/);
+ // The raise is the last step of this case: the board stays a shot-video board from here.
+ await t.test('on a shot-video board each phase is its own call and still cannot share a picture with another phase', () => {
+   Object.assign(f.board,require('../../skills/storyboard/references/shot-video-raise.js').raiseToShotVideo(f.board).board);
+   for (const card of f.board.SCENES) {
+     card.shot={...card.shot,cameraWork:{technique:'camera.static',reason:'The blow reads in a still frame.'},
+       videoDesign:{before:'The robots face each other.',action:card.visual.action,after:'The pose settles.'}};
+     if (card.pictureBeat) record(card);
+   }
+   f.save();
+   const shot=id=>planVideo({episode:f.episode,sceneNo:1,part:id,requestId:'phase-'+id,maxCostUsd:2},false);
+   assert.deepEqual(shot('s2').actionReferenceCoverage.shots.map(row=>[row.shotId,row.phase,row.fileInRequest]),[['s2','change',true]]);
+   fs.copyFileSync(path.join(dir,'land.png'),path.join(dir,'fall.png')); f.save();
+   assert.throws(()=>shot('s2'),/action_picture_duplicate: s2 and s3/);
+   // A phase shot's call opens on its own start image: a stored frame does not stand in for a missing one.
+   const phase=f.board.SCENES.find(card=>card.id==='s2');
+   phase.visual={...phase.visual,frames:{mode:'first',start:phase.referenceImage}}; delete phase.referenceImage; f.save();
+   assert.throws(()=>shot('s2'),/action_composition_required: prepare the opening or changed pose for s2 /);
+ });
 });
 
 test('H3 binds each shot composition in its shot, keeps quoted prop words and never shortens an over-long board', async t => {

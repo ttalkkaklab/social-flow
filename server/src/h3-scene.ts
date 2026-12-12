@@ -181,14 +181,20 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     throw new Error('scene_inputs_unsupported: H3 scene mode takes untimed reference pictures and voice samples. Revise unsupported inputs while preserving the original scene.');
   if (!pacing && cards.some(card => card.duration === undefined && !card.timeline))
     throw new Error('scene_duration_required: set one duration for this H3 scene or part in videoDirection.h3Pacing.seconds or video_plan.args.pacing.seconds.');
-  const timeline = compileSceneTimeline(cards, direction, episode, board, coverage, {concise:true,untimedH3:true});
+  const owner = (board.STRUCTURE as {scenes?:{no:number;part?:string;shotUnit?:boolean;exitTransition?:{transition:string;transitionSeconds?:number}}[]} | undefined)?.scenes?.find(scene => scene.no === cards.at(-1)?.scene);
+  // One shot planned as its own call (shot-video.js): its continuity is its own opening state, action and closing state.
+  const shotUnit = owner?.shotUnit === true;
+  const unitVisual = cards[0]?.visual as {locationFrame?:{headed?:unknown}; character?:unknown[]; bystanders?:unknown[]} | undefined;
+  const facelessUnit = shotUnit && Array.isArray(unitVisual?.locationFrame?.headed) && !unitVisual?.character?.length && !unitVisual?.bystanders?.length;
+  // Such a call opens on its camera work (cameraNotes below), so its shot paragraph does not word the camera again.
+  const paragraphCoverage = shotUnit ? {...coverage, shots:coverage.shots.map(({camera:_opening, ...rows}) => rows)} : coverage;
+  const timeline = compileSceneTimeline(cards, direction, episode, board, paragraphCoverage, {concise:true,untimedH3:true});
   const dir = path.join(episode, 'storyboard');
   if (timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe'))
     throw new Error('scene_inputs_unsupported: H3 takes shot pictures as untimed composition references.');
   // h3Pacing sets the take's length; it never shortens the shots the board asks one request to hold.
   if (timeline.frameCount > H3_FRAMES.max)
     throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
-  const owner = (board.STRUCTURE as {scenes?:{no:number;part?:string;exitTransition?:{transition:string;transitionSeconds?:number}}[]} | undefined)?.scenes?.find(scene => scene.no === cards.at(-1)?.scene);
   const {exitHandleSeconds} = load('../../skills/produce/references/edit-plan.js') as {exitHandleSeconds(exit: unknown): number};
   const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
   const pacedFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
@@ -501,8 +507,11 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
         groupAction:group.action,usesGroupAction:!actions[start]});
       const paragraph = [];
       if (timeline.shots.length > 1) paragraph.push('[Shot ' + (start + 1) + ']');
+      // A shot call's opening is the opening state its own direction states below, so it is said once.
       if (start === 0) paragraph.push('Opening composition ' + openingGuide + '.',
-        cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening,[actions[start],groupWords]));
+        // A shot whose start image shows nobody's head (shot-video.js shotCallView) is a detail: the model is told to stay inside it.
+        facelessUnit ? 'Keep the framing of ' + openingGuide + ' for the whole shot: a close frame with no face in it, and nobody else enters it.' : '',
+        shotUnit ? '' : cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening,[actions[start],groupWords]));
       else if (start === cards.length-1) paragraph.push('Use ' + closingGuide + ' as the composition guide for this shot.');
       if (start !== 0 && start !== cards.length-1) for (const id of shotGuides.get(shot.shotId) ?? []) {
         const label = '{' + id + '.image}';
@@ -582,6 +591,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
         warnings.push('scene_quoted_words_omitted: ' + row.shotId + ' contains "' + words + '" only in the source action. If visible, quote the lettering in the shot direction.');
     }
   }
+  // A shot's own call that holds the camera has no camera movement to follow.
+  const heldShot = shotUnit && !!coverage.shots[0]?.camera?.planned && !coverage.shots[0].camera.route;
   const composed = [
     brief, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(shownWords),
     direction.sourceVideoPath && 'Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence.',
@@ -595,7 +606,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       const introduction = ref ? label + ' provides the ' + ref.role + ' reference for ' + ref.id + '.' : label;
       return introduction + ' ' + referenceUsesByShot(uses,timeline.shotIds);
     }),
-    'Follow the described camera movement and actions in order.',
+    heldShot ? 'Play the described actions in order.' : 'Follow the described camera movement and actions in order.',
     cards.length > 1 && (cameraNotes.some(Boolean) ? 'Change views at the numbered shot boundaries. Play the guides within each setup continuously.' : 'Choose when to change views from the action, dialogue and reactions.'),
     ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Let each line finish naturally. Keep each voice across changes in emotion.'] : []),
     ...sharedBeats, ...beats, ...guideNotes,
@@ -630,7 +641,9 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       const at = headings[i] ? headings[i].index! + headings[i][0].length : 0;
       // The H3 instruction also binds camera guide slots. Replace the saved camera line for this setup.
       const body = withoutOpeningCamera(scoped.slice(at));
-      scoped = scoped.slice(0,at) + ' ' + cameraNotes[i] + ' ' + body;
+      // A shot's stored prompt may keep the camera sentence its plan returned; the call states it once.
+      const stated = shotUnit && body.startsWith(cameraNotes[i]);
+      scoped = scoped.slice(0,at) + (shotUnit ? '' : ' ') + (stated ? '' : cameraNotes[i] + ' ') + body;
     }
   }
   const sourceSound = load('../../skills/_shared/music-spotting.js').sourceMusicDirection(board,cards[0]?.scene);

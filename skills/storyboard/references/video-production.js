@@ -290,12 +290,12 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(!grouped.has(shot.scene))grouped.set(shot.scene,[]);
   grouped.get(shot.scene).push(shot.id);
  }
- // A scene generated in parts has one take per part. Its ordered shot IDs name the part.
- const {sceneParts,takeKey}=require('./scene-parts.js');
+ // One take per generation unit: a part of a scene generated in parts, or a shot of a shot-video board. Its ordered shot IDs name the unit.
+ const {sceneUnits,takeKey}=require('./scene-parts.js');
  const takeUnits=[...grouped].flatMap(([no,ids])=>{
-  let parts=[];
-  try{parts=sceneParts(win.STRUCTURE?.scenes?.find(scene=>scene.no===no),ids.map(id=>({id})));}catch{/* Board writes name the boundary. */}
-  return parts.length?parts.map(part=>({no,part:part.letter,ids:part.shotIds})):[{no,ids}];
+  let units=[];
+  try{units=sceneUnits(win,win.STRUCTURE?.scenes?.find(scene=>scene.no===no),ids.map(id=>({id})));}catch{/* Board writes name the boundary. */}
+  return units.length?units.map(unit=>({no,part:unit.key,ids:unit.shotIds})):[{no,ids}];
  });
  const sceneNumbers=new Map(takeUnits.map(({no,ids})=>[JSON.stringify(ids),no]));
  const sceneParts_=new Map(takeUnits.filter(unit=>unit.part).map(({part,ids})=>[JSON.stringify(ids),part]));
@@ -315,13 +315,16 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(!contexts.has(id)) {
    try {
     const context=require('../../_shared/video-selection.js').readVideoContext(episode,shotId,sceneNo,false,part);
-    contexts.set(id,{revision:context.revision,mode:settingsMode(context.selection,context.shot,context.sceneDirection,context.sceneMembers)});
-   }catch{
+    contexts.set(id,{revision:context.revision,mode:settingsMode(context.selection,context.shot,context.sceneDirection,context.sceneMembers),
+     // The route and the pictures the planner's cast projection binds for this unit beside its shot pictures.
+     selection:context.selection,references:(context.sceneMembers||[]).flatMap(member=>member.visual?.references||[]).filter(ref=>ref.use!=='image')
+      .map(({id,path,role,character})=>({id,path,role,...(character?{character}:{})}))});
+   }catch(refusal){
     // The primary input can be known before the scene is ready for generation.
     const shot=shots.find(card=>card.id===shotId);
     try {
      const route=require('../../_shared/video-selection.js').speechRenderSelection(win,shot,episode);
-     contexts.set(id,route ? {mode:settingsMode(route.selection,shot,route.owner?.videoDirection,route.cards)} : null);
+     contexts.set(id,route ? {mode:settingsMode(route.selection,shot,route.owner?.videoDirection,route.cards),selection:route.selection,issue:refusal.message} : null);
     }catch{contexts.set(id,null);}
    }
   }
@@ -486,7 +489,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const attached=local(shot.visual?.video?.clip);
   if(shot.id&&attached&&!candidates.some(c=>c.rejectedClip===attached)&&Array.isArray(cuts)&&cuts.some(c=>c?.kind==='generated_video'&&local(c.path)))attachedIds.add(shot.id);
  }
- const sceneModes={},shotModes={};
+ const sceneModes={},shotModes={},shotPictures={};
  // An edit may reuse a source from a sibling episode of the same channel.
  const episodes=path.dirname(episode), sourceRoot=path.basename(episodes)==='episodes' ? episodes : episode;
  const selectedVideos=selectedPartVideos(takeUnits,win.SB_DOC?.partReviewTakes,pinnedTakes,candidates,source=>{
@@ -510,6 +513,14 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(!plan && !members.some(shot=>shot.shot?.render?.mode==='generated_video'))continue;
   const mode=plan?.generationMode || current(ids[0],no,part)?.mode;
   if(mode)sceneModes[takeKey(no,part)]=mode;
+  // A shot planned as its own call shows the pictures that call would bind, or why it cannot be planned yet.
+  if(part===ids[0]) {
+   const unit=current(ids[0],no,part);
+   if(unit?.references || unit?.issue) {
+    const {engine,model,operation}=unit.selection || {};
+    shotPictures[ids[0]]={...(engine?{selection:{engine,model,operation}}:{}),...(unit.references ? {references:unit.references} : {issue:unit.issue})};
+   }
+  }
  }
  for(const shot of shots) {
   if(!shot.id || shot.scene!=null || !(shot.shot?.render?.mode==='generated_video' || shot.visual?.video || shot.type==='broll' || shot.type==='quote' && shot.visual?.clip))continue;
@@ -517,7 +528,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(mode)shotModes[shot.id]=mode;
  }
  const sceneTakes=sceneTakeCatalog(dir,win,takeUnits,{candidates,pinnedTakes,selectedPartVideos:selectedVideos},local);
- return {version:1,episode,storyboardPath:dir,pinnedTakes,selectedPartVideos:selectedVideos,sceneTakes,sceneModes,shotModes,sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
+ return {version:1,episode,storyboardPath:dir,pinnedTakes,selectedPartVideos:selectedVideos,sceneTakes,sceneModes,shotModes,...(Object.keys(shotPictures).length?{shotPictures}:{}),sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
   summary:{plannedShots:unique(()=>true),completedShots:unique(c=>c.status==='completed'&&!!c.clip),attachedShots:attachedIds.size,reviewedShots:candidates.some(c=>c.review==='unverified')?null:unique(c=>c.selected&&c.review==='pass'),
    pendingRequests:jobList.filter(j=>!['completed','failed'].includes(j.status)).length,unknownRequests:jobList.filter(j=>displayStatus(j)==='submission_unknown').length,
    reservedOrSpentUsd:jobList.reduce((n,j)=>n+(j.settledUsd??j.reserveUsd??0),state.openingSpendUsd||0)},candidates,blocked,warnings,repairs};

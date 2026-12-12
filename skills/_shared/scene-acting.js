@@ -295,5 +295,5 @@ function sceneVideoPrompt(performance, mode, scene = {}) {
   return ['A clean cinematic image with an unobstructed scene and text-free surfaces.', route, visualDirection(sceneDirection(scene, performance)), ...beats, VIDEO_TEXT_POLICY].join('\n');
 }
 if (typeof module === 'object' && module.exports) module.exports={estimateSpeechSeconds,estimateSpeech,speechLanguage,actingErrors,resolvedStyle,directionSupport,speechRevisionPayload,VIDEO_TEXT_POLICY,VIDEO_PROP_TEXT_POLICY,sceneVideoPrompt,planScenePerformance,sceneDirection,scenePerformancePayload,cameraLock,performanceBeats,hasCuedThought,withThoughtClock,productionPerformance};
-else root.SCENE_ACTING = {planScenePerformance};
+else root.SCENE_ACTING = {planScenePerformance, estimateSpeech};
 })(typeof window !== "undefined" ? window : globalThis);

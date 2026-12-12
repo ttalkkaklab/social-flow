@@ -170,6 +170,9 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     const issue = routing.sceneVideoIssue(owner, membership);
     if (issue) throw new Error('scene_video_mixed_media: ' + issue);
   }
+  // A shot planned as its own call (shot-video.js) states its camera work, length and action first; the camera review reads them.
+  const unstated = scene?.shotUnit && require('../storyboard/references/shot-video.js').unstatedCall(storedMembers[0]);
+  if (unstated && !selectionOnly) throw new Error(unstated);
   if (verifyScene && sceneNo !== undefined && stored.SCENES?.some(card => card.scene === sceneNo)) verifyScene(stored, sceneNo);
   for (const card of storedMembers) {
     const issue = shotSpeakerFinding(board, card, scenes.indexOf(card)) || shotBoundaryFinding(board, card, scenes.indexOf(card));
@@ -197,10 +200,12 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     const card = Object.hasOwn(operationFor, savedSelection.engine) ? withLegacyReferences(raw) : raw;
     if (!scene?.videoDirection?.stagedAction) return card;
     const outcome = index === storedMembers.length - 1 && scene.videoDirection.referenceContinuity?.closingReference;
-    const picture = card.referenceImage || (!index && scene.frames?.start) || framePlan(card).start ||
-      card.timeline?.images?.find(pin => pin.role === 'start')?.path ||
-      imageReferences(card).find(ref => ref.role === 'composition' && ['video','both'].includes(ref.use) &&
-        (!outcome || ref.id !== outcome))?.path;
+    // A shot's own call opens on its start image alone (shot-video.js startImage); a scene call reads what stands in for one.
+    const picture = scene.shotUnit ? require('../storyboard/references/shot-video.js').startImage(card)
+      : card.referenceImage || (!index && scene.frames?.start) || framePlan(card).start ||
+        card.timeline?.images?.find(pin => pin.role === 'start')?.path ||
+        imageReferences(card).find(ref => ref.role === 'composition' && ['video','both'].includes(ref.use) &&
+          (!outcome || ref.id !== outcome))?.path;
     if (!picture) throw new Error('action_composition_required: prepare the opening or changed pose for ' + card.id + ' with shot_image before rendering.');
     return {...card, referenceImage:picture};
   });
@@ -283,14 +288,17 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     if (!Array.isArray(positions)) throw new Error('openingPositions: look at the opening picture and say where each person is in it. For a person it does not show, write that they start off screen and where they enter');
     const people = [...new Set(members.flatMap(s => [s.visual?.character ?? [], s.visual?.bystanders ?? []].flat()
       .map(c => typeof c === 'string' ? c : c.id)))];
-    for (const id of (scene.frames !== undefined ? cast.speakers : people)) if (!positions.some(p => p.character === id))
+    // A shot planned as its own call states its opening on the card (shot-video.js unstatedCall); a scene call lists each person.
+    for (const id of (scene.shotUnit ? [] : scene.frames !== undefined ? cast.speakers : people)) if (!positions.some(p => p.character === id))
       throw new Error('openingPositions: describe where ' + id + ' starts, including an off-screen start');
     timed = Boolean(scene.frames !== undefined || members.some(s => s.referenceImage) || members.length > 1 || scene.videoDirection.audio || scene.videoDirection.keyframes?.length || scene.videoDirection.oneTake || scene.videoDirection.fps ||
       members.some(s => s.timeline || s.visual?.frames?.keyframes || s.visual?.frames?.storyboardKeyframes));
     const pinned = !scene.videoDirection.audio && selection.engine === 'astra-genai' && selection.model === 'ltx-2.5-22b-distilled' &&
       ['reference','image',undefined].includes(selection.operation);
     const authoredFrames = framePlan(first);
-    const opening = scene.frames?.start ?? first.timeline?.images?.find(p => p.role === 'start')?.path ?? authoredFrames.start;
+    // A shot unit's frames hold its start image and nothing else (shot-video.js shotCallView).
+    const opening = scene.shotUnit ? scene.frames?.start
+      : scene.frames?.start ?? first.timeline?.images?.find(p => p.role === 'start')?.path ?? authoredFrames.start;
     if (!timed && !opening && !['text','audio'].includes(selection.operation) && !(['veo', 'seedance', 'higgsfield'].includes(selection.engine) && selection.operation === 'reference')) throw new Error('scene_video_opening_required: select the first member’s opening image');
     if (scene.videoOpeningSha256 && (opening || scene.frames === undefined)) {
       if (!opening) throw new Error('openingPositions stale: the legacy scene opening is missing');
@@ -345,6 +353,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
     revision: hash({ ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
       ...h3Music, budget: production.videoBudgetUsd, approval: production.approval, maxAttempts: production.maxAttempts }),
-    lines: videoLines(shot), production, board, shot };
+    // `board` is the view one call sees. A picture's record is checked against the board as it is stored.
+    lines: videoLines(shot), production, board, storedBoard: stored, shot };
 }
 module.exports = { readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };

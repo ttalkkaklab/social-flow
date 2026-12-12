@@ -5,6 +5,8 @@ FastH3 Omni build (`fasth3_omni_reference`) and a scene has two or more characte
 planner writes the scene prompt. This page says what the published sources show inside the
 limits, what the planner writes for this family and what was tested.
 
+On a shot-video board (`STORY.shotVideoVersion`) the shot is the generation unit: the scene carries no prompt, parts, pacing, opening picture, opening positions, `referenceContinuity` or camera rows, and each shot states its camera work, three states and pictures, may keep a prompt of its own, and is planned as its own call. There the shot's lines, or a longer staged action it states as `duration`, pace its own call in place of `h3Pacing`, and its stated action is sent without the cue sentences an earlier call left on its performance events. The composed prompt of such a call opens on the shot's camera work and words it once: the hold, or the move with its guide pictures, is the first sentence, and the shot paragraph does not repeat it. A prompt saved on the shot is sent as written. This page describes a board that plans one call per scene or part; see [Shot video](../../storyboard/references/scenes-schema.md#shot-video-storyshotvideoversion-1) for what moves to the shot.
+
 For gateway H3, the planner reads the same ordered shot direction as the other scene adapters.
 It sends one scene duration, the opening and closing compositions as untimed references, and
 each camera path with its action and dialogue inside its own ordered shot block. For a reverse tracking shot, name who stays

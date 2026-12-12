@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
 
 import {
@@ -1693,6 +1693,59 @@ describe('icon attributes come after every shot\'s characters', () => {
       ...first, shot:{...first.shot, render:{mode:'still_camera'}}}}]}), /scene_render_conflict/);
     assert.equal(readBoard(dir).sha256, current.sha256);
   });
+  it('a shot-video board asks each generated shot for its camera work and keeps call fields off its scenes', () => {
+    const dir = storyBoard();
+    writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina'] }, { id: 's0002', characters: [] }] });
+    const video = { render: { mode: 'generated_video', reason: 'continuous action' }, size: 'ms', angle: 'eye' };
+    const hold = { id: 'camera.static', reason: 'The line lands on a still frame.' };
+    writeShotIcons({ path: dir, shots: [{ id: 's0001', ...video, move: { id: 'camera.dolly-in', reason: 'approach the reaction' } }, { id: 's0002', ...video }] });
+    const patch = input => applyStoryboard(storyboardApplySchema.parse({ path: dir, draft: true, ...input }));
+    const bad = result => result.findings.filter(f => f.level === 'bad').map(f => f.code);
+    const card = () => readBoard(dir).win.SCENES[0];
+    // A scene board directs the camera on the scene, so a shot cannot state its own.
+    assert.deepEqual(bad(patch({ shotsById: [{ id: 's0001', shot: { ...card(), shot: { ...card().shot, cameraWork: { technique: 'camera.static', reason: hold.reason } } } }] })), ['shot_camera_work']);
+
+    const jobs = join(dir, '.work/video-routing/state.json');
+    mkdirSync(dirname(jobs), { recursive: true });
+    writeFileSync(jobs, JSON.stringify({ jobs: { one: { planId: 'p' } } }));
+    assert.throws(() => writeStoryScenes(storySceneSchema.parse({ path: dir, shotVideoVersion: 1, scenes: [] })), /shot_video_raise_unsupported: this episode already has 1 video job /);
+    rmSync(jobs);
+    const raised = writeStoryScenes(storySceneSchema.parse({ path: dir, shotVideoVersion: 1, scenes: [] }));
+    assert.equal(raised.written, true);
+    assert.deepEqual(raised.shotVideoRaise.map(row => row.undecided), [['s0001', 's0002']]);
+    // A host reads the tool's text, so the report is printed there.
+    assert.match(storyboardImages.renderApply(raised), /Raised to one model call per shot — 2 shots from 1 calls[\s\S]*no camera work yet \(undecided\): s0001, s0002/);
+    assert.deepEqual([readBoard(dir).win.STORY.shotVideoVersion, readBoard(dir).win.STORY.sceneCameraVersion], [1, undefined]);
+    assert.equal(raised.findings.find(f => f.code === 'shot_camera_required')?.level, 'warn', 'a write reports the undirected shots and still succeeds');
+    // A picture is composed against the camera work of its own scene: shot_image refuses a scene with an open
+    // shot before any other gate, whichever frame is asked for.
+    for (const frame of ['start', 'end'])
+      assert.throws(() => shotImageRequest({ path: dir, id: 's0001', frame, prompt: 'p' }), /shot_camera_required: state the camera work of s0001, s0002 .* scene 1/);
+
+    // shot_icons states the camera work of every generated shot it touches; a hold is a choice with its reason.
+    assert.throws(() => writeShotIcons({ path: dir, shots: [{ id: 's0001', size: 'cu' }] }), /shot_camera_required: state the camera work of s0001/);
+    assert.throws(() => writeShotIcons({ path: dir, shots: [{ id: 's0001', move: null }] }), /shot_camera_required/);
+    assert.throws(() => writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.dolly-in', reason: 'approach' } }] }), /shot_camera_work/);
+    assert.throws(() => writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.static' } }] }), /shot_camera_work: shot_icons s0001 move: reason/);
+    writeShotIcons({ path: dir, shots: [{ id: 's0001', move: hold }, { id: 's0002', move: { id: 'camera.dolly-in', reason: 'She leans in.', on: 'She looks up.', target: 'Mina', amplitude: 'micro', scale: 1.06 } }] });
+    assert.deepEqual(card().shot.cameraWork, { technique: 'camera.static', reason: hold.reason });
+    assert.deepEqual(readBoard(dir).win.SCENES[1].shot.cameraWork, { technique: 'camera.dolly-in', cue: 'She looks up.', target: 'Mina', amplitude: 'micro', scale: 1.06, reason: 'She leans in.' });
+    assert.deepEqual(readStoryboard(storyboardReadSchema.parse({ path: dir })).sceneCameraPlans[0].shots.map(shot => shot.state), ['hold', 'micro']);
+
+    // A scene keeps what its shots share. What one call needed is refused there, and the marker stays.
+    assert.deepEqual(bad(patch({ scenes: [{ no: 1, parts: [{ from: 's0002' }] }] })), ['shot_video_owner']);
+    assert.deepEqual(bad(patch({ scenes: [{ no: 1, directionDefaults: { cameraMoves: [] } }] })), ['shot_video_owner']);
+    const sceneDirection = { openingPositions: [], emotion: 'She gives in.', stagedAction: false };
+    assert.ok(!bad(patch({ dryRun: true, scenes: [{ no: 1, videoDirection: sceneDirection }] })).includes('shot_video_owner'), 'the scene keeps its arc and its staged-action decision');
+    for (const call of [{ prompt: 'One prompt for the scene.' }, { h3Pacing: { seconds: 8 } }, { openingPositions: [{ character: 'mina', images: [], position: 'At the door.' }] }])
+      assert.deepEqual(bad(patch({ scenes: [{ no: 1, videoDirection: { ...sceneDirection, ...call } }] })), ['shot_video_owner'], Object.keys(call)[0]);
+    assert.deepEqual(bad(patch({ scenes: [{ no: 1, frames: { start: 'images/s0001.png' } }] })), ['shot_video_owner']);
+    assert.deepEqual(bad(patch({ globals: { STORY: { ...readBoard(dir).win.STORY, shotVideoVersion: undefined } } })), ['shot_video_version']);
+    for (const sceneCameraVersion of [2, 0])
+      assert.deepEqual(bad(patch({ globals: { STORY: { ...readBoard(dir).win.STORY, sceneCameraVersion } } })), ['shot_video_version']);
+    assert.throws(() => patch({ expectedSha256: readBoard(dir).sha256, imagePromptDrafts: [{ id: 's0001', role: 'scene_start', prompt: 'The forest at noon.' }] }), /shot_video_owner/);
+  });
+
   it('a move is a camera technique on a video cut and the still effect on a still cut', () => {
     const dir = storyBoard(true);
     writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina'] }] });
@@ -1967,6 +2020,52 @@ describe('images and the video prompt follow the icon attributes', () => {
     reviewCamera(dir);
     return result;
   };
+  it('on a shot-video board a picture waits for the camera work of its scene', () => {
+    const {dir} = pictureBoard();
+    icons(dir);
+    assert.deepEqual(writeStoryScenes(storySceneSchema.parse({ path: dir, shotVideoVersion: 1, scenes: [] })).shotVideoRaise.map(row => row.undecided), [['s0001', 's0002']]);
+    const draw = () => shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'p', location: 'room' });
+    // No picture is planned and no review is ready while a shot of the scene states no camera work.
+    assert.throws(draw, /shot_camera_required: state the camera work of s0001, s0002/);
+    assert.throws(() => reviewCamera(dir), /camera_review_direction_missing: state the camera work of s0001, s0002/);
+    writeShotIcons({ path: dir, shots: [{ id: 's0001', move: { id: 'camera.static', reason: 'She waits at the window.' } }] });
+    assert.throws(draw, /shot_camera_required: state the camera work of s0002/);
+    writeShotIcons({ path: dir, shots: [{ id: 's0002', move: { id: 'camera.static', reason: 'She waits at the window.' } }] });
+    // With every shot stated the picture still waits for the scene's review.
+    assert.throws(draw, /camera_review_required/);
+    reviewCamera(dir);
+    // The picture is the shot's own start image without a role being named, and a draft saved as its start is that picture's.
+    // The board has no scene frame and no end image of a generated shot.
+    assert.equal(draw().sceneImageRole, 'shot_reference');
+    applyStoryboard({ path: dir, draft: true, expectedSha256: readBoard(dir).sha256, imagePromptDrafts: [{ id: 's0001', role: 'start', prompt: 'Mina waits by the window, drafted.' }] });
+    reviewCamera(dir);
+    assert.match(shotImageRequest({ path: dir, id: 's0001', location: 'room' }).prompt, /Mina waits by the window, drafted\./);
+    // A shot that states its opening state in English needs no words of the caller's and no draft: the request carries the state.
+    assert.throws(() => shotImageRequest({ path: dir, id: 's0002', location: 'room' }), /shot_image_prompt_required/);
+    writeShotPrompt({ path: dir, id: 's0002', start: 'Mina stands at the window with her hand on the latch.', action: 'Mina lifts the latch.', end: 'The window stands open.' });
+    reviewCamera(dir);
+    assert.match(shotImageRequest({ path: dir, id: 's0002', location: 'room' }).prompt, /Mina stands at the window with her hand on the latch/);
+    for (const ask of [{ frame: 'end' }, { frame: 'start', role: 'scene_start' }])
+      assert.throws(() => shotImageRequest({ path: dir, id: 's0001', prompt: 'p', ...ask }), /shot_video_owner: on this board a scene has no opening or ending picture/);
+    // The positions inspected on the start image stay on the shot's card, in a one-shot scene too: the scene has no opening to revise.
+    const one = readBoard(dir);
+    one.win.SCENES = one.win.SCENES.filter(card => card.id !== 's0002');
+    one.win.STRUCTURE.scenes[0].videoDirection = { openingPositions: [], emotion: 'She waits.' };
+    writeFileSync(one.file, serializeBoard(one.win, one.header));
+    make(dir, 's0001', 'start', { location: 'room' });
+    writeShotPrompt({ path: dir, id: 's0001', action: 'Mina turns.', openingPositions: [{ character: 'mina', images: [1], position: 'by the door on the left' }] });
+    const kept = readBoard(dir).win;
+    assert.deepEqual([kept.STRUCTURE.scenes[0].videoDirection.openingPositions, kept.SCENES[0].visual.video.openingPositions.length, !!kept.SCENES[0].referenceImage], [[], 1, true]);
+    // That start image is the shot's picture wherever the board asks for one, on a scene that names no speakers, frames or route too.
+    const bare = marked => ({ STORY: marked ? { shotVideoVersion: 1 } : {}, STRUCTURE: { scenes: [{ no: 1 }] },
+      SCENES: [{ id: 's1', scene: 1, referenceImage: 'a.png', shot: { render: { mode: 'generated_video' }, size: 'ms', angle: 'eye' }, visual: {} }] });
+    assert.deepEqual([true, false].map(marked => contract().imageGaps(bare(marked), 1)), [[], ['shot s1 has no start image']]);
+    // Nothing stands in for it: an opening guide frame or a stored frame is not the shot's start image.
+    const standIn = bare(true);
+    Object.assign(standIn.SCENES[0], { referenceImage: undefined,
+      visual: { frames: { mode: 'first', start: 'b.png' }, guideFrames: [{ triggers: ['opening'], picture: 'The door.', path: 'c.png', cameraAnchor: 'start' }] } });
+    assert.deepEqual([contract().shotImage(standIn, standIn.SCENES[0]), contract().imageGaps(standIn, 1)], [undefined, ['shot s1 has no shot image']]);
+  });
   it('keeps a planned frame prompt apart from generated frame history and reads it for the matching role', () => {
     const {dir} = pictureBoard();
     icons(dir);
