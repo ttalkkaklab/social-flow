@@ -116388,6 +116388,7 @@ function placedJoinAudio(board, directory3) {
     });
   };
 }
+var timedShot = (board, shot) => finite(obj(shot.timeline).startFrame) !== void 0 || finite(shot.duration) !== void 0 && !load("../../skills/storyboard/references/shot-video.js").isShotVideo(board);
 function readOpeningWitness(raw, board, ordered2, packet) {
   const { cues } = openingWitnessSchema.parse(raw);
   const pictures = cues.filter((c) => c.kind === "visual");
@@ -116401,7 +116402,7 @@ function readOpeningWitness(raw, board, ordered2, packet) {
   const opening = ordered2.slice(0, ids.length);
   if (new Set(ids).size !== ids.length || ids.some((id3, i2) => opening[i2]?.id !== id3 || ordered2.filter((s2) => s2.id === id3).length !== 1))
     fail("witness", "Witness the consecutive opening shots in playback order.");
-  if (opening.some((s2) => finite(s2.duration) !== void 0 || finite(obj(s2.timeline).startFrame) !== void 0 || obj(s2.visual).source === "recording" || obj(s2.visual).reuse || obj(obj(s2.shot).render).mode !== "generated_video"))
+  if (opening.some((s2) => timedShot(board, s2) || obj(s2.visual).source === "recording" || obj(s2.visual).reuse || obj(obj(s2.shot).render).mode !== "generated_video"))
     fail("witness", "Use a director witness for untimed generated shots. Timed or recorded material uses its playback evidence.");
   const performance2 = load("../../skills/storyboard/references/story-performance.js").storyPerformance(board, { audienceOnly: true });
   const shots = rows(board.SCENES);
@@ -116461,7 +116462,7 @@ function boardSource(path44, ledger, direction, selected, expectedSha) {
   const packet = audiencePacket(ledger), missing = [], openingShots = [], ownerEvidence = [];
   const rawWitness = obj(story.opening).reviewWitness;
   const first = ordered2[0];
-  const witness = first && rawWitness !== void 0 && finite(first.duration) === void 0 && finite(obj(first.timeline).startFrame) === void 0 ? readOpeningWitness(rawWitness, board, ordered2, packet) : void 0;
+  const witness = first && rawWitness !== void 0 && !timedShot(board, first) ? readOpeningWitness(rawWitness, board, ordered2, packet) : void 0;
   if (witness) for (const shot of witness.shots) {
     openingShots.push(project(shot, {
       ...shotFields,
@@ -128598,7 +128599,7 @@ function cameraPredicates(prose) {
     if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
     const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
     const camera = subject2 && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject2.index)) ? start.slice(subject2.index) : "";
-    const instruction = start.split(/,\s*/).find((part) => imperative.test(part));
+    const instruction = start.split(/,\s*/).find((part) => imperative.test(part) && !/^\S+ (?:each other|one another)\b/i.test(part));
     const predicate = imperative.test(start) ? start : camera || instruction;
     if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate)) continue;
     if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
@@ -162824,7 +162825,7 @@ function manageSpeech(args, options = {}) {
   const character = (id3) => characters.find((c) => c.id === id3);
   const audioCharacter = (id3) => characterSpeechContract().characterSpeech(character(id3), { boardDir: dirname16(file3), board: win });
   const scenes = win.SCENES;
-  const timedShot = (scene) => actingContract().withThoughtClock(scene, object6(win.STRUCTURE).scenes);
+  const timedShot2 = (scene) => actingContract().withThoughtClock(scene, object6(win.STRUCTURE).scenes);
   let changed = false;
   let timing2;
   let soundtrack;
@@ -162916,7 +162917,7 @@ function manageSpeech(args, options = {}) {
       line.audio = { path: audioPath, sha256: audioHash, revision: lineRevision, status: "not_reviewed", generation: generation2 };
       line.mediaStatus = "audio_ready";
     }
-    const clock = actingContract().planScenePerformance(timedShot(scene), measuredDuration);
+    const clock = actingContract().planScenePerformance(timedShot2(scene), measuredDuration);
     timing2 = {
       shotId: scene.id,
       storedSeconds: scene.duration,
@@ -162934,7 +162935,7 @@ function manageSpeech(args, options = {}) {
       if (!currentAudio(line, character(line.speaker))) throw new Error("Attach current speech before retiming");
     }
     const contract3 = nodeModule9.createRequire(import.meta.url)("../../skills/_shared/performance-retiming.js");
-    const result = contract3.retime(timedShot(scene), args.timingPatch || {}, measuredDuration);
+    const result = contract3.retime(timedShot2(scene), args.timingPatch || {}, measuredDuration);
     scene.performance = result.scene.performance;
     scene.duration = result.scene.duration;
     const video2 = object6(object6(scene.visual).video);
@@ -163009,7 +163010,7 @@ function manageSpeech(args, options = {}) {
         throw new Error("Caller capabilities disagree with selected adapter registry; use the registered video operation");
       args = { ...args, capabilities: verified };
     }
-    plan2 = speechVideoPlan({ ...timedShot(scene), narration: selected.map(({ line }) => ({ ...line, audio: currentAudio(line, character(line.speaker)) ? line.audio : void 0 })) }, args.capabilities, owner?.videoDirection ? owner.no : void 0);
+    plan2 = speechVideoPlan({ ...timedShot2(scene), narration: selected.map(({ line }) => ({ ...line, audio: currentAudio(line, character(line.speaker)) ? line.audio : void 0 })) }, args.capabilities, owner?.videoDirection ? owner.no : void 0);
     const continuityContract = nodeModule9.createRequire(import.meta.url)("../../skills/storyboard/references/shot-continuity.js");
     plan2 = { ...plan2, continuity: continuityContract.plan(win, scenes.indexOf(scene), dirname16(file3)) };
     if (args.action === "attach_video") {
