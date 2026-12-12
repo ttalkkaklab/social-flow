@@ -428,6 +428,9 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   });
   const selectedGuides = new Map<typeof orderedFrames[number], string>();
   const picturesByPath = new Map([...references.values(),...guidePictures].map(pic => [pic.imagePath, '{' + pic.id + '.image}']));
+  // A native narrator can already own the composition as a cast opening.
+  // Reuse that binding even when it is outside the reference array.
+  if (continuous) picturesByPath.set(first.imagePath,openingGuide);
   const frameFiles = new Map(orderedFrames.flatMap(frame => {
     if (!frame.path || !existsSync(path.resolve(dir,frame.path))) return [];
     return [[frame,realpathSync(path.resolve(dir,frame.path))] as const];
@@ -791,7 +794,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const orderedReferences = [...references.values(),...guidePictures];
   if (continuous) {
     const byLabel = new Map(orderedReferences.map(pic => ['{' + pic.id + '.image}',pic]));
-    const chosen = new Set(orderedFrames.map(frame => selectedGuides.get(frame)).filter((key):key is string => !!key));
+    const chosen = new Set(orderedFrames.map(frame => selectedGuides.get(frame))
+      .filter((key):key is string => !!key && key.endsWith('.image}')));
     const ordered = [...chosen].map(key => {
       const ref = byLabel.get(key);
       if (!ref) throw new Error('moment_image_unbound: the final reference list lost ' + key);

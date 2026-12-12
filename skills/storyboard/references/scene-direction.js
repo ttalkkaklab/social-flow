@@ -211,6 +211,34 @@
   const viewTerm = /^(?:reverse|high|low|overhead|side|front|rear|opposite|different|interior|exterior|aerial|over-the-shoulder|bird|worm|profile|frontal|top|ground|point|ots|pov)\b/i;
   const movesInFrame = /\b(?:walks?|runs?|approach(?:es|ing)|steps?|advances?|leans?|backs?|retreats?|tightens?|widens?|narrows?|fills? the (?:frame|lens)|continuous (?:move|arc|pan|track|orbit)|unbroken (?:move|arc|pan|track|orbit))\b/i;
   const framingKey = term => term.toLowerCase().replace(/[- ]+/g,' ').replace(/ (?:angles?|views?|framings?|shots?)$/,'');
+  // An explicit ellipsis belongs on a boundary. A clock face or a sign
+  // can change independently of elapsed story time.
+  const longInterval = /\b(?:minutes?|hours?|days?|weeks?|months?|years?|decades?|centur(?:y|ies)|(?:1[5-9]|[2-9]\d|\d{3,}|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty)\s+seconds?)\b/i;
+  const timeVerb = /\b(?:jump|skip|leap|advance|move|go|travel|shift|rewind|resume|progress|fast[ -]?forward)(?:s|d|ed|ping|ing)?\b/i;
+  const timeMarker = /\b(?:next|following|previous)\s+(?:day|evening|afternoon|morning|night|dawn|nightfall|week|month|year)\b/i;
+  const timeDisplay = /\b(?:timer|clock|watch face|calendar|display|countdown|second hand|minute hand|hour hand|dial|timetable|schedule|ticket|placard|sign|note|label|poster|headline|page)\b/i;
+  function timeBreak(prose) {
+    for (const sentence of prose.split(/[.!?;\n]/)) {
+      for (const clause of sentence.split(/,|\b(?:but|then)\b/i)) {
+        if (!clause.trim() || timeDisplay.test(clause) && !/\b(?:film|scene|story|footage|shot|action)\b/i.test(clause)) continue;
+        if (/\b(?:no|never|without|avoid|do not|don't|does not|doesn't|must not)\b/i.test(clause)) continue;
+        const verb = timeVerb.test(clause);
+        if (verb && /\b(?:into the (?:past|future)|yesterday|tomorrow|to (?:nightfall|dawn|dusk|midnight|noon))\b/i.test(clause)) return true;
+        if (timeMarker.test(clause) && (verb || /^\s*(?:(?:the|by|on|at|early|late)\s+)?(?:next|following|previous)\b/i.test(clause) ||
+            /\b(?:it is|it’s|it's|it becomes|it was|now|later|cut to|dawn of|start of)\b/i.test(clause))) return true;
+        if (/\b(?:day|night|morning|evening|dusk|dawn|daylight)\s+(?:turns? (?:to|into)|becomes?|gives? way to)\s+(?:day|night|morning|evening|dusk|dawn|daylight)\b/i.test(clause)) return true;
+        const interval = longInterval.exec(clause);
+        if (!interval) continue;
+        const before = clause.slice(0,interval.index), after = clause.slice(interval.index + interval[0].length);
+        if (verb && (/\b(?:forward|back(?:wards?)?|ahead|jump|skip|advance|rewind|shift|skip(?:s|ped)|advances|shifts|jumps|leaps)\b/i.test(before) ||
+            /^\s+(?:ahead|forward|back|into the future)\b/i.test(after))) return true;
+        if (/^\s+(?:(?:have|has|had|rapidly|quickly|slowly)\s+)*(?:later|earlier|ago|after(?:wards?)?|before|elaps(?:e[sd]?|ing)|pass(?:es|ed)?|(?:go(?:es)?|gone|went) by)\b/i.test(after) ||
+            /^\s*after\b/i.test(before)) return true;
+      }
+    }
+    return false;
+  }
+
   // A second named subject can describe another shot without giving
   // either one a size. Count the views even if the second comes first in
   // the sentence. "A shot follows a shot" describes editing, not motion.
@@ -345,10 +373,10 @@
     editVerb, editSubject, viewSwitch, alternateCamera, alternatingViews, fadeBack,
     // A change of time, place or scene is a boundary even with a fixed camera.
     /\b(?:time[ -]?(?:jump|skip|lapse|cut|shift|leap|warp)|temporal (?:jump|ellipsis|cut)|(?:jump|leap|skip|shift|back|forward|ahead)(?:s|ed|ing)? (?:forward |ahead |back )?in time|flash[ -]?(?:back|forward)|fast[ -]?forward)\b/gi,
-    /\b(?:minutes?|hours?|days?|weeks?|months?|years?|decades?|centuries)\s+(?:later|earlier|pass(?:es|ed)?|go(?:es)? by)\b|\b(?:earlier|later)\s+(?:that|the same)\s+(?:morning|afternoon|evening|night|day|year)\b/gi,
+    /\b(?:earlier|later)\s+(?:that|the same)\s+(?:morning|afternoon|evening|night|day|year)\b/gi,
     /\b(?:scene|location|setting)\s+(?:change|switch|shift)\b|\b(?:change|shift|switch)\s+of\s+(?:scene|location|setting)\b/gi,
     /\bscene\s*(?:#|number|no\.?)?\s*(?:[2-9]|[1-9]\d+|two|three|four|five|six|seven|eight|nine|ten)\b/gi,
-    /\b(?:next|new|another|previous|different|separate|following)\s+(?:scene|setting|location|locale)\b|\bmeanwhile\s*,?\s+(?:in|at|on)\s+another\b/gi,
+    /\b(?:next|new|another|previous|different|separate|following)\s+(?:scene|setting|location|locale)\b|\bmeanwhile\s*,?\s+(?:in|at|on)\s+(?:another|a different)\b/gi,
     /\b(?:a|the|hard|hidden|invisible|quick|visual|match|abrupt|seamless)\s+splice\b(?!\s+(?:kit|tool|tape|joint))|\b(?:clips?|shots?|scenes?|film|footage|views?)\s+spliced\b/gi,
     /\bthen\s+(?:an? |the )?(?:[\w-]+ ){0,3}shot (?:of|on|from)\b/gi,
     /\b(?:shots?|angles?|framings?|views?|setups?|perspectives?|takes?) (?:per|every|for (?:each|every))\b|\b(?:each|every)\b(?: [\w-]+){1,4} (?:its|their|his|her) own (?:shot|view|angle|setup)\b/gi,
@@ -379,7 +407,7 @@
     if (singleShot) {
       // Remove drink servings before counting shots and their abbreviated repeats.
       prose = prose.replace(/\b(?:shots?|one)\s+of\s+(?:an? |the )?(?:hot |cold |iced |strong |double |single )?(?:espresso|coffee|whiske?y|tequila|vodka|rum|liquor|milk|syrup|ginger|juice)\b/gi,'a drink');
-      if (repeatedSubjects(prose) || separateFramings(prose)) return true;
+      if (timeBreak(prose) || repeatedSubjects(prose) || separateFramings(prose)) return true;
     }
     for (const rule of singleShot ? [edit,...singleRunEdits] : [edit]) {
       for (const found of prose.matchAll(rule)) {

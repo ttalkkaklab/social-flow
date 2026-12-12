@@ -95507,6 +95507,28 @@ var require_scene_direction = __commonJS({
       const viewTerm = /^(?:reverse|high|low|overhead|side|front|rear|opposite|different|interior|exterior|aerial|over-the-shoulder|bird|worm|profile|frontal|top|ground|point|ots|pov)\b/i;
       const movesInFrame = /\b(?:walks?|runs?|approach(?:es|ing)|steps?|advances?|leans?|backs?|retreats?|tightens?|widens?|narrows?|fills? the (?:frame|lens)|continuous (?:move|arc|pan|track|orbit)|unbroken (?:move|arc|pan|track|orbit))\b/i;
       const framingKey = (term) => term.toLowerCase().replace(/[- ]+/g, " ").replace(/ (?:angles?|views?|framings?|shots?)$/, "");
+      const longInterval = /\b(?:minutes?|hours?|days?|weeks?|months?|years?|decades?|centur(?:y|ies)|(?:1[5-9]|[2-9]\d|\d{3,}|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty)\s+seconds?)\b/i;
+      const timeVerb = /\b(?:jump|skip|leap|advance|move|go|travel|shift|rewind|resume|progress|fast[ -]?forward)(?:s|d|ed|ping|ing)?\b/i;
+      const timeMarker = /\b(?:next|following|previous)\s+(?:day|evening|afternoon|morning|night|dawn|nightfall|week|month|year)\b/i;
+      const timeDisplay = /\b(?:timer|clock|watch face|calendar|display|countdown|second hand|minute hand|hour hand|dial|timetable|schedule|ticket|placard|sign|note|label|poster|headline|page)\b/i;
+      function timeBreak(prose) {
+        for (const sentence2 of prose.split(/[.!?;\n]/)) {
+          for (const clause of sentence2.split(/,|\b(?:but|then)\b/i)) {
+            if (!clause.trim() || timeDisplay.test(clause) && !/\b(?:film|scene|story|footage|shot|action)\b/i.test(clause)) continue;
+            if (/\b(?:no|never|without|avoid|do not|don't|does not|doesn't|must not)\b/i.test(clause)) continue;
+            const verb = timeVerb.test(clause);
+            if (verb && /\b(?:into the (?:past|future)|yesterday|tomorrow|to (?:nightfall|dawn|dusk|midnight|noon))\b/i.test(clause)) return true;
+            if (timeMarker.test(clause) && (verb || /^\s*(?:(?:the|by|on|at|early|late)\s+)?(?:next|following|previous)\b/i.test(clause) || /\b(?:it is|it’s|it's|it becomes|it was|now|later|cut to|dawn of|start of)\b/i.test(clause))) return true;
+            if (/\b(?:day|night|morning|evening|dusk|dawn|daylight)\s+(?:turns? (?:to|into)|becomes?|gives? way to)\s+(?:day|night|morning|evening|dusk|dawn|daylight)\b/i.test(clause)) return true;
+            const interval2 = longInterval.exec(clause);
+            if (!interval2) continue;
+            const before = clause.slice(0, interval2.index), after = clause.slice(interval2.index + interval2[0].length);
+            if (verb && (/\b(?:forward|back(?:wards?)?|ahead|jump|skip|advance|rewind|shift|skip(?:s|ped)|advances|shifts|jumps|leaps)\b/i.test(before) || /^\s+(?:ahead|forward|back|into the future)\b/i.test(after))) return true;
+            if (/^\s+(?:(?:have|has|had|rapidly|quickly|slowly)\s+)*(?:later|earlier|ago|after(?:wards?)?|before|elaps(?:e[sd]?|ing)|pass(?:es|ed)?|(?:go(?:es)?|gone|went) by)\b/i.test(after) || /^\s*after\b/i.test(before)) return true;
+          }
+        }
+        return false;
+      }
       const subjectView = /\b(shot|take|view|angle|setup|perspective|close[ -]?up|pov|one|another)\s+(?:of|on|from|looking|facing|showing|shows|captures|frames|features|covering|reveals|focused on|centered on)\b/gi;
       const viewOrder = /\b(?:followed by|follows|precedes|preceded by|leads? (?:into|to)|replaces|succeeds|alternat(?:e|es|ing) with|interleaved with|paired with|juxtaposed with|overlaid (?:with|on))\b/i;
       function repeatedSubjects(prose) {
@@ -95629,10 +95651,10 @@ var require_scene_direction = __commonJS({
         fadeBack,
         // A change of time, place or scene is a boundary even with a fixed camera.
         /\b(?:time[ -]?(?:jump|skip|lapse|cut|shift|leap|warp)|temporal (?:jump|ellipsis|cut)|(?:jump|leap|skip|shift|back|forward|ahead)(?:s|ed|ing)? (?:forward |ahead |back )?in time|flash[ -]?(?:back|forward)|fast[ -]?forward)\b/gi,
-        /\b(?:minutes?|hours?|days?|weeks?|months?|years?|decades?|centuries)\s+(?:later|earlier|pass(?:es|ed)?|go(?:es)? by)\b|\b(?:earlier|later)\s+(?:that|the same)\s+(?:morning|afternoon|evening|night|day|year)\b/gi,
+        /\b(?:earlier|later)\s+(?:that|the same)\s+(?:morning|afternoon|evening|night|day|year)\b/gi,
         /\b(?:scene|location|setting)\s+(?:change|switch|shift)\b|\b(?:change|shift|switch)\s+of\s+(?:scene|location|setting)\b/gi,
         /\bscene\s*(?:#|number|no\.?)?\s*(?:[2-9]|[1-9]\d+|two|three|four|five|six|seven|eight|nine|ten)\b/gi,
-        /\b(?:next|new|another|previous|different|separate|following)\s+(?:scene|setting|location|locale)\b|\bmeanwhile\s*,?\s+(?:in|at|on)\s+another\b/gi,
+        /\b(?:next|new|another|previous|different|separate|following)\s+(?:scene|setting|location|locale)\b|\bmeanwhile\s*,?\s+(?:in|at|on)\s+(?:another|a different)\b/gi,
         /\b(?:a|the|hard|hidden|invisible|quick|visual|match|abrupt|seamless)\s+splice\b(?!\s+(?:kit|tool|tape|joint))|\b(?:clips?|shots?|scenes?|film|footage|views?)\s+spliced\b/gi,
         /\bthen\s+(?:an? |the )?(?:[\w-]+ ){0,3}shot (?:of|on|from)\b/gi,
         /\b(?:shots?|angles?|framings?|views?|setups?|perspectives?|takes?) (?:per|every|for (?:each|every))\b|\b(?:each|every)\b(?: [\w-]+){1,4} (?:its|their|his|her) own (?:shot|view|angle|setup)\b/gi,
@@ -95663,7 +95685,7 @@ var require_scene_direction = __commonJS({
         const edit2 = /\b(?:cut(?:s|ting)? (?:to|away|back)|(?:jump|hard|match) cut\b|(?:dissolve|fade|switch)(?:s)? to (?:a |the )?(?:shot|view|close[- ]?up|insert|reverse)|(?:take|show|switch to) (?:a |the )?(?:reverse angle|insert shot))\b|(?:^|[.!?;:]\s*|,\s*(?:then\s+)?|\bthen\s+)(?:reverse (?:angle|to)|insert (?:shot|close[- ]?up))\b/gi;
         if (singleShot) {
           prose = prose.replace(/\b(?:shots?|one)\s+of\s+(?:an? |the )?(?:hot |cold |iced |strong |double |single )?(?:espresso|coffee|whiske?y|tequila|vodka|rum|liquor|milk|syrup|ginger|juice)\b/gi, "a drink");
-          if (repeatedSubjects(prose) || separateFramings(prose)) return true;
+          if (timeBreak(prose) || repeatedSubjects(prose) || separateFramings(prose)) return true;
         }
         for (const rule of singleShot ? [edit2, ...singleRunEdits] : [edit2]) {
           for (const found of prose.matchAll(rule)) {
@@ -129575,16 +129597,23 @@ function checkDeliveryCue(before, cue, number3, speaker) {
   if (!("\n" + prior).endsWith("\n" + rows2(cue).join("\n")))
     throw new Error("scene_dialogue_direction: keep the acting cue immediately before line " + number3 + " by " + speaker + ".");
 }
-function checkSpeechInstructions(prose) {
+function checkSpeechInstructions(prose, script) {
   const delivery2 = /\b(?:dialogue|lines?|turns?|speech|repl(?:y|ies)|sentences?|words?|voices?|speakers?|script|monologue|utterances?|narration|voiceover|conversation|audio)\b/i;
   const change = /\b(?:skip|omit|drop|mute|silence|suppress|ignore|remove|replace|change|repeat|redo|swap|switch|exchange|reverse|reorder|double|add|invent|improvise|translate|rewrite|paraphrase|alter|reassign|overdub|dub|leave out|cut out)\b/gi;
+  const passive = /\b(?:omitted|skipped|dropped|muted|silenced|suppressed|censored|ignored|removed|replaced|changed|repeated|swapped|reversed|reordered|improvised|invented|translated|rewritten|paraphrased|altered|reassigned|dubbed|doubled|unspoken|inaudible|left (?:out|unsaid|unspoken)|cut out|unsaid|not (?:spoken|voiced|heard|read|delivered|audible)|(?:said|spoken|delivered|heard|read|voiced) (?:again|twice|three times))\b/i;
+  const speechSubject = /\b(?:dialogue|lines?|turns?|speech|repl(?:y|ies)|sentences?|words?|voices?|speakers?|script|monologue|utterances?|narration|voiceover|conversation|audio)\b\s+(?:(?:should|must|will|shall|can|are|is|be|gets?|remains?|to|now|then|completely|all|each|also|only)\s+){0,6}$/i;
   const suppress = /\b(?:do not|don't|don’t|never|must not|does not|doesn't|doesn’t|will not|won't|won’t|avoid|without)\s+(?:\w+ly\s+)?(?:speak(?:ing)?|say(?:ing)?|voice|voicing|deliver(?:ing)?|read(?:ing)?|recit(?:e|ing)|utter(?:ing)?|respond(?:ing)?|answer(?:ing)?)\b/i;
   const added = /\b(?:say|says|speak|speaks|repl(?:y|ies)|answers?|asks?|whispers?|shouts?|yells?|tells?|mutters?|recites?|calls? out|responds?|narrates?|dialogue|spoken text|voiceover|line)\s*[:=–—]\s*[\p{L}\p{N}]/iu;
   for (const clause of prose.split(/[.!?;\n]/)) {
-    if (suppress.test(clause) && (delivery2.test(clause) || /(?:speak|say anything|respond|answer)\s*$/i.test(clause)) || added.test(clause) || /\b(?:speak|say|read|deliver|recite)\b.{0,64}\b(?:twice|again|three times)\b/i.test(clause)) {
+    const outcome = passive.exec(clause);
+    if (script.length && outcome && speechSubject.test(clause.slice(0, outcome.index))) {
+      throw new Error("scene_dialogue_direction: keep each approved turn intact and audible exactly once.");
+    }
+    if (script.length && suppress.test(clause) && (delivery2.test(clause) || /(?:speak|say anything|respond|answer)\s*$/i.test(clause)) || added.test(clause) || /\b(?:speak|say|read|deliver|recite)\b.{0,64}\b(?:twice|again|three times)\b/i.test(clause)) {
       throw new Error("scene_dialogue_direction: preserve the approved turns and their exact wording.");
     }
     for (const command of clause.matchAll(change)) {
+      if (!script.length && /^(?:skip|omit|drop|mute|silence|suppress|ignore|remove|leave out|cut out)$/i.test(command[0])) continue;
       const before = clause.slice(0, command.index).trimEnd();
       if (/\b(?:no|never|without|avoid|not|don['’]t|doesn['’]t|cannot|mustn['’]t)\s*(?:\w+ly)?$/i.test(before)) continue;
       const target = clause.slice(command.index + command[0].length).trim().split(/\b(?:before|after|as|while|when|during|until)\b/i)[0];
@@ -130499,7 +130528,7 @@ function checkContinuousPrompt(prompt, script) {
     throw new Error("moment_clock: describe the reference pictures in order without time offsets.");
   if (reference("../../skills/storyboard/references/scene-direction.js").cutsWithinMove(prose, true))
     throw new Error("shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.");
-  checkSpeechInstructions(prose);
+  checkSpeechInstructions(prose, script);
 }
 function checkOrderedStates(card, prompt) {
   const direction = directionText(card);
@@ -139783,6 +139812,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   });
   const selectedGuides = /* @__PURE__ */ new Map();
   const picturesByPath = new Map([...references.values(), ...guidePictures].map((pic) => [pic.imagePath, "{" + pic.id + ".image}"]));
+  if (continuous) picturesByPath.set(first.imagePath, openingGuide);
   const frameFiles = new Map(orderedFrames.flatMap((frame2) => {
     if (!frame2.path || !existsSync16(path20.resolve(dir, frame2.path))) return [];
     return [[frame2, realpathSync7(path20.resolve(dir, frame2.path))]];
@@ -140135,7 +140165,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   const orderedReferences = [...references.values(), ...guidePictures];
   if (continuous) {
     const byLabel = new Map(orderedReferences.map((pic) => ["{" + pic.id + ".image}", pic]));
-    const chosen = new Set(orderedFrames.map((frame2) => selectedGuides.get(frame2)).filter((key) => !!key));
+    const chosen = new Set(orderedFrames.map((frame2) => selectedGuides.get(frame2)).filter((key) => !!key && key.endsWith(".image}")));
     const ordered2 = [...chosen].map((key) => {
       const ref = byLabel.get(key);
       if (!ref) throw new Error("moment_image_unbound: the final reference list lost " + key);
@@ -142449,19 +142479,24 @@ function requiredPictureInputs(plan2, context2) {
         if (previous && previous !== shotId) throw new Error("shot_image_duplicate: " + shotId + " and " + previous + " use identical openings. Draw the second starting state.");
         openings.set(digest6, shotId);
       }
-      let field2;
+      let field2, promptKey;
       if (plan2.tool === "astra_genai_scene") {
         const args = genaiSceneSchema.parse(plan2.args);
         const shot = args.shots.findIndex((row) => row.id === shotId && row.imagePath === file3);
         if (shot >= 0) field2 = "shots[" + shot + "].imagePath";
         if (!field2 && args.model === "minimax-h3") {
           const paragraph = cards.length === 1 ? args.prompt : args.prompt.split(/\[Shot \d+\]/i)[index + 1] ?? "";
-          args.references.forEach((ref2, i2) => {
-            if (ref2.imagePath === file3 && paragraph.includes("{" + ref2.id + ".image}")) field2 = "references[" + i2 + "].imagePath";
+          args.references.forEach((ref, i2) => {
+            if (ref.imagePath === file3 && paragraph.includes("{" + ref.id + ".image}")) {
+              field2 = "references[" + i2 + "].imagePath";
+              promptKey = ref.id + ".image";
+            }
           });
           args.cast.forEach((actor3, i2) => actor3.images.forEach((image2, j) => {
-            if (["opening", "closing"].includes(image2.role) && image2.imagePath === file3 && paragraph.includes("{" + actor3.id + "." + image2.role + "}"))
+            if (["opening", "closing"].includes(image2.role) && image2.imagePath === file3 && paragraph.includes("{" + actor3.id + "." + image2.role + "}")) {
               field2 = "cast[" + i2 + "].images[" + j + "].imagePath";
+              promptKey = actor3.id + "." + image2.role;
+            }
           }));
         }
       } else if (plan2.tool === "higgsfield_scene") {
@@ -142496,13 +142531,11 @@ function requiredPictureInputs(plan2, context2) {
         } });
       }
       const guide = continuous ? source3.visual?.guideFrames?.[picture2.role === "opening" ? 0 : Number(picture2.role.split("-").at(-1)) - 1] : void 0;
-      const slot2 = /^references\[(\d+)\]/.exec(field2);
-      const ref = slot2 && plan2.tool === "astra_genai_scene" ? genaiSceneSchema.parse(plan2.args).references[Number(slot2[1])] : void 0;
       inputs2.push({ shotId, role: picture2.role, path: file3, sha256: digest6, field: field2, ...guide ? {
         pictureId: guide.id ?? picture2.role,
         momentIds: guide.momentIds,
         roles: [picture2.role, ...guide.cameraAnchor ? ["camera-" + guide.cameraAnchor] : [], ...guide.momentIds ? ["acting"] : []],
-        ...ref ? { promptKey: ref.id + ".image" } : {}
+        ...promptKey ? { promptKey } : {}
       } : {} });
     }
   }
@@ -150460,7 +150493,7 @@ function buildShotImageRequest(args, win) {
   };
   const imagePrompts = loadFromHere2(join14(REFERENCES_DIR, "assemble-bg-prompt.js"));
   const style = loadFromHere2(join14(REFERENCES_DIR, "production-mode.js")).shotStyle(win, shots.indexOf(shot));
-  const authoredOpening = plan2.videoDesign?.before;
+  const authoredOpening = shotVideo2().statedStates(shot).before;
   const opening = args.frame === "start" && !args.guideFrame ? latin(authoredOpening) : "";
   if (args.frame === "start" && !args.guideFrame && authoredOpening && !opening)
     warnings.push({
@@ -150744,7 +150777,7 @@ function recordShotImage(args, request) {
     const take = first === shots[index] ? owner : owner.parts?.find((part) => part.from === args.id);
     const sharedGuide = request.sceneImageRole === "shot_reference" && guide && (request.guideFrame || take?.frames?.start && take.frames.start === (cardBefore.referenceImage || guide.path));
     if (sharedGuide) {
-      if (take) take.frames = { ...take.frames, start: rel };
+      if (take && !shotVideo2().isShotVideo(win)) take.frames = { ...take.frames, start: rel };
       const timeline = shots[index].timeline;
       if (timeline?.images) shots[index] = { ...shots[index], timeline: {
         ...timeline,

@@ -1235,7 +1235,7 @@ function requiredPictureInputs(plan, context) {
                     throw new Error('shot_image_duplicate: ' + shotId + ' and ' + previous + ' use identical openings. Draw the second starting state.');
                 openings.set(digest, shotId);
             }
-            let field;
+            let field, promptKey;
             if (plan.tool === 'astra_genai_scene') {
                 const args = genaiSceneSchema.parse(plan.args);
                 const shot = args.shots.findIndex(row => row.id === shotId && row.imagePath === file);
@@ -1245,12 +1245,16 @@ function requiredPictureInputs(plan, context) {
                     // H3 binds untimed guides by placeholder in each shot paragraph.
                     const paragraph = cards.length === 1 ? args.prompt : args.prompt.split(/\[Shot \d+\]/i)[index + 1] ?? '';
                     args.references.forEach((ref, i) => {
-                        if (ref.imagePath === file && paragraph.includes('{' + ref.id + '.image}'))
+                        if (ref.imagePath === file && paragraph.includes('{' + ref.id + '.image}')) {
                             field = 'references[' + i + '].imagePath';
+                            promptKey = ref.id + '.image';
+                        }
                     });
                     args.cast.forEach((actor, i) => actor.images.forEach((image, j) => {
-                        if (['opening', 'closing'].includes(image.role) && image.imagePath === file && paragraph.includes('{' + actor.id + '.' + image.role + '}'))
+                        if (['opening', 'closing'].includes(image.role) && image.imagePath === file && paragraph.includes('{' + actor.id + '.' + image.role + '}')) {
                             field = 'cast[' + i + '].images[' + j + '].imagePath';
+                            promptKey = actor.id + '.' + image.role;
+                        }
                     }));
                 }
             }
@@ -1289,12 +1293,10 @@ function requiredPictureInputs(plan, context) {
                         ...(splitAt ? { splitBefore: splitAt, shotGroups: [cards.slice(0, seam), cards.slice(seam)].map(group => group.map(card => card.id)) } : {}) } });
             }
             const guide = continuous ? source.visual?.guideFrames?.[picture.role === 'opening' ? 0 : Number(picture.role.split('-').at(-1)) - 1] : undefined;
-            const slot = /^references\[(\d+)\]/.exec(field);
-            const ref = slot && plan.tool === 'astra_genai_scene' ? genaiSceneSchema.parse(plan.args).references[Number(slot[1])] : undefined;
             inputs.push({ shotId, role: picture.role, path: file, sha256: digest, field, ...(guide ? {
                     pictureId: guide.id ?? picture.role, momentIds: guide.momentIds,
                     roles: [picture.role, ...(guide.cameraAnchor ? ['camera-' + guide.cameraAnchor] : []), ...(guide.momentIds ? ['acting'] : [])],
-                    ...(ref ? { promptKey: ref.id + '.image' } : {})
+                    ...(promptKey ? { promptKey } : {})
                 } : {}) });
         }
     }

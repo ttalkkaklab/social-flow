@@ -77,7 +77,7 @@ export function checkContinuousPrompt(prompt, script) {
         throw new Error('moment_clock: describe the reference pictures in order without time offsets.');
     if (reference('../../skills/storyboard/references/scene-direction.js').cutsWithinMove(prose, true))
         throw new Error('shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.');
-    checkSpeechInstructions(prose);
+    checkSpeechInstructions(prose, script);
 }
 export function checkOrderedStates(card, prompt) {
     const direction = directionText(card);

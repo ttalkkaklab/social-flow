@@ -2563,7 +2563,7 @@ describe('images and the video prompt follow the icon attributes', () => {
       action:{exchange:'window',phase:['start','change','reaction'][i]}}));
     const card=win.SCENES[1];
     card.shot.cameraWork={technique:'camera.static',reason:'Her hand and the latch stay in view.'};
-    card.shot.videoDesign={before:states[0],action:'She opens the window.',after:states[2]};
+    card.shot.videoDesign={before:'Mina holds the wrong key.',action:'She opens the window.',after:states[2]};
     card.edit={in:0.1,out:4.5};
     card.duration=5;
     card.boundaryBefore={kind:'scene_start',reason:'The window opens.'};
@@ -2580,7 +2580,19 @@ describe('images and the video prompt follow the icon attributes', () => {
       assert.ok(result.written,JSON.stringify(result.findings));
       return readBoard(dir).win.SCENES[0];
     };
-    const first=adopted('m0',draw('m0',{location:'room'}));
+    const opening=draw('m0',{location:'room'});
+    assert.match(opening.prompt,/Mina reaches for the brass latch/);
+    assert.doesNotMatch(opening.prompt,/wrong key/);
+    const first=adopted('m0',opening);
+    const direct=draw(undefined,{location:'room',guideFrame:1});
+    const args={path:dir,id,frame:'start',guideFrame:1};
+    storyboardImages.deferShotImage(args,direct);
+    writeFileSync(direct.file,png);
+    const saved=storyboardImages.completeShotImage({...args,action:'complete',requestId:direct.requestId,usedReferenceImages:direct.inputs});
+    assert.ok(saved.written,JSON.stringify(saved.findings));
+    const updated=readBoard(dir).win;
+    assert.equal(updated.STRUCTURE.scenes[0].frames?.start,undefined);
+    assert.equal(updated.SCENES[0].referenceImage,updated.SCENES[0].visual.guideFrames[0].path);
     assert.equal(first.referenceImage,first.visual.guideFrames[0].path);
     const request=draw('m1');
     assert.equal(request.guideFrame,2);
@@ -2589,7 +2601,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.throws(()=>draw('m1',{guideFrame:3}),/shot_image_guide_missing/);
     assert.throws(()=>draw('wrong'),/shot_image_guide_scope/);
     const second=adopted('m1',request);
-    assert.equal(second.referenceImage,first.referenceImage);
+    assert.equal(second.referenceImage,updated.SCENES[0].referenceImage);
     assert.equal(second.visual.guideFrames[2].path,undefined);
     assert.deepEqual(second.edit,card.edit);
     assert.deepEqual(second.narration,card.narration);

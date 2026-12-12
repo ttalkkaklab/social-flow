@@ -2033,6 +2033,49 @@ test('v2 native gesture and pause cues follow the actual turn of a returning spe
  assert.equal(sent,1);
 });
 
+test('a voice-only narrator reuses the opening slot for a full set of nine ordered pictures',async t=>{
+ const {f,card,dir,make}=await departureStory(t);
+ const {shotComposition}=await import('../dist/shot-composition.js');
+ const owner=f.board.STRUCTURE.scenes[0];
+ owner.speakerReferences=[];
+ for(const actor of f.board.SB_DOC.characters) actor.voiceOnly=true;
+ for(const line of card.narration) Object.assign(line,{speaker:'hero',delivery:'voiceover',voiceoverKind:'narration'});
+ card.visual.character=[];
+ card.visual.video.openingPositions=[];
+ for(let i=3;i<9;i++){
+   const visible='The door reveals panel '+i+'.';
+   owner.pictureBeats.splice(i,0,{key:'p'+i,summary:visible,opening:visible,setupId:'hall'});
+   card.moments.push({id:'m'+i,beatKey:'p'+i,visible,pictureNeed:'required'});
+ }
+ const rows=card.visual.guideFrames=shotComposition().guides(card);
+ for(const [i,row] of rows.entries()){
+   row.path=i?'panel-'+i+'.png':card.referenceImage;
+   const file=path.join(dir,row.path);
+   if(i) execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color='+['','red','blue','green','white','purple','gray','yellow','orange'][i]+':s=16x16','-frames:v','1',file]);
+   row.sha256=digest(fs.readFileSync(file));
+   row.basis=guideImageBasis(card,row);
+ }
+ f.save();
+ const plan=await make('narrator-nine');
+ assert.equal(plan.args.references.length,8);
+ assert.deepEqual(plan.args.references.map(r=>path.basename(r.imagePath)),rows.slice(1).map(r=>r.path));
+ assert.equal(plan.requiredPictures[0].promptKey,'hero.opening');
+ assert.deepEqual(plan.requiredPictures.map(p=>p.promptKey),['hero.opening',...plan.args.references.map(r=>r.id+'.image')]);
+ assert.equal(plan.args.cast[0].images[0].role,'opening');
+ assert.match(plan.args.prompt,/\{hero\.opening\}/);
+});
+
+test('a silent performance accepts silent acting and still rejects introduced speech',async t=>{
+ const {card,plan}=await ballShot(t);
+ const draft=plan().args.prompt;
+ for(const acting of ['She reaches out without saying a word.','He does not respond.','No dialogue.']){
+   card.videoDirection={prompt:draft+' '+acting};
+   assert.ok(plan().args.prompt.includes(acting));
+ }
+ card.videoDirection={prompt:draft+' She says: Goodbye.'};
+ assert.throws(plan,/scene_dialogue_direction/);
+});
+
 test('continuous drafts reject an unstaged edit or a contradictory speech instruction before saving and sending',async t=>{
  const {f,card,dir,make}=await departureStory(t);
  card.shot.render={mode:'generated_video'};
@@ -2050,6 +2093,8 @@ test('continuous drafts reject an unstaged edit or a contradictory speech instru
  const action=card.shot.videoDesign.action;
  for(const [text,problem] of [
    ['Time jump to the following morning.',/shot_setup_change/],
+   ['Jump forward ten minutes.',/shot_setup_change/],
+   ['The final line is omitted.',/scene_dialogue_direction/],
    ['Overhead angle. Then a side angle of the guest.',/shot_setup_change/],
    ['Aerial view of the station. Interior wide shot of the hallway.',/shot_setup_change/],
    ['Match the action across a splice to the train.',/shot_setup_change/],
@@ -2072,7 +2117,7 @@ test('continuous drafts reject an unstaged edit or a contradictory speech instru
    f.save();
  }
  assert.equal(submitted,0);
- const natural=original.promptTemplate.replace(action,action+' She looks back after the last line. Do not repeat the dialogue.');
+ const natural=original.promptTemplate.replace(action,action+' She looks back after the last line. Do not repeat the dialogue. Do not omit the final line. The wall clock jumps forward ten minutes.');
  const result=await save(natural);
  assert.ok(!result.isError,result.content[0].text);
  assert.match((await make('approved-direction')).sceneRequest.prompt,/She looks back after the last line/);

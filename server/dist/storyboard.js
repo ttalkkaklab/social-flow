@@ -4599,7 +4599,7 @@ function buildShotImageRequest(args, win) {
     };
     const imagePrompts = loadFromHere(join(REFERENCES_DIR, 'assemble-bg-prompt.js'));
     const style = loadFromHere(join(REFERENCES_DIR, 'production-mode.js')).shotStyle(win, shots.indexOf(shot));
-    const authoredOpening = plan.videoDesign?.before;
+    const authoredOpening = shotVideo().statedStates(shot).before;
     const opening = args.frame === 'start' && !args.guideFrame ? latin(authoredOpening) : '';
     if (args.frame === 'start' && !args.guideFrame && authoredOpening && !opening)
         warnings.push({ level: 'warn', code: 'opening_translation_required', where: args.id,
@@ -4874,7 +4874,7 @@ export function recordShotImage(args, request) {
         const sharedGuide = request.sceneImageRole === 'shot_reference' && guide &&
             (request.guideFrame || take?.frames?.start && take.frames.start === (cardBefore.referenceImage || guide.path));
         if (sharedGuide) {
-            if (take)
+            if (take && !shotVideo().isShotVideo(win))
                 take.frames = { ...take.frames, start: rel };
             const timeline = shots[index].timeline;
             if (timeline?.images)
