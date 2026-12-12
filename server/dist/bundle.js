@@ -129611,26 +129611,36 @@ function checkSpeechInstructions(prose, script) {
   const change = /\b(?:skip|omit|drop|mute|silence|suppress|ignore|remove|replace|change|repeat|redo|swap|switch|exchange|reverse|reorder|double|add|invent|improvise|translate|rewrite|paraphrase|alter|reassign|overdub|dub|leave out|cut out)\b/gi;
   const passive = /\b(?:omitted|skipped|dropped|muted|silenced|suppressed|censored|ignored|removed|replaced|changed|repeated|swapped|reversed|reordered|improvised|invented|translated|rewritten|paraphrased|altered|reassigned|dubbed|doubled|unspoken|inaudible|left (?:out|unsaid|unspoken)|cut out|unsaid|not (?:spoken|voiced|heard|read|delivered|audible)|(?:said|spoken|delivered|heard|read|voiced) (?:again|twice|three times))\b/i;
   const speechSubject = /\b(?:dialogue|lines?|turns?|speech|repl(?:y|ies)|sentences?|words?|voices?|speakers?|script|monologue|utterances?|narration|voiceover|conversation|audio)\b\s+(?:(?:should|must|will|shall|can|are|is|be|gets?|remains?|to|now|then|completely|all|each|also|only)\s+){0,6}$/i;
-  const suppress = /\b(?:do not|don't|don’t|never|must not|does not|doesn't|doesn’t|will not|won't|won’t|avoid|without)\s+(?:\w+ly\s+)?(?:speak(?:ing)?|say(?:ing)?|voice|voicing|deliver(?:ing)?|read(?:ing)?|recit(?:e|ing)|utter(?:ing)?|respond(?:ing)?|answer(?:ing)?)\b/i;
+  const suppress = /\b(?:do not|don't|don’t|never|must not|does not|doesn't|doesn’t|will not|won't|won’t|avoid|without)\s+(?:\w+ly\s+)?(?:speak(?:ing)?|say(?:ing)?|voice|voicing|deliver(?:ing)?|read(?:ing)?|recit(?:e|ing)|utter(?:ing)?|respond(?:ing)?|answer(?:ing)?)\b/gi;
+  const silence = /(?:^|[:,]|\band\b)\s*(?:(?:use|include|allow|have|with)\s+)?(?:no (?:spoken )?(?:dialogue|speech|speaking|voices?|lines?|words|audio)|(?:no one|nobody) speaks|silence only|(?:complete|total) silence)(?=\s*(?:$|,|\bat all\b|\b(?:throughout|for|during|in|across|over)\s+(?:(?:this|the|entire|whole|full)\s+)*(?:take|shot|scene|clip|video|sequence)\b))/i;
+  const silentShot = /\b(?:keep|make|render|play|leave)\s+(?:(?:the|this|entire|whole|full)\s+)*(?:take|shot|scene|clip|video|sequence)\s+(?:(?:completely|entirely|totally)\s+)?(?:silent|muted|without (?:speech|dialogue|audio))\b/i;
+  const wholeShot = /^(?:at all|ever|(?:throughout|for|during|in|across|over)\s+(?:(?:this|the|entire|whole|full)\s+)*(?:take|shot|scene|clip|video|sequence))\b/i;
   const added = /\b(?:say|says|speak|speaks|repl(?:y|ies)|answers?|asks?|whispers?|shouts?|yells?|tells?|mutters?|recites?|calls? out|responds?|narrates?|dialogue|spoken text|voiceover|line)\s*[:=–—]\s*[\p{L}\p{N}]/iu;
   for (const clause of prose.split(/[.!?;\n]/)) {
     const outcome = passive.exec(clause);
     if (script.length && outcome && speechSubject.test(clause.slice(0, outcome.index))) {
       throw new Error("scene_dialogue_direction: keep each approved turn intact and audible exactly once.");
     }
-    const withheld = suppress.exec(clause);
-    const target = withheld ? clause.slice(withheld.index + withheld[0].length).trim() : "";
-    const command = withheld && /^(?:do not|don['’]t|never|must not|will not|won['’]t|avoid)\b/i.test(withheld[0]);
-    const silentGesture = /^(?:a|one|a single|another) word\b/i.test(target);
-    if (script.length && withheld && (delivery2.test(target) && !silentGesture || command && (!target || silentGesture || /^anything\b/i.test(target))) || added.test(clause) || /\b(?:speak|say|read|deliver|recite)\b.{0,64}\b(?:twice|again|three times)\b/i.test(clause)) {
+    if (script.length && (silence.test(clause) || silentShot.test(clause)))
+      throw new Error("scene_dialogue_direction: the approved performance includes speech.");
+    if (script.length) for (const withheld of clause.matchAll(suppress)) {
+      const rest = clause.slice(withheld.index + withheld[0].length).trim();
+      const object7 = rest.split(/,|\b(?:while|when|as|before|after|during|until|over|once|between|because|though|but|then|and)\b/i)[0].trim();
+      const silentGesture = /^(?:a|one|a single|another) word\b/i.test(object7);
+      const command = /^(?:do not|don['’]t|never|must not|will not|won['’]t|avoid)\b/i.test(withheld[0]);
+      if (delivery2.test(object7) && !silentGesture || command && (!rest || silentGesture || /^anything\b/i.test(rest) || wholeShot.test(rest))) {
+        throw new Error("scene_dialogue_direction: preserve the approved turns and their exact wording.");
+      }
+    }
+    if (added.test(clause) || /\b(?:speak|say|read|deliver|recite)\b.{0,64}\b(?:twice|again|three times)\b/i.test(clause)) {
       throw new Error("scene_dialogue_direction: preserve the approved turns and their exact wording.");
     }
-    for (const command2 of clause.matchAll(change)) {
-      if (!script.length && /^(?:skip|omit|drop|mute|silence|suppress|ignore|remove|leave out|cut out)$/i.test(command2[0])) continue;
-      const before = clause.slice(0, command2.index).trimEnd();
+    for (const command of clause.matchAll(change)) {
+      if (!script.length && /^(?:skip|omit|drop|mute|silence|suppress|ignore|remove|leave out|cut out)$/i.test(command[0])) continue;
+      const before = clause.slice(0, command.index).trimEnd();
       if (/\b(?:no|never|without|avoid|not|don['’]t|doesn['’]t|cannot|mustn['’]t)\s*(?:\w+ly)?$/i.test(before)) continue;
-      const target2 = clause.slice(command2.index + command2[0].length).trim().split(/\b(?:before|after|as|while|when|during|until)\b/i)[0];
-      if (delivery2.test(target2.split(/\s+/).slice(0, 6).join(" ")))
+      const target = clause.slice(command.index + command[0].length).trim().split(/\b(?:before|after|as|while|when|during|until)\b/i)[0];
+      if (delivery2.test(target.split(/\s+/).slice(0, 6).join(" ")))
         throw new Error("scene_dialogue_direction: change spoken lines in the storyboard before writing the video prompt.");
     }
   }

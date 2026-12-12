@@ -2067,11 +2067,15 @@ test('a voice-only narrator reuses the opening slot for a full set of nine order
 
 test('a speaking turn carries its own acting and allows a listener to stay silent',async t=>{
  const {f,card,make}=await departureStory(t);
- card.narration[0].acting={emotion:'After a long wait.',intent:'Win back trust.',context:'The last train is due.'};
+ const listener='The listener does not answer while the speaker finishes the line.';
+ card.narration[0].acting={emotion:'After a long wait.',intent:'Win back trust.',context:'The last train is due.',visual:listener};
  f.save();
  const draft=await make('listener');
  assert.match(draft.args.prompt,/After a long wait/);
- for(const [i,action] of ['The listener does not answer.','She reaches out without saying a word.'].entries()){
+ assert.ok(draft.args.prompt.includes(listener));
+ for(const [i,action] of ['The listener does not answer.','She reaches out without saying a word.',
+   'She nods without speaking as the last line ends.','He does not respond until the final word.',
+   'No extra dialogue. No speech from the crowd.','No dialogue after the response.'].entries()){
    card.videoDirection={prompt:draft.promptTemplate+' '+action};
    f.save();
    assert.ok((await make('listener-'+i)).args.prompt.includes(action));
@@ -2117,6 +2121,11 @@ test('continuous drafts reject an unstaged edit or a contradictory speech instru
    ['Aerial view of the station. Interior wide shot of the hallway.',/shot_setup_change/],
    ['Match the action across a splice to the train.',/shot_setup_change/],
    ['Do not speak the final line.',/scene_dialogue_direction/],
+   ['Do not speak during this shot.',/scene_dialogue_direction/],
+   ['No dialogue.',/scene_dialogue_direction/],
+   ['No speech throughout the take.',/scene_dialogue_direction/],
+   ['Keep the entire shot silent.',/scene_dialogue_direction/],
+   ['The listener does not answer while she speaks. Omit the second turn.',/scene_dialogue_direction/],
    ['Repeat the last reply three times.',/scene_dialogue_direction/],
    ['The guest replies: Goodbye.',/scene_dialogue_direction/],
    ['Skip the first turn.',/scene_dialogue_direction/],
