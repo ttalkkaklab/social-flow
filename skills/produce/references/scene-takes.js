@@ -39,20 +39,20 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
   const {selectedTakes={}}=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
   const results=[];
   const report=fs.existsSync(path.join(board,'scenes.js')) ? require('../../storyboard/references/video-production.js').read(board) : undefined;
-  // A scene generated in parts pins one take per part (scene-parts.js); its shots come from the part boundaries.
-  const {sceneParts,takeKey}=require('../../storyboard/references/scene-parts.js');
-  let structure;
-  const partsOf=no=>{
-    if(structure===undefined) {
+  // One take is pinned per generation unit (scene-parts.js sceneUnits): a part of a scene generated in parts, or a shot of a shot-video board.
+  const {sceneUnits,takeKey}=require('../../storyboard/references/scene-parts.js');
+  let win;
+  const unitsOf=no=>{
+    if(win===undefined) {
       const scenes=path.join(path.resolve(board),'scenes.js');
-      structure=fs.existsSync(scenes)?require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(scenes,'utf8')).STRUCTURE ?? null:null;
+      win=fs.existsSync(scenes)?require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(scenes,'utf8')):null;
     }
     const all=shots.filter(s=>s.scene===no);
-    try { return sceneParts(structure?.scenes?.find(scene=>scene.no===no),all); } catch { return null; }
+    try { return sceneUnits(win,win?.STRUCTURE?.scenes?.find(scene=>scene.no===no),all); } catch { return null; }
   };
   for (const [key,pin] of Object.entries(selectedTakes)) {
-    const parts=partsOf(pin.sceneNo);
-    const ids=parts?.length ? parts.find(part=>part.letter===pin.part)?.shotIds ?? [] : pin.part || !parts ? [] : shots.filter(s=>s.scene===pin.sceneNo).map(s=>s.id);
+    const units=unitsOf(pin.sceneNo);
+    const ids=units?.length ? units.find(unit=>unit.key===pin.part)?.shotIds ?? [] : pin.part || !units ? [] : shots.filter(s=>s.scene===pin.sceneNo).map(s=>s.id);
     if(takeKey(pin.sceneNo,pin.part)!==key || !ids.length || JSON.stringify(ids)!==JSON.stringify(pin.shotIds)) {
       // A saved plan can prove this pin was for an earlier cut. It has no claim on the new shot group.
       const historical=report?.candidates.some(c=>c.historicalScene && c.planId===pin.planId && c.requestId===pin.requestId &&

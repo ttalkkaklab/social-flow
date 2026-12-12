@@ -314,11 +314,20 @@ function framePlan(win, args) {
   const fps=args.fps??24, shots=[];
   for (const group of shotGroups(win,args.sceneNo,args.seconds)) {
     const list=group.shots;
+    // A shot of a shot-video board is its own call: it previews at the take that call renders on the saved model's
+    // clip grid, so a short line or a short typed length plays as long as it renders. With no such grid it previews
+    // at what it holds, its lines or its stated action.
+    const shotVideo=require('./shot-video.js'), ownLength=shotVideo.isShotVideo(win), language=win.STORY?.language;
+    const model=win.PRODUCTION?.videoModel;
+    const grid=ownLength&&model?require('../../_shared/video-catalog.json').adapters.find(a=>a.sceneRoute&&a.engine===model.engine)?.clipFrames?.[model.model]:undefined;
+    const lengthOf=shot=>(!ownLength?shot.duration:grid?shotVideo.takeSeconds(shotVideo.callSeconds(shot,language),grid)
+      :shotVideo.heldSeconds(shot,language)||undefined)??2;
     // Preview timing belongs to the local reel before a scene has a production duration.
-    const seconds=group.seconds??list.reduce((sum,shot)=>sum+(shot.duration??2),0);
+    const seconds=group.seconds??list.reduce((sum,shot)=>sum+lengthOf(shot),0);
     const total=Math.round(seconds*fps);
     if (!Number.isSafeInteger(total)||total<list.length*2) throw new Error('Set the scene/part duration (or pass seconds for a single scene); allow two frames per shot.');
-    const weights=list.map(s=>s.shot.location.staging.weight??1), sum=weights.reduce((a,b)=>a+b,0);
+    // A stored weight shared one call's seconds among its shots; a shot that is its own call keeps its own length.
+    const weights=list.map(s=>ownLength?lengthOf(s):s.shot.location.staging.weight??1), sum=weights.reduce((a,b)=>a+b,0);
     let before=0,cumulative=0;
     for (const [i,s] of list.entries()) {
       cumulative+=weights[i];
@@ -331,7 +340,7 @@ function framePlan(win, args) {
   return shots;
 }
 
-// The groups one model call renders: a scene, or each of its parts.
+// The shots of one contact sheet and reel: a scene, or each of its parts. A shot-video board keeps one per scene.
 function partIds(win, reel) {
   return shotGroups(win,reel.sceneNo,reel.seconds).map(group=>group.shots.map(s=>s.id));
 }

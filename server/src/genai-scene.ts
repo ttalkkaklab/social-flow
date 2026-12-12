@@ -29,6 +29,9 @@ export function genaiSceneFrames(frames: number, model?: string, holdToMinDurati
 }
 /** LTX MSR slots: four subjects, one background, and a voice on subjects 1 and 2. */
 const LIMITS = { subjects: 4, backgrounds: 1, voices: 2 } as const;
+export { LIMITS as LTX_SCENE_LIMITS };
+/** Pictures one H3 scene request takes: cast panels, references and every shot picture together. */
+export const H3_SCENE_PICTURES = 9;
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Use 1-64 characters of A-Z, a-z, 0-9, _ and -');
 const role = id.refine(value => !['voice', 'image'].includes(value), 'voice and image name other inputs');
@@ -76,7 +79,7 @@ export const genaiSceneSchema = z.object({
   if (args.sourceVideoPath && args.model !== 'minimax-h3') issue('The selected GenAI scene model does not support source video edits.');
   if (args.model === 'minimax-h3') {
     const pictures = characterImages + args.references.length + args.shots.filter(shot => shot.imagePath).length;
-    if (pictures < 1 || pictures > 9) issue('H3 scene mode takes 1..9 pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.');
+    if (pictures < 1 || pictures > H3_SCENE_PICTURES) issue(`H3 scene mode takes 1..${H3_SCENE_PICTURES} pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.`);
     if (args.sourceVideoPath) {
       const clips = [args.sourceVideoPath, ...args.motionReferencePaths ?? []];
       if (new Set(clips).size !== clips.length) issue('Use distinct source and motion clips.');

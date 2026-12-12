@@ -36,8 +36,11 @@ function receiptAt(episode:string, sceneNo:number) {
 }
 
 /** Keep the director's setups and locked turns intact when a saved prompt is replaced. */
+/** A scene whose camera the board directs: scene rows keyed to its picture beats, or on a shot-video board each shot's own camera work. */
+const directsCamera = (scene:Scene, cards:Shot[]) => Array.isArray(scene.directionDefaults?.cameraMoves) || cards.some(card => card.shot?.cameraWork);
+
 export function assertCameraPrompt(scene:Scene, cards:Shot[], prompt:string, part = 'A') {
-  if (!Array.isArray(scene.directionDefaults?.cameraMoves)) return;
+  if (!directsCamera(scene,cards)) return;
   const groups = load('../../skills/storyboard/references/scene-parts.js').sceneParts(scene,cards) as {letter:string; shotIds:string[]}[];
   const ids = groups.find(group => group.letter === part)?.shotIds;
   const members = ids ? cards.filter(card => card.id && ids.includes(card.id)) : cards;
@@ -57,7 +60,7 @@ export function cameraDirectionProblem(scene:Scene, card:Shot, words:string, inc
 }
 
 export function takeCameraProblems(scene:Scene, members:Shot[], direction?:Partial<NonNullable<Scene['videoDirection']>>) {
-  if (!Array.isArray(scene.directionDefaults?.cameraMoves)) return [];
+  if (!directsCamera(scene,members)) return [];
   const issues:string[] = [];
   let start = 0;
   for (const group of direction?.referenceContinuity?.groups ?? []) {
@@ -86,7 +89,7 @@ export function takeCameraProblems(scene:Scene, members:Shot[], direction?:Parti
 }
 
 export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:string) {
-  if (!Array.isArray(scene.directionDefaults?.cameraMoves)) return;
+  if (!directsCamera(scene,members)) return;
   const sections = cameraPromptSections(prompt,members.length,false,true);
   if (!sections) throw new Error('scene_camera_scope: write one numbered shot paragraph per setup in this part. Keep waypoints within that paragraph.');
   const {orderedSpeech} = load('../../skills/storyboard/references/scene-direction.js') as {orderedSpeech(card:Shot):NonNullable<Shot['narration']>};
@@ -120,6 +123,8 @@ export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:strin
 }
 function cameraCoverage(board:Board, scene:Scene|undefined, cards:Shot[]) {
   const parts = new Map(scene?.parts?.map(part => [part.from,part]));
+  // On a shot-video board a shot is decided once it states its own camera work; no scene rule decides for it.
+  const shotOwned = load('../../skills/storyboard/references/shot-video.js').isShotVideo(board) as boolean;
   const hasMove = (value:unknown) => typeof value === 'string' &&
     (/^(?:hold|fixed|static|locked(?:[- ]off)?)[.!]?$/i.test(value.trim()) || sceneCameraMoves(value).length > 0);
   let partCamera = scene?.videoDirection?.camera;
@@ -131,13 +136,16 @@ function cameraCoverage(board:Board, scene:Scene|undefined, cards:Shot[]) {
     const camera = resolvedDirection(scene,[card]).shots[0]?.camera;
     const still = card.shot?.render?.camera as {effect?:string}|undefined;
     // A scene that sets cameraRest "unset" has decided to leave its unlisted beats to the model.
-    const decided = mode === 'still_camera' ? !!still?.effect :
+    const decided = mode === 'still_camera' ? !!still?.effect : shotOwned ? !!load('../../skills/storyboard/references/scene-direction.js').statedCameraWork(card) :
       camera?.id || load('../../skills/storyboard/references/scene-direction.js').cameraState(scene,card) === 'unset' || hasMove(card.visual?.camera?.movement) || hasMove(partCamera) ||
       hasMove(scene?.directionDefaults?.cameraPolicy) || hasMove(card.visual?.camera?.path) || hasMove(card.timeline?.framing);
     return decided ? [] : [card.id ?? 'shot-' + (index+1)];
   });
   const routeProblems: string[] = load('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene,cards,true,((board.STORY as {sceneCameraVersion?:number})?.sceneCameraVersion ?? 0) >= 1);
-  if (scene?.directionDefaults?.cameraMoves) {
+  // Each shot of a shot-video board is its own take: its action is read against its own camera work.
+  if (shotOwned && scene) for (const card of cards)
+    routeProblems.push(...takeCameraProblems(scene,[load('../../skills/storyboard/references/shot-video.js').callCard(card) as Shot]));
+  else if (scene?.directionDefaults?.cameraMoves) {
     const parts = load('../../skills/storyboard/references/scene-parts.js').sceneParts(scene,cards) as {shotIds:string[]}[];
     for (const [index,take] of [scene,...scene.parts ?? []].entries()) {
       const ids = parts[index]?.shotIds;
@@ -145,7 +153,8 @@ function cameraCoverage(board:Board, scene:Scene|undefined, cards:Shot[]) {
       routeProblems.push(...takeCameraProblems(scene,scoped,take.videoDirection));
     }
   }
-  return {unresolvedShotIds, ...(routeProblems.length ? {routeProblems} : {}), allowsModelDiscretion:(board.STORY as {shotBoundaryVersion?:number})?.shotBoundaryVersion === undefined};
+  return {unresolvedShotIds, ...(routeProblems.length ? {routeProblems} : {}), ...(shotOwned ? {shotOwned} : {}),
+    allowsModelDiscretion:!shotOwned && (board.STORY as {shotBoundaryVersion?:number})?.shotBoundaryVersion === undefined};
 }
 function missingCameraDecisions(coverage:ReturnType<typeof cameraCoverage>, review:Review) {
   const delegated = new Set(review.assessments.filter(row => coverage.allowsModelDiscretion &&
@@ -245,10 +254,14 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
     Object.entries(record.pictures).every(([slot,seen])=>pictures[slot]?.path === seen.path && pictures[slot]?.sha256 === seen.sha256);
   const stale = !current || (record?.verdict === 'ready' && (!!coverage.routeProblems?.length || missingCameraDecisions(coverage,record).length > 0));
   const status = !record ? 'missing' : stale ? 'stale' : record.verdict;
+  const shotVideoRules = load('../../skills/storyboard/references/shot-video.js') as {isShotVideo(board:unknown):boolean; callCard(card:unknown):unknown};
+  const shotCard = (card:Shot) => shotVideoRules.isShotVideo(board) ? shotVideoRules.callCard(card) : card;
   const shots = cards.map((s,i) => ({
     id:s.id ?? 'shot-' + (i+1), action:s.summary ?? s.title, camera:s.visual?.camera, framing:s.shot?.size,
-    techniques:s.shot?.techniques, performance:s.performance, dialogue:s.narration?.map(n=>[n.speaker,n.tts]),
+    // A reader sees what the take will read: on a shot-video board a shot's call takes its action from its states.
+    techniques:s.shot?.techniques, performance:(shotCard(s) as Shot).performance, dialogue:s.narration?.map(n=>[n.speaker,n.tts]),
     ...(scene?.directionDefaults?.cameraMoves ? {pictureBeat:s.pictureBeat, plannedCamera:resolvedDirection(scene,[s]).shots[0].camera} : {}),
+    ...(s.shot?.cameraWork ? {cameraWork:s.shot.cameraWork} : {}), ...(s.duration ? {seconds:s.duration} : {}),
     design:s.shot?.videoDesign, guideFrames:s.visual?.guideFrames, opening:(s.visual?.frames as {start?:string}|undefined)?.start,
     transition:s.timeline?.transitionCue ?? s.transitionCue ?? s.timeline?.transition, edit:s.edit,
   }));
@@ -275,8 +288,10 @@ export function recordSceneCameraReview(episode:string, board:Board, sceneNo:num
   if (review.verdict === 'ready' && coverage.routeProblems?.length) throw new Error(coverage.routeProblems.join('\n'));
   const missing = missingCameraDecisions(coverage,review);
   if (review.verdict === 'ready' && missing.length)
-    throw new Error('camera_review_direction_missing: choose a camera move, a deliberate hold or an applicable scene or part camera policy for ' +
-      missing.join(', ') + (coverage.allowsModelDiscretion ? '. To leave a legacy shot to the model, explain that decision in its own assessment with modelDiscretion:true.' : '.'));
+    throw new Error('camera_review_direction_missing: ' + (coverage.shotOwned
+      ? 'state the camera work of ' + missing.join(', ') + ' with shot_icons move. A held frame is camera.static with its reason.'
+      : 'choose a camera move, a deliberate hold or an applicable scene or part camera policy for ' +
+        missing.join(', ') + (coverage.allowsModelDiscretion ? '. To leave a legacy shot to the model, explain that decision in its own assessment with modelDiscretion:true.' : '.')));
   if (review.verdict === 'ready' && previous.record?.verdict === 'needs_changes' && previous.record.revision === packet.revision)
     throw new Error('camera_review_unresolved: revise the scene and recheck the outstanding findings');
   const resolves = review.verdict === 'ready' && previous.record?.verdict === 'needs_changes';

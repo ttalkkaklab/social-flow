@@ -85,6 +85,8 @@ and enforces the gateway's 2,000-character limit on the assembled text. A prop
 reference takes `nonCharacter:true`; a scene with only props takes
 `openingPositions:[]`. For existing shots, author positions with `shot_prompt`
 before the next generation. Existing jobs can still be retrieved by receipt.
+On a shot-video board (`STORY.shotVideoVersion`) one request renders one shot, and
+the positions `shot_prompt` records on that shot are the request's opening positions.
 
 For a structured `first`/`first_last` shot, `video_plan` binds every reference
 whose `use` is `video` or `both`, orders the background last and records its

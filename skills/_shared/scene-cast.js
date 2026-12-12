@@ -129,7 +129,9 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
   const unavailableActionFaces = [];
   const facePanel = id => require('../channel/references/character-panels.js').sheetPanels(boardDir,[id],new Map([[id,['face']]])).get(id);
   const multiSubject = ['seedance','mlx','minimax','heygen'].includes(engine) && operation === 'reference';
-  if (scene.videoDirection?.stagedAction && !audioRoute &&
+  // A shot planned as its own call (shot-video.js shotCallView) references the people that shot shows, as a staged action scene does.
+  const namesVisibleCast = scene.videoDirection?.stagedAction || scene.shotUnit;
+  if (namesVisibleCast && !audioRoute &&
       (ltx || engine === 'higgsfield' || multiSubject)) {
     const leads = new Set(cards.flatMap(card => castIds(card.visual?.character ?? card.visual?.characters)));
     const reserved = new Set([...speakers,...declaredAll.map(ref => ref.character)]);
@@ -157,7 +159,7 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
   // Reserve pictures for visible dialogue first. An explicitly staged silent person can use a free slot.
   const offscreen = new Set(cards.flatMap(card => orderedSpeech(card).filter(line => line.tts?.trim() &&
     ['off_screen','voiceover'].includes(line.delivery)).map(line => line.speaker)));
-  const includeSilent = model === 'minimax-h3' || scene.videoDirection?.stagedAction;
+  const includeSilent = model === 'minimax-h3' || namesVisibleCast;
   const silent = ltx && includeSilent && !audioRoute && (!scene.videoDirection?.audio || scene.videoDirection.audio.mode === 'mix')
     ? declaredAll.filter(ref => !speakers.includes(ref.character) && (model === 'minimax-h3' || !offscreen.has(ref.character)))
     .slice(0, Math.max(0, MAX_SCENE_CHARACTER_IMAGES - speakers.length)) : [];
@@ -180,7 +182,7 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
       sheets.set(character, panels);
       for (const file of Object.values(panels)) owners.set(canonical(file), character);
     } catch (error) {
-      const stagedFace = scene.videoDirection?.stagedAction && !speakers.includes(character) && declaredRefs.some(ref => ref.character === character);
+      const stagedFace = namesVisibleCast && !speakers.includes(character) && declaredRefs.some(ref => ref.character === character);
       if (engine === 'astra-genai' && !scene.videoDirection?.audio && !stagedFace &&
           !scene.speakerReferences?.some(ref => ref.character === character) && fs.existsSync(path.join(boardDir,'cast.json'))) throw error;
     }

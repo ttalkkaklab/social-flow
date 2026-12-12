@@ -22,7 +22,11 @@ function blender(job){
   const jobFile=path.join(job.output,'job.json');write(jobFile,job);
   const bin=blenderBin();
   try{execFileSync(bin,['--background','--disable-autoexec','--python-exit-code','1','--python',path.join(__dirname,'location-blender.py'),'--',jobFile],{stdio:['ignore','pipe','pipe'],timeout:600000,maxBuffer:16*1024*1024});}
-  catch(e){throw new Error('Blender location job failed: '+String([e.stdout,e.stderr,e.message].filter(Boolean).join('\n')).slice(-2500));}
+  catch(e){
+    // The job folder names the shot; a staging refusal is raised inside Blender, so put it first with that name.
+    const out=String([e.stdout,e.stderr,e.message].filter(Boolean).join('\n')),where=path.basename(job.output);
+    const reason=out.match(/blender_camera_direction:[^\n]*/g)?.pop();
+    throw new Error((reason?reason.replace('blender_camera_direction:','blender_camera_direction: '+where+':')+'\n':'')+'Blender location job failed ('+where+'): '+out.slice(-2500));}
   finally{fs.rmSync(jobFile,{force:true});}
 }
 // Blender writes source.blend and preview.glb; with renderer threejs, or no Blender installed, three.js writes the glb alone.
@@ -499,23 +503,34 @@ function checkMeasuredOpening(shot,actual,planned,actors){
 
 // Where each shown person stands in a camera's frame, in words: side, height on screen, depth order and body turn.
 // Image models follow these words more than a grey guide (loop 044 pilot), so the set's own camera states them.
-function screenPlacement(camera,actors=[],ids=[]){
+/**
+ * Each staged person as the set camera sees them at one instant: where the head sits on screen, how the body is
+ * turned to the lens, how much of the frame height the figure takes and how far it stands. `reach` lists extra
+ * world points of a person (a keyed hand), so a figure whose head is outside the frame still reads as partly in it.
+ */
+function screenPeople(camera,actors=[],ids=[],reach={}){
   const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),norm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);};
   const f=norm(sub(camera.target,camera.position)),r=norm([f[1],-f[0],0]),deg=Math.PI/180;
   const at=cameraProjection(camera);
   const clip=v=>Math.max(-1,Math.min(1,v)),pct=v=>Math.round((clip(v)+1)/2*100);
-  const people=ids.map(id=>actors.find(a=>a.id===id)).filter(Boolean).map(a=>{
+  const inside=point=>!!point&&Math.abs(point[0])<=1&&Math.abs(point[1])<=1;
+  return ids.map(id=>actors.find(a=>a.id===id)).filter(Boolean).map(a=>{
     const [x,y,z]=a.position,head=at([x,y,z+a.height*.91]),top=at([x,y,z+a.height]),feet=at([x,y,z]);
     if(!head)return {id:a.id,behind:true};
     const face=[Math.sin(a.rotationZDeg*deg),-Math.cos(a.rotationZDeg*deg)],toward=norm([camera.position[0]-x,camera.position[1]-y]);
     const turn=Math.acos(Math.max(-1,Math.min(1,dot(face,toward))))/deg,side=dot(face,[r[0],r[1]])>=0?'screen-right':'screen-left';
     const body=turn<30?'facing the camera':turn<65?`turned three-quarters toward the camera, facing ${side}`:turn<115?`in profile, facing ${side}`
       :turn<150?`turned three-quarters away from the camera, facing ${side}`:'with the back to the camera';
-    const h=head[0]<-.6?'at the left edge':head[0]<-.2?'left of centre':head[0]<=.2?'in the centre':head[0]<=.6?'right of centre':'at the right edge';
-    const span=(clip(top?.[1]??1)-clip(feet?.[1]??-1))/2;
-    return {id:a.id,depth:head[2],outside:Math.abs(head[0])>1.05||Math.abs(head[1])>1.05,
-      words:`${a.id} is ${h} of the frame (head ${pct(head[0])}% across from the left, ${100-pct(head[1])}% down from the top), ${body}, ${span>.97?'filling the full frame height':'about '+Math.round(span*100)+'% of the frame height'}`};
+    const where=head[0]<-.6?'at the left edge':head[0]<-.2?'left of centre':head[0]<=.2?'in the centre':head[0]<=.6?'right of centre':'at the right edge';
+    const span=(clip(top?.[1]??1)-clip(feet?.[1]??-1))/2,outside=Math.abs(head[0])>1.05||Math.abs(head[1])>1.05;
+    // The body between the feet and the chest, and any keyed hand: what a detail frame shows of a person.
+    const partly=outside&&[0,.25,.5,.75].map(k=>at([x,y,z+a.height*k])).concat((reach[a.id]||[]).map(at)).some(inside);
+    return {id:a.id,depth:head[2],outside,partly,across:pct(head[0]),down:100-pct(head[1]),where,body,turn,span};
   });
+}
+function screenPlacement(camera,actors=[],ids=[]){
+  const people=screenPeople(camera,actors,ids).map(p=>p.behind?p:{...p,
+    words:`${p.id} is ${p.where} of the frame (head ${p.across}% across from the left, ${p.down}% down from the top), ${p.body}, ${p.span>.97?'filling the full frame height':'about '+Math.round(p.span*100)+'% of the frame height'}`});
   const seen=people.filter(p=>!p.behind&&!p.outside).sort((a,b)=>a.depth-b.depth);
   if(!seen.length)return '';
   const order=seen.length>1?seen.map((p,i)=>p.words+(i===0?', nearest the camera':i===seen.length-1?', farthest from the camera':'')):seen.map(p=>p.words);
@@ -787,6 +802,13 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
     return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest,manifestSha256:bound.manifestSha256,stateId,endStateId,
       camera:ctx.camera,endCamera:{...ctx.camera,...ctx.camera.end},blocked:!!blocking,fingerprint,renderer:'blender',masks:{},
       people:(blocking?.actors||[]).map(a=>({id:a.id,color:a.color})),placement:screenPlacement(ctx.camera,C.actorsAt(blocking,'start'),cast),
+      // Every stand-in of the opening frame as the camera sees it, with where it looks: the words a picture painted over the frame needs.
+      figures:screenPeople(ctx.camera,C.actorsAt(blocking,'start'),(blocking?.actors||[]).map(a=>a.id),
+        Object.fromEntries((bound.staging.actors||[]).map(a=>[a.id,(a.hands||[]).flatMap(hand=>(hand.keys||[]).filter(key=>key.at===0).map(key=>key.position))])))
+        .map(figure=>({...figure,gaze:(blocking?.actors||[]).find(a=>a.id===figure.id)?.start?.gazeTarget})),
+      // Who is not in the opening frame and stands whole in the closing one: a person who enters, or whom the move reveals.
+      entering:screenPeople({...ctx.camera,...ctx.camera.end},C.actorsAt(blocking,'end'),(blocking?.actors||[]).map(a=>a.id))
+        .filter(figure=>!figure.behind&&!figure.outside).map(figure=>figure.id),
       guideImage,start:guide.start,end:guide.end,prompt:locationPrompt(m,bound,'start',true),endPrompt:locationPrompt(m,bound,'end',true),warnings};
   }
   const viewpoint=shotViewpoint(s);
@@ -1009,5 +1031,5 @@ async function run(args,buildProxy){
   return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});

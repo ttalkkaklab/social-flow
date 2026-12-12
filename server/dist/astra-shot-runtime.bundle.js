@@ -508,14 +508,14 @@ var require_graceful_fs = __commonJS({
         return close;
       })(fs8.close);
       fs8.closeSync = (function(fs$closeSync) {
-        function closeSync2(fd) {
+        function closeSync3(fd) {
           fs$closeSync.apply(fs8, arguments);
           resetQueue();
         }
-        Object.defineProperty(closeSync2, previousSymbol, {
+        Object.defineProperty(closeSync3, previousSymbol, {
           value: fs$closeSync
         });
-        return closeSync2;
+        return closeSync3;
       })(fs8.closeSync);
       if (/\bgfs4\b/i.test(process.env.NODE_DEBUG || "")) {
         process.on("exit", function() {
@@ -50345,13 +50345,13 @@ var openingPositionsSchema = external_exports.array(external_exports.object({
 }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
 var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
 var load4 = createRequire4(import.meta.url);
-var movingTechnique = sceneText.refine((id2) => {
+var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id2) => {
   const move = load4("../../skills/storyboard/references/scene-direction.js").movement(id2);
   return !!move && move !== "static";
-}, "Choose a moving camera technique. A beat that holds goes in cameraHolds or follows cameraRest.");
+}, "Choose a moving camera technique. " + whereAHoldGoes);
+var movingTechnique = movingTechniqueOr("A beat that holds goes in cameraHolds or follows cameraRest.");
 var MICRO_TECHNIQUES = ["camera.dolly-in", "camera.dolly-out", "camera.side-tracking", "camera.handheld"];
-var cameraMoveSchema = external_exports.object({
-  pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
+var cameraMoveShape = {
   technique: movingTechnique,
   cue: sceneText,
   target: sceneText,
@@ -50360,7 +50360,8 @@ var cameraMoveSchema = external_exports.object({
   speed: external_exports.enum(["slow", "steady", "fast"]).optional(),
   amplitude: external_exports.enum(["full", "micro"]).optional().describe("full (default) is a move the viewer notices and needs cue, target, path and end with drawn start and end guides. micro is a barely noticed push, pull, sideways truck or handheld breath with cue and target; it draws nothing more."),
   scale: external_exports.number().min(0.9).max(1.1).optional().describe("Subject size at the landing against the opening on a micro dolly: 1.06 pushes in 6%, 0.94 pulls back 6%. A push-in takes 1.01 to 1.10, a pull-back 0.90 to 0.99.")
-}).strict().superRefine((row, ctx) => {
+};
+function checkCameraMove(row, ctx) {
   const issue = (path11, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path11], message });
   if (row.amplitude !== "micro") {
     if (row.path === void 0) issue("path", "Required");
@@ -50376,6 +50377,23 @@ var cameraMoveSchema = external_exports.object({
   if (dolly && row.scale === void 0) issue("scale", "A micro dolly needs scale between 0.90 and 1.10");
   if (dolly > 0 && row.scale !== void 0 && row.scale < 1.01) issue("scale", "A push-in grows the subject: use a scale from 1.01 to 1.10");
   if (dolly < 0 && row.scale !== void 0 && row.scale > 0.99) issue("scale", "A pull-back shrinks the subject: use a scale from 0.90 to 0.99");
+}
+var cameraMoveSchema = external_exports.object({
+  pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
+  ...cameraMoveShape
+}).strict().superRefine(checkCameraMove);
+var whyOnBoard = sceneText.optional().describe("One English sentence: why. Kept on the board and not sent to the video model.");
+var shotMoveSchema = external_exports.object({ ...cameraMoveShape, technique: movingTechniqueOr("A held frame is camera.static with its reason."), reason: whyOnBoard }).strict().superRefine(checkCameraMove);
+var shotHoldSchema = external_exports.object({
+  technique: external_exports.literal("camera.static"),
+  reason: sceneText.describe("One English sentence: why the audience stays in this held frame. Kept on the board and not sent to the video model.")
+}).strict();
+var shotCameraWorkSchema = external_exports.unknown().transform((value, ctx) => {
+  const held = value?.technique === "camera.static";
+  const parsed = (held ? shotHoldSchema : shotMoveSchema).safeParse(value);
+  if (parsed.success) return parsed.data;
+  for (const found of parsed.error.issues) ctx.addIssue(found);
+  return external_exports.NEVER;
 });
 var sceneDefaultsSchema = external_exports.object({
   cameraMoves: external_exports.array(cameraMoveSchema).refine(
@@ -50500,6 +50518,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sound: sceneText.optional().describe("Room tone or sound from an essential action."),
   camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
 }).strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true }).partial().strict();
 function openingPrompt(prompt, positions = [], imageLabel = (index) => "Image " + index) {
   if (!positions.length) return prompt;
   const header = positions.map(({ character, images, position }) => {
@@ -50690,6 +50709,7 @@ function genaiSceneFrames(frames, model3, holdToMinDuration = false) {
   return Math.max(GENAI_SCENE_FRAMES.min, GENAI_SCENE_FRAMES.step * Math.ceil((frames - 1) / GENAI_SCENE_FRAMES.step) + 1);
 }
 var LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
+var H3_SCENE_PICTURES = 9;
 var id = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
 var role = id.refine((value) => !["voice", "image"].includes(value), "voice and image name other inputs");
 var file = external_exports.string().min(1);
@@ -50738,7 +50758,7 @@ var genaiSceneSchema = external_exports.object({
   if (args.sourceVideoPath && args.model !== "minimax-h3") issue("The selected GenAI scene model does not support source video edits.");
   if (args.model === "minimax-h3") {
     const pictures = characterImages + args.references.length + args.shots.filter((shot) => shot.imagePath).length;
-    if (pictures < 1 || pictures > 9) issue("H3 scene mode takes 1..9 pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.");
+    if (pictures < 1 || pictures > H3_SCENE_PICTURES) issue(`H3 scene mode takes 1..${H3_SCENE_PICTURES} pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.`);
     if (args.sourceVideoPath) {
       const clips = [args.sourceVideoPath, ...args.motionReferencePaths ?? []];
       if (new Set(clips).size !== clips.length) issue("Use distinct source and motion clips.");
@@ -51013,13 +51033,13 @@ var receiptSchema = cameraAssessment.extend({
 
 // src/fasth3-omni.ts
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync as readFileSync2, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync2, readdirSync, rmSync as rmSync2, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as join2 } from "node:path";
 
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { closeSync as closeSync2, mkdtempSync, openSync as openSync2, readFileSync, readSync, rmSync } from "node:fs";
 function imageMetadata(bytes) {
   let width = 0, height = 0, mimeType = "";
   if (bytes.length >= 33 && bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) && bytes.toString("ascii", 12, 16) === "IHDR") {
@@ -51109,7 +51129,7 @@ function ffmpeg(args) {
 }
 function buildFasth3Body(raw) {
   const r2 = fasth3OmniSchema.parse(raw);
-  const temp = mkdtempSync(join2(tmpdir(), "fasth3-refs-"));
+  const temp = mkdtempSync2(join2(tmpdir(), "fasth3-refs-"));
   let encodedBytes = 0;
   const encode = (file2) => {
     encodedBytes += 4 * Math.ceil(statSync(file2).size / 3);
@@ -51160,7 +51180,7 @@ function buildFasth3Body(raw) {
       ref_audios: audios
     };
   } finally {
-    rmSync(temp, { recursive: true, force: true });
+    rmSync2(temp, { recursive: true, force: true });
   }
 }
 
@@ -52366,7 +52386,7 @@ var HOSTED_VIDEO_ROUTES = {
 import { createRequire as createRequire9 } from "node:module";
 
 // src/mlx-serve-client.ts
-import { existsSync as existsSync3, mkdtempSync as mkdtempSync2, readFileSync as readFileSync4, rmSync as rmSync2, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync3, mkdtempSync as mkdtempSync3, readFileSync as readFileSync4, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
 var import_undici3 = __toESM(require_undici(), 1);
 
 // src/image-models.ts
@@ -54814,6 +54834,27 @@ var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0
 
 // src/video-registry.ts
 var load7 = createRequire9(import.meta.url);
+var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people } : {} });
+var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
+var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
+var PICTURE_INPUTS = {
+  seedance_img2video: OPENING_ONLY,
+  minimax_img2video: OPENING_ONLY,
+  heygen_img2video: OPENING_ONLY,
+  veo_img2video: OPENING_ONLY,
+  seedance_reference: { "*": guided(Math.min(...seedanceSlots.map(([, slots]) => slots))), ...Object.fromEntries(seedanceSlots.map(([model3, slots]) => [model3, guided(slots)])) },
+  astra_genai_scene: {
+    "minimax-h3": guided(H3_SCENE_PICTURES, genai_scene_limits_default.maxCharacterImages),
+    "ltx-2.5-22b-distilled": { start: "first_frame", slots: LIMITS.subjects + LIMITS.backgrounds, people: genai_scene_limits_default.maxCharacterImages }
+  },
+  astra_genai_msr: { "*": guided(5, 4) },
+  // Subject and background references ride the distilled model's MSR conditioning; the other models open on the start image alone.
+  astra_genai_img2video: { ...OPENING_ONLY, "ltx-2.5-22b-distilled": { start: "first_frame", slots: 5 } },
+  fasth3_omni_reference: { "*": guided(9) },
+  minimax_reference: { "*": guided(9) },
+  heygen_reference: { "*": guided(9) },
+  veo_reference: { "*": { start: "none", slots: 0 }, ...Object.fromEntries(Object.entries(VEO_CONSTRAINTS).map(([model3, spec]) => [model3, { start: "none", slots: spec.maxAssetImages }])) }
+};
 var entry = (engine, deployment, operation, schema, facts = {}) => ({ engine, deployment, operation, schema, voice: operation === "audio" ? "supplied" : "none", ...facts });
 var reference = (engine, deployment, schema, facts = {}) => ({ ...entry(engine, deployment, "reference", schema, facts), voice: "reference" });
 var SEEDANCE = { modelConstraints: SEEDANCE_MODEL_SPECS };
@@ -54886,7 +54927,7 @@ var VIDEO_ADAPTERS = Object.freeze({
     }
   }),
   // A storyboard scene on the GenAI engine: one scene-mode request through the common API (user directive 2026-11-25).
-  astra_genai_scene: reference("astra-genai", "genai-generations", genaiSceneSchema, { pinnedVoices: { "ltx-2.5-22b-distilled": 2, "minimax-h3": 2 }, voiceOnSubjects: true, modelConstraints: {
+  astra_genai_scene: reference("astra-genai", "genai-generations", genaiSceneSchema, { sceneRoute: true, pinnedVoices: { "ltx-2.5-22b-distilled": 2, "minimax-h3": 2 }, voiceOnSubjects: true, modelConstraints: {
     models: GENAI_SCENE_MODELS,
     note: 'One POST /v1/generations mode:"scene" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Production: pictures of at most two speaking people and two character images total; a silent person reaches the clip through the shot pictures. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.'
   } }),
@@ -55269,7 +55310,7 @@ var videoPlanSchema = external_exports.object({
   episode: external_exports.string().min(1),
   sceneNo: external_exports.number().int().positive(),
   requestId: idSchema,
-  part: external_exports.string().regex(/^[A-Z]$/).optional(),
+  part: idSchema.optional().describe("The part letter of a scene generated in parts, or the shot id on a board that generates each shot as its own call."),
   purpose: external_exports.enum(["draft", "final", "revision"]).optional(),
   basedOnRequestId: idSchema.optional(),
   basedOnPlanId: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -55907,6 +55948,7 @@ var shotSchema = external_exports.object({
   narration: external_exports.array(external_exports.object({ id: external_exports.string().trim().min(1).optional(), delivery: external_exports.enum(["voiceover", "on_screen", "off_screen"]).optional(), voiceoverKind: external_exports.literal("inner_thought").optional(), tts: external_exports.string(), sub: external_exports.string().optional(), speaker: external_exports.string().trim().min(1).optional() }).passthrough().refine((line) => !line.voiceoverKind || line.delivery === "voiceover", "An inner thought requires voiceover delivery")).optional(),
   visual: visualSchema.optional(),
   duration: external_exports.number().positive().optional(),
+  videoDirection: shotVideoDirectionSchema.optional().describe("On a shot-video board, what this shot states for its own call beside its card."),
   scene: external_exports.number().int().positive().optional(),
   sceneSlug: external_exports.string().optional(),
   sequence: external_exports.string().optional(),
@@ -55919,6 +55961,7 @@ var shotSchema = external_exports.object({
   after: external_exports.number().int().nonnegative().optional(),
   shot: external_exports.object({
     techniques: techniqueSelectionSchema.optional(),
+    cameraWork: shotCameraWorkSchema.optional().describe("On a shot-video board, the camera work of this one camera run, written with shot_icons move."),
     feel: external_exports.string().optional(),
     size: external_exports.string().optional(),
     angle: external_exports.string().optional(),
@@ -56169,6 +56212,7 @@ var storySceneSchema = external_exports.object({
   expectedBoardRevision: reviewedBoardSchema,
   path: outlinePath,
   sceneCameraVersion: external_exports.literal(2).optional().describe("Raise a sceneCameraVersion 1 board to 2 with this write, so its scenes can take cameraHolds, cameraRest and micro moves. Beats listed nowhere keep locking until a scene sets cameraRest. A board never goes back."),
+  shotVideoVersion: external_exports.literal(1).optional().describe("Raise the whole board to one model call per shot, in a write of its own with scenes []. Each scene keeps what its shots share; lengths, camera rows, openings and sounds move to the shots their calls covered, and parts go. A shot no camera row named then asks for its camera work. A board never goes back."),
   split: external_exports.object({
     beforeShot: shotIdSchema.describe("First existing shot of the second scene. The first scene must retain at least one shot."),
     newSceneNo: external_exports.number().int().positive().optional().describe("Number of the second part in playback order. By default the two parts and all following scenes are numbered consecutively.")
@@ -56196,7 +56240,7 @@ var storySceneSchema = external_exports.object({
     audienceSound: audienceDecisionSchema.optional(),
     // The same signs structure-contract.js reads: the value at the open and at the close.
     charge: external_exports.object({ open: external_exports.enum(["+", "-"]), close: external_exports.enum(["+", "-", "++", "--"]) }).strict().optional()
-  }).strict()).min(1)
+  }).strict())
 }).strict();
 var storyShotSchema = external_exports.object({
   path: outlinePath,
@@ -56210,11 +56254,11 @@ var storyShotSchema = external_exports.object({
     place: nonEmpty.optional(),
     locationId: nonEmpty.optional(),
     summary: nonEmpty.describe("The story this shot tells, in one sentence"),
-    referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
-    duration: external_exports.number().finite().positive().optional().describe("Legacy edit duration. For new boards set the total on the scene or part."),
+    referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening. On a shot-video board, the start image this shot's call opens on."),
+    duration: external_exports.number().finite().positive().nullable().optional().describe("On a shot-video board, the seconds of a staged action that runs longer than the shot's lines: the shot's own call is sized from its lines, never shorter, on the model's clip grid. null removes a typed length. On other boards a legacy edit duration: set the total on the scene or part."),
     transitionCue: transitionCueSchema.nullable().optional(),
     timeline: shotTimelineSchema.optional()
-  }).strict().refine((card) => card.duration === void 0 || !card.timeline, "Choose duration or an exact timeline"))
+  }).strict().refine((card) => card.duration == null || !card.timeline, "Choose duration or an exact timeline"))
 }).strict().refine((input) => input.shots.length > 0 || input.completeScene !== void 0, "Supply shot stories or complete a scene picture plan");
 var musicSeconds = external_exports.number().finite().nonnegative();
 var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
@@ -56338,9 +56382,10 @@ var shotIconsSchema = external_exports.object({
       on: nonEmpty.optional(),
       end: nonEmpty.optional(),
       dollyDirection: external_exports.enum(["in", "out"]).optional(),
-      amplitude: external_exports.enum(["small", "medium", "large"]).optional(),
+      amplitude: external_exports.enum(["small", "medium", "large", "full", "micro"]).optional(),
+      scale: external_exports.number().min(0.9).max(1.1).optional(),
       speed: external_exports.enum(["very slow", "slow", "steady", "fast", "very fast"]).optional()
-    }).strict().refine((v) => v.id === "camera.static" || !!v.reason, "a camera move carries its reason; only camera.static may go without one").nullable().optional().describe("A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold \u2026)"),
+    }).strict().refine((v) => v.id === "camera.static" || !!v.reason, "a camera move carries its reason; only camera.static may go without one").nullable().optional().describe(`A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold \u2026). On a shot-video board this is the shot's camera work and every generated shot states one: a move gives on (its cue), target, path and end, with speed slow, steady or fast; amplitude "micro" is a barely noticed move with on and target, and a micro dolly adds scale; {id:"camera.static", reason} holds the frame. null is refused there.`),
     focus: choice.extend({ from: nonEmpty.optional(), to: nonEmpty.optional(), on: nonEmpty.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
     accents: external_exports.array(choice.extend({ on: nonEmpty.optional() }).strict()).optional().describe("Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them"),
     depth: depthSchema.optional(),

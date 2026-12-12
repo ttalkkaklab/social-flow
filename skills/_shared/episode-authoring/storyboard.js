@@ -35,6 +35,8 @@ function directorShot(shot) {
     action: timing.action, visualAction: visual.action, opening: videoDesign?.before,
     designAction: videoDesign?.action, motion: videoDesign?.motion, closing: videoDesign?.after,
     endState: visual.frames?.endState, diegeticSound: shot.sound?.diegetic,
+    // On a shot-video board the shot states its own call direction (shot-video.js). Its prompt is render text, as a scene's is.
+    callDirection: Object.keys(sceneDirection(shot.videoDirection)).length ? sceneDirection(shot.videoDirection) : undefined,
     beat: shot.beat, arc: shot.arc, hookType: shot.hookType, hookForm: shot.hookForm, chapter: shot.chapter,
     subtitle: shot.narration?.some(line => line.sub !== undefined) ? shot.narration.map(line => line.sub) : undefined,
   };

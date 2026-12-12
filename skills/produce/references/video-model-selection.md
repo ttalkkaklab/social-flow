@@ -545,7 +545,7 @@ shot reaches. A changed body reaches the picture only as its own cast member: `<
 the other way for a flashback: age the character, the location and the props together, or the
 flashback reads as a costume instead of a memory.
 
-**Character reference selection.** Use the saved adapter. With Seedance, pass a portrait from the character's sheet in its authored reference slot. Production GenAI scenes reference only their speakers: a face and body for one speaker or one face per speaker for a pair. Start a new part of the scene (`story_scene` `parts`) where a third pinned speaker enters. Silent people come from the shot pictures. Still-image composition keeps the sheet layout above.
+**Character reference selection.** Use the saved adapter. With Seedance, pass a portrait from the character's sheet in its authored reference slot. Production GenAI scenes reference only their speakers: a face and body for one speaker or one face per speaker for a pair. Start a new part of the scene (`story_scene` `parts`) where a third pinned speaker enters; a shot-video board has no parts, and each shot's own call references the cast that shot shows. Silent people come from the shot pictures. Still-image composition keeps the sheet layout above.
 
 ---
 
