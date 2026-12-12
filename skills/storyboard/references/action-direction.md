@@ -1,5 +1,7 @@
 # Character action, camera and cutting
 
+On a shot-video board (`STORY.shotVideoVersion`) the shot is the generation unit: the scene carries no prompt, parts, pacing, opening picture, opening positions, `referenceContinuity` or camera rows, and each shot states its camera work, length, three states and pictures, may keep a prompt of its own, and is planned as its own call. There a move is written on its shot with `shot_icons` `move`, and each phase of an exchange is its own call. This page describes a board that plans one call per scene or part; see [Shot video](scenes-schema.md#shot-video-storyshotvideoversion-1) for what moves to the shot.
+
 ## Contents
 
 - [Choose the event](#choose-the-event-before-the-technique)

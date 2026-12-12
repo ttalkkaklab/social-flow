@@ -5,6 +5,8 @@ characters or several shots. The planner writes the scene prompt. This page says
 vendor's prompt guides recommend inside the limits the API enforces, what the planner writes
 for this family and what to change on the board when a take fails.
 
+On a shot-video board (`STORY.shotVideoVersion`) the shot is the generation unit: the scene carries no prompt, parts, pacing, opening picture, opening positions, `referenceContinuity` or camera rows, and each shot states its camera work, length, three states and pictures, may keep a prompt of its own, and is planned as its own call. This page describes a board that plans one call per scene or part; see [Shot video](../../storyboard/references/scenes-schema.md#shot-video-storyshotvideoversion-1) for what moves to the shot.
+
 Where the other facts live:
 
 - Hard limits per model: `video_catalog {engine:"seedance", operation:"reference"}` and the

@@ -1,6 +1,6 @@
-import { bystandersOf, imageDirections, sceneImageDirection, pictureOpening, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
+import { bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
 import { replaceBoardFile } from './routing-files.js';
-import { openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotTimelineSchema, transitionCueSchema, type SceneDefaults } from './msr-opening.js';
+import { openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkSchema, shotVideoDirectionSchema, shotTimelineSchema, transitionCueSchema, type SceneDefaults } from './msr-opening.js';
 import { readShotVideoTiming, sceneDurationFindings, sceneVideoTiming } from './video-routing.js';
 import { episodeHandoff, manageProject, requireReadyProject } from './project.js';
 import { readImageMetadata, verifyImageFile } from './image-media.js';
@@ -412,6 +412,13 @@ export const cameraSchema = z.record(z.unknown()).superRefine((value, ctx) => {
 const imagePromptRole = z.enum(['start','end','shot_reference','scene_start','scene_end']);
 /** 0 on a board whose shots own their camera, 1 once scenes own it, 2 once scenes can also hold for a reason, move by a micro amplitude or leave a beat unset. */
 export const sceneCameraVersion = (board: object | undefined) => ((board as {STORY?: {sceneCameraVersion?:number}} | undefined)?.STORY)?.sceneCameraVersion ?? 0;
+/** A shot-video board (STORY.shotVideoVersion 1): each shot is one camera run and one model call. */
+const shotVideo = () => loadFromHere(join(REFERENCES_DIR, 'shot-video.js')) as {
+  isShotVideo(board: unknown): boolean; isGeneratedShot(scene: unknown, card: unknown): boolean;
+  isUnownedPicture(scene: unknown, card: unknown, name: string | undefined): boolean;
+  sceneCallFields(scene: unknown): string[]; missingCameraWork(board: unknown, sceneNo?: number): string[];
+  statedStates(card: unknown): { before?: string; action?: string; after?: string };
+};
 const usesCameraStates = (scene?: {directionDefaults?: SceneDefaults}) => {
   const defaults = scene?.directionDefaults;
   return !!defaults && (defaults.cameraHolds !== undefined || defaults.cameraRest !== undefined ||
@@ -469,6 +476,7 @@ export const shotSchema = z
     narration: z.array(z.object({ id: z.string().trim().min(1).optional(), delivery: z.enum(['voiceover', 'on_screen', 'off_screen']).optional(), voiceoverKind: z.literal('inner_thought').optional(), tts: z.string(), sub: z.string().optional(), speaker: z.string().trim().min(1).optional() }).passthrough().refine(line => !line.voiceoverKind || line.delivery === 'voiceover', 'An inner thought requires voiceover delivery')).optional(),
     visual: visualSchema.optional(),
     duration: z.number().positive().optional(),
+    videoDirection: shotVideoDirectionSchema.optional().describe("On a shot-video board, what this shot states for its own call beside its card."),
     scene: z.number().int().positive().optional(),
     sceneSlug: z.string().optional(),
     sequence: z.string().optional(),
@@ -482,6 +490,7 @@ export const shotSchema = z
     shot: z
       .object({
         techniques: techniqueSelectionSchema.optional(),
+        cameraWork: shotCameraWorkSchema.optional().describe('On a shot-video board, the camera work of this one camera run, written with shot_icons move.'),
         feel: z.string().optional(),
         size: z.string().optional(),
         angle: z.string().optional(),
@@ -779,7 +788,8 @@ export function boardCameraDirections(board:Board, cameraWording?:string) {
     const members = items.filter(item => item.scene === scene.no);
     let groups:CameraGroup[];
     try {
-      groups = reviewParts(scene,members);
+      // A camera part is one model call: a scene or its part, or each shot of a shot-video board.
+      groups = shotVideo().isShotVideo(board) ? members.map(item => ({letter:String(item.s.id), items:[item]})) : reviewParts(scene,members);
     } catch (error) {
       // A draft may name a part boundary whose shot has not been written yet.
       const issue = (error as Error).message;
@@ -791,6 +801,19 @@ export function boardCameraDirections(board:Board, cameraWording?:string) {
     cameraParts.push(...plan.parts.map(part => ({sceneNo:scene.no, ...part, shots:part.shots.map(shot => microSetup(shot,cameraWording))})));
   }
   return {sceneCameraRanges:summaries, cameraParts};
+}
+
+/** What holds one call's authored prompt after a write, the same holder before it, and the shots that call covers. */
+export function promptHolder(before:Board, after:Board, sceneNo:number, part?:string) {
+  const scene = after.STRUCTURE!.scenes.find(row => row.no === sceneNo)!;
+  const cards = (after.SCENES ?? []).filter(card => card.scene === sceneNo);
+  if (shotVideo().isShotVideo(after)) {
+    const card = cards.find(row => row.id === part);
+    return {scene, cards:card ? [card] : [], holder:card, prior:before.SCENES?.find(row => row.id === part)};
+  }
+  const previous = before.STRUCTURE?.scenes?.find(row => row.no === sceneNo);
+  const holder = part && part !== 'A' ? scene.parts?.[part.charCodeAt(0)-66] : scene;
+  return {scene, cards, holder, prior:holder && 'from' in holder ? previous?.parts?.find(p => p.from === holder.from) : previous};
 }
 
 export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string) {
@@ -866,9 +889,17 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   const boundaryPreview = {...win, STORY:{...(win.STORY as object),shotBoundaryVersion:1}};
   const cameraDirection = loadFromHere(join(REFERENCES_DIR,'scene-direction.js'));
   const cameraAdvice: {code:string; sceneNo?:number; shots:string[]; what:string}[] = cameraDirection.cameraAdvice(win);
-  result.sceneCameraPlans = (win.STRUCTURE?.scenes ?? []).filter(scene => scene.directionDefaults?.cameraMoves || sceneCameraVersion(win)).map(scene => {
+  const shotOwned = shotVideo().isShotVideo(win);
+  result.sceneCameraPlans = (win.STRUCTURE?.scenes ?? []).filter(scene => scene.directionDefaults?.cameraMoves || sceneCameraVersion(win) || shotOwned).map(scene => {
     const members = (win.SCENES ?? []).filter(shot => shot.scene === scene.no);
     const defaults = scene.directionDefaults;
+    // A shot-video board lists each shot's own camera work and the shots that state none yet.
+    if (shotOwned) return {scene:scene.no, undirected:shotVideo().missingCameraWork(win, scene.no),
+      advice:cameraAdvice.filter(row => row.sceneNo === scene.no), shots:members.map(shot => ({
+        shotId:shot.id, ...(shot.shot?.cameraWork ? {cameraWork:shot.shot.cameraWork, state:cameraDirection.cameraState(scene,shot)} : {}),
+        ...(cameraDirection.cameraMeasure(shot) ? {measured:cameraDirection.cameraMeasure(shot)} : {}), anchors:shot.visual?.guideFrames?.flatMap((frame,i) =>
+          frame.cameraAnchor ? [{guideFrame:i+1,role:frame.cameraAnchor,picture:frame.picture,path:frame.path}] : []) ?? [],
+      })), findings:cameraDirection.cameraPlanProblems(scene,members,true,false)};
     return {scene:scene.no, moves:defaults?.cameraMoves ?? null,
       ...(defaults?.cameraHolds ? {holds:defaults.cameraHolds} : {}), ...(defaults?.cameraMoves ? {rest:defaults.cameraRest ?? 'locked'} : {}),
       advice:cameraAdvice.filter(row => row.sceneNo === scene.no), shots:members.map(shot => ({
@@ -1009,14 +1040,17 @@ export const transitionPatchSchema = z.object({
 const nextTransitionSchema = z.object(transitionFields).strict().refine(...secondsOnMovingJoins).refine(...reasonOnChosenJoins);
 
 // Writes the join in front of shots[at] (storyboard_apply transitions, shot_icons next).
-function applyTransition(shots: Shot[], at: number, change: TransitionChange, scenes: Scene[]): void {
+// Between the shots of one scene on a shot-video board the editor cuts straight; no take holds two shots.
+const SHOT_VIDEO_INNER_JOIN = 'On a shot-video board the shots of one scene join on a straight cut. Write the cut cue as story_shot.transitionCue and the edit after the scene as its exitTransition';
+
+function applyTransition(shots: Shot[], at: number, change: TransitionChange, scenes: Scene[], shotOwned = false): void {
   const source = shots[at];
   if (['broll', 'outro'].includes(source.type)) throw new Error('Spliced shots use their own assembly transition');
   const priorScene = shots[at - 1]?.scene;
   const owner = scenes.find(scene => scene.no === source.scene);
   const scope = contract().joinOwner(owner, shots[at - 1], source);
   if (scope === 'opening') throw new Error('The opening shot of a generated take has no incoming edit');
-  if (scope === 'model') throw new Error('Use story_shot.transitionCue for a cut within a generated take, or timeline.transitionCue on a timed shot');
+  if (scope === 'model') throw new Error(shotOwned ? SHOT_VIDEO_INNER_JOIN : 'Use story_shot.transitionCue for a cut within a generated take, or timeline.transitionCue on a timed shot');
   if (scope === 'part') throw new Error('Use entryTransition on the incoming scene part. Set exitTransition on the scene for the edit after its final part');
   if (scope === 'scene' && scenes.some(scene => scene.no === priorScene))
     throw new Error('Set exitTransition on outgoing scene ' + priorScene + ' with story_scene or storyboard_apply.sceneExits');
@@ -1160,6 +1194,9 @@ export function serializeBoard(win: Board, header: string[] = []): string {
 // ── Patch ───────────────────────────────────────────────────────
 
 export interface ApplyResult {
+  /** What story_scene shotVideoVersion: 1 moved, scene by scene (shot-video-raise.js). */
+  shotVideoRaise?: Array<{no: number; shots: number; calls: number; moves: number; holds: number; undecided: string[]; unlengthed: string[]; statesPlaced: number;
+    statesNotCarried: {shot: string; state: string; text: string}[]; soundsNotCarried: {shots: string[]; text: string}[]; unstated: string[]; secondsBefore: number; secondsAfter: number}>;
   file: string;
   written: boolean;
   created: boolean;
@@ -1411,7 +1448,7 @@ function syncCopiedShotAttributes(previous: Shot | undefined, shot: Shot): Shot 
     ...(copy(2) ? {visual:{...shot.visual,action}} : {})} as Shot;
 }
 
-export function patchImageDrafts(shots: Shot[], scenes: Scene[], drafts: NonNullable<StoryboardApplyArgs['imagePromptDrafts']>) {
+export function patchImageDrafts(shots: Shot[], scenes: Scene[], drafts: NonNullable<StoryboardApplyArgs['imagePromptDrafts']>, shotOwned = false) {
   const draftTargets = new Set<string>();
   for (const draft of drafts) {
     const {id,prompt} = draft;
@@ -1429,6 +1466,8 @@ export function patchImageDrafts(shots: Shot[], scenes: Scene[], drafts: NonNull
       continue;
     }
     const {role} = draft;
+    // A shot-video board plans no text for a picture it does not have.
+    if (shotOwned && shotVideo().isUnownedPicture(scenes.find(scene => scene.no === shot.scene), shot, role)) throw new Error(sceneFrameRefusal(id));
     const members = shots.filter(member => member.scene === shot.scene);
     if ((role === 'scene_start' || role === 'scene_end' || role === 'shot_reference') &&
         (!scenes.some(scene => scene.no === shot.scene) ||
@@ -1437,6 +1476,10 @@ export function patchImageDrafts(shots: Shot[], scenes: Scene[], drafts: NonNull
     shots[at] = {...shot, visual:{...shot.visual, imagePromptDrafts:{...shot.visual?.imagePromptDrafts, [role]:prompt}}};
   }
 }
+
+/** A shot-video board has no scene picture: each shot's start image opens its own call (shot-video.js). */
+export const sceneFrameRefusal = (shotId: string) => 'shot_video_owner: on this board a scene has no opening or ending picture of its own and a generated shot has no end image. Draw the start image of ' + shotId +
+  ' (role shot_reference), and a later composition of the same shot as one of its guide frames.';
 
 type SceneRoute = NonNullable<Scene['render']>;
 
@@ -1663,13 +1706,13 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
   if (next.STRUCTURE) next.STRUCTURE = {...next.STRUCTURE, scenes};
   shots = sceneRenderShots({...next, SCENES:shots});
   const transitionTargets = new Set<number>();
-  patchImageDrafts(shots, scenes, patch.imagePromptDrafts ?? []);
+  patchImageDrafts(shots, scenes, patch.imagePromptDrafts ?? [], shotVideo().isShotVideo(next));
   for (const change of patch.transitions ?? []) {
     const source = shots[change.no - 1];
     if (!source) throw new Error(`transitions: there is no shot ${change.no}`);
     if (transitionTargets.has(change.no)) throw new Error(`transitions: duplicate shot ${change.no}`);
     transitionTargets.add(change.no);
-    applyTransition(shots, change.no - 1, change, scenes);
+    applyTransition(shots, change.no - 1, change, scenes, shotVideo().isShotVideo(next));
   }
   const originalShots = Array.isArray(win.SCENES) ? win.SCENES : [];
   const numericId = (shot: Shot): number => typeof shot.id === 'string' && /^s\d{4,}$/.test(shot.id) ? Number(shot.id.slice(1)) : 0;
@@ -1765,7 +1808,7 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
       const previous = next.SCENES[index - 1];
       const scope = contract().joinOwner(scenes.find(scene => scene.no === shot.scene), previous, shot);
       if (scope === 'opening') throw new Error('The opening shot of a generated take has no incoming edit');
-      if (scope === 'model') throw new Error('Use transitionCue on the incoming generated shot');
+      if (scope === 'model') throw new Error(shotVideo().isShotVideo(next) ? SHOT_VIDEO_INNER_JOIN : 'Use transitionCue on the incoming generated shot');
       if (scope === 'part') throw new Error('Set entryTransition on the incoming scene part');
       if (scope === 'scene' && (original || scenes.find(row => row.no === previous.scene)?.exitTransition)) throw new Error('Use sceneExits to edit the outgoing scene');
     }
@@ -1799,12 +1842,29 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
   }
   for (const scene of next.STRUCTURE?.scenes ?? []) {
     const previous = win.STRUCTURE?.scenes.find(old => old.no === scene.no);
-    assertArchivedSceneDrafts(scene.videoDirection?.promptDrafts, previous?.videoDirection?.promptDrafts);
+    assertArchivedSceneDrafts(scene.videoDirection?.promptDrafts, previous?.videoDirection?.promptDrafts, win);
 
   }
   const findings: Finding[] = [...referenceNotes, ...joinNotes, ...editImpact(win, next), ...(clicheChoiceKept ? [clicheChoiceKept] : []), ...(clicheModeChanged ? [clicheModeChanged] : [])];
-  if (sceneCameraVersion(next) < sceneCameraVersion(win) || sceneCameraVersion(next) !== sceneCameraVersion(win) && ![1,2].includes(sceneCameraVersion(next)))
+  // A shot-video board has no scene-owned camera: raising one drops sceneCameraVersion with the scene's camera rows.
+  const shotOwned = shotVideo().isShotVideo(next);
+  if (!shotOwned && (sceneCameraVersion(next) < sceneCameraVersion(win) || sceneCameraVersion(next) !== sceneCameraVersion(win) && ![1,2].includes(sceneCameraVersion(next))))
     findings.push({level:'bad', code:'scene_camera_version', where:'STORY', what:'Keep sceneCameraVersion on a board with scene-owned camera moves.'});
+  if (shotVideo().isShotVideo(win) && !shotOwned)
+    findings.push({level:'bad', code:'shot_video_version', where:'STORY', what:'Keep shotVideoVersion on a board that generates one shot per call.'});
+  if (shotOwned && (next.STORY as {sceneCameraVersion?:unknown} | undefined)?.sceneCameraVersion !== undefined)
+    findings.push({level:'bad', code:'shot_video_version', where:'STORY', what:'A shot-video board has no sceneCameraVersion: each shot states its own camera work.'});
+  if (shotOwned) for (const scene of next.STRUCTURE?.scenes ?? []) {
+    const fields = shotVideo().sceneCallFields(scene);
+    if (fields.length) findings.push({level:'bad', code:'shot_video_owner', where:'S#' + scene.no,
+      what:'shot_video_owner: scene ' + scene.no + ' carries ' + fields.join(', ') + ' for one whole-scene call. On this board each shot is its own call: ' +
+        'set its length with story_shot duration, its camera work with shot_icons move and its opening state, action and closing state with shot_prompt.'});
+  } else {
+    const before = new Map((win.SCENES ?? []).map(card => [card.id, card]));
+    for (const shot of next.SCENES ?? []) if (shot.shot?.cameraWork && !before.get(shot.id)?.shot?.cameraWork)
+      findings.push({level:'bad', code:'shot_camera_work', where:String(shot.id),
+        what:'shot_camera_work: ' + shot.id + ' states its own camera work, which belongs to a shot-video board. Raise this board with story_scene shotVideoVersion: 1, or direct the move in the scene\'s cameraMoves.'});
+  }
   if ((win.STORY as {actionDecisionVersion?:number})?.actionDecisionVersion === 1 && (next.STORY as {actionDecisionVersion?:number})?.actionDecisionVersion !== 1)
     findings.push({level:'bad', code:'action_decision_version', where:'STORY', what:'Keep actionDecisionVersion on a board whose scenes state their stagedAction decision.'});
   // Reasoned holds, micro moves and unset beats change what an unlisted beat means, so a board opts in once.
@@ -2119,7 +2179,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { completingSho
         return selection.engine === 'astra-genai' && selection.model === 'minimax-h3';
       }));
     };
-    if (changed && !['no_video','stills_only'].includes(production?.mode ?? '') &&
+    if (changed && !shotVideo().isShotVideo(next) && !['no_video','stills_only'].includes(production?.mode ?? '') &&
         (!scene.videoDirection?.referenceContinuity || scene.parts?.some(part => !part.videoDirection?.referenceContinuity)) && h3())
       throw new Error('scene_reference_continuity: write the opening composition, visible bridge, closing composition and story groups on videoDirection.referenceContinuity' +
         (scene.parts?.length ? ' for part A on the scene and for each later part on parts[].videoDirection.' : '.'));
@@ -2210,14 +2270,9 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { completingSho
     const {cameraParts} = boardCameraDirections(next, episodeCameraWording(episode));
     for (const plan of cameraParts) {
       if (!promptScenes.includes(plan.sceneNo)) continue;
-      const scene = next.STRUCTURE!.scenes.find(s => s.no === plan.sceneNo)!;
-      const take = plan.part && plan.part !== 'A' ? scene.parts?.[plan.part.charCodeAt(0)-66] : scene;
-      const previous = win.STRUCTURE?.scenes?.find(s => s.no === scene.no);
-      const prior = take && 'from' in take ? previous?.parts?.find(p => p.from === take.from) : previous;
-      if (take?.videoDirection?.prompt && take.videoDirection.prompt !== prior?.videoDirection?.prompt) {
-        const cards = (next.SCENES ?? []).filter(card => card.scene === scene.no);
-        take.videoDirection.prompt = bindScenePrompt(scene,cards,plan,take.videoDirection.prompt);
-      }
+      const {scene, cards, holder, prior} = promptHolder(win, next, plan.sceneNo, plan.part);
+      if (holder?.videoDirection?.prompt && holder.videoDirection.prompt !== prior?.videoDirection?.prompt)
+        holder.videoDirection.prompt = bindScenePrompt(scene,cards,plan,holder.videoDirection.prompt);
     }
   }
   const bad = findings.some((f) => f.level === 'bad');
@@ -2310,6 +2365,7 @@ export const storySceneSchema = z.object({
   expectedBoardRevision: reviewedBoardSchema,
   path: outlinePath,
   sceneCameraVersion: z.literal(2).optional().describe('Raise a sceneCameraVersion 1 board to 2 with this write, so its scenes can take cameraHolds, cameraRest and micro moves. Beats listed nowhere keep locking until a scene sets cameraRest. A board never goes back.'),
+  shotVideoVersion: z.literal(1).optional().describe('Raise the whole board to one model call per shot, in a write of its own with scenes []. Each scene keeps what its shots share; lengths, camera rows, openings and sounds move to the shots their calls covered, and parts go. A shot no camera row named then asks for its camera work. A board never goes back.'),
   split: z.object({
     beforeShot: shotIdSchema.describe('First existing shot of the second scene. The first scene must retain at least one shot.'),
     newSceneNo: z.number().int().positive().optional().describe('Number of the second part in playback order. By default the two parts and all following scenes are numbered consecutively.'),
@@ -2334,7 +2390,7 @@ export const storySceneSchema = z.object({
     audienceSound: audienceDecisionSchema.optional(),
     // The same signs structure-contract.js reads: the value at the open and at the close.
     charge: z.object({ open: z.enum(['+', '-']), close: z.enum(['+', '-', '++', '--']) }).strict().optional(),
-  }).strict()).min(1),
+  }).strict()),
 }).strict();
 export const storyShotSchema = z.object({
   path: outlinePath,
@@ -2347,11 +2403,11 @@ export const storyShotSchema = z.object({
     scene: z.number().int().positive().describe('The scene number — written first with story_scene'),
     place: nonEmpty.optional(), locationId: nonEmpty.optional(),
     summary: nonEmpty.describe('The story this shot tells, in one sentence'),
-    referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
-    duration: z.number().finite().positive().optional().describe('Legacy edit duration. For new boards set the total on the scene or part.'),
+    referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening. On a shot-video board, the start image this shot's call opens on."),
+    duration: z.number().finite().positive().nullable().optional().describe("On a shot-video board, the seconds of a staged action that runs longer than the shot's lines: the shot's own call is sized from its lines, never shorter, on the model's clip grid. null removes a typed length. On other boards a legacy edit duration: set the total on the scene or part."),
     transitionCue: transitionCueSchema.nullable().optional(),
     timeline: shotTimelineSchema.optional(),
-  }).strict().refine(card=>card.duration === undefined || !card.timeline, 'Choose duration or an exact timeline')),
+  }).strict().refine(card=>card.duration == null || !card.timeline, 'Choose duration or an exact timeline')),
 }).strict().refine(input => input.shots.length > 0 || input.completeScene !== undefined, 'Supply shot stories or complete a scene picture plan');
 
 const emptyStructure = (): Structure => ({ version: STRUCTURE_VERSION, sequences: [], scenes: [] });
@@ -2522,14 +2578,37 @@ function splitStoryScene(args: z.infer<typeof storySceneSchema>, win: Board, st:
   return {shots:revised, scenes:parts, sequences, baseScenes, globals:renumberSceneNotes(win,numbers)};
 }
 
-function assertArchivedSceneDrafts(next: {prompt:string}[] | undefined, previous: {prompt:string}[] | undefined) {
+function assertArchivedSceneDrafts(next: {prompt:string}[] | undefined, previous: {prompt:string}[] | undefined, win: Board) {
   if (!next?.length || sameShape(next) === sameShape(previous)) return;
+  if (shotVideo().isShotVideo(win))
+    throw new Error('video_prompt_deferred: archived promptDrafts are read-only. On this board a prompt belongs to one shot: save it with prompt_write and part set to the shot id.');
   if (new Set(next.map(draft => draft.prompt)).size > 1)
     throw new Error('scene_split_required: save one complete videoDirection.prompt covering every ordered shot in the scene. Archived promptDrafts are read-only.');
   throw new Error('video_prompt_deferred: archived promptDrafts are read-only. Save the production prompt in videoDirection.prompt.');
 }
 
+/** story_scene shotVideoVersion: 1 turns the whole board into a shot-video board in one write (shot-video-raise.js). */
+function raiseShotVideo(args: z.infer<typeof storySceneSchema>): ApplyResult {
+  if (args.scenes.length || args.split || args.sceneCameraVersion)
+    throw new Error('shot_video_version: raise the board in a write of its own (scenes: []), then edit its scenes and shots');
+  const { win, sha256 } = readOutline(args.path);
+  const { raiseToShotVideo } = loadFromHere(join(REFERENCES_DIR, 'shot-video-raise.js')) as {
+    raiseToShotVideo(board: Board): {board: Board; report: ApplyResult['shotVideoRaise']};
+  };
+  // Attempts, approvals and selected takes are counted per call, so a board with takes keeps the calls they were made for.
+  const jobsFile = join(timingEpisode(scenesPath(args.path)), '.work/video-routing/state.json');
+  const jobs = existsSync(jobsFile) ? Object.keys(JSON.parse(readFileSync(jobsFile, 'utf8')).jobs ?? {}).length : 0;
+  if (jobs) throw new Error('shot_video_raise_unsupported: this episode already has ' + jobs + ' video job' + (jobs > 1 ? 's' : '') +
+    ' planned per scene or part, and their attempts, approvals and selected takes are counted by those calls. Raise a board before its first take.');
+  const { board, report } = raiseToShotVideo(win);
+  const result = writeOutline(args.path, sha256, win, board.STRUCTURE as Structure, board.SCENES, undefined, undefined, undefined, undefined,
+    {STORY:board.STORY}, args.expectedBoardRevision);
+  return {...result, shotVideoRaise:report};
+}
+
 export function writeStoryScenes(args: z.infer<typeof storySceneSchema>, requireSceneCast = false): ApplyResult {
+  if (args.shotVideoVersion) return raiseShotVideo(args);
+  if (!args.scenes.length) throw new Error('story_scene: give at least one scene');
   const { win, st, sha256 } = readOutline(args.path);
   requireEpisodeCast(args.path, win);
   if (!st.sequences.length) throw new Error('story_order: write the sequences first with story_sequence');
@@ -2541,7 +2620,7 @@ export function writeStoryScenes(args: z.infer<typeof storySceneSchema>, require
     const members = (split?.shots ?? win.SCENES)?.filter(shot => shot.scene === scene.no) ?? [];
     if (scene.videoDirection?.oneTake && members.length > 1) throw new Error('scene_one_take: this scene already has multiple shot cards');
     const existing = scenes.find(old => old.no === scene.no);
-    assertArchivedSceneDrafts(scene.videoDirection?.promptDrafts, existing?.videoDirection?.promptDrafts);
+    assertArchivedSceneDrafts(scene.videoDirection?.promptDrafts, existing?.videoDirection?.promptDrafts, win);
     if (requireSceneCast && !existing && scene.speakers === undefined)
       throw new Error('scene_speakers_required: list the speakers when creating a scene, or use [] for a silent scene');
     const first = members[0];
@@ -2645,7 +2724,8 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     const index = id ? shots.findIndex(shot => shot.id === id) : boundIndex;
     if (id || index >= 0) {
       if (index < 0) throw new Error(`story_shot: no shot with id ${id} on this board`);
-      const [old] = shots.splice(index, 1), revised = { ...old, ...story };
+      const [old] = shots.splice(index, 1), revised = { ...old, ...story } as Shot;
+      if (story.duration === null) delete revised.duration;
       if (guideFrames) revised.visual = {...old.visual, guideFrames};
       if (pictureBeat && ['broll','outro'].includes(old.type))
         throw new Error('picture_plan_key: bind a picture beat to a main shot in its scene');
@@ -3396,11 +3476,12 @@ export const shotIconsSchema = z.object({
     move: z.object({
       id: nonEmpty, reason: nonEmpty.optional(), target: nonEmpty.optional(), path: nonEmpty.optional(), on: nonEmpty.optional(), end: nonEmpty.optional(),
       dollyDirection: z.enum(['in', 'out']).optional(),
-      amplitude: z.enum(['small', 'medium', 'large']).optional(),
+      amplitude: z.enum(['small', 'medium', 'large', 'full', 'micro']).optional(),
+      scale: z.number().min(0.9).max(1.1).optional(),
       speed: z.enum(['very slow', 'slow', 'steady', 'fast', 'very fast']).optional(),
     }).strict()
       .refine((v) => v.id === 'camera.static' || !!v.reason, 'a camera move carries its reason; only camera.static may go without one').nullable().optional()
-      .describe('A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold …)'),
+      .describe('A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold …). On a shot-video board this is the shot\'s camera work and every generated shot states one: a move gives on (its cue), target, path and end, with speed slow, steady or fast; amplitude "micro" is a barely noticed move with on and target, and a micro dolly adds scale; {id:"camera.static", reason} holds the frame. null is refused there.'),
     focus: choice.extend({ from: nonEmpty.optional(), to: nonEmpty.optional(), on: nonEmpty.optional() }).strict().nullable().optional()
       .describe('A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it'),
     accents: z.array(choice.extend({ on: nonEmpty.optional() }).strict()).optional()
@@ -3412,6 +3493,18 @@ export const shotIconsSchema = z.object({
       .describe('Edit between separate cards. For generated takes use story_shot.transitionCue inside a take and story_scene.exitTransition between scenes.'),
   }).strict()).min(1),
 }).strict();
+
+/** shot_icons move as the shot's own camera work on a shot-video board: one move, or a held frame with its reason. */
+function shotCameraWork(id: string, move: NonNullable<z.infer<typeof shotIconsSchema>['shots'][number]['move']>) {
+  if (move.dollyDirection) throw new Error(`shot_icons ${id}: on a shot-video board describe a dolly zoom's travel in path`);
+  const row = {technique:move.id, cue:move.on, target:move.target, path:move.path, end:move.end, speed:move.speed, amplitude:move.amplitude, scale:move.scale, reason:move.reason};
+  const parsed = shotCameraWorkSchema.safeParse(JSON.parse(JSON.stringify(row)));
+  // The author reads the names of the move input, where the technique is id and the cue is on.
+  const input: Record<string,string> = {technique:'id', cue:'on'};
+  if (!parsed.success) throw new Error(`shot_camera_work: shot_icons ${id} move: ` +
+    parsed.error.issues.map(found => [input[String(found.path[0])] ?? found.path.join('.'), found.message].filter(Boolean).join(': ')).join('; '));
+  return parsed.data;
+}
 
 export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResult {
   const { win, st, sha256 } = readOutline(args.path);
@@ -3451,6 +3544,11 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
     const sceneMoves = st.scenes.find(scene => scene.no === shots[index].scene)?.directionDefaults?.cameraMoves;
     if (requestedMove && routed.mode !== 'still_camera' && !sceneMoves && sceneCameraVersion(win) >= 1)
       throw new Error('scene_camera_plan_missing: choose directionDefaults.cameraMoves on the scene before setting shot framing. Use [] for a deliberate hold.');
+    // On a shot-video board the generated shot states its own camera work; nothing is inherited from the scene.
+    const ownsCamera = shotVideo().isShotVideo(win) &&
+      shotVideo().isGeneratedShot(structure.scenes.find(scene => scene.no === shots[index].scene), {type:shots[index].type, shot:{render:routed}});
+    if (!ownsCamera && (requestedMove?.scale !== undefined || ['full','micro'].includes(requestedMove?.amplitude ?? '')))
+      throw new Error(`shot_icons ${id}: amplitude full or micro and scale belong to a shot's own camera work on a shot-video board. Here the scene directs them in directionDefaults.cameraMoves.`);
     // Older callers may explicitly select the default hold of a scene-owned setup.
     const sameHold = requestedMove?.id === 'camera.static' && sceneMoves &&
       !sceneMoves.some(row => row.pictureBeat === shots[index].pictureBeat);
@@ -3526,7 +3624,14 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       throw new Error('shot_icons: move.path describes the travel of a moving video camera');
     if (move?.amplitude && (routed.mode === 'still_camera' || move.id === 'camera.static'))
       throw new Error('shot_icons: amplitude describes the range of a moving video camera');
-    if (move === null) {
+    if (ownsCamera && move !== undefined) {
+      if (move === null) throw new Error(`shot_camera_required: ${id} states its camera work on this board. Hold the frame with move {id:"camera.static", reason}.`);
+      plan.cameraWork = shotCameraWork(id, move);
+      // One owner: the earlier per-shot movement fields go in the same write.
+      techniques = techniques.filter(t => !field(t.id,'movement'));
+      const {movement, speed, amplitude, target, path, cue, end, ...view} = (visual.camera ?? {}) as Record<string,unknown>;
+      visual.camera = Object.keys(view).length ? view : undefined;
+    } else if (move === null) {
       if (routed.mode === 'still_camera') throw new Error('shot_icons: a still effect is authored on the shot');
       techniques = techniques.filter(t => !field(t.id,'movement'));
       const {movement, speed, amplitude, target, path, purpose, cue, end, ...view} = (visual.camera ?? {}) as Record<string,unknown>;
@@ -3608,7 +3713,7 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
     shots[index] = { ...shots[index], shot: plan, visual, ...(shots[index].sound || Object.keys(sound).length ? {sound} : {}) } as Shot;
     if (next) {
       if (index + 1 >= shots.length) throw new Error(`shot_icons ${id}: the last shot has no next shot to join`);
-      try { applyTransition(shots, index + 1, next, st.scenes); } catch (error) { throw new Error(`shot_icons ${id} next: ${(error as Error).message}`); }
+      try { applyTransition(shots, index + 1, next, st.scenes, shotVideo().isShotVideo(win)); } catch (error) { throw new Error(`shot_icons ${id} next: ${(error as Error).message}`); }
     }
     notes.push(...promptNotes(shots[index]));
     if (vertical) {
@@ -3624,6 +3729,9 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
   }
   if (unreasoned.length) notes.push({ level: 'warn', where: 'shot_icons', what: `no why on ${unreasoned.join(', ')} — the size stands without a reason of its own` });
   const touched = new Set(args.shots.map((shot) => shot.id));
+  const undirected = shotVideo().missingCameraWork({...win, STRUCTURE:structure, SCENES:shots}).filter(id => touched.has(id));
+  if (undirected.length) throw new Error('shot_camera_required: state the camera work of ' + undirected.join(', ') +
+    ' in this call with move. A held frame is {id:"camera.static", reason}.');
   // A wide shot this call left held with no reason is named, never refused: the board does not show a move was compared there.
   const heldWide = shotDirection().held(shots).wideWithoutReason.filter((id) => touched.has(id));
   if (heldWide.length) notes.push({ level: 'warn', where: 'shot_icons', what: `wide shots held with no reason: ${heldWide.join(', ')} — the board does not show whether a move was compared there (action-direction.md step 2)` });
@@ -3725,7 +3833,11 @@ function packImageReferences(boardDir: string, files: string[], columns: number)
 }
 type ShotFrame = { id: string; name: string; revision: number; manifest: string; manifestSha256: string; stateId: string; camera: { lensMm: number } & Record<string, unknown>; endCamera: ({ lensMm: number } & Record<string, unknown>) | null;
   blocked: boolean; fingerprint: string; guideImage?: { path: string; sha256: string }; start: { path: string; sha256: string }; end: { path: string; sha256: string }; prompt: string; endPrompt: string; warnings: string[];
-  renderer: 'blender' | 'threejs'; masks: { start?: string; end?: string }; people: { id: string; color: string }[]; placement: string };
+  renderer: 'blender' | 'threejs'; masks: { start?: string; end?: string }; people: { id: string; color: string }[]; placement: string;
+  /** Every stand-in of a staged opening frame as its camera sees it (location-assets.js screenPeople). */
+  figures?: ({ id: string } & Record<string, unknown>)[];
+  /** Stand-ins whose head stands inside the staged closing frame: with the opening's, the people the take shows. */
+  entering?: string[] };
 type PanelMatch = { views: Record<string, { status: 'aligned' | 'misaligned' | 'panel_missing'; score?: number; guide: string; overlay?: string }> };
 const locationContract = () => loadFromHere(join(REFERENCES_DIR, 'location-assets.js')) as {
   requireStoryboardPreviz(win: Board, dir: string, sceneNo?: number): void;
@@ -3903,10 +4015,28 @@ function shotImageSourceBasis(path: string, id: string, request: ShotImageReques
   return createHash('sha256').update(JSON.stringify({ shot:source, priorGuideImage, format: win.FORMAT, assets, style, panels, sceneBasis, staging, facePanel: request.faceCharacter ? registeredFace(boardDir, request.faceCharacter) : undefined })).digest('hex');
 }
 
+/**
+ * What a shot-video board asks before any picture is planned. A picture is composed against its scene's
+ * camera work, so a scene with a shot that states none gets no picture. The scene has no opening or ending
+ * picture, and a generated shot has a start image and guide frames and no end image.
+ */
+function requireShotPicture(win: Board, args: {id: string; frame?: string; role?: string; guideFrame?: number}) {
+  if (!shotVideo().isShotVideo(win)) return;
+  const card = (win.SCENES ?? []).find(row => row?.id === args.id);
+  if (card?.scene === undefined) return;
+  const undirected = shotVideo().missingCameraWork(win, card.scene);
+  if (undirected.length) throw new Error('shot_camera_required: state the camera work of ' + undirected.join(', ') +
+    ' with shot_icons move before drawing a picture of scene ' + card.scene + '. A held frame is camera.static with its reason.');
+  const owner = win.STRUCTURE?.scenes.find(scene => scene.no === card.scene);
+  const names = [args.role, ...(args.guideFrame ? [] : [args.frame])];
+  if (names.some(name => shotVideo().isUnownedPicture(owner, card, name))) throw new Error(sceneFrameRefusal(args.id));
+}
+
 export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotImageRequest {
   if (args.action === 'complete') throw new Error('shot_image_action: use completeShotImage for a host completion');
   if (args.usedReferenceImages !== undefined) throw new Error('shot_image_completion_scope: usedReferenceImages belongs to host completion');
   const {win} = readOutline(args.path);
+  requireShotPicture(win, args);
   const handoff = requirePromptHandoff(timingEpisode(scenesPath(args.path)), win);
   const cards = win.SCENES ?? [];
   const card = cards[shotIndex(cards,args.id,'shot_image')];
@@ -3919,15 +4049,23 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
     throw new Error('shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references');
   const guide = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1] : undefined;
   if (args.guideFrame && !guide) throw new Error('shot_image_guide_missing: select a planned guideFrame on this shot');
-  const role = args.guideFrame ? undefined : args.role ?? (owner?.frames !== undefined && card.shot?.render?.mode === 'generated_video' ? (args.frame === 'end' ? 'scene_end' : 'shot_reference') : undefined);
+  // A scene that plans one call names its own opening and ending. On a shot-video board the picture of a generated shot is its own start image.
+  const sceneRole = owner?.frames !== undefined && card.shot?.render?.mode === 'generated_video' ? (args.frame === 'end' ? 'scene_end' : 'shot_reference') : undefined;
+  const role = args.guideFrame ? undefined : args.role ?? (shotVideo().isShotVideo(win) && shotVideo().isGeneratedShot(owner, card) ? 'shot_reference' : sceneRole);
   if (role && !owner) throw new Error('scene_image_scope: select a shot in a storyboard scene');
   const members = cards.filter(member=>member.scene === card.scene);
   if (role === 'scene_start' && members[0] !== card || role === 'scene_end' && members.at(-1) !== card)
     throw new Error('scene_image_scope: use the first card for the opening or the last card for the ending');
   const frame = role ? (role === 'scene_end' ? 'end' : 'start') : args.frame;
-  const prompt = args.prompt ?? (guide ? guide.prompt ?? guide.picture : !args.editExisting && card.visual?.imagePromptDrafts?.[role ?? frame]);
+  const drafts = card.visual?.imagePromptDrafts;
+  // A generated shot of a shot-video board has one start image, so a draft saved as its `start` is that picture's.
+  const draft = drafts?.[role ?? frame] ?? (role === 'shot_reference' && shotVideo().isShotVideo(win) ? drafts?.start : undefined);
+  // A shot that is its own call states its opening state, which the request already carries, so its start image needs no words of the caller's.
+  const fromCard = !args.editExisting && role === 'shot_reference' && shotVideo().isShotVideo(win) && latin(shotVideo().statedStates(card).before) ? '' : undefined;
+  const prompt = args.prompt ?? ((guide ? guide.prompt ?? guide.picture : !args.editExisting && draft) || fromCard);
   if (guide && (!prompt || !latin(prompt))) throw new Error('image_prompt_language: supply the selected guide composition in English');
-  if (!prompt) throw new Error('shot_image_prompt_required: supply a prompt or save an image prompt draft for this frame');
+  if (prompt === undefined || !prompt && fromCard === undefined)
+    throw new Error('shot_image_prompt_required: supply a prompt or save an image prompt draft for this frame');
   const episode = workflowEpisode(dirname(scenesPath(args.path)));
   if (episode) {
     if (card.scene === undefined) throw new Error('camera_review_scene_missing: place shot ' + args.id + ' in a scene');
@@ -4005,7 +4143,10 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   const research = researchDirection(subjects.map(subject => checkedAssetResearch(subject, boardDir)).filter(item => item !== undefined));
   const cast = contract().castOf(shot) ?? [];
   // Cast members seen without a line (shot_characters bystanders) and unnamed extras: in the picture, not in the video references.
-  if (args.bystanders && (args.frame !== 'start' || args.editExisting || args.role && args.role !== 'scene_start'))
+  // A later card of a scene call leaves them to the scene opening; a shot that is its own call draws its own.
+  const opensItsCall = !args.role || args.role === 'scene_start' ||
+    args.role === 'shot_reference' && shotVideo().isShotVideo(win) && shotVideo().isGeneratedShot(owner, shot);
+  if (args.bystanders && (args.frame !== 'start' || args.editExisting || !opensItsCall))
     throw new Error('shot_image_scope: specify bystanders when composing a new opening image');
   if (args.bystanders?.length) {
     const known = castRegistry(args.path, win);
@@ -4014,7 +4155,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       if (cast.includes(id)) throw new Error('shot_image_bystander: already listed in the visible cast: ' + id);
     }
   }
-  const seen = (args.role && args.role !== 'scene_start' ? [] : args.bystanders ?? bystandersOf(shot)).filter((id) => !cast.includes(id)), extras = String(visual.extras ?? '').trim();
+  const seen = (opensItsCall ? args.bystanders ?? bystandersOf(shot) : []).filter((id) => !cast.includes(id)), extras = String(visual.extras ?? '').trim();
   const selectedImage = imageContext(episode, args.id).selection;
   const wide = /16x9/.test(String(win.FORMAT ?? ''));
   const fixedSize = selectedImage.engine === 'gpt-image' && !gptImageContract(selectedImage.model ?? 'gpt-image-2')?.flexibleSize;
@@ -4148,12 +4289,21 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   const conciseIdentity = (selectedImage.engine === 'astra-genai-native' && ['qwen-image-fast', 'qwen-image-2.1-turbo'].includes(selectedImage.model ?? ''))
     || (selectedImage.engine === 'mlx' && mlxImageFamily(selectedImage.model ?? '') === 'qwen-2.1');
   const propPictures = propRefs(win, visibleProps, args.id, args.guideFrame ? 'guide' : args.frame, warnings);
+  // A shot that is its own call opens on its staged frame, and its start picture is that first instant: a named person
+  // outside it (one who enters during the shot, or whom its move reveals) sends this picture no panel and no words.
+  // The shot's own video call still carries them (visual.locationFrame.headed).
+  const viewerId = view?.mode === 'pov' && typeof (view as { viewerId?: unknown }).viewerId === 'string' ? (view as { viewerId: string }).viewerId : undefined;
+  const stagedOpening = !!set?.figures && args.frame === 'start' && !args.guideFrame && composition.length > 0 && selectedImage.engine !== 'host' &&
+    args.role === 'shot_reference' && shotVideo().isShotVideo(win);
+  const inOpeningFrame = (ids: string[]) => !stagedOpening ? ids : (loadFromHere(join(REFERENCES_DIR, 'staged-frame-prompt.js')) as {
+    inOpening(figures: unknown[], ids: string[], viewer?: string): string[] }).inOpening(set!.figures!, ids, viewerId);
+  const drawn = inOpeningFrame(cast), drawnSeen = inOpeningFrame(seen);
   const refs: ImageRef[] = [
     ...composition,
     ...(anchor ? [anchor] : []),
-    ...characterRefs(boardDir, win, args.id, cast, 'image', warnings, conciseIdentity),
+    ...characterRefs(boardDir, win, args.id, drawn, 'image', warnings, conciseIdentity),
     // A bystander's face and front panels identify them in this picture only; the back panel stays out to leave room.
-    ...seen.flatMap((id) => characterRefs(boardDir, win, args.id, [id], 'image', warnings, conciseIdentity).filter((ref) => !ref.id.endsWith('-back')).map((ref) => ({ ...ref, role: 'bystander' }))),
+    ...drawnSeen.flatMap((id) => characterRefs(boardDir, win, args.id, [id], 'image', warnings, conciseIdentity).filter((ref) => !ref.id.endsWith('-back')).map((ref) => ({ ...ref, role: 'bystander' }))),
     ...propPictures.refs,
     // MSR takes the start image in its background slot, so the place only conditions the picture.
     ...(typeof place === 'string' ? [{ id: `${args.id}-place`, path: place, role: 'background', use: 'image',
@@ -4248,11 +4398,11 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   // The shot's authored states, stated positively and late in the prompt; a hand or prop detail shows no face.
   const faces = !args.guideFrame && args.frame === 'start' && cast.length > 0 && !['object', 'detail'].includes(view?.subjectType ?? '') && view?.mode !== 'rear';
   const worn = faces ? expressionWords(shot) : '';
-  const blank = faces ? cast.filter((id) => !(visual.expression as Record<string, string> | undefined)?.[id]) : [];
+  const blank = faces ? drawn.filter((id) => !(visual.expression as Record<string, string> | undefined)?.[id]) : [];
   if (blank.length) warnings.push({ level: 'warn', code: 'expression_missing', where: args.id,
     what: `expression_missing: ${blank.join(', ')} ${blank.length > 1 ? 'have' : 'has'} no expression for this shot, so the model draws its default pleasant face — set it with shot_characters expression from the scene's situation, or describe brows, eyes and mouth in prompt` });
   // Head against body, wherever the crop shows a figure below the head (the Qwen path drops every other sheet word).
-  const figures = [...cast, ...seen], bodied = figures.length > 0 && !['object', 'detail'].includes(view?.subjectType ?? '') && !HEAD_ONLY_SIZES.includes(String(plan.size ?? ''));
+  const figures = [...drawn, ...drawnSeen], bodied = figures.length > 0 && !['object', 'detail'].includes(view?.subjectType ?? '') && !HEAD_ONLY_SIZES.includes(String(plan.size ?? ''));
   const heads = bodied ? headRatioSentence(win, figures) : { text: '', missing: [] };
   const fittingPanels = new Map(refs.filter(ref => ref.wardrobe === 'fitting').map(ref => [ref.id, ref]));
   const outfits = figures.flatMap(id => {
@@ -4281,7 +4431,33 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}`
       + (dutch && set.camera.rollDeg ? ' Preserve the camera roll shown in Image 1.' : dutch ? ' Image 1 is level; tilt the whole picture to the dutch angle described below.' : '')
       + (look.some((ref) => ordered.includes(ref)) ? (guide ? ` Take the place's materials, colours, light and fixed details from ${at(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at(look[0])}.`) : '');
-  const prompt = [args.guideFrame ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
+  // A shot that is its own call opens on its staged frame: the frame has decided the composition, so the request
+  // names who each stand-in is and where each look comes from (staged-frame-prompt.js) and composes nothing again.
+  const overStagedFrame = !!set?.figures && args.frame === 'start' && !args.guideFrame && !packTail && composition.length > 0 &&
+    args.role === 'shot_reference' && shotVideo().isShotVideo(win);
+  const painted = !overStagedFrame ? undefined : (loadFromHere(join(REFERENCES_DIR, 'staged-frame-prompt.js')) as {
+    stagedFramePrompt(input: Record<string, unknown>): { prompt: string; unnamed: string[]; missing: string[] } }).stagedFramePrompt({
+    figures: set!.figures,
+    people: Object.fromEntries(figures.map(id => {
+      const picture = (panel: string) => { const ref = ordered.find(item => (item as ImageRef).id === `${args.id}-${id}-${panel}`); return ref && at(ref); };
+      return [id, { face: picture('face'), body: picture('front'), back: picture('back'), expression: (visual.expression as Record<string, string> | undefined)?.[id] }];
+    })),
+    viewer: viewerId,
+    extras, opening: [opening, args.prompt].filter(Boolean).join(' '),
+    objects: [...propPictures.refs.filter(ref => ordered.includes(ref)).map(ref => `${at(ref)} shows ${ref.purpose}.`), ...propPictures.unseen, research],
+    rules: sceneRuleWords(win, shot, ['continuity', 'continuityChange', 'lighting', 'shotLight', 'attention', 'depthPolicy', 'lensPolicy']).join(' '),
+    build: [heightSentence(win, figures), heads.text, ...outfits].filter(Boolean).join(' '),
+    place: look.some(ref => ordered.includes(ref)) ? at(look[0]) : undefined,
+    style: [imagePrompts.assemble({ omitFraming: true, style: style.preset ? style : null, scene: '', tail: '' }).prompt],
+    quoted: /"[^"]+"|“[^”]+”|‘[^’]+’/.test([opening, args.prompt].join(' ')),
+  });
+  if (painted?.unnamed.length && !extras) warnings.push({ level: 'warn', code: 'staged_figure_unnamed', where: args.id,
+    what: `staged_figure_unnamed: the staged frame of ${args.id} shows ${painted.unnamed.join(', ')}, whom the card does not name — add them with shot_characters (characters, bystanders or extras in words), or move them out of the frame` });
+  // A named person who enters during the shot, or whom its move reveals, is in the closing frame and not in this picture.
+  const absent = painted ? [...cast, ...seen].filter(id => !drawn.includes(id) && !drawnSeen.includes(id) && !set?.entering?.includes(id)) : [];
+  if (absent.length) warnings.push({ level: 'warn', code: 'staged_cast_outside', where: args.id,
+    what: `staged_cast_outside: the card of ${args.id} names ${absent.join(', ')}, whom its staged frame shows neither as it opens nor as it closes — rebind the shot or take them off the card` });
+  const prompt = painted ? painted.prompt : [args.guideFrame ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
     : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame ? '' : lock,
     packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : '',
     layoutWords, research, heightSentence(win, figures), heads.text, ...outfits,
@@ -4301,7 +4477,10 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   const sent = refs.filter((ref) => ordered.includes(ref));
   const locationFrame = set && args.frame === 'start' ? { set: set.id, revision: set.revision, manifest: set.manifest, manifestSha256: set.manifestSha256, stateId: set.stateId,
     camera: set.camera, endCamera: set.endCamera, blocked: set.blocked, fingerprint: set.fingerprint, start: set.start, end: set.end,
-    renderer: set.renderer, ...(set.masks.start ? { masks: set.masks, people: set.people } : {}) } : undefined;
+    renderer: set.renderer, ...(set.masks.start ? { masks: set.masks, people: set.people } : {}),
+    // Whose head stands inside the staged frame as the shot opens or as it closes: the people the shot's own call can
+    // show. The picture itself is the opening frame, so it draws only those the opening holds.
+    ...(set.figures ? { headed: [...new Set([...set.figures.filter(figure => !figure.behind && !figure.outside).map(figure => figure.id), ...set.entering ?? []])] } : {}) } : undefined;
   const startBasis = startImageBasis({ ...shot, visual: { ...visual, ...(location ? { locationId: location } : {}), ...(args.bystanders ? {bystanders:seen} : {}), props } } as Shot, win.FORMAT, imageContextWords);
   return { episode, assetId: args.id, ...call, ...(packTail ? {originalInputs: [...sourcePaths, ...call.originalInputs]} : {}),
     canonicalPanels: true, ...(args.bystanders ? {bystanders:seen} : {}), refs: sent, ...(location ? { location } : {}), ...(locationFrame ? { locationFrame } : {}), props, prompt, warnings, startBasis };
@@ -4459,7 +4638,12 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
         images:timeline.images.map(pin => pin.role === 'start' && pin.frame === timeline.startFrame ? {...pin,path:rel} : pin)}};
     }
     if (request.sceneImageRole === 'shot_reference') {
-      shots[index] = {...shots[index], referenceImage:rel, visual:{...visual, ...staging, ...(request.bystanders ? {bystanders:request.bystanders} : {})}};
+      // On a shot-video board this picture is the shot's one start image: keep the staged frame it was painted over
+      // and how well it kept that frame, as a start image of any other card does.
+      const painted = request.locationFrame && shotVideo().isShotVideo(win) ? guideCheck(dirname(scenesPath(args.path)), request.file, request.locationFrame, args.id) : undefined;
+      if (painted) notes.push(...painted.findings);
+      shots[index] = {...shots[index], referenceImage:rel, visual:{...visual, ...staging, ...(request.bystanders ? {bystanders:request.bystanders} : {}),
+        ...(painted ? {locationFrame:painted.check ? {...request.locationFrame, check:painted.check} : request.locationFrame} : {})}};
     } else {
       const opening = request.sceneImageRole === 'scene_start';
       const sharedOpening = opening && !!owner.frames?.start && shots[index].referenceImage === owner.frames.start;
@@ -4621,11 +4805,12 @@ export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyRe
     ...(args.sound ? {sound:{...shot.sound, diegetic:args.sound}} : {})} as Shot;
   // The scene opening and its first shot can describe the same inspected frame. Later
   // shot positions remain local; a scene's reference numbers belong to its own cast list.
+  // A shot-video scene has no opening of its own: each shot's positions stay on its card.
   let structure = st;
   const members = (win.SCENES || []).filter(card => card.scene === shot.scene);
   const owner = st.scenes.find(scene => scene.no === shot.scene);
   const positions = args.openingPositions;
-  if (positions && members[0] === shot && owner?.videoDirection?.openingPositions && (!owner.frames?.start || owner.frames.start === start)) {
+  if (positions && !shotVideo().isShotVideo(win) && members[0] === shot && owner?.videoDirection?.openingPositions && (!owner.frames?.start || owner.frames.start === start)) {
     const revised = members.length === 1 ? positions : owner.videoDirection.openingPositions.map(row => {
       const local = positions.find(person => person.character === row.character);
       return local ? {...row,position:local.position} : row;
@@ -4776,9 +4961,25 @@ export function renderFindings(findings: Finding[]): string {
   const where = (r: (typeof rows)[number]) => r.shots.length + r.ids.length < 2 ? r.where
     : [r.shots.length ? `shots ${shotRanges(r.shots)}` : '', r.ids.length > 4 ? `${r.ids.slice(0, 3).join(', ')} +${r.ids.length - 3} more` : r.ids.join(', ')].filter(Boolean).join(', ');
   return rows.map(r => {
-    const limit = r.code === 'scene_boundary_review' ? ' Shared model ceiling: ' + (r.maxSeconds == null ? 'unknown' : r.maxSeconds + 's') + '.' : '';
+    // A shot-video board's finding carries no ceiling: a merged scene there is still one call per shot.
+    const limit = r.code === 'scene_boundary_review' && 'maxSeconds' in r ? ' Shared model ceiling: ' + (r.maxSeconds == null ? 'unknown' : r.maxSeconds + 's') + '.' : '';
     return `  ${mark[r.level]} ${where(r).padEnd(12)} ${r.what}${limit}`;
   }).join('\n');
+}
+
+/** What a raise to shot video moved, scene by scene, and what it left for the author. */
+function renderShotVideoRaise(report: NonNullable<ApplyResult['shotVideoRaise']>): string[] {
+  const total = (pick: (row: typeof report[number]) => number) => report.reduce((sum, row) => sum + pick(row), 0);
+  const seconds = (value: number) => Math.round(value * 10) / 10;
+  return [`Raised to one model call per shot — ${total(row => row.shots)} shots from ${total(row => row.calls)} calls. The calls ran ${seconds(total(row => row.secondsBefore))} s; the shots' lines and stated lengths come to ${seconds(total(row => row.secondsAfter))} s, and each take is at least the model's shortest clip:`,
+    ...report.flatMap(row => [
+      `  scene ${row.no}: ${row.shots} shots from ${row.calls} calls · ${row.moves} moves and ${row.holds} holds moved to their shots · ${row.statesPlaced} states placed · ${seconds(row.secondsBefore)} s → ${seconds(row.secondsAfter)} s`,
+      ...(row.undecided.length ? ['    no camera work yet (undecided): ' + row.undecided.join(', ')] : []),
+      ...(row.unlengthed.length ? ['    shared a call\'s length, which is not divided: each call follows its shot (unlengthed): ' + row.unlengthed.join(', ')] : []),
+      ...(row.unstated.length ? ['    missing a state (unstated): ' + row.unstated.join(', ')] : []),
+      ...row.statesNotCarried.map(item => `    not carried, ${item.shot} states its own ${item.state} (statesNotCarried): ${item.text}`),
+      ...row.soundsNotCarried.map(item => `    not carried, the sound of a call that ${item.shots.join(', ')} shared (soundsNotCarried): ${item.text}`),
+    ])];
 }
 
 export function renderApply(r: ApplyResult): string {
@@ -4788,6 +4989,7 @@ export function renderApply(r: ApplyResult): string {
     : bad.length ? `NOT written — ${bad.length} violation(s) in ${r.file}` : `Dry run — ${r.file} untouched`;
   const lines = [head, `  ${r.sequences} sequence(s) · ${r.scenes} scene(s) · ${r.shots} shot(s) · ${r.synced} shot label(s) synced from the structure`];
   if (r.approvalDropped && r.written) lines.push('  the stale `// approved:` line was dropped; existing task authorization is unchanged');
+  if (r.shotVideoRaise) lines.push(...renderShotVideoRaise(r.shotVideoRaise));
   if (r.board?.length) lines.push('Board as written — counts, not targets (storyboard_read level "direction" lists every shot):', ...r.board.map((line) => '  ' + line));
   lines.push('Findings:', renderFindings(r.findings));
   return lines.join('\n');

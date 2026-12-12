@@ -34612,13 +34612,13 @@ var openingPositionsSchema = external_exports.array(external_exports.object({
 }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
 var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
 var load2 = createRequire2(import.meta.url);
-var movingTechnique = sceneText.refine((id2) => {
+var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id2) => {
   const move = load2("../../skills/storyboard/references/scene-direction.js").movement(id2);
   return !!move && move !== "static";
-}, "Choose a moving camera technique. A beat that holds goes in cameraHolds or follows cameraRest.");
+}, "Choose a moving camera technique. " + whereAHoldGoes);
+var movingTechnique = movingTechniqueOr("A beat that holds goes in cameraHolds or follows cameraRest.");
 var MICRO_TECHNIQUES = ["camera.dolly-in", "camera.dolly-out", "camera.side-tracking", "camera.handheld"];
-var cameraMoveSchema = external_exports.object({
-  pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
+var cameraMoveShape = {
   technique: movingTechnique,
   cue: sceneText,
   target: sceneText,
@@ -34627,7 +34627,8 @@ var cameraMoveSchema = external_exports.object({
   speed: external_exports.enum(["slow", "steady", "fast"]).optional(),
   amplitude: external_exports.enum(["full", "micro"]).optional().describe("full (default) is a move the viewer notices and needs cue, target, path and end with drawn start and end guides. micro is a barely noticed push, pull, sideways truck or handheld breath with cue and target; it draws nothing more."),
   scale: external_exports.number().min(0.9).max(1.1).optional().describe("Subject size at the landing against the opening on a micro dolly: 1.06 pushes in 6%, 0.94 pulls back 6%. A push-in takes 1.01 to 1.10, a pull-back 0.90 to 0.99.")
-}).strict().superRefine((row, ctx) => {
+};
+function checkCameraMove(row, ctx) {
   const issue = (path7, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path7], message });
   if (row.amplitude !== "micro") {
     if (row.path === void 0) issue("path", "Required");
@@ -34643,6 +34644,23 @@ var cameraMoveSchema = external_exports.object({
   if (dolly && row.scale === void 0) issue("scale", "A micro dolly needs scale between 0.90 and 1.10");
   if (dolly > 0 && row.scale !== void 0 && row.scale < 1.01) issue("scale", "A push-in grows the subject: use a scale from 1.01 to 1.10");
   if (dolly < 0 && row.scale !== void 0 && row.scale > 0.99) issue("scale", "A pull-back shrinks the subject: use a scale from 0.90 to 0.99");
+}
+var cameraMoveSchema = external_exports.object({
+  pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
+  ...cameraMoveShape
+}).strict().superRefine(checkCameraMove);
+var whyOnBoard = sceneText.optional().describe("One English sentence: why. Kept on the board and not sent to the video model.");
+var shotMoveSchema = external_exports.object({ ...cameraMoveShape, technique: movingTechniqueOr("A held frame is camera.static with its reason."), reason: whyOnBoard }).strict().superRefine(checkCameraMove);
+var shotHoldSchema = external_exports.object({
+  technique: external_exports.literal("camera.static"),
+  reason: sceneText.describe("One English sentence: why the audience stays in this held frame. Kept on the board and not sent to the video model.")
+}).strict();
+var shotCameraWorkSchema = external_exports.unknown().transform((value, ctx) => {
+  const held = value?.technique === "camera.static";
+  const parsed = (held ? shotHoldSchema : shotMoveSchema).safeParse(value);
+  if (parsed.success) return parsed.data;
+  for (const found of parsed.error.issues) ctx.addIssue(found);
+  return external_exports.NEVER;
 });
 var sceneDefaultsSchema = external_exports.object({
   cameraMoves: external_exports.array(cameraMoveSchema).refine(
@@ -34767,6 +34785,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sound: sceneText.optional().describe("Room tone or sound from an essential action."),
   camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
 }).strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true }).partial().strict();
 function openingPrompt(prompt, positions = [], imageLabel = (index) => "Image " + index) {
   if (!positions.length) return prompt;
   const header = positions.map(({ character, images, position }) => {
@@ -35659,6 +35678,7 @@ function genaiSceneFrames(frames, model, holdToMinDuration = false) {
   return Math.max(GENAI_SCENE_FRAMES.min, GENAI_SCENE_FRAMES.step * Math.ceil((frames - 1) / GENAI_SCENE_FRAMES.step) + 1);
 }
 var LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
+var H3_SCENE_PICTURES = 9;
 var id = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
 var role = id.refine((value) => !["voice", "image"].includes(value), "voice and image name other inputs");
 var file = external_exports.string().min(1);
@@ -35707,7 +35727,7 @@ var genaiSceneSchema = external_exports.object({
   if (args.sourceVideoPath && args.model !== "minimax-h3") issue("The selected GenAI scene model does not support source video edits.");
   if (args.model === "minimax-h3") {
     const pictures = characterImages + args.references.length + args.shots.filter((shot) => shot.imagePath).length;
-    if (pictures < 1 || pictures > 9) issue("H3 scene mode takes 1..9 pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.");
+    if (pictures < 1 || pictures > H3_SCENE_PICTURES) issue(`H3 scene mode takes 1..${H3_SCENE_PICTURES} pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.`);
     if (args.sourceVideoPath) {
       const clips = [args.sourceVideoPath, ...args.motionReferencePaths ?? []];
       if (new Set(clips).size !== clips.length) issue("Use distinct source and motion clips.");

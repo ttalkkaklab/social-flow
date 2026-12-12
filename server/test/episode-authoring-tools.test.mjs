@@ -90,6 +90,37 @@ test('a scheduled B-roll breaks the camera range between consecutive storyboard 
   assert.match(prompts.videoCameraPlans[0].cameraPromptIssue,/expected 2 numbered shot paragraphs/);
 });
 
+test('a shot-video board reads and saves one video prompt per shot, bound to that shot\'s camera work', async t => {
+  const {episode, dir} = fixture(t);
+  const cards = [{id:'s0001',scene:1,summary:'The key drops.',shot:{cameraWork:{technique:'camera.static',reason:'The desk waits.'}}},
+    {id:'s0002',scene:1,summary:'The courier catches it.',shot:{cameraWork:{technique:'camera.side-tracking',cue:'The key bounces.',target:'the courier',amplitude:'micro'}}}];
+  const boards = {STORY:{shotVideoVersion:1}, SCENES:cards,
+    STRUCTURE:{sequences:[{id:'q1',scenes:[1]}],scenes:[{no:1,place:'Office',summary:'A letter arrives.',videoDirection:{sound:'Rain.',openingPositions:[]}}]}};
+  writeFileSync(join(dir,'scenes.js'),Object.entries(boards).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v)+';').join('\n'));
+  rmSync(join(episode,'.work/model-settings.json'));
+  const first = await call('prompt_read',{episode});
+  assert.deepEqual(first.videoCameraPlans.map(({part,shots}) => [part,shots.map(s=>[s.shotId,s.technique])]),
+    [['s0001',[['s0001','camera.static']]], ['s0002',[['s0002','camera.side-tracking']]]]);
+  assert.deepEqual(first.videoPrompts, [{sceneNo:1,part:'s0001',prompt:null},{sceneNo:1,part:'s0002',prompt:null}]);
+  const packet = await call('scene_camera_review',{action:'prepare',episode,sceneNo:1});
+  await call('scene_camera_review',{action:'record',episode,sceneNo:1,expectedRevision:packet.revision,review:{reviewer:'Independent reader',independent:true,verdict:'ready',
+    assessments:[{shotIds:['s0001','s0002'],observation:'The desk holds, then the camera drifts with the key.',alternative:'One wide hold.',reason:'The drift carries the eye to the courier.'}]}});
+  const write = videoPrompts => call('prompt_write',{episode,expectedSha256:first.sha256,expectedBoardRevision:first.boardRevision,videoPrompts});
+  await assert.rejects(write([{sceneNo:1,prompt:'The key drops.'}]), /scene_shot_required/);
+  await assert.rejects(write([{sceneNo:1,part:'B',prompt:'The key drops.'}]), /scene_shot_required/);
+  await assert.rejects(write([{sceneNo:1,part:'s0002',prompt:'The camera stays locked off while the courier catches the key.'}]), /scene_camera_conflict/);
+  await write([{sceneNo:1,part:'s0002',prompt:'The courier catches the key.'}]);
+  const saved = readBoard(dir).win;
+  assert.match(saved.SCENES[1].videoDirection.prompt,/^\[Storyboard camera\] [^\n]*the courier[^\n]*\nThe courier catches the key\.$/);
+  assert.equal(saved.SCENES[0].videoDirection, undefined);
+  assert.equal(saved.STRUCTURE.scenes[0].videoDirection.prompt, undefined);
+  // The sentences a plan writes for a held shot are accepted as that shot's prompt.
+  const next = await call('prompt_read',{episode});
+  await call('prompt_write',{episode,expectedSha256:next.sha256,expectedBoardRevision:next.boardRevision,
+    videoPrompts:[{sceneNo:1,part:'s0001',prompt:'Hold the camera fixed for this setup. The key drops.\nPlay the described actions in order.'}]});
+  assert.match(readBoard(dir).win.SCENES[0].videoDirection.prompt,/^\[Storyboard camera\] [^\n]*\nHold the camera fixed for this setup\. The key drops\.\nPlay the described actions in order\.$/);
+});
+
 test('Prompt routes compare both revisions and save only the requested frames, scene and parts', async t => {
   const {episode, dir} = fixture(t);
   const file = join(dir,'scenes.js');

@@ -143,6 +143,10 @@ test('the set camera states each shown person\'s side, depth and body turn in wo
   const words=L.screenPlacement(camera,actors,['mina','jun']);
   assert.match(words,/mina is at the left edge[^;]*facing the camera[^;]*nearest the camera; jun is right of centre[^;]*in profile, facing screen-right[^;]*farthest/);
   assert.equal(L.screenPlacement(camera,actors,[]),'');
+  // Someone who enters: outside the opening frame, inside the closing one once they have walked in. A staged shot
+  // reads both, so its own call may show them though its start picture does not.
+  const walks=at=>L.screenPeople(camera,[mina({position:[at,0,0],rotationZDeg:0})],['mina'])[0];
+  assert.deepEqual([walks(6).outside,walks(.5).outside],[true,false]);
 });
 test('background direction controls the world camera and rejects an opposing subject view',()=>{
   const m=structuredClone(spec);
@@ -532,6 +536,25 @@ test('camera trajectories reject contradictory landings and accept combined move
     assert.throws(()=>check(wrong),/opening camera/,angle);
     assert.doesNotThrow(()=>check(correct),angle);
   }
+});
+
+test('a shot-video shot previews at the take its call renders', () => {
+  const {framePlan}=require('../../skills/storyboard/references/sheet-previz.js');
+  const card=(id,more)=>({id,scene:1,type:'points',shot:{render:{mode:'generated_video'},location:{staging:{}}},...more});
+  const board=model=>({STORY:{shotVideoVersion:1,language:'en'},PRODUCTION:model?{videoModel:model}:{},STRUCTURE:{scenes:[{no:1,render:{mode:'generated_video'}}]},
+    SCENES:[card('s0001',{duration:7}),card('s0002',{narration:[{id:'l1',speaker:'a',delivery:'on_screen',tts:'Not yet.'}]}),card('s0003',{})]});
+  const frames=(model,weight)=>{
+    const win=board(model);
+    if (weight) win.SCENES[2].shot.location.staging.weight=weight;
+    return framePlan(win,{sceneNo:1}).map(row=>row.frames);
+  };
+  // Gateway H3 renders 17k+5 frames and never fewer than 124: seven typed seconds play as 175 frames, and a short
+  // line and a shot that states nothing play as long as they render.
+  assert.deepEqual(frames({engine:'astra-genai',model:'minimax-h3'}),[175,124,124]);
+  // A weight stored when the shots shared one call does not move frames between calls.
+  assert.deepEqual(frames({engine:'astra-genai',model:'minimax-h3'},5),[175,124,124]);
+  // With no saved model the line plays at its own length and a shot that states nothing at two seconds.
+  assert.ok(frames()[1]<frames()[2]&&frames()[2]<60);
 });
 
 test('every shot gets a clip only where the saved video route takes a motion reference clip',()=>{

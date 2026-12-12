@@ -2185,7 +2185,9 @@ shot at most — and `visual.extras`, one English description of unnamed people 
 orange bibs chasing a ball"). `shot_image` adds each bystander's face and front panels as
 `role:"bystander", use:"image"` references and writes the extras into the image prompt; when the
 saved image model has no room, the bystander panels give way before the place or the two
-characters. The video call references neither: the start image carries them and the compiled
+characters. The video call references no extras, and a bystander only where the scene declares a
+reference picture for them on a route that takes a silent face (gateway H3, a staged action scene
+or a shot's own call on a shot-video board): the start image carries them and the compiled
 video prompt says they stay in the frame without speaking. A bystander who has an on-screen line
 is refused (`shot_bystander_speaks`); the speaker belongs in `visual.character`.
 
@@ -3879,6 +3881,34 @@ channel catalog. Omit `source` on a later edit to keep the choice or pass `null`
 restore the board's default. A scene's `audienceSound` records the editorial decision
 independently. Both edits work on older boards with no `STORY.audienceSoundVersion`.
 See [situations](audience-sound/index.md) and [production timing](../../produce/references/video-sound.md#audience-effects).
+
+
+## Shot video (`STORY.shotVideoVersion: 1`)
+
+A board raised with `story_scene {shotVideoVersion: 1, scenes: []}` generates one shot per model call. The scene record keeps place, time, event, speakers, `speakerReferences`, `render`, `exitTransition`, music, `pictureBeats`, the worded policies of `directionDefaults` and, in `videoDirection`, `stagedAction`, `sound`, `dialogueVoice`, `fps`, `emotion` (its emotional arc, sent to no call), archived `promptDrafts` and an empty `openingPositions`. It has no `parts`, `frames.start` or `frames.end`, none of the call keys in `videoDirection` (`prompt`, `durationSeconds`, `h3Pacing`, `referenceContinuity`, `keyframes`, `oneTake`, `audio`, `sourceVideoPath`, `motionReferencePaths`, `action`, `camera`), no filled `openingPositions` and no camera rows in `directionDefaults` (`cameraMoves`, `cameraHolds`, `cameraRest`, `camera`); a write that adds one is refused (`shot_video_owner`). The shots of one scene join on straight cuts, and `exitTransition` is the edit after the last one. The sections after this one on scene video direction, scene parts and scene-owned camera describe a board without the marker. The shot card carries what one call needs:
+
+```js
+{
+  id: "s0112", scene: 1, pictureBeat: "king-orders",
+  duration: 7,                          // only a staged action that runs longer than the shot's lines, in seconds
+  referenceImage: "images/s0112.png",   // the start image
+  shot: {
+    cameraWork: {                       // written by shot_icons move; required on a generated shot
+      technique: "camera.dolly-in", cue: "The king lowers his hand.", target: "the king's face",
+      path: "Travel forward along the aisle toward the throne.", end: "Close on the king's eyes.", speed: "slow"
+    },
+    // or a held frame, always with its reason: {technique: "camera.static", reason: "The order lands on a still face."}
+    // or a micro move: {technique: "camera.dolly-in", amplitude: "micro", scale: 1.05, cue, target}
+    videoDesign: {before: "…", action: "…", after: "…"}   // shot_prompt: opening state, action, closing state
+  },
+  visual: {video: {openingPositions: [/* shot_prompt: where this shot's people start, inspected on the start image */]}},
+  videoDirection: {prompt: "…"}         // only what this call states itself: prompt, emotion, sound
+}
+```
+
+A shot's call is sized from what the shot holds: the seconds its lines take at the board language's rate, or a longer staged action the author states as `duration`; a shot with neither asks for the model's shortest clip, and `story_shot` `duration: null` removes a typed length. The model renders the request on its own clip grid (`video_catalog` `clipFrames`), the take is kept whole and `edit.in` and `edit.out` choose the cut. A cue sentence an earlier whole-scene call left on a shot's `performance` action events is not sent to the shot's call: its `videoDesign.action` is the one statement of what happens. One call is `video_plan {sceneNo, part: "s0112"}` and its take key is `1-s0112`. `shot_image` draws a generated shot's picture as that start image whether or not `role:"shot_reference"` is named, and refuses `scene_start`, `scene_end` and an end frame of a generated shot (`shot_video_owner`): a later composition of the same shot is one of its guide frames, and a `first_last` frame plan asks for no end image there. An image draft saved as `start` is read for that start image, and a draft for a frame the board does not have is refused the same way. Nothing stands in for the start image: a generated shot whose `referenceImage` is empty reads as having no picture and its call is refused (`shot_image_required`), also when a guide frame, a timed pin or `visual.frames.start` holds a file. The raise writes there the picture the scene-contract board read for each generated shot (a timed start pin, its call's opening, an opening guide frame or a stored start frame), so a raised board keeps every shot picture it had. Reference pictures stay in `visual.references[]` and guide frames in `guideFrames[]`, counted against the adapter's `pictureInputs`. A shot's `videoDirection` takes `prompt`, `emotion` and `sound` and no other key; the call reads those three alone. Its opening positions are the ones `shot_prompt` records on the card (`visual.video.openingPositions`), and the raise puts a call's positions there on its first shot. A route that prints opening positions (LTX scene mode) reads them as the call's opening and refuses a shot that shows a cast member with no position (`openingPositions: missing opening position for <id>`); gateway H3 prints none and states the opening through the shot's opening state (`videoDesign.before`).
+
+The raise (`shot-video-raise.js`) returns one row per scene as `shotVideoRaise`: `shots`, `calls`, `moves` and `holds` (camera rows moved to shots), `undecided` (shots left with no camera work), `unlengthed` (shots that shared a call's length, which is not divided among them), `statesPlaced`, `statesNotCarried` (`{shot, state, text}`: a continuity sentence the shot already states in other words), `soundsNotCarried` (`{shots, text}`: a later part's sound that several shots shared), `unstated` (shots still missing a state) and `secondsBefore` and `secondsAfter`. A value no shot can take refuses the raise (`shot_video_raise_unsupported`). One of them is an older shot `timeline` counted from another shot's first frame (a `startFrame` other than 0, or a `transition` other than `open`): a shot's own call starts at that shot's first frame, so its interval, pins and cues would be read from the wrong place. A timeline counted from its own shot's first frame stays on the card and still feeds that shot's call: its framing and action words reach the composed prompt, and its `openingPositions`, which `shot_prompt` writes there too, are read ahead of `visual.video.openingPositions`. A first shot whose timeline pins another opening picture than its call's refuses the raise, as a second start image does. `video_plan` refuses a shot whose timeline comes in on a transition (`scene_video_timing`).
 
 ## Scene video direction
 

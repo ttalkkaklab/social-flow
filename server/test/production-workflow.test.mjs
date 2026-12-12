@@ -142,6 +142,11 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   const setMode = mode => tool('storyboard_apply',{path:dir,draft:true,globals:{PRODUCTION:{...readBoard(dir).win.PRODUCTION,mode}}});
   await setMode('full_video');
   await tool('shot_prompt',{path:dir,id:'s0001',action:line});
+  // A shot-video board is not directed until each generated shot states its camera work.
+  const directedSource = readFileSync(boardFile,'utf8');
+  writeFileSync(boardFile,directedSource + '\nwindow.STORY.shotVideoVersion = 1;\n');
+  await assert.rejects(complete('storyboard',(await status()).boardRevision),/shot_camera_required: state the camera work of s0001 with shot_icons move/);
+  writeFileSync(boardFile,directedSource);
   await complete('storyboard',(await status()).boardRevision);
   const priorModeApproval = (await status()).boardRevision;
   await setMode('video_50');

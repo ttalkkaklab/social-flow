@@ -13,7 +13,7 @@ import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
 import { replaceBoardFile } from './routing-files.js';
-import { bindScenePrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
+import { bindScenePrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, promptHolder, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
 
 const load = nodeModule.createRequire(import.meta.url);
 const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
@@ -32,7 +32,8 @@ const storyWrite = episodeSchema.extend({
   expectedStoryStagesSha256:revision.nullable().optional(), storyStages:storyStages.optional(),
   synopsis:document.optional(), detail:detailDocument.optional(), dryRun:z.boolean().optional(),
 }).refine(input => input.storyStages || input.synopsis || input.detail, 'Supply storyStages, synopsis or detail');
-const videoPrompt = z.object({sceneNo:z.number().int().positive(), part:z.string().regex(/^[A-Z]$/).optional(),
+const videoPrompt = z.object({sceneNo:z.number().int().positive(),
+  part:z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/).optional().describe('The part letter of a scene generated in parts. On a shot-video board, the id of the shot the prompt belongs to.'),
   prompt:sceneVideoDirectionSchema.shape.prompt.unwrap()}).strict();
 const promptWrite = episodeSchema.extend({
   expectedBoardRevision:revision, expectedSha256:revision,
@@ -111,6 +112,7 @@ function writeStory(input: z.infer<typeof storyWrite>) {
   if (result.status !== 0) throw new Error(result.stderr.trim() || 'Story document writer failed');
   return JSON.parse(result.stdout);
 }
+const shotVideo = () => load(join(REFERENCES_DIR,'shot-video.js')) as {isShotVideo(board:Board):boolean};
 function videoPromptIssue(board:Board, scene:Scene) {
   const cards = (board.SCENES ?? []).filter(card => card.scene === scene.no && !['broll','outro'].includes(card.type));
   return load(join(PLUGIN_ROOT,'skills/storyboard/references/render-routing.js')).sceneVideoIssue(scene, cards);
@@ -128,9 +130,7 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
   const eligible = new Set(videoScenes.map(scene => scene.no));
   const {sceneCameraRanges, cameraParts} = boardCameraDirections(win, episodeCameraWording(episode));
   const videoCameraPlans = cameraParts.filter(part => eligible.has(part.sceneNo)).map(plan => {
-    const scene = videoScenes.find(scene => scene.no === plan.sceneNo)!;
-    const owner = plan.part && plan.part !== 'A' ? scene.parts?.[plan.part.charCodeAt(0)-66] : scene;
-    const draft = owner?.videoDirection?.prompt;
+    const draft = promptHolder(win, win, plan.sceneNo, plan.part).holder?.videoDirection?.prompt;
     if (draft && !plan.issue) {
       try { checkDraftCamera(draft,plan.shots); } catch (error) { return {...plan, cameraPromptIssue:(error as Error).message}; }
     }
@@ -143,7 +143,9 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
       ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role,prompt]) => ({id:shot.id,role,prompt})),
       ...(shot.visual?.guideFrames ?? []).flatMap((guide,i) => guide.prompt ? [{id:shot.id,guideFrame:i+1,prompt:guide.prompt}] : []),
     ]),
-    videoPrompts:videoScenes.flatMap(scene => [
+    // One prompt per model call: a scene and its parts, or each shot of a shot-video board.
+    videoPrompts:shotVideo().isShotVideo(win) ? videoCameraPlans.map(plan => ({sceneNo:plan.sceneNo, part:plan.part,
+      prompt:promptHolder(win, win, plan.sceneNo, plan.part).holder?.videoDirection?.prompt ?? null})) : videoScenes.flatMap(scene => [
       {sceneNo:scene.no, prompt:scene.videoDirection?.prompt ?? null},
       ...(scene.parts ?? []).map((part,i) => ({sceneNo:scene.no, part:String.fromCharCode(66+i), prompt:part.videoDirection?.prompt ?? null})),
     ]),
@@ -160,7 +162,8 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
   if (status.tracked && status.stage !== 'prompts') throw new Error('authoring_out_of_order: complete the directed storyboard before writing prompts');
   if (input.expectedBoardRevision !== status.boardRevision) throw new Error('head_moved: reread the directed storyboard');
   const scenes = win.STRUCTURE?.scenes ?? [];
-  patchImageDrafts(win.SCENES ?? [], scenes, input.imagePromptDrafts ?? []);
+  const shotOwned = shotVideo().isShotVideo(win);
+  patchImageDrafts(win.SCENES ?? [], scenes, input.imagePromptDrafts ?? [], shotOwned);
   const targets = new Set<string>();
   const cameraParts = input.videoPrompts ? boardCameraDirections(win, episodeCameraWording(input.episode)).cameraParts : [];
   for (const {sceneNo, part, prompt} of input.videoPrompts ?? []) {
@@ -171,12 +174,13 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
     const key = sceneNo + '-' + (part ?? 'A');
     if (targets.has(key)) throw new Error('Duplicate video prompt for ' + key);
     targets.add(key);
-    const owner = part && part !== 'A' ? scene.parts?.[part.charCodeAt(0) - 66] : scene;
-    if (!owner || part && !scene.parts?.length) throw new Error('Unknown scene part ' + key);
-    if (owner === scene && !scene.videoDirection) throw new Error('Set the scene video direction with storyboard_scene before its prompt');
-    const plan = cameraParts.find(row => row.sceneNo === sceneNo && (row.part ?? 'A') === (part ?? 'A'))!;
-    const bound = bindScenePrompt(scene,(win.SCENES ?? []).filter(card => card.scene === sceneNo),plan,prompt);
-    owner.videoDirection = {...owner.videoDirection, prompt:bound};
+    const {cards, holder} = promptHolder(win, win, sceneNo, part);
+    const plan = cameraParts.find(row => row.sceneNo === sceneNo && (row.part ?? 'A') === (part ?? 'A'));
+    if (shotOwned && (!holder || !plan)) throw new Error('scene_shot_required: on this board a video prompt belongs to one shot. Set part to the id of a generated shot of scene ' +
+      sceneNo + ' (' + cameraParts.filter(row => row.sceneNo === sceneNo).map(row => row.part).join(', ') + ').');
+    if (!holder || !shotOwned && part && !scene.parts?.length) throw new Error('Unknown scene part ' + key);
+    if (holder === scene && !scene.videoDirection) throw new Error('Set the scene video direction with storyboard_scene before its prompt');
+    holder.videoDirection = {...holder.videoDirection, prompt:bindScenePrompt(scene,cards,plan!,prompt)};
   }
   const reviewedScenes = (input.videoPrompts ?? []).map(p=>p.sceneNo);
   for (const draft of input.imagePromptDrafts ?? []) {
@@ -208,8 +212,8 @@ export const episodeAuthoringTools = [
   authoringTool('story_read', 'Read episode story', 'Read the five storyStages, episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
   authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
   authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.', cameraReview, reviewCamera),
-  authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and storyboard revisions. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings. cameraPromptIssue identifies stored drafts with wrong shot counts, missing directions or conflicting moves.', episodeSchema, readPrompts),
-  authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board. Bind each camera direction inside its numbered shot paragraph and report conflicting directions.', promptWrite, writePrompts),
+  authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and storyboard revisions. On a shot-video board (STORY.shotVideoVersion 1) a video prompt belongs to one shot: videoPrompts lists one row for each generated shot, with part its shot id. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings. cameraPromptIssue identifies stored drafts with wrong shot counts, missing directions or conflicting moves.', episodeSchema, readPrompts),
+  authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board. On a shot-video board save a video prompt for one shot with part set to its shot id; one without a shot id is refused (scene_shot_required). Bind each camera direction inside its numbered shot paragraph and report conflicting directions.', promptWrite, writePrompts),
   authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up visual styles, filming techniques and their usage guides.', z.object({}).strict(),
     () => load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/glossary.js')).readGlossary()),
 ];
