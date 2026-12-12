@@ -581,8 +581,13 @@ export function sceneShotNotes(card: Record<string,unknown>, concise = false, pr
   const english = (s: string) => s && !nonEnglishOutsideQuotes(s) ? s : '';
   const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
   const actions = notes.actions.map(english).filter(Boolean);
-  return { action:actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound:english(notes.sound), blocking:english(notes.blocking),
-    end:english(notes.end), beats:[...notes.beats, ...notes.motion].map(english).filter(Boolean) };
+  // A continuous shot carries these states together. Repeating its final pose
+  // ahead of the opening state can make the model replay the action.
+  const states = card.moments as {visible:string}[] | undefined;
+  const blocking = states?.[0]?.visible === notes.blocking ? '' : english(notes.blocking);
+  const end = states?.at(-1)?.visible === notes.end ? '' : english(notes.end);
+  return { action:actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound:english(notes.sound), blocking,
+    end, beats:[...notes.beats, ...notes.motion].map(english).filter(Boolean) };
 }
 /** What a sentence of a shot's picture direction is, so a scene over its model's prompt cap can let the optional ones go. */
 export type VisualPartKind = 'framing' | 'view' | 'focus' | 'depth' | 'accent' | 'camera' | 'design' | 'space' | 'settle' | 'expression' | 'end';

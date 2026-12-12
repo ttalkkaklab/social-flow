@@ -125,10 +125,11 @@ function picturePlacements(board, events, warn) {
   }
   const cards = new Map();
   for (const [index, shot] of (board.SCENES ?? []).entries()) {
-    if (!shot.pictureBeat || shot.type === 'broll' || shot.type === 'outro') continue;
+    const beats = require('./shot-moments.js').keys(shot);
+    if (!beats.length || shot.type === 'broll' || shot.type === 'outro') continue;
     if (!cards.has(shot.scene)) cards.set(shot.scene, []);
     const action = performedShotAction(shot,sceneByNo.get(shot.scene));
-    cards.get(shot.scene).push({action:action || '', beat:shot.pictureBeat, id:shot.id, index, playback:playbackIndex.get(index), performance:excerpts.get(index + 1) ?? []});
+    for (const beat of beats) cards.get(shot.scene).push({action:action || '', beat, id:shot.id, index, playback:playbackIndex.get(index), performance:excerpts.get(index + 1) ?? []});
   }
   const sceneOrder = (board.STRUCTURE?.sequences ?? []).flatMap(sequence => sequence.scenes);
   let picture = 0;

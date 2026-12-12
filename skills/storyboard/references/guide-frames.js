@@ -5,6 +5,7 @@ const {createHash} = require('node:crypto');
 const {sceneUnits, takeKey} = require('./scene-parts.js');
 const {shotImage} = require('./structure-contract.js');
 const {orderedSpeech} = require('./scene-direction.js');
+const video = require('./shot-video.js');
 
 const triggers = ['opening', 'speaker', 'angle', 'action_start', 'reaction', 'result', 'continuity'];
 const localPath = value => typeof value === 'string' && value.trim() && !/^([A-Za-z][\w+.-]*:|\/\/)/.test(value);
@@ -24,6 +25,7 @@ function shotRows(win, card, directory, previous) {
   const openingPath = shotImage(win, card) || card.referenceImage;
   const rows = explicit ? card.visual.guideFrames : [{triggers:['opening'], picture:beat?.opening || card.shot?.videoDesign?.before || card.summary || ''}];
   const frames = rows.filter(row => row && typeof row.picture === 'string').map(row => ({
+    ...(row.momentIds || row.sha256 ? {momentIds:row.momentIds, required:!!row.required, sha256:row.sha256} : {}),
     picture:row.picture.trim(), ...(row.cameraAnchor ? {cameraAnchor:row.cameraAnchor} : {}), triggers:triggers.filter(t => row.triggers?.includes(t)),
     path:localPath(row.path) ? row.path : null, file:imageFile(directory, row.path)
   }));
@@ -32,10 +34,15 @@ function shotRows(win, card, directory, previous) {
     opening.path = openingPath;
     opening.file = imageFile(directory, openingPath);
   }
+  for (const row of frames) if (row.file && row.sha256 &&
+      createHash('sha256').update(fs.readFileSync(row.file)).digest('hex') !== row.sha256) {
+    row.stale = true;
+    row.file = null;
+  }
   const reviewTriggers = opening ? [] : ['opening'];
   // An opening already frames the incoming speaker and camera setup.
   const speakerCues = frames.filter(row => row === opening || row.triggers.includes('speaker'));
-  if (speakerCues.length < speakerChanges.length) reviewTriggers.push('speaker');
+  if (!video.moments.composed(win) && speakerCues.length < speakerChanges.length) reviewTriggers.push('speaker');
   return {shotId:card.id, speakers, lastSpeaker:turns.at(-1), speakerChanges, explicit, opening, frames, reviewTriggers};
 }
 // Count distinct planned compositions and local image files per take. An untimed reference
@@ -83,20 +90,24 @@ function guideCoverage(win, directory) {
       const shots = unit.shotIds.map(id => byId.get(id));
       const frames = shots.flatMap(row => row.frames);
       const durations = cards.filter(card => unit.shotIds.includes(card.id)).map(card => card.duration);
-      const seconds = direction.h3Pacing?.seconds ?? direction.durationSeconds ??
+      const composed = video.moments.composed(win);
+      const card = composed && cards.find(c => c.id === unit.key);
+      const seconds = card ? video.moments.timing(card,scene,win.STORY.language).seconds : direction.h3Pacing?.seconds ?? direction.durationSeconds ??
         (durations.every(n => Number.isFinite(n) && n > 0) ? durations.reduce((a,b) => a+b, 0) : null);
       sceneSeconds = sceneSeconds !== null && Number.isFinite(seconds) && seconds > 0 ? sceneSeconds + seconds : null;
       const generated = shots.filter(shot => shot.needsOpening);
-      const target = generated.length;
-      const openings = {total:target, present:generated.filter(shot => shot.opening?.file).length};
+      // A camera anchor that also shows an acting moment occupies one input.
+      const matched = card ? frames.filter(f => !f.triggers.includes('opening') && (f.required || f.cameraAnchor)) : [];
+      const target = generated.length + matched.length;
+      const openings = {total:generated.length, present:generated.filter(shot => shot.opening?.file).length};
       const planned = new Set(frames.map(f => f.picture).filter(Boolean)).size;
       const paths = new Set(frames.map(f => f.file).filter(Boolean));
       for (const file of paths) globalFiles.add(file);
       const present = frames.filter(f => f.file).length;
       parts.push({key:takeKey(scene.no,unit.key),seconds,target,openings,planned,uniqueFiles:paths.size,
         present,pending:frames.length-present,duplicateFileUses:present-paths.size,
-        additionalPlans:generated.filter(shot => !shot.opening?.picture).length,
-        additionalImages:target-openings.present,
+        additionalPlans:generated.filter(shot => !shot.opening?.picture).length + matched.filter(f => !f?.picture).length,
+        additionalImages:target-openings.present-matched.filter(f => f?.file).length,
         shots:shots.map(({shotId,explicit,reviewTriggers,speakerChanges,frames}) => ({shotId,explicit,reviewTriggers,speakerChanges,
           frames:frames.map(({file,...row}) => ({...row,available:!!file}))}))});
     }

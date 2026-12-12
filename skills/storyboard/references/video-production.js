@@ -507,10 +507,11 @@ function read(directory, board, {verifyInputs=true} = {}) {
  },(clip,sha)=>Boolean(local(clip) && /^[a-f0-9]{64}$/.test(sha) && hash(path.resolve(dir,clip))===sha),
  candidate=>candidate.inputs.every(input=>input.changed===false || input.changed===null && hash(path.resolve(dir,input.path))===input.sha256));
  for(const {no,part,ids} of takeUnits) {
-  if(!win.STRUCTURE?.scenes?.some(scene=>scene.no===no))continue;
+  const owner=win.STRUCTURE?.scenes?.find(scene=>scene.no===no);
+  if(!owner)continue;
   const members=ids.map(id=>shots.find(shot=>shot.id===id));
   const plan=currentPlan(candidates,no,ids);
-  if(!plan && !members.some(shot=>shot.shot?.render?.mode==='generated_video'))continue;
+  if(!plan && !members.some(shot=>(shot.shot?.render?.mode ?? owner.render?.mode)==='generated_video'))continue;
   const mode=plan?.generationMode || current(ids[0],no,part)?.mode;
   if(mode)sceneModes[takeKey(no,part)]=mode;
   // A shot planned as its own call shows the pictures that call would bind, or why it cannot be planned yet.

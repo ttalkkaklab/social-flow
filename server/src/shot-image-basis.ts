@@ -51,7 +51,35 @@ export function pictureOpening(shot:Shot, scene?:Scene) {
   const {boundPictureBeat} = load('../../skills/storyboard/references/structure-contract.js') as {
     boundPictureBeat(shot:Shot,scene?:Scene):{opening:string} | undefined;
   };
-  return boundPictureBeat(shot,scene)?.opening ?? '';
+  return shot.moments?.[0]?.visible ?? boundPictureBeat(shot,scene)?.opening ?? '';
+}
+
+type GuideFrame = NonNullable<NonNullable<Shot['visual']>['guideFrames']>[number];
+
+/** A camera mark need not stand for an acting moment. It still belongs to one setup. */
+export function guideImageBasis(card:Shot,guide:GuideFrame) {
+  const id = guide.momentIds?.[0];
+  if (id) return momentImageBasis(card,id);
+  return pictureBasis(card,guide,{id:guide.id,visible:guide.picture});
+}
+
+/** A reference is valid for this camera and this instant, independent of the guide's array index. */
+export function momentImageBasis(card:Shot, momentId:string) {
+  const moment = card.moments?.find(m => m.id === momentId);
+  if (!moment) throw new Error('moment_missing: no moment ' + momentId + ' on ' + card.id);
+  const guide = card.visual?.guideFrames?.find(row => row.momentIds?.includes(momentId));
+  const {id,beatKey,visible,atFrame,referenceUse} = moment;
+  return pictureBasis(card,guide,{id,beatKey,visible,atFrame,referenceUse});
+}
+
+function pictureBasis(card:Shot,guide:GuideFrame|undefined,state:Record<string,unknown>) {
+  const {shot,visual} = card;
+  return createHash('sha256').update(JSON.stringify({...state,
+    camera:shot?.cameraWork, location:shot?.location, angle:shot?.angle, size:shot?.size,
+    cast:load('../../skills/storyboard/references/structure-contract.js').castOf(card),
+    bystanders:bystandersOf(card), background:visual?.locationId, props:visual?.props,
+    anchor:guide?.cameraAnchor, subjects:guide?.visibleSubjects, hands:guide?.visibleHands,
+    regions:guide?.visibleRegions, framing:guide?.framing})).digest('hex');
 }
 
 export function openingImageStale(win: Board, card: Shot, image: string) {

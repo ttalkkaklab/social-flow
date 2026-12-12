@@ -114,7 +114,7 @@ function productionPerformance(events) {
 }
 // One performance timeline serves video prompts and audio composition. Drafts retain
 // unknown durations; production must supply measured speech and authored action timing.
-function planScenePerformance(input, measureAudio = () => null) {
+function planScenePerformance(input, measureAudio = () => null, {minimum = false} = {}) {
   const scene = Array.isArray(input) ? {narration:input} : input;
   const lines = scene.narration || [], warnings = [];
   const timedThought = hasCuedThought(scene);
@@ -155,7 +155,8 @@ function planScenePerformance(input, measureAudio = () => null) {
     const errors = actingErrors(acting); if (errors.length) throw new Error(errors.join('; '));
     const leadInSeconds = acting.leadInSeconds ?? 0, tailOutSeconds = acting.tailOutSeconds ?? 0;
     const measured = measureAudio(line);
-    const audioSeconds = Number.isFinite(measured) && measured > 0 ? measured : null;
+    // A minimum counts the other lines, pauses and concurrent actions even if this line is silent.
+    const audioSeconds = Number.isFinite(measured) && measured > 0 ? measured : minimum ? 0 : null;
     let startSeconds = cursor, speechStartSeconds = add(cursor,leadInSeconds);
     const cue = timedThought && line.voiceoverKind === 'inner_thought' && scene.timeline.dialogueCues.find(cue => cue.lineId === line.id);
     if (cue) {

@@ -228,7 +228,7 @@ Read `storyboard_read.boundaryReview` as unverified evidence, not a verdict. Cha
 every actual playback join against holding/reframing the whole scene. Apply
 `skills/storyboard/references/shot-boundaries.md`, including its preservation audit and
 adversarial cases. Cite the information lost by merging or the redundancy kept by cutting.
-Preserve every change of speaker as a shot boundary. One speaker’s continuing lines or action may share a shot. A reveal,
+On version 2 boards keep a continuous camera run of up to 14 seconds together across turns. A reveal,
 reaction, viewpoint change or necessary spatial clarification can earn a cut. Identify the
 opening, change and consequence; flag idle tails and repeated setup rather than demanding
 shortness everywhere. Check estimated duration against the whole performance, including

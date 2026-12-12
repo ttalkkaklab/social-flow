@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { planManagedVideo, planVideo, executeVideo, routeLegacyVideo, routingContext, approveVideo, sceneVideoTiming, readShotVideoTiming, videoStatus } from '../dist/video-routing.js';
+import { previousAttempts, planManagedVideo, planVideo, executeVideo, routeLegacyVideo, routingContext, approveVideo, sceneVideoTiming, readShotVideoTiming, videoStatus } from '../dist/video-routing.js';
 import { buildLtxApiBody } from '../dist/ltx-api-video.js';
 import { generateWithReferences, seedanceReferenceSchema } from '../dist/seedance-client.js';
 import { buildVeoBody } from '../dist/veo-video.js';
@@ -21,7 +21,7 @@ import { config } from '../dist/config.js';
 import { refreshGenaiVideoCatalog } from '../dist/astra-genai-video.js';
 import { dispatchVideo, ROUTES } from '../dist/handlers.js';
 import {readBoard} from '../dist/storyboard.js';
-import { sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
+import { guideImageBasis, sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
 import { TOOLS } from '../dist/tools.js';
 import { astraGenaiBaseUrl } from '../dist/astra-genai-client.js';
 import { verifyHiggsfieldOutput } from '../dist/higgsfield-video.js';
@@ -69,11 +69,11 @@ test('a snapshot or a saved plan cannot authorize work in an unconfigured direct
   await assert.rejects(executeVideo({ episode: f.episode, planId: plan.id }, unused), /project_setup_required/);
   await assert.rejects(routeLegacyVideo('seedance_text2video', { prompt: 'A bird', outputPath: f.episode }, unused), /project_setup_required/);
 });
-function fixture(t, video = selection, auth = {}) {
+function fixture(t, video = selection, auth = {}, speech = {engine:'gemini',model:'gemini-2.5-flash-preview-tts'}) {
  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'sf-router-')));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  setupProject(root);
- settings.saveSettings(root,{video,speech:{engine:'gemini',model:'gemini-2.5-flash-preview-tts'},image:{engine:'host',model:'host-managed',host:'codex'}},{expectedRevision:settings.readSettings(root).revision,videoType:{id:'drama'},request:'Fixture selection'});
+ settings.saveSettings(root,{video,speech,image:{engine:'host',model:'host-managed',host:'codex'}},{expectedRevision:settings.readSettings(root).revision,videoType:{id:'drama'},request:'Fixture selection'});
  const episode = path.join(root,'data/c/episodes/e'); fs.mkdirSync(path.join(episode,'storyboard'),{recursive:true});
  settings.snapshotSettings(root,episode);
  approveVideo({episode,auto:true,request:'Fixture: approve every shot'});
@@ -132,8 +132,8 @@ function singleSpeakerScene(f, seconds, trackSeconds = seconds) {
  return audio;
 }
 
-async function pinnedSpeakerScene(t, operation, ids = ['hero','guest'], video = {engine:'astra-genai',model:'ltx-2.5-22b-distilled',resolution:'576x1024'}, frames = [57,56], sampleSeconds = 1) {
- const f = fixture(t,{...video,...(operation?{operation}:{})});
+async function pinnedSpeakerScene(t, operation, ids = ['hero','guest'], video = {engine:'astra-genai',model:'ltx-2.5-22b-distilled',resolution:'576x1024'}, frames = [57,56], sampleSeconds = 1, speech) {
+ const f = fixture(t,{...video,...(operation?{operation}:{})},{},speech);
  const dir = path.join(f.episode,'storyboard');
  const actors = ids.map((id,i) => {
    const tts = {engine:'gemini',voiceId:i?'Orus':'Kore',language:'en',speed:1};
@@ -1336,6 +1336,433 @@ test('staged action carries the shot pictures and their authored jobs across sce
    assert.throws(()=>planVideo(input,false),/action_composition_required.*s2/);
  });
 });
+
+test('a regrouped shot retains the most used source budget and charges each shared take once', () => {
+ const take = (part,sourceShotIds,sceneNo=1) => ({part,sourceShotIds,sceneNo});
+ const prior = [take('s0001'),take('s0001'),take('s0002'),take('s0001',undefined,2)];
+ const merged = take('s0004',['s0001','s0002']);
+ assert.equal(previousAttempts(merged,prior),2);
+ prior.push(merged);
+ assert.equal(previousAttempts(merged,prior),3);
+ assert.equal(previousAttempts(take('s0002'),prior),2);
+ assert.equal(previousAttempts(take('s0003'),prior),0);
+ assert.equal(previousAttempts(take('A'),[take(undefined)]),1);
+ const original={...take('s0001'),sourceBeatKeys:['opening','exit']};
+ assert.equal(previousAttempts({...original,sceneNo:2},[original]),1);
+ assert.equal(previousAttempts({...original,part:'s0002'},[original]),1);
+ assert.equal(previousAttempts({...original,part:'s0002',sceneNo:2},[original]),0);
+});
+
+async function departureStory(t) {
+ const {momentImageBasis} = await import('../dist/shot-image-basis.js');
+ const {shotComposition,compositionPreview} = await import('../dist/shot-composition.js');
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],
+   {engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},undefined,1,{engine:'none'});
+ const dir=path.join(f.episode,'storyboard');
+ const [scene]=f.board.STRUCTURE.scenes;
+ Object.assign(f.board.STRUCTURE,{version:'structure-v1',sequences:[{id:'travel',title:'Departure',scenes:[1]}]});
+ scene.sequence='travel';
+ const words=['Leave at 10:30. Are you ready?', 'Yes.', 'Yes.'];
+ const cast=['hero','guest'];
+ f.board.STORY={shotVideoVersion:2,shotBoundaryVersion:1,language:'en',title:'Departure'};
+ const poses=['Two friends stand near a door.','The guest reaches for the key.','The host opens the door.','The empty hall.'];
+ scene.pictureBeats=poses.map((opening,i)=>({key:'b'+i,opening,summary:opening,setupId:'hall',
+   ...(i<3?{sourceSpeech:{sentenceId:'line-'+i,source:words[i],text:words[i],start:0,end:words[i].length}}:{})}));
+ const card={id:'s0001',type:'points',scene:1,duration:8,edit:{in:0,out:8},
+   narration:words.map((tts,i)=>({id:'line-'+i,tts,speaker:cast[i%2],delivery:'on_screen'})),
+   boundaryBefore:{kind:'scene_start',reason:'Watch the departure.'},
+   shot:{size:'ms',angle:'eye',cameraWork:{technique:'camera.static',reason:'Keep both friends visible.'},
+     videoDesign:{action:'The friends leave the room.'}},
+   referenceImage:'opening.png',visual:{character:cast,video:{openingPositions:scene.videoDirection.openingPositions}},
+   moments:poses.slice(0,3).map((visible,i)=>({id:'m'+i,caption:visible,visible,beatKey:'b'+i,pictureNeed:i?'required':'opening'}))};
+ const hall={id:'s0002',type:'points',scene:1,duration:3,narration:[],referenceImage:'hall.png',visual:{},
+   boundaryBefore:{kind:'editorial_cut',reason:'Return to the empty room after the two friends leave.'},
+   shot:{size:'ms',angle:'eye',cameraWork:card.shot.cameraWork,videoDesign:{action:'The door swings shut.',after:'The door rests against its frame.'}},
+   moments:[{id:'empty',beatKey:'b3',pictureNeed:'opening',visible:poses[3]}]};
+ f.board.SCENES=[card,hall];
+ for(const shot of f.board.SCENES) {
+   const rows=shot.visual.guideFrames=shotComposition().guides(shot);
+   for(const [i,row] of rows.entries()) {
+     row.path=i?'pose-'+i+'.png':shot.referenceImage;
+     const file=path.join(dir,row.path);
+     if(!fs.existsSync(file)) execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color='+['orange','yellow','green'][i]+':s=16x16','-frames:v','1',file]);
+     row.sha256=digest(fs.readFileSync(file));
+     row.basis=momentImageBasis(shot,shot.moments[i].id);
+   }
+ }
+ f.save();
+ const preview=compositionPreview(f.board,readBoard(dir).sha256,1);
+ assert.equal(preview.status,'ready',JSON.stringify(preview.findings));
+ assert.deepEqual(preview.groups.map(g=>g.requiredImages),[3,1]);
+ const make=(n,shot=card)=>planManagedVideo({episode:f.episode,sceneNo:1,part:shot.id,requestId:'friends-'+n,maxCostUsd:0});
+ return {f,card,hall,words,cast,dir,make};
+}
+
+test('a v2 H3 prompt checks the assigned speaker and delivery even for a repeated reply outside the frame', async t=>{
+ const {card,make,f}=await departureStory(t);
+ const original=await make('script');
+ const locked=f.board.STRUCTURE.scenes[0].pictureBeats;
+ const prior=structuredClone(locked), speech=structuredClone(card.narration);
+ for(const [i,text] of ['go '.repeat(65).trim(),'…','Yes.'].entries()) {
+   card.narration[i].tts=text;
+   Object.assign(locked[i].sourceSpeech,{source:text,text,end:text.length});
+ }
+ f.save();
+ await assert.rejects(make('long'),/shot_over_14s/);
+ f.board.STRUCTURE.scenes[0].pictureBeats=prior;
+ card.narration=speech;
+ const turns=card.narration;
+ card.narration=[{...turns[0],tts:turns.map(row=>row.tts).join(' ')}];
+ f.save();
+ await assert.rejects(make('collapsed'),/shot_source_speech_changed/);
+ card.narration=turns;
+ card.videoDirection={prompt:original.promptTemplate.replace('{guest.face} speaks in the voice of {guest.voice}', 'hero says')};
+ f.save();
+ await assert.rejects(make('wrong-name'),/scene_dialogue_speaker/);
+ delete card.videoDirection;
+ for(const [delivery,voiceoverKind] of [['voiceover','inner_thought'],['off_screen',undefined]]) {
+   Object.assign(card.narration[1],{delivery,voiceoverKind});
+   f.save();
+   const template=(await make(delivery)).promptTemplate;
+   const line=template.split('\n').find(row=>row.includes('Yes.'));
+   assert.ok(line.includes('{guest.voice}'));
+   const saved=key=>{f.save();return make(delivery+'-'+key);};
+   card.videoDirection={prompt:template};
+   assert.equal((await saved('same')).promptTemplate,template);
+   card.videoDirection.prompt=template.replace(line,line.replace('{guest.voice}','{hero.voice}'));
+   await assert.rejects(saved('swap'),/scene_dialogue_speaker/);
+   card.videoDirection.prompt=template.replace(line,'{guest.face} speaks in the voice of {guest.voice}: "Yes."');
+   await assert.rejects(saved('shown'),/scene_dialogue_speaker/);
+   delete card.videoDirection;
+ }
+});
+
+test('a v2 exchange preserves two voices across three turns, approval, an editorial cut and the attempt limit', async t => {
+ const {momentImageBasis}=await import('../dist/shot-image-basis.js');
+ const {storyboardHtml}=require('../../skills/storyboard/references/storyboard-html.js');
+ const {f,card,hall,words,cast,dir,make}=await departureStory(t);
+ const plan=await make(1);
+ assert.deepEqual(plan.sourceBeatKeys,['b0','b1','b2']);
+ assert.deepEqual(plan.requiredPictures.flatMap(g=>g.momentIds),['m0','m1','m2']);
+ const expectTurns=prompt=>{
+   assert.doesNotMatch(prompt,/only (?:hero|guest) .*speaks|\[Shot 2\]/);
+   const lines=prompt.split('\n').filter(s=>s.includes('speaks in the voice of'));
+   assert.equal(lines.length,3,prompt);
+   for(const [i,line] of lines.entries()) {
+     assert.ok(line.includes('{'+cast[i%2]+'.face}') && line.includes('{'+cast[i%2]+'.voice}'),line);
+     assert.ok(line.includes('"'+words[i]+'"'),line);
+   }
+ };
+ expectTurns(plan.args.prompt);
+ card.moments[1].caption='The guest takes the key.';
+ f.save();
+ approveVideo({episode:f.episode,planIds:[plan.id],request:'Approve this staged exchange.'});
+ let submitted=0;
+ const submit=async(_,args)=>{
+   expectTurns(args.prompt);
+   submitted++;
+   return {isError:true,terminal:true,content:[{type:'text',text:'Fixture response'}]};
+ };
+ await f.execute(plan,submit);
+ for(let i=2;i<=5;i++) await f.execute(await make(i),submit);
+ assert.equal(submitted,5);
+ const {sha256}=readBoard(dir);
+ await assert.rejects(ROUTES.storyboard_apply({path:dir,expectedSha256:sha256,draft:true,
+   shots:[{no:1,shot:{...card,id:'s0099'}}]}),/shot_id_changed/);
+ assert.equal(readBoard(dir).sha256,sha256);
+ storyboardHtml(dir);
+ assert.deepEqual(storyboardHtml(dir,true),[]);
+ const saved=readBoard(dir).win.SCENES;
+ assert.deepEqual(saved.map(c=>c.boundaryBefore.kind),['scene_start','editorial_cut']);
+ assert.deepEqual(saved[0].edit,card.edit);
+ assert.deepEqual(saved[0].narration,card.narration);
+ assert.equal(saved[0].moments[1].caption,card.moments[1].caption);
+ card.videoDirection={prompt:plan.promptTemplate};
+ f.save();
+ const savedPlan=await make('saved');
+ assert.equal(savedPlan.args.prompt,plan.args.prompt);
+ expectTurns(savedPlan.args.prompt);
+ delete card.videoDirection;
+ const second=await make('hall',hall);
+ assert.deepEqual(second.shotIds,['s0002']);
+ assert.ok(!second.args.prompt.includes(words[0]));
+ card.id='s0099';
+ for(const [i,row] of card.visual.guideFrames.entries()) row.basis=momentImageBasis(card,card.moments[i].id);
+ f.save();
+ await assert.rejects(f.execute(await make(6),submit),/video_attempt_limit/);
+ assert.equal(submitted,5);
+});
+
+test('a v2 run carries every unillustrated state through H3, LTX and Seedance even with a saved action', async t=>{
+ const {shotComposition}=await import('../dist/shot-composition.js');
+ const steps=['An open hand holds a key.','The traveler hides the key inside his shoe.','He leaves empty-handed.'];
+ for (const video of [
+   {engine:'astra-genai',model:'ltx-2.5-22b-distilled',resolution:'576x1024'},
+   {engine:'seedance',model:'dreamina-seedance-2-0-260128',resolution:'720p'},
+   {engine:'astra-genai',model:'minimax-h3',resolution:'544x960'}]) {
+   const f=fixture(t,{...video,operation:'reference'});
+   const scene={no:1,frames:{},speakers:[],videoDirection:{stagedAction:false,openingPositions:[],fps:24},
+     pictureBeats:steps.map((opening,i)=>({key:'b'+i,opening,summary:opening}))};
+   const card={id:'s0001',scene:1,duration:6,narration:[],referenceImage:'opening.png',
+     boundaryBefore:{kind:'scene_start',reason:'Watch the traveler.'},
+     shot:{size:'ms',angle:'eye',cameraWork:{technique:'camera.static',reason:'Watch the door.'},
+       videoDesign:{action:'The traveler crosses the hall.'}},visual:{},
+     moments:steps.map((visible,i)=>({id:'key'+i,beatKey:'b'+i,pictureNeed:i?'none':'opening',visible}))};
+   card.visual.guideFrames=shotComposition().guides(card);
+   const [opening]=card.visual.guideFrames;
+   opening.sha256=digest(fs.readFileSync(path.join(f.episode,'storyboard',card.referenceImage)));
+   opening.basis=guideImageBasis(card,opening);
+   Object.assign(f.board,{STORY:{shotVideoVersion:2,language:'en'},SCENES:[card],STRUCTURE:{scenes:[scene]}});
+   const plan=()=>{f.save();return planVideo({episode:f.episode,sceneNo:1,part:card.id,requestId:'travel',maxCostUsd:10},false);};
+   const verify=p=>{
+     for(const prompt of [p.args.prompt,p.promptTemplate,p.sceneRequest.prompt]) {
+       const at=steps.map(step=>prompt.indexOf(step));
+       assert.ok(at[0]>=0 && at[0]<at[1] && at[1]<at[2],prompt);
+       assert.equal(prompt.split('Follow these states in order').length,2);
+     }
+   };
+   const original=plan();
+   verify(original);
+   card.moments[1].visible='The traveler hides the key under a card marked “KEY”.';
+   assert.match(plan().args.prompt,/only visible writing is the quoted words/);
+   card.moments[1].visible=steps[1];
+   card.videoDirection={prompt:'The traveler steps past the door.'};
+   const saved=plan();
+   verify(saved);
+   card.videoDirection.prompt=saved.promptTemplate;
+   verify(plan());
+   card.moments[1].visible='The traveler conceals the key behind a curtain.';
+   assert.throws(plan,/moment_prompt_stale/);
+ }
+});
+
+async function ballShot(t) {
+ const {momentImageBasis} = await import('../dist/shot-image-basis.js');
+ const {shotComposition} = await import('../dist/shot-composition.js');
+ const f=fixture(t,{operation:'reference',engine:'astra-genai',model:'minimax-h3',resolution:'544x960'});
+ const dir=path.join(f.episode,'storyboard');
+ const moments=['The ball leaves the floor.','The ball touches the white line.','The ball comes to rest.']
+   .map((visible,i)=>({id:'m'+i,beatKey:'b'+i,visible,pictureNeed:i?'required':'opening'}));
+ const scene={no:1,speakers:[],frames:{},videoDirection:{stagedAction:true,openingPositions:[],fps:24},
+   pictureBeats:moments.map(({beatKey:key,visible:opening},i)=>({key,summary:key,opening,action:{exchange:'play',phase:['start','change','reaction'][i]}}))};
+ const card={id:'s0001',scene:1,duration:1.75,narration:[],moments,referenceImage:'opening.png',
+   boundaryBefore:{kind:'scene_start',reason:'Show the line and the entire arc.'},
+   shot:{size:'fs',angle:'eye',cameraWork:{technique:'camera.static',reason:'Keep the line in view.'},
+     videoDesign:{action:'The ball bounces once and settles.'}},visual:{}};
+ const pics=card.visual.guideFrames=shotComposition().guides(card);
+ for (const [i,row] of pics.entries()) {
+   row.path=i?'pose-'+i+'.png':'opening.png';
+   const file=path.join(dir,row.path);
+   if(i) execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color='+['','blue','green'][i]+':s=16x16','-frames:v','1',file]);
+   row.sha256=digest(fs.readFileSync(file));
+   row.basis=momentImageBasis(card,moments[i].id);
+ }
+ Object.assign(f.board,{STORY:{shotVideoVersion:2,shotBoundaryVersion:1},SCENES:[card],STRUCTURE:{scenes:[scene]}});
+ const input={episode:f.episode,sceneNo:1,part:card.id,requestId:'continuous-ball',maxCostUsd:2};
+ const plan=()=>{ f.save(); return planVideo(input,false); };
+ const refresh=()=>{for(const row of pics) row.basis=guideImageBasis(card,row);};
+ return {f,scene,card,pics,plan,dir,moments,refresh};
+}
+
+test('a v2 moving shot verifies camera-only guides and retains the ordered poses during a micro dolly', async t => {
+ const {f,card,pics,plan,dir,refresh}=await ballShot(t);
+ const {compositionPreview}=await import('../dist/shot-composition.js');
+ card.shot.cameraWork={technique:'camera.follow',cue:'It rises.',target:'The ball',
+   path:'Follow the ball through the arch.',end:'The ball rests by the goal.'};
+ const preview=()=>compositionPreview(f.board,readBoard(dir).sha256,1);
+ assert.equal(preview().status,'blocked');
+ assert.ok(preview().findings.some(row=>row.code==='scene_camera_anchors'));
+ pics[0].cameraAnchor='start';
+ const end={id:'landing',triggers:['result'],picture:'The empty goal.',cameraAnchor:'end',required:true,path:'goal.png'};
+ pics.push(end);
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=pink:s=16x16','-frames:v','1',path.join(dir,end.path)]);
+ assert.equal(preview().status,'ready');
+ refresh();
+ assert.throws(plan,/moment_image_unrecorded/);
+ end.sha256=digest(fs.readFileSync(path.join(dir,end.path)));
+ assert.deepEqual(plan().requiredPictures.map(p=>p.role),['opening','guide-2','guide-3','camera-end-4']);
+ card.shot.cameraWork.path='Follow the ball through the arch to reveal a new view of the goal.';
+ refresh();
+ assert.equal(plan().shotIds.length,1);
+ card.shot.cameraWork.path='Follow the ball through the arch.';
+ refresh();
+ end.picture='A different goal.';
+ assert.throws(plan,/moment_image_stale/);
+ refresh();
+ end.sha256=pics[0].sha256;
+ assert.throws(plan,/moment_image_stale/);
+ pics.pop();
+ delete pics[0].cameraAnchor;
+ execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color=pink:s=240x320','-frames:v','1',path.join(dir,card.referenceImage)]);
+ pics[0].sha256=digest(fs.readFileSync(path.join(dir,card.referenceImage)));
+ for(const [technique,scale] of [['camera.dolly-in',1.06],['camera.dolly-out',0.94]]) {
+   card.shot.cameraWork={technique,amplitude:'micro',scale,cue:'It rises.',target:'The ball'};
+   refresh();
+   const guided=plan();
+   assert.deepEqual(guided.requiredPictures.flatMap(p=>p.momentIds||[]),['m0','m1','m2']);
+   assert.equal(guided.requiredPictures.at(-1).role,'camera-end-4');
+ }
+});
+
+test('a v2 optional guide keeps its position on the wire and its lettering even without an action summary', async t=>{
+ const {scene,card,pics,plan,moments,refresh,dir}=await ballShot(t);
+ delete card.shot.videoDesign;
+ scene.videoDirection.stagedAction=false;
+ for(const beat of scene.pictureBeats) delete beat.action;
+ moments[1].pictureNeed='optional';
+ pics[1].required=false;
+ moments[1].visible=pics[1].picture='The ball touches the chalk line marked “STOP”.';
+ refresh();
+ const result=plan();
+ assert.deepEqual(result.args.references.map(ref=>ref.id),['s0001','s0001-guide-2','s0001-guide-3']);
+ for (const prompt of [result.args.prompt,numbered(result)]) {
+   assert.match(prompt,/only visible writing is the quoted words/);
+   assert.doesNotMatch(prompt,/image text-free|no letters/);
+   for(const step of moments) assert.equal(prompt.split(step.visible).length,2,prompt);
+ }
+ card.videoDirection={prompt:result.promptTemplate};
+ assert.equal(plan().args.prompt,result.args.prompt);
+ delete card.videoDirection;
+ // The mandatory landing has priority when there is only one guide slot left.
+ card.visual.references=Array.from({length:7},(_,i)=>{
+   const file='shelf-'+i+'.png';
+   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=0x00aa0'+i+':s=16x16','-frames:v','1',path.join(dir,file)]);
+   return {id:'shelf-'+i,role:'prop',use:'video',path:file,purpose:'Keep the shelf.'};
+ });
+ const tight=plan();
+ assert.ok(tight.args.references.some(r=>r.id==='s0001-guide-3'));
+ assert.ok(!tight.args.references.some(r=>r.id==='s0001-guide-2'));
+ assert.ok(tight.args.prompt.includes(moments[1].visible));
+});
+
+test('a v2 stored prompt names the current poses exactly once and keeps the opening size', async t => {
+ const {scene,card,pics,plan,moments,refresh}=await ballShot(t);
+ for(const size of ['ms','cu','ws','fs']) {
+   card.shot.size=size;
+   refresh();
+   const original=plan();
+   card.videoDirection={prompt:original.promptTemplate};
+   assert.equal(plan().args.prompt,original.args.prompt);
+   delete card.videoDirection;
+ }
+ card.videoDirection={prompt:'Begin with {s0001-guide-3.image}, then show {s0001-guide-2.image}, and finish on {s0001.image}.'};
+ assert.throws(plan,/moment_order/);
+ for(const order of ['Begin with {s0001-guide-3.image}.','Use {s0001-guide-3.image} first.',
+   'First, show {s0001-guide-2.image}.','End on {s0001-guide-2.image}.','Use {s0001.image} as the closing pose.']) {
+   card.videoDirection.prompt=order;
+   assert.throws(plan,/moment_order/,order);
+ }
+ card.videoDirection.prompt='Use the three images in reverse order.';
+ assert.throws(plan,/moment_order/);
+ for (const timed of ['Frame 25 shows', 'Two seconds later, show', 'At second 3, show']) {
+   card.videoDirection.prompt=timed+' {s0001-guide-2.image}.';
+   assert.throws(plan,/moment_clock/);
+ }
+ delete card.videoDirection;
+ card.videoDirection={prompt:plan().promptTemplate};
+ moments[1].visible=pics[1].picture=scene.pictureBeats[1].opening='The ball touches the red line.';
+ refresh();
+ assert.throws(plan,/moment_prompt_stale/);
+ delete card.videoDirection;
+ const revised=plan();
+ assert.equal(revised.args.prompt.match(/Follow these states/g).length,1);
+ assert.ok(revised.args.prompt.includes(moments[1].visible));
+ assert.ok(!revised.args.prompt.includes('white line'));
+});
+
+test('a v2 continuous shot binds its ordered poses to one H3 request and checks what actually goes out', async t => {
+ const {f,card,pics,plan,dir,moments,refresh}=await ballShot(t);
+ const ok=plan();
+ assert.deepEqual(ok.shotIds,[card.id]);
+ assert.equal(ok.args.references.length,3);
+ assert.deepEqual(ok.requiredPictures.flatMap(p=>p.momentIds),['m0','m1','m2']);
+ assert.deepEqual(ok.actionReferenceCoverage.shots.map(p=>[p.shotId,p.phase,p.fileInRequest]),
+   ['start','change','reaction'].map(phase=>[card.id,phase,true]));
+ const order=ok.requiredPictures.map(p=>ok.args.prompt.lastIndexOf('{'+p.promptKey+'}'));
+ assert.ok(order[0]>=0 && order[0]<order[1] && order[1]<order[2]);
+ assert.ok(ok.args.prompt.includes(moments[1].visible));
+ assert.doesNotMatch(ok.args.prompt,/\[Shot 2\]/);
+ assert.equal(ok.args.shots[0].frames,124);
+ card.duration=14;
+ assert.equal(plan().args.shots[0].frames,345);
+ const paced=seconds=>planVideo({episode:f.episode,sceneNo:1,part:card.id,requestId:'custom',maxCostUsd:2,args:{pacing:{seconds}}},false);
+ assert.throws(()=>paced(5.5),/shot_time_short/);
+ assert.throws(()=>paced(14.2),/shot_over_14s/);
+ assert.equal(paced(14).args.shots[0].frames,345);
+ card.duration=337/24;
+ assert.throws(plan,/shot_over_14s/);
+ card.duration=1.75;
+ const state=moments[1].visible;
+ for(const [visible,reason] of [
+   ['Frame 25. The ball hits the line.',/moment_clock/],['At t=2.0s the ball hits the line.',/moment_clock/],
+   ['The ball hits the line on frame 10.',/moment_clock/],['Intercut with the audience in the stands.',/shot_setup_change/],
+   ['A reverse angle reveals the crowd.',/shot_setup_change/]]) {
+   moments[1].visible=pics[1].picture=visible;
+   refresh();
+   assert.throws(plan,reason,visible);
+ }
+ moments[1].visible=pics[1].picture=state;
+ refresh();
+ const middle=pics[1].path;
+ delete pics[1].path;
+ assert.throws(plan,/moment_image_missing/);
+ pics[1].path='opening.png';
+ assert.throws(plan,/action_picture_duplicate/);
+ pics[1].path=middle;
+ moments[1].visible=pics[1].picture='The ball hits a red line.';
+ assert.throws(plan,/moment_image_stale/);
+ moments[1].visible=pics[1].picture='The ball touches the white line.';
+ const note=ok.args.prompt.split('Follow these states in order without cuts: ')[1].split('\n')[0];
+ assert.doesNotMatch(note,/\d+\s*(?:s\b|seconds|frames|초)|\d+:\d+/);
+ for (const command of ['The ball bounces. Smash cut to the crowd.', 'Then cut directly. Show the crowd.',
+   'The camera cuts from the ball to a new view of the dog.', 'Then crossfade to a close-up of the dog.',
+   'Then change the camera angle to the right side.', 'Camera B takes over.', 'A new shot shows the coach.',
+   'Switch to camera two.', 'Switch back to camera B.', 'Camera three takes over.', 'Switch to the other camera.',
+   'Cut on action, showing the spectator.', 'Then we see Shot 2: the fans cheer.', 'Cut as she turns.',
+   'Cut here. The crowd cheers.', 'Cut briefly away to the audience cheering.', 'Wipe to the crowd.',
+   'Abrupt edit to an overhead angle.', 'Cutaway: A crowd waves.']) {
+   card.videoDirection={prompt:command};
+   assert.throws(plan,/shot_setup_change/);
+   delete card.videoDirection;
+   card.shot.videoDesign.after=command;
+   assert.throws(plan,/shot_setup_change/);
+   delete card.shot.videoDesign.after;
+ }
+ card.visual.locationFrame={headed:[]};
+ Object.assign(pics[0],{visibleSubjects:[]});
+ Object.assign(pics[1],{visibleSubjects:['guest','ball']});
+ card.visual.character=['guest'];
+ refresh();
+ const entry=plan();
+ assert.match(entry.args.prompt,/appearance: guest \(\{s0001-guide-2.image\}\)/);
+ assert.doesNotMatch(entry.args.prompt,/nobody else enters/);
+ card.videoDirection={prompt:entry.args.prompt};
+ assert.equal(plan().args.prompt,entry.args.prompt);
+ delete card.videoDirection;
+ delete card.visual.character;
+ delete card.visual.locationFrame;
+ delete pics[0].visibleSubjects;
+ delete pics[1].visibleSubjects;
+ refresh();
+ const reaction=path.join(dir,pics[2].path), saved=fs.readFileSync(reaction);
+ execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','color=blue:s=16x16','-frames:v','1','-compression_level','0',reaction]);
+ pics[2].sha256=digest(fs.readFileSync(reaction));
+ assert.notEqual(pics[2].sha256,pics[1].sha256);
+ assert.throws(plan,/action_picture_duplicate/);
+ fs.writeFileSync(reaction,saved);
+ pics[2].sha256=digest(saved);
+ const extra=Array.from({length:7},(_,i)=>{
+   const file='light-'+i+'.png';
+   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=0x00aa0'+i+':s=16x16','-frames:v','1',path.join(dir,file)]);
+   return {id:'lamp-'+i,role:'prop',use:'video',path:file,purpose:'Keep the blue lamp.'};
+ });
+ card.visual.references=extra;
+ assert.throws(plan,/shot_capacity_exceeded/);
+ delete card.visual.references;
+ fs.copyFileSync(path.join(dir,extra[0].path),path.join(dir,middle));
+ assert.throws(plan,/moment_image_stale/);
+});
+
 test('an action exchange sends its start, change and reaction pictures with their phase sentences, or the plan is refused', async t => {
  const f=fixture(t,{operation:'reference',engine:'astra-genai',model:'minimax-h3',resolution:'544x960'}), dir=path.join(f.episode,'storyboard');
  const paint=(file,color)=>execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color='+color+':s=16x16','-frames:v','1',path.join(dir,file+'.png')]);
@@ -3265,13 +3692,13 @@ test('new H3 takes preserve speech and source music while all new score goes to 
    'An orchestral score swells as the door opens.', 'No background music until the reveal.',
    'Add music for the reveal.', 'No music until the reveal.', 'Music: soft strings under the dialogue.',
    'A driving soundtrack builds under the chase.', 'Compose a melancholic score for the reveal.',
-   'The score should swell under the dialogue.', 'Music: none until the reveal.',
+   'The score should swell under the dialogue.', 'Music: none until the reveal.', 'No speech or music until the rider falls.',
    'The radio plays music and add a cinematic cue under the dialogue.', 'Add a piano score.',
    'Soft strings rise beneath her last words.', 'Fade in a piano underneath the dialogue.']) {
    scene.videoDirection.prompt=first.promptTemplate+'\n'+instruction; f.save();
    assert.throws(()=>plan('conflicting-direction'),/scene_music_conflict/);
  }
- const localSound='Background music: none. Background music plays from the radio. Music is heard from the radio. The radio music cuts out when she pulls the plug. The violinist plays orchestral music in the square. She opens a music box. He checks the score.';
+ const localSound='No speech or music. No dialogue, narration, or background music. Background music: none. Background music plays from the radio. Music is heard from the radio. The radio music cuts out when she pulls the plug. The violinist plays orchestral music in the square. She opens a music box. He checks the score.';
  scene.videoDirection.prompt=first.promptTemplate+'\n'+localSound;f.save();
  assert.ok(wire(plan('diegetic-radio')).includes(localSound));
  scene.videoDirection.prompt=first.promptTemplate.replace('No background music. Preserve the sounds made within the scene.','She reads the label "No background music".');f.save();

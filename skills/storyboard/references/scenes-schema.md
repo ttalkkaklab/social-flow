@@ -286,7 +286,7 @@ One short is a book, a sequence is a paragraph, a scene is a sentence, a shot is
 A short is usually one sequence. A scene breaks when place or time changes, or a completed
 value turn gives way to a new event. Within it, keep a continuous exchange or action in one
 shot when its framing can show all relevant cues. Split when a new view changes what the
-viewer notices; a new sentence can stay on the shot. A different speaker needs a new card.
+viewer notices. On version 2 a new sentence or reply can stay on the same shot.
 
 `type` (cover/points/quote/broll/outro) is the kind of screen. The **playback role** is `beat`.
 It's orthogonal to the grammar axis.
@@ -1132,7 +1132,9 @@ resolves supported generator arguments; `plan_video` carries the same acting con
 Legacy lines without `acting` keep baseline delivery. Neither the field nor a successful
 plan certifies the resulting expression or prosody. See the speech contract for examples.
 
-A shot carries at most one spoken sentence by one speaker in one camera setup. The sentence stays whole on that shot, whatever its length. A change of camera composition or shot size opens another shot. Start a new shot before a different character speaks. Preserve line IDs across the cut. Keep the shots together in one generation request. If their voices exceed the model’s capacity, generate the scene in parts (`story_scene` `parts`) at the shot where the next pair of speakers begins; the scene keeps its number.
+Use a separate entry for each attributed turn. In version 2 the camera can follow multiple
+sentences and speakers within one shot. Preserve each source span and check the selected
+model's voice inputs. Older shot-boundary boards require one speaker and sentence per shot.
 
 > The example and the character caps below are story-v1 guidance for resumed boards. A
 > `speechPlanVersion:1` board writes every entry in the shape above — `id`, `speaker`,
@@ -3883,6 +3885,76 @@ independently. Both edits work on older boards with no `STORY.audienceSoundVersi
 See [situations](audience-sound/index.md) and [production timing](../../produce/references/video-sound.md#audience-effects).
 
 
+## Continuous shots
+
+Choose `shotVideoVersion: 2` on a new generated board with `storyboard_scene` and
+`scenes: []` after `storyboard_sequence`. Write scenes next. Each `pictureBeats[]` entry
+describes evidence the audience needs. Reuse `setupId` for a continuing view.
+A held camera cannot cover two different setups. State the
+scene's `videoDirection.stagedAction` decision. Give each action exchange distinct ordered
+`start`, `change` and `reaction` beats. They can all fit on one shot.
+
+On a single camera run of up to 14 seconds, keep consecutive lines, speakers, poses and
+reframing together. State the first boundary as `scene_start`. Explain a `setup_cut`,
+`editorial_cut`, `time_cut` or `duration_cut` by what the viewer sees and when.
+Use a natural break if a longer performance requires another call. Preserve all speech,
+order, pauses, overlaps, screen direction, prop ownership and entry and exit states.
+An unmeasurable line or an untimed solo action still leaves the rest of the
+performance as a minimum. Supply the staged total before approving the take.
+Keep an H3 pace override between that total and 14 seconds. The adapter rounds
+up to the model's frame grid only after the shot passes this check.
+
+When a beat locks source dialogue, give each utterance a distinct
+`sourceSpeech.sentenceId` and preserve its `source`, `text` and UTF-16 offsets.
+Include `sourceSpeech.speaker` when the script identifies the speaker.
+A single turn can contain several sentences. Keep separate turns in order on
+the same shot. For fragments of one line, repeat its `sentenceId` and speaker
+on the adjacent narration entries.
+
+For example, these three moments cover two beats on one held shot.
+
+```json
+{
+  "scene": 1,
+  "place": "Bus stop",
+  "summary": "She gives her fare to the child.",
+  "duration": 6,
+  "boundaryBefore": {"kind": "scene_start", "reason": "Show both hands and the fare."},
+  "cameraWork": {"technique": "camera.static", "reason": "The coin stays in sight."},
+  "moments": [
+    {"id": "palm", "beatKey": "fare", "visible": "A coin rests on her palm.", "pictureNeed": "opening", "caption": "Her last coin"},
+    {"id": "pass", "beatKey": "fare", "visible": "The coin lies between their hands.", "pictureNeed": "required", "caption": "The handoff"},
+    {"id": "gift", "beatKey": "gift", "visible": "The child closes his hand.", "pictureNeed": "required", "caption": "Fare received"}
+  ]
+}
+```
+
+Use `pictureNeed: "optional"` for a useful extra pose and `"none"` for a state conveyed
+by direction alone. Supply descriptions in order. Keep times, labels and arrows off the
+pictures and leave per-picture times out of the prompt. `atFrame` is an optional Blender
+sample. A guide from a different angle can show a pose with `referenceUse: "pose"`.
+A camera anchor always describes the actual composition. Use `momentIds: ["pass"]` on
+a matching camera guide to reuse one drawing for both purposes. A full move needs its
+start, any necessary via composition and end. Name the people and props in
+`visibleSubjects` and specify `visibleHands` or `visibleRegions` for critical details.
+
+Read the current board hash and call `shot_composition_preview` with `path`, `sceneNo`,
+`expectedSha256` and the complete ordered `draft` array. A `ready` result signs this
+version of the proposed shots. Save the same rows with `storyboard_shot` as `shots`
+alongside `path`, `expectedSha256`, `proposalId` and `completeScene`. Repeat the preview
+after a change. `completeScene` checks coverage. It cannot invent extra shots.
+`storyboard_read.shotCompositions` shows the groups, length source and blockers.
+
+Inspect the opening and record it with `shot_image`. Use its one-based `guideFrame`
+for each later picture. A required image must have a verified file and matching staging.
+Check `video_plan` for that `sceneNo` and `part` equal to the shot ID. Check
+`requiredPictures`, the bound labels in the final prompt, model capacity and approvals.
+Recheck after any input changes. The model's frame grid may add a handle beyond the
+authored run. Decide the trim from playback.
+
+A preview of an older board is read-only. It can suggest joins. Leave existing shots,
+jobs, selected takes and approvals on their recorded version. An unknown version
+cannot be used for writing or submission.
 ## Shot video (`STORY.shotVideoVersion: 1`)
 
 A board raised with `story_scene {shotVideoVersion: 1, scenes: []}` generates one shot per model call. The scene record keeps place, time, event, speakers, `speakerReferences`, `render`, `exitTransition`, music, `pictureBeats`, the worded policies of `directionDefaults` and, in `videoDirection`, `stagedAction`, `sound`, `dialogueVoice`, `fps`, `emotion` (its emotional arc, sent to no call), archived `promptDrafts` and an empty `openingPositions`. It has no `parts`, `frames.start` or `frames.end`, none of the call keys in `videoDirection` (`prompt`, `durationSeconds`, `h3Pacing`, `referenceContinuity`, `keyframes`, `oneTake`, `audio`, `sourceVideoPath`, `motionReferencePaths`, `action`, `camera`), no filled `openingPositions` and no camera rows in `directionDefaults` (`cameraMoves`, `cameraHolds`, `cameraRest`, `camera`); a write that adds one is refused (`shot_video_owner`). The shots of one scene join on straight cuts, and `exitTransition` is the edit after the last one. The sections after this one on scene video direction, scene parts and scene-owned camera describe a board without the marker. The shot card carries what one call needs:

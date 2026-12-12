@@ -102,7 +102,8 @@ export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:strin
       // A quoted inscription can share the frame with speech. Keep its visible carrier explicit.
       const lead = words.slice(0,quote.index).split(/[.!?\n]/).at(-1) ?? '';
       const inscription = /\b(?:sign|label|lettering|inscription|engraving|poster|placard|screen|display|badge|note|page|card|paper|envelope|ticket|shirt|book|wall|door|tag|stamp|banner|plaque)\b[^:;,!?]{0,65}\b(?:reads?|says?|shows?|displays?|bears?|spells?|marked|printed|engraved|labeled|labelled|written|stamped|painted|reading)\s*[:=]?\s*$/iu;
-      return inscription.test(lead) ? [] : [value];
+      const marking = /\b(?:marked|engraved|printed|inscribed|painted|labelled|labeled|stamped)\s+(?:with\s+)?[:=]?\s*$/iu;
+      return inscription.test(lead) || marking.test(lead) ? [] : [value];
     });
   }
   if (JSON.stringify(spokenWords(prompt)) !== JSON.stringify(script))
@@ -260,6 +261,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
   const shots = cards.map((s,i) => ({
     id:s.id ?? 'shot-' + (i+1), action:s.summary ?? s.title, camera:s.visual?.camera, framing:s.shot?.size,
     // A reader sees what the take will read: on a shot-video board a shot's call takes its action from its states.
+    ...(s.moments ? {moments:s.moments, boundaryBefore:s.boundaryBefore, duration:s.duration, edit:s.edit} : {}),
     techniques:s.shot?.techniques, performance:(shotCard(s) as Shot).performance, dialogue:s.narration?.map(n=>[n.speaker,n.tts]),
     ...(scene?.directionDefaults?.cameraMoves ? {pictureBeat:s.pictureBeat, plannedCamera:resolvedDirection(scene,[s]).shots[0].camera} : {}),
     ...(s.shot?.backgroundAction ? {backgroundAction:s.shot.backgroundAction}

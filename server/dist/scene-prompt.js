@@ -272,6 +272,10 @@ export function resolveScenePrompt(template, { slots, unlabeled, ambiguous }, ch
         report('error', 'prompt_too_long', `${prompt.length} UTF-16 units; this adapter takes ${checks.schemaLimit}`);
     return { prompt, body, issues };
 }
+/** A quoted part of an approved line can cue a gesture. Other quotes identify visible lettering. */
+export function hasVisualText(direction, spoken) {
+    return [...quotedSegments(direction, spoken)].some(quote => !spoken.some(words => words.includes(quote[0].slice(1, -1))));
+}
 /** The submitted prompt with its numbers turned back into names: the editable storyboard prompt. */
 export function scenePromptTemplate(prompt, { slots }, header = '', lines) {
     const names = new Map();
@@ -372,8 +376,11 @@ export function assertSceneDialogue(template, expected, cast, composed, nativeDi
             throw new Error('scene_dialogue_mismatch: keep exactly the approved spoken lines in scene order');
         if (line.shotNumber !== undefined && currentShot !== line.shotNumber)
             throw new Error('scene_dialogue_shot: keep each spoken line in its approved shot ' + line.shotNumber);
-        if (line.speaker && clause.trim() !== attributions[index - 1] && !grammar.ownsTurn(clause, line.speaker, line.delivery) &&
-            (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause, line.speaker, line.delivery)))
+        // Narration and inner thoughts carry a delivery cue as well as a voice.
+        // A physical attribution with the right name would change the performance.
+        if (line.speaker && clause.trim() !== attributions[index - 1] &&
+            (line.delivery === 'voiceover' || !grammar.ownsTurn(clause, line.speaker, line.delivery) &&
+                (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause, line.speaker, line.delivery))))
             throw new Error('scene_dialogue_speaker: introduce the quote directly with its approved speaker. Put complex blocking in a preceding sentence');
         const previous = expected[index - 2];
         if (!modelPacedTurns && previous?.speaker && line.speaker && previous.speaker !== line.speaker &&

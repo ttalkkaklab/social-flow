@@ -65,6 +65,8 @@ const shotHoldSchema = z.object({ technique: z.literal('camera.static'),
  * A shot's own camera work on a shot-video board (shot-video.js): one uninterrupted move with its cue,
  * target, path and landing, or camera.static, a held frame with the reason the audience stays in it.
  */
+// Use the concrete variants for MCP discovery. The board reader below gives field-specific errors.
+export const shotCameraWorkInputSchema = z.union([shotHoldSchema, shotMoveSchema]);
 export const shotCameraWorkSchema = z.unknown().transform((value, ctx) => {
     const held = value?.technique === 'camera.static';
     const parsed = (held ? shotHoldSchema : shotMoveSchema).safeParse(value);

@@ -55,7 +55,7 @@ function context(win,index,dir){
   const sheetModels=b.staging?sheets.sources(b.staging,dir):[];
   let waypoints=[];
   if(b.staging){
-    const cast=[...(require('./structure-contract.js').castOf(s)||[]),...(s.visual?.bystanders||[])];
+    const cast=openingCast(s);
     const view=s.visual?.camera?.view;
     const actors=C.actorsAt(b.blocking,'start');
     const opening=()=>shotCamera(m,{stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
@@ -91,6 +91,18 @@ function context(win,index,dir){
     }
     camera={width:camera.width,height:camera.height,...pose(keys[0]),end:pose(keys.at(-1))};
     waypoints=sheets.checkCamera(scene,s,keys);
+    if(require('./shot-moments.js').composed(win) && s.moments) {
+      const {frames}=require('./shot-moments.js').timing(s,scene,win.STORY.language);
+      for (const [i,g] of (s.visual?.guideFrames||[]).entries()) {
+        if(g.cameraAnchor || g.triggers?.includes('opening') || !g.momentIds?.length) continue;
+        const index=s.moments.findIndex(m=>m.id===g.momentIds[0]);
+        if(index<=0)throw new Error('moment_missing: check the guide on '+s.id);
+        // Sample the Blender pose, leaving the timing of each gesture to the video model.
+        const frame=s.moments[index].atFrame;
+        const at=Number.isInteger(frame)&&frames>1 ? frame/(frames-1) : index/(s.moments.length-1);
+        waypoints.push({guideFrame:i+1,at});
+      }
+    }
   }
   const ratio=win.FORMAT==='youtube-long-16x9'?16/9:9/16;
   if(win.FORMAT&&Math.abs(camera.width/camera.height-ratio)>.002)throw new Error('location camera aspect differs from episode FORMAT');
@@ -110,9 +122,15 @@ function locationPrompt(m,b,phase,english=false,composition=true){
     'The location reference controls architecture, fixed objects, materials and their spatial relationships.',invariants.length?`Preserve: ${invariants.join('; ')}.`:'',
     b.mustShow?.length?`Required landmarks: ${b.mustShow.join(', ')}.`:'',C.blockingPrompt(b.blocking,phase)].filter(Boolean).join(' ');
 }
+// A person who enters during a move belongs to the shot but does not widen its opening crop.
+function openingCast(s){
+  const cast=[...(require('./structure-contract.js').castOf(s)||[]),...(s.visual?.bystanders||[])];
+  const {entersLater}=require('./shot-moments.js');
+  return cast.filter(id=>!entersLater(s,id));
+}
 function openingSubjects(s){
   const view=s.visual?.camera?.view,size=s.shot?.size,frame=PERSON_SPAN[size]?size:COMPOSED[size]||'ms';
-  const cast=[...(require('./structure-contract.js').castOf(s)||[]),...(s.visual?.bystanders||[])];
+  const cast=openingCast(s);
   const observer=view?.viewerId,mode=view?.mode||shotViewpoint(s)||(s.shot?.angle==='over'?'ots':size);
   const detail=view?.target || ['object','detail'].includes(view?.subjectType) || s.shot?.cutRole==='insert' || size==='insert';
   const attention=view?.subjectId||(!detail&&cast.find(id=>id!==observer));
@@ -247,6 +265,7 @@ function signature(ctx){return digest({...(ctx.b.staging?{staging:ctx.b.staging,
     ctx.s.shot?.arrangement,ctx.s.shot?.depth,ctx.s.shot?.coverage,ctx.s.shot?.lineNeutral,ctx.s.shot?.lineCrossing,ctx.s.timeline?.framing],
   locationId:[ctx.s.locationId,ctx.scene?.locationId,ctx.s.visual?.locationId||ctx.s.locationId||ctx.scene?.locationId||ctx.b.id],
   renderMode:ctx.scene?.render?.mode||ctx.s.shot?.render?.mode,stillCamera:ctx.s.shot?.render?.camera,
+  ...(ctx.s.moments?{moments:require('./shot-moments.js').performanceMoments(ctx.s),waypoints:ctx.waypoints}:{}),
   scene:ctx.s.scene,pictureBeat:ctx.s.pictureBeat,techniques:ctx.s.shot?.techniques,sceneDirection:ctx.scene?.directionDefaults,
   beat:ctx.scene?.pictureBeats?.find(beat=>beat.key===ctx.s.pictureBeat),
   cast:[ctx.s.visual?.character,ctx.s.visual?.characters,ctx.s.visual?.bystanders,ctx.s.visual?.extras,ctx.s.visual?.expression],
@@ -335,6 +354,10 @@ function currentPreview(ctx,dir,fingerprint,frames,fps,clips){
   return previewFiles(ctx,dir,preview);
 }
 // A storyboard preview has its own playback clock. It never edits provider inputs or authored shot durations.
+// Render a complete in-memory direction before publishing the board revision that owns it.
+function stageAnimatic(win,dir,args){
+  return sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips));
+}
 function stagingClip(win,index,dir,frames,fps,clips){
   const ctx=context(win,index,dir), fingerprint=signature(ctx);
   if(!/^s\d{4,}$/.test(ctx.s.id)) throw new Error('Stable shot id required');
@@ -795,9 +818,11 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
     const ctx=context(win,index,dir), fingerprint=signature(ctx);
     const guide=s.visual?.stagingPreview;
     if(!guide || guide.fingerprint!==fingerprint)throw new Error('blender_previz_required: render the current staging sheet for '+s.id+' with location_manage action animatic');
-    const anchor=s.visual.guideFrames?.[guideFrame-1]?.cameraAnchor;
-    const guideImage=anchor==='via'?guide.waypoints?.[guideFrame]:anchor==='start'||anchor==='end'?guide[anchor]:undefined;
-    if(anchor&&!guideImage)throw new Error('blender_previz_required: missing camera guide '+guideFrame+' for '+s.id);
+    const row=s.visual.guideFrames?.[guideFrame-1];
+    const anchor=row?.cameraAnchor ?? (row?.triggers?.includes('opening') && row?.momentIds?.length ? 'start' : undefined);
+    const pose=row?.momentIds?.length;
+    const guideImage=anchor==='start'||anchor==='end'?guide[anchor]:anchor==='via'||pose?guide.waypoints?.[guideFrame]:undefined;
+    if((anchor||pose)&&!guideImage)throw new Error('blender_previz_required: missing camera guide '+guideFrame+' for '+s.id);
     for(const frame of [guide.start,guide.end,...(guideImage?[guideImage]:[])])if(fileHash(safe(dir,frame.path))!==frame.sha256)throw new Error('Staged guide changed; render a fresh preview');
     return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest,manifestSha256:bound.manifestSha256,stateId,endStateId,
       camera:ctx.camera,endCamera:{...ctx.camera,...ctx.camera.end},blocked:!!blocking,fingerprint,renderer:'blender',masks:{},
@@ -1006,7 +1031,7 @@ async function run(args,buildProxy){
   const p=path.resolve(args.board),dir=path.dirname(p),initialHash=fileHash(p),win=readBoard(p),index=win.SCENES.findIndex(s=>s.id===args.shotId);
   if(['bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
   let result;
-  if(action==='animatic')result=sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips));
+  if(action==='animatic')result=stageAnimatic(win,dir,args);
   else if(action==='bind')result=bind(win,index,dir,args);
   else if(action==='render')result=render(win,index,dir);
   else if(action==='previz')result=previz(win,index,dir,args);
@@ -1031,5 +1056,5 @@ async function run(args,buildProxy){
   return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});

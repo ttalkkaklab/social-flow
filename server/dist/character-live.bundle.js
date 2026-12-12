@@ -34655,6 +34655,7 @@ var shotHoldSchema = external_exports.object({
   technique: external_exports.literal("camera.static"),
   reason: sceneText.describe("One English sentence: why the audience stays in this held frame. Kept on the board and not sent to the video model.")
 }).strict();
+var shotCameraWorkInputSchema = external_exports.union([shotHoldSchema, shotMoveSchema]);
 var shotCameraWorkSchema = external_exports.unknown().transform((value, ctx) => {
   const held = value?.technique === "camera.static";
   const parsed = (held ? shotHoldSchema : shotMoveSchema).safeParse(value);

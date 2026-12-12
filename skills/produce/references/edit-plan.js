@@ -44,7 +44,7 @@ function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
   const plan = shots.map(({s,i},k)=>{
     const opts = parseOptions(rows[k][4]);
     const scene = board.STRUCTURE?.scenes?.find(row => row.no === s.scene);
-    const owner = joinOwner(scene, shots[k - 1]?.s, s);
+    const owner = joinOwner(scene, shots[k - 1]?.s, s, board);
     const entry = owner === 'part' && scene.parts.find(part => part.from === s.id)?.entryTransition;
     const exit = exits?.incoming.get(i) ?? (entry || undefined);
     let edit = s.edit === undefined ? {} : s.edit;
@@ -54,7 +54,7 @@ function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
     // A card trim of a generated take already contains its model-directed cut.
     const plainJoin = ['opening','model','part'].includes(owner);
     if (plainJoin && !exit) edit = {...edit, transitionSeconds:undefined, reason:undefined, continuity:undefined};
-    const t = exit?.transition ?? (plainJoin ? 'cut' : s.transition) ?? 'cut';
+    const t = exit?.transition ?? (plainJoin || owner === 'editor' ? 'cut' : s.transition) ?? 'cut';
     if (!(carry.test(t) || ['cut','dip','dip:white'].includes(t))) throw new Error('shot '+(i+1)+': unknown transition "'+t+'"; choose a transition in scenes.js');
     if (k===0 && carry.test(t)) throw new Error('First shot cannot carry a previous picture');
     const enter = t==='dip'?'black':t==='dip:white'?'white':t;

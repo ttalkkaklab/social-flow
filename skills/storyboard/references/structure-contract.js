@@ -478,13 +478,14 @@
   }
 
   // The editor joins separate clips. Two views generated in one request already share a cut.
-  function joinOwner(scene, previous, shot) {
+  function joinOwner(scene, previous, shot, board) {
     if (!PLACED(shot)) return 'card';
     if (previous && PLACED(previous) && previous.scene !== shot.scene) return 'scene';
     const routing = typeof module === 'object' && module.exports ? require('./render-routing.js') : root.RENDER_ROUTING;
     const generated = card => PLACED(card) && !card.visual?.reuse && !routing?.exempt(card) &&
       (!card.shot?.render?.mode || card.shot.render.mode === 'generated_video');
     if (!generated(shot) || previous && !generated(previous)) return 'card';
+    if (board && shotVideo().isShotVideo(board)) return previous ? 'editor' : 'opening';
     if (Array.isArray(scene?.parts) && scene.parts.some(part => part?.from === shot.id)) return 'part';
     const oneRequest = scene && (scene.videoDirection || scene.frames || scene.speakers || scene.parts?.length ||
       previous?.timeline || shot.timeline || shot.transitionCue);
@@ -523,7 +524,7 @@
   }
 
   function boundPictureBeat(shot, scene) {
-    return scene?.pictureBeats?.find(beat => beat?.key === shot.pictureBeat);
+    return scene?.pictureBeats?.find(beat => beat?.key === (shot.moments?.[0]?.beatKey ?? shot.pictureBeat));
   }
 
   // Keep the pictures and sounds on the two sides of an edit together for the director.
@@ -1520,9 +1521,10 @@
         props: visual.props || [], propUsage: visual.propUsage || [] };
       row.media = visual;
       const scene = Array.isArray(st.scenes) && st.scenes.find(row => row?.no === s.scene);
-      const owner = joinOwner(scene, shots[i - 1], s);
+      const owner = joinOwner(scene, shots[i - 1], s, win);
       // Inside one take the video model makes the cut; between the shots of a shot-video board the editor does.
-      if (owner === 'model') row[shotVideo().isShotVideo(win) ? 'editCut' : 'modelTransition'] = modelJoin(s);
+      if (owner === 'editor') row.editCut = {...modelJoin(s), ...(s.boundaryBefore ? {boundaryBefore:s.boundaryBefore} : {})};
+      else if (owner === 'model') row.modelTransition = modelJoin(s);
       else if (owner === 'card' && s.transition) row.transition = s.transition;
       if (s.timeline) row.timeline = s.timeline;
       if (full) row.raw = s;
@@ -1584,28 +1586,69 @@
     });
   }
 
-  function shotBoundaryFinding(win, shot, index) {
-    if (win.STORY?.shotBoundaryVersion !== 1 || shot.shot?.render?.mode && shot.shot.render.mode !== 'generated_video') return;
+  // Keep the source turn intact even when it covers several sentences or pictures.
+  // A narration ID belongs to the recording. Only sentenceId joins adjacent fragments.
+  function sameSourceTurns(spans, lines) {
+    const groups = rows => {
+      const result = [];
+      for (const row of rows) {
+        if (row.sentenceId && row.sentenceId === result.at(-1)?.[0].sentenceId) result.at(-1).push(row);
+        else result.push([row]);
+      }
+      return result;
+    };
+    const source = groups(spans);
+    const spoken = groups(lines);
+    return source.length === spoken.length && source.every((parts,i) => {
+      const first = parts[0], utterance = spoken[i];
+      const original = first.source?.slice(first.start,parts.at(-1).end) ?? parts.map(p=>p.text).join(' ');
+      return utterance.every(line => (!line.sentenceId || line.sentenceId === first.sentenceId) &&
+        line.speaker === (first.speaker ?? utterance[0].speaker)) &&
+        utterance.map(line => line.tts.trim()).join(' ') === original.trim();
+    });
+  }
+
+  function shotBoundaryFinding(win, shot, index, drafting = false) {
+    const continuous = shotVideo()?.moments?.composed(win);
+    if ((!continuous && win.STORY?.shotBoundaryVersion !== 1) || shot.shot?.render?.mode && shot.shot.render.mode !== 'generated_video') return;
     const where = shot.id || 'shot ' + (index + 1);
     const issue = (code, detail) => ({level:'bad', code, where, what:code + ': ' + where + ' ' + detail});
     const guides = shot.visual?.guideFrames || [];
     const directions = [shot.shot?.videoDesign?.action, shot.visual?.video?.promptSource?.action,
-      shot.visual?.action, shot.timeline?.action, shot.timeline?.framing].filter(text);
+      shot.visual?.action, shot.timeline?.action, shot.timeline?.framing,
+      ...(continuous ? [shot.shot?.videoDesign?.before,shot.shot?.videoDesign?.after,
+        shot.visual?.video?.prompt,shot.visual?.video?.promptSource?.before,shot.visual?.video?.promptSource?.after,
+        ...(shot.moments || []).map(m => m?.visible),
+        ...(shot.performance || []).filter(e => e.kind === 'action').flatMap(e => [e.text,e.videoDirection]),
+        shot.shot?.cameraWork?.path,shot.shot?.cameraWork?.cue,shot.shot?.cameraWork?.target,
+        shot.shot?.cameraWork?.end,shot.videoDirection?.prompt] : [])].filter(text);
+    const director = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
     // A cut, or a later sentence that names another shot size without camera travel, is a second setup.
     // A continuous move that lands on another size stays on its card.
     const changesSetup = direction => {
-      const prose = direction.replace(/"[^"]*"|“[^”]*”/gu,'');
-      if (/(?:^\s*|\bthen\s+|[,.;]\s*)(?:cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i.test(prose)) return true;
+      let prose = direction.replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』/gu,'');
+      if (continuous) {
+        if (director.cutsWithinMove(prose,true)) return true;
+        // The generated H3 template announces the opening picture on the line
+        // before its first shot size. The first framing is still that opening.
+        prose = prose.replace(/(^|\n)Opening composition [^\n]+?\.[ \t]*\r?\n/i,'$1Opening composition ');
+      } else if (/(?:^\s*|\bthen\s+|[,.;]\s*)(?:(?:(?:hard|jump|match) )?cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i.test(prose)) return true;
       const size = /(?:\bthen\s+|[.;]\s+)(?:an? |the )?(?:extreme |tight(?:er)? |wide(?:r)? )?(?:close[- ]?up|(?:wide|long|medium|two)[- ]shot)\b/gi;
       const travel = /\b(?:camera|pull(?:s|ing)? (?:back|out)|push(?:es|ing)? in|doll(?:y|ies|ying)|zoom(?:s|ing)?|track(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|crane(?:s|d)?|orbit(?:s|ing)?|glid(?:e|es|ing)|drift(?:s|ing)?|eas(?:e|es|ing))\b/i;
       return [...prose.matchAll(size)].some(found => !travel.test(prose.slice(found.index).replace(/^[.;]\s*/,'').split(/[.;]/)[0]));
     };
-    if (guides.slice(1).some(frame => frame.triggers?.includes('angle')) ||
+    if (guides.slice(1).some(frame => frame.triggers?.includes('angle') && !(continuous && frame.cameraAnchor)) ||
         directions.some(changesSetup))
       return issue('shot_setup_change', 'needs a separate card and opening when the camera composition or shot size changes. Keep a continuous camera move on this card.');
-    const lines = (shot.narration || []).filter(line => text(line?.tts));
-    if (!lines.length) return;
+    const lines = (continuous ? director.orderedSpeech(shot) : shot.narration || []).filter(line => text(line?.tts));
+    if (!lines.length && (!continuous || drafting)) return;
     const scene = win.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
+    if (continuous) {
+      const spans = shotVideo().moments.keys(shot).map(key => shotVideo().moments.beatFor(scene,key)?.sourceSpeech).filter(Boolean);
+      if (spans.length && !sameSourceTurns(spans,lines))
+        return issue('shot_source_speech_changed', 'preserve the words, speakers and order of the source turns on this camera run.');
+      return;
+    }
     const span = boundPictureBeat(shot, scene)?.sourceSpeech;
     if (span && lines.map(line => line.tts).join(' ').trim() !== span.text.trim())
       return issue('shot_source_speech_changed', 'does not match the exact spoken words of ' + span.sentenceId);
@@ -1618,7 +1661,7 @@
 
   // A sentence stays whole on its shot. Length never splits one (owner directive, 2026-12-09).
   function shotSentenceFinding(win, shot, index) {
-    if (win.STORY?.shotBoundaryVersion !== 1) return;
+    if (win.STORY?.shotBoundaryVersion !== 1 || shotVideo()?.moments?.composed(win)) return;
     const scene = win.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
     const span = boundPictureBeat(shot, scene)?.sourceSpeech;
     if (!span || !text(span.source) || !text(span.text)) return;
@@ -1647,6 +1690,7 @@
       const words = line.tts.replace(/\*\*/gu, '').replace(/\[([^\[\]\r\n:：]+)\][ \t]*[:：]?/gu, ' $1: ');
       return /[:：]/u.test(words) ? [words] : [];
     });
+    let hasSpeakerLabel = false;
     if (labelledTexts.length) {
       const registry = win.SB_DOC?.characters;
       const cast = Array.isArray(registry) ? registry : Object.entries(registry || {}).map(([id, entry]) => ({...entry,id}));
@@ -1664,7 +1708,7 @@
         const labels = [...words.matchAll(/(?:^|\n|[.!?。！？]\s+)\s*([\p{L}\p{N}_-]+(?: [\p{L}\p{N}_-]+){0,4})\s*[:：]/gu)];
         for (const [, label] of labels) {
           const id = names.get(label.toLowerCase());
-          if (id) speakers.add(id);
+          if (id) { speakers.add(id); hasSpeakerLabel = true; }
         }
         // Screenplay shorthand may put the reply directly after the previous
         // words without punctuation. Only scan those suffixes in a labelled turn.
@@ -1689,10 +1733,15 @@
       });
     }
     if (speakers.size <= 1) return;
+    // A continuous dialogue still needs a real, attributed line for each voice.
+    if (shotVideo()?.moments?.composed(win) && !hasSpeakerLabel && !groups?.length &&
+        [...speakers].every(id => text(id) && narration.some(line => line.speaker === id && text(line.tts)))) return;
     const where = shot.id || 'shot ' + (index + 1);
     const names = [...speakers].map(id => id || '(unassigned narrator)').join(', ');
     return {level:'bad', code:'shot_multiple_speakers', where,
-      what:'shot_multiple_speakers: ' + where + ' has ' + names + '. Give each speaker turn its own shot in playback order. A one-take can have only one voice.'};
+      what:'shot_multiple_speakers: ' + where + ' has ' + names + (shotVideo()?.moments?.composed(win)
+        ? '. Give each turn its own line with an explicit speaker in playback order.'
+        : '. Give each speaker turn its own shot in playback order. A one-take can have only one voice.')};
   }
 
   /** Location sheet IDs, set manifests and camera views describe the same physical set at different levels. */
@@ -1761,6 +1810,8 @@
     const out = [], bad = (where, what) => out.push({level: 'bad', where, what});
     if (!win || !Array.isArray(win.SCENES)) return [{level:'bad',where:'board',what:'SCENES must be an array'}];
     const shots = win.SCENES, ids = new Map();
+    if (shotVideo()?.moments?.composed(win)) for (const scene of win.STRUCTURE?.scenes ?? [])
+      out.push(...shotVideo().moments.sceneIssues(scene, shots.filter(s => s?.scene === scene.no), win.STORY.language));
     if (!shots.length) bad('board', 'the board has no shots');
     shots.forEach((s, i) => {
       if (s?.transitionCue) {
@@ -1773,7 +1824,7 @@
       if (!s || typeof s !== 'object' || Array.isArray(s)) { bad(where, 'shot must be an object'); return; }
       const speakerIssue = shotSpeakerFinding(win, s, i);
       if (speakerIssue) out.push(speakerIssue);
-      const boundaryIssue = shotBoundaryFinding(win, s, i);
+      const boundaryIssue = shotBoundaryFinding(win, s, i, draftingCamera);
       if (boundaryIssue) out.push(boundaryIssue);
       const sentenceIssue = shotSentenceFinding(win, s, i);
       if (sentenceIssue) out.push(sentenceIssue);
