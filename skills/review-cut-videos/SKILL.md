@@ -41,6 +41,10 @@ check which bodies are visible and which flash each accent accompanies. If the
 right motion exists in another take, try the cut with its native sound and replay
 both joins. If the motion is missing, revise that shot's composition or motion reference.
 
+**Check for frozen background people.** Follow a visible guest's head, hand or glass relative to a fixed column while the lead moves. For players check fingers and bow changes. Compare with the shot's planned motion or intentional hold. Inspect the native take before attributing the problem to assembly.
+
+For a nearly locked setup, `host_review` video prepare accepts up to six `motionChecks`. Give each a label, start and end in seconds within a single shot (0.75–12 s), and three disjoint boxes named `foreground`, `background` and `landmark`. Use `{x,y,width,height}` fractions of the displayed frame from the top left. Enclose the moving lead, one visible background group and a nearby fixed textured detail. Keep the boxes clear of crossings, fades and cuts. Check a second group when the crowd spans the frame. The local check samples up to eight real frames per second and compensates for small camera shifts. It can miss brief or very small gestures. Replay `possible_freeze` intervals. `change_observed` can come from light or an intruding sleeve. The background measure is one minus correlation after camera compensation. Values from 0.03 to 0.05 are borderline. For `inconclusive`, replay the interval and check a second region. Zoom, parallax, large pans and defocus need playback. No signal or frame sample certifies motion or authorizes a retake.
+
 Review the sequence's [attention and visible changes](../storyboard/references/shot-view.md#plan-attention-across-the-scene),
 not only individual faces. Check whether promised detail/POV/space views survived generation,
 whether an addressee was incorrectly pulled into an insert, and whether an unearned smile

@@ -33785,14 +33785,14 @@ var require_snapshot_recorder = __commonJS({
     var { hashId, isUrlExcludedFactory, normalizeHeaders, createHeaderFilters } = require_snapshot_utils();
     function formatRequestKey(opts, headerFilters, matchOptions = {}) {
       const url = new URL(opts.path, opts.origin);
-      const normalized = opts._normalizedHeaders || normalizeHeaders(opts.headers);
+      const normalized2 = opts._normalizedHeaders || normalizeHeaders(opts.headers);
       if (!opts._normalizedHeaders) {
-        opts._normalizedHeaders = normalized;
+        opts._normalizedHeaders = normalized2;
       }
       return {
         method: opts.method || "GET",
         url: matchOptions.matchQuery !== false ? url.toString() : `${url.origin}${url.pathname}`,
-        headers: filterHeadersForMatching(normalized, headerFilters, matchOptions),
+        headers: filterHeadersForMatching(normalized2, headerFilters, matchOptions),
         body: matchOptions.matchBody !== false && opts.body ? String(opts.body) : ""
       };
     }
@@ -34937,26 +34937,26 @@ var require_dns = __commonJS({
         if (headers2.length === 0 || !Array.isArray(headers2[0])) {
           return headers2;
         }
-        const normalized = [];
+        const normalized2 = [];
         for (const header of headers2) {
           if (Array.isArray(header) && header.length === 2) {
-            normalized.push(header[0], header[1]);
+            normalized2.push(header[0], header[1]);
           } else {
-            normalized.push(header);
+            normalized2.push(header);
           }
         }
-        return normalized;
+        return normalized2;
       }
       if (typeof headers2 === "object" && hasSafeIterator(headers2)) {
-        const normalized = [];
+        const normalized2 = [];
         for (const header of headers2) {
           if (Array.isArray(header) && header.length === 2) {
-            normalized.push(header[0], header[1]);
+            normalized2.push(header[0], header[1]);
           } else {
-            normalized.push(header);
+            normalized2.push(header);
           }
         }
-        return normalized;
+        return normalized2;
       }
       return headers2;
     }
@@ -45910,391 +45910,6 @@ var require_video_duration = __commonJS({
   }
 });
 
-// src/shot-image-basis.ts
-import { createRequire as createRequire3 } from "node:module";
-
-// src/video-prompt.ts
-import { createRequire as createRequire2 } from "node:module";
-
-// src/prompt-language.ts
-import { createRequire } from "node:module";
-var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
-var delimiters = [['"', '"'], ["\u201C", "\u201D"], ["\u300C", "\u300D"], ["\u300E", "\u300F"], ["\xAB", "\xBB"], ["\u2018", "\u2019"], ["'", "'"]];
-function quotedSegments(prompt, lines = []) {
-  const literals = [...new Set(lines.filter(Boolean))].sort((a, b) => b.length - a.length).flatMap((line) => delimiters.map(([open, close]) => (open + line + close).replace(/[$.*+?^{}()|[\]\\]/g, "\\$&")));
-  const pattern = literals.length ? new RegExp(literals.join("|") + "|" + QUOTED_SEGMENT.source, "gu") : QUOTED_SEGMENT;
-  return prompt.matchAll(pattern);
-}
-var NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
-function nonEnglishOutsideQuotes(prompt, lines = []) {
-  let start = 0;
-  for (const quote of quotedSegments(prompt, lines)) {
-    const outside = prompt.slice(start, quote.index).match(NON_LATIN_RUN);
-    if (outside) return outside[0];
-    start = quote.index + quote[0].length;
-  }
-  const match = prompt.slice(start).match(NON_LATIN_RUN);
-  return match ? match[0] : null;
-}
-var load = createRequire(import.meta.url);
-function checkVoiceoverDirection(direction, lines, compiled = false) {
-  const contract2 = load("../../skills/_shared/voiceover-direction.js");
-  contract2.checkVoiceoverDirection(direction, lines, compiled);
-  if (compiled && lines.some((line) => line.voiceoverKind === "inner_thought") && lines.every((line) => line.delivery === "voiceover"))
-    contract2.checkThoughtPerformance(direction);
-}
-
-// src/video-prompt.ts
-var load2 = createRequire2(import.meta.url);
-var object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
-var text = (value) => typeof value === "string" ? value.trim() : "";
-function planVideoPerformance(shot, options = {}) {
-  const acting = load2("../../skills/_shared/scene-acting.js");
-  const timeline = acting.planScenePerformance(shot, options.measureAudio);
-  return { ...timeline, timing: options.mode === "native" && timeline.timing === "needs_audio_duration" ? "model_timed" : timeline.timing };
-}
-var sentence = (value) => {
-  const s2 = value.trim(), capped2 = s2.charAt(0).toUpperCase() + s2.slice(1);
-  return !s2 ? "" : /[.!?]["'”’)]+$/.test(capped2) ? capped2 : capped2.replace(/[.!?]*$/, "") + ".";
-};
-function expressionWords(shot, names = {}) {
-  return Object.entries(object(object(shot.visual).expression)).filter(([, cue]) => text(cue)).map(([id2, cue]) => `${names[id2] && !nonEnglishOutsideQuotes(names[id2]) ? names[id2] : id2}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
-}
-var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
-var microMoves = {
-  "dolly in": ["pushes in", "toward", ""],
-  "dolly out": ["pulls back", "from", ""],
-  "truck parallel to the subject": ["trucks sideways", "alongside", ""],
-  handheld: ["moves handheld", "with", ", with only subtle breathing"]
-};
-function cameraLanding(camera) {
-  const end = text(camera.end);
-  if (end || text(camera.amplitude) !== "micro") return end;
-  const target = text(camera.target) || "the subject", scale = Number(camera.scale);
-  const percent2 = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
-  return percent2 ? "the same framing with " + target + " about " + percent2 + "% " + (scale > 1 ? "larger" : "smaller") : "the same framing on " + target;
-}
-function cameraMoveWords(camera) {
-  const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
-  if (!movement) return "";
-  const cue = text(camera.cue);
-  if (cue) return sentence("Camera cue: " + cue) + " " + cameraMoveWords({ ...camera, cue: void 0 });
-  if (heldMove.test(movement)) return "The camera holds a static frame.";
-  const micro = text(camera.amplitude) === "micro" && microMoves[movement.toLowerCase()];
-  if (micro) {
-    const wording = text(camera.wording);
-    const size = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
-    return sentence("The camera " + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
-  }
-  const catalogue = load2("../../skills/storyboard/references/film-techniques.js");
-  const name2 = movement.toLowerCase().replace(/-/g, " ");
-  const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
-  const entry2 = catalogue.entries.find((entry3) => entry3.fields.movement?.replace(/-/g, " ") === name2);
-  const dollyZoom = name2 === "dolly zoom in" ? "moves forward while zooming out, keeping {target} the same size as the background recedes" : name2 === "dolly zoom out" ? "moves back while zooming in, keeping {target} the same size as the background draws closer" : "";
-  const move = dollyZoom || text(camera.path) && entry2?.pathPrompt || entry2?.prompt;
-  const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
-  const extent = text(camera.amplitude);
-  const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
-  const purpose = text(camera.purpose);
-  const legacyPath = !target && !camera.path && ["pan", "tracking"].includes(name2) && !nonEnglishOutsideQuotes(purpose) && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : "";
-  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
-  const subject2 = targetIsAction ? "" : target;
-  const verb = move?.replace("{target}", () => subject2 || "the subject") || simpleMoves[name2];
-  const direction = verb ? "The camera " + (pace ? pace + " " : "") + verb + (speed && !pace ? " at a " + speed + " pace" : "") : "Camera: " + [speed, movement].filter(Boolean).join(" ");
-  const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
-  return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
-}
-function cameraMoveUnknown(movement) {
-  const value = movement.trim(), name2 = value.toLowerCase().replace(/-/g, " ");
-  if (!name2 || heldMove.test(value) || ["pan", "tilt", "tracking", "dolly zoom in", "dolly zoom out"].includes(name2)) return false;
-  const catalogue = load2("../../skills/storyboard/references/film-techniques.js");
-  return !catalogue.entries.some((entry2) => entry2.fields.movement?.replace(/-/g, " ") === name2);
-}
-function cameraMoveUnknownWarning(movement) {
-  return `camera_move_unknown: "${movement.trim()}" is not a camera catalogue move, so the prompt says "Camera: \u2026" and the video model picks the move. Choose a catalogue move with shot_icons.`;
-}
-var cameraMoves = [
-  ["dolly zoom", /\bdolly[- ]zoom\b|\b(?:doll(?:y|ies|ying)|mov(?:e|es|ing)|track(?:s|ing)?) (?:in|out|forward|back)\w* while zooming\b|\bzoom(?:s|ing)? (?:in|out) while dollying\b/i],
-  ["aerial backward and upward", /\bdrone pullback\b|\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b[^.!?;]*\b(?:ris(?:e|es|ing)|climb\w*|upward\w*|ascend\w*)\b|\b(?:ris(?:e|es|ing)|climb\w*|ascend\w*)\b[^.!?;]*\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b/i],
-  ["aerial dive", /\b(?:drone|aerial|fpv) div(?:e|es|ing)\b|\b(?:dives?|diving|pitches? (?:straight )?down)\b/i],
-  ["tracking mounted on the projectile", /\b(?:weapon|projectile)[- ]cam\b|\b(?:rid(?:e|es|ing) on|mounted (?:on|to)) (?:the |a |an |its )?(?:(?:paper|wooden|metal|blunt|foam|toy) )?(?:projectile|arrow|spear|bullet|dart)\b/i],
-  ["handheld body-mounted facing the subject", /\bsnorricam\b|\bbody[- ]mounted\b|\b(?:mounted|rigged|fixed|strapped) (?:to|on) (?:the |her |his |their |its )?(?:torso|chest|body)\b/i],
-  ["handheld relay", /\brelay\b|\b(?:swing|pass|hand|switch)(?:s|es|ing)?\b[^.!?;]*\b(?:next (?:fighter|person|subject|runner)|handoff|hand-off|from .+ to)\b/i],
-  ["tracking through openings", /\bpass[- ]through\b|\b(?:fl(?:y|ies)|track\w*|pass(?:es)?|glid\w*|travels?|moves?) (?:straight )?through (?:(?:each|successive|multiple|a series of|the|an?|another) )?(?:(?:open|narrow|wide|first|second|stone|wooden) )?(?:opening|doorway|window|arch(?:way)?|gap)s?\b/i],
-  ["dolly out blast", /\bblast pushback\b|\b(?:recoil\w*|(?:blast\w*|knock\w*|jolt\w*) (?:the camera )?(?:back|away))\b/i],
-  ["dolly in past foreground", /\bpush(?:es|ing)?(?: in)? past\b|\b(?:doll(?:y|ies|ying)|glid\w*|mov\w*) (?:in |forward )?past\b/i],
-  ["zoom in crash", /\b(?:crash|snap|whip)[- ]zoom\w*\b|\bzoom\w* in (?:sharply|rapidly|abruptly|in a snap)\b/i],
-  ["whip pan", /\b(?:whip|swish)[- ]pan\w*\b/i],
-  ["arc shot", /\b(?:arc(?:s|ing)?|orbit\w*|circl(?:e|es|ing))\b/i],
-  ["truck parallel to the subject", /\b(?:truck\w*|track\w*|follow\w*|glid\w*|mov(?:e|es|ing)|travels?|slides?)\b[^.!?;]{0,65}?\b(?:sideways|alongside|parallel|laterally|abreast|beside)\b|\b(?:track\w*|truck\w*|slides?|moves?) (?:to the )?(?:left|right)\b/i],
-  ["tracking backward in front of the subject", /\breverse[- ]tracking\b|\b(?:track\w* (?:backward\w*|back)|retreat\w* (?:ahead|in front)|back\w* (?:ahead|in front))\b/i],
-  ["tracking from behind", /\brear[- ]tracking\b|\b(?:follow\w*|track\w*|trail\w*)\b[^.!?;]{0,55}?\bbehind\b|\btrails? (?:her|him|them|the)\b/i],
-  ["zoom in", /\bzoom(?:s|ing)? (?:slowly )?in\b|\bnarrow\w* the (?:field of view|focal angle)\b/i],
-  ["zoom out", /\bzoom(?:s|ing)? out\b|\bwiden\w* the (?:field of view|focal angle)\b/i],
-  ["dolly in", /\b(?:doll(?:y|ies|ying)|push(?:es|ing)?) in\b|\b(?:mov(?:e|es|ing)|glid\w*|track\w*|travel\w*) (?:closer|forward\w*|toward\w*)\b|\bapproach(?:es|ing)?\b/i],
-  ["dolly out", /\b(?:doll(?:y|ies|ying)|pull(?:s|ing)?) (?:back|out|away)\b|\b(?:mov(?:e|es|ing)|glid\w*|travel\w*) (?:back\w*|away)\b|\bretreat(?:s|ing)?\b/i],
-  ["pan left", /\bpan(?:s|ning)? (?:to the )?left\b/i],
-  ["pan right", /\bpan(?:s|ning)? (?:to the )?right\b/i],
-  ["tilt up", /\btilt(?:s|ing)? up(?:ward[s]?)?\b/i],
-  ["tilt down", /\btilt(?:s|ing)? down(?:ward[s]?)?\b/i],
-  ["crane up", /\bcrane(?:s)? (?:up\w*|above)\b|\b(?:rises?|ascend\w*|climb\w*)\b/i],
-  ["crane down", /\bcrane(?:s)? down\w*\b|\b(?:descend\w*|lowers?)\b/i],
-  ["handheld", /\bhand[- ]?held\b|\boperated sway\b/i],
-  ["tracking", /\b(?:track(?:s|ing)?|truck(?:s|ing)?|follow(?:s|ing)?)\b/i],
-  ["pan", /\bpan(?:s|ning)?\b/i],
-  ["tilt", /\btilt(?:s|ing)?\b/i]
-];
-var moveFamily = (words) => cameraMoves.find(([, evidence]) => evidence.test(words))?.[0];
-var cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
-var holdsCamera = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
-function cameraPredicates(prose) {
-  const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
-  const predicates = [];
-  for (const sentence2 of prose.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
-    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "");
-    if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
-    const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
-    const camera = subject2 && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject2.index)) ? start.slice(subject2.index) : "";
-    const instruction = start.split(/,\s*/).find((part) => imperative.test(part) && !/^\S+ (?:each other|one another)\b/i.test(part));
-    const predicate = imperative.test(start) ? start : camera || instruction;
-    if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate)) continue;
-    if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
-  }
-  return predicates;
-}
-function cameraDrift(prompt, movement) {
-  if (!movement.trim()) return null;
-  const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
-  const clauses = prose.split(/[.!?;\n]+/);
-  const said = cameraPredicates(prose);
-  const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
-  const moving = said.filter((s2) => !holdsCamera(s2) && !cameraNegated.test(s2));
-  const families = moving.map(moveFamily).filter((family) => !!family);
-  if (heldMove.test(movement.trim())) return families.length || moving.some((s2) => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s2)) ? "contradicted" : null;
-  const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
-  if (clauses.some((s2) => fixedFrame.test(s2) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s2))) return "contradicted";
-  if (dollyZoom) {
-    const inward = dollyZoom[1].toLowerCase() === "in";
-    const directions2 = moving.join(" ");
-    const named = /\bdolly[- ]zoom (in|out)\b/i.exec(directions2);
-    if (named) return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : "contradicted";
-    const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions2);
-    const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions2);
-    if (said.some(holdsCamera) || travel && /^(in|forwards?)$/i.test(travel[1]) !== inward || lens && lens[1].toLowerCase() === "out" !== inward) return "contradicted";
-    return travel && lens ? null : "missing";
-  }
-  const canonical = movement.trim().toLowerCase().replace(/-/g, " ");
-  const expected = cameraMoves.find(([name2]) => name2 === canonical)?.[0] || moveFamily(canonical);
-  const genericMatch = (broad, specific) => broad === "tracking" ? /^(?:tracking|truck parallel)/.test(specific || "") : (broad === "pan" || broad === "tilt") && specific?.startsWith(broad + " ");
-  const matches = (actual) => expected === actual || genericMatch(expected, actual);
-  const axisMove = /^(pan|tilt|crane|zoom|dolly) (left|right|up|down|in|out)$/.exec(expected ?? "");
-  if (axisMove && families.includes(axisMove[1] + " " + oppositeSides[axisMove[2]])) return "contradicted";
-  if (expected === "tracking from behind" && moving.some((s2) => /^(?:the )?(?:camera )?follows?\b/i.test(s2) && /\bbehind\b/i.test(s2) && !/\bin front of\b/i.test(s2))) return null;
-  if (expected && families.some(matches)) return null;
-  if (expected && (families.some((family) => !genericMatch(family, expected)) || said.some((s2) => cameraNegated.test(s2) && matches(moveFamily(s2))))) return "contradicted";
-  if (said.some(holdsCamera)) return "contradicted";
-  return !expected && moving.some((s2) => s2.toLowerCase().includes(canonical)) ? null : "missing";
-}
-var routeFillers = new Set("the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view".split(" "));
-var oppositeSides = {
-  left: "right",
-  right: "left",
-  in: "out",
-  out: "in",
-  east: "west",
-  west: "east",
-  north: "south",
-  south: "north",
-  front: "rear",
-  rear: "front",
-  inner: "outer",
-  outer: "inner",
-  inside: "outside",
-  outside: "inside",
-  up: "down",
-  down: "up",
-  forward: "backward",
-  backward: "forward"
-};
-function shotVisualDirection(shot, concise = false) {
-  const plan = object(shot.shot), camera = object(object(shot.visual).camera);
-  const words = load2("../../skills/storyboard/references/assemble-bg-prompt.js");
-  const views = load2("../../skills/storyboard/references/shot-view.js");
-  const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
-  if (viewWords && nonEnglishOutsideQuotes(viewWords))
-    throw new Error(`video_prompt_language: ${shot.id || "shot"} view.subject, view.crop and viewerId must be English`);
-  const catalogue = load2("../../skills/storyboard/references/film-techniques.js");
-  const contract2 = load2("../../skills/storyboard/references/structure-contract.js");
-  const frame2 = directions().framing(shot);
-  const timedFraming = text(object(shot.timeline).framing);
-  if (timedFraming && frame2.size) {
-    const conflicts = views.framingConflicts(frame2.size, { subjectType: object(camera.view).subjectType }, views.openingFraming(timedFraming), views.withoutPeople(shot));
-    if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
-  }
-  const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object).map((t2) => ({
-    id: text(t2.id),
-    from: text(t2.from),
-    to: text(t2.to),
-    on: text(t2.on),
-    entry: catalogue.byId[text(t2.id)]
-  }));
-  const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
-  const rack = picked.find((t2) => t2.entry?.fields.focus);
-  const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : ""));
-  const size = words.frameSizeWords(frame2.size, camera, views.withoutPeople(shot), frame2.cutRole) || !viewWords && frame2.crop || "", angle = words.ANGLE_WORDS[frame2.angle];
-  const sizeWords = sentence(size || ""), angleWords = sentence(angle || "");
-  const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(", "));
-  const depthWords = plan.depth ? sentence(contract2.depthText(plan.depth)) : "";
-  const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
-  const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
-  const openingView = [
-    viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ""),
-    directions().opticsWords(camera),
-    text(object(plan.space).layout),
-    text(object(plan.space).facing),
-    contract2.compositionText(plan.composition),
-    contract2.eyelineText(plan.eyeline),
-    !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
-    !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text(camera.pov) || "the named character"}`) : ""
-  ].filter(Boolean);
-  return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
-}
-var directions = () => load2("../../skills/storyboard/references/scene-direction.js");
-function resolvedDirection(scene, cards) {
-  return directions().resolve(scene, cards);
-}
-function attributeWords(key, row, camera = {}) {
-  if (key === "soundPerspective") return row.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
-  if (key === "camera" && row.route) return cameraMoveWords({ ...row.route, movement: row.value, wording: row.wording }) + " " + sentence("Final composition: " + cameraLanding(row.route));
-  if (key === "cameraPolicy") return sentence(row.value);
-  if (key === "camera") return row.id || row.source === "shot" ? cameraMoveWords({ ...row.source === "shot" ? camera : {}, speed: row.speed, movement: row.source === "shot" ? row.value : directions().movement(row.id) }) : row.value;
-  return nonEnglishOutsideQuotes(row.value) ? "" : sentence(directions().labels[key][1] + ": " + row.value);
-}
-function sceneShotNotes(card, concise = false, productionOnly = false, untimed = false) {
-  const english = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
-  const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
-  const actions = notes.actions.map(english).filter(Boolean);
-  return {
-    action: actions.join(" ") || notes.fallback.map(english).find(Boolean) || "",
-    sound: english(notes.sound),
-    blocking: english(notes.blocking),
-    end: english(notes.end),
-    beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean)
-  };
-}
-function compileVideoPrompt(shot, source, names = {}, options = {}) {
-  const plan = object(shot.shot), visual = object(shot.visual), frames = object(visual.frames), camera = object(visual.camera);
-  const msr = frames.mode === "reference";
-  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot);
-  const lines = (Array.isArray(shot.narration) ? shot.narration : []).map(object);
-  const mode = options.mode ?? (lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen") ? "native" : "voiceover");
-  const design = object(plan.videoDesign);
-  const motion = object(design.motion);
-  const states = [...new Set((Array.isArray(motion.beats) ? motion.beats : []).map((beat) => text(object(beat).state)).filter(Boolean))];
-  const performance2 = planVideoPerformance(shot, { ...options, mode });
-  const acting = load2("../../skills/_shared/scene-acting.js");
-  const beats = acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately);
-  const worn = expressionWords(shot, names);
-  const called = (id2) => names[id2] && !nonEnglishOutsideQuotes(names[id2]) ? names[id2] : id2;
-  const seen = (Array.isArray(visual.bystanders) ? visual.bystanders : []).map(text).filter(Boolean), extras = text(visual.extras);
-  const plain = (value) => text(value).replace(/[.\s]+$/, "").toLowerCase();
-  const actionInBeat = performance2.performance.some((event) => event.kind === "action" && plain(event.videoDirection || event.text) === plain(source.action));
-  const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot]).shots[0];
-  const shared3 = Object.entries(attributes).filter(([key]) => !["camera", "soundPerspective", "continuityChange"].includes(key)).map(([key, row]) => attributeWords(key, row));
-  const listening = attributes.soundPerspective && attributeWords("soundPerspective", attributes.soundPerspective);
-  const parts = (step2) => [
-    ...shared3,
-    msr ? framing : "Start from the given first frame.",
-    msr ? depthWords : "",
-    moveWords,
-    settle ? sentence(`Closing frame: ${settle}`) : "",
-    focusWords,
-    // A beat accent (speed ramp, impact shake) names the moment it fires on.
-    ...accentWords,
-    ...openingView,
-    actionInBeat ? "" : sentence(source.action),
-    seen.length ? sentence(`The opening picture also shows ${seen.map(called).join(" and ")}, who ${seen.length > 1 ? "stay" : "stays"} in the frame and never speaks`) : "",
-    extras ? sentence(`Unnamed people in the frame: ${extras}`) : "",
-    ...step2 >= 1 ? [] : ["before", "after", "continuity"].map((key) => text(design[key]) ? sentence(`${key}: ${text(design[key])}`) : ""),
-    ...step2 >= 1 ? [] : states.filter((state) => ![source.action, design.before, design.after, design.continuity].includes(state)).map((state) => sentence(`Visible state: ${state}`)),
-    !lines.length && beats.length ? "Perform the planned action without invented speech or voiceover." : "",
-    ...step2 >= 2 ? acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately, { brief: true }) : beats,
-    // The model's default face is pleasant; the authored state has to be named and held (LTX guide: physical cues, state after the action).
-    worn && step2 < 3 ? sentence(`Expressions, held to the last frame unless the action changes them: ${worn}`) : "",
-    frames.mode === "first_last" ? sentence(`End on the given last frame${source.end ? ": " + source.end : ""}`) : source.end ? sentence(`End on ${source.end}`) : "",
-    listening,
-    sentence(`Audio: ${source.sound ? source.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source.sound) ? "" : ", no music") : "no music"}`),
-    acting.VIDEO_TEXT_POLICY
-  ].filter(Boolean);
-  const limit = options.maxCharacters, dropped = ["design notes and visible states", "acting fields of the beats", "expressions"];
-  let step = 0, prompt = parts(0).join(" ");
-  while (limit && prompt.length > limit && step < dropped.length) prompt = parts(++step).join(" ");
-  const fitWarnings = !limit || !step ? [] : [prompt.length > limit ? `prompt_over_limit: ${prompt.length} characters after leaving out the ${dropped.slice(0, step).join(", ")}; the adapter takes ${limit}. Shorten the action, end or sound in shot_prompt` : `prompt_fitted: left out the ${dropped.slice(0, step).join(", ")} to fit the adapter's ${limit} characters; the camera, action and lines are whole`];
-  for (const value of [source.action, source.end, source.sound]) if (value) checkVoiceoverDirection(value, lines);
-  if (mode === "voiceover") checkVoiceoverDirection(prompt, lines, true);
-  const foreign = nonEnglishOutsideQuotes(prompt);
-  if (foreign && options.validateLanguage !== false) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks; write action and direction in English`);
-  const bindings = [
-    { attribute: "render", value: object(plan.render).mode, via: "adapter" },
-    { attribute: "size", value: plan.size, via: !sizeWords ? "unmapped" : msr ? "prompt" : "image", instruction: sizeWords },
-    { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr ? "prompt" : "image", instruction: angleWords },
-    { attribute: "arrangement", value: plan.arrangement, via: msr ? "prompt" : "image" },
-    { attribute: "cutRole", value: plan.cutRole, via: msr ? "prompt" : "image" },
-    { attribute: "optics", value: directions().opticsWords(camera) || void 0, via: "prompt" },
-    { attribute: "soundPerspective", value: attributes.soundPerspective?.value, via: "prompt", instruction: listening },
-    { attribute: "view", value: camera.view, via: "prompt", instruction: viewWords },
-    { attribute: "move", value: camera, via: movement ? "prompt" : "unmapped", instruction: moveWords },
-    { attribute: "focus", value: rack ? { id: rack.id, from: rack.from, to: rack.to, ...rack.on ? { on: rack.on } : {} } : void 0, via: "prompt", instruction: focusWords },
-    { attribute: "depth", value: plan.depth, via: msr ? "prompt" : "image", instruction: depthWords },
-    { attribute: "framePlan", value: frames.mode, via: "adapter" },
-    ...picked.map((t2) => ({
-      attribute: "technique",
-      value: t2.id,
-      via: !t2.entry ? "unmapped" : t2.entry.category === "character" ? "image" : t2.entry.category === "timing" ? "guidance" : t2.entry.category === "framing" || t2.entry.fields.angle ? msr ? "prompt" : "image" : "prompt",
-      instruction: t2.entry?.instruction
-    })),
-    { attribute: "transition", value: shot.transition, via: "assembly" },
-    ...beats.length ? [{ attribute: "performance", value: performance2, via: "prompt", instruction: beats.join("\n") }] : []
-  ];
-  return { prompt, performance: performance2, directionBindings: bindings.filter((b) => b.value !== void 0), warnings: [
-    ...performance2.warnings,
-    ...fitWarnings,
-    ...cameraDrift([source.action, source.end].filter(Boolean).join("\n"), movement) === "contradicted" ? ["camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera."] : [],
-    // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
-    ...movement || options.cameraUnset ? [] : ["camera_move_unset: no camera move is chosen, so the video model decides the camera \u2014 set shot_icons move (camera.static for a deliberate hold)"],
-    ...movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [],
-    ...bindings.filter((b) => b.value !== void 0 && b.via === "unmapped" && b.attribute !== "move").map((b) => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
-    ...rack && !(rack.from && rack.to) ? ["the rack focus names no subjects \u2014 give focus.from and focus.to in shot_icons"] : []
-  ] };
-}
-
-// src/shot-image-basis.ts
-var load3 = createRequire3(import.meta.url);
-
-// src/routing-files.ts
-import * as fs from "node:fs";
-import path from "node:path";
-import { createHash, randomUUID } from "node:crypto";
-function atomicJson(file2, value) {
-  fs.mkdirSync(path.dirname(file2), { recursive: true });
-  const temporary = file2 + "." + randomUUID() + ".tmp";
-  try {
-    const fd = fs.openSync(temporary, "wx", 384);
-    try {
-      fs.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n");
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
-    fs.renameSync(temporary, file2);
-  } finally {
-    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
-  }
-}
-
-// src/msr-opening.ts
-import { createRequire as createRequire4 } from "node:module";
-
 // node_modules/zod/v3/external.js
 var external_exports = {};
 __export(external_exports, {
@@ -50336,7 +49951,430 @@ var coerce = {
 };
 var NEVER = INVALID;
 
+// src/prompt-language.ts
+import { createRequire } from "node:module";
+var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
+var delimiters = [['"', '"'], ["\u201C", "\u201D"], ["\u300C", "\u300D"], ["\u300E", "\u300F"], ["\xAB", "\xBB"], ["\u2018", "\u2019"], ["'", "'"]];
+function quotedSegments(prompt, lines = []) {
+  const literals = [...new Set(lines.filter(Boolean))].sort((a, b) => b.length - a.length).flatMap((line) => delimiters.map(([open, close]) => (open + line + close).replace(/[$.*+?^{}()|[\]\\]/g, "\\$&")));
+  const pattern = literals.length ? new RegExp(literals.join("|") + "|" + QUOTED_SEGMENT.source, "gu") : QUOTED_SEGMENT;
+  return prompt.matchAll(pattern);
+}
+var NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
+function nonEnglishOutsideQuotes(prompt, lines = []) {
+  let start = 0;
+  for (const quote of quotedSegments(prompt, lines)) {
+    const outside = prompt.slice(start, quote.index).match(NON_LATIN_RUN);
+    if (outside) return outside[0];
+    start = quote.index + quote[0].length;
+  }
+  const match = prompt.slice(start).match(NON_LATIN_RUN);
+  return match ? match[0] : null;
+}
+var load = createRequire(import.meta.url);
+function checkVoiceoverDirection(direction, lines, compiled = false) {
+  const contract2 = load("../../skills/_shared/voiceover-direction.js");
+  contract2.checkVoiceoverDirection(direction, lines, compiled);
+  if (compiled && lines.some((line) => line.voiceoverKind === "inner_thought") && lines.every((line) => line.delivery === "voiceover"))
+    contract2.checkThoughtPerformance(direction);
+}
+
+// src/shot-image-basis.ts
+import { createRequire as createRequire3 } from "node:module";
+
+// src/video-prompt.ts
+import { createRequire as createRequire2 } from "node:module";
+var load2 = createRequire2(import.meta.url);
+var object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+var text = (value) => typeof value === "string" ? value.trim() : "";
+function planVideoPerformance(shot, options = {}) {
+  const acting = load2("../../skills/_shared/scene-acting.js");
+  const timeline = acting.planScenePerformance(shot, options.measureAudio);
+  return { ...timeline, timing: options.mode === "native" && timeline.timing === "needs_audio_duration" ? "model_timed" : timeline.timing };
+}
+var sentence = (value) => {
+  const s2 = value.trim(), capped2 = s2.charAt(0).toUpperCase() + s2.slice(1);
+  return !s2 ? "" : /[.!?]["'”’)]+$/.test(capped2) ? capped2 : capped2.replace(/[.!?]*$/, "") + ".";
+};
+function expressionWords(shot, names = {}) {
+  return Object.entries(object(object(shot.visual).expression)).filter(([, cue]) => text(cue)).map(([id2, cue]) => `${names[id2] && !nonEnglishOutsideQuotes(names[id2]) ? names[id2] : id2}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
+}
+var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
+var microMoves = {
+  "dolly in": ["pushes in", "toward", ""],
+  "dolly out": ["pulls back", "from", ""],
+  "truck parallel to the subject": ["trucks sideways", "alongside", ""],
+  handheld: ["moves handheld", "with", ", with only subtle breathing"]
+};
+function cameraLanding(camera) {
+  const end = text(camera.end);
+  if (end || text(camera.amplitude) !== "micro") return end;
+  const target = text(camera.target) || "the subject", scale = Number(camera.scale);
+  const percent2 = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
+  return percent2 ? "the same framing with " + target + " about " + percent2 + "% " + (scale > 1 ? "larger" : "smaller") : "the same framing on " + target;
+}
+function cameraMoveWords(camera) {
+  const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
+  if (!movement) return "";
+  const cue = text(camera.cue);
+  if (cue) return sentence("Camera cue: " + cue) + " " + cameraMoveWords({ ...camera, cue: void 0 });
+  if (heldMove.test(movement)) return "The camera holds a static frame.";
+  const micro = text(camera.amplitude) === "micro" && microMoves[movement.toLowerCase()];
+  if (micro) {
+    const wording = text(camera.wording);
+    const size = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
+    return sentence("The camera " + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
+  }
+  const catalogue = load2("../../skills/storyboard/references/film-techniques.js");
+  const name2 = movement.toLowerCase().replace(/-/g, " ");
+  const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
+  const entry2 = catalogue.entries.find((entry3) => entry3.fields.movement?.replace(/-/g, " ") === name2);
+  const dollyZoom = name2 === "dolly zoom in" ? "moves forward while zooming out, keeping {target} the same size as the background recedes" : name2 === "dolly zoom out" ? "moves back while zooming in, keeping {target} the same size as the background draws closer" : "";
+  const move = dollyZoom || text(camera.path) && entry2?.pathPrompt || entry2?.prompt;
+  const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
+  const extent = text(camera.amplitude);
+  const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
+  const purpose = text(camera.purpose);
+  const legacyPath = !target && !camera.path && ["pan", "tracking"].includes(name2) && !nonEnglishOutsideQuotes(purpose) && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : "";
+  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
+  const subject2 = targetIsAction ? "" : target;
+  const verb = move?.replace("{target}", () => subject2 || "the subject") || simpleMoves[name2];
+  const direction = verb ? "The camera " + (pace ? pace + " " : "") + verb + (speed && !pace ? " at a " + speed + " pace" : "") : "Camera: " + [speed, movement].filter(Boolean).join(" ");
+  const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
+  return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
+}
+function cameraMoveUnknown(movement) {
+  const value = movement.trim(), name2 = value.toLowerCase().replace(/-/g, " ");
+  if (!name2 || heldMove.test(value) || ["pan", "tilt", "tracking", "dolly zoom in", "dolly zoom out"].includes(name2)) return false;
+  const catalogue = load2("../../skills/storyboard/references/film-techniques.js");
+  return !catalogue.entries.some((entry2) => entry2.fields.movement?.replace(/-/g, " ") === name2);
+}
+function cameraMoveUnknownWarning(movement) {
+  return `camera_move_unknown: "${movement.trim()}" is not a camera catalogue move, so the prompt says "Camera: \u2026" and the video model picks the move. Choose a catalogue move with shot_icons.`;
+}
+var cameraMoves = [
+  ["dolly zoom", /\bdolly[- ]zoom\b|\b(?:doll(?:y|ies|ying)|mov(?:e|es|ing)|track(?:s|ing)?) (?:in|out|forward|back)\w* while zooming\b|\bzoom(?:s|ing)? (?:in|out) while dollying\b/i],
+  ["aerial backward and upward", /\bdrone pullback\b|\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b[^.!?;]*\b(?:ris(?:e|es|ing)|climb\w*|upward\w*|ascend\w*)\b|\b(?:ris(?:e|es|ing)|climb\w*|ascend\w*)\b[^.!?;]*\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b/i],
+  ["aerial dive", /\b(?:drone|aerial|fpv) div(?:e|es|ing)\b|\b(?:dives?|diving|pitches? (?:straight )?down)\b/i],
+  ["tracking mounted on the projectile", /\b(?:weapon|projectile)[- ]cam\b|\b(?:rid(?:e|es|ing) on|mounted (?:on|to)) (?:the |a |an |its )?(?:(?:paper|wooden|metal|blunt|foam|toy) )?(?:projectile|arrow|spear|bullet|dart)\b/i],
+  ["handheld body-mounted facing the subject", /\bsnorricam\b|\bbody[- ]mounted\b|\b(?:mounted|rigged|fixed|strapped) (?:to|on) (?:the |her |his |their |its )?(?:torso|chest|body)\b/i],
+  ["handheld relay", /\brelay\b|\b(?:swing|pass|hand|switch)(?:s|es|ing)?\b[^.!?;]*\b(?:next (?:fighter|person|subject|runner)|handoff|hand-off|from .+ to)\b/i],
+  ["tracking through openings", /\bpass[- ]through\b|\b(?:fl(?:y|ies)|track\w*|pass(?:es)?|glid\w*|travels?|moves?) (?:straight )?through (?:(?:each|successive|multiple|a series of|the|an?|another) )?(?:(?:open|narrow|wide|first|second|stone|wooden) )?(?:opening|doorway|window|arch(?:way)?|gap)s?\b/i],
+  ["dolly out blast", /\bblast pushback\b|\b(?:recoil\w*|(?:blast\w*|knock\w*|jolt\w*) (?:the camera )?(?:back|away))\b/i],
+  ["dolly in past foreground", /\bpush(?:es|ing)?(?: in)? past\b|\b(?:doll(?:y|ies|ying)|glid\w*|mov\w*) (?:in |forward )?past\b/i],
+  ["zoom in crash", /\b(?:crash|snap|whip)[- ]zoom\w*\b|\bzoom\w* in (?:sharply|rapidly|abruptly|in a snap)\b/i],
+  ["whip pan", /\b(?:whip|swish)[- ]pan\w*\b/i],
+  ["arc shot", /\b(?:arc(?:s|ing)?|orbit\w*|circl(?:e|es|ing))\b/i],
+  ["truck parallel to the subject", /\b(?:truck\w*|track\w*|follow\w*|glid\w*|mov(?:e|es|ing)|travels?|slides?)\b[^.!?;]{0,65}?\b(?:sideways|alongside|parallel|laterally|abreast|beside)\b|\b(?:track\w*|truck\w*|slides?|moves?) (?:to the )?(?:left|right)\b/i],
+  ["tracking backward in front of the subject", /\breverse[- ]tracking\b|\b(?:track\w* (?:backward\w*|back)|retreat\w* (?:ahead|in front)|back\w* (?:ahead|in front))\b/i],
+  ["tracking from behind", /\brear[- ]tracking\b|\b(?:follow\w*|track\w*|trail\w*)\b[^.!?;]{0,55}?\bbehind\b|\btrails? (?:her|him|them|the)\b/i],
+  ["zoom in", /\bzoom(?:s|ing)? (?:slowly )?in\b|\bnarrow\w* the (?:field of view|focal angle)\b/i],
+  ["zoom out", /\bzoom(?:s|ing)? out\b|\bwiden\w* the (?:field of view|focal angle)\b/i],
+  ["dolly in", /\b(?:doll(?:y|ies|ying)|push(?:es|ing)?) in\b|\b(?:mov(?:e|es|ing)|glid\w*|track\w*|travel\w*) (?:closer|forward\w*|toward\w*)\b|\bapproach(?:es|ing)?\b/i],
+  ["dolly out", /\b(?:doll(?:y|ies|ying)|pull(?:s|ing)?) (?:back|out|away)\b|\b(?:mov(?:e|es|ing)|glid\w*|travel\w*) (?:back\w*|away)\b|\bretreat(?:s|ing)?\b/i],
+  ["pan left", /\bpan(?:s|ning)? (?:to the )?left\b/i],
+  ["pan right", /\bpan(?:s|ning)? (?:to the )?right\b/i],
+  ["tilt up", /\btilt(?:s|ing)? up(?:ward[s]?)?\b/i],
+  ["tilt down", /\btilt(?:s|ing)? down(?:ward[s]?)?\b/i],
+  ["crane up", /\bcrane(?:s)? (?:up\w*|above)\b|\b(?:rises?|ascend\w*|climb\w*)\b/i],
+  ["crane down", /\bcrane(?:s)? down\w*\b|\b(?:descend\w*|lowers?)\b/i],
+  ["handheld", /\bhand[- ]?held\b|\boperated sway\b/i],
+  ["tracking", /\b(?:track(?:s|ing)?|truck(?:s|ing)?|follow(?:s|ing)?)\b/i],
+  ["pan", /\bpan(?:s|ning)?\b/i],
+  ["tilt", /\btilt(?:s|ing)?\b/i]
+];
+var moveFamily = (words) => cameraMoves.find(([, evidence]) => evidence.test(words))?.[0];
+var cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
+var holdsCamera = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
+function cameraPredicates(prose) {
+  const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
+  const predicates = [];
+  for (const sentence2 of prose.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
+    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "");
+    if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
+    if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start)) continue;
+    const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
+    const camera = subject2 && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject2.index)) ? start.slice(subject2.index) : "";
+    const instruction = start.split(/,\s*/).find((part) => imperative.test(part) && !/^\S+ (?:each other|one another)\b/i.test(part));
+    const predicate = imperative.test(start) ? start : camera || instruction;
+    if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate)) continue;
+    if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
+  }
+  return predicates;
+}
+function cameraDrift(prompt, movement) {
+  if (!movement.trim()) return null;
+  const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
+  const clauses = prose.split(/[.!?;\n]+/);
+  const said = cameraPredicates(prose);
+  const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
+  const moving = said.filter((s2) => !holdsCamera(s2) && !cameraNegated.test(s2));
+  const families = moving.map(moveFamily).filter((family) => !!family);
+  if (heldMove.test(movement.trim())) return families.length || moving.some((s2) => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s2)) ? "contradicted" : null;
+  const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
+  if (clauses.some((s2) => fixedFrame.test(s2) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s2))) return "contradicted";
+  if (dollyZoom) {
+    const inward = dollyZoom[1].toLowerCase() === "in";
+    const directions2 = moving.join(" ");
+    const named = /\bdolly[- ]zoom (in|out)\b/i.exec(directions2);
+    if (named) return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : "contradicted";
+    const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions2);
+    const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions2);
+    if (said.some(holdsCamera) || travel && /^(in|forwards?)$/i.test(travel[1]) !== inward || lens && lens[1].toLowerCase() === "out" !== inward) return "contradicted";
+    return travel && lens ? null : "missing";
+  }
+  const canonical = movement.trim().toLowerCase().replace(/-/g, " ");
+  const expected = cameraMoves.find(([name2]) => name2 === canonical)?.[0] || moveFamily(canonical);
+  const genericMatch = (broad, specific) => broad === "tracking" ? /^(?:tracking|truck parallel)/.test(specific || "") : (broad === "pan" || broad === "tilt") && specific?.startsWith(broad + " ");
+  const matches = (actual) => expected === actual || genericMatch(expected, actual);
+  const axisMove = /^(pan|tilt|crane|zoom|dolly) (left|right|up|down|in|out)$/.exec(expected ?? "");
+  if (axisMove && families.includes(axisMove[1] + " " + oppositeSides[axisMove[2]])) return "contradicted";
+  if (expected === "tracking from behind" && moving.some((s2) => /^(?:the )?(?:camera )?follows?\b/i.test(s2) && /\bbehind\b/i.test(s2) && !/\bin front of\b/i.test(s2))) return null;
+  if (expected && families.some(matches)) return null;
+  if (expected && (families.some((family) => !genericMatch(family, expected)) || said.some((s2) => cameraNegated.test(s2) && matches(moveFamily(s2))))) return "contradicted";
+  if (said.some(holdsCamera)) return "contradicted";
+  return !expected && moving.some((s2) => s2.toLowerCase().includes(canonical)) ? null : "missing";
+}
+var routeFillers = new Set("the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view".split(" "));
+var oppositeSides = {
+  left: "right",
+  right: "left",
+  in: "out",
+  out: "in",
+  east: "west",
+  west: "east",
+  north: "south",
+  south: "north",
+  front: "rear",
+  rear: "front",
+  inner: "outer",
+  outer: "inner",
+  inside: "outside",
+  outside: "inside",
+  up: "down",
+  down: "up",
+  forward: "backward",
+  backward: "forward"
+};
+function shotVisualDirection(shot, concise = false) {
+  const plan = object(shot.shot), camera = object(object(shot.visual).camera);
+  const words = load2("../../skills/storyboard/references/assemble-bg-prompt.js");
+  const views = load2("../../skills/storyboard/references/shot-view.js");
+  const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
+  if (viewWords && nonEnglishOutsideQuotes(viewWords))
+    throw new Error(`video_prompt_language: ${shot.id || "shot"} view.subject, view.crop and viewerId must be English`);
+  const catalogue = load2("../../skills/storyboard/references/film-techniques.js");
+  const contract2 = load2("../../skills/storyboard/references/structure-contract.js");
+  const frame2 = directions().framing(shot);
+  const timedFraming = text(object(shot.timeline).framing);
+  if (timedFraming && frame2.size) {
+    const conflicts = views.framingConflicts(frame2.size, { subjectType: object(camera.view).subjectType }, views.openingFraming(timedFraming), views.withoutPeople(shot));
+    if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
+  }
+  const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object).map((t2) => ({
+    id: text(t2.id),
+    from: text(t2.from),
+    to: text(t2.to),
+    on: text(t2.on),
+    entry: catalogue.byId[text(t2.id)]
+  }));
+  const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
+  const rack = picked.find((t2) => t2.entry?.fields.focus);
+  const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : ""));
+  const size = words.frameSizeWords(frame2.size, camera, views.withoutPeople(shot), frame2.cutRole) || !viewWords && frame2.crop || "", angle = words.ANGLE_WORDS[frame2.angle];
+  const sizeWords = sentence(size || ""), angleWords = sentence(angle || "");
+  const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(", "));
+  const depthWords = plan.depth ? sentence(contract2.depthText(plan.depth)) : "";
+  const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
+  const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
+  const openingView = [
+    viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ""),
+    directions().opticsWords(camera),
+    text(object(plan.space).layout),
+    text(object(plan.space).facing),
+    contract2.compositionText(plan.composition),
+    contract2.eyelineText(plan.eyeline),
+    !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
+    !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text(camera.pov) || "the named character"}`) : ""
+  ].filter(Boolean);
+  return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
+}
+var directions = () => load2("../../skills/storyboard/references/scene-direction.js");
+function resolvedDirection(scene, cards) {
+  return directions().resolve(scene, cards);
+}
+function attributeWords(key, row, camera = {}) {
+  if (key === "soundPerspective") return row.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
+  if (key === "camera" && row.route) return cameraMoveWords({ ...row.route, movement: row.value, wording: row.wording }) + " " + sentence("Final composition: " + cameraLanding(row.route));
+  if (key === "cameraPolicy") return sentence(row.value);
+  if (key === "camera") return row.id || row.source === "shot" ? cameraMoveWords({ ...row.source === "shot" ? camera : {}, speed: row.speed, movement: row.source === "shot" ? row.value : directions().movement(row.id) }) : row.value;
+  return nonEnglishOutsideQuotes(row.value) ? "" : sentence(directions().labels[key][1] + ": " + row.value);
+}
+function sceneShotNotes(card, concise = false, productionOnly = false, untimed = false) {
+  const english = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
+  const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
+  const actions = notes.actions.map(english).filter(Boolean);
+  return {
+    action: actions.join(" ") || notes.fallback.map(english).find(Boolean) || "",
+    sound: english(notes.sound),
+    blocking: english(notes.blocking),
+    end: english(notes.end),
+    beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean)
+  };
+}
+function compileVideoPrompt(shot, source, names = {}, options = {}) {
+  const plan = object(shot.shot), visual = object(shot.visual), frames = object(visual.frames), camera = object(visual.camera);
+  const msr = frames.mode === "reference";
+  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot);
+  const lines = (Array.isArray(shot.narration) ? shot.narration : []).map(object);
+  const mode = options.mode ?? (lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen") ? "native" : "voiceover");
+  const design = object(plan.videoDesign);
+  const motion = object(design.motion);
+  const states = [...new Set((Array.isArray(motion.beats) ? motion.beats : []).map((beat) => text(object(beat).state)).filter(Boolean))];
+  const performance2 = planVideoPerformance(shot, { ...options, mode });
+  const acting = load2("../../skills/_shared/scene-acting.js");
+  const beats = acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately);
+  const worn = expressionWords(shot, names);
+  const called = (id2) => names[id2] && !nonEnglishOutsideQuotes(names[id2]) ? names[id2] : id2;
+  const seen = (Array.isArray(visual.bystanders) ? visual.bystanders : []).map(text).filter(Boolean), extras = text(visual.extras);
+  const plain = (value) => text(value).replace(/[.\s]+$/, "").toLowerCase();
+  const actionInBeat = performance2.performance.some((event) => event.kind === "action" && plain(event.videoDirection || event.text) === plain(source.action));
+  const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot]).shots[0];
+  const shared3 = Object.entries(attributes).filter(([key]) => !["camera", "soundPerspective", "continuityChange"].includes(key)).map(([key, row]) => attributeWords(key, row));
+  const listening = attributes.soundPerspective && attributeWords("soundPerspective", attributes.soundPerspective);
+  const parts = (step2) => [
+    ...shared3,
+    msr ? framing : "Start from the given first frame.",
+    msr ? depthWords : "",
+    moveWords,
+    settle ? sentence(`Closing frame: ${settle}`) : "",
+    focusWords,
+    // A beat accent (speed ramp, impact shake) names the moment it fires on.
+    ...accentWords,
+    ...openingView,
+    actionInBeat ? "" : sentence(source.action),
+    seen.length ? sentence(`The opening picture also shows ${seen.map(called).join(" and ")}, who ${seen.length > 1 ? "stay" : "stays"} in the frame and never speaks`) : "",
+    extras ? sentence(`Unnamed people in the frame: ${extras}`) : "",
+    ...step2 >= 1 ? [] : ["before", "after", "continuity"].map((key) => text(design[key]) ? sentence(`${key}: ${text(design[key])}`) : ""),
+    ...step2 >= 1 ? [] : states.filter((state) => ![source.action, design.before, design.after, design.continuity].includes(state)).map((state) => sentence(`Visible state: ${state}`)),
+    !lines.length && beats.length ? "Perform the planned action without invented speech or voiceover." : "",
+    ...step2 >= 2 ? acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately, { brief: true }) : beats,
+    // The model's default face is pleasant; the authored state has to be named and held (LTX guide: physical cues, state after the action).
+    worn && step2 < 3 ? sentence(`Expressions, held to the last frame unless the action changes them: ${worn}`) : "",
+    frames.mode === "first_last" ? sentence(`End on the given last frame${source.end ? ": " + source.end : ""}`) : source.end ? sentence(`End on ${source.end}`) : "",
+    listening,
+    sentence(`Audio: ${source.sound ? source.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source.sound) ? "" : ", no music") : "no music"}`),
+    acting.VIDEO_TEXT_POLICY
+  ].filter(Boolean);
+  const limit = options.maxCharacters, dropped = ["design notes and visible states", "acting fields of the beats", "expressions"];
+  let step = 0, prompt = parts(0).join(" ");
+  while (limit && prompt.length > limit && step < dropped.length) prompt = parts(++step).join(" ");
+  const fitWarnings = !limit || !step ? [] : [prompt.length > limit ? `prompt_over_limit: ${prompt.length} characters after leaving out the ${dropped.slice(0, step).join(", ")}; the adapter takes ${limit}. Shorten the action, end or sound in shot_prompt` : `prompt_fitted: left out the ${dropped.slice(0, step).join(", ")} to fit the adapter's ${limit} characters; the camera, action and lines are whole`];
+  for (const value of [source.action, source.end, source.sound]) if (value) checkVoiceoverDirection(value, lines);
+  if (mode === "voiceover") checkVoiceoverDirection(prompt, lines, true);
+  const foreign = nonEnglishOutsideQuotes(prompt);
+  if (foreign && options.validateLanguage !== false) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks; write action and direction in English`);
+  const bindings = [
+    { attribute: "render", value: object(plan.render).mode, via: "adapter" },
+    { attribute: "size", value: plan.size, via: !sizeWords ? "unmapped" : msr ? "prompt" : "image", instruction: sizeWords },
+    { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr ? "prompt" : "image", instruction: angleWords },
+    { attribute: "arrangement", value: plan.arrangement, via: msr ? "prompt" : "image" },
+    { attribute: "cutRole", value: plan.cutRole, via: msr ? "prompt" : "image" },
+    { attribute: "optics", value: directions().opticsWords(camera) || void 0, via: "prompt" },
+    { attribute: "soundPerspective", value: attributes.soundPerspective?.value, via: "prompt", instruction: listening },
+    { attribute: "view", value: camera.view, via: "prompt", instruction: viewWords },
+    { attribute: "move", value: camera, via: movement ? "prompt" : "unmapped", instruction: moveWords },
+    { attribute: "focus", value: rack ? { id: rack.id, from: rack.from, to: rack.to, ...rack.on ? { on: rack.on } : {} } : void 0, via: "prompt", instruction: focusWords },
+    { attribute: "depth", value: plan.depth, via: msr ? "prompt" : "image", instruction: depthWords },
+    { attribute: "framePlan", value: frames.mode, via: "adapter" },
+    ...picked.map((t2) => ({
+      attribute: "technique",
+      value: t2.id,
+      via: !t2.entry ? "unmapped" : t2.entry.category === "character" ? "image" : t2.entry.category === "timing" ? "guidance" : t2.entry.category === "framing" || t2.entry.fields.angle ? msr ? "prompt" : "image" : "prompt",
+      instruction: t2.entry?.instruction
+    })),
+    { attribute: "transition", value: shot.transition, via: "assembly" },
+    ...beats.length ? [{ attribute: "performance", value: performance2, via: "prompt", instruction: beats.join("\n") }] : []
+  ];
+  return { prompt, performance: performance2, directionBindings: bindings.filter((b) => b.value !== void 0), warnings: [
+    ...performance2.warnings,
+    ...fitWarnings,
+    ...cameraDrift([source.action, source.end].filter(Boolean).join("\n"), movement) === "contradicted" ? ["camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera."] : [],
+    // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
+    ...movement || options.cameraUnset ? [] : ["camera_move_unset: no camera move is chosen, so the video model decides the camera \u2014 set shot_icons move (camera.static for a deliberate hold)"],
+    ...movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [],
+    ...bindings.filter((b) => b.value !== void 0 && b.via === "unmapped" && b.attribute !== "move").map((b) => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
+    ...rack && !(rack.from && rack.to) ? ["the rack focus names no subjects \u2014 give focus.from and focus.to in shot_icons"] : []
+  ] };
+}
+
+// src/shot-image-basis.ts
+var load3 = createRequire3(import.meta.url);
+
+// src/background-action.ts
+var otherDirections = [
+  // Speech, including unquoted lines. Allow silent responses such as "nods in reply".
+  /\b(?:say|speak|talk|whisper|shout|sing|yell|chant|murmur|utter|ask|exclaim|call|tell|scream|holler|mutter|convers|recit|announc|narrat|address|vocaliz|chat|cry|crie|cheer|bellow|hum|swear|blurt|chatter|proclaim|pronounc|declar|squeal|roar|quipp|answer|gossip|confer|argu|debat|echo)(?:s|es|e|d|ed|ing|ting)?\b/i,
+  /\b(?:said|spoke|told|aloud|out loud|in chorus|verbally|spoken|words?|lyrics?|conversation|audible|audibly|dialogue|voices?|voice[- ]?over|speech|monologue|narration|sang|cried|(?<!in )repl(?:y|ies|ying)(?! with| by))\b/i,
+  // Shot boundaries, camera commands, sound cues and timing.
+  /\b(?:camera|dolly|zoom|pan(?:s|ning)?|shot|scene|cut(?:s|ting)? to|fade(?:s)? (?:out|to)|dissolve|soundtrack|audio|seconds|secs|minutes|one second|a second later|frame \d+|\d+(?:\.\d+)?\s*(?:s|seconds?|frames?))\b/i,
+  // Entrances, departures and additions to the cast.
+  /\b(?:new|additional|extra|more) (?:\w+ ){0,2}(?:guests?|people|extras?|characters?|crowd|waiters?|servants?|diners?|men|women|figures?)\b/i,
+  /\b(?:enter|exit|appear|disappear|arriv|add|introduc|insert|spawn|emerg|materializ|vanish)(?:s|es|e|d|ed|ing)?\b/i,
+  /\b(?:departs?|(?:into|out of) (?:the )?(?:frame|view|picture|hall|room|scene)|(?:from|to) off[- ]?screen|join(?:s|ing)? (?:the|a) (?:guests|crowd|group))\b/i,
+  /\b(?:(?:walk|step|come|run|slip|file|move|drift|stride|stroll|march|burst|pour|stream|sneak|wander)s?|rush(?:es)?) (?:in|out)\b(?! (?:step|turn|different|opposite|place|time|sync|unison)\b)/i
+];
+var stillness = [
+  /\b(?:motionless|frozen|immobile|unmoving|stationary|static|stillness|freezes?|standstill|petrified)\b/i,
+  /\b(?:(?:stay|remain|stand|hold|keep|sit)s?|is|are) (?:perfectly |completely |absolutely |very )?(?:still|fixed|rigid)\b/i,
+  /\b(?:(?:not|never|don['’]t|doesn['’]t|won['’]t) (?:move|budge|stir)|(?:no one|nobody|nothing) moves|no (?:motion|movement)|without moving|not moving)\b/i,
+  /\bholds? (?:the|their|his|her) (?:pose|position|breath)\b/i
+];
+var intentionalPause = /\b(?:pause|wait|halt|stop)s?\b|\b(?:stunned|suspended|unchanged|at attention|mid-gesture)\b/i;
+var normalized = (text3) => text3.normalize("NFKC").replace(/\s+/g, " ");
+function silentDirection(text3) {
+  const words = normalized(text3);
+  return /[a-z]/i.test(words) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text3) && !/[{}\[\]<>:"“”]/.test(words) && !nonEnglishOutsideQuotes(words) && ![...quotedSegments(words)].length && !otherDirections.some((pattern) => pattern.test(words));
+}
+var backgroundAction = external_exports.discriminatedUnion("mode", [
+  external_exports.object({ mode: external_exports.literal("absent") }).strict(),
+  external_exports.object({ mode: external_exports.enum(["motion", "hold"]), cue: external_exports.string().trim().min(1).max(400).refine(
+    silentDirection,
+    "Write one line of English background direction for people already visible. Keep speech, timing, camera, edits and media slots out of the cue."
+  ) }).strict()
+]).superRefine((action2, ctx) => {
+  if (action2.mode === "absent") return;
+  const words = normalized(action2.cue);
+  const fixed = stillness.some((pattern) => pattern.test(words));
+  if (action2.mode === "motion" && fixed)
+    ctx.addIssue({ code: "custom", path: ["cue"], message: "Describe a visible change for motion. Use hold for deliberate stillness." });
+  if (action2.mode === "hold" && !fixed && !intentionalPause.test(words))
+    ctx.addIssue({ code: "custom", path: ["cue"], message: "Name the people who hold still and the reason for the pause." });
+});
+
+// src/routing-files.ts
+import * as fs from "node:fs";
+import path from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+function atomicJson(file2, value) {
+  fs.mkdirSync(path.dirname(file2), { recursive: true });
+  const temporary = file2 + "." + randomUUID() + ".tmp";
+  try {
+    const fd = fs.openSync(temporary, "wx", 384);
+    try {
+      fs.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n");
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(temporary, file2);
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
+}
+
 // src/msr-opening.ts
+import { createRequire as createRequire4 } from "node:module";
 var QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "\u2026"';
 var openingPositionsSchema = external_exports.array(external_exports.object({
   character: external_exports.string().trim().min(1).describe("Cast ID, or an English character name for a standalone render."),
@@ -55961,6 +55999,7 @@ var shotSchema = external_exports.object({
   after: external_exports.number().int().nonnegative().optional(),
   shot: external_exports.object({
     techniques: techniqueSelectionSchema.optional(),
+    backgroundAction: backgroundAction.optional(),
     cameraWork: shotCameraWorkSchema.optional().describe("On a shot-video board, the camera work of this one camera run, written with shot_icons move."),
     feel: external_exports.string().optional(),
     size: external_exports.string().optional(),
@@ -56419,6 +56458,7 @@ var shotPromptSchema = external_exports.object({
   path: outlinePath,
   id: shotIdSchema,
   start: nonEmpty.optional().describe("The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold"),
+  backgroundAction: backgroundAction.nullable().optional(),
   action: nonEmpty.describe("What happens in the shot, in English: the subjects' movement from the opening picture"),
   motion: external_exports.object({
     subject: nonEmpty,

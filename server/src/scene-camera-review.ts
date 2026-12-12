@@ -7,6 +7,7 @@ import { replaceBoardFile, routingHash } from './routing-files.js';
 import { pictureOpening, sceneImageDirection, startImageBasis } from './shot-image-basis.js';
 import { placedJoinAudio } from './opening-review.js';
 import type { Board, Scene, Shot } from './storyboard.js';
+import { checkForBackgroundPeople } from './background-action.js';
 import { quotedSegments } from './prompt-language.js';
 import { cameraDrift, cameraPromptSections, resolvedDirection, sceneCameraMoves } from './video-prompt.js';
 
@@ -261,6 +262,8 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
     // A reader sees what the take will read: on a shot-video board a shot's call takes its action from its states.
     techniques:s.shot?.techniques, performance:(shotCard(s) as Shot).performance, dialogue:s.narration?.map(n=>[n.speaker,n.tts]),
     ...(scene?.directionDefaults?.cameraMoves ? {pictureBeat:s.pictureBeat, plannedCamera:resolvedDirection(scene,[s]).shots[0].camera} : {}),
+    ...(s.shot?.backgroundAction ? {backgroundAction:s.shot.backgroundAction}
+      : checkForBackgroundPeople(s,scene?.place) ? {checkBackgroundPeople:true} : {}),
     ...(s.shot?.cameraWork ? {cameraWork:s.shot.cameraWork} : {}), ...(s.duration ? {seconds:s.duration} : {}),
     design:s.shot?.videoDesign, guideFrames:s.visual?.guideFrames, opening:(s.visual?.frames as {start?:string}|undefined)?.start,
     transition:s.timeline?.transitionCue ?? s.transitionCue ?? s.timeline?.transition, edit:s.edit,

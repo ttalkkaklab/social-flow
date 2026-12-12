@@ -5,9 +5,10 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { genaiSceneFrames, genaiSceneSchema, H3_FRAMES, sceneLabels, resolveScenePrompt, type GenaiSceneArgs } from './genai-scene.js';
 import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
-import { assertCameraParagraphs } from './scene-camera-review.js';
+import { assertCameraParagraphs, cameraDirectionProblem } from './scene-camera-review.js';
 import type { Scene, Shot } from './storyboard.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
+import { backgroundLine, clearBackgroundLines } from './background-action.js';
 import { actionPhase } from './shot-image-basis.js';
 import { h3ActionCutWarnings } from './h3-action.js';
 import { assertSceneDialogue, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
@@ -59,6 +60,17 @@ function withoutShotClocks(direction: string, lines: readonly string[] = []): st
     if (words === text) return text;
     return words.replace(/(^|[.!?][ \t]+)[ \t]*[:,][ \t]*/gm, '$1').replace(/[ \t]+([,.!?;:])/g, '$1').replace(/[ \t]{2,}/g, ' ');
   }).join('');
+}
+
+// Older templates put the same camera sentence in the framing, sometimes after the opening state.
+// Match only this setup's generated sentences. Quoted dialogue and lettering stay verbatim.
+const cameraHold = 'Hold the camera fixed for this setup.';
+function refreshCameraBody(section:string, camera:string, lines:readonly string[]) {
+  const legacy = camera === cameraHold ? 'The camera holds a static frame.' : camera.split(' One uninterrupted camera move:')[0];
+  const variants = [...new Set([camera,legacy])].filter(Boolean).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  const generated = new RegExp('(?<!\\S)(?:' + variants.join('|') + ')(?=\\s|$)[ \\t]*','g');
+  return promptSpans(withoutOpeningCamera(section),lines).map(({text,quoted}) =>
+    quoted ? text : text.replace(generated,'')).join('').trimStart();
 }
 
 // Remove complete authored cues only. Two different actions can share prose up to an abbreviation.
@@ -188,8 +200,9 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const shotUnit = owner?.shotUnit === true;
   const unitVisual = cards[0]?.visual as {locationFrame?:{headed?:unknown}; character?:unknown[]; bystanders?:unknown[]} | undefined;
   const facelessUnit = shotUnit && Array.isArray(unitVisual?.locationFrame?.headed) && !unitVisual?.character?.length && !unitVisual?.bystanders?.length;
-  // Such a call opens on its camera work (cameraNotes below), so its shot paragraph does not word the camera again.
-  const paragraphCoverage = shotUnit ? {...coverage, shots:coverage.shots.map(({camera:_opening, ...rows}) => rows)} : coverage;
+  // Planned cameras get a numbered cue below. Do not describe the same setup again in the framing.
+  const paragraphCoverage = {...coverage, shots:coverage.shots.map(({camera, ...rows}) =>
+    camera && !camera.planned && !shotUnit ? {...rows,camera} : rows)};
   const timeline = compileSceneTimeline(cards, direction, episode, board, paragraphCoverage, {concise:true,untimedH3:true});
   const dir = path.join(episode, 'storyboard');
   if (timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe'))
@@ -436,7 +449,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const cameraNotes = coverage.shots.map((rows,index) => {
     const camera = rows.camera;
     if (!camera?.planned) return '';
-    if (!camera.route) return 'Hold the camera fixed for this setup.';
+    if (!camera.route) return cameraHold;
     const anchors = orderedFrames.filter(frame => frame.shotIndex === index && frame.cameraAnchor);
     // A micro truck or handheld breath has no second composition to name.
     if (!anchors.length && camera.route.amplitude === 'micro') return attributeWords('camera',camera);
@@ -599,8 +612,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
         warnings.push('scene_quoted_words_omitted: ' + row.shotId + ' contains "' + words + '" only in the source action. If visible, quote the lettering in the shot direction.');
     }
   }
-  // A shot's own call that holds the camera has no camera movement to follow.
-  const heldShot = shotUnit && !!coverage.shots[0]?.camera?.planned && !coverage.shots[0].camera.route;
+  // A take made entirely of holds has no camera move to follow.
+  const heldShot = coverage.shots.every(row => row.camera?.planned && !row.camera.route);
   const composed = [
     brief, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(shownWords),
     direction.sourceVideoPath && 'Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence.',
@@ -625,7 +638,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       castVoices.length ? 'Keep dialogue and location sounds clear.' : 'Keep location sounds clear.',
     ] : ['No background music. Preserve the sounds made within the scene.']),
   ].filter(Boolean).join('\n');
-  // The stored prompt is the author's wording and goes to H3 as written. Only the text-free and music sentences the take needs are added.
+  // Preserve authored blocking and speech while refreshing the board's generated directions.
   const composedPrompt = withoutShotClocks(composed, [...spoken]);
   const normalizedPrompt = savedPrompt?.replace(/\{(s\d+)\.image\}/g,(label, id:string) => shotLabels.get(id) ?? label);
   const stored = normalizedPrompt === undefined ? undefined : withoutShotClocks(normalizedPrompt, [...spoken]);
@@ -637,21 +650,36 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     ...(stored.includes(policy) ? [] : [policy]),
     ...(stored.split('\n').some(line => line.trim() === music) ? [] : [music]),
   ];
-  let scoped = stored ?? composedPrompt;
-  if (cameraNotes.some(Boolean)) {
-    scoped = scoped.replace(/^(\s*)Shot (\d+):/gim, '$1[Shot $2]');
-    const headings = [...scoped.matchAll(/^\s*\[Shot (\d+)\]/gim)];
-    if (stored && owner) assertCameraParagraphs(owner as Scene,cards as Shot[],stored);
-    if (cards.length > 1 && (headings.length !== cards.length || headings.some((m,i) => Number(m[1]) !== i+1)))
-      throw new Error('scene_camera_scope: use one numbered [Shot N] paragraph per setup so each camera anchor stays with its shot.');
+  const backgrounds = cards.map(card => {
+    const action = (card as Shot).shot?.backgroundAction;
+    if (action && action.mode !== 'absent' && typeof action.cue === 'string' && withoutShotClocks(action.cue) !== action.cue)
+      throw new Error('background_action_time: ' + card.id + ' needs an untimed gesture. Anchor it to a visible event.');
+    const line = backgroundLine(card as Shot);
+    if (owner && action && action.mode !== 'absent') {
+      const problem = cameraDirectionProblem(owner as Scene,card as Shot,action.cue);
+      if (problem) throw new Error(problem);
+    }
+    return line;
+  });
+  let scoped = clearBackgroundLines(stored ?? composedPrompt);
+  if (heldShot) scoped = scoped.replace(/^Follow the described camera movement and actions in order\.\r?$/gm,'Play the described actions in order.');
+  if (cameraNotes.some(Boolean) || backgrounds.some(Boolean)) {
+    scoped = scoped.replace(/^([ \t]*)Shot (\d+):/gim, '$1[Shot $2]');
+    const headings = [...scoped.matchAll(/^[ \t]*\[Shot (\d+)\]/gim)];
+    if (stored && owner) assertCameraParagraphs(owner as Scene,cards as Shot[],scoped);
+    if ((cards.length > 1 || headings.length) && (headings.length !== cards.length || headings.some((m,i) => Number(m[1]) !== i+1)))
+      throw new Error('scene_camera_scope: use one numbered [Shot N] paragraph per setup so each camera and background cue stays with its shot.');
     for (let i = cards.length-1; i >= 0; i--) {
-      if (!cameraNotes[i]) continue;
+      const camera = cameraNotes[i], background = backgrounds[i];
+      if (!camera && !background) continue;
       const at = headings[i] ? headings[i].index! + headings[i][0].length : 0;
-      // The H3 instruction also binds camera guide slots. Replace the saved camera line for this setup.
-      const body = withoutOpeningCamera(scoped.slice(at));
-      // A shot's stored prompt may keep the camera sentence its plan returned; the call states it once.
-      const stated = shotUnit && body.startsWith(cameraNotes[i]);
-      scoped = scoped.slice(0,at) + (shotUnit ? '' : ' ') + (stated ? '' : cameraNotes[i] + ' ') + body;
+      const end = headings[i+1]?.index ?? scoped.length;
+      const section = scoped.slice(at,end);
+      const body = (camera ? refreshCameraBody(section,camera,[...spoken]) : section.trimStart()).trimEnd();
+      const prefix = (headings[i] && camera ? ' ' : '') + camera;
+      const separator = background ? (headings[i] || camera ? '\n' : '') + background + '\n' : ' ';
+      const boundary = end < scoped.length ? '\n' : '';
+      scoped = scoped.slice(0,at) + prefix + separator + body + boundary + scoped.slice(end);
     }
   }
   const sourceSound = load('../../skills/_shared/music-spotting.js').sourceMusicDirection(board,cards[0]?.scene);

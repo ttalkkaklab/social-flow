@@ -26,6 +26,8 @@ Generate one take per original storyboard scene, with all its shot IDs in playba
 
 Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`. The planner chooses an operation from the saved model and the authored inputs.
 
+Check the background in each submitted picture against its own paragraph of the final request. Read `promptGuidance.advice` for `background_action_unchecked` or `background_action_manual`. The planner cannot see people painted into a picture. The text check catches some common speech and entrance instructions. Read each submitted cue against the actual picture even when there is no warning. On gateway H3, resolve a missed group with the director's `shot_prompt.backgroundAction`, then replan. Verify that the silent cue and any camera hold appear once and that a close insert inherits no crowd from the previous view. Keep a deliberate pause. Never add people based on a place name.
+
 When a recipient's choice changes a relationship, read the planned prompt beside the bound
 shot pictures. Can the viewer catch what prompted the choice, see or hear the recipient act,
 and tell what changed afterward? For example, start with the father's empty plate in the child's
