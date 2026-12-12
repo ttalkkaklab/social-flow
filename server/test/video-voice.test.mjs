@@ -1,3 +1,5 @@
+import { png } from './workflow-fixture.mjs';
+import { canonicalReferences } from '../../skills/channel/references/character-panels.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -192,6 +194,8 @@ test('MSR resolves an id-only story-first cast from its selected audition and au
 
   const selected=()=>currentSceneVoice(ctx.board,path.join(ctx.episode,'storyboard'),ctx.shot,'hero');
   assert.deepEqual(selected(),result.voiceContinuity.speakers[0].reference);
+  const closeUp={...ctx.shot,visual:{...ctx.shot.visual,characterInputs:[{character:'hero',face:{path:imagePath}}]}};
+  assert.equal(currentSceneVoice(ctx.board,path.join(ctx.episode,'storyboard'),closeUp,'hero').sha256,sha256);
   ctx.board.SB_DOC.characters[0].tts=tts;
   assert.deepEqual(selected(),result.voiceContinuity.speakers[0].reference);
   ctx.board.SB_DOC.characters[0].tts = { ...tts, voiceId: 'Orus' };
@@ -303,19 +307,28 @@ test('declared MSR cast maps pinned voices to canonical faces instead of stale t
  const references=[];
  for(const c of characters){
   const folder=path.join(ctx.episode,'assets/characters',c.id);fs.mkdirSync(folder,{recursive:true});const panels={};
-  for(const view of ['face','front','back']){const file=view+'.png';fs.writeFileSync(path.join(folder,file),'panel');panels[view]={file,view,purpose:'character_reference'};}
+  for(const view of ['face','front','back']){const file=view+'.png';fs.writeFileSync(path.join(folder,file),png);panels[view]={file,view,purpose:'character_reference'};}
   fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({schemaVersion:1,panels}));
   c.voiceReference.imagePaths=[path.join(ctx.episode,'deleted-transport-'+c.id+'.jpg')];
   references.push({imagePath:path.join(folder,'face.png')});
  }
  ctx.shot.visual.character=characters.map(c=>c.id);ctx.msrVoice=true;
+ const rear=path.join(ctx.episode,'assets/characters',characters[0].id,'back.png');
+ fs.unlinkSync(rear);
  const result=prepareVideoVoice('astra_genai_msr',{prompt:'Exchange.',references},ctx);
+ fs.writeFileSync(rear,png);
  assert.deepEqual(result.voiceContinuity.speakers.map(s=>s.imageIndices),[[1],[2]]);
  assert.deepEqual(result.args.references.map(r=>r.audioPath),characters.map(c=>c.voiceReference.path));
+ const board=path.join(ctx.episode,'storyboard');
+ const sheets=canonicalReferences(board,'s1',ctx.shot.visual.character,'video',{shot:ctx.shot});
+ const reversed=prepareVideoVoice('astra_genai_msr',{prompt:'Exchange.',
+   references:sheets.filter(ref=>ref.id.endsWith('-sheet')).reverse().map(ref=>({imagePath:path.resolve(board,ref.path)}))},ctx);
+ assert.deepEqual(reversed.voiceContinuity.speakers.map(s=>s.imageIndices),[[2],[1]]);
+ assert.deepEqual(reversed.args.references.map(r=>r.audioPath),characters.map(c=>c.voiceReference.path).reverse());
  for(const c of characters){
   const folder=path.join(ctx.episode,'assets/characters',c.id),file=path.join(folder,'panels.json'),doc=JSON.parse(fs.readFileSync(file));
   fs.writeFileSync(path.join(folder,'msr.png'),'combined');
-  doc.panels.msr={file:'msr.png',purpose:'character_reference',view:'msr',sha256:digest('combined'),sourceHashes:{face:digest('panel'),front:digest('panel')}};fs.writeFileSync(file,JSON.stringify(doc));
+  doc.panels.msr={file:'msr.png',purpose:'character_reference',view:'msr',sha256:digest('combined'),sourceHashes:{face:digest(png),front:digest(png)}};fs.writeFileSync(file,JSON.stringify(doc));
  }
  ctx.shot.visual.video={...(ctx.shot.visual.video??{}),referenceLayout:'combined'};
  const unified=prepareVideoVoice('astra_genai_msr',{prompt:'Exchange.',references:characters.map(c=>({imagePath:path.join(ctx.episode,'assets/characters',c.id,'msr.png')}))},ctx);

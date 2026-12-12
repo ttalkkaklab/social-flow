@@ -5,6 +5,7 @@ const {createHash} = require('node:crypto');
 const {existsSync,readFileSync,realpathSync} = require('node:fs');
 const {isDeepStrictEqual} = require('node:util');
 const {handoff} = require('../channel/references/character-sheet.js');
+const {panelRegistration} = require('../channel/references/character-panels.js');
 const {requiredCharacters} = require('./scene-cast.js');
 const {normalizeLanguage} = require('./character-voice.js');
 
@@ -26,7 +27,9 @@ function resolveCharacterVoice(character, boardDir, shot, warnings) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return character;
   const channel = channelRoot(boardDir);
   const required = requiredCharacters(shot).find(person => person.character === id);
-  const folder = required ? path.dirname(path.resolve(boardDir, required.bodyPath)) : path.join(channel, 'assets/characters', id);
+  const source = required?.bodyPath ?? required?.face?.path;
+  const file = source && path.resolve(boardDir, source);
+  const folder = file ? panelRegistration(file)?.folder ?? path.dirname(file) : path.join(channel, 'assets/characters', id);
   const identity = path.join(folder, 'identity.md');
   let resolved = character;
   const pinnedSettings = Object.keys(object(character.tts)).length > 0;

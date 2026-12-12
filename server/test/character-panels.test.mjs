@@ -81,3 +81,42 @@ test('unified MSR references require explicit selection and current canonical so
   assert.throws(refs,/character_msr_reference_missing/);
  }finally{f.clean();}
 });
+
+test('the sheet contains the registered face, front and back pixels and expires on source or cache changes', t => {
+  const f=fixture();
+  t.after(f.clean);
+  const {canonicalReferences,dimensions}=require('../../skills/channel/references/character-panels.js');
+  const {execFileSync}=require('node:child_process');
+  const refs=(shot={})=>canonicalReferences(f.board,'s1',['hero'],'video',{shot});
+  writeFileSync(join(f.folder,'face.ppm'),ppm(100,100,40));
+  const sheet=join(f.board,refs()[1].path);
+  assert.deepEqual(dimensions(sheet),{width:2048,height:1024});
+  const pixels=execFileSync('ffmpeg',['-v','error','-i',sheet,'-vf','crop=2048:1:0:512','-pix_fmt','rgb24','-f','rawvideo','-']);
+  assert.deepEqual([384,1088,1728].map(x=>pixels[x*3]),[40,80,90]);
+  const original=readFileSync(sheet);
+  writeFileSync(sheet,'corrupt');
+  assert.deepEqual(readFileSync(join(f.board,refs()[1].path)),original);
+  writeFileSync(join(f.folder,'back.ppm'),ppm(80,120,91));
+  assert.notEqual(join(f.board,refs()[1].path),sheet);
+  assert.deepEqual(refs({shot:{size:'ecu'}}).map(ref=>ref.id),['s1-hero-face']);
+  assert.deepEqual(refs({shot:{cameraWork:{technique:'camera.arc'}}}).map(ref=>ref.id),['s1-hero-face','s1-hero-sheet']);
+  assert.equal(refs({shot:{size:'back',techniques:[{id:'camera.arc'}]}})[1].id,'s1-hero-sheet');
+  assert.equal(refs({shot:{size:'ms',techniques:[{id:'camera.rear'}]}})[1].id,'s1-hero-back');
+  assert.deepEqual(refs({visual:{camera:{view:{mode:'rear'}}}}).map(ref=>ref.id),['s1-hero-face','s1-hero-back']);
+  const rear={camera:{view:{mode:'rear'}}};
+  assert.equal(refs({visual:{...rear,action:'She pivots at the door.'}})[1].id,'s1-hero-sheet');
+  assert.equal(refs({visual:rear,shot:{videoDesign:{after:'Her face is visible.'}}})[1].id,'s1-hero-sheet');
+  const mixed={...rear,character:['hero','guest']};
+  for (const action of ['The guest turns around. The hero remains facing away.',
+    'The hero keeps his back to the camera while the guest pivots on her heel.',
+    'The guest greets the hero, then turns to face the camera.'])
+    assert.equal(refs({visual:{...mixed,action}})[1].id,'s1-hero-back',action);
+  for (const action of ['The guest stays still while the hero turns around.',
+    'The hero and the guest turn around together.', 'The hero stops, then pivots on his heel.'])
+    assert.equal(refs({visual:{...mixed,action}})[1].id,'s1-hero-sheet',action);
+  for (const shot of [{shot:{size:'insert'}},{visual:{camera:{view:{subjectType:'object'}}}},
+      {visual:{characterInputs:[{character:'hero',visibility:'hands_only'}]}}]) assert.deepEqual(refs(shot).map(ref=>ref.id),['s1-hero-face']);
+  f.manifest.panels.front.purpose='episode_scene';
+  f.save();
+  assert.throws(()=>refs(),/character_panel_missing/);
+});

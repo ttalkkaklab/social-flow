@@ -233,7 +233,10 @@ export function resolveScenePrompt(template, { slots, unlabeled, ambiguous }, ch
             }
         }
         return span.text.replace(TOKEN, token => {
-            const name = NAME.exec(token), key = name ? name[1] + '.' + name[2] : '', label = labels.get(key);
+            const name = NAME.exec(token), key = name ? name[1] + '.' + name[2] : '';
+            // A saved board may name a panel that now travels inside its owner's sheet.
+            const label = labels.get(key) ?? (!span.quoted && name && ['face', 'front', 'back', 'image'].includes(name[2])
+                ? labels.get(name[1] + '.sheet') : undefined);
             // Braces the board itself uses stay as written: always inside a spoken line, elsewhere unless they spell a submitted reference.
             if (board.has(token) && (span.quoted || !label))
                 return token;

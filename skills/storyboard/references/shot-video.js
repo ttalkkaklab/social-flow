@@ -183,10 +183,8 @@ function shotCallView(board, sceneNo, shotId) {
     card.moments = moments.performanceMoments(card);
     card.shot = {...card.shot, videoDesign:{...card.shot?.videoDesign, ...statedStates(card)}};
   }
-  // The start image records whose head stands inside its staged frame (visual.locationFrame.headed). The call names
-  // those people and a speaker seen speaking, and nobody whose head the frame leaves out: on a hand insert the face
-  // picture of the hand's owner and the scene's screen sides brought the whole table of people into the take
-  // (bench, 2026-12-12).
+  // Separate people visible in the frame from cropped principals whose portraits
+  // still identify them to video models. Keep scene blocking out of a detail shot.
   const headed = Array.isArray(card.visual?.locationFrame?.headed) ? new Set(card.visual.locationFrame.headed) : undefined;
   const named = [...castIds(card.visual?.character ?? card.visual?.characters), ...castIds(card.visual?.bystanders)];
   const arrivals = new Set(headed && moments.composed(board) ? named.filter(id =>
@@ -208,6 +206,10 @@ function shotCallView(board, sceneNo, shotId) {
     }
   }
   const {parts:_parts, frames:_frames, ...view} = structuredClone(scene);
+  const principals = castIds(cards[index].visual?.character ?? cards[index].visual?.characters);
+  const hands = (card.visual?.characterInputs ?? []).filter(person => person.visibility === 'hands_only').map(person => person.character);
+  const cropped = [...new Set([...(headed ? principals.filter(id => !card.visual.character.includes(id)) : []), ...hands])];
+  if (cropped.length) view.croppedPrincipals = cropped;
   if (index < cards.length - 1) {
     delete view.out; delete view.turn;
     if (view.exitTransition) view.exitTransition = {transition:'cut'};
@@ -215,7 +217,7 @@ function shotCallView(board, sceneNo, shotId) {
   const speakers = [...new Set(orderedSpeech(card).filter(line => line.tts?.trim()).map(line => line.speaker).filter(Boolean))];
   const shown = new Set([...speakers, ...castIds(card.visual?.character ?? card.visual?.characters), ...castIds(card.visual?.bystanders)]);
   if (scene.speakers) view.speakers = speakers;
-  if (scene.speakerReferences) view.speakerReferences = scene.speakerReferences.filter(ref => shown.has(ref.character));
+  if (scene.speakerReferences) view.speakerReferences = scene.speakerReferences.filter(ref => shown.has(ref.character) || cropped.includes(ref.character));
   // The axis and the continuity say where each person of the scene stands and what each wears. A frame that shows
   // nobody's head is sent neither: read beside a hand insert they put those people into the take.
   if (view.directionDefaults)

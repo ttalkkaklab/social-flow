@@ -132,7 +132,7 @@ test('declared MSR principals rebuild canonical faces and bodies despite stale t
  assert.throws(()=>prepareVideoImages('astra_genai_msr',{prompt:'Exchange'},s,root),/openingPositions required/);
  s.visual.video={openingPositions:positions.map((p,i)=>({...p,images:positions[1-i].images}))};
  assert.throws(()=>prepareVideoImages('astra_genai_msr',{prompt:'Exchange'},s,root),/owns this panel/);
- s.visual.video={openingPositions:positions};
+ s.visual.video={referenceLayout:'panels',openingPositions:positions};
  s.visual.bystanders=['clerk'];
  assert.throws(()=>prepareVideoImages('astra_genai_msr',{prompt:'Exchange'},s,root),/missing opening position for clerk/);
  positions.push({character:'clerk',images:[],position:'behind the judge'});
@@ -148,6 +148,11 @@ test('declared MSR principals rebuild canonical faces and bodies despite stale t
  assert.match(p.args.prompt,/ONE ally; head\/hair only from face; physique\/clothes only from body/);
  assert.equal(p.imageBindings.filter(r=>r.submitted).length,5);
  assert.throws(()=>prepareVideoImages('astra_genai_msr',{prompt:'Exchange',references:[{imagePath:path.join(board,'mid.png')}]},s,root),/image_plan_mismatch/);
+ s.visual.video={openingPositions:positions};
+ const sheets=prepareVideoImages('astra_genai_msr',{prompt:'Exchange'},s,root);
+ assert.deepEqual(sheets.args.references.map(r=>path.relative(root,r.imagePath).replace(/sheet-[0-9a-f]{64}/,'sheet')),
+   ['assets/characters/hero/face.png','assets/characters/ally/face.png','assets/characters/hero/sheet.png','assets/characters/ally/sheet.png','storyboard/start.png']);
+ assert.match(sheets.args.prompt,/hero is ONE person.*full front.*full back.*scene wardrobe/);
  const hash=createHash('sha256').update(png).digest('hex');
  for(const id of chars){
   const folder=path.join(root,'assets/characters',id),file=path.join(folder,'panels.json'),doc=JSON.parse(fs.readFileSync(file));

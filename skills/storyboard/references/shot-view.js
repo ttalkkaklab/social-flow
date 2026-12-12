@@ -100,6 +100,16 @@ function framingConflicts(size,view,scene='',noPerson=false) {
   }
   return out;
 }
+function detailOnly(shot) {
+  const visual = shot.visual ?? {};
+  const view = visual.camera?.view;
+  const plan = shot.shot ?? {};
+  return ['object','detail','space'].includes(view?.subjectType) || plan.cutType === 'insert' ||
+    (plan.cutRole === 'insert' || plan.size === 'insert' || !!view?.target) && view?.subjectType !== 'person' ||
+    Array.isArray(visual.locationFrame?.headed) && !visual.locationFrame.headed.length ||
+    !!visual.characterInputs?.length && visual.characterInputs.every(spec => spec.visibility === 'hands_only');
+}
+
 function withoutPeople(card) {
   const v = card.visual || {}, cast = v.character ?? v.characters;
   if ((Array.isArray(cast) ? cast.length : cast) || v.bystanders?.length || String(v.extras || '').trim()) return false;
@@ -108,4 +118,4 @@ function withoutPeople(card) {
 function subjectKind(view, size, noPerson, cutRole) {
   return view?.subjectType || (noPerson ? 'object' : view?.target || cutRole === 'insert' || ['insert','ecu'].includes(size) ? 'detail' : 'person');
 }
-module.exports={openingFraming,withoutPeople,subjectKind,BEARINGS,MODES,SCHEMA,validate,checked,instructions,framingConflicts};
+module.exports={openingFraming,detailOnly,withoutPeople,subjectKind,BEARINGS,MODES,SCHEMA,validate,checked,instructions,framingConflicts};
