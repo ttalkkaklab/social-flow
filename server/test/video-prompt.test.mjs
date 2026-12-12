@@ -205,6 +205,8 @@ test('saved camera wording distinguishes the physical moves in the catalogue', a
   assert.equal(cameraDrift('When the gate opens, track beside the wagon.', 'truck parallel to the subject'), null);
   assert.equal(cameraDrift('The actor tracks the witness. She looks toward the camera and pans right.', 'pan right'), 'missing');
   assert.equal(cameraDrift('The camera watches her circle the wagon.', 'arc shot'), 'missing');
+  // Two people who circle each other move themselves; the dolly the shot plans is not contradicted.
+  assert.equal(cameraDrift('Up there the king and the club orc, an ordinary orc warrior, circle each other with weapons raised.', 'dolly out'), 'missing');
 });
 
 test('the saved shot needs evidence of its target, landmarks and direction of travel', () => {

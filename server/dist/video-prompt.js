@@ -188,7 +188,8 @@ function cameraPredicates(prose) {
         const subject = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
         const camera = subject && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject.index))
             ? start.slice(subject.index) : '';
-        const instruction = start.split(/,\s*/).find(part => imperative.test(part));
+        // A clause that names its subjects' movement toward each other ("circle each other") is theirs, never the camera's.
+        const instruction = start.split(/,\s*/).find(part => imperative.test(part) && !/^\S+ (?:each other|one another)\b/i.test(part));
         const predicate = imperative.test(start) ? start : camera || instruction;
         if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate))
             continue;

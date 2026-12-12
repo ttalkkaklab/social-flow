@@ -85,3 +85,10 @@ medium quality (high for the pictures that display words). The saved video model
 | --- | ---: | ---: | ---: | --- | --- |
 
 No round has been scored yet.
+
+Stopped at the user's request on 2026-12-12, before the storyboard stage completed. All thirteen camera reviews
+read `ready` and the opening review passed (editorial risk 0 of 40 points), but the independent reader's third
+reading was still running when the loop stopped. No start image or take of the raised board had been made. Two
+defects found on the way are fixed. The opening review read a shot-video board's stated `duration` as timing and
+ignored the director's witness (`opening-review.ts`). A clause in which the subjects move toward each other, such as
+"circle each other", was read as camera direction (`video-prompt.ts`).
