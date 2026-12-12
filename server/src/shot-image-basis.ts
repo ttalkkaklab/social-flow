@@ -20,13 +20,18 @@ export function imageDirections(win: Board, shot: Shot) {
   const owner = win.STRUCTURE?.scenes.find(scene => scene.no === shot.scene);
   if (!owner) return undefined;
   const sceneCards = (win.SCENES ?? []).filter(card => card.scene === shot.scene);
-  return resolvedDirection(owner, sceneCards).shots[sceneCards.indexOf(shot)];
+  // A writer holds the card it is about to save, which is not the object in the board's list: find that one by id.
+  const at = sceneCards.indexOf(shot);
+  return resolvedDirection(owner, sceneCards).shots[at >= 0 ? at : sceneCards.findIndex(card => card.id !== undefined && card.id === shot.id)];
+}
+/** The scene's shared rules a picture of this shot reads, in words: the named rows, each once. */
+export function sceneRuleWords(win: Board, shot: Shot, keys: string[]): string[] {
+  const spatial = imageDirections(win, shot);
+  return keys.flatMap(key => spatial?.[key] ? [attributeWords(key, spatial[key])] : []);
 }
 // Evidence of the inputs used, not a claim that a model obeyed them. Exclude generated bindings.
 export function sceneImageDirection(win: Board, shot: Shot, frame: 'start' | 'end' = 'start'): string {
-  const spatial = imageDirections(win, shot);
-  const words = ['axis','continuity','continuityChange','lighting','shotLight','attention','depthPolicy','lensPolicy']
-    .flatMap(key => spatial?.[key] ? [attributeWords(key, spatial[key])] : []);
+  const words = sceneRuleWords(win, shot, ['axis','continuity','continuityChange','lighting','shotLight','attention','depthPolicy','lensPolicy']);
   const scene = win.STRUCTURE?.scenes.find(scene => scene.no === shot.scene);
   const opening = frame === 'start' && pictureOpening(shot,scene);
   if (opening) words.push('Visible in this opening picture: ' + opening);

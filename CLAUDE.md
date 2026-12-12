@@ -2,6 +2,131 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Shot video: one shot, one camera, one call (user directive, 2026-12-11)
+
+A board planned one prompt and one model call for each scene or part, so a band on the review page was
+a model call: the thirteen story scenes of `ep03-sixth-red-dot` showed as thirty-seven, and five of the
+nine icons on a scene band described a call or a shot. A board raised with
+`story_scene {shotVideoVersion: 1, scenes: []}` carries `STORY.shotVideoVersion` and works as a set
+does. A scene is one place, one stretch of time and one event. A shot is one uninterrupted camera run
+with its own camera work, pictures, prompt and model call. Other boards keep the scene contract below,
+and a new board starts on it until a pilot has been rendered.
+
+The scene keeps what its shots share: place, time, event, the speakers and their reference pictures,
+the render mode, the exit transition, music and audience sound, the picture beats, the axis,
+continuity, lighting, attention, the camera, lens and depth policies in words and the sound
+perspective. In `videoDirection` it keeps `stagedAction`, `sound`, `dialogueVoice`, `fps`, archived
+`promptDrafts` and its emotional arc (`emotion`), which is the director's record and is sent to no
+call. It has no parts, no opening or ending picture, no prompt, no pacing, no opening positions (its
+`openingPositions` list stays empty) and no camera rows; a write that puts one there is refused
+(`shot_video_owner`), as is dropping the marker or keeping `sceneCameraVersion` beside it
+(`shot_video_version`) and camera work on a board without the marker (`shot_camera_work`). The shots of one scene join on straight cuts: a transition
+written between two of them is refused, and the scene's `exitTransition` carries the edit after its
+last shot.
+
+The shot states its camera work (`shot.cameraWork`, written by `shot_icons` `move`), its opening
+state, action and closing state (`shot_prompt`), its start image (`referenceImage`), its guide frames
+and reference pictures, the people it shows, the length of a staged action that runs longer than its
+lines (`duration`), and where it needs one a prompt of its own (`prompt_write` with `part` set to the
+shot id). Camera work is required on
+every generated shot: a full move with its cue, target, path and landing, a micro move, or
+`camera.static` with the reason the audience stays in the frame. A held frame with no reason, or a
+technique the catalogue does not list, is not camera work: `shot_icons` refuses it
+(`shot_camera_work`), a board write refuses it as a schema finding, and a board edited by hand reads
+as having none. Nothing is left to the model. A shot without camera work is refused by `shot_icons`
+on the shots the call touches, at the completion of the storyboard stage and by `video_plan` for
+that shot (`shot_camera_required`), and by the camera review, which cannot record `ready` for its
+scene (`camera_review_direction_missing`). `shot_image` draws no picture of a scene that has such a
+shot, whichever shot or frame is asked for (`shot_camera_required`). An ordinary board write reports
+it.
+
+One call renders one shot: `video_plan {sceneNo, part: <shot id>}`, refused without a shot id
+(`scene_shot_required`). Before its call a shot states its camera work and its three states
+(`shot_camera_required`, `shot_action_required`). Its stated action is the one statement of what
+happens in it: a cue sentence an earlier whole-scene call left on its performance events is not sent,
+and the camera review does not read it (2026-12-12). The call receives
+the scene's shared rules, that shot's direction, the voice of the one person who speaks in it and
+pictures of the cast it shows (`visual.character`), its speaker first, within the model's limit. A
+bystander's picture rides only where the scene declares one for them, and extras are never
+referenced, since the start image carries them. The start image records whose head stands inside
+its staged frame as the shot opens or as it closes (`visual.locationFrame.headed`), so someone who
+enters during the shot is among them though the picture leaves them out, and the call names those
+people and a speaker seen speaking. A frame that shows nobody's head is sent neither the scene's axis nor its continuity, and
+gateway H3 is told to keep that framing with no face in it. On a bench hand insert the face picture
+of the hand's owner, and then the scene's sentences about where its people stand, each brought the
+whole table of people into the take (2026-12-12). The scene's cut plan and the cut cue into the shot
+are not sent, since the cut between shots is the editor's. From the card's own `videoDirection` the
+call reads its prompt, the sentence it opens on (`emotion`; without one the call opens on what the
+shot shows) and a sound of that shot alone; any other key typed there by hand is not sent. Where the
+shot's people start is what `shot_prompt` records against its start image
+(`visual.video.openingPositions`): a route that prints opening positions reads them there, and
+gateway H3 states the opening through the shot's opening state. On a staged action scene each phase's picture is compared with the other phases
+of its exchange across the scene's shots (`action_picture_duplicate`). Approval, the
+five attempts and the selected take are per shot (key `3-s0112`). What a model takes beside the prompt
+is its adapter's fact in `video-registry.ts`: `pictureInputs` says how many pictures, how many of
+them may show a person and whether the start image is reproduced as the first frame or only guides
+the composition, and `video_catalog` and the review page read that one table.
+
+A shot's call is sized from what the shot holds (user directive, 2026-12-12). The first raised board
+carried a typed length on every shot, divided out of longer calls. On gateway H3 77 of its 104 shots
+rendered at the model's shortest clip as typed and 101 would with nothing typed, and the typed number
+lengthened fourteen spoken takes past their lines. So nobody types a length for a line. The call asks for the seconds the
+shot's lines take at the board language's rate; `duration` is the author's statement of a staged
+action that runs longer, and it never shortens a line; a shot that states neither asks for the
+model's shortest clip. `story_shot` `duration: null` removes a typed length. A model renders the
+request on its own clip grid (`clipFrames`): gateway H3 renders 17k+5 frames and never fewer than
+124, so a two-second line comes back as a 5.17-second take, and the shot's action and closing state
+say what fills it. The staging sheet plays each shot at that take's length, and a weight stored
+when shots shared one call moves no frames between them. The take is kept whole. The plan reports a take half a second or more past what
+its shot holds (`shot_take_handle`), the review page shows where the requested length comes from,
+and the card's `edit.in` and `edit.out` choose the cut; no trim is applied without the author.
+
+A shot's start image is painted over its staged frame (2026-12-12). `shot_image` composed every
+picture again in words: a 7,000-character request named the crop, the axis and the set's inventory,
+and the first GPT Image 2 picture came back wider than its staging with the action already under way.
+On a shot-video board the request of a staged shot (`staged-frame-prompt.js`) hands the model the
+staged frame as Image 1 and says who each stand-in is, by its place in the frame and never by its
+flat colour (a colour named in the request came back as that person's clothing); which pictures give
+each person's face and body; what the first instant shows, from the shot's opening state; the
+scene's continuity and lighting; and where the look of the place comes from. A stand-in the card does
+not name, and a named person the frame shows neither as it opens nor as it closes, are reported
+(`staged_figure_unnamed`, `staged_cast_outside`). Other boards and unstaged shots keep the earlier request. Three pictures were
+read by eye against their staged frames (three people at a table, a hand insert, six people at a
+gate in a wardrobe change); no score was taken.
+
+On the review page a shot that is its own call shows its attributes in three labelled rows of square
+icons: camera, acting and call. The scene band keeps what its shots share and shows its cast as the
+same profile squares; a shot's rows repeat a shared rule only where the shot differs (2026-12-12).
+
+The raise gives every value a call stated one of three ends. It moves to the shots it describes:
+a camera row to the shots of its picture beat, the length of a call that rendered one shot to that
+shot, its opening picture and opening positions to its first shot, the picture the board read for a generated
+shot (a timed start pin, an opening guide frame or a stored start frame) to that shot's start image,
+the sound of a later part that rendered one shot to that shot, and its continuity into the states of
+the shots that had none. It stays on the scene, where the calls' emotional arcs are joined in order. Or it refuses
+the raise
+(`shot_video_raise_unsupported`): an episode that already has video jobs; a call's prompt,
+soundtrack, source or motion clip, keyframes, ending picture, closing pose reference, pacing notes
+beside its seconds, older scene `action` or `camera` words, or one requested take over several
+shots; a later part's own frame rate or voice lane, its archived drafts, or a chosen edit into it; a
+scene-wide camera technique, a camera row for a beat with no shot, a part that starts at no later
+shot of its scene, or a call with no shot that still states a length, continuity, positions or an
+opening picture; and what a shot already states otherwise: a card that carries a call field of its
+own, camera work beside its beat's camera row, a timeline counted from another shot's first frame, or
+a first shot whose start image or opening positions differ from its call's. A continuity sentence a shot
+already states in other words is not carried, and the report quotes it (`statesNotCarried`) beside
+the shots left with no camera work (`undecided`) and those still missing a state (`unstated`). A
+length several shots shared is not divided among them (2026-12-12): the report names those shots
+(`unlengthed`) and gives the calls' total beside what the shots' lines and stated lengths come to.
+A later part's sound that several shots shared is not carried either, since it listed everything heard
+across that call; the report quotes it beside its shots (`soundsNotCarried`). A
+build from before this change reads a raised board
+and refuses to write it. These checks read the board and the request. The first two takes of a
+shot-video board were rendered on a bench copy on 2026-12-12: in each the shot's action filled the
+5.17 seconds and its line was spoken once; two takes measure nothing. On boards without the marker the signed direction, review
+revisions, write findings and replayed plan ids were compared with the previous build and did not
+differ. See [loop 051](docs/loops/051-shot-video/loop.md).
+
 ## Action exchanges (user directive, 2026-12-10)
 
 An action scene held its blow and its result inside one card: the picture showed the moment
@@ -11,7 +136,8 @@ and plans each exchange in `pictureBeats` as three beats in order, each with
 `action: {exchange, phase}`: `start` (the move begins, nothing touched), `change` (the instant of
 contact) and `reaction` (its visible result; a second reaction beat is allowed). Each phase is its
 own shot with its own opening picture, and all three ride in the scene's video request as
-references. `story_shot` `completeScene` adds the cards.
+references; on a shot-video board each phase is its own call and carries its own picture
+(2026-12-11). `story_shot` `completeScene` adds the cards.
 
 A board write refuses what it introduces: a staged scene without a whole exchange
 (`action_exchange_required`, `action_exchange_incomplete`), phases without the flag
@@ -49,7 +175,7 @@ Present each authored or rewritten synopsis with the five answers, their support
 
 ## Scene-owned camera movement (owner directive, 2026-12-08; four camera states and cropped micro guides 2026-12-10)
 
-Direct generated camera movement in the scene's `directionDefaults`, keyed to its picture beats. Each beat is a full move, a micro move, a hold with its reason (`cameraHolds`), or the scene's `cameraRest`: `locked`, or `unset` to leave the camera to the video model (2026-12-10). For a full move record the motivating cue, subject, travel and landing in `cameraMoves`. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. A micro move (`amplitude:"micro"`) records its cue and subject. A micro dolly adds a `scale`, and its second composition is cropped from the shot picture, so no extra image is generated (2026-12-10). A board started before the four states takes them after `storyboard_scene` raises it with `sceneCameraVersion: 2`. Board writes, `storyboard_read` and `video_plan` report holds with no reason, beats left to the model, travel verbs in a policy whose beats hold, a staged route that turns past its technique or loses its target, a repeated technique and a held turn; none refuses. Give every generated shot one representative opening. Describe gestures, reactions and the closing state in its video direction; on a staged action scene the change and the reaction of each exchange are shots of their own (2026-12-10). A cut to a detail or another viewpoint gets its own card and opening. Count moving-camera waypoints separately from openings. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
+Direct generated camera movement in the scene's `directionDefaults`, keyed to its picture beats; a shot-video board states it on each shot as `shot.cameraWork` and has none of the scene rows below (2026-12-11). Each beat is a full move, a micro move, a hold with its reason (`cameraHolds`), or the scene's `cameraRest`: `locked`, or `unset` to leave the camera to the video model (2026-12-10). For a full move record the motivating cue, subject, travel and landing in `cameraMoves`. On the corresponding uninterrupted shot, draw the start and end as guide frames and add a waypoint when the route or reveal needs one. A micro move (`amplitude:"micro"`) records its cue and subject. A micro dolly adds a `scale`, and its second composition is cropped from the shot picture, so no extra image is generated (2026-12-10). A board started before the four states takes them after `storyboard_scene` raises it with `sceneCameraVersion: 2`. Board writes, `storyboard_read` and `video_plan` report holds with no reason, beats left to the model, travel verbs in a policy whose beats hold, a staged route that turns past its technique or loses its target, a repeated technique and a held turn; none refuses. Give every generated shot one representative opening. Describe gestures, reactions and the closing state in its video direction; on a staged action scene the change and the reaction of each exchange are shots of their own (2026-12-10). A cut to a detail or another viewpoint gets its own card and opening. Count moving-camera waypoints separately from openings. Keep the setup, spoken turn and cut count intact when adding a waypoint. Check the actual reference bindings before generating.
 
 ## Generated shot boundaries (owner directive, 2026-12-07; whole sentences 2026-12-09)
 
@@ -57,11 +183,11 @@ Across video models, open a shot at each new speaker and spoken sentence, and wh
 
 ## Scene camera review before prompts (owner directive, 2026-12-07)
 
-Direct the whole scene first. Write the camera’s opening position, trigger, route and landing or the reason an audience stays in a held frame. Then select the shot openings and intermediate compositions. Before drafting a scene or shot prompt, have a fresh reader challenge that scene’s camera, correct open findings and record the review of the current revision with `scene_camera_review`. A review covers every part of its scene. Read-only inspection of an older board and playback of existing takes stay available. See the [pre-prompt check](skills/review-camera/SKILL.md#before-authoring-prompts).
+Direct the whole scene first. Write the camera’s opening position, trigger, route and landing or the reason an audience stays in a held frame. Then select the shot openings and intermediate compositions. Before drafting a scene or shot prompt, have a fresh reader challenge that scene’s camera, correct open findings and record the review of the current revision with `scene_camera_review`. A review covers every part of its scene, and on a shot-video board it reads each shot against its own camera work (2026-12-11). Read-only inspection of an older board and playback of existing takes stay available. See the [pre-prompt check](skills/review-camera/SKILL.md#before-authoring-prompts).
 
 ## Storyboard timing
 
-Across channels and video models, write duration at scene or generation-part level. Describe each shot by its action, dialogue and cut cue. Omit per-shot durations and time ranges from authored boards and generation prompts. Preserve measured media timing for editing and playback.
+Across channels and video models, write duration at scene or generation-part level. Describe each shot by its action, dialogue and cut cue. Omit per-shot durations and time ranges from authored boards and generation prompts. On a shot-video board the shot is the generation part: its call is sized from its lines, it states a `duration` only for a staged action that runs longer, and its prompt still carries no time range (2026-12-12). Preserve measured media timing for editing and playback.
 
 ## Isekai Minimap channel branding (owner directive, 2026-12-06)
 
@@ -579,7 +705,7 @@ every shot's characters written (`story_outline_required`).
 After the Blender animatic, make each picture shot’s start image with `shot_image`. Its staged frame supplies composition. Character panels, location and prop sheets supply appearance. The shot’s size, angle, depth, techniques, episode style and English description inform the prompt. It runs
 `image_plan` → `image_execute` with the saved model. An end image follows only for a
 `first_last` shot (`frame:"end"`, edited from the start image). A model that takes one
-picture refuses (`image_references_unsupported`); the user chooses the replacement. The storyboard stores shot action, closing state and diegetic sound as attributes before or after shot images. A video request runs `video_plan` on the current scene and its ordered shots.
+picture refuses (`image_references_unsupported`); the user chooses the replacement. The storyboard stores shot action, closing state and diegetic sound as attributes before or after shot images. A video request runs `video_plan` on the current scene and its ordered shots, or on one shot of a shot-video board.
 
 On MSR the start image rides in the background slot and the plain
 place picture stays out. Each shot's video then waits for the user's yes to its plan
@@ -682,7 +808,7 @@ states that new cues go to ACE whatever `models.music` holds. These report; none
 The planner composed every scene prompt from the shot cards, so the session could not adjust
 its wording for a model. Every scene plan returns
 `promptTemplate`, the submitted prompt with each reference number turned into a name, and
-`story_scene.videoDirection.prompt` holds the edited copy. Use named references: `{castId.<role>}`,
+`story_scene.videoDirection.prompt` holds the edited copy; on a shot-video board the prompt belongs to the shot and `prompt_write` saves it with the shot id as `part`, under the same rules (2026-12-11). Use named references: `{castId.<role>}`,
 `{castId.image}` for a single picture, `{castId.voice}`, `{referenceId.image}`,
 `{shotId.image}` and the other names the plan lists in `promptSlots`. The planner fills in the
 numbers of the request it submits. Compile the attributes on the scene, shots and performance beats when video is requested. A stored production prompt in `videoDirection.prompt` supplies the exact wording when present, on every route including gateway H3 (2026-12-06). H3 receives it as written; the plan appends only the text-free and background-music sentences it lacks, refuses a stored prompt that drops an approved line (`scene_dialogue_mismatch`), and warns when a picture is never named (`h3_picture_unnamed`) or a planned camera move is missing or contradicted (`h3_camera_missing`, `h3_camera_contradicted`). Separate prompts require separate storyboard scenes or parts. Archived model drafts remain readable.
@@ -708,8 +834,8 @@ limits and attachment. See
 
 ## Prompt ownership and the engine interface (user directive, 2026-11-25)
 
-A video model takes one prompt for each call, so the prompt belongs to the scene, where the
-session can read and adjust it, and no request this plugin builds asks the GenAI gateway to
+A video model takes one prompt for each call, so the prompt belongs to what one call renders, a
+scene or part, or a shot on a shot-video board (2026-12-11), where the session can read and adjust it, and no request this plugin builds asks the GenAI gateway to
 write one for a single call. The gateway wrote it on two paths: `shots[]` text on the GenAI
 text and image adapters, and the gateway's per-shot scene route with its rendering modes. The
 adapters refuse `shots`, and the per-shot route is gone (see the next section). A scene is
@@ -831,9 +957,11 @@ An episode came out as fifty waist-up pictures of whoever was speaking: its shot
 per line, so none showed the place, the work a character does or the person a line lands on.
 Who speaks does not decide who is seen. `shot_characters` takes
 `bystanders` — cast members seen without an on-screen line — and `extras`, unnamed people
-described in English. `visual.character` lists the people the shot shows; a GenAI scene's video call references only those with a voiced line. A shot
+described in English. `visual.character` lists the people the shot shows; a GenAI scene's video call references only those with a voiced line, and on a shot-video board a shot's own call also references the silent cast that shot shows, within the model's limit (2026-12-11). A shot
 shows at most four of the cast. `shot_image` draws a bystander from their face and front
-panels and extras from the words; the video call references neither, since the start image
+panels and extras from the words; the video call references no extras, and a bystander only where
+the scene declares a reference picture for them on a route that takes a silent face (gateway H3, a
+staged action scene or a shot's own call), since the start image
 carries them, and the video planner carries them into the requested scene. A bystander with an on-screen line is
 refused (`shot_bystander_speaks`). Whether a clip holds a bystander's look from the start image
 alone is not measured yet.
@@ -1189,17 +1317,17 @@ Before committing or merging, check `git status` and recently modified files
 
 ## Scene video generation — owner directive, 2026-11-21
 
-Write one storyboard card per shot and compile one video request per scene, or per part of a scene generated in parts. A cut to a new setup starts a shot. Continuous camera moves and entrances stay on the current card. An explicit one-take request uses one uninterrupted shot. Record each shot’s scene-frame interval, framing, action and image roles. When a cut inside the take needs specific timing or motion, give the incoming shot a transition cue. Set the edit after the scene on its exitTransition. Inspect the actual opening image. Describe each character’s position or off-screen starting place, their emotional change and the essential action at the visible landmark. Use the authored lines and the saved model selection, including distilled LTX first-frame and subject conditioning where supported. Scene audio spans the cuts once. Carry every designated input to the selected adapter or report its shot, role and frame before generation. See [scene generation](skills/generate-cut-videos/SKILL.md).
+Write one storyboard card per shot and compile one video request per scene, or per part of a scene generated in parts, or per shot on a shot-video board (2026-12-11). A cut to a new setup starts a shot. Continuous camera moves and entrances stay on the current card. An explicit one-take request uses one uninterrupted shot. Record each shot’s scene-frame interval, framing, action and image roles. When a cut inside the take needs specific timing or motion, give the incoming shot a transition cue. Set the edit after the scene on its exitTransition. Inspect the actual opening image. Describe each character’s position or off-screen starting place, their emotional change and the essential action at the visible landmark. Use the authored lines and the saved model selection, including distilled LTX first-frame and subject conditioning where supported. Scene audio spans the cuts once. Carry every designated input to the selected adapter or report its shot, role and frame before generation. See [scene generation](skills/generate-cut-videos/SKILL.md).
 
 ## Scene production — owner directive, 2026-11-23
 
-Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`. The planner chooses an operation from the saved model and the authored inputs.
+Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`; a shot-video board adds `part`, the shot id (2026-12-11). The planner chooses an operation from the saved model and the authored inputs.
 
-Allow up to five video generation attempts per scene in an episode, or per part of a scene generated in parts, including the first. Count managed jobs by their recorded `sceneNo` and `part`; takes of the whole scene count toward part A. Editing the scene's shots or prompt keeps its existing attempts. If the user explicitly grants one extra attempt, record the exception against that single plan with `video_approve.extraAttempt`. The ordinary limit and other plans keep their existing counts.
+Allow up to five video generation attempts per scene in an episode, or per part of a scene generated in parts, or per shot on a shot-video board, including the first. Count managed jobs by their recorded `sceneNo` and `part`; takes of the whole scene count toward part A. Editing the scene's shots or prompt keeps its existing attempts. If the user explicitly grants one extra attempt, record the exception against that single plan with `video_approve.extraAttempt`. The ordinary limit and other plans keep their existing counts.
 
 Each generated shot needs a composition image before video planning. The scene opening can cover its first shot. For each later shot, attach `referenceImage` or a start image at the opening frame of its per-shot timeline. The selected operation determines which images the provider receives.
 
-- Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On gateway H3 and LTX an explicitly declared silent face can fill an available character picture slot. For other visible people on GenAI their look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). On other engines declare visual references for silent cast members whose appearance must carry through.
+- Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On gateway H3 and LTX an explicitly declared silent face can fill an available character picture slot. For other visible people on GenAI their look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). A shot's own call on a shot-video board references the cast that shot shows, its speaker first, within the same budget (2026-12-11). On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it; GenAI scene mode renders its own soundtrack and refuses such a scene. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
 - For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character picture slots for its speakers first (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Author a new shot within the same scene when the speaker changes. If a requested one-take needs two voices, resolve the conflict before writing its dialogue. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request. Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
@@ -1215,7 +1343,8 @@ longer than one model call, or with more voices than one call binds, is generate
 and S#3-B: `story_scene` `parts` names the shot where each later part starts, and the scene keeps
 its number, place, time, event, music and notes. The author picks each start at a completed action,
 reaction or thought from the shots `scene_duration_exceeded` and `scene_cast_exceeded` name. Parts
-need no separate request; a new story boundary (`story_scene.split`) still needs the user's.
+need no separate request; a new story boundary (`story_scene.split`) still needs the user's. A
+shot-video board has no parts: every shot is its own call (2026-12-11).
 
 The scene's own `videoDirection` and frames direct part A. A later part carries its own prompt,
 audio, `referenceContinuity`, `h3Pacing` and motion references on `parts[].videoDirection` and
@@ -1230,7 +1359,7 @@ storyboard prompt. Keep previous takes in the production history.
 
 ## Gateway H3 shot pictures (owner directive, 2026-12-04)
 
-Author an ordered composition, action and any spoken turn for each shot. Choose one `h3Pacing.seconds` value for the scene or part. Leave shot durations, frame intervals and motion beat offsets empty. H3 uses the opening and closing shot compositions as untimed guides. Select an intermediate composition as a video reference when the shot needs it. A gesture, spoken turn or reaction can cue the next view. Keep legacy scene-length checks when reading an older timed board.
+Author an ordered composition, action and any spoken turn for each shot. Choose one `h3Pacing.seconds` value for the scene or part. Leave shot durations, frame intervals and motion beat offsets empty; on a shot-video board each shot's lines, or the longer staged action it states as `duration`, pace its own call (2026-12-12). H3 uses the opening and closing shot compositions as untimed guides. Select an intermediate composition as a video reference when the shot needs it. A gesture, spoken turn or reaction can cue the next view. Keep legacy scene-length checks when reading an older timed board.
 
 ## What a scene take must keep (user directive, 2026-12-03)
 

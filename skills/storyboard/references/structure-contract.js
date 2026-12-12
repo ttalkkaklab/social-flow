@@ -721,10 +721,13 @@
 
   function sceneBoundaryFindings(win, sceneTimings) {
     if (win.STORY?.authoring !== 'story-first') return [];
+    // A merged scene is generated in parts under one call's ceiling. On a shot-video board every shot stays its own call.
+    const shotCalls = shotVideo().isShotVideo(win);
     return sceneBoundaries(win, sceneTimings).filter(join => join.reviewCandidate).map(join => ({
-      level: 'warn', code: 'scene_boundary_review', where: 'scene ' + join.right.no, maxSeconds: join.maxSeconds,
+      level: 'warn', code: 'scene_boundary_review', where: 'scene ' + join.right.no, ...(shotCalls ? {} : {maxSeconds: join.maxSeconds}),
       what: `scene_boundary_review: scenes ${join.left.no} and ${join.right.no}. End: ${join.left.lastAction ?? 'unknown'} Opening: ${join.right.firstAction ?? 'unknown'} ` +
-        `Combined duration: ${join.combinedSeconds === null ? 'unknown' : join.combinedSeconds + 's'}. Same place and continuous time: is this one event? If so, merge the scenes and generate a long one in parts.` }));
+        `Combined duration: ${join.combinedSeconds === null ? 'unknown' : join.combinedSeconds + 's'}. Same place and continuous time: is this one event? If so, merge the scenes` +
+        (shotCalls ? '; each shot stays its own call.' : ' and generate a long one in parts.') }));
   }
 
   function check(win, opts) {
@@ -1518,7 +1521,8 @@
       row.media = visual;
       const scene = Array.isArray(st.scenes) && st.scenes.find(row => row?.no === s.scene);
       const owner = joinOwner(scene, shots[i - 1], s);
-      if (owner === 'model') row.modelTransition = modelJoin(s);
+      // Inside one take the video model makes the cut; between the shots of a shot-video board the editor does.
+      if (owner === 'model') row[shotVideo().isShotVideo(win) ? 'editCut' : 'modelTransition'] = modelJoin(s);
       else if (owner === 'card' && s.transition) row.transition = s.transition;
       if (s.timeline) row.timeline = s.timeline;
       if (full) row.raw = s;
@@ -1823,11 +1827,17 @@
       }
     });
     for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion >= 1 ||
-        shots.some(card => card?.scene === s.no && card.visual?.guideFrames?.some(frame => frame.cameraAnchor))))) {
+        shots.some(card => card?.scene === s.no && (card.shot?.cameraWork || card.visual?.guideFrames?.some(frame => frame.cameraAnchor)))))) {
       const resolver = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
       for (const problem of resolver.cameraPlanProblems(sc, shots.filter(s => s?.scene === sc.no), !draftingCamera, win.STORY?.sceneCameraVersion >= 1))
         out.push({level:draftingCamera && (problem.startsWith('scene_camera_anchors:') || problem.startsWith('scene_camera_plan_missing:')) ? 'warn' : 'bad', where:'scene ' + sc.no, what:problem});
     }
+    // A shot-video board asks every generated shot for its camera work. A write reports the ones still open;
+    // shot_icons, shot_image, video_plan and the storyboard stage refuse them.
+    const undirected = shotVideo().missingCameraWork(win);
+    if (undirected.length) out.push({level:'warn', code:'shot_camera_required', where:'board',
+      what:'shot_camera_required: ' + undirected.length + ' generated shot' + (undirected.length > 1 ? 's state' : ' states') + ' no camera work yet (' + undirected.join(', ') +
+        '). Set each with shot_icons move; a held frame is camera.static with its reason. A scene\'s shot images and each shot\'s video wait for it.'});
     for (const no of sceneNos) out.push(...sceneGeography(win, no).findings);
     st.sequences.forEach(q => {
       if (!q || !text(q.id) || !Array.isArray(q.scenes)) { bad('structure', 'sequence requires id and scene references'); return; }
@@ -1901,7 +1911,8 @@
     const owner = win.STRUCTURE?.scenes?.find(scene => scene.no === shot.scene);
     if ((owner?.render?.mode ?? shot.shot?.render?.mode) !== 'generated_video') return undefined;
     if (owner?.render?.mode === 'generated_video') return owner;
-    if (owner && (owner.frames !== undefined || owner.speakers !== undefined)) return owner;
+    // On a shot-video board the picture of every generated shot is its own start image (referenceImage).
+    if (owner && (owner.frames !== undefined || owner.speakers !== undefined || shotVideo().isShotVideo(win))) return owner;
     if (owner?.videoDirection?.referenceContinuity && text(shot.referenceImage)) {
       const production = typeof module === 'object' && module.exports ? require('./production-mode.js') : root.PRODUCTION_MODE;
       if (production?.usesH3ShotPictures(win, shot)) return owner;
@@ -1914,6 +1925,8 @@
   function shotImage(win, shot) {
     const owner = frameOwner(win, shot);
     if (owner) {
+      // A generated shot of a shot-video board has one start image, which shot-video.js startImage reads.
+      if (shotVideo().isShotVideo(win)) return shotVideo().startImage(shot);
       if (text(shot.referenceImage)) return shot.referenceImage;
       const opening = shot.timeline?.images?.find(pin => pin.role === 'start' && pin.frame === shot.timeline.startFrame);
       if (text(opening?.path)) return opening.path;
@@ -1926,6 +1939,7 @@
     }
     return shot.timeline?.images?.find(pin => pin.role === 'start')?.path || framePlan(shot).start;
   }
+  const shotVideo = () => typeof module === 'object' && module.exports ? require('./shot-video.js') : root.SHOT_VIDEO;
   /** Shots still waiting for icon attributes: a render route, and for a picture route its size, angle and frame plan. */
   function iconGaps(win) {
     return (Array.isArray(win && win.SCENES) ? win.SCENES : []).filter(s => s && !['broll','outro'].includes(s.type)).flatMap(s => {

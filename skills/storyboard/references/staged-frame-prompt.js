@@ -1,0 +1,84 @@
+// The start image of a shot that is its own model call (shot-video.js), painted over its staged frame.
+//
+// The staging has already decided the picture: the camera, the frame and where every stand-in stands. So
+// this request does not compose the picture a second time. It hands the image model the staged frame as
+// Image 1 and says who each stand-in is, which pictures give that person's look, what the first instant
+// shows and where the look of the place comes from. Every sentence is built from the board: the measured
+// place of each figure (location-assets.js screenPeople), the shot's opening state and the scene's rules.
+// A stand-in is named by its place in the frame, never by its flat colour: a colour named in the request
+// came back as that person's clothing.
+'use strict';
+
+const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+const sentence = words => String(words ?? '').trim().replace(/[.\s]+$/, '');
+
+/** Whose face the frame shows: a body turned past profile hides it. */
+const showsFace = figure => figure.turn < 115;
+
+/** One named person the frame shows whole: the stand-in, where it stands, and the pictures that give the look. */
+function personSentence(figure, person, depth) {
+  const height = figure.span > 0.97 ? 'filling the frame height' : 'about ' + Math.round(figure.span * 100) + '% of the frame height';
+  const look = [
+    person.face && (showsFace(figure) ? `face and hair from ${person.face}` : `hair and head shape from ${person.face}, no face shown`),
+    person.back && !showsFace(figure) ? `body and outfit seen from behind from ${person.back}` : person.body && `body and outfit from ${person.body}`,
+  ].filter(Boolean).join(', ');
+  return `${figure.id} is the figure ${figure.where}${depth}, ${figure.body}, ${height}` +
+    (figure.gaze ? `, looking at ${figure.gaze}` : '') + (look ? `: ${look}` : '') +
+    (person.expression ? `; ${sentence(person.expression)}` : '') + '.';
+}
+
+/**
+ * The request for one start image painted over a staged frame.
+ * `figures` are the stand-ins of the opening frame (screenPeople records with `gaze`); `people` maps
+ * each cast member the card names to the labels of their pictures and their expression; `viewer` is the
+ * person whose own view the frame is; the rest are sentences the caller already holds. Returns the prompt, the stand-ins the card does not name and the named people the
+ * frame does not show, for the caller to report.
+ */
+// A stand-in Image 1 shows, whole or in part.
+const shown = figure => !figure.behind && (!figure.outside || figure.partly);
+/** The named people a staged opening frame shows, even in part, and the person whose own view it is. Someone who
+ * enters during the shot is not among them: the start picture is the first instant only. */
+function inOpening(figures = [], ids = [], viewer) {
+  return ids.filter(id => id === viewer || figures.some(figure => figure.id === id && shown(figure)));
+}
+
+function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', opening = '', objects = [], rules = '', build = '', place, style = [], quoted = false }) {
+  const inFrame = figures.filter(shown);
+  const whole = inFrame.filter(figure => !figure.outside).sort((a, b) => a.across - b.across);
+  const nearest = [...whole].sort((a, b) => a.depth - b.depth);
+  const depth = figure => whole.length < 2 ? '' : figure === nearest[0] ? ', nearest the camera' : figure === nearest.at(-1) ? ', farthest from the camera' : '';
+  const named = whole.filter(figure => people[figure.id]), partly = inFrame.filter(figure => figure.outside && people[figure.id]);
+  const unnamed = inFrame.filter(figure => !people[figure.id]);
+  // The person whose own view this is stands at the camera: not in the frame, and not missing from it.
+  const missing = Object.keys(people).filter(id => id !== viewer && !inFrame.some(figure => figure.id === id));
+  const count = named.length + partly.length;
+  const detail = !whole.length && partly.length > 0;
+  const lines = [
+    'Repaint Image 1, an untextured 3D blockout of this shot, into one finished picture. Keep Image 1\'s camera, lens, framing and horizon, ' +
+      'and keep every figure and object exactly where it stands in Image 1, at the same size and facing; replace each flat surface, block figure ' +
+      'and stand-in detail with the real person, object or material it marks, so that none of the blockout remains.',
+    detail ? 'This is a close detail frame: no face is in it, and only the parts of each person that Image 1 shows are drawn.' : '',
+    viewer ? `This is ${viewer}'s own view: their face is not seen, and a hand or sleeve of theirs in the frame takes its skin and clothing from ` +
+      `${people[viewer]?.body ?? 'the first instant below'}.` : '',
+    count || unnamed.length ? `${NUMBERS[count] ?? count} named ${count === 1 ? 'person is' : 'people are'} in this frame` +
+      (unnamed.length ? ` with ${NUMBERS[unnamed.length]?.toLowerCase() ?? unnamed.length} more described after them` : '') + ', and nobody else.'
+      : viewer ? 'Nobody else is in this frame.' : 'Nobody is in this frame.',
+    named.length ? 'From screen left to screen right: ' + named.map(figure => personSentence(figure, people[figure.id], depth(figure))).join(' ') : '',
+    ...partly.map(figure => `Part of ${figure.id} reaches into the frame ${figure.where}, where Image 1 shows part of a figure` +
+      (people[figure.id].body ? `: clothing and skin from ${people[figure.id].body}` : '') + '.'),
+    unnamed.length ? `The other ${unnamed.length === 1 ? 'figure' : NUMBERS[unnamed.length]?.toLowerCase() + ' figures'} of Image 1 (${unnamed.map(figure => figure.where).join('; ')}) ` +
+      (extras ? `${unnamed.length === 1 ? 'is' : 'are'}: ${sentence(extras)}.` : unnamed.length === 1 ? 'is an unnamed person of this place.' : 'are unnamed people of this place.')
+      : extras ? `Also in the frame: ${sentence(extras)}.` : '',
+    inFrame.length ? 'A figure\'s flat colour, its marker and any crown or prop shape on it are placeholders and are not drawn: each person wears the outfit of their own ' +
+      'body picture, unless a wardrobe picture or the wardrobe rule below gives them another.' : '',
+    opening ? `The first instant: ${sentence(opening)}.` : '',
+    ...objects.map(words => sentence(words) && sentence(words) + '.'), rules, build,
+    place ? `Take materials, colours and light from ${place}, the real place, but not its viewpoint or framing.` : '',
+    ...style,
+    quoted ? 'The only lettering in the picture is the quoted words above, on the object that shows them: no caption, subtitle or watermark.'
+      : 'No lettering anywhere in the picture: no caption, subtitle, sign text or watermark.',
+  ];
+  return { prompt: lines.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), unnamed: unnamed.map(figure => figure.id), missing };
+}
+
+module.exports = { stagedFramePrompt, inOpening };

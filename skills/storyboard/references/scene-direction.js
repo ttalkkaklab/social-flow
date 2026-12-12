@@ -154,10 +154,23 @@
   }
   // Four states since sceneCameraVersion 2: a full move, a micro move, a reasoned hold, and the rest.
   // A scene that names none of the newer fields reads exactly as before: unlisted beats lock.
+  // A shot of a shot-video board (shot-video.js) states its own camera work in shot.cameraWork: a move with
+  // its cue, target, path and landing, or camera.static with its reason. Nothing is inherited from the scene.
+  /** A shot's camera work once it is stated: a camera technique the catalogue knows, and on a held frame the reason the audience stays in it. */
+  function statedCameraWork(card) {
+    const work = card?.shot?.cameraWork;
+    if (!text(work?.technique) || !movement(work.technique)) return;
+    return work.technique !== 'camera.static' || text(work.reason) ? work : undefined;
+  }
   function plannedCamera(scene, card) {
-    const defaults = scene?.directionDefaults, moves = defaults?.cameraMoves;
     const mode = card.shot?.render?.mode;
-    if (!Array.isArray(moves) || (mode && mode !== 'generated_video')) return;
+    if (mode && mode !== 'generated_video') return;
+    const work = statedCameraWork(card);
+    if (work) return work.technique !== 'camera.static'
+      ? {id:work.technique, value:movement(work.technique), source:'shot', planned:true, route:work, speed:work.speed}
+      : {id:'camera.static', value:'static', source:'shot', planned:true, reason:work.reason};
+    const defaults = scene?.directionDefaults, moves = defaults?.cameraMoves;
+    if (!Array.isArray(moves)) return;
     const move = moves.find(row => row.pictureBeat === card.pictureBeat);
     if (move) return {id:move.technique, value:movement(move.technique), source:'scene', planned:true, route:move, speed:move.speed};
     const hold = defaults.cameraHolds?.find(row => row.pictureBeat === card.pictureBeat);
@@ -185,9 +198,10 @@
     return false;
   }
   function cameraPlanProblems(scene, cards, complete = true, requireDecision = false) {
-    const moves = scene?.directionDefaults?.cameraMoves;
+    const listed = scene?.directionDefaults?.cameraMoves;
     const problems = [];
-    if (!Array.isArray(moves)) {
+    const owned = cards.filter(statedCameraWork);
+    if (!Array.isArray(listed) && !owned.length) {
       if (cards.some(card => card.visual?.guideFrames?.some(frame => frame.cameraAnchor)))
         problems.push('scene_camera_owner: bind the marked guides to directionDefaults.cameraMoves.');
       if (requireDecision && cards.some(card => !['broll','outro'].includes(card.type) &&
@@ -195,24 +209,29 @@
         problems.push('scene_camera_plan_missing: choose directionDefaults.cameraMoves on scene ' + scene?.no + '. Use [] for a deliberate hold.');
       return problems;
     }
+    const moves = listed || [];
     const beats = scene.pictureBeats || [];
-    if (scene.directionDefaults.camera && scene.directionDefaults.camera !== 'camera.static')
+    if (scene.directionDefaults?.camera && scene.directionDefaults.camera !== 'camera.static')
       problems.push('scene_camera_owner: set moves by picture beat; other beats take cameraHolds or cameraRest.');
-    for (const move of moves) {
+    const moveProblems = (move, where) => {
       if (isMicro(move)) {
         if (!MICRO_TECHNIQUES.includes(move.technique) || ![move.cue,move.target].every(text))
-          problems.push('scene_camera_move: a micro move on ' + move.pictureBeat + ' takes camera.dolly-in, camera.dolly-out, camera.side-tracking or camera.handheld with a cue and target.');
+          problems.push('scene_camera_move: a micro move on ' + where + ' takes camera.dolly-in, camera.dolly-out, camera.side-tracking or camera.handheld with a cue and target.');
       } else if (!movement(move.technique) || movement(move.technique) === 'static' || ![move.cue,move.target,move.path,move.end].every(text))
-        problems.push('scene_camera_move: choose a moving technique, cue, target, path and landing for ' + move.pictureBeat);
+        problems.push('scene_camera_move: choose a moving technique, cue, target, path and landing for ' + where);
       if ([move.path,move.end,move.cue,move.target].some(cutsWithinMove))
-        problems.push('scene_camera_conflict: describe continuous camera travel for ' + move.pictureBeat + '. Give a cut its own shot.');
+        problems.push('scene_camera_conflict: describe continuous camera travel for ' + where + '. Give a cut its own shot.');
+    };
+    for (const move of moves) {
+      moveProblems(move, move.pictureBeat);
       if (!beats.some(beat => beat.key === move.pictureBeat))
         problems.push('scene_camera_beat: unknown picture beat ' + move.pictureBeat);
       const shots = cards.filter(card => card.pictureBeat === move.pictureBeat);
       if ((complete && !shots.length) || shots.length > 1)
         problems.push('scene_camera_beat: bind ' + move.pictureBeat + ' to one shot.');
     }
-    for (const hold of scene.directionDefaults.cameraHolds || []) {
+    for (const card of owned) if (card.shot.cameraWork.technique !== 'camera.static') moveProblems(card.shot.cameraWork, card.id);
+    for (const hold of scene.directionDefaults?.cameraHolds || []) {
       if (!beats.some(beat => beat.key === hold.pictureBeat))
         problems.push('scene_camera_beat: unknown picture beat ' + hold.pictureBeat);
       if (moves.some(move => move.pictureBeat === hold.pictureBeat))
@@ -237,9 +256,10 @@
           anchors.slice(1,-1).every(role => role === 'via')))
         problems.push('scene_camera_anchors: ' + card.id + ' needs one start, optional via pictures, then one end within the shot.');
       if (!row?.route && (anchors.length || moves.some(move => move.pictureBeat === card.pictureBeat)))
-        problems.push('scene_camera_anchors: ' + card.id + ' needs a generated scene move for its camera anchors.');
+        problems.push('scene_camera_anchors: ' + card.id + ' needs a ' + (statedCameraWork(card) ? 'camera move' : 'generated scene move') + ' for its camera anchors.');
       if (row && (card.visual?.camera?.movement || catalogue().selected(card).some(choice => choice.entry?.fields.movement)))
-        problems.push('scene_camera_owner: ' + card.id + ' keeps a second movement on the shot. Clear it with shot_icons move:null.');
+        problems.push('scene_camera_owner: ' + card.id + ' keeps a second movement on the shot. ' +
+          (statedCameraWork(card) ? 'State its camera work again with shot_icons move.' : 'Clear it with shot_icons move:null.'));
     }
     return problems;
   }
@@ -423,9 +443,13 @@
     // An older board refuses the fields this advice names until the scene tool raises it.
     const raise = (win?.STORY?.sceneCameraVersion ?? 0) < 2 ? ' This board takes those fields after storyboard_scene raises it with sceneCameraVersion 2.' : '';
     for (const scene of scenes) {
-      const defaults = scene.directionDefaults;
-      if (!Array.isArray(defaults?.cameraMoves)) continue;
+      const defaults = scene.directionDefaults || {};
       const members = cards.filter(card => card.scene === scene.no);
+      // The shots state their own camera work, or the scene lists it by picture beat.
+      const own = members.some(statedCameraWork);
+      if (!own && !Array.isArray(defaults.cameraMoves)) continue;
+      const moveOf = card => plannedCamera(scene,card)?.route;
+      const sceneMoves = own ? members.map(moveOf).filter(Boolean) : defaults.cameraMoves;
       const state = new Map(members.map(card => [card, cameraState(scene,card)]));
       const of = name => members.filter(card => state.get(card) === name);
       const locked = of('locked'), unset = of('unset'), held = [...locked, ...of('hold')];
@@ -434,12 +458,12 @@
         '). Give the reason in directionDefaults.cameraHolds, list a move, or leave the beat to the model with cameraRest "unset".' + raise);
       if (unset.length) add('camera_move_unset', scene.no, unset,
         'Scene ' + scene.no + ' leaves the camera of ' + unset.length + ' shot' + (unset.length > 1 ? 's' : '') + ' to the video model (' + ids(unset) + '). No camera sentence is sent for them.');
-      const words = held.length ? policyMotionWords(defaults.cameraPolicy, defaults.cameraMoves) : [];
+      const words = held.length ? policyMotionWords(defaults.cameraPolicy, sceneMoves) : [];
       if (words.length) add('camera_policy_motion_words', scene.no, held,
         'Scene ' + scene.no + ' cameraPolicy uses travel words (' + words.join(', ') + ') while ' + held.length + ' of its shots hold. Write an edit as "cut to" and keep travel verbs for the listed moves.');
       const last = members.filter(card => state.get(card)).at(-1);
       for (const card of [...of('move'), ...of('micro')]) {
-        const move = defaults.cameraMoves.find(row => row.pictureBeat === card.pictureBeat);
+        const move = moveOf(card);
         listed.push({technique:move.technique, card, sceneNo:scene.no, closes:card === last});
         const measured = cameraMeasure(card), limit = ROUTE_TURN_LIMITS.find(([technique]) => technique.test(move.technique))?.[1];
         const end = card.visual?.stagingPreview?.contact?.samples?.at(-1)?.subjects || {};
@@ -456,7 +480,7 @@
           return lines.some(line => line.delivery === 'voiceover') || [...stems(card.summary)].filter(stem => turn.has(stem)).length >= 3;
         });
         if (candidates.length) add('camera_turn_held', scene.no, candidates,
-          'Scene ' + scene.no + ' holds a silent turn with no stated reason (' + ids(candidates) + '). A place to review: a micro push-in suits a wordless realization or decision; name the reason in cameraHolds when the hold is the point.' + raise);
+          'Scene ' + scene.no + ' holds a silent turn with no stated reason (' + ids(candidates) + '). A place to review: a micro push-in suits a wordless realization or decision; ' + (own ? 'state the reason on the hold when the hold is the point.' : 'name the reason in cameraHolds when the hold is the point.' + raise));
       }
     }
     for (const technique of new Set(listed.map(row => row.technique))) {
@@ -468,7 +492,7 @@
     }
     return advice;
   }
-  const api = {labels, plannedCamera, cameraState, microDolly, cameraAdvice, cameraMeasure, cameraStateNote, measureCameraKeys, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
+  const api = {labels, statedCameraWork, plannedCamera, cameraState, microDolly, cameraAdvice, cameraMeasure, cameraStateNote, measureCameraKeys, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SCENE_DIRECTION = api;
 })(typeof window === 'object' ? window : globalThis);

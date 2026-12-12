@@ -4,6 +4,8 @@ Run this authoring pass after `shot_dialogue` and again after camera/blocking or
 changes, before new shot images. It is part of writing, not a separate reviewer call,
 approval, score or execution gate. Requested `review-camera` adds an independent review.
 
+On a shot-video board (`STORY.shotVideoVersion`) the shot is the generation unit: the scene carries no prompt, parts, pacing, opening picture, opening positions, `referenceContinuity` or camera rows, and each shot states its camera work, length, three states and pictures, may keep a prompt of its own, and is planned as its own call. A cut between two of its shots is the editor's straight cut. This page describes a board that plans one call per scene or part; see [Shot video](scenes-schema.md#shot-video-storyshotvideoversion-1) for what moves to the shot.
+
 ## Contents
 
 - [Read across adjacent scenes before making images](#read-across-adjacent-scenes-before-making-images)

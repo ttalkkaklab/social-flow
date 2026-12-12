@@ -14,20 +14,22 @@ export type OpeningPosition = z.infer<typeof openingPositionsSchema>[number];
 
 const sceneText = z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Write scene direction in English' + QUOTED_WORDS);
 const load = createRequire(import.meta.url);
-const movingTechnique = sceneText.refine(id => {
+const movingTechniqueOr = (whereAHoldGoes: string) => sceneText.refine(id => {
   const move = load('../../skills/storyboard/references/scene-direction.js').movement(id);
   return !!move && move !== 'static';
-}, 'Choose a moving camera technique. A beat that holds goes in cameraHolds or follows cameraRest.');
+}, 'Choose a moving camera technique. ' + whereAHoldGoes);
+const movingTechnique = movingTechniqueOr('A beat that holds goes in cameraHolds or follows cameraRest.');
 const MICRO_TECHNIQUES = ['camera.dolly-in','camera.dolly-out','camera.side-tracking','camera.handheld'];
-const cameraMoveSchema = z.object({
-  pictureBeat: z.string().trim().min(1).describe('Key of the scene picture beat containing this uninterrupted move'),
+const cameraMoveShape = {
   technique: movingTechnique, cue: sceneText, target: sceneText,
   path: sceneText.optional().describe('Route of a full move. A micro move has none.'),
   end: sceneText.optional().describe('Landing composition. Required on a full move; on a micro move it replaces the landing derived from scale.'),
   speed: z.enum(['slow','steady','fast']).optional(),
   amplitude: z.enum(['full','micro']).optional().describe('full (default) is a move the viewer notices and needs cue, target, path and end with drawn start and end guides. micro is a barely noticed push, pull, sideways truck or handheld breath with cue and target; it draws nothing more.'),
   scale: z.number().min(0.9).max(1.1).optional().describe('Subject size at the landing against the opening on a micro dolly: 1.06 pushes in 6%, 0.94 pulls back 6%. A push-in takes 1.01 to 1.10, a pull-back 0.90 to 0.99.'),
-}).strict().superRefine((row, ctx) => {
+};
+type CameraMove = {technique: string; path?: string; end?: string; speed?: string; amplitude?: string; scale?: number};
+function checkCameraMove(row: CameraMove, ctx: z.RefinementCtx) {
   const issue = (path: string, message: string) => ctx.addIssue({code:z.ZodIssueCode.custom, path:[path], message});
   if (row.amplitude !== 'micro') {
     // The messages match zod's own for a missing string, so a full move without them reads as it always has.
@@ -44,7 +46,27 @@ const cameraMoveSchema = z.object({
   if (dolly && row.scale === undefined) issue('scale','A micro dolly needs scale between 0.90 and 1.10');
   if (dolly > 0 && row.scale !== undefined && row.scale < 1.01) issue('scale','A push-in grows the subject: use a scale from 1.01 to 1.10');
   if (dolly < 0 && row.scale !== undefined && row.scale > 0.99) issue('scale','A pull-back shrinks the subject: use a scale from 0.90 to 0.99');
+}
+const cameraMoveSchema = z.object({
+  pictureBeat: z.string().trim().min(1).describe('Key of the scene picture beat containing this uninterrupted move'),
+  ...cameraMoveShape,
+}).strict().superRefine(checkCameraMove);
+const whyOnBoard = sceneText.optional().describe('One English sentence: why. Kept on the board and not sent to the video model.');
+const shotMoveSchema = z.object({...cameraMoveShape, technique: movingTechniqueOr('A held frame is camera.static with its reason.'), reason: whyOnBoard}).strict().superRefine(checkCameraMove);
+const shotHoldSchema = z.object({technique: z.literal('camera.static'),
+  reason: sceneText.describe('One English sentence: why the audience stays in this held frame. Kept on the board and not sent to the video model.')}).strict();
+/**
+ * A shot's own camera work on a shot-video board (shot-video.js): one uninterrupted move with its cue,
+ * target, path and landing, or camera.static, a held frame with the reason the audience stays in it.
+ */
+export const shotCameraWorkSchema = z.unknown().transform((value, ctx) => {
+  const held = (value as {technique?: unknown} | null)?.technique === 'camera.static';
+  const parsed = (held ? shotHoldSchema : shotMoveSchema).safeParse(value);
+  if (parsed.success) return parsed.data;
+  for (const found of parsed.error.issues) ctx.addIssue(found);
+  return z.NEVER;
 });
+export type ShotCameraWork = z.infer<typeof shotCameraWorkSchema>;
 export const sceneDefaultsSchema = z.object({
   cameraMoves: z.array(cameraMoveSchema).refine(rows => new Set(rows.map(row => row.pictureBeat)).size === rows.length,
     'Give each moving setup one camera route').optional().describe('Scene-owned camera moves in viewing order. Use [] when no beat moves. A full move needs guideFrames marked cameraAnchor start, optional via, and end on its shot. A beat listed nowhere follows cameraRest.'),
@@ -152,6 +174,13 @@ export const sceneVideoDirectionSchema = z.object({
   camera: sceneText.optional().describe('Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.'),
 }).strict();
 export type SceneVideoDirection = z.infer<typeof sceneVideoDirectionSchema>;
+/**
+ * What a shot of a shot-video board may state for its own call beside its card. The planner sends these
+ * keys and no other (shot-video.js SHOT_CALL_KEYS); shot-video.test.mjs holds the two lists equal. The
+ * keys are named here because the server starts without the skills tree. Where the shot's people start
+ * is not among them: shot_prompt records it against the start image (visual.video.openingPositions).
+ */
+export const shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({prompt:true, emotion:true, sound:true}).partial().strict();
 
 /** Use the cast's spoken names in provider prose. Authored dialogue and the board's IDs stay intact. */
 export function sceneCastProse(prompt: string, positions: OpeningPosition[], speakers: {speaker:string;name:string}[]) {
