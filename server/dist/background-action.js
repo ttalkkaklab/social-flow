@@ -5,8 +5,10 @@ import { bystandersOf } from './shot-image-basis.js';
 // The director still checks the suggested gestures against the people visible in the picture.
 const otherDirections = [
     // Speech, including unquoted lines. Allow silent responses such as "nods in reply".
-    /\b(?:say|speak|talk|whisper|shout|sing|yell|chant|murmur|utter|ask|exclaim|call|tell|scream|holler|mutter|convers|recit|announc|narrat|address|vocaliz|chat|cry|crie|cheer|bellow|hum|swear|blurt|chatter|proclaim|pronounc|declar|squeal|roar|quipp|answer|gossip|confer|argu|debat|echo)(?:s|es|e|d|ed|ing|ting)?\b/i,
-    /\b(?:said|spoke|told|aloud|out loud|in chorus|verbally|spoken|words?|lyrics?|conversation|audible|audibly|dialogue|voices?|voice[- ]?over|speech|monologue|narration|sang|cried|(?:respond(?:s|ing)?|(?<!in )repl(?:y|ies|ying))(?! with| by))\b/i,
+    /\b(?:say|speak|talk|whisper|shout|sing|yell|chant|murmur|utter|ask|exclaim|call|tell|scream|holler|mutter|convers|recit|announc|narrat|address|vocaliz|chat|cry|crie|cheer|bellow|hum|swear|blurt|chatter|proclaim|pronounc|declar|squeal|roar|quipp|gossip|confer|argu|debat|echo)(?:s|es|e|d|ed|ing|ting)?\b/i,
+    /\b(?:said|spoke|told|aloud|out loud|in chorus|verbally|spoken|words?|lyrics?|conversation|audible|audibly|dialogue|voices?|voice[- ]?over|speech|monologue|narration|sang|cried)\b/i,
+    // A response must name the gesture. A bare "with" can also introduce a spoken answer.
+    /\b(?:respond(?:s|ing)?|answer(?:s|ing)?|(?<!in )repl(?:y|ies|ying))\b(?! (?:with|by) (?:\w+ ){0,3}(?:nod|shake|smile|glance|look|gesture|shrug|wave|bow|blink|tilt|turn|dip|point|frown|grin|wink|salute|raising|lowering|lifting|nodding|shaking|smiling|bowing|turning|glancing|waving|shrugging)\b)/i,
     // Shot boundaries, camera commands, sound cues and timing.
     /\b(?:camera|dolly|zoom|pan(?:s|ning)?|shot|scene|cut(?:s|ting)? to|fade(?:s)? (?:out|to)|dissolve|soundtrack|audio|seconds|secs|minutes|one second|a second later|frame \d+|\d+(?:\.\d+)?\s*(?:s|seconds?|frames?))\b/i,
     // Entrances, departures and additions to the cast.
