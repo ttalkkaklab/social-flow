@@ -34,7 +34,7 @@ import { priceOf, recordUsage } from './usage-ledger.js';
 import { videoEvents } from './video-events.js';
 import { msrOutputContract, genaiScenePromptLimit, checkGenaiVideoOptions, getGenaiVideoStatus, genaiMsrSchema, buildGenaiMsrBody, buildGenaiAudioBody, genaiAudioToVideoSchema, genaiSceneVoices, refreshGenaiVideoCatalog, genaiV2Resolution, localGenaiSceneBody, prepareGenaiSources, GENERATIONS_ROUTE } from './astra-genai-video.js';
 import { GenaiRequestError, requestGenai } from './astra-genai-client.js';
-import { hasSubjectInput, hasVideoSubjectReferences, prepareVideoImages, registeredVideoSubjects } from './video-image-inputs.js';
+import { characterPanels, hasSubjectInput, hasVideoSubjectReferences, prepareVideoImages, registeredVideoSubjects } from './video-image-inputs.js';
 import { readImageMetadata } from './image-media.js';
 import { formatReferenceLabel, microCameraWording, promptGuidance, referenceAdvice, scenePromptProfile, usesGeneratedVoice } from './scene-prompt-profile.js';
 import { prepareVideoVoice, sampleSeconds } from './video-voice.js';
@@ -1242,10 +1242,35 @@ function bindShotCharacters(plan, context) {
     const notes = new Set();
     let cursor = 0;
     const prompt = String(plan.args.prompt ?? '');
+    if ([...files].some(file => /^sheet-[a-f0-9]{64}\.png$/.test(path.basename(file))) && !prompt.includes('Never draw the panel layout'))
+        notes.add('Each three-view sheet shows one person, left to right: face, front, back. Follow the shot crop and wardrobe. Never draw the panel layout or duplicates.');
     for (const [index, member] of (context.sceneMembers ?? [context.shot]).entries()) {
         const card = originals?.find(row => row.id === member.id) ?? member;
         const visual = card.visual;
         const speech = orderedSpeech(card);
+        // Read visibility before a provider replaces character inputs with file bindings.
+        const hands = new Set(visual?.characterInputs?.filter(input => input.visibility === 'hands_only').map(input => input.character));
+        const bodies = new Set(visual?.characterInputs?.filter(input => input.visibility === 'body_only').map(input => input.character));
+        const panels = load('../../skills/channel/references/character-panels.js');
+        const detail = panels.detailOnly(card) && !speech.some(line => line.delivery === 'on_screen');
+        const faces = member.visual?.references
+            ?.filter(ref => ref.use === 'video' && ref.id?.endsWith('-face')) ?? [];
+        const cropped = new Set([...hands, ...bodies]);
+        if (detail && faces.length)
+            notes.add('Shot ' + (index + 1) + ': use the portrait for identity only. Keep the authored detail crop with no face in view.');
+        else
+            for (const actor of new Set([...faces.map(ref => ref.character), ...bodies])) {
+                if (!actor || !bodies.has(actor) && speech.some(line => line.speaker === actor && line.delivery === 'on_screen'))
+                    continue;
+                if (hands.has(actor))
+                    notes.add('Shot ' + (index + 1) + ': show only the hands of ' + actor + '. Use the portrait for identity only and keep this person’s face outside the frame.');
+                else if (panels.portraitHidden(card, actor)) {
+                    cropped.add(actor);
+                    const rear = panels.videoView(card, actor) === 'back';
+                    const framing = rear ? 'Keep the rear view.' : bodies.has(actor) ? 'Keep the body-only crop.' : 'Keep the authored crop.';
+                    notes.add('Shot ' + (index + 1) + ', ' + actor + ' only: ' + framing + ' Use the portrait for identity only. Keep the face outside the crop.');
+                }
+            }
         const turns = speech.filter(line => line.delivery === 'on_screen' && line.speaker && line.tts?.trim());
         const cast = [...castIds(visual?.character ?? visual?.characters), ...castIds(visual?.bystanders),
             ...requiredCharacters(card).map(person => person.character)];
@@ -1263,6 +1288,7 @@ function bindShotCharacters(plan, context) {
             .map(file => canonical(path.resolve(context.episode, 'storyboard', file))).filter(file => files.has(file));
         for (const actor of visible) {
             const picture = slots.find(slot => slot.key === actor + '.face')
+                ?? slots.find(slot => slot.key === actor + '.sheet')
                 ?? slots.find(slot => slot.key.startsWith(actor + '.') && /\.(image|front|back|outfit|opening|closing|character)$/.test(slot.key));
             const portrait = plan.characterBindings?.find(row => row.character === actor && row.shotId === shot && row.media === 'Image');
             const owned = plan.sceneRequest?.images.find(pin => pin.character === actor && files.has(pin.path));
@@ -1279,7 +1305,7 @@ function bindShotCharacters(plan, context) {
             if (onCamera.length && plan.voiceContinuity?.strategy === 'reference_voice' && !voice)
                 throw new Error('scene_speech_references: ' + shot + ' has no submitted voice slot for ' + actor);
             const speaksNatively = ['reference_voice', 'model_generated'].includes(plan.voiceContinuity?.strategy ?? '');
-            if ((!onCamera.length || !speaksNatively) && !speech.some(line => line.speaker === actor && line.delivery !== 'on_screen')) {
+            if (!detail && !cropped.has(actor) && (!onCamera.length || !speaksNatively) && !speech.some(line => line.speaker === actor && line.delivery !== 'on_screen')) {
                 notes.add('Shot ' + (index + 1) + ' appearance: ' + identity + '.');
             }
             for (const turn of onCamera) {
@@ -1300,7 +1326,7 @@ function bindShotCharacters(plan, context) {
                 if (wrongVoice)
                     throw new Error('scene_dialogue_speaker: ' + shot + ' assigns ' + wrongVoice.key + ' to ' + actor + '’s line');
                 const otherFace = slots.find(slot => slot.key.split('.')[0] !== actor &&
-                    slots.some(face => face.key.endsWith('.face') && face.label === slot.label) && lead.includes(wire(slot)));
+                    slots.some(face => /\.(face|sheet)$/.test(face.key) && face.label === slot.label) && lead.includes(wire(slot)));
                 if (otherFace && (!picture || !slots.some(slot => slot.label === picture.label && lead.includes(wire(slot)))))
                     throw new Error('scene_dialogue_speaker: ' + shot + ' names ' + otherFace.key + ' beside ' + actor + '’s line. Identify the speaking face.');
                 if (picture && lead.includes(wire(picture)) && (!voice || lead.includes(wire(voice))))
@@ -1311,12 +1337,13 @@ function bindShotCharacters(plan, context) {
     }
     for (const line of prompt.split('\n'))
         notes.delete(line);
-    if (!notes.size)
+    const omissions = (context.omittedSheets ?? []).map(id => 'character_sheet_omitted: ' + id + ' exceeds the reference budget. Check the opening composition for this person.');
+    if (!notes.size && !omissions.length)
         return plan;
     // Preserve the adapter's opening-position header and the author's shot text.
     const boundary = prompt.startsWith('Opening frame,') ? prompt.indexOf('\n\n') : -1;
     const directions = [...notes].join('\n');
-    const bound = boundary < 0 ? directions + '\n' + prompt
+    const bound = !directions ? prompt : boundary < 0 ? directions + '\n' + prompt
         : prompt.slice(0, boundary) + '\n' + directions + prompt.slice(boundary);
     const rendered = labels ? resolveScenePlaceholders(bound, labels) : bound;
     const limit = gateway ? genaiScenePromptLimit(String(plan.args.model))
@@ -1324,6 +1351,7 @@ function bindShotCharacters(plan, context) {
     if (limit && [...rendered].length > limit)
         throw new Error('scene_prompt_too_long: shorten the scene directions to leave room for the shot speaker and picture bindings');
     const updated = { ...plan, args: { ...plan.args, prompt: bound },
+        ...(omissions.length ? { directionWarnings: [...plan.directionWarnings ?? [], ...omissions] } : {}),
         promptHeader: boundary < 0 ? directions : bound.slice(0, bound.indexOf('\n\n')),
         ...(plan.sceneRequest ? { sceneRequest: { ...plan.sceneRequest, prompt: rendered } } : {}) };
     const { id: _id, ...manifest } = planManifest(updated);
@@ -1578,6 +1606,9 @@ function omittedCharacterPictures(context, members, sent, cast) {
             return [];
         seen.add(key);
         const owner = character ?? owners.get(full);
+        if (owner && members.some(card => (card.visual?.references ?? []).some(ref => ref.character === owner && ref.path && /sheet-[a-f0-9]{64}\.png$/.test(ref.path) && sent.has(local(ref.path) ?? '') &&
+            path.dirname(local(ref.path)) === (characterPanels().panelRegistration(full)?.folder ?? path.dirname(full)))))
+            return [];
         return [`scene_reference_omitted: ${where} ${file} is not sent; ` + (owner && !cast.has(owner)
                 ? `this render voices no line of ${owner}'s, so the shot pictures carry their look`
                 : 'the scene sends at most two character pictures')];
@@ -1771,9 +1802,9 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
     // One render carries either a native performance or an external voiceover track, so a cut that mixes them is split first.
     if ((scene || sceneTool) && lines.some(l => l.delivery === 'voiceover') && lines.some(l => l.delivery !== 'voiceover'))
         throw new Error('scene_video_mixed_delivery: keep voiceover on its external track and separate it from native dialogue');
-    // The hosted reference lanes take spoken shots only, as MSR does; silent and voiceover shots use the image lane.
-    if (tool && VENDOR_REFERENCE_TOOLS.includes(tool) && (!lines.length || lines.some(line => line.delivery === 'voiceover')))
-        throw new Error(`reference_speech_route: ${tool} renders a shot whose character speaks; plan silent and voiceover/inner-thought shots with operation:"image" and external timed TTS for voiceover; split mixed deliveries first`);
+    // A silent hosted reference call uses its subject pictures without any voice sample.
+    if (tool && VENDOR_REFERENCE_TOOLS.includes(tool) && lines.some(line => line.delivery === 'voiceover'))
+        throw new Error(`reference_speech_route: ${tool} cannot bind a voiceover to a visible speaker`);
     const visual = context.shot.visual;
     const silentPicture = !lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen');
     const supportsAudioToggle = tool === 'astra_genai_img2video' || tool === 'minimax_img2video' || tool === 'seedance_img2video' && SEEDANCE_MODEL_SPECS[(selection.model ?? DEFAULT_SEEDANCE_MODEL)]?.audio || Boolean(tool && HOSTED_VIDEO_ROUTES[tool]?.soundtrack);

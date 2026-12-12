@@ -228,7 +228,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             const member = cast.get(owner) ?? { id: owner, images: [] };
             const panel = pin.reference?.id.split('-').at(-1);
             const role = pin.role === 'character' || pin.role === 'bystander'
-                ? (panel === 'front' || panel === 'back' ? panel : 'face') : panel || pin.role;
+                ? (panel === 'sheet' || panel === 'front' || panel === 'back' ? panel : 'face') : panel || pin.role;
             const existing = member.images.find(image => image.role === role);
             if (existing && existing.imagePath !== pin.path)
                 throw new Error('scene_reference_owner: ' + owner + ' has different pictures for ' + role);
@@ -691,13 +691,19 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     ].filter(Boolean).join('\n');
     // Preserve authored blocking and speech while refreshing the board's generated directions.
     const composedPrompt = withoutShotClocks(composed, [...spoken]);
-    const normalizedPrompt = savedPrompt?.replace(/\{(s\d+)\.image\}/g, (label, id) => shotLabels.get(id) ?? label);
+    const normalizedPrompt = savedPrompt === undefined ? undefined : promptSpans(savedPrompt, [...spoken]).map(({ text, quoted }) => quoted ? text : text
+        .replace(/\{(s\d+)\.image\}/g, (label, id) => shotLabels.get(id) ?? label)
+        .replace(/\{([\w-]+)\.(face|front|back|image)\}/g, (label, id, role) => {
+        const pictures = cast.get(id)?.images;
+        return pictures?.some(pic => pic.role === 'sheet') && !pictures.some(pic => pic.role === role) ? '{' + id + '.sheet}' : label;
+    })).join('');
     const stored = normalizedPrompt === undefined ? undefined : withoutShotClocks(normalizedPrompt, [...spoken]);
     if (stored !== undefined && stored !== normalizedPrompt)
         warnings.push('h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.');
     const policy = videoTextPolicy(shownWords);
     const music = backgroundMusic ? 'Include audible instrumental background music suited to the scene.' : 'No background music. Preserve the sounds made within the scene.';
     const added = stored === undefined ? [] : [
+        ...(requireOpenings && cards.length === 1 && !stored.includes(openingGuide) ? ['Opening composition ' + openingGuide + '.'] : []),
         ...(stored.includes(policy) ? [] : [policy]),
         ...(stored.split('\n').some(line => line.trim() === music) ? [] : [music]),
     ];

@@ -314,10 +314,12 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const id=JSON.stringify([shotId,sceneNo,part]);
   if(!contexts.has(id)) {
    try {
-    const context=require('../../_shared/video-selection.js').readVideoContext(episode,shotId,sceneNo,false,part);
+    const context=require('../../_shared/video-selection.js').readVideoContext(episode,shotId,sceneNo,false,part,undefined,true);
     contexts.set(id,{revision:context.revision,mode:settingsMode(context.selection,context.shot,context.sceneDirection,context.sceneMembers),
-     // The route and the pictures the planner's cast projection binds for this unit beside its shot pictures.
-     selection:context.selection,references:(context.sceneMembers||[]).flatMap(member=>member.visual?.references||[]).filter(ref=>ref.use!=='image')
+     // Keep the face thumbnail on the card. Additional views belong to the video call.
+     selection:context.selection,references:(context.sceneMembers||[]).flatMap(member=>member.visual?.references||[]).filter(ref=>ref.use!=='image' &&
+       !(ref.scope==='scene' && ref.character && /-(sheet|back)$/.test(ref.id) &&
+         context.sceneMembers.some(card=>card.visual?.references?.some(face=>face.character===ref.character && face.id?.endsWith('-face') && face.use!=='image'))))
       .map(({id,path,role,character})=>({id,path,role,...(character?{character}:{})}))});
    }catch(refusal){
     // The primary input can be known before the scene is ready for generation.

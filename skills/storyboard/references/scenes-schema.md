@@ -873,9 +873,8 @@ the required `style.world` is the fallback.
 
 New generated shots declare `visual.frames` and `visual.references` (an empty array
 means no extra conditioning). Keep the number of images tied to visible requirements,
-not the model's maximum slot count. MSR (`astra_genai_msr`, `frames.mode:"reference"`) is
-the exception: each character defaults to its sheet panels — face close-up,
-headless front, headless back for one; both faces, then both fronts for two, one face per person for three or four — with
+not the model's maximum slot count. MSR (`astra_genai_msr`, `frames.mode:"reference"`) defaults to
+[faces first, then additional views](../../_shared/video-routing.md#shot-character-references) with
 `use:"video"` or `"both"`, and the shot's start image rides in the background slot while
 the plain place picture stays `use:"image"` (user directive 2026-10-31;
 [GenAI MSR](../../_shared/astra-genai.md#msr-and-v2-video)). `shot_image` writes these
@@ -2177,7 +2176,7 @@ character: [                         // an entry may carry its jurisdiction inst
 
 `shot_characters` writes this field in the storyboard's second step, after every shot story.
 
-**Character reference slots.** `visual.character` accepts up to four cast IDs. Production GenAI scenes reference only their speakers (a natively voiced line, not voice-over), at most two, with two character images in total; silent people listed here reach the clip through the shot pictures. The writer reports a third pinned speaker and keeps the scene together. Clothing and prop references count toward the same four subject slots. Only subjects 1 and 2 can carry voice samples.
+**Character reference slots.** `visual.character` accepts up to four cast IDs. Production GenAI scenes reserve two character images for speakers first, then visible leads including silent performers. Send each selected face before adding a sheet or a back view. The opening picture carries the remaining people. The writer reports a third pinned speaker and keeps the scene together. Clothing and prop references count toward the same four subject slots. Only subjects 1 and 2 can carry voice samples.
 
 **People in the frame (user directive, 2026-11-17).** `shot_characters` also writes
 `visual.bystanders` — up to two cast ids seen without an on-screen line, four of the cast in a

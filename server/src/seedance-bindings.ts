@@ -43,13 +43,16 @@ export function seedanceBindings(episode: string, members: Record<string, unknow
     for (const person of requiredCharacters(member)) {
       const character = person.character;
       for (const [role, panel] of [['face', person.face?.path], [person.bodyView, person.bodyPath]] as const) {
-        if (!panel) continue;
+        if (!panel || !role) continue;
         const file = fs.realpathSync(path.resolve(board, panel));
         const slot = files.indexOf(file) + 1;
         if (!slot) throw new Error('character_inputs_mismatch: ' + shotId + ' ' + character + ' missing ' + role);
         const binding: SeedanceBinding = {shotId, character, role, media:'Image', slot, sha256:inputs[file]};
         try {
           const portrait = portraitForImage(file, output, args.realFaceInput === true);
+          if (role === 'sheet' && (!portrait || path.basename(path.dirname(portrait.identityPath)) !== character ||
+              portraitImage(portrait.identityPath, path.basename(file)) !== file))
+            throw new Error('modelark_asset_sheet_required: approve the exact sheet for ' + character);
           if (role === 'face' && (!portrait || path.basename(path.dirname(portrait.identityPath)) !== character ||
               portraitImage(portrait.identityPath, 'face') !== file))
             throw new Error('modelark_asset_sheet_required: select the face registered to ' + character);
@@ -109,8 +112,8 @@ export function seedanceBindings(episode: string, members: Record<string, unknow
     bindings.push({shotId:image?.shotId ?? String(members[0].id), role:image?.role ?? 'reference', media:'Image', slot:index + 1, sha256:inputs[file]});
   }
   for (const binding of bindings) {
-    if (!binding.character || binding.role !== 'face') continue;
-    if (bindings.some(other => other.role === 'face' && other.character !== binding.character &&
+    if (!binding.character || !['face','sheet'].includes(binding.role)) continue;
+    if (bindings.some(other => ['face','sheet'].includes(other.role) && other.character !== binding.character &&
         (binding.asset && binding.asset.assetId === other.asset?.assetId || binding.taskId && binding.taskId === other.taskId)))
       throw new Error('character_face_source_ambiguous: face asset shared by different cast members');
   }

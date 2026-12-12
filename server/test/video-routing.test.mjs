@@ -1,3 +1,4 @@
+import { prepareVideoImages } from '../dist/video-image-inputs.js';
 import { bindDraftCamera } from '../dist/video-prompt.js';
 import { setupProject, png, reviewedFixture } from './workflow-fixture.mjs';
 import { test } from 'node:test';
@@ -1090,6 +1091,500 @@ test('H3 preserves a declared silent listener in a free picture slot without giv
  assert.equal(plan.directionWarnings.some(w=>w.startsWith('scene_cast_unreferenced:')),false);
 });
 
+test('sheet policy follows reference-capable models and leaves the opening-only contract intact', t => {
+  for (const video of [
+    {engine:'mlx',model:'ddalcu/FastH3-Omni-MLX-Serve-8bit'},
+    {engine:'minimax',model:'MiniMax-H3',resolution:'768P'},
+    {engine:'heygen',model:'heygen-video-1'},
+    {engine:'veo',model:'veo-3.1-generate-001',resolution:'720p'},
+    {engine:'higgsfield',model:'seedance_2_5',resolution:'720p'},
+    {engine:'veo',model:'veo-3.1-generate-001',resolution:'720p',operation:'image'}
+  ]) {
+    const selection={operation:'reference',...video};
+    const f=fixture(t,selection);
+    const card=f.board.SCENES[0];
+    const folder=path.join(f.root,'data/c/assets/characters/hero');
+    fs.mkdirSync(folder,{recursive:true});
+    const panels={};
+    for (const view of ['face','front','back']) {
+      fs.writeFileSync(path.join(folder,view+'.png'),png);
+      panels[view]={file:view+'.png'};
+    }
+    fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
+    f.board.SB_DOC={characters:[{id:'hero',panels:{face:path.relative(path.join(f.episode,'storyboard'),path.join(folder,'face.png'))}}]};
+    card.visual.character=['hero'];
+    card.shot={size:'ms',angle:'eye'};
+    if (selection.operation==='reference') card.visual.frames={mode:'reference'};
+    card.visual.action='The visitor waves.';
+    card.duration=8;
+    f.save();
+    const ctx=routingContext(f.episode,undefined,1);
+    const refs=ctx.shot.visual.references?.filter(ref=>ref.use!=='image') ?? [];
+    assert.equal(ctx.selection.operation,selection.operation,video.engine);
+    if (video.operation==='image') {
+      assert.equal(refs.length,0);
+      assert.equal(ctx.shot.visual.frames.start,'opening.png');
+    } else {
+      assert.equal(refs.length,2,video.engine);
+      if (video.engine!=='higgsfield') {
+        const tool=video.engine==='mlx'?'fasth3_omni_reference':video.engine+'_reference';
+        const request=prepareVideoImages(tool,{model:video.model,prompt:'The visitor waves.'},ctx.shot,f.episode);
+        assert.equal(request.args.referenceImagePaths[0],path.resolve(f.episode,'storyboard',refs[0].path));
+        assert.match(request.args.prompt,/panel layout/);
+      }
+      assert.match(refs[0].path,/hero\/face\.png$/,video.engine);
+      assert.match(refs[1].path,/hero\/sheet-[a-f0-9]{64}\.png$/,video.engine);
+    }
+  }
+});
+
+for (const video of [
+  {engine:'minimax',model:'MiniMax-H3',resolution:'768P'},
+  {engine:'heygen',model:'heygen-video-1'},
+  {engine:'mlx',model:'ddalcu/FastH3-Omni-MLX-Serve-8bit'},
+  {engine:'seedance',model:'dreamina-seedance-2-0-260128',resolution:'480p'}
+]) test('silent shot reference plan preserves the face and start on '+video.engine, async t => {
+  const f=await pinnedSpeakerScene(t,'reference',['hero'],video,[144]);
+  const dir=path.join(f.episode,'storyboard'), folder=path.join(f.root,'data/c/assets/characters/hero');
+  const actor=f.board.SB_DOC.characters[0];
+  fs.mkdirSync(folder,{recursive:true});
+  const panels={};
+  for(const view of ['face','front','back']) {
+    const file=view+'.png';
+    fs.copyFileSync(path.join(dir,'hero.png'),path.join(folder,file));
+    panels[view]={file};
+    actor.panels[view]=path.relative(dir,path.join(folder,file));
+  }
+  fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
+  if (video.engine==='seedance') registeredFace(t,folder,'asset-hero');
+  delete f.board.STRUCTURE.scenes[0].speakerReferences;
+  const card=f.board.SCENES[0];
+  card.visual.character=['hero'];
+  card.referenceImage='opening.png';
+  card.shot.videoDesign={before:'A hand holds the cup.',action:'A hand raises the cup.',after:'The hand is still.'};
+  Object.assign(f.board,require('../../skills/storyboard/references/shot-video-raise.js').raiseToShotVideo(f.board).board);
+  const shot=f.board.SCENES[0];
+  shot.shot.cameraWork={technique:'camera.static',reason:'Hold the crop.'};
+  shot.narration=[];
+  const plan=()=>{ f.save(); return planVideo({episode:f.episode,sceneNo:1,part:'s1',requestId:'silent-face',maxCostUsd:10},false); };
+  shot.visual.locationFrame={headed:[]};
+  const insert=plan();
+  assert.equal(insert.selection.operation,'reference');
+  assert.deepEqual(insert.args.referenceImagePaths.map(file=>path.basename(file)),['face.png','opening.png']);
+  assert.match(insert.args.prompt,/no face in view/);
+  assert.equal(insert.args.referenceAudioPaths?.length??0,0);
+  shot.visual.character=[];
+  shot.visual.characterInputs=[{character:'hero',visibility:'hands_only'}];
+  const owned=plan();
+  assert.deepEqual(owned.args.referenceImagePaths.map(file=>path.basename(file)),['face.png','opening.png']);
+  assert.match(owned.args.prompt,/no face in view/);
+  delete shot.visual.characterInputs;
+  f.save();
+  const object=routingContext(f.episode,undefined,1,false,'s1');
+  assert.ok(!object.shot.visual.references?.some(ref=>ref.character));
+  shot.visual.character=['hero'];
+  delete shot.visual.locationFrame;
+  const originalSize=shot.shot.size;
+  for (const [size,field] of [['cu','cutType'],['ecu','cutType'],['cu','cutRole'],['cu','hands']]) {
+    shot.shot.size=size;
+    if (field==='hands') shot.visual.characterInputs=[{character:'hero',visibility:'hands_only'}];
+    else shot.shot[field]='insert';
+    const detail=plan();
+    assert.deepEqual(detail.args.referenceImagePaths.map(file=>path.basename(file)),['face.png','opening.png']);
+    assert.match(detail.args.prompt,/no face in view/);
+    assert.doesNotMatch(detail.args.prompt,/appearance: hero|face and the top of the shoulders|crown lightly cropped/i);
+    delete shot.visual.characterInputs;
+    delete shot.shot[field];
+  }
+  shot.shot.size='back';
+  shot.shot.videoDesign={before:'The visitor faces the wall.',action:'She stands still with her back to the camera.',after:'She remains facing away.'};
+  const held=plan();
+  assert.deepEqual(held.args.referenceImagePaths.map(file=>path.basename(file)),['face.png','back.png','opening.png']);
+  assert.match(held.args.prompt,/Keep the rear view/);
+  assert.doesNotMatch(held.args.prompt,/appearance: hero/);
+  shot.shot.size=originalSize;
+  shot.shot.videoDesign=card.shot.videoDesign;
+  shot.visual.locationFrame={headed:[]};
+  fs.unlinkSync(path.join(folder,'back.png'));
+  assert.deepEqual(plan().args.referenceImagePaths.map(file=>path.basename(file)),['face.png','opening.png']);
+  if (video.engine==='seedance') {
+    delete shot.visual.locationFrame;
+    shot.shot.size='cu';
+    const close=plan();
+    assert.deepEqual(close.args.referenceImagePaths.map(file=>path.basename(file)),['face.png','opening.png']);
+    assert.equal(close.characterBindings.find(row=>row.role==='face').asset.assetId,'asset-hero');
+    fs.copyFileSync(path.join(dir,'hero.png'),path.join(folder,'back.png'));
+    shot.shot.size='ms';
+    shot.shot.videoDesign={before:'The coat hangs still.',action:'The coat sways.',after:'The coat settles.'};
+    shot.visual.characterInputs=[{character:'hero',bodyView:'front',visibility:'body_only'}];
+    assert.throws(plan,/modelark_asset_registration_required/);
+    const sheet=fs.readdirSync(folder).find(file=>/^sheet-[a-f0-9]{64}\.png$/.test(file));
+    assert.ok(sheet);
+    registeredFace(t,folder,'asset-hero',sheet);
+    const body=plan();
+    assert.deepEqual(body.args.referenceImagePaths.map(file=>path.basename(file)),['face.png',sheet,'opening.png']);
+    assert.match(body.args.prompt,/hero only: Keep the body-only crop\. Use the portrait for identity only\. Keep the face outside the crop/);
+    assert.doesNotMatch(body.args.prompt,/appearance: hero/);
+    shot.visual.characterInputs[0].visibility='face_visible';
+    const visible=plan();
+    assert.deepEqual(visible.args.referenceImagePaths,body.args.referenceImagePaths);
+    assert.match(visible.args.prompt,/appearance: hero/);
+    assert.doesNotMatch(visible.args.prompt,/Keep the face outside the crop/);
+    shot.visual.characterInputs[0].bodyView='back';
+    shot.shot.videoDesign={before:'A visitor shows the collar of a coat.',action:'The visitor smiles over her shoulder.',after:'She holds the pose.'};
+    const shoulder=plan();
+    assert.deepEqual(shoulder.args.referenceImagePaths.map(file=>path.basename(file)),['face.png','back.png','opening.png']);
+    assert.match(shoulder.args.prompt,/appearance: hero/);
+    assert.doesNotMatch(shoulder.args.prompt,/Keep the face outside the crop|Keep the rear view/);
+    shot.visual.characterInputs[0].visibility='body_only';
+    const hidden=plan();
+    assert.deepEqual(hidden.args.referenceImagePaths,shoulder.args.referenceImagePaths);
+    assert.match(hidden.args.prompt,/hero only: Keep the rear view/);
+    assert.doesNotMatch(hidden.args.prompt,/appearance: hero/);
+    return;
+  }
+  fs.copyFileSync(path.join(dir,'hero.png'),path.join(folder,'back.png'));
+  shot.visual.locationFrame={headed:['hero']};
+  const medium=plan();
+  assert.deepEqual(medium.args.referenceImagePaths.map(file=>path.basename(file).replace(/sheet-[a-f0-9]{64}/,'sheet')),
+    ['face.png','sheet.png','opening.png']);
+  shot.shot.size='back';
+  shot.shot.videoDesign={before:'She faces away.',action:'She turns around.',after:'She smiles at the camera.'};
+  assert.deepEqual(plan().args.referenceImagePaths,medium.args.referenceImagePaths);
+  shot.shot.videoDesign={before:'She faces the camera.',action:'She waves.',after:'She stays still.'};
+  shot.visual.camera={view:{mode:'front',subject:'The visitor',crop:'Waist up',reason:'See the wave.'}};
+  assert.deepEqual(plan().args.referenceImagePaths,medium.args.referenceImagePaths);
+  shot.shot.size=originalSize;
+  shot.visual.camera={view:{mode:'rear',subject:'The visitor',crop:'Waist up',reason:'Begin behind the visitor.'}};
+  for (const [action,after] of [
+    ['The visitor turns to face the camera.','The visitor faces the camera.'],
+    ['She turns 180 degrees.','We see her face in full.'],
+    ['She turns slowly.','She looks directly into the lens.'],
+    ['She turns on her heel.','She smiles.'],
+    ['She turns 180 degrees to face the camera, waves, then turns back to the wall.','Her back faces the camera again.'],
+    ['She turns away from the wall to face the camera, waves, then turns back to the wall.','Her back faces the camera again.'],
+    ['She makes a half turn and steps back.','She faces the wall again.'],
+    ['She turns in her chair.','Her face is now visible.']
+  ]) {
+    shot.shot.videoDesign={before:'The visitor faces away.',action,after};
+    const turn=plan();
+    assert.deepEqual(turn.args.referenceImagePaths,medium.args.referenceImagePaths);
+    assert.doesNotMatch(turn.args.prompt,/Keep the face outside the crop/);
+  }
+  for (const action of ['She turns the head of the screw.','She turns on the lamp.','She turns a full page in the book.',
+    'She turns the dial a quarter turn.','She gives the knob a half turn.']) {
+    shot.shot.videoDesign={before:'She faces the wall.',action,after:'Her back stays toward the camera.'};
+    const rear=plan();
+    assert.deepEqual(rear.args.referenceImagePaths.map(file=>path.basename(file)),['face.png','back.png','opening.png']);
+    assert.match(rear.args.prompt,/Keep the face outside the crop/);
+  }
+});
+
+for (const video of [{engine:'minimax',model:'MiniMax-H3',resolution:'768P'},{engine:'heygen',model:'heygen-video-1'},
+  {engine:'mlx',model:'ddalcu/FastH3-Omni-MLX-Serve-8bit'}])
+test('a hosted reference shot reserves faces before additional views on '+video.engine, async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest','third'],video,[144,144,144],2);
+ const dir=path.join(f.episode,'storyboard');
+ for (const actor of f.board.SB_DOC.characters) {
+   const folder=path.join(f.root,'data/c/assets/characters',actor.id);
+   fs.mkdirSync(path.join(folder,'heads'),{recursive:true});
+   const panels={};
+   for(const view of ['face','front','back']) {
+     const file=(view==='face'?'heads/':'')+view+'.png';
+     fs.copyFileSync(path.join(dir,actor.id+'.png'),path.join(folder,file));
+     panels[view]={file};
+     actor.panels[view]=path.relative(dir,path.join(folder,file));
+   }
+   fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
+ }
+ delete f.board.STRUCTURE.scenes[0].speakerReferences;
+ for (const card of f.board.SCENES) {
+   card.shot.videoDesign={before:'The trio waits.',action:card.visual.action,after:'They listen.'};
+   card.referenceImage='opening.png';
+ }
+ Object.assign(f.board,require('../../skills/storyboard/references/shot-video-raise.js').raiseToShotVideo(f.board).board);
+ const card=f.board.SCENES[0];
+ for (const row of f.board.SCENES) row.shot.cameraWork={technique:'camera.static',reason:'Keep the three together.'};
+ const files=(omitted='third')=>{
+   f.save();
+   const plan=planVideo({episode:f.episode,sceneNo:1,part:'s1',requestId:'hosted-trio',maxCostUsd:10},false);
+   if (card.visual.character.length===3 && video.engine!=='mlx')
+     assert.ok(plan.directionWarnings.some(line=>line.startsWith('character_sheet_omitted: '+omitted)));
+   return plan.args.referenceImagePaths.map(file=>path.relative(dir,file));
+ };
+ card.visual.character=['guest','hero','third'];
+ const principals=video.engine==='mlx'?3:2;
+ assert.deepEqual(files().slice(0,principals),f.board.SB_DOC.characters.slice(0,principals).map(actor=>actor.panels.face));
+ for (const portrait of ['third.png',f.board.SB_DOC.characters[2].panels.face]) {
+   f.board.STRUCTURE.scenes[0].speakerReferences=[{character:'third',path:portrait}];
+   const reserved=files('guest');
+   assert.deepEqual(reserved.slice(0,2),[f.board.SB_DOC.characters[0].panels.face,portrait]);
+   assert.equal(reserved.at(-1),'opening.png');
+ }
+ card.visual.character=['guest','hero'];
+ delete f.board.STRUCTURE.scenes[0].speakerReferences;
+ const pair=files();
+ assert.deepEqual(pair.slice(0,2),f.board.SB_DOC.characters.slice(0,2).map(actor=>actor.panels.face));
+ assert.match(pair[2],/hero\/sheet-/);
+ assert.match(pair[3],/guest\/sheet-/);
+ assert.equal(pair.at(-1),'opening.png');
+ f.board.STRUCTURE.scenes[0].speakerReferences=[{character:'guest',path:'guest.png'}];
+ const selected=files();
+ assert.deepEqual(selected.slice(0,2),[f.board.SB_DOC.characters[0].panels.face,'guest.png']);
+ assert.match(selected[2],/hero\/sheet-/);
+ assert.equal(selected.at(-1),'opening.png');
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=cyan:s=32x32','-frames:v','1',path.join(dir,'chosen.png')]);
+ f.board.STRUCTURE.scenes[0].speakerReferences=[{character:'guest',path:'chosen.png'}];
+ card.visual.characterInputs=[{character:'guest',bodyView:'back'},{character:'hero',bodyView:'front'}];
+ const chosen=files();
+ assert.deepEqual(chosen,[pair[0],'chosen.png',pair[2],f.board.SB_DOC.characters[1].panels.back,'opening.png']);
+ const context=routingContext(f.episode,undefined,1,false,'s1');
+ const guest=context.shot.visual.characterInputs.find(person=>person.character==='guest');
+ assert.equal(guest.face.path,'chosen.png');
+ assert.equal(guest.bodyView,'back');
+ assert.deepEqual(Array.from(context.sceneDirection.openingPositions.find(row=>row.character==='guest').images),[2,4]);
+ delete f.board.STRUCTURE.scenes[0].speakerReferences;
+ card.narration=[];
+ card.visual.characterInputs=[{character:'guest',bodyView:'back'},{character:'hero',bodyView:'front'}];
+ card.visual.camera={view:{mode:'rear',subjectId:'guest',subjectType:'person',subject:'The guest',crop:'Waist up',reason:'Watch the host behind the guest.'}};
+ card.shot.videoDesign={before:'The hero faces the door and the guest shows her back.',
+   action:'The hero turns around. The guest keeps her back to the camera.',after:'The guest remains facing away.'};
+ f.save();
+ const mixed=planVideo({episode:f.episode,sceneNo:1,part:'s1',requestId:'mixed-views',maxCostUsd:10},false);
+ const pictures=mixed.args.referenceImagePaths.map(file=>path.relative(dir,file));
+ assert.deepEqual(pictures.slice(0,2).sort(),pair.slice(0,2).sort());
+ assert.ok(pictures.some(file=>/hero\/sheet-/.test(file)));
+ assert.ok(pictures.some(file=>/guest\/back\.png$/.test(file)));
+ assert.equal(pictures.at(-1),'opening.png');
+ assert.match(mixed.args.prompt,/guest only: Keep the rear view/);
+ assert.doesNotMatch(mixed.args.prompt,/hero only: Keep the rear view|hero facial identity and hair only\. Keep the face outside/);
+ delete card.visual.camera;
+ delete card.visual.characterInputs;
+ card.visual.character=['hero'];
+ const root=path.join(f.root,'data/c/assets/characters/hero');
+ const manifest=path.join(root,'panels.json');
+ const current=JSON.parse(fs.readFileSync(manifest,'utf8'));
+ const saveFace=face=>{
+   current.panels.face=face;
+   fs.writeFileSync(manifest,JSON.stringify(current));
+ };
+ const {canonicalReferences}=require('../../skills/channel/references/character-panels.js');
+ card.visual.references=canonicalReferences(dir,card.id,['hero'],'both');
+ card.visual.frames={mode:'reference',start:'opening.png'};
+ const previous=files();
+ assert.match(previous[0],/hero\/heads\/face\.png$/);
+ assert.match(previous[1],/hero\/sheet-/);
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=32x32','-frames:v','1',path.join(root,'new.png')]);
+ saveFace({file:'new.png'});
+ const updated=files();
+ assert.equal(updated.length,3);
+ assert.match(updated[0],/hero\/new\.png$/);
+ assert.match(updated[1],/hero\/sheet-/);
+ assert.notEqual(updated[1],previous[1]);
+ assert.equal(updated[2],'opening.png');
+ const refreshed=planVideo({episode:f.episode,sceneNo:1,part:'s1',requestId:'refreshed',maxCostUsd:10},false);
+ assert.match(refreshed.args.prompt,/appearance: hero \([^)]*1>?\)/);
+ assert.match(card.visual.references[0].path,/heads\/face\.png$/);
+ fs.unlinkSync(path.join(root,'new.png'));
+ assert.throws(files,/character_panel_missing: hero.*face/);
+ f.board.STRUCTURE.scenes[0].speakerReferences=[{character:'hero',path:'hero.png'}];
+ assert.deepEqual(files(),['hero.png','opening.png']);
+ delete f.board.STRUCTURE.scenes[0].speakerReferences;
+ saveFace({file:'heads/face.png',purpose:'episode_scene'});
+ assert.throws(files,/character_panel_missing: hero.*face/);
+ fs.writeFileSync(manifest,'{');
+ assert.throws(files,/character_sheet_missing: hero.*unreadable/);
+});
+
+test('H3 scopes a hand insert to its own shot when its owner also speaks on camera', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},[72,72]);
+ const dir=path.join(f.episode,'storyboard'), folder=path.join(f.root,'data/c/assets/characters/hero');
+ fs.mkdirSync(folder,{recursive:true});
+ const panels={};
+ for (const view of ['face','front','back']) {
+   const file=view+'.png';
+   fs.copyFileSync(path.join(dir,'hero.png'),path.join(folder,file));
+   panels[view]={file};
+   f.board.SB_DOC.characters[0].panels[view]=path.relative(dir,path.join(folder,file));
+ }
+ fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
+ const scene=f.board.STRUCTURE.scenes[0];
+ scene.speakers=['hero'];
+ delete scene.speakerReferences;
+ scene.videoDirection.openingPositions=scene.videoDirection.openingPositions.slice(0,1);
+ const [speaker,insert]=f.board.SCENES;
+ speaker.visual.character=['hero'];
+ insert.visual.character=['hero'];
+ insert.narration=[];
+ insert.referenceImage='cup.png';
+ fs.writeFileSync(path.join(dir,insert.referenceImage),png);
+ insert.shot.size='insert';
+ insert.visual.action='The hand lifts a cup.';
+ insert.visual.characterInputs=[{character:'hero',visibility:'hands_only'}];
+ f.save();
+ const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'speaker-insert',maxCostUsd:0},false);
+ assert.deepEqual(plan.args.cast.map(person=>[person.id,...person.images.map(image=>image.role)]),[['hero','face','sheet']]);
+ assert.ok(path.basename(plan.args.cast[0].voicePath).startsWith(f.board.SB_DOC.characters[0].voiceReference.sha256));
+ const wire=genaiSceneBody(plan.args,file=>'asset://'+path.basename(file)).input;
+ assert.match(JSON.stringify(wire),/opening.png/);
+ assert.match(wire.prompt,/Keep the speaking face visible/);
+ assert.match(wire.prompt,/Shot 2: .*no face in view/);
+ assert.doesNotMatch(wire.prompt,/Keep the face outside the crop|Shot 1: .*no face in view/);
+});
+
+test('shot video sends the face first with the useful additional view and keeps the voice and opening', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest','third'],{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},[168,72,72]);
+ const board=path.join(f.episode,'storyboard');
+ for (const actor of f.board.SB_DOC.characters) {
+   const folder=path.join(f.root,'data/c/assets/characters',actor.id);
+   fs.mkdirSync(folder,{recursive:true});
+   const panels={};
+   for(const view of ['face','front','back']) {
+     const file=view+'.png';
+     fs.copyFileSync(path.join(board,actor.id+'.png'),path.join(folder,file));
+     panels[view]={file,view,purpose:'character_reference'};
+     actor.panels[view]=path.relative(board,path.join(folder,file));
+   }
+   fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
+ }
+ delete f.board.STRUCTURE.scenes[0].speakerReferences;
+ for (const card of f.board.SCENES) {
+   card.visual.character=[card.narration[0].speaker];
+   card.shot.videoDesign={before:'At the door.',action:card.visual.action,after:'They wait.'};
+   card.referenceImage='opening.png';
+ }
+ Object.assign(f.board,require('../../skills/storyboard/references/shot-video-raise.js').raiseToShotVideo(f.board).board);
+ for (const card of f.board.SCENES) card.shot.cameraWork={technique:'camera.static',reason:'Hold on the speaker.'};
+ const card=f.board.SCENES[0];
+ const run=()=>{f.save();return planVideo({episode:f.episode,sceneNo:1,part:'s1',requestId:'sheet-shot',maxCostUsd:0},false);};
+ const roles=plan=>plan.args.cast.map(person=>[person.id,...person.images.map(image=>image.role)]);
+ card.shot.render={mode:'generated_video'};
+ f.save();
+ const preview=require('../../skills/storyboard/references/video-production.js').read(board,f.board);
+ assert.deepEqual(preview.shotPictures.s1.references.map(ref=>path.basename(ref.path)),['face.png']);
+ const folder=path.join(f.root,'data/c/assets/characters/hero');
+ readShotVideoTiming(f.episode,'s1');
+ assert.ok(!fs.readdirSync(folder).some(file=>file.startsWith('sheet-')));
+ const wide=run();
+ assert.deepEqual(roles(wide),[['hero','face','sheet']]);
+ assert.ok(path.basename(wide.args.cast[0].voicePath).startsWith(f.board.SB_DOC.characters[0].voiceReference.sha256));
+ assert.match(wide.args.cast[0].images[1].imagePath,/hero\/sheet-[a-f0-9]{64}\.png$/);
+ const wire=genaiSceneBody(wide.args,file=>'asset://'+path.basename(file)).input;
+ assert.match(JSON.stringify(wire),/opening.png/);
+ assert.match(wire.prompt,/panel layout/);
+ fs.appendFileSync(path.join(folder,'back.png'),'updated');
+ const changed=run();
+ assert.notEqual(changed.contextRevision,wide.contextRevision);
+ assert.notEqual(changed.args.cast[0].images[1].imagePath,wide.args.cast[0].images[1].imagePath);
+ const manifest=path.join(folder,'panels.json'), registration=JSON.parse(fs.readFileSync(manifest));
+ const identity=path.join(folder,'identity.md');
+ fs.writeFileSync(identity,'# Hero');
+ fs.writeFileSync(path.join(board,'cast.json'),JSON.stringify({characters:[{id:'hero',source:path.relative(board,identity)}]}));
+ const current=path.join(folder,'current.png');
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=cyan:s=32x32','-frames:v','1',current]);
+ registration.panels.face.file='current.png';
+ fs.writeFileSync(manifest,JSON.stringify(registration));
+ const refreshed=run();
+ assert.ok(fs.existsSync(path.join(folder,'face.png')));
+ assert.deepEqual(roles(refreshed),[['hero','face','sheet']]);
+ assert.equal(refreshed.args.cast[0].images[0].imagePath,current);
+ assert.notEqual(refreshed.args.cast[0].images[1].imagePath,changed.args.cast[0].images[1].imagePath);
+ assert.notEqual(refreshed.contextRevision,changed.contextRevision);
+ assert.notEqual(refreshed.id,changed.id);
+ registration.panels.face.file='face.png';
+ fs.writeFileSync(manifest,JSON.stringify(registration));
+ fs.unlinkSync(path.join(board,'cast.json'));
+ card.shot.size='cu';
+ assert.deepEqual(roles(run()),[['hero','face']]);
+ card.shot.size='ms';
+ card.shot.videoDesign.action='He turns around.';
+ assert.deepEqual(roles(run()),[['hero','face','sheet']]);
+ card.visual.character=['guest','hero'];
+ assert.deepEqual(roles(run()),[['hero','face'],['guest','face']]);
+ card.visual.characterInputs=[{character:'hero',bodyView:'front'},{character:'guest',visibility:'hands_only'}];
+ card.visual.locationFrame={headed:['hero']};
+ const mixed=run();
+ assert.deepEqual(roles(mixed),[['hero','face'],['guest','face']]);
+ assert.ok(path.basename(mixed.args.cast[0].voicePath).startsWith(f.board.SB_DOC.characters[0].voiceReference.sha256));
+ assert.equal(mixed.args.cast[1].voicePath,undefined);
+ const mixedWire=genaiSceneBody(mixed.args,file=>'asset://'+path.basename(file)).input;
+ assert.match(mixedWire.prompt,/show only the hands of guest/);
+ assert.doesNotMatch(mixedWire.prompt,/appearance: guest|no face in view/);
+ assert.match(JSON.stringify(mixedWire),/opening.png/);
+ delete card.visual.locationFrame;
+ delete card.visual.characterInputs;
+ card.visual.character=['guest','third','hero'];
+ const crowd=run();
+ assert.deepEqual(roles(crowd),[['hero','face'],['guest','face']]);
+ assert.ok(crowd.directionWarnings.some(line=>line.startsWith('character_sheet_omitted: third')));
+ for (const portrait of ['third.png',f.board.SB_DOC.characters[2].panels.face]) {
+   f.board.STRUCTURE.scenes[0].speakerReferences=[{character:'third',path:portrait}];
+   const reserved=run();
+   assert.deepEqual(roles(reserved),[['hero','face'],['third','face']]);
+   assert.equal(reserved.args.cast[1].images[0].imagePath,path.resolve(board,portrait));
+   assert.ok(reserved.directionWarnings.some(line=>line.startsWith('character_sheet_omitted: guest')));
+   assert.match(JSON.stringify(genaiSceneBody(reserved.args,file=>'asset://'+path.basename(file)).input),/opening.png/);
+ }
+ delete f.board.STRUCTURE.scenes[0].speakerReferences;
+ f.board.STORY.shotBoundaryVersion=1;
+ card.narration[0].delivery='off_screen';
+ const offscreen=run();
+ assert.deepEqual(roles(offscreen),[['hero','face'],['guest','face']]);
+ assert.ok(path.basename(offscreen.args.cast[0].voicePath).startsWith(f.board.SB_DOC.characters[0].voiceReference.sha256));
+ assert.ok(offscreen.directionWarnings.some(line=>line.startsWith('character_sheet_omitted: third')));
+ card.visual.character=['hero'];
+ card.narration=[];
+ card.shot.videoDesign.action='He waits.';
+ assert.deepEqual(roles(run()),[['hero','face','sheet']]);
+ card.visual.camera={view:{mode:'rear',subject:'Hero',crop:'Waist up',reason:'Keep the visitor anonymous.'}};
+ card.videoDirection={prompt:'The visitor waits by the door.'};
+ const fixed=run();
+ assert.deepEqual(roles(fixed),[['hero','face','back']]);
+ const fixedWire=genaiSceneBody(fixed.args,file=>'asset://'+path.basename(file)).input;
+ assert.match(fixedWire.prompt,/Keep the face outside the crop/);
+ assert.doesNotMatch(fixedWire.prompt,/appearance: hero/);
+ delete card.visual.camera;
+ card.visual.character=['hero','guest'];
+ card.visual.locationFrame={headed:['hero']};
+ const partial=run();
+ assert.deepEqual(roles(partial),[['hero','face'],['guest','face']]);
+ const partialWire=genaiSceneBody(partial.args,file=>'asset://'+path.basename(file)).input;
+ assert.match(partialWire.prompt,/guest only: Keep the authored crop/);
+ assert.doesNotMatch(partialWire.prompt,/appearance: guest|no face in view/);
+ delete card.visual.locationFrame;
+ card.visual.character=['hero'];
+ card.visual.characterInputs=[{character:'hero',visibility:'hands_only'}];
+ card.videoDirection={prompt:'The palm moves under a lamp.'};
+ const palm=run();
+ assert.deepEqual(roles(palm),[['hero','face']]);
+ const palmWire=genaiSceneBody(palm.args,file=>'asset://'+path.basename(file)).input;
+ assert.match(palmWire.prompt,/no face in view/);
+ assert.match(palmWire.prompt,/The palm moves/);
+ assert.doesNotMatch(palmWire.prompt,/appearance: hero/);
+ assert.match(JSON.stringify(palmWire),/opening.png/);
+ delete card.videoDirection;
+ delete card.visual.characterInputs;
+ card.visual.locationFrame={headed:[]};
+ const insert=run();
+ assert.deepEqual(roles(insert),[['hero','face']]);
+ assert.match(insert.args.prompt,/no face in view/);
+ const scene=f.board.STRUCTURE.scenes[0];
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=cyan:s=32x32','-frames:v','1',path.join(board,'alternate.png')]);
+ scene.speakerReferences=[{character:'hero',path:'alternate.png'}];
+ const selected=run();
+ assert.equal(selected.args.cast[0].images[0].imagePath,path.join(board,'alternate.png'));
+ assert.match(selected.args.prompt,/no face in view/);
+ scene.speakerReferences[0].path='guest.png';
+ assert.throws(run,/scene_reference_owner/);
+ delete scene.speakerReferences;
+ fs.unlinkSync(path.join(folder,'back.png'));
+ assert.deepEqual(roles(run()),[['hero','face']]);
+ fs.unlinkSync(path.join(folder,'panels.json'));
+ assert.deepEqual(roles(run()),[['hero','face']]);
+ card.visual.character=[];
+ assert.deepEqual(roles(run()),[]);
+});
+
 test('a shot-video board plans one shot per call with its own speaker, length and camera work', async t => {
  const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},[168,72]);
  f.board.SCENES[1].referenceImage='guest.png';
@@ -1206,6 +1701,30 @@ test('Seedance counts each repeated shot binding before allocating optional guid
  assert.equal(files.filter(file=>file==='opening.png').length,8);
  assert.ok(files.includes('red.png'));
  assert.deepEqual(plan.guideFrameInputs.map(row=>row.status),['in_request','board_only']);
+ const folder=path.join(f.root,'data/c/assets/characters/hero');
+ fs.mkdirSync(folder,{recursive:true});
+ const panels={};
+ for (const view of ['face','front','back']) {
+   const file=view+'.png';
+   fs.copyFileSync(path.join(dir,'blue.png'),path.join(folder,file));
+   panels[view]={file};
+ }
+ fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
+ registeredFace(t,folder,'asset-hero');
+ f.board.SB_DOC={characters:[{id:'hero',panels:{face:path.relative(dir,path.join(folder,'face.png'))}}]};
+ delete f.board.SCENES[0].visual.guideFrames;
+ f.board.STRUCTURE.scenes[0].videoDirection.openingPositions=[{character:'hero',images:[1],position:'At the stripe.'}];
+ for (const [i,card] of f.board.SCENES.entries()) {
+   card.visual.character=['hero'];
+   if (i) {
+     card.referenceImage='cut-'+i+'.png';
+     fs.copyFileSync(path.join(dir,'opening.png'),path.join(dir,card.referenceImage));
+   }
+ }
+ f.save();
+ const full=planVideo({episode:f.episode,sceneNo:1,requestId:'eight-openings',maxCostUsd:2},false);
+ assert.deepEqual(full.args.referenceImagePaths.map(file=>path.basename(file)).sort(),
+   ['face.png',...f.board.SCENES.map(card=>card.referenceImage)].sort());
 });
 
 test('staged action carries the shot pictures and their authored jobs across scene models', async t => {
@@ -2292,7 +2811,7 @@ test('a blocked ModelArk portrait releases the reservation so the same approved 
   assert.equal(f.state().jobs.a.providerId,'cgt-after-activation');
 });
 
-function registeredFace(t, folder, assetId) {
+function registeredFace(t, folder, assetId, sheet) {
   for (const name of ['BYTEPLUS_ACCESS_KEY_ID','BYTEPLUS_SECRET_ACCESS_KEY','BYTEPLUS_PROJECT_NAME']) {
     const prior = process.env[name];
     process.env[name] = 'fixture';
@@ -2301,6 +2820,7 @@ function registeredFace(t, folder, assetId) {
   const scope = digest('fixture\nfixture').slice(0,20);
   const shelf = {project:'fixture',groupType:'AIGC',groupId:'group-'+path.basename(folder),
     assets:{'face.png':{id:assetId,status:'Active',sha256:digest(fs.readFileSync(path.join(folder,'face.png')))}}};
+  if (sheet) shelf.assets[sheet]={id:assetId+'-sheet',status:'Active',sha256:digest(fs.readFileSync(path.join(folder,sheet)))};
   const doc = {character:{version:1},modelArk:{kind:'AIGC', libraries:{[scope]:shelf}}};
   fs.writeFileSync(path.join(folder,'identity.md'),'```json\n'+JSON.stringify(doc)+'\n```\n');
 }
@@ -2457,7 +2977,7 @@ test('the paid Seedance body matches the approved set, face, wardrobe and voice 
   assert.deepEqual(f.state().jobs.preview.characterBindings,plan.characterBindings);
 });
 
-test('Seedance keeps the camera-facing body panel, ordered props and the pinned voice', t => {
+test('Seedance sheet policy checks independent portrait approval, ordered props and the pinned voice', t => {
   const f=fixture(t,{engine:'seedance',model:'dreamina-seedance-2-0-260128',resolution:'480p'});
   const board = path.join(f.episode, 'storyboard'), folder = path.join(f.root,'assets/characters/hero');
   fs.mkdirSync(folder, {recursive:true});
@@ -2481,15 +3001,23 @@ test('Seedance keeps the camera-facing body panel, ordered props and the pinned 
   card.narration = [{id:'spoken',speaker:'hero',delivery:'on_screen',tts:'문 앞이야.'}];
   card.visual.frames.start='opening.png';
   const plan = () => planVideo({episode:f.episode,sceneNo:1,requestId:'cast',maxCostUsd:4}, false);
-  for (const [mode,bodyView] of [['front','front'], ['rear','back']]) {
+  let sheet;
+  for (const mode of ['front','rear']) {
     card.visual.camera = {view:{mode,subjectId:'hero',subject:'The visitor',reason:'Show the moving body.',crop:'Waist up.',subjectType:'person'}};
     f.save();
+    if (mode==='front') {
+      assert.throws(plan,/modelark_asset_registration_required/);
+      sheet=fs.readdirSync(folder).find(file=>/^sheet-[a-f0-9]{64}\.png$/.test(file));
+      assert.ok(sheet);
+      registeredFace(t,folder,'asset-hero',sheet);
+    }
     if(mode==='front') verifyReferencePromptUpgrade({episode:f.episode,sceneNo:1,requestId:'upgrade',maxCostUsd:4},
       'Use the delivery written for each turn. Leave out words and intonation from the reference recordings.');
     const p=plan();
-    assert.equal(p.characterInputs[0].bodyView, bodyView);
+    assert.equal(p.characterInputs[0].bodyView, mode==='rear'?'back':'sheet');
+    if(mode==='front') assert.equal(p.characterBindings.find(row=>row.role==='sheet').asset.assetId,'asset-hero-sheet');
     assert.deepEqual(p.imageBindings.filter(ref=>ref.submitted).map(ref=>path.basename(ref.path)),
-      mode==='rear'?['back.png','opening.png']:['face.png','front.png','opening.png']);
+      mode==='rear'?['face.png','back.png','opening.png']:['face.png',sheet,'opening.png']);
     assert.deepEqual(p.args.referenceAudioPaths,[wav]);
     assert.equal(p.voiceContinuity.speakers[0].reference.sha256,sha256);
     assert.match(p.args.prompt,/문 앞이야/);
@@ -2505,7 +3033,7 @@ test('Seedance keeps the camera-facing body panel, ordered props and the pinned 
   f.save();
   const ordered = plan();
   assert.deepEqual(ordered.args.referenceImagePaths.map(file=>path.basename(file)), ['bag.png','face.png','back.png','opening.png']);
-  assert.deepEqual(ordered.imageBindings.map(r=>r.id), ['prop','portrait','s1-hero-back','start']);
+  assert.deepEqual(ordered.imageBindings.map(r=>r.id), ['prop','scene-1-hero-face','scene-1-hero-back','start']);
   assert.match(ordered.args.prompt,/Preserve the scar/);
   assert.throws(() => planVideo({episode:f.episode,sceneNo:1,requestId:'bypass',args:{realFaceInput:false}}), /character_inputs_mismatch/);
   delete f.board.SB_DOC.characters[0].voiceReference;
@@ -4343,6 +4871,45 @@ test('Higgsfield preserves each shot and refuses model or frame constraints befo
   const plan = dry();
   assert.deepEqual(plan.requiredPictures.map(row=>row.field),['medias[0].sourcePath','medias[1].sourcePath']);
   assert.equal(plan.args.medias[1].role,'end_image');
+  const folder=path.join(f.root,'data/c/assets/characters/hero');
+  fs.mkdirSync(folder,{recursive:true});
+  const panels={};
+  for (const view of ['face','front','back']) {
+    panels[view]={file:view+'.png'};
+    fs.writeFileSync(path.join(folder,view+'.png'),png);
+  }
+  fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
+  f.board.SB_DOC={characters:[{id:'hero',panels:{face:path.relative(path.join(f.episode,'storyboard'),path.join(folder,'face.png'))}}]};
+  shot.visual.character=['hero'];
+  shot.visual.action='The hero stands at the door.';
+  const direction=f.board.STRUCTURE.scenes[0].videoDirection;
+  direction.openingPositions=[{character:'hero',position:'At the door.',images:[]}];
+  delete shot.visual.guideFrames;
+  f.save();
+  assert.deepEqual(dry().args.medias.map(m=>m.role),['start_image','end_image']);
+  shot.visual.frames={mode:'first',start:'opening.png'};
+  for (const staged of [false,true]) {
+    direction.stagedAction=staged;
+    f.save();
+    assert.deepEqual(dry().args.medias.map(m=>m.role),['start_image']);
+  }
+  assert.ok(!fs.readdirSync(folder).some(file=>file.startsWith('sheet-')));
+  shot.visual.references=[{id:'coat',role:'prop',use:'video',path:'closing.png',purpose:'Keep the blue coat.'}];
+  f.save();
+  assert.throws(dry,/MAGI 2 accepts/);
+  delete shot.visual.references;
+  shot.visual.frames.mode='reference';
+  f.save();
+  const references=dry().args.medias;
+  assert.ok(references.every(m=>m.role==='image_references'));
+  assert.deepEqual(references.map(m=>path.basename(m.sourcePath).replace(/sheet-[a-f0-9]{64}/,'sheet')).sort(),
+    ['face.png','opening.png','sheet.png']);
+  delete direction.stagedAction;
+  shot.shot.videoDesign={before:'The hero waits.',action:shot.visual.action,after:'The hero listens.'};
+  Object.assign(f.board,require('../../skills/storyboard/references/shot-video-raise.js').raiseToShotVideo(f.board).board);
+  f.board.SCENES[0].shot.cameraWork={technique:'camera.static',reason:'Hold on the hero.'};
+  f.save();
+  assert.deepEqual(planVideo({...input,part:'s1'},false).args.medias.map(m=>m.role),['start_image']);
   assert.throws(()=>settings.validateModels({video:{engine:'higgsfield',model:'seedance_2_5_flash',resolution:'1080p'}},true),/Higgsfield/);
 });
 
