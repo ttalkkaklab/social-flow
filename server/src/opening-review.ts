@@ -489,6 +489,12 @@ export function placedJoinAudio(board:Obj,directory:string) {
     });
   };
 }
+// A shot is timed by a frame timeline or, on other boards, by a stored length. On a shot-video board `duration`
+// asks for a take long enough for a staged action; nothing inside the take is timed (shot-video.js).
+// Loaded on use: the bundle boots without the skills tree.
+const timedShot = (board: Obj, shot: Obj) => finite(obj(shot.timeline).startFrame) !== undefined ||
+  (finite(shot.duration) !== undefined &&
+    !(load('../../skills/storyboard/references/shot-video.js') as {isShotVideo(board: Obj): boolean}).isShotVideo(board));
 // A director can describe the preview window of an untimed take. The intervals
 // belong to the audience review. They do not assign durations to production shots.
 function readOpeningWitness(raw: unknown, board: Obj, ordered: Obj[], packet: Packet) {
@@ -504,8 +510,7 @@ function readOpeningWitness(raw: unknown, board: Obj, ordered: Obj[], packet: Pa
   const opening = ordered.slice(0,ids.length);
   if (new Set(ids).size !== ids.length || ids.some((id,i) => opening[i]?.id !== id || ordered.filter(s => s.id === id).length !== 1))
     fail('witness','Witness the consecutive opening shots in playback order.');
-  if (opening.some(s => finite(s.duration) !== undefined || finite(obj(s.timeline).startFrame) !== undefined ||
-      obj(s.visual).source === 'recording' || obj(s.visual).reuse || obj(obj(s.shot).render).mode !== 'generated_video'))
+  if (opening.some(s => timedShot(board,s) || obj(s.visual).source === 'recording' || obj(s.visual).reuse || obj(obj(s.shot).render).mode !== 'generated_video'))
     fail('witness','Use a director witness for untimed generated shots. Timed or recorded material uses its playback evidence.');
   const performance = load('../../skills/storyboard/references/story-performance.js').storyPerformance(board,{audienceOnly:true}) as Obj[];
   const shots = rows(board.SCENES);
@@ -571,7 +576,7 @@ function boardSource(path: string, ledger: Ledger, direction: string, selected: 
   const packet = audiencePacket(ledger), missing: string[] = [], openingShots: Obj[] = [], ownerEvidence: Obj[] = [];
   const rawWitness = obj(story.opening).reviewWitness;
   const first = ordered[0];
-  const witness = first && rawWitness !== undefined && finite(first.duration) === undefined && finite(obj(first.timeline).startFrame) === undefined
+  const witness = first && rawWitness !== undefined && !timedShot(board,first)
     ? readOpeningWitness(rawWitness,board,ordered,packet) : undefined;
   if (witness) for (const shot of witness.shots) {
     openingShots.push(project(shot,{...shotFields,performance:{...eventFields,...keys('videoDirection','audience')},

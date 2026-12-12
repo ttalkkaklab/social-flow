@@ -221,6 +221,13 @@ test('untimed generated openings expose only the witnessed actions and speech, b
     board.data.STORY.opening={...opening,reviewWitness:{cues:[badVisual,badSpeech]}};
     await assert.rejects(prepare(board.save()),/witness|less than or equal to 3/i);
   }
+  // On a shot-video board a stated length asks for a longer take and times nothing inside it.
+  board.data.STORY.opening=opening;
+  first.duration=4.25;
+  const witnessed=[visual,speech].map(({shotId,event,...cue})=>cue);
+  assert.notDeepEqual((await prepare(board.save())).packets[0].packet.cues,witnessed);
+  board.data.STORY.shotVideoVersion=1;
+  assert.deepEqual((await prepare(board.save())).packets[0].packet.cues,witnessed);
 });
 test('shared limit, fourth synopsis handoff, idempotent concurrent board reservation and best opening recovery',async t => {
   let p = await inline([option('a plain lid')],{policy:{combined:true}}), result;
