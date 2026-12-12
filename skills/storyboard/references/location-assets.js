@@ -92,15 +92,12 @@ function context(win,index,dir){
     camera={width:camera.width,height:camera.height,...pose(keys[0]),end:pose(keys.at(-1))};
     waypoints=sheets.checkCamera(scene,s,keys);
     if(require('./shot-moments.js').composed(win) && s.moments) {
-      const {frames}=require('./shot-moments.js').timing(s,scene,win.STORY.language);
+      const moments = require('./shot-moments.js');
+      const {frames} = moments.timing(s,scene,win.STORY.language);
+      const samples = moments.samplePositions(s,frames);
       for (const [i,g] of (s.visual?.guideFrames||[]).entries()) {
         if(g.cameraAnchor || g.triggers?.includes('opening') || !g.momentIds?.length) continue;
-        const index=s.moments.findIndex(m=>m.id===g.momentIds[0]);
-        if(index<=0)throw new Error('moment_missing: check the guide on '+s.id);
-        // Sample the Blender pose, leaving the timing of each gesture to the video model.
-        const frame=s.moments[index].atFrame;
-        const at=Number.isInteger(frame)&&frames>1 ? frame/(frames-1) : index/(s.moments.length-1);
-        waypoints.push({guideFrame:i+1,at});
+        waypoints.push({guideFrame:i+1,at:samples.get(i+1)});
       }
     }
   }

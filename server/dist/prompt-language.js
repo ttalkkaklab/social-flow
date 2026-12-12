@@ -5,6 +5,84 @@ import { createRequire } from 'node:module';
  */
 const QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
 const delimiters = [['"', '"'], ['“', '”'], ['「', '」'], ['『', '』'], ['«', '»'], ['‘', '’'], ["'", "'"]];
+/** Identify displayed words by their carrier even if a character says them too. */
+export function onScreenInscription(before) {
+    const line = before.slice(-1024).split('\n').at(-1) ?? '';
+    // A panel can introduce a list once, then show several quoted rows.
+    // Stop at the first new sentence or attribution between inscriptions.
+    const list = line.match(/\b(?:panel|screen|display|sign|card|page)\b(?:\s+[\w-]+){1,6}\s+(?:lines|rows|labels|entries)\s*[:,]\s*/iu);
+    if (list && line.slice(list.index + list[0].length).split(QUOTED_SEGMENT).every(part => /^\s*(?:[,·/]\s*)?(?:(?:then|and|finally|a|an|the|large|small|bold|gold|red|white|blue)\s+)*$/iu.test(part)))
+        return true;
+    const lead = line.split(/[.!?]/).at(-1) ?? '';
+    const carrier = /\b(?:sign|label|lettering|inscription|engraving|poster|placard|screen|display|badge|note|page|card|paper|envelope|ticket|shirt|book|wall|door|tag|stamp|banner|plaque|key|panel|counter|clock|dial|token|ring)\b/iu;
+    const marking = /\b(?:marked|engraved|printed|inscribed|painted|labelled|labeled|stamped)\s+(?:with\s+)?[:=]?\s*$/iu;
+    if (marking.test(lead))
+        return true;
+    const item = carrier.exec(lead);
+    if (!item)
+        return false;
+    const ending = lead.slice(item.index + item[0].length);
+    return /^\s+(?:reads?|says?|shows?|displays?|bears?|spells?|marked|printed|engraved|labeled|labelled|written|stamped|painted|reading)\s*[:=]?\s*$/iu.test(ending) ||
+        /\b(?:on|across)\s+(?:(?:an?|the|her|his|its)\s+)?(?:[\w-]+\s+){0,2}$/iu.test(lead.slice(0, item.index)) &&
+            /^\s+(?:is|are)\s*[:=]?\s*$/iu.test(ending);
+}
+/** Match a native H3 turn before and after gateway label resolution.
+ * A direction may repeat a whole line as a cue without speaking it. */
+export function nativeVoiceLabel(before) {
+    return /\b(?:speaks|private inner voice, lips still|narration over the picture, lips still|voice from outside the frame) in the voice of (\{[\w-]+\.voice\}|<Audio \d+>):\s*$/iu.exec(before)?.[1];
+}
+/** Keep the performance cue immediately above the speaker's attribution. */
+export function checkDeliveryCue(before, cue, number, speaker) {
+    const rows = (text) => text.trim().split(/\r?\n/).map(row => row.trim());
+    const prior = rows(before).slice(0, -1).join('\n').trimEnd();
+    if (!('\n' + prior).endsWith('\n' + rows(cue).join('\n')))
+        throw new Error('scene_dialogue_direction: keep the acting cue immediately before line ' + number + ' by ' + speaker + '.');
+}
+// Keep unquoted model instructions from suppressing an approved turn or
+// adding a second script. A visible action may be timed to an existing line.
+export function checkSpeechInstructions(prose) {
+    const delivery = /\b(?:dialogue|lines?|turns?|speech|repl(?:y|ies)|sentences?|words?|voices?|speakers?|script|monologue|utterances?|narration|voiceover|conversation|audio)\b/i;
+    const change = /\b(?:skip|omit|drop|mute|silence|suppress|ignore|remove|replace|change|repeat|redo|swap|switch|exchange|reverse|reorder|double|add|invent|improvise|translate|rewrite|paraphrase|alter|reassign|overdub|dub|leave out|cut out)\b/gi;
+    const suppress = /\b(?:do not|don't|don’t|never|must not|does not|doesn't|doesn’t|will not|won't|won’t|avoid|without)\s+(?:\w+ly\s+)?(?:speak(?:ing)?|say(?:ing)?|voice|voicing|deliver(?:ing)?|read(?:ing)?|recit(?:e|ing)|utter(?:ing)?|respond(?:ing)?|answer(?:ing)?)\b/i;
+    const added = /\b(?:say|says|speak|speaks|repl(?:y|ies)|answers?|asks?|whispers?|shouts?|yells?|tells?|mutters?|recites?|calls? out|responds?|narrates?|dialogue|spoken text|voiceover|line)\s*[:=–—]\s*[\p{L}\p{N}]/iu;
+    for (const clause of prose.split(/[.!?;\n]/)) {
+        if (suppress.test(clause) && (delivery.test(clause) || /(?:speak|say anything|respond|answer)\s*$/i.test(clause)) ||
+            added.test(clause) || /\b(?:speak|say|read|deliver|recite)\b.{0,64}\b(?:twice|again|three times)\b/i.test(clause)) {
+            throw new Error('scene_dialogue_direction: preserve the approved turns and their exact wording.');
+        }
+        for (const command of clause.matchAll(change)) {
+            const before = clause.slice(0, command.index).trimEnd();
+            if (/\b(?:no|never|without|avoid|not|don['’]t|doesn['’]t|cannot|mustn['’]t)\s*(?:\w+ly)?$/i.test(before))
+                continue;
+            const target = clause.slice(command.index + command[0].length).trim().split(/\b(?:before|after|as|while|when|during|until)\b/i)[0];
+            if (delivery.test(target.split(/\s+/).slice(0, 6).join(' ')))
+                throw new Error('scene_dialogue_direction: change spoken lines in the storyboard before writing the video prompt.');
+        }
+    }
+}
+/** Compare attributed turns only. A visible inscription or a cue may repeat one. */
+export function checkNativeTurns(prompt, lines, labels) {
+    const script = lines.map(line => line.tts);
+    let turn = 0;
+    for (const quote of quotedSegments(prompt, script)) {
+        const voice = nativeVoiceLabel(prompt.slice(0, quote.index));
+        if (!voice)
+            continue;
+        const key = lines[turn]?.speaker + '.voice';
+        if (voice !== (labels ? labels[key] : '{' + key + '}'))
+            throw new Error('scene_dialogue_speaker: keep each voice reference with its own spoken turn.');
+        const cue = lines[turn]?.actingCue;
+        if (cue)
+            checkDeliveryCue(prompt.slice(0, quote.index), cue, turn + 1, lines[turn].speaker);
+        if (quote[0].slice(1, -1) !== script[turn++])
+            throw new Error('scene_dialogue_mismatch: keep the exact spoken words on the attributed turn.');
+    }
+    if (turn !== lines.length)
+        throw new Error('scene_dialogue_speaker: a quoted cue cannot replace an attributed line.');
+}
+export function actionQuotation(before) {
+    return /\b(?:on|upon|after|before|during|at|while|as|when|on hearing|at the words?|on the words?|at the line|on the line)\s*$/iu.test(before);
+}
 /** Match approved words first so embedded quotation marks stay part of their enclosing turn. */
 export function quotedSegments(prompt, lines = []) {
     const literals = [...new Set(lines.filter(Boolean))].sort((a, b) => b.length - a.length)

@@ -201,18 +201,31 @@ function cameraPredicates(prose) {
     }
     return predicates;
 }
-export function sceneVoiceDirection(acting, spoken, legacy = false) {
+export function sceneVoiceDirection(acting, spoken, legacy = false, requireEnglish = false) {
     const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
     const seen = new Set();
     return [...cues, ...(acting?.tags || [])].filter((v) => !!v)
         .map(cue => (spoken ? cue.split(spoken).join('the authored line') : cue).trim())
         .filter(cue => {
         const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
-        if (!key || seen.has(key) || nonEnglishOutsideQuotes(cue))
+        if (!key || seen.has(key))
             return false;
+        if (nonEnglishOutsideQuotes(cue)) {
+            if (requireEnglish)
+                throw new Error('video_prompt_language: translate the delivery cue "' + cue + '" into English and preserve the spoken line.');
+            return false;
+        }
         seen.add(key);
         return true;
     }).join(' ');
+}
+// A speaker can return later in the same take. Put their gesture and pauses
+// beside this occurrence of the line, including on a localized board.
+export function sceneTurnDirection(acting, spoken) {
+    const voice = sceneVoiceDirection(acting, spoken, false, true);
+    const visual = sceneVoiceDirection({ direction: acting?.visual }, spoken, false, true);
+    return [acting?.leadInSeconds && 'Pause before speaking.', visual && visual !== voice && visual, voice,
+        acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }
 export function scenePromptText(scene, camera, timeline, lines, bindTurns, profile) {
     const dialogue = bindTurns ? [] : lines.filter(l => l.delivery !== 'voiceover')

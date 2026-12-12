@@ -1625,14 +1625,11 @@
     const director = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
     // A cut, or a later sentence that names another shot size without camera travel, is a second setup.
     // A continuous move that lands on another size stays on its card.
+    const script = continuous ? director.orderedSpeech(shot).map(line => line?.tts) : [];
     const changesSetup = direction => {
-      let prose = direction.replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』/gu,'');
-      if (continuous) {
-        if (director.cutsWithinMove(prose,true)) return true;
-        // The generated H3 template announces the opening picture on the line
-        // before its first shot size. The first framing is still that opening.
-        prose = prose.replace(/(^|\n)Opening composition [^\n]+?\.[ \t]*\r?\n/i,'$1Opening composition ');
-      } else if (/(?:^\s*|\bthen\s+|[,.;]\s*)(?:(?:(?:hard|jump|match) )?cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i.test(prose)) return true;
+      const prose = continuous ? shotVideo().moments.directionProse(direction,script) : direction.replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』/gu,'');
+      if (continuous) return director.cutsWithinMove(prose,true);
+      if (/(?:^\s*|\bthen\s+|[,.;]\s*)(?:(?:(?:hard|jump|match) )?cut(?:s)? (?:back )?to|reverse to)\b|\b(?:the camera|we) cuts? (?:back )?to\b/i.test(prose)) return true;
       const size = /(?:\bthen\s+|[.;]\s+)(?:an? |the )?(?:extreme |tight(?:er)? |wide(?:r)? )?(?:close[- ]?up|(?:wide|long|medium|two)[- ]shot)\b/gi;
       const travel = /\b(?:camera|pull(?:s|ing)? (?:back|out)|push(?:es|ing)? in|doll(?:y|ies|ying)|zoom(?:s|ing)?|track(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|crane(?:s|d)?|orbit(?:s|ing)?|glid(?:e|es|ing)|drift(?:s|ing)?|eas(?:e|es|ing))\b/i;
       return [...prose.matchAll(size)].some(found => !travel.test(prose.slice(found.index).replace(/^[.;]\s*/,'').split(/[.;]/)[0]));

@@ -12,6 +12,7 @@ import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
 import { replaceBoardFile } from './routing-files.js';
 import { previewShotComposition, compositionPreviewSchema, bindScenePrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, promptHolder, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
+import { bindShotDraft, requireRevisedDirection, staleShotPrompt } from './shot-composition.js';
 const load = nodeModule.createRequire(import.meta.url);
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
@@ -153,6 +154,7 @@ function readPrompts({ episode }) {
         ]),
         // One prompt per model call: a scene and its parts, or each shot of a shot-video board.
         videoPrompts: shotVideo().isShotVideo(win) ? videoCameraPlans.map(plan => ({ sceneNo: plan.sceneNo, part: plan.part,
+            ...(staleShotPrompt(win, plan.sceneNo, plan.part) ? { refreshRequired: true } : {}),
             prompt: promptHolder(win, win, plan.sceneNo, plan.part).holder?.videoDirection?.prompt ?? null })) : videoScenes.flatMap(scene => [
             { sceneNo: scene.no, prompt: scene.videoDirection?.prompt ?? null },
             ...(scene.parts ?? []).map((part, i) => ({ sceneNo: scene.no, part: String.fromCharCode(66 + i), prompt: part.videoDirection?.prompt ?? null })),
@@ -196,7 +198,15 @@ function writePrompts(input) {
             throw new Error('Unknown scene part ' + key);
         if (holder === scene && !scene.videoDirection)
             throw new Error('Set the scene video direction with storyboard_scene before its prompt');
-        holder.videoDirection = { ...holder.videoDirection, prompt: bindScenePrompt(scene, cards, plan, prompt) };
+        const draft = bindScenePrompt(scene, cards, plan, prompt);
+        if (shotOwned && staleShotPrompt(win, sceneNo, part)) {
+            if (draft === holder.videoDirection?.prompt)
+                throw new Error('shot_prompt_stale: revise the draft to reflect the new direction for ' + part);
+            requireRevisedDirection(cards[0], draft);
+        }
+        holder.videoDirection = { ...holder.videoDirection, prompt: draft };
+        if (shotOwned)
+            bindShotDraft(win, cards[0]);
     }
     const reviewedScenes = (input.videoPrompts ?? []).map(p => p.sceneNo);
     for (const draft of input.imagePromptDrafts ?? []) {

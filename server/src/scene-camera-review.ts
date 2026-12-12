@@ -8,8 +8,9 @@ import { pictureOpening, sceneImageDirection, startImageBasis } from './shot-ima
 import { placedJoinAudio } from './opening-review.js';
 import type { Board, Scene, Shot } from './storyboard.js';
 import { checkForBackgroundPeople } from './background-action.js';
-import { quotedSegments } from './prompt-language.js';
-import { cameraDrift, cameraPromptSections, resolvedDirection, sceneCameraMoves } from './video-prompt.js';
+import { actionQuotation, checkNativeTurns, onScreenInscription, quotedSegments } from './prompt-language.js';
+import { withoutShotClocks } from './scene-prompt.js';
+import { cameraDrift, cameraPromptSections, resolvedDirection, sceneCameraMoves, sceneTurnDirection } from './video-prompt.js';
 
 const load = createRequire(import.meta.url);
 const text = z.string().trim().min(1);
@@ -94,16 +95,19 @@ export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:strin
   const sections = cameraPromptSections(prompt,members.length,false,true);
   if (!sections) throw new Error('scene_camera_scope: write one numbered shot paragraph per setup in this part. Keep waypoints within that paragraph.');
   const {orderedSpeech} = load('../../skills/storyboard/references/scene-direction.js') as {orderedSpeech(card:Shot):NonNullable<Shot['narration']>};
-  const lines = members.map(card => orderedSpeech(card).flatMap(line => line.tts?.trim() ? [line.tts.trim()] : []));
+  const turns = members.map(card => orderedSpeech(card).filter(line => line.tts?.trim()));
+  const lines = turns.map(group => group.map(line => line.tts!.trim()));
   const script = lines.flat();
+  if (members.some(card => card.moments?.length) && /\{[\w-]+\.voice\} guides speaker|in the voice of \{[\w-]+\.voice\}/i.test(prompt)) {
+    checkNativeTurns(prompt,turns.flat().map(line => ({...line,
+      actingCue:withoutShotClocks(sceneTurnDirection(line.acting as Parameters<typeof sceneTurnDirection>[0],line.tts),script).trim()
+    })));
+  }
   function spokenWords(words:string) {
     return [...quotedSegments(words,script)].flatMap(quote => {
       const value = quote[0].slice(1,-1);
-      // A quoted inscription can share the frame with speech. Keep its visible carrier explicit.
-      const lead = words.slice(0,quote.index).split(/[.!?\n]/).at(-1) ?? '';
-      const inscription = /\b(?:sign|label|lettering|inscription|engraving|poster|placard|screen|display|badge|note|page|card|paper|envelope|ticket|shirt|book|wall|door|tag|stamp|banner|plaque)\b[^:;,!?]{0,65}\b(?:reads?|says?|shows?|displays?|bears?|spells?|marked|printed|engraved|labeled|labelled|written|stamped|painted|reading)\s*[:=]?\s*$/iu;
-      const marking = /\b(?:marked|engraved|printed|inscribed|painted|labelled|labeled|stamped)\s+(?:with\s+)?[:=]?\s*$/iu;
-      return inscription.test(lead) || marking.test(lead) ? [] : [value];
+      const lead = words.slice(0,quote.index);
+      return onScreenInscription(lead) || actionQuotation(lead) ? [] : [value];
     });
   }
   if (JSON.stringify(spokenWords(prompt)) !== JSON.stringify(script))

@@ -3898,10 +3898,22 @@ reframing together. State the first boundary as `scene_start`. Explain a `setup_
 `editorial_cut`, `time_cut` or `duration_cut` by what the viewer sees and when.
 Use a natural break if a longer performance requires another call. Preserve all speech,
 order, pauses, overlaps, screen direction, prop ownership and entry and exit states.
+Set `spokenSeconds` on a rehearsed line. Include its internal pauses and leave
+the lead-in and tail-out to the acting cues. For each line, allow the longer of
+the measured reading and the language estimate. Omit this value until a
+reading is available.
 An unmeasurable line or an untimed solo action still leaves the rest of the
 performance as a minimum. Supply the staged total before approving the take.
 Keep an H3 pace override between that total and 14 seconds. The adapter rounds
 up to the model's frame grid only after the shot passes this check.
+
+The first moment's `visible` is the opening. Omit `shot_prompt.start` or
+repeat that exact state. To change it, revise the moment and its guide together,
+then check the opening picture again. The writer records `videoPromptBasis`
+when saving the shot's prompt. Leave that field to the writer. If the direction
+changes, `prompt_read` keeps the prior text with `refreshRequired: true`.
+Update that shot's wording before planning, approval or dispatch. A review
+caption edit alone keeps the current prompt.
 
 When a beat locks source dialogue, give each utterance a distinct
 `sourceSpeech.sentenceId` and preserve its `source`, `text` and UTF-16 offsets.

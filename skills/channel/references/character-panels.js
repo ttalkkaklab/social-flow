@@ -294,6 +294,13 @@ function videoView(shot, id) {
   const orbit = ['camera.arc','camera.orbit'].includes(work?.technique) ||
     !work?.technique && plan.techniques?.some(item => item?.id === 'camera.arc');
   if (orbit || changesOrientation(motion,after,rear)) return 'sheet';
+  // A performer can face the lens between two rear poses, even when the
+  // action summary omits the turn. Keep each named performer's own cues.
+  if (shot.moments?.length) {
+    const states = shot.moments.map(moment => moment.visible).join('. ');
+    const [poses] = performerMotion(shot.visual,id,states);
+    if (changesOrientation(poses,'',rear)) return 'sheet';
+  }
   if (rear) return 'back';
   return ['cu','choker','ecu','reaction','close-up','extreme-close-up'].includes(plan.size) ? 'face' : 'sheet';
 }

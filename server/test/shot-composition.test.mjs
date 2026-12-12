@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {shotComposition, compositionPreview, checkShotRun, withMomentGuides} from '../dist/shot-composition.js';
+import {shotComposition, compositionPreview, checkShotRun, withMomentGuides,
+  completeShotDirection, guideHeading, checkOrderedStates} from '../dist/shot-composition.js';
 import {momentImageBasis} from '../dist/shot-image-basis.js';
 import {pictureBeatsSchema} from '../dist/storyboard.js';
 import video from '../../skills/storyboard/references/shot-video.js';
@@ -34,6 +35,15 @@ test('a named setup or staged match keeps a 14 s run together while real cuts su
     right.boundaryBefore.kind = kind;
     assert.equal(preview().status,'ready');
   }
+  delete left.duration;
+  for (const kind of ['duration_cut','setup_cut']) {
+    right.boundaryBefore.kind = kind;
+    assert.equal(preview().status,'needs_direction');
+    assert.throws(() => checkShotRun(board,1,right.id),/shot_time_unknown/);
+  }
+  right.boundaryBefore.kind = 'editorial_cut';
+  checkShotRun(board,1,right.id);
+  left.duration=6;
   right.boundaryBefore.kind = 'duration_cut';
   assert.throws(() => checkShotRun(board,1),/shot_merge_candidate/);
   for (const [a,b] of [[6.01,7.98],[6.1,7.9]]) {
@@ -44,8 +54,32 @@ test('a named setup or staged match keeps a 14 s run together while real cuts su
   left.duration=6;
   right.duration = 8 + 1/24;
   checkShotRun(board,1);
+  const symbolic = {id:'cafe',stateId:'day',staging:{camera:[{at:0,fromShot:true}]}};
+  left.shot.location = symbolic;
+  right.shot.location = structuredClone(symbolic);
+  checkShotRun(board,1);
   right.duration = 8;
   right.boundaryBefore.kind = 'setup_cut';
+  assert.equal(preview().status,'blocked');
+  assert.throws(() => checkShotRun(board,1),/shot_merge_candidate/);
+  right.shot.location.stateId='evening';
+  checkShotRun(board,1);
+  right.shot.location.stateId='day';
+  for (const shot of [left,right]) {
+    shot.visual.stagingPreview={fingerprint:shot.id};
+    shot.visual.locationFrame={set:'cafe',stateId:'day',fingerprint:shot.id,
+      camera:{position:[0,0,2],target:[1,1,1],lensMm:40}};
+  }
+  assert.throws(() => checkShotRun(board,1),/shot_merge_candidate/);
+  left.visual.locationFrame.endCamera={position:[0,2,2],target:[1,1,1],lensMm:40};
+  checkShotRun(board,1);
+  left.visual.locationFrame.fingerprint='stale';
+  assert.throws(() => checkShotRun(board,1),/shot_merge_candidate/);
+  for (const shot of [left,right]) {
+    delete shot.visual.locationFrame;
+    delete shot.visual.stagingPreview;
+    delete shot.shot.location;
+  }
   scene.pictureBeats[1].setupId = 'to-door';
   checkShotRun(board,1);
   const staged = {id:'cafe',stateId:'day',staging:{camera:[{position:[0,0,2],target:[1,1,1],lensMm:40}]}};
@@ -77,6 +111,17 @@ test('use the performance clock for sequential and concurrent actions, pauses an
   delete card.timeline;
   card.narration = [{speaker:'host',tts:'There you are.',acting:{leadInSeconds:0.5,tailOutSeconds:0.25}}];
   const speech = acting.estimateSpeech(card.narration[0].tts,'en').seconds;
+  card.narration[0].spokenSeconds=13.25;
+  assert.equal(time().seconds,14);
+  assert.equal(time().source,'spoken_seconds');
+  card.narration[0].spokenSeconds=13.251;
+  assert.equal(preview().status,'blocked');
+  card.narration[0].spokenSeconds=0.25;
+  assert.equal(time().seconds,0.75+speech);
+  card.narration.push({speaker:'guest',tts:'There you are.'});
+  assert.equal(time().seconds,0.75+speech+speech);
+  card.narration.pop();
+  delete card.narration[0].spokenSeconds;
   const action = {kind:'action',text:'She pulls the tray.'};
   card.performance = [{kind:'dialogue',group:1,character:'host'},action];
   assert.equal(time().seconds,null);
@@ -142,14 +187,260 @@ test('the preview and call preserve ordered source speech across turns and rejec
   assert.throws(() => checkShotRun(board,1),/shot_source_speech_changed/);
   card.performance.reverse();
   checkShotRun(board,1);
-  for (const prose of ['She cuts the cake.','No cuts. Hold the view without cutting to a new shot.',
+  for (const prose of ['She cuts the cake.', 'He cuts a ribbon.',
+      'His coat is cut by the frame.', 'She looks at the freshly cut cloth.', 'Their voices fade.',
+      'The ribbon is cut. The host keeps smiling.', 'She has a cut.', 'No straight cuts.', 'The shot continues without a cut.',
+      'She switches hands in the same view.', 'He changes to his right hand.', 'Track in an arc to a different low angle.',
+      'She alternates hands.',
+      'Alternate focus between her eyes and his hand.',
+      'The camera racks focus back and forth between the faces.',
+      'She alternates hands in the same wide shot.',
+      'The camera pans back and forth between the two friends.',
+      'In a wide shot he walks toward the lens into a tight close-up.',
+      'Dolly out from a close-up to a wide shot without cuts.',
+      'Do not alternate between the views.',
+      'Do not alternate a close-up and a wide shot.',
+      'The camera eases from a wide shot to a close-up.',
+      'The host inserts a key into the lock.',
+      'The frame settles as he stops and holds there until the cut, long enough to read the number.',
+      'The guest takes a second shot of espresso.', 'She pours two shots of espresso.',
+      'The music crossfades between two tones.', 'No multiple shots or changes of angle.',
+      'The guest holds a second camera.', 'She carries another camera in her bag.', 'A second camera rests on the counter.',
+      'The camera moves back to the original angle in one continuous arc.',
+      'The operator eases the camera two feet closer.', 'Do not use the other camera.',
+      'Cut the cake in half.',
+      'His coat is cut by the frame.',
+      'The cloth is cut to size.',
+      'She jumps to her feet.',
+      'Switch focus from the key to the guest.',
+      'His focus switches to the guest.',
+      'He turns a switch on the camera.',
+      'The second guest steps into view.', 'The guest cuts into the cake.', 'The host cuts away a loose thread.', 'She cuts at the hem.',
+      'She says “Cut at the bell to the door.”', 'Never cut on his nod.', 'No cuts. Hold the view without cutting to a new shot.',
       'She says “Cut to the coin.”', 'Do not cut to the crowd.', 'The music fades to silence.',
+      'Hoofbeats fade to the right.', 'A translucent panel fades into view.', 'The countdown fades away.',
       'Hold the eyeline for the next shot.', 'Never switch to camera two.', 'They say “Switch to camera B.”', 'She moves to the camera.', 'She says “Cut here.”',
+      'Never switch directly to camera two.', 'They switch hands.', 'The score fades out and fades in.',
+      'A dog jumps to the right.',
+      'The giant jumps toward the gate.',
+      'Jump to the beat.',
+      'She smashes the clay cup.',
+      'The lights dim. The song crossfades.',
+      'Let the music crossfade.',
+      'The music crossfades from choir to organ.',
+      'The footsteps cross-fade into the wind.',
+      'Crossfade the score from drums to strings.',
+      'Without a dissolve or a fade.',
+      'No crossfade.',
+      'Match the next shot.',
+      'A man hurries toward camera as it pulls back.',
+      'The two dancers match each other.',
+      'He tilts the sheet, then we see the print.',
+      'The whiskey shot is on the bar.',
+      'Use this shot as a bridge to the next scene.',
+      'Wait until the next shot.',
+      'She waits a few seconds, then moves.',
+      'Her next day of work is written on a note.',
+      'The clock reads “Two weeks later”.',
+      'No time jump, no second angle.',
+      'Do not splice the shots together.',
+      'The camera dollies in. The wide shot tightens to a close-up.',
+      'Wide shot. The camera rises to an overhead view.',
+      'A wide shot shows a man walking. He approaches the camera, ending in a medium shot.',
+      'A wide shot. One continuous arc around the runner. End in a close-up.',
+      'Start in a medium close-up. Pull out. Final composition: tight two-shot.',
+      'Begin on a medium close-up. Track back. Wide shot of the road.',
+      'Do not cut. Hold the overhead view.',
+      'Keep the same overhead angle. The overhead view holds.',
+      'The shot ends on the key.',
+      'Begin with a high angle. A continuous tilt descends into a low angle.',
+      'An overhead view of a pair of shoes.',
+      'A single shot of the cup, low angle.',
+      'Start at eye level, medium shot, in profile.',
+      'A medium shot from a high angle.',
+      'A side angle in a wide shot.',
+      'The traveler crosses the hall.\nMedium shot, waist up, at eye level.',
+      'A shot of the host and the guest.',
+      'A shot of the group followed by the sound of a bell.',
+      'A shot of the guest follows him into the hall.',
+      'No shot of the train followed by a shot of the driver.',
+      'Avoid a shot of the host followed by a shot of the guest.',
+      'Do not use a shot of the host followed by a shot of the guest.',
+      'A shot of the host as the guest pours a shot of espresso.',
+      'A shot of espresso followed by a shot of milk.',
+      'One shot of whisky and one of espresso.',
+      'A wide shot of a glass, then a shot of espresso is poured.',
+      'A shot of espresso, then a shot of rum.',
+      'A shot of the host followed by the guest entering the room.',
+      'The camera moves from a close-up of the hand to a wide shot of the hall.',
+      'One uninterrupted arc from a view of one side to a view of the other.',
+      'Over the course of a single shot, pull back from a close-up to a wide shot of the street.',
+      'Keep it in one shot. Do not start another shot.',
+      'A tight shot of her face. Keep the same shot of her as she stands.',
+      'A shot on the clock. Keep the shot on the clock.',
+      'He carries a shot of espresso and a shot of rum.',
+      'A continuous shot of the traveler. The camera pulls back to a wide shot of the hall.',
+      'A single shot of a hand holding two shots of whisky.',
+      'Do not use different angles for each speaker.',
+      'The wall starts to fade.',
+      'The pale wall behind him beginning to fade.',
+      'The last of her shout fading across the station.',
+      'The heavy running steps fade to the right.',
+      'A cut-off grunt, then silence.',
+      'The host makes a quick cut through a ribbon.',
+      'With a clean cut across the ribbon, the tailor finishes.',
+      'The shot ends on his face.',
+      'The shoe insert is visible on the bench.',
+      'He reads the paper insert and closes the box.',
+      'The guest wipes left to right across the glass.',
+      'Fade out the music.',
+      'The last footsteps fade out.',
+      'The title fades in.',
+      'Do not fade out.',
+      'Never use an insert.',
+      'The host says “Fade out.”',
+      'A shadow fades out. A reflection fades in.',
+      'The panel fades out, then fades in.', 'The view pans to the street.',
+      'We move from this angle to a reverse shot, in a single continuous arc.',
       'Do not wipe to the next shot.', 'Never cut briefly away from him.', 'No cuts or cutaways.']) {
     card.shot.videoDesign = {after:prose};
     checkShotRun(board,1);
   }
-  for (const after of ['Then cut directly. Show the crowd.', 'Smash cut to the door.',
+  for (const after of ['Then cut directly. Show the crowd.', 'Smash cut to the door.', 'We cut right to the guest taking the key.',
+      'Insert: Extreme close-up of the key.', 'Cut on his nod to the guest.', 'Cut at the door slam to a reaction.', 'We cut after his nod.',
+      'The camera cuts away to the cake.', 'The film cuts into a close-up of the guest.',
+      'Switch directly to the second camera on the door.', 'The view instantly switches to the street.',
+      'The camera jumps suddenly to the entrance.', 'Fade out. Fade in on another camera.',
+      'Use the other camera to show the guest.', 'Resume on camera B.', 'Fade to the crowd.', 'The music stops. Fade into a close-up.', 'The panel fades away. Cut to the other door.',
+      'She exits. Straight cut. Outside the guest waves.', 'A rapid edit. Now the door is closed.',
+      'They leave. Switch to a high-angle shot of the street.', 'Jump to a low-angle view from the balcony.',
+      'A second over-the-shoulder shot follows.', 'Switch immediately to her POV.', 'Abrupt cut. The door closes.',
+      'Cut once to a close-up of the key.',
+      'Cut mid-sentence to the guest.',
+      'Insert a close-up of the key between the two replies.',
+      'The guest takes the key. An insert shows the key turning in the lock. Resume on the friends as they leave.',
+      'The friends leave. Fade out. The street fades in.',
+      'The friends leave. Wipe left. Another street comes into view.',
+      'A shot of the guest follows a shot of the host.',
+      'A shot of the host followed by a shot of the guest.',
+      'A tracking shot of the guest followed by a shot of the host.',
+      'A shot of the host. A shot of the guest.',
+      'A brief shot of the hero precedes a shot of the door.',
+      'Use a shot of him and a shot of her.',
+      'The shot of Tom is followed by one of Jan.',
+      'A close-up of her hand followed by a close-up of her eyes.',
+      'A shot of the train follows a close-up of the clock.',
+      'A view of the car is followed by a view of the train.',
+      'An angle on his face, then an angle on hers.',
+      'Use one view of the house and another of the car.',
+      'Use two takes and join them together.',
+      'A shot from the ceiling and one from the floor.',
+      'Use one shot per speaker.',
+      'Use different angles for each line.',
+      'Each reply gets its own shot.',
+      'She lifts the cup. Close-up of her fingers on the rim.',
+      'Time jump to the following morning.',
+      'Aerial view of the station. Interior wide shot of the hallway.',
+      'Overhead angle. Then a side angle of the guest.',
+      'Match the action across a splice to the train.',
+      'Time skip. The room is empty.',
+      'A jump forward in time takes us to the station.',
+      'The friends disappear. An hour later, a train arrives.',
+      'Two days later, the room is empty.',
+      'Three hours pass. Day turns to night.',
+      'A week passes. The boy has grown.',
+      'Years later. A different hall.',
+      'Earlier that morning, she was outside.',
+      'Dawn in the next scene.',
+      'Scene 2: The station.',
+      'The next scene opens in Peru.',
+      'Action resumes in a different location.',
+      'Back to the previous scene.',
+      'Switch locations to a busy street.',
+      'Go back in time to tomorrow.',
+      'Fast-forward to the station.',
+      'A flash forward. The guest is gone.',
+      'Flash back to the hall.',
+      'Wide shot of the room. Close-up on the key.',
+      'Close-up of the key. A wide shot of both friends.',
+      'Start in a close-up of Mark. Then a wide view of the hallway.',
+      'First an overhead view. Next we see them from a side angle.',
+      'The guest stands under a tree. Side angle. Front angle.',
+      'Extreme close-up. Medium shot.',
+      'Bird\'s-eye view. Worm\'s-eye view.',
+      'High angle shot then low angle shot.',
+      'Use wide framing for the station. Cutaway on a train.',
+      'The host accepts the key. Crossfade. An exterior view shows the friends walking down the street.',
+      'Smash to black.',
+      'Dip through white.',
+      'The picture dissolves. Another room appears.',
+      'Cross-fade.',
+      'A gentle crossfade brings us into a bright street.',
+      'Fade.',
+      'Iris out.',
+      'Iris-in on the desk.',
+      'Dissolve through white.',
+      'The picture fades completely to black.',
+      'Flash to white.',
+      'Jump ahead to dawn at the house.',
+      'The scene changes to a dark room.',
+      'MATCH TO: a hand on the door.',
+      'Abrupt transition.',
+      'Use a fade-out between them.',
+      'Start on her. Wipe across to him.',
+      'Transition into a new setting.',
+      'The scene skips forward a week.',
+      'The friends leave. A wide exterior replaces the interior.',
+      'A smash cut brings us outside.',
+      'Switch immediately to the street.',
+      'JUMP TO: the exterior.',
+      'Smash-cut.',
+      'Transition: daylight.',
+      'Exterior shot then interior shot.',
+      'INT. KITCHEN - DAY. EXT. STREET - NIGHT.',
+      'Brief insert of the lock, then back to the guest.',
+      'The guest leaves. Dissolve. A street at dawn.',
+      'A short insert follows the reply.',
+      'An insert: the lock clicks.',
+      'The friends leave. FADE OUT: EXT. MAIN STREET.',
+      'Then fade in on the guest.',
+      'Soft wipe right to a street at dawn.',
+      'Fade through black to a street.',
+      'Use a brief insert between the lines.',
+      'The scene fades out. The street appears.',
+      'Alternate between a locked close-up of the key and a locked wide shot of the street.',
+      'Alternate shots of the host and guest.',
+      'The two views alternate on every line.',
+      'A locked close-up of the key followed by a fixed wide shot of the hall.',
+      'Go back and forth between the wide shot and the reaction shot.',
+      'We see a close-up of the key, then a wide shot of the street.',
+      'Juxtapose a reaction shot and a countershot.',
+      'Use alternating angles on each reply.',
+      'Use alternating coverage of the speakers.',
+      'Toggle between the two angles.',
+      'Show two shots in succession.',
+      'Shot A: The guest holds the key. Shot B: The host opens the door.',
+      'Use shot/reverse shot.',
+      'Crossfade between the friends and a close-up of the road.',
+      'We see three successive setups, each from a different side.',
+      'Make a brief montage of her arrival.',
+      'Dissolve between two fixed framings.',
+      'Use four quick shots.',
+      'Use a shot / reverse-shot sequence.',
+      'Switch camera angles immediately from camera A on the key to camera B on the hallway.',
+      'Show the guest from camera two, then return to the first camera.',
+      'From a second camera across the street, show the guest through the window.',
+      'Return to camera one for the key.', 'Camera B watches the exit.', 'An alternate camera shows the street.',
+      'Switch the camera now to the reverse shot.',
+      'After his nod, cut for just a moment to the guest.',
+      'The camera cuts in the middle of her sentence to the window.',
+      'Splice in a very brief wide shot.',
+      'We insert her reaction as he takes the key.',
+      'Interleave a reaction shot between replies.',
+      'Make a cut to the other street.',
+      'The film cuts away to the outside.',
+      'The camera cuts when he nods.',
+      'A cut takes us to a detail of the key.', 'The cut returns on the cloth.', 'Cut — we are outside.',
       'Cut away to the guest.', 'Switch to a reverse angle.', 'New view.\n[Shot 2] The door opens.']) {
     card.shot.videoDesign = {after};
     assert.throws(() => checkShotRun(board,1),/shot_setup_change/,after);
@@ -159,6 +450,58 @@ test('the preview and call preserve ordered source speech across turns and rejec
   card.visual.guideFrames[1].picture = card.moments[1].visible;
   assert.ok(preview().findings.some(row => row.code === 'shot_setup_change'));
   assert.throws(() => checkShotRun(board,1),/shot_setup_change/);
+});
+
+test('quoted action and visible lettering stay distinct even inside nested dialogue', () => {
+  const line = 'They say "go." The guest reaches for the key. The suitcase stays.';
+  const action = 'The guest reaches for the key.', after = 'The suitcase stays.';
+  const sign = 'The sign reads "Open".';
+  const card = {id:'s0001',narration:[{tts:line}],shot:{videoDesign:{action,after}},
+    moments:[{id:'m1',visible:sign},{id:'m2',visible:action}]};
+  const spoken = 'Host: "' + line + '"';
+  const draft = guideHeading + sign + '\n' + spoken;
+  assert.throws(() => checkOrderedStates(card,draft),/moment_order/);
+  const complete = completeShotDirection(card,draft);
+  assert.equal(complete,draft + '\nAction: ' + action + '\nEnd on ' + after);
+  checkOrderedStates(card,complete);
+  assert.throws(() => checkOrderedStates(card,complete.replace('"Open"','"Closed"')),/moment_order/);
+  card.shot.videoDesign = {action:sign};
+  assert.equal(completeShotDirection(card,draft),draft);
+  assert.equal(completeShotDirection(card,draft.replace('"Open"','"Closed"')).split('\n').at(-1),'Action: ' + sign);
+});
+
+test('a partial Blender pose stays ordered between camera marks and expires when its sample moves', () => {
+  const {combine,preview} = handoff();
+  const card = combine();
+  card.duration = 6;
+  card.moments.splice(1,0,...['She opens her hand.', 'The coin touches his fingers.'].map((visible,i) =>
+    ({id:'hand'+i,beatKey:'b0',pictureNeed:'required',visible})));
+  const [first,pose,next,end] = card.visual.guideFrames = shotComposition().guides(card);
+  const before = momentImageBasis(card,'hand1');
+  const positions = () => [...shotComposition().samplePositions(card,144).values()].map(at => Math.ceil(at*143-1e-7) || 0);
+  assert.deepEqual(positions(),[0,48,96,143]);
+  card.moments[1].atFrame = 120;
+  assert.equal(preview().status,'ready');
+  assert.deepEqual(positions(),[0,120,132,143]);
+  assert.notEqual(momentImageBasis(card,'hand1'),before);
+  card.moments[1].atFrame = 142;
+  assert.equal(preview().status,'blocked');
+  delete card.moments[1].atFrame;
+  card.moments.splice(1,0,{id:'reach',beatKey:'b0',visible:'He reaches out.',pictureNeed:'none'});
+  assert.deepEqual(positions(),[0,72,108,143]);
+  assert.notEqual(momentImageBasis(card,'hand1'),before);
+  card.shot.cameraWork = {technique:'camera.follow',cue:'He reaches out.',target:'The hand',path:'Follow the coin.',end:'He holds the coin.'};
+  first.cameraAnchor = 'start';
+  end.cameraAnchor = 'end';
+  pose.cameraAnchor = 'via';
+  card.shot.location = {staging:{camera:[{at:0},{at:0.8,guideFrame:2},{at:1}]}};
+  assert.deepEqual(positions(),[0,115,129,143]);
+  card.moments[3].atFrame = 80;
+  assert.throws(positions,/moment_order/);
+  delete card.moments[3].atFrame;
+  delete pose.cameraAnchor;
+  card.visual.guideFrames = [first,{cameraAnchor:'via'},pose,next,end];
+  assert.deepEqual(positions(),[0,115,129,136,143]);
 });
 
 test('pose order survives insertions, a later entrant survives the crop, and captions are review-only', () => {
@@ -193,6 +536,8 @@ test('pose order survives insertions, a later entrant survives the crop, and cap
     card.moments[1].caption=caption;
     assert.equal(preview().status,'ready',caption);
   }
+  for (const action of ['The panel reads “Frame 36”.', 'They wait for three seconds.', 'The second image shows the door.'])
+    assert.equal(shotComposition().timedPictureDirection(action),false,action);
   card.moments[1].caption = 'Both hands';
   assert.equal(momentImageBasis(card,'pass'),before);
   middle.visibleHands = [{actor:'host',side:'left'}];

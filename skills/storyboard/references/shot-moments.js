@@ -44,9 +44,16 @@ function timing(card, scene, language) {
   let unresolved = events.some(e => e.kind === 'action' && e.withGroup == null && e.durationSeconds == null);
   const clock = acting();
   const known = events.filter(e => e.kind !== 'action' || e.withGroup != null || e.durationSeconds != null);
+  let rehearsed = 0;
   const estimate = clock.planScenePerformance({...card, narration:written.length ? card.narration : lines,
     timelineFps:fps, performance:known}, line => {
       const speech = clock.estimateSpeech(line.tts,language);
+      // The author's reading includes pauses inside the line. The performance
+      // clock adds lead-in, tail-out and any concurrent action separately.
+      if (text(line.tts) && Number.isFinite(line.spokenSeconds) && line.spokenSeconds > 0) {
+        if (line.spokenSeconds >= (speech?.seconds ?? 0)) rehearsed++;
+        return Math.max(line.spokenSeconds,speech?.seconds ?? 0);
+      }
       if (!speech && text(line.tts)) unresolved = true;
       return speech?.seconds;
     }, {minimum:true}).durationSeconds;
@@ -56,9 +63,64 @@ function timing(card, scene, language) {
   const seconds = !supplied && unresolved && minimum <= LIMIT ? null : minimum || null;
   const frames = seconds === null ? null : Math.ceil(seconds * fps - 1e-6);
   const source = !seconds ? 'unknown' : timed && seconds === timed ? 'timeline' :
-    seconds === card.duration || !lines.length ? 'staging' : 'speech_estimate';
+    seconds === card.duration || !lines.length ? 'staging' :
+    rehearsed === lines.length ? 'spoken_seconds' : rehearsed ? 'mixed_speech' : 'speech_estimate';
   const edit = card.edit, edited = Number.isFinite(edit?.out) ? edit.out - (edit.in ?? 0) : null;
   return {seconds, frames, fps, source, edited};
+}
+
+// Use the same normalized Blender samples for planning, staging and picture
+// validity. The video adapter receives only the ordered descriptions.
+function samplePositions(card, frames) {
+  const rows = card.visual?.guideFrames ?? [];
+  const nodes = card.moments.map(moment => ({moment}));
+  const keys = card.shot?.location?.staging?.camera ?? [];
+  const named = keys.filter(key => key.guideFrame != null);
+  const marks = named.length ? named : keys.slice(1,-1);
+  const last = frames == null ? null : frames - 1;
+  // location-blender.py rounds up when an interior key falls between frames.
+  const frameAt = at => Math.ceil(at * last - 1e-7);
+  const fail = () => { throw new Error('moment_order: keep the Blender poses and camera guides in order on ' + card.id + '.'); };
+  let cursor = 0, via = 0;
+  for (const [i,row] of rows.entries()) {
+    const id = row.momentIds?.[0], guideFrame = i + 1;
+    const anchor = row.cameraAnchor;
+    if (id) {
+      cursor = nodes.findIndex(n => n.moment?.id === id);
+      if (cursor < 0) fail();
+    } else if (anchor === 'via' || anchor === 'end') {
+      // An extra camera mark occupies a sample of its own.
+      if (anchor === 'end') cursor = nodes.length;
+      nodes.splice(cursor,0,{});
+    } else continue;
+    const node = nodes[cursor++];
+    node.guideFrame = guideFrame;
+    if (anchor === 'start') node.at = 0;
+    if (anchor === 'end') node.at = 1;
+    if (anchor === 'via') {
+      const key = marks[via++];
+      if (key && (key.guideFrame == null || key.guideFrame === guideFrame)) node.at = key.at;
+    }
+  }
+  const result = new Map();
+  let left = 0;
+  for (const [i,node] of nodes.entries()) {
+    const frame = node.moment?.atFrame;
+    if (i === 0) node.at = 0;
+    if (frame != null && last != null) {
+      if (!Number.isSafeInteger(frame) || frame < 0 || frame > last ||
+          node.at != null && frameAt(node.at) !== frame) fail();
+      node.at ??= last ? frame / last : 0;
+    }
+    if (i === nodes.length - 1) node.at ??= 1;
+    if (node.at == null || !i) continue;
+    const start = nodes[left].at, steps = i - left;
+    if (!(node.at > start && node.at <= 1) || last != null && frameAt(node.at) - frameAt(start) < steps) fail();
+    for (let j=1; j<steps; j++) nodes[left+j].at = start + (node.at - start) * j / steps;
+    left = i;
+  }
+  for (const node of nodes) if (node.guideFrame) result.set(node.guideFrame,node.at);
+  return result;
 }
 
 /** Only materialize pictures the author requested. A later camera mark can illustrate a pose too. */
@@ -98,8 +160,20 @@ function phases(scene, card) {
       required:wanted(m), image:pathFor(card,m) ?? null}] : [];
   });
 }
+function cameraEndpoint(card, end) {
+  const location = card?.shot?.location;
+  const key = location?.staging?.camera?.at(end ? -1 : 0);
+  if (!key?.fromShot) return key;
+  // Blender resolves a symbolic opening from the cast and the shot framing.
+  // Ignore measurements left over from a different set or staging preview.
+  const frame = card.visual?.locationFrame;
+  if (!frame?.fingerprint || frame.fingerprint !== card.visual.stagingPreview?.fingerprint ||
+      frame.set !== location.id || frame.stateId !== location.stateId ||
+      frame.revision !== location.revision || frame.manifestSha256 !== location.manifestSha256) return;
+  return end ? frame.endCamera ?? frame.camera?.end ?? frame.camera : frame.camera;
+}
 function sameCamera(left, right, scene) {
-  const a = left?.shot?.location?.staging?.camera?.at(-1), b = right?.shot?.location?.staging?.camera?.[0];
+  const a = cameraEndpoint(left,true), b = cameraEndpoint(right,false);
   const aa = left?.shot?.location, bb = right?.shot?.location;
   if (aa && bb && (aa.id !== bb.id || (aa.endStateId ?? aa.stateId) !== bb.stateId)) return false;
   // Before staging there may be no coordinates. Reuse the director's named camera setup.
@@ -128,15 +202,38 @@ const guideTime = [
   /\b(?:a second (?:later|earlier|after|before|into)|(?:for|after|within|over|by) (?:about )?a second(?! [a-z]))\b/iu,
   /(?:^|\s)(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|일|이|삼|사|오|육|칠|팔|구|십)\s*초(?:\s*(?:후|에|뒤|간|부터|동안|째|쯤|전|경)|\s*$)/u,
 ];
+function directionProse(words, script = []) {
+  let body = String(words ?? '');
+  // An approved line may itself quote someone. Match the full line before
+  // removing any shorter quotations such as lettering in the picture.
+  for (const line of [...script].filter(Boolean).sort((a,b) => b.length - a.length))
+    body = body.replaceAll('"' + line + '"',' ').replaceAll('“' + line + '”',' ');
+  return body.replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^’\n]*’|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu,' ');
+}
+
 function pictureClock(words) {
-  const prose = String(words ?? '').replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^’\n]*’|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu,' ');
+  const prose = directionProse(words);
   return guideTime.some(pattern => pattern.test(prose));
+}
+
+function timedPictureDirection(words) {
+  if (!words) return false;
+  // A line may mention a duration. A clock attached to a picture would
+  // instead pin the model to a specific point in the shot.
+  return directionProse(words).split(/[\n;]|[.!?](?=\s|$)/u).some(cue =>
+    guideTime.some(pattern => pattern.test(cue)) &&
+    /\b(?:pictures?|images?|references?|guides?|poses?|keyframes?|frames?|timecodes?|timestamps?)\b|\b(?:s\d+-guide-\d+|f#\d+)\b|(?:참조|이미지|프레임)/iu.test(cue));
 }
 
 function cardIssues(scene, card, language, first) {
   const issues = [];
   const issue = (code, detail, momentId, level = 'bad') => issues.push({code,level,where:card.id ?? 'new shot',
     what:code + ': ' + (card.id ?? 'new shot') + ' ' + detail, ...(momentId ? {momentId} : {})});
+  const design = card.shot?.videoDesign;
+  const promptSource = card.visual?.video?.promptSource;
+  if ([design?.before, design?.action, design?.after, card.timeline?.action, card.visual?.action,
+      promptSource?.before, promptSource?.action, promptSource?.after].some(words => timedPictureDirection(words)))
+    issue('moment_clock','describe the picture sequence without frame numbers or time offsets.');
   const boundary = card.boundaryBefore;
   if (!cuts.includes(boundary?.kind) || !text(boundary?.reason) ||
       first !== undefined && first !== (boundary.kind === 'scene_start'))
@@ -220,6 +317,13 @@ function cardIssues(scene, card, language, first) {
       linked.add(id);
     }
   }
+  if (!issues.some(row => row.level === 'bad')) {
+    try { samplePositions(card,time.frames); }
+    catch (error) {
+      if (!error.message.startsWith('moment_order:')) throw error;
+      issue('moment_order','leave space for each Blender pose between the surrounding camera marks and poses.');
+    }
+  }
   return issues;
 }
 
@@ -241,6 +345,13 @@ function sceneIssues(scene, cards, language, complete = false) {
     const cut = card.boundaryBefore?.kind;
     if (previous && (cut === 'duration_cut' || cut === 'setup_cut' && sameCamera(previous,card,scene))) {
       const left = timing(previous,scene,language), right = timing(card,scene,language);
+      // Planning either side depends on the length of this whole run. The
+      // unresolved card already has its own warning from cardIssues.
+      if (!!left.seconds !== !!right.seconds) {
+        const known = left.seconds ? previous : card, missing = left.seconds ? card : previous;
+        found.push({level:'warn',code:'shot_time_unknown',where:known.id,
+          what:'shot_time_unknown: time ' + missing.id + ' before deciding whether to split it from ' + known.id + '.'});
+      }
       // Compare the unrounded durations. Only a complete request is rounded to frames.
       if (left.seconds && right.seconds && left.seconds + right.seconds <= LIMIT + 1e-9)
         issue('shot_merge_candidate','the view continues from ' + previous.id + ' within 14 seconds. Group the moments or state the actual editorial or time cut.');
@@ -271,7 +382,7 @@ function sceneIssues(scene, cards, language, complete = false) {
 }
 
 const api = {LIMIT, cuts, needs, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, performanceMoments,
-  timing, guides, phases, sameCamera, pictureClock, cardIssues, sceneIssues};
+  timing, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;
 })(typeof window === 'object' ? window : globalThis);

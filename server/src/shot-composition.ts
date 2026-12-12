@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import * as nodeModule from 'node:module';
 import { z } from 'zod';
+import { checkSpeechInstructions } from './prompt-language.js';
+import { promptSpans } from './scene-prompt.js';
 import { shotCameraWorkSchema } from './msr-opening.js';
 import type { Board, Finding, Scene, Shot } from './storyboard.js';
 
@@ -13,7 +15,8 @@ const reference = nodeModule.createRequire(import.meta.url);
 export const shotComposition = () => reference('../../skills/storyboard/references/shot-moments.js') as {
   LIMIT:number;
   composed(board:unknown):boolean;
-  timing(card:Shot,scene:Scene,language?:string):Time;
+  timing(card:Shot,scene?:Scene,language?:string):Time;
+  samplePositions(card:Shot,frames:number|null):Map<number,number>;
   sceneIssues(scene:Scene,cards:Shot[],language?:string,complete?:boolean):Issue[];
   keys(card:Shot):string[];
   sourceIds(card:Shot):string[];
@@ -23,6 +26,7 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
   entersLater(card:Shot,id:string):boolean;
   performanceMoments(card:Shot):Shot['moments'];
   pictureClock(words:string):boolean;
+  timedPictureDirection(words:string):boolean;
 };
 const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
 export const momentIdsSchema = z.array(id).length(1);
@@ -54,26 +58,161 @@ export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined
   }).join(' ');
 }
 
+// Treat a whole quote as one token. A spoken line cannot perform an action,
+// but a direction such as 'The sign reads "Open".' still needs its exact text.
+function directionText(card:Shot) {
+  const lines = (card.narration ?? []).map(line => line.tts ?? '');
+  const tokens = new Map<string,number>();
+  return (words:string) => promptSpans(words,lines).map(({quoted,text}) => {
+    if (!quoted) return text.replace(/\0/g,' ');
+    if (!tokens.has(text)) tokens.set(text,tokens.size);
+    return '\0' + tokens.get(text) + '\0';
+  }).join('');
+}
+
+// A custom model prompt can add texture to the performance. The shot still
+// owns the action and its outcome, even when neither needs another picture.
+function missingShotDirections(card:Shot, prompt:string) {
+  const design = card.shot?.videoDesign as {action?:string;after?:string} | undefined;
+  const direction = directionText(card);
+  const normalize = (text:string) => direction(text).trim().replace(/\s+/g,' ');
+  const words = normalize(prompt);
+  const missing = (cue?:string) => cue && !words.includes(normalize(cue));
+  const cues:string[] = [];
+  if (design?.action && design.action !== 'Play the described actions in order.' && missing(design.action))
+    cues.push('Action: ' + design.action);
+  if (design?.after && design.after !== design.action && missing(design.after))
+    cues.push('End on ' + design.after);
+  return cues;
+}
+
+export function completeShotDirection(card:Shot, prompt:string) {
+  return [prompt,...missingShotDirections(card,prompt)].join('\n');
+}
+
+export function requireRevisedDirection(card:Shot, prompt:string) {
+  if (missingShotDirections(card,prompt).length)
+    throw new Error('shot_prompt_stale: include the current action and closing state of ' + card.id + ' in the revised draft.');
+}
+
+// Validate the editable draft and both forms of the request with the same
+// single-shot contract. A quoted line or sign is content, never an edit.
+export function checkContinuousPrompt(prompt:string, script:readonly string[]) {
+  const prose = promptSpans(prompt,script).map(part => part.quoted ? '\uFFFC' : part.text).join('');
+  if (shotComposition().timedPictureDirection(prose))
+    throw new Error('moment_clock: describe the reference pictures in order without time offsets.');
+  if (reference('../../skills/storyboard/references/scene-direction.js').cutsWithinMove(prose,true))
+    throw new Error('shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.');
+  checkSpeechInstructions(prose);
+}
+
 export function checkOrderedStates(card:Shot, prompt:string) {
-  const parts = prompt.split(guideHeading);
+  const direction = directionText(card);
+  const parts = direction(prompt).split(guideHeading);
   if (parts.length !== 2)
     throw new Error('moment_prompt_stale: keep one ordered performance in the submitted prompt for ' + card.id);
   let rest = parts[1];
   for (const moment of card.moments ?? []) {
-    const offset = rest.indexOf(moment.visible);
+    const visible = direction(moment.visible);
+    const offset = rest.indexOf(visible);
     if (offset < 0)
       throw new Error('moment_order: the video adapter lost or reordered ' + card.id + '/' + moment.id);
-    rest = rest.slice(offset + moment.visible.length);
+    rest = rest.slice(offset + visible.length);
   }
+  requireRevisedDirection(card,prompt);
 }
+
+// Validate a locked line against all its picture beats before projecting a
+// single shot. A stored board may have bypassed the canonical writer.
+const nonEmpty = z.string().trim().min(1);
+export const sourceSpeechSchema = z.object({sentenceId:nonEmpty, source:nonEmpty, text:nonEmpty, start:z.number().int().nonnegative(), end:z.number().int().positive(),
+    speaker:nonEmpty.optional().describe('Original speaker when the source identifies them. Keep this actor on every fragment of the line.')}).strict()
+    .refine(span => span.end <= span.source.length && span.source.slice(span.start,span.end) === span.text, 'Use UTF-16 offsets into the exact source sentence');
+
+type SourceBeat = {sourceSpeech?:z.infer<typeof sourceSpeechSchema>};
+export function checkSourceCoverage(beats:SourceBeat[],ctx:z.RefinementCtx) {
+  const positions = new Map<string,{source:string;end:number;speaker?:string}>();
+  for (const [i,beat] of beats.entries()) {
+    const span = beat.sourceSpeech;
+    if (!span) continue;
+    const prior = positions.get(span.sentenceId);
+    if (prior && (prior.source !== span.source || prior.speaker !== span.speaker) || span.start < (prior?.end ?? 0) ||
+        span.source.slice(prior?.end ?? 0,span.start).trim()) {
+      ctx.addIssue({code:'custom',path:[i,'sourceSpeech'],message:'Keep the spans of each locked line complete, in order and from the same source.'});
+    }
+    positions.set(span.sentenceId,{source:span.source,end:span.end,speaker:span.speaker});
+  }
+  for (const [id,last] of positions) if (last.source.slice(last.end).trim())
+    ctx.addIssue({code:'custom',message:'Missing final words of locked sentence ' + id});
+}
+
+const storedSources = z.array(z.object({sourceSpeech:sourceSpeechSchema.optional()})).superRefine(checkSourceCoverage);
 
 function runIssues(scene:Scene,cards:Shot[],language?:string) {
   const issues = shotComposition().sceneIssues(scene,cards,language,true);
+  const coverage = storedSources.safeParse(scene.pictureBeats ?? []);
+  if (!coverage.success) for (const problem of coverage.error.issues)
+    issues.push({level:'bad',code:'shot_source_speech_changed',where:'scene ' + scene.no,
+      what:'shot_source_speech_changed: ' + problem.message});
   const director = reference('../../skills/storyboard/references/scene-direction.js');
   for (const what of director.cameraPlanProblems(scene,cards,true) as string[]) {
     issues.push({level:'bad',code:what.split(':')[0],where:'scene ' + scene.no,what});
   }
   return issues;
+}
+
+/** A retake may change files, captions and prompt wording. It still owes the same performance. */
+export function shotAssignment(board:Board, sceneNo:number, id?:string) {
+  if (!shotComposition().composed(board)) return;
+  // Use the same opening, action, ending, timing and cast projection as the
+  // actual call. It already omits review captions and unrelated scene rows.
+  const view:Board = reference('../../skills/storyboard/references/scene-parts.js').partView(board,sceneNo,id);
+  const card = view.SCENES?.find(c => c.scene === sceneNo && c.id === id);
+  const scene = view.STRUCTURE?.scenes.find(s => s.no === sceneNo);
+  if (!card?.moments?.length || !scene) throw new Error('scene_split_required: missing original shot ' + id);
+  const {prompt:_draft,...direction} = scene.videoDirection ?? {};
+  const lines:NonNullable<Shot['narration']> = reference('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
+  const {digest} = reference('../../skills/_shared/episode-authoring/revision.js') as {digest(value:unknown):string};
+  return digest({
+    shot:card.shot, performance:card.performance, sound:card.sound, direction,
+    defaults:scene.directionDefaults, exit:scene.exitTransition, music:scene.music,
+    camera:card.visual?.camera, characters:card.visual?.character ?? card.visual?.characters,
+    bystanders:card.visual?.bystanders, speakers:scene.speakers, moments:card.moments,
+    beats:scene.pictureBeats?.filter(beat => card.moments!.some(m => m.beatKey === beat.key)),
+    pictures:card.visual?.guideFrames?.filter(g => g.required || g.cameraAnchor)
+      .map(({prompt:_words,path:_file,basis:_basis,sha256:_digest,...role}) => role),
+    speech:lines.filter(line => line.tts?.trim()).map(line =>
+      [line.sentenceId ?? line.id,line.speaker,line.tts,line.delivery,line.voiceoverKind,line.acting,
+        ...(line.spokenSeconds == null ? [] : [line.spokenSeconds])])
+  });
+}
+
+/** Keep a stale draft readable. A new approval must never revive it. */
+export function staleShotPrompt(board:Board, sceneNo:number, id?:string) {
+  if (!shotComposition().composed(board)) return false;
+  const shot = board.SCENES?.find(card => card.scene === sceneNo && card.id === id);
+  return !!(shot?.videoDirection?.prompt && shot.videoPromptBasis &&
+    shot.videoPromptBasis !== shotAssignment(board,sceneNo,id));
+}
+
+export function bindShotDraft(board:Board, card:Shot, prior?:Shot, before?:Board) {
+  if (!shotComposition().composed(board)) return;
+  const prompt = card.videoDirection?.prompt;
+  if (!prompt || !card.scene || !card.id || !card.moments?.length) {
+    delete card.videoPromptBasis;
+    return;
+  }
+  // The general board writer may replace the entire card, including internal
+  // fields. Only a changed draft gets the current performance signature.
+  if (prior?.videoDirection?.prompt === prompt && prior.scene && before && shotComposition().composed(before)) {
+    card.videoPromptBasis = prior.videoPromptBasis ?? shotAssignment(before,prior.scene,prior.id);
+  } else {
+    const basis = shotAssignment(board,card.scene,card.id);
+    if (prior?.videoDirection?.prompt && prior.scene && before && shotComposition().composed(before) &&
+        (prior.videoPromptBasis ?? shotAssignment(before,prior.scene,prior.id)) !== basis)
+      requireRevisedDirection(card,prompt);
+    card.videoPromptBasis = basis;
+  }
 }
 
 export function checkShotRun(board: Board, sceneNo: number, shotId?:string) {

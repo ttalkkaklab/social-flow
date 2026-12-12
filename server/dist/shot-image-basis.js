@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { shotComposition } from './shot-composition.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -47,23 +48,34 @@ export function pictureOpening(shot, scene) {
     return shot.moments?.[0]?.visible ?? boundPictureBeat(shot, scene)?.opening ?? '';
 }
 /** A camera mark need not stand for an acting moment. It still belongs to one setup. */
-export function guideImageBasis(card, guide) {
+export function guideImageBasis(card, guide, board) {
     const id = guide.momentIds?.[0];
     if (id)
-        return momentImageBasis(card, id);
-    return pictureBasis(card, guide, { id: guide.id, visible: guide.picture });
+        return momentImageBasis(card, id, board);
+    return pictureBasis(card, guide, { id: guide.id, visible: guide.picture }, board);
 }
 /** A reference is valid for this camera and this instant, independent of the guide's array index. */
-export function momentImageBasis(card, momentId) {
+export function momentImageBasis(card, momentId, board) {
     const moment = card.moments?.find(m => m.id === momentId);
     if (!moment)
         throw new Error('moment_missing: no moment ' + momentId + ' on ' + card.id);
     const guide = card.visual?.guideFrames?.find(row => row.momentIds?.includes(momentId));
     const { id, beatKey, visible, atFrame, referenceUse } = moment;
-    return pictureBasis(card, guide, { id, beatKey, visible, atFrame, referenceUse });
+    return pictureBasis(card, guide, { id, beatKey, visible, atFrame, referenceUse }, board);
 }
-function pictureBasis(card, guide, state) {
+function pictureBasis(card, guide, state, board) {
     const { shot, visual } = card;
+    if (guide && card.moments?.length) {
+        const scene = board?.STRUCTURE?.scenes.find(row => row.no === card.scene);
+        const language = board?.STORY?.language;
+        const plan = shotComposition();
+        const { frames } = plan.timing(card, scene, language);
+        const index = visual?.guideFrames?.indexOf(guide) ?? -1;
+        const sample = plan.samplePositions(card, frames).get(index + 1);
+        // The opening and landing already bind to the two endpoints.
+        if (sample != null && sample > 0 && sample < 1)
+            state.sample = sample;
+    }
     return createHash('sha256').update(JSON.stringify({ ...state,
         camera: shot?.cameraWork, location: shot?.location, angle: shot?.angle, size: shot?.size,
         cast: load('../../skills/storyboard/references/structure-contract.js').castOf(card),

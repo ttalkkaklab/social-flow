@@ -1,5 +1,5 @@
 import { backgroundAdvice } from './background-action.js';
-import { checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
+import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { actionPhase, guideImageBasis, openingImageStale } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
 import { prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords } from './scene-video.js';
@@ -39,11 +39,11 @@ import { characterPanels, hasSubjectInput, hasVideoSubjectReferences, prepareVid
 import { readImageMetadata } from './image-media.js';
 import { formatReferenceLabel, microCameraWording, promptGuidance, referenceAdvice, scenePromptProfile, usesGeneratedVoice } from './scene-prompt-profile.js';
 import { prepareVideoVoice, sampleSeconds } from './video-voice.js';
-import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { cameraPromptSections, checkStoredCamera, withMicroWording, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
+import { checkNativeTurns, checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
+import { cameraPromptSections, checkStoredCamera, withMicroWording, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, sceneTurnDirection, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 import { withMicroGuides } from './camera-guide.js';
 import { assertSelection } from './adapter-parameters.js';
-import { assertSceneDialogue, hasVisualText, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings } from './scene-prompt.js';
+import { assertSceneDialogue, hasVisualText, resolveScenePrompt, withoutShotClocks, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
 import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
@@ -891,18 +891,31 @@ function storyboardPlan(input, resolved, historical = false) {
     assertSceneMembers(resolved.context, plan);
     return plan;
 }
+function productionParents(episode) {
+    const parents = [];
+    for (let dir = fs.realpathSync(episode); dir !== path.dirname(dir); dir = path.dirname(dir)) {
+        const root = path.dirname(dir);
+        if (path.basename(dir) === '.work' && fs.existsSync(path.join(root, 'storyboard/scenes.js')))
+            parents.push(root);
+    }
+    return parents;
+}
 function assertSceneMembers(context, plan) {
     if (JSON.stringify(context.shotIds) !== JSON.stringify(plan.shotIds))
         throw new Error('scene_split_required: one request must cover every shot in its storyboard scene, in order.');
+    if (staleShotPrompt(context.storedBoard, plan.sceneNo, plan.part))
+        throw new Error('shot_prompt_stale: the direction changed for ' + plan.part + '. Read the prior draft with prompt_read and revise it with prompt_write before planning or approval.');
     // Production copies inside an episode may change the take, but not the unit that was commissioned.
-    for (let parent = fs.realpathSync(context.episode); parent !== path.dirname(parent); parent = path.dirname(parent)) {
-        if (path.basename(parent) !== '.work')
-            continue;
-        const boardFile = path.join(path.dirname(parent), 'storyboard/scenes.js');
-        if (!fs.existsSync(boardFile))
-            continue;
+    for (const parent of productionParents(context.episode)) {
+        const boardFile = path.join(parent, 'storyboard/scenes.js');
         const { evaluateWindowScript } = load('../../skills/_shared/scenes-vm.js');
-        const owner = sceneParts().partView(evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile }), plan.sceneNo, plan.part);
+        const original = evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile });
+        if (shotComposition().composed(original) || shotComposition().composed(context.board)) {
+            checkShotRun(original, plan.sceneNo, plan.part);
+            if (shotAssignment(original, plan.sceneNo, plan.part) !== shotAssignment(context.storedBoard, plan.sceneNo, plan.part))
+                throw new Error('scene_split_required: the production copy differs from the original performance of ' + plan.part + '. Refresh its moments, pictures and spoken turns.');
+        }
+        const owner = sceneParts().partView(original, plan.sceneNo, plan.part);
         const members = (owner.SCENES ?? []).filter((shot) => shot.scene === plan.sceneNo);
         const ids = members.map((shot) => shot.id);
         if (!ids.length || JSON.stringify(ids) !== JSON.stringify(plan.shotIds))
@@ -1118,7 +1131,7 @@ function verifyMomentPictures(context, board, sceneNo) {
                 if (seen.has(pixels))
                     throw new Error('action_picture_duplicate: ' + label + ' repeats ' + seen.get(pixels));
                 seen.set(pixels, label);
-                if (row.sha256 && row.sha256 !== digest || row.basis && row.basis !== guideImageBasis(source, row))
+                if (row.sha256 && row.sha256 !== digest || row.basis && row.basis !== guideImageBasis(source, row, board))
                     throw new Error('moment_image_stale: the picture or staging changed for ' + label);
                 if (!row.sha256 || !row.basis)
                     throw new Error('moment_image_unrecorded: inspect the picture for ' + label + ' before planning');
@@ -1147,23 +1160,34 @@ function requiredPictureInputs(plan, context) {
         if (issues.length)
             throw new Error(issues.join('\n'));
     }
-    const { orderedSpeech, cutsWithinMove } = load('../../skills/storyboard/references/scene-direction.js');
+    const { orderedSpeech } = load('../../skills/storyboard/references/scene-direction.js');
+    const spoken = cards.flatMap(card => orderedSpeech(card)).filter(line => line.tts?.trim());
+    const script = spoken.map(line => line.tts);
+    const authored = plan.args.model === 'minimax-h3' && plan.promptTemplate ? plan.promptTemplate : String(plan.args.prompt ?? '');
     if (continuous)
-        for (const prompt of new Set([String(plan.args.prompt ?? ''), plan.sceneRequest?.prompt])) {
+        for (const line of spoken)
+            sceneVoiceDirection(line.acting, line.tts, false, true);
+    if (continuous)
+        for (const prompt of new Set([authored, plan.sceneRequest?.prompt])) {
             if (prompt === undefined)
                 continue;
-            if (cutsWithinMove(prompt, true))
-                throw new Error('shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.');
+            if (plan.args.model === 'minimax-h3' && script.length) {
+                const labels = prompt === plan.sceneRequest?.prompt ? sceneLabels(genaiSceneSchema.parse(plan.args)) : undefined;
+                checkNativeTurns(prompt, spoken.map(line => ({ ...line,
+                    actingCue: withoutShotClocks(sceneTurnDirection(line.acting, line.tts), script).trim()
+                })), labels);
+            }
+            checkContinuousPrompt(prompt, script);
             checkOrderedStates(cards[0], prompt);
         }
-    const spoken = cards.flatMap(card => orderedSpeech(card)).filter(line => line.tts?.trim());
     if (spoken.length && (plan.voiceContinuity?.strategy === 'external_tts' || plan.voiceContinuity?.strategy === 'supplied_audio' ||
         context.speechRoute?.external || plan.args.generateAudio === false))
         throw new Error('scene_native_speech_required: this operation must carry each exact line on the generated soundtrack.');
     let cursor = 0;
     for (const line of spoken) {
         const words = line.tts.trim();
-        const at = String(plan.args.prompt ?? '').indexOf(words, cursor);
+        const delivered = continuous ? plan.sceneRequest?.prompt ?? authored : String(plan.args.prompt ?? '');
+        const at = delivered.indexOf(words, cursor);
         if (at < 0)
             throw new Error('scene_native_speech_required: the compiled video request is missing an ordered spoken line.');
         cursor = at + words.length;
@@ -1446,7 +1470,8 @@ function bindShotCharacters(plan, context) {
     // need the same performance after fitting, including an author's saved prompt.
     const continuous = shotComposition().composed(context.board);
     const named = gateway && plan.args.model === 'minimax-h3';
-    const guide = continuous && !named ? orderedStates((context.sceneMembers ?? [context.shot])[0]) : undefined;
+    const single = (context.sceneMembers ?? [context.shot])[0];
+    const guide = continuous && !named ? orderedStates(single) : undefined;
     const lettering = guide && hasVisualText(guide, orderedSpeech(context.sceneMembers?.[0] ?? context.shot).flatMap(line => line.tts ? [line.tts] : []));
     const withGuide = (body) => {
         if (!guide)
@@ -1454,12 +1479,12 @@ function bindShotCharacters(plan, context) {
         if (lettering)
             body = body.replace(videoTextPolicy(), videoTextPolicy(true));
         if (body.includes(guide))
-            return body;
+            return completeShotDirection(single, body);
         if (body.includes(guideHeading))
             throw new Error('moment_prompt_stale: refresh the saved descriptions after restaging this shot.');
         if (!body.trim())
             throw new Error('moment_prompt_unsupported: this adapter has no continuous prompt.');
-        return body + '\n' + guide;
+        return completeShotDirection(single, body + '\n' + guide);
     };
     if (!notes.size && !guide && !omissions.length)
         return plan;
@@ -1764,6 +1789,69 @@ function shotLineage(context) {
     const sourceBeatKeys = card ? shotComposition().keys(card) : [];
     return { ...(sourceShotIds.length ? { sourceShotIds } : {}), ...(sourceBeatKeys.length ? { sourceBeatKeys } : {}) };
 }
+function takeTransactions(plan, context, auth) {
+    const episode = plan.episode;
+    const root = shotComposition().composed(context.board) && productionParents(episode).at(-1);
+    if (!root)
+        return (update) => videoTransaction(episode, state => update(state, state, episode), auth.openingSpendUsd);
+    const file = path.join(root, 'storyboard/scenes.js');
+    const { evaluateWindowScript } = load('../../skills/_shared/scenes-vm.js');
+    const board = evaluateWindowScript(fs.readFileSync(file, 'utf8'), { filename: file });
+    const ownerAuth = authorization({ ...context, board, production: board.PRODUCTION ?? {} });
+    auth.maxConcurrent = Math.min(auth.maxConcurrent, ownerAuth.maxConcurrent);
+    auth.maxUsd = Math.min(auth.maxUsd, ownerAuth.maxUsd);
+    return (update) => videoTransaction(root, owner => videoTransaction(episode, state => {
+        const result = update(state, owner, root);
+        const { sceneNo, part, sourceShotIds, sourceBeatKeys, requestId } = plan;
+        const job = state.jobs[requestId];
+        // An adapter can refuse its inputs before any provider submission.
+        owner.copyAttempts ??= {};
+        if (!job) {
+            delete owner.copyAttempts[plan.id];
+            return result;
+        }
+        owner.copyAttempts[plan.id] = { sceneNo, part, sourceShotIds, sourceBeatKeys, requestId,
+            store: path.relative(root, episode), target: path.resolve(String(plan.args.outputPath), String(plan.args.filename)),
+            reserveUsd: job.reserveUsd, status: job.status, settledUsd: job.settledUsd };
+        return result;
+    }, auth.openingSpendUsd), ownerAuth.openingSpendUsd);
+}
+function takeHistory(episode, state, root, owner) {
+    const jobs = new Map();
+    const plans = new Map();
+    const outputs = new Set();
+    const stores = new Map([[episode, state], [root, owner]]);
+    for (const [id, entry] of Object.entries(owner.copyAttempts ?? {})) {
+        const folder = path.resolve(root, entry.store);
+        const filename = path.join(folder, '.work/video-routing/state.json');
+        if (!stores.has(folder) && fs.existsSync(filename)) {
+            if (!within(path.join(root, '.work'), fs.realpathSync(filename)))
+                throw new Error('video_state_invalid: retake store outside the original episode');
+            stores.set(folder, JSON.parse(fs.readFileSync(filename, 'utf8')));
+        }
+        const latest = stores.get(folder)?.jobs[entry.requestId];
+        if (latest?.planId === id) {
+            entry.status = latest.status;
+            entry.settledUsd = latest.settledUsd;
+        }
+        outputs.add(entry.target);
+        jobs.set(id, entry);
+        plans.set(id, entry);
+    }
+    for (const [folder, store] of stores)
+        for (const job of Object.values(store.jobs)) {
+            if (jobs.has(job.planId))
+                continue;
+            if (!/^[0-9a-f]{64}$/.test(job.planId))
+                throw new Error('video_state_invalid: malformed retake plan ID');
+            const file = path.join(folder, '.work/video-routing/plans', job.planId + '.json');
+            jobs.set(job.planId, job);
+            const plan = JSON.parse(fs.readFileSync(file, 'utf8'));
+            outputs.add(path.resolve(String(plan.args.outputPath), String(plan.args.filename)));
+            plans.set(job.planId, plan);
+        }
+    return { outputs, jobs: [...jobs.values()], plans: [...plans.values()] };
+}
 export function previousAttempts(plan, prior) {
     const parts = (p) => [p.part ?? 'A', ...p.sourceShotIds ?? []];
     const calls = prior.filter(p => p.sceneNo === plan.sceneNo);
@@ -1837,7 +1925,7 @@ function buildH3Plan(input, context, persist) {
         }
     }
     const plan = { ...body, id: hash(body), promptGuidance: { ...promptGuidance('astra_genai_scene', 'minimax-h3'), advice: unsent },
-        promptTemplate: args.prompt, promptSlots: Object.entries(labels).map(([key, label]) => ({ key, label })) };
+        promptTemplate: h3.template, promptSlots: Object.entries(labels).map(([key, label]) => ({ key, label })) };
     return persist ? saveVideoPlan(plan) : plan;
 }
 function buildHiggsfieldPlan(input, context) {
@@ -2619,6 +2707,9 @@ function approvedContext(plan) {
         throw new Error('video_plan_stale: this plan used the retired ' + retired + ' rendering. Plan the scene again; it is sent as one scene-mode request');
     try {
         const context = routingContext(plan.episode, plan.shotId, plan.sceneNo, false, plan.part);
+        // A neighboring cut can change while this shot's own request stays identical.
+        if (shotComposition().composed(context.board))
+            checkShotRun(context.storedBoard, plan.sceneNo, plan.part);
         assertSceneMembers(context, plan);
         return context;
     }
@@ -2696,7 +2787,8 @@ export async function executeVideo(raw, dispatch) {
     checkVideoEnvironment(plan.tool);
     const auth = authorization(context);
     const { SCENE_VIDEO_ATTEMPT_LIMIT } = load('../../skills/storyboard/references/production-mode.js');
-    const cached = videoTransaction(episode, state => {
+    const transact = takeTransactions(plan, context, auth);
+    const cached = transact((state, owner, root) => {
         const approval = requirePlanApproval(plan);
         const existing = state.jobs[plan.requestId];
         if (existing) {
@@ -2714,15 +2806,14 @@ export async function executeVideo(raw, dispatch) {
                 throw new Error(`video_request_failed: ${existing.evidence || 'the provider rejected it'}; plan a new requestId to try again`);
             throw new Error(`video_request_pending: ${existing.status}; provider ID ${existing.providerId || 'unknown'}; do not resubmit`);
         }
-        const jobs = Object.values(state.jobs);
+        const { jobs, plans: priorPlans, outputs } = takeHistory(episode, state, root, owner);
         const target = path.resolve(String(plan.args.outputPath), String(plan.args.filename));
-        const priorPlans = jobs.map(job => JSON.parse(fs.readFileSync(path.join(episode, '.work/video-routing/plans', job.planId + '.json'), 'utf8')));
-        if (fs.existsSync(target) || priorPlans.some(previous => path.resolve(String(previous.args.outputPath), String(previous.args.filename)) === target))
+        if (fs.existsSync(target) || outputs.has(target))
             throw new Error('video_output_conflict: use a unique filename for each candidate; preserve existing takes');
         const occupied = jobs.filter(job => !['completed', 'failed'].includes(job.status));
         if (occupied.length >= auth.maxConcurrent)
             throw new Error('video_concurrency_limit: pending jobs include ambiguous submissions');
-        const used = jobs.reduce((sum, job) => sum + (job.settledUsd ?? job.reserveUsd), state.openingSpendUsd ?? 0);
+        const used = jobs.reduce((sum, job) => sum + (job.settledUsd ?? job.reserveUsd), owner.openingSpendUsd ?? 0);
         if (used + plan.quote.reserveUsd > auth.maxUsd + 1e-9)
             throw new Error('video_budget_exceeded');
         // Five attempts per model call: a part counts its own. Takes of the whole scene count toward part A, as a split's first scene kept them.
@@ -2738,7 +2829,7 @@ export async function executeVideo(raw, dispatch) {
         state.jobs[plan.requestId] = { planId: id, requestId: plan.requestId, shotId: plan.shotId, tool: plan.tool,
             status: 'submitting', reserveUsd: plan.quote.reserveUsd, startedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
         return undefined;
-    }, auth.openingSpendUsd);
+    });
     if (cached) {
         await checkCompletedMedia(plan, cached.providerId);
         return cached.result;
@@ -2749,7 +2840,7 @@ export async function executeVideo(raw, dispatch) {
     // An adapter that proves nothing is running (terminal) closes the request as failed and frees its
     // concurrency slot; a request that never got a provider ID was never billed. Anything else stays
     // submission_unknown until video_status reconciles it.
-    const settle = (terminal, evidence, result) => videoTransaction(episode, state => {
+    const settle = (terminal, evidence, result) => transact(state => {
         const job = state.jobs[plan.requestId];
         if (job.status === 'completed' || job.status === 'failed')
             return;
@@ -2784,7 +2875,7 @@ export async function executeVideo(raw, dispatch) {
             plan.mlxDeployment ? deliverFasth3(plan, dispatch) : dispatch(plan.tool, plan.args));
         if (result.isError) {
             if (plan.selection.engine === 'seedance' && ['modelark_portrait', 'seedance_original_lookup', 'seedance_inputs'].includes(String(result.structuredContent?.stage)) && result.structuredContent?.videoSubmitted === false) {
-                videoTransaction(episode, state => {
+                transact(state => {
                     const job = state.jobs[plan.requestId];
                     if (!job || job.providerId || job.status !== 'submitting')
                         throw new Error('video_request_pending: reconcile provider submission before retrying');
@@ -2804,7 +2895,7 @@ export async function executeVideo(raw, dispatch) {
             return rejected;
         }
         recordVoiceCheck(plan);
-        videoTransaction(episode, state => {
+        transact(state => {
             const job = state.jobs[plan.requestId];
             if ((job.providerIds?.length ?? 0) > 1)
                 throw new Error('Unexpected multiple provider submissions; reconcile all receipts before completion');

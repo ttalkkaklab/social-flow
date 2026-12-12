@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, realpathSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { guideHeading, orderedStates, shotComposition } from './shot-composition.js';
+import { completeShotDirection, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
 import { genaiSceneFrames, genaiSceneSchema, H3_FRAMES, H3_SCENE_PICTURES, sceneLabels, resolveScenePrompt, type GenaiSceneArgs } from './genai-scene.js';
 import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { assertCameraParagraphs, cameraDirectionProblem } from './scene-camera-review.js';
@@ -12,13 +12,13 @@ import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
 import { backgroundLine, clearBackgroundLines } from './background-action.js';
 import { actionPhase } from './shot-image-basis.js';
 import { h3ActionCutWarnings } from './h3-action.js';
-import { assertSceneDialogue, hasVisualText, promptSpans, sceneTransitionWords, shotDirectionWords } from './scene-prompt.js';
+import { assertSceneDialogue, hasVisualText, promptSpans, sceneTransitionWords, shotDirectionWords, withoutShotClocks } from './scene-prompt.js';
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription, type SpeakerVoice } from './video-voice.js';
 import type { SceneVideoDirection } from './msr-opening.js';
-import { withoutOpeningCamera, withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
+import { withoutOpeningCamera, withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneTurnDirection, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 
 const load = createRequire(import.meta.url);
-type Line = { id?:string; acting?:Parameters<typeof sceneVoiceDirection>[0]; speaker: string; tts: string; delivery: string; voiceoverKind?:string; audio?: {path?: string} };
+type Line = { id?:string; acting?:Parameters<typeof sceneTurnDirection>[0]; speaker: string; tts: string; delivery: string; voiceoverKind?:string; audio?: {path?: string} };
 
 /** Use the board's own performance resolver for the episode-wide, one-based payoff reference. */
 function scenePayoff(board: Record<string, unknown>, shotIds: string[]) {
@@ -42,25 +42,6 @@ function boardAction(card: Record<string, unknown>, fallback: string) {
   const cues = [visual?.action, ...performance.filter(event => event?.kind === 'action').map(event => event.text)];
   const written = [...new Set(cues.filter((cue): cue is string => typeof cue === 'string' && !!cue.trim()))];
   return written.join(' ') || (typeof card.summary === 'string' && card.summary.trim()) || fallback;
-}
-
-// Older direction can put a cut clock in prose as well as in a motion beat.
-// Preserve quoted dialogue and lettering, including numbers a viewer must hear or see.
-const timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
-// A bare "80s" is a decade and "[9:16]" is a picture aspect. H3 takes are under 15 seconds.
-const shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
-const shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
-const minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
-const bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
-const shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
-const shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, 'gi');
-function withoutShotClocks(direction: string, lines: readonly string[] = []): string {
-  return promptSpans(direction, lines).map(({text,quoted}) => {
-    if (quoted) return text;
-    const words = text.replace(shotClock, '');
-    if (words === text) return text;
-    return words.replace(/(^|[.!?][ \t]+)[ \t]*[:,][ \t]*/gm, '$1').replace(/[ \t]+([,.!?;:])/g, '$1').replace(/[ \t]{2,}/g, ' ');
-  }).join('');
 }
 
 /** Model request prose may reuse a guide, but it cannot reorder the staged pictures. */
@@ -346,7 +327,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const {speechRevision} = load('../../skills/_shared/speech-contract.js') as {speechRevision(line:Line):string};
   timeline.shots.forEach((shot,i)=>{
     shot.dialogue=turns[i].map(line=>{
-      const direction=sceneVoiceDirection(line.acting,line.tts);
+      const direction=(continuous ? sceneTurnDirection : sceneVoiceDirection)(line.acting,line.tts);
       return {lineId:line.id,speaker:line.speaker,delivery:line.delivery,text:line.tts,
         ...(nativeEpisodeSpeech ? {speechRevision:speechRevision(line), ...(line.voiceoverKind ? {voiceoverKind:line.voiceoverKind} : {})} : {}),
         voice:voices.get(line.speaker)?.reference,...(direction?{direction}:{})};
@@ -529,7 +510,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const linePrompt = (line: Line, card: Record<string,unknown>) => {
     const member = cast.get(line.speaker)!;
     const subject = endpoints?.speakerDescriptions?.[line.speaker] ?? '{' + line.speaker + '.' + member.images[0].role + '}';
-    const acting = sceneVoiceDirection(line.acting, line.tts);
+    const acting = (continuous ? sceneTurnDirection : sceneVoiceDirection)(line.acting, line.tts);
     if (nativeEpisodeSpeech && (line.delivery === 'voiceover' || unseen.has(line.speaker) || continuous && line.delivery === 'off_screen')) {
       const delivery = line.voiceoverKind === 'inner_thought' ? 'Private inner voice, lips still' :
         line.delivery === 'voiceover' ? 'Narration over the picture, lips still' : 'Voice from outside the frame';
@@ -694,7 +675,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const composedPrompt = withoutShotClocks(composed, [...spoken]);
   // The router adds these exact bindings after camera composition. A pasted
   // request needs them rebuilt from the current cast, outside the action order.
-  const template = continuous ? savedPrompt?.replace(/^(?:Shot 1 appearance: [\w.-]+ \(\{[\w.-]+\.image\}\)\.\r?\n)+/,'') : savedPrompt;
+  const template = continuous ? savedPrompt?.replaceAll(videoTextPolicy(!shownWords),videoTextPolicy(shownWords)).replace(/^(?:Shot 1 appearance: [\w.-]+ \(\{[\w.-]+\.image\}\)\.\r?\n)+/,'') : savedPrompt;
   const normalizedPrompt = template === undefined ? undefined : promptSpans(template,[...spoken]).map(({text,quoted}) => quoted ? text : text
     .replace(/\{(s\d+)\.image\}/g,(label, id:string) => shotLabels.get(id) ?? label)
     .replace(/\{([\w-]+)\.(face|front|back|image)\}/g,(label, id:string, role:string) => {
@@ -750,7 +731,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     warnings.push(...h3ActionCutWarnings(scoped, actionShots, [...spoken]));
   const nativePrompt = withOpeningSoundCues(stored === undefined ? scoped :
     [scoped, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards);
-  const prompt = [nativePrompt, sourceSound].filter(Boolean).join('\n');
+  const directed = continuous ? completeShotDirection(cards[0] as Shot,nativePrompt) : nativePrompt;
+  const prompt = [directed, sourceSound].filter(Boolean).join('\n');
   if (!backgroundMusic) assertUnscoredPrompt(prompt,[...spoken]);
   if (stored !== undefined) {
     // The shared video planner binds visible cast after each adapter has assigned its final media slots.
@@ -790,7 +772,11 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   }
   // Compare edited turns with the independently composed script. H3 accepts
   // authored blocking, but an author's prompt cannot authorize a new speaker.
-  assertSceneDialogue(prompt,lines,[...cast.keys()].map(speaker=>({speaker,name:speaker})),
+  const expected = continuous ? lines.map(line => ({
+    ...line, voiceLabel:'{' + line.speaker + '.voice}',
+    actingCue:stored ? withoutShotClocks(sceneTurnDirection(line.acting,line.tts),[...spoken]).trim() : undefined
+  })) : lines;
+  assertSceneDialogue(prompt,expected,[...cast.keys()].map(speaker=>({speaker,name:speaker})),
     continuous ? composedPrompt : prompt,true,continuous,true);
   const foreign = nonEnglishOutsideQuotes(prompt, lines.map(line => line.tts));
   if (foreign) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks. Write the video prompt in English; only dialogue, inside quotes, uses the video's language.`);
@@ -814,10 +800,14 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     let next = 0;
     for (const [i,ref] of orderedReferences.entries()) if (chosen.has('{' + ref.id + '.image}')) orderedReferences[i] = ordered[next++];
   }
-  const args = genaiSceneSchema.parse({...options,model:'minimax-h3',prompt,cast:[...cast.values()],references:orderedReferences,shots:transport,fps:timeline.fps,
+  // The gateway interprets braces as reference labels, even inside speech.
+  // Only the transport needs doubled braces. Keep the editable template literal.
+  const transportPrompt = continuous ? promptSpans(prompt,[...spoken]).map(span =>
+    span.quoted ? span.text.replace(/[{}]/g, brace => brace + brace) : span.text).join('') : prompt;
+  const args = genaiSceneSchema.parse({...options,model:'minimax-h3',prompt:transportPrompt,cast:[...cast.values()],references:orderedReferences,shots:transport,fps:timeline.fps,
     ...(direction.sourceVideoPath ? {sourceVideoPath:realpathSync(path.resolve(dir,direction.sourceVideoPath))} : {}),
     ...(direction.motionReferencePaths ? {motionReferencePaths:direction.motionReferencePaths.map(file => realpathSync(path.resolve(dir,file)))} : {})});
-  const labels = sceneLabels(args), modelPrompt = resolveScenePrompt(prompt,labels);
+  const labels = sceneLabels(args), modelPrompt = resolveScenePrompt(args.prompt,labels);
   const payoff = scenePayoff(board,timeline.shotIds);
   const viewingIntent = {opening:withoutShotClocks(continuity.opening),bridge:withoutShotClocks(continuity.bridge),closing:withoutShotClocks(continuity.closing),
     closingGuide:outcome ? 'untimed_closing_reference' as const : first === last ? 'text_only' as const : 'untimed_last_shot_composition' as const,
@@ -835,5 +825,5 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const scene = {timing:'scene' as const, fps:timeline.fps, frameCount:args.shots[0].frames, shotIds:timeline.shotIds, shotReferenceImages, shots:orderedShots,
     cuts:timeline.cuts.map(({frame, ...cut}, i) => ({...cut, ...(cut.transitionCue ? {transitionCue:orderedShots[i + 1].transitionCue} : {})})),
     images:timeline.images.map(({frame, ...image}) => image)};
-  return {args,timeline:scene,modelPrompt,labels,inputs,warnings,viewingIntent, voiceContinuity:castVoices.length ? continuityRecord('reference_voice',castVoices,[...new Set(warnings)],{turns}) : undefined};
+  return {args,template:prompt,timeline:scene,modelPrompt,labels,inputs,warnings,viewingIntent, voiceContinuity:castVoices.length ? continuityRecord('reference_voice',castVoices,[...new Set(warnings)],{turns}) : undefined};
 }

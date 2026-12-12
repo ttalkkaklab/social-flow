@@ -1,4 +1,4 @@
-import { boundaryBeforeSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
+import { checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
 import { backgroundAction } from './background-action.js';
 import { guideImageBasis, momentImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
 import { replaceBoardFile } from './routing-files.js';
@@ -301,27 +301,11 @@ export const pictureBeatsSchema = z.array(z.object({
     phase: z.enum(['start','change','reaction']).describe('start: the move begins, nothing touched yet. change: the instant of contact. reaction: its visible result on the one who received it.'),
   }).strict().optional().describe('On a staged action scene, the phase of an exchange this picture shows. Every exchange has one start, one change and at least one reaction, in that order, each on its own beat.'),
   boundaryReasons: z.array(z.enum(['speaker','sentence','setup','visual'])).nonempty().optional(),
-  sourceSpeech: z.object({sentenceId:nonEmpty, source:nonEmpty, text:nonEmpty, start:z.number().int().nonnegative(), end:z.number().int().positive(),
-    speaker:nonEmpty.optional().describe('Original speaker when the source identifies them. Keep this actor on every fragment of the line.')}).strict()
-    .refine(span => span.end <= span.source.length && span.source.slice(span.start,span.end) === span.text, 'Use UTF-16 offsets into the exact source sentence').optional(),
+  sourceSpeech: sourceSpeechSchema.optional(),
   scenarioEvidence: z.record(nonEmpty,nonEmpty).optional().describe('For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot.'),
   scenarioEvents: z.array(nonEmpty).optional().describe('Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.'),
 }).strict()).refine(beats => new Set(beats.map(beat => beat.key)).size === beats.length, 'Use each picture beat key once')
-  .superRefine((beats,ctx) => {
-    const positions = new Map<string,{source:string;end:number;speaker?:string}>();
-    for (const [i,beat] of beats.entries()) {
-      const span = beat.sourceSpeech;
-      if (!span) continue;
-      const prior = positions.get(span.sentenceId);
-      if (prior && (prior.source !== span.source || prior.speaker !== span.speaker) || span.start < (prior?.end ?? 0) ||
-          span.source.slice(prior?.end ?? 0,span.start).trim()) {
-        ctx.addIssue({code:'custom',path:[i,'sourceSpeech'],message:'Keep the spans of each locked line complete, in order and from the same source.'});
-      }
-      positions.set(span.sentenceId,{source:span.source,end:span.end,speaker:span.speaker});
-    }
-    for (const [id,last] of positions) if (last.source.slice(last.end).trim())
-      ctx.addIssue({code:'custom',message:'Missing final words of locked sentence ' + id});
-  });
+  .superRefine(checkSourceCoverage);
 
 const renderPurposeIds = (() => { try { return renderPurposes(); } catch { return MISSING; } })();
 const sceneRenderSchema = z.object({
@@ -482,6 +466,7 @@ export const shotSchema = z
     narration: z.array(z.object({ id: z.string().trim().min(1).optional(), delivery: z.enum(['voiceover', 'on_screen', 'off_screen']).optional(), voiceoverKind: z.literal('inner_thought').optional(), tts: z.string(), sub: z.string().optional(), speaker: z.string().trim().min(1).optional() }).passthrough().refine(line => !line.voiceoverKind || line.delivery === 'voiceover', 'An inner thought requires voiceover delivery')).optional(),
     visual: visualSchema.optional(),
     duration: z.number().positive().optional(),
+    videoPromptBasis: z.string().regex(/^[a-f0-9]{64}$/).optional().describe('Managed signature of the direction behind the saved shot prompt.'),
     videoDirection: shotVideoDirectionSchema.optional().describe("On a shot-video board, what this shot states for its own call beside its card."),
     scene: z.number().int().positive().optional(),
     sceneSlug: z.string().optional(),
@@ -829,6 +814,8 @@ export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prom
   if (plan.issue) throw new Error(plan.issue);
   const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(prompt,plan.shots));
   assertCameraPrompt(scene,cards,bound,plan.part);
+  if (cards.length === 1 && cards[0].moments?.length)
+    checkContinuousPrompt(bound,(cards[0].narration ?? []).map(line => line.tts ?? ''));
   return bound;
 }
 
@@ -2294,6 +2281,16 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { completingSho
         holder.videoDirection.prompt = bindScenePrompt(scene,cards,plan,holder.videoDirection.prompt);
     }
   }
+  if (shotComposition().composed(next)) {
+    const previous = new Map((win.SCENES ?? []).map(card => [card.id,card]));
+    for (const card of next.SCENES ?? []) {
+      const prior = previous.get(card.id);
+      const start = (card.shot?.videoDesign as {before?:string} | undefined)?.before;
+      if (start && start !== (prior?.shot?.videoDesign as {before?:string} | undefined)?.before)
+        checkShotOpening(card,start);
+      bindShotDraft(next,card,prior,win);
+    }
+  }
   const bad = findings.some((f) => f.level === 'bad');
   const st = next.STRUCTURE;
   // Reports only, each on its own: a board one of them cannot read still gets written and still prints the other.
@@ -2414,7 +2411,7 @@ export const storySceneSchema = z.object({
 const storyCardSchema = z.object({
     cameraWork: shotCameraWorkInputSchema.optional().describe('For continuous shots, state camera.static with a reason, or one move with its cue, target, path, end, speed and reason.'),
     moments: momentsSchema.optional(), boundaryBefore: boundaryBeforeSchema.optional(),
-    pictureBeat: nonEmpty.nullable().optional(),
+    pictureBeat: nonEmpty.nullable().optional().describe('Legacy single picture key. For version 2 use moments[].beatKey on the shot that covers the run.'),
     guideFrames: guideFramesSchema.optional(),
     openingSound: openingSoundSchema.optional(),
     id: shotIdSchema.optional().describe('Revise this shot; without it a new shot is added at the end of its scene'),
@@ -4701,7 +4698,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
     if (!guideFrames?.[target]) throw new Error('shot_image_guide_missing: guide row no longer exists');
     const row = guideFrames[target];
     guideFrames[target] = {...row, path:rel, ...(shots[index].moments ? {
-      sha256:verifyImageFile(request.file).sha256, basis:guideImageBasis(shots[index],row)} : {})};
+      sha256:verifyImageFile(request.file).sha256, basis:guideImageBasis(shots[index],row,win)} : {})};
     visual.guideFrames = guideFrames;
     shots[index] = {...shots[index], visual:{...shots[index].visual, guideFrames}};
     if (!request.sceneImageRole) {
@@ -4748,7 +4745,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
       const opening = guides.findIndex(row => row.triggers.includes('opening') || row.cameraAnchor === 'start');
       if (opening >= 0) shots[index] = {...card, visual:{...card.visual,
         guideFrames:guides.map((row,i) => i === opening ? {...row,path:rel,...(card.moments?.length ? {
-          sha256:verifyImageFile(request.file).sha256, basis:momentImageBasis(card,card.moments[0].id)} : {})} : row)}};
+          sha256:verifyImageFile(request.file).sha256, basis:momentImageBasis(card,card.moments[0].id,win)} : {})} : row)}};
     }
     if (request.pictureOpening !== undefined && request.sceneImageRole !== 'scene_end') {
       const card = shots[index];
@@ -4824,6 +4821,11 @@ export const shotPromptSchema = z.object({
 }).strict();
 
 /** Compatibility writer for action, closing state, sound and inspected cast positions. */
+function checkShotOpening(card:Shot, start:string) {
+  if (card.moments?.length && start.trim() !== card.moments[0].visible.trim())
+    throw new Error('shot_opening_conflict: change the opening moment and its guide together on ' + card.id + ' before updating the opening picture.');
+}
+
 export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyResult {
   const { win, st, sha256 } = readOutline(args.path);
   const handoff = readAuthoringStatus(timingEpisode(scenesPath(args.path)), win);
@@ -4835,6 +4837,7 @@ export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyRe
   const shot = shots[index], plan = (shot.shot ?? {}) as Record<string, unknown>, visual = (shot.visual ?? {}) as Record<string, unknown>;
   const mode = (plan.render as { mode?: string } | undefined)?.mode;
   if (mode !== 'generated_video') throw new Error(`shot_prompt: ${args.id} is a ${mode ?? 'unrouted'} cut; this writer takes the action of a generated_video shot`);
+  if (shotComposition().composed(win) && args.start) checkShotOpening(shot,args.start);
   const frames = (visual.frames ?? {}) as { mode?: string; endState?:string }, msr = frames.mode === 'reference';
   if (args.openingPositions) {
     const ids = new Set(args.openingPositions.map(row => row.character));

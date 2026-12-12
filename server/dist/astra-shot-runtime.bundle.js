@@ -49954,9 +49954,6 @@ var coerce = {
 };
 var NEVER = INVALID;
 
-// src/msr-opening.ts
-import { createRequire as createRequire2 } from "node:module";
-
 // src/prompt-language.ts
 import { createRequire } from "node:module";
 var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
@@ -49985,7 +49982,107 @@ function checkVoiceoverDirection(direction, lines, compiled = false) {
     contract2.checkThoughtPerformance(direction);
 }
 
+// src/scene-edit-grammar.ts
+var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
+var object = "(?:key|keys|door|doorway|window|lamp|light|desk|table|chair|counter|floor|wall|shelf|rail|hallway|corridor|street|alley|room|mirror|phone|letter|envelope|book|bag|cup|glass|bowl|box|clock|coat|peg|handle|latch|frame|foreground|background|hand|hands|face|eyes|shoulder|shoulders)";
+var noun = "(?:the|a|an|her|his|their|its) (?:" + material + " ){0,3}" + object;
+var figure = "(?:\u24C8(?:['\u2019]s (?:face|eyes|hands?|shoulders?|coat|back))?|\u24C2)";
+var subject = "(?:" + figure + "|" + noun + ")";
+var location = "(?:(?:at|by|near|beside|behind|past|through|across|towards?|in front of|away from) " + subject + ")";
+var timing = "(?: (?:after|before|during|following) (?:the )?(?:first|second|third|fourth|next|last|final|opening|closing) (?:spoken )?(?:line|turn|sentence)| until \u24C8 (?:finishes|begins|ends) (?:her|his|their|the) (?:first |last |next |final )?(?:line|turn|sentence))?";
+var action = "(?:steps? (?:back|forward|aside)|(?:is |are )?(?:standing|waiting) " + location + "|(?:waits?|stands?|walks?|moves?|leans?|stops?)(?: " + location + ")?|(?:watches?|sees?|greets?|approaches?) " + subject + "|(?:looks?|glances?|turns?) (?:at|to|towards?) " + subject + "|(?:nods?|smiles?|blinks?|frowns?|shrugs?|pauses?|hesitates?|turns? away)(?: slowly| briefly)?|(?:raises?|lowers?) (?:an eyebrow|her eyes|his eyes|their eyes|a hand)|(?:raises?|lifts?) (?:a|her|his|their) hand to answer the (?:door|phone)|exchanges? (?:a glance|glances|a look)(?: " + location + ")?)";
+var stage = new RegExp("^(?:(?:hold on|open on|cut to|show|pan to|push in on|close on) " + subject + "|rack focus from " + subject + " to " + subject + "|keep " + figure + " (?:sharp|in focus|in frame|still)|use a (?:wide|medium|close|tracking) shot of " + figure + "(?: and " + figure + ")?|\u24C8(?: and \u24C8)? " + action + ")(?: (?:as|while) \u24C8 " + action + ")?" + timing + "$", "iu");
+
+// src/scene-prompt-profile.ts
+function seedanceSeries(model3) {
+  if (typeof model3 !== "string") return void 0;
+  return model3.startsWith("dreamina-seedance-2-5-") ? "2.5" : model3.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
+}
+var ordered = {
+  cutTiming: "cut_order",
+  referenceLabels: "indexed",
+  allowsGeneratedVoice: false
+};
+var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
+var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
+var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
+var operations = {
+  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
+  veo_text2video: veo,
+  veo_img2video: veo,
+  veo_reference: veo,
+  veo_extend: { ...veo, allowsGeneratedVoice: false },
+  seedance_text2video: seedance,
+  seedance_img2video: { ...seedance, allowsGeneratedVoice: true },
+  seedance_reference: seedance,
+  astra_genai_img2video: { ...ordered, writer: "ltx" },
+  // A GenAI scene is composed as one LTX MSR render with an opening frame, as on the image lane.
+  astra_genai_scene: { ...ordered, writer: "ltx" },
+  astra_genai_text2video: { ...ordered, writer: "ltx" },
+  astra_genai_audio2video: { ...ordered, writer: "recorded" },
+  astra_genai_desktop_audio2video: { ...ordered, writer: "recorded" },
+  astra_audio2video: { ...ordered, writer: "recorded" },
+  ltx_api_audio2video: { ...ordered, writer: "recorded" },
+  ltx_desktop_audio2video: { ...ordered, writer: "recorded" },
+  ltx_desktop_img2video: { ...ordered, writer: "ltx" },
+  ltx_desktop_text2video: { ...ordered, writer: "ltx" },
+  ltx_api_img2video: { ...ordered, writer: "ltx" },
+  minimax_img2video: { ...ordered, writer: "hostedH3" },
+  heygen_img2video: { ...ordered, writer: "heygen" },
+  ltx_video_generate: { ...ordered, writer: "ltx" },
+  astra_genai_msr: { ...ordered, writer: "msr" },
+  minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
+  fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
+  heygen_reference: { ...pictureTags, writer: "heygen" }
+};
+function scenePromptProfile(tool, model3) {
+  if (tool === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
+  const profile = operations[tool ?? ""] ?? ordered;
+  if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
+    return { ...profile, ...tool === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
+  return profile;
+}
+function usesGeneratedVoice(tool, dialogueVoice) {
+  return dialogueVoice === "model_generated" && scenePromptProfile(tool).allowsGeneratedVoice;
+}
+function formatReferenceLabel(style, kind, index) {
+  const label = kind[0].toUpperCase() + kind.slice(1);
+  if (style === "picture_audio_tags") return "<" + (kind === "image" ? "Picture" : label) + " " + index + ">";
+  if (style === "reference_indexed") return "reference " + kind + " " + index;
+  return (style === "at_indexed" ? "@" : "") + label + " " + index;
+}
+
+// src/scene-prompt.ts
+var transitions = {
+  on_cue: "change view on the following cue",
+  hard_cut: "cut directly",
+  dissolve: "dissolve to the next view",
+  fade: "fade to the next view",
+  whip_pan: "whip-pan into the next view",
+  foreground_wipe: "cut to the next view while the foreground fills the frame",
+  dip: "dip to black before the next view",
+  "dip:white": "dip to white before the next view",
+  jcut: "bring in sound from the next shot before cutting to its picture",
+  iris: "reveal the next view through a circular iris",
+  blur: "blur into the next view",
+  zoom: "zoom into the next view"
+};
+var transitionDirections = { l2r: "left to right", r2l: "right to left", u2d: "top to bottom", d2u: "bottom to top" };
+var cutSentences = /* @__PURE__ */ new Set([
+  ...Object.values(transitions),
+  "hard cut to the next camera setup",
+  ...Object.values(transitionDirections).flatMap((side) => ["whip-pan ", "push the frame "].map((move) => move + side + " into the next view"))
+]);
+var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
+var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
+var shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
+var minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
+var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
+var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
+var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
+
 // src/msr-opening.ts
+import { createRequire as createRequire2 } from "node:module";
 var QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "\u2026"';
 var openingPositionsSchema = external_exports.array(external_exports.object({
   character: external_exports.string().trim().min(1).describe("Cast ID, or an English character name for a standalone render."),
@@ -50141,8 +50238,8 @@ var referenceContinuitySchema = external_exports.object({
   "Reference continuity groups must end at increasing card numbers."
 );
 var sceneVideoDirectionSchema = external_exports.object({
-  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Each phase is its own shot, picture and video reference. Set false when no contact is staged; a new board requires true or false on every scene direction."),
-  referenceContinuity: referenceContinuitySchema.optional().describe("Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images."),
+  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Version 2 keeps the phases on one shot with distinct required moment pictures when the camera continues within 14 seconds. Legacy boards give each phase its own shot and picture. Every new scene requires a decision. Set false when no contact is staged."),
+  referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
   sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
@@ -50223,6 +50320,30 @@ var boundaryBeforeSchema = external_exports.object({
   kind: external_exports.enum(["scene_start", "setup_cut", "time_cut", "editorial_cut", "duration_cut"]),
   reason: external_exports.string().trim().min(1)
 }).strict();
+var nonEmpty = external_exports.string().trim().min(1);
+var sourceSpeechSchema = external_exports.object({
+  sentenceId: nonEmpty,
+  source: nonEmpty,
+  text: nonEmpty,
+  start: external_exports.number().int().nonnegative(),
+  end: external_exports.number().int().positive(),
+  speaker: nonEmpty.optional().describe("Original speaker when the source identifies them. Keep this actor on every fragment of the line.")
+}).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence");
+function checkSourceCoverage(beats, ctx) {
+  const positions = /* @__PURE__ */ new Map();
+  for (const [i2, beat] of beats.entries()) {
+    const span = beat.sourceSpeech;
+    if (!span) continue;
+    const prior = positions.get(span.sentenceId);
+    if (prior && (prior.source !== span.source || prior.speaker !== span.speaker) || span.start < (prior?.end ?? 0) || span.source.slice(prior?.end ?? 0, span.start).trim()) {
+      ctx.addIssue({ code: "custom", path: [i2, "sourceSpeech"], message: "Keep the spans of each locked line complete, in order and from the same source." });
+    }
+    positions.set(span.sentenceId, { source: span.source, end: span.end, speaker: span.speaker });
+  }
+  for (const [id3, last] of positions) if (last.source.slice(last.end).trim())
+    ctx.addIssue({ code: "custom", message: "Missing final words of locked sentence " + id3 });
+}
+var storedSources = external_exports.array(external_exports.object({ sourceSpeech: sourceSpeechSchema.optional() })).superRefine(checkSourceCoverage);
 
 // src/shot-image-basis.ts
 import { createRequire as createRequire5 } from "node:module";
@@ -50230,7 +50351,7 @@ import { createRequire as createRequire5 } from "node:module";
 // src/video-prompt.ts
 import { createRequire as createRequire4 } from "node:module";
 var load3 = createRequire4(import.meta.url);
-var object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+var object2 = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var text = (value) => typeof value === "string" ? value.trim() : "";
 function planVideoPerformance(shot, options = {}) {
   const acting = load3("../../skills/_shared/scene-acting.js");
@@ -50242,7 +50363,7 @@ var sentence = (value) => {
   return !s2 ? "" : /[.!?]["'”’)]+$/.test(capped2) ? capped2 : capped2.replace(/[.!?]*$/, "") + ".";
 };
 function expressionWords(shot, names = {}) {
-  return Object.entries(object(object(shot.visual).expression)).filter(([, cue]) => text(cue)).map(([id3, cue]) => `${names[id3] && !nonEnglishOutsideQuotes(names[id3]) ? names[id3] : id3}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
+  return Object.entries(object2(object2(shot.visual).expression)).filter(([, cue]) => text(cue)).map(([id3, cue]) => `${names[id3] && !nonEnglishOutsideQuotes(names[id3]) ? names[id3] : id3}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
 }
 var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
 var microMoves = {
@@ -50402,7 +50523,7 @@ var oppositeSides = {
   backward: "forward"
 };
 function shotVisualDirection(shot, concise = false) {
-  const plan = object(shot.shot), camera = object(object(shot.visual).camera);
+  const plan = object2(shot.shot), camera = object2(object2(shot.visual).camera);
   const words = load3("../../skills/storyboard/references/assemble-bg-prompt.js");
   const views = load3("../../skills/storyboard/references/shot-view.js");
   const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
@@ -50411,16 +50532,16 @@ function shotVisualDirection(shot, concise = false) {
   const catalogue = load3("../../skills/storyboard/references/film-techniques.js");
   const contract2 = load3("../../skills/storyboard/references/structure-contract.js");
   const frame2 = directions().framing(shot);
-  const inputs2 = object(shot.visual).characterInputs;
-  const detail = views.detailOnly(shot) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text(object(person).visibility)));
+  const inputs2 = object2(shot.visual).characterInputs;
+  const detail = views.detailOnly(shot) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text(object2(person).visibility)));
   const noPerson = detail || views.withoutPeople(shot);
-  const framingCamera = detail ? { ...camera, view: { ...object(camera.view), subjectType: "detail" } } : camera;
-  const timedFraming = text(object(shot.timeline).framing);
+  const framingCamera = detail ? { ...camera, view: { ...object2(camera.view), subjectType: "detail" } } : camera;
+  const timedFraming = text(object2(shot.timeline).framing);
   if (timedFraming && frame2.size) {
-    const conflicts = views.framingConflicts(frame2.size, { subjectType: object(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
+    const conflicts = views.framingConflicts(frame2.size, { subjectType: object2(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
     if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
   }
-  const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object).map((t2) => ({
+  const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object2).map((t2) => ({
     id: text(t2.id),
     from: text(t2.from),
     to: text(t2.to),
@@ -50439,8 +50560,8 @@ function shotVisualDirection(shot, concise = false) {
   const openingView = [
     viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ""),
     directions().opticsWords(camera),
-    text(object(plan.space).layout),
-    text(object(plan.space).facing),
+    text(object2(plan.space).layout),
+    text(object2(plan.space).facing),
     contract2.compositionText(plan.composition),
     contract2.eyelineText(plan.eyeline),
     !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
@@ -50475,14 +50596,14 @@ function sceneShotNotes(card, concise = false, productionOnly = false, untimed =
   };
 }
 function compileVideoPrompt(shot, source, names = {}, options = {}) {
-  const plan = object(shot.shot), visual = object(shot.visual), frames = object(visual.frames), camera = object(visual.camera);
+  const plan = object2(shot.shot), visual = object2(shot.visual), frames = object2(visual.frames), camera = object2(visual.camera);
   const msr = frames.mode === "reference";
   const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot);
-  const lines = (Array.isArray(shot.narration) ? shot.narration : []).map(object);
+  const lines = (Array.isArray(shot.narration) ? shot.narration : []).map(object2);
   const mode = options.mode ?? (lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen") ? "native" : "voiceover");
-  const design = object(plan.videoDesign);
-  const motion = object(design.motion);
-  const states = [...new Set((Array.isArray(motion.beats) ? motion.beats : []).map((beat) => text(object(beat).state)).filter(Boolean))];
+  const design = object2(plan.videoDesign);
+  const motion = object2(design.motion);
+  const states = [...new Set((Array.isArray(motion.beats) ? motion.beats : []).map((beat) => text(object2(beat).state)).filter(Boolean))];
   const performance2 = planVideoPerformance(shot, { ...options, mode });
   const acting = load3("../../skills/_shared/scene-acting.js");
   const beats = acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately);
@@ -50527,7 +50648,7 @@ function compileVideoPrompt(shot, source, names = {}, options = {}) {
   const foreign = nonEnglishOutsideQuotes(prompt);
   if (foreign && options.validateLanguage !== false) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks; write action and direction in English`);
   const bindings = [
-    { attribute: "render", value: object(plan.render).mode, via: "adapter" },
+    { attribute: "render", value: object2(plan.render).mode, via: "adapter" },
     { attribute: "size", value: plan.size, via: !sizeWords ? "unmapped" : msr ? "prompt" : "image", instruction: sizeWords },
     { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr ? "prompt" : "image", instruction: angleWords },
     { attribute: "arrangement", value: plan.arrangement, via: msr ? "prompt" : "image" },
@@ -50678,98 +50799,6 @@ function bareFilenameSchema(kind) {
     message: `filename extension must be one of: ${allowed.join(", ")}`
   });
 }
-
-// src/scene-edit-grammar.ts
-var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
-var object2 = "(?:key|keys|door|doorway|window|lamp|light|desk|table|chair|counter|floor|wall|shelf|rail|hallway|corridor|street|alley|room|mirror|phone|letter|envelope|book|bag|cup|glass|bowl|box|clock|coat|peg|handle|latch|frame|foreground|background|hand|hands|face|eyes|shoulder|shoulders)";
-var noun = "(?:the|a|an|her|his|their|its) (?:" + material + " ){0,3}" + object2;
-var figure = "(?:\u24C8(?:['\u2019]s (?:face|eyes|hands?|shoulders?|coat|back))?|\u24C2)";
-var subject = "(?:" + figure + "|" + noun + ")";
-var location = "(?:(?:at|by|near|beside|behind|past|through|across|towards?|in front of|away from) " + subject + ")";
-var timing = "(?: (?:after|before|during|following) (?:the )?(?:first|second|third|fourth|next|last|final|opening|closing) (?:spoken )?(?:line|turn|sentence)| until \u24C8 (?:finishes|begins|ends) (?:her|his|their|the) (?:first |last |next |final )?(?:line|turn|sentence))?";
-var action = "(?:steps? (?:back|forward|aside)|(?:is |are )?(?:standing|waiting) " + location + "|(?:waits?|stands?|walks?|moves?|leans?|stops?)(?: " + location + ")?|(?:watches?|sees?|greets?|approaches?) " + subject + "|(?:looks?|glances?|turns?) (?:at|to|towards?) " + subject + "|(?:nods?|smiles?|blinks?|frowns?|shrugs?|pauses?|hesitates?|turns? away)(?: slowly| briefly)?|(?:raises?|lowers?) (?:an eyebrow|her eyes|his eyes|their eyes|a hand)|(?:raises?|lifts?) (?:a|her|his|their) hand to answer the (?:door|phone)|exchanges? (?:a glance|glances|a look)(?: " + location + ")?)";
-var stage = new RegExp("^(?:(?:hold on|open on|cut to|show|pan to|push in on|close on) " + subject + "|rack focus from " + subject + " to " + subject + "|keep " + figure + " (?:sharp|in focus|in frame|still)|use a (?:wide|medium|close|tracking) shot of " + figure + "(?: and " + figure + ")?|\u24C8(?: and \u24C8)? " + action + ")(?: (?:as|while) \u24C8 " + action + ")?" + timing + "$", "iu");
-
-// src/scene-prompt-profile.ts
-function seedanceSeries(model3) {
-  if (typeof model3 !== "string") return void 0;
-  return model3.startsWith("dreamina-seedance-2-5-") ? "2.5" : model3.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
-}
-var ordered = {
-  cutTiming: "cut_order",
-  referenceLabels: "indexed",
-  allowsGeneratedVoice: false
-};
-var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
-var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
-var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
-var operations = {
-  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
-  veo_text2video: veo,
-  veo_img2video: veo,
-  veo_reference: veo,
-  veo_extend: { ...veo, allowsGeneratedVoice: false },
-  seedance_text2video: seedance,
-  seedance_img2video: { ...seedance, allowsGeneratedVoice: true },
-  seedance_reference: seedance,
-  astra_genai_img2video: { ...ordered, writer: "ltx" },
-  // A GenAI scene is composed as one LTX MSR render with an opening frame, as on the image lane.
-  astra_genai_scene: { ...ordered, writer: "ltx" },
-  astra_genai_text2video: { ...ordered, writer: "ltx" },
-  astra_genai_audio2video: { ...ordered, writer: "recorded" },
-  astra_genai_desktop_audio2video: { ...ordered, writer: "recorded" },
-  astra_audio2video: { ...ordered, writer: "recorded" },
-  ltx_api_audio2video: { ...ordered, writer: "recorded" },
-  ltx_desktop_audio2video: { ...ordered, writer: "recorded" },
-  ltx_desktop_img2video: { ...ordered, writer: "ltx" },
-  ltx_desktop_text2video: { ...ordered, writer: "ltx" },
-  ltx_api_img2video: { ...ordered, writer: "ltx" },
-  minimax_img2video: { ...ordered, writer: "hostedH3" },
-  heygen_img2video: { ...ordered, writer: "heygen" },
-  ltx_video_generate: { ...ordered, writer: "ltx" },
-  astra_genai_msr: { ...ordered, writer: "msr" },
-  minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
-  fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
-  heygen_reference: { ...pictureTags, writer: "heygen" }
-};
-function scenePromptProfile(tool, model3) {
-  if (tool === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
-  const profile = operations[tool ?? ""] ?? ordered;
-  if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
-    return { ...profile, ...tool === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
-  return profile;
-}
-function usesGeneratedVoice(tool, dialogueVoice) {
-  return dialogueVoice === "model_generated" && scenePromptProfile(tool).allowsGeneratedVoice;
-}
-function formatReferenceLabel(style, kind, index) {
-  const label = kind[0].toUpperCase() + kind.slice(1);
-  if (style === "picture_audio_tags") return "<" + (kind === "image" ? "Picture" : label) + " " + index + ">";
-  if (style === "reference_indexed") return "reference " + kind + " " + index;
-  return (style === "at_indexed" ? "@" : "") + label + " " + index;
-}
-
-// src/scene-prompt.ts
-var transitions = {
-  on_cue: "change view on the following cue",
-  hard_cut: "cut directly",
-  dissolve: "dissolve to the next view",
-  fade: "fade to the next view",
-  whip_pan: "whip-pan into the next view",
-  foreground_wipe: "cut to the next view while the foreground fills the frame",
-  dip: "dip to black before the next view",
-  "dip:white": "dip to white before the next view",
-  jcut: "bring in sound from the next shot before cutting to its picture",
-  iris: "reveal the next view through a circular iris",
-  blur: "blur into the next view",
-  zoom: "zoom into the next view"
-};
-var transitionDirections = { l2r: "left to right", r2l: "right to left", u2d: "top to bottom", d2u: "bottom to top" };
-var cutSentences = /* @__PURE__ */ new Set([
-  ...Object.values(transitions),
-  "hard cut to the next camera setup",
-  ...Object.values(transitionDirections).flatMap((side) => ["whip-pan ", "push the frame "].map((move) => move + side + " into the next view"))
-]);
 
 // src/genai-scene.ts
 var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
@@ -55105,13 +55134,6 @@ var load10 = createRequire13(import.meta.url);
 
 // src/h3-scene.ts
 var load11 = createRequire14(import.meta.url);
-var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
-var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
-var shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
-var minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
-var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
-var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
-var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
 // src/video-routing.ts
 import { createRequire as createRequire19 } from "node:module";
@@ -55798,7 +55820,7 @@ var primaryHookTypeIds = (() => {
 })();
 var primaryHookTypeSchema = tuple(primaryHookTypeIds);
 var V = vocabAtLoad();
-var nonEmpty = external_exports.string().trim().min(1);
+var nonEmpty2 = external_exports.string().trim().min(1);
 var arrangementSchema = external_exports.enum(["single", "two", "three", "group"]);
 var cutRoleSchema = external_exports.enum(["insert", "reaction", "cutaway"]);
 var perspectiveSchema = external_exports.enum(["near", "full"]);
@@ -55813,16 +55835,16 @@ var audienceDecisionSchema = external_exports.discriminatedUnion("decision", [
   external_exports.object({ decision: external_exports.literal("undecided") }).strict(),
   external_exports.object({
     decision: external_exports.literal("use"),
-    reason: nonEmpty,
-    perspective: nonEmpty.optional().describe("Whose experience guides what the audience hears"),
-    shift: nonEmpty.optional().describe("Which line or action reveals a change in the character's feeling or expectation, and how the cue follows it"),
-    exit: nonEmpty.optional().describe("The line, action or cut where the sound ends or ordinary listening returns")
+    reason: nonEmpty2,
+    perspective: nonEmpty2.optional().describe("Whose experience guides what the audience hears"),
+    shift: nonEmpty2.optional().describe("Which line or action reveals a change in the character's feeling or expectation, and how the cue follows it"),
+    exit: nonEmpty2.optional().describe("The line, action or cut where the sound ends or ordinary listening returns")
   }).strict(),
-  external_exports.object({ decision: external_exports.literal("none"), reason: nonEmpty }).strict()
+  external_exports.object({ decision: external_exports.literal("none"), reason: nonEmpty2 }).strict()
 ]).describe("Whether the scene uses an audience-only sound: use or none with the dramatic reason, or undecided.");
-var sceneFramesSchema = external_exports.object({ start: nonEmpty.optional(), end: nonEmpty.optional() }).strict().describe("Temporal anchors for the complete scene, relative to the storyboard. An empty object selects no anchors.");
-var sceneSpeakerReferencesSchema = external_exports.array(external_exports.object({ character: nonEmpty, path: nonEmpty }).strict()).describe("Optional scene-wide face images. Identify the registered cast member who owns each image. A GenAI scene sends faces only for its speakers and names any other as omitted; other engines also use the face of a silent character.");
-var sceneSpeakersSchema = external_exports.array(nonEmpty).refine((ids) => new Set(ids).size === ids.length, "List each scene speaker once").describe("Ordered episode cast IDs of everyone who speaks in this scene, including off-screen dialogue and voiceover. Use [] for a silent scene.");
+var sceneFramesSchema = external_exports.object({ start: nonEmpty2.optional(), end: nonEmpty2.optional() }).strict().describe("Temporal anchors for the complete scene, relative to the storyboard. An empty object selects no anchors.");
+var sceneSpeakerReferencesSchema = external_exports.array(external_exports.object({ character: nonEmpty2, path: nonEmpty2 }).strict()).describe("Optional scene-wide face images. Identify the registered cast member who owns each image. A GenAI scene sends faces only for its speakers and names any other as omitted; other engines also use the face of a silent character.");
+var sceneSpeakersSchema = external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "List each scene speaker once").describe("Ordered episode cast IDs of everyone who speaks in this scene, including off-screen dialogue and voiceover. Use [] for a silent scene.");
 var shotTransition = external_exports.enum([
   "cut",
   "dip",
@@ -55844,8 +55866,8 @@ var shotTransition = external_exports.enum([
 var transitionFields = {
   transition: shotTransition,
   transitionSeconds: external_exports.number().finite().min(0.08).max(0.8).optional(),
-  reason: nonEmpty.optional().describe("Required for a chosen effect other than cut or end. Name what the viewer learns at this boundary."),
-  continuity: nonEmpty.optional().describe("What the outgoing picture or sound carries into the next opening. A dip uses paired fades (default up to 0.30s each) and inserts no black or white hold.")
+  reason: nonEmpty2.optional().describe("Required for a chosen effect other than cut or end. Name what the viewer learns at this boundary."),
+  continuity: nonEmpty2.optional().describe("What the outgoing picture or sound carries into the next opening. A dip uses paired fades (default up to 0.30s each) and inserts no black or white hold.")
 };
 var reasonOnChosenJoins = [(v) => v.transition === "cut" || !!v.reason, "a join other than a plain cut carries its reason"];
 var STILL_JOINS = ["cut", "dip", "dip:white"];
@@ -55871,39 +55893,19 @@ var scenePartsSchema = external_exports.array(external_exports.object({
   frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image")
 }).strict()).min(1).describe("Parts B, C\u2026 of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
 var pictureBeatsSchema = external_exports.array(external_exports.object({
-  key: nonEmpty.describe("Stable key inside this scene"),
-  summary: nonEmpty.describe("What the viewer sees here, in the story language"),
-  opening: nonEmpty.refine((value) => !nonEnglishOutsideQuotes(value), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out."),
-  setupId: nonEmpty.optional().describe("Camera setup for this opening. A cut to a different setup begins a new picture beat."),
+  key: nonEmpty2.describe("Stable key inside this scene"),
+  summary: nonEmpty2.describe("What the viewer sees here, in the story language"),
+  opening: nonEmpty2.refine((value) => !nonEnglishOutsideQuotes(value), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out."),
+  setupId: nonEmpty2.optional().describe("Camera setup for this opening. A cut to a different setup begins a new picture beat."),
   action: external_exports.object({
-    exchange: nonEmpty.describe("Stable key of one cause and effect in this scene: a strike, a throw, a shot at goal"),
+    exchange: nonEmpty2.describe("Stable key of one cause and effect in this scene: a strike, a throw, a shot at goal"),
     phase: external_exports.enum(["start", "change", "reaction"]).describe("start: the move begins, nothing touched yet. change: the instant of contact. reaction: its visible result on the one who received it.")
   }).strict().optional().describe("On a staged action scene, the phase of an exchange this picture shows. Every exchange has one start, one change and at least one reaction, in that order, each on its own beat."),
   boundaryReasons: external_exports.array(external_exports.enum(["speaker", "sentence", "setup", "visual"])).nonempty().optional(),
-  sourceSpeech: external_exports.object({
-    sentenceId: nonEmpty,
-    source: nonEmpty,
-    text: nonEmpty,
-    start: external_exports.number().int().nonnegative(),
-    end: external_exports.number().int().positive(),
-    speaker: nonEmpty.optional().describe("Original speaker when the source identifies them. Keep this actor on every fragment of the line.")
-  }).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence").optional(),
-  scenarioEvidence: external_exports.record(nonEmpty, nonEmpty).optional().describe("For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot."),
-  scenarioEvents: external_exports.array(nonEmpty).optional().describe("Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.")
-}).strict()).refine((beats) => new Set(beats.map((beat) => beat.key)).size === beats.length, "Use each picture beat key once").superRefine((beats, ctx) => {
-  const positions = /* @__PURE__ */ new Map();
-  for (const [i2, beat] of beats.entries()) {
-    const span = beat.sourceSpeech;
-    if (!span) continue;
-    const prior = positions.get(span.sentenceId);
-    if (prior && (prior.source !== span.source || prior.speaker !== span.speaker) || span.start < (prior?.end ?? 0) || span.source.slice(prior?.end ?? 0, span.start).trim()) {
-      ctx.addIssue({ code: "custom", path: [i2, "sourceSpeech"], message: "Keep the spans of each locked line complete, in order and from the same source." });
-    }
-    positions.set(span.sentenceId, { source: span.source, end: span.end, speaker: span.speaker });
-  }
-  for (const [id3, last] of positions) if (last.source.slice(last.end).trim())
-    ctx.addIssue({ code: "custom", message: "Missing final words of locked sentence " + id3 });
-});
+  sourceSpeech: sourceSpeechSchema.optional(),
+  scenarioEvidence: external_exports.record(nonEmpty2, nonEmpty2).optional().describe("For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot."),
+  scenarioEvents: external_exports.array(nonEmpty2).optional().describe("Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.")
+}).strict()).refine((beats) => new Set(beats.map((beat) => beat.key)).size === beats.length, "Use each picture beat key once").superRefine(checkSourceCoverage);
 var renderPurposeIds = (() => {
   try {
     return renderPurposes();
@@ -55914,7 +55916,7 @@ var renderPurposeIds = (() => {
 var sceneRenderSchema = external_exports.object({
   mode: tuple(V.RENDER_MODES).describe("Required for production handoff. Every authored shot and part inherits this medium."),
   purpose: tuple(renderPurposeIds).optional().describe("Viewer purpose. Use live_action for a performance or motion_explanation for an abstract diagram."),
-  reason: nonEmpty.optional().describe("Director\u2019s explanation of what the chosen medium shows the viewer.")
+  reason: nonEmpty2.optional().describe("Director\u2019s explanation of what the chosen medium shows the viewer.")
 }).strict().describe("Choose the scene medium. Include the viewer purpose and a visible reason when explaining the choice. Content-only outlines may defer it.");
 var renderRouting = () => loadFromHere2(join6(REFERENCES_DIR, "render-routing.js"));
 function sceneRenderShots(win, forStorage = false) {
@@ -55925,16 +55927,16 @@ var sceneSchema = external_exports.object({
   render: sceneRenderSchema.optional(),
   exitTransition: sceneExitSchema.optional(),
   referenceSplitFrom: external_exports.number().int().positive().optional().describe("Original scene number of a GenAI character-reference split"),
-  locationId: nonEmpty.optional(),
+  locationId: nonEmpty2.optional(),
   place: external_exports.string().optional().describe("One place \u2014 the slugline location"),
   time: external_exports.string().optional().describe("One continuous stretch of time \u2014 \uB0AE \xB7 \uBC24 \xB7 \uC0C8\uBCBD \xB7 10\uB144 \uB4A4"),
-  timeCue: nonEmpty.optional().describe("What the viewer sees or hears that tells them the time moved since the scene before"),
+  timeCue: nonEmpty2.optional().describe("What the viewer sees or hears that tells them the time moved since the scene before"),
   event: external_exports.string().optional().describe("The one thing that happens in this scene"),
   charge: external_exports.record(external_exports.unknown()).optional(),
   turn: external_exports.string().optional().describe("What flipped between the open and the close"),
   summary: external_exports.string().optional().describe("The scene's story in one sentence; the storyboard scene header shows it"),
-  out: nonEmpty.optional().describe("The sentence the scene goes out on \u2014 the one that forces a \uADF8\uB7F0\uB370 or \uADF8\uB798\uC11C into the next scene"),
-  music: external_exports.object({ decision: external_exports.enum(["score", "native", "none"]), reason: nonEmpty, span: nonEmpty.optional(), spans: external_exports.array(nonEmpty).optional() }).strict().optional().describe("The music decision story_music records: score (with its $timeline span id), native H3 music or none, and why"),
+  out: nonEmpty2.optional().describe("The sentence the scene goes out on \u2014 the one that forces a \uADF8\uB7F0\uB370 or \uADF8\uB798\uC11C into the next scene"),
+  music: external_exports.object({ decision: external_exports.enum(["score", "native", "none"]), reason: nonEmpty2, span: nonEmpty2.optional(), spans: external_exports.array(nonEmpty2).optional() }).strict().optional().describe("The music decision story_music records: score (with its $timeline span id), native H3 music or none, and why"),
   speakers: sceneSpeakersSchema.optional(),
   speakerReferences: sceneSpeakerReferencesSchema.optional(),
   frames: sceneFramesSchema.optional(),
@@ -55946,11 +55948,11 @@ var sceneSchema = external_exports.object({
   audienceSound: audienceDecisionSchema.optional()
 }).strict();
 var sequenceSchema = external_exports.object({
-  id: nonEmpty.describe('Stable id, e.g. "q1"'),
+  id: nonEmpty2.describe('Stable id, e.g. "q1"'),
   title: external_exports.string().optional().describe("The heading the approval page draws"),
-  fromShot: nonEmpty.nullable().optional().describe("First story shot of the editorial sequence. Omit or clear to use its first shooting scene."),
+  fromShot: nonEmpty2.nullable().optional().describe("First story shot of the editorial sequence. Omit or clear to use its first shooting scene."),
   purpose: external_exports.string().optional().describe("The one purpose that binds these scenes \u2014 two purposes are two sequences"),
-  question: nonEmpty.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
+  question: nonEmpty2.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
   payoff: external_exports.number().int().positive().optional().describe("The scene number that answers the question or shows the proof"),
   scenes: external_exports.array(external_exports.number().int().positive()).describe("Scene numbers in playback order")
 }).strict();
@@ -55966,9 +55968,9 @@ var coverageSchema = external_exports.object({
 }).passthrough();
 var lineCrossingSchema = external_exports.object({
   method: external_exports.enum(["camera_move", "subject_move", "neutral", "intentional"]),
-  from: nonEmpty.describe("The previous space.line value"),
-  to: nonEmpty.describe("The new space.line value"),
-  reason: nonEmpty.describe("What the viewer sees that makes the new side legible"),
+  from: nonEmpty2.describe("The previous space.line value"),
+  to: nonEmpty2.describe("The new space.line value"),
+  reason: nonEmpty2.describe("What the viewer sees that makes the new side legible"),
   bridgeShot: external_exports.number().int().positive().optional().describe('Earlier neutral shot number; required only for method "neutral"')
 }).strict();
 var compositionSchema = external_exports.record(external_exports.unknown());
@@ -55982,52 +55984,52 @@ var cameraSchema = external_exports.record(external_exports.unknown()).superRefi
 });
 var imagePromptRole = external_exports.enum(["start", "end", "shot_reference", "scene_start", "scene_end"]);
 var guideFramesSchema = external_exports.array(external_exports.object({
-  id: nonEmpty.optional(),
+  id: nonEmpty2.optional(),
   momentIds: momentIdsSchema.optional(),
   sha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
-  basis: nonEmpty.optional(),
+  basis: nonEmpty2.optional(),
   triggers: external_exports.array(external_exports.enum(["opening", "speaker", "angle", "action_start", "reaction", "result", "continuity"])).nonempty(),
-  picture: nonEmpty.describe("Visible subject and framing at the shot opening or a marked camera waypoint or landing"),
-  prompt: nonEmpty.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
+  picture: nonEmpty2.describe("Visible subject and framing at the shot opening or a marked camera waypoint or landing"),
+  prompt: nonEmpty2.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
-  visibleSubjects: external_exports.array(nonEmpty).optional().describe("IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view."),
-  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty, side: external_exports.enum(["left", "right", "either"]) }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
-  visibleRegions: external_exports.array(external_exports.object({ actor: nonEmpty, part: external_exports.enum(["head", "face", "eyes", "mouth", "chest", "feet"]), center: external_exports.boolean().optional() }).strict()).nonempty().optional().describe("An actor and body region required in the picture. Set center when the feature is framed in the middle."),
+  visibleSubjects: external_exports.array(nonEmpty2).optional().describe("IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view."),
+  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]) }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
+  visibleRegions: external_exports.array(external_exports.object({ actor: nonEmpty2, part: external_exports.enum(["head", "face", "eyes", "mouth", "chest", "feet"]), center: external_exports.boolean().optional() }).strict()).nonempty().optional().describe("An actor and body region required in the picture. Set center when the feature is framed in the middle."),
   framing: external_exports.object({
-    subjectId: nonEmpty,
+    subjectId: nonEmpty2,
     size: external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]),
     position: external_exports.enum(["left", "center", "right"]).optional()
   }).strict().optional().describe("The subject, shot size and optional position required at this camera mark."),
   required: external_exports.boolean().optional().describe("Require this composition in the video request, including a camera waypoint or landing"),
-  path: nonEmpty.optional().describe("Inspected local composition image relative to the storyboard")
+  path: nonEmpty2.optional().describe("Inspected local composition image relative to the storyboard")
 }).strict());
 var visualSchema = external_exports.object({
   guideFrames: guideFramesSchema.optional(),
-  imagePromptDrafts: external_exports.record(imagePromptRole, nonEmpty).optional(),
+  imagePromptDrafts: external_exports.record(imagePromptRole, nonEmpty2).optional(),
   camera: cameraSchema.optional(),
   characterInputs: external_exports.array(external_exports.object({
     character: external_exports.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
     bodyView: external_exports.enum(["front", "back"]).optional().describe("Body panel for this actor when the camera view is ambiguous"),
     visibility: external_exports.enum(["face_visible", "body_only", "hands_only"]).optional().describe("Seedance appearance for this character in this shot"),
-    faceReviewPath: nonEmpty.optional().describe("Storyboard-relative cast continuity review of the selected original"),
+    faceReviewPath: nonEmpty2.optional().describe("Storyboard-relative cast continuity review of the selected original"),
     faceTaskId: external_exports.string().regex(/^cgt-[A-Za-z0-9_-]{1,120}$/).optional().describe("Eligible same-account Seedance original selected for this actor\u2019s face")
   }).strict()).nonempty().optional()
 }).passthrough();
 var shotIdSchema = external_exports.string().regex(/^s\d{4,}$/);
 var openingSoundSchema = external_exports.object({
-  description: nonEmpty.refine((value) => !nonEnglishOutsideQuotes(value), "Describe the audible cue in English for the video model"),
+  description: nonEmpty2.refine((value) => !nonEnglishOutsideQuotes(value), "Describe the audible cue in English for the video model"),
   atSeconds: external_exports.number().finite().nonnegative().describe("Seconds from this shot opening to the first audible cue")
 }).strict().nullable().describe("Native opening sound for a J-cut, such as a bicycle bell at 0.08 seconds. Null clears the cue.");
 var shotSchema = external_exports.object({
   id: shotIdSchema.optional(),
   openingSound: openingSoundSchema.optional(),
-  pictureBeat: nonEmpty.optional(),
+  pictureBeat: nonEmpty2.optional(),
   moments: momentsSchema.optional(),
   boundaryBefore: boundaryBeforeSchema.optional(),
-  pictureSources: external_exports.record(external_exports.object({ image: nonEmpty, opening: external_exports.string(), basis: nonEmpty.optional() }).strict()).optional(),
-  place: nonEmpty.optional(),
-  locationId: nonEmpty.optional(),
-  referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
+  pictureSources: external_exports.record(external_exports.object({ image: nonEmpty2, opening: external_exports.string(), basis: nonEmpty2.optional() }).strict()).optional(),
+  place: nonEmpty2.optional(),
+  locationId: nonEmpty2.optional(),
+  referenceImage: nonEmpty2.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening."),
   transitionCue: transitionCueSchema.optional(),
   timeline: shotTimelineSchema.optional(),
   type: tuple(V.TYPES),
@@ -56035,6 +56037,7 @@ var shotSchema = external_exports.object({
   narration: external_exports.array(external_exports.object({ id: external_exports.string().trim().min(1).optional(), delivery: external_exports.enum(["voiceover", "on_screen", "off_screen"]).optional(), voiceoverKind: external_exports.literal("inner_thought").optional(), tts: external_exports.string(), sub: external_exports.string().optional(), speaker: external_exports.string().trim().min(1).optional() }).passthrough().refine((line) => !line.voiceoverKind || line.delivery === "voiceover", "An inner thought requires voiceover delivery")).optional(),
   visual: visualSchema.optional(),
   duration: external_exports.number().positive().optional(),
+  videoPromptBasis: external_exports.string().regex(/^[a-f0-9]{64}$/).optional().describe("Managed signature of the direction behind the saved shot prompt."),
   videoDirection: shotVideoDirectionSchema.optional().describe("On a shot-video board, what this shot states for its own call beside its card."),
   scene: external_exports.number().int().positive().optional(),
   sceneSlug: external_exports.string().optional(),
@@ -56090,7 +56093,7 @@ var shotSchema = external_exports.object({
   sound: external_exports.record(external_exports.unknown()).transform((sound, ctx) => {
     if (sound.perspective !== void 0 && !perspectiveSchema.safeParse(sound.perspective).success)
       ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["perspective"], message: "choose near or full" });
-    if (sound.diegetic !== void 0 && !nonEmpty.safeParse(sound.diegetic).success)
+    if (sound.diegetic !== void 0 && !nonEmpty2.safeParse(sound.diegetic).success)
       ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["diegetic"], message: "name the audible room sound" });
     if (!Array.isArray(sound.effects) || !sound.effects.some((e2) => e2?.audience)) return sound;
     return { ...sound, effects: sound.effects.map((e2, i2) => {
@@ -56108,7 +56111,7 @@ var shotSchema = external_exports.object({
 }).passthrough();
 var readLevelSchema = external_exports.enum(["outline", "scenes", "shots", "full", "direction"]);
 var audienceId = external_exports.string().trim().min(1);
-var aceRecordingSchema = external_exports.object({ songId: nonEmpty, file: nonEmpty, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
+var aceRecordingSchema = external_exports.object({ songId: nonEmpty2, file: nonEmpty2, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 var cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
 var audienceEndForSchema = external_exports.object({ shotId: shotIdSchema, id: audienceId, endShotId: shotIdSchema.nullable() }).strict();
 var audienceKey = { shotId: shotIdSchema, id: audienceId };
@@ -56199,8 +56202,8 @@ var storyboardApplySchema = external_exports.object({
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
   shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
   imagePromptDrafts: external_exports.array(external_exports.union([
-    external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty }).strict(),
-    external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty }).strict()
+    external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
+    external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
   ])).min(1).optional().describe("Save planned image text by shot and frame role before generation. Supply the current expectedSha256."),
   insertShots: external_exports.array(external_exports.object({
     after: external_exports.number().int().min(0).optional(),
@@ -56267,9 +56270,9 @@ var titlePlanSchema = external_exports.object({
   episodeNumber: external_exports.number().int().positive().safe(),
   episodePrefix: external_exports.enum(["EP", "EP-L"]).optional().describe("Internal series prefix. Defaults to EP-L for ep-lNN directories and EP elsewhere."),
   type: external_exports.enum(["scene", "reason", "choice", "empathy"]),
-  headline: nonEmpty.regex(/^[^\r\n\u2028\u2029]+$/, "Write a single-line headline").regex(/^(?!ep(?:isode)?(?:-l)?\.?\s*\d)/i, "Write the headline without the episode prefix").describe("Public headline in the episode language, without the EP number"),
-  thumbnailCue: nonEmpty.describe("Visible moment and complementary copy idea for this title type"),
-  searchTerm: nonEmpty.optional().describe("Optional search phrase that fits the story")
+  headline: nonEmpty2.regex(/^[^\r\n\u2028\u2029]+$/, "Write a single-line headline").regex(/^(?!ep(?:isode)?(?:-l)?\.?\s*\d)/i, "Write the headline without the episode prefix").describe("Public headline in the episode language, without the EP number"),
+  thumbnailCue: nonEmpty2.describe("Visible moment and complementary copy idea for this title type"),
+  searchTerm: nonEmpty2.optional().describe("Optional search phrase that fits the story")
 }).strict();
 var storySequenceSchema = external_exports.object({
   path: outlinePath,
@@ -56280,19 +56283,19 @@ var storySequenceSchema = external_exports.object({
   expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   language: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'a BCP-47 tag such as "en", "ja" or "zh-Hans"').optional().describe("The language the story and its lines are written in"),
   sequences: external_exports.array(external_exports.object({
-    id: nonEmpty.describe('Stable id, e.g. "q1"'),
-    title: nonEmpty.describe("The heading the approval page draws"),
-    purpose: nonEmpty.describe("The one purpose that binds its scenes"),
+    id: nonEmpty2.describe('Stable id, e.g. "q1"'),
+    title: nonEmpty2.describe("The heading the approval page draws"),
+    purpose: nonEmpty2.describe("The one purpose that binds its scenes"),
     fromShot: sequenceSchema.shape.fromShot,
-    question: nonEmpty.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
+    question: nonEmpty2.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
     payoff: external_exports.number().int().positive().optional().describe("The scene number that answers the question or shows the proof")
   }).strict()).min(1),
   opening: external_exports.object({
-    promise: nonEmpty.describe("What the opening commits to, in the viewer's words: the event, doubt or result the episode then pays"),
-    firstFrame: nonEmpty.describe("What the first picture shows at 0 s: the subject already in its changed state or mid-action"),
-    title: nonEmpty.optional().describe("Long-form: the title the first 30 s confirms"),
-    thumbnail: nonEmpty.optional().describe("Long-form: the thumbnail picture the first 30 s confirms"),
-    widen: nonEmpty.optional().describe("Long-form: the question bigger than the packaging, opened before 30 s"),
+    promise: nonEmpty2.describe("What the opening commits to, in the viewer's words: the event, doubt or result the episode then pays"),
+    firstFrame: nonEmpty2.describe("What the first picture shows at 0 s: the subject already in its changed state or mid-action"),
+    title: nonEmpty2.optional().describe("Long-form: the title the first 30 s confirms"),
+    thumbnail: nonEmpty2.optional().describe("Long-form: the thumbnail picture the first 30 s confirms"),
+    widen: nonEmpty2.optional().describe("Long-form: the question bigger than the packaging, opened before 30 s"),
     reviewWitness: openingWitnessSchema.optional()
   }).strict().optional().describe("The opening plan, recorded as STORY.opening; a new value replaces the old one")
 }).strict();
@@ -56306,18 +56309,18 @@ var storySceneSchema = external_exports.object({
     newSceneNo: external_exports.number().int().positive().optional().describe("Number of the second part in playback order. By default the two parts and all following scenes are numbered consecutively.")
   }).strict().optional().describe("Move the suffix of a scene into its own storyboard scene in the same write as both complete prompts."),
   scenes: external_exports.array(external_exports.object({
-    sequence: nonEmpty.describe("The id of the sequence this scene belongs to \u2014 written first with story_sequence"),
+    sequence: nonEmpty2.describe("The id of the sequence this scene belongs to \u2014 written first with story_sequence"),
     no: external_exports.number().int().positive(),
-    place: nonEmpty,
-    time: nonEmpty,
-    locationId: nonEmpty.optional(),
+    place: nonEmpty2,
+    time: nonEmpty2,
+    locationId: nonEmpty2.optional(),
     render: sceneRenderSchema.optional(),
     exitTransition: sceneExitSchema,
-    timeCue: nonEmpty.nullable().optional().describe("When the time differs from the scene before: what the viewer sees or hears that tells them \u2014 a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs."),
-    event: nonEmpty.describe("The one thing that happens in this scene"),
-    summary: nonEmpty.describe("The scene's story in one sentence"),
-    turn: nonEmpty.optional(),
-    out: nonEmpty.optional(),
+    timeCue: nonEmpty2.nullable().optional().describe("When the time differs from the scene before: what the viewer sees or hears that tells them \u2014 a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs."),
+    event: nonEmpty2.describe("The one thing that happens in this scene"),
+    summary: nonEmpty2.describe("The scene's story in one sentence"),
+    turn: nonEmpty2.optional(),
+    out: nonEmpty2.optional(),
     speakers: sceneSpeakersSchema.optional(),
     speakerReferences: sceneSpeakerReferencesSchema.optional(),
     frames: sceneFramesSchema.optional(),
@@ -56334,15 +56337,15 @@ var storyCardSchema = external_exports.object({
   cameraWork: shotCameraWorkInputSchema.optional().describe("For continuous shots, state camera.static with a reason, or one move with its cue, target, path, end, speed and reason."),
   moments: momentsSchema.optional(),
   boundaryBefore: boundaryBeforeSchema.optional(),
-  pictureBeat: nonEmpty.nullable().optional(),
+  pictureBeat: nonEmpty2.nullable().optional().describe("Legacy single picture key. For version 2 use moments[].beatKey on the shot that covers the run."),
   guideFrames: guideFramesSchema.optional(),
   openingSound: openingSoundSchema.optional(),
   id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
   scene: external_exports.number().int().positive().describe("The scene number \u2014 written first with story_scene"),
-  place: nonEmpty.optional(),
-  locationId: nonEmpty.optional(),
-  summary: nonEmpty.describe("The story this shot tells, in one sentence"),
-  referenceImage: nonEmpty.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening. On a shot-video board, the start image this shot's call opens on."),
+  place: nonEmpty2.optional(),
+  locationId: nonEmpty2.optional(),
+  summary: nonEmpty2.describe("The story this shot tells, in one sentence"),
+  referenceImage: nonEmpty2.optional().describe("Shot composition image for a scene-owned video. The first card may use the scene opening. On a shot-video board, the start image this shot's call opens on."),
   duration: external_exports.number().finite().positive().nullable().optional().describe("On a shot-video board, the seconds of a staged action that runs longer than the shot's lines: the shot's own call is sized from its lines, never shorter, on the model's clip grid. null removes a typed length. On other boards a legacy edit duration: set the total on the scene or part."),
   transitionCue: transitionCueSchema.nullable().optional(),
   timeline: shotTimelineSchema.optional()
@@ -56364,8 +56367,8 @@ var musicSeconds = external_exports.number().finite().nonnegative();
 var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
 var dramaticCue = external_exports.object({
   roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. They open the ACE brief music_plan composes"),
-  motifSubject: nonEmpty.optional().describe("The person, faction or event a leitmotif stands for, in English: it opens the ACE brief"),
-  worldSource: nonEmpty.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
+  motifSubject: nonEmpty2.optional().describe("The person, faction or event a leitmotif stands for, in English: it opens the ACE brief"),
+  worldSource: nonEmpty2.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
 }).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
 var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
@@ -56373,12 +56376,12 @@ var storyMusicSchema = external_exports.object({
   path: outlinePath,
   cues: external_exports.array(external_exports.object({
     name: external_exports.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, "a cue name starts with a letter and uses letters, digits, _ and -"),
-    direction: external_exports.object({ mood: nonEmpty.optional(), instruments: nonEmpty.optional(), tempo: nonEmpty.optional(), shape: nonEmpty.optional(), dialogueSpace: nonEmpty.optional() }).strict().refine((value) => Object.keys(value).length > 0, "name at least one musical choice").optional(),
+    direction: external_exports.object({ mood: nonEmpty2.optional(), instruments: nonEmpty2.optional(), tempo: nonEmpty2.optional(), shape: nonEmpty2.optional(), dialogueSpace: nonEmpty2.optional() }).strict().refine((value) => Object.keys(value).length > 0, "name at least one musical choice").optional(),
     identity: dramaticCue.optional(),
     recording: aceRecordingSchema.optional().describe("Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file"),
-    prompt: nonEmpty.optional().describe("Historical cue text for earlier clients"),
-    asset: nonEmpty.optional().describe("A channel bed id (assets/audio/bgm/<id>.wav) used as it is"),
-    reason: nonEmpty.optional().describe("What this cue does for the story. Omit when attaching a recording to an existing brief.")
+    prompt: nonEmpty2.optional().describe("Historical cue text for earlier clients"),
+    asset: nonEmpty2.optional().describe("A channel bed id (assets/audio/bgm/<id>.wav) used as it is"),
+    reason: nonEmpty2.optional().describe("What this cue does for the story. Omit when attaching a recording to an existing brief.")
   }).strict().refine((cue) => {
     const sources = [cue.direction, cue.prompt, cue.asset].filter(Boolean).length;
     return sources === 1 && !!cue.reason && !(cue.asset && cue.recording) || sources === 0 && !!cue.recording;
@@ -56387,17 +56390,17 @@ var storyMusicSchema = external_exports.object({
     scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
     decision: external_exports.enum(["score", "native", "none"]),
     coverage: external_exports.literal("whole_scene").optional().describe("Explicitly sustain the cue through every selected scene"),
-    perspective: nonEmpty.optional().describe("Whose experience the audience follows"),
-    audienceChange: nonEmpty.optional().describe("What the viewer learns or feels, and when"),
-    reason: nonEmpty.describe("Why music plays here, or why this scene stays without it"),
-    cue: nonEmpty.optional(),
+    perspective: nonEmpty2.optional().describe("Whose experience the audience follows"),
+    audienceChange: nonEmpty2.optional().describe("What the viewer learns or feels, and when"),
+    reason: nonEmpty2.describe("Why music plays here, or why this scene stays without it"),
+    cue: nonEmpty2.optional(),
     id: external_exports.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe("Stable beat name within a single scene"),
     sync: external_exports.object({ shotId: shotIdSchema, atSeconds: musicSeconds, leadSeconds: musicSeconds, releaseSeconds: musicSeconds }).strict().optional().describe("Observed word or action in the edited shot, music lead before it, and fade duration from it"),
-    trigger: nonEmpty.optional().describe("Visible action or exact spoken words used to measure the entrance and release"),
+    trigger: nonEmpty2.optional().describe("Visible action or exact spoken words used to measure the entrance and release"),
     gain: external_exports.array(external_exports.object({ atSeconds: musicSeconds, gainDb: external_exports.number().finite().min(-60).max(12) }).strict()).optional(),
     start: musicAnchorSchema.optional(),
     end: musicAnchorSchema.optional(),
-    section: nonEmpty.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
+    section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
     sourceStartSeconds: musicSeconds.optional(),
     fadeInSeconds: musicSeconds.optional(),
     fadeOutSeconds: musicSeconds.optional(),
@@ -56405,19 +56408,19 @@ var storyMusicSchema = external_exports.object({
   }).strict()).optional()
 }).strict();
 var INVISIBLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0\u2800]|(?![\u200c\u200d])\p{Cf}/u;
-var clicheText = (max) => nonEmpty.max(max).refine((text3) => !INVISIBLE.test(text3) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text3), { message: "plain text that shows: no control or invisible characters" });
+var clicheText = (max) => nonEmpty2.max(max).refine((text3) => !INVISIBLE.test(text3) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text3), { message: "plain text that shows: no control or invisible characters" });
 var storyClicheSchema = external_exports.object({
   path: outlinePath,
   uses: external_exports.array(external_exports.object({
     id: external_exports.number().int().positive().optional().describe("The catalogue number cliches.js pick printed"),
     name: clicheText(120).refine((name2) => !/^#\s*\p{Nd}+$/u.test(name2.normalize("NFKC")), { message: "a catalogue number goes in id, not in name" }).optional().describe("Its name in the story language; required for a clich\xE9 that is not in the catalogue"),
-    need: nonEmpty.optional().describe("The job it does in this story, one of the needs cliches.js lists; the catalogue entry's first need when omitted"),
+    need: nonEmpty2.optional().describe("The job it does in this story, one of the needs cliches.js lists; the catalogue entry's first need when omitted"),
     scenes: external_exports.array(external_exports.number().int().positive()).min(1).optional().describe("The scenes it sits on, once they are written"),
-    character: nonEmpty.optional().describe("The cast member a character-type clich\xE9 describes"),
+    character: nonEmpty2.optional().describe("The cast member a character-type clich\xE9 describes"),
     shift: clicheText(300).optional().describe("The one thing this episode changes about it; leave it out when it is played as the catalogue describes"),
     offered: external_exports.boolean().optional().describe("true records a recommendation that is not in the story yet; stated on every write")
   }).strict().refine((use) => use.id !== void 0 || use.name !== void 0, { message: "give the catalogue id, or a name for a clich\xE9 outside the catalogue" })).min(1).optional(),
-  remove: external_exports.array(external_exports.union([external_exports.number().int().positive(), nonEmpty])).min(1).optional().describe("Recorded uses to drop, by catalogue id or by name"),
+  remove: external_exports.array(external_exports.union([external_exports.number().int().positive(), nonEmpty2])).min(1).optional().describe("Recorded uses to drop, by catalogue id or by name"),
   none: clicheText(300).optional().describe("Records that this episode uses no clich\xE9, and why; it replaces the list"),
   basis: external_exports.literal("user").optional().describe("The user picked these from a recommendation or asked for them")
 }).strict().refine((args) => args.none === void 0 || !args.uses && !args.remove, { message: "none replaces the whole list \u2014 give it alone" });
@@ -56425,9 +56428,9 @@ var shotCharactersSchema = external_exports.object({
   path: outlinePath,
   shots: external_exports.array(external_exports.object({
     id: shotIdSchema,
-    characters: external_exports.array(nonEmpty).max(4).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").describe("Principal characters on screen, subject first; [] when nobody from the cast is on screen"),
-    expression: external_exports.record(nonEmpty, nonEmpty).optional().describe("Each listed character's visible state as the shot opens, in English physical cues read from the scene's situation: brows, eyes, mouth, posture. Silent listeners and bystanders too. An earlier call's entry stays when omitted."),
-    bystanders: external_exports.array(nonEmpty).max(2).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").optional().describe("Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. With characters, at most four cast members appear in the shot. Omit to keep the current list, or use [] to clear it."),
+    characters: external_exports.array(nonEmpty2).max(4).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").describe("Principal characters on screen, subject first; [] when nobody from the cast is on screen"),
+    expression: external_exports.record(nonEmpty2, nonEmpty2).optional().describe("Each listed character's visible state as the shot opens, in English physical cues read from the scene's situation: brows, eyes, mouth, posture. Silent listeners and bystanders too. An earlier call's entry stays when omitted."),
+    bystanders: external_exports.array(nonEmpty2).max(2).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").optional().describe("Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. With characters, at most four cast members appear in the shot. Omit to keep the current list, or use [] to clear it."),
     extras: external_exports.string().optional().describe(`Unnamed people in the frame, in English: how many, what they look like and what they are doing ("six children in orange bibs chasing a ball across the pitch"). The image and video prompts draw them from these words, without a reference. An earlier call's text stays when omitted; "" clears it.`)
   }).strict()).min(1)
 }).strict();
@@ -56436,18 +56439,18 @@ var shotDialogueSchema = external_exports.object({
   shots: external_exports.array(external_exports.object({
     id: shotIdSchema,
     lines: external_exports.array(external_exports.object({
-      id: nonEmpty.optional().describe("Stable line id to revise; omitted ids are assigned"),
-      sentenceId: nonEmpty.optional().describe("Shared original sentence ID for consecutive fragments"),
+      id: nonEmpty2.optional().describe("Stable line id to revise; omitted ids are assigned"),
+      sentenceId: nonEmpty2.optional().describe("Shared original sentence ID for consecutive fragments"),
       spokenSeconds: external_exports.number().finite().positive().optional().describe("Measured or rehearsed delivery of these words, including internal pauses"),
-      speaker: nonEmpty.describe("The character who speaks \u2014 a narrator is a character too"),
-      tts: nonEmpty.describe("The spoken line, in the video's language"),
+      speaker: nonEmpty2.describe("The character who speaks \u2014 a narrator is a character too"),
+      tts: nonEmpty2.describe("The spoken line, in the video's language"),
       sub: external_exports.string().optional().describe("The written notation when it differs from tts"),
       voiceoverKind: external_exports.literal("inner_thought").nullable().optional().describe("Private thought in this character\u2019s voice; null clears the designation"),
       delivery: external_exports.enum(["voiceover", "on_screen", "off_screen"]).optional().describe("Default: on_screen for one of the shot's characters, voiceover for anyone else")
     }).strict()).describe("Every line of the shot in spoken order; [] makes it silent")
   }).strict()).min(1)
 }).strict();
-var choice = external_exports.object({ id: nonEmpty, reason: nonEmpty }).strict();
+var choice = external_exports.object({ id: nonEmpty2, reason: nonEmpty2 }).strict();
 var shotViewContract = () => loadFromHere2(join6(REFERENCES_DIR, "shot-view.js"));
 var shotViewSchema = external_exports.custom().superRefine((view, ctx) => {
   const issues = shotViewContract().validate(view);
@@ -56467,7 +56470,7 @@ var shotIconsSchema = external_exports.object({
     size: tuple(V.SCALES).optional().describe("Optical scale of the opening crop"),
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
-    why: nonEmpty.optional().describe("Why this size for this shot"),
+    why: nonEmpty2.optional().describe("Why this size for this shot"),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
     optics: external_exports.object({ lensMm: external_exports.number().positive().optional(), fStop: external_exports.number().positive().optional(), focusDistanceM: external_exports.number().positive().optional() }).strict().nullable().optional().describe("Measured or intended shot optics, only when specified"),
     soundPerspective: perspectiveSchema.nullable().optional(),
@@ -56475,21 +56478,21 @@ var shotIconsSchema = external_exports.object({
     backgroundView: external_exports.enum(["front", "back"]).optional().describe("Opening camera direction relative to the location sheet: front is its establishing view; back is the opposite view, 180 degrees around the same space. Saved as visual.camera.backgroundView; omitted keeps the choice, initially front."),
     view: shotViewSchema.optional().describe("Content-led opening subject, crop and viewpoint; saved as visual.camera.view"),
     move: external_exports.object({
-      id: nonEmpty,
-      reason: nonEmpty.optional(),
-      target: nonEmpty.optional(),
-      path: nonEmpty.optional(),
-      on: nonEmpty.optional(),
-      end: nonEmpty.optional(),
+      id: nonEmpty2,
+      reason: nonEmpty2.optional(),
+      target: nonEmpty2.optional(),
+      path: nonEmpty2.optional(),
+      on: nonEmpty2.optional(),
+      end: nonEmpty2.optional(),
       dollyDirection: external_exports.enum(["in", "out"]).optional(),
       amplitude: external_exports.enum(["small", "medium", "large", "full", "micro"]).optional(),
       scale: external_exports.number().min(0.9).max(1.1).optional(),
       speed: external_exports.enum(["very slow", "slow", "steady", "fast", "very fast"]).optional()
     }).strict().refine((v) => v.id === "camera.static" || !!v.reason, "a camera move carries its reason; only camera.static may go without one").nullable().optional().describe(`A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold \u2026). On a shot-video board this is the shot's camera work and every generated shot states one: a move gives on (its cue), target, path and end, with speed slow, steady or fast; amplitude "micro" is a barely noticed move with on and target, and a micro dolly adds scale; {id:"camera.static", reason} holds the frame. null is refused there.`),
-    focus: choice.extend({ from: nonEmpty.optional(), to: nonEmpty.optional(), on: nonEmpty.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
-    accents: external_exports.array(choice.extend({ on: nonEmpty.optional() }).strict()).optional().describe("Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them"),
+    focus: choice.extend({ from: nonEmpty2.optional(), to: nonEmpty2.optional(), on: nonEmpty2.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
+    accents: external_exports.array(choice.extend({ on: nonEmpty2.optional() }).strict()).optional().describe("Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them"),
     depth: depthSchema.optional(),
-    frames: external_exports.object({ mode: external_exports.enum(["first", "first_last", "reference"]), reason: nonEmpty.optional(), endState: nonEmpty.optional() }).strict().optional().describe("Frame plan: reference is MSR (subject images + start image)"),
+    frames: external_exports.object({ mode: external_exports.enum(["first", "first_last", "reference"]), reason: nonEmpty2.optional(), endState: nonEmpty2.optional() }).strict().optional().describe("Frame plan: reference is MSR (subject images + start image)"),
     next: nextTransitionSchema.optional().describe("Edit between separate cards. For generated takes use story_shot.transitionCue inside a take and story_scene.exitTransition between scenes.")
   }).strict()).min(1)
 }).strict();
@@ -56497,21 +56500,21 @@ var shotImageSchema = external_exports.object({
   path: outlinePath,
   id: shotIdSchema,
   action: external_exports.enum(["generate", "complete"]).default("generate").describe("generate plans/runs a new image; complete adopts a saved host output without generating"),
-  requestId: nonEmpty.optional().describe("The host handoff requestId to complete"),
+  requestId: nonEmpty2.optional().describe("The host handoff requestId to complete"),
   frame: external_exports.enum(["start", "end"]).default("start").describe("start: the first image; end: the last image of a first_last shot"),
-  momentId: nonEmpty.optional().describe("Select the required picture of one moment on a continuous shot."),
+  momentId: nonEmpty2.optional().describe("Select the required picture of one moment on a continuous shot."),
   guideFrame: external_exports.number().int().positive().optional().describe("One-based visual.guideFrames row to generate or complete"),
-  prompt: nonEmpty.optional().describe("What the frame shows, in English: who is where, doing what, facing which way, expression and light"),
-  usedReferenceImages: external_exports.array(nonEmpty).optional().describe("On host completion, report the ordered file paths attached to the actual host image call"),
-  faceCharacter: nonEmpty.optional().describe("With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe"),
+  prompt: nonEmpty2.optional().describe("What the frame shows, in English: who is where, doing what, facing which way, expression and light"),
+  usedReferenceImages: external_exports.array(nonEmpty2).optional().describe("On host completion, report the ordered file paths attached to the actual host image call"),
+  faceCharacter: nonEmpty2.optional().describe("With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe"),
   editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
   reframe: external_exports.boolean().optional().describe("With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction"),
   sourceCrop: external_exports.object({ x: external_exports.number().int().nonnegative(), y: external_exports.number().int().nonnegative(), width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict().optional().describe("With reframe, an inspected rectangle in source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; must fit the source and match output aspect. It becomes the GenAI composition reference, not the final output."),
-  preserve: nonEmpty.optional().describe("Details to preserve when editExisting is true"),
-  location: nonEmpty.optional().describe("SB_DOC.locations id of the place, for the start image; an earlier call's choice stays when omitted, and an end image keeps the start's place"),
+  preserve: nonEmpty2.optional().describe("Details to preserve when editExisting is true"),
+  location: nonEmpty2.optional().describe("SB_DOC.locations id of the place, for the start image; an earlier call's choice stays when omitted, and an end image keeps the start's place"),
   role: external_exports.enum(["shot_reference", "scene_start", "scene_end"]).optional(),
-  bystanders: external_exports.array(nonEmpty).refine((ids) => new Set(ids).size === ids.length, "List each person once").optional().describe("Additional visible cast IDs for this opening image only; each contributes their sheet to image composition."),
-  props: external_exports.array(nonEmpty).optional().describe("SB_DOC.props ids seen in the frame; an earlier call's choice stays when omitted"),
+  bystanders: external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "List each person once").optional().describe("Additional visible cast IDs for this opening image only; each contributes their sheet to image composition."),
+  props: external_exports.array(nonEmpty2).optional().describe("SB_DOC.props ids seen in the frame; an earlier call's choice stays when omitted"),
   size: external_exports.string().regex(/^\d{3,4}x\d{3,4}$/).optional().describe("Output WIDTHxHEIGHT; default 1536x864 for 16:9, 864x1536 for 9:16. Fixed-size GPT models keep their supported preset with a framing warning."),
   reserveUsd: external_exports.number().finite().nonnegative().optional()
 }).strict();
@@ -56519,16 +56522,16 @@ var shotPromptSchema = external_exports.object({
   expectedBoardRevision: reviewedBoardSchema,
   path: outlinePath,
   id: shotIdSchema,
-  start: nonEmpty.optional().describe("The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold"),
+  start: nonEmpty2.optional().describe("The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold"),
   backgroundAction: backgroundAction.nullable().optional(),
-  action: nonEmpty.describe("What happens in the shot, in English: the subjects' movement from the opening picture"),
+  action: nonEmpty2.describe("What happens in the shot, in English: the subjects' movement from the opening picture"),
   motion: external_exports.object({
-    subject: nonEmpty,
-    visibleChange: nonEmpty,
-    beats: external_exports.array(external_exports.object({ state: nonEmpty, at: external_exports.number().finite().nonnegative().optional() }).strict()).min(2)
+    subject: nonEmpty2,
+    visibleChange: nonEmpty2,
+    beats: external_exports.array(external_exports.object({ state: nonEmpty2, at: external_exports.number().finite().nonnegative().optional() }).strict()).min(2)
   }).strict().nullable().optional().describe("Pass null to clear the old subject movement. Otherwise replace the subject action and its ordered visible states. On H3 omit seconds. The final state supplies the shot ending."),
-  end: nonEmpty.optional().describe("The closing picture, in English"),
-  sound: nonEmpty.optional().describe(`Ambient sound and effects, in English; the shot's lines come from shot_dialogue. "no music" is added unless it names music`),
+  end: nonEmpty2.optional().describe("The closing picture, in English"),
+  sound: nonEmpty2.optional().describe(`Ambient sound and effects, in English; the shot's lines come from shot_dialogue. "no music" is added unless it names music`),
   openingPositions: openingPositionsSchema.optional(),
   speakerBindings: external_exports.array(speakerBindingSchema).max(2).optional().describe('MSR speakers as seen in the start image, e.g. [{speaker:"hero",screenPosition:"left",description:"the man in black armor"}]; viewer coordinates, never reference order')
 }).strict();

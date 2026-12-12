@@ -223,17 +223,31 @@ function cameraPredicates(prose: string): string[] {
   return predicates;
 }
 
-export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string; tags?: string[]}, spoken?:string, legacy = false) {
+export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string; tags?: string[]}, spoken?:string, legacy = false, requireEnglish = false) {
   const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
   const seen = new Set<string>();
   return [...cues, ...(acting?.tags || [])].filter((v):v is string => !!v)
     .map(cue => (spoken ? cue.split(spoken).join('the authored line') : cue).trim())
     .filter(cue => {
       const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
-      if (!key || seen.has(key) || nonEnglishOutsideQuotes(cue)) return false;
+      if (!key || seen.has(key)) return false;
+      if (nonEnglishOutsideQuotes(cue)) {
+        if (requireEnglish) throw new Error('video_prompt_language: translate the delivery cue "' + cue + '" into English and preserve the spoken line.');
+        return false;
+      }
       seen.add(key);
       return true;
     }).join(' ');
+}
+// A speaker can return later in the same take. Put their gesture and pauses
+// beside this occurrence of the line, including on a localized board.
+export function sceneTurnDirection(acting?: {
+  vocal?:string; direction?:string; tags?:string[]; visual?:string; leadInSeconds?:number; tailOutSeconds?:number
+}, spoken?:string) {
+  const voice = sceneVoiceDirection(acting,spoken,false,true);
+  const visual = sceneVoiceDirection({direction:acting?.visual},spoken,false,true);
+  return [acting?.leadInSeconds && 'Pause before speaking.',visual && visual !== voice && visual,voice,
+    acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }
 export function scenePromptText(scene: SceneVideoDirection, camera: string | undefined, timeline: string | undefined,
   lines: { speaker?: string; delivery?: string; tts?: string; acting?: {vocal?:string;direction?:string;tags?:string[]} }[], bindTurns: boolean, profile?: Readonly<ScenePromptProfile>) {

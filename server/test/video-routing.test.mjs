@@ -1880,7 +1880,6 @@ async function departureStory(t) {
  const dir=path.join(f.episode,'storyboard');
  const [scene]=f.board.STRUCTURE.scenes;
  Object.assign(f.board.STRUCTURE,{version:'structure-v1',sequences:[{id:'travel',title:'Departure',scenes:[1]}]});
- scene.sequence='travel';
  const words=['Leave at 10:30. Are you ready?', 'Yes.', 'Yes.'];
  const cast=['hero','guest'];
  f.board.STORY={shotVideoVersion:2,shotBoundaryVersion:1,language:'en',title:'Departure'};
@@ -1896,8 +1895,12 @@ async function departureStory(t) {
    moments:poses.slice(0,3).map((visible,i)=>({id:'m'+i,caption:visible,visible,beatKey:'b'+i,pictureNeed:i?'required':'opening'}))};
  const hall={id:'s0002',type:'points',scene:1,duration:3,narration:[],referenceImage:'hall.png',visual:{},
    boundaryBefore:{kind:'editorial_cut',reason:'Return to the empty room after the two friends leave.'},
-   shot:{size:'ms',angle:'eye',cameraWork:card.shot.cameraWork,videoDesign:{action:'The door swings shut.',after:'The door rests against its frame.'}},
+   shot:{size:'ms',angle:'eye',cameraWork:{technique:'camera.static',reason:'Stay on the empty hall until the door shuts.'},videoDesign:{action:'The door swings shut.',after:'The door rests against its frame.'}},
    moments:[{id:'empty',beatKey:'b3',pictureNeed:'opening',visible:poses[3]}]};
+ delete scene.frames;
+ delete scene.videoDirection.referenceContinuity;
+ scene.videoDirection.openingPositions=[];
+ Object.assign(scene,{place:'Hall',time:'Morning',event:'A guest takes the key.',summary:'Two friends leave the room.'});
  f.board.SCENES=[card,hall];
  for(const shot of f.board.SCENES) {
    const rows=shot.visual.guideFrames=shotComposition().guides(shot);
@@ -1910,12 +1913,429 @@ async function departureStory(t) {
    }
  }
  f.save();
- const preview=compositionPreview(f.board,readBoard(dir).sha256,1);
+ const saved=await ROUTES.storyboard_apply({path:dir,expectedSha256:readBoard(dir).sha256,draft:false,dryRun:false});
+ assert.equal(saved.isError,false,saved.content[0].text);
+ const roundtrip=readBoard(dir);
+ assert.deepEqual(roundtrip.win.SCENES.map(c=>c.narration),[card.narration,hall.narration]);
+ Object.assign(f.board,roundtrip.win);
+ const [first,second]=f.board.SCENES;
+ const preview=compositionPreview(f.board,roundtrip.sha256,1);
  assert.equal(preview.status,'ready',JSON.stringify(preview.findings));
  assert.deepEqual(preview.groups.map(g=>g.requiredImages),[3,1]);
- const make=(n,shot=card)=>planManagedVideo({episode:f.episode,sceneNo:1,part:shot.id,requestId:'friends-'+n,maxCostUsd:0});
- return {f,card,hall,words,cast,dir,make};
+ const make=(n,shot=first)=>planManagedVideo({episode:f.episode,sceneNo:1,part:shot.id,requestId:'friends-'+n,maxCostUsd:0});
+ return {f,card:first,hall:second,words,cast,dir,make};
 }
+
+test('a continuous shot keeps literal braces in native dialogue through gateway resolution',async t=>{
+ const {f,make,card}=await departureStory(t);
+ for(const [i,tts] of ['The word is {guest.face}.','Enter {{name}} exactly as written.','Leave a single } here.'].entries()){
+   card.narration[0].tts=tts;
+   Object.assign(f.board.STRUCTURE.scenes[0].pictureBeats[0].sourceSpeech,{source:tts,text:tts,end:tts.length});
+   delete card.videoDirection;
+   f.save();
+   const plan=await make('braces-'+i);
+   assert.ok(plan.sceneRequest.prompt.includes('"'+tts+'"'),tts);
+   assert.ok(plan.promptTemplate.includes('"'+tts+'"'));
+   card.videoDirection={prompt:plan.promptTemplate};
+   f.save();
+   assert.equal((await make('braces-stored-'+i)).sceneRequest.prompt,plan.sceneRequest.prompt);
+ }
+});
+
+test('a continuous shot reports an untranslated acting cue before approval',async t=>{
+ const {f,make,card}=await departureStory(t);
+ for(const acting of [{direction:'조용히 속삭인다.'},{vocal:'quiet',direction:'낮게'},{vocal:'속삭인다.',direction:'Softly.'}]){
+   card.narration[0].acting=acting;
+   f.save();
+   await assert.rejects(make('translate'),/video_prompt_language/);
+ }
+ card.narration[0].acting={direction:'Whisper softly.'};
+ f.save();
+ assert.match((await make('translated')).sceneRequest.prompt,/Whisper softly/i);
+});
+
+test('a spoken turn never substitutes for the visible action or the final state',async t=>{
+ const {f,card,make}=await departureStory(t);
+ const episode=f.episode;
+ card.shot.render={mode:'generated_video'};
+ Object.assign(f.board.STORY,{hookContractVersion:1,primaryHookType:'in_medias_res'});
+ const action=card.shot.videoDesign.action;
+ const after=card.shot.videoDesign.after='The suitcase stays behind.';
+ const lines=[action,after,'He said "go."'];
+ for(const [i,tts] of lines.entries()){
+   card.narration[i].tts=tts;
+   Object.assign(f.board.STRUCTURE.scenes[0].pictureBeats[i].sourceSpeech,{source:tts,text:tts,end:tts.length});
+ }
+ f.save();
+ const base=await make('shared');
+ const read=async()=>JSON.parse((await ROUTES.prompt_read({episode})).content[0].text);
+ const {sha256,boardRevision}=await read();
+ const shortened=base.promptTemplate.split('\n').map(row=>row.includes('in the voice of')?row:
+   row.replace(action,'').replace(after,'')).join('\n');
+ assert.notEqual(shortened,base.promptTemplate);
+ const saved=await ROUTES.prompt_write({episode,expectedSha256:sha256,expectedBoardRevision:boardRevision,
+   videoPrompts:[{sceneNo:1,part:card.id,prompt:shortened}]});
+ assert.ok(!saved.isError,saved.content[0].text);
+ const plan=await make('restored');
+ const verify=body=>{
+   for(const cue of [action,after]){
+     assert.ok(body.includes('"'+cue+'"'),cue+' in speech');
+     assert.ok(body.replace('"'+cue+'"','').includes(cue),cue+' in direction');
+   }
+ };
+ let calls=0;
+ await f.execute(plan,async(_,args)=>{
+   calls++;
+   verify(args.prompt);
+   return {isError:true,terminal:true,content:[]};
+ });
+ assert.equal(calls,1);
+ verify(plan.promptTemplate);
+ verify(plan.sceneRequest.prompt);
+});
+
+test('v2 native gesture and pause cues follow the actual turn of a returning speaker', async t=>{
+ const {f,card,make}=await departureStory(t);
+ const visual='He turns over the key.';
+ const acting={visual,leadInSeconds:1,tailOutSeconds:1};
+ const [first,,last]=card.narration;
+ first.acting=acting;
+ f.save();
+ const opening=await make('turn-one');
+ delete first.acting;
+ last.acting=acting;
+ f.save();
+ const ending=await make('turn-three');
+ const inspect=(body,expected)=>{
+   const at=[...body.matchAll(/in the voice of /g)].map(m=>m.index);
+   assert.equal(at.length,3);
+   for(const cue of [visual,'Pause before speaking.','Let the reaction play after the line.']){
+     assert.equal(body.split(cue).length,2,cue);
+     assert.equal(at.filter(position=>position<body.indexOf(cue)).length,expected,cue);
+   }
+ };
+ for(const [n,plan] of [[0,opening],[2,ending]]){
+   inspect(plan.promptTemplate,n);
+   inspect(plan.sceneRequest.prompt,n);
+ }
+ card.videoDirection={prompt:opening.promptTemplate};
+ f.save();
+ await assert.rejects(make('wrong-cue'),/scene_dialogue_direction|shot_prompt_stale/);
+ card.videoDirection={prompt:ending.promptTemplate};
+ f.save();
+ const stored=await make('right-cue');
+ let sent=0;
+ await f.execute(stored,async(_,args)=>{
+   inspect(args.prompt,2);
+   sent++;
+   return {isError:true,terminal:true,content:[]};
+ });
+ assert.equal(sent,1);
+});
+
+test('continuous drafts reject an unstaged edit or a contradictory speech instruction before saving and sending',async t=>{
+ const {f,card,dir,make}=await departureStory(t);
+ card.shot.render={mode:'generated_video'};
+ Object.assign(f.board.STORY,{hookContractVersion:1,primaryHookType:'in_medias_res'});
+ f.save();
+ const original=await make('draft-check');
+ const episode=f.episode;
+ const approved=()=>approveVideo({episode,planIds:[original.id],request:'Approve this performance only.'});
+ approved();
+ let submitted=0;
+ const dispatch=async()=>{submitted++;return {isError:true,terminal:true,content:[]};};
+ const {sha256,boardRevision}=JSON.parse((await ROUTES.prompt_read({episode})).content[0].text);
+ const save=prompt=>ROUTES.prompt_write({episode,expectedSha256:sha256,expectedBoardRevision:boardRevision,
+   videoPrompts:[{sceneNo:1,part:card.id,prompt}]});
+ const action=card.shot.videoDesign.action;
+ for(const [text,problem] of [
+   ['Time jump to the following morning.',/shot_setup_change/],
+   ['Overhead angle. Then a side angle of the guest.',/shot_setup_change/],
+   ['Aerial view of the station. Interior wide shot of the hallway.',/shot_setup_change/],
+   ['Match the action across a splice to the train.',/shot_setup_change/],
+   ['Do not speak the final line.',/scene_dialogue_direction/],
+   ['Repeat the last reply three times.',/scene_dialogue_direction/],
+   ['The guest replies: Goodbye.',/scene_dialogue_direction/],
+   ['Skip the first turn.',/scene_dialogue_direction/],
+   ['Swap the voices of the two speakers.',/scene_dialogue_direction/],
+ ]){
+   const prompt=original.promptTemplate.replace(action,action+' '+text);
+   assert.notEqual(prompt,original.promptTemplate);
+   await assert.rejects(save(prompt),problem,text);
+   assert.equal(readBoard(dir).sha256,sha256);
+   card.videoDirection={prompt};
+   f.save();
+   await assert.rejects(make('changed-draft'),problem,text);
+   assert.throws(approved,/shot_setup_change|scene_dialogue_direction|video_plan_stale|shot_prompt_stale/);
+   await assert.rejects(f.execute(original,dispatch),/shot_setup_change|scene_dialogue_direction|video_plan_stale|shot_prompt_stale/);
+   delete card.videoDirection;
+   f.save();
+ }
+ assert.equal(submitted,0);
+ const natural=original.promptTemplate.replace(action,action+' She looks back after the last line. Do not repeat the dialogue.');
+ const result=await save(natural);
+ assert.ok(!result.isError,result.content[0].text);
+ assert.match((await make('approved-direction')).sceneRequest.prompt,/She looks back after the last line/);
+});
+
+test('an edit in a single shot cannot reach dispatch through an action or a saved draft',async t=>{
+ const {f,card,dir,make}=await departureStory(t);
+ card.shot.render={mode:'generated_video'};
+ Object.assign(f.board.STORY,{hookContractVersion:1,primaryHookType:'in_medias_res'});
+ f.save();
+ const original=await make('initial');
+ const episode=f.episode;
+ const approved=()=>approveVideo({episode,planIds:[original.id],request:'Approve only this take.'});
+ approved();
+ let calls=0;
+ const dispatch=async()=>{calls++;return {isError:true,terminal:true,content:[]};};
+ const action=card.shot.videoDesign.action;
+ const before=readBoard(dir).sha256;
+ for(const words of ['She exits. Straight cut. Outside the guest waves.', 'They leave. Switch to a high-angle shot of the street.',
+      'Cut once to a close-up of the key.',
+      'Cut mid-sentence to the guest.',
+      'Insert a close-up of the key between the two replies.',
+      'The guest takes the key. An insert shows the key turning in the lock. Resume on the friends as they leave.',
+      'The friends leave. Fade out. The street fades in.',
+      'The friends leave. Wipe left. Another street comes into view.',
+      'A shot of the guest follows a shot of the host.',
+      'A shot of the host followed by a shot of the guest.',
+      'The host accepts the key. Crossfade. An exterior view shows the friends walking down the street.',
+      'Smash to black.',
+      'Dip through white.',
+      'The picture dissolves. Another room appears.',
+      'Alternate between a locked close-up of the key and a locked wide shot of the street.',
+      'The two views alternate on every line.',
+      'A locked close-up of the key followed by a fixed wide shot of the hall.',
+      'We see a close-up of the key, then a wide shot of the street.',
+      'Show two shots in succession.',
+      'Shot A: The guest holds the key. Shot B: The host opens the door.',
+      'Use shot/reverse shot.',
+      'Crossfade between the friends and a close-up of the road.',
+      'We see three successive setups, each from a different side.',
+      'Make a brief montage of her arrival.',
+      'Dissolve between two fixed framings.',
+      'Use four quick shots.',
+      'Use a shot / reverse-shot sequence.',
+      'Switch camera angles immediately from camera A on the key to camera B on the hallway.',
+      'Show the guest from camera two, then return to the first camera.',
+      'From a second camera across the street, show the guest through the window.',
+      'Splice in a very brief wide shot.']){
+   const result=await ROUTES.shot_prompt({path:dir,id:card.id,action:words});
+   assert.ok(result.isError,result.content[0].text);
+   assert.match(result.content[0].text,/shot_setup_change/);
+   assert.equal(readBoard(dir).sha256,before);
+   for(const field of ['action','prompt']){
+     if(field==='action')card.shot.videoDesign.action=words;
+     else card.videoDirection={prompt:original.promptTemplate+'\n'+words};
+     f.save();
+     await assert.rejects(make('changed-'+field),/shot_setup_change/);
+     assert.throws(approved,/shot_setup_change|video_plan_stale|shot_prompt_stale/);
+     await assert.rejects(f.execute(original,dispatch),/shot_setup_change|video_plan_stale|shot_prompt_stale/);
+     delete card.videoDirection;
+     card.shot.videoDesign.action=action;
+     f.save();
+   }
+ }
+ assert.equal(calls,0);
+});
+
+test('v2 rehearsed speech controls preview, planning, stale approval and the 14 second boundary',async t=>{
+ const {f,card,dir,make}=await departureStory(t);
+ const {compositionPreview}=await import('../dist/shot-composition.js');
+ card.shot.render={mode:'generated_video'};
+ Object.assign(f.board.STORY,{hookContractVersion:1,primaryHookType:'in_medias_res'});
+ delete card.edit;
+ f.save();
+ const write=times=>ROUTES.shot_dialogue({path:dir,shots:[{id:card.id,lines:card.narration.map(({id,speaker,tts,delivery},i)=>
+   ({id,speaker,tts,delivery,spokenSeconds:times[i]}))}]});
+ const prior=readBoard(dir).sha256;
+ const tooLong=await write([8,3,3.25]);
+ assert.ok(tooLong.isError,tooLong.content[0].text);
+ assert.match(tooLong.content[0].text,/shot_over_14s/);
+ assert.equal(readBoard(dir).sha256,prior);
+ const saved=await write([8,3,3]);
+ assert.ok(!saved.isError,saved.content[0].text);
+ const current=readBoard(dir);
+ const preview=compositionPreview(current.win,current.sha256,1);
+ assert.equal(preview.status,'ready',JSON.stringify(preview.findings));
+ assert.equal(preview.groups[0].seconds,14);
+ reviewedFixture(f.episode);
+ const planned=await make('rehearsed');
+ assert.equal(preview.groups[0].frames,336);
+ assert.equal(planned.args.shots[0].frames,genaiSceneFrames(336,'minimax-h3',true));
+ const approve=()=>approveVideo({episode:f.episode,planIds:[planned.id],request:'Use the rehearsed delivery.'});
+ approve();
+ Object.assign(f.board,current.win);
+ f.board.SCENES[0].narration[2].spokenSeconds=3.25;
+ f.save();
+ const late=readBoard(dir);
+ assert.equal(compositionPreview(late.win,late.sha256,1).status,'blocked');
+ await assert.rejects(make('slower'),/shot_over_14s/);
+ assert.throws(approve,/shot_over_14s|video_plan_stale/);
+ let called=0;
+ await assert.rejects(f.execute(planned,async()=>{called++;return {isError:true,terminal:true,content:[]};}),/shot_over_14s|video_plan_stale/);
+ assert.equal(called,0);
+});
+
+test('a stored v2 shot must cover the entire locked source before preview, planning and dispatch',async t=>{
+ const {f,make,card,dir,words}=await departureStory(t);
+ const {compositionPreview}=await import('../dist/shot-composition.js');
+ const p=await make('complete');
+ const approve=()=>approveVideo({episode:f.episode,planIds:[p.id],request:'Approve the entire exchange.'});
+ approve();
+ const source=f.board.STRUCTURE.scenes[0].pictureBeats[0].sourceSpeech;
+ let sent=0;
+ const dispatch=async()=>{sent++;return {isError:true,terminal:true,content:[]};};
+ for(const [key,start,end] of [['suffix',0,15],['prefix',16,words[0].length],['offset',0,14]]){
+   const text=key==='offset'?words[0]:words[0].slice(start,end);
+   Object.assign(source,{text,start,end});
+   card.narration[0].tts=text;
+   f.save();
+   const {win,sha256}=readBoard(dir);
+   const preview=compositionPreview(win,sha256,1);
+   assert.equal(preview.status,'blocked',key);
+   assert.ok(preview.findings.some(issue=>issue.code==='shot_source_speech_changed'));
+   await assert.rejects(make('incomplete-'+key),/shot_source_speech_changed/);
+   assert.throws(approve,/shot_source_speech_changed|video_plan_stale/);
+   await assert.rejects(f.execute(p,dispatch),/shot_source_speech_changed|video_plan_stale/);
+ }
+ assert.equal(sent,0);
+});
+
+test('a quoted action cue cannot replace an attributed turn on a continuous shot',async t=>{
+ const {f,card,dir,make,words}=await departureStory(t);
+ card.shot.render={mode:'generated_video'};
+ Object.assign(f.board.STORY,{hookContractVersion:1,primaryHookType:'in_medias_res'});
+ f.save();
+ const episode=f.episode,id=card.id;
+ const save=async prompt=>{
+   const {sha256,boardRevision}=JSON.parse((await ROUTES.prompt_read({episode})).content[0].text);
+   return ROUTES.prompt_write({episode,expectedSha256:sha256,expectedBoardRevision:boardRevision,videoPrompts:[{sceneNo:1,part:id,prompt}]});
+ };
+ const action='On "'+words[0]+'" the guest takes the key.';
+ const wrote=await ROUTES.shot_prompt({path:dir,id,action});
+ assert.ok(!wrote.isError,wrote.content[0].text);
+ reviewedFixture(episode);
+ const {promptTemplate}=await make('cue');
+ const missing=promptTemplate.split('\n').filter(row=>!row.includes('{hero.voice}: "' + words[0] + '"')).join('\n');
+ assert.ok(missing.includes(action));
+ assert.notEqual(missing,promptTemplate);
+ const prior=readBoard(dir);
+ await assert.rejects(save(missing),/scene_camera_speech|scene_dialogue/);
+ assert.equal(readBoard(dir).sha256,prior.sha256);
+ Object.assign(f.board,prior.win);
+ f.board.SCENES[0].videoDirection={prompt:missing};
+ f.save();
+ await assert.rejects(make('missing'),/scene_dialogue|scene_camera_speech|scene_native_speech_required/);
+ delete f.board.SCENES[0].videoDirection;
+ f.save();
+ reviewedFixture(episode);
+ const saved=await save(promptTemplate);
+ assert.ok(!saved.isError,saved.content[0].text);
+ const plan=await make('with-cue');
+ approveVideo({episode,planIds:[plan.id],request:'Approve the complete exchange.'});
+ let calls=0;
+ await f.execute(plan,async(_,args)=>{
+   calls++;
+   assert.ok(args.prompt.includes(action));
+   assert.ok(args.prompt.includes('{hero.voice}: "'+words[0]+'"'));
+   return {isError:true,terminal:true,content:[]};
+ });
+ assert.equal(calls,1);
+});
+
+test('a nested quote inside approved dialogue keeps a continuous shot intact',async t=>{
+ const {f,make,card}=await departureStory(t);
+ const tts='Did you say, "Cut to the chase"?';
+ card.narration[0].tts=tts;
+ Object.assign(f.board.STRUCTURE.scenes[0].pictureBeats[0].sourceSpeech,{source:tts,text:tts,end:tts.length});
+ f.save();
+ const plan=await make('nested');
+ assert.ok(plan.args.prompt.includes(tts));
+ card.videoDirection={prompt:plan.promptTemplate};
+ f.save();
+ assert.equal((await make('quoted')).args.prompt,plan.args.prompt);
+ card.videoDirection.prompt+=' Cut to the guest.';
+ f.save();
+ await assert.rejects(make('real-cut'),/shot_setup_change/);
+});
+
+test('lettering on a guide remains visible when a spoken word or phrase matches it',async t=>{
+ const {f,make,card}=await departureStory(t);
+ const {momentImageBasis}=await import('../dist/shot-image-basis.js');
+ const guide=card.visual.guideFrames[1];
+ for(const [i,visible] of ['The door reads “Yes.”','On the key is “10:30”.',
+    'The panel has four separate lines, “Open”, “Today”, “Time”, then a large gold “10:30”.'].entries()){
+   card.moments[1].visible=guide.picture=visible;
+   guide.basis=momentImageBasis(card,card.moments[1].id,f.board);
+   f.save();
+   const plan=await make('letter-'+i);
+   for(const prompt of [plan.args.prompt,plan.sceneRequest.prompt]){
+     assert.ok(prompt.includes(visible));
+     assert.match(prompt,/only visible writing is the quoted words/);
+     assert.doesNotMatch(prompt,/image text-free|no letters/);
+   }
+   const read=JSON.parse((await ROUTES.prompt_read({episode:f.episode})).content[0].text);
+   const saved=await ROUTES.prompt_write({episode:f.episode,expectedSha256:read.sha256,expectedBoardRevision:read.boardRevision,
+     videoPrompts:[{sceneNo:1,part:card.id,prompt:plan.promptTemplate}]});
+   assert.ok(!saved.isError,saved.content[0].text);
+   assert.match((await make('saved-'+i)).args.prompt,/only visible writing is the quoted words/);
+ }
+});
+
+test('native H3 keeps the approved delivery next to the attributed words',async t=>{
+ const {f,card,make,dir}=await departureStory(t);
+ card.shot.render={mode:'generated_video'};
+ Object.assign(f.board.STORY,{hookContractVersion:1,primaryHookType:'in_medias_res'});
+ card.narration[1].acting={direction:'Whisper.'};
+ f.save();
+ const episode=f.episode,part=card.id;
+ const {promptTemplate}=await make('whisper');
+ const save=async prompt=>{
+   const {sha256,boardRevision}=JSON.parse((await ROUTES.prompt_read({episode})).content[0].text);
+   return ROUTES.prompt_write({episode,expectedSha256:sha256,expectedBoardRevision:boardRevision,videoPrompts:[{sceneNo:1,part,prompt}]});
+ };
+ const hash=readBoard(dir).sha256;
+ for(const direction of ['Do not speak the next line.', 'Shout at full volume.']){
+   const prompt=promptTemplate.replace('Whisper.\n','Whisper.\n'+direction+'\n');
+   assert.notEqual(prompt,promptTemplate);
+   await assert.rejects(save(prompt),/scene_dialogue_direction/);
+   assert.equal(readBoard(dir).sha256,hash);
+   card.videoDirection={prompt};
+   f.save();
+   await assert.rejects(make('interrupted'),/scene_dialogue_direction/);
+   delete card.videoDirection;
+   f.save();
+ }
+ const ok=await save(promptTemplate);
+ assert.ok(!ok.isError,ok.content[0].text);
+ assert.match((await make('ready')).sceneRequest.prompt,/Whisper\.\n.*<Audio 2>:/);
+});
+
+test('a saved v2 H3 prompt keeps the current acting cue on its own turn', async t=>{
+ const {card,make,f}=await departureStory(t);
+ const initial=await make('initial');
+ card.videoDirection={prompt:initial.promptTemplate};
+ card.narration[1].acting={direction:'Whisper.'};
+ f.save();
+ await assert.rejects(make('no-cue'),/scene_dialogue_direction: .*line 2 by guest/);
+ delete card.videoDirection;
+ f.save();
+ const current=await make('recomposed');
+ assert.equal(current.sceneRequest.shots[0].dialogue[1].direction,'Whisper.');
+ assert.match(current.args.prompt,/Whisper\.\n.*\{guest.voice\}/);
+ card.videoDirection={prompt:current.promptTemplate};
+ f.save();
+ assert.equal((await make('saved')).args.prompt,current.args.prompt);
+ card.videoDirection.prompt='Whisper.\n'+initial.promptTemplate;
+ f.save();
+ await assert.rejects(make('wrong-turn'),/scene_dialogue_direction/);
+ card.videoDirection.prompt=current.promptTemplate;
+ card.narration[1].acting.vocal='Breathless.';
+ f.save();
+ await assert.rejects(make('changed-cue'),/scene_dialogue_direction/);
+});
 
 test('a v2 H3 prompt checks the assigned speaker and delivery even for a repeated reply outside the frame', async t=>{
  const {card,make,f}=await departureStory(t);
@@ -1954,6 +2374,213 @@ test('a v2 H3 prompt checks the assigned speaker and delivery even for a repeate
    await assert.rejects(saved('shown'),/scene_dialogue_speaker/);
    delete card.videoDirection;
  }
+});
+
+function retake(f,name='retake') {
+ const episode=path.join(f.episode,'.work',name);
+ fs.mkdirSync(path.join(episode,'.work'),{recursive:true});
+ fs.cpSync(path.join(f.episode,'storyboard'),path.join(episode,'storyboard'),{recursive:true});
+ fs.copyFileSync(path.join(f.episode,'.work/model-settings.json'),path.join(episode,'.work/model-settings.json'));
+ reviewedFixture(episode);
+ const plan=requestId=>planManagedVideo({episode,sceneNo:1,part:'s0001',requestId,maxCostUsd:0});
+ const approve=p=>approveVideo({episode,planIds:[p.id],request:'Approve this rehearsal.'});
+ return {episode,plan,approve,execute:(p,dispatch)=>executeVideo({episode,planId:p.id},dispatch)};
+}
+
+test('v2 direction and saved prompts share one opening and a changed action needs a fresh draft', async t=>{
+ const {f,card,dir,make}=await departureStory(t);
+ card.shot.render={mode:'generated_video'};
+ Object.assign(f.board.STORY,{hookContractVersion:1,primaryHookType:'in_medias_res'});
+ f.save();
+ const id=card.id,episode=f.episode;
+ const base=await make('initial');
+ const read=async()=>JSON.parse((await ROUTES.prompt_read({episode})).content[0].text);
+ const save=async prompt=>{
+   const {sha256,boardRevision}=await read();
+   return ROUTES.prompt_write({episode,expectedSha256:sha256,expectedBoardRevision:boardRevision,videoPrompts:[{sceneNo:1,part:id,prompt}]});
+ };
+ const edit=options=>ROUTES.shot_prompt({path:dir,id,action:card.shot.videoDesign.action,...options});
+ const before=readBoard(dir).sha256;
+ await assert.rejects(async()=>edit({start:'The host stands with a red suitcase next to the guest.'}),/shot_opening_conflict/);
+ assert.equal(readBoard(dir).sha256,before);
+ const initial=await save(base.promptTemplate);
+ assert.ok(!initial.isError,initial.content[0].text);
+ const p=await make('prior');
+ approveVideo({episode,planIds:[p.id],request:'Approve this rehearsal.'});
+ const prior=(await read()).videoPrompts[0].prompt;
+ const action='The guest pockets the key before the two friends leave the room.';
+ const end='A suitcase remains in the doorway.';
+ const wrote=await edit({action,end});
+ assert.ok(!wrote.isError,wrote.content[0].text);
+ reviewedFixture(episode);
+ const draft=(await read()).videoPrompts[0];
+ assert.equal(draft.prompt,prior);
+ assert.equal(draft.refreshRequired,true);
+ let sent=0;
+ const dispatch=async(_,args)=>{
+   sent++;
+   assert.ok(args.prompt.includes(action));
+   assert.ok(args.prompt.includes(end));
+   return {isError:true,terminal:true,content:[{type:'text',text:'Fixture response'}]};
+ };
+ await assert.rejects(make('unchanged'),/shot_prompt_stale/);
+ assert.throws(()=>approveVideo({episode,planIds:[p.id],request:'Approve old text.'}),/shot_prompt_stale|video_plan_stale/);
+ await assert.rejects(executeVideo({episode,planId:p.id},dispatch),/shot_prompt_stale|video_plan_stale/);
+ assert.equal(sent,0);
+ await assert.rejects(save(prior),/shot_prompt_stale/);
+ const cosmetic=prior.replace('Let each line finish naturally.', 'Let each turn finish naturally.');
+ assert.notEqual(cosmetic,prior);
+ for(const draft of [cosmetic,cosmetic+'\n'+action,cosmetic+'\n'+end]) {
+   await assert.rejects(save(draft),/shot_prompt_stale/);
+   assert.equal((await read()).videoPrompts[0].refreshRequired,true);
+   await assert.rejects(make('still-stale'),/shot_prompt_stale/);
+ }
+ const updated=await save(prior.replace(card.shot.videoDesign.action,action)+'\n'+end);
+ assert.ok(!updated.isError,updated.content[0].text);
+ assert.ok(!(await read()).videoPrompts[0].refreshRequired);
+ const revised=await make('revised');
+ await f.execute(revised,dispatch);
+ assert.equal(sent,1);
+});
+
+test('a v2 retake follows the original action and closing state while a caption edit stays local', async t=>{
+ const {f,card,dir,make}=await departureStory(t);
+ card.shot.render={mode:'generated_video'};
+ Object.assign(f.board.STORY,{hookContractVersion:1,primaryHookType:'in_medias_res'});
+ f.save();
+ const copy=retake(f);
+ const approved=await copy.plan('original');
+ copy.approve(approved);
+ const pending=await copy.plan('pending');
+ card.moments[0].caption='The friends prepare to leave.';
+ f.save();
+ await copy.plan('caption');
+ let calls=0;
+ const submit=async()=>{calls++;return result;};
+ const original=card.shot.videoDesign.action;
+ for(const [key,change,word] of [
+   ['action',{action:'The guest pockets the key before the two friends leave the room.'},'pockets'],
+   ['ending',{action:original,end:'A suitcase remains in the doorway.'},'suitcase']
+ ]) {
+   f.save();
+   const write=await ROUTES.shot_prompt({path:dir,id:card.id,...change});
+   assert.equal(write.isError,false,write.content[0].text);
+   const design=readBoard(dir).win.SCENES[0].shot.videoDesign;
+   assert.equal(design.action,change.action);
+   if(change.end)assert.equal(design.after,change.end);
+   reviewedFixture(f.episode);
+   assert.ok((await make(key)).args.prompt.includes(word),key);
+   await assert.rejects(copy.plan(key),/scene_split_required/);
+   assert.throws(()=>copy.approve(pending),/scene_split_required/);
+   await assert.rejects(copy.execute(approved,submit),/scene_split_required/);
+   assert.equal(calls,0);
+ }
+});
+
+test('a v2 production copy follows the original moments, speakers and delivered words up to dispatch', async t=>{
+ const {f,card}=await departureStory(t);
+ const copy=retake(f);
+ const approved=await copy.plan('approved');
+ copy.approve(approved);
+ const pending=await copy.plan('pending');
+ const line=card.narration[1], source=f.board.STRUCTURE.scenes[0].pictureBeats[1].sourceSpeech;
+ line.delivery='off_screen';
+ f.save();
+ await assert.rejects(copy.plan('delivery'),/scene_split_required/);
+ line.delivery='on_screen';
+ line.acting={direction:'Whisper.'};
+ f.save();
+ await assert.rejects(copy.plan('acting'),/scene_split_required/);
+ delete line.acting;
+ let calls=0;
+ const submit=async()=>{calls++;return result;};
+ line.spokenSeconds=2.75;
+ f.save();
+ await assert.rejects(copy.plan('reading'),/scene_split_required/);
+ assert.throws(()=>copy.approve(pending),/scene_split_required/);
+ await assert.rejects(copy.execute(approved,submit),/scene_split_required/);
+ line.spokenSeconds=14+1/24;
+ f.save();
+ await assert.rejects(copy.plan('long-reading'),/shot_over_14s/);
+ assert.throws(()=>copy.approve(pending),/shot_over_14s/);
+ await assert.rejects(copy.execute(approved,submit),/shot_over_14s/);
+ delete line.spokenSeconds;
+ line.tts=source.source=source.text='No. I need the key.';
+ source.end=line.tts.length;
+ f.save();
+ await assert.rejects(copy.plan('changed'),/scene_split_required/);
+ assert.throws(()=>copy.approve(pending),/scene_split_required/);
+ await assert.rejects(copy.execute(approved,submit),/scene_split_required/);
+ assert.equal(calls,0);
+ const short=retake(f,'short');
+ const dir=path.join(short.episode,'storyboard'),{win}=readBoard(dir);
+ const first=win.SCENES[0];
+ first.narration.splice(1,1);
+ first.moments.splice(1,1);
+ first.visual.guideFrames.splice(1,1);
+ win.STRUCTURE.scenes[0].pictureBeats.splice(1,1);
+ fs.writeFileSync(path.join(dir,'scenes.js'),Object.entries(win).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
+ reviewedFixture(short.episode);
+ await assert.rejects(short.plan('missing'),/scene_split_required/);
+});
+
+test('a v2 shot shares the last attempt across the original episode and its production copies', async t=>{
+ const {f,make}=await departureStory(t);
+ const copy=retake(f), other=retake(f,'other');
+ let calls=0;
+ const submit=async()=>{calls++;return {isError:true,terminal:true,content:[{type:'text',text:'Rejected fixture'}]};};
+ await f.execute(await make('first'),submit);
+ for (const name of ['second','third','fourth']) {
+   const take=await copy.plan(name);
+   copy.approve(take);
+   await copy.execute(take,submit);
+ }
+ // A completed production folder can be archived before the next rehearsal.
+ const records=Object.values(f.state().copyAttempts);
+ assert.equal(records.length,3);
+ assert.ok(records.every(job=>job.status==='failed' && job.settledUsd===0));
+ fs.renameSync(copy.episode,copy.episode+'-archived');
+ const last=await make('last'),alternative=await other.plan('alternative');
+ other.approve(alternative);
+ const attempts=await Promise.allSettled([f.execute(last,submit),other.execute(alternative,submit)]);
+ assert.equal(calls,5);
+ const denied=attempts.filter(row=>row.status==='rejected');
+ assert.equal(denied.length,1);
+ assert.match(denied[0].reason.message,/video_attempt_limit/);
+ const fresh=retake(f,'fresh');
+ const extra=await fresh.plan('another');
+ fresh.approve(extra);
+ await assert.rejects(fresh.execute(extra,submit),/video_attempt_limit/);
+ await assert.rejects(f.execute(await make('another'),submit),/video_attempt_limit/);
+ assert.equal(calls,5);
+});
+
+test('a continuous boundary checks its neighbor again before planning, approval and dispatch', async t => {
+ const {f,card,hall,make}=await departureStory(t);
+ const plan=await make('unchanged');
+ const approve=()=>approveVideo({episode:f.episode,planIds:[plan.id],request:'Approve this exchange.'});
+ const approvalFile=path.join(f.episode,'.work/video-routing/approvals.json');
+ const before=fs.readFileSync(approvalFile,'utf8');
+ let calls=0;
+ const dispatch=async()=>{calls++; return {isError:true,terminal:true,content:[]};};
+ const seconds=hall.duration;
+ delete hall.duration;
+ for (const kind of ['duration_cut','setup_cut']) {
+   hall.boundaryBefore.kind=kind;
+   f.save();
+   await assert.rejects(make('unresolved-'+kind),/shot_time_unknown/);
+   assert.throws(approve,/shot_time_unknown/);
+   await assert.rejects(f.execute(plan,dispatch),/shot_time_unknown/);
+ }
+ hall.boundaryBefore.kind='time_cut';
+ f.save();
+ assert.deepEqual((await make('later')).shotIds,[card.id]);
+ hall.duration=seconds;
+ hall.boundaryBefore.kind='duration_cut';
+ f.save();
+ assert.throws(approve,/shot_merge_candidate/);
+ assert.equal(fs.readFileSync(approvalFile,'utf8'),before);
+ assert.equal(calls,0);
 });
 
 test('a v2 exchange preserves two voices across three turns, approval, an editorial cut and the attempt limit', async t => {
@@ -2046,8 +2673,13 @@ test('a v2 run carries every unillustrated state through H3, LTX and Seedance ev
    assert.match(plan().args.prompt,/only visible writing is the quoted words/);
    card.moments[1].visible=steps[1];
    card.videoDirection={prompt:'The traveler steps past the door.'};
+   card.shot.videoDesign.after='An envelope remains on the bench.';
    const saved=plan();
    verify(saved);
+   for(const prompt of [saved.args.prompt,saved.promptTemplate,saved.sceneRequest.prompt]){
+     assert.equal(prompt.split(card.shot.videoDesign.action).length,2);
+     assert.equal(prompt.split(card.shot.videoDesign.after).length,2);
+   }
    card.videoDirection.prompt=saved.promptTemplate;
    verify(plan());
    card.moments[1].visible='The traveler conceals the key behind a curtain.';
@@ -2178,6 +2810,15 @@ test('a v2 stored prompt names the current poses exactly once and keeps the open
    assert.throws(plan,/moment_clock/);
  }
  delete card.videoDirection;
+ for (const timed of ['At frame 36 show the pose from the second picture.', 'Use the second guide at two seconds.', 'Frame 12 shows the result.']) {
+   for (const field of ['action','after']) {
+     const prior=card.shot.videoDesign[field];
+     card.shot.videoDesign[field]=timed;
+     assert.throws(plan,/moment_clock/,field+' '+timed);
+     if(prior)card.shot.videoDesign[field]=prior;
+     else delete card.shot.videoDesign[field];
+   }
+ }
  card.videoDirection={prompt:plan().promptTemplate};
  moments[1].visible=pics[1].picture=scene.pictureBeats[1].opening='The ball touches the red line.';
  refresh();
@@ -2230,15 +2871,24 @@ test('a v2 continuous shot binds its ordered poses to one H3 request and checks 
  pics[1].path=middle;
  moments[1].visible=pics[1].picture='The ball hits a red line.';
  assert.throws(plan,/moment_image_stale/);
+ moments[1].visible=pics[1].picture='From a second camera across the street, show the ball through the window.';
+ refresh();
+ assert.throws(plan,/shot_setup_change/);
  moments[1].visible=pics[1].picture='The ball touches the white line.';
+ refresh();
  const note=ok.args.prompt.split('Follow these states in order without cuts: ')[1].split('\n')[0];
  assert.doesNotMatch(note,/\d+\s*(?:s\b|seconds|frames|초)|\d+:\d+/);
  for (const command of ['The ball bounces. Smash cut to the crowd.', 'Then cut directly. Show the crowd.',
    'The camera cuts from the ball to a new view of the dog.', 'Then crossfade to a close-up of the dog.',
    'Then change the camera angle to the right side.', 'Camera B takes over.', 'A new shot shows the coach.',
+   'Switch directly to the second camera on the door.', 'The view instantly switches to the street.',
+   'Fade out. Fade in on another camera.', 'The camera now switches directly to a wide shot.',
    'Switch to camera two.', 'Switch back to camera B.', 'Camera three takes over.', 'Switch to the other camera.',
+   'Cut on his nod to the guest.', 'Cut at the door slam to a reaction.',
    'Cut on action, showing the spectator.', 'Then we see Shot 2: the fans cheer.', 'Cut as she turns.',
    'Cut here. The crowd cheers.', 'Cut briefly away to the audience cheering.', 'Wipe to the crowd.',
+   'A cut takes us to a detail of the key.', 'Cut — we are outside.', 'An edit brings the crowd into view.',
+   'She exits. Straight cut. Outside the guest waves.', 'They leave. Switch to a high-angle shot of the street.',
    'Abrupt edit to an overhead angle.', 'Cutaway: A crowd waves.']) {
    card.videoDirection={prompt:command};
    assert.throws(plan,/shot_setup_change/);
