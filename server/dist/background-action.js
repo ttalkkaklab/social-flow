@@ -6,21 +6,21 @@ import { bystandersOf } from './shot-image-basis.js';
 const otherDirections = [
     // Speech, including unquoted lines. Allow silent responses such as "nods in reply".
     /\b(?:say|speak|talk|whisper|shout|sing|yell|chant|murmur|utter|ask|exclaim|call|tell|scream|holler|mutter|convers|recit|announc|narrat|address|vocaliz|chat|cry|crie|cheer|bellow|hum|swear|blurt|chatter|proclaim|pronounc|declar|squeal|roar|quipp|answer|gossip|confer|argu|debat|echo)(?:s|es|e|d|ed|ing|ting)?\b/i,
-    /\b(?:said|spoke|told|aloud|out loud|in chorus|verbally|spoken|words?|lyrics?|conversation|audible|audibly|dialogue|voices?|voice[- ]?over|speech|monologue|narration|sang|cried|(?<!in )repl(?:y|ies|ying)(?! with| by))\b/i,
+    /\b(?:said|spoke|told|aloud|out loud|in chorus|verbally|spoken|words?|lyrics?|conversation|audible|audibly|dialogue|voices?|voice[- ]?over|speech|monologue|narration|sang|cried|(?:respond(?:s|ing)?|(?<!in )repl(?:y|ies|ying))(?! with| by))\b/i,
     // Shot boundaries, camera commands, sound cues and timing.
     /\b(?:camera|dolly|zoom|pan(?:s|ning)?|shot|scene|cut(?:s|ting)? to|fade(?:s)? (?:out|to)|dissolve|soundtrack|audio|seconds|secs|minutes|one second|a second later|frame \d+|\d+(?:\.\d+)?\s*(?:s|seconds?|frames?))\b/i,
     // Entrances, departures and additions to the cast.
     /\b(?:new|additional|extra|more) (?:\w+ ){0,2}(?:guests?|people|extras?|characters?|crowd|waiters?|servants?|diners?|men|women|figures?)\b/i,
     /\b(?:enter|exit|appear|disappear|arriv|add|introduc|insert|spawn|emerg|materializ|vanish)(?:s|es|e|d|ed|ing)?\b/i,
     /\b(?:departs?|(?:into|out of) (?:the )?(?:frame|view|picture|hall|room|scene)|(?:from|to) off[- ]?screen|join(?:s|ing)? (?:the|a) (?:guests|crowd|group))\b/i,
-    /\b(?:(?:walk|step|come|run|slip|file|move|drift|stride|stroll|march|burst|pour|stream|sneak|wander)s?|rush(?:es)?) (?:in|out)\b(?! (?:step|turn|different|opposite|place|time|sync|unison)\b)/i,
+    /\b(?:(?:walk|step|come|run|slip|file|move|drift|stride|stroll|march|burst|pour|stream|sneak|wander)s?|rush(?:es)?) (?:in|out|into|through (?:the )?door(?:way)?)\b(?! (?:step|turn|different|opposite|place|time|sync|unison|position|formation|pairs|line)\b)/i,
 ];
 // A hand holding a cup is not a hold on the performance. Require an explicit pause.
 const stillness = [
     /\b(?:motionless|frozen|immobile|unmoving|stationary|static|stillness|freezes?|standstill|petrified)\b/i,
     /\b(?:(?:stay|remain|stand|hold|keep|sit)s?|is|are) (?:perfectly |completely |absolutely |very )?(?:still|fixed|rigid)\b/i,
     /\b(?:(?:not|never|don['’]t|doesn['’]t|won['’]t) (?:move|budge|stir)|(?:no one|nobody|nothing) moves|no (?:motion|movement)|without moving|not moving)\b/i,
-    /\bholds? (?:the|their|his|her) (?:pose|position|breath)\b/i,
+    /\bholds? (?:the|their|his|her) (?:poses?|positions?|breath)\b/i,
 ];
 const intentionalPause = /\b(?:pause|wait|halt|stop)s?\b|\b(?:stunned|suspended|unchanged|at attention|mid-gesture)\b/i;
 const normalized = (text) => text.normalize('NFKC').replace(/\s+/g, ' ');

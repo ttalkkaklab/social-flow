@@ -63,6 +63,12 @@ export async function inspectBackgroundMotion(file:string, check:z.infer<typeof 
   const first=stdout.subarray(0,stride);
   const [fixed,subject,people]=[check.landmark,check.foreground,check.background].map(box=>patch(first,box));
   if (![fixed,subject,people].every(p=>p.textured)) return inconclusive('Use larger or more textured regions.');
+  // A straight edge or a repeating tile can correlate perfectly at several offsets.
+  // Check the landmark against itself before using it to explain motion elsewhere.
+  for (let y=-radius; y<=radius; y++) for (let x=-radius; x<=radius; x++) {
+    if ((x || y) && fixed.change(first,x,y)<.0001)
+      return inconclusive('Ambiguous landmark. Pick a distinctive corner with texture in both directions.');
+  }
   const landmark:number[]=[], foreground:number[]=[], background:number[]=[];
   for (let i=1;i<samples;i++) {
     const frame=stdout.subarray(i*stride,(i+1)*stride);

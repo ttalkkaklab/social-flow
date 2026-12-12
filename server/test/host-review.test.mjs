@@ -77,6 +77,17 @@ test('local background evidence separates motion from camera drift and refuses a
  assert.match(review.motion[4].reason,/Brief change/);
  assert.equal(review.status,'not_reviewed'); assert.equal(review.score,null);
  assert.equal(review.motion[0].samples,16);
+ // A column of vertical stripes hides a vertical camera shift. Its texture has several exact matches.
+ const striped=path.join(dir,'stripes.mkv');
+ const drift=Buffer.alloc(frames.length);
+ for (let n=0;n<16;n++) for (let y=0;y<384;y++) for (let x=0;x<384;x++) {
+   const row=(y+(n>0?2:0))%384;
+   drift[(n*384+y)*384+x]=x>=192 && x<288 ? (x%8)*30 : frames[row*384+x];
+ }
+ execFileSync('ffmpeg',['-v','error','-f','rawvideo','-pix_fmt','gray','-s','384x384','-r','8','-i','pipe:0','-c:v','ffv1',striped],{input:drift});
+ const ambiguous=await hostReview({...request,mediaPath:striped,motionChecks:[check]});
+ assert.equal(ambiguous.motion[0].signal,'inconclusive');
+ assert.match(ambiguous.motion[0].reason,/Ambiguous landmark/);
  // Sparse footage and touching strips. In decimal coordinates 0.1 + 0.2 is just above 0.3.
  const sparse=path.join(dir,'sparse.mkv');
  execFileSync('ffmpeg',['-v','error','-i',mediaPath,'-vf','fps=2','-c:v','ffv1',sparse]);

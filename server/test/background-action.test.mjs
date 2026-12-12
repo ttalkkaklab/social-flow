@@ -12,12 +12,13 @@ test('the director decides whether visible people act, hold or are absent', () =
   for (const cue of ['A guest replies hello.','A guest addresses the king aloud.','Two servants rush in.','An extra joins the crowd.',
     'Two more waiters step into frame.', 'A guest calls for help.', 'A guest cries hello!', 'The next shot cuts to the empty hallway.',
     'A guest recites the toast.', 'Another man steps out of the frame.', 'The guest turns. Scene 2 begins.',
-    'A guest answers yes.', 'A servant walks in carrying a tray.', 'A guest nods for three seconds.'])
+    'A guest answers yes.', 'A servant walks in carrying a tray.', 'A guest nods for three seconds.',
+    'One of the guests responds yes.', 'A waiter walks into the ballroom.'])
     assert.equal(backgroundAction.safeParse({mode:'motion',cue}).success,false);
   assert.equal(backgroundLine(cards[3]),'');
   assert.equal(backgroundLine(cards[1]),'');
   assert.throws(()=>backgroundAction.parse({mode:'motion',cue:'The dancers stand still.'}),/Use hold/);
-  for (const cue of ['The guests do not move.', 'Nobody moves.', 'The diners stay completely still.'])
+  for (const cue of ['The guests do not move.', 'Guests hold their poses.', 'Nobody moves.', 'The diners stay completely still.'])
     assert.equal(backgroundAction.safeParse({mode:'motion',cue}).success,false);
   for (const action of [cue,'The pair hold hands and dance.'])
     assert.throws(()=>backgroundAction.parse({mode:'hold',cue:action}),/hold still/);
