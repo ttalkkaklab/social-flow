@@ -1602,9 +1602,16 @@
     return source.length === spoken.length && source.every((parts,i) => {
       const first = parts[0], utterance = spoken[i];
       const original = first.source?.slice(first.start,parts.at(-1).end) ?? parts.map(p=>p.text).join(' ');
-      return utterance.every(line => (!line.sentenceId || line.sentenceId === first.sentenceId) &&
-        line.speaker === (first.speaker ?? utterance[0].speaker)) &&
-        utterance.map(line => line.tts.trim()).join(' ') === original.trim();
+      // Only the source can supply a separator. Consecutive fragments can
+      // meet at a punctuation mark or have no whitespace between them.
+      let remaining = original.trim();
+      for (const line of utterance) {
+        const fragment = line.tts.trim();
+        if (line.sentenceId && line.sentenceId !== first.sentenceId ||
+            line.speaker !== (first.speaker ?? utterance[0].speaker) || !remaining.startsWith(fragment)) return false;
+        remaining = remaining.slice(fragment.length).trimStart();
+      }
+      return !remaining;
     });
   }
 

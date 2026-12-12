@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {shotComposition, compositionPreview, checkShotRun, withMomentGuides,
-  completeShotDirection, guideHeading, checkOrderedStates} from '../dist/shot-composition.js';
+  bindShotDraft, completeShotDirection, guideHeading, checkOrderedStates} from '../dist/shot-composition.js';
 import {momentImageBasis} from '../dist/shot-image-basis.js';
 import {pictureBeatsSchema} from '../dist/storyboard.js';
 import video from '../../skills/storyboard/references/shot-video.js';
@@ -152,6 +152,45 @@ test('use the performance clock for sequential and concurrent actions, pauses an
   delete action.durationSeconds;
   assert.ok(time().seconds>14);
   assert.equal(preview().status,'blocked');
+});
+
+test('a replacement card discards copied words and keeps a revised image draft', () => {
+  const {board,combine}=handoff();
+  const card=combine();
+  card.visual.imagePromptDrafts={start:'A coin.',shot_reference:'Old opening.'};
+  card.visual.guideFrames[1].prompt='The hand closes.';
+  const changed=structuredClone(card);
+  for(const [i,m] of changed.moments.entries()){
+    m.visible=i ? 'The hand releases a note.' : 'The note rests on a table.';
+    changed.visual.guideFrames[i].picture=m.visible;
+  }
+  changed.visual.imagePromptDrafts.start='A note on the table.';
+  bindShotDraft(board,changed,card);
+  assert.equal(changed.visual.guideFrames[1].prompt,undefined);
+  assert.deepEqual(changed.visual.imagePromptDrafts,{start:'A note on the table.'});
+  assert.equal(card.visual.guideFrames[1].prompt,'The hand closes.');
+});
+
+test('a fragmented turn preserves source spacing and punctuation at every join', () => {
+  for (const [a,gap,b] of [['こんにちは。','','元気ですか？'],['看！','','是他。'],['Wait', '',', now.'],['Here.', '  ', 'Keep it.']]) {
+    const {board,scene,combine,preview}=handoff();
+    const card=combine();
+    scene.speakers=['host'];
+    const source=a+gap+b;
+    const parts=[a,b];
+    for(const [i,text] of parts.entries()) {
+      const start=i ? a.length+gap.length : 0;
+      scene.pictureBeats[i].sourceSpeech={sentenceId:'greeting',speaker:'host',text,source,start,end:start+text.length};
+    }
+    card.narration=parts.map(tts=>({sentenceId:'greeting',speaker:'host',delivery:'on_screen',tts}));
+    assert.ok(pictureBeatsSchema.safeParse(scene.pictureBeats).success,source);
+    assert.equal(preview().status,'ready',source);
+    checkShotRun(board,1);
+    card.narration[1].tts=b.slice(0,-1);
+    assert.throws(()=>checkShotRun(board,1),/shot_source_speech_changed/);
+    card.narration=[{...card.narration[0],tts:source.replace(/\s+/, '')+'!'}];
+    assert.throws(()=>checkShotRun(board,1),/shot_source_speech_changed/);
+  }
 });
 
 test('the preview and call preserve ordered source speech across turns and reject an embedded cut', () => {

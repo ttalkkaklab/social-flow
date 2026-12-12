@@ -137,6 +137,8 @@ function guides(card) {
     const row = {...previous, id:start ? 'opening' : previous?.id ?? moment.id,
       momentIds:[moment.id], triggers:previous?.triggers ?? [start ? 'opening' : 'continuity'],
       picture:moment.visible, required:wanted(moment) || !!previous?.cameraAnchor && !!previous.required};
+    if (previous && (previous.picture !== moment.visible || previous.momentIds && !previous.momentIds.includes(moment.id)))
+      delete row.prompt;
     if (start && card.referenceImage) row.path = card.referenceImage;
     if (i >= 0) rows[i] = row;
     else if (start) rows.unshift(row);

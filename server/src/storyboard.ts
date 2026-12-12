@@ -4145,8 +4145,11 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   const draft = drafts?.[role ?? frame] ?? (role === 'shot_reference' && shotVideo().isShotVideo(win) ? drafts?.start : undefined);
   // A shot that is its own call states its opening state, which the request already carries, so its start image needs no words of the caller's.
   const fromCard = !args.editExisting && role === 'shot_reference' && shotVideo().isShotVideo(win) && latin(shotVideo().statedStates(card).before) ? '' : undefined;
-  const prompt = args.prompt ?? ((guide ? guide.prompt ?? guide.picture : !args.editExisting && draft) || fromCard);
-  if (guide && (!prompt || !latin(prompt))) throw new Error('image_prompt_language: supply the selected guide composition in English');
+  const state = guide && card.moments?.find(m => guide.momentIds?.includes(m.id))?.visible;
+  const saved = guide && (state && guide.picture !== state ? state : guide.prompt ?? guide.picture);
+  const words = args.prompt ?? ((guide ? saved : !args.editExisting && draft) || fromCard);
+  if (guide && (!words || !latin(words))) throw new Error('image_prompt_language: supply the selected guide composition in English');
+  const prompt = state && words && !words.includes(state) ? state + ' ' + words : words;
   if (prompt === undefined || !prompt && fromCard === undefined)
     throw new Error('shot_image_prompt_required: supply a prompt or save an image prompt draft for this frame');
   const episode = workflowEpisode(dirname(scenesPath(args.path)));

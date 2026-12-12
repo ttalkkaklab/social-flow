@@ -168,6 +168,35 @@ export function staleShotPrompt(board, sceneNo, id) {
 export function bindShotDraft(board, card, prior, before) {
     if (!shotComposition().composed(board))
         return;
+    // A complete card replacement can already contain the new picture words
+    // alongside an inherited draft. Only keep wording written for this state.
+    if (prior?.moments?.length && card.moments?.length && card.visual) {
+        const first = card.moments[0], old = prior.moments[0];
+        const drafts = card.visual.imagePromptDrafts;
+        if (drafts && (first.id !== old.id || first.visible !== old.visible)) {
+            const current = { ...drafts };
+            for (const role of ['start', 'shot_reference'])
+                if (current[role] === prior.visual?.imagePromptDrafts?.[role])
+                    delete current[role];
+            card.visual = { ...card.visual, imagePromptDrafts: current };
+        }
+        if (card.visual.guideFrames?.some(row => row.prompt)) {
+            const guideFrames = card.visual.guideFrames.map(row => {
+                const id = row.momentIds?.[0];
+                if (!row.prompt || !id)
+                    return row;
+                const moment = card.moments?.find(m => m.id === id);
+                const previous = prior.visual?.guideFrames?.find(g => g.momentIds?.includes(id) || g.id && g.id === row.id);
+                if (!moment || !previous || previous.prompt !== row.prompt ||
+                    prior.moments?.some(m => m.id === id && m.visible === moment.visible))
+                    return row;
+                const updated = { ...row, picture: moment.visible };
+                delete updated.prompt;
+                return updated;
+            });
+            card.visual = { ...card.visual, guideFrames };
+        }
+    }
     const prompt = card.videoDirection?.prompt;
     if (!prompt || !card.scene || !card.id || !card.moments?.length) {
         delete card.videoPromptBasis;
@@ -214,7 +243,16 @@ export function checkShotRun(board, sceneNo, shotId) {
 export function withMomentGuides(card) {
     if (!card.moments)
         return card;
-    return { ...card, visual: { ...card.visual, guideFrames: shotComposition().guides(card) } };
+    const previous = card.visual?.guideFrames?.find(row => row.triggers.includes('opening'));
+    const visual = { ...card.visual, guideFrames: shotComposition().guides(card) };
+    const first = card.moments[0];
+    if (previous && first && visual.imagePromptDrafts && (previous.picture !== first.visible ||
+        previous.momentIds && !previous.momentIds.includes(first.id))) {
+        visual.imagePromptDrafts = { ...visual.imagePromptDrafts };
+        delete visual.imagePromptDrafts.start;
+        delete visual.imagePromptDrafts.shot_reference;
+    }
+    return { ...card, visual };
 }
 export function compositionPreview(board, boardSha256, sceneNo, draft) {
     const scene = board.STRUCTURE?.scenes.find(s => s.no === sceneNo);

@@ -55,7 +55,14 @@ export function checkSpeechInstructions(prose:string, script:readonly string[]) 
     if (script.length && outcome && speechSubject.test(clause.slice(0,outcome.index))) {
       throw new Error('scene_dialogue_direction: keep each approved turn intact and audible exactly once.');
     }
-    if (script.length && suppress.test(clause) && (delivery.test(clause) || /(?:speak|say anything|respond|answer)\s*$/i.test(clause)) ||
+    // A listener can stay quiet during another person's turn. Refuse a
+    // direction to suppress a turn or a blanket command to remain silent.
+    const withheld = suppress.exec(clause);
+    const target = withheld ? clause.slice(withheld.index + withheld[0].length).trim() : '';
+    const command = withheld && /^(?:do not|don['’]t|never|must not|will not|won['’]t|avoid)\b/i.test(withheld[0]);
+    const silentGesture = /^(?:a|one|a single|another) word\b/i.test(target);
+    if (script.length && withheld && (delivery.test(target) && !silentGesture ||
+        command && (!target || silentGesture || /^anything\b/i.test(target))) ||
         added.test(clause) || /\b(?:speak|say|read|deliver|recite)\b.{0,64}\b(?:twice|again|three times)\b/i.test(clause)) {
       throw new Error('scene_dialogue_direction: preserve the approved turns and their exact wording.');
     }

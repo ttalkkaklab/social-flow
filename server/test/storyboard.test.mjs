@@ -2568,7 +2568,17 @@ describe('images and the video prompt follow the icon attributes', () => {
     card.duration=5;
     card.boundaryBefore={kind:'scene_start',reason:'The window opens.'};
     card.moments=states.map((visible,i)=>({id:'m'+i,beatKey:'b'+i,visible,pictureNeed:i?'required':'opening'}));
-    win.SCENES=[withMomentGuides(card)];
+    const illustrated=withMomentGuides(card);
+    const [start,grip]=illustrated.visual.guideFrames;
+    start.picture='Mina stands outside.';
+    illustrated.visual.imagePromptDrafts={start:start.picture,shot_reference:start.picture};
+    grip.picture='Mina slides the bolt shut.';
+    grip.prompt='Mina slides a rusty bolt.';
+    win.SCENES=[withMomentGuides(illustrated)];
+    assert.equal(win.SCENES[0].visual.guideFrames[1].prompt,undefined);
+    assert.equal(win.SCENES[0].visual.imagePromptDrafts?.start,undefined);
+    assert.equal(win.SCENES[0].visual.imagePromptDrafts?.shot_reference,undefined);
+    win.SCENES[0].visual.guideFrames[1].prompt='Keep the wood grain visible.';
     writeFileSync(join(dir,'scenes.js'),serializeBoard(win));
     const draw = (momentId,extra={}) => {
       reviewCamera(dir);
@@ -2597,6 +2607,11 @@ describe('images and the video prompt follow the icon attributes', () => {
     const request=draw('m1');
     assert.equal(request.guideFrame,2);
     assert.match(request.prompt,/Mina grips the latch/);
+    assert.match(request.prompt,/Keep the wood grain visible/);
+    assert.doesNotMatch(request.prompt,/rusty bolt/);
+    const specific=draw('m1',{prompt:'Show the reflection.'});
+    assert.match(specific.prompt,/Mina grips the latch/);
+    assert.match(specific.prompt,/Show the reflection/);
     assert.doesNotMatch(request.prompt,/Mina reaches for the brass latch/);
     assert.throws(()=>draw('m1',{guideFrame:3}),/shot_image_guide_missing/);
     assert.throws(()=>draw('wrong'),/shot_image_guide_scope/);

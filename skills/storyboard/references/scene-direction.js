@@ -132,7 +132,9 @@
         const label = listenerInBeat ? 'While ' + listener + ' listens, ' + (who || 'the speaker') + ' speaks' :
           scenePrompt ? (who ? 'As ' + who + ' speaks' : 'During dialogue') :
           concise ? (who || 'Line '+group) : prefix + 'line ' + group + (who ? ' (' + who + ')' : '');
-        beats.push(turn + label + (fields.length ? ': ' + fields.join(' ') : '.'));
+        // A colon after "speaks" introduces new dialogue in a continuous prompt.
+        const separator = scenePrompt && card.moments?.length ? ', ' : ': ';
+        beats.push(turn + label + (fields.length ? separator + fields.join(' ') : '.'));
       }
       groups.add(group);
     }

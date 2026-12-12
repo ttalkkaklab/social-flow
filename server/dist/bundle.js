@@ -95438,7 +95438,8 @@ var require_scene_direction = __commonJS({
           } else if (fields3.length || !productionOnly && (card.performance?.length || listenerInBeat)) {
             const who = [line.speaker, scenePrompt ? void 0 : line.id].filter(Boolean).join(", ");
             const label = listenerInBeat ? "While " + listener2 + " listens, " + (who || "the speaker") + " speaks" : scenePrompt ? who ? "As " + who + " speaks" : "During dialogue" : concise ? who || "Line " + group : prefix + "line " + group + (who ? " (" + who + ")" : "");
-            beats.push(turn + label + (fields3.length ? ": " + fields3.join(" ") : "."));
+            const separator = scenePrompt && card.moments?.length ? ", " : ": ";
+            beats.push(turn + label + (fields3.length ? separator + fields3.join(" ") : "."));
           }
           groups.add(group);
         }
@@ -98817,6 +98818,8 @@ var require_shot_moments = __commonJS({
             picture: moment.visible,
             required: wanted(moment) || !!previous?.cameraAnchor && !!previous.required
           };
+          if (previous && (previous.picture !== moment.visible || previous.momentIds && !previous.momentIds.includes(moment.id)))
+            delete row.prompt;
           if (start && card.referenceImage) row.path = card.referenceImage;
           if (i2 >= 0) rows2[i2] = row;
           else if (start) rows2.unshift(row);
@@ -105573,7 +105576,13 @@ var require_structure_contract = __commonJS({
         return source3.length === spoken.length && source3.every((parts, i2) => {
           const first = parts[0], utterance = spoken[i2];
           const original = first.source?.slice(first.start, parts.at(-1).end) ?? parts.map((p) => p.text).join(" ");
-          return utterance.every((line) => (!line.sentenceId || line.sentenceId === first.sentenceId) && line.speaker === (first.speaker ?? utterance[0].speaker)) && utterance.map((line) => line.tts.trim()).join(" ") === original.trim();
+          let remaining = original.trim();
+          for (const line of utterance) {
+            const fragment = line.tts.trim();
+            if (line.sentenceId && line.sentenceId !== first.sentenceId || line.speaker !== (first.speaker ?? utterance[0].speaker) || !remaining.startsWith(fragment)) return false;
+            remaining = remaining.slice(fragment.length).trimStart();
+          }
+          return !remaining;
         });
       }
       function shotBoundaryFinding(win, shot, index, drafting = false) {
@@ -129609,15 +129618,19 @@ function checkSpeechInstructions(prose, script) {
     if (script.length && outcome && speechSubject.test(clause.slice(0, outcome.index))) {
       throw new Error("scene_dialogue_direction: keep each approved turn intact and audible exactly once.");
     }
-    if (script.length && suppress.test(clause) && (delivery2.test(clause) || /(?:speak|say anything|respond|answer)\s*$/i.test(clause)) || added.test(clause) || /\b(?:speak|say|read|deliver|recite)\b.{0,64}\b(?:twice|again|three times)\b/i.test(clause)) {
+    const withheld = suppress.exec(clause);
+    const target = withheld ? clause.slice(withheld.index + withheld[0].length).trim() : "";
+    const command = withheld && /^(?:do not|don['’]t|never|must not|will not|won['’]t|avoid)\b/i.test(withheld[0]);
+    const silentGesture = /^(?:a|one|a single|another) word\b/i.test(target);
+    if (script.length && withheld && (delivery2.test(target) && !silentGesture || command && (!target || silentGesture || /^anything\b/i.test(target))) || added.test(clause) || /\b(?:speak|say|read|deliver|recite)\b.{0,64}\b(?:twice|again|three times)\b/i.test(clause)) {
       throw new Error("scene_dialogue_direction: preserve the approved turns and their exact wording.");
     }
-    for (const command of clause.matchAll(change)) {
-      if (!script.length && /^(?:skip|omit|drop|mute|silence|suppress|ignore|remove|leave out|cut out)$/i.test(command[0])) continue;
-      const before = clause.slice(0, command.index).trimEnd();
+    for (const command2 of clause.matchAll(change)) {
+      if (!script.length && /^(?:skip|omit|drop|mute|silence|suppress|ignore|remove|leave out|cut out)$/i.test(command2[0])) continue;
+      const before = clause.slice(0, command2.index).trimEnd();
       if (/\b(?:no|never|without|avoid|not|don['’]t|doesn['’]t|cannot|mustn['’]t)\s*(?:\w+ly)?$/i.test(before)) continue;
-      const target = clause.slice(command.index + command[0].length).trim().split(/\b(?:before|after|as|while|when|during|until)\b/i)[0];
-      if (delivery2.test(target.split(/\s+/).slice(0, 6).join(" ")))
+      const target2 = clause.slice(command2.index + command2[0].length).trim().split(/\b(?:before|after|as|while|when|during|until)\b/i)[0];
+      if (delivery2.test(target2.split(/\s+/).slice(0, 6).join(" ")))
         throw new Error("scene_dialogue_direction: change spoken lines in the storyboard before writing the video prompt.");
     }
   }
@@ -130627,6 +130640,29 @@ function staleShotPrompt(board, sceneNo, id4) {
 }
 function bindShotDraft(board, card, prior, before) {
   if (!shotComposition().composed(board)) return;
+  if (prior?.moments?.length && card.moments?.length && card.visual) {
+    const first = card.moments[0], old = prior.moments[0];
+    const drafts = card.visual.imagePromptDrafts;
+    if (drafts && (first.id !== old.id || first.visible !== old.visible)) {
+      const current = { ...drafts };
+      for (const role2 of ["start", "shot_reference"])
+        if (current[role2] === prior.visual?.imagePromptDrafts?.[role2]) delete current[role2];
+      card.visual = { ...card.visual, imagePromptDrafts: current };
+    }
+    if (card.visual.guideFrames?.some((row) => row.prompt)) {
+      const guideFrames = card.visual.guideFrames.map((row) => {
+        const id4 = row.momentIds?.[0];
+        if (!row.prompt || !id4) return row;
+        const moment = card.moments?.find((m2) => m2.id === id4);
+        const previous = prior.visual?.guideFrames?.find((g) => g.momentIds?.includes(id4) || g.id && g.id === row.id);
+        if (!moment || !previous || previous.prompt !== row.prompt || prior.moments?.some((m2) => m2.id === id4 && m2.visible === moment.visible)) return row;
+        const updated = { ...row, picture: moment.visible };
+        delete updated.prompt;
+        return updated;
+      });
+      card.visual = { ...card.visual, guideFrames };
+    }
+  }
   const prompt = card.videoDirection?.prompt;
   if (!prompt || !card.scene || !card.id || !card.moments?.length) {
     delete card.videoPromptBasis;
@@ -130662,7 +130698,15 @@ function checkShotRun(board, sceneNo, shotId) {
 }
 function withMomentGuides(card) {
   if (!card.moments) return card;
-  return { ...card, visual: { ...card.visual, guideFrames: shotComposition().guides(card) } };
+  const previous = card.visual?.guideFrames?.find((row) => row.triggers.includes("opening"));
+  const visual = { ...card.visual, guideFrames: shotComposition().guides(card) };
+  const first = card.moments[0];
+  if (previous && first && visual.imagePromptDrafts && (previous.picture !== first.visible || previous.momentIds && !previous.momentIds.includes(first.id))) {
+    visual.imagePromptDrafts = { ...visual.imagePromptDrafts };
+    delete visual.imagePromptDrafts.start;
+    delete visual.imagePromptDrafts.shot_reference;
+  }
+  return { ...card, visual };
 }
 function compositionPreview(board, boardSha256, sceneNo, draft) {
   const scene = board.STRUCTURE?.scenes.find((s2) => s2.no === sceneNo);
@@ -150166,8 +150210,11 @@ function shotImageRequest(args) {
   const drafts = card.visual?.imagePromptDrafts;
   const draft = drafts?.[role2 ?? frame2] ?? (role2 === "shot_reference" && shotVideo2().isShotVideo(win) ? drafts?.start : void 0);
   const fromCard = !args.editExisting && role2 === "shot_reference" && shotVideo2().isShotVideo(win) && latin(shotVideo2().statedStates(card).before) ? "" : void 0;
-  const prompt = args.prompt ?? ((guide ? guide.prompt ?? guide.picture : !args.editExisting && draft) || fromCard);
-  if (guide && (!prompt || !latin(prompt))) throw new Error("image_prompt_language: supply the selected guide composition in English");
+  const state = guide && card.moments?.find((m2) => guide.momentIds?.includes(m2.id))?.visible;
+  const saved = guide && (state && guide.picture !== state ? state : guide.prompt ?? guide.picture);
+  const words = args.prompt ?? ((guide ? saved : !args.editExisting && draft) || fromCard);
+  if (guide && (!words || !latin(words))) throw new Error("image_prompt_language: supply the selected guide composition in English");
+  const prompt = state && words && !words.includes(state) ? state + " " + words : words;
   if (prompt === void 0 || !prompt && fromCard === void 0)
     throw new Error("shot_image_prompt_required: supply a prompt or save an image prompt draft for this frame");
   const episode = workflowEpisode(dirname10(scenesPath(args.path)));

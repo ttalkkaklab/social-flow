@@ -2065,6 +2065,24 @@ test('a voice-only narrator reuses the opening slot for a full set of nine order
  assert.match(plan.args.prompt,/\{hero\.opening\}/);
 });
 
+test('a speaking turn carries its own acting and allows a listener to stay silent',async t=>{
+ const {f,card,make}=await departureStory(t);
+ card.narration[0].acting={emotion:'After a long wait.',intent:'Win back trust.',context:'The last train is due.'};
+ f.save();
+ const draft=await make('listener');
+ assert.match(draft.args.prompt,/After a long wait/);
+ for(const [i,action] of ['The listener does not answer.','She reaches out without saying a word.'].entries()){
+   card.videoDirection={prompt:draft.promptTemplate+' '+action};
+   f.save();
+   assert.ok((await make('listener-'+i)).args.prompt.includes(action));
+ }
+ for(const [i,action] of ['Do not speak.','Do not say a word.','She does not speak the final line.','The guest speaks: Goodbye.'].entries()){
+   card.videoDirection={prompt:draft.promptTemplate+' '+action};
+   f.save();
+   await assert.rejects(make('cancel-turn-'+i),/scene_dialogue_direction/);
+ }
+});
+
 test('a silent performance accepts silent acting and still rejects introduced speech',async t=>{
  const {card,plan}=await ballShot(t);
  const draft=plan().args.prompt;
