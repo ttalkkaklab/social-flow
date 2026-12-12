@@ -455,6 +455,8 @@ can share the frame. Every board write then prints the board as counts — peopl
 with and without a line, the widest shot of each scene; read them as the board's shape, not as
 targets to reach.
 
+**Direct background people separately from the camera.** Use `shot_characters.extras` for the people and their starting poses. For gateway H3, set `shot_prompt.backgroundAction` on each affected shot alongside the lead's action. Choose a visible change tied to the event. For example, `{"mode":"motion","cue":"As the captain passes, a guest lowers her glass. Her companion turns a moment later. The violinist reverses her bow."}` Keep their gestures small and offset. Carry the changed pose into later pictures and reverse angles. Give nobody extra speech. For an intentional pause use `{"mode":"hold","cue":"The witnesses stand still until the verdict."}`. For a view with no background people use `{"mode":"absent"}`. Omission keeps the last decision and null clears it. Inspect the picture again when framing changes. On other models put these directions in the shot's action and check the final prompt.
+
 Each tool refuses a layer
 whose parent is missing (`story_order`). The next step starts once every sequence has scenes,
 every scene has shots and every shot has its story: `shot_characters` sets who is on screen in

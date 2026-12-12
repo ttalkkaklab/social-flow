@@ -1112,7 +1112,12 @@ test('a shot-video board plans one shot per call with its own speaker, length an
  f.save();
  assert.throws(()=>plan(undefined,'none'),/scene_shot_required/);
  assert.throws(()=>plan('B'),/scene_shot_required/);
+ const action='Two passersby glance at each other in turn.';
+ f.board.SCENES[0].shot.backgroundAction={mode:'motion',cue:action};
+ f.save();
  const first=plan('s1'), second=plan('s2');
+ assert.ok(first.sceneRequest.prompt.includes(action));
+ assert.ok(!second.sceneRequest.prompt.includes(action));
  assert.deepEqual([first.part,first.shotIds,second.part,second.shotIds],['s1',['s1'],'s2',['s2']]);
  // Each call carries the one person who speaks in it, and only that shot's line.
  assert.deepEqual(first.args.cast.map(person=>[person.id,Boolean(person.voicePath)]),[['hero',true]]);
@@ -1135,6 +1140,7 @@ test('a shot-video board plans one shot per call with its own speaker, length an
  assert.doesNotMatch(first.promptTemplate,/camera movement/);
  f.board.SCENES[0].videoDirection={prompt:first.promptTemplate};
  f.save();
+ assert.equal(plan('s1','stored').args.prompt.split(action).length,2);
  assert.equal(plan('s1','stored').promptTemplate.match(/Hold the camera fixed for this setup\./g).length,1);
  // The call words its camera work once, at its opening: the shot paragraph repeats neither a hold nor a move.
  assert.doesNotMatch(first.promptTemplate,/The camera holds a static frame/);
@@ -1365,7 +1371,7 @@ test('an action exchange sends its start, change and reaction pictures with thei
  fs.writeFileSync(oldLock,digest(JSON.stringify(oldPrompt)));
  assert.equal(planVideo(input,true).args.prompt,plan.args.prompt);
  assert.equal(fs.readFileSync(oldLock,'utf8'),digest(JSON.stringify(oldPrompt)));
- assert.equal(fs.readFileSync(oldLock+'.action-cut-v1','utf8'),digest(JSON.stringify(plan.args.prompt)));
+ assert.equal(fs.readFileSync(oldLock+'.action-cut-v1.h3-framing-v2','utf8'),digest(JSON.stringify(plan.args.prompt)));
  assert.ok(!plan.directionWarnings.some(line=>/^action_(cut_replay|framing_conflict)/.test(line)));
  assert.deepEqual(plan.actionReferenceCoverage.shots.map(row=>[row.phase,row.fileInRequest]),[['start',true],['change',true],['reaction',true],['reaction',true]]);
  assert.deepEqual(plan.actionReferenceCoverage.exchanges,[{exchange:'strike',shots:['start','change','reaction','reaction'].map((phase,i)=>({shotId:'s'+(i+1),phase,beat:beats[i].key}))}]);
@@ -3172,7 +3178,7 @@ test('one untimed H3 shot preserves its spoken words, speaker and original sound
  fs.writeFileSync(lockPrefix+'on-v4.camera-path-v1',archivedDigest);
  const plan=planVideo(input,true);
  assert.equal(fs.readFileSync(lockPrefix+'on-v4.camera-path-v1','utf8'),archivedDigest);
- assert.equal(fs.readFileSync(lockPrefix+'off-v5.camera-path-v1.reference-roles-v1.cast-v1','utf8'),digest(JSON.stringify(plan.args.prompt)));
+ assert.equal(fs.readFileSync(lockPrefix+'off-v5.camera-path-v1.reference-roles-v1.cast-v1.h3-framing-v2','utf8'),digest(JSON.stringify(plan.args.prompt)));
  assert.equal(plan.args.prompt.split('{s1.image}').length-1,1);
  assert.match(plan.args.prompt,/Opening composition[^\n]*\nThe door is shut\.[\s\S]*opens the door[\s\S]*Closing state: The door is shut\./);
  const line=f.board.SCENES[0].narration[0],turn=plan.sceneRequest.shots[0].dialogue[0];
@@ -4492,7 +4498,8 @@ test('a scene with a hold, a micro move and an unset beat compiles each state fo
   assert.deepEqual(plan.promptGuidance.advice.filter(row => row.code.startsWith('camera_')).map(row => row.code), ['camera_move_unset']);
   if (model === 'minimax-h3') {
     const [, held, micro, unset] = prompt.split(/\[Shot \d\]/);
-    assert.match(held, /Hold the camera fixed for this setup\.[\s\S]*The camera holds a static frame\./);
+    assert.match(held,/Hold the camera fixed for this setup\./);
+    assert.doesNotMatch(held,/The camera holds a static frame/);
     assert.match(micro, /The camera pushes in with small amplitude at slow speed toward the key\. Final composition: the same framing with the key about 6% larger\. One uninterrupted camera move: start \{insert-composition\.image\}, end \{insert-guide-2\.image\}\./);
     assert.doesNotMatch(unset.split('Closing state:')[0], /camera/i);
     assert.equal(crop.status, 'in_request');
@@ -4614,4 +4621,62 @@ test('a scene-owned move binds start, waypoint and landing to one H3 shot', t =>
  delete scene.videoDirection.prompt;
  guides.pop();
  assert.throws(f.save,/scene_camera_anchors/);
+});
+
+test('H3 binds silent background direction once to its own setup, even on an edited camera template',async t=>{
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},[72,72]);
+ const [first,second]=f.board.SCENES, scene=f.board.STRUCTURE.scenes[0];
+ second.referenceImage='guest.png';
+ scene.place='왕궁 무도회장';
+ scene.pictureBeats=[{key:'arrival'},{key:'reply'}];
+ first.pictureBeat='arrival'; second.pictureBeat='reply';
+ scene.directionDefaults={cameraMoves:[]};
+ first.visual.extras='Guests near the orchestra.';
+ f.save();
+ const input={episode:f.episode,sceneNo:1,requestId:'banquet',maxCostUsd:0};
+ const original=planVideo(input,false);
+ const advice=p=>p.promptGuidance.advice.filter(a=>a.code==='background_action_unchecked');
+ assert.equal(advice(original).length,2);
+ assert.doesNotMatch(original.args.prompt,/Silent background/);
+ first.shot.backgroundAction={mode:'motion',cue:'A guest nods at the three-second mark.'};
+ f.save();
+ assert.throws(()=>planVideo(input,false),/background_action_time/);
+ const cue='A guest lowers her glass as the violinist reverses the bow.';
+ first.shot.backgroundAction={mode:'motion',cue};
+ second.shot.backgroundAction={mode:'hold',cue:'The spectators freeze in shock.'};
+ const fixed='Hold the camera fixed for this setup.';
+ const legacy='The camera holds a static frame.';
+ scene.videoDirection.prompt=original.promptTemplate.replace(fixed,fixed+' '+legacy+' {s1.image} '+legacy+' '+fixed)
+   .replace('[Shot 2]','Medium shot, at eye level. '+legacy+' The listener looks up.\n[Shot 2]')
+   .replace('Play the described actions in order.','Follow the described camera movement and actions in order.');
+ f.save();
+ const planned=planVideo(input,false);
+ const wire=genaiSceneBody(planned.args,file=>'asset://'+path.basename(file)).input;
+ const [,a,b]=wire.prompt.split(/\[Shot \d\]/);
+ assert.equal(advice(planned).length,0);
+ assert.equal(a.split(fixed).length,2);
+ assert.ok(!wire.prompt.includes(legacy));
+ assert.equal(a.split(cue).length,2);
+ assert.doesNotMatch(a,/spectators/);
+ assert.match(b,/Silent background hold: The spectators freeze in shock/);
+ assert.doesNotMatch(b,/violinist/);
+ assert.deepEqual(planned.args.cast,original.args.cast);
+ assert.deepEqual(planned.args.references,original.args.references);
+ assert.deepEqual(planned.args.shots,original.args.shots);
+ assert.equal(wire.prompt.split('You came.').length,2);
+ scene.videoDirection.prompt=planned.promptTemplate;
+ f.save();
+ const saved=await planManagedVideo(input);
+ assert.equal(saved.args.prompt,planned.args.prompt);
+ assert.equal(saved.sceneRequest.prompt.split(cue).length,2);
+ scene.videoDirection.prompt=planned.promptTemplate.replace(/^Silent background (.+)$/gm,'  Silent background $1  ');
+ second.shot.backgroundAction={mode:'absent'};
+ first.shot.backgroundAction={mode:'motion',cue:'A guest blinks.'};
+ f.save();
+ const changed=planVideo(input,false);
+ assert.doesNotMatch(changed.args.prompt,/spectators|violinist/);
+ assert.match(changed.args.prompt,/A guest blinks/);
+ assert.notEqual(changed.id,saved.id);
+ assert.throws(()=>approveVideo({episode:f.episode,planIds:[saved.id],request:'Old take'}),/video_plan_stale/);
+ assert.equal(f.gateway.submitted.length,0);
 });

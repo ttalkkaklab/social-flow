@@ -1,3 +1,4 @@
+import { backgroundAction } from './background-action.js';
 import { bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
 import { replaceBoardFile } from './routing-files.js';
 import { openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkSchema, shotVideoDirectionSchema, shotTimelineSchema, transitionCueSchema, type SceneDefaults } from './msr-opening.js';
@@ -490,6 +491,7 @@ export const shotSchema = z
     shot: z
       .object({
         techniques: techniqueSelectionSchema.optional(),
+        backgroundAction: backgroundAction.optional(),
         cameraWork: shotCameraWorkSchema.optional().describe('On a shot-video board, the camera work of this one camera run, written with shot_icons move.'),
         feel: z.string().optional(),
         size: z.string().optional(),
@@ -669,6 +671,7 @@ function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming
       location: text(visual.locationId), camera, size: plan.size ?? null, arrangement: plan.arrangement, cutRole: plan.cutRole, angle: plan.angle ?? null,
       depth: plan.depth ?? null, eyeline: plan.eyeline ?? null, composition: plan.composition ?? null,
       opening: design.before ?? null, action: visual.action ?? design.action ?? null,
+      backgroundAction: plan.backgroundAction ?? null,
       ending: camera.end ?? design.after ?? null,
       // Preserve line ids, delivery, acting and performance group references, including silent actions.
       narration: shot.narration ?? null, performance: shot.performance ?? null,
@@ -4720,6 +4723,7 @@ export const shotPromptSchema = z.object({
   path: outlinePath,
   id: shotIdSchema,
   start: nonEmpty.optional().describe('The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold'),
+  backgroundAction: backgroundAction.nullable().optional(),
   action: nonEmpty.describe('What happens in the shot, in English: the subjects\' movement from the opening picture'),
   motion: z.object({
     subject: nonEmpty, visibleChange: nonEmpty,
@@ -4761,8 +4765,12 @@ export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyRe
     if (!castRegistry(args.path, win).ids.has(binding.speaker) || !contract().castOf(shot)?.includes(binding.speaker) || nonEnglishOutsideQuotes(binding.description))
       throw new Error('video_speaker_binding_invalid: bind visible cast members with English appearance descriptions');
   }
+  const background = args.backgroundAction;
+  const shotPlan = {...plan};
+  if (background === null) delete shotPlan.backgroundAction;
+  else if (background) shotPlan.backgroundAction = backgroundAction.parse(background);
   const motion = args.motion;
-  const cuesToWrite = [args.start,args.action,args.end,args.sound,motion?.subject,motion?.visibleChange,...(motion?.beats.map(beat=>beat.state) ?? [])];
+  const cuesToWrite = [args.start,args.action,args.end,args.sound,background && background.mode !== 'absent' ? background.cue : undefined,motion?.subject,motion?.visibleChange,...(motion?.beats.map(beat=>beat.state) ?? [])];
   if (msr && cuesToWrite.some(value => value && (shot.narration ?? []).some(line => line.tts && value.includes(line.tts))))
     throw new Error('video_dialogue_embedded: write only action and sound here; shot_dialogue owns the spoken words');
   const cues = shot.sound?.effects;
@@ -4800,7 +4808,7 @@ export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyRe
   // Timed boards own their action in the timeline. Retain existing aliases for older readers.
   if (!shot.timeline || design.action !== undefined) design.action = args.action;
   shots[index] = {...shot, ...(shot.timeline ? {timeline:{...shot.timeline,action:args.action,...(args.openingPositions ? {openingPositions:args.openingPositions} : {})}} : {}),
-    shot:{...plan,videoDesign:design}, visual:{...visual,...(visual.action !== undefined ? {action:args.action} : {}),
+    shot:{...shotPlan,videoDesign:design}, visual:{...visual,...(visual.action !== undefined ? {action:args.action} : {}),
       ...(visual.frames && (motion === null || end && frames.mode === 'first_last') ? {frames:nextFrames} : {}),...(Object.keys(video).length ? {video} : {})},
     ...(args.sound ? {sound:{...shot.sound, diegetic:args.sound}} : {})} as Shot;
   // The scene opening and its first shot can describe the same inspected frame. Later

@@ -1,3 +1,4 @@
+import { backgroundAdvice } from './background-action.js';
 import { actionPhase, openingImageStale } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
 import { prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords } from './scene-video.js';
@@ -38,7 +39,7 @@ import { readImageMetadata } from './image-media.js';
 import { formatReferenceLabel, microCameraWording, promptGuidance, referenceAdvice, scenePromptProfile, usesGeneratedVoice } from './scene-prompt-profile.js';
 import { prepareVideoVoice, sampleSeconds } from './video-voice.js';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { checkStoredCamera, withMicroWording, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
+import { cameraPromptSections, checkStoredCamera, withMicroWording, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, videoTextPolicy } from './video-prompt.js';
 import { withMicroGuides } from './camera-guide.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings } from './scene-prompt.js';
@@ -454,7 +455,9 @@ function recordScenePrompt(plan) {
     const promptVersion = plan.selection.model === 'minimax-h3' && plan.voiceContinuity ? '.voice-v2'
         : changedReferencePrompt ? '.reference-voice-v2' : '';
     const actionCutVersion = h3Scene && plan.authoredPrompt === undefined && plan.actionReferenceCoverage?.exchanges?.length ? '.action-cut-v1' : '';
-    const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion;
+    // Older locks can contain duplicate camera directions on the very same board.
+    const framingVersion = h3Scene ? '.h3-framing-v2' : '';
+    const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion + framingVersion;
     const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
     const digest = hash(plan.args.prompt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -853,6 +856,9 @@ export function planVideo(raw, persist = true) {
 function withBoardAdvice(plan, context, sceneNo) {
     const advice = load('../../skills/storyboard/references/scene-direction.js').cameraAdvice(context.board)
         .filter(row => row.sceneNo === undefined || row.sceneNo === sceneNo).map(row => ({ code: row.code, detail: row.what }));
+    const cards = (context.sceneMembers ?? [context.shot]);
+    const paragraphs = typeof plan.args.prompt === 'string' ? cameraPromptSections(plan.args.prompt, cards.length, false) : undefined;
+    advice.push(...backgroundAdvice(cards, contextScene(context)?.place, plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3', paragraphs));
     // A model renders a shot on its own clip grid (video-registry.ts clipFrames). What the take holds beyond the shot is the edit's to cut.
     const shot = shotVideo().isShotVideo(context.board) ? context.sceneMembers?.[0] : undefined;
     const held = shot ? Math.round(shotVideo().heldSeconds(shot, context.board.STORY?.language) * 100) / 100 : 0;

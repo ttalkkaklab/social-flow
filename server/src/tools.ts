@@ -1106,6 +1106,11 @@ Spending: generation tools bill the provider and write the episode ledger. Saved
 
 Search words: 영상 video clip, 이미지 image, 음성 TTS narration voice, 음악 BGM music, 효과음 SFX, 스토리보드 storyboard, 업로드 게시 publish, 댓글 comment, 인사이트 insights, 트렌드 topic research.`;
 
+const motionRegion = {type:'object',additionalProperties:false,required:['x','y','width','height'],properties:{
+  x:{type:'number',minimum:0,maximum:1}, y:{type:'number',minimum:0,maximum:1},
+  width:{type:'number',minimum:.04,maximum:1}, height:{type:'number',minimum:.04,maximum:1},
+}};
+
 export const TOOLS: Tool[] = [
   {
     name: 'tts_local_voxcpm2', title: 'Local VoxCPM2 speech', annotations: HINT.generate,
@@ -1160,6 +1165,12 @@ export const TOOLS: Tool[] = [
       "brief"
     ],
     "properties": {
+      motionChecks: {type:'array',minItems:1,maxItems:6,description:'Optional on video prepare. Each check covers 0.75–12 seconds within one nearly fixed shot. Use three non-overlapping textured boxes: moving foreground, visible background people and a fixed landmark. Coordinates are fractions of the displayed picture from top left. The local 8 fps comparison can flag possible_freeze, change_observed or inconclusive. Inspect playback to judge motion.',items:{
+        type:'object',additionalProperties:false,required:['label','start','end','foreground','background','landmark'],properties:{
+          label:{type:'string',minLength:1,maxLength:120},start:{type:'number',minimum:0},end:{type:'number',exclusiveMinimum:0},
+          foreground:motionRegion,background:motionRegion,landmark:motionRegion,
+        }
+      }},
       "action": {
         "type": "string",
         "enum": [
@@ -5350,6 +5361,10 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
         path: { type: 'string', description: 'The storyboard directory or its scenes.js' },
         id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id' },
         start: { type: 'string', description: 'The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold. The start image and the scene video read it' },
+        backgroundAction: {description:'For H3, direct only background people visible in this shot. Give a silent English motion cue with independent gestures, a hold cue saying who stays still and why, or absent when none are visible. Omit to retain, null to clear.', anyOf:[
+          {type:'object',additionalProperties:false,required:['mode','cue'],properties:{mode:{type:'string',enum:['motion','hold']},cue:{type:'string',minLength:1,maxLength:400}}},
+          {type:'object',additionalProperties:false,required:['mode'],properties:{mode:{type:'string',enum:['absent']}}}, {type:'null'}
+        ]},
         action: { type: 'string', description: "What happens in the shot, in English: the subjects' movement from the opening picture" },
         motion: {type:['object','null'], additionalProperties:false, required:['subject','visibleChange','beats'], description:'Pass null to clear prior motion. Otherwise replace the subject movement on this card. Name the moving actor, list the visible changes in order and finish with the result. Omit beat times for H3.', properties:{
           subject:{type:'string',minLength:1}, visibleChange:{type:'string',minLength:1}, beats:{type:'array',minItems:2,items:{

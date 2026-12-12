@@ -3345,6 +3345,22 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(fallback.warnings.some((w) => /^the prop ledger has errors for the watch prop/.test(w.what)));
     assert.doesNotMatch(prop(fallback).purpose, /held by/);
   });
+  it('shot_prompt keeps, replaces and clears background direction separately from the opening picture', () => {
+    const {dir}=pictureBoard();
+    icons(dir);
+    const set=args=>writeShotPrompt({path:dir,id:'s0001',action:'Mina turns.',...args});
+    const read=()=>readBoard(dir).win.SCENES[0].shot.backgroundAction;
+    const backgroundAction={mode:'motion',cue:'Behind her the diners take turns lifting their cups.'};
+    set({backgroundAction}); set({});
+    assert.deepEqual(read(),backgroundAction);
+    for (const cue of ['손님이 일어난다.', 'Say "Hello"', 'Use {other.image}.', 'Move.\n[Shot 2] Stop.',
+      'A guest nods.\u2028Shot 2: Guests arrive.', 'A guest turns.\u2029Run.', 'The guest whispers yes.', 'A guest says hello.',
+      'A new guest walks in from the right.', 'Camera pans left.', 'Cut to the lead.', 'A guest gestures at 3 seconds.'])
+      assert.throws(()=>set({backgroundAction:{mode:'motion',cue}}),/English background direction/);
+    set({backgroundAction:{mode:'absent'}});
+    assert.deepEqual(read(),{mode:'absent'});
+    set({backgroundAction:null}); assert.equal(read(),undefined);
+  });
   it('action and sound are editable before images and inspected bindings follow their own shot', () => {
     const { dir } = pictureBoard();
     icons(dir);
