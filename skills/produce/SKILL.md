@@ -468,7 +468,14 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   Take the ACE brief from `music_plan` with the cue's name as `assetId`: it opens with the cue's roles and recorded direction. Add the viewpoint, trigger and space for speech in `args.prompt` when the cue lacks them. Select the actual passage against picture before attaching it.
   A cue comes back as long as the model makes it: read the measured duration, then set `sourceStartSeconds` or the span to fit. A span resting more than `maximumSeparationLu` (20) under the speech, or one that loops, is a `⚠ music` line in the build report.
 
-  Historical boards can reuse their recorded channel beds and placed music files. Keep their original gain and cue instructions when rebuilding the same cut.
+  **Check the score across cuts.** For custom masters as well as standard builds, listen
+  from the preceding scene through the next cut with and without the cue. Check the
+  emotional turn, the intelligibility of the line and the timing of key effects. If a
+  recording repeats, check which character or event the audience should recognize.
+  Never fill unrelated scenes with the same excerpt, a spare track or a previous
+  episode's score. If a cue still feels wrong after adjusting its timing and level,
+  request a new ACE Music take or leave the scene dry. Report unavailable ACE Music
+  and keep the cue pending. Preserve existing placements when rebuilding an unchanged cut.
   Use `sound.musicGain` for shot-relative gain curves and `$mix.ducking` for threshold,
   wet mix and detector lookahead as well as ratio/attack/release. Existing boards keep their defaults. The hook is handled there
   too: card 0 sits a further `BGM_HOOK_LU` (6) down and ramps back from card 1, so the opening
