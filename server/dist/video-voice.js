@@ -76,14 +76,16 @@ function msrSubject(character, refs, context) {
         ownedPaths = owned.map(file => realpathSync(path.resolve(context.episode, 'storyboard', file)));
     }
     else if ((declared.includes(text(character.id)) || context.sceneDirection?.openingPositions.some(p => p.character === character.id && p.images.length)) && existsSync(path.join(context.episode, 'storyboard', 'cast.json'))) {
-        const { sheetPanels, canonicalReferences } = load('../../skills/channel/references/character-panels.js');
+        const { videoPanels, canonicalReferences } = load('../../skills/channel/references/character-panels.js');
         const dir = path.join(context.episode, 'storyboard');
         // Planning rebuilt these references from this same registered owner; transport aliases no longer identify the slot.
-        const panels = sheetPanels(dir, [text(character.id)]).get(text(character.id));
+        const { paths, folder } = videoPanels(dir, [text(character.id)]).get(text(character.id));
         const combined = object(object(context.shot.visual).video).referenceLayout === 'combined';
-        const files = combined
-            ? canonicalReferences(dir, text(context.shot.id), [text(character.id)], 'video', { combined: true }).map(ref => ref.path)
-            : Object.values(panels);
+        const hasSheet = refs.some(ref => path.dirname(path.resolve(context.episode, text(ref.imagePath))) === folder &&
+            /^sheet-[a-f0-9]{64}\.png$/.test(path.basename(text(ref.imagePath))));
+        const files = combined || hasSheet
+            ? canonicalReferences(dir, text(context.shot.id), [text(character.id)], 'video', { combined, shot: combined ? undefined : context.shot }).map(ref => ref.path)
+            : Object.values(paths);
         ownedPaths = files.map(file => realpathSync(path.resolve(dir, file)));
     }
     else

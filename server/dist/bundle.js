@@ -93120,7 +93120,7 @@ var require_video_catalog = __commonJS({
               "ltx-2.5-22b-distilled",
               "minimax-h3"
             ],
-            note: 'One POST /v1/generations mode:"scene" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Production: pictures of at most two speaking people and two character images total; a silent person reaches the clip through the shot pictures. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.'
+            note: 'One POST /v1/generations mode:"scene" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Two character pictures total. Reserve faces for speakers first, then silent leads. A spare slot can carry a sheet or rear view. The opening pictures carry any remaining people. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.'
           }
         },
         {
@@ -97542,6 +97542,12 @@ var require_shot_view = __commonJS({
       }
       return out;
     }
+    function detailOnly(shot) {
+      const visual = shot.visual ?? {};
+      const view = visual.camera?.view;
+      const plan2 = shot.shot ?? {};
+      return ["object", "detail", "space"].includes(view?.subjectType) || plan2.cutType === "insert" || (plan2.cutRole === "insert" || plan2.size === "insert" || !!view?.target) && view?.subjectType !== "person" || Array.isArray(visual.locationFrame?.headed) && !visual.locationFrame.headed.length || !!visual.characterInputs?.length && visual.characterInputs.every((spec) => spec.visibility === "hands_only");
+    }
     function withoutPeople(card) {
       const v = card.visual || {}, cast = v.character ?? v.characters;
       if ((Array.isArray(cast) ? cast.length : cast) || v.bystanders?.length || String(v.extras || "").trim()) return false;
@@ -97550,7 +97556,7 @@ var require_shot_view = __commonJS({
     function subjectKind(view, size2, noPerson, cutRole) {
       return view?.subjectType || (noPerson ? "object" : view?.target || cutRole === "insert" || ["insert", "ecu"].includes(size2) ? "detail" : "person");
     }
-    module.exports = { openingFraming, withoutPeople, subjectKind, BEARINGS, MODES, SCHEMA, validate: validate2, checked, instructions, framingConflicts };
+    module.exports = { openingFraming, detailOnly, withoutPeople, subjectKind, BEARINGS, MODES, SCHEMA, validate: validate2, checked, instructions, framingConflicts };
   }
 });
 
@@ -98639,6 +98645,26 @@ var require_character_panels = __commonJS({
         return null;
       }
     }
+    function panelRegistration(file3) {
+      const parent = path44.dirname(file3);
+      let folder = parent;
+      while (path44.basename(path44.dirname(folder)) !== "characters" || path44.basename(path44.dirname(path44.dirname(folder))) !== "assets") {
+        if (path44.dirname(folder) === folder) {
+          folder = parent;
+          break;
+        }
+        folder = path44.dirname(folder);
+      }
+      try {
+        const { panels } = JSON.parse(fs27.readFileSync(path44.join(folder, "panels.json"), "utf8"));
+        for (const [view, panel] of Object.entries(panels ?? {})) {
+          const source3 = localFile(folder, panel?.file);
+          if (source3 && fs27.realpathSync(source3) === fs27.realpathSync(file3))
+            return { folder, view, wardrobe: panel.wardrobe };
+        }
+      } catch {
+      }
+    }
     function dimensions2(file3) {
       const data = JSON.parse(execFileSync27("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file3], { encoding: "utf8", timeout: 5e3, stdio: ["ignore", "pipe", "pipe"] }));
       const { width, height } = data.streams?.[0] || {};
@@ -98749,7 +98775,7 @@ var require_character_panels = __commonJS({
       const value2 = JSON.parse(fs27.readFileSync(castFile, "utf8")).characters;
       return Array.isArray(value2) ? value2 : Object.entries(value2 || {}).map(([id3, entry2]) => ({ ...entry2, id: id3 }));
     }
-    function readPanelSheets(boardDir, ids, requiredViews, cast = episodeCast(boardDir)) {
+    function readPanelSheets(boardDir, ids, requiredViews, cast = episodeCast(boardDir), optionalBody = false) {
       return new Map(ids.map((id3) => {
         const entry2 = cast.find((c) => c.id === id3);
         let folder;
@@ -98768,7 +98794,8 @@ var require_character_panels = __commonJS({
         }
         if (folder && fs27.existsSync(folder) && path44.basename(fs27.realpathSync(folder)) !== id3)
           throw new Error(`cast_source_missing: ${id3} needs its own character folder`);
-        if (!folder) throw new Error(`character_sheet_missing: ${id3} needs its shared panels.json`);
+        if (!folder || !fs27.existsSync(path44.join(folder, "panels.json")))
+          throw Object.assign(new Error(`character_sheet_missing: ${id3} needs its shared panels.json`), { absentManifest: true });
         let manifest2;
         try {
           manifest2 = JSON.parse(fs27.readFileSync(path44.join(folder, "panels.json"), "utf8"));
@@ -98779,9 +98806,13 @@ var require_character_panels = __commonJS({
         for (const view of requiredViews?.get(id3) ?? ["face", "front", "back"]) {
           const panel = manifest2.panels?.[view];
           const file3 = localFile(folder, panel?.file);
-          if (manifest2.schemaVersion !== void 0 && manifest2.schemaVersion !== 1 || panel?.purpose !== void 0 && panel.purpose !== "character_reference" || panel?.view !== void 0 && panel.view !== view || !file3)
-            throw new Error(`character_panel_missing: ${id3} has no ${view} panel with a valid character-reference registration`);
-          panels[view] = path44.relative(boardDir, file3).split(path44.sep).join("/");
+          if (manifest2.schemaVersion !== void 0 && manifest2.schemaVersion !== 1 || panel?.purpose !== void 0 && panel.purpose !== "character_reference" || panel?.view !== void 0 && panel.view !== view || !file3 && (!optionalBody || view === "face")) {
+            throw Object.assign(
+              new Error(`character_panel_missing: ${id3} has no ${view} panel with a valid character-reference registration`),
+              { invalidPanel: file3 }
+            );
+          }
+          if (file3) panels[view] = path44.relative(boardDir, file3).split(path44.sep).join("/");
         }
         return [id3, { folder, paths: panels, entries: manifest2.panels }];
       }));
@@ -98789,8 +98820,167 @@ var require_character_panels = __commonJS({
     function sheetPanels(boardDir, ids, views) {
       return new Map([...readPanelSheets(boardDir, ids, views)].map(([id3, sheet]) => [id3, sheet.paths]));
     }
+    function videoPanels(boardDir, ids) {
+      return readPanelSheets(boardDir, ids, void 0, episodeCast(boardDir), true);
+    }
+    var sheetViews = ["face", "front", "back"];
+    function compositePath(boardDir, id3, { folder, paths: paths3 }, preview2) {
+      const files3 = sheetViews.map((view) => path44.resolve(boardDir, paths3[view]));
+      if (new Set(files3.map((file3) => fs27.realpathSync(file3))).size !== sheetViews.length)
+        throw new Error("character_panel_missing: " + id3 + " requires separate files for face, front and back");
+      const key = () => createHash42("sha256").update(JSON.stringify(["sheet-v1", id3, ...files3.map((file3) => [path44.relative(folder, file3), sha3(file3)])])).digest("hex");
+      const digest6 = key();
+      const name2 = "sheet-" + digest6 + ".png";
+      const target = path44.join(folder, name2);
+      const stamp = target + ".sha256";
+      if (!preview2 && (!localFile(folder, name2) || !localFile(folder, name2 + ".sha256") || fs27.readFileSync(stamp, "utf8") !== sha3(target))) {
+        const temp = path44.join(folder, "." + __require("node:crypto").randomUUID() + ".png");
+        const filters = [768, 640, 640].map((width, i2) => `[${i2}:v]scale=${width}:1024:force_original_aspect_ratio=decrease,setsar=1,format=rgb24,pad=${width}:1024:(ow-iw)/2:(oh-ih)/2:color=0xe8e8e8[p${i2}]`);
+        try {
+          execFileSync27("ffmpeg", [
+            "-nostdin",
+            "-v",
+            "error",
+            "-filter_complex_threads",
+            "1",
+            ...files3.flatMap((file3) => ["-i", file3]),
+            "-filter_complex",
+            [...filters, "[p0][p1][p2]hstack=inputs=3"].join(";"),
+            "-frames:v",
+            "1",
+            temp
+          ], { timeout: 3e4, stdio: "pipe" });
+          if (key() !== digest6) throw new Error("source panels changed while building the sheet");
+          fs27.writeFileSync(temp + ".sha256", sha3(temp), { flag: "wx" });
+          fs27.renameSync(temp, target);
+          fs27.renameSync(temp + ".sha256", stamp);
+        } catch (error2) {
+          throw new Error(`character_sheet_build_failed: ${id3} ${error2.message}`);
+        } finally {
+          fs27.rmSync(temp, { force: true });
+          fs27.rmSync(temp + ".sha256", { force: true });
+        }
+      }
+      return path44.relative(boardDir, target).split(path44.sep).join("/");
+    }
+    var detailOnly = (shot) => require_shot_view().detailOnly(shot);
+    function rearOpening(shot) {
+      const camera = shot.visual?.camera;
+      if (camera?.view?.mode) return camera.view.mode === "rear";
+      return camera?.rear || shot.shot?.size === "back" || shot.shot?.techniques?.some((item) => item?.id === "camera.rear");
+    }
+    function changesOrientation(action2, after, rear) {
+      const normalize2 = (text5) => String(text5 ?? "").toLowerCase().replace(/\b(?:\w+ly|now|again)\b/g, " ").replace(/\s+/g, " ").trim();
+      const motion = normalize2(action2).replace(/\b(?:not|never|without|doesn't|don't|no) (?:turn|pivot|spin|rotat|orbit)\w*/g, "");
+      const clauses = [motion, normalize2(after)].flatMap((text5) => text5.split(/[.,;!?]|\b(?:then|but|before|after)\b/));
+      const held = /\b(?:back (?:still |always )?(?:stays|remains|is still|faces|facing|towards?|to the camera)|keep(?:s|ing)? (?:\w+ )?back (?:to|towards?|facing)|(?:stays?|remains?|still) (?:\w+ ){0,2}(?:rear[- ]facing|facing away|seen from behind)|face (?:stays|remains) (?:hidden|unseen|out of view)|never turns)\b/;
+      const gaze = /\b(?:fac(?:e[sd]?|ing)|look(?:s|ing|ed)?|gaz(?:e[sd]?|ing)|star(?:e[sd]?|ing)|smil(?:e[sd]?|ing)) (?:(?:back|up|down|straight|right|out|forward|at|into|to|towards?|the|our) ){0,5}(?:camera|viewer|lens|front)\b/;
+      const reveal = /\b(?:front[- ](?:view|facing)|(?:see|show\w*|reveal\w*|expose\w*) (?:\w+ ){0,3}face|face (?:in (?:full|view)|(?:is |becomes |comes into )?(?:visible|revealed|view))|look\w* over (?:\w+ )?shoulder)\b/;
+      const hidden = /\b(?:never|not|without|hidden|unseen|out of view)\b/;
+      if (rear && clauses.some((text5) => !held.test(text5) && !hidden.test(text5) && (gaze.test(text5) || reveal.test(text5)))) return true;
+      const fixed = rear && clauses.some((text5) => held.test(text5));
+      const amount = /\b(?:half|quarter|full|(?:90|180|270|360)(?:[- ]degrees?|°)?)[- ](?:turn|rotation|spin)\b/g;
+      for (const rotation of motion.matchAll(amount)) {
+        const lead = motion.slice(0, rotation.index).trimEnd();
+        if (/\b(?:make[sd]?|made|take[sn]?|took|complete[sd]?|perform(?:s|ed)?|execute[sd]?|do|does|did|pivot\w*|spin\w*|turn\w*) (?:a |one )?$/.test(lead + " ")) return true;
+        if (!fixed && !/\b(?:give[sn]?|gave|turn\w*|rotat\w*|spin\w*) (?:\w+ ){1,5}$/.test(lead + " ")) return true;
+      }
+      const movement = /\b(?:turn(?:s|ing|ed)?|pivot(?:s|ing|ed)?|spin(?:s|ning)?|spun|rotat(?:e[sd]?|ing)|orbit(?:s|ing|ed)?)\b/g;
+      const verbs = motion.replace(amount, "rotation");
+      for (const match2 of verbs.matchAll(movement)) {
+        const next = verbs.slice(match2.index + match2[0].length).trimStart();
+        if (/^(?:(?:by|through|a full) )?\d+(?:°|[- ]degrees?\b)/.test(next) || /^(?:around|round|halfway|on (?:\w+ ){0,2}(?:heels?|feet|spot|axis)|in (?:place|a circle|(?:\w+ )?chair)|(?:his|her|their|its|the) (?:head|body|torso|shoulders)(?! of\b))\b/.test(next)) return true;
+        if (!fixed && (!next || /^[.,;:!?]|^(?:away|towards?|to|back|from|at|left|right|clockwise|counterclockwise|and|as|until|while|so|(?:his|her|their|its) back)\b/.test(next))) return true;
+      }
+      return false;
+    }
+    function performerMotion(visual, id3, action2, after) {
+      const ids = /* @__PURE__ */ new Set([id3, ...[].concat(
+        visual?.character ?? visual?.characters ?? [],
+        visual?.bystanders ?? [],
+        visual?.characterInputs ?? []
+      ).map((row) => typeof row === "string" ? row : row?.character ?? row?.id).filter(Boolean)]);
+      if (ids.size < 2) return [action2, after];
+      const names = [...ids].filter((name2) => typeof name2 === "string").sort((a, b) => b.length - a.length);
+      let owner;
+      const select = (text5) => {
+        const clauses = String(text5 ?? "").split(/[.,;:!?]+|\b(?:and|but|while|whereas|when|as|then|before|after)\b/i);
+        let joint = false;
+        return clauses.filter((clause) => {
+          const words = clause.trim().toLowerCase().replace(/^(?:(?:the|a|an|both|finally|meanwhile|now)\s+)*/, "").replace(/^[{@\[]/, "").replace(/-/g, " ");
+          const actor3 = names.find((name2) => words.startsWith(name2.replace(/-/g, " ")) && !/[a-z0-9]/.test(words[name2.length] ?? ""));
+          if (actor3) owner = joint ? void 0 : actor3;
+          else if (/^(?:camera|both|they|everyone)\b/.test(words)) owner = void 0;
+          joint = !!actor3 && words.length === actor3.length;
+          return !owner || owner === id3;
+        }).join(". ");
+      };
+      return [select(action2), select(after)];
+    }
+    function videoView(shot, id3) {
+      const camera = shot.visual?.camera, plan2 = shot.shot ?? {};
+      const work = plan2.cameraWork ?? shot.cameraWork;
+      const input = shot.visual?.characterInputs?.find((person) => person.character === id3);
+      if (detailOnly(shot) || input?.visibility === "hands_only") return "face";
+      const view = camera?.view;
+      const targeted = !view?.subjectId || view.subjectId === id3;
+      const rear = input?.bodyView === "back" || input?.bodyView !== "front" && (view?.mode === "ots" && view.viewerId === id3 || targeted && rearOpening(shot));
+      const design = plan2.videoDesign ?? shot.videoDesign ?? {};
+      const action2 = design.action || shot.visual?.action || "";
+      const [motion, after] = performerMotion(shot.visual, id3, action2, design.after);
+      const orbit = ["camera.arc", "camera.orbit"].includes(work?.technique) || !work?.technique && plan2.techniques?.some((item) => item?.id === "camera.arc");
+      if (orbit || changesOrientation(motion, after, rear)) return "sheet";
+      if (rear) return "back";
+      return ["cu", "choker", "ecu", "reaction", "close-up", "extreme-close-up"].includes(plan2.size) ? "face" : "sheet";
+    }
+    function portraitHidden(shot, id3) {
+      const visibility = shot.visual?.characterInputs?.find((person) => person.character === id3)?.visibility;
+      if (visibility === "face_visible") return false;
+      const headed = shot.visual?.locationFrame?.headed;
+      return visibility === "hands_only" || visibility === "body_only" || detailOnly(shot) || videoView(shot, id3) === "back" || Array.isArray(headed) && !headed.includes(id3);
+    }
+    function videoReferences(boardDir, shotId, ids, use, options) {
+      const cards = [].concat(options.shot);
+      const sheets = videoPanels(boardDir, ids);
+      const faces = [], extra = [];
+      for (const [id3, sheet] of sheets) {
+        const views = cards.map((card) => videoView(card, id3));
+        const view = views.includes("sheet") || new Set(views).size > 1 ? "sheet" : views[0];
+        const identityOnly = options.identityOnly || cards.every((card) => portraitHidden(card, id3));
+        const ref = { character: id3, role: "character", use };
+        faces.push({
+          ...ref,
+          id: shotId + "-" + id3 + "-face",
+          path: sheet.paths.face,
+          purpose: id3 + " facial identity and hair only. " + (identityOnly ? "Keep the face outside the crop." : "Follow the shot framing and expression.")
+        });
+        if (options.identityOnly || view === "face" || extra.length >= (options.maxPictures ?? 4) - ids.length) continue;
+        if (!sheet.paths.back || view === "sheet" && !sheet.paths.front) continue;
+        const fitting = ["front", "back"].some((panel) => sheet.entries[panel]?.wardrobe === "fitting");
+        const wardrobe = fitting ? "Ignore the fitting clothes and use the scene wardrobe." : "Match the outfit unless the scene changes it.";
+        extra.push({
+          ...ref,
+          id: shotId + "-" + id3 + "-" + view,
+          path: view === "back" ? sheet.paths.back : compositePath(boardDir, id3, sheet, options.preview),
+          purpose: (view === "back" ? id3 + " rear silhouette, same person. " : id3 + " is ONE person. Left: face and hair. Center: full front. Right: full back. Match the build. Never draw the panel layout or duplicates. ") + wardrobe
+        });
+      }
+      return [...faces, ...extra];
+    }
+    function panelPurpose(id3, view, fitting) {
+      return view === "face" ? `${id3}'s face and hair` : fitting ? `${id3}'s build and proportions, ${view}. Ignore the fitting clothes and use the scene wardrobe` : `${id3}'s body and outfit, ${view}`;
+    }
+    function generatedPanel(ref, shotId, id3) {
+      if (ref.role !== "character" || ref.character && ref.character !== id3) return false;
+      return sheetViews.some((view) => {
+        if (ref.id !== `${shotId}-${id3}-${view}`) return false;
+        const purpose = panelPurpose(id3, view, ref.wardrobe === "fitting");
+        return ref.purpose === purpose || ref.purpose?.startsWith(purpose + ": ");
+      });
+    }
     function canonicalReferences(boardDir, shotId, ids, use, options = {}) {
       if (ids.length > 4) throw new Error("msr_subject_limit: at most four subject images");
+      if (options.shot && use !== "image") return videoReferences(boardDir, shotId, ids, use, options);
       const sheets = readPanelSheets(boardDir, ids);
       if (options.combined) return ids.map((id3) => {
         const { folder, paths: sources, entries } = sheets.get(id3);
@@ -98835,7 +99025,7 @@ var require_character_panels = __commonJS({
           use,
           ...fitting ? { wardrobe: "fitting" } : {},
           ...fitting && outfits.has(id3) ? { defaultOutfit: outfits.get(id3) } : {},
-          purpose: view === "face" ? `${id3}'s face and hair` : fitting ? `${id3}'s build and proportions, ${view}. Ignore the fitting clothes and use the scene wardrobe` : `${id3}'s body and outfit, ${view}`
+          purpose: panelPurpose(id3, view, fitting)
         };
       }));
     }
@@ -98853,11 +99043,12 @@ var require_character_panels = __commonJS({
       };
       return error2;
     }
-    function resolveShotCharacterInputs(shot, boardDir, seedance2 = false, characters, sceneSpeakers) {
+    function resolveShotCharacterInputs(shot, boardDir, seedance2 = false, characters, sceneSpeakers, cropped = []) {
       const visual = shot.visual || {}, view = visual.camera?.view;
       const cast = [].concat(visual.character || []).map((c) => typeof c === "string" ? c : c.id);
       const lines = require_scene_direction().orderedSpeech(shot);
       const explicit = visual.characterInputs;
+      if (!explicit && detailOnly(shot) && !lines.some((line) => line.delivery === "on_screen" && line.tts?.trim())) return shot;
       let registry2;
       if (seedance2) {
         const people = lines.filter((line) => line.delivery === "on_screen" && line.tts?.trim()).map((line) => line.speaker);
@@ -98874,7 +99065,7 @@ var require_character_panels = __commonJS({
         if (view?.mode === "ots" && view.viewerId === id3) return "back";
         if (view?.subjectId ? view.subjectId !== id3 : cast.length !== 1) return;
         if (["detail", "object", "space"].includes(view?.subjectType)) return;
-        if (view?.mode === "rear" || visual.camera?.rear === true) return "back";
+        if (rearOpening(shot)) return "back";
         if (["front", "three-quarter-left", "three-quarter-right", "profile-left", "profile-right"].includes(view?.mode)) return "front";
       };
       if (explicit === void 0 && (seedance2 ? !cast.length : visual.frames?.mode !== "reference" || !cast.some(bodyForView))) return shot;
@@ -98883,14 +99074,14 @@ var require_character_panels = __commonJS({
       const views = /* @__PURE__ */ new Map(), hands = /* @__PURE__ */ new Set();
       for (const spec of specs) {
         const id3 = spec?.character;
-        if (typeof id3 !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id3) || views.has(id3) || Object.keys(spec).some((key) => !["character", "faceTaskId", "faceReviewPath", "bodyView", ...seedance2 ? ["visibility"] : []].includes(key)))
+        if (typeof id3 !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id3) || views.has(id3) || Object.keys(spec).some((key) => !["character", "faceTaskId", "faceReviewPath", "bodyView", ...seedance2 || spec.visibility === "hands_only" ? ["visibility"] : []].includes(key)))
           throw new Error("character_inputs_invalid: use distinct cast IDs and supported character input fields");
         if (spec.faceTaskId !== void 0 && (typeof spec.faceTaskId !== "string" || !/^cgt-[A-Za-z0-9_-]{1,120}$/.test(spec.faceTaskId)))
           throw new Error("character_face_source_invalid: specify a Seedance generation task ID");
         if (spec.faceReviewPath !== void 0 && (!spec.faceTaskId || typeof spec.faceReviewPath !== "string"))
           throw new Error("character_face_source_invalid: a face review must identify the selected original");
         const body = spec.bodyView ?? bodyForView(id3);
-        if (seedance2) {
+        if (seedance2 || spec.visibility === "hands_only") {
           if (spec.visibility !== void 0 && !["face_visible", "body_only", "hands_only"].includes(spec.visibility))
             throw missingAppearance(shot, id3, "visibility", "select face_visible, body_only or hands_only");
           if (spec.visibility === "hands_only") {
@@ -98900,6 +99091,18 @@ var require_character_panels = __commonJS({
             hands.add(id3);
             views.set(id3, []);
             continue;
+          }
+          if (seedance2 && body !== "back" && !spec.bodyView && !spec.faceTaskId && spec.visibility !== "body_only" && videoView(shot, id3) === "face") {
+            views.set(id3, ["face"]);
+            continue;
+          }
+          if (!body && !spec.faceTaskId && !spec.visibility && !detailOnly(shot)) {
+            try {
+              readPanelSheets(boardDir, [id3]);
+              views.set(id3, ["face", "front"]);
+              continue;
+            } catch {
+            }
           }
           if (!body) throw missingAppearance(shot, id3, "face", "no face binding; specify this character\u2019s visibility and front/back body view");
           if (spec.visibility === "body_only" || !spec.visibility && !spec.faceTaskId && bodyForView(id3) === "back") {
@@ -98913,7 +99116,7 @@ var require_character_panels = __commonJS({
       }
       const omitted = cast.find((id3) => !views.has(id3));
       if (seedance2 && omitted) throw missingAppearance(shot, omitted, "face", "include the visible performer in characterInputs");
-      if (cast.length && (cast.some((id3) => !views.has(id3)) || specs.some((spec) => !cast.includes(spec.character))))
+      if (cast.length && (cast.some((id3) => !views.has(id3)) || specs.some((spec) => !cast.includes(spec.character) && !(hands.has(spec.character) && cropped.includes(spec.character)))))
         throw new Error("character_inputs_invalid: specify each visible principal in visual.character");
       let sheets;
       try {
@@ -98925,7 +99128,7 @@ var require_character_panels = __commonJS({
         throw missingAppearance(shot, id3, views.get(id3).includes("face") ? "face" : "body", error2.message);
       }
       const faces = [], bodies = [], contracts = [], replacedFaces = /* @__PURE__ */ new Set();
-      for (const { character, faceTaskId, faceReviewPath } of specs) {
+      for (const { character, faceTaskId, faceReviewPath, visibility } of specs) {
         if (hands.has(character)) continue;
         const sheet = sheets.get(character);
         if (faceTaskId) {
@@ -98934,12 +99137,13 @@ var require_character_panels = __commonJS({
             if (typeof name2 === "string") replacedFaces.add(path44.resolve(sheet.folder, name2));
           }
         }
-        const bodyView = views.get(character).at(-1), bodyPath = sheet.paths[bodyView];
+        const bodyView = views.get(character).find((view2) => view2 !== "face"), bodyPath = sheet.paths[bodyView];
         const face = faceTaskId ? { taskId: faceTaskId, ...faceReviewPath ? { reviewPath: faceReviewPath } : {} } : sheet.paths.face ? { path: sheet.paths.face } : void 0;
         const voiceRequired = lines.some((line) => line.speaker === character && line.tts?.trim() && ["on_screen", "off_screen"].includes(line.delivery));
-        contracts.push({ character, ...face ? { face } : {}, bodyView, bodyPath, voiceRequired });
+        contracts.push({ character, ...visibility ? { visibility } : {}, ...face ? { face } : {}, ...bodyView ? { bodyView, bodyPath } : {}, voiceRequired });
         const ref = { character, role: "character", use: "video" };
         if (face?.path) faces.push({ ...ref, id: shot.id + "-" + character + "-face", path: face.path, purpose: character + " facial identity and hair." });
+        if (!bodyView) continue;
         const fitting = sheet.entries[bodyView].wardrobe === "fitting";
         bodies.push({
           ...ref,
@@ -98983,7 +99187,7 @@ var require_character_panels = __commonJS({
       }
       return { ...shot, visual: normalized2 };
     }
-    module.exports = { resolveShotCharacterInputs, SPECS, dimensions: dimensions2, inspectPanels, boardPanelFindings, sheetPanels, canonicalReferences };
+    module.exports = { detailOnly, videoView, portraitHidden, panelRegistration, generatedPanel, readPanelSheets, videoPanels, resolveShotCharacterInputs, SPECS, dimensions: dimensions2, inspectPanels, boardPanelFindings, sheetPanels, canonicalReferences };
   }
 });
 
@@ -99019,7 +99223,12 @@ var require_scene_cast = __commonJS({
       if (scene.speakerReferences !== void 0 && !Array.isArray(scene.speakerReferences))
         throw new Error("scene_reference_owner: list the scene references by cast ID");
       if (scene.speakerReferences?.length) {
-        const staged = /* @__PURE__ */ new Set([...spoken, ...declared ?? [], ...(scene.videoDirection?.openingPositions ?? []).map((row) => row.character)]);
+        const staged = /* @__PURE__ */ new Set([
+          ...spoken,
+          ...declared ?? [],
+          ...scene.croppedPrincipals ?? [],
+          ...(scene.videoDirection?.openingPositions ?? []).map((row) => row.character)
+        ]);
         for (const card of cards) {
           for (const id3 of [...castIds(card.visual?.character ?? card.visual?.characters), ...castIds(card.visual?.bystanders)]) staged.add(id3);
           for (const item of [...card.timeline?.images ?? [], ...card.timeline?.openingPositions ?? [], ...card.visual?.video?.openingPositions ?? [], ...card.visual?.references ?? [], ...card.visual?.characterInputs ?? []])
@@ -99059,6 +99268,7 @@ var require_scene_cast = __commonJS({
       let operation = "image";
       if (mode === "conditioned") operation = "audio";
       else if (mode === "reference") operation = distilled && selection.operation !== "reference" ? "image" : "reference";
+      else if (mode === "picture" && selection.operation === "reference" && ["seedance", "mlx", "minimax", "heygen", "veo"].includes(selection.engine) && !scene.frames?.end && cards.some((card) => (castIds(card.visual?.character ?? card.visual?.characters).length || scene.croppedPrincipals?.length || card.visual?.characterInputs?.some((person) => person.character)) && (card.visual.frames?.mode === "reference" || scene.shotUnit && selection.engine !== "veo"))) operation = "reference";
       else if (mode === "picture" && direction.stagedAction && (selection.engine === "seedance" && !selection.operation || selection.operation === "reference" && ["seedance", "mlx", "minimax", "heygen", "veo"].includes(selection.engine))) operation = "reference";
       else if (mode === "generated" && selection.engine === "veo" && selection.operation === "reference") operation = "reference";
       if (selection.engine === "higgsfield" && mode !== "conditioned") operation = "reference";
@@ -99089,6 +99299,19 @@ var require_scene_cast = __commonJS({
       }
     }
     var { castIds, personRoles, referenceOwners, sceneReferenceGroups, referenceConflict, MAX_SCENE_CHARACTER_IMAGES } = require_scene_references();
+    var hostedPrincipalLimit = (engine2) => ["minimax", "heygen"].includes(engine2) ? 2 : Infinity;
+    function hasPortraitFallback(error2, explicit, canonical5) {
+      if (error2.absentManifest) return true;
+      return explicit?.path && /^character_(panel|sheet)_missing:/.test(error2.message) && (!error2.invalidPanel || canonical5(explicit.path) !== canonical5(error2.invalidPanel));
+    }
+    function pinnedMagiFrames(scene, cards) {
+      if (scene.frames?.start || scene.frames?.end) return true;
+      const { framePlan } = require_render_routing();
+      return cards.some((card, index) => {
+        const frames = framePlan(card);
+        return card.timeline?.images?.some((pin) => ["start", "end"].includes(pin.role)) || card.visual?.frames?.storyboardKeyframes?.length || scene.frames === void 0 && (frames.end || index === 0 && frames.start && frames.mode !== "reference");
+      });
+    }
     function projectSceneCast(scene, cards, board, boardDir, engine2, audioRoute = false, perShot = false, model3, operation) {
       const registry2 = referenceOwners(board, boardDir);
       const { actors, voiceOnly, canonical: canonical5, owners, registeredOwner } = registry2;
@@ -99099,21 +99322,23 @@ var require_scene_cast = __commonJS({
       const unavailableActionFaces = [];
       const facePanel = (id3) => require_character_panels().sheetPanels(boardDir, [id3], /* @__PURE__ */ new Map([[id3, ["face"]]])).get(id3);
       const multiSubject = ["seedance", "mlx", "minimax", "heygen"].includes(engine2) && operation === "reference";
+      const frameOnly = engine2 === "higgsfield" && model3 === "magi_2" && pinnedMagiFrames(scene, cards);
       const namesVisibleCast = scene.videoDirection?.stagedAction || scene.shotUnit;
-      if (namesVisibleCast && !audioRoute && (ltx2 || engine2 === "higgsfield" || multiSubject)) {
-        const leads = new Set(cards.flatMap((card) => castIds(card.visual?.character ?? card.visual?.characters)));
+      if (namesVisibleCast && !audioRoute && !frameOnly && (ltx2 || engine2 === "higgsfield" || multiSubject)) {
+        const leads = /* @__PURE__ */ new Set([
+          ...cards.flatMap((card) => castIds(card.visual?.character ?? card.visual?.characters)),
+          ...scene.croppedPrincipals ?? []
+        ]);
         const reserved2 = /* @__PURE__ */ new Set([...speakers, ...declaredAll.map((ref) => ref.character)]);
         for (const id3 of leads) {
-          if (!reserved2.has(id3) && (ltx2 || ["minimax", "heygen"].includes(engine2)) && reserved2.size >= MAX_SCENE_CHARACTER_IMAGES) continue;
+          if (!reserved2.has(id3) && reserved2.size >= (ltx2 ? MAX_SCENE_CHARACTER_IMAGES : hostedPrincipalLimit(engine2))) continue;
           if (declaredAll.some((ref) => ref.character === id3) || voiceOnly.has(id3) || engine2 === "seedance" && cards.some((card) => card.visual?.characterInputs?.some((input) => input.character === id3 && input.faceTaskId))) continue;
           const actor3 = actors.find((actor4) => actor4.id === id3);
           if (!actor3) continue;
-          if (!actor3.panels?.face && fs27.existsSync(path44.join(boardDir, "cast.json"))) {
-            try {
-              sheets.set(id3, facePanel(id3));
-            } catch (error2) {
-              if (!/character_(?:panel|sheet)_missing/.test(String(error2))) throw error2;
-            }
+          try {
+            sheets.set(id3, facePanel(id3));
+          } catch (error2) {
+            if (!error2.absentManifest) throw error2;
           }
           const face = sheets.get(id3)?.face ?? actor3.panels?.face;
           if (face && fs27.existsSync(canonical5(face))) {
@@ -99138,7 +99363,7 @@ var require_scene_cast = __commonJS({
       if (conflict) throw Object.assign(new Error(conflict.message), { report: conflict });
       if (ltx2 && !perShot && cards.some((card) => card.visual?.characterInputs?.length)) {
         const { resolveShotCharacterInputs } = require_character_panels();
-        cards = cards.map((card) => card.visual?.characterInputs?.length ? resolveShotCharacterInputs(card, boardDir, false, board.SB_DOC?.characters) : card);
+        cards = cards.map((card) => card.visual?.characterInputs?.length ? resolveShotCharacterInputs(card, boardDir, false, board.SB_DOC?.characters, void 0, scene.croppedPrincipals) : card);
       }
       for (const character of identities) {
         try {
@@ -99146,6 +99371,9 @@ var require_scene_cast = __commonJS({
           sheets.set(character, panels2);
           for (const file3 of Object.values(panels2)) owners.set(canonical5(file3), character);
         } catch (error2) {
+          const explicit = scene.speakerReferences?.find((ref) => ref.character === character);
+          const original = engine2 === "seedance" && cards.some((card) => card.visual?.characterInputs?.some((input) => input.character === character && input.faceTaskId));
+          if (!audioRoute && !frameOnly && !original && !hasPortraitFallback(error2, explicit, canonical5)) throw error2;
           const stagedFace = namesVisibleCast && !speakers.includes(character) && declaredRefs.some((ref) => ref.character === character);
           if (engine2 === "astra-genai" && !scene.videoDirection?.audio && !stagedFace && !scene.speakerReferences?.some((ref) => ref.character === character) && fs27.existsSync(path44.join(boardDir, "cast.json"))) throw error2;
         }
@@ -99331,13 +99559,172 @@ var require_scene_cast = __commonJS({
         if (!used) throw new Error("scene_reference_owner: no render binds the requested visual reference for " + ref.character);
       }
       const direction = scene.videoDirection && { ...scene.videoDirection, openingPositions: positions(entering(scene.videoDirection.openingPositions), openingRefs) };
-      return { members, direction, speakers, identities, unavailableActionFaces };
+      return { members, direction, speakers, identities, unavailableActionFaces, frameOnly };
     }
     function requiredCharacters2(shot) {
       const inputs2 = shot?.visual?.characterInputs;
-      return Array.isArray(inputs2) ? inputs2.filter((person) => person && typeof person.bodyPath === "string") : [];
+      return Array.isArray(inputs2) ? inputs2.filter((person) => person && (typeof person.bodyPath === "string" || typeof person.face?.path === "string")) : [];
     }
-    module.exports = { requiredCharacters: requiredCharacters2, sceneCast, sceneSpeechRoute, assertRenderVoiceCapacity, projectSceneCast };
+    function projectShotSheets(cards, scene, board, boardDir, selection, preview2, nativeSpeech) {
+      const { engine: engine2, model: model3, operation } = selection;
+      const gateway2 = engine2 === "astra-genai" && ["minimax-h3", "ltx-2.5-22b-distilled"].includes(model3);
+      if (operation === "audio" || !gateway2 && operation !== "reference" || !gateway2 && !["seedance", "mlx", "minimax", "heygen", "veo", "higgsfield", "host", "astra-genai"].includes(engine2)) return;
+      const { videoPanels, canonicalReferences, generatedPanel, detailOnly } = require_character_panels();
+      const { voiceOnly, canonical: canonical5, ownerOf } = referenceOwners(board, boardDir);
+      const lines = cards.flatMap(orderedSpeech).filter((line) => line.tts?.trim());
+      const speakers = lines.filter((line) => nativeSpeech || line.delivery === "on_screen").map((line) => line.speaker);
+      const outside = new Set(lines.filter((line) => line.delivery !== "on_screen").map((line) => line.speaker));
+      const named = new Set(cards.flatMap((card) => castIds(card.visual?.character ?? card.visual?.characters)));
+      const originals = cards.map((card) => board.SCENES?.find((row) => row.id === card.id) ?? card);
+      const cropped = [...scene?.croppedPrincipals ?? [], ...originals.flatMap((card) => (card.visual?.characterInputs ?? []).filter((input) => input.visibility === "hands_only").map((input) => input.character))];
+      const selected = (scene?.speakerReferences ?? []).map((ref) => ref.character);
+      const cast = [.../* @__PURE__ */ new Set([
+        ...speakers,
+        ...selected,
+        ...named,
+        ...cropped,
+        ...cards.flatMap((card) => (card.visual?.characterInputs ?? []).map((input) => input.character)),
+        ...cards.flatMap((card) => (card.visual?.references ?? []).filter((ref) => ref.scope === "scene").map((ref) => ref.character))
+      ])].filter((id3) => id3 && !voiceOnly.has(id3));
+      const refs = [], replaced = /* @__PURE__ */ new Set();
+      const inputs2 = cards.flatMap((card) => card.visual?.characterInputs ?? []);
+      const seedance2 = engine2 === "seedance";
+      const unseen = gateway2 && nativeSpeech ? new Set(speakers.filter((id3) => voiceOnly.has(id3))).size : 0;
+      const adapter2 = require_video_catalog().adapters.find((row) => row.engine === engine2 && row.operation === "reference" && (engine2 !== "astra-genai" || row.tool === (gateway2 && scene ? "astra_genai_scene" : "astra_genai_msr")));
+      const limits = adapter2?.pictureInputs?.[model3] ?? adapter2?.pictureInputs?.["*"];
+      const subjects = cards.flatMap((card) => (card.visual?.references ?? []).filter((ref) => ref.use !== "image" && !personRoles.has(ref.role)));
+      const otherSlots = new Set(subjects.map((ref) => canonical5(ref.path))).size;
+      const opening = scene?.frames?.start ?? cards[0].visual?.frames?.start;
+      const compositions = cards.flatMap((card, i2) => {
+        const file3 = card.referenceImage;
+        return file3 && (i2 || !opening || canonical5(file3) !== canonical5(opening)) ? [canonical5(file3)] : [];
+      });
+      if (opening) compositions.push(canonical5(opening));
+      if (scene?.frames?.end) compositions.push(canonical5(scene.frames.end));
+      const guides = cards.flatMap((card) => (card.visual?.guideFrames ?? []).filter((frame2) => frame2.path && (frame2.required || frame2.cameraAnchor)).map((frame2) => canonical5(frame2.path)));
+      const reserved2 = seedance2 ? compositions.length : new Set(compositions).size;
+      const slots = limits?.slots ?? adapter2?.modelConstraints?.[model3]?.imageLimit ?? 9;
+      const shared6 = slots - otherSlots - (engine2 === "veo" ? 0 : reserved2);
+      const available = engine2 === "astra-genai" && (!scene || model3 !== "minimax-h3") ? 4 - new Set(subjects.filter((ref) => !["location", "background"].includes(ref.role)).map((ref) => canonical5(ref.path))).size : shared6;
+      const faces = Math.min((limits?.people ?? slots) - unseen, Math.max(1, available - unseen));
+      const budget = engine2 === "veo" ? 1 : Math.max(0, Math.min(hostedPrincipalLimit(engine2), faces));
+      const requiredGuides = new Set(guides.filter((file3) => !compositions.includes(file3))).size;
+      let extra = Math.max(0, Math.min(limits?.people ?? slots, available - requiredGuides) - unseen - Math.min(budget, cast.length));
+      for (const [index, id3] of cast.entries()) {
+        if (index >= budget) {
+          replaced.add(id3);
+          continue;
+        }
+        if (inputs2.some((input) => input.character === id3 && (input.face?.taskId || input.faceTaskId))) continue;
+        const explicit = scene?.speakerReferences?.find((ref) => ref.character === id3);
+        let sheet;
+        try {
+          sheet = videoPanels(boardDir, [id3]).get(id3);
+        } catch (error2) {
+          if (hasPortraitFallback(error2, explicit, canonical5)) continue;
+          throw error2;
+        }
+        const alternate = explicit && canonical5(explicit.path) !== canonical5(sheet.paths.face);
+        const body = inputs2.find((person) => person.character === id3 && person.bodyPath);
+        if (alternate && !body) continue;
+        if (!alternate && (!sheet.paths.front || !sheet.paths.back) && inputs2.some((person) => person.character === id3 && person.bodyPath && person.face?.path && canonical5(person.face.path) === canonical5(sheet.paths.face))) continue;
+        const registered = new Set(Object.values(sheet.paths).map(canonical5));
+        const override2 = cards.some((card) => [...card.visual?.references ?? [], ...card.timeline?.images ?? []].some((ref) => personRoles.has(ref.role) && ref.use !== "image" && ref.path && ownerOf(ref, card, cast) === id3 && !registered.has(canonical5(ref.path)) && !(alternate && canonical5(ref.path) === canonical5(explicit.path)) && !generatedPanel(ref, card.id, id3) && !/^sheet-[a-f0-9]{64}\.png$/.test(path44.basename(ref.path))));
+        if (override2) continue;
+        replaced.add(id3);
+        const key = scene ? "scene-" + scene.no : cards[0].id;
+        const appearances = cards.filter((_, i2) => {
+          const source3 = originals[i2], visual = source3.visual ?? {};
+          if (orderedSpeech(source3).some((line) => line.speaker === id3 && line.delivery === "on_screen" && line.tts?.trim())) return true;
+          const person = visual.characterInputs?.find((input) => input.character === id3);
+          if (detailOnly(source3) || person?.visibility === "hands_only" || Array.isArray(visual.locationFrame?.headed) && !visual.locationFrame.headed.includes(id3)) return false;
+          return person || castIds(visual.character ?? visual.characters).includes(id3) || castIds(visual.bystanders).includes(id3);
+        });
+        const identityOnly = !appearances.length && (cropped.includes(id3) || outside.has(id3) || named.has(id3));
+        const pictures = canonicalReferences(boardDir, key, [id3], "video", {
+          shot: appearances.length ? appearances : cards,
+          identityOnly,
+          maxPictures: extra && !alternate ? 2 : 1,
+          preview: preview2
+        });
+        if (alternate) {
+          pictures[0].path = explicit.path;
+          if (extra && !identityOnly && sheet.paths[body.bodyView] && canonical5(sheet.paths[body.bodyView]) === canonical5(body.bodyPath)) {
+            const fitting = sheet.entries[body.bodyView]?.wardrobe === "fitting";
+            pictures.push({
+              character: id3,
+              role: "character",
+              use: "video",
+              id: key + "-" + id3 + "-" + body.bodyView,
+              path: body.bodyPath,
+              ...fitting ? { wardrobe: "fitting" } : {},
+              purpose: id3 + " " + body.bodyView + " physique, same person. " + (fitting ? "Use the scene wardrobe." : "Match the outfit unless the scene changes it.")
+            });
+          }
+        }
+        extra -= pictures.length - 1;
+        for (const picture2 of pictures) refs.push({ ...picture2, scope: "scene", ...seedance2 ? { resolvedPanel: true } : {} });
+      }
+      if (!replaced.size && !cards.some((card) => card.visual?.references?.some((ref) => ref.use !== "image" && selected.some((id3) => generatedPanel(ref, card.id, id3))))) return;
+      for (const card of cards) {
+        const visual = card.visual ?? {};
+        const keep2 = (ref) => {
+          if (ref.use === "image" || !personRoles.has(ref.role)) return true;
+          const id3 = ownerOf(ref, card, cast);
+          if (selected.includes(id3) && generatedPanel(ref, card.id, id3)) return false;
+          return !replaced.has(id3);
+        };
+        const authored = visual.references ?? [];
+        const current = refs.map((ref) => {
+          const previous = authored.filter((item) => !keep2(item) && ownerOf(item, card, cast) === ref.character);
+          const constraints = {};
+          for (const key of ["preserve", "avoid"]) {
+            const values = [...new Set(previous.flatMap((item) => item[key] ?? []))];
+            if (values.length) constraints[key] = values;
+          }
+          const custom3 = previous.filter((item) => !item.resolvedPanel && item.scope !== "scene" && item.purpose && !/-(face|front|back|sheet)$/.test(item.id)).map((item) => item.purpose);
+          return { ...ref, ...constraints, purpose: [ref.purpose, ...custom3].join(" ") };
+        });
+        const person = (ref) => ref.use !== "image" && personRoles.has(ref.role);
+        const rank = (ref) => {
+          const index = cast.indexOf(ownerOf(ref, card, cast));
+          const body = ref.role === "outfit" || /-(sheet|front|back)$/.test(ref.id);
+          return (body ? cast.length + 1 : 0) + (index < 0 ? cast.length : index);
+        };
+        const ordered2 = [...current, ...authored.filter((ref) => person(ref) && keep2(ref))].sort((a, b) => rank(a) - rank(b));
+        const references = authored.flatMap((ref) => person(ref) ? ordered2.splice(0, 1) : [ref]);
+        references.push(...ordered2);
+        const contracts = (visual.characterInputs ?? []).filter((person2) => !replaced.has(person2.character));
+        for (const face of current.filter((ref) => ref.id.endsWith("-face"))) {
+          const person2 = (visual.characterInputs ?? []).find((input) => input.character === face.character);
+          if (!person2 && !seedance2) continue;
+          const body = current.find((ref) => ref.character === face.character && ref !== face);
+          contracts.push({
+            character: face.character,
+            face: { path: face.path },
+            ...person2?.visibility ? { visibility: person2.visibility } : {},
+            ...body ? { bodyPath: body.path, bodyView: body.id.split("-").at(-1) } : {},
+            voiceRequired: person2?.voiceRequired ?? lines.some((line) => line.speaker === face.character && line.delivery !== "voiceover")
+          });
+        }
+        const positions = (rows2) => rows2?.map((row) => ({ ...row, images: references.filter((ref) => ref.use !== "image").flatMap((ref, i2) => ref.character === row.character ? [i2 + 1] : []) }));
+        card.visual = { ...visual, references, ...visual.characterInputs || contracts.length ? { characterInputs: contracts } : {} };
+        if (visual.video) {
+          const video2 = card.visual.video = { ...visual.video };
+          if (video2.openingPositions) video2.openingPositions = positions(video2.openingPositions);
+          if (video2.referenceImagePaths) video2.referenceImagePaths = references.filter((ref) => ref.use !== "image").map((ref) => ref.path);
+        }
+        if (card.timeline) {
+          card.timeline = { ...card.timeline };
+          if (card.timeline.images) card.timeline.images = card.timeline.images.filter(keep2);
+          if (card.timeline.openingPositions) card.timeline.openingPositions = positions(card.timeline.openingPositions);
+        }
+        if (card === cards[0] && scene?.videoDirection?.openingPositions)
+          scene.videoDirection = { ...scene.videoDirection, openingPositions: positions(scene.videoDirection.openingPositions) };
+      }
+      return cast.slice(budget).filter((id3) => replaced.has(id3));
+    }
+    module.exports = { projectShotSheets, requiredCharacters: requiredCharacters2, sceneCast, sceneSpeechRoute, assertRenderVoiceCapacity, projectSceneCast };
   }
 });
 
@@ -99437,6 +99824,7 @@ var require_scene_voice = __commonJS({
     var { existsSync: existsSync49, readFileSync: readFileSync50, realpathSync: realpathSync19 } = __require("node:fs");
     var { isDeepStrictEqual: isDeepStrictEqual2 } = __require("node:util");
     var { handoff } = require_character_sheet();
+    var { panelRegistration } = require_character_panels();
     var { requiredCharacters: requiredCharacters2 } = require_scene_cast();
     var { normalizeLanguage } = require_character_voice();
     var object7 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
@@ -99453,7 +99841,9 @@ var require_scene_voice = __commonJS({
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id3)) return character;
       const channel = channelRoot(boardDir);
       const required2 = requiredCharacters2(shot).find((person) => person.character === id3);
-      const folder = required2 ? path44.dirname(path44.resolve(boardDir, required2.bodyPath)) : path44.join(channel, "assets/characters", id3);
+      const source3 = required2?.bodyPath ?? required2?.face?.path;
+      const file3 = source3 && path44.resolve(boardDir, source3);
+      const folder = file3 ? panelRegistration(file3)?.folder ?? path44.dirname(file3) : path44.join(channel, "assets/characters", id3);
       const identity = path44.join(folder, "identity.md");
       let resolved = character;
       const pinnedSettings = Object.keys(object7(character.tts)).length > 0;
@@ -99484,7 +99874,7 @@ var require_scene_voice = __commonJS({
       if (!Array.isArray(reference2.imagePaths) && existsSync49(folder)) {
         const root = realpathSync19(folder) + path44.sep;
         const refs = object7(shot.visual).references;
-        const imagePaths = (Array.isArray(refs) ? refs.map(object7) : []).filter((ref) => ref.role === "character" && ["both", "video"].includes(text5(ref.use))).map((ref) => text5(ref.path)).filter(Boolean).map((file3) => path44.resolve(boardDir, file3)).filter((file3) => existsSync49(file3) && realpathSync19(file3).startsWith(root));
+        const imagePaths = (Array.isArray(refs) ? refs.map(object7) : []).filter((ref) => ref.role === "character" && ["both", "video"].includes(text5(ref.use))).map((ref) => text5(ref.path)).filter(Boolean).map((file4) => path44.resolve(boardDir, file4)).filter((file4) => existsSync49(file4) && realpathSync19(file4).startsWith(root));
         if (imagePaths.length) resolved = { ...resolved, voiceReference: { ...reference2, imagePaths } };
       }
       return resolved;
@@ -102830,6 +103220,10 @@ var require_shot_video = __commonJS({
           delete card.visual.characters;
         }
         const { parts: _parts, frames: _frames, ...view } = structuredClone(scene);
+        const principals = castIds(cards[index].visual?.character ?? cards[index].visual?.characters);
+        const hands = (card.visual?.characterInputs ?? []).filter((person) => person.visibility === "hands_only").map((person) => person.character);
+        const cropped = [.../* @__PURE__ */ new Set([...headed ? principals.filter((id3) => !card.visual.character.includes(id3)) : [], ...hands])];
+        if (cropped.length) view.croppedPrincipals = cropped;
         if (index < cards.length - 1) {
           delete view.out;
           delete view.turn;
@@ -102838,7 +103232,7 @@ var require_shot_video = __commonJS({
         const speakers = [...new Set(orderedSpeech(card).filter((line) => line.tts?.trim()).map((line) => line.speaker).filter(Boolean))];
         const shown = /* @__PURE__ */ new Set([...speakers, ...castIds(card.visual?.character ?? card.visual?.characters), ...castIds(card.visual?.bystanders)]);
         if (scene.speakers) view.speakers = speakers;
-        if (scene.speakerReferences) view.speakerReferences = scene.speakerReferences.filter((ref) => shown.has(ref.character));
+        if (scene.speakerReferences) view.speakerReferences = scene.speakerReferences.filter((ref) => shown.has(ref.character) || cropped.includes(ref.character));
         if (view.directionDefaults)
           view.directionDefaults = Object.fromEntries(Object.entries(view.directionDefaults).filter(([key]) => !SCENE_ONLY_DEFAULTS.includes(key) && !(faceless && ["axis", "continuity"].includes(key))));
         const start = startImage(card);
@@ -105354,7 +105748,7 @@ var require_video_selection = __commonJS({
       if (snapshot) settings.validateModels({ video: saved }, true, true);
       return { saved, selection, route: route2, owner, cards };
     }
-    function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = void 0, verifyScene) {
+    function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = void 0, verifyScene, preview2 = false) {
       const { resolveShotCharacterInputs } = require_character_panels();
       const root = fs27.realpathSync(episode);
       const boardFile2 = path44.join(root, "storyboard/scenes.js");
@@ -105416,8 +105810,8 @@ var require_video_selection = __commonJS({
       let members = (cast?.members ?? sourceCards).map((shotWithRefs) => {
         const raw = Array.isArray(shotWithRefs.performance) ? { ...shotWithRefs, performance: productionPerformance(shotWithRefs.performance) } : shotWithRefs;
         const seedance2 = savedSelection.engine === "seedance";
-        const keepCast = selectionOnly && seedance2 && !raw.visual?.characterInputs || genaiCast;
-        let shot2 = keepCast ? raw : resolveShotCharacterInputs(raw, path44.join(root, "storyboard"), seedance2, board.SB_DOC?.characters, cast?.identities);
+        const keepCast = (selectionOnly && seedance2 || cast?.frameOnly) && !raw.visual?.characterInputs || genaiCast;
+        let shot2 = keepCast ? raw : resolveShotCharacterInputs(raw, path44.join(root, "storyboard"), seedance2, board.SB_DOC?.characters, cast?.identities, scene?.croppedPrincipals);
         if (savedSelection.engine === "seedance" && ["quote", "broll"].includes(shot2.type)) {
           const slot2 = videoSlot(shot2);
           if (slot2) shot2 = { ...shot2, visual: { ...shot2.visual, video: slot2 } };
@@ -105450,6 +105844,8 @@ var require_video_selection = __commonJS({
           })) };
         }
       }
+      const route2 = speechRoute ? { ...savedSelection, operation: speechRoute.operation } : selectOperation(savedSelection, members, scene);
+      const omittedSheets = selectionOnly || cast?.frameOnly || members.some((card) => card.visual?.video?.referenceLayout) ? void 0 : require_scene_cast().projectShotSheets(members, scene, board, path44.join(root, "storyboard"), route2, preview2, nativeEpisodeSpeech);
       const direction = scene?.videoDirection;
       const sceneSeconds = savedSelection.engine === "astra-genai" && savedSelection.model === "minimax-h3" ? void 0 : direction?.durationSeconds;
       if (sceneSeconds && members.some((card) => card.duration === void 0)) {
@@ -105467,7 +105863,7 @@ var require_video_selection = __commonJS({
         });
       }
       const first = members[0];
-      let selection = speechRoute ? { ...savedSelection, operation: speechRoute.operation } : selectOperation(savedSelection, members, scene);
+      let selection = route2;
       let shot = first;
       let timed = false;
       const legacyCard = scene && !scene.videoDirection && scene.speakers === void 0 && !board.STORY?.authoring && members.length === 1 && !first.timeline && !first.visual?.frames?.keyframes && !first.visual?.frames?.storyboardKeyframes;
@@ -105550,6 +105946,7 @@ var require_video_selection = __commonJS({
         selection,
         source: source3,
         ...h3Music,
+        ...omittedSheets?.length ? { omittedSheets } : {},
         nativeEpisodeSpeech,
         ...cast?.unavailableActionFaces.length ? { unavailableActionFaces: cast.unavailableActionFaces } : {},
         ...speechRoute ? { speechRoute: { ...speechRoute, opening } } : {},
@@ -128819,9 +129216,13 @@ function shotVisualDirection(shot, concise = false) {
   const catalogue = load3("../../skills/storyboard/references/film-techniques.js");
   const contract3 = load3("../../skills/storyboard/references/structure-contract.js");
   const frame2 = directions().framing(shot);
+  const inputs2 = object3(shot.visual).characterInputs;
+  const detail = views.detailOnly(shot) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text(object3(person).visibility)));
+  const noPerson = detail || views.withoutPeople(shot);
+  const framingCamera = detail ? { ...camera, view: { ...object3(camera.view), subjectType: "detail" } } : camera;
   const timedFraming = text(object3(shot.timeline).framing);
   if (timedFraming && frame2.size) {
-    const conflicts = views.framingConflicts(frame2.size, { subjectType: object3(camera.view).subjectType }, views.openingFraming(timedFraming), views.withoutPeople(shot));
+    const conflicts = views.framingConflicts(frame2.size, { subjectType: object3(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
     if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
   }
   const picked = (Array.isArray(plan2.techniques) ? plan2.techniques : []).map(object3).map((t2) => ({
@@ -128834,7 +129235,7 @@ function shotVisualDirection(shot, concise = false) {
   const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
   const rack = picked.find((t2) => t2.entry?.fields.focus);
   const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : ""));
-  const size2 = words.frameSizeWords(frame2.size, camera, views.withoutPeople(shot), frame2.cutRole) || !viewWords && frame2.crop || "", angle = words.ANGLE_WORDS[frame2.angle];
+  const size2 = words.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words.ANGLE_WORDS[frame2.angle];
   const sizeWords = sentence(size2 || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size2?.split(",")[0] : size2, angle, ...directions().framingTerms(shot)].filter(Boolean).join(", "));
   const depthWords = plan2.depth ? sentence(contract3.depthText(plan2.depth)) : "";
@@ -128894,7 +129295,7 @@ function framesSpeakingFace(card, speaker) {
   const plan2 = object3(card.shot), camera = object3(object3(card.visual).camera), view = object3(camera.view);
   const frame2 = directions().framing(card), composition = object3(plan2.composition);
   const views = load3("../../skills/storyboard/references/shot-view.js");
-  if (frame2.cutRole || frame2.viewpoint === "rear" || view.viewerId === speaker || view.subjectId && view.subjectId !== speaker || composition.subject && composition.subject !== speaker) return false;
+  if (frame2.cutRole || plan2.cutType === "insert" || frame2.viewpoint === "rear" || view.viewerId === speaker || view.subjectId && view.subjectId !== speaker || composition.subject && composition.subject !== speaker) return false;
   if (!camera.view) {
     if (!frame2.size && frame2.crop && !composition.subjectKind) return false;
     if (frame2.viewpoint === "ots" && composition.subject !== speaker) return false;
@@ -129657,7 +130058,8 @@ function resolveScenePrompt(template, { slots, unlabeled, ambiguous }, checks = 
       }
     }
     return span.text.replace(TOKEN, (token) => {
-      const name2 = NAME2.exec(token), key = name2 ? name2[1] + "." + name2[2] : "", label = labels.get(key);
+      const name2 = NAME2.exec(token), key = name2 ? name2[1] + "." + name2[2] : "";
+      const label = labels.get(key) ?? (!span.quoted && name2 && ["face", "front", "back", "image"].includes(name2[2]) ? labels.get(name2[1] + ".sheet") : void 0);
       if (board.has(token) && (span.quoted || !label)) return token;
       if (label) return label;
       if (ambiguous.includes(key)) report("error", "placeholder_ambiguous", token + " matches multiple inputs; give the assets distinct names");
@@ -132593,7 +132995,7 @@ function usesPortraitLibrary(identity, file3, faceDeclared) {
   if (libraries.some((library) => Object.hasOwn(library.assets, file3))) return true;
   const manifest2 = path12.join(path12.dirname(identity), "panels.json");
   const panels = existsSync9(manifest2) ? JSON.parse(readFileSync13(manifest2, "utf8")).panels : {};
-  const facePanel = [panels?.face?.file, panels?.msr?.file].includes(file3);
+  const facePanel = /^sheet-[a-f0-9]{64}\.png$/.test(file3) || [panels?.face?.file, panels?.msr?.file].includes(file3);
   if (!facePanel && [panels?.front?.file, panels?.back?.file].includes(file3)) return false;
   if (faceDeclared === true) return true;
   return facePanel;
@@ -136203,7 +136605,7 @@ var VIDEO_ADAPTERS = Object.freeze({
   // A storyboard scene on the GenAI engine: one scene-mode request through the common API (user directive 2026-11-25).
   astra_genai_scene: reference("astra-genai", "genai-generations", genaiSceneSchema, { sceneRoute: true, pinnedVoices: { "ltx-2.5-22b-distilled": 2, "minimax-h3": 2 }, voiceOnSubjects: true, modelConstraints: {
     models: GENAI_SCENE_MODELS,
-    note: 'One POST /v1/generations mode:"scene" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Production: pictures of at most two speaking people and two character images total; a silent person reaches the clip through the shot pictures. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.'
+    note: 'One POST /v1/generations mode:"scene" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Two character pictures total. Reserve faces for speakers first, then silent leads. A spare slot can carry a sheet or rear view. The opening pictures carry any remaining people. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.'
   } }),
   astra_genai_msr: reference("astra-genai", "genai-generations", genaiMsrSchema, { pinnedVoices: 2, voiceByBackend: true, modelConstraints: {
     note: "Server-selected MSR deployment; no model parameter. 1..5 PNG/JPEG references: up to four subjects plus one background. Width/height multiples of 64; 8k+1 frames in 25..361. Speech and effects are rendered natively; an optional character voice sample on subject 1 or 2 sets the timbre of that speaker, and the dialogue goes in the prompt."
@@ -136386,22 +136788,18 @@ function msrPanelBinding(paths3, refs, compact5 = false, brief = false) {
   const fitting = /* @__PURE__ */ new Set();
   paths3.forEach((file3, i2) => {
     if (refs[i2].role === "background") return;
-    let panels;
-    try {
-      panels = JSON.parse(readFileSync18(path17.join(path17.dirname(file3), "panels.json"), "utf8")).panels ?? {};
-    } catch {
-      return;
-    }
-    const view = Object.entries(panels).find(([, panel]) => panel.file === path17.basename(file3))?.[0];
-    if (!view || !PANEL_VIEWS[view]) return;
-    const folder = path17.dirname(file3);
+    const registration = characterPanels().panelRegistration(file3);
+    if (!registration || !PANEL_VIEWS[registration.view]) return;
+    const { folder, view, wardrobe } = registration;
     groups.set(folder, [...groups.get(folder) ?? [], `Image ${i2 + 1} (${PANEL_VIEWS[view]})`]);
-    if (panels[view].wardrobe === "fitting") fitting.add(folder);
+    if (wardrobe === "fitting") fitting.add(folder);
   });
   if (brief) return [...groups].filter(([, items]) => items.length > 1).map(([folder, items]) => `${items.join(", ")}: one person, ${path17.basename(folder)}.`).join("\n");
   return [...groups].filter(([, items]) => items.length > 1).map(([folder, items]) => compact5 ? `Images ${items.map((item) => item.replace(/Image (\d+) \(([^)]+)\)/, "$1($2)")).join(", ")}: ONE ${path17.basename(folder)}; head/hair only from face; ${fitting.has(folder) ? "physique from body, wardrobe from the scene" : "physique/clothes only from body"}; ignore face-panel clothing.` : `${items.join(", ")} show one character, ${path17.basename(folder)}: render one complete character with the head and hair from the face and ${fitting.has(folder) ? "physique from the body panels, dressed for the scene" : "the body and outfit from the headless panels"}. Ignore clothing visible in the face panel; never duplicate a person for separate panels.`).join("\n");
 }
 function characterKey(file3) {
+  const registration = characterPanels().panelRegistration(file3);
+  if (registration) return registration.folder;
   try {
     readFileSync18(path17.join(path17.dirname(file3), "panels.json"));
     return path17.dirname(file3);
@@ -136533,7 +136931,7 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
       String(shot.id ?? "shot"),
       ids,
       "both",
-      { combined: visual.video?.referenceLayout === "combined" }
+      { combined: visual.video?.referenceLayout === "combined", shot: visual.video?.referenceLayout ? void 0 : shot, maxPictures: 4 - references.filter((ref) => ref.use !== "image" && !["character", "background"].includes(ref.role)).length }
     );
     references = [
       ...panels.map((panel) => {
@@ -136580,6 +136978,7 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
       purpose,
       submitted,
       ...metadata,
+      ...ref?.character ? { character: ref.character } : {},
       ...ref?.preserve ? { preserve: ref.preserve } : {},
       ...ref?.avoid ? { avoid: ref.avoid } : {}
     });
@@ -136636,7 +137035,19 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
     }
     if (msr && sent.length > 4) throw new Error("msr_subject_limit: at most four subject images plus one background");
     if (vendor) {
-      const characters = new Set(sent.flatMap((ref, i2) => ref.role === "character" ? [characterKey(paths3[i2])] : []));
+      const selected = /* @__PURE__ */ new Map();
+      for (const person of requiredCharacters(shot)) {
+        if (!person.face?.path || !person.bodyPath) continue;
+        const body = resolve19(person.bodyPath);
+        const panel = characterPanels().panelRegistration(body);
+        if (panel && panel.view === person.bodyView && path17.basename(panel.folder) === person.character && sent.some((ref, i2) => ref.character === person.character && paths3[i2] === body))
+          selected.set(person.character, { face: resolve19(person.face.path), folder: panel.folder });
+      }
+      const characters = new Set(sent.flatMap((ref, i2) => {
+        if (ref.role !== "character") return [];
+        const owner = selected.get(ref.character ?? "");
+        return [owner?.face === paths3[i2] ? owner.folder : characterKey(paths3[i2])];
+      }));
       if (characters.size > 2) throw new Error(`msr_character_limit: references show ${characters.size} characters; reference two principal characters and describe anyone else in the action`);
     }
     if (msr) {
@@ -136736,7 +137147,7 @@ function prepareVideoImages(tool2, input, shot, episode, members, briefPanels = 
       for (const [index, ref] of subjects.entries()) {
         if (ref.role !== "character") continue;
         const owner = positions.find((row) => row.images.includes(index + 1));
-        if (!owner || !["face", "front", "back", "msr"].some((panel) => ref.id === `${shot.id ?? "shot"}-${owner.character}-${panel}`))
+        if (!owner || !["face", "front", "back", "msr", "sheet"].some((panel) => ref.id === `${shot.id ?? "shot"}-${owner.character}-${panel}`))
           throw new Error("openingPositions: match Image " + (index + 1) + " to the cast member who owns this panel");
       }
     }
@@ -136811,11 +137222,12 @@ function msrSubject(character, refs, context2) {
   if (sceneFace || requiredCharacters(context2.shot).some((person) => person.character === character.id)) {
     ownedPaths = owned.map((file3) => realpathSync5(path18.resolve(context2.episode, "storyboard", file3)));
   } else if ((declared.includes(text3(character.id)) || context2.sceneDirection?.openingPositions.some((p) => p.character === character.id && p.images.length)) && existsSync14(path18.join(context2.episode, "storyboard", "cast.json"))) {
-    const { sheetPanels, canonicalReferences } = load9("../../skills/channel/references/character-panels.js");
+    const { videoPanels, canonicalReferences } = load9("../../skills/channel/references/character-panels.js");
     const dir = path18.join(context2.episode, "storyboard");
-    const panels = sheetPanels(dir, [text3(character.id)]).get(text3(character.id));
+    const { paths: paths3, folder } = videoPanels(dir, [text3(character.id)]).get(text3(character.id));
     const combined = object5(object5(context2.shot.visual).video).referenceLayout === "combined";
-    const files3 = combined ? canonicalReferences(dir, text3(context2.shot.id), [text3(character.id)], "video", { combined: true }).map((ref) => ref.path) : Object.values(panels);
+    const hasSheet = refs.some((ref) => path18.dirname(path18.resolve(context2.episode, text3(ref.imagePath))) === folder && /^sheet-[a-f0-9]{64}\.png$/.test(path18.basename(text3(ref.imagePath))));
+    const files3 = combined || hasSheet ? canonicalReferences(dir, text3(context2.shot.id), [text3(character.id)], "video", { combined, shot: combined ? void 0 : context2.shot }).map((ref) => ref.path) : Object.values(paths3);
     ownedPaths = files3.map((file3) => realpathSync5(path18.resolve(dir, file3)));
   } else ownedPaths = Array.isArray(owned) ? owned.map((value2) => realpathSync5(path18.resolve(context2.episode, "storyboard", String(value2)))) : [];
   let subject2 = 0, index = -1, slot2 = 0;
@@ -137976,7 +138388,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     if (owner2) {
       const member = cast.get(owner2) ?? { id: owner2, images: [] };
       const panel = pin.reference?.id.split("-").at(-1);
-      const role2 = pin.role === "character" || pin.role === "bystander" ? panel === "front" || panel === "back" ? panel : "face" : panel || pin.role;
+      const role2 = pin.role === "character" || pin.role === "bystander" ? panel === "sheet" || panel === "front" || panel === "back" ? panel : "face" : panel || pin.role;
       const existing = member.images.find((image2) => image2.role === role2);
       if (existing && existing.imagePath !== pin.path) throw new Error("scene_reference_owner: " + owner2 + " has different pictures for " + role2);
       if (!existing) member.images.push({ role: role2, imagePath: pin.path });
@@ -138386,13 +138798,17 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     ] : ["No background music. Preserve the sounds made within the scene."]
   ].filter(Boolean).join("\n");
   const composedPrompt = withoutShotClocks(composed, [...spoken]);
-  const normalizedPrompt = savedPrompt?.replace(/\{(s\d+)\.image\}/g, (label, id4) => shotLabels.get(id4) ?? label);
+  const normalizedPrompt = savedPrompt === void 0 ? void 0 : promptSpans(savedPrompt, [...spoken]).map(({ text: text5, quoted }) => quoted ? text5 : text5.replace(/\{(s\d+)\.image\}/g, (label, id4) => shotLabels.get(id4) ?? label).replace(/\{([\w-]+)\.(face|front|back|image)\}/g, (label, id4, role2) => {
+    const pictures = cast.get(id4)?.images;
+    return pictures?.some((pic) => pic.role === "sheet") && !pictures.some((pic) => pic.role === role2) ? "{" + id4 + ".sheet}" : label;
+  })).join("");
   const stored = normalizedPrompt === void 0 ? void 0 : withoutShotClocks(normalizedPrompt, [...spoken]);
   if (stored !== void 0 && stored !== normalizedPrompt)
     warnings.push("h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.");
   const policy = videoTextPolicy(shownWords);
   const music = backgroundMusic ? "Include audible instrumental background music suited to the scene." : "No background music. Preserve the sounds made within the scene.";
   const added = stored === void 0 ? [] : [
+    ...requireOpenings && cards.length === 1 && !stored.includes(openingGuide) ? ["Opening composition " + openingGuide + "."] : [],
     ...stored.includes(policy) ? [] : [policy],
     ...stored.split("\n").some((line) => line.trim() === music) ? [] : [music]
   ];
@@ -138960,13 +139376,15 @@ function seedanceBindings(episode, members, args, inputs2, images = [], voice, s
     for (const person of requiredCharacters(member)) {
       const character = person.character;
       for (const [role2, panel] of [["face", person.face?.path], [person.bodyView, person.bodyPath]]) {
-        if (!panel) continue;
+        if (!panel || !role2) continue;
         const file3 = fs14.realpathSync(path23.resolve(board, panel));
         const slot2 = files3.indexOf(file3) + 1;
         if (!slot2) throw new Error("character_inputs_mismatch: " + shotId + " " + character + " missing " + role2);
         const binding = { shotId, character, role: role2, media: "Image", slot: slot2, sha256: inputs2[file3] };
         try {
           const portrait = portraitForImage(file3, output2, args.realFaceInput === true);
+          if (role2 === "sheet" && (!portrait || path23.basename(path23.dirname(portrait.identityPath)) !== character || portraitImage(portrait.identityPath, path23.basename(file3)) !== file3))
+            throw new Error("modelark_asset_sheet_required: approve the exact sheet for " + character);
           if (role2 === "face" && (!portrait || path23.basename(path23.dirname(portrait.identityPath)) !== character || portraitImage(portrait.identityPath, "face") !== file3))
             throw new Error("modelark_asset_sheet_required: select the face registered to " + character);
           if (portrait) binding.asset = approvedPortrait(portrait.identityPath, portrait.panel ?? "face", inputs2[file3]);
@@ -139053,8 +139471,8 @@ function seedanceBindings(episode, members, args, inputs2, images = [], voice, s
     bindings.push({ shotId: image2?.shotId ?? String(members[0].id), role: image2?.role ?? "reference", media: "Image", slot: index + 1, sha256: inputs2[file3] });
   }
   for (const binding of bindings) {
-    if (!binding.character || binding.role !== "face") continue;
-    if (bindings.some((other) => other.role === "face" && other.character !== binding.character && (binding.asset && binding.asset.assetId === other.asset?.assetId || binding.taskId && binding.taskId === other.taskId)))
+    if (!binding.character || !["face", "sheet"].includes(binding.role)) continue;
+    if (bindings.some((other) => ["face", "sheet"].includes(other.role) && other.character !== binding.character && (binding.asset && binding.asset.assetId === other.asset?.assetId || binding.taskId && binding.taskId === other.taskId)))
       throw new Error("character_face_source_ambiguous: face asset shared by different cast members");
   }
   return bindings;
@@ -140773,10 +141191,31 @@ function bindShotCharacters(plan2, context2) {
   const notes = /* @__PURE__ */ new Set();
   let cursor = 0;
   const prompt = String(plan2.args.prompt ?? "");
+  if ([...files3].some((file3) => /^sheet-[a-f0-9]{64}\.png$/.test(path27.basename(file3))) && !prompt.includes("Never draw the panel layout"))
+    notes.add("Each three-view sheet shows one person, left to right: face, front, back. Follow the shot crop and wardrobe. Never draw the panel layout or duplicates.");
   for (const [index, member] of (context2.sceneMembers ?? [context2.shot]).entries()) {
     const card = originals?.find((row) => row.id === member.id) ?? member;
     const visual = card.visual;
     const speech = orderedSpeech(card);
+    const hands = new Set(visual?.characterInputs?.filter((input) => input.visibility === "hands_only").map((input) => input.character));
+    const bodies = new Set(visual?.characterInputs?.filter((input) => input.visibility === "body_only").map((input) => input.character));
+    const panels = load14("../../skills/channel/references/character-panels.js");
+    const detail = panels.detailOnly(card) && !speech.some((line) => line.delivery === "on_screen");
+    const faces = member.visual?.references?.filter((ref) => ref.use === "video" && ref.id?.endsWith("-face")) ?? [];
+    const cropped = /* @__PURE__ */ new Set([...hands, ...bodies]);
+    if (detail && faces.length)
+      notes.add("Shot " + (index + 1) + ": use the portrait for identity only. Keep the authored detail crop with no face in view.");
+    else for (const actor3 of /* @__PURE__ */ new Set([...faces.map((ref) => ref.character), ...bodies])) {
+      if (!actor3 || !bodies.has(actor3) && speech.some((line) => line.speaker === actor3 && line.delivery === "on_screen")) continue;
+      if (hands.has(actor3))
+        notes.add("Shot " + (index + 1) + ": show only the hands of " + actor3 + ". Use the portrait for identity only and keep this person\u2019s face outside the frame.");
+      else if (panels.portraitHidden(card, actor3)) {
+        cropped.add(actor3);
+        const rear = panels.videoView(card, actor3) === "back";
+        const framing = rear ? "Keep the rear view." : bodies.has(actor3) ? "Keep the body-only crop." : "Keep the authored crop.";
+        notes.add("Shot " + (index + 1) + ", " + actor3 + " only: " + framing + " Use the portrait for identity only. Keep the face outside the crop.");
+      }
+    }
     const turns = speech.filter((line) => line.delivery === "on_screen" && line.speaker && line.tts?.trim());
     const cast = [
       ...castIds(visual?.character ?? visual?.characters),
@@ -140796,7 +141235,7 @@ function bindShotCharacters(plan2, context2) {
       index === 0 && context2.speechRoute?.opening
     ].filter((file3) => typeof file3 === "string").map((file3) => canonical2(path27.resolve(context2.episode, "storyboard", file3))).filter((file3) => files3.has(file3));
     for (const actor3 of visible) {
-      const picture2 = slots.find((slot3) => slot3.key === actor3 + ".face") ?? slots.find((slot3) => slot3.key.startsWith(actor3 + ".") && /\.(image|front|back|outfit|opening|closing|character)$/.test(slot3.key));
+      const picture2 = slots.find((slot3) => slot3.key === actor3 + ".face") ?? slots.find((slot3) => slot3.key === actor3 + ".sheet") ?? slots.find((slot3) => slot3.key.startsWith(actor3 + ".") && /\.(image|front|back|outfit|opening|closing|character)$/.test(slot3.key));
       const portrait = plan2.characterBindings?.find((row) => row.character === actor3 && row.shotId === shot && row.media === "Image");
       const owned = plan2.sceneRequest?.images.find((pin) => pin.character === actor3 && files3.has(pin.path));
       const composed = frames.some((file3) => registered.has(file3) ? registered.get(file3).has("character:" + actor3) : compositionCast.has(actor3));
@@ -140811,7 +141250,7 @@ function bindShotCharacters(plan2, context2) {
       if (onCamera.length && plan2.voiceContinuity?.strategy === "reference_voice" && !voice)
         throw new Error("scene_speech_references: " + shot + " has no submitted voice slot for " + actor3);
       const speaksNatively = ["reference_voice", "model_generated"].includes(plan2.voiceContinuity?.strategy ?? "");
-      if ((!onCamera.length || !speaksNatively) && !speech.some((line) => line.speaker === actor3 && line.delivery !== "on_screen")) {
+      if (!detail && !cropped.has(actor3) && (!onCamera.length || !speaksNatively) && !speech.some((line) => line.speaker === actor3 && line.delivery !== "on_screen")) {
         notes.add("Shot " + (index + 1) + " appearance: " + identity + ".");
       }
       for (const turn of onCamera) {
@@ -140826,7 +141265,7 @@ function bindShotCharacters(plan2, context2) {
         if (at2 >= 0) cursor = at2 + words.length;
         const wrongVoice = slots.find((slot3) => slot3.key.endsWith(".voice") && slot3.key !== voice?.key && lead.includes(wire(slot3)) && (!voice || wire(slot3) !== wire(voice)));
         if (wrongVoice) throw new Error("scene_dialogue_speaker: " + shot + " assigns " + wrongVoice.key + " to " + actor3 + "\u2019s line");
-        const otherFace = slots.find((slot3) => slot3.key.split(".")[0] !== actor3 && slots.some((face) => face.key.endsWith(".face") && face.label === slot3.label) && lead.includes(wire(slot3)));
+        const otherFace = slots.find((slot3) => slot3.key.split(".")[0] !== actor3 && slots.some((face) => /\.(face|sheet)$/.test(face.key) && face.label === slot3.label) && lead.includes(wire(slot3)));
         if (otherFace && (!picture2 || !slots.some((slot3) => slot3.label === picture2.label && lead.includes(wire(slot3)))))
           throw new Error("scene_dialogue_speaker: " + shot + " names " + otherFace.key + " beside " + actor3 + "\u2019s line. Identify the speaking face.");
         if (picture2 && lead.includes(wire(picture2)) && (!voice || lead.includes(wire(voice)))) continue;
@@ -140835,10 +141274,11 @@ function bindShotCharacters(plan2, context2) {
     }
   }
   for (const line of prompt.split("\n")) notes.delete(line);
-  if (!notes.size) return plan2;
+  const omissions = (context2.omittedSheets ?? []).map((id3) => "character_sheet_omitted: " + id3 + " exceeds the reference budget. Check the opening composition for this person.");
+  if (!notes.size && !omissions.length) return plan2;
   const boundary = prompt.startsWith("Opening frame,") ? prompt.indexOf("\n\n") : -1;
   const directions3 = [...notes].join("\n");
-  const bound = boundary < 0 ? directions3 + "\n" + prompt : prompt.slice(0, boundary) + "\n" + directions3 + prompt.slice(boundary);
+  const bound = !directions3 ? prompt : boundary < 0 ? directions3 + "\n" + prompt : prompt.slice(0, boundary) + "\n" + directions3 + prompt.slice(boundary);
   const rendered = labels ? resolveScenePrompt2(bound, labels) : bound;
   const limit2 = gateway2 ? genaiScenePromptLimit(String(plan2.args.model)) : plan2.tool === "higgsfield_scene" ? 2e4 : videoPromptLimit(plan2.tool);
   if (limit2 && [...rendered].length > limit2)
@@ -140846,6 +141286,7 @@ function bindShotCharacters(plan2, context2) {
   const updated = {
     ...plan2,
     args: { ...plan2.args, prompt: bound },
+    ...omissions.length ? { directionWarnings: [...plan2.directionWarnings ?? [], ...omissions] } : {},
     promptHeader: boundary < 0 ? directions3 : bound.slice(0, bound.indexOf("\n\n")),
     ...plan2.sceneRequest ? { sceneRequest: { ...plan2.sceneRequest, prompt: rendered } } : {}
   };
@@ -141071,6 +141512,7 @@ function omittedCharacterPictures(context2, members, sent, cast) {
     if (!full || sent.has(full) || seen.has(key)) return [];
     seen.add(key);
     const owner = character ?? owners.get(full);
+    if (owner && members.some((card) => (card.visual?.references ?? []).some((ref) => ref.character === owner && ref.path && /sheet-[a-f0-9]{64}\.png$/.test(ref.path) && sent.has(local3(ref.path) ?? "") && path27.dirname(local3(ref.path)) === (characterPanels().panelRegistration(full)?.folder ?? path27.dirname(full))))) return [];
     return [`scene_reference_omitted: ${where} ${file3} is not sent; ` + (owner && !cast.has(owner) ? `this render voices no line of ${owner}'s, so the shot pictures carry their look` : "the scene sends at most two character pictures")];
   });
 }
@@ -141324,8 +141766,8 @@ function buildVideoPlan(input, { context: context2, tool: tool2, sceneTool }, pe
     throw new Error("msr_speech_route: silent and voiceover/inner-thought shots use image2video with external timed TTS for voiceover; split mixed deliveries first");
   if ((scene || sceneTool) && lines.some((l) => l.delivery === "voiceover") && lines.some((l) => l.delivery !== "voiceover"))
     throw new Error("scene_video_mixed_delivery: keep voiceover on its external track and separate it from native dialogue");
-  if (tool2 && VENDOR_REFERENCE_TOOLS.includes(tool2) && (!lines.length || lines.some((line) => line.delivery === "voiceover")))
-    throw new Error(`reference_speech_route: ${tool2} renders a shot whose character speaks; plan silent and voiceover/inner-thought shots with operation:"image" and external timed TTS for voiceover; split mixed deliveries first`);
+  if (tool2 && VENDOR_REFERENCE_TOOLS.includes(tool2) && lines.some((line) => line.delivery === "voiceover"))
+    throw new Error(`reference_speech_route: ${tool2} cannot bind a voiceover to a visible speaker`);
   const visual = context2.shot.visual;
   const silentPicture = !lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen");
   const supportsAudioToggle = tool2 === "astra_genai_img2video" || tool2 === "minimax_img2video" || tool2 === "seedance_img2video" && SEEDANCE_MODEL_SPECS[selection.model ?? DEFAULT_SEEDANCE_MODEL]?.audio || Boolean(tool2 && HOSTED_VIDEO_ROUTES[tool2]?.soundtrack);

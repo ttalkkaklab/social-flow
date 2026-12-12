@@ -20,7 +20,8 @@ const imageRouting = () => load(fileURLToPath(new URL('../../skills/storyboard/r
 };
 export interface ImageReference { scope?: string; character?: string; resolvedPanel?: boolean; id: string; path: string; role: string; use: string; purpose: string; wardrobe?: 'fitting'; defaultOutfit?: string; preserve?: string[]; avoid?: string[] }
 export const characterPanels = () => load(fileURLToPath(new URL('../../skills/channel/references/character-panels.js', import.meta.url))) as {
-  canonicalReferences(boardDir: string, shotId: string, ids: string[], use: string, options?: { combined?: boolean }): ImageReference[];
+  panelRegistration(file: string): { folder: string; view: string; wardrobe?: string } | undefined;
+  canonicalReferences(boardDir: string, shotId: string, ids: string[], use: string, options?: { combined?: boolean; shot?: unknown; maxPictures?: number }): ImageReference[];
   sheetPanels(boardDir: string, ids: string[], views?: Map<string, string[]>): Map<string, Record<string, string>>;
 };
 export interface ImageBinding extends ImageMetadata {
@@ -52,13 +53,11 @@ function msrPanelBinding(paths: string[], refs: ImageReference[], compact = fals
   const fitting = new Set<string>();
   paths.forEach((file, i) => {
     if (refs[i].role === 'background') return;
-    let panels: Record<string, { file?: string; wardrobe?: string }>;
-    try { panels = JSON.parse(readFileSync(path.join(path.dirname(file), 'panels.json'), 'utf8')).panels ?? {}; } catch { return; }
-    const view = Object.entries(panels).find(([, panel]) => panel.file === path.basename(file))?.[0];
-    if (!view || !PANEL_VIEWS[view]) return;
-    const folder = path.dirname(file);
+    const registration = characterPanels().panelRegistration(file);
+    if (!registration || !PANEL_VIEWS[registration.view]) return;
+    const {folder, view, wardrobe} = registration;
     groups.set(folder, [...(groups.get(folder) ?? []), `Image ${i + 1} (${PANEL_VIEWS[view]})`]);
-    if (panels[view].wardrobe === 'fitting') fitting.add(folder);
+    if (wardrobe === 'fitting') fitting.add(folder);
   });
   // The brief form keeps every "Image N" whole, so a scene's placeholder pass still names each panel. What each panel
   // gives is already on its own Image line.
@@ -70,6 +69,8 @@ function msrPanelBinding(paths: string[], refs: ImageReference[], compact = fals
 }
 /** A character-sheet panel counts once per sheet folder; any other character image counts alone. */
 function characterKey(file: string): string {
+  const registration = characterPanels().panelRegistration(file);
+  if (registration) return registration.folder;
   try { readFileSync(path.join(path.dirname(file), 'panels.json')); return path.dirname(file); } catch { return file; }
 }
 export function hasStructuredImages(shot: Record<string, unknown>): boolean {
@@ -208,7 +209,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
     if (visual.video?.referenceLayout !== undefined && !['panels', 'combined'].includes(visual.video.referenceLayout))
       throw new Error('image_plan_invalid: unknown MSR referenceLayout');
     const panels = characterPanels().canonicalReferences(path.join(episode, 'storyboard'), String(shot.id ?? 'shot'), ids, 'both',
-      { combined: visual.video?.referenceLayout === 'combined' });
+      { combined: visual.video?.referenceLayout === 'combined', shot: visual.video?.referenceLayout ? undefined : shot, maxPictures: 4 - references.filter(ref => ref.use !== 'image' && !['character','background'].includes(ref.role)).length });
     references = [...panels.map(panel => {
       const authored = references.find(ref => ref.role === panel.role && ref.use !== 'image' &&
         path.resolve(episode, 'storyboard', ref.path) === path.resolve(episode, 'storyboard', panel.path));
@@ -248,6 +249,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
     const metadata = verifyImageFile(absolute);
     const ref = references.find(item => item.id === id);
     bindings.push({ id, path: absolute, role, use, purpose, submitted, ...metadata,
+      ...(ref?.character ? {character:ref.character} : {}),
       ...(ref?.preserve ? { preserve: ref.preserve } : {}), ...(ref?.avoid ? { avoid: ref.avoid } : {}) });
     return absolute;
   };
@@ -313,7 +315,22 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
     if (msr && sent.length > 4) throw new Error('msr_subject_limit: at most four subject images plus one background');
     if (vendor) {
       // Two principal characters take references (user directive 2026-10-31); the model draws anyone else.
-      const characters = new Set(sent.flatMap((ref, i) => ref.role === 'character' ? [characterKey(paths[i])] : []));
+      // A selected portrait can live outside the character folder. Bind it
+      // only to a submitted body file verified against that owner's registry.
+      const selected = new Map<string,{face:string; folder:string}>();
+      for (const person of requiredCharacters(shot)) {
+        if (!person.face?.path || !person.bodyPath) continue;
+        const body = resolve(person.bodyPath);
+        const panel = characterPanels().panelRegistration(body);
+        if (panel && panel.view === person.bodyView && path.basename(panel.folder) === person.character &&
+            sent.some((ref,i) => ref.character === person.character && paths[i] === body))
+          selected.set(person.character, {face:resolve(person.face.path), folder:panel.folder});
+      }
+      const characters = new Set(sent.flatMap((ref, i) => {
+        if (ref.role !== 'character') return [];
+        const owner = selected.get(ref.character ?? '');
+        return [owner?.face === paths[i] ? owner.folder : characterKey(paths[i])];
+      }));
       if (characters.size > 2) throw new Error(`msr_character_limit: references show ${characters.size} characters; reference two principal characters and describe anyone else in the action`);
     }
     if (msr) {
@@ -399,7 +416,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
       for (const [index, ref] of subjects.entries()) {
         if (ref.role !== 'character') continue;
         const owner = positions.find(row => row.images.includes(index + 1));
-        if (!owner || !['face', 'front', 'back', 'msr'].some(panel => ref.id === `${shot.id ?? 'shot'}-${owner.character}-${panel}`))
+        if (!owner || !['face', 'front', 'back', 'msr', 'sheet'].some(panel => ref.id === `${shot.id ?? 'shot'}-${owner.character}-${panel}`))
           throw new Error('openingPositions: match Image ' + (index + 1) + ' to the cast member who owns this panel');
       }
     }

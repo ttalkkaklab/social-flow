@@ -2,6 +2,16 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Shot character references (user directive, 2026-12-12)
+
+Keep the storyboard face thumbnails and still-image workflow. For video calls send each selected
+principal's original face first, even on a rear view or an insert that names its owner.
+Keep any face outside the authored crop out of the shot. Add the face, front and back sheet for
+ordinary shots and turns, or the original back for a fixed rear view when capacity permits.
+Reserve slots for speakers and then visible leads. Keep the start picture and report omissions.
+Respect selected originals, first-frame-only contracts and Seedance approval for each exact portrait.
+See [video routing](skills/_shared/video-routing.md#shot-character-references).
+
 ## Shot video: one shot, one camera, one call (user directive, 2026-12-11)
 
 A board planned one prompt and one model call for each scene or part, so a band on the review page was
@@ -647,11 +657,8 @@ and the plan records a warning. A request that sends a sample to a gateway witho
 support is a hard `msr_voice_unsupported` error. There is no external TTS lane for MSR,
 so its lines get no per-line TTS: `speech_manage` plans and binds an MSR shot as `native`
 (line revisions, no line audio) and an edited line marks the clip stale (2026-10-31).
-A silent cut can use img2video. Following the current episode speech directive, supply inner thoughts with their exact words and private delivery on the generated video take and set the separate speech engine to `none`. The standalone shot adapter's default MSR references are
-its sheet panels — face close-up, headless front and headless back (2026-10-31): one
-character uses all three; two use each face, then each front; the shot's start image (its characters,
-place and props composed by `shot_image`) takes the background slot, and the plain place picture stays out.
-Three or four principals use one face per person. Four subject image slots are shared with clothing and props. Voice samples still use only the first two subjects. For a declared MSR cast, storyboard writes and video planning rebuild
+A silent cut can use img2video. Following the current episode speech directive, supply inner thoughts with their exact words and private delivery on the generated video take and set the separate speech engine to `none`. Shot references follow the [current selection rules](#shot-character-references-user-directive-2026-12-12).
+MSR uses the shot's start image as the background and shares its four subject slots with clothing and props. Voice samples use the first two subjects. For a declared MSR cast, storyboard writes and video planning rebuild
 the character references from the cast's shared panels.json in that same order. Missing
 faces cannot fall back to a body-only picture or an old transport alias; planning reports
 the missing panel. Storyboard writes also synchronize the displayed face/front/back links.
@@ -1327,7 +1334,7 @@ Allow up to five video generation attempts per scene in an episode, or per part 
 
 Each generated shot needs a composition image before video planning. The scene opening can cover its first shot. For each later shot, attach `referenceImage` or a start image at the opening frame of its per-shot timeline. The selected operation determines which images the provider receives.
 
-- Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On gateway H3 and LTX an explicitly declared silent face can fill an available character picture slot. For other visible people on GenAI their look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). A shot's own call on a shot-video board references the cast that shot shows, its speaker first, within the same budget (2026-12-11). On other engines declare visual references for silent cast members whose appearance must carry through.
+- Use an opening image for a picture with no visible dialogue. Include the exact words and delivery for all speech, including off-screen lines, narration and inner thoughts, in the video request. Use the model’s native soundtrack and set the separate speech engine to `none`. Stop planning if the selected route cannot carry the delivery. On gateway H3 and LTX an explicitly declared silent face can fill an available character picture slot. For other visible people on GenAI their look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). A shot's own call on a shot-video board references the cast that shot shows, its speaker first, within the same budget (2026-12-11). On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it; GenAI scene mode renders its own soundtrack and refuses such a scene. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
 - For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character picture slots for its speakers first (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Author a new shot within the same scene when the speaker changes. If a requested one-take needs two voices, resolve the conflict before writing its dialogue. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request. Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.

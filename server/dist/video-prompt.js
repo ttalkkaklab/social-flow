@@ -445,9 +445,16 @@ export function shotVisualDirection(shot, concise = false) {
     const catalogue = load('../../skills/storyboard/references/film-techniques.js');
     const contract = load('../../skills/storyboard/references/structure-contract.js');
     const frame = directions().framing(shot);
+    // A portrait can identify the owner of a hand without making a close-up
+    // a face shot. Use the same crop rule as the video reference picker.
+    const inputs = object(shot.visual).characterInputs;
+    const detail = views.detailOnly(shot) ||
+        Array.isArray(inputs) && inputs.length > 0 && inputs.every(person => ['hands_only', 'body_only'].includes(text(object(person).visibility)));
+    const noPerson = detail || views.withoutPeople(shot);
+    const framingCamera = detail ? { ...camera, view: { ...object(camera.view), subjectType: 'detail' } } : camera;
     const timedFraming = text(object(shot.timeline).framing);
     if (timedFraming && frame.size) {
-        const conflicts = views.framingConflicts(frame.size, { subjectType: object(camera.view).subjectType }, views.openingFraming(timedFraming), views.withoutPeople(shot));
+        const conflicts = views.framingConflicts(frame.size, { subjectType: object(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
         if (conflicts.length)
             throw new Error(`shot_framing_conflict: ${shot.id || 'shot'} timeline.framing conflicts with size ${frame.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join('. ')}`);
     }
@@ -458,7 +465,7 @@ export function shotVisualDirection(shot, concise = false) {
     const rack = picked.find(t => t.entry?.fields.focus);
     const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
         (rack.on ? ', cued by ' + rack.on : ''));
-    const size = words.frameSizeWords(frame.size, camera, views.withoutPeople(shot), frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
+    const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
     const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
     const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
     const depthWords = plan.depth ? sentence(contract.depthText(plan.depth)) : '';
@@ -523,7 +530,7 @@ export function framesSpeakingFace(card, speaker) {
     const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);
     const frame = directions().framing(card), composition = object(plan.composition);
     const views = load('../../skills/storyboard/references/shot-view.js');
-    if (frame.cutRole || frame.viewpoint === 'rear' || view.viewerId === speaker ||
+    if (frame.cutRole || plan.cutType === 'insert' || frame.viewpoint === 'rear' || view.viewerId === speaker ||
         (view.subjectId && view.subjectId !== speaker) || (composition.subject && composition.subject !== speaker))
         return false;
     if (!camera.view) {
