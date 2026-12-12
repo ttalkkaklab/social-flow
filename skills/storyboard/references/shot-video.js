@@ -1,4 +1,4 @@
-// Shot-video boards (STORY.shotVideoVersion 1, user directive 2026-12-11).
+// Shot-video boards (STORY.shotVideoVersion 1 and 2, user directive 2026-12-11).
 //
 // A scene is what it is on a set: one place, one continuous stretch of time, one event. It keeps what
 // its shots share (axis, geography, lighting, sound, the cast roster and the shot list) and the edit out
@@ -17,7 +17,12 @@ const { orderedSpeech, statedCameraWork } = commonJS ? require('./scene-directio
 const acting = () => commonJS ? require('../../_shared/scene-acting.js') : root.SCENE_ACTING;
 
 const VERSION = 1;
-const isShotVideo = board => board?.STORY?.shotVideoVersion === VERSION;
+const moments = commonJS ? require('./shot-moments.js') : root.SHOT_MOMENTS;
+const isShotVideo = board => [VERSION,2].includes(board?.STORY?.shotVideoVersion);
+function assertVersion(board) {
+  const version = board?.STORY?.shotVideoVersion;
+  if (version !== undefined && !isShotVideo(board)) throw new Error('shot_video_version: unsupported shot video version ' + version);
+}
 
 // Keys of a scene's videoDirection that every shot of the scene shares. Its other keys described one
 // whole-scene call.
@@ -76,8 +81,16 @@ function missingCameraWork(board, sceneNo) {
     isGeneratedShot(scenes.get(card.scene), card) && !statedCameraWork(card)).map(card => card.id);
 }
 /** The states a shot states in words, of its opening state, action and closing state (shot.videoDesign). */
-const statedStates = card => Object.fromEntries(CALL_STATES.map(state => [state, card?.shot?.videoDesign?.[state]])
-  .filter(([, value]) => typeof value === 'string' && value.trim()));
+function statedStates(card) {
+  const design = card?.shot?.videoDesign ?? {}, list = card?.moments;
+  const states = list?.length ? {
+    // The ordered guide is the action when the director has supplied no separate summary.
+    before:list[0].visible, action:design.action || 'Play the described actions in order.',
+    after:design.after || (list.length > 1 ? list.at(-1).visible : undefined)
+  } : design;
+  return Object.fromEntries(CALL_STATES.map(state => [state, states[state]])
+    .filter(([,value]) => typeof value === 'string' && value.trim()));
+}
 const hasAllStates = card => Object.keys(statedStates(card)).length === CALL_STATES.length;
 
 /**
@@ -100,14 +113,15 @@ const spokenSeconds = (card, language) => orderedSpeech(card)
  * The seconds a shot holds: its lines set the floor, so a typed length never squeezes a line, and
  * `duration` is the author's statement of a staged action that runs longer. Zero when it has neither.
  */
-const heldSeconds = (card, language) =>
-  Math.max(Number.isFinite(card.duration) && card.duration > 0 ? card.duration : 0, spokenSeconds(card, language));
+const heldSeconds = (card, language, scene) => card.moments
+  ? moments.timing(card,scene,language).seconds ?? 0
+  : Math.max(Number.isFinite(card.duration) && card.duration > 0 ? card.duration : 0, spokenSeconds(card, language));
 
 /**
  * The seconds a shot's own call is asked for: what the shot holds, or one second for a shot that states
  * nothing, which every model's clip grid (takeSeconds) raises to its shortest clip.
  */
-const callSeconds = (card, language) => heldSeconds(card, language) || 1;
+const callSeconds = (card, language, scene) => heldSeconds(card, language, scene) || 1;
 
 /**
  * The seconds a model renders for a shot of the given length. `clip` is the model's clip grid
@@ -133,12 +147,13 @@ const shotUnits = cards => cards.map(card => ({key:card.id, shotIds:[card.id]}))
 
 /** The scene direction one shot call receives: what the scene shares, then what the shot states. */
 function shotCallDirection(scene, card, language) {
-  const design = card.shot?.videoDesign ?? {}, own = card.videoDirection ?? {};
-  const stated = hasAllStates(card), seconds = callSeconds(card, language);
+  const design = statedStates(card), own = card.videoDirection ?? {};
+  const stated = hasAllStates(card), seconds = callSeconds(card, language, scene);
   // A call's opening sentence names what this shot shows; the scene's emotional arc covers shots it does not.
   const emotion = card.visual?.camera?.view?.subject ?? design.action;
   return {
     ...Object.fromEntries(Object.entries(scene.videoDirection ?? {}).filter(([key]) => SCENE_SHARED_KEYS.includes(key))),
+    ...(card.moments ? {stagedAction:moments.phases(scene,card).length > 0} : {}),
     ...(emotion ? {emotion} : {}),
     ...(stated ? {referenceContinuity:{opening:design.before, bridge:design.action, closing:design.after,
       groups:[{throughCard:1, action:design.action}]}} : {}),
@@ -161,18 +176,34 @@ function shotCallView(board, sceneNo, shotId) {
   const cards = (board.SCENES ?? []).filter(card => card.scene === sceneNo);
   const index = cards.findIndex(card => card.id === shotId);
   if (index < 0) throw new Error(`scene_shot_required: scene ${sceneNo} is generated one shot at a time; plan each with part set to its shot id (${cards.map(card => card.id).join(', ')})`);
-  const card = structuredClone(callCard(cards[index]));
+  const original = cards[index];
+  const card = structuredClone(callCard(original));
   delete card.transitionCue;
+  if (moments.composed(board)) {
+    card.moments = moments.performanceMoments(card);
+    card.shot = {...card.shot, videoDesign:{...card.shot?.videoDesign, ...statedStates(card)}};
+  }
   // Separate people visible in the frame from cropped principals whose portraits
   // still identify them to video models. Keep scene blocking out of a detail shot.
   const headed = Array.isArray(card.visual?.locationFrame?.headed) ? new Set(card.visual.locationFrame.headed) : undefined;
   const named = [...castIds(card.visual?.character ?? card.visual?.characters), ...castIds(card.visual?.bystanders)];
-  const faceless = !!headed && !named.some(id => headed.has(id));
+  const arrivals = new Set(headed && moments.composed(board) ? named.filter(id =>
+    !headed.has(id) && moments.entersLater(card,id) && !card.visual.characterInputs?.some(person =>
+      person.character === id && ['hands_only','body_only'].includes(person.visibility))) : []);
+  const seenInTake = id => headed.has(id) || arrivals.has(id);
+  const faceless = !!headed && !named.some(seenInTake);
   if (headed) {
     const seenSpeaking = new Set(orderedSpeech(card).filter(line => line.delivery === 'on_screen').map(line => line.speaker));
-    const kept = id => headed.has(id) || seenSpeaking.has(id);
+    const kept = id => seenInTake(id) || seenSpeaking.has(id);
     card.visual = {...card.visual, character:castIds(card.visual.character ?? card.visual.characters).filter(kept), bystanders:castIds(card.visual.bystanders).filter(kept)};
     delete card.visual.characters;
+    // The model selects portraits for the entire take. Keep the opening cast on
+    // its own guide so a later entrance still binds to the right picture.
+    if (arrivals.size) {
+      const first = card.visual.guideFrames[0];
+      first.visibleSubjects ??= [...headed];
+      card.visual.locationFrame.headed = [...headed,...arrivals];
+    }
   }
   const {parts:_parts, frames:_frames, ...view} = structuredClone(scene);
   const principals = castIds(cards[index].visual?.character ?? cards[index].visual?.characters);
@@ -194,7 +225,9 @@ function shotCallView(board, sceneNo, shotId) {
       .filter(([key]) => !SCENE_ONLY_DEFAULTS.includes(key) && !(faceless && ['axis', 'continuity'].includes(key))));
   const start = startImage(card);
   view.frames = start ? {start} : {};
-  view.videoDirection = shotCallDirection(scene, card, board.STORY?.language);
+  // callCard removes the acting cues already represented in the action prose.
+  // Calculate the duration on the original event list before that projection.
+  view.videoDirection = shotCallDirection(scene, original, board.STORY?.language);
   view.part = shotId;
   view.shotUnit = true;
   return {...board,
@@ -202,7 +235,7 @@ function shotCallView(board, sceneNo, shotId) {
     SCENES:board.SCENES.map(row => row.scene !== sceneNo ? row : row.id === shotId ? card : {...row, scene:undefined})};
 }
 
-const api = {VERSION, SCENE_CALL_KEYS, SHOT_CALL_KEYS, CAMERA_ROWS, CALL_STATES, isShotVideo, startImage, statedStates, openingPositions, isGeneratedShot, isUnownedPicture, sceneCallFields, missingCameraWork, unstatedCall, callCard, heldSeconds, callSeconds, takeSeconds, shotUnits, shotCallDirection, shotCallView};
+const api = {VERSION, moments, assertVersion, SCENE_CALL_KEYS, SHOT_CALL_KEYS, CAMERA_ROWS, CALL_STATES, isShotVideo, startImage, statedStates, openingPositions, isGeneratedShot, isUnownedPicture, sceneCallFields, missingCameraWork, unstatedCall, callCard, spokenSeconds, heldSeconds, callSeconds, takeSeconds, shotUnits, shotCallDirection, shotCallView};
 if (commonJS) module.exports = api;
 else root.SHOT_VIDEO = api;
 })(typeof window === 'object' ? window : globalThis);

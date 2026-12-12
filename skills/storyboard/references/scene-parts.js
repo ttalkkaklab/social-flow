@@ -39,6 +39,7 @@ function sceneParts(scene, cards) {
  * (shot-video.js), else its parts keyed by letter. [] when one call covers the whole scene.
  */
 function sceneUnits(board, scene, cards) {
+  shotVideo.assertVersion(board);
   return shotVideo.isShotVideo(board) ? shotVideo.shotUnits(cards)
     : sceneParts(scene, cards).map(({letter, shotIds}) => ({key:letter, shotIds}));
 }
@@ -174,6 +175,7 @@ function assignGroups(scene, groups, cards, numbers) {
  * On a shot-video board the unit is one shot and `letter` is its shot id.
  */
 function partView(board, sceneNo, letter) {
+  shotVideo.assertVersion(board);
   if (shotVideo.isShotVideo(board)) return shotVideo.shotCallView(board, sceneNo, letter);
   const scene = board.STRUCTURE?.scenes?.find(row => row.no === sceneNo);
   if (!scene) return board;

@@ -60,7 +60,7 @@ audio. Do not tell the model both to repeat sample words and to say new dialogue
 
 ## Runtime design
 
-Each shot has at most one speaking character across on-screen speech, off-screen speech, narration and inner thoughts. Start a new shot before a different character speaks, even in the same framing. Silent listeners may remain visible. Verify each line against its pinned voice and the speaking mouth in the take. See [dialogue coverage](../../storyboard/references/dialogue-coverage.md).
+On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Verify each line against its pinned voice and the speaking mouth in the take. See [dialogue coverage](../../storyboard/references/dialogue-coverage.md).
 
 Keep spoken words in `shot_dialogue`. MSR refuses quotes of those words in the
 action or an explicit request prompt (`video_dialogue_embedded`) rather than

@@ -27,6 +27,30 @@ test('the scene heading shows the authored route or each distinct legacy route',
   assert.deepEqual(modes(heading({render:{mode:'motion_html'}},[])), ['motion_html']);
 });
 
+test('the reference grid keeps untimed pose descriptions and the opening ahead of character sheets', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
+  const code = template.slice(template.indexOf('  function shotPicturesHtml'),template.indexOf('  var REF_ROLE ='));
+  const moments = ['Open palm','Passing the coin','Child looks up'].map((caption,i) =>
+    ({id:'m'+i,caption,visible:caption,atFrame:i*48,referenceUse:i===1?'pose':'composition'}));
+  const frames = moments.map((m,i)=>({momentIds:[m.id],triggers:[i?'continuity':'opening'],
+    path:i+'.png',available:true,sha256:String(i),required:true}));
+  const shot = {shotId:'s0001',frames};
+  const take = {requestId:'try',shotId:shot.shotId,status:'completed',boardMatches:true,inputs:[{sha256:'1',changed:false}]};
+  const window = {REVIEW_GUIDES:{parts:[{shots:[shot]}]},VIDEO_PRODUCTION:{candidates:[take],shotPictures:{
+    s0001:{references:[{path:'cast.png',role:'character',character:'guest'}]}}}};
+  const pictures = runInNewContext(code+'\nshotPicturesHtml',{window,LANG:'ko',WIDE:false,esc:String,reviewVideoSelection:()=>null,
+    refName:()=> 'Guest',REF_ROLE:{character:['Face','Face']},safeSrc:value=>value});
+  const render = () => pictures({id:'s0001',moments},'0.png','',{start:'guide',slots:5},src=>'large-'+src,'');
+  const html = render();
+  assert.match(html,/large-0.png.*ref-slots.*0.png.*1.png.*Passing the coin.*2.png.*Child looks up.*cast.png/s);
+  assert.match(html,/자세만 참고 · 전송 확인/);
+  assert.doesNotMatch(html,/atFrame|\d+\s*(?:frames?|seconds?|초)|\d+:\d+/);
+  take.stale=true;
+  frames[2].available=false;
+  assert.doesNotMatch(render(),/전송 확인/);
+  assert.match(render(),/필수 그림 없음/);
+});
+
 test('the part card counts only representative shot openings under the hyphenated take key', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
   const stats = template.slice(template.indexOf('      var shotUnits ='),template.indexOf('      var scLen =',template.indexOf('      var shotUnits =')));
@@ -805,7 +829,8 @@ test('HTML creation and refresh keep one design while preserving episode metadat
   const dir = mkdtempSync(join(tmpdir(), 'sf-board-html-'));
   try {
     // No scenes, credentials, or network are required to create the review shell.
-    assert.equal(storyboardHtml(dir).length, 34 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir).length, 35 + FONT_ASSETS.length);
+    assert.ok(existsSync(join(dir, 'shot-moments.js')));
     assert.ok(existsSync(join(dir, 'episode-review-tabs.js')));
     assert.ok(existsSync(join(dir, 'scene-takes-data.js')));
     assert.ok(existsSync(join(dir, 'story-performance.js')));
@@ -842,7 +867,7 @@ test('check is read-only and malformed existing metadata is preserved for repair
   const root = mkdtempSync(join(tmpdir(), 'sf-board-html-check-'));
   try {
     const dir = join(root, 'storyboard');
-    assert.equal(storyboardHtml(dir, true).length, 34 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir, true).length, 35 + FONT_ASSETS.length);
     assert.equal(existsSync(dir), false);
     storyboardHtml(dir);
     const file = join(dir, 'storyboard.html');

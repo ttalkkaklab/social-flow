@@ -223,17 +223,31 @@ function cameraPredicates(prose: string): string[] {
   return predicates;
 }
 
-export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string; tags?: string[]}, spoken?:string, legacy = false) {
+export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string; tags?: string[]}, spoken?:string, legacy = false, requireEnglish = false) {
   const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
   const seen = new Set<string>();
   return [...cues, ...(acting?.tags || [])].filter((v):v is string => !!v)
     .map(cue => (spoken ? cue.split(spoken).join('the authored line') : cue).trim())
     .filter(cue => {
       const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
-      if (!key || seen.has(key) || nonEnglishOutsideQuotes(cue)) return false;
+      if (!key || seen.has(key)) return false;
+      if (nonEnglishOutsideQuotes(cue)) {
+        if (requireEnglish) throw new Error('video_prompt_language: translate the delivery cue "' + cue + '" into English and preserve the spoken line.');
+        return false;
+      }
       seen.add(key);
       return true;
     }).join(' ');
+}
+// A speaker can return later in the same take. Put their gesture and pauses
+// beside this occurrence of the line, including on a localized board.
+export function sceneTurnDirection(acting?: {
+  vocal?:string; direction?:string; tags?:string[]; visual?:string; leadInSeconds?:number; tailOutSeconds?:number
+}, spoken?:string) {
+  const voice = sceneVoiceDirection(acting,spoken,false,true);
+  const visual = sceneVoiceDirection({direction:acting?.visual},spoken,false,true);
+  return [acting?.leadInSeconds && 'Pause before speaking.',visual && visual !== voice && visual,voice,
+    acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }
 export function scenePromptText(scene: SceneVideoDirection, camera: string | undefined, timeline: string | undefined,
   lines: { speaker?: string; delivery?: string; tts?: string; acting?: {vocal?:string;direction?:string;tags?:string[]} }[], bindTurns: boolean, profile?: Readonly<ScenePromptProfile>) {
@@ -588,8 +602,13 @@ export function sceneShotNotes(card: Record<string,unknown>, concise = false, pr
   const english = (s: string) => s && !nonEnglishOutsideQuotes(s) ? s : '';
   const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
   const actions = notes.actions.map(english).filter(Boolean);
-  return { action:actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound:english(notes.sound), blocking:english(notes.blocking),
-    end:english(notes.end), beats:[...notes.beats, ...notes.motion].map(english).filter(Boolean) };
+  // A continuous shot carries these states together. Repeating its final pose
+  // ahead of the opening state can make the model replay the action.
+  const states = card.moments as {visible:string}[] | undefined;
+  const blocking = states?.[0]?.visible === notes.blocking ? '' : english(notes.blocking);
+  const end = states?.at(-1)?.visible === notes.end ? '' : english(notes.end);
+  return { action:actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound:english(notes.sound), blocking,
+    end, beats:[...notes.beats, ...notes.motion].map(english).filter(Boolean) };
 }
 /** What a sentence of a shot's picture direction is, so a scene over its model's prompt cap can let the optional ones go. */
 export type VisualPartKind = 'framing' | 'view' | 'focus' | 'depth' | 'accent' | 'camera' | 'design' | 'space' | 'settle' | 'expression' | 'end';

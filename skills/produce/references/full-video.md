@@ -1,4 +1,4 @@
-# Full video — every new scene as a generated clip
+# Full video — generate the directed takes
 
 **Automatic execution:** [Automation guidance](../../_shared/automation-guidance.md) supersedes creative quality gates, repeated approvals and review-score requirements here. Keep the concrete guidance and truthful review state. Enforce only actual runtime dependencies and the scope of external-action authorization.
 
@@ -27,8 +27,18 @@ hybrid's 1–2 generated-shot cap, HTML-only explanation routing, person-require
 and generic photo style with the episode's selected style. It does not change facts, voice,
 language, narration approval, budget or publishing approval.
 
-Every new scene, including cover and closing message, uses `visual.video` with separate
-narration. Preserve user recordings and the shared outro. Do not splice silent b-roll into
+On a board with `STORY.shotVideoVersion`, follow [one shot per call](../../generate-cut-videos/SKILL.md#one-shot-per-call).
+On version 2, keep a continuous camera run of up to 14 seconds together. Order its
+opening, changes and result on that card. Verify the actual `requiredPictures`.
+Give each shot its own `video_plan` with its scene number and the shot ID as
+`part`. Preserve approved words and delivery on the native soundtrack. Use
+the pinned sample for voice identity and set the separate speech engine to
+`none`. Keep each accepted take once in playback order with the shot's own edit.
+
+The older scene frame plans and adapter examples below apply to boards that
+already store them. Audio-conditioned dialogue and separate narration examples
+only describe earlier recordings. A changed line requires a new native take.
+Preserve user recordings and the shared outro. Do not splice silent b-roll into
 the narration timeline. Do not substitute a camera move over a still or an HTML capture for
 a failed generated clip. Missing capability or exhausted budget means hold and revise with
 the user, not an invisible downgrade.
@@ -308,9 +318,9 @@ plan reaches the model; never replace it with a global "static or subtle drift" 
    `sourceImageArgs` with the composition lock in `sourcePrompt` (blender-previz.md §6.6) — so
    the composition the clip starts on is the composition the still has. Keep originals under storyboard/images/. Inspect silhouette,
    topology, scale, materials and continuity before spending on motion.
-3. Generate narration before final video calls to measure the required playback duration.
-   Fit it within the approved shot duration and provider limit. If it needs a longer shot,
-   split/replan and re-quote before generation; never stretch the clip with a loop or freeze.
+3. Check the performance duration before final video calls. Count the words, pauses
+   and actions in playback order. Preserve overlaps. If a run needs more time,
+   choose a natural break and replan it. Avoid loops and freezes.
 4. Before **each** video call, including retries, run:
    `node ${CLAUDE_PLUGIN_ROOT}/skills/produce/references/check-production.js storyboard/ --before-call N`.
    Save a `video_plan` whose operation args are the exact `generation` arguments from
@@ -336,7 +346,7 @@ plan reaches the model; never replace it with a global "static or subtle drift" 
    required source seconds and round **up**: 5s → 121 frames (≈5.04s), 8s → 193 (≈8.04s), ceiling 361. Prefer `requiredSeconds` and follow [video-duration.md](video-duration.md); include source trim and outgoing live handles before rounding.
    A cut that has both a first and a last still stays on `astra_img2video` and adds
    `lastFramePath`; `astra_keyframe_video` is for **3–8** stills pinned to frame indices, not for
-   a two-frame cut. **A speech cut whose mouth is visible uses `astra_audio2video`** with the
+   a two-frame cut. Older `astra_audio2video` shots may have used the
    narration take as `audioPath`, the portrait as `imagePath` and `strength` 0.9 (the default;
    it is ignored without `imagePath`, and 1.0 is unmeasured on a visible mouth). Two traps
    there: the WAV has to be **stereo** — mono is accepted at submission and then fails during
@@ -353,7 +363,7 @@ plan reaches the model; never replace it with a global "static or subtle drift" 
    On the API lane each cut records its selected model and resolution. A 2.x reference-video
    cut uses `seedance_reference` with the previz clip as `referenceVideoPaths`; `seedance_img2video`
    takes a `frame_and_prompt` previz and no reference arrays. Either uses
-   `generateAudio:false` for separate narration; authored native effects use [model-aware effects](video-sound.md) to enable audio and retain the source soundtrack. `PRODUCTION.videoModel` records the default or `model:"mixed"`;
+   the native soundtrack for all episode speech. See [model-aware effects](video-sound.md) for other sounds. `PRODUCTION.videoModel` records the default or `model:"mixed"`;
    `video-model-options.js` prints comparison costs before calls. Keep spoken narration
    on the channel voice. An upgrade requires a priced plan and approval; never silently escalate.
 5. Keep every attempt; set `visual.video.clip` to the chosen file. Append actual billed usage

@@ -59,6 +59,8 @@ const shotHoldSchema = z.object({technique: z.literal('camera.static'),
  * A shot's own camera work on a shot-video board (shot-video.js): one uninterrupted move with its cue,
  * target, path and landing, or camera.static, a held frame with the reason the audience stays in it.
  */
+// Use the concrete variants for MCP discovery. The board reader below gives field-specific errors.
+export const shotCameraWorkInputSchema = z.union([shotHoldSchema,shotMoveSchema]);
 export const shotCameraWorkSchema = z.unknown().transform((value, ctx) => {
   const held = (value as {technique?: unknown} | null)?.technique === 'camera.static';
   const parsed = (held ? shotHoldSchema : shotMoveSchema).safeParse(value);
@@ -147,8 +149,8 @@ export const referenceContinuitySchema = z.object({
   'Reference continuity groups must end at increasing card numbers.');
 
 export const sceneVideoDirectionSchema = z.object({
-  stagedAction:z.boolean().optional().describe('Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Each phase is its own shot, picture and video reference. Set false when no contact is staged; a new board requires true or false on every scene direction.'),
-  referenceContinuity:referenceContinuitySchema.optional().describe('Required for gateway H3. Plan the endpoint compositions, visible bridge and story beats before shot images.'),
+  stagedAction:z.boolean().optional().describe('Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Version 2 keeps the phases on one shot with distinct required moment pictures when the camera continues within 14 seconds. Legacy boards give each phase its own shot and picture. Every new scene requires a decision. Set false when no contact is staged.'),
+  referenceContinuity:referenceContinuitySchema.optional().describe('For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot.'),
   durationSeconds: z.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing:h3PacingSchema.optional().describe('Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views.'),
   sourceVideoPath:z.string().trim().min(1).optional().describe('Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation.'),

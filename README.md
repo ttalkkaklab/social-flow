@@ -154,7 +154,7 @@ unreviewed identity/dialogue/speaker/lip-sync findings. Saved plans become stale
 speech, voice settings or reference bytes change. Selected audition samples travel
 with the character handoff; no automatic listening gate or paid generation is added.
 
-Each shot has at most one speaking character across on-screen speech, off-screen speech, narration and inner thoughts. Start a new shot before a different character speaks, even in the same framing. Silent listeners may remain visible. The selected video model limits the pinned voices of one render, and `video_plan` reports a scene over it.
+On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. The selected video model limits the pinned voices of one render, and `video_plan` reports a scene over it.
 [Scene attention](skills/storyboard/references/shot-view.md#plan-attention-across-the-scene)
 chooses the visible evidence independently of the voice: faces, consequential details,
 discovery POVs or spatial relationships. Addressing someone does not pull that listener
@@ -441,6 +441,12 @@ is cropped from the shot picture.
 
 ## Scene video generation
 
+For a new generated storyboard use [continuous shots](skills/storyboard/references/scenes-schema.md#continuous-shots).
+The director previews an ordered scene draft with `shot_composition_preview` and saves
+one shot per uninterrupted camera run of up to 14 seconds. Keep dialogue and required
+acting pictures in that shot. Plan its video with `video_plan {episode, sceneNo, part: shotId, requestId}`.
+
+On boards without `shotVideoVersion`, use the older scene plan below.
 Author each camera setup as a shot. Plan one request for all shots in a scene with `video_plan {episode, sceneNo, requestId}`. A scene longer than one model call, or with more voices than one call binds, is generated in parts: `storyboard_scene` `parts` names where parts B, C… start, the scene keeps its number, place, time and event, and each part is planned with `part`. A shot-video board (`STORY.shotVideoVersion`, raised with `story_scene {shotVideoVersion: 1, scenes: []}`) has no parts: each shot states its camera work, length, three states, pictures and opening positions, may keep a prompt of its own, and is planned as its own call with `part` set to its shot id. What this section says the scene supplies to one request (its prompt, opening positions, cuts and the incoming transition of a shot) describes a board without that marker. A plan returns `promptTemplate`, the submitted prompt with named references such as `{hero.face}` and `{hero.voice}`; edit it and plan again with `prompt`, and the planner fills in the reference numbers of the request it submits. On the GenAI engine the scene is one `POST /v1/generations` scene-mode request (`astra_genai_scene`) that carries those names: the gateway numbers them and adds no sentence, and `video_plan` checks the numbering, frames and cuts with `POST /v1/generations/validate` before approval ([GenAI common API](skills/_shared/astra-genai.md)). In a scene with a cast or native dialogue the approved lines stay as written and a new sentence must be a supported camera, blocking or media cue ([scene prompt design](docs/research/2026-11-24-video-model-prompting/scene-prompt-design.md)). Each shot carries its incoming transition, frame interval, framing, action and image roles. The scene supplies opening positions, dialogue in playback order and one continuous soundtrack. A blocked plan identifies the exact shots and inputs that the selected adapter cannot transmit. [Scene generation workflow](skills/generate-cut-videos/SKILL.md) · [Adapter capabilities](skills/_shared/video-routing.md)
 
 ## Persistent 3D locations
@@ -850,10 +856,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 189 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 190 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 189 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 190 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -936,7 +942,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (189 tools)
+## MCP tool surface (190 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.
@@ -1439,7 +1445,7 @@ Each generated shot needs a composition image before video planning. The scene o
 
 - Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On GenAI a silent cast member's look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). A shot's own call on a shot-video board references the cast that shot shows, its speaker first, within the same budget. On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
-- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene references only its speakers, at most two, and at most two character pictures in total (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Start a new part (`storyboard_scene` `parts`) at the shot that introduces a third speaker; the scene keeps its number. Split a shot at every change of speaker. If a requested one-take needs two voices, resolve the conflict before writing its dialogue.
+- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene references only its speakers, at most two, and at most two character pictures in total (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Start a new part (`storyboard_scene` `parts`) at the shot that introduces a third speaker; the scene keeps its number. For a continuous run, check voice capacity before submission and report any unsupported turn without changing the cut plan.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request. Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
 
 ## Contributors

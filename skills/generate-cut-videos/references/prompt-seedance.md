@@ -5,7 +5,7 @@ characters or several shots. The planner writes the scene prompt. This page says
 vendor's prompt guides recommend inside the limits the API enforces, what the planner writes
 for this family and what to change on the board when a take fails.
 
-On a shot-video board (`STORY.shotVideoVersion`) the shot is the generation unit: the scene carries no prompt, parts, pacing, opening picture, opening positions, `referenceContinuity` or camera rows, and each shot states its camera work, length, three states and pictures, may keep a prompt of its own, and is planned as its own call. This page describes a board that plans one call per scene or part; see [Shot video](../../storyboard/references/scenes-schema.md#shot-video-storyshotvideoversion-1) for what moves to the shot.
+On a [version 2 shot-video board](../../storyboard/references/scenes-schema.md#continuous-shots), one uninterrupted camera run of up to 14 seconds is one shot and one call. Keep the performance in `moments` with ordered descriptions and the necessary pictures. Give the run one duration and leave times off the pictures. Both versions of `STORY.shotVideoVersion` keep camera work, opening positions, reference pictures and the optional prompt on the shot. Instructions for scene or part requests, including `h3Pacing` and `referenceContinuity`, apply only to boards without the marker.
 
 Where the other facts live:
 

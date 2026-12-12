@@ -107,6 +107,15 @@ test('the sheet contains the registered face, front and back pixels and expires 
   assert.equal(refs({visual:{...rear,action:'She pivots at the door.'}})[1].id,'s1-hero-sheet');
   assert.equal(refs({visual:rear,shot:{videoDesign:{after:'Her face is visible.'}}})[1].id,'s1-hero-sheet');
   const mixed={...rear,character:['hero','guest']};
+  const turn = (visible, visual=mixed) => refs({visual,shot:{videoDesign:{action:'Play the described actions in order.',after:'The hero faces the wall again.'}},
+    moments:['The hero faces the wall.',visible,'The hero faces the wall again.'].map(visible => ({visible}))});
+  const middle = 'The hero turns around and faces the camera.';
+  assert.equal(turn(middle)[1].id,'s1-hero-sheet');
+  assert.doesNotMatch(turn(middle)[0].purpose,/outside the crop/);
+  assert.equal(turn('The guest turns around and faces the camera.')[1].id,'s1-hero-back');
+  assert.equal(turn('The hero turns on the lamp.')[1].id,'s1-hero-back');
+  for (const visibility of ['body_only','hands_only'])
+    assert.match(turn(middle,{...mixed,characterInputs:[{character:'hero',visibility}]})[0].purpose,/outside the crop/);
   for (const action of ['The guest turns around. The hero remains facing away.',
     'The hero keeps his back to the camera while the guest pivots on her heel.',
     'The guest greets the hero, then turns to face the camera.'])

@@ -201,18 +201,31 @@ function cameraPredicates(prose) {
     }
     return predicates;
 }
-export function sceneVoiceDirection(acting, spoken, legacy = false) {
+export function sceneVoiceDirection(acting, spoken, legacy = false, requireEnglish = false) {
     const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
     const seen = new Set();
     return [...cues, ...(acting?.tags || [])].filter((v) => !!v)
         .map(cue => (spoken ? cue.split(spoken).join('the authored line') : cue).trim())
         .filter(cue => {
         const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
-        if (!key || seen.has(key) || nonEnglishOutsideQuotes(cue))
+        if (!key || seen.has(key))
             return false;
+        if (nonEnglishOutsideQuotes(cue)) {
+            if (requireEnglish)
+                throw new Error('video_prompt_language: translate the delivery cue "' + cue + '" into English and preserve the spoken line.');
+            return false;
+        }
         seen.add(key);
         return true;
     }).join(' ');
+}
+// A speaker can return later in the same take. Put their gesture and pauses
+// beside this occurrence of the line, including on a localized board.
+export function sceneTurnDirection(acting, spoken) {
+    const voice = sceneVoiceDirection(acting, spoken, false, true);
+    const visual = sceneVoiceDirection({ direction: acting?.visual }, spoken, false, true);
+    return [acting?.leadInSeconds && 'Pause before speaking.', visual && visual !== voice && visual, voice,
+        acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }
 export function scenePromptText(scene, camera, timeline, lines, bindTurns, profile) {
     const dialogue = bindTurns ? [] : lines.filter(l => l.delivery !== 'voiceover')
@@ -573,8 +586,13 @@ export function sceneShotNotes(card, concise = false, productionOnly = false, un
     const english = (s) => s && !nonEnglishOutsideQuotes(s) ? s : '';
     const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
     const actions = notes.actions.map(english).filter(Boolean);
-    return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking: english(notes.blocking),
-        end: english(notes.end), beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };
+    // A continuous shot carries these states together. Repeating its final pose
+    // ahead of the opening state can make the model replay the action.
+    const states = card.moments;
+    const blocking = states?.[0]?.visible === notes.blocking ? '' : english(notes.blocking);
+    const end = states?.at(-1)?.visible === notes.end ? '' : english(notes.end);
+    return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking,
+        end, beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };
 }
 export function shotVisualParts(shot, rows, common, end, framing, concise = false) {
     const dir = shotVisualDirection(shot, concise), visual = object(shot.visual), camera = object(visual.camera);

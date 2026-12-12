@@ -2,6 +2,16 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Continuous shots and ordered references (owner directive, 2026-12-13)
+
+For new generated boards, apply [shot video version 2](skills/storyboard/references/scenes-schema.md#continuous-shots).
+Keep the same uninterrupted camera run together through 14 seconds inclusive. Give a shot
+one opening plus the distinct guides that explain the changing pose, camera and result.
+Use order and short descriptions without per-image times. Preserve each attributed turn
+and word. A reply, sentence, action phase or continuous reframe alone never forces a cut.
+Earlier sentence, speaker, camera-row and per-phase card rules below describe older formats.
+Keep existing boards and takes on their saved version.
+
 ## Shot character references (user directive, 2026-12-12)
 
 Keep the storyboard face thumbnails and still-image workflow. For video calls send each selected
@@ -144,7 +154,7 @@ before, and the impact and the reaction reached the video model as words. So a s
 is a fight, a chase, a sports play or other staged contact sets `videoDirection.stagedAction: true`
 and plans each exchange in `pictureBeats` as three beats in order, each with
 `action: {exchange, phase}`: `start` (the move begins, nothing touched), `change` (the instant of
-contact) and `reaction` (its visible result; a second reaction beat is allowed). Each phase is its
+contact) and `reaction` (its visible result; a second reaction beat is allowed). On legacy boards each phase is its
 own shot with its own opening picture, and all three ride in the scene's video request as
 references; on a shot-video board each phase is its own call and carries its own picture
 (2026-12-11). `story_shot` `completeScene` adds the cards.
@@ -189,7 +199,7 @@ Direct generated camera movement in the scene's `directionDefaults`, keyed to it
 
 ## Generated shot boundaries (owner directive, 2026-12-07; whole sentences 2026-12-09)
 
-Across video models, open a shot at each new speaker and spoken sentence, and whenever the camera composition or shot size changes. Combine simultaneous boundaries. Keep each spoken sentence whole on one shot, whatever its length; a line's duration never opens a shot, and a view change waits for the sentence's end or becomes a continuous move (2026-12-09). Board writes refuse a shot that newly holds part of a sentence or a second one (`shot_sentence_split`, `shot_multiple_sentences`) and a card whose direction newly changes composition or size (`shot_setup_change`); one already on the board is reported, since its media may be cut to it. A continuous camera move can stay in one shot. Draw every opening and bind it in the compiled video request. When an operation runs out of composition inputs, generate the same scene in parts at an existing cut. Keep the exact words in the native soundtrack.
+On legacy boards, open a shot at each new speaker and spoken sentence, and whenever the camera composition or shot size changes. Combine simultaneous boundaries. Keep each spoken sentence whole on one shot, whatever its length; a line's duration never opens a shot, and a view change waits for the sentence's end or becomes a continuous move (2026-12-09). Board writes refuse a shot that newly holds part of a sentence or a second one (`shot_sentence_split`, `shot_multiple_sentences`) and a card whose direction newly changes composition or size (`shot_setup_change`); one already on the board is reported, since its media may be cut to it. A continuous camera move can stay in one shot. Draw every opening and bind it in the compiled video request. When an operation runs out of composition inputs, generate the same scene in parts at an existing cut. Keep the exact words in the native soundtrack.
 
 ## Scene camera review before prompts (owner directive, 2026-12-07)
 
@@ -626,7 +636,7 @@ footage keeps `in=0`. See `skills/produce/references/cinematic-edit.md`.
 
 ## Dialogue coverage (owner directive, 2026-11-28)
 
-Each shot has at most one speaking character across on-screen speech, off-screen speech, narration and inner thoughts. Start a new shot before a different character speaks, even in the same framing. Silent listeners may remain visible. A requested one-take can have one voice. If the script needs a reply, report the conflict and retain the lines until the author chooses cuts or revises the dialogue. Scene-level pinned-voice limits still apply across cuts.
+On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Scene-level pinned-voice limits still apply across cuts.
 Choose the scene's visible evidence before cast/lines: speaker-facing OTS or close-ups
 when the face matters, purposeful off_screen speech over listener reactions, details,
 POVs or spatial views when those carry the change. Addressing a listener never requires
@@ -1336,7 +1346,7 @@ Each generated shot needs a composition image before video planning. The scene o
 
 - Use an opening image for a picture with no visible dialogue. Include the exact words and delivery for all speech, including off-screen lines, narration and inner thoughts, in the video request. Use the model’s native soundtrack and set the separate speech engine to `none`. Stop planning if the selected route cannot carry the delivery. On gateway H3 and LTX an explicitly declared silent face can fill an available character picture slot. For other visible people on GenAI their look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). A shot's own call on a shot-video board references the cast that shot shows, its speaker first, within the same budget (2026-12-11). On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it; GenAI scene mode renders its own soundtrack and refuses such a scene. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
-- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character picture slots for its speakers first (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Author a new shot within the same scene when the speaker changes. If a requested one-take needs two voices, resolve the conflict before writing its dialogue. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
+- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character picture slots for its speakers first (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. For a continuous run, check voice capacity before submission and report any unsupported turn without changing the cut plan. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request. Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
 
 Before generating images, save the scene's seats or standing marks, fixed landmarks, facing and camera axis in `story_scene.directionDefaults`. Compose and inspect the first shot before the other shots. `shot_image` uses the first available scene image for the physical layout of later shots in the same space. The authored shot still defines the current viewpoint, crop, expression, action phase and prop state. A built set with actor blocking takes precedence. See [scene image generation](skills/generate-cut-images/SKILL.md).

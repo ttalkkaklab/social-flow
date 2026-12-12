@@ -190,7 +190,7 @@ test('Prompt routes compare both revisions and save only the requested frames, s
   assert.match((await read()).videoPrompts[0].prompt,/static frame\. \[\/Storyboard camera\]\n(?:First|Second) writer\.$/);
 });
 
-test('Canonical storyboard routes hand a reviewed episode to the prompt writer', async t => {
+async function reviewedSequence(t) {
   const {workspace,episode,dir} = fixture(t);
   const identity = join(workspace,'data/c/assets/characters/narrator');
   mkdirSync(identity,{recursive:true});
@@ -215,6 +215,56 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
     assert.ok(!result.isError,result.content[0].text);
   };
   await board('storyboard_sequence',{primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'Return',purpose:'Find the key.'}]});
+  return {episode,dir,board,action,workflow,status,complete};
+}
+
+test('a reviewed v2 proposal writes one shot for multiple story beats with no per-picture clock', async t => {
+  const {dir,board} = await reviewedSequence(t);
+  await board('storyboard_scene',{shotVideoVersion:2,scenes:[]});
+  await board('storyboard_scene',{scenes:[{no:1,sequence:'q1',place:'Bus stop',time:'Morning',speakers:[],
+    render:{mode:'generated_video',purpose:'live_action',reason:'See the same coin change hands.'},
+    pictureBeats:[
+      {key:'fare',summary:'One bus fare, two riders;',opening:'A coin in an open hand.',scenarioEvents:['fare']},
+      {key:'gift',summary:'she pays his, walks home.',opening:'The child closes his hand.',scenarioEvents:['gift']}],
+    summary:'She gives her fare to the child.',event:'The child takes the coin.',exitTransition:{transition:'end'}}]});
+  const expectedSha256 = readBoard(dir).sha256;
+  const draft = [{scene:1,summary:'She gives him the coin and walks home.',place:'Bus stop',duration:14,
+    cameraWork:{technique:'camera.static',reason:'Both hands remain in view.'},
+    boundaryBefore:{kind:'scene_start',reason:'Show both riders and the fare.'},
+    moments:[{id:'palm',beatKey:'fare',visible:'A coin in an open hand.',pictureNeed:'opening'},
+      {id:'pass',beatKey:'fare',visible:'The coin lies between their palms.',pictureNeed:'required'},
+      {id:'gift',beatKey:'gift',visible:'The child closes his hand.',pictureNeed:'required'}]}];
+  const preview = draft => call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256,draft});
+  const confirm = (shots,proposalId) => board('storyboard_shot',{shots,completeScene:1,expectedSha256,proposalId});
+  const schema = TOOLS.find(tool => tool.name === 'storyboard_shot').inputSchema.properties.shots.items.properties;
+  assert.ok(schema.moments && schema.boundaryBefore);
+  const previewSchema = TOOLS.find(tool=>tool.name === 'shot_composition_preview').inputSchema.properties.draft.items.properties;
+  for (const {cameraWork} of [schema,previewSchema]) {
+    assert.ok(cameraWork.anyOf.some(option=>option.properties.technique.const === 'camera.static'));
+    assert.ok(cameraWork.anyOf.some(option=>option.properties.target && option.properties.path));
+  }
+  const proposed = await preview(draft);
+  assert.equal(proposed.status,'ready',JSON.stringify(proposed.findings));
+  assert.equal(proposed.groups[0].frames,336);
+  assert.equal(proposed.groups[0].requiredImages,3);
+  const longer = [{...draft[0],duration:337/24}];
+  assert.equal((await preview(longer)).status,'blocked');
+  assert.equal((await preview([{...draft[0],duration:null}])).status,'needs_direction');
+  await assert.rejects(confirm([{...draft[0],duration:13}],proposed.proposalId), /shot_plan_stale/);
+  await assert.rejects(board('storyboard_shot',{completeScene:1,shots:[]}), /moment_missing/);
+  assert.equal(readBoard(dir).sha256,expectedSha256);
+  await confirm(draft,proposed.proposalId);
+  const {win} = readBoard(dir);
+  assert.equal(win.SCENES.length,1);
+  assert.deepEqual(win.SCENES[0].moments,draft[0].moments);
+  assert.deepEqual(win.SCENES[0].visual.guideFrames.map(g=>g.momentIds),[['palm'],['pass'],['gift']]);
+  assert.equal(win.SCENES[0].shot.cameraWork.technique,'camera.static');
+  await assert.rejects(confirm(draft,proposed.proposalId),/head_moved/);
+  await assert.rejects(preview(draft),/head_moved/);
+});
+
+test('Canonical storyboard routes hand a reviewed episode to the prompt writer', async t => {
+  const {episode,dir,board,action,workflow,status,complete} = await reviewedSequence(t);
   await board('storyboard_scene',{scenes:[{render:{mode:'generated_video',purpose:'live_action',reason:'See the key drop through the slot.'},no:1,sequence:'q1',place:'Post office',time:'Morning',speakers:[],
     pictureBeats:[{key:'fare',summary:action,opening:'A coin in an open hand.',scenarioEvents:['fare','gift']}],
     summary:'The key drops.',event:'The key drops through the slot.',directionDefaults:{cameraMoves:[]},exitTransition:{transition:'end'},

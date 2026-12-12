@@ -98,6 +98,12 @@
     function addLine(line, group, prefix, event = {}) {
       if (!line) return;
       const acting = productionOnly ? {} : {...line.acting};
+      // In a continuous H3 shot the native turn carries its own gesture and pauses.
+      if (scenePrompt && untimed && card.moments?.length && text(line.tts)) {
+        delete acting.visual;
+        delete acting.leadInSeconds;
+        delete acting.tailOutSeconds;
+      }
       if (text(event.videoDirection)) acting.visual = event.videoDirection;
       // Native adapters bind vocal direction to the spoken turn. The picture carries how the actor performs it.
       if (visualOnly || line.delivery === 'voiceover') {
@@ -116,14 +122,19 @@
         const cue = actionWords(action, index);
         if (cue) fields.push(cue);
       }
+      const turns = scenePrompt && card.moments?.length ? orderedSpeech(card).filter(row => text(row.tts)) : [];
+      const index = turns.indexOf(line);
+      const turn = index >= 0 && turns.length > 1 ? 'Spoken turn ' + (index + 1) + '. ' : '';
       if (line.delivery === 'voiceover') {
-        if (fields.length) beats.push(fields.join(' '));
+        if (fields.length) beats.push(turn + fields.join(' '));
       } else if (fields.length || (!productionOnly && (card.performance?.length || listenerInBeat))) {
         const who = [line.speaker, scenePrompt ? undefined : line.id].filter(Boolean).join(', ');
         const label = listenerInBeat ? 'While ' + listener + ' listens, ' + (who || 'the speaker') + ' speaks' :
           scenePrompt ? (who ? 'As ' + who + ' speaks' : 'During dialogue') :
           concise ? (who || 'Line '+group) : prefix + 'line ' + group + (who ? ' (' + who + ')' : '');
-        beats.push(label + (fields.length ? ': ' + fields.join(' ') : '.'));
+        // A colon after "speaks" introduces new dialogue in a continuous prompt.
+        const separator = scenePrompt && card.moments?.length ? ', ' : ': ';
+        beats.push(turn + label + (fields.length ? separator + fields.join(' ') : '.'));
       }
       groups.add(group);
     }
@@ -187,13 +198,280 @@
   }
   const MICRO_TECHNIQUES = ['camera.dolly-in','camera.dolly-out','camera.side-tracking','camera.handheld'];
   const microDolly = move => isMicro(move) && ['camera.dolly-in','camera.dolly-out'].includes(move.technique);
-  function cutsWithinMove(words) {
-    const prose = text(words).replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu,' ');
+  // A crossfade can conceal a second setup just as easily as a hard cut.
+  // Exclude ordinary actions such as cutting a cake, and fades in the soundtrack.
+  // A pan or track can reveal a new view without an edit. A second shot
+  // or an explicit transition still breaks the run, even after camera travel.
+  const changedView = /\b(?:next|new|another|second|different|following|alternate|additional|fresh|extra)\s+(?:camera\s+)?(?:view|viewpoint|angle|perspective|framing)\b/gi;
+  const travelVerb = /\b(?:follow|travell?|track|pan|tilt|crane|dolly|orbit|glide|swing|circle|arc|slide|sweep|rotate|push|pull|drift|move|ease|reframe|approach|zoom)(?:s|d|ed|ing)?\b|\b(?:moving|sliding|gliding|panning|tracking|circling|swinging|rotating|reframing|easing|craning|dollies)\b/i;
+  // Classify an edit by the verb, who does it and the destination in
+  // this clause. The words between them can describe timing or framing.
+  // A shot size and an angle describe different aspects of one setup.
+  // Track both across clauses so punctuation cannot conceal a second setup.
+  const framingTerm = /\b(?:(?:(?:extreme|medium|tight|wide)[ -]+)?close[ -]?ups?|(?:wide|long|full|medium|two|establishing|reaction|detail|insert|tracking|tight|locked|static|fixed|wide[ -]angle)[ -](?:shots?|framings?|views?)|(?:wide|medium|tight)(?=\s*:)|(?:reverse|high|low|overhead|side|front|rear|opposite|different|interior|exterior|aerial|over-the-shoulder|(?:bird|worm)['’]?s?[ -]eye|profile|frontal|top[ -]down|ground[ -]level|point[ -]of[ -]view)[ -](?:angles?|views?|shots?)|(?:interior|exterior|aerial|overhead)(?=[ -](?:wide|long|full|tight|medium|two)[ -]shot)|cu|ecu|mcu|ws|ls|ots|pov)\b/gi;
+  const alternatingViews = /\b(?:alternat(?:e[sd]?|ing|ion)|toggl(?:e[sd]?|ing)|intercut(?:s|ting)?|flip(?:s|ped|ping)?|juxtapos(?:e[sd]?|ing)|interlac(?:e[sd]?|ing)|cross[ -]?cut(?:s|ting)?|ping[ -]?pong(?:s|ing)?|back and forth)\b/gi;
+  const viewTerm = /^(?:reverse|high|low|overhead|side|front|rear|opposite|different|interior|exterior|aerial|over-the-shoulder|bird|worm|profile|frontal|top|ground|point|ots|pov)\b/i;
+  const movesInFrame = /\b(?:walks?|runs?|approach(?:es|ing)|steps?|advances?|leans?|backs?|retreats?|tightens?|widens?|narrows?|fills? the (?:frame|lens)|continuous (?:move|arc|pan|track|orbit)|unbroken (?:move|arc|pan|track|orbit))\b/i;
+  const framingKey = term => term.toLowerCase().replace(/[- ]+/g,' ').replace(/ (?:angles?|views?|framings?|shots?)$/,'');
+  // An explicit ellipsis belongs on a boundary. A clock face or a sign
+  // can change independently of elapsed story time.
+  const longInterval = /\b(?:minutes?|hours?|days?|weeks?|months?|years?|decades?|centur(?:y|ies)|(?:1[5-9]|[2-9]\d|\d{3,}|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty)\s+seconds?)\b/i;
+  const timeVerb = /\b(?:jump|skip|leap|advance|move|go|travel|shift|rewind|resume|progress|fast[ -]?forward)(?:s|d|ed|ping|ing)?\b/i;
+  const timeMarker = /\b(?:next|following|previous)\s+(?:day|evening|afternoon|morning|night|dawn|nightfall|week|month|year)\b/i;
+  const timeDisplay = /\b(?:timer|clock|watch face|calendar|display|countdown|second hand|minute hand|hour hand|dial|timetable|schedule|ticket|placard|sign|note|label|poster|headline|page)\b/i;
+  function timeBreak(prose) {
+    for (const sentence of prose.split(/[.!?;\n]/)) {
+      for (const clause of sentence.split(/,|\b(?:but|then)\b/i)) {
+        if (!clause.trim() || timeDisplay.test(clause) && !/\b(?:film|scene|story|footage|shot|action)\b/i.test(clause)) continue;
+        if (/\b(?:no|never|without|avoid|do not|don't|does not|doesn't|must not)\b/i.test(clause)) continue;
+        const verb = timeVerb.test(clause);
+        if (verb && /\b(?:into the (?:past|future)|yesterday|tomorrow|to (?:nightfall|dawn|dusk|midnight|noon))\b/i.test(clause)) return true;
+        if (timeMarker.test(clause) && (verb || /^\s*(?:(?:the|by|on|at|early|late)\s+)?(?:next|following|previous)\b/i.test(clause) ||
+            /\b(?:it is|it’s|it's|it becomes|it was|now|later|cut to|dawn of|start of)\b/i.test(clause))) return true;
+        if (/\b(?:day|night|morning|evening|dusk|dawn|daylight)\s+(?:turns? (?:to|into)|becomes?|gives? way to)\s+(?:day|night|morning|evening|dusk|dawn|daylight)\b/i.test(clause)) return true;
+        const interval = longInterval.exec(clause);
+        if (!interval) continue;
+        const before = clause.slice(0,interval.index), after = clause.slice(interval.index + interval[0].length);
+        if (verb && (/\b(?:forward|back(?:wards?)?|ahead|jump|skip|advance|rewind|shift|skip(?:s|ped)|advances|shifts|jumps|leaps)\b/i.test(before) ||
+            /^\s+(?:ahead|forward|back|into the future)\b/i.test(after))) return true;
+        if (/^\s+(?:(?:have|has|had|rapidly|quickly|slowly)\s+)*(?:later|earlier|ago|after(?:wards?)?|before|elaps(?:e[sd]?|ing)|pass(?:es|ed)?|(?:go(?:es)?|gone|went) by)\b/i.test(after) ||
+            /^\s*after\b/i.test(before)) return true;
+      }
+    }
+    return false;
+  }
+
+  // A second named subject can describe another shot without giving
+  // either one a size. Count the views even if the second comes first in
+  // the sentence. "A shot follows a shot" describes editing, not motion.
+  const subjectView = /\b(shot|take|view|angle|setup|perspective|close[ -]?up|pov|one|another)\s+(?:of|on|from|looking|facing|showing|shows|captures|frames|features|covering|reveals|focused on|centered on)\b/gi;
+  const viewOrder = /\b(?:followed by|follows|precedes|preceded by|leads? (?:into|to)|replaces|succeeds|alternat(?:e|es|ing) with|interleaved with|paired with|juxtaposed with|overlaid (?:with|on))\b/i;
+  function repeatedSubjects(prose) {
+    let earlier;
+    for (const term of prose.matchAll(subjectView)) {
+      if (/^shot on$/i.test(term[0]) && /^\s+(?:an? |the )?(?:[\w.-]+ ){0,3}(?:lens|camera|film|video|mm)\b/i.test(prose.slice(term.index+term[0].length))) continue;
+      const front = prose.slice(Math.max(0,term.index - 400),term.index);
+      const lead = front.split(/[.!?;\n]/).at(-1);
+      if (/\b(?:no|not|never|avoid|without|instead of|rather than)\b[^,;]*$/i.test(lead) ||
+          /\b(?:same|this|that|keep the|hold the|stay on the|match the|until the|before the next|for the next)\s*$/i.test(lead)) continue;
+      const implicit = /^(?:one|another)$/i.test(term[1]);
+      if (!implicit && /\b(?:image|picture|frame|clip|footage) of\b.+\b(?:followed by|precedes|leads into)\b/i.test(lead)) return true;
+      if (implicit && /^\s+(?:his|her|their|my|the|your)\s+[\w-]+s\b/i.test(prose.slice(term.index+term[0].length))) continue;
+      if (earlier) {
+        const bridge = prose.slice(earlier.index + earlier[0].length,term.index);
+        const linked = viewOrder.test(bridge);
+        const source = prose.slice(Math.max(0,earlier.index-400),earlier.index).split(/[.!?;\n]/).at(-1);
+        const moved = travelVerb.test(bridge) || movesInFrame.test(bridge) || travelVerb.test(source);
+        const sequence = /\b(?:then|and|next|after|before|over|followed by|follows|now|alongside)\b/i.test(bridge);
+        if (implicit && (!sequence || /\b(?:of|is|only|just|each|the|to|with|in)\s*$/i.test(bridge))) continue;
+        if (!/\b(?:same|single|continuous|unbroken|uninterrupted)\b/i.test(lead) &&
+            (linked || !moved)) return true;
+      }
+      if (!implicit) earlier = term;
+    }
+    return false;
+  }
+  function separateFramings(prose) {
+    const seen = new Map();
+    let travel = false;
+    // An adapter may list the opening size below an action or a media label.
+    for (const [number,sentence] of prose.split(/[.!?;](?=\s|$)|\n/).entries()) {
+      const moving = travelVerb.test(sentence.replace(/\b(?:the|a|his|her|their)\s+(?:tracks?|pan|crane|dolly|orbit|slide|swing|circle|arc|lens|approach)\b/gi,'')) || movesInFrame.test(sentence);
+      const terms = [...sentence.matchAll(framingTerm)];
+      if (!terms.length) {
+        if (moving) travel = true;
+        continue;
+      }
+      for (const term of terms) {
+        const lead = sentence.slice(0,term.index);
+        if (/\b(?:no|not|without|avoid|never|instead of|rather than)\b/i.test(lead)) continue;
+        const axis = viewTerm.test(term[0]) ? 'view' : 'size';
+        const key = framingKey(term[0]), earlier = seen.get(axis);
+        const sequence = /\b(?:then|another|followed by|next|afterwards?|back to|instead|now)\b|(?:->|→)/i.test(lead);
+        const fixed = /\b(?:locked|static|fixed)\b/i.test(lead);
+        const introducesSubject = /^\s+(?:of|on|showing|shows|reveals|captures)\b/i.test(sentence.slice(term.index + term[0].length));
+        if (!seen.size && (number && introducesSubject || sequence) && !moving && !travel &&
+            /^\s*(?:(?:then|now|next)\s+)?(?:(?:a|an|the)\s+)?$/i.test(lead) &&
+            /^(?:close[- ]?up|(?:wide|long|medium|two)[- ]shot)\b/i.test(term[0])) return true;
+        if (earlier && !/\b(?:no|not|never|without|avoid)\b/i.test(lead) && viewOrder.test(lead)) return true;
+        if (earlier && (key !== earlier.key || sequence && !/\bsame\b/i.test(lead)) &&
+            ((!moving && !travel) || fixed && earlier.fixed)) return true;
+        if (!earlier && seen.size && sequence && !moving && !travel) return true;
+        if (travel) seen.clear();
+        seen.set(axis,{key,fixed});
+        travel = false;
+      }
+    }
+    return false;
+  }
+  const editVerb = /\b(?:cut(?:s|ting)?|edit(?:s|ed|ing)?|insert(?:s|ed|ing)?|splic(?:e[sd]?|ing)|switch(?:es|ed|ing)?|chang(?:e[sd]?|ing)|swap(?:s|ped|ping)?|jump(?:s|ed|ing)?|replac(?:e[sd]?|ing)|transition(?:s|ed|ing)?|dissolv(?:e[sd]?|ing)|interpos(?:e[sd]?|ing)|interleav(?:e[sd]?|ing))\b/gi;
+  const cameraNoun = /\b(?:cameras?|angles?|views?|viewpoints?|shots?|setups?|perspectives?|framing|pov|inserts?|close[ -]?ups?|cutaways?|footage|montage|reverse|reaction|b[ -]?roll|cu|ecu|ws|ms|mcu|ots)\b/i;
+  const cameraSubject = /\b(?:we|then|now|camera|frame|film|shot|edit|scene|view|please|and|so|finally|immediately|next|quickly|directly|briefly|director|editor)\s*$/i;
+  function editCommand(verb, before, after) {
+    const ahead = after.slice(0,160).split(/[.!?;\n]/)[0].trim();
+    const phrase = ahead.replace(/^[:–—-]+\s*/,'').split(/\s+/).slice(0,14).join(' ');
+    const imperative = !before || cameraSubject.test(before) || /[:–—]\s*$/.test(before);
+    const destination = cameraNoun.test(phrase);
+    const shift = /\b(?:to|into|away|back|from|between|onto|towards?|through)\b/i.test(phrase);
+    if (/^(?:cut|edit)/i.test(verb)) {
+      if (/^cut$/i.test(verb) && /^-off\b/i.test(ahead)) return false;
+      if (!ahead || /^[,–—:]/.test(ahead)) return true;
+      if (/^(?:through|across|along|by|off by|from view by|out of the frame by)\b/i.test(ahead) && !/\bto\b/i.test(ahead)) return false;
+      if (destination && (imperative || shift)) return true;
+      if (/\bto\b/i.test(phrase) && (imperative || !/^(?:the|a|an|his|her|their|it|through|into)\b/i.test(phrase))) return true;
+      if (!imperative) return false;
+      // An explicit physical object can be cut on screen.
+      return !/^(?:the|a|an|his|her|their|its|it|through|down|across|along)\b/i.test(phrase);
+    }
+    if (/^(?:insert|splic|interpos|interleav)/i.test(verb))
+      return destination || /\b(?:detail|glimpse|flashback|clip|closeup|cutaway)\b/i.test(phrase) ||
+        imperative && !/^(?:an? |the |his |her |their |your )?\w+\s+(?:in|into|through|inside|under|between)\b/i.test(phrase);
+    if (/^(?:switch|swapp?|chang|replac)/i.test(verb)) {
+      if (/\b(?:the|a|light|power|toggle|wall|small|red)\s*$/i.test(before) && /^switch$/i.test(verb) && /^on\b/i.test(phrase)) return false;
+      if (/^(?:the )?(?:hands?|grip|places?|positions?|pace|focus|direction|clothes|expression|sides?)\b/i.test(phrase) && !/\b(?:angle|shot|setup|viewpoint)\b/i.test(phrase)) return false;
+      return destination || shift && (imperative || /\b(?:view|angle|camera|perspective)\b/i.test(before));
+    }
+    return shift && destination;
+  }
+  const viewSwitch = /\b(?:camera|view|viewpoint|shot|angle)\s+(?:\w+ly\s+)?(?:switches|jumps|changes)\s+(?:\w+ly\s+)?(?:from|to|into|between)\b/gi;
+  // A different source can be named without an edit verb, for example
+  // "from camera two". A camera in the story can also be a visible prop.
+  const alternateCamera = /\b(?:(?:other|second|third|fourth|fifth|another|alternate|alternative|additional|next|different|new|separate|opposite|extra|secondary|2nd|3rd|4th)\s+(?:(?:static|stationary|locked|mounted|handheld|mobile|remote|high|low|overhead|side|rear|front|wide|hidden|fixed|security|film|backup|close-up|roving|tracking)\s+){0,2}(?:camera|cam)(?!\s+(?:operator|assistant|move|position|mark|path|height|angle|distance|speed|axis|placement)\b)|(?:camera|cam)[ \t_-]*(?:(?:number|no\.?|#)\s*)?(?:[b-z]|\d{2,}|[2-9]|two|three|four|five|six|seven|eight|nine|ten)|(?:two|three|four|multiple|both|several)\s+cameras|multi[ -]?cam(?:era)?)\b/gi;
+  function cameraProp(before, after) {
+    if (/^\s+(?:feet|meters?|metres?|inches|steps?|paces?|degrees?|yards?|cm|mm|m|ft|out of view|off screen)\b/i.test(after)) return true;
+    const held = /\b(?:holds?|held|picks? up|sets? down|puts? down|wears?|carries|carrying|brings?|lifts?|packs?|reaches for|grabs?|points? at|touches?|sees?|finds?|passes|hands?|repairs?|removes?|checks?|cleans?|hides?)\s+(?:(?:him|her|them|us|a|an|the|their|his|her|its|small|old|own|red|black)\b\s*){0,4}$/i;
+    const source = /\b(?:from|through|using|use|on|to|via|with|of|behind)\s+(?:the |a |an )?$/i.test(before);
+    if (source || /^\s*(?:[:–—]|takes over|shows|covers|captures|cuts|films|frames|reveals|records|focuses|tracks|picks up|follows|sees|looks|gives|faces|replaces|watches)\b/i.test(after)) return false;
+    return held.test(before) || /^\s+(?:in (?:her|his|their|a) (?:hand|hands|bag)|on (?:her|his|their) (?:neck|shelf)|lies|rests|sits|hangs|falls|drops|breaks|is (?:visible|broken|on))\b/i.test(after);
+  }
+  const returnCamera = /\b(?:back|return(?:s|ing)?|resume(?:s|d)?|revert(?:s|ed|ing)?)\s+(?:to |on |with )?(?:the )?(?:(?:first|original|prior|initial|previous|earlier|other)\s+(?:cam(?:era)?|view|angle|setup|shot)|(?:cam|camera)[ _-]?(?:a|one|1))\b/gi;
+  const fadeBack = /\bfad(?:es?|ing)\s+(?:\w+ly\s+)?out\b(?:[\s.,;:–—-]|then\b|and\b|we\b|\w+ly\b){0,16}fad(?:es?|ing)\s+(?:back\s+)?in\b/gi;
+  // An edit can be the subject of a sentence or an imperative followed
+  // by punctuation. Do not treat a performer's physical action as an edit.
+  const editSubject = /\b(?:cut|edit|insert|dissolve|wipe|transition|fade)\s+(?:\w+ly\s+)?(?:takes?|brings?|sends?|leads?|returns?|moves?|puts?|carries|transports?|follows?|reveals?|changes?|switches|shifts?|shows?|jumps?|lands?|opens?|introduces?|exposes?|occurs?|happens?|comes?|places?|goes|finds?|matches?)\b/gi;
+  // Screenplay cues can name only a transition. Check the subject of a
+  // finite verb and the object of a command before treating it as an edit.
+  const transitionCue = /\b(?:(?:cross[ -]?)?(?:fad(?:es?|ing)|dissolv(?:es?|ing))|transitions?|iris(?:[ -]wipe)?|wipes?|smash|dip|flash|match|jump|flashback)(?:[ -](?:back|in|out|up|down|through|left|right|ahead|forward|across))?\b/gi;
+  const audioCue = /\b(?:audio|sounds?|music|score|ambience|soundtrack|voices?|hoofbeats?|(?:foot)?steps?|shouts?|cries|chant(?:ing)?|laughter|breath(?:ing)?|echo(?:es)?|song|track|soundscape|instruments?|room tone)\b/i;
+  const screenSubject = /\b(?:screen|camera|image|picture|scene|video|footage|shot|frame|view|film|movie|sequence|visuals?)$/i;
+  function visualTransition(token, clause, tail) {
+    const lead = clause.replace(/\b(?:(?:then|and|we|now|finally|immediately|directly|briefly|\w+ly)\b\s*)+$/i,'').trim();
+    const after = tail.split(/[.,!?:;\n–—]/)[0].trim().replace(/^(?:(?:\w+ly|now|back|up|down|out)\s+)+/i,'');
+    const cue = !lead || screenSubject.test(lead) || /\b(?:soft|quick|abrupt|fast|hard|slow|smooth|gentle|visual|black|white|brief|long|short|sudden|rapid|use|add|show|via|with|through|insert|to a|use a|use an|add a|add an)$/i.test(lead);
+    const destination = /^(?:to|onto|on|into|from|through|between|across|over|towards?)\b/i.test(after);
+    if ((audioCue.test(lead) && !screenSubject.test(lead)) || /^(?:the |a |an )?(?:sound|audio|music|voice|score|track|song|ambience)\b/i.test(after)) return false;
+    if (/^(?:smash|jump|match|dip|flash\b)/i.test(token)) {
+      if (/^(?:jump|dip)[ -](?:ahead|forward|through)\b/i.test(token)) return cue && (!after || /^(?:in time|to|through|the|black|white)\b/i.test(after));
+      if (/^jump/i.test(token) && /^to (?:the beat|his|her|their|your|the side)\b/i.test(after)) return false;
+      return cue && /^to\b/i.test(after);
+    }
+    if (/^flashback/i.test(token)) return destination || cue;
+    if (/^cross/i.test(token)) return true;
+    if (/^iris$/i.test(token)) return !lead && /^(?:closes|opens)\b/i.test(after);
+    if (/^(?:fades|wipes|dissolves|transitions)\b/i.test(token) && !lead) return false;
+    return cue && (!after || destination || /^(?:then|and|reveals?|uncovers?|brings?|opens?|leads?)\b/i.test(after));
+  }
+  const singleRunEdits = [
+    editVerb, editSubject, viewSwitch, alternateCamera, alternatingViews, fadeBack,
+    // A change of time, place or scene is a boundary even with a fixed camera.
+    /\b(?:time[ -]?(?:jump|skip|lapse|cut|shift|leap|warp)|temporal (?:jump|ellipsis|cut)|(?:jump|leap|skip|shift|back|forward|ahead)(?:s|ed|ing)? (?:forward |ahead |back )?in time|flash[ -]?(?:back|forward)|fast[ -]?forward)\b/gi,
+    /\b(?:earlier|later)\s+(?:that|the same)\s+(?:morning|afternoon|evening|night|day|year)\b/gi,
+    /\b(?:scene|location|setting)\s+(?:change|switch|shift)\b|\b(?:change|shift|switch)\s+of\s+(?:scene|location|setting)\b/gi,
+    /\bscene\s*(?:#|number|no\.?)?\s*(?:[2-9]|[1-9]\d+|two|three|four|five|six|seven|eight|nine|ten)\b/gi,
+    /\b(?:next|new|another|previous|different|separate|following)\s+(?:scene|setting|location|locale)\b|\bmeanwhile\s*,?\s+(?:in|at|on)\s+(?:another|a different)\b/gi,
+    /\b(?:a|the|hard|hidden|invisible|quick|visual|match|abrupt|seamless)\s+splice\b(?!\s+(?:kit|tool|tape|joint))|\b(?:clips?|shots?|scenes?|film|footage|views?)\s+spliced\b/gi,
+    /\bthen\s+(?:an? |the )?(?:[\w-]+ ){0,3}shot (?:of|on|from)\b/gi,
+    /\b(?:shots?|angles?|framings?|views?|setups?|perspectives?|takes?) (?:per|every|for (?:each|every))\b|\b(?:each|every)\b(?: [\w-]+){1,4} (?:its|their|his|her) own (?:shot|view|angle|setup)\b/gi,
+    /\b(?:new|additional|fresh|different|extra|separate) (?:perspectives|shots?|angles|framings|views|setups?|takes?)\b/gi,
+    changedView, transitionCue,
+    /\b(?:shot|scene|sequence|film|view|footage)\s+(?:ends?(?=[.!?;:]\s*(?:a|an|another|the next)\s+(?:shot|close[ -]?up|scene|view)\b)|(?:shifts?|skips?|jumps?)\s+(?:ahead|forward|back|to a new|to another))\b/gi,
+    /\b(?:interior|exterior)[ -]+(?:shots?|views?)\b[^.!?;\n]{1,160}\b(?:interior|exterior)[ -]+(?:shots?|views?)\b|\b(?:int|ext)\.\s+[^\n]{1,200}?\b(?:int|ext)\.\s+/gi,
+    /\b(?:interior|exterior|close[ -]?up|wide shot|shot|angle|view)\s+replaces\b/gi,
+    /\b(?:brief|quick|short|single|detail)\s+insert(?=\s*(?:[.!?;:\n–—]|$))/gi,
+    /\b(?:an?|brief|quick|short|detail|new|another|second|separate|tight|cut to)\s+insert\b(?=\s*(?:[:–—]|\b(?:of|on|between|to|depicts?|captures?|features?|cuts?|focuses on|centers on|depicting|showing|featuring|revealing)\b))/gi,
+    /\b(?:wipe|dissolve|transition|edit|fade)(?:s|d)?\s+(?:\w+ly\s+)?(?:back\s+)?(?:to|into|away|between)\b(?!\s+(?:silence|quiet|music|a whisper)\b)/gi,
+    /\b(?:cut|match)[ -]on[ -]action\b|\b(?:cross|parallel|rapid)[ -]?cut(?:s|ting)?\b/gi,
+    /\b(?:shot|setup|angle)\s*(?:no\.?\s*|#\s*)?(?:0*[2-9]|0*[1-9]\d+|two|three|four|five|six|seven|eight|nine|ten)\b/gi,
+    /\b(?:shot|setup|angle|view|camera)\s*[b-z](?=\s*[\]:.)–—-])/gi,
+    /\b(?:two|three|four|five|six|seven|eight|nine|ten|multiple|several|both|paired|consecutive|successive|alternating|series of|sequence of|set of|pair of|[2-9]|\d{2,})(?:[ -]+[\w-]+){0,4}[ -]+(?:shots|takes|setups|views|angles|framings|perspectives|inserts|close[- ]?ups)\b/gi,
+    /\b(?:next|new|another|second|different|separate|following|alternate|additional)\s+(?:[\w-]+[ \t]+){0,4}(?:shot|setup)\b|\bseparate (?:camera )?(?:view|angle)\b/gi,
+    returnCamera,
+    /\b(?:cut[ -]?aways?|inter[ -]?cut(?:s|ting)?|montage|shots?[ \t/–—-]+reverse[ \t/–—-]+shots?|split[ -]screen|match[ -]dissolve)\b/gi,
+    /\b(?:a|the|another|new|next|second|separate)\s+(?:reverse[ -](?:angle|shot|view)|cutaway|insert (?:shot|view)|different camera angle)\b/gi,
+    /\b(?:smash|direct|jump|hard|match|abrupt|whip|straight|invisible|sharp|sudden|clean|instant|fast|quick|jarring|hidden|seamless|motivated)[ -]cuts?\b/gi,
+    /\b(?:cross[ -]?(?:fad|dissolv)|dissolv|fad)(?:es?|ing)\s+(?:to|into|from|between|across|through)\b(?!\s+(?:silence|quiet|music|a whisper)\b)/gi,
+    /\b(?:switch|transition|jump)(?:es|s|ing)?\s+(?:to|into)\s+(?:black|white)\b/gi,
+    /\bnew camera (?:setup|angle)\b/gi,
+  ];
+  function cutsWithinMove(words, singleShot = false) {
+    let prose = text(words).replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu,' ');
     const edit = /\b(?:cut(?:s|ting)? (?:to|away|back)|(?:jump|hard|match) cut\b|(?:dissolve|fade|switch)(?:s)? to (?:a |the )?(?:shot|view|close[- ]?up|insert|reverse)|(?:take|show|switch to) (?:a |the )?(?:reverse angle|insert shot))\b|(?:^|[.!?;:]\s*|,\s*(?:then\s+)?|\bthen\s+)(?:reverse (?:angle|to)|insert (?:shot|close[- ]?up))\b/gi;
-    for (const found of prose.matchAll(edit)) {
-      const clause = prose.slice(0,found.index).split(/[.!?;,]/).at(-1).trim();
-      if (/\b(?:without|avoid(?:ing)?|never|no|do not|don't|does not|doesn't|must not|instead of)(?:\s+(?:a|any|another|hard|ever))?\s*$/i.test(clause)) continue;
-      return true;
+    if (singleShot) {
+      // Remove drink servings before counting shots and their abbreviated repeats.
+      prose = prose.replace(/\b(?:shots?|one)\s+of\s+(?:an? |the )?(?:hot |cold |iced |strong |double |single )?(?:espresso|coffee|whiske?y|tequila|vodka|rum|liquor|milk|syrup|ginger|juice)\b/gi,'a drink');
+      if (timeBreak(prose) || repeatedSubjects(prose) || separateFramings(prose)) return true;
+    }
+    for (const rule of singleShot ? [edit,...singleRunEdits] : [edit]) {
+      for (const found of prose.matchAll(rule)) {
+        const clause = prose.slice(0,found.index).split(/[.!?;,\n]/).at(-1).trim();
+        if (singleShot && /(?:^|[ -])cut[s]?$/i.test(found[0]) &&
+            /^\s+(?:through|across|along|into|in)\s+(?:(?:an?|the|his|her|their|its)\s+)?[\w-]+\b/i.test(prose.slice(found.index + found[0].length)) &&
+            /\b(?:makes?|made|leaves?|gets?|draws?|has|gives?|performs?|traces?|with|using)\s+(?:(?:an?|the|one|quick|fast|short|fresh|clean|sharp|thin|straight|single)\s*){0,4}$/i.test(clause)) continue;
+        if (singleShot && /^cuts? to\b/i.test(found[0]) && /\b(?:was|is|been|were|are)\s*$/i.test(clause) &&
+            /^cuts? to (?:size|length|fit|shape|measure)\b/i.test(prose.slice(found.index))) continue;
+        if (/\b(?:without|avoid(?:ing)?|never|no|do not|don['’]t|does not|doesn['’]t|must not|instead of)(?:\s+(?:a|any|another|straight|clean|quick|hidden|fast|instant|smooth|seamless|sharp|hard|ever|visible|camera|abrupt|single|smash|jump|edit|using|showing|adding|making|start|use|make|show|add|switch|create|introduce|different|additional))*\s*$/i.test(clause)) continue;
+        if (singleShot && /\b(?:without|no|avoid|never|do not|don['’]t)\s+(?:\w+\s+){0,3}(?:a|another|the|to|any|into|from|between)\s*$/i.test(clause)) continue;
+        if (singleShot && /\b(?:no|avoid|without|never|do not)\s+(?:(?:(?:multiple|several|extra|new|additional|different)\s+)?(?:shots?|setups?|angles?|cuts?|edits?|cut[ -]?aways?|transitions?|dissolves?|wipes?|inserts?)\s+(?:or|and)\s*)+(?:different|additional|new|extra)?$/i.test(clause)) continue;
+        if (singleShot && rule === edit && /^cuts? away$/i.test(found[0]) && !cameraSubject.test(clause) &&
+            /^\s+(?:a|an|the|her|his|their|its|some)\b/i.test(prose.slice(found.index + found[0].length))) continue;
+        // A serving of a drink can be a shot too.
+        if (/\bshots?$/i.test(found[0]) && /^\s+(?:of\s+)?(?:an? |the )?(?:hot |cold |iced |strong |double |single )?(?:espresso|coffee|whiske?y|tequila|vodka|rum|liquor|milk|syrup|ginger|juice)\b/i.test(prose.slice(found.index + found[0].length))) continue;
+        if (singleShot && /\b(?:no|avoid|without|never)\s+(?:switch|change|shift) of (?:angle|shot|view|scene) (?:or|and)\s*$/i.test(clause)) continue;
+        if (rule === alternatingViews) {
+          const after = prose.slice(found.index + found[0].length).split(/[.!?;\n]/)[0];
+          const before = prose.slice(0,found.index).split(/[.!?;\n]/).at(-1);
+          if (/^(?:inter|cross)/i.test(found[0])) return true;
+          if (/^\s+(?:(?:the|her|his|their|its|your)\s+)?(?:hands?|grip|feet|focus|gaze|attention|eyes?|lighting|lights?|colors?)\b/i.test(after) &&
+              !/\b(?:between|from)\b.*\b(?:shots|angles|views|cameras)\b/i.test(after)) continue;
+          const focus = /\b(?:focus(?:es|ed|ing)?|hands?|grip|gaze|eyes?|looks?|attention|foot|feet|color|lighting|lights?)\b/i.test(clause + ' ' + after);
+          if ((focus || travelVerb.test(before)) && !/\b(?:shots?|setups?|angles?|views?|cameras|close[- ]?ups?)\b/i.test(after)) continue;
+          if (!cameraNoun.test(after) && !/\bcoverage\b/i.test(after) && !/\b(?:views?|angles?|shots?|setups?|cameras|pov|framing|footage|coverage)\b/i.test(before)) continue;
+        }
+        if (rule === alternateCamera && cameraProp(clause,prose.slice(found.index + found[0].length))) continue;
+        if (rule === returnCamera && !/\bcam(?:era)?\b/i.test(found[0])) {
+          const sentence = clause + ' ' + prose.slice(found.index).split(/[.!?;\n]/)[0];
+          if (travelVerb.test(sentence) && !/\b(?:cut|edit|switch|jump|transition)\b/i.test(clause)) continue;
+        }
+        if (rule === editVerb && /^cuts?$/i.test(found[0]) &&
+            /\b(?:until|before|through|up to|for|to)\s+(?:the\s+)?(?:next\s+|final\s+)?$/i.test(clause + ' ') &&
+            !/^\s+(?:to|between|on|into|from|away|back)\b/i.test(prose.slice(found.index + found[0].length))) continue;
+        if (rule === editVerb && !editCommand(found[0],clause,prose.slice(found.index + found[0].length))) continue;
+        // Allow a physical cut described as a result and references to the
+        // boundary which follows this performance.
+        if (singleShot && /^(?:cut|edit)s?$/i.test(found[0]) &&
+            /\b(?:was|been|is|are|were|freshly|recently|for the next|until the next|before the next|has a|tends the|covers the|bandages the|checks the|examines the)\s*$/i.test(clause)) continue;
+        if (rule === transitionCue && !visualTransition(found[0],clause,prose.slice(found.index + found[0].length))) continue;
+        if (rule === fadeBack && /\b(?:panel|overlay|counter|countdown|icon|display|glow|reflection|shadow|light)\s*$/i.test(clause)) continue;
+        // A continuous arc can land on the reverse without switching cameras.
+        if (singleShot && /\breverse[ -](?:shot|view|angle)\b/i.test(found[0])) {
+          const sentence = clause + ' ' + prose.slice(found.index).split(/[.!?;\n]/)[0];
+          if (travelVerb.test(sentence) && /\b(?:unbroken|continuous|uninterrupted|smooth|single)\s+(?:arc|move|track|pan|orbit|camera move)\b/i.test(sentence) &&
+              !/\b(?:cut|edit|switch|jump|transition)\b/i.test(clause)) continue;
+        }
+        if (rule === changedView) {
+          const sentence = prose.slice(0,found.index).split(/[.!?;\n]/).at(-1);
+          if (travelVerb.test(sentence) && !/\b(?:abrupt|sudden|jump|switch|cut|edit)\b/i.test(clause)) continue;
+        }
+        // Continuity notes can prepare the next edit without requesting it here.
+        if (singleShot && /\b(?:next|following)(?:\s+[\w-]+){0,4}\s+(?:shot|view|angle|setup|scene|location|setting)\b/i.test(found[0]) &&
+            /\b(?:for|before|until|bridge to|match(?:es|ing)?)(?:\s+the)?\s*$/i.test(clause)) continue;
+        if (singleShot && /fad|dissolv/i.test(found[0]) && audioCue.test(clause.replace(/\bcross[ -]?$/i,'')) &&
+            !screenSubject.test(clause)) continue;
+        // An element can appear or vanish within the same view.
+        if (singleShot && /\b(?:panel|overlay|counter|countdown|icon|display|glow|reflection|shadow|light)\s*$/i.test(clause) &&
+            /^fade[sd]?\s+(?:\w+ly\s+)?(?:back\s+)?(?:into view|away)\b(?!\s+(?:to|into|from)\b)/i.test(prose.slice(found.index))) continue;
+        return true;
+      }
     }
     return false;
   }
@@ -219,7 +497,7 @@
           problems.push('scene_camera_move: a micro move on ' + where + ' takes camera.dolly-in, camera.dolly-out, camera.side-tracking or camera.handheld with a cue and target.');
       } else if (!movement(move.technique) || movement(move.technique) === 'static' || ![move.cue,move.target,move.path,move.end].every(text))
         problems.push('scene_camera_move: choose a moving technique, cue, target, path and landing for ' + where);
-      if ([move.path,move.end,move.cue,move.target].some(cutsWithinMove))
+      if ([move.path,move.end,move.cue,move.target].some(words => cutsWithinMove(words)))
         problems.push('scene_camera_conflict: describe continuous camera travel for ' + where + '. Give a cut its own shot.');
     };
     for (const move of moves) {

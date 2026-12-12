@@ -1,5 +1,6 @@
 # Production order
 
+Start a new generated storyboard in [shot video version 2](../storyboard/references/scenes-schema.md#continuous-shots). After `storyboard_sequence` send `storyboard_scene` with `shotVideoVersion: 2` and `scenes: []`. Then write the scene beats and preview their grouping with `shot_composition_preview` before `storyboard_shot`. Keep one camera run up to 14 seconds on one shot. Its acting guides carry ordered changes and its `part` for prompts, plans and generation is its shot ID. The scene still owns place, time, event and review. Apply the scene camera, scene prompt and part instructions below only on boards that retain those fields.
 As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md). Render and read its local Blender animatic before shot images: a contact sheet of each shot's opening, middle and closing frame, with a clip for each camera move. A scene or full-board render must cover the current shot order, cameras and blocking. A storyboard delivery includes the preview.
 
 ## Episode authoring handoffs
@@ -104,9 +105,21 @@ input validation stay. Work in this order:
    `panels.back`; follow [asset sheets](../storyboard/references/asset-sheets.md).
    Set each shot's opening `shot_icons.backgroundView` against that layout before
    `shot_image` selects its matching panel (front by default).
-6. Generate and inspect the first card's image before composing the corresponding scene's other shots. Use `scene_start` for a temporal opening or `shot_reference` for a composition image. Later cards in the same space use the first image as a spatial reference with their own framing, actions and prop states. An H3 opening with bystanders uses `scene_start` and reaches the model as an untimed composition. Each later H3 card uses `shot_reference`. Use `scene_end` on routes that take a temporal ending. It uses the final shot's reference when available. Attach one composition image to every generated shot. A still-camera shot uses its own source image.
-7. Inspect the scene's first frame and save the implementer's authored video prompt with `prompt_write`. Keep opening positions, emotion and the continuous audio track on the scene. Record each shot’s camera setup, action, dialogue and incoming transition on its card. For gateway H3, give the scene or part one `h3Pacing.seconds` value and keep its shot pictures in order. Add per-shot intervals and frame-addressed images on routes that use timed conditioning. On a shot-video board (`STORY.shotVideoVersion`) save each shot's prompt with the shot id as `part`, record its opening positions with `shot_prompt` and give each shot its `duration` in place of `h3Pacing`.
-8. Generate one video for each scene of generated shots with `video_plan {episode,sceneNo,requestId}` → `video_approve` → `video_execute`. The planner reports missing or unreadable shot images as `shot_image_required` and reports composition images the selected operation omits. Replan the complete scene after a shot correction.
+6. Inspect each opening in story order. On a shot-video board use `shot_image {id}`
+   for the shot opening. On version 2 draw the required changes and outcomes with
+   `shot_image` on that same shot. Check the lead's face, build and any carried
+   prop from the first frame. A later entrance belongs to the first guide that
+   shows the person. On scene-based boards use `scene_start` and, when supported,
+   `scene_end` for temporal endpoints. Preserve each setup's own composition.
+7. Save the implementer's prompt with `prompt_write`. Each shot-video call uses
+   the shot ID as `part`, its own opening positions and its total `duration`.
+   Keep the ordered reference descriptions free of timing instructions. On
+   scene-based boards keep positions and direction with the scene or generation
+   part. H3 reads one `h3Pacing.seconds` per such call.
+8. Use `video_plan` with the episode, scene number and a fresh request ID. On
+   shot-video boards set `part` to the shot ID. Otherwise use the selected scene
+   or generation part. Check the pictures and soundtrack before `video_approve`
+   and `video_execute`. Replan the affected call after any correction.
 9. Assembly and delivery (produce). Place the planned audience cues against the accepted cuts
    and mix them with the scene's voice, room tone and music. [Audience cue placement](../produce/references/video-sound.md#audience-effects)
 

@@ -1721,6 +1721,7 @@ body:has(.ep-actions:not([hidden])) main.wrap {padding-bottom:calc(90px + env(sa
 <script src="./film-techniques.js"></script>
 <script src="./shot-direction.js"></script>
 <script src="./scene-direction.js"></script>
+<script src="./shot-moments.js"></script>
 <script src="./shot-video.js"></script>
 <script src="./scene-parts.js"></script>
 <script>
@@ -2998,16 +2999,40 @@ window.STORYBOARD_READY = (async function () {
         ko ? "시작 이미지 없음 · 영상 계획 전에 필요" : "No start image · required before the video plan") + "</div>";
     var guides = ((window.REVIEW_GUIDES || {}).parts || []).flatMap(function (unit) { return unit.shots || []; })
       .find(function (row) { return row.shotId === s.id; });
-    var entries = [];
-    if (lane.start === "guide") entries.push({ path: startImage, name: ko ? "시작 이미지" : "Start image", role: ko ? "구도" : "Composition" });
+    var entries = [], moments = s.moments || [];
+    var sent = moments.length ? (window.VIDEO_PRODUCTION?.candidates || []).filter(function (take) {
+      return take.shotId === s.id && take.boardMatches && !take.stale && take.requestId &&
+        ["submitted", "running", "completed"].includes(take.status);
+    }) : [];
+    function pictureNote(frame, moment, captionShown) {
+      var confirmed = frame.sha256 && sent.some(function (take) {
+        return (take.inputs || []).some(function (r) { return r.sha256 === frame.sha256 && r.changed === false; });
+      });
+      var status = frame.stale ? (ko ? "그림이 바뀌어 확인 필요" : "Changed picture") :
+        !frame.available && frame.required ? (ko ? "필수 그림 없음" : "Missing required image") :
+        confirmed ? (ko ? "전송 확인" : "Sent") : (ko ? "계획" : "Planned");
+      var pose = moment.referenceUse === "pose" ? (ko ? "자세만 참고" : "Pose only") : "";
+      return [captionShown ? "" : ko && moment.caption || moment.visible, pose, status].filter(Boolean).join(" · ");
+    }
+    var opening = guides?.frames?.find(function (g) { return g.triggers.includes("opening"); });
+    if (lane.start === "guide") entries.push({ path: opening?.stale ? "" : startImage, name: ko ? "시작 이미지" : "Start image",
+      role: moments.length && opening ? pictureNote(opening, moments[0]) : (ko ? "구도" : "Composition") });
+    // Explain references in story order in the existing slots. The model can choose the pace of each gesture.
+    var later = (guides?.frames || []).filter(function (g) {
+      return g.cameraAnchor !== "start" && !g.triggers.includes("opening");
+    });
+    function guideEntry(frame) {
+      var moment = moments.find(function (m) { return frame.momentIds?.includes(m.id); });
+      var landing = { via: ko ? "카메라 경유" : "Camera waypoint", end: ko ? "카메라 도착" : "Camera landing" }[frame.cameraAnchor];
+      var name = moment && (ko && moment.caption || (moment.referenceUse === "pose" ? (ko ? "동작 참고" : "Pose") : ""));
+      entries.push({ path: frame.available && !frame.stale ? frame.path : "", role: moment ? pictureNote(frame, moment, !!(ko && moment.caption)) : frame.picture,
+        name: name || landing || (ko ? "보조 구도" : "Guide") });
+    }
+    if (moments.length) later.forEach(guideEntry);
     (planned.references || []).forEach(function (ref) {
       entries.push({ path: ref.path, name: refName(ref), role: (REF_ROLE[ref.role] || [ref.role, ref.role])[ko ? 0 : 1], person: !!ref.character });
     });
-    (guides?.frames || []).forEach(function (frame) {
-      if (frame.cameraAnchor === "start" || frame.triggers.includes("opening")) return;
-      entries.push({ path: frame.available ? frame.path : "", role: frame.picture,
-        name: { via: ko ? "카메라 경유" : "Camera waypoint", end: ko ? "카메라 도착" : "Camera landing" }[frame.cameraAnchor] || (ko ? "보조 구도" : "Guide") });
-    });
+    if (!moments.length) later.forEach(guideEntry);
     var people = 0, slots = "", n = Math.max(lane.slots, entries.length);
     for (var k = 0; k < n; k++) {
       var entry = entries[k];
@@ -3599,14 +3624,16 @@ window.STORYBOARD_READY = (async function () {
     }
     var owner = (board.STRUCTURE && board.STRUCTURE.scenes || []).find(function (scene) { return scene.no === s.scene; });
     var route = owner?.render?.mode || s.shot?.render?.mode;
-    var sceneFrames = route === 'generated_video' && owner && (owner.render || owner.frames || owner.speakers);
+    var sceneFrames = owner && (route === 'generated_video' && (owner.render || owner.frames || owner.speakers) ||
+      window.SHOT_MOMENTS?.composed(window) && window.SHOT_VIDEO.isGeneratedShot(owner, s));
     var frameGroup = '<div class="shot-frames' + (WIDE ? ' wide' : '') + '">';
     var left = '';
     if (route === 'still_camera' || route === 'stock_video') {
       if (route === 'still_camera' || fp.start) left = frameGroup + frameBox(fp.start, ko ? '원본 이미지' : 'Source image', null, T.framePending) + '</div>';
     } else if (sceneFrames) {
       var contract = window.STRUCTURE_CONTRACT;
-      var shotImage = contract ? contract.shotImage(board, board === window ? s : board.SCENES.find(function (card) { return card.id === s.id; })) : s.referenceImage;
+      var shotImage = window.SHOT_MOMENTS?.composed(window) ? window.SHOT_VIDEO.startImage(s) :
+        contract ? contract.shotImage(board, board === window ? s : board.SCENES.find(function (card) { return card.id === s.id; })) : s.referenceImage;
       var guide = s.visual?.guideFrames?.find(function (f) { return f.cameraAnchor === 'start' || f.triggers?.includes('opening'); });
       var openingText = guide?.picture || s.shot?.videoDesign?.before || owner.pictureBeats?.find(function (beat) { return beat.key === s.pictureBeat; })?.opening;
       // An action card names the instant its opening picture must show.
@@ -6445,7 +6472,8 @@ window.STORYBOARD_READY = (async function () {
       var scLen = dir?.h3Pacing?.seconds ?? dir?.durationSeconds;
       // A shot-video scene runs as long as its shots hold: each shot's lines or stated action.
       if (!Number.isFinite(scLen) && SHOT_VIDEO_BOARD && sc) scLen = Math.round(grp.items.reduce(function (n, it) {
-        return n + window.SHOT_VIDEO.heldSeconds(it.s, STORY_LANGUAGE);
+        var seconds = window.SHOT_VIDEO.heldSeconds(it.s, STORY_LANGUAGE, sc);
+        return it.s.moments && !seconds ? NaN : n + seconds;
       }, 0) * 100) / 100;
       if (!Number.isFinite(scLen)) scLen = grp.items.reduce(function (n, it) {
         return n === null || typeof it.s.duration !== "number" ? null : n + it.s.duration;
@@ -6668,14 +6696,18 @@ window.STORYBOARD_READY = (async function () {
         : 'State this shot\'s camera work with shot_icons move before its picture and video. A held frame is camera.static with its reason.', 'camera-work-missing') + '</span>';
     if (ownCall) {
       // The call is sized from what the shot holds, its lines or a stated action, on the model's clip grid.
-      var spokenLength = Math.round(window.SHOT_VIDEO.heldSeconds(Object.assign({}, s, { duration: undefined }), STORY_LANGUAGE) * 100) / 100;
-      var heldLength = Math.round(window.SHOT_VIDEO.heldSeconds(s, STORY_LANGUAGE) * 100) / 100;
-      var takeLength = Math.round(window.SHOT_VIDEO.takeSeconds(window.SHOT_VIDEO.callSeconds(s, STORY_LANGUAGE), laneOf(undefined, reviewVideoSelection(s), undefined, true).clipFrames) * 100) / 100;
+      var spokenLength = Math.round(window.SHOT_VIDEO.spokenSeconds(s, STORY_LANGUAGE) * 100) / 100;
+      var held = window.SHOT_VIDEO.heldSeconds(s, STORY_LANGUAGE, sc);
+      var heldLength = Math.round(held * 100) / 100;
+      var takeLength = Math.round(window.SHOT_VIDEO.takeSeconds(held || 1, laneOf(undefined, reviewVideoSelection(s), undefined, true).clipFrames) * 100) / 100;
       var stated = typeof s.duration === 'number' && s.duration > spokenLength;
       var basis = LANG === 'ko'
         ? (stated ? '적어 둔 행동 길이 ' + durTxt(s.duration) : spokenLength ? '대사 ' + durTxt(spokenLength) : '적어 둔 길이 없음')
         : (stated ? 'stated action ' + durTxt(s.duration) : spokenLength ? 'lines ' + durTxt(spokenLength) : 'no stated length');
-      attrs.add('call', 'length', (LANG === 'ko' ? '요청 길이 · ' : 'Requested length · ') + durTxt(takeLength), attributeValue(durTxt(Math.round(takeLength * 10) / 10)),
+      if (s.moments) basis = (LANG === 'ko' ? '대사와 동작 ' : 'performance ') + durTxt(heldLength);
+      if (s.moments && !held) attrs.add('call', 'length', LANG === 'ko' ? '샷 길이 미정' : 'Shot length pending',
+        attributeValue('—'), LANG === 'ko' ? '대사와 동작의 길이를 정하면 요청 길이를 계산합니다.' : 'Stage the action and dialogue to calculate this shot’s length.');
+      else attrs.add('call', 'length', (LANG === 'ko' ? '요청 길이 · ' : 'Requested length · ') + durTxt(takeLength), attributeValue(durTxt(Math.round(takeLength * 10) / 10)),
         (LANG === 'ko' ? '기준 · ' + basis + '\n호출은 샷에 든 것(대사 또는 적어 둔 행동 길이)만큼을 모델의 프레임 격자에 맞춰 한 번 렌더합니다.'
           : 'From · ' + basis + '\nThe call renders what the shot holds, its lines or a stated action, once on the model\'s frame grid.') +
           (takeLength - heldLength >= 0.5 ? (LANG === 'ko' ? '\n테이크가 ' + durTxt(Math.round((takeLength - heldLength) * 100) / 100) + ' 더 깁니다. 그 시간에 무엇이 보이는지 행동과 종료 상태에 적고, 컷은 테이크를 보고 edit.in · edit.out으로 고릅니다.'

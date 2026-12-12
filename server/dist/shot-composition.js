@@ -1,0 +1,319 @@
+import { createHash } from 'node:crypto';
+import * as nodeModule from 'node:module';
+import { z } from 'zod';
+import { checkSpeechInstructions } from './prompt-language.js';
+import { promptSpans } from './scene-prompt.js';
+import { shotCameraWorkSchema } from './msr-opening.js';
+// The installed bundle reports a missing skills tree at the tool boundary, not while booting.
+const reference = nodeModule.createRequire(import.meta.url);
+export const shotComposition = () => reference('../../skills/storyboard/references/shot-moments.js');
+const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
+export const momentIdsSchema = z.array(id).length(1);
+export const momentSchema = z.object({
+    id, beatKey: z.string().trim().min(1),
+    atFrame: z.number().int().nonnegative().nullable().optional().describe('Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint.'),
+    visible: z.string().trim().min(1).describe('The visible state at this instant in English, in the same continuous view.'),
+    pictureNeed: z.enum(['opening', 'required', 'optional', 'none']),
+    caption: z.string().trim().min(1).optional().describe('Short local-language description below this reference, in performance order.'),
+    referenceUse: z.enum(['composition', 'pose']).optional().describe('Use pose for a body state from another angle. Only a composition can establish framing.'),
+    sourceShotId: z.string().regex(/^s\d{4,}$/).optional(), sourceMomentId: id.optional(),
+}).strict();
+export const momentsSchema = z.array(momentSchema).min(1);
+export const boundaryBeforeSchema = z.object({
+    kind: z.enum(['scene_start', 'setup_cut', 'time_cut', 'editorial_cut', 'duration_cut']),
+    reason: z.string().trim().min(1),
+}).strict();
+export const guideHeading = 'Keep one uninterrupted shot. Follow these states in order without cuts: ';
+/** A performance cue survives even when it uses no picture and the author supplies a separate action. */
+export function orderedStates(card, labelFor) {
+    return guideHeading + (card.moments ?? []).map((moment, i) => {
+        const label = labelFor?.(moment.id);
+        if (labelFor && !label && ['opening', 'required'].includes(moment.pictureNeed))
+            throw new Error('moment_image_unbound: ' + card.id + '/' + moment.id);
+        const role = label && moment.referenceUse === 'pose' ? ' (pose only, keep the opening camera and setting)' : '';
+        return (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + moment.visible;
+    }).join(' ');
+}
+// Treat a whole quote as one token. A spoken line cannot perform an action,
+// but a direction such as 'The sign reads "Open".' still needs its exact text.
+function directionText(card) {
+    const lines = (card.narration ?? []).map(line => line.tts ?? '');
+    const tokens = new Map();
+    return (words) => promptSpans(words, lines).map(({ quoted, text }) => {
+        if (!quoted)
+            return text.replace(/\0/g, ' ');
+        if (!tokens.has(text))
+            tokens.set(text, tokens.size);
+        return '\0' + tokens.get(text) + '\0';
+    }).join('');
+}
+// A custom model prompt can add texture to the performance. The shot still
+// owns the action and its outcome, even when neither needs another picture.
+function missingShotDirections(card, prompt) {
+    const design = card.shot?.videoDesign;
+    const direction = directionText(card);
+    const normalize = (text) => direction(text).trim().replace(/\s+/g, ' ');
+    const words = normalize(prompt);
+    const missing = (cue) => cue && !words.includes(normalize(cue));
+    const cues = [];
+    if (design?.action && design.action !== 'Play the described actions in order.' && missing(design.action))
+        cues.push('Action: ' + design.action);
+    if (design?.after && design.after !== design.action && missing(design.after))
+        cues.push('End on ' + design.after);
+    return cues;
+}
+export function completeShotDirection(card, prompt) {
+    return [prompt, ...missingShotDirections(card, prompt)].join('\n');
+}
+export function requireRevisedDirection(card, prompt) {
+    if (missingShotDirections(card, prompt).length)
+        throw new Error('shot_prompt_stale: include the current action and closing state of ' + card.id + ' in the revised draft.');
+}
+// Validate the editable draft and both forms of the request with the same
+// single-shot contract. A quoted line or sign is content, never an edit.
+export function checkContinuousPrompt(prompt, script) {
+    const prose = promptSpans(prompt, script).map(part => part.quoted ? '\uFFFC' : part.text).join('');
+    if (shotComposition().timedPictureDirection(prose))
+        throw new Error('moment_clock: describe the reference pictures in order without time offsets.');
+    if (reference('../../skills/storyboard/references/scene-direction.js').cutsWithinMove(prose, true))
+        throw new Error('shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.');
+    checkSpeechInstructions(prose, script);
+}
+export function checkOrderedStates(card, prompt) {
+    const direction = directionText(card);
+    const parts = direction(prompt).split(guideHeading);
+    if (parts.length !== 2)
+        throw new Error('moment_prompt_stale: keep one ordered performance in the submitted prompt for ' + card.id);
+    let rest = parts[1];
+    for (const moment of card.moments ?? []) {
+        const visible = direction(moment.visible);
+        const offset = rest.indexOf(visible);
+        if (offset < 0)
+            throw new Error('moment_order: the video adapter lost or reordered ' + card.id + '/' + moment.id);
+        rest = rest.slice(offset + visible.length);
+    }
+    requireRevisedDirection(card, prompt);
+}
+// Validate a locked line against all its picture beats before projecting a
+// single shot. A stored board may have bypassed the canonical writer.
+const nonEmpty = z.string().trim().min(1);
+export const sourceSpeechSchema = z.object({ sentenceId: nonEmpty, source: nonEmpty, text: nonEmpty, start: z.number().int().nonnegative(), end: z.number().int().positive(),
+    speaker: nonEmpty.optional().describe('Original speaker when the source identifies them. Keep this actor on every fragment of the line.') }).strict()
+    .refine(span => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, 'Use UTF-16 offsets into the exact source sentence');
+export function checkSourceCoverage(beats, ctx) {
+    const positions = new Map();
+    for (const [i, beat] of beats.entries()) {
+        const span = beat.sourceSpeech;
+        if (!span)
+            continue;
+        const prior = positions.get(span.sentenceId);
+        if (prior && (prior.source !== span.source || prior.speaker !== span.speaker) || span.start < (prior?.end ?? 0) ||
+            span.source.slice(prior?.end ?? 0, span.start).trim()) {
+            ctx.addIssue({ code: 'custom', path: [i, 'sourceSpeech'], message: 'Keep the spans of each locked line complete, in order and from the same source.' });
+        }
+        positions.set(span.sentenceId, { source: span.source, end: span.end, speaker: span.speaker });
+    }
+    for (const [id, last] of positions)
+        if (last.source.slice(last.end).trim())
+            ctx.addIssue({ code: 'custom', message: 'Missing final words of locked sentence ' + id });
+}
+const storedSources = z.array(z.object({ sourceSpeech: sourceSpeechSchema.optional() })).superRefine(checkSourceCoverage);
+function runIssues(scene, cards, language) {
+    const issues = shotComposition().sceneIssues(scene, cards, language, true);
+    const coverage = storedSources.safeParse(scene.pictureBeats ?? []);
+    if (!coverage.success)
+        for (const problem of coverage.error.issues)
+            issues.push({ level: 'bad', code: 'shot_source_speech_changed', where: 'scene ' + scene.no,
+                what: 'shot_source_speech_changed: ' + problem.message });
+    const director = reference('../../skills/storyboard/references/scene-direction.js');
+    for (const what of director.cameraPlanProblems(scene, cards, true)) {
+        issues.push({ level: 'bad', code: what.split(':')[0], where: 'scene ' + scene.no, what });
+    }
+    return issues;
+}
+/** A retake may change files, captions and prompt wording. It still owes the same performance. */
+export function shotAssignment(board, sceneNo, id) {
+    if (!shotComposition().composed(board))
+        return;
+    // Use the same opening, action, ending, timing and cast projection as the
+    // actual call. It already omits review captions and unrelated scene rows.
+    const view = reference('../../skills/storyboard/references/scene-parts.js').partView(board, sceneNo, id);
+    const card = view.SCENES?.find(c => c.scene === sceneNo && c.id === id);
+    const scene = view.STRUCTURE?.scenes.find(s => s.no === sceneNo);
+    if (!card?.moments?.length || !scene)
+        throw new Error('scene_split_required: missing original shot ' + id);
+    const { prompt: _draft, ...direction } = scene.videoDirection ?? {};
+    const lines = reference('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
+    const { digest } = reference('../../skills/_shared/episode-authoring/revision.js');
+    return digest({
+        shot: card.shot, performance: card.performance, sound: card.sound, direction,
+        defaults: scene.directionDefaults, exit: scene.exitTransition, music: scene.music,
+        camera: card.visual?.camera, characters: card.visual?.character ?? card.visual?.characters,
+        bystanders: card.visual?.bystanders, speakers: scene.speakers, moments: card.moments,
+        beats: scene.pictureBeats?.filter(beat => card.moments.some(m => m.beatKey === beat.key)),
+        pictures: card.visual?.guideFrames?.filter(g => g.required || g.cameraAnchor)
+            .map(({ prompt: _words, path: _file, basis: _basis, sha256: _digest, ...role }) => role),
+        speech: lines.filter(line => line.tts?.trim()).map(line => [line.sentenceId ?? line.id, line.speaker, line.tts, line.delivery, line.voiceoverKind, line.acting,
+            ...(line.spokenSeconds == null ? [] : [line.spokenSeconds])])
+    });
+}
+/** Keep a stale draft readable. A new approval must never revive it. */
+export function staleShotPrompt(board, sceneNo, id) {
+    if (!shotComposition().composed(board))
+        return false;
+    const shot = board.SCENES?.find(card => card.scene === sceneNo && card.id === id);
+    return !!(shot?.videoDirection?.prompt && shot.videoPromptBasis &&
+        shot.videoPromptBasis !== shotAssignment(board, sceneNo, id));
+}
+export function bindShotDraft(board, card, prior, before) {
+    if (!shotComposition().composed(board))
+        return;
+    // A complete card replacement can already contain the new picture words
+    // alongside an inherited draft. Only keep wording written for this state.
+    if (prior?.moments?.length && card.moments?.length && card.visual) {
+        const first = card.moments[0], old = prior.moments[0];
+        const drafts = card.visual.imagePromptDrafts;
+        if (drafts && (first.id !== old.id || first.visible !== old.visible)) {
+            const current = { ...drafts };
+            for (const role of ['start', 'shot_reference'])
+                if (current[role] === prior.visual?.imagePromptDrafts?.[role])
+                    delete current[role];
+            card.visual = { ...card.visual, imagePromptDrafts: current };
+        }
+        if (card.visual.guideFrames?.some(row => row.prompt)) {
+            const guideFrames = card.visual.guideFrames.map(row => {
+                const id = row.momentIds?.[0];
+                if (!row.prompt || !id)
+                    return row;
+                const moment = card.moments?.find(m => m.id === id);
+                const previous = prior.visual?.guideFrames?.find(g => g.momentIds?.includes(id) || g.id && g.id === row.id);
+                if (!moment || !previous || previous.prompt !== row.prompt ||
+                    prior.moments?.some(m => m.id === id && m.visible === moment.visible))
+                    return row;
+                const updated = { ...row, picture: moment.visible };
+                delete updated.prompt;
+                return updated;
+            });
+            card.visual = { ...card.visual, guideFrames };
+        }
+    }
+    const prompt = card.videoDirection?.prompt;
+    if (!prompt || !card.scene || !card.id || !card.moments?.length) {
+        delete card.videoPromptBasis;
+        return;
+    }
+    // The general board writer may replace the entire card, including internal
+    // fields. Only a changed draft gets the current performance signature.
+    if (prior?.videoDirection?.prompt === prompt && prior.scene && before && shotComposition().composed(before)) {
+        card.videoPromptBasis = prior.videoPromptBasis ?? shotAssignment(before, prior.scene, prior.id);
+    }
+    else {
+        const basis = shotAssignment(board, card.scene, card.id);
+        if (prior?.videoDirection?.prompt && prior.scene && before && shotComposition().composed(before) &&
+            (prior.videoPromptBasis ?? shotAssignment(before, prior.scene, prior.id)) !== basis)
+            requireRevisedDirection(card, prompt);
+        card.videoPromptBasis = basis;
+    }
+}
+export function checkShotRun(board, sceneNo, shotId) {
+    const load = nodeModule.createRequire(import.meta.url);
+    load('../../skills/storyboard/references/shot-video.js').assertVersion(board);
+    if (!shotComposition().composed(board))
+        return;
+    const scene = board.STRUCTURE?.scenes.find(s => s.no === sceneNo);
+    if (!scene)
+        throw new Error('moment_missing: unknown scene ' + sceneNo);
+    const cards = (board.SCENES ?? []).filter(c => c.scene === sceneNo);
+    if (shotId && !cards.some(card => card.id === shotId))
+        throw new Error('scene_shot_required: choose a shot in scene ' + sceneNo);
+    const issues = runIssues(scene, cards, board.STORY.language);
+    const blocking = issues.find(row => row.level === 'bad' || row.code === 'shot_time_unknown' && (!shotId || row.where === shotId));
+    if (blocking)
+        throw new Error(blocking.what);
+    const contract = load('../../skills/storyboard/references/structure-contract.js');
+    for (const [index, card] of cards.entries()) {
+        if (!card.moments || shotId && card.id !== shotId)
+            continue;
+        const problem = contract.shotBoundaryFinding(board, card, index) || contract.shotSpeakerFinding(board, card, index);
+        if (problem)
+            throw new Error(problem.what);
+    }
+}
+/** Resolve the visible card and guide list before checking the proposal hash or saving a draft. */
+export function withMomentGuides(card) {
+    if (!card.moments)
+        return card;
+    const previous = card.visual?.guideFrames?.find(row => row.triggers.includes('opening'));
+    const visual = { ...card.visual, guideFrames: shotComposition().guides(card) };
+    const first = card.moments[0];
+    if (previous && first && visual.imagePromptDrafts && (previous.picture !== first.visible ||
+        previous.momentIds && !previous.momentIds.includes(first.id))) {
+        visual.imagePromptDrafts = { ...visual.imagePromptDrafts };
+        delete visual.imagePromptDrafts.start;
+        delete visual.imagePromptDrafts.shot_reference;
+    }
+    return { ...card, visual };
+}
+export function compositionPreview(board, boardSha256, sceneNo, draft) {
+    const scene = board.STRUCTURE?.scenes.find(s => s.no === sceneNo);
+    if (!scene)
+        throw new Error('moment_missing: unknown scene ' + sceneNo);
+    const language = board.STORY?.language;
+    const stored = (board.SCENES ?? []).filter(c => c.scene === sceneNo && !['outro', 'broll'].includes(c.type));
+    const cards = draft?.map(withMomentGuides) ?? stored;
+    const current = shotComposition().composed(board);
+    const issues = current || draft ? runIssues(scene, cards, language) : [];
+    const contract = reference('../../skills/storyboard/references/structure-contract.js');
+    const video = reference('../../skills/storyboard/references/shot-video.js');
+    video.assertVersion(board);
+    if (current)
+        for (const [index, card] of cards.entries()) {
+            if (!video.isGeneratedShot(scene, card))
+                continue;
+            const boundary = contract.shotBoundaryFinding(board, card, index, !!draft);
+            const speaker = contract.shotSpeakerFinding(board, card, index);
+            if (boundary)
+                issues.push(boundary);
+            if (speaker)
+                issues.push(speaker);
+        }
+    const findings = issues.map(row => ({ code: row.code, message: row.what,
+        scope: row.where === 'scene ' + sceneNo ? 'scene' : 'shot', shotId: row.where, momentId: row.momentId }));
+    const groups = cards.map((card, index) => {
+        const time = shotComposition().timing(card, scene, language);
+        const sources = shotComposition().sourceIds(card);
+        const sourceShotIds = sources.length ? sources : card.id ? [card.id] : [];
+        const sourceCards = sourceShotIds.map(id => stored.find(s => s.id === id)).filter((s) => !!s);
+        const change = sources.length > 1 ? 'restage' : !card.id && !sourceCards.length ? 'create' : 'keep';
+        if (draft && sourceCards.length > 1 && sourceCards.slice(1).some((s, i) => !shotComposition().sameCamera(sourceCards[i], s, scene))) {
+            findings.push({ code: 'shot_path_discontinuous', shotId: card.id ?? 'new shot', momentId: undefined,
+                message: 'Restage these camera positions as one run before merging the shots.', scope: 'join' });
+        }
+        if (!current && !draft && index && shotComposition().sameCamera(cards[index - 1], card, scene)) {
+            const left = shotComposition().timing(cards[index - 1], scene, language);
+            if (left.seconds && time.seconds && left.seconds + time.seconds <= 14)
+                findings.push({ code: 'shot_merge_candidate', shotId: card.id, momentId: undefined, scope: 'join',
+                    message: 'Review this join with ' + cards[index - 1].id + '. Keep any intentional cut.' });
+        }
+        const poses = card.visual?.guideFrames?.filter(g => (g.required || g.cameraAnchor) && !g.triggers.includes('opening')).length ?? 0;
+        return { sourceShotIds, momentIds: card.moments?.map(m => m.id) ?? ['opening'], seconds: time.seconds,
+            timingSource: time.source, frames: time.frames, fps: time.fps, editSeconds: time.edited,
+            requiredImages: 1 + poses, change, boundaryBefore: card.boundaryBefore };
+    });
+    if (draft && current) {
+        const kept = cards.map(c => c.id).filter(Boolean);
+        if (stored.some((c, i) => c.id !== kept[i] || c.id !== cards[i]?.id) || new Set(kept).size !== kept.length)
+            findings.push({ code: 'shot_composition_scope', scope: 'scene', shotId: 'scene ' + sceneNo, momentId: undefined,
+                message: 'A draft updates the existing shots in order. Use a reviewed restage for changed shot boundaries.' });
+    }
+    if (current || draft)
+        for (const card of cards) {
+            if (video.isGeneratedShot(scene, card) && !shotCameraWorkSchema.safeParse(card.shot?.cameraWork).success)
+                findings.push({ code: 'shot_camera_required', scope: 'shot', shotId: card.id ?? 'new shot', momentId: undefined,
+                    message: 'Choose a held camera or a continuous move before confirming this run.' });
+        }
+    const status = issues.some(f => f.level === 'bad') || findings.some(f => f.code === 'shot_composition_scope') ? 'blocked' : !current || !groups.length ||
+        findings.some(f => ['shot_time_unknown', 'shot_path_discontinuous', 'shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';
+    const proposalId = status === 'ready' ? createHash('sha256').update(JSON.stringify([2, boardSha256, sceneNo, groups, cards])).digest('hex') : null;
+    return { status, proposalId, boardSha256, groups, findings };
+}

@@ -58,6 +58,11 @@
     if(b.continuityGroup!==undefined&&(typeof b.continuityGroup!=='string'||!b.continuityGroup.trim()))e.push('continuityGroup must be nonempty');
     if(b.continuityBreak!==undefined&&(typeof b.continuityBreak!=='string'||!b.continuityBreak.trim()))e.push('continuityBreak needs an observed story reason');
     e.push(...blockingErrors(b.blocking,m,b.staging?.props));
+    const targets=new Set([...(b.blocking?.actors||[]),...m.objects,...(b.staging?.props||[])].map(item=>item?.id));
+    for(const actor of b.staging?.actors||[])for(const mark of actor.via||[]){
+      if(mark.gazeTarget!==undefined&&(!targets.has(mark.gazeTarget)||mark.gazeTarget===actor.id))
+        e.push(actor.id+': unknown or self gazeTarget at '+mark.at);
+    }
     return e;
   }
   function resolvedObjects(m,stateId){return m.objects.map(o=>({...o,...(m.states[stateId]?.objects?.[o.id]||{})}));}
