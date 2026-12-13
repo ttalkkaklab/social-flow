@@ -419,6 +419,16 @@ test('a quotation follows its actual words across the cut in a spoken answer',()
   assert.equal(result.interpretation,'supported');
   assert.deepEqual(result.subjects[0].endpoints[1].shotIds,['s0003']);
   assert.equal(compare('s0002').interpretation,'disputed');
+  intent.main.payoff.quote='It was the gardener';
+  assert.deepEqual(compare('s0003').subjects[0].endpoints[1].shotIds,['s0002','s0003']);
+  assert.equal(compare('s0003').interpretation,'supported');
+  const earlier='I spoke to the gardener.';
+  current.SCENES[1].narration[0].tts=earlier;
+  current.SCENES[2].narration[0].tts=line;
+  option.beats[1].quote=draft.beats[1].events[0].text=earlier+' '+line;
+  assert.deepEqual(compare('s0003').subjects[0].endpoints[1].shotIds,['s0003']);
+  assert.equal(compare('s0002').interpretation,'disputed');
+  assert.equal(compare('s0003').interpretation,'supported');
   current.SCENES[2].beat='cta';
   assert.equal(compare('s0003').status,'needs_attention');
 });

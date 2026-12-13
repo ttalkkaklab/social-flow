@@ -140,7 +140,7 @@ function compare(subject, reading, revision, warn, speech) {
   const observed = list(row.observations).map(n => Number.isInteger(n) && n > 0 && list(read.observations)[n-1]);
   const accounts = observed.filter(item => text(item?.text));
   const binds = (item, endpoint) => item?.role === endpoint.role && quoted(endpoint.passage,item.quote) &&
-    item.at === (speech.has(endpoint) ? speech.get(endpoint)(item.quote)[0] : endpoint.at);
+    item.at === (speech.has(endpoint) ? speech.get(endpoint)(endpoint.passage,item.quote)[0] : endpoint.at);
   subject.observations = accounts;
   subject.reason = row.reason;
   const used = new Set();

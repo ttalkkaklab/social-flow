@@ -221,6 +221,19 @@ function matchesSpeech(event, line) {
   return event.kind === line.kind;
 }
 
+// Resolve a literal citation before mapping it to the normalized speech tokens.
+function spokenExcerpt(text, span, quote) {
+  if (typeof quote !== 'string') return [];
+  const body = text.trim().replace(/\s+/gu,' '), part = quote.trim().replace(/\s+/gu,' ');
+  const parts = words(part);
+  if (!parts.length) return [];
+  for (let at = body.indexOf(part); at >= 0; at = body.indexOf(part,at+1)) {
+    const start = words(body.slice(0,at)).length;
+    if (parts.every((word,i) => word === span[start+i]?.word)) return span.slice(start,start+parts.length);
+  }
+  return [];
+}
+
 // A keyed line starts on its bound picture. Its uninterrupted speech can
 // continue on adjacent shots of the same scene without borrowing another event.
 function spokenPositions(keys, events, owner, tokens, occupied) {
@@ -253,12 +266,11 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
         event.kind === 'narration' ? 'audience' : undefined);
       return !line.unreliable && !line.conflictingSpeaker && (!event.to || event.to === recipient);
     });
-    // An answer can begin on the second shot of a single uninterrupted line.
-    const shotsFor = quote => {
-      if (typeof quote !== 'string') return [];
-      const parts = words(quote);
-      const at = parts.length ? target.findIndex((_,i) => parts.every((word,j) => word === target[i+j])) : -1;
-      return at < 0 ? [] : [...new Set(span.slice(at,at+parts.length).map(token => token.card.id))];
+    // The same words can occur on an earlier shot outside the cited passage.
+    const shotsFor = (passage, quote = passage) => {
+      const excerpt = spokenExcerpt(event.text,span,passage);
+      const cited = quote === passage ? excerpt : spokenExcerpt(passage,excerpt,quote);
+      return [...new Set(cited.map(token => token.card.id))];
     };
     positions.set(key, {start, end, castMatches, shotsFor, firstPosition:tokens[start].position, lastShot:tokens[end].index,
       lastPlayback:tokens[end].playback, lastPosition:tokens[end].position, lastTogether:tokens[end].line.together, shotIds});
