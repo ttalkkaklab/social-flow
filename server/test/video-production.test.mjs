@@ -121,7 +121,12 @@ test('local review preserves ambiguous jobs and strips provider secrets; export 
  delete c.sceneNo;
  c.clip='javascript:alert(1)';assert.doesNotMatch(review.render(report,'s0001','en'),/<video/);
  fs.writeFileSync(path.join(store,'plans','b'.repeat(64)+'.json'),'broken');
- assert.equal(review.read(board).warnings.length,1);
+ const warned=review.read(board);
+ assert.equal(warned.warnings.length,1);
+ assert.doesNotMatch(review.renderSummary(warned,'en'),/<details>/);
+ warned.warnings.push('<unsafe>');
+ assert.match(review.renderSummary(warned,'en'),/<details><summary>Production warnings \(2\)<\/summary>.*&lt;unsafe&gt;/);
+ assert.match(review.renderSummary(warned,'ko'),/제작 기록 경고 2건/);
  const stateFile=path.join(store,'state.json'),state=JSON.parse(fs.readFileSync(stateFile));
  Object.assign(state.jobs.a,{providerId:'provider-job',observedAt:'2026-01-02T03:04:05Z'});
  for (const [remote,label] of [['pending','Queued by provider'],['processing','Generating on provider']]) {

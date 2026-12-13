@@ -2873,11 +2873,12 @@ window.STORYBOARD_READY = (async function () {
         var rangeError = ko ? '재생 구간을 확인할 수 없습니다. 원본 길이와 시작·종료 시간을 확인하세요.' : 'Cannot verify this range. Check source duration and start/end times.';
         var end = validRange ? from + cut.seconds : 0;
         var handlers = validRange
-          ? ' onloadedmetadata="if(this.duration + 0.001 &lt; Number(this.dataset.end)){this.nextElementSibling.hidden=false;}this.currentTime=Number(this.dataset.start)"' +
+          ? ' onloadedmetadata="if(this.duration + 0.001 &lt; Number(this.dataset.end)){this.nextElementSibling.hidden=false;}if(this.currentTime &lt; Number(this.dataset.start)){this.currentTime=Number(this.dataset.start)}"' +
             ' onplay="if(this.currentTime &lt; Number(this.dataset.start)||this.currentTime >= Number(this.dataset.end)){this.currentTime=Number(this.dataset.start)}"' +
             ' ontimeupdate="if(this.currentTime &lt; Number(this.dataset.start)){this.currentTime=Number(this.dataset.start)}if(this.currentTime >= Number(this.dataset.end)){this.pause();if(this.currentTime > Number(this.dataset.end)){this.currentTime=Number(this.dataset.end)}}"'
           : '';
-        media = '<video src="' + esc(src) + '" controls playsinline preload="metadata" data-start="' + (validRange ? from : '') +
+        // The inline observer loads visible cuts. Seeking every 4K clip during page load can stall the renderer.
+        media = '<video src="' + esc(src) + '" controls playsinline preload="none" data-start="' + (validRange ? from : '') +
           '" data-end="' + (validRange ? end : '') + '" aria-label="' + esc(label) + '"' + handlers +
           ' onerror="this.nextElementSibling.textContent=this.dataset.error;this.nextElementSibling.hidden=false" data-error="' + esc(fail) + '"></video>' +
           '<p class="production-cut-error"' + (validRange || fullSource ? ' hidden' : '') + '>' + esc(rangeError) + '</p>';
@@ -6808,16 +6809,21 @@ window.STORYBOARD_READY = (async function () {
       var states = revealsOf(s);
 
       h += shotBodyHtml(s, narr, no, directionIcons, grp.board, modelDirection, shotChips, attrs);
-      var shotHasPlayer = players.some(function (player) { return player.ids.includes(s.id); });
+      var shotPlayer = players.find(function (player) { return player.ids.includes(s.id); });
       if (ownCall) {
         var ownTakes = shotTakes(grp.scene, s.id);
         if (ownTakes.length) h += sceneMediaHtml({ scene: grp.scene, label: grp.scene + ' · ' + T.shotCap(no), items: [item] }, ownTakes, true);
         if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG, grp.scene, CONTENT.language, ownTakes.length > 0, undefined, { ids: [s.id] });
       } else
-      if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,shotHasPlayer);
+      if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,!!shotPlayer);
 
       h += '<div id="image-references-' + esc(s.id || '') + '"></div>';
-      if (!shotHasPlayer) {
+      // The part player covers the whole file. A timed cut still needs its own playback range.
+      var cuts = s.productionPlan?.cuts;
+      var separateCut = shotPlayer && Array.isArray(cuts) && cuts.some(function (cut) {
+        return cut?.path && (cut.path !== shotPlayer.clip || cut.start !== undefined || cut.seconds !== undefined);
+      });
+      if (!shotPlayer || separateCut) {
         var producedCuts = productionCutsHtml(s);
         h += producedCuts || (vis.video ? '<div class="production-cut-none">' + esc(LANG === 'ko' ? '아직 제작 영상이 없습니다' : 'No production video yet') + '</div>' : '');
       }

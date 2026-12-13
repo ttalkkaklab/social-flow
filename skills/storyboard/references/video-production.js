@@ -711,10 +711,13 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
 function renderSummary(report,language) {
  if(!report?.candidates?.length)return '';
  const ko=language==='ko',s=report.summary;
+ const count=report.warnings.length;
+ const messages=report.warnings.map(w=>'<p>'+esc(w)+'</p>').join('');
+ const warnings=count>1?'<details><summary>'+(ko?'제작 기록 경고 '+count+'건':'Production warnings ('+count+')')+'</summary>'+messages+'</details>':messages;
  return '<section class="production-review"><h3>'+(ko?'영상 제작 현황':'Video production')+'</h3><p>'+
   (ko?'생성 완료 '+s.completedShots+'샷 · 연결 '+s.attachedShots+'샷 · 검수 통과 '+(s.reviewedShots===null?'미확인':s.reviewedShots+'샷')+' · 진행/확인 대기 '+s.pendingRequests+'건 · 결과 불명 '+s.unknownRequests+'건'
      :'Generated '+s.completedShots+' shots · Attached '+s.attachedShots+' · Reviewed '+(s.reviewedShots===null?'unverified':s.reviewedShots)+' · Pending '+s.pendingRequests+' requests · Unknown '+s.unknownRequests)+
-  '</p><p>'+(ko?'저장된 상태 기준: ':'Snapshot: ')+esc(report.asOf||'—')+'</p>'+report.warnings.map(w=>'<p>'+esc(w)+'</p>').join('')+'</section>';
+  '</p><p>'+(ko?'저장된 상태 기준: ':'Snapshot: ')+esc(report.asOf||'—')+'</p>'+warnings+'</section>';
 }
 const api={read,write,exportFiles,render,renderPrompts,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,higgsfieldDelivery};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.VIDEO_PRODUCTION_REVIEW=api;

@@ -480,6 +480,15 @@ test('bound video displays before assembly, while explicit edit cuts retain thei
   ] };
   const edit = render(shot);
   assert.equal((edit.match(/<video /g) || []).length, 2);
+  assert.equal((edit.match(/preload="none"/g) || []).length, 2);
+  const handlers = [...edit.matchAll(/onloadedmetadata="([^"]+)"/g)];
+  const seeks = [];
+  for (const [index, start] of [1, 0].entries()) {
+    const video = { duration: 4, dataset: { start, end: 3 },
+      get currentTime() { return 0; }, set currentTime(value) { seeks.push(value); } };
+    runInNewContext('(function(){' + handlers[index][1].replaceAll('&lt;', '<') + '}).call(video)', { video });
+  }
+  assert.deepEqual(seeks, [1]);
   assert.match(edit, /data-start="1" data-end="3"/);
   assert.doesNotMatch(edit, /replacement\.mp4/);
   shot.productionPlan.cuts[0].seconds = undefined;
@@ -497,7 +506,7 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   const exitIcons = template.slice(template.indexOf('  var JOIN_SECONDS'), template.indexOf('  function joinTitle'));
   const partReader = template.slice(template.indexOf('  function sceneNoteHead'), template.indexOf('  function shotBodyHtml'));
   const loop = template.slice(template.indexOf('    var parent = hasSceneField'),template.indexOf('    var narr =', template.indexOf('  function renderSceneCard')));
-  const shot = template.slice(template.indexOf('      var shotHasPlayer'), template.indexOf('      // The same note is not repeated'));
+  const shot = template.slice(template.indexOf('      var shotPlayer ='), template.indexOf('      // The same note is not repeated'));
   const cards = ['first', 'second'].map(id => ({id,scene:2}));
   const grp = {scene:2,items:cards.map((s,i) => ({s,i,g:{scene:2}}))};
   const sc = {no:2,place:'Desk',frames:{start:'first.png'},directionDefaults:{cameraPolicy:'Follow the letter to the desk.'},videoDirection:{prompt:'First draft'},
@@ -543,6 +552,20 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   assert.doesNotMatch(page,/src="scene-2\.mp4/);
   assert.match(page, /src="part-a\.mp4"[\s\S]*src="second\.mp4"/);
   assert.doesNotMatch(page, /src="first\.mp4"/);
+  cards[0].productionPlan = {cuts:[{path:'part-a.mp4'}]};
+  assert.doesNotMatch(render(), /src="first\.mp4"/);
+  cards[0].productionPlan.cuts = [{path:'part-a.mp4',start:2,seconds:2}];
+  assert.match(render(), /src="first\.mp4"/);
+  cards[0].productionPlan.cuts = [{path:'part-a.mp4',seconds:2}];
+  assert.match(render(), /src="first\.mp4"/);
+  const playback = window.VIDEO_PRODUCTION_REVIEW.scenePlayback;
+  window.VIDEO_PRODUCTION_REVIEW.scenePlayback = (report, stored, scene, ids, part) => part === 'A' ? 'part-a.mp4' : 'part-b.mp4';
+  cards[0].productionPlan.cuts = [{path:'part-b.mp4'}];
+  assert.match(render(), /src="first\.mp4"/);
+  window.VIDEO_PRODUCTION_REVIEW.scenePlayback = playback;
+  cards[0].productionPlan.cuts[0].path = 'first.mp4';
+  assert.match(render(), /src="part-a\.mp4"[\s\S]*src="first\.mp4"[\s\S]*src="second\.mp4"/);
+  delete cards[0].productionPlan;
   assert.doesNotMatch(page,/class="scene-camera-route"/);
   assert.equal((page.match(/data-render-mode="generated_video"/g) || []).length,1);
   const [route, cardsHtml] = page.split('id="part-2A"');
