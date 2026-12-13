@@ -313,7 +313,12 @@ test('a completed final becomes the default, an explicit draft pin wins until cl
  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'selected-part-videos.json'))).parts['1'].delivery.clip,'sample.level1.mp4');
  assert.equal(review.scenePlayback(review.read(dir),null,1,['s1']),'sample.level1.mp4');
  await videoStatus({...draft,action:'clear_take'});assert.equal(final().status,'unselected');
+ writeBoard({no:1});
+ const oldUpscale=review.read(dir).sceneTakes['1'].takes.find(t=>t.clip==='sample.level1.mp4');
+ assert.equal(oldUpscale.scope,'upscale');
+ assert.equal(oldUpscale.previous,true);
  writeBoard(scene);assert.equal(final().clip,'new.mp4');
+ assert.ok(!review.read(dir).sceneTakes['1'].takes.find(t=>t.clip==='sample.level1.mp4').previous);
 });
 
 test('background snapshots distinguish unchecked review evidence from zero passed reviews',t=>{

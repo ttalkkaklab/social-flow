@@ -168,7 +168,7 @@ function sceneTakeCatalog(dir, board, units, report, local) {
    return overlaps.includes(original) ? original : overlaps[0] || sceneUnits[0];
   }
   const files=new Map();
-  function add(file,{label,at,scope='take',selected=false,verified=false}={}) {
+  function add(file,{label,at,scope='take',selected=false,verified=false,previous=false}={}) {
    const clip=verified ? file : local(file);
    if(!clip || rejected.has(clip) || !/\.(?:mp4|mov|webm|m4v|ogv)$/i.test(clip))return;
    if(!selected && scope==='take' && outdated.has(clip))scope='previous';
@@ -179,7 +179,7 @@ function sceneTakeCatalog(dir, board, units, report, local) {
    if(!statCache.get(clip))return;
    const old=files.get(clip);
    if(old && (old.scope==='take' && scope!=='take' || ['source','native'].includes(scope)))return;
-   files.set(clip,{clip,label:label || old?.label || '',scope,
+   files.set(clip,{clip,label:label || old?.label || '',scope,...(previous?{previous:true}:{}),
     at:Date.parse(at) || old?.at || statCache.get(clip),selected:selected || old?.selected || false});
   }
   for(const c of report.candidates) {
@@ -242,7 +242,8 @@ function sceneTakeCatalog(dir, board, units, report, local) {
    add(selection.clip,{selected:true});
   }
   for(const take of [...files.values()]) {
-   for(const variant of upscales(take.clip))add(variant,{scope:take.scope==='take' || take.scope==='previous'?'upscale':'sourceUpscale'});
+   for(const variant of upscales(take.clip))add(variant,{
+    scope:take.scope==='take' || take.scope==='previous'?'upscale':'sourceUpscale',previous:take.scope==='previous'});
   }
   if(selection?.status==='selected') {
    const {conformed,localFinishes}=require('./scene-delivery.js');

@@ -3529,6 +3529,9 @@ window.STORYBOARD_READY = (async function () {
     else body = '<p class="scene-takes-empty">' + status + '</p>';
     return '<div class="take-previz"><div class="take-heading"><h3>' + label + '</h3></div>' + body + '</div>';
   }
+  function currentPlaybackTake(take) {
+    return !take.previous && (take.scope === 'take' || take.scope === 'upscale');
+  }
   function sceneMediaHtml(grp, takes, takesOnly) {
     var outro = sharedOutroClip(grp);
     var shotSuffix = grp.shotNo ? ' · ' + T.shotCap(grp.shotNo) : '';
@@ -3544,9 +3547,9 @@ window.STORYBOARD_READY = (async function () {
     var finalTake = takes.find(function (take) { return take.selected; });
     var featured = finalTake || (Array.isArray(current) ? takes.find(function (take) { return current.includes(take.clip); }) :
       takes.find(function (take) { return ['take','previous','upscale'].includes(take.scope); }) || takes[0]);
-    if (grp.reviewNo != null && !finalTake && featured?.scope === 'previous') {
+    if (grp.reviewNo != null && !finalTake && (featured?.scope === 'previous' || featured?.previous)) {
       featured = takes.find(function (take) {
-        return take.scope === 'take' && (!Array.isArray(current) || current.includes(take.clip));
+        return currentPlaybackTake(take) && (!Array.isArray(current) || current.includes(take.clip));
       });
     }
     function tile(take) {
@@ -6624,7 +6627,9 @@ window.STORYBOARD_READY = (async function () {
       }
       // On a shot-video board the band lines up each shot's chosen or latest take; the shot cards hold the rest.
       var takes = shotUnits ? grp.items.flatMap(function (item) {
-        var own = shotTakes(grp.scene, item.s.id), take = own.find(function (t) { return t.selected; }) || own[0];
+        var own = shotTakes(grp.scene, item.s.id);
+        var take = own.find(function (t) { return t.selected; }) ||
+          (grp.reviewNo != null && own.find(currentPlaybackTake)) || own[0];
         var pair = cameraPair(grp.scene, item.s.id);
         return take ? [Object.assign({}, take, { label: pair ? pairLabel(pair) : T.shotCap(item.i + 1) })] : [];
       }) : sceneCardTakes(grp, players, firstPart);

@@ -649,6 +649,14 @@ test('a stale scene edit cannot become the latest shot or a final video by match
   assert.match(render(),/No video for the current scene edit.*class="take-history".*data-take-src="earlier\.mp4"/s);
   report.sceneTakes['2-second'].takes.push({clip:'current.mp4',scope:'take'});
   assert.match(render(),/Latest video.*data-take-src="current\.mp4".*class="take-history".*data-take-src="earlier\.mp4"/s);
+  const first = report.sceneTakes['2-first'].takes;
+  first.unshift({clip:'earlier.level1.mp4',scope:'upscale',previous:true});
+  first.push({clip:'first-current.mp4',scope:'take'});
+  assert.match(render(),/Latest video.*data-take-src="first-current\.mp4".*class="take-history"/s);
+  first.unshift({clip:'first-current.level1.mp4',scope:'upscale'});
+  assert.match(render(),/Latest video.*data-take-src="first-current\.level1\.mp4".*class="take-history"/s);
+  first.at(-1).selected = true;
+  assert.match(render(),/Final video.*data-take-src="first-current\.mp4".*class="take-history"/s);
 });
 
 test('the scene camera tab groups techniques and links their actual shot ranges and guides', () => {
