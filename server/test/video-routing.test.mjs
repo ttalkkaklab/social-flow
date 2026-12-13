@@ -1551,6 +1551,19 @@ test('shot video sends the face first with the useful additional view and keeps 
  const partialWire=genaiSceneBody(partial.args,file=>'asset://'+path.basename(file)).input;
  assert.match(partialWire.prompt,/guest only: Keep the authored crop/);
  assert.doesNotMatch(partialWire.prompt,/appearance: guest|no face in view/);
+ // A staged camera can measure the chest and face with a world-space target.
+ card.visual.camera={view:{mode:'front',subjectId:'hero',subject:'The runner',reason:'Follow the retreat',
+   crop:'His face, shoulders and both hands fill the frame.',target:{point:[1,2,1.5],span:1.2}}};
+ for (const type of [undefined,'detail']) {
+   if (type) card.visual.camera.view.subjectType=type;
+   const tracked=genaiSceneBody(run().args,file=>'asset://'+path.basename(file)).input;
+   assert.doesNotMatch(tracked.prompt,/no face in view|hero only: Keep the authored crop/);
+   assert.match(tracked.prompt,/guest only: Keep the authored crop/);
+ }
+ card.visual.locationFrame.headed=[];
+ card.visual.camera.view.crop='Only the runner’s hands fill the frame.';
+ assert.match(run().args.prompt,/no face in view/);
+ delete card.visual.camera;
  delete card.visual.locationFrame;
  card.visual.character=['hero'];
  card.visual.characterInputs=[{character:'hero',visibility:'hands_only'}];

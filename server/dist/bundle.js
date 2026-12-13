@@ -97778,6 +97778,9 @@ var require_shot_view = __commonJS({
       const visual = shot.visual ?? {};
       const view = visual.camera?.view;
       const plan2 = shot.shot ?? {};
+      const target = view?.subjectId;
+      const visibility = visual.characterInputs?.find((input) => input.character === target)?.visibility;
+      if (target && view.target && !["object", "space"].includes(view.subjectType) && !["hands_only", "body_only"].includes(visibility) && (visibility === "face_visible" || visual.locationFrame?.headed?.includes(target) || visual.guideFrames?.some((frame2) => frame2.visibleRegions?.some((region3) => region3.actor === target && ["eyes", "mouth"].includes(region3.part))))) return false;
       return ["object", "detail", "space"].includes(view?.subjectType) || plan2.cutType === "insert" || (plan2.cutRole === "insert" || plan2.size === "insert" || !!view?.target) && view?.subjectType !== "person" || Array.isArray(visual.locationFrame?.headed) && !visual.locationFrame.headed.length || !!visual.characterInputs?.length && visual.characterInputs.every((spec) => spec.visibility === "hands_only");
     }
     function withoutPeople(card) {
@@ -135124,7 +135127,7 @@ import * as path15 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.1",
+  version: "0.136.2",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -173732,7 +173735,7 @@ ROUTES.music_status = async (args) => args?.action === "resume" ? resumeMusic2(a
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.136.1" },
+  { name: "social-flow", version: "0.136.2" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {
