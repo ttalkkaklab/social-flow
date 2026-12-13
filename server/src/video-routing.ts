@@ -1369,7 +1369,7 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
     const solo = new Set(speech.filter(line => line.tts?.trim()).map(line => line.speaker)).size === 1;
     if (!visible.size) continue;
     const shot = String(card.id);
-    const guides = Array.isArray(card.moments) ? (visual as {guideFrames?:{visibleSubjects?:string[];path?:string}[]})?.guideFrames : undefined;
+    const guides = Array.isArray(card.moments) ? (card as Shot).visual?.guideFrames : undefined;
     const frames = [card.referenceImage,visual?.frames?.start,
       plan.sceneRequest?.images.find(pin => pin.shotId === shot && pin.role === 'start')?.path,
       index === 0 && context.speechRoute?.opening].filter((file):file is string => typeof file === 'string')
@@ -1383,7 +1383,7 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
       // A character can enter during a tracking move. Name the first submitted composition
       // showing that person, or require a separate reference if the opening excludes them.
       const enters = guides && shotComposition().entersLater(card as Shot,actor);
-      const arrival = enters && guides.slice(1).find(guide => guide.path && guide.visibleSubjects?.includes(actor) &&
+      const arrival = enters && guides.slice(1).find(guide => guide.path && shotComposition().guideShowsActor(guide,actor) &&
         files.has(canonical(path.resolve(context.episode,'storyboard',guide.path))));
       const arrivalPath = arrival && arrival.path && canonical(path.resolve(context.episode,'storyboard',arrival.path));
       const arrivalId = arrivalPath && gatewayArgs?.references.find(ref => canonical(ref.imagePath) === arrivalPath)?.id;

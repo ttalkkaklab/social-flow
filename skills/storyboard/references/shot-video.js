@@ -187,9 +187,10 @@ function shotCallView(board, sceneNo, shotId) {
   // still identify them to video models. Keep scene blocking out of a detail shot.
   const headed = Array.isArray(card.visual?.locationFrame?.headed) ? new Set(card.visual.locationFrame.headed) : undefined;
   const named = [...castIds(card.visual?.character ?? card.visual?.characters), ...castIds(card.visual?.bystanders)];
-  const arrivals = new Set(headed && moments.composed(board) ? named.filter(id =>
-    !headed.has(id) && moments.entersLater(card,id) && !card.visual.characterInputs?.some(person =>
-      person.character === id && ['hands_only','body_only'].includes(person.visibility))) : []);
+  const arrivals = new Set(headed ? named.filter(id => !headed.has(id) &&
+    (moments.measuredPortrait(card,id) === 'face' ||
+      moments.composed(board) && moments.entersLater(card,id) && !card.visual.characterInputs?.some(person =>
+        person.character === id && ['hands_only','body_only'].includes(person.visibility)))) : []);
   const seenInTake = id => headed.has(id) || arrivals.has(id);
   const faceless = !!headed && !named.some(seenInTake);
   if (headed) {
@@ -200,8 +201,8 @@ function shotCallView(board, sceneNo, shotId) {
     // The model selects portraits for the entire take. Keep the opening cast on
     // its own guide so a later entrance still binds to the right picture.
     if (arrivals.size) {
-      const first = card.visual.guideFrames[0];
-      first.visibleSubjects ??= [...headed];
+      const first = card.visual.guideFrames?.[0];
+      if (first) first.visibleSubjects ??= [...headed,...[...arrivals].filter(id => moments.guideShowsActor(first,id))];
       card.visual.locationFrame.headed = [...headed,...arrivals];
     }
   }

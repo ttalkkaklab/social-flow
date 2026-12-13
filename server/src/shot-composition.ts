@@ -24,6 +24,7 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
   guides(card:Shot):Guide[];
   sameCamera(left:Shot,right:Shot,scene:Scene):boolean;
   entersLater(card:Shot,id:string):boolean;
+  guideShowsActor(frame:Guide,id:string):boolean;
   performanceMoments(card:Shot):Shot['moments'];
   pictureClock(words:string):boolean;
   timedPictureDirection(words:string):boolean;

@@ -20,11 +20,24 @@ const pathFor = (card, moment) => moment.pictureNeed === 'opening' ? card.refere
 const sourceIds = card => [...new Set((Array.isArray(card.moments) ? card.moments : []).map(m => m?.sourceShotId).filter(Boolean))];
 // Captions describe the review tile. Updating one does not change a drawing, direction or request.
 const performanceMoments = card => card.moments?.map(({caption, ...moment}) => moment);
+const faceInGuide = (row,id) => row?.visibleRegions?.some(region =>
+  region.actor === id && ['face','eyes','mouth'].includes(region.part));
+const guideShowsActor = (row,id) => row?.visibleSubjects?.includes(id) || !!faceInGuide(row,id);
+// A measured target can frame a portrait. A staged head alone does not prove
+// the actor faces the lens, but a facial guide does, even after an empty opening.
+function measuredPortrait(card,id) {
+  const visual = card.visual, view = visual?.camera?.view;
+  if (!id || view?.subjectId !== id || !view.target || ['object','space'].includes(view.subjectType)) return;
+  const visibility = visual.characterInputs?.find(person => person.character === id)?.visibility;
+  if (['hands_only','body_only'].includes(visibility)) return;
+  if (visibility === 'face_visible' || visual.guideFrames?.some(row => faceInGuide(row,id))) return 'face';
+  if (visual.locationFrame?.headed?.includes(id)) return 'head';
+}
 function entersLater(card, id) {
   const [first,...later] = card.visual?.guideFrames ?? [];
   const present = first?.visibleSubjects ?? card.visual?.locationFrame?.headed;
-  return !!(card.moments && Array.isArray(present) && !present.includes(id) &&
-    later.some(row => row.visibleSubjects?.includes(id)));
+  return !!(card.moments && Array.isArray(present) && !present.includes(id) && !faceInGuide(first,id) &&
+    later.some(row => guideShowsActor(row,id)));
 }
 const wanted = m => ['opening','required'].includes(m.pictureNeed);
 
@@ -383,7 +396,7 @@ function sceneIssues(scene, cards, language, complete = false) {
   return found;
 }
 
-const api = {LIMIT, cuts, needs, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, performanceMoments,
+const api = {LIMIT, cuts, needs, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments,
   timing, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;

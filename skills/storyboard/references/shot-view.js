@@ -104,15 +104,7 @@ function detailOnly(shot) {
   const visual = shot.visual ?? {};
   const view = visual.camera?.view;
   const plan = shot.shot ?? {};
-  // A world-space target also measures portraits. Let the staged head or an
-  // explicit face guide override the target's default detail classification.
-  const target = view?.subjectId;
-  const visibility = visual.characterInputs?.find(input => input.character === target)?.visibility;
-  if (target && view.target && !['object','space'].includes(view.subjectType) &&
-      !['hands_only','body_only'].includes(visibility) &&
-      (visibility === 'face_visible' || visual.locationFrame?.headed?.includes(target) ||
-       visual.guideFrames?.some(frame => frame.visibleRegions?.some(region =>
-         region.actor === target && ['eyes','mouth'].includes(region.part))))) return false;
+  if (view?.target && require('./shot-moments.js').measuredPortrait(shot,view.subjectId)) return false;
   return ['object','detail','space'].includes(view?.subjectType) || plan.cutType === 'insert' ||
     (plan.cutRole === 'insert' || plan.size === 'insert' || !!view?.target) && view?.subjectType !== 'person' ||
     Array.isArray(visual.locationFrame?.headed) && !visual.locationFrame.headed.length ||

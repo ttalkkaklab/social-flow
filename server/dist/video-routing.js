@@ -1410,7 +1410,7 @@ function bindShotCharacters(plan, context) {
         if (!visible.size)
             continue;
         const shot = String(card.id);
-        const guides = Array.isArray(card.moments) ? visual?.guideFrames : undefined;
+        const guides = Array.isArray(card.moments) ? card.visual?.guideFrames : undefined;
         const frames = [card.referenceImage, visual?.frames?.start,
             plan.sceneRequest?.images.find(pin => pin.shotId === shot && pin.role === 'start')?.path,
             index === 0 && context.speechRoute?.opening].filter((file) => typeof file === 'string')
@@ -1424,7 +1424,7 @@ function bindShotCharacters(plan, context) {
             // A character can enter during a tracking move. Name the first submitted composition
             // showing that person, or require a separate reference if the opening excludes them.
             const enters = guides && shotComposition().entersLater(card, actor);
-            const arrival = enters && guides.slice(1).find(guide => guide.path && guide.visibleSubjects?.includes(actor) &&
+            const arrival = enters && guides.slice(1).find(guide => guide.path && shotComposition().guideShowsActor(guide, actor) &&
                 files.has(canonical(path.resolve(context.episode, 'storyboard', guide.path))));
             const arrivalPath = arrival && arrival.path && canonical(path.resolve(context.episode, 'storyboard', arrival.path));
             const arrivalId = arrivalPath && gatewayArgs?.references.find(ref => canonical(ref.imagePath) === arrivalPath)?.id;
