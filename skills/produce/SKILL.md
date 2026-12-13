@@ -475,7 +475,9 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   Never fill unrelated scenes with the same excerpt, a spare track or a previous
   episode's score. If a cue still feels wrong after adjusting its timing and level,
   request a new ACE Music take or leave the scene dry. Report unavailable ACE Music
-  and keep the cue pending. Preserve existing placements when rebuilding an unchanged cut.
+  and keep the cue pending. When reproducing an unchanged historical cut, preserve its
+  recorded files, including channel beds, along with the original placements, gain and
+  cue instructions.
   Use `sound.musicGain` for shot-relative gain curves and `$mix.ducking` for threshold,
   wet mix and detector lookahead as well as ratio/attack/release. Existing boards keep their defaults. The hook is handled there
   too: card 0 sits a further `BGM_HOOK_LU` (6) down and ramps back from card 1, so the opening
