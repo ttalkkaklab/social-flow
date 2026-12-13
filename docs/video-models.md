@@ -33,6 +33,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 | [`seedance`](#seedance-byteplus-modelark) | `seedance_text2video` | `seedance_img2video` | — | `seedance_reference` | edit, extend (`seedance_reference`, 2.5); draft vendor only |
 | [`minimax`](#minimax-hosted-video-minimax-open-platform) | vendor only | `minimax_img2video` | — | `minimax_reference` | Context-IR, 2K regeneration vendor only |
 | [`heygen`](#heygen) | vendor only | `heygen_img2video` | other HeyGen products, vendor only | `heygen_reference` | — |
+| [`gemini-omni`](research/2026-12-13-gemini-media/README.md#video-request-and-recovery) | `gemini_omni_text2video` (channel assets) | `gemini_omni_img2video` | — | `gemini_omni_reference` | edit, extend and video references vendor only |
 | [`veo`](#google-cloud-vertex-ai-veo) | `veo_text2video` | `veo_img2video` | — | `veo_reference` | `veo_extend` |
 | [`astra`](#legacy-astra-self-hosted-ltx-server) (legacy) | `astra_text2video` | `astra_img2video` | `astra_audio2video` | `astra_ic_lora` (one ingredients sheet) | `astra_keyframe_video`, `astra_ic_lora`, `astra_video_retake` |
 
@@ -52,6 +53,7 @@ field that ties a picture or a voice to a person; the prompt text does it.
 | `minimax_reference` | 9 | 3 (plugin sends none) | 3 | 12 | prompt | prompt | 3 voices, 2 characters | 2–15 s per clip, 15 s total | no | `reference image N`, `reference audio N` |
 | `heygen_reference` | 9 | 3 (plugin sends none) | 3 | 15 or 12 (vendor pages differ); plugin 12 | list order | prompt | 3 | unverified | no | `<Picture N>`, `<Audio N>` |
 | `fasth3_omni_reference` | 9 | 3 | 3 | 12 | position in `ref_images` | prompt | 3 | 2–15 s per clip, 15 s per type (plugin) | server accepts both; plugin sends no frames | `<Picture N>`, `<Video N>`, `<Audio N>`; video soundtracks take audio numbers first |
+| `gemini_omni_reference` | 6 | 0 | 0 | 6 | prompt and image order | generated from prompt | generated voice only | — | opening guide counts toward six | `Image N` |
 | `veo_reference` | 3 asset images of one subject, or 1 style image | 0 | 0 | 3 | one subject per request | none: the model voices from the prompt | model-generated voice only | — | no | none (prose) |
 | `astra_ic_lora` ingredients (legacy) | 1 sheet | — | 0 | 1 | one composite sheet | none | — | — | plugin sends none | none |
 | Desktop Ingredients IC-LoRA | 1–10 (vendor only) | — | — | — | reference sheet | none | — | — | — | `Reference sheet: … Generated video: …` |
@@ -61,7 +63,7 @@ Lanes with no reference input:
   tools, `astra_audio2video`) takes one finished soundtrack. The track supplies every voice; a face
   comes only from the start image.
 - **Image-to-video** on every engine carries a face only through the pixels of its frames.
-- **Veo** and the hosted **LTX API** have no voice-sample input at all.
+- **Gemini Omni**, **Veo** and the hosted **LTX API** have no voice-sample input at all.
 
 ## Changes made with this survey
 

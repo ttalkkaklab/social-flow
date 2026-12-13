@@ -20,12 +20,14 @@ import { config, disabledToolPatterns, disabledToolsFile, mlxServeConfigured, ml
 import { resolveToolGate } from './tool-gate.js';
 import { framesForSeconds } from './astra-video-client.js';
 import { assessVideoDuration, DURATION_TOOLS, resolveVideoDuration } from './video-duration.js';
-import { voiceReferenceLimit, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, sceneRouteTool, requiredCharacters, parseVideoArgs, videoPromptLimit } from './video-registry.js';
+import { OMNI_MODEL, OMNI_IMAGES } from './gemini-omni.js';
+import { takesOpeningGuide, voiceReferenceLimit, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, sceneRouteTool, requiredCharacters, parseVideoArgs, videoPromptLimit } from './video-registry.js';
 import { ltxApiAudioSeconds } from './ltx-api-video.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { buildMinimaxBody, minimaxImg2VideoSchema, minimaxReferenceSchema } from './minimax-video.js';
 import { checkHeygenInputs, heygenImg2VideoSchema, heygenReferenceSchema } from './heygen-video.js';
 import { checkSeedanceReferenceTasks, seedanceReferenceSchema, pollSeedanceTask, probeVideo, verifySeedanceVideo, SEEDANCE_MODEL_SPECS, DEFAULT_SEEDANCE_MODEL } from './seedance-client.js';
+import { verifyOmniVideo } from './gemini-omni.js';
 import { saveVendorOutput } from './vendor-video.js';
 import { resolveOutputFile } from './media-utils.js';
 import { quoteVideo } from './video-pricing.js';
@@ -376,6 +378,9 @@ function inputFiles(args, episode) {
 }
 /** Keep retired deployments out of new plans, including indirect selections through the host. */
 function requireSupportedSelection(selection) {
+    if ((selection.engine === 'gemini-omni' && selection.model !== OMNI_MODEL) ||
+        (selection.engine === 'host' && selection.model?.startsWith('gemini-omni-')))
+        throw new Error('video_engine_unsupported: select gemini-omni with ' + OMNI_MODEL);
     if (selection.engine === 'host' && selection.model?.startsWith('veo-'))
         throw new Error('model_selection_mismatch: Google Cloud Veo requires the veo engine');
     if (selection.engine === 'veo' && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, selection.model ?? ''))
@@ -663,6 +668,16 @@ async function checkCompletedMedia(plan, jobId) {
     }
     if (plan.mlxDeployment) {
         verifyFasth3Delivery(plan);
+        return;
+    }
+    if (plan.selection.engine === 'gemini-omni' && jobId) {
+        const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
+        const job = await videoStatus({ episode: plan.episode, requestId: plan.requestId });
+        const result = job.result?.content[0];
+        const receipt = result?.type === 'text' ? JSON.parse(result.text) : undefined;
+        if (receipt?.providerId !== jobId || receipt?.meta?.sha256 !== mediaHash(target))
+            throw new Error('video_output_unverified: refresh the existing Gemini Omni interaction');
+        await verifyOmniVideo(target);
         return;
     }
     if (plan.selection.engine === 'seedance' && jobId) {
@@ -1868,7 +1883,7 @@ function buildH3Plan(input, context, persist) {
     if (!context.sceneMembers?.length || !context.sceneDirection)
         throw new Error('scene_direction_required: author the storyboard scene before planning H3');
     if (context.speechRoute?.mode === 'generated')
-        throw new Error('voice_lane_required: model-generated dialogue needs Veo or Seedance image-to-video with scene frames');
+        throw new Error('voice_lane_required: model-generated dialogue needs Gemini Omni, Veo or Seedance image-to-video with scene frames');
     const selection = context.selection;
     const { pacing: takePacing, h3BackgroundMusic: takeMusic, ...options } = z.object({ pacing: h3PacingSchema.optional(), h3BackgroundMusic: z.boolean().optional(), seed: z.number().int().optional(), generateAudio: z.boolean().optional(), reserveUsd: z.number().nonnegative().optional(),
         model: z.literal('minimax-h3').optional(), resolution: z.string().optional(), referenceImageShortEdge: h3ReferenceImageShortEdge.optional(),
@@ -2029,13 +2044,15 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
     const lines = (context.shot.narration ?? [])
         .filter(line => line.tts?.trim());
     const promptProfile = scenePromptProfile(tool, selection.model);
+    if (selection.engine === 'gemini-omni' && scene?.fps !== undefined && scene.fps !== 24)
+        throw new Error('scene_video_timing: Gemini Omni requires a 24 fps timeline');
     const physicalSpeech = lines.some(line => line.delivery !== 'voiceover');
-    const veoDialogue = selection.engine === 'veo' && physicalSpeech;
+    const needsModelVoice = ['veo', 'gemini-omni'].includes(selection.engine) && physicalSpeech;
     const modelVoice = scene?.dialogueVoice === 'model_generated' && physicalSpeech;
     if (modelVoice && !promptProfile.allowsGeneratedVoice)
-        throw new Error('voice_lane_required: model-generated dialogue needs Veo or Seedance image-to-video with scene frames');
-    if (veoDialogue && !modelVoice)
-        throw new Error('voice_lane_required: Veo cannot condition dialogue on a character voice. If a generated voice is acceptable, set videoDirection.dialogueVoice to model_generated for this scene.');
+        throw new Error('voice_lane_required: model-generated dialogue needs Gemini Omni, Veo or Seedance image-to-video with scene frames');
+    if (needsModelVoice && !modelVoice)
+        throw new Error('voice_lane_required: Veo and Gemini Omni cannot condition dialogue on a character voice. If a generated voice is acceptable, set videoDirection.dialogueVoice to model_generated for this scene.');
     if (modelVoice && input.args.generateAudio === false)
         throw new Error('scene_dialogue_audio_required: the selected model needs audio enabled to speak the authored dialogue');
     const boardPrompt = sceneProductionPrompt(scene, selection, tool && VIDEO_ADAPTERS[tool]?.operation || selection.operation);
@@ -2129,13 +2146,14 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
     const members = context.sceneMembers ?? [];
     const bindTurns = Boolean(bindDialogueSeparately || tool === 'astra_genai_msr' || tool && VENDOR_REFERENCE_TOOLS.includes(tool));
     const bindOpening = tool === 'astra_genai_msr' || tool === 'astra_genai_img2video' && subjectReferences;
-    const guideMode = tool && VIDEO_ADAPTERS[tool]?.voice === 'reference' && tool !== 'astra_genai_msr' ? 'composition' :
+    const guideMode = tool && takesOpeningGuide(tool) && tool !== 'astra_genai_msr' ? 'composition' :
         tool === 'astra_genai_img2video' && selection.model === 'ltx-2.5-22b-distilled' && members.length === 1 ? 'background' : undefined;
     const guideLimit = tool === 'seedance_reference'
         ? SEEDANCE_MODEL_SPECS[(selection.model ?? DEFAULT_SEEDANCE_MODEL)]?.referenceImages[1]
-        : guideMode === 'composition' ? 9 : undefined;
+        : tool === 'gemini_omni_reference' ? OMNI_IMAGES : guideMode === 'composition' ? 9 : undefined;
     const prepared = scene && context.timed ? prepareSceneRequest(context.sceneNo, members, scene, context.episode, lines, { bindDialogue: bindTurns, bindOpening, suffix: silentSuffix, guideMode, guideLimit,
-        orderedGuides: tool === 'seedance_reference' && guideLimit ? { adapter: 'seedance', limit: guideLimit } : undefined, sceneMode: Boolean(sceneTool), fitStep,
+        orderedGuides: tool === 'seedance_reference' && guideLimit ? { adapter: 'seedance', limit: guideLimit } :
+            tool === 'gemini_omni_reference' ? { adapter: 'gemini-omni', limit: OMNI_IMAGES } : undefined, sceneMode: Boolean(sceneTool), fitStep,
         profile: promptProfile, cameraWording: microCameraWording(tool, selection.model),
         namedReferencesOnly: tool === 'seedance_reference' || Boolean(tool && HOSTED_VIDEO_ROUTES[tool]?.subjectAssets) }, request => {
         try {
@@ -2229,7 +2247,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
     if (selection.engine === 'seedance' && bound.ratio === undefined && context.board.FORMAT === 'shorts-9x16' &&
         (tool === 'seedance_text2video' || tool === 'seedance_reference' && bound.omniReferenceTaskType === 'reference'))
         bound.ratio = '9:16';
-    if ((selection.engine === 'veo' || selection.engine === LOCAL_DESKTOP_ENGINE) && bound.aspectRatio === undefined && context.board.FORMAT === 'shorts-9x16')
+    if (['veo', 'gemini-omni', LOCAL_DESKTOP_ENGINE].includes(selection.engine) && bound.aspectRatio === undefined && context.board.FORMAT === 'shorts-9x16')
         bound.aspectRatio = '9:16';
     const durationPlan = shotVideoTiming(context, tool, bound);
     if (tool === 'seedance_reference' && bound.omniReferenceTaskType === 'edit' && bound.durationSeconds === undefined) {
@@ -2564,7 +2582,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         verifyDistinctSamples(voices.map(v => ({ speaker: v.speaker, path: v.reference.path })));
     }
     const quote = quoteFor(planTool, args);
-    const body = { ...take, ...(motionReferences ? { motionReferences } : {}), ...(input.wholeScene ? { wholeScene: true } : {}), ...(tool === 'fasth3_omni_reference' && sceneRequest ? { mlxDeployment: { endpoint: mlxServeUrl(), renderFrames: Number(args.numFrames), deliveryFrames: sceneRequest.frameCount } } : {}), ...(characterBindings ? { characterBindings } : {}), ...(cast.length ? { characterInputs: cast } : {}), ...(sceneRequest ? { sceneRequest: { ...sceneRequest, prompt: sceneTool ? resolveScenePlaceholders(String(args.prompt), sceneLabels(genaiSceneSchema.parse(args))) : String(args.prompt) } } : {}),
+    const body = { ...take, ...(context.authoredTurns?.length ? { authoredTurns: context.authoredTurns } : {}), ...(motionReferences ? { motionReferences } : {}), ...(input.wholeScene ? { wholeScene: true } : {}), ...(tool === 'fasth3_omni_reference' && sceneRequest ? { mlxDeployment: { endpoint: mlxServeUrl(), renderFrames: Number(args.numFrames), deliveryFrames: sceneRequest.frameCount } } : {}), ...(characterBindings ? { characterBindings } : {}), ...(cast.length ? { characterInputs: cast } : {}), ...(sceneRequest ? { sceneRequest: { ...sceneRequest, prompt: sceneTool ? resolveScenePlaceholders(String(args.prompt), sceneLabels(genaiSceneSchema.parse(args))) : String(args.prompt) } } : {}),
         ...(authored ? { authoredPrompt: input.prompt, ...(promptIssues.length ? { promptIssues } : {}) } : {}),
         version: 1, episode: context.episode, shotId: context.shotId, requestId: input.requestId, tool: planTool, args,
         ...(imageBindings ? { imageBindings } : {}),
@@ -2907,6 +2925,8 @@ export async function executeVideo(raw, dispatch) {
             job.finishedAt = job.updatedAt;
             if (job.tokens !== undefined && plan.quote.tokenRate !== undefined)
                 job.settledUsd = job.tokens * plan.quote.tokenRate / 1e6;
+            if (plan.selection.engine === 'gemini-omni' && typeof result.usageUsd === 'number')
+                job.settledUsd = result.usageUsd;
             // Unmetered success retains its reservation, explicitly an estimate, never fabricated usage.
         });
         ok = true;
@@ -2936,20 +2956,34 @@ async function dispatchChannelAsset(tool, args, root, output, dispatch) {
         throw new Error(`project_setup_required: ${read.status}; save .social-flow/models.json before generating channel assets`);
     requireSupportedSelection(selection);
     const bound = { ...bindSelection(tool, args, selection), outputPath: output };
+    const assets = path.join(root, ...path.relative(root, output).split(path.sep).slice(0, 3));
+    const file = path.join(assets, '.work/video-requests.jsonl');
+    let providerId;
     const startedAt = Date.now();
     let ok = false;
     try {
-        const result = await dispatch(tool, bound);
+        const result = selection.engine === 'gemini-omni' ? await videoEvents.run({
+            submitted(id) {
+                providerId = id;
+                try {
+                    fs.mkdirSync(path.dirname(file), { recursive: true });
+                    fs.appendFileSync(file, JSON.stringify({ ts: new Date().toISOString(), kind: 'channel_asset_submission', tool,
+                        providerId, outputPath: output, filename: bound.filename, selection }) + '\n');
+                }
+                catch {
+                    throw new Error('Could not record Gemini interaction ' + id + '. Recover it without resubmitting.');
+                }
+            },
+            usage() { },
+        }, () => dispatch(tool, bound)) : await dispatch(tool, bound);
         ok = !result.isError;
         return result;
     }
     finally {
-        const assets = path.join(root, ...path.relative(root, output).split(path.sep).slice(0, 3));
-        const file = path.join(assets, '.work/video-requests.jsonl');
         try {
             fs.mkdirSync(path.dirname(file), { recursive: true });
             fs.appendFileSync(file, JSON.stringify({ ts: new Date().toISOString(), kind: 'channel_asset', tool, ok, ms: Date.now() - startedAt,
-                ...priceOf(tool, bound), outputPath: output, selection, source: 'workspace_settings' }) + '\n');
+                ...priceOf(tool, bound), outputPath: output, providerId, selection, source: 'workspace_settings' }) + '\n');
         }
         catch (error) {
             // A record write must never take down a call that already cost money.
@@ -3094,8 +3128,9 @@ export async function videoStatus(raw) {
         if (job.status === 'failed')
             throw new Error('video_request_failed: nothing to recover; plan a new requestId');
         const seedance = job.tool.startsWith('seedance_');
+        const omni = job.tool.startsWith('gemini_omni_');
         const localH3 = job.tool === 'fasth3_omni_reference';
-        if (job.status === 'completed' && !seedance && !localH3 && job.tool !== 'higgsfield_scene' && !['astra_genai_msr', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_scene'].includes(job.tool))
+        if (job.status === 'completed' && !seedance && !omni && !localH3 && job.tool !== 'higgsfield_scene' && !['astra_genai_msr', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_scene'].includes(job.tool))
             return job;
         const hosted = HOSTED_VIDEO_ROUTES[job.tool];
         if (!hosted && !seedance && !localH3 && !job.tool.startsWith('astra_genai_desktop_') && !['astra_genai_text2video', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_msr', 'astra_genai_scene'].includes(job.tool))
@@ -3159,15 +3194,14 @@ export async function videoStatus(raw) {
                 }) }));
         }
         if (job.status === 'completed') {
-            if (!seedance) {
+            if (!seedance && !omni) {
                 await checkCompletedMedia(plan, job.providerId);
                 const check = recordVoiceCheck(plan);
                 refreshVideoReview(episode);
                 return { ...job, voiceReferenceCheck: check };
             }
-            const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
             try {
-                await verifySeedanceVideo(target);
+                await checkCompletedMedia(plan, job.providerId);
                 const voiceReferenceCheck = recordVoiceCheck(plan);
                 refreshVideoReview(episode);
                 return { ...job, voiceReferenceCheck };
@@ -3177,7 +3211,7 @@ export async function videoStatus(raw) {
                     const item = current.jobs[requestId];
                     if (item.status === 'completed') {
                         item.status = 'submission_unknown';
-                        item.evidence = 'Saved Seedance video is missing or unreadable; recover using its provider ID';
+                        item.evidence = 'Saved ' + (omni ? 'Gemini Omni' : 'Seedance') + ' video is missing or unreadable; recover using its provider ID';
                         delete item.finishedAt;
                     }
                 });
@@ -3203,7 +3237,7 @@ export async function videoStatus(raw) {
                     });
                 }
             }
-            const output = observed.state === 'done' ? await saveVendorOutput(observed, target, job.providerId, seedance ? verifySeedanceVideo : undefined) : null;
+            const output = observed.state === 'done' ? await saveVendorOutput(observed, target, job.providerId, seedance ? verifySeedanceVideo : omni ? verifyOmniVideo : undefined) : null;
             if (output && !output.success)
                 return { ...await videoStatus({ episode, requestId }), recovery: output.error };
             const durationError = output && await adaptiveSeedanceOutputError(plan);
@@ -3214,6 +3248,8 @@ export async function videoStatus(raw) {
                 if (item.status === 'completed' || item.status === 'failed')
                     return;
                 const now = new Date().toISOString();
+                if (plan.selection.engine === 'gemini-omni' && observed.state === 'done' && typeof observed.meta?.usageUsd === 'number')
+                    item.settledUsd = observed.meta.usageUsd;
                 Object.assign(item, { updatedAt: now, finishedAt: now }, observed.state === 'failed' || durationError
                     ? { status: 'failed', evidence: observed.state === 'failed' ? observed.error : durationError }
                     : { status: 'completed', result: { content: [{ type: 'text', text: JSON.stringify(output) }] } });

@@ -21,6 +21,25 @@ image.local	image	0.000	official	Z-Image Turbo via mflux — on-device. No key, 
 image.host	image	0.000	derived	Host-provided image generation uses the included allowance; no separate API charge. Subscription/allowance limits are not priced here.
 image.mlx	image	0.000	official	mlx_image_generate · mlx_image_edit — MLX Core / mlx-serve on-device. Electricity only
 
+image.gemini-nano-banana-3.1K	image	0.0336	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-nano-banana-3.2K	image	0.0504	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-nano-banana-3.4K	image	0.1134	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-nano-banana-3.8K	image	0.3402	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-nano-banana-2.1.1K	image	0.0336	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-nano-banana-2.1.2K	image	0.0504	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-nano-banana-2.1.4K	image	0.1134	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-3.1-flash-image.512px	image	0.04482	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-3.1-flash-image.1K	image	0.0672	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-3.1-flash-image.2K	image	0.1008	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-3.1-flash-image.4K	image	0.1512	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-3.1-flash-lite-image.1K	image	0.0336	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-3-pro-image.1K	image	0.1344	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-3-pro-image.2K	image	0.1344	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+image.gemini-3-pro-image.4K	image	0.24	derived	Gemini Standard image output only, aistudio.google.com/docs/pricing (2026-12-13)
+omni.1.2-flash.360p	second	0.023172	derived	Gemini Omni video output only, 1931 tokens/s at $12/M (2026-12-13)
+omni.1.2-flash.720p	second	0.069504	derived	Gemini Omni video output only, 5792 tokens/s at $12/M (2026-12-13)
+omni.1.2-flash.1080p	second	0.104256	derived	Gemini Omni video output only, 8688 tokens/s at $12/M (2026-12-13)
+omni.1.2-flash.4k	second	0.208512	derived	Gemini Omni video output only, 17376 tokens/s at $12/M (2026-12-13)
 # Google Cloud Veo at cloud.google.com/model-garden/pricing (2026-11-21); separate from historical Gemini API prices.
 veo.vertex.standard.720p.audio	second	0.40	official	Google Cloud Veo 3.1; generated seconds
 veo.vertex.standard.720p.silent	second	0.20	official	Google Cloud Veo 3.1; generated seconds

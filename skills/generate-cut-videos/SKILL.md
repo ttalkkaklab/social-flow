@@ -53,6 +53,8 @@ and [duration planning](../produce/references/video-duration.md).
 
 Use the project directory the user named or already selected for this episode. When it is unclear, ask for it and wait. Run `project_manage status` there. Complete [project setup](../project-init/SKILL.md) for the missing fields before starting the scene.
 
+For a saved `gemini-omni` selection follow the [Omni prompt guide](references/prompt-gemini-omni.md). Keep the storyboard opening and native audio. Speech requires explicit permission to generate the voice. For a required pinned voice, stop before submission.
+
 For LTX and Google Cloud Veo, call `video_plan` with the same scene and request ID. The saved model and the storyboard's frames, reference images and speech select the adapter. Set `maxCostUsd` to the authorized per-request reservation ceiling when using the gateway or bounding a hosted quote. See [LTX and Veo inputs](../_shared/video-routing.md#ltx-and-google-cloud-veo).
 
 When the user asks to render a storyboard with Higgsfield, select the `higgsfield` video engine for the requested scope. Use `seedance_2_5` at 720p for an unspecified model. Plan each scene, inspect its confirmed credit quote, approve the named plan and execute it once. [Higgsfield storyboard settings and recovery](../_shared/video-routing.md#higgsfield-storyboard-scenes)

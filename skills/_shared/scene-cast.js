@@ -71,6 +71,28 @@ function sceneSpeechRoute(scene, cards, selection, planning = true) {
   const track = direction.audio && direction.audio.mode !== 'mix';
   const distilled = selection.engine === 'astra-genai' && selection.model === 'ltx-2.5-22b-distilled';
   const generated = direction.dialogueVoice === 'model_generated';
+  if (selection.engine === 'gemini-omni') {
+    const lines = cards.flatMap(orderedSpeech).filter(line => line.tts?.trim());
+    if (direction.audio || cards.some(card => card.sound?.audioSource === 'speech'))
+      throw new Error('scene_speech_audio: Gemini Omni only renders its native soundtrack');
+    if (lines.length && !generated && planning)
+      throw new Error('voice_lane_required: Gemini Omni has no pinned voice input. Set dialogueVoice to model_generated only when an unpinned voice is acceptable.');
+    const first = cards[0], last = cards.at(-1);
+    const opening = scene.frames?.start || first?.timeline?.images?.find(pin => pin.role === 'start')?.path ||
+      first?.visual?.frames?.start || first?.visual?.bg;
+    const ending = scene.frames?.end || last?.timeline?.images?.find(pin => pin.role === 'end')?.path || last?.visual?.frames?.end;
+    // Interpolation only takes its two endpoints. Other required poses need ordered references.
+    const references = scene.speakerReferences?.length || visible || cards.some(card =>
+      card.referenceImage && card.referenceImage !== opening ||
+      card.visual?.guideFrames?.some(frame => (frame.required || frame.cameraAnchor) && frame.path &&
+        frame.path !== opening && frame.path !== ending) ||
+      card.visual?.frames?.mode === 'reference' || card.visual?.characterInputs?.length ||
+      card.visual?.references?.some(ref => ['both','video'].includes(ref.use)) ||
+      card.timeline?.images?.some(pin => ['face','outfit','prop','location'].includes(pin.role)) ||
+      (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
+    const operation = selection.operation ?? (references ? 'reference' : opening ? 'image' : 'text');
+    return {speakers:[...new Set(lines.map(line => line.speaker))], operation, mode:lines.length ? 'generated' : 'picture', external:false};
+  }
   if (track && !visible) throw new Error('scene_speech_route: an external voice or a non-speaking picture uses a mix track');
   if (track && generated) throw new Error('scene_speech_route: choose recorded audio or generated dialogue for this render');
   const mode = track ? 'conditioned' : !speakers.length ? 'picture' : generated ? 'generated'
@@ -150,13 +172,16 @@ function pinnedMagiFrames(scene, cards) {
 function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = false, perShot = false, model, operation) {
   const registry = referenceOwners(board, boardDir);
   const {actors, voiceOnly, canonical, owners, registeredOwner} = registry;
-  const speakers = sceneCast(scene, cards).filter(id => !voiceOnly.has(id));
+  // Omni treats every picture as a visual subject. An off-screen line alone must not put its speaker in view.
+  const onScreen = engine === 'gemini-omni' && new Set(cards.flatMap(orderedSpeech)
+    .filter(line => line.delivery === 'on_screen' && line.tts?.trim()).map(line => line.speaker));
+  const speakers = sceneCast(scene, cards).filter(id => !voiceOnly.has(id) && (!onScreen || onScreen.has(id)));
   const ltx = engine === 'astra-genai';
   const declaredAll = [...scene.speakerReferences ?? []];
   const sheets = new Map();
   const unavailableActionFaces = [];
   const facePanel = id => require('../channel/references/character-panels.js').sheetPanels(boardDir,[id],new Map([[id,['face']]])).get(id);
-  const multiSubject = ['seedance','mlx','minimax','heygen'].includes(engine) && operation === 'reference';
+  const multiSubject = ['gemini-omni','seedance','mlx','minimax','heygen'].includes(engine) && operation === 'reference';
   const frameOnly = engine === 'higgsfield' && model === 'magi_2' && pinnedMagiFrames(scene, cards);
   // A shot planned as its own call (shot-video.js shotCallView) references the people that shot shows, as a staged action scene does.
   const namesVisibleCast = scene.videoDirection?.stagedAction || scene.shotUnit;
@@ -405,7 +430,7 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
   const {engine, model, operation} = selection;
   const gateway = engine === 'astra-genai' && ['minimax-h3','ltx-2.5-22b-distilled'].includes(model);
   if (operation === 'audio' || !gateway && operation !== 'reference' ||
-      !gateway && !['seedance','mlx','minimax','heygen','veo','higgsfield','host','astra-genai'].includes(engine)) return;
+      !gateway && !['seedance','mlx','minimax','heygen','veo','gemini-omni','higgsfield','host','astra-genai'].includes(engine)) return;
   const {videoPanels, canonicalReferences, generatedPanel, detailOnly} = require('../channel/references/character-panels.js');
   const {voiceOnly, canonical, ownerOf} = referenceOwners(board, boardDir);
   const lines = cards.flatMap(orderedSpeech).filter(line => line.tts?.trim());

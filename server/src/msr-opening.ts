@@ -159,7 +159,7 @@ export const sceneVideoDirectionSchema = z.object({
     .optional().describe('One production prompt covering every shot in this scene, in storyboard order.'),
   promptDrafts: scenePromptDrafts.optional().describe('Archived drafts on older boards. The video request is compiled from current attributes.'),
   openingPositions: openingPositionsSchema,
-  dialogueVoice: z.literal('model_generated').optional().describe('Allow a synthesized speaking voice for this scene on Veo or on Seedance first-frame video. Omit when the performance requires the selected voice sample.'),
+  dialogueVoice: z.literal('model_generated').optional().describe('Allow a synthesized speaking voice for this scene on Gemini Omni, Veo or Seedance first-frame video. Omit when the performance requires the selected voice sample.'),
   fps: z.number().int().positive().optional().describe('Frames per second on the scene timeline; defaults to 24.'),
   keyframes: z.array(z.object({
     frame: frame.positive(), path: z.string().trim().min(1), strength: z.number().gt(0).max(1).optional(),

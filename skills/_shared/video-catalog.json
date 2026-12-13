@@ -2462,6 +2462,297 @@
       }
     },
     {
+      "tool": "gemini_omni_text2video",
+      "engine": "gemini-omni",
+      "deployment": "gemini-interactions-v1beta",
+      "operation": "text",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-gemini-omni.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "aspectRatio",
+        "durationSeconds",
+        "generateAudio",
+        "filename",
+        "outputPath"
+      ],
+      "modelConstraints": {
+        "gemini-omni-1.2-flash": {
+          "resolutions": [
+            "360p",
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "operations": [
+            "text",
+            "image",
+            "reference"
+          ],
+          "aspectRatios": [
+            "16:9",
+            "9:16"
+          ],
+          "durationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "interpolationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "fps": 24,
+          "maxReferenceImages": 6,
+          "nativeAudio": true,
+          "voiceReference": false,
+          "rates": {
+            "input": 1.5,
+            "text": 9,
+            "media": 12
+          }
+        }
+      }
+    },
+    {
+      "tool": "gemini_omni_img2video",
+      "engine": "gemini-omni",
+      "deployment": "gemini-interactions-v1beta",
+      "operation": "image",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": true,
+        "endingImage": true,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-gemini-omni.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "slots": 0
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "aspectRatio",
+        "durationSeconds",
+        "generateAudio",
+        "filename",
+        "outputPath",
+        "sourceImagePath",
+        "lastImagePath"
+      ],
+      "modelConstraints": {
+        "gemini-omni-1.2-flash": {
+          "resolutions": [
+            "360p",
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "operations": [
+            "text",
+            "image",
+            "reference"
+          ],
+          "aspectRatios": [
+            "16:9",
+            "9:16"
+          ],
+          "durationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "interpolationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "fps": 24,
+          "maxReferenceImages": 6,
+          "nativeAudio": true,
+          "voiceReference": false,
+          "rates": {
+            "input": 1.5,
+            "text": 9,
+            "media": 12
+          }
+        }
+      }
+    },
+    {
+      "tool": "gemini_omni_reference",
+      "engine": "gemini-omni",
+      "deployment": "gemini-interactions-v1beta",
+      "operation": "reference",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-gemini-omni.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 6
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "aspectRatio",
+        "durationSeconds",
+        "generateAudio",
+        "filename",
+        "outputPath",
+        "referenceImagePaths"
+      ],
+      "modelConstraints": {
+        "gemini-omni-1.2-flash": {
+          "resolutions": [
+            "360p",
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "operations": [
+            "text",
+            "image",
+            "reference"
+          ],
+          "aspectRatios": [
+            "16:9",
+            "9:16"
+          ],
+          "durationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "interpolationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "fps": 24,
+          "maxReferenceImages": 6,
+          "nativeAudio": true,
+          "voiceReference": false,
+          "rates": {
+            "input": 1.5,
+            "text": 9,
+            "media": 12
+          }
+        }
+      }
+    },
+    {
       "tool": "veo_text2video",
       "engine": "veo",
       "deployment": "google-cloud-us-central1",

@@ -15,7 +15,7 @@ export { sceneTimelineWords } from './scene-prompt.js';
 import { verifyImageFile } from './image-media.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { astraGenaiBaseUrl, requestGenai } from './astra-genai-client.js';
-import { FRAME_FIELDS, requiredCharacters, sceneInputCapabilities, VIDEO_ADAPTERS } from './video-registry.js';
+import { takesOpeningGuide, FRAME_FIELDS, requiredCharacters, sceneInputCapabilities, VIDEO_ADAPTERS } from './video-registry.js';
 import { currentSceneVoice } from './video-voice.js';
 const load = createRequire(import.meta.url);
 const temporal = (image) => ['start', 'keyframe', 'end'].includes(image.role) && !image.reference;
@@ -203,17 +203,17 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
             const file = path.resolve(episode, 'storyboard', frame.path);
             return statSync(file, { throwIfNoEntry: false })?.isFile() ? [{ member, index, order, frame, relativePath: frame.path, file: realpathSync(file) }] : [];
         }));
-        // Seedance sends every projected reference entry and one optional opening frame.
+        // Seedance and Gemini Omni send every projected reference entry and one optional opening frame.
         // Higgsfield reuses a media slot for the same path and provider role.
-        const seedance = options.orderedGuides.adapter === 'seedance';
-        const occupied = seedance
+        const orderedList = options.orderedGuides.adapter !== 'higgsfield';
+        const occupied = orderedList
             ? [...projectedReferences(images, shotIds[0]), ...images.filter(image => temporal(image) && image.role === 'start').slice(0, 1)]
             : images;
         const files = occupied.map(image => image.path);
         const { pictureIdentities } = load('../../skills/storyboard/references/guide-frames.js');
         const identities = candidates.length ? pictureIdentities([...files, ...candidates.map(row => row.file)]) : new Map();
         const used = new Set(files.map(file => identities.get(file)));
-        const count = seedance ? occupied.length : new Set(occupied.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
+        const count = orderedList ? occupied.length : new Set(occupied.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
         let remaining = Math.max(0, options.orderedGuides.limit - count);
         for (const { member, index, order, frame, relativePath, file } of candidates.sort((a, b) => Number(!!(b.frame.required || b.frame.cameraAnchor)) - Number(!!(a.frame.required || a.frame.cameraAnchor)))) {
             if (!remaining)
@@ -439,7 +439,7 @@ export function mapSceneInputs(request, tool, model, missing = [], resolution) {
             missing.push({ input: 'image', shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason: 'The last-image slot requires an opening image' });
             continue;
         }
-        const endpoint = p.role === 'start' && p.frame === 0 && (caps.openingImage || VIDEO_ADAPTERS[tool]?.voice === 'reference') ||
+        const endpoint = p.role === 'start' && p.frame === 0 && (caps.openingImage || takesOpeningGuide(tool)) ||
             p.role === 'end' && p.frame === request.frameCount - 1 && caps.endingImage;
         if (caps.timedImages || endpoint && (p.strength === undefined || p.strength === 1))
             continue;
@@ -466,13 +466,13 @@ export function mapSceneInputs(request, tool, model, missing = [], resolution) {
     for (const p of refs) {
         if (request.sceneMode)
             continue;
-        if (p.reference?.scope === 'shot_guide' && VIDEO_ADAPTERS[tool]?.voice === 'reference' && tool !== 'astra_genai_msr' && (request.shots.length === 1 || request.modelPacedCuts))
+        if (p.reference?.scope === 'shot_guide' && takesOpeningGuide(tool) && tool !== 'astra_genai_msr' && (request.shots.length === 1 || request.modelPacedCuts))
             continue;
         if (request.shots.length > 1 && !caps.shotScopedReferences && p.reference?.scope !== 'scene') {
             missing.push({ input: 'reference', shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason: 'Subject/reference slots apply across the whole generation' });
             continue;
         }
-        if (p.frame === 0 && (assets || VIDEO_ADAPTERS[tool]?.voice === 'reference' && (p.strength ?? 1) === 1))
+        if (p.frame === 0 && (assets || takesOpeningGuide(tool) && (p.strength ?? 1) === 1))
             continue;
         if (tool === 'astra_genai_img2video' && model === 'ltx-2.5-22b-distilled' && p.frame === 0)
             continue;
@@ -511,7 +511,7 @@ export function sceneImageBindings(request, tool, bindings) {
             : index >= 0 ? refs.splice(index, 1)[0] : undefined;
         if (!image)
             return binding;
-        const listReference = VIDEO_ADAPTERS[tool]?.voice === 'reference' && tool !== 'astra_genai_msr';
+        const listReference = takesOpeningGuide(tool) && tool !== 'astra_genai_msr';
         const parameter = listReference ? 'referenceImagePaths[' + slot++ + ']'
             : endpoint && tool === 'astra_genai_msr' ? 'references[' + slot++ + '].imagePath'
                 : endpoint ? FRAME_FIELDS[tool]?.[binding.id === 'start' ? 0 : 1]
@@ -611,7 +611,7 @@ export function bindSceneAdapter(request, tool, model, shot, input, episode, res
     });
     // Subject assets go through the shot binder, which attaches the same ordered
     // reference descriptions and preserve/avoid instructions to the provider prompt.
-    const projected = { ...visual, frames: { mode: assets || VIDEO_ADAPTERS[tool]?.voice === 'reference' ? 'reference' : end ? 'first_last' : 'first', start: start?.path, end: end?.path }, references,
+    const projected = { ...visual, frames: { mode: assets || takesOpeningGuide(tool) ? 'reference' : end ? 'first_last' : 'first', start: start?.path, end: end?.path }, references,
         bg: start?.path, imagePair: undefined, lastImagePath: undefined };
     if (caps.timedImages || assets || !request.images.length) {
         const fields = ['images', 'keyframes', 'sourceImagePath', 'lastImagePath', 'imagePath', 'imageUri', 'lastFramePath',

@@ -243,6 +243,7 @@ export function scenePromptText(scene, camera, timeline, lines, bindTurns, profi
             case 'fastH3':
             case 'seedance':
                 return [scene.action, scene.emotion, camera, oneTake, ...beats, scene.sound];
+            case 'omni':
             case 'veo':
             case 'heygen':
                 return [camera, scene.action, scene.emotion, oneTake, ...beats, scene.sound && 'Sound: ' + scene.sound];

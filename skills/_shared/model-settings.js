@@ -13,7 +13,7 @@ const VIDEO_ENGINES = ['host', ...new Set(VIDEO_ADAPTERS.map(adapter => adapter.
 const ENGINES = {
   video: VIDEO_ENGINES,
   speech: ['none', 'gemini', 'elevenlabs', 'astra-genai', 'mlx-audio'],
-  image: ['host', 'gpt-image', 'zimage', 'mlx', 'astra-genai', 'astra-genai-native'],
+  image: ['host', 'gemini-image', 'gpt-image', 'zimage', 'mlx', 'astra-genai', 'astra-genai-native'],
   music: ['ace', 'lyria', 'suno-api', 'elevenlabs', 'mlx', 'stable-audio-mlx', 'none'],
 };
 const RETIRED_ELEVENLABS_MODELS = ['eleven_multilingual_v2', 'eleven_v3', 'eleven_v3_conversational', 'eleven_flash_v2_5', 'eleven_turbo_v2_5'];
@@ -84,6 +84,8 @@ function validateModels(models, partial = false, allowRetired = false) {
           (choice.operation && !VIDEO_ADAPTERS.some(a => a.engine === choice.engine && a.operation === choice.operation)))
         throw new Error('Choose a local Desktop offering, resolution and operation from video_catalog with engine ltx-desktop-local');
     }
+    if (kind === 'video' && choice.engine === 'host' && /^gemini-omni-/.test(choice.model || ''))
+      throw new Error('Select engine gemini-omni for Gemini Omni');
     if (kind === 'video' && choice.engine === 'host' && /^veo-/.test(choice.model || ''))
       throw new Error('Select engine veo for a Google Cloud Veo model; host handoff cannot verify this model');
     if (kind === 'video' && choice.engine === 'seedance' && !retiredVideo(choice)) {
@@ -98,6 +100,12 @@ function validateModels(models, partial = false, allowRetired = false) {
       const models = VIDEO_ADAPTERS.find(a => a.engine === 'higgsfield').modelConstraints;
       if (!Object.hasOwn(models,choice.model) || choice.resolution && !models[choice.model].resolutions.includes(choice.resolution) ||
           choice.operation && choice.operation !== 'reference') throw new Error('Choose a Higgsfield storyboard model and resolution from video_catalog');
+    }
+    if (kind === 'video' && choice.engine === 'gemini-omni') {
+      const specs = VIDEO_ADAPTERS.find(a => a.engine === choice.engine).modelConstraints;
+      if (!Object.hasOwn(specs, choice.model) || choice.resolution && !specs[choice.model].resolutions.includes(choice.resolution) ||
+          choice.operation && !specs[choice.model].operations.includes(choice.operation))
+        throw new Error('Choose a supported Gemini Omni model, resolution and operation from video_catalog');
     }
     if (kind === 'video' && choice.engine === 'veo' && !retiredVideo(choice)) {
       const { modelConstraints } = VIDEO_ADAPTERS.find(a => a.engine === 'veo');
@@ -121,6 +129,8 @@ function validateModels(models, partial = false, allowRetired = false) {
     if (!fixed && !nonempty(choice.model)) throw new Error(`${kind}.model is required`);
     if (fixed && choice.model !== undefined) throw new Error(`${kind}.${choice.engine} uses a fixed server model; omit model`);
     if (kind === 'image') {
+      if (choice.engine === 'gemini-image' && !Object.hasOwn(require('./image-catalog.json').gemini, choice.model))
+        throw new Error('Unsupported Gemini image model; consult image_catalog');
       if (choice.engine === 'gpt-image') {
         const catalog = require('./image-catalog.json');
         if (!catalog.gptModels.includes(choice.model)) throw new Error('Unsupported image model; consult image_catalog');

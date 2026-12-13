@@ -43,6 +43,20 @@ This selects a model, not a new spending budget. Reuse existing authorization an
 inspect actual spelling after generation; model choice does not certify correctness.
 Preserve existing assets. Code-rendered typography does not invoke this model rule.
 
+## Gemini images
+
+Where direct Google calls are allowed, use `image_catalog {engine:"gemini-image"}`.
+Its `gemini` map covers Nano Banana 3, 2.1, 2, 2 Lite and Pro. Check `GEMINI_API_KEY` or
+`GOOGLE_API_KEY` in the MCP server. Use `image_plan` with `operation:"text"` for a prompt
+or `operation:"edit"` for `imagePath` followed by ordered `refImagePaths`. Supply a total
+`reserveUsd` including inputs and thinking. A storyboard call uses the nearest supported
+aspect ratio. An explicit plan rejects unsupported ratios and sizes.
+
+Nano Banana 3 supports `background:"transparent"` and an optional single-image upscale.
+For upscale use `upscale:true` with `imageSize` set to `2K`, `4K` or `8K`. Omit prompt,
+reference pictures, aspect ratio and background. See [model IDs, limits and costs](../../docs/research/2026-12-13-gemini-media/README.md).
+The readable-text rule above still applies.
+
 ## Selection and planning
 
 `directory` is an absolute episode or workspace directory. Episode snapshots win over

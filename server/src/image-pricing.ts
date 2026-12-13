@@ -1,6 +1,16 @@
+import { GEMINI_IMAGE_SPECS } from './gemini-image.js';
+import { geminiUsageUsd } from './gemini-media.js';
 import { gptImageContract } from './image-models.js';
 /** No output-only flat price is presented as a total bill. */
-export function imageQuote(engine: string, model: string | undefined, reserveUsd?: number) {
+export function imageQuote(engine: string, model: string | undefined, reserveUsd?: number, imageSize = '1K') {
+  if (engine === 'gemini-image') {
+    const spec = GEMINI_IMAGE_SPECS[model ?? ''];
+    if (!spec?.outputTokens[imageSize]) throw new Error('image_selection_mismatch: unsupported Gemini model or size');
+    const outputUsd = spec.outputTokens[imageSize] * spec.rates.media / 1e6;
+    if (reserveUsd === undefined || !Number.isFinite(reserveUsd) || reserveUsd < outputUsd)
+      throw new Error('image_quote_required: reserveUsd must cover the Gemini output estimate of $' + outputUsd + ' plus input and thinking tokens');
+    return {reserveUsd, outputUsd, rates:spec.rates, revision:'2026-12-13', basis:'Caller estimate including input, thinking and image output. Standard USD per million tokens.'};
+  }
   if (['astra-genai', 'astra-genai-native'].includes(engine)) {
     if (reserveUsd === undefined || !Number.isFinite(reserveUsd) || reserveUsd < 0)
       throw new Error('image_quote_required: supply explicit reserveUsd for GenAI; pricing is unverified');
@@ -16,6 +26,7 @@ export function imageQuote(engine: string, model: string | undefined, reserveUsd
 /** Estimate from reported tokens at published Standard rates; no assumed cache discount. */
 export function imageUsageUsd(model: string, usage: unknown): number | undefined {
   if (!usage || typeof usage !== 'object') return undefined;
+  if (Object.hasOwn(GEMINI_IMAGE_SPECS, model)) return geminiUsageUsd(usage,'image',GEMINI_IMAGE_SPECS[model].rates);
   const u = usage as Record<string, unknown>;
   const details = u.input_tokens_details as Record<string, unknown> | undefined;
   const values = [details?.text_tokens, details?.image_tokens, u.output_tokens];

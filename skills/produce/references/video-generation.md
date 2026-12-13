@@ -33,7 +33,8 @@ storyboard records the planned route** — `visual.engine`, or the saved model �
 against those facts. Return a spoken cut to the storyboard if its adapter has no voice lane.
 For a Seedance cut with a photoreal face, link its character sheet portrait. If registration
 is blocked by the account's library entitlement, keep the approved plan and report the provider error.
-Gemini Developer API Veo previews, Gemini Omni and Seedance 1.x left the plugin on 2026-10-31 because none takes a
+For [Gemini Omni 1.2 Flash](../../_shared/video-routing.md#gemini-omni-12-flash), require a generated voice decision for all speech and keep the clip's soundtrack.
+Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x left the plugin on 2026-10-31 because none takes a
 voice reference; their existing clips stay reusable through `visual.reuse`.
 
 **① Does a character speak** — the voice lane rules adapters out first.
@@ -170,7 +171,7 @@ generated cover. These three are generated only when the episode has that kind o
   quietly disappears; add a slot that isn't there and you've broken the contract and wasted
   money.
 
-  Existing 720p clips follow the `visual.reuse` source contract, Gemini Developer API Veo previews, Gemini Omni and
+  Existing 720p clips follow the `visual.reuse` source contract, Gemini Developer API Veo previews, the legacy `omni` engine and
   Seedance 1.x clips included; never regenerate one solely to migrate. New clips follow the
   selected model resolution.
 

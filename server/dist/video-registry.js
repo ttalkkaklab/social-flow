@@ -11,6 +11,7 @@ import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { minimaxImg2VideoSchema, minimaxReferenceSchema, MINIMAX_MODELS } from './minimax-video.js';
 import { formatReferenceLabel, promptGuidance, scenePromptProfile, sceneWritingGuide } from './scene-prompt-profile.js';
 import { GENAI_SCENE_MODELS, genaiSceneSchema, H3_FRAMES, H3_SCENE_PICTURES, LTX_SCENE_LIMITS } from './genai-scene.js';
+import { OMNI_IMAGES, OMNI_MODEL } from './gemini-omni.js';
 import { VEO_CONSTRAINTS } from './veo-video.js';
 import sceneLimits from '../../skills/_shared/genai-scene-limits.json' with { type: 'json' };
 export { referenceLabel } from './scene-prompt-profile.js';
@@ -28,6 +29,7 @@ const seedanceSlots = Object.entries(seedance.SEEDANCE_MODEL_SPECS).map(([model,
  * this one table; each number is the limit its adapter's schema enforces (video-registry.test.mjs compares them).
  */
 const PICTURE_INPUTS = {
+    gemini_omni_img2video: OPENING_ONLY, gemini_omni_reference: { '*': guided(OMNI_IMAGES) },
     seedance_img2video: OPENING_ONLY, minimax_img2video: OPENING_ONLY, heygen_img2video: OPENING_ONLY, veo_img2video: OPENING_ONLY,
     seedance_reference: { '*': guided(Math.min(...seedanceSlots.map(([, slots]) => slots))), ...Object.fromEntries(seedanceSlots.map(([model, slots]) => [model, guided(slots)])) },
     astra_genai_scene: {
@@ -143,6 +145,10 @@ export const VIDEO_ADAPTERS = Object.freeze({
  * frame in the same request, so the start image rides as the last picture.
  */
 export const VENDOR_REFERENCE_TOOLS = ['minimax_reference', 'heygen_reference'];
+/** A guide travels in the picture list independently of whether audio samples are supported. */
+export function takesOpeningGuide(tool) {
+    return tool === 'gemini_omni_reference' || VIDEO_ADAPTERS[tool]?.voice === 'reference';
+}
 function keys(schema) {
     if (schema instanceof z.ZodEffects)
         return keys(schema.innerType());
@@ -240,8 +246,11 @@ export function videoVoiceCapabilities(tool) {
     };
 }
 export function speechVideoCapabilities(provider, model, operation, subjectReferences = false, generatedVoice = false) {
-    if (provider === 'omni' || (provider === 'veo' && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model)) || (provider === 'seedance' && !Object.hasOwn(seedance.SEEDANCE_MODEL_SPECS, model)))
+    if (provider === 'omni' || (provider === 'gemini-omni' && model !== OMNI_MODEL) || (provider === 'veo' && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model)) || (provider === 'seedance' && !Object.hasOwn(seedance.SEEDANCE_MODEL_SPECS, model)))
         throw new Error(`video_engine_unsupported: ${provider} ${model} cannot keep a character's voice; choose a video model again with project_manage`);
+    if (provider === 'gemini-omni')
+        return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false,
+            nativeSpeech: generatedVoice, nativeVoiceover: true, evidence: 'All speech requires a generated voice on the native soundtrack. No audio inputs.' };
     if (generatedVoice)
         return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true,
             evidence: 'The scene opts into dialogue synthesized in the clip soundtrack. Review the words and speaker assignment.' };

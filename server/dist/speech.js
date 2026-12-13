@@ -52,7 +52,7 @@ export const speechManageSchema = z.object({
     reuse: z.literal('tail_trim').optional(),
     timingPatch: z.object({ speechBoundActions: z.boolean().optional(), actions: z.array(z.tuple([z.number().int().nonnegative(), z.number().finite().positive()])).optional() }).strict().optional(),
     generation: z.object({ generator: z.string().min(1), voiceSettings: z.record(z.unknown()), text: z.string().min(1), language: z.string().min(1).optional(), receiptPath: z.string().min(1).optional() }).strict().optional(),
-    capabilities: z.object({ provider: z.string().min(1), model: z.string().min(1), audioConditioning: z.boolean(), lipSync: z.boolean(), postLipSync: z.boolean(), nativeSpeech: z.boolean().optional(), evidence: z.string().min(1) }).strict().optional(),
+    capabilities: z.object({ provider: z.string().min(1), model: z.string().min(1), audioConditioning: z.boolean(), lipSync: z.boolean(), postLipSync: z.boolean(), nativeSpeech: z.boolean().optional(), nativeVoiceover: z.boolean().optional(), evidence: z.string().min(1) }).strict().optional(),
 }).strict();
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 const object = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
@@ -186,17 +186,21 @@ export function speechVideoPlan(input, capabilities, sceneNo) {
     const scene = Array.isArray(input) ? { narration: input } : input;
     const lines = scene.narration || [];
     const onScreen = lines.some(line => line.delivery === 'on_screen');
-    // Inner thoughts stay external TTS even when the project's dialogue adapter is MSR.
+    const nativeVoiceover = capabilities.nativeVoiceover;
+    if (nativeVoiceover && lines.length && !capabilities.nativeSpeech)
+        throw new Error('voice_lane_required: Gemini Omni needs explicit model_generated delivery');
+    // Keep the original performance revision even when Gemini voices a private thought.
     const physicalSpeech = lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen');
-    if (physicalSpeech && lines.some(line => line.delivery === 'voiceover') && (capabilities.nativeSpeech || onScreen && capabilities.audioConditioning))
+    if (!nativeVoiceover && physicalSpeech && lines.some(line => line.delivery === 'voiceover') && (capabilities.nativeSpeech || onScreen && capabilities.audioConditioning))
         throw new Error('msr_speech_route: split physical dialogue and inner thoughts into separate shots; thoughts use image2video with timed TTS');
-    const mode = capabilities.nativeSpeech && physicalSpeech ? 'native' : !onScreen ? 'voiceover' : capabilities.audioConditioning ? 'audio_conditioned' : null;
+    const mode = capabilities.nativeSpeech && (physicalSpeech || nativeVoiceover && lines.length) ? 'native' : !onScreen ? 'voiceover' : capabilities.audioConditioning ? 'audio_conditioned' : null;
     if (!mode)
         throw new Error('Selected adapter cannot synchronize on-screen dialogue. Select a capable adapter; do not silently change the scene to silent acting');
     const notes = sceneShotNotes(scene);
     // The preview fits the ASTRA limit as video_plan does, so an over-limit flag means the authored text itself is too long.
     const astra = capabilities.provider.trim().toLowerCase() === 'astra';
-    const compiled = compileVideoPrompt(scene, { action: notes.action, end: notes.end, sound: notes.sound }, {}, { mode, measureAudio: line => mode === 'native' ? null : measuredDuration(line), validateLanguage: false,
+    const nativeScene = nativeVoiceover ? { ...scene, narration: lines.map(nodeModule.createRequire(import.meta.url)('../../skills/_shared/video-selection.js').omniSpeechLine) } : scene;
+    const compiled = compileVideoPrompt(nativeScene, { action: notes.action, end: notes.end, sound: notes.sound }, {}, { mode, measureAudio: line => mode === 'native' ? null : measuredDuration(line), validateLanguage: false,
         ...(astra ? { maxCharacters: ASTRA_VIDEO_MAX_PROMPT_CHARS } : {}) });
     const timeline = compiled.performance;
     const videoPrompt = compiled.prompt;
@@ -307,11 +311,12 @@ export function manageSpeech(args, options = {}) {
             if (speechRevision(line, character(line.speaker)) !== prior) {
                 const video = object(object(scene.visual).video);
                 const binding = object(video.speechBinding);
-                const changedRoute = speechContract().invalidateVoiceoverChange(scene, priorLines);
-                invalidated = { audio: oldAudio || null, video: changedRoute || Object.keys(video).length && (line.delivery === 'on_screen' || oldDelivery === 'on_screen' || Object.hasOwn(args.patch, 'acting')) || ['audio_conditioned', 'post_lipsync'].includes(String(binding.mode)) ? video : null, edit: true };
+                const omniTake = binding.mode === 'native' && binding.provider === 'gemini-omni';
+                const changedRoute = !omniTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
+                invalidated = { audio: oldAudio || null, video: omniTake || changedRoute || Object.keys(video).length && (line.delivery === 'on_screen' || oldDelivery === 'on_screen' || Object.hasOwn(args.patch, 'acting')) || ['audio_conditioned', 'post_lipsync'].includes(String(binding.mode)) ? video : null, edit: true };
                 delete line.audio;
                 // A native-speech clip voiced the old words itself: the stale video, not new audio, is the follow-up.
-                if (binding.mode !== 'native' || line.delivery === 'voiceover')
+                if (!omniTake && (binding.mode !== 'native' || line.delivery === 'voiceover'))
                     line.mediaStatus = 'needs_audio';
                 if (invalidated.video)
                     video.speechStatus = 'stale';
@@ -420,6 +425,7 @@ export function manageSpeech(args, options = {}) {
         if (verified) {
             if (args.capabilities && (args.capabilities.provider !== verified.provider || args.capabilities.model !== verified.model ||
                 args.capabilities.audioConditioning !== verified.audioConditioning || args.capabilities.lipSync !== verified.lipSync || args.capabilities.postLipSync !== verified.postLipSync ||
+                args.capabilities.nativeVoiceover !== undefined && args.capabilities.nativeVoiceover !== Boolean(verified.nativeVoiceover) ||
                 Boolean(args.capabilities.nativeSpeech) !== Boolean(verified.nativeSpeech)))
                 throw new Error('Caller capabilities disagree with selected adapter registry; use the registered video operation');
             args = { ...args, capabilities: verified };
@@ -663,5 +669,5 @@ export function manageSpeech(args, options = {}) {
         return { shotId: scene.id, lineId: line.id, ...result, generation, arguments: generation,
             ttsPlan: { generator: result.generator, generation: result.generation, speechContext } };
     }) : undefined;
-    return { revision: hash(readFileSync(file)), changed, invalidated, plan, timing, ...(soundtrack ? { soundtrack } : {}), ...(clearedTrim ? { clearedTrim } : {}), ...(voiceWarnings.length ? { voiceWarnings } : {}), ...(audioPlans ? { audioPlans } : {}), lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname(file), board: win }), audioProvenanceStatus: line.delivery !== 'voiceover' && object(object(scene.visual).video).speechStatus !== 'stale' && object(object(object(scene.visual).video).speechBinding).mode === 'native' ? 'native_speech' : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+    return { revision: hash(readFileSync(file)), changed, invalidated, plan, timing, ...(soundtrack ? { soundtrack } : {}), ...(clearedTrim ? { clearedTrim } : {}), ...(voiceWarnings.length ? { voiceWarnings } : {}), ...(audioPlans ? { audioPlans } : {}), lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname(file), board: win }), audioProvenanceStatus: (line.delivery !== 'voiceover' || object(object(object(scene.visual).video).speechBinding).provider === 'gemini-omni') && object(object(scene.visual).video).speechStatus !== 'stale' && object(object(object(scene.visual).video).speechBinding).mode === 'native' ? 'native_speech' : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }

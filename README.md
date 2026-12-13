@@ -499,8 +499,8 @@ The keys come in two independent groups, and **you can stop after either one**.
 **Group 1 — production keys.** These make the video. `OPENAI_API_KEY` unlocks GPT Image, the
 usual saved choice for the cover and any frame with text on it (local image generation garbles
 Korean glyphs); the saved image model in `.social-flow/models.json` decides which engine makes
-each still, not a per-frame heuristic. `GEMINI_API_KEY` covers generated video clips,
-narration, and BGM. On-device `image_local_generate` is a $0 image choice,
+each still, not a per-frame heuristic. `GEMINI_API_KEY` enables [Nano Banana images and Omni 1.2 video](docs/research/2026-12-13-gemini-media/),
+Gemini TTS and Lyria. On-device `image_local_generate` is a $0 image choice,
 and speech uses the saved Gemini model or ElevenLabs v4 with its own API key.
 Raw speech needs no automatic paid review; record generation provenance and
 `not_reviewed`. Only explicitly requested reviews add reviewer cost.
@@ -856,10 +856,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 190 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 195 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 190 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 195 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -942,7 +942,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (190 tools)
+## MCP tool surface (195 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.
@@ -972,13 +972,15 @@ platform gate and stay listed without tokens — the YouTube scout needs
 | Image routing | `image_catalog` / `image_plan` / `image_execute` / `image_status` | Saved image selection, model-specific capability checks, atomic cost reservations, duplicate protection and measured output receipts. [Routing contract](skills/_shared/image-routing.md). Host execution stays external. |
 | Image generation | `image_local_generate` | Z-Image Turbo on-device via mflux (**no API key, no network, no billing — a $0 choice for the saved image model**; initial image setup recommends ASTRA GenAI; local mflux is an explicit alternative. Needs Apple Silicon + `uv tool install --python 3.12 mflux`; first call downloads 31GB of weights. No text inside images — Korean jamo break up) |
 | Image generation | `mlx_image_generate` / `mlx_image_edit` | MLX Core / mlx-serve on loopback (**no vendor bill**. Optional local lane — initial image setup recommends ASTRA GenAI. Inspect actual Hangul. Model-specific edit/variation/alpha contracts apply. Fail closed if :11234 is down; this plugin never launches the app. `brew install --cask mlx-core`) |
+| Gemini images | `gemini_image_text2img` / `gemini_image_img2img` | Select `gemini-image` for Nano Banana 3, 2.1, 2, 2 Lite or Pro. Generate a PNG or edit from ordered inputs. Nano Banana 3 also offers transparency and upscaling to 8K. [Models, prices and API examples](docs/research/2026-12-13-gemini-media/). |
 | Image generation | `gpt_image_text2img` / `gpt_image_img2img` | OpenAI GPT Image (OPENAI_API_KEY — **saved selection takes precedence**: model-dependent sizes, up to 16 references, mask inpainting, usage receipts; GPT Image 2 transparent output is preview) |
-| Video routing | `video_catalog` / `video_plan` / `video_approve` / `video_execute` / `video_status` | Saved model selection, adapter validation, atomic episode budget reservations and durable request receipts. `video_catalog {engine, operation}` returns an engine's parameter schemas, shared names apart from an adapter's own, and a plan's `engine` and `model` are checked against the saved selection (the image and music catalogs and plans take the same). Each scene plan (or an explicitly selected shot) runs only after the user's yes (`video_approve`), or their approval of every shot (`auto:true`). [Routing contract](skills/_shared/video-routing.md). A spoken cut needs a voice lane — `reference` (`astra_genai_scene`, `astra_genai_msr`, `seedance_reference`, `fasth3_omni_reference`, `minimax_reference`, `heygen_reference` take a per-character voice sample) or `supplied` (the audio2video tools, `ltx_api_audio2video` included, animate a pinned TTS track); on any other adapter `video_plan` refuses it with `voice_lane_required`, while narration over a non-speaking picture runs anywhere. Gemini Developer API Veo previews, Gemini Omni and Seedance 1.x left the plugin on 2026-10-31 because none takes a voice reference: a saved choice of one reports `migration_required`, and their existing clips stay reusable. |
+| Video routing | `video_catalog` / `video_plan` / `video_approve` / `video_execute` / `video_status` | Saved model selection, adapter validation, atomic episode budget reservations and durable request receipts. `video_catalog {engine, operation}` returns an engine's parameter schemas, shared names apart from an adapter's own, and a plan's `engine` and `model` are checked against the saved selection (the image and music catalogs and plans take the same). Each scene plan (or an explicitly selected shot) runs only after the user's yes (`video_approve`), or their approval of every shot (`auto:true`). [Routing contract](skills/_shared/video-routing.md). A spoken cut needs a voice lane — `reference` (`astra_genai_scene`, `astra_genai_msr`, `seedance_reference`, `fasth3_omni_reference`, `minimax_reference`, `heygen_reference` take a per-character voice sample) or `supplied` (the audio2video tools, `ltx_api_audio2video` included, animate a pinned TTS track); adapters with `voice.dialogue` set to `requires_model_generated_scene_voice` can speak with explicit permission to generate the voice. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x left the plugin on 2026-10-31 because none takes a voice reference: a saved choice of one reports `migration_required`, and their existing clips stay reusable. |
 | Local video upscale | `video_upscale_catalog` / `video_upscale_start` / `video_upscale_job` | Adapter-based local Real-ESRGAN restoration or Lanczos resize, including 4K batches. Detached jobs expose progress/cancel/resume, preserve source frames and encoded audio, verify hashes and write per-clip receipts. No character settings, API calls or automatic downloads. Does not change storyboards or assemble the master; continue with produce when requested. [Setup and workflow](skills/upscale-video/SKILL.md). |
 | Character portrait library | `modelark_portrait_register` (skill `register-seedance-portrait`) | Registers or reuses the selected sheet image, saves its reviewed asset ID in identity.md and supplies it to Seedance. Requires BytePlus OpenAPI management credentials and the corresponding library entitlement. |
 | Video generation | `seedance_text2video` / `seedance_img2video` / `seedance_reference` | Dreamina Seedance 2.x (ARK_API_KEY, BytePlus ModelArk — 2.5 and 2.5 Flash up to 30s, 2.0 up to 15s, minimum 4s; standard 2.5 and 2.0 reach 4K, Flash reaches 720p, 7 aspect ratios, up to 30 reference images plus reference audio — a character's fixed voice (`referenceAudioPaths`) — plus reference video (`referenceVideoPaths`): an optional 3D previz as `Video 1`, the vendor's clay-model reference — a generated cut may pre-render in Blender or three.js first (user directive 2026-09-11, optional since 2026-10-18), so the camera path and timing land as planned; a local clip is served through `MEDIA_UPLOAD_URL` or a cloudflared quick tunnel for the life of the task. On 2.5 and Flash the reference route also accepts edit or extend. Audio can be turned off. Seedance 2.x rejects real human faces, so photoreal real-person sources go to an LTX lane. Every generated cut uses the saved video model and resolution (`PRODUCTION.videoModel`, from `.social-flow/models.json`); a per-cut change is an explicit user exception in `PRODUCTION.modelSettings.overrides`. The storyboard forecasts that model's cost. Which engine when: [decision table](skills/produce/references/video-model-selection.md)) |
 | Local speech | `tts_local_voxcpm2` | Offline Apple Silicon VoxCPM2 speech, voice design, reference cloning and continuation. [Setup](skills/_shared/tts-routing.md#local-voxcpm2-on-apple-silicon) |
 | Video references | `fasth3_omni_reference` | FastH3 Omni via MLX-Serve: image/video/audio references, eight steps, video with sound. [Setup and adapter contract](docs/fasth3-omni.md) |
+| Gemini Omni | `gemini_omni_text2video` / `gemini_omni_img2video` / `gemini_omni_reference` | Select `gemini-omni` for Omni 1.2 Flash. Channel assets can use text alone. Episodes use frames or up to six guide images. Speech requires explicit consent to a generated voice. [Video setup](skills/_shared/video-routing.md#gemini-omni-12-flash). |
 | Google Cloud Veo | `veo_text2video` / `veo_img2video` / `veo_reference` / `veo_extend` | Veo 3.1 Standard, Fast and Lite in us-central1. Supports native scene sound and external narration. [Model setup and examples](skills/_shared/video-routing.md#ltx-and-google-cloud-veo). |
 | Higgsfield storyboard video | `higgsfield_scene` via `video_plan` / `video_approve` / `video_execute` / `video_status` | Seedance 2.5, Flash and MAGI 2. The remote GenAI gateway uploads storyboard assets, quotes the complete scene in workspace credits and submits the approved provider quote once. [Settings and recovery](skills/_shared/video-routing.md#higgsfield-storyboard-scenes) |
 | Local LTX Desktop | `ltx_desktop_text2video` / `ltx_desktop_img2video` / `ltx_desktop_audio2video` | Select `ltx-desktop-local` for the machine running the plugin. Query `video_catalog {engine:"ltx-desktop-local"}` for downloaded models, then use the normal episode video workflow. [Setup](skills/_shared/model-settings.md#first-setup-video-type-then-media-models) |
@@ -1060,7 +1062,7 @@ used the MCP SDK's 10 MiB default and could close the connection before a
 multi-reference image request reached the provider. Restart the plugin's MCP
 server after updating. A host application's own message limit still applies.
 Keys cover hosted models: OPENAI_API_KEY for images, GEMINI_API_KEY for Gemini
-voice/music, ARK_API_KEY for Seedance and ELEVENLABS_API_KEY for ElevenLabs.
+images, video, voice and music, ARK_API_KEY for Seedance and ELEVENLABS_API_KEY for ElevenLabs.
 Local image, STT, music and video tools retain their own capability requirements.
 For offline speech on Apple Silicon, select mlx-audio with model VoxCPM2 and configure the local Python interpreter and model directory.
 
@@ -1107,7 +1109,7 @@ works.
 | `PIXABAY_API_KEY` | stock_search (Pixabay) | — | Pixabay API key (pixabay.com/api/docs — free, 100 requests/minute) |
 | `DATA_GO_KR_API_KEY` | datago_file_fetch · api_call | — | data.go.kr auth key (My Page on data.go.kr — beyond the key, each API needs a **per-API usage application**. Search/detail/download work without a key) |
 | `OPENAI_API_KEY` | gpt_image_* | — | OpenAI API key (platform.openai.com/api-keys — image generation) |
-| `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | tts_generate · tts_multi_speaker · tts_gemini_38 · Lyria generation adapters | — | Gemini API key (aistudio.google.com/apikey — voice and music generation. ElevenLabs uses its own key) |
+| `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | `gemini_image_*` · `gemini_omni_*` · tts_generate · tts_multi_speaker · tts_gemini_38 · Lyria generation adapters | — | [Gemini API key](https://aistudio.google.com/apikey). Verify the selected model and billing tier. |
 | `GOOGLE_CLOUD_PROJECT` | veo_* | — | Use a project with the Vertex AI API enabled in us-central1. The server uses Application Default Credentials. For local setup, run `gcloud auth application-default login`. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | veo_* | ADC discovery | Optional path to a Google credential configuration on the server machine. A short-lived `GOOGLE_OAUTH_ACCESS_TOKEN` takes precedence when supplied. |
 | `LTX_DESKTOP_API_KEY` / `LTX_DESKTOP_BASE_URL` | ltx_desktop_* | `http://127.0.0.1:41954` | Native Desktop backend bearer and optional loopback origin. |

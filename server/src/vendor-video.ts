@@ -53,6 +53,7 @@ export interface VendorJob {
   filename: string;
   intervalMs?: number;
   maxPolls?: number;
+  verify?(file: string): Promise<void>;
 }
 export type VendorResult =
   | { success: true; videoPath: string; providerId: string; meta: Record<string, unknown> }
@@ -86,7 +87,7 @@ export async function runVendorJob(job: VendorJob): Promise<VendorResult> {
     }
     if (status.state === 'running') continue;
     if (status.state === 'failed') return { success: false, error: `${job.vendor} job ${id} failed: ${status.error}`, terminal: true, providerId: id };
-    return saveVendorOutput(status, target, id);
+    return saveVendorOutput(status, target, id, job.verify);
   }
   return { success: false, error: `${job.vendor} job ${id} still running after ${(maxPolls * interval) / 60_000} minutes; check it at the vendor and settle the request with video_status action:reconcile — do not resubmit`, terminal: false, providerId: id };
 }

@@ -22,8 +22,7 @@ import { recordVideoSubmission, recordVideoTokens, videoEvents } from './video-e
  *
  * The API key is validated at call time, not at startup (config.requireArkKey).
  */
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { inspectMedia, completeVideo } from './video-probe.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { z } from 'zod';
@@ -378,33 +377,8 @@ async function getTask(apiKey, taskId) {
         throw new Error('ModelArk status response has no task state');
     return task;
 }
-const runProbe = promisify(execFile);
-async function inspectMedia(file, decode = false) {
-    try {
-        const { stdout, stderr } = await runProbe('ffprobe', ['-v', 'error', ...(decode ? ['-count_frames'] : []),
-            '-show_entries', 'stream=codec_type,codec_name,width,height,r_frame_rate,duration,nb_frames,nb_read_frames:format=format_name,duration:format_tags=major_brand',
-            '-of', 'json', file], { timeout: decode ? 180_000 : 15_000 });
-        const media = JSON.parse(stdout);
-        if (stderr.trim() || !media.streams?.length || !media.format?.format_name)
-            throw new Error('invalid media');
-        return media;
-    }
-    catch (error) {
-        if (error.code === 'ENOENT')
-            throw new Error('Seedance media validation requires ffprobe');
-        throw new Error('Unreadable Seedance media: ' + path.basename(file));
-    }
-}
-function completeVideo(media) {
-    const video = media.streams.find(stream => stream.codec_type === 'video');
-    const decoded = Number(video?.nb_read_frames), declared = Number(video?.nb_frames);
-    if (!media.format.format_name.split(',').includes('mp4') || !video?.width || !video.height ||
-        !Number.isSafeInteger(decoded) || decoded < 1 || Number.isFinite(declared) && decoded !== declared)
-        throw new Error('Invalid Seedance video: expected a complete MP4 or MOV video stream');
-    return video;
-}
 export async function verifySeedanceVideo(file) {
-    completeVideo(await inspectMedia(file, true));
+    completeVideo(await inspectMedia(file, 'Seedance', true), 'Seedance');
 }
 function checkDimensions(width, height, name) {
     if (Math.min(width, height) < 300 || Math.max(width, height) > 6000 || width / height < 0.4 || width / height > 2.5)
@@ -517,7 +491,7 @@ async function prepareImages(filePaths, output, realFaceInput, hasPortraitVideo 
         validateFilePath(filePath, { allowedExtensions: ALLOWED_EXTENSIONS.image });
         if (!fs.existsSync(filePath))
             throw new Error(`Image not found: ${filePath}`);
-        const image = (await inspectMedia(filePath)).streams.find(stream => stream.codec_type === 'video');
+        const image = (await inspectMedia(filePath, 'Seedance')).streams.find(stream => stream.codec_type === 'video');
         const extension = path.extname(filePath).slice(1).toLowerCase();
         const codec = ['jpg', 'jpeg'].includes(extension) ? 'mjpeg' : extension;
         if (!image?.width || !image.height || image.codec_name !== codec)
@@ -610,7 +584,7 @@ function videoFrameFacts(stream, media) {
 /** A quick output probe for the shot timing check. */
 export async function probeVideo(file) {
     try {
-        const media = await inspectMedia(file);
+        const media = await inspectMedia(file, 'Seedance');
         const stream = media.streams.find(s => s.codec_type === 'video');
         return stream ? videoFrameFacts(stream, media) : null;
     }
@@ -639,8 +613,8 @@ async function checkReferenceVideos(filePaths, spec, model, edit) {
         if (stats.size > MAX_INPUT_VIDEO_BYTES) {
             throw new Error(`Reference video too large: ${name} (${(stats.size / 1024 / 1024).toFixed(1)}MB, limit 200MB)`);
         }
-        const media = await inspectMedia(filePath, true);
-        const stream = completeVideo(media);
+        const media = await inspectMedia(filePath, 'Seedance', true);
+        const stream = completeVideo(media, 'Seedance');
         const mov = path.extname(filePath).toLowerCase() === '.mov';
         const quickTime = media.format.tags?.major_brand?.trim() === 'qt';
         if (mov !== quickTime || !['h264', 'hevc'].includes(stream.codec_name))
@@ -673,7 +647,7 @@ async function checkReferenceAudioDurations(filePaths, spec, model) {
     const [minSeconds, maxSeconds] = spec.clipSeconds;
     let total = 0;
     for (const filePath of filePaths) {
-        const media = await inspectMedia(filePath, true);
+        const media = await inspectMedia(filePath, 'Seedance', true);
         const audio = media.streams.find(stream => stream.codec_type === 'audio');
         const format = path.extname(filePath).slice(1).toLowerCase();
         const seconds = Number(audio?.duration ?? media.format.duration);

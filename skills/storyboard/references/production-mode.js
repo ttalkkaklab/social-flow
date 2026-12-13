@@ -13,6 +13,7 @@
     if (!text(model)) return undefined;
     if (Object.hasOwn(higgsfieldModels, model)) return 'higgsfield';
     if (model.includes('seedance')) return 'seedance';
+    if (model.startsWith('gemini-omni-')) return 'gemini-omni';
     if (model.startsWith('veo-')) return 'veo';
     if (/^ltx-2-5-(pro|fast)$/.test(model)) return 'ltx-api';
   }
