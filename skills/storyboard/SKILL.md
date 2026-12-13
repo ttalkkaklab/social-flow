@@ -512,6 +512,12 @@ that episode. Then give every scene one decision with its reason:
 
 First state what the audience knows and whose reaction matters. Choose the dry scene if dialogue and location sound already convey it. A threatening pulse before the character turns warns the audience. A simultaneous surprise leaves the approach dry until the impact. For a scored spot record these decisions in `perspective` and `audienceChange`. Use `trigger` with start/end anchors (or `sync`), or explicitly choose `coverage:"whole_scene"` for a sustained passage. Plan the cue before rendering with anchors at shot boundaries, and measure them on the accepted take. A span with a trigger on whole shots is `planned`: the trigger names the action or word where the music enters or stops inside them, and the report and the sound compiler list it until its anchors are measured. The write result lists what each span plays over as `plays`: the shots it opens and closes on with their sound, the spoken lines under the music, the bars it asks for and its fades. Read it against the reason and move the anchors where they differ. Write `motifSubject` and `direction` in English: they become the ACE brief (`music_brief_language` reports other letters).
 
+Give unrelated story beats their own ACE Music briefs. Never assign a track just because
+it is available, fits the gap or worked in an earlier episode. For each change of mood,
+name the action or line that motivates the change and describe how the instruments,
+rhythm and dynamics should respond. When a motif returns, use the spot's `reason` to
+identify the earlier moment the viewer should recall.
+
 Describe a new cue's `identity.roles` using underscore, leitmotif, ostinato and stinger. Roles can coexist.
 
 | Role | What it is | When it fits |
