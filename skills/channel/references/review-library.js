@@ -215,7 +215,7 @@ function safeOutput(root, target) {
   }
 }
 
-function exportChannel(channelDirectory, { check = false, onlyBoard } = {}) {
+function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShell = false } = {}) {
   const dir = path.resolve(channelDirectory);
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error('Missing channel directory: ' + dir);
   const root = path.dirname(dir), slug = path.basename(dir);
@@ -225,6 +225,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard } = {}) {
   const boards = listStoryboards(root, slug, onlyBoard);
   const outputs = new Map();
   const boardAliases = new Map();
+  let managedShell;
   const warnings = [];
   const contentWarnings = [], structuralWarnings = [];
   const contentWarning = (characterId, domain, detail) => {
@@ -252,12 +253,22 @@ function exportChannel(channelDirectory, { check = false, onlyBoard } = {}) {
     const source = read(dir, sourceFile);
     const available = source && /<head[\s>]/i.test(source) && !/<base\b/i.test(source);
     if (available) {
+      let html = source;
+      if (refreshShell && topic === onlyBoard) {
+        if (!source.includes('/* ✎ SB_DOC BEGIN') || !source.includes('./review-files.js'))
+          throw new Error('Expected an exported storyboard template: ' + sourceFile);
+        const shell = require('../../storyboard/references/storyboard-html.js').reviewShell(source);
+        managedShell = { file: sourceFile, source };
+        html = shell.html;
+        for (const [name, content] of shell.helpers) put(path.join(folder, name), content);
+        put(sourceFile, html);
+      }
       // One renderer: copy the canonical shell, using a relative base for its unchanged
       // scenes.js, helper files and media. Works with both file:// and HTTP.
       const base = rel(file, path.join(folder, 'index.html')).replace(/index\.html$/, '');
       const baseTag = `<base href="${esc(base)}">`;
       boardAliases.set(file, { source, baseTag });
-      put(file, source.replace(/<head([^>]*)>/i, `<head$1>\n${MARKER}\n${baseTag}`));
+      put(file, html.replace(/<head([^>]*)>/i, `<head$1>\n${MARKER}\n${baseTag}`));
       return file;
     } else {
       const message = topic + ': missing/unsupported storyboard.html; run storyboard-html.js first';
@@ -274,7 +285,9 @@ function exportChannel(channelDirectory, { check = false, onlyBoard } = {}) {
         const old = fs.readFileSync(file);
         if (file.endsWith('.html')) {
           const html = old.toString('utf8');
-          if (!html.includes(MARKER)) {
+          if (file === managedShell?.file) {
+            if (html !== managedShell.source) throw new Error('Storyboard changed during export: ' + file);
+          } else if (!html.includes(MARKER)) {
             // Older storyboard copies added just the relative base, sometimes at the end of the head.
             const alias = boardAliases.get(file);
             if (!alias || !html.includes(alias.baseTag + '\n') || html.replace(alias.baseTag + '\n', '') !== alias.source)

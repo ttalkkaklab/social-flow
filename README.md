@@ -24,7 +24,7 @@ The plugin has 39 skills. Four commands correspond to the episode review tabs.
 | --- | --- | --- | --- |
 | 스토리 | [`/story`](skills/story/SKILL.md) | Writer plans lack, goal, obstacle, choice and change before drafting the synopsis, then expands the selection into a detailed story. | `story_read`, `story_write` |
 | 스토리보드 | [`/storyboard`](skills/storyboard/SKILL.md) | Director turns the detailed story into scenes and shots. | `storyboard_sequence`, `storyboard_scene`, `storyboard_shot`, `storyboard_read`, `storyboard_apply`, `storyboard_check` |
-| 프롬프트 | [`/prompt`](skills/prompt/SKILL.md) | Implementer writes image prompts for shots and video prompts for scenes or parts, or for each shot of a shot-video board. | `scene_camera_review`, `prompt_read`, `prompt_write` |
+| 프롬프트 | [`/prompt`](skills/prompt/SKILL.md) | The implementer writes image and video prompts per shot. Older boards keep their shared scene or part prompts. | `scene_camera_review`, `prompt_read`, `prompt_write` |
 | 용어사전 | [`/glossary`](skills/glossary/SKILL.md) | Read-only lookup of terms and visual styles. | `glossary_read` |
 
 Before drafting a scene’s image or video prompts, use `scene_camera_review` to prepare its camera plan for a fresh reviewer and record the reviewed revision. Correct unresolved findings and obtain a fresh review after direction changes. See the [scene camera review procedure](skills/review-camera/SKILL.md#before-authoring-prompts).
@@ -731,7 +731,7 @@ measurements.
 /social-flow:ingest my-channel record      # 1.5 (optional) screen+voice recording → timeline — an alternative research source
 /social-flow:story my-channel "July FX swings"        # synopsis, then detailed story
 /social-flow:storyboard my-channel 20260729-fx        # direct the selected story into scenes and shots
-/social-flow:prompt my-channel 20260729-fx scene 1    # write the scene video prompt
+/social-flow:prompt my-channel 20260729-fx scene 1    # write the video prompts for the shots in scene 1
 /social-flow:glossary "match cut"                     # look up a term
 /social-flow:produce my-channel 20260729-fx           # 3. video + per-platform text
 /social-flow:publish my-channel 20260729-fx           # 4. [approval] → publish → record permalinks
@@ -891,7 +891,7 @@ social-flow/
 │   ├── datago/                  # /social-flow:datago — open-data research → collection → seed records
 │   ├── ingest/                  # /social-flow:ingest — screen recording (+voice) → timeline (recording control · STT · scene boundaries · keyframes)
 │   ├── story/                   # synopsis and detailed story
-│   ├── prompt/                  # shot image and scene or part video prompts
+│   ├── prompt/                  # image and video prompts for directed shots and legacy calls
 │   ├── glossary/                # read-only production terms
 │   ├── storyboard/              # scenario preview → character/prop/location sheets → complete scenes → shots → bundled review HTML + check; stops before media generation
 │   │   └── references/          #   scenes-schema.md (§structure — sequences · scenes · shots) · structure-contract.js (the rules storyboard_apply · check-scenes.js · storyboard.html share) · directing-grammar.md · motion-slide-template.html (studio ground · slab material · rendered object) · slide-design.md (look · motion tokens · the slide-reviewer rubric) · check-slide.js · rendered-object.md + bake-object.py (an SDF-raymarched object baked to a frame sheet, numpy + Pillow, ₩0 an episode) · blender-objects.md + bake-blender.py (the mesh recipe path-traced by Blender Cycles into the same sheet — real cast shadow, minutes of local GPU per cut, `--probe` forecasts them)

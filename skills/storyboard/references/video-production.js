@@ -626,9 +626,31 @@ function renderViewingIntent(intent,t) {
      'This single shot describes its closing state in text. Check the final composition in playback.')+'</p>':'')+
    (question?'<p>'+question+'</p>':'')+'<ol>'+shots+'</ol></details>';
 }
+function candidatesFor(report,shotId,sceneNo,ids) {
+ return (report?.candidates||[]).filter(c=>!c.historicalScene && (sceneNo === undefined ? !c.sceneNo && c.shotId===shotId : c.sceneNo===sceneNo) &&
+  (!ids || JSON.stringify(c.shotIds)===JSON.stringify(ids)));
+}
+function renderPrompts(report,language,{shotId,sceneNo,ids}) {
+ const t=(ko,en)=>language==='ko'?ko:en;
+ const history=candidatesFor(report,shotId,sceneNo,ids).map(c=>{
+  const texts=new Map();
+  function add(label,text) {
+   if(text)texts.set(text,[...(texts.get(text)||[]),label]);
+  }
+  add(t('작성 원문','Authored prompt'),c.sourcePrompt);
+  add(t('모델 요청문','Adapter prompt'),c.prompt);
+  add(t('전송 원문','Submitted prompt'),c.submittedPrompt);
+  const revision=renderRevision(c,t);
+  if(!texts.size && !revision)return '';
+  const title=[c.requestId,c.selected && t('현재 연결됨','Attached'),c.stale===true && t('이전 구성','Earlier board')].filter(Boolean).join(' · ');
+  return '<details><summary>'+esc(title)+'</summary>'+Array.from(texts,([text,labels])=>
+    '<h4>'+labels.join(' · ')+'</h4><pre>'+esc(text)+'</pre>').join('')+revision+'</details>';
+ }).filter(Boolean);
+ return history.length ? '<details class="production-review"><summary>'+t('요청별 프롬프트 이력','Prompt history by request')+
+   ' ('+history.length+')</summary>'+history.reverse().join('')+'</details>' : '';
+}
 function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attachedRequestIds,part) {
- const ko=language==='ko',t=(a,b)=>ko?a:b,items=(report?.candidates||[]).filter(c=>!c.historicalScene && (sceneNo === undefined ? !c.sceneNo && c.shotId===shotId : c.sceneNo===sceneNo) &&
-  (!part || JSON.stringify(c.shotIds)===JSON.stringify(part.ids)));
+ const ko=language==='ko',t=(a,b)=>ko?a:b,items=candidatesFor(report,shotId,sceneNo,part?.ids);
  const problems=(report?.blocked||[]).filter(p=>(sceneNo===undefined?p.shotId===shotId:p.sceneNo===sceneNo) && (!part || part.ids.includes(p.shotId)))
   .map(p=>'<p class="production-review">'+esc([p.shotId,p.character,p.role,p.code].filter(Boolean).join(' · '))+'<br>'+esc(p.message)+'</p>').join('');
  if(!items.length)return problems;
@@ -647,7 +669,7 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
    (c.cost.credits==null?'':row(t('힉스필드 견적(크레딧)','Higgsfield quote (credits)'),c.cost.credits)+row(t('힉스필드 워크스페이스','Higgsfield workspace'),c.cost.workspaceId))+
    row(t('변경 이유','Change note'),c.changeNote)+row(t('이전 후보와 다른 항목','Changed fields'),c.changes.map(key=>ko?({prompt:'프롬프트',selection:'모델 선택',settings:'생성 설정',inputs:'참조 자료',performance:'행동 시간표'}[key]||key):key).join(', '))+'</dl>';
   h+='<p>'+esc(c.stale===true?t('현재 보드와 입력이 달라졌습니다.','The board or inputs have changed.'):c.stale===null?t('현재 보드와의 일치 여부를 확인하지 못했습니다.','Current plan consistency is unknown.'):t('저장된 계획과 일치합니다.','Matches the saved plan.'))+' '+esc(t('생성 완료는 검수 통과를 뜻하지 않습니다.','Generation completion is not a review pass.'))+'</p>';
-  h+=renderRevision(c,t)+renderViewingIntent(c.viewingIntent,t);
+  h+=renderViewingIntent(c.viewingIntent,t);
   if(c.characterBindings?.length)h+='<ul>'+c.characterBindings.map(b=>'<li>'+esc([b.shotId,b.character,b.role,b.media+' '+b.slot,b.asset?.assetId||b.taskId||b.sha256].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>';
   const player=(file,label)=>safePath(file)?'<label>'+esc(label)+'<audio controls preload="none" src="'+esc(file)+'"></audio></label>':'';
   if(c.suppliedTrack) h+=player(c.suppliedTrack,t('모델에 보낸 대사 녹음','Submitted dialogue track'));
@@ -675,8 +697,7 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
   if(c.sceneNo && c.clip && c.mediaSha256) h+='<details><summary>'+t('이 장면 테이크 선택','Select this scene take')+'</summary><pre>'+
     esc(JSON.stringify({tool:'video_status',action:'select_take',episode:report.episode,requestId:c.requestId,planId:c.planId,mediaSha256:c.mediaSha256},null,2))+'</pre></details>';
   if(c.recovery)h+='<p>'+esc(t('재제출하지 말고 같은 요청을 조회하세요.','Inspect the same request without resubmitting.'))+'</p><pre>'+esc(JSON.stringify(c.recovery,null,2))+'</pre>';
-  h+='<details><summary>'+t('실제 요청과 참조 자료','Actual request and references')+'</summary><p>'+t('보드에 작성한 프롬프트','Authored prompt')+'</p><pre>'+esc(c.sourcePrompt)+'</pre><p>'+t('모델에 전달하는 프롬프트','Adapter prompt')+'</p><pre>'+esc(c.prompt)+'</pre>'+
-   (c.submittedPrompt?'<p>'+t('전송 원문','Submitted prompt')+'</p><pre>'+esc(c.submittedPrompt)+'</pre>':'')+'<h5>'+t('참조 자료','References')+'</h5><ul>'+c.imageBindings.map(b=>'<li><b>'+esc(b.id)+'</b> · '+esc(b.role)+' · '+esc(b.submitted?t('요청에 포함','Included'):t('직접 전송 안 함','Not sent directly'))+'<br>'+esc(b.purpose)+'<br>'+esc(t('유지: ','Preserve: ')+(b.preserve||[]).join('; '))+'<br>'+esc(t('제외: ','Exclude: ')+(b.avoid||[]).join('; '))+'</li>').join('')+'</ul>'+
+  h+='<details><summary>'+t('참조 자료와 행동·대사 시간표','References and performance timeline')+'</summary><h5>'+t('참조 자료','References')+'</h5><ul>'+c.imageBindings.map(b=>'<li><b>'+esc(b.id)+'</b> · '+esc(b.role)+' · '+esc(b.submitted?t('요청에 포함','Included'):t('직접 전송 안 함','Not sent directly'))+'<br>'+esc(b.purpose)+'<br>'+esc(t('유지: ','Preserve: ')+(b.preserve||[]).join('; '))+'<br>'+esc(t('제외: ','Exclude: ')+(b.avoid||[]).join('; '))+'</li>').join('')+'</ul>'+
    '<h5>'+t('행동·대사 시간표','Performance timeline')+'</h5><p>'+esc(c.performance?.timing||t('시간표 없음','No timeline'))+'</p><ol>'+(c.performance?.performance||[]).map(b=>'<li>'+esc((b.startSeconds??'?')+'–'+(b.endSeconds??'?')+'s · '+(b.character||b.speaker||'')+' · '+(b.videoDirection||b.text||''))+'</li>').join('')+'</ol>'+
    '<details><summary>'+t('설정 전달 경로·음성 연결','Direction and voice mappings')+'</summary><pre>'+esc(JSON.stringify({direction:c.directionBindings,voice:c.voiceContinuity,warnings:c.warnings},null,2))+'</pre></details></details>'+
    (c.clip&&!(c.shotIds?.length>1)?'<details><summary>'+t('에이전트에 전달할 연결 요청','Attachment request for the agent')+'</summary><pre>'+esc(JSON.stringify({tool:'speech_manage',path:report.storyboardPath,action:'attach_video',shotId:c.shotId,videoPath:c.clip},null,2))+'</pre></details>':'')+'</article>';
@@ -695,6 +716,6 @@ function renderSummary(report,language) {
      :'Generated '+s.completedShots+' shots · Attached '+s.attachedShots+' · Reviewed '+(s.reviewedShots===null?'unverified':s.reviewedShots)+' · Pending '+s.pendingRequests+' requests · Unknown '+s.unknownRequests)+
   '</p><p>'+(ko?'저장된 상태 기준: ':'Snapshot: ')+esc(report.asOf||'—')+'</p>'+report.warnings.map(w=>'<p>'+esc(w)+'</p>').join('')+'</section>';
 }
-const api={read,write,exportFiles,render,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,higgsfieldDelivery};
+const api={read,write,exportFiles,render,renderPrompts,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,higgsfieldDelivery};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.VIDEO_PRODUCTION_REVIEW=api;
 })(typeof window==='object'?window:globalThis);
