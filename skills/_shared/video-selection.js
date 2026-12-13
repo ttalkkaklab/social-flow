@@ -55,6 +55,7 @@ function seedanceMedia(shot, members = [shot]) {
 const operationFor = {
   higgsfield: () => 'reference',
   seedance: input => input.spoken || input.reference ? 'reference' : input.frames ? 'image' : input.guide ? 'reference' : 'text',
+  'gemini-omni': input => input.reference ? 'reference' : input.frames || input.opening ? 'image' : 'text',
   veo: input => input.frames ? 'image' : input.reference ? 'reference' : 'text',
   'ltx-desktop-local': input => input.audio || input.spoken ? 'audio' : input.frames || input.opening ? 'image' : 'text',
   'ltx-api': input => input.audio || input.spoken ? 'audio' : 'image',
@@ -116,6 +117,14 @@ function nativeSpeechSelected(episode, snapshot) {
       return settings.readSettings(dir).config?.models?.speech?.engine === 'none';
   }
   return false;
+}
+
+// Preserve the original delivery on the board. The native prompt compiler understands
+// off-camera speech and a vocal cue for the distinction between narration and thoughts.
+function omniSpeechLine(line) {
+  if (line.delivery !== 'voiceover') return line;
+  const cue = line.voiceoverKind === 'inner_thought' ? 'Private inner voice, lips still.' : 'Off-camera narration, no lip movement.';
+  return {...line, delivery:'off_screen', voiceoverKind:undefined, acting:{...line.acting, vocal:[cue,line.acting?.vocal].filter(Boolean).join(' ')}};
 }
 
 // Speech preparation can run before any scene artwork exists.
@@ -251,6 +260,8 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   const route = speechRoute ? {...savedSelection, operation:speechRoute.operation} : selectOperation(savedSelection, members, scene);
   const omittedSheets = selectionOnly || cast?.frameOnly || members.some(card => card.visual?.video?.referenceLayout) ? undefined :
     require('./scene-cast.js').projectShotSheets(members, scene, board, path.join(root,'storyboard'), route, preview, nativeEpisodeSpeech);
+  if (scene && savedSelection.engine === 'gemini-omni')
+    members = members.map(card => ({...card,narration:card.narration?.map(omniSpeechLine)}));
   const direction = scene?.videoDirection;
   const sceneSeconds = savedSelection.engine === 'astra-genai' && savedSelection.model === 'minimax-h3' ? undefined : direction?.durationSeconds;
   if (sceneSeconds && members.some(card => card.duration === undefined)) {
@@ -302,7 +313,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     // A shot unit's frames hold its start image and nothing else (shot-video.js shotCallView).
     const opening = scene.shotUnit ? scene.frames?.start
       : scene.frames?.start ?? first.timeline?.images?.find(p => p.role === 'start')?.path ?? authoredFrames.start;
-    if (!timed && !opening && !['text','audio'].includes(selection.operation) && !(['veo', 'seedance', 'higgsfield'].includes(selection.engine) && selection.operation === 'reference')) throw new Error('scene_video_opening_required: select the first member’s opening image');
+    if (!timed && !opening && !['text','audio'].includes(selection.operation) && !(['veo', 'gemini-omni', 'seedance', 'higgsfield'].includes(selection.engine) && selection.operation === 'reference')) throw new Error('scene_video_opening_required: select the first member’s opening image');
     if (scene.videoOpeningSha256 && (opening || scene.frames === undefined)) {
       if (!opening) throw new Error('openingPositions stale: the legacy scene opening is missing');
       const bytes = fs.readFileSync(path.resolve(root, 'storyboard', opening));
@@ -320,7 +331,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
         references.push({id:'scene-opening-background',path:frames.start,role:'background',use:'video',purpose:'Opening setting and landmark positions.'});
       }
     }
-    if (frames?.mode === 'reference' && frames.start && !['astra-genai', 'minimax', 'heygen', 'veo', 'seedance', 'higgsfield'].includes(selection.engine) &&
+    if (frames?.mode === 'reference' && frames.start && !['astra-genai', 'minimax', 'heygen', 'veo', 'gemini-omni', 'seedance', 'higgsfield'].includes(selection.engine) &&
         !references.some(ref => ref.path === frames.start && ['video', 'both'].includes(ref.use))) {
       references.push({id:'scene-opening-frame',path:frames.start,role:'background',use:'video',purpose:'Opening composition and character positions.'});
     }
@@ -359,4 +370,4 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     // `board` is the view one call sees. A picture's record is checked against the board as it is stored.
     lines: videoLines(shot), production, board, storedBoard: stored, shot };
 }
-module.exports = { readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };
+module.exports = { omniSpeechLine, readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };

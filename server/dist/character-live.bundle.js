@@ -34768,7 +34768,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   prompt: external_exports.string().min(1).max(32e3).refine((text) => !!text.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
   openingPositions: openingPositionsSchema,
-  dialogueVoice: external_exports.literal("model_generated").optional().describe("Allow a synthesized speaking voice for this scene on Veo or on Seedance first-frame video. Omit when the performance requires the selected voice sample."),
+  dialogueVoice: external_exports.literal("model_generated").optional().describe("Allow a synthesized speaking voice for this scene on Gemini Omni, Veo or Seedance first-frame video. Omit when the performance requires the selected voice sample."),
   fps: external_exports.number().int().positive().optional().describe("Frames per second on the scene timeline; defaults to 24."),
   keyframes: external_exports.array(external_exports.object({
     frame: frame.positive(),
@@ -35613,10 +35613,14 @@ var ordered = {
   allowsGeneratedVoice: false
 };
 var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
+var omni = { ...ordered, writer: "omni", cutTiming: "action_beats", allowsGeneratedVoice: true };
 var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
 var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
 var operations = {
   higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
+  gemini_omni_text2video: omni,
+  gemini_omni_img2video: omni,
+  gemini_omni_reference: omni,
   veo_text2video: veo,
   veo_img2video: veo,
   veo_reference: veo,

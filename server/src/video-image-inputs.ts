@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { verifyImageFile, type ImageMetadata } from './image-media.js';
 import { framesForSeconds } from './astra-video-client.js';
 import { resolveVideoDuration } from './video-duration.js';
-import { FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, requiredCharacters, referenceLabel } from './video-registry.js';
+import { takesOpeningGuide, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, requiredCharacters, referenceLabel } from './video-registry.js';
 
 const load = createRequire(import.meta.url);
 const imageRouting = () => load(fileURLToPath(new URL('../../skills/storyboard/references/render-routing.js', import.meta.url))) as {
@@ -186,7 +186,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
   const callerOpening = openingField && input[openingField];
   // A legacy caller may provide its own opening. An authored pair still binds
   // both endpoints, even when the caller repeats one of them.
-  const legacyFrames = !structured && (['ltx-api', 'ltx-desktop-local', 'veo', 'astra-genai'].includes(engine) || tool === 'seedance_img2video') &&
+  const legacyFrames = !structured && (['ltx-api', 'ltx-desktop-local', 'veo', 'gemini-omni', 'astra-genai'].includes(engine) || tool === 'seedance_img2video') &&
     (frames.end || frames.mode !== 'reference' && frames.start && !openingField);
   if (!structured && !legacyFrames) {
     const msr = tool === 'astra_genai_msr' || (tool === 'astra_genai_img2video' && Array.isArray(input.references));
@@ -296,7 +296,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
       const issue = assetContract.validate(sent.map((ref, i) => ({ ...ref, path: paths[i] })), input.model as string | undefined, owners);
       if (issue) throw new Error('image_plan_unsupported: ' + issue);
     }
-    const start = VIDEO_ADAPTERS[tool]?.voice === 'reference' && frames.start ? bind('start', frames.start, 'start', 'video', 'Opening picture', true) : undefined;
+    const start = takesOpeningGuide(tool) && frames.start ? bind('start', frames.start, 'start', 'video', 'Opening picture', true) : undefined;
     if (msr) put('references', [...paths.map((file, i) => msrReference(file, sent[i].role)), ...(start ? [{ imagePath: start, background: true }] : [])]);
     else {
       // A caller may repeat the authored prefix. Only the cast resolver may append the remaining panels.

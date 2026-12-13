@@ -6,6 +6,7 @@ import { openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema,
 import { readShotVideoTiming, sceneDurationFindings, sceneVideoTiming } from './video-routing.js';
 import { episodeHandoff, manageProject, requireReadyProject } from './project.js';
 import { readImageMetadata, verifyImageFile } from './image-media.js';
+import { GEMINI_IMAGE_SPECS, geminiAspectRatio } from './gemini-image.js';
 import { gptImageContract, mlxImageFamily } from './image-models.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
 import { authoringGuard, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
@@ -4778,6 +4779,8 @@ function buildShotImageRequest(args, win) {
 // Measured panel setting on the local Qwen route; never apply it to another gateway model.
 const PANEL_NEGATIVE_GUIDANCE = { 'qwen-image-fast': 4, 'qwen-image-2.1-turbo': 4 };
 function imageAdapter(selection) {
+    if (selection.engine === 'gemini-image')
+        return { tool: 'gemini_image_img2img', max: GEMINI_IMAGE_SPECS[selection.model ?? '']?.referenceImages ?? 0 };
     return selection.engine === 'mlx' ? { tool: 'mlx_image_edit', max: MLX_INPUTS[mlxImageFamily(selection.model ?? '')] ?? 0 } : IMAGE_INPUTS[selection.engine] ?? { max: 0 };
 }
 /** How many pictures the saved image model takes in one request. */
@@ -4816,10 +4819,12 @@ export function imageCall(o) {
     const edit = sent.length > 0, tool = edit ? adapter.tool : undefined;
     const output = { outputPath: dirname(file), filename: basename(file) };
     const args = selection.engine === 'host' ? { prompt, referenceImages: sent, savePath: file, size: `${width}x${height}` }
-        : selection.engine === 'gpt-image' ? { prompt, savePath: file, size: `${width}x${height}`, ...(edit ? { sourceImagesBase64: sent.map(base64), sourceMimeType: readImageMetadata(sent[0]).mimeType || 'image/png' } : {}) }
-            : selection.engine === 'astra-genai' ? { prompt, size: `${width}*${height}`, ...output, ...(edit ? { mode: 'img2img', imagePath: sent[0] } : {}) }
-                : ['mlx', 'zimage'].includes(selection.engine) ? { prompt, width, height, ...output, ...(edit ? { imagePath: sent[0], refImagePaths: sent.slice(1) } : {}) }
-                    : { prompt, size: `${width}x${height}`, ...output, ...(edit ? { imagePath: sent[0], refImagePaths: sent.slice(1), mode: 'edit' } : {}) };
+        : selection.engine === 'gemini-image' ? { prompt, aspectRatio: geminiAspectRatio(width, height, selection.model), ...output,
+            ...(edit ? { imagePath: sent[0], refImagePaths: sent.slice(1) } : {}) }
+            : selection.engine === 'gpt-image' ? { prompt, savePath: file, size: `${width}x${height}`, ...(edit ? { sourceImagesBase64: sent.map(base64), sourceMimeType: readImageMetadata(sent[0]).mimeType || 'image/png' } : {}) }
+                : selection.engine === 'astra-genai' ? { prompt, size: `${width}*${height}`, ...output, ...(edit ? { mode: 'img2img', imagePath: sent[0] } : {}) }
+                    : ['mlx', 'zimage'].includes(selection.engine) ? { prompt, width, height, ...output, ...(edit ? { imagePath: sent[0], refImagePaths: sent.slice(1) } : {}) }
+                        : { prompt, size: `${width}x${height}`, ...output, ...(edit ? { imagePath: sent[0], refImagePaths: sent.slice(1), mode: 'edit' } : {}) };
     const guidance = selection.engine === 'astra-genai-native' ? PANEL_NEGATIVE_GUIDANCE[selection.model ?? ''] : undefined;
     const negativeSent = !!o.negativePrompt && guidance !== undefined;
     if (negativeSent)

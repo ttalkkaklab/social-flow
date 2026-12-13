@@ -2565,7 +2565,7 @@ above.
 Use the same fields in `visual` for b-roll and `visual.clip` for speaking clips.
 For a photoreal face on Seedance 2.x, link the character's sheet panel and set
 `realFaceInput:true`. The plugin resolves the reviewed portrait before sending the video.
-Gemini Developer API Veo previews, Gemini Omni and Seedance 1.x left the plugin on
+Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x left the plugin on
 2026-10-31 because none takes a voice reference; a slot naming one fails as
 `video_engine_unsupported`, and its existing clip stays reusable under `visual.reuse`.
 

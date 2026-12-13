@@ -6438,3 +6438,107 @@ test('H3 binds silent background direction once to its own setup, even on an edi
  assert.throws(()=>approveVideo({episode:f.episode,planIds:[saved.id],request:'Old take'}),/video_plan_stale/);
  assert.equal(f.gateway.submitted.length,0);
 });
+
+test('Gemini Omni plans native speech, keeps voice samples off the wire and resumes an accepted interaction', async t => {
+  const video={engine:'gemini-omni',model:'gemini-omni-1.2-flash',resolution:'1080p'};
+  const f=fixture(t,video,{}, {engine:'none'});
+  const scene={no:1,speakers:['guest'],frames:{start:'opening.png'},videoDirection:{openingPositions:[{character:'guest',images:[],position:'Off screen behind the door.'}],emotion:'A listener hesitates.'}};
+  f.board.STRUCTURE={scenes:[scene]};
+  const card=f.board.SCENES[0]; f.board.SCENES=[card];
+  f.board.FORMAT='shorts-9x16';
+  card.duration=6;card.shot={size:'ms',angle:'eye'};card.visual.action='The listener looks up.';
+  card.narration=[{speaker:'guest',delivery:'off_screen',tts:'Come in.'}];
+  const plan=()=>planVideo({episode:f.episode,sceneNo:1,requestId:'omni'});
+  f.save();
+  assert.throws(plan,/voice_lane_required/);
+  scene.videoDirection.dialogueVoice='model_generated';
+  f.save();
+  scene.videoDirection.fps=30; f.save();
+  assert.throws(plan,/24 fps/);
+  delete scene.videoDirection.fps; f.save();
+  const first=plan();
+  assert.equal(first.tool,'gemini_omni_img2video');
+  assert.equal(first.args.durationSeconds,6);
+  assert.equal(first.args.aspectRatio,'9:16');
+  assert.equal(first.voiceContinuity.strategy,'model_generated');
+  assert.match(first.args.prompt,/Come in\./);
+  assert.equal(first.args.referenceAudioPaths,undefined);
+  assert.ok(first.quote.reserveUsd>0.625);
+  card.narration=[{speaker:'guest',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Is it safe?'}];
+  f.save();
+  const thought=plan();
+  assert.ok(thought.args.prompt.includes('Is it safe?'));
+  assert.match(thought.args.prompt,/inner voice/i);
+  const old=config.geminiApiKey;
+  config.geminiApiKey='fixture';
+  t.after(()=>{config.geminiApiKey=old;});
+  await f.execute(thought,async()=>{recordVideoSubmission('v1_id');return {isError:true,content:[{type:'text',text:'network lost'}]};});
+  const urls=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(init.method,'GET');
+    assert.equal(init.headers['x-goog-api-key'],'fixture');
+    urls.push(url);
+    if (url.endsWith('/interactions/v1_id')) return Response.json({id:'v1_id',status:'completed',
+      usage:{total_input_tokens:100,total_output_tokens:50000,output_tokens_by_modality:[{modality:'video',tokens:50000}]},
+      steps:[{type:'model_output',content:[{type:'video',uri:'https://generativelanguage.googleapis.com/v1beta/files/test:download?alt=media'}]}]});
+    if (url.endsWith('/files/test')) return Response.json({state:'ACTIVE'});
+    assert.ok(url.endsWith('/files/test:download?alt=media'));
+    return new Response(writeTinyMp4(f.episode,'omni-fixture.mp4',6));
+  });
+  const receipt=await videoStatus({episode:f.episode,requestId:'omni',action:'refresh'});
+  assert.equal(receipt.status,'completed');
+  assert.equal(receipt.settledUsd,0.60015);
+  assert.equal(urls.length,3);
+});
+
+test('Gemini Omni transmits ordered subject pictures and the scene opening as a guide', t => {
+  const f=fixture(t,{engine:'gemini-omni',model:'gemini-omni-1.2-flash',resolution:'720p',operation:'reference'}, {}, {engine:'none'});
+  const dir=path.join(f.episode,'storyboard');
+  fs.writeFileSync(path.join(dir,'cup.png'),png);
+  const scene={no:1,speakers:[],frames:{start:'opening.png'},videoDirection:{openingPositions:[],emotion:'A quiet table.'}};
+  f.board.STRUCTURE={scenes:[scene]};
+  const card=f.board.SCENES[0]; f.board.SCENES=[card];
+  card.duration=4;card.shot={size:'ms',angle:'eye'};card.visual.action='Steam rises.';
+  card.visual.references=[{id:'cup',role:'prop',use:'video',path:'cup.png',purpose:'Keep the red glaze.'}];
+  f.save();
+  const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'subjects'});
+  assert.equal(plan.tool,'gemini_omni_reference');
+  assert.deepEqual(plan.args.referenceImagePaths.map(file=>path.basename(file)),['cup.png','opening.png']);
+  assert.match(plan.args.prompt,/red glaze/);
+  assert.equal(plan.args.generateAudio,true);
+});
+
+test('Gemini Omni keeps text-only requests on channel assets and settles an episode render once',async t=>{
+  const f=fixture(t,{engine:'gemini-omni',model:'gemini-omni-1.2-flash',resolution:'720p'}, {}, {engine:'none'});
+  f.board.STRUCTURE={scenes:[{no:1,speakers:[],videoDirection:{openingPositions:[],emotion:'A quiet morning.'}}]};
+  const card=f.board.SCENES[0]; f.board.SCENES=[card];
+  delete card.visual.frames;
+  card.duration=4;card.shot={size:'ms',angle:'eye'};card.visual.action='A lake ripples in the wind.';
+  f.save();
+  const request={episode:f.episode,sceneNo:1,requestId:'lake'};
+  assert.throws(()=>planVideo(request),/scene_speech_opening/);
+  await routeLegacyVideo('gemini_omni_text2video',{prompt:'A lake.',outputPath:path.join(f.root,'data/c/assets')},
+    async(tool,args)=>{assert.equal(args.model,'gemini-omni-1.2-flash');return {content:[]};});
+  f.board.STRUCTURE.scenes[0].frames={start:'opening.png'};
+  f.save();
+  const plan=planVideo(request);
+  assert.equal(plan.tool,'gemini_omni_img2video');
+  const old=config.geminiApiKey;
+  config.geminiApiKey='fixture';
+  t.after(()=>{config.geminiApiKey=old;});
+  const clip=writeTinyMp4(f.episode,'lake.mp4',4), calls=[];
+  const timer=setTimeout;
+  t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>timer(fn,ms===10000?0:ms,...args));
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    calls.push(init.method);
+    if(init.method==='POST')return Response.json({id:'lake-id',status:'in_progress'});
+    return Response.json({id:'lake-id',status:'completed',steps:[{type:'model_output',content:[{type:'video',data:clip.toString('base64')}]}],
+      usage:{total_input_tokens:100,total_output_tokens:20000,output_tokens_by_modality:[{modality:'video',tokens:20000}]}});
+  });
+  const result=await f.execute(plan,dispatchVideo);
+  assert.ok(!result.isError,result.content[0]?.text);
+  await f.execute(plan,dispatchVideo);
+  assert.deepEqual(calls,['POST','GET']);
+  const receipt=await videoStatus({episode:f.episode,requestId:'lake'});
+  assert.equal(receipt.settledUsd,0.24015);
+});

@@ -79,6 +79,8 @@ export function capabilityStatus(): {
       providers: [
         { provider: 'seedance (BytePlus ModelArk)', configured: has(config.arkApiKey), needs: 'ARK_API_KEY',
           note: 'seedance_text2video · seedance_img2video · seedance_reference (Seedance 2.x; use reference for selected voices or image for an explicitly model-voiced scene)' },
+        { provider: 'gemini-omni', configured: has(config.geminiApiKey), needs: 'GEMINI_API_KEY or GOOGLE_API_KEY',
+          note: 'Gemini Omni 1.2 Flash via Interactions. Paid tier, native audio, no voice sample input.' },
         { provider: 'veo (Google Cloud)', configured: has(config.googleCloudProject), needs: 'GOOGLE_CLOUD_PROJECT and Google Cloud ADC',
           note: 'Project configured only; authorization and quota are checked by Google Cloud. Native sound, no character voice input.' },
         { provider: 'ltx-api (official LTX API)', configured: has(config.ltxApiKey), needs: 'LTX_API_KEY',
@@ -106,6 +108,8 @@ export function capabilityStatus(): {
           note: 'astra_genai_text2img / astra_genai_edit — text, single-source img2img/inpaint, optional prompt expansion, 800-character prompt limit; gateway model availability requires verification' },
         { provider: 'z-image (local, mflux)', configured: binOk(mfluxZImageBin()), needs: 'mflux on this machine',
           note: 'image_local_generate — local text generation; saved image selection takes precedence' },
+        { provider: 'gemini-image', configured: has(config.geminiApiKey), needs: 'GEMINI_API_KEY or GOOGLE_API_KEY',
+          note: 'Nano Banana generation and editing via the paid Gemini Interactions API.' },
         { provider: 'gpt-image (OpenAI)', configured: has(config.openaiApiKey), needs: 'OPENAI_API_KEY',
           note: 'gpt_image_text2img · gpt_image_img2img — API generation/editing; inspect Korean text in actual results' },
         { provider: 'mlx-serve (local, MLX Core)', configured: mlx, needs: 'MLX Core.app or mlx-serve on PATH',

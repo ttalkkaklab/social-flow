@@ -3,6 +3,8 @@ import { HIGGSFIELD_MODELS, higgsfieldOptions } from './higgsfield-contract.js';
 import { z } from 'zod';
 import { config } from './config.js';
 import { buildLtxApiBody, generateLtxApiVideo, LTX_API_MODELS, LTX_API_RESOLUTIONS, ltxApiAudioMax, ltxApiAudio2VideoSchema, ltxApiImg2VideoSchema, ltxApiSeconds, pollLtxApi } from './ltx-api-video.js';
+import { buildOmniBody, generateOmni, OMNI_CONSTRAINTS, omniImageSchema, omniReferenceSchema, omniSeconds, omniTextSchema, pollOmni } from './gemini-omni.js';
+import { geminiJson } from './gemini-media.js';
 import { buildVeoBody, generateVeo, pollVeo, VEO_CONSTRAINTS, veoSubjectIssue, veoExtendSchema, veoImageSchema, veoReferenceSchema, veoTextSchema } from './veo-video.js';
 import type { VendorPoll, VendorResult } from './vendor-video.js';
 import { DESKTOP_SECONDS, LOCAL_DESKTOP_ENGINE, generateLocalDesktop, localAudioSchema, localDesktopConfigured,
@@ -42,6 +44,12 @@ const ltx = {
     note: 'Official LTX API. I2V: 6/8/10 s (Fast at 720p/1080p, 24/25 fps: 6-20 s), first and optional last frame, 7 MB inline images. A2V: the supplied track sets the length (2-10 s; Fast at 720p/1080p up to 20 s), billed on audio seconds. No voice reference, seed or negative prompt.' },
   frames: ['sourceImagePath', 'lastImagePath'] as [string, string],
 };
+const omni = {
+  engine:'gemini-omni', deployment:'gemini-interactions-v1beta', voice:'none' as const,
+  configured:() => Boolean(config.geminiApiKey), modelConstraints:OMNI_CONSTRAINTS,
+  seconds:omniSeconds, poll:(_:Input,id:string) => pollOmni(id),
+};
+const omniPreflight = (args:Parameters<typeof buildOmniBody>[0]) => geminiJson(buildOmniBody(args));
 const veo = {
   engine: 'veo', deployment: 'google-cloud-us-central1', voice: 'none' as const, configured: () => Boolean(config.googleCloudProject),
   modelConstraints: VEO_CONSTRAINTS, soundtrack: true,
@@ -79,6 +87,14 @@ export const HOSTED_VIDEO_ROUTES: Record<string, HostedRoute> = {
   ltx_api_audio2video: { ...ltx, ...inputs(ltxApiAudio2VideoSchema, buildLtxApiBody, generateLtxApiVideo), operation: 'audio', voice: 'supplied',
     title: 'Generate an LTX API video from a voice track', description: 'The supplied audio controls the clip length and speech. Supply a prompt or a first image, or both. Requires LTX_API_KEY.',
     poll: (_, id) => pollLtxApi('audio-to-video', id) },
+  gemini_omni_text2video: { ...omni, ...inputs(omniTextSchema, omniPreflight, generateOmni), operation:'text',
+    title:'Generate a Gemini Omni video from text', description:'Gemini Omni 1.2 Flash with native sound, 3–15 seconds. Requires GEMINI_API_KEY or GOOGLE_API_KEY. No audio references.' },
+  gemini_omni_img2video: { ...omni, ...inputs(omniImageSchema, omniPreflight, generateOmni), operation:'image',
+    frames:['sourceImagePath','lastImagePath'], title:'Animate frames with Gemini Omni',
+    description:'Animate an opening picture for 3–15 seconds or interpolate to a final picture for 3–10 seconds. Native audio without voice samples.' },
+  gemini_omni_reference: { ...omni, ...inputs(omniReferenceSchema, omniPreflight, generateOmni), operation:'reference',
+    title:'Generate a Gemini Omni video from reference images',
+    description:'Describe the roles of up to six ordered pictures in the prompt. They guide composition and identity. Native audio without voice samples.' },
   veo_text2video: { ...veo, ...inputs(veoTextSchema, buildVeoBody, generateVeo), operation: 'text', title: 'Generate a Veo clip from text',
     seconds: () => [4, 6, 8], description: 'Google Cloud Veo 3.1. English scene and optional native sound. Character voice samples are unsupported.' },
   veo_img2video: { ...veo, ...inputs(veoImageSchema, buildVeoBody, generateVeo), operation: 'image', title: 'Animate a first frame with Veo',

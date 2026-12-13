@@ -4,10 +4,10 @@
 > our own generation runs (each claim carries its own measurement date inline)
 > · recheck every 90 days, and when a vendor ships a model tier.
 
-The plugin keeps only video engines that can keep a character's voice, or that render a picture
-nobody speaks in (owner directive 2026-10-31). Gemini Developer API Veo previews, Gemini Omni and Seedance 1.x left the plugin
+Check whether the selected engine takes the character's voice. A generated voice needs explicit authorization. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x left the plugin
 on 2026-10-31 because none takes a voice reference.
 
+- **[Gemini Omni 1.2 Flash](../../_shared/video-routing.md#gemini-omni-12-flash)** (`gemini-omni`) takes frames or up to six reference pictures and generates all speech in the clip. It has no voice sample input.
 - **ASTRA GenAI** (`astra_genai_*`, `ASTRA_GENAI_API_KEY`) — LTX through the gateway:
   `astra_genai_msr` (MSR reference with per-character images and an optional voice sample) and
   text/image/audio-to-video ([astra-genai.md](../../_shared/astra-genai.md))

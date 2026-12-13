@@ -26,6 +26,15 @@ function forecastHostedVideo({ scene, settings, engine, kind }) {
   const operation = settings.operation || (scene.visual?.frames?.mode === 'reference' ? 'reference' : dialogue && engine === 'ltx-api' ? 'audio' : 'image');
   const adapter = adapters.find(adapter => adapter.engine === engine && adapter.operation === operation);
   if (!adapter) throw new Error('Unsupported ' + engine + ' operation: ' + operation);
+  if (engine === 'gemini-omni') {
+    const spec = constraints[model], resolution = settings.resolution || '720p';
+    if (!spec?.resolutions.includes(resolution) || !spec.operations.includes(operation) || settings.generateAudio === false)
+      throw new Error('Unsupported Gemini Omni resolution, operation or audio setting');
+    const seconds = settings.lastImagePath ? spec.interpolationSeconds : spec.durationSeconds;
+    const durationSeconds = minimumDuration(settings.durationSeconds ?? scene.duration, {seconds}).requestedSeconds;
+    return {kind, engine, model, resolution, durationSeconds, generateAudio:true, tool:adapter.tool,
+      reason:'Gemini Omni video output only. video_plan also estimates input and thinking tokens.', priceKey:'omni.1.2-flash.' + resolution};
+  }
   if (dialogue && adapter.voice.lane === 'none') throw new Error('voice_lane_required: selected model needs an adapter that accepts the character voice');
   const length = settings.durationSeconds ?? scene.duration;
   const generateAudio = !speech.length && (settings.generateAudio ?? (scene.sound?.audioSource !== 'speech' && !/(?:^|\bAudio:\s*)silent\b/i.test(String(settings.prompt || '').trim())));
@@ -56,8 +65,8 @@ function hostedSelection(production = {}, scene) {
   const cut = videoSlot(scene);
   const configured = [saved, production.videoModel, ...(production.modelSettings?.overrides || []).map(change => change.video)];
   const relevant = [...configured, cut].some(choice => choice &&
-    (['veo', 'ltx-api', 'ltx-desktop-local', 'higgsfield'].includes(choice.engine) ||
-     Object.hasOwn(adapters.find(a=>a.engine==='higgsfield').modelConstraints,choice.model ?? '') || /^(veo-|ltx-2-5-(?:pro|fast)$)/.test(choice.model || ''))) ||
+    (['gemini-omni', 'veo', 'ltx-api', 'ltx-desktop-local', 'higgsfield'].includes(choice.engine) ||
+     Object.hasOwn(adapters.find(a=>a.engine==='higgsfield').modelConstraints,choice.model ?? '') || /^(gemini-omni-|veo-|ltx-2-5-(?:pro|fast)$)/.test(choice.model || ''))) ||
     configured.some(choice => choice?.engine === 'seedance');
   if (!relevant) return null;
   return resolveVideoChoice(production, scene, saved).selection;

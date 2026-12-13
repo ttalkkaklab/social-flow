@@ -65,7 +65,7 @@ selection. Existing choices may be offered as candidates.
 | `video_type_required` | `model-settings.js show` | Legacy model choices saved, type missing; also check project status. |
 | `configured` | `model-settings.js show` | Type, video/image models and speech model or explicit none saved (model-only view). |
 | `migration_required` | both | Retired speech or video model; `retired[]` names `models.speech` / `models.video`. Update that choice explicitly before new generation. |
-| `video_engine_unsupported` | `video_plan` | A selection or override names Gemini Developer API Veo previews, Gemini Omni or Seedance 1.x; choose a supported video model again (saving one is refused). Existing clips stay reusable. |
+| `video_engine_unsupported` | `video_plan` | A selection or override names Gemini Developer API Veo previews, the legacy `omni` engine or Seedance 1.x; choose a supported video model again (saving one is refused). Existing clips stay reusable. |
 | `voice_lane_required` | `video_plan` | A spoken cut (`on_screen` line, or native audio on `visual.clip` / b-roll) on an adapter with voice lane `none`; use a `reference` or `supplied` lane, or keep narration as TTS with `generateAudio:false`. |
 | `project_setup_required` | `project_manage status` / `episode` | Project, style, production, SNS or channel layout missing; `missing[]` names them. An unattended caller reports it and defers authoring. |
 | `ready` | `project_manage status` | Complete settings; authoring starts without a preference question. |
@@ -103,9 +103,10 @@ prices. A configured credential does not guarantee a successful generation.
 1. **Video model** (first-setup menu; a saved choice is never re-offered). Offer host video when exposed, Seedance 2.x API models and
    Google Cloud Veo 3.1, ASTRA or MLX when available. For Veo save e.g.
    `{"engine":"veo","model":"veo-3.1-fast-generate-001","resolution":"720p"}`. Omit the operation to select text, frames or subject references from each storyboard. Save an operation when the user selects one explicitly.
+   For Gemini Omni 1.2 Flash use `{"engine":"gemini-omni","model":"gemini-omni-1.2-flash","resolution":"720p"}` and `speech:{engine:"none"}`. It requires a direct Google connection and generates its own voice. [Omni selection and limits](video-routing.md#gemini-omni-12-flash)
    For a Higgsfield storyboard, save `{"engine":"higgsfield","model":"seedance_2_5","resolution":"720p"}` in the requested episode or project scope. Use the normal scene plan, approval and execution tools. [Higgsfield settings and credit quotes](video-routing.md#higgsfield-storyboard-scenes)
    For Seedance save e.g. `{"engine":"seedance","model":"dreamina-seedance-2-5-flash-261115","resolution":"720p"}`. An omitted operation follows the shot's text, frames, references or spoken dialogue. Standard 2.5 supports 4K; Flash supports 480p and 720p. Set `ARK_API_KEY` for the MCP server.
-   Use the model-specific reference and resolution limits from `video_catalog`. Gemini Developer API Veo previews, Gemini Omni and Seedance 1.x left the plugin on
+   Use the model-specific reference and resolution limits from `video_catalog`. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x left the plugin on
    2026-10-31 because none takes a voice reference. Include resolution and reference/audio support.
    Use the installed video-model selection reference and cost tables. Explain the
    change each option makes. The host is the recommended initial choice when it
@@ -152,6 +153,7 @@ prices. A configured credential does not guarantee a successful generation.
    lead to that setup, never a silent local substitution. Gateway pricing must be
    verified, not described as free. Offer host/GPT Image or local MLX/mflux only as
    explicit alternatives; do not ask a separate local Z-Image setup question by default.
+   For a Gemini selection read `image_catalog {engine:"gemini-image"}`. Nano Banana 3 uses `{"engine":"gemini-image","model":"gemini-nano-banana-3"}`. [Image limits and pricing](image-routing.md#gemini-images)
    Explain reference editing, readable text, cost and quality controls. Images that
    display or preserve readable text require `gpt-image-2` under the scoped exception
    above. Reuse saved choices; this recommendation does not migrate existing projects.
@@ -229,8 +231,8 @@ for local engines, check the installation. Neither requires an invented API toke
 
 If the selected API provider is unconfigured, name its required variable and guide
 the user to configure it before the next model question. Use the provider's adapter
-reference and `capability_status.needs`: Seedance uses `ARK_API_KEY`, Gemini TTS uses
-`GEMINI_API_KEY`, GPT Image uses `OPENAI_API_KEY`, ElevenLabs uses
+reference and `capability_status.needs`: Seedance uses `ARK_API_KEY`, Gemini images, video and TTS use
+`GEMINI_API_KEY` or `GOOGLE_API_KEY`, GPT Image uses `OPENAI_API_KEY`, ElevenLabs uses
 `ELEVENLABS_API_KEY`, ASTRA video uses `ASTRA_VIDEO`, and ASTRA GenAI uses
 `ASTRA_GENAI_API_KEY`. Do not interchange ASTRA credentials.
 

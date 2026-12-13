@@ -5,6 +5,7 @@ const authoring = {
     hostedH3: 'Identify the purpose of each supplied reference. Describe visual changes and attributed dialogue in chronological order. Place continuous ambience after the action.',
     fastH3: 'Assign picture, motion and voice references by role. Use the submitted slot map, including any audio carried by a video. Describe a new view at each cut.',
     gatewayH3: 'Use the opening and closing pictures as composition guides. Pair each specified camera path, pace and landing with its visible action and speaker. Leave the timing within each beat to H3.',
+    omni: 'Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.',
     veo: 'Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.',
     seedance: 'Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.',
     heygen: 'Use a contained location and action. Anchor each speaking face and voice, describe restrained camera movement and place dialogue next to the speaker.',
@@ -14,7 +15,7 @@ export function sceneWritingGuide(profile) {
 }
 const PAGES = 'skills/generate-cut-videos/references/';
 const pages = {
-    hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md',
+    omni: 'prompt-gemini-omni.md', hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md',
 };
 // Figures and their sources: docs/research/2026-11-25-reference-limits.
 const seedance20 = { people: 4, assets: 5, source: 'Dreamina Seedance 2.0 series prompt guide' };
@@ -71,10 +72,14 @@ const ordered = {
     allowsGeneratedVoice: false,
 };
 const veo = { ...ordered, writer: 'veo', cutTiming: 'action_beats', allowsGeneratedVoice: true };
+const omni = { ...ordered, writer: 'omni', cutTiming: 'action_beats', allowsGeneratedVoice: true };
 const seedance = { ...ordered, writer: 'seedance', cutTiming: 'action_beats' };
 const pictureTags = { ...seedance, referenceLabels: 'picture_audio_tags' };
 const operations = {
     higgsfield_scene: { ...seedance, referenceLabels: 'at_indexed', allowsGeneratedVoice: true },
+    gemini_omni_text2video: omni,
+    gemini_omni_img2video: omni,
+    gemini_omni_reference: omni,
     veo_text2video: veo,
     veo_img2video: veo,
     veo_reference: veo,

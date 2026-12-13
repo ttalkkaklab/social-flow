@@ -21,7 +21,8 @@ import { config, disabledToolPatterns, disabledToolsFile, mlxServeConfigured, ml
 import { resolveToolGate } from './tool-gate.js';
 import { framesForSeconds } from './astra-video-client.js';
 import { assessVideoDuration, DURATION_TOOLS, resolveVideoDuration } from './video-duration.js';
-import { voiceReferenceLimit, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, sceneRouteTool, type CharacterVideoInput, requiredCharacters, parseVideoArgs, videoPromptLimit } from './video-registry.js';
+import { OMNI_MODEL, OMNI_IMAGES } from './gemini-omni.js';
+import { takesOpeningGuide, voiceReferenceLimit, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, sceneRouteTool, type CharacterVideoInput, requiredCharacters, parseVideoArgs, videoPromptLimit } from './video-registry.js';
 import { ltxApiAudioSeconds } from './ltx-api-video.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { buildMinimaxBody, minimaxImg2VideoSchema, minimaxReferenceSchema } from './minimax-video.js';
@@ -432,6 +433,9 @@ function inputFiles(args: Record<string, unknown>, episode: string): Record<stri
 }
 /** Keep retired deployments out of new plans, including indirect selections through the host. */
 function requireSupportedSelection(selection: Selection): void {
+  if ((selection.engine === 'gemini-omni' && selection.model !== OMNI_MODEL) ||
+      (selection.engine === 'host' && selection.model?.startsWith('gemini-omni-')))
+    throw new Error('video_engine_unsupported: select gemini-omni with ' + OMNI_MODEL);
   if (selection.engine === 'host' && selection.model?.startsWith('veo-'))
     throw new Error('model_selection_mismatch: Google Cloud Veo requires the veo engine');
   if (selection.engine === 'veo' && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, selection.model ?? ''))
@@ -1815,7 +1819,7 @@ export function previousAttempts(plan:AttemptScope, prior:AttemptScope[]) {
 function buildH3Plan(input: PlanInput, context: Context, persist: boolean): VideoPlan {
   if (!context.sceneMembers?.length || !context.sceneDirection) throw new Error('scene_direction_required: author the storyboard scene before planning H3');
   if (context.speechRoute?.mode === 'generated')
-    throw new Error('voice_lane_required: model-generated dialogue needs Veo or Seedance image-to-video with scene frames');
+    throw new Error('voice_lane_required: model-generated dialogue needs Gemini Omni, Veo or Seedance image-to-video with scene frames');
   const selection = context.selection;
   const {pacing:takePacing,h3BackgroundMusic:takeMusic,...options} = z.object({pacing:h3PacingSchema.optional(), h3BackgroundMusic:z.boolean().optional(), seed:z.number().int().optional(), generateAudio:z.boolean().optional(), reserveUsd:z.number().nonnegative().optional(),
     model:z.literal('minimax-h3').optional(), resolution:z.string().optional(), referenceImageShortEdge:h3ReferenceImageShortEdge.optional(),
@@ -1964,13 +1968,15 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   const lines = (context.shot.narration as Array<{ speaker?: string; delivery?: string; tts?: string }> | undefined ?? [])
     .filter(line => line.tts?.trim());
   const promptProfile = scenePromptProfile(tool, selection.model);
+  if (selection.engine === 'gemini-omni' && scene?.fps !== undefined && scene.fps !== 24)
+    throw new Error('scene_video_timing: Gemini Omni requires a 24 fps timeline');
   const physicalSpeech = lines.some(line => line.delivery !== 'voiceover');
-  const veoDialogue = selection.engine === 'veo' && physicalSpeech;
+  const needsModelVoice = ['veo','gemini-omni'].includes(selection.engine) && physicalSpeech;
   const modelVoice = scene?.dialogueVoice === 'model_generated' && physicalSpeech;
   if (modelVoice && !promptProfile.allowsGeneratedVoice)
-    throw new Error('voice_lane_required: model-generated dialogue needs Veo or Seedance image-to-video with scene frames');
-  if (veoDialogue && !modelVoice)
-    throw new Error('voice_lane_required: Veo cannot condition dialogue on a character voice. If a generated voice is acceptable, set videoDirection.dialogueVoice to model_generated for this scene.');
+    throw new Error('voice_lane_required: model-generated dialogue needs Gemini Omni, Veo or Seedance image-to-video with scene frames');
+  if (needsModelVoice && !modelVoice)
+    throw new Error('voice_lane_required: Veo and Gemini Omni cannot condition dialogue on a character voice. If a generated voice is acceptable, set videoDirection.dialogueVoice to model_generated for this scene.');
   if (modelVoice && input.args.generateAudio === false)
     throw new Error('scene_dialogue_audio_required: the selected model needs audio enabled to speak the authored dialogue');
   const boardPrompt = sceneProductionPrompt(scene,selection,tool && VIDEO_ADAPTERS[tool]?.operation || selection.operation);
@@ -2060,14 +2066,15 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   const members = context.sceneMembers ?? [];
   const bindTurns = Boolean(bindDialogueSeparately || tool === 'astra_genai_msr' || tool && VENDOR_REFERENCE_TOOLS.includes(tool));
   const bindOpening = tool === 'astra_genai_msr' || tool === 'astra_genai_img2video' && subjectReferences;
-  const guideMode = tool && VIDEO_ADAPTERS[tool]?.voice === 'reference' && tool !== 'astra_genai_msr' ? 'composition' :
+  const guideMode = tool && takesOpeningGuide(tool) && tool !== 'astra_genai_msr' ? 'composition' :
     tool === 'astra_genai_img2video' && selection.model === 'ltx-2.5-22b-distilled' && members.length === 1 ? 'background' : undefined;
   const guideLimit = tool === 'seedance_reference'
     ? SEEDANCE_MODEL_SPECS[(selection.model ?? DEFAULT_SEEDANCE_MODEL) as SeedanceModel]?.referenceImages[1]
-    : guideMode === 'composition' ? 9 : undefined;
+    : tool === 'gemini_omni_reference' ? OMNI_IMAGES : guideMode === 'composition' ? 9 : undefined;
   const prepared = scene && context.timed ? prepareSceneRequest(context.sceneNo!, members, scene, context.episode, lines,
     { bindDialogue:bindTurns, bindOpening, suffix:silentSuffix, guideMode, guideLimit,
-      orderedGuides:tool === 'seedance_reference' && guideLimit ? {adapter:'seedance',limit:guideLimit} : undefined, sceneMode:Boolean(sceneTool), fitStep,
+      orderedGuides:tool === 'seedance_reference' && guideLimit ? {adapter:'seedance',limit:guideLimit} :
+        tool === 'gemini_omni_reference' ? {adapter:'gemini-omni',limit:OMNI_IMAGES} : undefined, sceneMode:Boolean(sceneTool), fitStep,
       profile:promptProfile, cameraWording:microCameraWording(tool, selection.model),
       namedReferencesOnly:tool === 'seedance_reference' || Boolean(tool && HOSTED_VIDEO_ROUTES[tool]?.subjectAssets) }, request => {
       try { return bindSceneAdapter(request, tool ?? 'host_external', selection.model, shot, input.args, context.episode, selection.resolution); }
@@ -2153,7 +2160,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   if (selection.engine === 'seedance' && bound.ratio === undefined && context.board.FORMAT === 'shorts-9x16' &&
       (tool === 'seedance_text2video' || tool === 'seedance_reference' && bound.omniReferenceTaskType === 'reference'))
     bound.ratio = '9:16';
-  if ((selection.engine === 'veo' || selection.engine === LOCAL_DESKTOP_ENGINE) && bound.aspectRatio === undefined && context.board.FORMAT === 'shorts-9x16') bound.aspectRatio = '9:16';
+  if (['veo','gemini-omni',LOCAL_DESKTOP_ENGINE].includes(selection.engine) && bound.aspectRatio === undefined && context.board.FORMAT === 'shorts-9x16') bound.aspectRatio = '9:16';
   const durationPlan = shotVideoTiming(context, tool, bound);
   if (tool === 'seedance_reference' && bound.omniReferenceTaskType === 'edit' && bound.durationSeconds === undefined) {
     bound.durationSeconds = -1;
@@ -2765,6 +2772,7 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
       if ((job.providerIds?.length ?? 0) > 1) throw new Error('Unexpected multiple provider submissions; reconcile all receipts before completion');
       job.status = 'completed'; job.result = result; job.updatedAt = new Date().toISOString(); job.finishedAt = job.updatedAt;
       if (job.tokens !== undefined && plan.quote.tokenRate !== undefined) job.settledUsd = job.tokens * plan.quote.tokenRate / 1e6;
+      if (plan.selection.engine === 'gemini-omni' && typeof result.usageUsd === 'number') job.settledUsd = result.usageUsd;
       // Unmetered success retains its reservation, explicitly an estimate, never fabricated usage.
     });
     ok = true;
@@ -3020,6 +3028,8 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
         const item = current.jobs[requestId];
         if (item.status === 'completed' || item.status === 'failed') return;
         const now = new Date().toISOString();
+        if (plan.selection.engine === 'gemini-omni' && observed.state === 'done' && typeof observed.meta?.usageUsd === 'number')
+          item.settledUsd = observed.meta.usageUsd;
         Object.assign(item, { updatedAt: now, finishedAt: now }, observed.state === 'failed' || durationError
           ? { status: 'failed', evidence: observed.state === 'failed' ? observed.error : durationError }
           : { status: 'completed', result: { content: [{ type: 'text', text: JSON.stringify(output) }] } });

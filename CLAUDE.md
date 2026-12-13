@@ -680,12 +680,12 @@ prompt out as the model card does: reference descriptions first, then the action
 
 ## Voice-consistent video models only (user directive, 2026-10-31)
 
-Google Cloud Veo 3.1 is supported for non-speaking pictures and external voiceover (2026-11-21). LTX keeps its existing image, reference and supplied-audio routes. New providers declare operation and voice capabilities. Gemini Developer API Veo previews, Gemini Omni and Seedance 1.x remain retired. Every adapter in `server/src/video-registry.ts` declares a voice
+Google Cloud Veo 3.1 is supported for non-speaking pictures and external voiceover (2026-11-21). LTX keeps its existing image, reference and supplied-audio routes. New providers declare operation and voice capabilities. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x remain retired. The new `gemini-omni` adapter for Omni 1.2 Flash (2026-12-13) requires an explicit selection and has no voice input. Use [Gemini routing](skills/_shared/video-routing.md#gemini-omni-12-flash) only where direct Google requests are allowed. Every adapter in `server/src/video-registry.ts` declares a voice
 lane — `reference` (a pinned per-character voice sample: `astra_genai_msr`, `seedance_reference`,
 `fasth3_omni_reference`), `supplied` (the pinned TTS track drives the clip: the three
 audio2video adapters) or `none`. `video_plan` refuses `voice_lane_required` when a `none`
-adapter would show a character speaking (an `on_screen` line) or voice lines natively;
-narration over a non-speaking picture runs on any adapter. A saved or override selection
+adapter would speak, except when the adapter supports generated speech and the scene explicitly permits it.
+Omni voices all lines in the video, including narration and thoughts. A saved or override selection
 naming a retired engine reads `migration_required` in settings and fails `video_plan` with
 `video_engine_unsupported`. Their existing clips stay reusable through `visual.reuse`; never
 regenerate solely to migrate. MSR keeps the contract above. Seedance binds each speaker's

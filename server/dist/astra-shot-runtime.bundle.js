@@ -8109,7 +8109,7 @@ var require_node_domexception = __commonJS({
 });
 
 // node_modules/fetch-blob/from.js
-import { statSync as statSync3, createReadStream, promises as fs4 } from "node:fs";
+import { statSync as statSync4, createReadStream, promises as fs4 } from "node:fs";
 import { basename } from "node:path";
 var import_node_domexception, stat, blobFromSync, blobFrom, fileFrom, fileFromSync, fromBlob, fromFile, BlobDataItem;
 var init_from = __esm({
@@ -8118,10 +8118,10 @@ var init_from = __esm({
     init_file();
     init_fetch_blob();
     ({ stat } = fs4);
-    blobFromSync = (path11, type) => fromBlob(statSync3(path11), path11, type);
+    blobFromSync = (path11, type) => fromBlob(statSync4(path11), path11, type);
     blobFrom = (path11, type) => stat(path11).then((stat2) => fromBlob(stat2, path11, type));
     fileFrom = (path11, type) => stat(path11).then((stat2) => fromFile(stat2, path11, type));
-    fileFromSync = (path11, type) => fromFile(statSync3(path11), path11, type);
+    fileFromSync = (path11, type) => fromFile(statSync4(path11), path11, type);
     fromBlob = (stat2, path11, type = "") => new fetch_blob_default([new BlobDataItem({
       path: path11,
       size: stat2.size,
@@ -50004,10 +50004,14 @@ var ordered = {
   allowsGeneratedVoice: false
 };
 var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
+var omni = { ...ordered, writer: "omni", cutTiming: "action_beats", allowsGeneratedVoice: true };
 var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
 var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
 var operations = {
   higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
+  gemini_omni_text2video: omni,
+  gemini_omni_img2video: omni,
+  gemini_omni_reference: omni,
   veo_text2video: veo,
   veo_img2video: veo,
   veo_reference: veo,
@@ -50247,7 +50251,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   prompt: external_exports.string().min(1).max(32e3).refine((text3) => !!text3.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
   openingPositions: openingPositionsSchema,
-  dialogueVoice: external_exports.literal("model_generated").optional().describe("Allow a synthesized speaking voice for this scene on Veo or on Seedance first-frame video. Omit when the performance requires the selected voice sample."),
+  dialogueVoice: external_exports.literal("model_generated").optional().describe("Allow a synthesized speaking voice for this scene on Gemini Omni, Veo or Seedance first-frame video. Omit when the performance requires the selected voice sample."),
   fps: external_exports.number().int().positive().optional().describe("Frames per second on the scene timeline; defaults to 24."),
   keyframes: external_exports.array(external_exports.object({
     frame: frame.positive(),
@@ -51436,6 +51440,14 @@ var defaultSnsCredentialFiles = {
   TIKTOK: process.env.TIKTOK_OAUTH_FILE || join3(snsTokenDir, "tiktok-oauth.json")
 };
 var disabledToolsFile = join3(snsTokenDir, "disabled-tools.json");
+function requireGeminiKey() {
+  if (!config.geminiApiKey) {
+    throw new Error(
+      "GEMINI_API_KEY (or GOOGLE_API_KEY) is not set. Gemini media tools require a key from https://aistudio.google.com/apikey."
+    );
+  }
+  return config.geminiApiKey;
+}
 function astraVideoBaseUrl() {
   return (process.env.ASTRA_VIDEO_URL || "https://video.astravision.co.kr").replace(/\/+$/, "");
 }
@@ -51673,6 +51685,176 @@ async function generateLtxApiVideo(request) {
   });
 }
 
+// src/gemini-media.ts
+import { readFileSync as readFileSync4, statSync as statSync3 } from "node:fs";
+var geminiOrigin = "https://generativelanguage.googleapis.com/v1beta";
+var inlineLimit = 2e7;
+var geminiInteraction = external_exports.object({
+  id: external_exports.string().min(1),
+  model: external_exports.string().optional(),
+  status: external_exports.string(),
+  usage: external_exports.record(external_exports.unknown()).optional(),
+  steps: external_exports.array(external_exports.object({ type: external_exports.string(), content: external_exports.unknown().optional() })).optional()
+});
+function geminiInputs(paths2, prompt) {
+  let bytes = Buffer.byteLength(prompt ?? "");
+  const pictures = paths2.map((file2) => {
+    bytes += 4 * Math.ceil(statSync3(file2).size / 3);
+    if (bytes > inlineLimit) throw new Error("gemini_input_too_large: reduce inline inputs to fit 20 MB");
+    const data = readFileSync4(file2);
+    return { type: "image", mime_type: imageMetadata(data).mimeType, data: data.toString("base64") };
+  });
+  return prompt === void 0 ? pictures : [...pictures, { type: "text", text: prompt }];
+}
+function geminiJson(body) {
+  const json = JSON.stringify(body);
+  if (Buffer.byteLength(json) > inlineLimit) throw new Error("gemini_input_too_large: reduce inline inputs to fit 20 MB");
+  return json;
+}
+async function geminiRequest(resource, body) {
+  const key = requireGeminiKey();
+  const download = resource.endsWith(":download?alt=media");
+  let response = await fetch(geminiOrigin + "/" + resource, {
+    method: body ? "POST" : "GET",
+    body,
+    redirect: download ? "manual" : "error",
+    signal: AbortSignal.timeout(3e5),
+    headers: { "x-goog-api-key": key, "Content-Type": "application/json", "Api-Revision": "2026-05-20" }
+  });
+  if (download && [301, 302, 303, 307, 308].includes(response.status)) {
+    const target = new URL(response.headers.get("location") ?? "", geminiOrigin);
+    if (target.protocol !== "https:" || target.username || target.password || target.port || !/\.(googleapis|googleusercontent)\.com$/.test(target.hostname)) throw new Error("Unexpected Gemini download redirect");
+    response = await fetch(target, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3e5) });
+  }
+  if (!response.ok) {
+    const status = response.status;
+    const details = await response.json().catch(() => null);
+    const message = String(details?.error?.message ?? "").replaceAll(key, "[redacted]").slice(0, 350);
+    throw new VendorHttpError(
+      "Gemini HTTP " + status + ": " + message,
+      status,
+      status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status)
+    );
+  }
+  return response;
+}
+var geminiPart = external_exports.object({ type: external_exports.string(), mime_type: external_exports.string().optional(), data: external_exports.string().optional(), uri: external_exports.string().optional() });
+function geminiOutput(result, type) {
+  const parts = (result.steps ?? []).filter((step) => step.type === "model_output").flatMap((step) => external_exports.array(geminiPart).parse(step.content)).filter((item) => item.type === type);
+  if (parts.length !== 1) throw new Error("Expected one Gemini " + type + " output, received " + parts.length);
+  return parts[0];
+}
+function geminiUsageUsd(usage, type, rates) {
+  const count = external_exports.number().int().nonnegative();
+  const parsed = external_exports.object({
+    total_input_tokens: count,
+    total_output_tokens: count,
+    total_thought_tokens: count.default(0),
+    output_tokens_by_modality: external_exports.array(external_exports.object({ modality: external_exports.string(), tokens: count }))
+  }).safeParse(usage);
+  if (!parsed.success) return;
+  const u = parsed.data;
+  let media = 0, text3 = 0;
+  for (const row of u.output_tokens_by_modality) {
+    if (row.modality.toLowerCase() === type) media += row.tokens;
+    else if (row.modality.toLowerCase() === "text") text3 += row.tokens;
+    else return;
+  }
+  if (!media || media + text3 !== u.total_output_tokens) return;
+  return (u.total_input_tokens * rates.input + media * rates.media + (text3 + u.total_thought_tokens) * rates.text) / 1e6;
+}
+
+// src/gemini-omni.ts
+var OMNI_MODEL = "gemini-omni-1.2-flash";
+var resolutions = ["360p", "720p", "1080p", "4k"];
+var ratios2 = ["16:9", "9:16"];
+var OMNI_IMAGES = 6;
+var omniSeconds = (args) => Array.from({ length: args.lastImagePath ? 8 : 13 }, (_, i2) => i2 + 3);
+var OMNI_RATES = { input: 1.5, text: 9, media: 12 };
+var OMNI_CONSTRAINTS = { [OMNI_MODEL]: {
+  resolutions,
+  operations: ["text", "image", "reference"],
+  aspectRatios: ratios2,
+  durationSeconds: omniSeconds({}),
+  interpolationSeconds: omniSeconds({ lastImagePath: true }),
+  fps: 24,
+  maxReferenceImages: OMNI_IMAGES,
+  nativeAudio: true,
+  voiceReference: false,
+  rates: OMNI_RATES
+} };
+var omniFields = {
+  model: external_exports.literal(OMNI_MODEL).default(OMNI_MODEL),
+  prompt: external_exports.string().trim().min(1),
+  resolution: external_exports.enum(resolutions).default("720p"),
+  aspectRatio: external_exports.enum(ratios2).default("16:9"),
+  durationSeconds: external_exports.number().int().min(3).max(15).default(10),
+  generateAudio: external_exports.literal(true).default(true).describe("Omni always generates native audio. Describe silence in the prompt."),
+  filename: bareFilenameSchema("video").refine((name2) => /\.mp4$/i.test(name2), "Use an MP4 filename").optional(),
+  outputPath: external_exports.string().optional()
+};
+var omniTextSchema = external_exports.object(omniFields).strict();
+var omniImageSchema = external_exports.object({ ...omniFields, sourceImagePath: external_exports.string().min(1), lastImagePath: external_exports.string().min(1).optional() }).strict().refine((args) => !args.lastImagePath || args.durationSeconds <= 10, "First and last frames support at most 10 seconds");
+var omniReferenceSchema = external_exports.object({ ...omniFields, referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(OMNI_IMAGES) }).strict();
+function buildOmniBody(args) {
+  const files = "referenceImagePaths" in args ? args.referenceImagePaths : "sourceImagePath" in args ? [args.sourceImagePath, ...args.lastImagePath ? [args.lastImagePath] : []] : [];
+  const task = "referenceImagePaths" in args ? "reference_to_video" : files.length ? "image_to_video" : "text_to_video";
+  return {
+    model: args.model,
+    background: true,
+    store: true,
+    input: geminiInputs(files, args.prompt),
+    generation_config: { video_config: { task } },
+    response_format: { type: "video", delivery: "uri", resolution: args.resolution, duration: args.durationSeconds + "s", aspect_ratio: args.aspectRatio }
+  };
+}
+async function readVideo(uri) {
+  const match = /^(?:https:\/\/generativelanguage\.googleapis\.com\/v1beta\/)?files\/([a-zA-Z0-9_-]+)(?::download)?(?:\?alt=media)?$/.exec(uri);
+  if (!match) throw new Error("Unexpected Gemini Files URI");
+  const resource = "files/" + match[1];
+  const file2 = await (await geminiRequest(resource)).json();
+  if (file2.state === "PROCESSING") return;
+  if (file2.state !== "ACTIVE") throw new Error("Gemini file unavailable: " + file2.state);
+  return Buffer.from(await (await geminiRequest(resource + ":download?alt=media")).arrayBuffer());
+}
+async function pollOmni(id3) {
+  const response = await geminiRequest("interactions/" + encodeURIComponent(id3));
+  const result = geminiInteraction.parse(await response.json());
+  if (result.id !== id3 || result.model && result.model !== OMNI_MODEL) throw new Error("Gemini interaction mismatch");
+  if (["queued", "in_progress"].includes(result.status)) return { state: "running" };
+  if (["failed", "cancelled", "canceled"].includes(result.status)) return { state: "failed", error: "Gemini interaction " + result.status };
+  if (result.status !== "completed") throw new Error("Unexpected Gemini status: " + result.status);
+  let part;
+  try {
+    part = geminiOutput(result, "video");
+  } catch {
+    return { state: "failed", error: "Gemini completed without one video output" };
+  }
+  const bytes = part.data ? Buffer.from(part.data, "base64") : await readVideo(part.uri ?? "");
+  if (!bytes) return { state: "running" };
+  if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") throw new Error("Invalid Gemini MP4");
+  return { state: "done", bytes, meta: { model: OMNI_MODEL, usage: result.usage, usageUsd: geminiUsageUsd(result.usage, "video", OMNI_RATES) } };
+}
+async function generateOmni(args) {
+  let body;
+  try {
+    requireGeminiKey();
+    body = geminiJson(buildOmniBody(args));
+  } catch (error) {
+    return { success: false, terminal: true, error: String(error) };
+  }
+  return runVendorJob({
+    vendor: "Gemini Omni",
+    outputPath: args.outputPath ?? process.cwd(),
+    filename: args.filename ?? "omni-" + Date.now() + ".mp4",
+    submit: async () => {
+      const response = await geminiRequest("interactions", body);
+      return external_exports.object({ id: external_exports.string().min(1) }).parse(await response.json()).id;
+    },
+    poll: pollOmni
+  });
+}
+
 // src/veo-video.ts
 var import_google_auth_library = __toESM(require_src5(), 1);
 import fs5 from "node:fs";
@@ -51846,7 +52028,7 @@ function veoPriceKey(model3, resolution3, audio) {
 }
 
 // src/ltx-desktop-local.ts
-import { statSync as statSync4 } from "node:fs";
+import { statSync as statSync5 } from "node:fs";
 import path5 from "node:path";
 
 // src/astra-genai-client.ts
@@ -52228,7 +52410,7 @@ function validateDesktopFiles(args) {
       // LTX Desktop's asset ingest refuses .ogg.
       field === "audioPath" ? [".mp3", ".wav", ".m4a"] : [".jpg", ".jpeg", ".png", ".webp"]
     );
-    const stat2 = statSync4(file2);
+    const stat2 = statSync5(file2);
     if (!stat2.isFile() || stat2.size === 0) throw new Error("Expected a nonempty local media file: " + file2);
   }
   if ("audioPath" in args) desktopAudioWindow(args, ltxApiAudioSeconds(args.audioPath));
@@ -52363,6 +52545,16 @@ var ltx = {
   },
   frames: ["sourceImagePath", "lastImagePath"]
 };
+var omni2 = {
+  engine: "gemini-omni",
+  deployment: "gemini-interactions-v1beta",
+  voice: "none",
+  configured: () => Boolean(config.geminiApiKey),
+  modelConstraints: OMNI_CONSTRAINTS,
+  seconds: omniSeconds,
+  poll: (_, id3) => pollOmni(id3)
+};
+var omniPreflight = (args) => geminiJson(buildOmniBody(args));
 var veo2 = {
   engine: "veo",
   deployment: "google-cloud-us-central1",
@@ -52450,6 +52642,28 @@ var HOSTED_VIDEO_ROUTES = {
     description: "The supplied audio controls the clip length and speech. Supply a prompt or a first image, or both. Requires LTX_API_KEY.",
     poll: (_, id3) => pollLtxApi("audio-to-video", id3)
   },
+  gemini_omni_text2video: {
+    ...omni2,
+    ...inputs(omniTextSchema, omniPreflight, generateOmni),
+    operation: "text",
+    title: "Generate a Gemini Omni video from text",
+    description: "Gemini Omni 1.2 Flash with native sound, 3\u201315 seconds. Requires GEMINI_API_KEY or GOOGLE_API_KEY. No audio references."
+  },
+  gemini_omni_img2video: {
+    ...omni2,
+    ...inputs(omniImageSchema, omniPreflight, generateOmni),
+    operation: "image",
+    frames: ["sourceImagePath", "lastImagePath"],
+    title: "Animate frames with Gemini Omni",
+    description: "Animate an opening picture for 3\u201315 seconds or interpolate to a final picture for 3\u201310 seconds. Native audio without voice samples."
+  },
+  gemini_omni_reference: {
+    ...omni2,
+    ...inputs(omniReferenceSchema, omniPreflight, generateOmni),
+    operation: "reference",
+    title: "Generate a Gemini Omni video from reference images",
+    description: "Describe the roles of up to six ordered pictures in the prompt. They guide composition and identity. Native audio without voice samples."
+  },
   veo_text2video: {
     ...veo2,
     ...inputs(veoTextSchema, buildVeoBody, generateVeo),
@@ -52489,7 +52703,7 @@ var HOSTED_VIDEO_ROUTES = {
 import { createRequire as createRequire10 } from "node:module";
 
 // src/mlx-serve-client.ts
-import { existsSync as existsSync3, mkdtempSync as mkdtempSync3, readFileSync as readFileSync4, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync3, mkdtempSync as mkdtempSync3, readFileSync as readFileSync5, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
 var import_undici3 = __toESM(require_undici(), 1);
 
 // src/image-models.ts
@@ -52750,7 +52964,7 @@ function videoMemoryMessage(width, height, frames) {
 function fileToBase64(filePath) {
   if (!existsSync3(filePath)) return { ok: false, error: `File not found: ${filePath}` };
   try {
-    return { ok: true, b64: readFileSync4(filePath).toString("base64") };
+    return { ok: true, b64: readFileSync5(filePath).toString("base64") };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
@@ -54941,6 +55155,8 @@ var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people }
 var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
 var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
 var PICTURE_INPUTS = {
+  gemini_omni_img2video: OPENING_ONLY,
+  gemini_omni_reference: { "*": guided(OMNI_IMAGES) },
   seedance_img2video: OPENING_ONLY,
   minimax_img2video: OPENING_ONLY,
   heygen_img2video: OPENING_ONLY,
@@ -55082,8 +55298,18 @@ var FRAME_FIELDS = {
   heygen_img2video: ["sourceImagePath", "lastImagePath"]
 };
 function speechVideoCapabilities(provider, model3, operation, subjectReferences = false, generatedVoice = false) {
-  if (provider === "omni" || provider === "veo" && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model3) || provider === "seedance" && !Object.hasOwn(SEEDANCE_MODEL_SPECS, model3))
+  if (provider === "omni" || provider === "gemini-omni" && model3 !== OMNI_MODEL || provider === "veo" && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model3) || provider === "seedance" && !Object.hasOwn(SEEDANCE_MODEL_SPECS, model3))
     throw new Error(`video_engine_unsupported: ${provider} ${model3} cannot keep a character's voice; choose a video model again with project_manage`);
+  if (provider === "gemini-omni") return {
+    provider,
+    model: model3,
+    audioConditioning: false,
+    lipSync: false,
+    postLipSync: false,
+    nativeSpeech: generatedVoice,
+    nativeVoiceover: true,
+    evidence: "All speech requires a generated voice on the native soundtrack. No audio inputs."
+  };
   if (generatedVoice) return {
     provider,
     model: model3,
@@ -55183,6 +55409,8 @@ function priceOf(tool, args = {}) {
     const seconds2 = image2 ? null : typeof args.duration === "number" ? args.duration : tool === "astra_genai_msr" ? num(args.numFrames, 121) / num(args.frameRate, 24) : null;
     return { key: image2 ? "image.astra-genai" : "video.astra-genai", quantity: seconds2, note: "Gateway pricing unverified; managed reservation is authoritative, not a measured bill" };
   }
+  if (tool.startsWith("gemini_omni_")) return { key: "omni.1.2-flash." + str(args.resolution, "720p"), quantity: num(args.durationSeconds, 10), note: "Gemini video output only" };
+  if (tool.startsWith("gemini_image_")) return { key: ["image", str(args.model, "gemini-nano-banana-3"), str(args.imageSize, "1K")].join("."), quantity: 1, note: "Gemini image output only" };
   if (["veo_text2video", "veo_img2video", "veo_reference", "veo_extend"].includes(tool)) {
     const key = veoPriceKey(str(args.model, VEO_MODELS[0]), str(args.resolution, "720p"), args.generateAudio !== false);
     return { key, quantity: tool === "veo_extend" ? 7 : num(args.durationSeconds, 8), note: "Google Cloud generated seconds" };
@@ -55258,8 +55486,8 @@ function priceOf(tool, args = {}) {
     return { key: `tts.gemini-${tier}`, quantity: charUnits(args) };
   }
   if (tool === "tts_gemini_38") {
-    const lite2 = str(args.model, "gemini-3.8-flash-tts") === "gemini-3.8-flash-lite-tts";
-    return { key: lite2 ? "tts.gemini-3.8-flash-lite" : "tts.gemini-3.8-flash", quantity: charUnits(args), note: GEMINI_UNPRICED };
+    const lite3 = str(args.model, "gemini-3.8-flash-tts") === "gemini-3.8-flash-lite-tts";
+    return { key: lite3 ? "tts.gemini-3.8-flash-lite" : "tts.gemini-3.8-flash", quantity: charUnits(args), note: GEMINI_UNPRICED };
   }
   if (tool === "tts_voice_design") return { key: "tts.gemini-voice-design", quantity: 1, note: GEMINI_UNPRICED };
   if (tool.startsWith("tts_elevenlabs_")) {
@@ -55440,6 +55668,59 @@ var videoApproveSchema = external_exports.object({
   auto: external_exports.boolean().optional().describe("true: the user approves every shot's video from now on; false: ask before each shot again"),
   request: external_exports.string().trim().min(1).describe("The user's own words that gave this approval")
 }).strict().refine((input) => input.planIds !== void 0 || input.auto !== void 0, "name planIds or auto").refine((input) => !input.extraAttempt || input.planIds?.length === 1 && input.auto === void 0, "An extra attempt requires explicit approval for one plan.").refine((input) => input.attemptNumber === void 0 || input.extraAttempt === true, "Use attemptNumber with extraAttempt:true for one named plan.");
+
+// src/gemini-image.ts
+var GEMINI_IMAGE_MODELS = [
+  "gemini-nano-banana-3",
+  "gemini-nano-banana-2.1",
+  "gemini-3.1-flash-image",
+  "gemini-3.1-flash-lite-image",
+  "gemini-3-pro-image"
+];
+var [banana3, banana21, flash, lite2, pro] = GEMINI_IMAGE_MODELS;
+var ratios3 = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
+var wide = [...ratios3, "1:4", "4:1", "1:8", "8:1"];
+var banana = { ratios: wide, referenceImages: 14, rates: { input: 1.5, text: 7.5, media: 30 }, outputTokens: { "1K": 1120, "2K": 1680, "4K": 3780 } };
+var GEMINI_IMAGE_SPECS = {
+  [banana3]: { ...banana, outputTokens: { ...banana.outputTokens, "8K": 11340 }, background: true, upscale: true },
+  [banana21]: banana,
+  [flash]: { ratios: wide, referenceImages: 14, rates: { input: 0.5, text: 3, media: 60 }, outputTokens: { "512px": 747, "1K": 1120, "2K": 1680, "4K": 2520 } },
+  // The Lite adapter limits edits to one source. Google recommends other models for fusion.
+  [lite2]: { ratios: ratios3, referenceImages: 1, rates: { input: 0.25, text: 1.5, media: 30 }, outputTokens: { "1K": 1120 } },
+  [pro]: { ratios: ratios3, referenceImages: 14, rates: { input: 2, text: 12, media: 120 }, outputTokens: { "1K": 1120, "2K": 1120, "4K": 2e3 } }
+};
+var geminiImageFields = {
+  model: external_exports.enum(GEMINI_IMAGE_MODELS).default(banana3),
+  imageSize: external_exports.enum(["512px", "1K", "2K", "4K", "8K"]).default("1K"),
+  aspectRatio: external_exports.enum(wide).optional(),
+  background: external_exports.enum(["auto", "transparent", "opaque"]).optional(),
+  outputPath: external_exports.string().optional(),
+  filename: bareFilenameSchema("image").refine((name2) => /\.png$/i.test(name2), "Use a PNG filename").optional()
+};
+var geminiPrompt = external_exports.string().trim().min(1);
+var geminiTextFields = external_exports.object({ ...geminiImageFields, prompt: geminiPrompt }).strict();
+var geminiEditFields = external_exports.object({
+  ...geminiImageFields,
+  prompt: geminiPrompt.optional(),
+  imagePath: external_exports.string().min(1),
+  refImagePaths: external_exports.array(external_exports.string().min(1)).max(13).optional(),
+  upscale: external_exports.boolean().optional().describe("Nano Banana 3 only. One source, no prompt or aspect ratio, 2K/4K/8K.")
+}).strict();
+function checkGeminiImage(args, ctx) {
+  const spec = GEMINI_IMAGE_SPECS[args.model];
+  const invalid = (key) => ctx.addIssue({ code: "custom", path: [key], message: "Unsupported " + key + " for " + args.model });
+  if (!spec.outputTokens[args.imageSize]) invalid("imageSize");
+  if (args.aspectRatio && !spec.ratios.includes(args.aspectRatio)) invalid("aspectRatio");
+  if (args.background && !spec.background) invalid("background");
+  if ("imagePath" in args) {
+    if ((args.refImagePaths?.length ?? 0) + 1 > spec.referenceImages) invalid("refImagePaths");
+    if (args.upscale) {
+      if (!spec.upscale || args.prompt || args.refImagePaths?.length || args.aspectRatio || args.background || !["2K", "4K", "8K"].includes(args.imageSize)) invalid("upscale");
+    } else if (!args.prompt) invalid("prompt");
+  }
+}
+var geminiImageSchema = geminiTextFields.superRefine(checkGeminiImage);
+var geminiEditSchema = geminiEditFields.superRefine(checkGeminiImage);
 
 // src/astra-genai-image.ts
 var genaiImageSchema = external_exports.object({
@@ -55680,6 +55961,8 @@ var IMAGE_ADAPTERS = Object.freeze({
   astra_genai_image_edit: { engine: "astra-genai-native", operation: "edit", schema: nativeImageEditSchema },
   astra_genai_text2img: { engine: "astra-genai", operation: "text", schema: genaiImageSchema },
   astra_genai_edit: { engine: "astra-genai", operation: "edit", schema: genaiImageEditSchema },
+  gemini_image_text2img: { engine: "gemini-image", operation: "text", schema: geminiImageSchema },
+  gemini_image_img2img: { engine: "gemini-image", operation: "edit", schema: geminiEditSchema },
   gpt_image_text2img: { engine: "gpt-image", operation: "text", schema: text2ImageSchema },
   gpt_image_img2img: { engine: "gpt-image", operation: "edit", schema: img2ImgSchema },
   image_local_generate: { engine: "zimage", operation: "text", schema: zimageGenerateSchema },
@@ -55735,7 +56018,7 @@ var authorizationSchema = external_exports.object({
 
 // src/storyboard.ts
 import { createHash as createHash5, randomUUID as randomUUID5 } from "node:crypto";
-import { existsSync as existsSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync7, renameSync as renameSync3, statSync as statSync7, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
+import { existsSync as existsSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync8, renameSync as renameSync3, statSync as statSync8, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
 import * as nodeModule5 from "node:module";
 import { basename as basename5, dirname as dirname6, join as join6, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
@@ -55745,7 +56028,7 @@ var CONTRACT_FILE = join6(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join6(REFERENCES_DIR, "check-scenes.js");
 var CHECK_SCENARIO_FILE = join6(REFERENCES_DIR, "check-scenario.js");
 var runtimeFile = fileURLToPath7(import.meta.url);
-var runtimeModuleSha256 = createHash5("sha256").update(readFileSync7(runtimeFile)).digest("hex");
+var runtimeModuleSha256 = createHash5("sha256").update(readFileSync8(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
 var loadFromHere2 = nodeModule5.createRequire(import.meta.url);
 var contractCache;
@@ -56233,8 +56516,8 @@ function scenesPath(target) {
 function readBoard(target, source) {
   const file2 = scenesPath(target);
   if (!existsSync6(file2)) throw new Error(`no scenes.js at ${file2}`);
-  if (!statSync7(file2).isFile()) throw new Error(`${file2} is not a file`);
-  const src = source ?? readFileSync7(file2, "utf8");
+  if (!statSync8(file2).isFile()) throw new Error(`${file2} is not a file`);
+  const src = source ?? readFileSync8(file2, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
     if (/^\s*\/\//.test(line)) header.push(line.trim());
@@ -56550,7 +56833,7 @@ var scenarioCheckResultSchema = external_exports.object({
 
 // src/speech.ts
 import { createHash as createHash6, randomUUID as randomUUID6 } from "node:crypto";
-import { readFileSync as readFileSync8, writeFileSync as writeFileSync7, renameSync as renameSync4, mkdirSync as mkdirSync4, existsSync as existsSync7 } from "node:fs";
+import { readFileSync as readFileSync9, writeFileSync as writeFileSync7, renameSync as renameSync4, mkdirSync as mkdirSync4, existsSync as existsSync7 } from "node:fs";
 import { basename as basename6, dirname as dirname7, resolve as resolve6, join as join7, relative as relative2 } from "node:path";
 import * as nodeModule7 from "node:module";
 import { execFileSync as execFileSync6 } from "node:child_process";
@@ -56633,7 +56916,7 @@ var speechManageSchema = external_exports.object({
   reuse: external_exports.literal("tail_trim").optional(),
   timingPatch: external_exports.object({ speechBoundActions: external_exports.boolean().optional(), actions: external_exports.array(external_exports.tuple([external_exports.number().int().nonnegative(), external_exports.number().finite().positive()])).optional() }).strict().optional(),
   generation: external_exports.object({ generator: external_exports.string().min(1), voiceSettings: external_exports.record(external_exports.unknown()), text: external_exports.string().min(1), language: external_exports.string().min(1).optional(), receiptPath: external_exports.string().min(1).optional() }).strict().optional(),
-  capabilities: external_exports.object({ provider: external_exports.string().min(1), model: external_exports.string().min(1), audioConditioning: external_exports.boolean(), lipSync: external_exports.boolean(), postLipSync: external_exports.boolean(), nativeSpeech: external_exports.boolean().optional(), evidence: external_exports.string().min(1) }).strict().optional()
+  capabilities: external_exports.object({ provider: external_exports.string().min(1), model: external_exports.string().min(1), audioConditioning: external_exports.boolean(), lipSync: external_exports.boolean(), postLipSync: external_exports.boolean(), nativeSpeech: external_exports.boolean().optional(), nativeVoiceover: external_exports.boolean().optional(), evidence: external_exports.string().min(1) }).strict().optional()
 }).strict();
 var hash = (s2) => createHash6("sha256").update(s2).digest("hex");
 var object3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
@@ -56694,7 +56977,7 @@ function currentAudio(line, character) {
       line,
       { required: character?.tts?.engine === "mlx-audio", referenceSha256: character?.voiceReference?.sha256 }
     );
-    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync7(line.audio.path) && hash(readFileSync8(line.audio.path)) === line.audio.sha256;
+    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync7(line.audio.path) && hash(readFileSync9(line.audio.path)) === line.audio.sha256;
   } catch {
     return false;
   }
@@ -56729,7 +57012,7 @@ function audioProvenanceStatus(line, character) {
   const voice = character?.tts;
   const historical = ["supertonic", "mlx"].includes(String(voice?.engine)) || voice?.engine === "elevenlabs" && ["eleven_v3", "eleven_v3_conversational", "eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"].includes(String(voice?.model));
   try {
-    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash(readFileSync8(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
+    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash(readFileSync9(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
   } catch {
   }
   return "stale_or_missing";
@@ -56749,14 +57032,18 @@ function speechVideoPlan(input, capabilities, sceneNo) {
   const scene = Array.isArray(input) ? { narration: input } : input;
   const lines = scene.narration || [];
   const onScreen = lines.some((line) => line.delivery === "on_screen");
+  const nativeVoiceover = capabilities.nativeVoiceover;
+  if (nativeVoiceover && lines.length && !capabilities.nativeSpeech)
+    throw new Error("voice_lane_required: Gemini Omni needs explicit model_generated delivery");
   const physicalSpeech = lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen");
-  if (physicalSpeech && lines.some((line) => line.delivery === "voiceover") && (capabilities.nativeSpeech || onScreen && capabilities.audioConditioning))
+  if (!nativeVoiceover && physicalSpeech && lines.some((line) => line.delivery === "voiceover") && (capabilities.nativeSpeech || onScreen && capabilities.audioConditioning))
     throw new Error("msr_speech_route: split physical dialogue and inner thoughts into separate shots; thoughts use image2video with timed TTS");
-  const mode = capabilities.nativeSpeech && physicalSpeech ? "native" : !onScreen ? "voiceover" : capabilities.audioConditioning ? "audio_conditioned" : null;
+  const mode = capabilities.nativeSpeech && (physicalSpeech || nativeVoiceover && lines.length) ? "native" : !onScreen ? "voiceover" : capabilities.audioConditioning ? "audio_conditioned" : null;
   if (!mode) throw new Error("Selected adapter cannot synchronize on-screen dialogue. Select a capable adapter; do not silently change the scene to silent acting");
   const notes = sceneShotNotes(scene);
   const astra = capabilities.provider.trim().toLowerCase() === "astra";
-  const compiled = compileVideoPrompt(scene, { action: notes.action, end: notes.end, sound: notes.sound }, {}, {
+  const nativeScene = nativeVoiceover ? { ...scene, narration: lines.map(nodeModule7.createRequire(import.meta.url)("../../skills/_shared/video-selection.js").omniSpeechLine) } : scene;
+  const compiled = compileVideoPrompt(nativeScene, { action: notes.action, end: notes.end, sound: notes.sound }, {}, {
     mode,
     measureAudio: (line) => mode === "native" ? null : measuredDuration(line),
     validateLanguage: false,
@@ -56794,7 +57081,7 @@ function speechVideoPlan(input, capabilities, sceneNo) {
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const { file: file2, win, header } = readBoard(args.path);
-  const before = readFileSync8(file2, "utf8");
+  const before = readFileSync9(file2, "utf8");
   const revision = hash(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
   if (mutates && args.expectedRevision !== revision) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
@@ -56869,10 +57156,11 @@ function manageSpeech(args, options = {}) {
       if (speechRevision(line, character(line.speaker)) !== prior) {
         const video = object3(object3(scene.visual).video);
         const binding = object3(video.speechBinding);
-        const changedRoute = speechContract().invalidateVoiceoverChange(scene, priorLines);
-        invalidated = { audio: oldAudio || null, video: changedRoute || Object.keys(video).length && (line.delivery === "on_screen" || oldDelivery === "on_screen" || Object.hasOwn(args.patch, "acting")) || ["audio_conditioned", "post_lipsync"].includes(String(binding.mode)) ? video : null, edit: true };
+        const omniTake = binding.mode === "native" && binding.provider === "gemini-omni";
+        const changedRoute = !omniTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
+        invalidated = { audio: oldAudio || null, video: omniTake || changedRoute || Object.keys(video).length && (line.delivery === "on_screen" || oldDelivery === "on_screen" || Object.hasOwn(args.patch, "acting")) || ["audio_conditioned", "post_lipsync"].includes(String(binding.mode)) ? video : null, edit: true };
         delete line.audio;
-        if (binding.mode !== "native" || line.delivery === "voiceover") line.mediaStatus = "needs_audio";
+        if (!omniTake && (binding.mode !== "native" || line.delivery === "voiceover")) line.mediaStatus = "needs_audio";
         if (invalidated.video) video.speechStatus = "stale";
         scene.speechRevision = (Number(scene.speechRevision) || 0) + 1;
       }
@@ -56884,7 +57172,7 @@ function manageSpeech(args, options = {}) {
       const voice = actor?.tts;
       const voiceErrors = voiceContract().generationVoiceErrors(voice, args.generation, line);
       if (voiceErrors.length) throw new Error("Generation arguments do not match the pinned character voice: " + voiceErrors.join("; "));
-      const bytes = readFileSync8(audioPath);
+      const bytes = readFileSync9(audioPath);
       if (!bytes.length) throw new Error("Audio file is empty");
       const generation = characterSpeechContract().verifiedSpeechGeneration(
         audioPath,
@@ -56994,7 +57282,7 @@ function manageSpeech(args, options = {}) {
       throw new Error("video_operation_missing: select the registered video tool to verify its speech capabilities");
     }
     if (verified) {
-      if (args.capabilities && (args.capabilities.provider !== verified.provider || args.capabilities.model !== verified.model || args.capabilities.audioConditioning !== verified.audioConditioning || args.capabilities.lipSync !== verified.lipSync || args.capabilities.postLipSync !== verified.postLipSync || Boolean(args.capabilities.nativeSpeech) !== Boolean(verified.nativeSpeech)))
+      if (args.capabilities && (args.capabilities.provider !== verified.provider || args.capabilities.model !== verified.model || args.capabilities.audioConditioning !== verified.audioConditioning || args.capabilities.lipSync !== verified.lipSync || args.capabilities.postLipSync !== verified.postLipSync || args.capabilities.nativeVoiceover !== void 0 && args.capabilities.nativeVoiceover !== Boolean(verified.nativeVoiceover) || Boolean(args.capabilities.nativeSpeech) !== Boolean(verified.nativeSpeech)))
         throw new Error("Caller capabilities disagree with selected adapter registry; use the registered video operation");
       args = { ...args, capabilities: verified };
     }
@@ -57004,7 +57292,7 @@ function manageSpeech(args, options = {}) {
     if (args.action === "attach_video") {
       if (!args.videoPath) throw new Error("videoPath is required");
       const videoPath = resolve6(dirname7(file2), args.videoPath);
-      const bytes = readFileSync8(videoPath);
+      const bytes = readFileSync9(videoPath);
       if (!bytes.length) throw new Error("Video file is empty");
       const videoSha256 = hash(bytes);
       const receipts = speechContract().episodeVideoReceipts(scenes, dirname7(file2), videoPath);
@@ -57016,7 +57304,7 @@ function manageSpeech(args, options = {}) {
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
         const source = binding.videoPath ?? video2.clip ?? video2.src;
         const original = typeof source === "string" ? resolve6(dirname7(file2), source) : void 0;
-        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync7(original) && hash(readFileSync8(original)) === videoSha256);
+        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync7(original) && hash(readFileSync9(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
         const other = renderedShot && renderedScene?.shots.find((shot) => shot.shot_id === card.id);
@@ -57040,7 +57328,7 @@ function manageSpeech(args, options = {}) {
       }
       const audio = selected.map(({ line }) => {
         if (native) return { lineId: line.id, revision: speechRevision(line, character(line.speaker)) };
-        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash(readFileSync8(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
+        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash(readFileSync9(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
         const errors = voiceContract().generationVoiceErrors(character(line.speaker)?.tts, line.audio.generation, line);
         if (line.audio.generation.text !== line.tts || errors.length) throw new Error("Speech generation evidence changed: " + errors.join("; "));
         return { lineId: line.id, sha256: line.audio.sha256, revision: line.audio.revision };
@@ -57089,7 +57377,7 @@ function manageSpeech(args, options = {}) {
       if (args.reuse && !tailTrim) throw new Error("Tail trim requires identical bound audio, unchanged speech/action starts and semantics, and a shorter end. Regenerate changed speech or staging.");
       let quality = { review: "not_reviewed", camera: "not_reviewed", lipSync: "not_reviewed" };
       try {
-        const receipt = JSON.parse(readFileSync8(videoPath + ".astra-job.json", "utf8"));
+        const receipt = JSON.parse(readFileSync9(videoPath + ".astra-job.json", "utf8"));
         if (receipt.sha256 === videoSha256) quality = { ...quality, speechSync: receipt.speechSync || null, selection: receipt.selection || null };
         else if (!receipt.sha256 && receipt.videoPath === videoPath)
           quality = { ...quality, unverifiedSpeechSync: receipt.speechSync || null, receiptBinding: "unverified" };
@@ -57206,7 +57494,7 @@ function manageSpeech(args, options = {}) {
     const backup = join7(work, revision + ".js");
     if (!existsSync7(backup)) writeFileSync7(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash(readFileSync8(file2)) !== revision) throw new Error("Storyboard changed during speech edit");
+    if (hash(readFileSync9(file2)) !== revision) throw new Error("Storyboard changed during speech edit");
     const tmp = file2 + "." + randomUUID6() + ".tmp";
     writeFileSync7(tmp, nextSource);
     renameSync4(tmp, file2);
@@ -57227,7 +57515,7 @@ function manageSpeech(args, options = {}) {
       ttsPlan: { generator: result.generator, generation: result.generation, speechContext }
     };
   }) : void 0;
-  return { revision: hash(readFileSync8(file2)), changed, invalidated, plan, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win }), audioProvenanceStatus: line.delivery !== "voiceover" && object3(object3(scene.visual).video).speechStatus !== "stale" && object3(object3(object3(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+  return { revision: hash(readFileSync9(file2)), changed, invalidated, plan, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || object3(object3(object3(scene.visual).video).speechBinding).provider === "gemini-omni") && object3(object3(scene.visual).video).speechStatus !== "stale" && object3(object3(object3(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }
 
 // src/video-sound.ts
@@ -57284,7 +57572,7 @@ function prepareVideoSound(tool, input, sound = {}) {
   if (sound.audioSource !== void 0 && !["video", "speech"].includes(String(sound.audioSource)))
     throw new Error("sound.audioSource must be video or speech");
   const fixedInput = ["astra_audio2video", "astra_genai_audio2video", "astra_genai_desktop_audio2video", "ltx_api_audio2video", "ltx_desktop_audio2video"].includes(tool);
-  if (["astra_genai_msr", "minimax_reference", "heygen_reference"].includes(tool) && sound.audioSource === "speech") throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
+  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === "gemini-omni" || ["astra_genai_msr", "minimax_reference", "heygen_reference"].includes(tool)) && sound.audioSource === "speech") throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
   let nativeAudio = !fixedInput && (tool !== "astra_genai_desktop_keyframes" || input.audio === true);
   if (tool.startsWith("seedance_")) {
     const model3 = input.model ?? DEFAULT_SEEDANCE_MODEL;

@@ -34,7 +34,7 @@ the last explicit change wins. Workspace edits affect future snapshots only.
 `skills/_shared/video-catalog.json` is its committed build projection for CommonJS planners.
 `node skills/_shared/model-settings.js catalog` reads the same projection.
 
-An override replaces the whole video selection; one naming Gemini Developer API Veo previews, Gemini Omni or Seedance 1.x
+An override replaces the whole video selection; one naming Gemini Developer API Veo previews, the legacy `omni` engine or Seedance 1.x
 fails with `video_engine_unsupported`. Record the user's actual instruction:
 
 ```js
@@ -269,6 +269,25 @@ request ID and reservation; the review view supplies the same-request status com
 `video_catalog {engine, operation}` returns each matching adapter's `sceneWritingGuide` with its parameters as JSON Schema: `parameters.common` holds the names that mean the same on every video adapter that takes them and `parameters.options` the adapter's own. A row whose model family has a reference page names it as `promptReference`. `video_plan` returns the ordered storyboard shots in `sceneRequest`, the selected writing rules in `promptProfile` and, in `promptGuidance`, the writing sentence for the selected model, its reference page and an `advice` entry for each count outside the range the vendor's guide recommends. Advice is said beside the plan: it never refuses one and is not part of the manifest an approval signs. The profile gives the cut timing style and reference labels for the selected operation and model version. The compiled prompt in `args.prompt` contains the actual directions. Across adapters, the compiled prompt follows the action and the cue for each change of view. Seedance uses numbered shots. The request carries the scene or part duration. Internal frame slots support reference binding and editing.
 
 Keep each physical action's starting state, performer, movement and ending state on its camera run. Write who lets go, whose hands stay clear and what moves next when that order matters. A generated take can show the correct four views and reverse one of those actions. Check the original video before selecting a take or changing a model default. A comparison can keep the model, prompt, opening picture and settings fixed while changing one supported input.
+
+## Gemini Omni 1.2 Flash
+
+An explicit `{"engine":"gemini-omni","model":"gemini-omni-1.2-flash","resolution":"720p"}`
+uses Google's paid Interactions API with `GEMINI_API_KEY` or `GOOGLE_API_KEY`.
+Respect the workspace's media route. This direct provider never replaces a failed gateway request.
+Older `omni` selections still need migration.
+
+Use `video_catalog {engine:"gemini-omni"}` and the [Omni prompt guide](../generate-cut-videos/references/prompt-gemini-omni.md).
+Episode plans require the storyboard opening. Choose `image` for a pinned start and optional end,
+or `reference` for up to six pictures including the opening guide. Text-only generation is for
+channel assets. Use 24 fps and 3–15 whole seconds, up to 10 seconds with both endpoints.
+Select `360p`, `720p`, `1080p` or `4k` with `16:9` or `9:16`.
+
+Keep the separate speech engine at `none`. A speaking scene needs
+`videoDirection.dialogueVoice:"model_generated"` and permission to use an unpinned voice.
+The provider stores background requests and returns a file URI. After an interrupted download,
+use `video_status` with `action:"refresh"` and the same request ID.
+See [requests, prices and storage](../../docs/research/2026-12-13-gemini-media/README.md#video-request-and-recovery).
 
 ## LTX and Google Cloud Veo
 
