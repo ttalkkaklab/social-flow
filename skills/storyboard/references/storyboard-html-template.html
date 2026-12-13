@@ -6809,21 +6809,21 @@ window.STORYBOARD_READY = (async function () {
       var states = revealsOf(s);
 
       h += shotBodyHtml(s, narr, no, directionIcons, grp.board, modelDirection, shotChips, attrs);
-      var shotHasPlayer = players.some(function (player) { return player.ids.includes(s.id); });
+      var shotPlayer = players.find(function (player) { return player.ids.includes(s.id); });
       if (ownCall) {
         var ownTakes = shotTakes(grp.scene, s.id);
         if (ownTakes.length) h += sceneMediaHtml({ scene: grp.scene, label: grp.scene + ' · ' + T.shotCap(no), items: [item] }, ownTakes, true);
         if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG, grp.scene, CONTENT.language, ownTakes.length > 0, undefined, { ids: [s.id] });
       } else
-      if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,shotHasPlayer);
+      if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,!!shotPlayer);
 
       h += '<div id="image-references-' + esc(s.id || '') + '"></div>';
-      // A selected part can cover several shots while each card has its own cut from the final edit.
+      // The part player covers the whole file. A timed cut still needs its own playback range.
       var cuts = s.productionPlan?.cuts;
-      var separateCut = shotHasPlayer && Array.isArray(cuts) && cuts.some(function (cut) {
-        return cut?.path && !players.some(function (player) { return player.clip === cut.path; });
+      var separateCut = shotPlayer && Array.isArray(cuts) && cuts.some(function (cut) {
+        return cut?.path && (cut.path !== shotPlayer.clip || cut.start !== undefined || cut.seconds !== undefined);
       });
-      if (!shotHasPlayer || separateCut) {
+      if (!shotPlayer || separateCut) {
         var producedCuts = productionCutsHtml(s);
         h += producedCuts || (vis.video ? '<div class="production-cut-none">' + esc(LANG === 'ko' ? '아직 제작 영상이 없습니다' : 'No production video yet') + '</div>' : '');
       }
