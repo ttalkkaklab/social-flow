@@ -29,7 +29,7 @@ After the writer or director returns, inspect the actual outputs and compare the
 
 The director owns the performed action on a timed card and the opening, action, closing state and diegetic sound on an untimed card. The older `shot_prompt` writer edits those direction fields. Changing them reopens the director review. Save the implementer’s wording with `prompt_write`.
 
-Check the implementer's output against the accepted board. Read back the requested shot image or scene/part video text with `prompt_read`. Let `shot_image` use its saved draft by omitting the prompt override during authorized generation. If image generation supplies a new reference needed by the video prompt, give its path and the current board to a fresh implementer. Route a change to story prose back to the writer, direction to the director, and prompt wording to the implementer. Report the roles actually launched, their deliverables and any pending work. A host child ID, when available, identifies the dispatch. A workflow revision identifies the artifact it checked. Independent opening readers receive their own audience packets from the coordinator.
+Check the implementer's output against the accepted board. Read back the requested image and video drafts with `prompt_read`. Match `videoPromptScope` to `storyboard_read`. For `shot`, compare each generated shot by its scene number and shot ID in `part`. Only `scene_or_part` calls share a draft. Check the generation text and revisions in Prompt and the directed shots and playback in Storyboard. Let `shot_image` use its saved draft by omitting the prompt override during authorized generation. If image generation supplies a new reference needed by the video prompt, give its path and the current board to a fresh implementer. Route a change to story prose back to the writer, direction to the director, and prompt wording to the implementer. Report the roles actually launched, their deliverables and any pending work. A host child ID, when available, identifies the dispatch. A workflow revision identifies the artifact it checked. Independent opening readers receive their own audience packets from the coordinator.
 
 Start every storyboard or video request in the project directory the user selected.
 Reuse an explicit path from the request or session, or the saved workspace of the
@@ -111,8 +111,9 @@ input validation stay. Work in this order:
    prop from the first frame. A later entrance belongs to the first guide that
    shows the person. On scene-based boards use `scene_start` and, when supported,
    `scene_end` for temporal endpoints. Preserve each setup's own composition.
-7. Save the implementer's prompt with `prompt_write`. Each shot-video call uses
-   the shot ID as `part`, its own opening positions and its total `duration`.
+7. Save the implementer's prompt with `prompt_write`. Copy `sceneNo` and `part`
+   from the matching `prompt_read.videoPrompts` row. Every shot-video call,
+   including the first, uses its shot ID as `part`, its opening positions and its `duration`.
    Keep the ordered reference descriptions free of timing instructions. On
    scene-based boards keep positions and direction with the scene or generation
    part. H3 reads one `h3Pacing.seconds` per such call.

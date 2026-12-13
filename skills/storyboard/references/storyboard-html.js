@@ -36,6 +36,15 @@ function refreshHtml(template, current) {
   return replaceEditable(titled, METADATA, 'template SB_DOC block', metadata);
 }
 
+// The template and its scripts share one interface. Updating them needs no media builds.
+function reviewShell(current) {
+  const template = fs.readFileSync(path.join(__dirname, 'storyboard-html-template.html'), 'utf8');
+  const html = current == null ? template : refreshHtml(template, current);
+  const helpers = HELPERS.map(name => [name, fs.readFileSync(path.join(__dirname, name))]);
+  helpers.push(['scene-acting.js', fs.readFileSync(path.join(__dirname, '../../_shared/scene-acting.js'))]);
+  return {html, helpers};
+}
+
 // Each background sheet's own built set (SB_DOC.locations[].manifest), with its angle sheet, paths relative to the board.
 function locationSheets(win, dir) {
   const L = require('./location-assets.js');
@@ -50,9 +59,8 @@ function locationSheets(win, dir) {
 function storyboardHtml(directory, check = false) {
   const dir = path.resolve(directory);
   const target = path.join(dir, 'storyboard.html');
-  const template = fs.readFileSync(path.join(__dirname, 'storyboard-html-template.html'), 'utf8');
   const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
-  const html = current === null ? template : refreshHtml(template, current);
+  const {html, helpers} = reviewShell(current);
   const available = ['storyboard.md', 'script.md', 'research.md', 'scenes.js'].filter(name => fs.existsSync(path.join(dir, name)));
   const win = fs.existsSync(path.join(dir, 'scenes.js')) ? require('../../autoproduce/references/cost-preview.js').readScenes(path.join(dir, 'scenes.js')) : null;
   let openingReview = {status: 'not_reviewed'};
@@ -122,8 +130,7 @@ function storyboardHtml(directory, check = false) {
   if (!check && require('./scene-delivery.js').buildAvailable(dir, Object.values(production.selectedPartVideos))) {
     production = videoReview.read(dir, win || {});
   }
-  const files = [['audience-review-data.js', previews.content], ...videoReview.exportFiles(dir, production), ['film-techniques.json', JSON.stringify({version:catalogue.VERSION, entries:catalogue.entries}, null, 2) + '\n'], ['location-review-data.js', 'window.LOCATION_REVIEW = ' + JSON.stringify(locationData).replace(/</g, '\\u003c') + ';\nwindow.LOCATION_GLB = ' + JSON.stringify(glbs) + ';\n'], ['storyboard.html', html], ['review-files.js', reviewData], ...HELPERS.map(name => [name, fs.readFileSync(path.join(__dirname, name))]),
-    ['scene-acting.js', fs.readFileSync(path.join(__dirname, '../../_shared/scene-acting.js'))],
+  const files = [['audience-review-data.js', previews.content], ...videoReview.exportFiles(dir, production), ['film-techniques.json', JSON.stringify({version:catalogue.VERSION, entries:catalogue.entries}, null, 2) + '\n'], ['location-review-data.js', 'window.LOCATION_REVIEW = ' + JSON.stringify(locationData).replace(/</g, '\\u003c') + ';\nwindow.LOCATION_GLB = ' + JSON.stringify(glbs) + ';\n'], ['storyboard.html', html], ['review-files.js', reviewData], ...helpers,
     ...ASSETS.map(name => [name, fs.readFileSync(path.join(REVIEW_ASSETS, name))])];
   const changed = files.filter(([name, content]) => {
     const file = path.join(dir, name);
@@ -168,4 +175,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { storyboardHtml, refreshHtml };
+module.exports = { storyboardHtml, refreshHtml, reviewShell };

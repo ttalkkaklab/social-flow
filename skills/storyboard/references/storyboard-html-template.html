@@ -309,7 +309,7 @@
     border-radius: 12px; box-shadow: var(--shadow);
   }
   .shot-nav-row { display: grid; min-height: 56px; grid-template-columns: 3em minmax(0, 1fr); align-items: center; gap: 4px; }
-  .shot-nav-row[hidden] { display: none; }
+  .shot-nav[hidden], .shot-nav-row[hidden] { display: none; }
   .shot-nav-label { font-size: var(--t-cap); font-weight: 700; color: var(--faint); }
   .shot-nav-links { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
   .shot-nav-group { display: flex; gap: 4px; flex: none; }
@@ -987,9 +987,9 @@
   .production-take dl { display: grid; grid-template-columns: minmax(80px, 1fr) 2fr; gap: 6px; font-size: var(--t-cap); }
   .production-take dd { margin: 0; overflow-wrap: anywhere; }
   .production-take pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; font-size: 12px; }
-  .shot-prompt + .shot-prompt { margin-top: var(--s3); }
-  .shot-prompt b { display: block; margin-bottom: 6px; font-size: var(--t-cap); color: var(--faint); }
-  .shot-prompt pre { margin: 0; max-height: 320px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: var(--sunk); font: 12px/1.55 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+  .shot-field + .shot-field { margin-top: var(--s3); }
+  .shot-field b { display: block; margin-bottom: 6px; font-size: var(--t-cap); color: var(--faint); }
+  .shot-field pre { margin: 0; max-height: 320px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: var(--sunk); font: 12px/1.55 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
   .shot-lines-head { margin-bottom: var(--s2); font-size: var(--t-micro); font-weight: 700; letter-spacing: .06em; color: var(--faint); }
   .review-shots { container-type: inline-size; }
   /* location-review-runtime.js mounts its background / cast / composition images here; the shot
@@ -3498,7 +3498,7 @@ window.STORYBOARD_READY = (async function () {
     var direction = grp.scope.videoDirection || {}, promptHtml = '';
     var sources = selected?.sources || [];
     function prompt(name, text) {
-      return text ? '<details class="scene-note scene-video-prompt"><summary>' + esc(name) + '</summary><pre>' + esc(text) + '</pre></details>' : '';
+      return text ? '<section class="scene-note scene-video-prompt"><h3>' + esc(name) + '</h3><pre>' + esc(text) + '</pre></section>' : '';
     }
     records.forEach(function (take) {
       promptHtml += prompt([take.label, take.provenance].filter(Boolean).join(' · '), take.prompt);
@@ -3508,8 +3508,7 @@ window.STORYBOARD_READY = (async function () {
       promptHtml += prompt(title + (sources.length > 1 ? ' · ' + (index + 1) : ''), source.submittedPrompt);
     });
     var plan = currentScenePlan(grp, grp.ids), draft = direction.prompt;
-    promptHtml += scenePromptSection(draft, plan, key, ' · ' + label);
-    if (plan && draft && plan.prompt !== draft) promptHtml += prompt(ko ? '스토리보드 초안' : 'Authored part prompt', draft);
+    promptHtml += scenePromptSection(draft, plan, key, ko ? '파트 영상 프롬프트' : 'Part video prompt');
     var continuity = direction.referenceContinuity || {};
     var notes = [direction.h3Pacing?.brief, continuity.opening, continuity.bridge,
       ...(continuity.groups || []).map(function (group) { return group.action; }), continuity.closing, direction.sound];
@@ -3517,21 +3516,39 @@ window.STORYBOARD_READY = (async function () {
     return promptHtml;
   }
   function sceneVideoPromptHtml(sc, grp) {
-    return scenePromptSection(sc && sc.videoDirection && sc.videoDirection.prompt, currentScenePlan(grp), grp.scene, '');
+    return scenePromptSection(sc?.videoDirection?.prompt, currentScenePlan(grp), grp.scene, LANG === 'ko' ? '씬 영상 프롬프트' : 'Scene video prompt');
   }
-  function scenePromptSection(draft, plan, key, label) {
+  function scenePromptSection(draft, plan, key, title) {
     var ko = LANG === "ko";
-    if (!plan && !(typeof draft === "string" && draft.trim())) return "";
-    if (!plan) return '<section class="scene-note scene-video-prompt">' +
-      sceneNoteHead("prompt", (ko ? "씬 영상 프롬프트" : "Scene video prompt") + label, ko ? "스토리보드 원문" : "Storyboard prompt") +
-      '<pre>' + esc(draft) + '</pre></section>';
+    var authored = typeof draft === "string" && draft.trim() && plan?.prompt !== draft ?
+      '<section class="scene-note scene-video-prompt">' + sceneNoteHead("prompt", title, ko ? "작성 원문" : "Authored prompt") +
+      '<pre>' + esc(draft) + '</pre></section>' : "";
+    if (!plan) return authored;
     var approved = ((window.VIDEO_PRODUCTION || {}).sceneApprovals || (window.VIDEO_APPROVALS || {}).scenes || {})[key];
     var status = plan.stale === null ? (ko ? "저장한 요청 · 참조 파일 미검증" : "Saved request · inputs unverified") :
       (ko ? "저장한 요청 계획" : "Saved request plan");
-    return '<section class="scene-note scene-video-prompt">' + sceneNoteHead("prompt", (ko ? "씬 영상 프롬프트" : "Scene video prompt") + label, status) +
+    return '<section class="scene-note scene-video-prompt">' + sceneNoteHead("prompt", title, status) +
       '<p>' + esc((ko ? "요청 " : "Request ") + plan.requestId) + '</p><pre>' + esc(plan.prompt) + '</pre>' +
       (approved && plan && plan.requestId === approved.requestId ? '<p>' +
-        esc((ko ? "승인 기록 · " : "Approval record · ") + approved.requestId + " · " + String(approved.at).slice(0,10)) + '</p>' : '') + '</section>';
+        esc((ko ? "승인 기록 · " : "Approval record · ") + approved.requestId + " · " + String(approved.at).slice(0,10)) + '</p>' : '') + '</section>' + authored;
+  }
+  // Build prompt cards in playback order, using the same shot membership as the take gallery.
+  function promptCardsFor(sc, grp) {
+    function history(scope) {
+      return window.VIDEO_PRODUCTION_REVIEW?.renderPrompts?.(window.VIDEO_PRODUCTION, LANG, scope) || '';
+    }
+    if (hasSceneField && !SHOT_VIDEO_BOARD) {
+      var video = grp.letter ? partPromptHtml(grp) : sceneVideoPromptHtml(sc, grp);
+      return [{target: grp.letter ? 'part-' + grp.label : 'scene-' + grp.scene, scene: grp.scene, items: grp.items,
+        video: video, includeLegacy: !video, history: history({sceneNo: grp.scene, ids: grp.ids})}];
+    }
+    return grp.items.map(function (item) {
+      var s = item.s, no = item.i + 1, ownCall = SHOT_VIDEO_BOARD && window.SHOT_VIDEO.isGeneratedShot(sc, s);
+      var video = ownCall ? scenePromptSection(s.videoDirection?.prompt, currentScenePlan(grp, [s.id]),
+        window.SCENE_PARTS.takeKey(grp.scene, s.id), LANG === 'ko' ? '샷 영상 프롬프트' : 'Shot video prompt') : '';
+      return {target: 'shot-' + no, shot: no, scene: s.scene, summary: s.summary && CONTENT.text(s.summary), items: [item],
+        video: video, includeLegacy: !ownCall, history: history(ownCall ? {sceneNo: grp.scene, ids: [s.id]} : {shotId: s.id})};
+    });
   }
   function sceneSettingsHtml(sc, grp, coverage) {
     var ko = LANG === 'ko', settings = '', controls = '';
@@ -3591,12 +3608,11 @@ window.STORYBOARD_READY = (async function () {
 
     return body ? '<div class="scene-notes">' + body + '</div>' : '';
   }
-  function sceneNotesHtml(grp, settings, audio, prompt, camera) {
+  function sceneNotesHtml(grp, settings, audio, camera) {
     var ko = LANG === "ko", prefix = "scene-notes-" + (grp.key || grp.scene);
     var tabs = [{ key: "settings", title: ko ? "설정정보" : "Settings", body: settings }];
     if (camera) tabs.push({ key: "camera", title: ko ? "카메라 연출" : "Camera direction", body: camera });
     if (audio !== null) tabs.push({ key: "sound", title: ko ? "음악·심리음" : "Music & audience sound", body: '<div class="scene-notes-grid">' + audio + '</div>' });
-    if (prompt) tabs.push({ key: "prompt", title: ko ? "영상 프롬프트" : "Video prompt", body: prompt });
     var buttons = "", panels = "";
     tabs.forEach(function (tab, i) {
       var panelId = prefix + "-" + tab.key, tabId = panelId + "-tab";
@@ -3608,7 +3624,7 @@ window.STORYBOARD_READY = (async function () {
     return '<div class="scene-workbench"><div class="scene-tab-bar"><div class="scene-tab-list" role="tablist" aria-label="' +
       esc(T.sceneNamed(grp.label || grp.scene)) + '">' + buttons + '</div></div>' + panels + '</div>';
   }
-  function shotBodyHtml(s, narr, grouped, shotNo, directionIcons, board, modelDirection, shotChips, attributeRows) {
+  function shotBodyHtml(s, narr, shotNo, directionIcons, board, modelDirection, shotChips, attributeRows) {
     board = board || window;
     var RR = window.RENDER_ROUTING, ko = LANG === "ko", fp = RR ? RR.framePlan(s) : { mode: "first" }, lane = refLane(s, fp);
     var refs = (RR ? RR.imageReferences(s) : []).filter(function (r) { return r && r.use !== "image"; });
@@ -3676,7 +3692,7 @@ window.STORYBOARD_READY = (async function () {
         (slots ? '<div class="ref-slots">' + slots + "</div>"
                : '<p class="shot-refs-none">' + (ko ? "이 모델의 현재 설정에는 참조 이미지 입력이 없습니다." : "This model and operation take no reference images.") + "</p>") + "</div>";
     }
-    // Shot cards carry story, lines and camera direction. Image prompts stay with their frames.
+    // Shot cards carry story, lines and camera direction.
     var story = s.summary ? '<p class="shot-story">' + copy(s.summary) + "</p>" : "";
     // The place and props shot_image composed into the start image (SB_DOC.locations · SB_DOC.props)
     var docName = function (list, id) { var e = (Array.isArray(list) ? list : []).filter(function (x) { return x && x.id === id; })[0]; return (e && e.name) || id; };
@@ -3692,13 +3708,8 @@ window.STORYBOARD_READY = (async function () {
     var vis = s.visual || {}, video = vis.video || {}, tl = s.timeline || {};
     function fields(rows) {
       return rows.filter(function (x) { return typeof x[1] === "string" && x[1]; })
-        .map(function (x) { return '<div class="shot-prompt"><b>' + esc(x[0]) + "</b><pre>" + esc(x[1]) + "</pre></div>"; }).join("");
+        .map(function (x) { return '<div class="shot-field"><b>' + esc(x[0]) + "</b><pre>" + esc(x[1]) + "</pre></div>"; }).join("");
     }
-    var images = fields([
-      [vis.frames && vis.frames.start && vis.frames.start === vis.bg ? (ko ? "시작 이미지 프롬프트" : "Start image prompt") : (ko ? "배경 프롬프트" : "Background prompt"), vis.bgPrompt],
-      [ko ? "종료 이미지 프롬프트" : "End image prompt", vis.endPrompt]
-    ]);
-    if (images && !sceneFrames) left += '<details class="production-review"><summary>' + (ko ? "이미지 제작 정보" : "Image generation details") + "</summary>" + images + "</details>";
     var lines = narr.length ? narr.map(function (line, j) { return speechHtml(line, j); }).join("") : '<div class="speech-silent">' + esc(T.speechSilent) + "</div>";
     var bindings = Array.isArray(video.speakerBindings) ? video.speakerBindings : [];
     if (bindings.length) lines += fields([[ko ? "화자 위치" : "Speaker positions", bindings.map(function (b) {
@@ -3709,8 +3720,6 @@ window.STORYBOARD_READY = (async function () {
     var direction = fields([[ko ? "구도" : "Framing", tl.framing], [ko ? "동작" : "Action", tl.action || (s.shot?.videoDesign || {}).action || vis.action || (video.promptSource || {}).action],
       [ko ? "마지막 동작·상태" : "Closing action or state", design.after || video.promptSource?.end],
       [SHOT_VIDEO_BOARD ? (ko ? "컷 계기 · 편집" : "Cut cue · edit") : (ko ? "샷 전환 · 영상 모델" : "Shot transition · video model"), modelDirection?.transitionCue]]);
-    var legacy = grouped ? "" : fields([[ko ? "영상 프롬프트" : "Video prompt", video.prompt || (video.speechBinding || {}).videoPrompt],
-      [ko ? "말하는 클립 프롬프트" : "Speech-clip prompt", (vis.clip || {}).prompt]]);
     function shotControl(key, label, drawing, body) {
       var icon = '<svg class="size-ico f-group" viewBox="0 0 24 24" aria-hidden="true"><path d="' + drawing + '"/></svg>';
       return detailControl('shot-content-' + shotNo + '-' + key, key, label, icon, body, true);
@@ -3719,7 +3728,7 @@ window.STORYBOARD_READY = (async function () {
       story || none(ko ? "스토리 없음" : "No story"));
     var linesButton = shotControl('lines', ko ? "대사" : "Lines", 'M4 3h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-8l-6 5v-5H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM7 8h10M7 12h7', lines);
     var directionButton = shotControl('direction', ko ? "샷 연출" : "Shot direction", 'M3 6h5m4 0h9M3 17h10m4 0h4M8 3h4v6H8zM13 14h4v6h-4z',
-      direction + legacy || none(ko ? "기록된 샷 연출 없음" : "No shot direction recorded"));
+      direction || none(ko ? "기록된 샷 연출 없음" : "No shot direction recorded"));
     // The story and the lines open the acting row; the rows already hold what the direction button lists.
     if (attributeRows) { attributeRows.place('acting', linesButton, true); attributeRows.place('acting', storyButton, true); }
     var details = attributeRows ? attributeRows.html() : '<div class="shot-detail-bar" role="group" aria-label="' +
@@ -6121,6 +6130,7 @@ window.STORYBOARD_READY = (async function () {
 
   var sceneExitPlan = window.STRUCTURE_CONTRACT?.sceneExitPlan?.(window) || {exits:new Map(), incoming:new Map()};
   var shotGroups = [];
+  var promptCards = [];
   directionOrder.forEach(function (entry) {
     var s = entry.s, i = entry.i, g = grammarOf(s, i);
     if (s.type === 'broll' && !entry.unscheduled) {
@@ -6459,6 +6469,7 @@ window.STORYBOARD_READY = (async function () {
     var entry = !lastPart && parent?.parts?.[grp.letter.charCodeAt(0) - 65]?.entryTransition;
     var partJoin = entry?.transition || 'cut';
     var sc = grp.scope || parent, coverage;
+    promptCards.push(...promptCardsFor(sc, grp));
     if (hasSceneField) {
       coverage = window.SCENE_DIRECTION.resolve(sc || {}, grp.items.map(function (item) { return item.s; }));
       var soundRow = audiencePlan.scenes.find(function (row) { return row.no === grp.scene; });
@@ -6513,7 +6524,7 @@ window.STORYBOARD_READY = (async function () {
       h += sceneNotesHtml(grp, settings, unspotted ? null :
         musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow, grp.letter ? grp : null) +
         (DOC.audioNotes?.[grp.scene] ? '<div class="note">' + copy(DOC.audioNotes[grp.scene]) + '</div>' : ''),
-        grp.letter ? partPromptHtml(grp) : sceneVideoPromptHtml(sc, grp), camera);
+        camera);
       if (window.VIDEO_PRODUCTION_REVIEW && !shotUnits) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG,
         grp.scene, CONTENT.language, takes.length > 0, DOC.scenePlayback?.[grp.scene]?.requestIds, grp.letter ? grp : null);
     }
@@ -6796,12 +6807,11 @@ window.STORYBOARD_READY = (async function () {
       var vis = s.visual || {};
       var states = revealsOf(s);
 
-      h += shotBodyHtml(s, narr, hasSceneField, no, directionIcons, grp.board, modelDirection, shotChips, attrs);
+      h += shotBodyHtml(s, narr, no, directionIcons, grp.board, modelDirection, shotChips, attrs);
       var shotHasPlayer = players.some(function (player) { return player.ids.includes(s.id); });
       if (ownCall) {
         var ownTakes = shotTakes(grp.scene, s.id);
         if (ownTakes.length) h += sceneMediaHtml({ scene: grp.scene, label: grp.scene + ' · ' + T.shotCap(no), items: [item] }, ownTakes, true);
-        h += scenePromptSection(s.videoDirection?.prompt, ownPlan, ownKey, ' · ' + T.shotCap(no));
         if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG, grp.scene, CONTENT.language, ownTakes.length > 0, undefined, { ids: [s.id] });
       } else
       if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,shotHasPlayer);
@@ -7129,6 +7139,9 @@ window.STORYBOARD_READY = (async function () {
        }).join(' · ') + '</footer>';
 
   app.innerHTML = h;
+  // An episode may renumber its scene and part links for playback after this render.
+  // Keep the original element so its displayed number and return link stay together.
+  promptCards.forEach(function (card) { card.node = document.getElementById(card.target); });
   var resolutionLabel = LANG === 'ko' ? '영상 해상도' : 'Video resolution';
   var resolutionPending = LANG === 'ko' ? '해상도 미확인' : 'Size unknown';
   function bindResolution(video, badge) {
@@ -7249,7 +7262,7 @@ window.STORYBOARD_READY = (async function () {
     });
   });
   app.querySelectorAll(".scene-tab-list").forEach(function (list) {
-    var tabs = Array.from(list.querySelectorAll('[role="tab"]')).filter(tab => !tab.getAttribute('aria-controls').endsWith('-prompt'));
+    var tabs = Array.from(list.querySelectorAll('[role="tab"]'));
     function selectTab(selected) {
       tabs.forEach(function (tab) {
         var active = tab === selected, panel = document.getElementById(tab.getAttribute("aria-controls"));
@@ -7429,12 +7442,13 @@ window.STORYBOARD_READY = (async function () {
   }
   var who = DOC.channelName || DOC.channel || THEME.brand || "";
   document.title = (visibleTitle || "Storyboard") + (who ? " — Storyboard · " + who : " — Storyboard");
+  return {cards: promptCards, byShot: SHOT_VIDEO_BOARD || !hasSceneField};
 })();
 </script>
 <link rel="stylesheet" href="./location-review.css">
 <script>
 // Mount dependent views only after font metrics and storyboard rendering settle.
-window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
+window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function (promptReview) {
   for (const src of ['./review-layout.js', './prop-sheet.js', './location-review-runtime.js']) {
     await new Promise(function (resolve, reject) {
       const script = document.createElement('script');
@@ -7548,7 +7562,7 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
     document.addEventListener('toggle', scheduleCurrent, true);
     nav.addEventListener('click', scheduleCurrent);
   }
-  if (window.SCENES) mountEpisodeStages();
+  if (window.SCENES) mountEpisodeStages(promptReview);
   document.documentElement.dataset.reviewReady = 'true';
 }).catch(function (error) {
   const notice = document.createElement('p');

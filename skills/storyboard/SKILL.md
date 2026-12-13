@@ -227,9 +227,7 @@ This pass is authoring guidance and carries no approval, score or stored-plan re
 First complete project setup and follow [production order](../_shared/production-workflow.md).
 Prepare characters with text (`character_manage`) and images (`character_panel`) → present the scenario → write the story
 (sequences → scenes → shot stories) → set each shot's characters and each character's lines →
-set each shot's icon attributes → render and inspect the Blender animatic → prepare prop and background text/images → make each
-scene’s opening and any ending image (`shot_image`) → save the opening positions and emotion in the scene’s `videoDirection`. Set `storyboard_scene.directionDefaults` before the shot images so their camera axis and lighting agree. A change of camera setup starts a new shot. A pan, tilt, dolly, zoom or an entrance during continuous filming stays on its shot. Set the total in `videoDirection.durationSeconds` or H3 pacing. Give each shot its framing, action and cut cue. Only an explicit one-take direction sets `videoDirection.oneTake`. A 15-second generation can contain several shots. Export the bundled review template. Each scene's video waits
-for the user's approval (`video_approve`); do not jump from a text plan directly to video.
+set each shot's icon attributes → render and inspect the Blender animatic → prepare prop and background text/images → set the scene’s shared axis and lighting before drawing the shot openings with `shot_image`. For `videoPromptScope:"shot"`, direct each shot’s camera, opening positions, action, closing state and duration. A new setup starts a shot. Keep an uninterrupted move and its guides together. Only legacy `scene_or_part` boards use shared opening and ending frames, `videoDirection.durationSeconds` or H3 pacing. Export the bundled review template. Obtain the user's approval with `video_approve` before generating video.
 Scenario presentation is a progress update, not an approval request. In an interactive
 session, show the premise, characters, causal sequence, ending and selection reason before
 writing the detailed board. For story-led work also state the question the viewer waits on
@@ -243,9 +241,7 @@ in that case wait for their answer. For an unattended run, save the same preview
 Deliver the shared storyboard HTML with its Blender animatic (contact sheets, and clips for moving cameras) on storyboard requests.
 Read [storyboard design](references/storyboard-design.md), generate with
 `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"`
-after changes. A custom HTML or Markdown-only
-board is not a substitute. Explicit text-only/scenario-only requests stop at that scope;
-any HTML review still uses the shared template.
+after changes. Use `--episode-only` for a single existing episode. Repeat with `--check` to check template and library freshness. Inspect the episode detail from its library link. Storyboard shows directed shots, pictures, dialogue and playback. Keep image and video prompts, including take wording and revisions, in Prompt. Check that a prompt links back to the right shot. Explicit text-only or scenario-only requests stop at that scope.
 
 The coordinator sends each assigned author the resolved path of this skill and the
 relevant sheet/design references. Relay the writer's preview and reality-check
@@ -292,9 +288,11 @@ Stop at the requested artifact without bypassing required earlier stages.
 | Within the shot | An action, sound or line can cue a move, focus pull, performance or audience effect. Use `move.on` and `focus.on` for triggers. Use the timeline for exact frames when necessary. |
 | Generation request | Model, operation, reference slots, output settings, compiled prompt, approval and receipt belong to the production plan. |
 
-For gateway H3, save the bridge and groups in `referenceContinuity` and the action, opening angle, camera path and landing on each shot. Inspect its section in the compiled `args.prompt`. For adapters that accept a complete scene prompt, have the implementer save it with `prompt_write` with changes of action, camera or speaker at the relevant shot. Use `storyboard_scene.split` only when the user requests a new story boundary. Pass the first shot ID of the second scene, give each scene its own complete prompt and plan each once. A model limit is not a story boundary: give the scene `parts` and plan each part with `video_plan` `part` (A, B…). The scene's own `videoDirection` directs part A; each later part carries its own prompt, `referenceContinuity`, `h3Pacing` or audio on `parts[].videoDirection` and inherits the scene's other direction. Give a face and its voice the same cast ID. Use `{mina.face}` or `{mina.voice}` only for references the operation can send. Once the scene's images and samples are ready, run `video_plan` with `episode`, `sceneNo`, `requestId` and `wholeScene:true`. Without an edit the planner composes the model-specific scene. Inspect `args.prompt`, `promptTemplate` and the submitted reference order. Save any revision on the scene and preview it by planning the scene again. Approve and execute the reviewed plan ID. If the route cannot render the complete scene in one call, generate it in parts; report a limit parts cannot meet, such as a one-take or a single shot longer than one call.
+Read `storyboard_read.videoPromptScope` at handoff. On `shot` boards the implementer writes one video prompt per generated shot with `prompt_write`, using the shot ID as `part` even for the first shot. Use the same ID in `video_plan`. A scene request covers its shots in order. Keep calls separate on the Prompt tab. Each shot has its own opening, guide pictures and video text.
 
-The review page groups the ordered shots, available playback and request history under each part. Its top navigation links each scene to its part cards and their individual shots. Keep the request ID with each take. The saved plan records the planned wording. A matching gateway request file supplies the submitted wording. For manually attached edits, record which source take supplied the prompt and identify any text recovered from a generation script.
+**Legacy calls (`scene_or_part` only).** For gateway H3, save the bridge and groups in `referenceContinuity` and the action, opening angle, camera path and landing on each shot. Inspect its section in the compiled `args.prompt`. For adapters that accept a complete scene prompt, have the implementer save it with `prompt_write` with changes of action, camera or speaker at the relevant shot. Use `storyboard_scene.split` only when the user requests a new story boundary. Pass the first shot ID of the second scene, give each scene its own complete prompt and plan each once. A model limit is not a story boundary: give the scene `parts` and plan each part with `video_plan` `part` (A, B…). The scene's own `videoDirection` directs part A; each later part carries its own prompt, `referenceContinuity`, `h3Pacing` or audio on `parts[].videoDirection` and inherits the scene's other direction. Give a face and its voice the same cast ID. Use `{mina.face}` or `{mina.voice}` only for references the operation can send. Once the scene's images and samples are ready, run `video_plan` with `episode`, `sceneNo`, `requestId` and `wholeScene:true`. Without an edit the planner composes the model-specific scene. Inspect `args.prompt`, `promptTemplate` and the submitted reference order. Save any revision on the scene and preview it by planning the scene again. Approve and execute the reviewed plan ID. If the route cannot render the complete scene in one call, generate it in parts; report a limit parts cannot meet, such as a one-take or a single shot longer than one call.
+
+For a legacy shared call, show the text once in Prompt under its scene or part. Keep the ordered shots and available playback in Storyboard. Keep the request ID with each take. The saved plan records the planned wording. A matching gateway request file supplies the submitted wording. For manually attached edits, record which source take supplied the prompt and identify any text recovered from a generation script.
 
 
 ## 1. Reuse the project's choices and shared cast
@@ -852,8 +850,8 @@ do not accelerate speech or discard its reaction merely to fit one model call.
 When writing each shot, choose what the audience sees first and what must become visible
 next. Decide whether blocking in one frame, a cut to a detail, a focus change or a camera
 move delivers that change. For a move, name the triggering action and where the camera
-stops. Save it in `storyboard_scene.directionDefaults.cameraMoves` and carry its marked guide frames into
-its numbered paragraph in the scene or part prompt. For a held shot, stage the action
+stops. Save the shot’s `cameraWork` and carry its marked guides into that shot’s prompt.
+Only legacy scene-based boards use `storyboard_scene.directionDefaults.cameraMoves` and numbered paragraphs. For a held shot, stage the action
 inside the crop. Check `direction.cameraConflicts` on the first direction read and after
 changing a shot. Compare guide frames for reveals that the movement names alone cannot describe.
 
@@ -890,8 +888,8 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/storyboard/references/check-story.js" storybo
 ```
 
 `--sent` prints the board's video directions and lines. Where a compiled plan matches the
-current scene or part, read its outgoing prompt alongside any lines the audience hears on
-a separate soundtrack. Keep those lines in playback order and include each line once. Ask the reader to
+current shot or legacy scene or part, read its outgoing prompt. Keep each exact line
+and its delivery in the model’s native soundtrack once, in playback order. Ask the reader to
 retell the story from it: when each scene happens against the one before and what told them,
 why each decisive choice is made, what each line refers to, what the ending changes.
 If the story turns on an exchange, have them point to what the recipient noticed, what they chose to do

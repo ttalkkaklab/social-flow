@@ -18,7 +18,7 @@ import { bindDraftCamera, microSetup, resolvedDirection, expressionWords } from 
 import { microCameraWording } from './scene-prompt-profile.js';
 import { microGuide } from './camera-guide.js';
 import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, placedJoinAudio, readOpeningReviewSummary } from './opening-review.js';
-import { refreshAudienceReview, refreshVideoReview } from './video-review.js';
+import { refreshAuthoringReview } from './video-review.js';
 import { characterPanels } from './video-image-inputs.js';
 /**
  * Storyboard module — the sequence → scene → shot data behind four tools
@@ -671,6 +671,7 @@ export function episodeCameraWording(episode) {
     }
 }
 export function boardCameraDirections(board, cameraWording) {
+    const shotOwned = shotVideo().isShotVideo(board);
     const cards = sceneRenderShots(board);
     const items = shotDirection().playbackEntries(cards).map(({ s, i, unscheduled }) => {
         const host = s.type === 'broll' && !unscheduled && s.after !== undefined ? s.after : i;
@@ -685,7 +686,7 @@ export function boardCameraDirections(board, cameraWording) {
         let groups;
         try {
             // A camera part is one model call: a scene or its part, or each shot of a shot-video board.
-            groups = shotVideo().isShotVideo(board) ? members.map(item => ({ letter: String(item.s.id), items: [item] })) : reviewParts(scene, members);
+            groups = shotOwned ? members.map(item => ({ letter: item.s.id, items: [item] })) : reviewParts(scene, members);
         }
         catch (error) {
             // A draft may name a part boundary whose shot has not been written yet.
@@ -695,9 +696,11 @@ export function boardCameraDirections(board, cameraWording) {
         const plan = sceneCameraPlan(scene, groups.length ? groups : [{ items: members }]);
         const issues = [...new Set(plan.parts.flatMap(part => part.issue ? [part.issue] : []))];
         summaries.push({ sceneNo: scene.no, moves: plan.moves, ...(issues.length ? { issues } : {}) });
-        cameraParts.push(...plan.parts.map(part => ({ sceneNo: scene.no, ...part, shots: part.shots.map(shot => microSetup(shot, cameraWording)) })));
+        // Empty scenes and inserts in playback order have no shot prompt to write.
+        const calls = shotOwned ? plan.parts.filter(p => p.part && p.shots.length === 1 && p.shots[0].shotId === p.part) : plan.parts;
+        cameraParts.push(...calls.map(part => ({ sceneNo: scene.no, ...part, shots: part.shots.map(shot => microSetup(shot, cameraWording)) })));
     }
-    return { sceneCameraRanges: summaries, cameraParts };
+    return { videoPromptScope: shotOwned ? 'shot' : 'scene_or_part', sceneCameraRanges: summaries, cameraParts };
 }
 /** What holds one call's authored prompt after a write, the same holder before it, and the shots that call covers. */
 export function promptHolder(before, after, sceneNo, part) {
@@ -723,13 +726,14 @@ export function bindScenePrompt(scene, cards, plan, prompt) {
 /** Read plans and recorded evidence without claiming to have inspected media or validated reviews. */
 export function readStoryboard(args) {
     const { win, file, sha256 } = readBoard(args.path);
-    const { sceneCameraRanges } = boardCameraDirections(win);
+    const { sceneCameraRanges, videoPromptScope } = boardCameraDirections(win);
     // The direction plan alone, small enough to read whole: no tree, catalogue or review context.
     if (args.level === 'direction') {
         const sceneExits = contract().sceneEditReview(win, undefined, placedJoinAudio(win, dirname(file)));
-        return { file, sha256, format: String(win.FORMAT ?? 'shorts-9x16'), direction: shotDirection().facts(win), sceneCameraRanges, sceneExits, sceneExitFindings: contract().sceneEditFindings(sceneExits) };
+        return { file, sha256, format: String(win.FORMAT ?? 'shorts-9x16'), direction: shotDirection().facts(win), videoPromptScope, sceneCameraRanges, sceneExits, sceneExitFindings: contract().sceneEditFindings(sceneExits) };
     }
     const result = contract().outline(win, args.level);
+    result.videoPromptScope = videoPromptScope;
     result.sceneCameraRanges = sceneCameraRanges;
     const story = win.STORY;
     const selected = hookContract().catalog.find(row => row.id === story?.primaryHookType);
@@ -2334,8 +2338,7 @@ export function applyStoryboard(args, opts = {}) {
         catch { /* nothing to clean */ }
         throw err;
     }
-    refreshVideoReview(dirname(dirname(file)));
-    refreshAudienceReview(dirname(file));
+    Object.assign(result, refreshAuthoringReview(dirname(dirname(file))));
     result.written = true;
     return result;
 }

@@ -135,13 +135,24 @@ test('a story-first shot with no performance reads from its action and lines', (
   assert.deepEqual(inspectStory(w).map(f => /^story-first board with no performance record/.test(f)), [true]);
   assert.deepEqual(storyPerformance({...w, STORY:{version:'story-v2'}}), []);
 });
-test('--sent prints the faces shot_characters stores, as the video prompt reads them', t => {
+test('--sent reads faces and the authored prompt for each call in playback order', t => {
   const dir = mkdtempSync(path.join(tmpdir(),'sent-faces-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
   const file = path.join(dir,'scenes.js');
-  writeFileSync(file, 'window.SCENES = ' + JSON.stringify([{type:'points', scene:1, id:'s0001',
-    visual:{action:'She touches the gap.', character:['seoyun'], expression:{seoyun:'eyes wide, half a step back'}}}]));
-  assert.match(execFileSync(process.execPath,[path.join(root,'check-story.js'),file,'--sent'],{encoding:'utf8'}), /faces: seoyun — eyes wide, half a step back/);
+  const data = 'window.STRUCTURE = {scenes:[{no:1,videoDirection:{prompt:"Shared call."}}]};\nwindow.SCENES = ' +
+    JSON.stringify([{type:'points', scene:1, id:'s0001', videoDirection:{prompt:'Show her hand.'},
+      visual:{action:'She touches the gap.', character:['seoyun'], expression:{seoyun:'eyes wide, half a step back'}}},
+      {type:'points',scene:1,id:'s0002',videoDirection:{prompt:'Follow her gaze.'}}]);
+  const read = () => execFileSync(process.execPath,[path.join(root,'check-story.js'),file,'--sent'],{encoding:'utf8'});
+  writeFileSync(file, data);
+  const legacy = read();
+  assert.match(legacy, /faces: seoyun — eyes wide, half a step back/);
+  assert.match(legacy, /Shared call/);
+  assert.doesNotMatch(legacy, /authored shot prompt/);
+  writeFileSync(file, 'window.STORY = {shotVideoVersion:2};\n' + data);
+  const shots = read();
+  assert.match(shots, /s0001.*Show her hand.*s0002.*Follow her gaze/s);
+  assert.doesNotMatch(shots, /Shared call/);
 });
 test('events in one take and across cuts can carry independent non-overlapping dramatic beats', () => {
   const w = board();

@@ -10,11 +10,13 @@ function shotPromptItems(visual, includeVideo, word) {
     [word('샷 참조 이미지 초안','Shot reference image draft'),drafts.shot_reference],
     [word('생성한 시작 이미지 프롬프트','Generated opening image prompt'),visual.bgPrompt],
     [word('생성한 종료 이미지 프롬프트','Generated closing image prompt'),visual.endPrompt],
-    [word('영상 프롬프트','Video prompt'),includeVideo && visual.video?.prompt]
+    ...(visual.guideFrames || []).map((frame,i) => [word('보조 구도 이미지','Guide image') + ' · ' + (frame.id || i+1),frame.prompt]),
+    [word('영상 프롬프트','Video prompt'),includeVideo && (visual.video?.prompt || visual.video?.speechBinding?.videoPrompt || visual.prompt)],
+    [word('말하는 클립 프롬프트','Speech-clip prompt'),includeVideo && visual.clip?.prompt]
   ];
   return items.filter(([,text]) => typeof text === 'string' && text.trim());
 }
-function mountEpisodeStages() {
+function mountEpisodeStages({cards, byShot}) {
   const board = document.getElementById('app');
   const workflow = document.createElement('section');
   board.before(workflow);
@@ -167,7 +169,9 @@ function mountEpisodeStages() {
     const segment = id.startsWith('stage-') ? id.slice(6) : '';
     const legacy = {board:'storyboard',prompts:'prompt',settings:'glossary'};
     const tab = keys.indexOf(Object.hasOwn(legacy,segment) ? legacy[segment] : segment);
-    const target = id && document.getElementById(id);
+    // Old scene bookmarks open the first matching shot or part.
+    const target = id && (document.getElementById(id) || (/^prompt-scene-\d+$/.test(id) &&
+      document.querySelector('[data-prompt-scene="' + id.slice('prompt-scene-'.length) + '"]')));
     const owner = target ? panels.findIndex(panel => panel.contains(target)) : -1;
     show(tab >= 0 ? tab : owner >= 0 ? owner : lastViewed);
     if (!target || tab >= 0) return;
@@ -196,92 +200,93 @@ function mountEpisodeStages() {
     tabs[i].focus({preventScroll:true});
     list.scrollIntoView({block:'center'});
   };
-  const title = document.createElement('h2'); title.textContent = word('씬·파트별 제작 프롬프트','Scene and part prompts'); prompts.append(title);
+  const title = document.createElement('h2');
+  title.textContent = byShot ? word('샷별 제작 프롬프트','Shot prompts') : word('씬·파트별 제작 프롬프트','Scene and part prompts');
+  prompts.append(title);
   const nav = document.createElement('nav');
   nav.className = 'shot-nav';
-  nav.setAttribute('aria-label',word('프롬프트 씬 바로가기','Prompt scenes'));
-  nav.innerHTML = '<div class="shot-nav-row"><span class="shot-nav-label">' + word('씬','Scene') + '</span><div class="shot-nav-links"></div></div>';
+  nav.setAttribute('aria-label',byShot ? word('샷별 프롬프트 바로가기','Jump to shot prompts') : word('프롬프트 씬 바로가기','Prompt scenes'));
+  const unit = byShot ? word('샷','Shot') : word('씬','Scene');
+  nav.innerHTML = '<div class="shot-nav-row"><span class="shot-nav-label">' + unit + '</span><div class="shot-nav-links"></div></div>';
   const strip = nav.querySelector('.shot-nav-links');
   const entries = new Map();
   prompts.prepend(nav);
-  const groups = board.querySelectorAll('details.scene-band, article.scene:not(.scene-band article)');
-  const sceneNumbers = new Set((window.STRUCTURE?.scenes || []).map(scene => String(scene.no)));
-  const recordFor = node => window.SCENES[Number(node.id.slice(5)) - 1];
-  for (const band of groups) {
-    const singleShot = band.matches('article.scene');
-    const shots = singleShot ? [band] : Array.from(band.querySelectorAll('article.scene'));
-    const number = band.closest('[id^="scene-"]')?.id.slice(6);
-    const scene = number && (sceneNumbers.has(number) || shots.some(node => String(recordFor(node)?.scene) === number)) ? number : null;
-    const block = document.createElement('article');
-    block.className = 'scene-band ep-prompt-card';
-    if (scene && !entries.has(scene)) {
-      block.id = 'prompt-scene-' + scene;
-      block.tabIndex = -1;
-      const link = document.createElement('a');
-      link.href = '#' + block.id;
-      link.textContent = scene;
-      link.setAttribute('aria-label',word('씬 ','Scene ') + scene);
-      link.title = band.querySelector('.scene-band-title')?.textContent.trim() || link.getAttribute('aria-label');
-      strip.append(link);
-      entries.set(scene,{block,link});
-    }
-    const header = document.createElement('div');
-    header.className = 'scene-band-head';
-    const bandHead = band.querySelector(':scope > .scene-band-head');
-    const main = document.createElement('div');
-    main.className = 'scene-band-main';
-    for (const node of bandHead?.querySelectorAll('.scene-band-kicker, .scene-band-title, .scene-band-synopsis') || []) {
-      main.append(node.cloneNode(true));
-    }
-    if (bandHead && scene) header.append(bandHead.querySelector('.sn').cloneNode(true),main,bandHead.querySelector('.scene-band-stats').cloneNode(true));
-    else if (shots.length) header.textContent = shots.map(shot => shot.id.replace('shot-',word('샷 ','Shot '))).join(', ');
-    else header.textContent = band.id.replace('shot-',word('샷 ','Shot '));
+  for (const card of cards) {
     const body = document.createElement('div');
     body.className = 'scene-band-body ep-prompt-content';
-    block.append(header,body);
-    const promptTab = band.querySelector('.scene-tab-list [aria-controls$="-prompt"]');
-    if (promptTab) {
-      const old = document.getElementById(promptTab.getAttribute('aria-controls'));
-      for (const disclosure of old.querySelectorAll('details.scene-video-prompt')) {
-        const section = document.createElement('section');
-        section.className = disclosure.className;
-        const caption = document.createElement('h3');
-        caption.textContent = disclosure.querySelector('summary').textContent;
-        section.append(caption,disclosure.querySelector('pre'));
-        disclosure.replaceWith(section);
-      }
-      body.append(...old.childNodes); old.remove(); promptTab.remove();
-    }
-    for (const shot of shots) {
-      const record = recordFor(shot)?.visual || {};
-      const items = shotPromptItems(record,!promptTab,word);
+    body.innerHTML = card.video;
+    for (const {s,i} of card.items) {
+      const items = shotPromptItems(s.visual || {},card.includeLegacy,word);
       if (!items.length) continue;
-      const detail = document.createElement('section'), caption = document.createElement('h3');
+      const detail = document.createElement('section');
       detail.className = 'scene-note scene-video-prompt';
-      caption.textContent = shot.id.replace('shot-',word('샷 ','Shot ')) + word(' 제작 프롬프트',' production prompts'); detail.append(caption);
+      if (!byShot) {
+        const caption = document.createElement('h3');
+        caption.textContent = word('샷 ','Shot ') + (i+1) + word(' 제작 프롬프트',' production prompts');
+        detail.append(caption);
+      }
       for (const [label,text] of items) {
         const name = document.createElement('b'), pre = document.createElement('pre');
         name.textContent = label; pre.textContent = text; detail.append(name,pre);
       }
       body.append(detail);
     }
+    if (card.history) body.insertAdjacentHTML('beforeend',card.history);
     if (!body.children.length) {
-      if (!scene && shots.every(node => recordFor(node)?.type === 'outro')) continue;
+      if (card.items.length && card.items.every(({s}) => s.type === 'outro' && s.scene == null)) continue;
       const pending = document.createElement('p');
       pending.textContent = word('작성된 프롬프트가 없습니다.','Awaiting prompts.');
       body.append(pending);
     }
-    const back = document.createElement('a'); back.href = '#' + band.id;
-    back.textContent = scene ? word('스토리보드에서 이 장면 보기','View scene on storyboard') : word('스토리보드에서 샷 보기','View shot on storyboard');
-    body.append(back); prompts.append(block);
+    const target = card.node?.id || card.target;
+    const scene = card.node?.closest('[id^="scene-"]')?.id.slice(6) ?? card.scene;
+    const block = document.createElement('article');
+    block.className = 'scene-band ep-prompt-card';
+    block.id = 'prompt-' + target;
+    block.tabIndex = -1;
+    if (scene != null) block.dataset.promptScene = scene;
+    const header = document.createElement('div');
+    header.className = 'scene-band-head';
+    const main = document.createElement('div');
+    main.className = 'scene-band-main';
+    if (byShot) {
+      const number = document.createElement('span');
+      number.className = 'sn';
+      number.innerHTML = '<small>' + unit + '</small><b>' + card.shot + '</b>';
+      const context = document.createElement('span');
+      context.className = 'scene-band-kicker';
+      context.textContent = [scene != null && word('씬 ','Scene ') + scene,card.items[0].s.id].filter(Boolean).join(' · ');
+      const summary = document.createElement('span');
+      summary.className = 'scene-band-title';
+      summary.textContent = card.summary || unit + ' ' + card.shot;
+      main.append(context,summary);
+      header.append(number,main);
+    } else {
+      const head = card.node.querySelector(':scope > .scene-band-head');
+      for (const node of head.querySelectorAll('.scene-band-kicker, .scene-band-title, .scene-band-synopsis')) main.append(node.cloneNode(true));
+      header.append(head.querySelector('.sn').cloneNode(true),main,head.querySelector('.scene-band-stats').cloneNode(true));
+    }
+    const key = byShot ? card.shot : scene;
+    if (!entries.has(key)) {
+      const link = document.createElement('a');
+      link.href = '#' + block.id;
+      link.textContent = byShot ? String(key).padStart(2,'0') : key;
+      link.setAttribute('aria-label',unit + ' ' + key);
+      link.title = main.querySelector('.scene-band-title')?.textContent.trim() || link.getAttribute('aria-label');
+      strip.append(link);
+      entries.set(key,{block,link});
+    }
+    const back = document.createElement('a'); back.href = '#' + target;
+    back.textContent = byShot ? word('스토리보드에서 샷 보기','View shot on storyboard') : word('스토리보드에서 이 장면 보기','View scene on storyboard');
+    body.append(back); block.append(header,body); prompts.append(block);
   }
   if (!entries.size) nav.hidden = true;
-  if (!groups.length) {
+  if (!board.querySelector('details.scene-band, article.scene')) {
     const empty = document.createElement('p');
     empty.textContent = word('씬과 샷을 작성하면 여기에 표시됩니다.','Scenes and shots will appear here as they are written.');
     board.replaceChildren(empty);
   }
-  if (!prompts.querySelector('.ep-prompt-card')) {
+  if (!entries.size) {
     const empty = document.createElement('p');
     empty.textContent = word('씬을 연출한 뒤 제작 프롬프트를 작성합니다.','Production prompts follow the directed scenes.');
     prompts.append(empty);

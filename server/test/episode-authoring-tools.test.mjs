@@ -12,6 +12,7 @@ import { reviewedFixture, setupProject, synopsisFixture, storyStages, readFixtur
 import { manageProject } from '../dist/project.js';
 import { readBoard } from '../dist/storyboard.js';
 import glossary from '../../skills/_shared/episode-authoring/glossary.js';
+import review from '../../skills/storyboard/references/storyboard-html.js';
 
 async function call(name, args) {
   const result = await ROUTES[name](args);
@@ -88,6 +89,11 @@ test('a scheduled B-roll breaks the camera range between consecutive storyboard 
   assert.deepEqual(prompts.sceneCameraRanges[0].moves[0].ranges, [{firstShot:1,lastShot:1},{firstShot:2,lastShot:2}]);
   assert.deepEqual(prompts.videoCameraPlans[0].shots.map(shot => shot.shotId), ['first','second']);
   assert.match(prompts.videoCameraPlans[0].cameraPromptIssue,/expected 2 numbered shot paragraphs/);
+  writeFileSync(join(dir,'scenes.js'),'window.STORY = {shotVideoVersion:2};\nwindow.SCENES = '+JSON.stringify(cards)+
+    ';\nwindow.STRUCTURE = {scenes:[{no:1}],sequences:[{id:"q1",scenes:[1]}]};');
+  const perShot = await call('prompt_read',{episode});
+  assert.deepEqual(perShot.videoPrompts.map(p => p.part),['first','second']);
+  assert.deepEqual(perShot.videoCameraPlans.map(p => p.part),['first','second']);
 });
 
 test('a shot-video board reads and saves one video prompt per shot, bound to that shot\'s camera work', async t => {
@@ -102,6 +108,8 @@ test('a shot-video board reads and saves one video prompt per shot, bound to tha
   assert.deepEqual(first.videoCameraPlans.map(({part,shots}) => [part,shots.map(s=>[s.shotId,s.technique])]),
     [['s0001',[['s0001','camera.static']]], ['s0002',[['s0002','camera.side-tracking']]]]);
   assert.deepEqual(first.videoPrompts, [{sceneNo:1,part:'s0001',prompt:null},{sceneNo:1,part:'s0002',prompt:null}]);
+  assert.equal(first.videoPromptScope,'shot');
+  assert.equal((await call('storyboard_read',{path:dir,level:'direction'})).videoPromptScope,first.videoPromptScope);
   const packet = await call('scene_camera_review',{action:'prepare',episode,sceneNo:1});
   await call('scene_camera_review',{action:'record',episode,sceneNo:1,expectedRevision:packet.revision,review:{reviewer:'Independent reader',independent:true,verdict:'ready',
     assessments:[{shotIds:['s0001','s0002'],observation:'The desk holds, then the camera drifts with the key.',alternative:'One wide hold.',reason:'The drift carries the eye to the courier.'}]}});
@@ -109,15 +117,32 @@ test('a shot-video board reads and saves one video prompt per shot, bound to tha
   await assert.rejects(write([{sceneNo:1,prompt:'The key drops.'}]), /scene_shot_required/);
   await assert.rejects(write([{sceneNo:1,part:'B',prompt:'The key drops.'}]), /scene_shot_required/);
   await assert.rejects(write([{sceneNo:1,part:'s0002',prompt:'The camera stays locked off while the courier catches the key.'}]), /scene_camera_conflict/);
-  await write([{sceneNo:1,part:'s0002',prompt:'The courier catches the key.'}]);
+  review.storyboardHtml(dir);
+  const page = join(dir,'storyboard.html'), tabs = join(dir,'episode-review-tabs.js');
+  const alias = join(episode,'../../storyboards/key/index.html');
+  const current = readFileSync(page,'utf8').replace(/<title>.*?<\/title>/,'<title>The key</title>');
+  writeFileSync(page,current.replace('function promptCardsFor(', 'function obsoleteCards('));
+  writeFileSync(tabs,'// Old review renderer');
+  writeFileSync(join(dir,'video-production-data.js'),'// Outdated take selection');
+  const receipt = await write([{sceneNo:1,part:'s0002',prompt:'The courier catches the key.'}]);
+  assert.equal(receipt.reviewWarning,undefined);
+  assert.ok(readFileSync(page,'utf8') === current);
+  assert.match(readFileSync(alias,'utf8'),/<title>The key<\/title>[\s\S]*function promptCardsFor/);
+  assert.ok(readFileSync(tabs).equals(readFileSync(new URL('../../skills/storyboard/references/episode-review-tabs.js',import.meta.url))));
+  assert.match(readFileSync(join(dir,'video-production-data.js'),'utf8'),/^window.VIDEO_PRODUCTION = /);
+  assert.deepEqual(review.storyboardHtml(dir,true),[]);
   const saved = readBoard(dir).win;
   assert.match(saved.SCENES[1].videoDirection.prompt,/^\[Storyboard camera\] [^\n]*the courier[^\n]*\nThe courier catches the key\.$/);
   assert.equal(saved.SCENES[0].videoDirection, undefined);
   assert.equal(saved.STRUCTURE.scenes[0].videoDirection.prompt, undefined);
   // The sentences a plan writes for a held shot are accepted as that shot's prompt.
   const next = await call('prompt_read',{episode});
-  await call('prompt_write',{episode,expectedSha256:next.sha256,expectedBoardRevision:next.boardRevision,
+  writeFileSync(alias,'<p>Hand-authored review</p>');
+  const savedWithWarning = await call('prompt_write',{episode,expectedSha256:next.sha256,expectedBoardRevision:next.boardRevision,
     videoPrompts:[{sceneNo:1,part:'s0001',prompt:'Hold the camera fixed for this setup. The key drops.\nPlay the described actions in order.'}]});
+  assert.equal(savedWithWarning.written,true);
+  assert.match(savedWithWarning.reviewWarning,/hand-authored/);
+  assert.equal(readFileSync(alias,'utf8'),'<p>Hand-authored review</p>');
   assert.match(readBoard(dir).win.SCENES[0].videoDirection.prompt,/^\[Storyboard camera\] [^\n]*\nHold the camera fixed for this setup\. The key drops\.\nPlay the described actions in order\.$/);
 });
 
@@ -132,6 +157,7 @@ test('Prompt routes compare both revisions and save only the requested frames, s
   writeFileSync(file,Object.entries(boards).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v)+';').join('\n'));
   const read = () => call('prompt_read',{episode});
   const first = await read();
+  assert.equal(first.videoPromptScope,'scene_or_part');
   assert.deepEqual(first.videoCameraPlans.map(({part,shots}) => [part,shots.map(s=>[s.shotId,s.technique])]), [
     ['A',[['s0001','camera.static']]], ['B',[['s0002','camera.pan-right']]], ['C',[['s0003','camera.static']]],
   ]);
@@ -151,6 +177,7 @@ test('Prompt routes compare both revisions and save only the requested frames, s
   await assert.rejects(write({imagePromptDrafts, expectedSha256:undefined}), /expectedSha256/);
   await assert.rejects(write({imagePromptDrafts, expectedBoardRevision:undefined}), /expectedBoardRevision/);
   await assert.rejects(write({imagePromptDrafts, videoPrompts:[{sceneNo:1,part:'D',prompt:'Invalid.'}]}), /Unknown scene part/);
+  await assert.rejects(write({videoPrompts:[{sceneNo:1,part:'B-roll',prompt:'Invalid.'}]}), /Unknown scene part/);
   await assert.rejects(write({imagePromptDrafts:[{...imagePromptDrafts[0],id:'s0002'}]}), /scene_image_scope/);
   await assert.rejects(write({videoPrompts:[{sceneNo:1,prompt:'One'},{sceneNo:1,part:'A',prompt:'Two'}]}), /Duplicate/);
   assert.equal(readFileSync(file,'utf8'),source);
@@ -219,7 +246,7 @@ async function reviewedSequence(t) {
 }
 
 test('a reviewed v2 proposal writes one shot for multiple story beats with no per-picture clock', async t => {
-  const {dir,board} = await reviewedSequence(t);
+  const {episode,dir,board} = await reviewedSequence(t);
   await board('storyboard_scene',{shotVideoVersion:2,scenes:[]});
   await board('storyboard_scene',{scenes:[{no:1,sequence:'q1',place:'Bus stop',time:'Morning',speakers:[],
     render:{mode:'generated_video',purpose:'live_action',reason:'See the same coin change hands.'},
@@ -228,6 +255,10 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
       {key:'gift',summary:'she pays his, walks home.',opening:'The child closes his hand.',scenarioEvents:['gift']}],
     summary:'She gives her fare to the child.',event:'The child takes the coin.',exitTransition:{transition:'end'}}]});
   const expectedSha256 = readBoard(dir).sha256;
+  const empty = await call('prompt_read',{episode});
+  assert.equal(empty.videoPromptScope,'shot');
+  assert.deepEqual(empty.videoPrompts,[]);
+  assert.deepEqual(empty.videoCameraPlans,[]);
   const draft = [{scene:1,summary:'She gives him the coin and walks home.',place:'Bus stop',duration:14,
     cameraWork:{technique:'camera.static',reason:'Both hands remain in view.'},
     boundaryBefore:{kind:'scene_start',reason:'Show both riders and the fare.'},
@@ -253,9 +284,16 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   await assert.rejects(confirm([{...draft[0],duration:13}],proposed.proposalId), /shot_plan_stale/);
   await assert.rejects(board('storyboard_shot',{completeScene:1,shots:[]}), /moment_missing/);
   assert.equal(readBoard(dir).sha256,expectedSha256);
+  review.storyboardHtml(dir);
+  const page = join(dir,'storyboard.html');
+  writeFileSync(page,readFileSync(page,'utf8').replace('function promptCardsFor(', 'function obsoleteCards('));
   await confirm(draft,proposed.proposalId);
+  assert.ok(readFileSync(page,'utf8').includes('function promptCardsFor('));
+  assert.ok(readFileSync(join(episode,'../../storyboards/key/index.html'),'utf8').includes('function promptCardsFor('));
   const {win} = readBoard(dir);
   assert.equal(win.SCENES.length,1);
+  const prompts = await call('prompt_read',{episode});
+  assert.deepEqual(prompts.videoPrompts,[{sceneNo:1,part:win.SCENES[0].id,prompt:null}]);
   assert.deepEqual(win.SCENES[0].moments,draft[0].moments);
   assert.deepEqual(win.SCENES[0].visual.guideFrames.map(g=>g.momentIds),[['palm'],['pass'],['gift']]);
   assert.equal(win.SCENES[0].shot.cameraWork.technique,'camera.static');
