@@ -77,9 +77,15 @@ function sceneSpeechRoute(scene, cards, selection, planning = true) {
       throw new Error('scene_speech_audio: Gemini Omni only renders its native soundtrack');
     if (lines.length && !generated && planning)
       throw new Error('voice_lane_required: Gemini Omni has no pinned voice input. Set dialogueVoice to model_generated only when an unpinned voice is acceptable.');
-    const opening = scene.frames?.start || cards.some(card => card.visual?.frames?.start || card.visual?.bg ||
-      card.referenceImage || card.timeline?.images?.some(image => image.role === 'start'));
+    const first = cards[0], last = cards.at(-1);
+    const opening = scene.frames?.start || first?.timeline?.images?.find(pin => pin.role === 'start')?.path ||
+      first?.visual?.frames?.start || first?.visual?.bg;
+    const ending = scene.frames?.end || last?.timeline?.images?.find(pin => pin.role === 'end')?.path || last?.visual?.frames?.end;
+    // Interpolation only takes its two endpoints. Other required poses need ordered references.
     const references = scene.speakerReferences?.length || visible || cards.some(card =>
+      card.referenceImage && card.referenceImage !== opening ||
+      card.visual?.guideFrames?.some(frame => (frame.required || frame.cameraAnchor) && frame.path &&
+        frame.path !== opening && frame.path !== ending) ||
       card.visual?.frames?.mode === 'reference' || card.visual?.characterInputs?.length ||
       card.visual?.references?.some(ref => ['both','video'].includes(ref.use)) ||
       card.timeline?.images?.some(pin => ['face','outfit','prop','location'].includes(pin.role)) ||

@@ -2793,10 +2793,10 @@ test('a v2 run carries every unillustrated state through H3, LTX and Seedance ev
  }
 });
 
-async function ballShot(t) {
+async function ballShot(t,video={operation:'reference',engine:'astra-genai',model:'minimax-h3',resolution:'544x960'}) {
  const {momentImageBasis} = await import('../dist/shot-image-basis.js');
  const {shotComposition} = await import('../dist/shot-composition.js');
- const f=fixture(t,{operation:'reference',engine:'astra-genai',model:'minimax-h3',resolution:'544x960'});
+ const f=fixture(t,video);
  const dir=path.join(f.episode,'storyboard');
  const moments=['The ball leaves the floor.','The ball touches the white line.','The ball comes to rest.']
    .map((visible,i)=>({id:'m'+i,beatKey:'b'+i,visible,pictureNeed:i?'required':'opening'}));
@@ -6524,6 +6524,20 @@ test('Gemini Omni automatically routes a speaking character portrait to the subj
   const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'portrait'});
   assert.equal(plan.tool,'gemini_omni_reference');
   assert.deepEqual(plan.args.referenceImagePaths.map(file=>path.basename(file)),['face.png','opening.png']);
+});
+
+test('Gemini Omni automatically binds required poses on a silent continuous shot',async t=>{
+  const {card,plan}=await ballShot(t,{engine:'gemini-omni',model:'gemini-omni-1.2-flash',resolution:'720p'});
+  card.duration=4;
+  const result=plan();
+  assert.equal(result.tool,'gemini_omni_reference');
+  assert.deepEqual(result.requiredPictures.map(row=>row.role),['opening','guide-2','guide-3']);
+  assert.deepEqual(result.args.referenceImagePaths.map(file=>path.basename(file)),['pose-1.png','pose-2.png','opening.png']);
+  const {sceneSpeechRoute}=require('../../skills/_shared/scene-cast.js');
+  const route=guide=>sceneSpeechRoute({frames:{start:'a.png',end:'z.png'}},
+    [{visual:{guideFrames:[guide]}}],{engine:'gemini-omni'}).operation;
+  assert.equal(route({path:'z.png',cameraAnchor:'end'}),'image');
+  assert.equal(route({path:'mid.png',cameraAnchor:'middle'}),'reference');
 });
 
 test('Gemini Omni transmits ordered subject pictures and the scene opening as a guide', t => {

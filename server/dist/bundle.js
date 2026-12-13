@@ -100375,8 +100375,10 @@ var require_scene_cast = __commonJS({
           throw new Error("scene_speech_audio: Gemini Omni only renders its native soundtrack");
         if (lines.length && !generated && planning)
           throw new Error("voice_lane_required: Gemini Omni has no pinned voice input. Set dialogueVoice to model_generated only when an unpinned voice is acceptable.");
-        const opening = scene.frames?.start || cards.some((card) => card.visual?.frames?.start || card.visual?.bg || card.referenceImage || card.timeline?.images?.some((image2) => image2.role === "start"));
-        const references = scene.speakerReferences?.length || visible || cards.some((card) => card.visual?.frames?.mode === "reference" || card.visual?.characterInputs?.length || card.visual?.references?.some((ref) => ["both", "video"].includes(ref.use)) || card.timeline?.images?.some((pin) => ["face", "outfit", "prop", "location"].includes(pin.role)) || (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
+        const first = cards[0], last = cards.at(-1);
+        const opening = scene.frames?.start || first?.timeline?.images?.find((pin) => pin.role === "start")?.path || first?.visual?.frames?.start || first?.visual?.bg;
+        const ending = scene.frames?.end || last?.timeline?.images?.find((pin) => pin.role === "end")?.path || last?.visual?.frames?.end;
+        const references = scene.speakerReferences?.length || visible || cards.some((card) => card.referenceImage && card.referenceImage !== opening || card.visual?.guideFrames?.some((frame2) => (frame2.required || frame2.cameraAnchor) && frame2.path && frame2.path !== opening && frame2.path !== ending) || card.visual?.frames?.mode === "reference" || card.visual?.characterInputs?.length || card.visual?.references?.some((ref) => ["both", "video"].includes(ref.use)) || card.timeline?.images?.some((pin) => ["face", "outfit", "prop", "location"].includes(pin.role)) || (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
         const operation2 = selection.operation ?? (references ? "reference" : opening ? "image" : "text");
         return { speakers: [...new Set(lines.map((line) => line.speaker))], operation: operation2, mode: lines.length ? "generated" : "picture", external: false };
       }
@@ -107135,7 +107137,7 @@ var require_video_selection = __commonJS({
         const people = [...new Set(members.flatMap((s2) => [s2.visual?.character ?? [], s2.visual?.bystanders ?? []].flat().map((c) => typeof c === "string" ? c : c.id)))];
         for (const id4 of scene.shotUnit ? [] : scene.frames !== void 0 ? cast.speakers : people) if (!positions.some((p) => p.character === id4))
           throw new Error("openingPositions: describe where " + id4 + " starts, including an off-screen start");
-        timed = Boolean(scene.frames !== void 0 || members.some((s2) => s2.referenceImage) || members.length > 1 || scene.videoDirection.audio || scene.videoDirection.keyframes?.length || scene.videoDirection.oneTake || scene.videoDirection.fps || members.some((s2) => s2.timeline || s2.visual?.frames?.keyframes || s2.visual?.frames?.storyboardKeyframes));
+        timed = Boolean(scene.frames !== void 0 || members.some((s2) => s2.referenceImage || selection.engine === "gemini-omni" && s2.visual?.guideFrames?.some((frame2) => frame2.required || frame2.cameraAnchor)) || members.length > 1 || scene.videoDirection.audio || scene.videoDirection.keyframes?.length || scene.videoDirection.oneTake || scene.videoDirection.fps || members.some((s2) => s2.timeline || s2.visual?.frames?.keyframes || s2.visual?.frames?.storyboardKeyframes));
         const pinned = !scene.videoDirection.audio && selection.engine === "astra-genai" && selection.model === "ltx-2.5-22b-distilled" && ["reference", "image", void 0].includes(selection.operation);
         const authoredFrames = framePlan(first);
         const opening2 = scene.shotUnit ? scene.frames?.start : scene.frames?.start ?? first.timeline?.images?.find((p) => p.role === "start")?.path ?? authoredFrames.start;
