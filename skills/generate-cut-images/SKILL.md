@@ -202,6 +202,12 @@ fit a rectangle. Do not guess coordinates without viewing the actual source.
 
 ## Targeted revisions
 
+For a new Codex image on a version 2 shot, draw the guides in order. Each later
+guide uses the current opening and the preceding guide when they are distinct.
+For a match across a cut, pass `matchShot` with the earlier shot ID whose last
+picture shows the same cast and wardrobe. Check those pictures before reuse.
+The current guide controls the pose, framing and who appears.
+
 For a correction to an existing frame, call `shot_image` with `editExisting:true`.
 Write only the requested change in `prompt`; use `preserve` for explicit invariants.
 For facial identity or character likeness corrections, also pass `faceCharacter` with the visible character ID. The model receives the saved frame first and the registered face panel second. Keep the frame’s wardrobe and composition. For a new shot, compose with the cast panels even when the previous shot supplies continuity. For other targeted edits the saved frame is the sole image input. Its dimensions are reused unless `size` is
