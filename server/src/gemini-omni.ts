@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { completeVideo, inspectMedia } from './video-probe.js';
 import { z } from 'zod';
 import { bareFilenameSchema } from './media-utils.js';
 import { geminiInputs, geminiJson, geminiOutput, geminiRequest, geminiInteraction, geminiUsageUsd } from './gemini-media.js';
@@ -38,17 +40,22 @@ export function buildOmniBody(args:Request) {
     response_format:{type:'video', delivery:'uri', resolution:args.resolution, duration:args.durationSeconds + 's', aspect_ratio:args.aspectRatio}};
 }
 
-async function readVideo(uri:string):Promise<Buffer | undefined> {
+export async function verifyOmniVideo(file:string) {
+  completeVideo(await inspectMedia(file, 'Gemini Omni', true), 'Gemini Omni');
+}
+
+async function readVideo(uri:string):Promise<Buffer | 'failed' | undefined> {
   const match = /^(?:https:\/\/generativelanguage\.googleapis\.com\/v1beta\/)?files\/([a-zA-Z0-9_-]+)(?::download)?(?:\?alt=media)?$/.exec(uri);
   if (!match) throw new Error('Unexpected Gemini Files URI');
   const resource = 'files/' + match[1];
   const file = await (await geminiRequest(resource)).json() as {state:string};
   if (file.state === 'PROCESSING') return;
+  if (file.state === 'FAILED') return 'failed';
   if (file.state !== 'ACTIVE') throw new Error('Gemini file unavailable: ' + file.state);
   return Buffer.from(await (await geminiRequest(resource + ':download?alt=media')).arrayBuffer());
 }
 
-export async function pollOmni(id:string):Promise<VendorPoll> {
+export async function pollOmni(id:string, prompt?:string):Promise<VendorPoll> {
   const response = await geminiRequest('interactions/' + encodeURIComponent(id));
   const result = geminiInteraction.parse(await response.json());
   if (result.id !== id || result.model && result.model !== OMNI_MODEL) throw new Error('Gemini interaction mismatch');
@@ -59,18 +66,20 @@ export async function pollOmni(id:string):Promise<VendorPoll> {
   try { part = geminiOutput(result,'video'); }
   catch { return {state:'failed', error:'Gemini completed without one video output'}; }
   const bytes = part.data ? Buffer.from(part.data,'base64') : await readVideo(part.uri ?? '');
+  if (bytes === 'failed') return {state:'failed', error:'Gemini file processing failed'};
   if (!bytes) return {state:'running'};
   if (bytes.length < 12 || bytes.toString('ascii',4,8) !== 'ftyp') throw new Error('Invalid Gemini MP4');
-  return {state:'done', bytes, meta:{model:OMNI_MODEL, usage:result.usage, usageUsd:geminiUsageUsd(result.usage,'video',OMNI_RATES)}};
+  return {state:'done', bytes, meta:{model:OMNI_MODEL, sha256:createHash('sha256').update(bytes).digest('hex'),
+    promptSha256:prompt && createHash('sha256').update(prompt).digest('hex'), usage:result.usage, usageUsd:geminiUsageUsd(result.usage,'video',OMNI_RATES)}};
 }
 
 export async function generateOmni(args:Request):Promise<VendorResult> {
   let body:string;
   try { requireGeminiKey(); body = geminiJson(buildOmniBody(args)); }
   catch (error) { return {success:false,terminal:true,error:String(error)}; }
-  return runVendorJob({vendor:'Gemini Omni', outputPath:args.outputPath ?? process.cwd(), filename:args.filename ?? 'omni-' + Date.now() + '.mp4',
+  return runVendorJob({vendor:'Gemini Omni', verify:verifyOmniVideo, outputPath:args.outputPath ?? process.cwd(), filename:args.filename ?? 'omni-' + Date.now() + '.mp4',
     submit:async () => {
       const response = await geminiRequest('interactions',body);
       return z.object({id:z.string().min(1)}).parse(await response.json()).id;
-    }, poll:pollOmni});
+    }, poll:id=>pollOmni(id,args.prompt)});
 }

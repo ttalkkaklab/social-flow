@@ -47,7 +47,7 @@ const ltx = {
 const omni = {
   engine:'gemini-omni', deployment:'gemini-interactions-v1beta', voice:'none' as const,
   configured:() => Boolean(config.geminiApiKey), modelConstraints:OMNI_CONSTRAINTS,
-  seconds:omniSeconds, poll:(_:Input,id:string) => pollOmni(id),
+  seconds:omniSeconds, poll:(args:Input,id:string) => pollOmni(id,String(args.prompt)),
 };
 const omniPreflight = (args:Parameters<typeof buildOmniBody>[0]) => geminiJson(buildOmniBody(args));
 const veo = {

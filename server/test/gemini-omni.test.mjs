@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,7 +37,8 @@ test('Gemini Omni distinguishes two frames from two subjects before submission',
 
 test('Gemini Omni saves the accepted ID before polling and retries only reads',async t=>{
   const dir = fixture(t), calls = [], ids = [];
-  const mp4 = Buffer.from('AAAAFGZ0eXBpc29tAAAAAGlzb20=','base64');
+  const mp4 = execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=64x64:r=24:d=1',
+    '-c:v','libx264','-threads','1','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1']);
   t.mock.method(globalThis,'setTimeout',fn=>queueMicrotask(fn));
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     calls.push({url:String(url),init});
@@ -75,11 +77,26 @@ test('Gemini Omni waits for Files and restricts both the file URI and redirect d
   await assert.rejects(pollOmni('job'),/Files URI/);
   uri = 'files/ready';
   assert.equal((await pollOmni('job')).state,'running');
+  state = 'FAILED';
+  assert.deepEqual(await pollOmni('job'),{state:'failed',error:'Gemini file processing failed'});
   state = 'ACTIVE';
   await assert.rejects(pollOmni('job'),/download redirect/);
   target = 'https://storage.googleapis.com/signed/path';
   assert.equal((await pollOmni('job')).state,'done');
   assert.deepEqual(storage,[[target,undefined]]);
+});
+
+test('Gemini Omni refuses a header without decodable frames and preserves the original file',async t=>{
+  const outputPath=fixture(t), file=join(outputPath,'old.mp4');
+  writeFileSync(file,'keep');
+  t.mock.method(globalThis,'setTimeout',fn=>queueMicrotask(fn));
+  t.mock.method(globalThis,'fetch',async()=>Response.json({id:'bad',status:'completed',
+    steps:[{type:'model_output',content:[{type:'video',data:'AAAAFGZ0eXBpc29tAAAAAGlzb20='}]}]}));
+  const result=await generateOmni(omniTextSchema.parse({prompt:'Waves.',filename:'old.mp4',outputPath}));
+  assert.equal(result.terminal,false);
+  assert.equal(result.providerId,'bad');
+  assert.match(result.error,/Gemini Omni/);
+  assert.equal(readFileSync(file,'utf8'),'keep');
 });
 
 test('Gemini Omni stops before a missing key, redacts refusals and never repeats an uncertain POST',async t=>{

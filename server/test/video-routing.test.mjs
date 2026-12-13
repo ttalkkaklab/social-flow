@@ -6483,12 +6483,40 @@ test('Gemini Omni plans native speech, keeps voice samples off the wire and resu
       steps:[{type:'model_output',content:[{type:'video',uri:'https://generativelanguage.googleapis.com/v1beta/files/test:download?alt=media'}]}]});
     if (url.endsWith('/files/test')) return Response.json({state:'ACTIVE'});
     assert.ok(url.endsWith('/files/test:download?alt=media'));
-    return new Response(writeTinyMp4(f.episode,'omni-fixture.mp4',6));
+    return new Response(execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=64x64:r=24:d=6',
+      '-f','lavfi','-i','sine=d=6','-c:v','libx264','-threads','1','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1']));
   });
   const receipt=await videoStatus({episode:f.episode,requestId:'omni',action:'refresh'});
   assert.equal(receipt.status,'completed');
   assert.equal(receipt.settledUsd,0.60015);
   assert.equal(urls.length,3);
+  const dir=path.join(f.episode,'storyboard');
+  const file=path.join(thought.args.outputPath,thought.args.filename);
+  const mediaSha256=digest(fs.readFileSync(file));
+  const {selected}=await videoStatus({episode:f.episode,requestId:'omni',planId:thought.id,action:'select_take',mediaSha256});
+  assert.deepEqual(selected.nativeSpeechShotIds,['s1']);
+  card.visual.video.clip=path.relative(dir,file);
+  card.sound={audioSource:'video'};
+  const check=()=>require('../../skills/produce/references/prepare-source-audio.js').checkAssemblyRoutes(f.board,dir);
+  assert.equal(check().nativeSceneSpeech.get('s1').sha256,mediaSha256);
+  card.narration[0].tts='Changed.';
+  assert.throws(check,/scene_take_soundtrack/);
+});
+
+test('Gemini Omni automatically routes a speaking character portrait to the subject inputs',t=>{
+  const f=fixture(t,{engine:'gemini-omni',model:'gemini-omni-1.2-flash',resolution:'720p'}, {}, {engine:'none'});
+  fs.writeFileSync(path.join(f.episode,'storyboard/face.png'),png);
+  f.board.SB_DOC={characters:[{id:'hero',panels:{face:'face.png'}}]};
+  const scene={no:1,speakers:['hero'],frames:{start:'opening.png'},speakerReferences:[{character:'hero',path:'face.png'}],
+    videoDirection:{openingPositions:[{character:'hero',images:[1],position:'At the door.'}],emotion:'Relieved.',dialogueVoice:'model_generated'}};
+  f.board.STRUCTURE={scenes:[scene]};
+  const card=f.board.SCENES[0]; f.board.SCENES=[card];
+  card.duration=4;card.shot={size:'ms',angle:'eye'};card.visual.action='The host waves.';
+  card.narration=[{speaker:'hero',delivery:'on_screen',tts:'Come in.'}];
+  f.save();
+  const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'portrait'});
+  assert.equal(plan.tool,'gemini_omni_reference');
+  assert.deepEqual(plan.args.referenceImagePaths.map(file=>path.basename(file)),['face.png','opening.png']);
 });
 
 test('Gemini Omni transmits ordered subject pictures and the scene opening as a guide', t => {
@@ -6541,4 +6569,34 @@ test('Gemini Omni keeps text-only requests on channel assets and settles an epis
   assert.deepEqual(calls,['POST','GET']);
   const receipt=await videoStatus({episode:f.episode,requestId:'lake'});
   assert.equal(receipt.settledUsd,0.24015);
+  const file=path.join(plan.args.outputPath,plan.args.filename);
+  fs.writeFileSync(file,'corrupt');
+  await assert.rejects(f.execute(plan,dispatchVideo),/video_output_unverified/);
+  const recovered=await videoStatus({episode:f.episode,requestId:'lake',action:'refresh'});
+  assert.equal(recovered.status,'completed');
+  assert.equal(recovered.settledUsd,receipt.settledUsd);
+  assert.deepEqual(fs.readFileSync(file),clip);
+  assert.deepEqual(calls,['POST','GET','GET']);
+});
+
+test('Gemini Omni records a channel asset interaction before the first status check',async t=>{
+  const f=fixture(t,{engine:'gemini-omni',model:'gemini-omni-1.2-flash',resolution:'720p'}, {}, {engine:'none'});
+  const outputPath=path.join(f.root,'data/c/assets'), old=config.geminiApiKey, timer=setTimeout;
+  config.geminiApiKey='fixture';
+  t.after(()=>{config.geminiApiKey=old;});
+  const calls=[], observed=[];
+  const read=()=>fs.readFileSync(path.join(outputPath,'.work/video-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
+  t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>timer(fn,ms===10000?0:ms,...args));
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    calls.push(init.method);
+    if(init.method==='POST')return Response.json({id:'asset-id',status:'in_progress'});
+    observed.push(read()[0].providerId);
+    throw new Error('timeout');
+  });
+  const result=await routeLegacyVideo('gemini_omni_text2video',{prompt:'Waves.',outputPath,filename:'wave.mp4'},dispatchVideo);
+  assert.equal(result.isError,true);
+  assert.match(result.content[0].text,/asset-id.*terminal=false/);
+  assert.deepEqual(calls,['POST','GET','GET']);
+  assert.deepEqual(observed,['asset-id','asset-id']);
+  assert.deepEqual(read().map(r=>[r.kind,r.providerId]),[['channel_asset_submission','asset-id'],['channel_asset','asset-id']]);
 });

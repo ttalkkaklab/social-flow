@@ -79,8 +79,11 @@ function sceneSpeechRoute(scene, cards, selection, planning = true) {
       throw new Error('voice_lane_required: Gemini Omni has no pinned voice input. Set dialogueVoice to model_generated only when an unpinned voice is acceptable.');
     const opening = scene.frames?.start || cards.some(card => card.visual?.frames?.start || card.visual?.bg ||
       card.referenceImage || card.timeline?.images?.some(image => image.role === 'start'));
-    const references = cards.some(card => card.visual?.frames?.mode === 'reference' ||
-      card.visual?.references?.some(ref => ['both','video'].includes(ref.use)));
+    const references = scene.speakerReferences?.length || visible || cards.some(card =>
+      card.visual?.frames?.mode === 'reference' || card.visual?.characterInputs?.length ||
+      card.visual?.references?.some(ref => ['both','video'].includes(ref.use)) ||
+      card.timeline?.images?.some(pin => ['face','outfit','prop','location'].includes(pin.role)) ||
+      (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
     const operation = selection.operation ?? (references ? 'reference' : opening ? 'image' : 'text');
     return {speakers:[...new Set(lines.map(line => line.speaker))], operation, mode:lines.length ? 'generated' : 'picture', external:false};
   }

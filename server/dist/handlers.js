@@ -113,7 +113,9 @@ function elevenlabsMeta(result) {
 }
 /** A vendor result as a tool result; terminal tells video_execute that no job is left running. */
 function vendorReport(result) {
-    return result.success ? { ...text(JSON.stringify(result)), ...(typeof result.meta.usageUsd === 'number' ? { usageUsd: result.meta.usageUsd } : {}) } : { ...text(result.error, true), terminal: result.terminal };
+    return result.success ? { ...text(JSON.stringify(result)), ...(typeof result.meta.usageUsd === 'number' ? { usageUsd: result.meta.usageUsd } : {}) }
+        : { ...text(result.error + (result.providerId ? '\nProvider ID: ' + result.providerId + ' (terminal=' + result.terminal + ')' : ''), true),
+            terminal: result.terminal, ...(result.providerId ? { providerId: result.providerId } : {}) };
 }
 function seedanceMeta(result) {
     const tokens = result.completionTokens === undefined

@@ -28,6 +28,7 @@ import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { buildMinimaxBody, minimaxImg2VideoSchema, minimaxReferenceSchema } from './minimax-video.js';
 import { checkHeygenInputs, heygenImg2VideoSchema, heygenReferenceSchema } from './heygen-video.js';
 import { checkSeedanceReferenceTasks, seedanceReferenceSchema, pollSeedanceTask, probeVideo, verifySeedanceVideo, SEEDANCE_MODEL_SPECS, DEFAULT_SEEDANCE_MODEL, type SeedanceModel } from './seedance-client.js';
+import { verifyOmniVideo } from './gemini-omni.js';
 import { saveVendorOutput } from './vendor-video.js';
 import { resolveOutputFile } from './media-utils.js';
 import { quoteVideo, type VideoQuote } from './video-pricing.js';
@@ -93,6 +94,7 @@ interface Context {
   legacyVoiceMix?: boolean;
   sceneMusicDecision?: 'score' | 'native' | 'none';
   nativeEpisodeSpeech?: boolean;
+  authoredTurns?: {shotId:string; lineId?:string; speaker:string; delivery:string; voiceoverKind?:string; text:string; speechRevision:string}[];
   speechRoute?: SpeechRoute;
   sceneNo?: number; part?: string; sceneOwnsFrames?: boolean; timed?: boolean; shotIds?: string[]; sceneDirection?: SceneVideoDirection; sceneMembers?: Record<string, unknown>[];
   episode: string; shotId: string; selection: Selection; source: string; revision: string;
@@ -377,6 +379,7 @@ export interface VideoPlan {
   sceneNo?: number; part?: string; shotIds?: string[]; sceneDurationSeconds?: number;
   /** The earlier camera runs contributing to this call. Count attempts per source when a shot is restaged. */
   sourceShotIds?: string[];
+  authoredTurns?:Context['authoredTurns'];
   sourceBeatKeys?: string[];
   /** What `POST /v1/generations/validate` compiled a GenAI scene to when it was planned. Said with the plan, outside the manifest an approval covers. */
   sceneValidation?: ReturnType<typeof checkSceneValidation>;
@@ -688,6 +691,16 @@ async function checkCompletedMedia(plan:VideoPlan, jobId?:string) {
   }
   if (plan.mlxDeployment) {
     verifyFasth3Delivery(plan);
+    return;
+  }
+  if (plan.selection.engine === 'gemini-omni' && jobId) {
+    const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
+    const job = await videoStatus({episode:plan.episode,requestId:plan.requestId});
+    const result = (job.result as ToolResult | undefined)?.content[0];
+    const receipt = result?.type === 'text' ? JSON.parse(result.text) : undefined;
+    if (receipt?.providerId !== jobId || receipt?.meta?.sha256 !== mediaHash(target))
+      throw new Error('video_output_unverified: refresh the existing Gemini Omni interaction');
+    await verifyOmniVideo(target);
     return;
   }
   if (plan.selection.engine === 'seedance' && jobId) {
@@ -2462,7 +2475,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     verifyDistinctSamples(voices.map(v => ({speaker:v!.speaker, path:v!.reference!.path})));
   }
   const quote = quoteFor(planTool, args);
-  const body = { ...take, ...(motionReferences ? {motionReferences} : {}), ...(input.wholeScene ? {wholeScene:true as const} : {}), ...(tool === 'fasth3_omni_reference' && sceneRequest ? {mlxDeployment:{endpoint:mlxServeUrl(), renderFrames:Number(args.numFrames), deliveryFrames:sceneRequest.frameCount}} : {}), ...(characterBindings ? {characterBindings} : {}), ...(cast.length ? {characterInputs:cast} : {}), ...(sceneRequest ? { sceneRequest: { ...sceneRequest, prompt:sceneTool ? resolveScenePlaceholders(String(args.prompt), sceneLabels(genaiSceneSchema.parse(args))) : String(args.prompt) } } : {}),
+  const body = { ...take, ...(context.authoredTurns?.length ? {authoredTurns:context.authoredTurns} : {}), ...(motionReferences ? {motionReferences} : {}), ...(input.wholeScene ? {wholeScene:true as const} : {}), ...(tool === 'fasth3_omni_reference' && sceneRequest ? {mlxDeployment:{endpoint:mlxServeUrl(), renderFrames:Number(args.numFrames), deliveryFrames:sceneRequest.frameCount}} : {}), ...(characterBindings ? {characterBindings} : {}), ...(cast.length ? {characterInputs:cast} : {}), ...(sceneRequest ? { sceneRequest: { ...sceneRequest, prompt:sceneTool ? resolveScenePlaceholders(String(args.prompt), sceneLabels(genaiSceneSchema.parse(args))) : String(args.prompt) } } : {}),
     ...(authored ? {authoredPrompt:input.prompt, ...(promptIssues!.length ? {promptIssues} : {})} : {}),
     version: 1 as const, episode: context.episode, shotId: context.shotId, requestId: input.requestId, tool: planTool, args,
     ...(imageBindings ? {imageBindings} : {}),
@@ -2800,20 +2813,31 @@ async function dispatchChannelAsset(tool: string, args: Record<string, unknown>,
   const selection = read.config?.models?.video;
   if (!selection) throw new Error(`project_setup_required: ${read.status}; save .social-flow/models.json before generating channel assets`);
   requireSupportedSelection(selection);
-  const bound = { ...bindSelection(tool, args, selection), outputPath: output };
+  const bound:Record<string,unknown> = { ...bindSelection(tool, args, selection), outputPath: output };
+  const assets = path.join(root, ...path.relative(root, output).split(path.sep).slice(0, 3));
+  const file = path.join(assets, '.work/video-requests.jsonl');
+  let providerId:string | undefined;
   const startedAt = Date.now();
   let ok = false;
   try {
-    const result = await dispatch(tool, bound);
+    const result = selection.engine === 'gemini-omni' ? await videoEvents.run({
+      submitted(id) {
+        providerId = id;
+        try {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.appendFileSync(file, JSON.stringify({ts:new Date().toISOString(),kind:'channel_asset_submission',tool,
+            providerId,outputPath:output,filename:bound.filename,selection}) + '\n');
+        } catch { throw new Error('Could not record Gemini interaction ' + id + '. Recover it without resubmitting.'); }
+      },
+      usage() {},
+    }, () => dispatch(tool, bound)) : await dispatch(tool, bound);
     ok = !result.isError;
     return result;
   } finally {
-    const assets = path.join(root, ...path.relative(root, output).split(path.sep).slice(0, 3));
-    const file = path.join(assets, '.work/video-requests.jsonl');
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.appendFileSync(file, JSON.stringify({ ts: new Date().toISOString(), kind: 'channel_asset', tool, ok, ms: Date.now() - startedAt,
-        ...priceOf(tool, bound), outputPath: output, selection, source: 'workspace_settings' }) + '\n');
+        ...priceOf(tool, bound), outputPath: output, providerId, selection, source: 'workspace_settings' }) + '\n');
     } catch (error) {
       // A record write must never take down a call that already cost money.
       console.error('[social-flow] could not write the channel-asset video record: ' + (error instanceof Error ? error.message : String(error)));
@@ -2944,8 +2968,9 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
   if (input.action === 'refresh' && job) {
     if (job.status === 'failed') throw new Error('video_request_failed: nothing to recover; plan a new requestId');
     const seedance = job.tool.startsWith('seedance_');
+    const omni = job.tool.startsWith('gemini_omni_');
     const localH3 = job.tool === 'fasth3_omni_reference';
-    if (job.status === 'completed' && !seedance && !localH3 && job.tool !== 'higgsfield_scene' && !['astra_genai_msr','astra_genai_img2video','astra_genai_audio2video','astra_genai_scene'].includes(job.tool)) return job;
+    if (job.status === 'completed' && !seedance && !omni && !localH3 && job.tool !== 'higgsfield_scene' && !['astra_genai_msr','astra_genai_img2video','astra_genai_audio2video','astra_genai_scene'].includes(job.tool)) return job;
     const hosted = HOSTED_VIDEO_ROUTES[job.tool];
     if (!hosted && !seedance && !localH3 && !job.tool.startsWith('astra_genai_desktop_') && !['astra_genai_text2video', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_msr', 'astra_genai_scene'].includes(job.tool)) throw new Error('video_refresh_unsupported: use provider-specific recovery');
     const plan: VideoPlan = JSON.parse(fs.readFileSync(path.join(episode, '.work/video-routing/plans', job.planId + '.json'), 'utf8'));
@@ -2989,15 +3014,14 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
       })}));
     }
     if (job.status === 'completed') {
-      if (!seedance) { await checkCompletedMedia(plan,job.providerId); const check=recordVoiceCheck(plan); refreshVideoReview(episode); return {...job,voiceReferenceCheck:check}; }
-      const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
-      try { await verifySeedanceVideo(target); const voiceReferenceCheck=recordVoiceCheck(plan); refreshVideoReview(episode); return {...job,voiceReferenceCheck}; }
+      if (!seedance && !omni) { await checkCompletedMedia(plan,job.providerId); const check=recordVoiceCheck(plan); refreshVideoReview(episode); return {...job,voiceReferenceCheck:check}; }
+      try { await checkCompletedMedia(plan,job.providerId); const voiceReferenceCheck=recordVoiceCheck(plan); refreshVideoReview(episode); return {...job,voiceReferenceCheck}; }
       catch {
         videoTransaction(episode, current => {
           const item = current.jobs[requestId];
           if (item.status === 'completed') {
             item.status = 'submission_unknown';
-            item.evidence = 'Saved Seedance video is missing or unreadable; recover using its provider ID';
+            item.evidence = 'Saved ' + (omni ? 'Gemini Omni' : 'Seedance') + ' video is missing or unreadable; recover using its provider ID';
             delete item.finishedAt;
           }
         });
@@ -3020,7 +3044,7 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
           });
         }
       }
-      const output = observed.state === 'done' ? await saveVendorOutput(observed, target, job.providerId, seedance ? verifySeedanceVideo : undefined) : null;
+      const output = observed.state === 'done' ? await saveVendorOutput(observed, target, job.providerId, seedance ? verifySeedanceVideo : omni ? verifyOmniVideo : undefined) : null;
       if (output && !output.success) return { ...await videoStatus({episode, requestId}), recovery: output.error };
       const durationError = output && await adaptiveSeedanceOutputError(plan);
       if (output && !durationError) recordVoiceCheck(plan);

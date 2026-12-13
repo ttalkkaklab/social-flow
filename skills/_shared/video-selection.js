@@ -260,8 +260,15 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   const route = speechRoute ? {...savedSelection, operation:speechRoute.operation} : selectOperation(savedSelection, members, scene);
   const omittedSheets = selectionOnly || cast?.frameOnly || members.some(card => card.visual?.video?.referenceLayout) ? undefined :
     require('./scene-cast.js').projectShotSheets(members, scene, board, path.join(root,'storyboard'), route, preview, nativeEpisodeSpeech);
-  if (scene && savedSelection.engine === 'gemini-omni')
+  let authoredTurns;
+  if (scene && savedSelection.engine === 'gemini-omni') {
+    const {speechRevision} = require('./speech-contract.js');
+    authoredTurns = storedMembers.flatMap(card => orderedSpeech(card).filter(line => line.tts?.trim()).map(line => ({
+      shotId:card.id, lineId:line.id, speaker:line.speaker, delivery:line.delivery, voiceoverKind:line.voiceoverKind,
+      text:line.tts, speechRevision:speechRevision(line),
+    })));
     members = members.map(card => ({...card,narration:card.narration?.map(omniSpeechLine)}));
+  }
   const direction = scene?.videoDirection;
   const sceneSeconds = savedSelection.engine === 'astra-genai' && savedSelection.model === 'minimax-h3' ? undefined : direction?.durationSeconds;
   if (sceneSeconds && members.some(card => card.duration === undefined)) {
@@ -362,7 +369,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   if (scene?.music?.decision === 'native' && !h3Scene && !selectionOnly)
     throw new Error('scene_native_music_unsupported: the native music decision requires gateway MiniMax H3. Choose a separate score or an unscored scene for this model.');
   const h3Music = h3Scene ? {sceneMusicDecision: scene.music?.decision} : {};
-  return { episode: root, shotId, selection, source, ...h3Music, ...(omittedSheets?.length ? {omittedSheets} : {}), nativeEpisodeSpeech, ...(cast?.unavailableActionFaces.length ? {unavailableActionFaces:cast.unavailableActionFaces} : {}),
+  return { episode: root, shotId, selection, source, ...h3Music, authoredTurns, ...(omittedSheets?.length ? {omittedSheets} : {}), nativeEpisodeSpeech, ...(cast?.unavailableActionFaces.length ? {unavailableActionFaces:cast.unavailableActionFaces} : {}),
     ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
     ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
     revision: hash({ ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,

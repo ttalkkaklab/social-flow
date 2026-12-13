@@ -125,7 +125,7 @@ function isFinishedTake(original, candidate) {
   return Boolean(finishedTakeReceipt(original, candidate));
 }
 
-// Whole-scene H3 takes carry their own speech. Match the actual board clip and
+// H3 and Gemini Omni takes carry their own speech. Match the actual board clip and
 // ordered lines before allowing its soundtrack to replace an external recording.
 function selectedNativeSpeech(board, win) {
   const verified=new Map(), shots=win.SCENES ?? [];
