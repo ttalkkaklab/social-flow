@@ -402,12 +402,19 @@ test('a split edit exports every selected H3 generation and invalidates the grou
  }]]));
  const shotBoard={SCENES:board.SCENES,STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1}]},
   SB_DOC:{scenePlayback:{1:mixed},partReviewTakes:selections}};
- const assembled=()=>review.scenePlayback(review.read(dir,shotBoard),mixed,1,shots);
- assert.equal(assembled(),clip);
+ const exported=review.read(dir,shotBoard);
+ const assembled=(report=review.read(dir,shotBoard))=>review.scenePlayback(report,mixed,1,shots);
+ assert.equal(assembled(exported),clip);
+ assert.ok(Object.values(exported.sceneTakes).every(unit=>unit.takes.every(take=>take.clip!==clip)));
  mixed.sourceSha256.reverse();
+ assert.equal(assembled(exported),undefined);
  assert.equal(assembled(),undefined);
  mixed.sourceSha256.reverse();
+ shots.reverse();
+ assert.equal(assembled(exported),undefined);
+ shots.reverse();
  mixed.sha256=digest('replaced');
+ assert.equal(assembled(exported),undefined);
  assert.equal(assembled(),undefined);
  mixed.sha256=edit.finalEdit.sha256;
  fs.writeFileSync(path.join(dir,sources[0].clip),'changed');

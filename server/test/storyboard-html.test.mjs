@@ -617,6 +617,36 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   assert.doesNotMatch(reordered, /id="part-2[AB]"/);
 });
 
+test('a stale scene edit cannot become the latest shot or a final video by matching a fallback path', t => {
+  const dir = mkdtempSync(join(tmpdir(),'scene-edit-gallery-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const edit = {path:'mix.mp4',shots:['first','second'],sha256:createHash('sha256').update('mix').digest('hex'),
+    sourceSha256:['a'.repeat(64),'b'.repeat(64)]};
+  writeFileSync(join(dir,edit.path),'mix');
+  const DOC = {scenePlayback:{2:edit}}, SCENES = edit.shots.map(id => ({id,scene:2}));
+  const report = review.read(dir,{SCENES,SB_DOC:DOC,STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:2}]}});
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url),'utf8');
+  const section = (start,end) => template.slice(template.indexOf(start),template.indexOf(end,template.indexOf(start)));
+  const gallery = section('  function sceneNoteHead','  function shotBodyHtml') +
+    'var h = "", players = scenePlayers(grp, []);' +
+    section('      var scLen = dir?.h3Pacing','      // A shot-video scene runs') +
+    section('      var takes = shotUnits ?', '      var settings = sceneSettingsHtml') + 'h';
+  const render = () => runInNewContext(gallery, {
+    window:{VIDEO_PRODUCTION_REVIEW:review,VIDEO_PRODUCTION:report,REVIEW_SCENE_TAKES:report.sceneTakes,
+      SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js')},
+    grp:{scene:2,items:SCENES.map((s,i)=>({s,i}))},DOC,SCENES,dir:null,shotUnits:true,
+    LANG:'en',WIDE:true,safeSrc:v=>v||'',esc:String,T:{sceneNamed:n=>'Scene '+n,shotCap:n=>'Shot '+n},
+  });
+  assert.doesNotMatch(render(),/mix\.mp4|Final video/);
+  report.sceneTakes['2-first'].takes.push({clip:edit.path,scope:'scene'});
+  report.candidates.push({sceneNo:2,shotIds:edit.shots,clip:edit.path,status:'completed',selected:true});
+  assert.doesNotMatch(render(),/mix\.mp4|Final video/);
+  report.sceneEdits = {2:structuredClone(edit)};
+  assert.match(render(),/Final video.*data-take-src="mix\.mp4"/s);
+  edit.sourceSha256.reverse();
+  assert.doesNotMatch(render(),/mix\.mp4|Final video/);
+});
+
 test('the scene camera tab groups techniques and links their actual shot ranges and guides', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
   const code = template.slice(template.indexOf('  function detailControl('),template.indexOf('  // A scene longer than one model call'));

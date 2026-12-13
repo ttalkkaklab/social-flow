@@ -211,10 +211,13 @@ function sceneTakeCatalog(dir, board, units, report, local) {
   }
   if(first) {
    const stored=doc.scenePlayback?.[no];
-   const members=sceneUnits.flatMap(u=>u.ids);
-   const current=scenePlayback(report,stored,no,members);
-   if(current)add(current,{scope:part?'scene':'take'});
-   if(stored?.path && stored.path!==current)add(stored.path,{scope:part?'scene':'previous'});
+   // A shot edit belongs to the scene gallery, never to its first shot's history.
+   if(stored?.sourceSha256===undefined) {
+    const members=sceneUnits.flatMap(u=>u.ids);
+    const current=scenePlayback(report,stored,no,members);
+    if(current)add(current,{scope:part?'scene':'take'});
+    if(stored?.path && stored.path!==current)add(stored.path,{scope:part?'scene':'previous'});
+   }
    for(const [label,file] of doc.sceneReviewClips?.[no] || [])add(file,{label,scope:part?'scene':'take'});
   }
   for(const [owner,records] of Object.entries(doc.partReviewTakes || {})) {
@@ -558,9 +561,9 @@ function read(directory, board, {verifyInputs=true} = {}) {
   });
   if(current && /^[a-f0-9]{64}$/.test(edit.sha256) && /\.(mp4|mov|webm|m4v|ogv)$/i.test(edit.path) &&
      local(edit.path) && hash(path.resolve(dir,edit.path))===edit.sha256)
-   sceneEdits[no]={path:edit.path,sha256:edit.sha256};
+   sceneEdits[no]={path:edit.path,sha256:edit.sha256,shots:[...ids],sourceSha256:[...edit.sourceSha256]};
  }
- const sceneTakes=sceneTakeCatalog(dir,win,takeUnits,{candidates,pinnedTakes,selectedPartVideos:selectedVideos,sceneEdits},local);
+ const sceneTakes=sceneTakeCatalog(dir,win,takeUnits,{candidates,pinnedTakes,selectedPartVideos:selectedVideos},local);
  const cameraGroups=takeUnits.filter(u=>u.part && u.ids.length>1).flatMap(u=>{
   const pair=state.shotGroups?.[u.no]?.groups.find(g=>g.key===u.part);
   if(!pair)return [];
@@ -604,6 +607,16 @@ function exportFiles(dir,report) {
  return files;
 }
 
+// The editable board and the exported production snapshot can change independently.
+function verifiedSceneEdit(report,stored,number,ids) {
+ const edit=report?.sceneEdits?.[number];
+ const matches=(values,expected)=>Array.isArray(values) && Array.isArray(expected) &&
+   values.length===expected.length && expected.every((value,i)=>values[i]===value);
+ if(edit && stored && safePath(stored.path) && edit.path===stored.path && edit.sha256===stored.sha256 &&
+    matches(edit.shots,ids) && matches(stored.shots,ids) && edit.sourceSha256?.length===ids.length &&
+    matches(stored.sourceSha256,edit.sourceSha256) &&
+    !report.candidates?.some(c=>c.rejectedClip===stored.path))return stored;
+}
 function scenePlayback(report,stored,number,ids,part) {
  const matches=members=>Array.isArray(members)&&members.length===ids.length&&members.every((id,i)=>id===ids[i]);
  const selection=report?.selectedPartVideos?.[part ? number+'-'+part : number];
@@ -611,11 +624,12 @@ function scenePlayback(report,stored,number,ids,part) {
   return selection.delivery?.clip || selection.clip;
  const take=(report?.candidates||[]).findLast(c=>c.sceneNo===number&&!c.historicalScene&&c.selected&&c.status==='completed'&&matches(c.shotIds)&&safePath(c.clip));
  if(report?.pinnedTakes?.[part ? number+'-'+part : number]) return take?.pinned ? take.clip : undefined;
+ if(stored?.sourceSha256!==undefined || (stored && report?.sceneEdits?.[number]?.path===stored.path)) {
+  const edit=verifiedSceneEdit(report,stored,number,ids);
+  if(edit)return edit.path;
+  return take?.clip===stored.path ? undefined : take?.clip;
+ }
  if(stored&&matches(stored.shots)&&safePath(stored.path)&&!report?.candidates?.some(c=>c.rejectedClip===stored.path)) {
-  if(stored.sourceSha256!==undefined) {
-   const edit=report?.sceneEdits?.[number];
-   return edit?.path===stored.path && edit.sha256===stored.sha256 ? stored.path : take?.clip;
-  }
   const sources=stored.requestIds;
   if(!take?.requestId||!Array.isArray(sources)||!sources.length||sources.includes(take.requestId))return stored.path;
  }
@@ -758,6 +772,6 @@ function renderSummary(report,language) {
      :'Generated '+s.completedShots+' shots · Attached '+s.attachedShots+' · Reviewed '+(s.reviewedShots===null?'unverified':s.reviewedShots)+' · Pending '+s.pendingRequests+' requests · Unknown '+s.unknownRequests)+
   '</p><p>'+(ko?'저장된 상태 기준: ':'Snapshot: ')+esc(report.asOf||'—')+'</p>'+warnings+'</section>';
 }
-const api={read,write,exportFiles,render,renderPrompts,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,higgsfieldDelivery};
+const api={read,write,exportFiles,render,renderPrompts,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,verifiedSceneEdit,higgsfieldDelivery};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.VIDEO_PRODUCTION_REVIEW=api;
 })(typeof window==='object'?window:globalThis);

@@ -3486,7 +3486,12 @@ window.STORYBOARD_READY = (async function () {
     var pair = cameraPair(sceneNo, shotId);
     if (pair && pair.shotIds[0] !== shotId) return [];
     var catalog = window.REVIEW_SCENE_TAKES?.[window.SCENE_PARTS.takeKey(sceneNo, pair?.part || shotId)];
-    return catalog && JSON.stringify(catalog.shotIds) === JSON.stringify(pair?.shotIds || [shotId]) ? catalog.takes : [];
+    if (!catalog || JSON.stringify(catalog.shotIds) !== JSON.stringify(pair?.shotIds || [shotId])) return [];
+    // An earlier export may have filed the assembled scene under its opening shot.
+    var edit = DOC.scenePlayback?.[sceneNo];
+    return edit?.sourceSha256 === undefined ? catalog.takes : catalog.takes.filter(function (take) {
+      return take.scope !== 'scene' || take.clip !== edit.path;
+    });
   }
   function sharedOutroClip(grp) {
     var shot = grp.items.length === 1 && grp.items[0].s;
@@ -6574,8 +6579,10 @@ window.STORYBOARD_READY = (async function () {
       }, { total: 0, present: 0 });
       var guideStats = openings?.total ? ' · ' + (LANG === 'ko' ? '샷 시작 이미지 ' : 'Shot openings ') + openings.present + '/' + openings.total : '';
       var scLen = dir?.h3Pacing?.seconds ?? dir?.durationSeconds;
-      var edit = shotUnits && !grp.letter && DOC.scenePlayback?.[grp.scene];
-      var mix = edit && Array.isArray(edit.sourceSha256) && safeSrc(edit.path) &&
+      var edit = shotUnits && !grp.letter && DOC.scenePlayback?.[grp.scene] &&
+        window.VIDEO_PRODUCTION_REVIEW?.verifiedSceneEdit?.(window.VIDEO_PRODUCTION, DOC.scenePlayback[grp.scene],
+          grp.scene, grp.items.map(function (item) { return item.s.id; }));
+      var mix = edit && safeSrc(edit.path) &&
         players.some(function (player) { return player.clip === edit.path; }) ? edit : null;
       if (Number.isFinite(mix?.durationSeconds) && mix.durationSeconds > 0) scLen = mix.durationSeconds;
       // A shot-video scene runs as long as its shots hold: each shot's lines or stated action.
