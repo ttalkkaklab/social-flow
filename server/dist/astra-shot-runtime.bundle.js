@@ -53104,7 +53104,7 @@ import * as path7 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.0",
+  version: "0.136.1",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -56506,6 +56506,7 @@ var shotImageSchema = external_exports.object({
   guideFrame: external_exports.number().int().positive().optional().describe("One-based visual.guideFrames row to generate or complete"),
   prompt: nonEmpty2.optional().describe("What the frame shows, in English: who is where, doing what, facing which way, expression and light"),
   usedReferenceImages: external_exports.array(nonEmpty2).optional().describe("On host completion, report the ordered file paths attached to the actual host image call"),
+  matchShot: nonEmpty2.optional().describe("For a new Codex v2 picture, match the cast and wardrobe in the last guide of this earlier shot ID. The current guide still sets framing and action."),
   faceCharacter: nonEmpty2.optional().describe("With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe"),
   editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
   reframe: external_exports.boolean().optional().describe("With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction"),

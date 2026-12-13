@@ -1,7 +1,7 @@
 import { checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
 import { backgroundAction } from './background-action.js';
-import { guideImageBasis, momentImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, startImageBasis, imageFramingStatus } from './shot-image-basis.js';
-import { replaceBoardFile } from './routing-files.js';
+import { guideImageBasis, momentImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus } from './shot-image-basis.js';
+import { canonicalPath, replaceBoardFile, withinDirectory } from './routing-files.js';
 import { openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, shotVideoDirectionSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { readShotVideoTiming, sceneDurationFindings, sceneVideoTiming } from './video-routing.js';
 import { episodeHandoff, manageProject, requireReadyProject } from './project.js';
@@ -3958,6 +3958,7 @@ export const shotImageSchema = z.object({
     guideFrame: z.number().int().positive().optional().describe('One-based visual.guideFrames row to generate or complete'),
     prompt: nonEmpty.optional().describe('What the frame shows, in English: who is where, doing what, facing which way, expression and light'),
     usedReferenceImages: z.array(nonEmpty).optional().describe('On host completion, report the ordered file paths attached to the actual host image call'),
+    matchShot: nonEmpty.optional().describe('For a new Codex v2 picture, match the cast and wardrobe in the last guide of this earlier shot ID. The current guide still sets framing and action.'),
     faceCharacter: nonEmpty.optional().describe('With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe'),
     editExisting: z.boolean().optional().describe('Edit the saved frame in place conceptually, saving a new version; prompt describes only the change'),
     reframe: z.boolean().optional().describe('With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction'),
@@ -4129,6 +4130,44 @@ function docEntry(win, kind, id) {
 function registeredFace(boardDir, character) {
     return characterPanels().sheetPanels(boardDir, [character], new Map([[character, ['face']]])).get(character).face;
 }
+/** A prior picture supplies appearance. Only the target's staging determines who is in view. */
+function continuityPictures(win, shot, boardDir, guideFrame, matchShot) {
+    const pictures = [];
+    function add(card, index, label) {
+        const row = card.visual?.guideFrames?.[index];
+        if (!card.id || !row?.path || !row.sha256 || !row.basis || row.basis !== guideImageBasis(card, row, win))
+            return;
+        if (index === 0 && (row.path !== card.referenceImage || openingImageStale(win, card, row.path)))
+            return;
+        const file = resolve(boardDir, row.path);
+        if (!withinDirectory(canonicalPath(boardDir), canonicalPath(file)) || !statSync(file, { throwIfNoEntry: false })?.isFile())
+            return;
+        try {
+            if (readImageMetadata(file).sha256 !== row.sha256)
+                return;
+        }
+        catch {
+            return;
+        }
+        if (pictures.some(item => resolve(boardDir, item.ref.path) === file))
+            return;
+        pictures.push({ shotId: card.id, index, ref: { id: card.id + '-continuity-' + (index + 1), role: 'continuity', use: 'image', path: row.path,
+                purpose: label + '. Match the recurring faces, clothing and carried objects. Follow the current composition for the visible cast, crop, pose and action' } });
+    }
+    if (matchShot) {
+        const earlier = win.SCENES?.slice(0, win.SCENES.indexOf(shot)).find(card => card.id === matchShot);
+        if (earlier)
+            add(earlier, (earlier.visual?.guideFrames?.length ?? 0) - 1, 'the last picture from the selected earlier shot');
+        if (!pictures.length)
+            throw new Error('shot_image_match_missing: choose an earlier shot with a current final guide in this storyboard');
+    }
+    if (guideFrame && guideFrame > 1) {
+        add(shot, 0, 'the opening photograph of this shot');
+        if (guideFrame > 2)
+            add(shot, guideFrame - 2, 'the immediately preceding picture of this shot');
+    }
+    return pictures;
+}
 function shotImageSourceBasis(path, id, request, win = readOutline(path).win) {
     const shot = (win.SCENES ?? [])[shotIndex(win.SCENES ?? [], id, 'shot_image')];
     const doc = (win.SB_DOC ?? {});
@@ -4159,6 +4198,12 @@ function shotImageSourceBasis(path, id, request, win = readOutline(path).win) {
     const opener = scene && request.sceneImageRole === 'shot_reference' ? sceneImageOpening(win, scene) : undefined;
     const staging = request.stagingVersion ? {
         direction: sceneImageDirection(win, shot),
+        continuity: request.continuity?.map(({ shotId, index }) => {
+            const card = win.SCENES?.find(c => c.id === shotId);
+            const row = card?.visual?.guideFrames?.[index];
+            return card && row && [shotId, index, row.path, row.sha256, row.basis, guideImageBasis(card, row, win),
+                index === 0 && card.referenceImage, shotId !== id && card.visual?.guideFrames?.length];
+        }),
         opening: opener && { id: opener.shot?.id, image: opener.image, location: opener.shot?.visual?.locationId,
             camera: opener.shot?.visual?.camera?.backgroundView,
             ...(request.stagingVersion >= 2 ? { plate: opener.shot?.visual?.camera?.backgroundPlate, view: opener.shot?.visual?.camera?.view } : {}),
@@ -4366,6 +4411,10 @@ function buildShotImageRequest(args, win) {
     }
     const seen = (opensItsCall ? args.bystanders ?? bystandersOf(shot) : []).filter((id) => !cast.includes(id)), extras = String(visual.extras ?? '').trim();
     const selectedImage = imageContext(episode, args.id).selection;
+    const codexShot = selectedImage.engine === 'host' && selectedImage.host?.toLowerCase() === 'codex' &&
+        shotComposition().composed(win) && args.frame === 'start' && !args.editExisting;
+    if (args.matchShot && !codexShot)
+        throw new Error('shot_image_match_scope: matchShot needs a new Codex shot picture on a version 2 board');
     const wide = /16x9/.test(String(win.FORMAT ?? ''));
     const fixedSize = selectedImage.engine === 'gpt-image' && !gptImageContract(selectedImage.model ?? 'gpt-image-2')?.flexibleSize;
     const [width, height] = (args.size ?? (fixedSize ? (wide ? '1536x1024' : '1024x1536') : (wide ? '1536x864' : '864x1536'))).split('x').map(Number);
@@ -4455,9 +4504,10 @@ function buildShotImageRequest(args, win) {
         warnings.push({ level: 'warn', where: args.id, what: 'no content-led opening view: choose the attention subject, crop and viewpoint with shot_icons view before making a new production image; legacy framing is used' });
     // A sheet with a built set (SB_DOC.locations[].manifest) is rendered from this shot's own camera — its size and
     // angle, aimed at its blocked cast — and that render is the picture's composition; the sheet image only gives the look.
-    if (staged && typeof entry?.manifest !== 'string' && staged.id !== location)
+    if (staged && staged.id !== location)
         throw new Error('Staged camera and requested location differ; rebind this shot before generating');
-    const setManifest = entry?.manifest ?? staged?.manifest;
+    // Multiple shots can pin different revisions of one place. Verify the exact set that rendered the guide.
+    const setManifest = staged?.manifest ?? entry?.manifest;
     const set = typeof setManifest === 'string' ? locationContract().shotFrame(win, shots.indexOf(shot), boardDir, { manifest: setManifest, guideFrame: args.guideFrame, cast, size: plan.size, angle: plan.angle, width, height }) : null;
     if (set)
         warnings.push(...set.warnings.map((what) => ({ level: 'warn', where: args.id, what })));
@@ -4518,7 +4568,7 @@ function buildShotImageRequest(args, win) {
     // outside it (one who enters during the shot, or whom its move reveals) sends this picture no panel and no words.
     // The shot's own video call still carries them (visual.locationFrame.headed).
     const viewerId = view?.mode === 'pov' && typeof view.viewerId === 'string' ? view.viewerId : undefined;
-    const stagedOpening = !!set?.figures && args.frame === 'start' && !args.guideFrame && composition.length > 0 && selectedImage.engine !== 'host' &&
+    const stagedOpening = !!set?.figures && args.frame === 'start' && !args.guideFrame && composition.length > 0 && (selectedImage.engine !== 'host' || codexShot) &&
         args.role === 'shot_reference' && shotVideo().isShotVideo(win);
     const inOpeningFrame = (ids) => !stagedOpening ? ids : loadFromHere(join(REFERENCES_DIR, 'staged-frame-prompt.js')).inOpening(set.figures, ids, viewerId);
     const drawn = inOpeningFrame(cast), drawnSeen = inOpeningFrame(seen);
@@ -4560,8 +4610,12 @@ function buildShotImageRequest(args, win) {
         : composition.length ? composition : mainAnchor ? [mainAnchor] : look;
     const anchorPath = anchor ? resolve(boardDir, anchor.path) : undefined;
     const supplementalAnchor = anchor && !mainAnchor && !head.some(ref => resolve(boardDir, ref.path) === anchorPath) ? [anchor] : [];
+    const matches = codexShot ? continuityPictures(win, shot, boardDir, args.guideFrame, args.matchShot) : [];
+    const matched = matches.map(item => item.ref);
+    if (matched.length)
+        refs.push(...matched);
     // Beside a set the real place picture comes right after the guide, so a model that packs late references into one sheet keeps it whole.
-    let ordered = [...head, ...(composition.length && (args.frame === 'start' || independentEnd) ? look : []), ...supplementalAnchor, ...others];
+    let ordered = [...head, ...matched, ...(composition.length && (args.frame === 'start' || independentEnd) ? look : []), ...supplementalAnchor, ...others];
     if (supplementalAnchor.length && ordered.length > limit) {
         ordered = ordered.filter(ref => ref !== anchor);
         warnings.push({ level: 'warn', where: args.id, what: 'scene_composition_reference_omitted: the saved model has no spare slot after the requested camera view, characters and props; follow the authored scene layout' });
@@ -4674,7 +4728,7 @@ function buildShotImageRequest(args, win) {
         })),
         viewer: viewerId,
         extras, opening: [opening, args.prompt].filter(Boolean).join(' '),
-        objects: [...propPictures.refs.filter(ref => ordered.includes(ref)).map(ref => `${at(ref)} shows ${ref.purpose}.`), ...propPictures.unseen, research],
+        objects: [...matched, ...propPictures.refs.filter(ref => ordered.includes(ref))].map(ref => `${at(ref)} shows ${ref.purpose}.`).concat(propPictures.unseen, research),
         rules: sceneRuleWords(win, shot, ['continuity', 'continuityChange', 'lighting', 'shotLight', 'attention', 'depthPolicy', 'lensPolicy']).join(' '),
         build: [heightSentence(win, figures), heads.text, ...outfits].filter(Boolean).join(' '),
         place: look.some(ref => ordered.includes(ref)) ? at(look[0]) : undefined,
@@ -4714,6 +4768,7 @@ function buildShotImageRequest(args, win) {
         ...(set.figures ? { headed: [...new Set([...set.figures.filter(figure => !figure.behind && !figure.outside).map(figure => figure.id), ...set.entering ?? []])] } : {}) } : undefined;
     const startBasis = startImageBasis({ ...shot, visual: { ...visual, ...(location ? { locationId: location } : {}), ...(args.bystanders ? { bystanders: seen } : {}), props } }, win.FORMAT, imageContextWords);
     return { episode, assetId: args.id, ...call, ...(packTail ? { originalInputs: [...sourcePaths, ...call.originalInputs] } : {}),
+        ...(matches.length ? { continuity: matches.map(({ shotId, index }) => ({ shotId, index })) } : {}),
         canonicalPanels: true, ...(args.bystanders ? { bystanders: seen } : {}), refs: sent, ...(location ? { location } : {}), ...(locationFrame ? { locationFrame } : {}), props, prompt, warnings, startBasis };
 }
 /**
@@ -4781,7 +4836,7 @@ export function completeShotImage(args) {
     const target = args.guideFrame ? 'guide-' + args.guideFrame : `(?:${args.frame}|shot_reference|scene_start|scene_end)`;
     if (!args.requestId || !new RegExp(`^${args.id}-${target}-v[1-9][0-9]*$`).test(args.requestId))
         throw new Error('shot_image_request_required: complete needs the matching handoff requestId and frame');
-    if (args.faceCharacter !== undefined || args.prompt !== undefined || args.editExisting !== undefined || args.reframe !== undefined || args.sourceCrop !== undefined || args.preserve !== undefined || args.location !== undefined || args.props !== undefined || args.bystanders !== undefined || args.size !== undefined || args.reserveUsd !== undefined)
+    if (args.matchShot !== undefined || args.faceCharacter !== undefined || args.prompt !== undefined || args.editExisting !== undefined || args.reframe !== undefined || args.sourceCrop !== undefined || args.preserve !== undefined || args.location !== undefined || args.props !== undefined || args.bystanders !== undefined || args.size !== undefined || args.reserveUsd !== undefined)
         throw new Error('shot_image_completion_scope: complete uses the saved request; omit generation options');
     const file = join(dirname(scenesPath(args.path)), 'images', `${args.requestId}.pending.json`);
     if (!existsSync(file))

@@ -2543,6 +2543,7 @@ describe('images and the video prompt follow the icon attributes', () => {
   it('checks old boards, records each v2 moment on its own guide and preserves the opening and edit', async () => {
     const {dir} = pictureBoard();
     icons(dir);
+    chooseEpisodeImage(dir,{engine:'host',model:'host-managed',host:'codex'},'Match the earlier photographs of the same action.');
     const before = readBoard(dir);
     assert.throws(() => writeStoryScenes({path:dir,shotVideoVersion:2,scenes:[]}),/shot_video_raise_unsupported/);
     const refused = applyStoryboard({path:dir,expectedSha256:before.sha256,draft:true,globals:{
@@ -2606,6 +2607,9 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(first.referenceImage,first.visual.guideFrames[0].path);
     const request=draw('m1');
     assert.equal(request.guideFrame,2);
+    assert.equal(request.inputs.filter(file => file === direct.file).length,1);
+    assert.match(request.prompt,/opening photograph of this shot/);
+    assert.throws(()=>draw('m1',{matchShot:id}),/shot_image_match_missing/);
     assert.match(request.prompt,/Mina grips the latch/);
     assert.match(request.prompt,/Keep the wood grain visible/);
     assert.doesNotMatch(request.prompt,/rusty bolt/);
@@ -2620,6 +2624,46 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(second.visual.guideFrames[2].path,undefined);
     assert.deepEqual(second.edit,card.edit);
     assert.deepEqual(second.narration,card.narration);
+    const last=draw('m2');
+    assert.deepEqual(last.continuity,[{shotId:id,index:0},{shotId:id,index:1}]);
+    assert.ok(last.inputs.includes(direct.file) && last.inputs.includes(request.file));
+    assert.match(last.prompt,/immediately preceding picture/);
+    const changed=readBoard(dir).win;
+    const mid=changed.SCENES[0].visual.guideFrames[1];
+    mid.path=changed.SCENES[0].referenceImage;
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(changed));
+    writeFileSync(last.file,png);
+    assert.throws(()=>recordShotImage({path:dir,id,frame:'start',guideFrame:3},last),/shot_image_request_stale/);
+    assert.throws(()=>draw('m2'),/action_picture_duplicate/);
+    mid.path=second.visual.guideFrames[1].path;
+    mid.sha256='0'.repeat(64);
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(changed));
+    const stale=draw('m2');
+    assert.ok(!stale.inputs.includes(request.file));
+    assert.deepEqual(stale.continuity,[{shotId:id,index:0}]);
+    const prior=structuredClone(second);
+    prior.id='s0001';
+    prior.scene=2;
+    changed.STRUCTURE.scenes.unshift({...structuredClone(changed.STRUCTURE.scenes[0]),no:2});
+    prior.visual.guideFrames.at(-1).path='places/key.png';
+    prior.visual.guideFrames.at(-1).sha256=createHash('sha256').update(png).digest('hex');
+    prior.visual.guideFrames.at(-1).basis=momentImageBasis(prior,'m2');
+    changed.SCENES.unshift(prior);
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(changed));
+    const match=draw('m2',{matchShot:prior.id});
+    const publicImage=TOOLS.find(t=>t.name==='shot_image').inputSchema;
+    assert.equal(publicImage.properties.matchShot.type,'string');
+    assert.match(prior.id,new RegExp(publicImage.properties.matchShot.pattern));
+    assert.equal(match.continuity[0].shotId,prior.id);
+    assert.ok(match.originalInputs.includes(join(dir,'places/key.png')));
+    assert.match(match.prompt,/last picture from the selected earlier shot/);
+    const broken = Buffer.from('Missing picture');
+    writeFileSync(join(dir,'places/broken.png'),broken);
+    const final = prior.visual.guideFrames.at(-1);
+    final.path='places/broken.png';
+    final.sha256=createHash('sha256').update(broken).digest('hex');
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(changed));
+    assert.throws(()=>draw('m2',{matchShot:prior.id}),/shot_image_match_missing/);
     for (const [i,row] of second.visual.guideFrames.slice(0,2).entries()) {
       assert.equal(row.sha256,createHash('sha256').update(png).digest('hex'));
       assert.equal(row.basis,momentImageBasis(second,'m'+i));
