@@ -166,7 +166,10 @@ function pinnedMagiFrames(scene, cards) {
 function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = false, perShot = false, model, operation) {
   const registry = referenceOwners(board, boardDir);
   const {actors, voiceOnly, canonical, owners, registeredOwner} = registry;
-  const speakers = sceneCast(scene, cards).filter(id => !voiceOnly.has(id));
+  // Omni treats every picture as a visual subject. An off-screen line alone must not put its speaker in view.
+  const onScreen = engine === 'gemini-omni' && new Set(cards.flatMap(orderedSpeech)
+    .filter(line => line.delivery === 'on_screen' && line.tts?.trim()).map(line => line.speaker));
+  const speakers = sceneCast(scene, cards).filter(id => !voiceOnly.has(id) && (!onScreen || onScreen.has(id)));
   const ltx = engine === 'astra-genai';
   const declaredAll = [...scene.speakerReferences ?? []];
   const sheets = new Map();

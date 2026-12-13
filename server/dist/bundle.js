@@ -100433,7 +100433,8 @@ var require_scene_cast = __commonJS({
     function projectSceneCast(scene, cards, board, boardDir, engine2, audioRoute = false, perShot = false, model3, operation) {
       const registry2 = referenceOwners(board, boardDir);
       const { actors, voiceOnly, canonical: canonical5, owners, registeredOwner } = registry2;
-      const speakers = sceneCast(scene, cards).filter((id4) => !voiceOnly.has(id4));
+      const onScreen = engine2 === "gemini-omni" && new Set(cards.flatMap(orderedSpeech).filter((line) => line.delivery === "on_screen" && line.tts?.trim()).map((line) => line.speaker));
+      const speakers = sceneCast(scene, cards).filter((id4) => !voiceOnly.has(id4) && (!onScreen || onScreen.has(id4)));
       const ltx2 = engine2 === "astra-genai";
       const declaredAll = [...scene.speakerReferences ?? []];
       const sheets = /* @__PURE__ */ new Map();

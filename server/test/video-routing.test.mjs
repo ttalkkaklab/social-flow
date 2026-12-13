@@ -6464,6 +6464,13 @@ test('Gemini Omni plans native speech, keeps voice samples off the wire and resu
   assert.match(first.args.prompt,/Come in\./);
   assert.equal(first.args.referenceAudioPaths,undefined);
   assert.ok(first.quote.reserveUsd>0.625);
+  fs.writeFileSync(path.join(f.episode,'storyboard/guest.png'),png);
+  f.board.SB_DOC={characters:[{id:'guest',panels:{face:'guest.png'}}]};
+  f.save();
+  const offscreen=plan();
+  assert.equal(offscreen.tool,'gemini_omni_img2video');
+  assert.equal(offscreen.args.referenceImagePaths,undefined);
+  assert.match(offscreen.args.prompt,/Come in\./);
   card.narration=[{speaker:'guest',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Is it safe?'}];
   f.save();
   const thought=plan();
