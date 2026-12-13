@@ -25,6 +25,11 @@ test('a paired call cannot override time, location, media, axis or editorial con
   pair[1].duration=7.25;
   assert.throws(check,/group_duration/);
   pair[1].duration=7;
+  for(const axis of [undefined,[],['a','a']]) {
+    for(const shot of pair) shot.shot.location.blocking.axis=axis;
+    assert.throws(check,/group_continuity/);
+  }
+  for(const shot of pair) shot.shot.location.blocking.axis=['a','b'];
   for(const change of [{stateId:'night'},{id:'another-hall'},{revision:4},{blocking:{axis:['b','a']}}]) {
     const location=pair[1].shot.location;
     pair[1].shot.location={...location,...change};

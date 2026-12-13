@@ -28,7 +28,7 @@ from the cards. Keep the exact turn order, native speech and pinned voices. Thes
 the exception to every single-shot instruction below.
 
 1. To group a scene, call `video_group_preview` with `episode` and `sceneNo`. Check the returned
-   units, findings and frame totals. The local check may cache derived camera guides and
+   units, findings and frame totals. Both setups need the same explicit two-point action axis. Keep the cut separate if the axis is unknown. The local check may cache derived camera guides and
    resampled voice references. It cannot submit a job or grant an approval.
 2. Keep a precise cut separate with `boundaries: [{before: "s0002", mode: "separate"}]`.
    Use `join` with an optional English `cue` for an explicit compatible pair. Overrides replace

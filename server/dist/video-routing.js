@@ -3082,13 +3082,16 @@ export async function videoStatus(raw) {
                 throw new Error('scene_take_mismatch: selected file changed.');
             const pair = state.shotGroups?.[selected.sceneNo]?.groups.find(g => g.key === selected.part);
             if (pair) {
-                if (!input.cutFrame || input.cutFrame >= pair.frames || JSON.stringify(pair.shotIds) !== JSON.stringify(selected.shotIds))
+                // The same two shots can have a longer or shorter retake. Use this file's plan.
+                const frames = candidate.frameCount;
+                if (!frames || !Number.isInteger(frames) || !input.cutFrame || input.cutFrame >= frames || JSON.stringify(pair.shotIds) !== JSON.stringify(selected.shotIds))
                     throw new Error('group_spans: supply the observed first frame of the second shot inside the take');
                 const stream = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',
                     'stream=nb_frames,avg_frame_rate', '-of', 'json', file], { encoding: 'utf8', timeout: 10000 })).streams[0];
                 const [n, d] = String(stream?.avg_frame_rate).split('/').map(Number);
-                if (Number(stream?.nb_frames) !== pair.frames || n / d !== 24)
+                if (Number(stream?.nb_frames) !== frames || n / d !== 24)
                     throw new Error('group_spans: the selected clip does not match the planned H3 grid');
+                Object.assign(selected, { pairFrames: frames });
             }
             else if (input.cutFrame || selected.shotIds.some(id => state.shotGroups?.[selected.sceneNo]?.groups.some(g => g.shotIds.includes(id))))
                 throw new Error('group_spans: this selection does not match an active camera pair');
@@ -3096,8 +3099,6 @@ export async function videoStatus(raw) {
                 ? state.jobs[requestId].dialogueChecks ?? [] : candidate.dialogueChecks ?? [];
             if (checks.some(check => check.mediaSha256 === selected.sha256 && (check.insertions || check.deletions || check.substitutions)))
                 throw new Error('scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.');
-            if (pair)
-                Object.assign(selected, { pairFrames: pair.frames });
             (state.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate.part)] = selected;
         });
         return { selected };

@@ -59,10 +59,12 @@ function creativeShot(source) {
 
 function boundary(scene, pair, language, override) {
   const [a,b] = pair, left = a.shot?.location, right = b.shot?.location;
+  const axis = left?.blocking?.axis;
   if (b.boundaryBefore?.kind !== 'setup_cut' || !left?.id || !left.continuityGroup || !left.stateId ||
       !left.revision || ['id','revision','manifestSha256','continuityGroup'].some(k => left[k] !== right?.[k]) ||
       (left.endStateId ?? left.stateId) !== right.stateId ||
-      JSON.stringify(left.blocking?.axis) !== JSON.stringify(right.blocking?.axis))
+      !Array.isArray(axis) || axis.length !== 2 || axis[0] === axis[1] || axis.some(id => typeof id !== 'string' || !id.trim()) ||
+      JSON.stringify(axis) !== JSON.stringify(right.blocking?.axis))
     throw new Error('group_continuity: require a setup cut in one staged event with matching location, state and axis');
   for (const card of pair) {
     if (!video.isGeneratedShot(scene,card) || !card.moments?.length || card.visual?.reuse || card.timeline ||

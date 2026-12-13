@@ -69,6 +69,14 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
       throw new Error('group_spans: select the observed cut in '+key);
     results.push({...pin,source,...(pair?{pairFrames}:{})});
   }
+  // Clearing a selection can leave the same clip on both cards. Never assemble it twice.
+  if(strict) for(const [no,record] of Object.entries(shotGroups ?? {})) {
+    for(const pair of record.groups) {
+      const key=takeKey(Number(no),pair.key), pin=selectedTakes[key], row=report?.selectedPartVideos[key];
+      if(!pin || row?.status!=='selected' || row.planId!==pin.planId)
+        throw new Error('group_spans: select a verified take and its observed cut in '+key);
+    }
+  }
   if(report) {
     for(const [key,row] of Object.entries(report.selectedPartVideos)) {
       if(row.status!=='selected')continue;

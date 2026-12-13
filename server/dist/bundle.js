@@ -106662,7 +106662,8 @@ var require_shot_groups = __commonJS({
     }
     function boundary(scene, pair, language, override2) {
       const [a, b] = pair, left = a.shot?.location, right = b.shot?.location;
-      if (b.boundaryBefore?.kind !== "setup_cut" || !left?.id || !left.continuityGroup || !left.stateId || !left.revision || ["id", "revision", "manifestSha256", "continuityGroup"].some((k) => left[k] !== right?.[k]) || (left.endStateId ?? left.stateId) !== right.stateId || JSON.stringify(left.blocking?.axis) !== JSON.stringify(right.blocking?.axis))
+      const axis2 = left?.blocking?.axis;
+      if (b.boundaryBefore?.kind !== "setup_cut" || !left?.id || !left.continuityGroup || !left.stateId || !left.revision || ["id", "revision", "manifestSha256", "continuityGroup"].some((k) => left[k] !== right?.[k]) || (left.endStateId ?? left.stateId) !== right.stateId || !Array.isArray(axis2) || axis2.length !== 2 || axis2[0] === axis2[1] || axis2.some((id4) => typeof id4 !== "string" || !id4.trim()) || JSON.stringify(axis2) !== JSON.stringify(right.blocking?.axis))
         throw new Error("group_continuity: require a setup cut in one staged event with matching location, state and axis");
       for (const card of pair) {
         if (!video2.isGeneratedShot(scene, card) || !card.moments?.length || card.visual?.reuse || card.timeline || card.visual?.video?.groupPlan || card.visual?.video?.prompt || card.visual?.renderedFile || card.productionPlan?.cuts?.length || card.transition && card.transition !== "cut" || Object.keys(card.videoDirection ?? {}).length || card.edit?.in != null || card.edit?.out != null || card.edit?.transition && card.edit.transition !== "cut")
@@ -141051,7 +141052,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   const stored = normalizedPrompt === void 0 ? void 0 : withoutShotClocks(normalizedPrompt, [...spoken]);
   if (stored !== void 0 && stored !== normalizedPrompt)
     warnings.push("h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.");
-  if (continuous && stored) checkStoredGuides(
+  if (continuous && !grouped && stored) checkStoredGuides(
     stored,
     guideNotes[0],
     guideHeading,
@@ -141079,18 +141080,31 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   });
   let scoped = clearBackgroundLines(stored ?? composedPrompt);
   if (heldShot) scoped = scoped.replace(/^Follow the described camera movement and actions in order\.\r?$/gm, "Play the described actions in order.");
-  if (cameraNotes.some(Boolean) || backgrounds.some(Boolean)) {
+  if (grouped || cameraNotes.some(Boolean) || backgrounds.some(Boolean)) {
     scoped = scoped.replace(/^([ \t]*)Shot (\d+):/gim, "$1[Shot $2]");
     const headings = [...scoped.matchAll(/^[ \t]*\[Shot (\d+)\]/gim)];
     if (stored && owner) assertCameraParagraphs(owner, cards, scoped);
     if ((cards.length > 1 || headings.length) && (headings.length !== cards.length || headings.some((m2, i2) => Number(m2[1]) !== i2 + 1)))
       throw new Error("scene_camera_scope: use one numbered [Shot N] paragraph per setup so each camera and background cue stays with its shot.");
+    if (grouped && stored && scoped.slice(0, headings[0].index).includes(guideHeading))
+      throw new Error("moment_prompt_stale: keep each ordered guide in its numbered shot.");
     for (let i2 = cards.length - 1; i2 >= 0; i2--) {
       const camera = cameraNotes[i2], background = backgrounds[i2];
-      if (!camera && !background) continue;
+      if (!camera && !background && !grouped) continue;
       const at2 = headings[i2] ? headings[i2].index + headings[i2][0].length : 0;
       const end = headings[i2 + 1]?.index ?? scoped.length;
-      const section = scoped.slice(at2, end);
+      let section = scoped.slice(at2, end);
+      if (grouped && stored) {
+        checkStoredGuides(
+          section,
+          guideNotes[i2],
+          guideHeading,
+          [camera],
+          orderedFrames.flatMap((frame2) => frame2.shotIndex === i2 ? selectedGuides.get(frame2) ?? [] : []),
+          [...spoken]
+        );
+        if (!section.includes(guideNotes[i2])) section = section.trimEnd() + "\n" + guideNotes[i2];
+      }
       const body = (camera ? refreshCameraBody(section, camera, [...spoken]) : section.trimStart()).trimEnd();
       const prefix = (headings[i2] && camera ? " " : "") + camera;
       const separator = background ? (headings[i2] || camera ? "\n" : "") + background + "\n" : " ";
@@ -141101,7 +141115,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   const sourceSound = load11("../../skills/_shared/music-spotting.js").sourceMusicDirection(board, cards[0]?.scene);
   if (direction.stagedAction || actionShots.some((shot) => shot.phase))
     warnings.push(...h3ActionCutWarnings(scoped, actionShots, [...spoken]));
-  const nativePrompt = withOpeningSoundCues(stored === void 0 ? scoped : [scoped, ...added, ...guideNotes.filter((note) => !stored.includes(note))].join("\n"), cards);
+  const nativePrompt = withOpeningSoundCues(stored === void 0 ? scoped : [scoped, ...added, ...grouped ? [] : guideNotes.filter((note) => !stored.includes(note))].join("\n"), cards);
   const directed = continuous && !grouped ? completeShotDirection(cards[0], nativePrompt) : nativePrompt;
   const prompt = [directed, sourceSound].filter(Boolean).join("\n");
   if (!backgroundMusic) assertUnscoredPrompt(prompt, [...spoken]);
@@ -145326,7 +145340,8 @@ async function videoStatus(raw) {
       if (!file4.startsWith(episode + path28.sep) || mediaHash(file4) !== selected.sha256) throw new Error("scene_take_mismatch: selected file changed.");
       const pair = state2.shotGroups?.[selected.sceneNo]?.groups.find((g) => g.key === selected.part);
       if (pair) {
-        if (!input2.cutFrame || input2.cutFrame >= pair.frames || JSON.stringify(pair.shotIds) !== JSON.stringify(selected.shotIds))
+        const frames2 = candidate2.frameCount;
+        if (!frames2 || !Number.isInteger(frames2) || !input2.cutFrame || input2.cutFrame >= frames2 || JSON.stringify(pair.shotIds) !== JSON.stringify(selected.shotIds))
           throw new Error("group_spans: supply the observed first frame of the second shot inside the take");
         const stream = JSON.parse(execFileSync21("ffprobe", [
           "-v",
@@ -145340,14 +145355,14 @@ async function videoStatus(raw) {
           file4
         ], { encoding: "utf8", timeout: 1e4 })).streams[0];
         const [n, d] = String(stream?.avg_frame_rate).split("/").map(Number);
-        if (Number(stream?.nb_frames) !== pair.frames || n / d !== 24)
+        if (Number(stream?.nb_frames) !== frames2 || n / d !== 24)
           throw new Error("group_spans: the selected clip does not match the planned H3 grid");
+        Object.assign(selected, { pairFrames: frames2 });
       } else if (input2.cutFrame || selected.shotIds.some((id4) => state2.shotGroups?.[selected.sceneNo]?.groups.some((g) => g.shotIds.includes(id4))))
         throw new Error("group_spans: this selection does not match an active camera pair");
       const checks = state2.jobs[requestId2]?.planId === selected.planId ? state2.jobs[requestId2].dialogueChecks ?? [] : candidate2.dialogueChecks ?? [];
       if (checks.some((check2) => check2.mediaSha256 === selected.sha256 && (check2.insertions || check2.deletions || check2.substitutions)))
         throw new Error("scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.");
-      if (pair) Object.assign(selected, { pairFrames: pair.frames });
       (state2.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate2.part)] = selected;
     });
     return { selected };

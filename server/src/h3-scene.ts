@@ -694,7 +694,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const stored = normalizedPrompt === undefined ? undefined : withoutShotClocks(normalizedPrompt, [...spoken]);
   if (stored !== undefined && stored !== normalizedPrompt)
     warnings.push('h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.');
-  if (continuous && stored) checkStoredGuides(stored,guideNotes[0],guideHeading,cameraNotes,
+  if (continuous && !grouped && stored) checkStoredGuides(stored,guideNotes[0],guideHeading,cameraNotes,
     orderedFrames.flatMap(frame => selectedGuides.get(frame) ?? []),[...spoken]);
   const policy = videoTextPolicy(shownWords);
   const music = backgroundMusic ? 'Include audible instrumental background music suited to the scene.' : 'No background music. Preserve the sounds made within the scene.';
@@ -716,18 +716,25 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   });
   let scoped = clearBackgroundLines(stored ?? composedPrompt);
   if (heldShot) scoped = scoped.replace(/^Follow the described camera movement and actions in order\.\r?$/gm,'Play the described actions in order.');
-  if (cameraNotes.some(Boolean) || backgrounds.some(Boolean)) {
+  if (grouped || cameraNotes.some(Boolean) || backgrounds.some(Boolean)) {
     scoped = scoped.replace(/^([ \t]*)Shot (\d+):/gim, '$1[Shot $2]');
     const headings = [...scoped.matchAll(/^[ \t]*\[Shot (\d+)\]/gim)];
     if (stored && owner) assertCameraParagraphs(owner as Scene,cards as Shot[],scoped);
     if ((cards.length > 1 || headings.length) && (headings.length !== cards.length || headings.some((m,i) => Number(m[1]) !== i+1)))
       throw new Error('scene_camera_scope: use one numbered [Shot N] paragraph per setup so each camera and background cue stays with its shot.');
+    if (grouped && stored && scoped.slice(0,headings[0].index).includes(guideHeading))
+      throw new Error('moment_prompt_stale: keep each ordered guide in its numbered shot.');
     for (let i = cards.length-1; i >= 0; i--) {
       const camera = cameraNotes[i], background = backgrounds[i];
-      if (!camera && !background) continue;
+      if (!camera && !background && !grouped) continue;
       const at = headings[i] ? headings[i].index! + headings[i][0].length : 0;
       const end = headings[i+1]?.index ?? scoped.length;
-      const section = scoped.slice(at,end);
+      let section = scoped.slice(at,end);
+      if (grouped && stored) {
+        checkStoredGuides(section,guideNotes[i],guideHeading,[camera],
+          orderedFrames.flatMap(frame => frame.shotIndex === i ? selectedGuides.get(frame) ?? [] : []),[...spoken]);
+        if (!section.includes(guideNotes[i])) section = section.trimEnd() + '\n' + guideNotes[i];
+      }
       const body = (camera ? refreshCameraBody(section,camera,[...spoken]) : section.trimStart()).trimEnd();
       const prefix = (headings[i] && camera ? ' ' : '') + camera;
       const separator = background ? (headings[i] || camera ? '\n' : '') + background + '\n' : ' ';
@@ -739,7 +746,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   if (direction.stagedAction || actionShots.some(shot => shot.phase))
     warnings.push(...h3ActionCutWarnings(scoped, actionShots, [...spoken]));
   const nativePrompt = withOpeningSoundCues(stored === undefined ? scoped :
-    [scoped, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards);
+    [scoped, ...added, ...(grouped ? [] : guideNotes.filter(note => !stored.includes(note)))].join('\n'), cards);
   const directed = continuous && !grouped ? completeShotDirection(cards[0] as Shot,nativePrompt) : nativePrompt;
   const prompt = [directed, sourceSound].filter(Boolean).join('\n');
   if (!backgroundMusic) assertUnscoredPrompt(prompt,[...spoken]);
