@@ -395,7 +395,23 @@ test('a split edit exports every selected H3 generation and invalidates the grou
  assert.deepEqual(parts['1-A'].sources.map(s=>[s.generationId,s.receiptPath,s.submittedPrompt]),
   sources.map(s=>[s.generationId,s.clip+'.astra-genai.json','Use '+s.generationId]));
  assert.deepEqual(parts['1-B'],{shotIds:['b'],status:'unselected',sources:[]});
+ const shots=['a','b'];
+ const mixed={path:clip,sha256:edit.finalEdit.sha256,shots,sourceSha256:sources.map(s=>s.sha256)};
+ const selections=Object.fromEntries(sources.map((source,i)=>['1'+shots[i],[{
+  shots:[shots[i]],clip:source.clip,finalEdit:{sha256:source.sha256,sources:[source]}
+ }]]));
+ const shotBoard={SCENES:board.SCENES,STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1}]},
+  SB_DOC:{scenePlayback:{1:mixed},partReviewTakes:selections}};
+ const assembled=()=>review.scenePlayback(review.read(dir,shotBoard),mixed,1,shots);
+ assert.equal(assembled(),clip);
+ mixed.sourceSha256.reverse();
+ assert.equal(assembled(),undefined);
+ mixed.sourceSha256.reverse();
+ mixed.sha256=digest('replaced');
+ assert.equal(assembled(),undefined);
+ mixed.sha256=edit.finalEdit.sha256;
  fs.writeFileSync(path.join(dir,sources[0].clip),'changed');
+ assert.equal(assembled(),undefined);
  parts=refresh();
  assert.deepEqual(parts['1-A'],{shotIds:['a'],status:'unverified',sources:[]});
  edit.shots=['b'];

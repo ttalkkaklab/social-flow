@@ -546,7 +546,21 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const mode=currentPlan(candidates,undefined,[shot.id])?.generationMode || current(shot.id)?.mode;
   if(mode)shotModes[shot.id]=mode;
  }
- const sceneTakes=sceneTakeCatalog(dir,win,takeUnits,{candidates,pinnedTakes,selectedPartVideos:selectedVideos},local);
+ // Keep the assembled file separate from its individual shot selections.
+ const sceneEdits={};
+ for(const [no,ids] of grouped) {
+  const edit=win.SB_DOC?.scenePlayback?.[no];
+  if(!Array.isArray(edit?.sourceSha256) || !Array.isArray(edit.shots) ||
+     edit.sourceSha256.length!==ids.length || edit.shots.length!==ids.length)continue;
+  const current=ids.every((id,i)=>{
+   const shot=selectedVideos[takeKey(no,id)];
+   return edit.shots[i]===id && shot?.status==='selected' && shot.sha256===edit.sourceSha256[i];
+  });
+  if(current && /^[a-f0-9]{64}$/.test(edit.sha256) && /\.(mp4|mov|webm|m4v|ogv)$/i.test(edit.path) &&
+     local(edit.path) && hash(path.resolve(dir,edit.path))===edit.sha256)
+   sceneEdits[no]={path:edit.path,sha256:edit.sha256};
+ }
+ const sceneTakes=sceneTakeCatalog(dir,win,takeUnits,{candidates,pinnedTakes,selectedPartVideos:selectedVideos,sceneEdits},local);
  const cameraGroups=takeUnits.filter(u=>u.part && u.ids.length>1).flatMap(u=>{
   const pair=state.shotGroups?.[u.no]?.groups.find(g=>g.key===u.part);
   if(!pair)return [];
@@ -554,7 +568,8 @@ function read(directory, board, {verifyInputs=true} = {}) {
   return [{sceneNo:u.no,part:u.part,shotIds:u.ids,frames:pair.frames,cue:pair.cue,
    ...(issue?{issue}:{}),...(pair.mixedDelivery?{mixedDelivery:true}:{}),...(pin?.cutFrame?{cutFrame:pin.cutFrame}:{})}];
  });
- return {version:1,episode,storyboardPath:dir,...(cameraGroups.length?{cameraGroups}:{}),pinnedTakes,selectedPartVideos:selectedVideos,sceneTakes,sceneModes,shotModes,...(Object.keys(shotPictures).length?{shotPictures}:{}),sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
+ return {version:1,episode,storyboardPath:dir,...(cameraGroups.length?{cameraGroups}:{}),pinnedTakes,selectedPartVideos:selectedVideos,sceneTakes,
+  ...(Object.keys(sceneEdits).length?{sceneEdits}:{}),sceneModes,shotModes,...(Object.keys(shotPictures).length?{shotPictures}:{}),sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
   summary:{plannedShots:unique(()=>true),completedShots:unique(c=>c.status==='completed'&&!!c.clip),attachedShots:attachedIds.size,reviewedShots:candidates.some(c=>c.review==='unverified')?null:unique(c=>c.selected&&c.review==='pass'),
    pendingRequests:jobList.filter(j=>!['completed','failed'].includes(j.status)).length,unknownRequests:jobList.filter(j=>displayStatus(j)==='submission_unknown').length,
    reservedOrSpentUsd:jobList.reduce((n,j)=>n+(j.settledUsd??j.reserveUsd??0),state.openingSpendUsd||0)},candidates,blocked,warnings,repairs};
@@ -597,6 +612,10 @@ function scenePlayback(report,stored,number,ids,part) {
  const take=(report?.candidates||[]).findLast(c=>c.sceneNo===number&&!c.historicalScene&&c.selected&&c.status==='completed'&&matches(c.shotIds)&&safePath(c.clip));
  if(report?.pinnedTakes?.[part ? number+'-'+part : number]) return take?.pinned ? take.clip : undefined;
  if(stored&&matches(stored.shots)&&safePath(stored.path)&&!report?.candidates?.some(c=>c.rejectedClip===stored.path)) {
+  if(stored.sourceSha256!==undefined) {
+   const edit=report?.sceneEdits?.[number];
+   return edit?.path===stored.path && edit.sha256===stored.sha256 ? stored.path : take?.clip;
+  }
   const sources=stored.requestIds;
   if(!take?.requestId||!Array.isArray(sources)||!sources.length||sources.includes(take.requestId))return stored.path;
  }

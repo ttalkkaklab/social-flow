@@ -328,6 +328,13 @@
   .shot-nav a[aria-current="location"] { box-shadow: inset 0 0 0 1px var(--accent); }
   .shot-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   .shot-nav a .size-ico { width: 22px; height: 22px; margin-inline-start: 4px; flex: none; }
+  .shot-nav a.outro-link { margin-inline-start: var(--s2); }
+  .shot-nav .outro-caption { color: var(--muted); font-size: var(--t-cap); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .review-outro, .review-outro [id^="shot-"] { scroll-margin-top: var(--shot-nav-offset, 24px); }
+  .review-outro { margin-top: var(--s6); }
+  .review-outro .shot-references { display: none; }
+  .review-outro video { display: block; width: min(100%, 32rem); border-radius: var(--ds-radius-card); }
+  .review-outro h3 { font-size: var(--t-scene); margin-bottom: var(--s3); }
   .review-board .scene, .review-board .sec, .review-shots [id^="scene-"] { scroll-margin-top: var(--shot-nav-offset, 24px); }
   @media print { .shot-nav { display: none; } }
   .docnav {
@@ -637,6 +644,7 @@
   .scene-band-kicker { display: flex; align-items: center; gap: 5px; font-size: var(--t-micro); font-weight: 600; color: var(--faint); }
   .scene-band-kicker svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
   .scene-band-title { font-size: var(--t-scene); font-weight: 700; letter-spacing: -.01em; line-height: 1.4; color: var(--text); word-break: keep-all; }
+  .scene-shot-range { display: inline-block; color: var(--accent-ink); font-size: var(--t-cap); font-variant-numeric: tabular-nums; margin-inline-start: var(--s2); white-space: nowrap; }
   .scene-band-head .scene-turn { font-size: var(--t-cap); color: var(--muted); word-break: keep-all; }
   .music-lane { font-size: var(--t-cap); font-weight: 600; color: var(--accent-ink); word-break: keep-all; }
   .scene-workbench {
@@ -2786,14 +2794,14 @@ window.STORYBOARD_READY = (async function () {
     var none = CLICHES && typeof CLICHES.none === "string" ? CLICHES.none.trim() : "";
     return applied || offered ? T.cliche.count(applied, offered) : none ? T.cliche.none + " — " + CONTENT.text(none) : T.cliche.undecided;
   }
-  function clicheStrip() {
+  function clicheStrip(numbers) {
     if (!CLICHES) return "";
     return '<section class="cliche-strip" id="cliches"><div class="cliche-strip-head">' + esc(T.cliche.head) + " <small>" + esc(clicheStatus()) + "</small></div>" +
       (clicheUses.length ? "<ul>" + clicheUses.map(function (u) {
         var at = (Array.isArray(u.scenes) ? u.scenes : []).filter(function (no, i, all) {
           return typeof no === "number" && isFinite(no) && no > 0 && no < 1e6 && Math.floor(no) === no && all.indexOf(no) === i;
-        }).sort(function (a, b) { return a - b; }).map(function (no) {
-          return esc(T.cliche.scene + no) + (clicheScenes && !clicheScenes[no] ? ' <em class="cliche-missing">' + esc(T.cliche.missing) + "</em>" : "");
+        }).sort(function (a, b) { return (numbers?.get(a) ?? a) - (numbers?.get(b) ?? b); }).map(function (no) {
+          return esc(T.cliche.scene + (numbers?.get(no) ?? no)) + (clicheScenes && !clicheScenes[no] ? ' <em class="cliche-missing">' + esc(T.cliche.missing) + "</em>" : "");
         }).join(", ");
         var who = typeof u.character === "string" && u.character ? esc(castName(u.character)) : "";
         return "<li>" + clicheChip(u) + (at || who ? "<span>" + [at, who].filter(Boolean).join(" · ") + "</span>" : "") + "</li>";
@@ -3338,8 +3346,11 @@ window.STORYBOARD_READY = (async function () {
     });
     return html + '</li>';
   }
+  function reviewLabel(group) {
+    return group.reviewNo == null ? group.label || group.scene : String(group.reviewNo) + (group.letter || '');
+  }
   function sceneCameraPanel(scene, groups) {
-    var ko = LANG === 'ko', sceneNo = groups[0].scene;
+    var ko = LANG === 'ko', sceneNo = groups[0].scene, displayNo = groups[0].reviewNo ?? sceneNo;
     var issues = Array.from(new Set(groups.map(function (g) { return g.issue; }).filter(Boolean)));
     var notice = issues.map(function (issue) { return '<p>' + esc(issue) + '</p>'; }).join('');
     if (groups.length === 1 && groups[0].issue && !groups[0].letter) return '<div class="scene-camera-plan">' + notice + '</div>';
@@ -3362,16 +3373,16 @@ window.STORYBOARD_READY = (async function () {
         for (var n = range.firstShot; n <= range.lastShot; n++) shots += details.get(n);
         var label = T.shotCap(range.firstShot) + (range.firstShot === range.lastShot ? '' : '–' + range.lastShot);
         return '<a class="camera-range" href="#shot-' + range.firstShot + '">' +
-          (range.part ? '<b class="camera-range-part">' + esc(String(sceneNo) + range.part) + '</b> · ' : '') + esc(label) + '</a>';
+          (range.part ? '<b class="camera-range-part">' + esc(String(displayNo) + range.part) + '</b> · ' : '') + esc(label) + '</a>';
       }).join('');
       var title = (SHOT_VIDEO_BOARD ? (ko ? '카메라 워크 · ' : 'Camera work · ') : (ko ? '카메라 무빙 · ' : 'Camera movement · ')) + name;
       var glyph = move.technique && camIcon(move.technique) || window.SHOT_DIRECTION.movementIcon(move.movement, still);
       return '<li>' + detailControl('scene-camera-' + sceneNo + '-' + move.ranges[0].firstShot, 'camera', title,
         glyph, '<ol class="camera-shots">' + shots + '</ol>', true) + '<div class="camera-ranges">' + links + '</div></li>';
     }).join('');
-    var span = groups.length > 1 ? '<h3 class="camera-scope"><span class="camera-scope-scene">' + esc(T.sceneNamed(sceneNo)) +
-      '</span> · <span class="camera-range-part">' + esc(groups[0].label) + '</span>–<span class="camera-range-part">' +
-      esc(groups.at(-1).label) + '</span></h3>' : '';
+    var span = groups.length > 1 ? '<h3 class="camera-scope"><span class="camera-scope-scene">' + esc(T.sceneNamed(displayNo)) +
+      '</span> · <span class="camera-range-part">' + esc(reviewLabel(groups[0])) + '</span>–<span class="camera-range-part">' +
+      esc(reviewLabel(groups.at(-1))) + '</span></h3>' : '';
     // H3 takes the ordered directions and one length for the part, so the staged lengths are not its timing.
     var production = window.PRODUCTION || {};
     var pacing = SHOT_VIDEO_BOARD && (window.VIDEO_PRODUCTION?.cameraGroups || []).some(function (g) { return g.sceneNo === sceneNo; })
@@ -3399,7 +3410,8 @@ window.STORYBOARD_READY = (async function () {
       var segment = (DOC.productionSegments || []).find(function (entry) {
         return entry.label === label && entry.start === items[0].i + 1 && entry.end === items[items.length - 1].i + 1;
       });
-      return Object.assign({}, part, {scene:grp.scene, key:grp.scene + '-' + part.letter, label:label, title:segment?.title, slug:grp.slug});
+      return Object.assign({}, part, {scene:grp.scene, key:grp.scene + '-' + part.letter, label:label, title:segment?.title, slug:grp.slug,
+        reviewNo:grp.reviewNo});
     });
   }
   function scenePlayers(grp, parts) {
@@ -3496,7 +3508,7 @@ window.STORYBOARD_READY = (async function () {
     var clip = safeSrc(part?.clip || (whole && reel.clip)), sheet = safeSrc(part?.sheet), body;
     function shotName(id) { return T.shotCap(grp.items.find(function (item) { return item.s.id === id; }).i + 1); }
     function tile(kind, source, picture, name) {
-      var scene = T.sceneNamed(grp.label || grp.scene);
+      var scene = T.sceneNamed(reviewLabel(grp));
       return '<button type="button" class="take-tile' + (kind === 'image' ? ' take-sheet' : '') + '" aria-haspopup="dialog" data-take-' + kind + '="' + esc(source) +
         (kind === 'image' ? '" data-take-rows="' + esc(part.ids.map(shotName).join('|')) : '') + '" data-take-title="' + esc(scene + ' · ' + label) + '" title="' + esc(label) + '"><span class="take-picture">' + picture +
         '</span><span class="take-name">' + esc(name + ' · ' + T.shotsN(ids.size)) + '</span></button>';
@@ -3507,14 +3519,15 @@ window.STORYBOARD_READY = (async function () {
       '<div class="take-moves">' + (part.moves || []).filter(function (move) { return safeSrc(move.clip); }).map(function (move) {
         var shot = shotName(move.id) + (ko ? ' 카메라 무브' : ' camera move');
         return '<button type="button" aria-haspopup="dialog" data-take-src="' + esc(move.clip) + '" data-take-title="' +
-          esc(T.sceneNamed(grp.label || grp.scene) + ' · ' + shot) + '">▶ ' + esc(shot) + '</button>';
+          esc(T.sceneNamed(reviewLabel(grp)) + ' · ' + shot) + '">▶ ' + esc(shot) + '</button>';
       }).join('') + '</div>';
     else body = '<p class="scene-takes-empty">' + status + '</p>';
     return '<div class="take-previz"><div class="take-heading"><h3>' + label + '</h3></div>' + body + '</div>';
   }
   function sceneMediaHtml(grp, takes, takesOnly) {
     var outro = sharedOutroClip(grp);
-    var ko = LANG === 'ko', scene = T.sceneNamed(grp.label || grp.scene);
+    var shotSuffix = grp.shotNo ? ' · ' + T.shotCap(grp.shotNo) : '';
+    var ko = LANG === 'ko', scene = T.sceneNamed(reviewLabel(grp)) + shotSuffix;
     var gallery = '<section class="scene-take-gallery" style="--take-aspect:' + (WIDE ? '16/9' : '9/16') + '" aria-label="' + esc(scene) + '">';
     if (!takes.length) return gallery + '<div class="take-latest"><div class="take-heading"><h3>' + (ko ? '실제 영상' : 'Actual video') +
       '</h3></div>' + (outro ? '<video controls playsinline preload="none" src="' + esc(outro) + '"></video>' :
@@ -3522,7 +3535,7 @@ window.STORYBOARD_READY = (async function () {
     var history = ko ? '전체 테이크' : 'All takes';
     var scopeNames = ko ? {scene:'씬 전체',shot:'샷',native:'무편집 원본',source:'편집 원본',previous:'이전 테이크',upscale:'업스케일본',sourceUpscale:'원본 업스케일'} :
       {scene:'Full scene',shot:'Shot',native:'Untrimmed',source:'Edit source',previous:'Earlier take',upscale:'Upscaled',sourceUpscale:'Upscaled source'};
-    var current = DOC.reviewPartMedia?.[grp.label || grp.scene];
+    var current = DOC.reviewPartMedia?.[grp.label || grp.scene + shotSuffix];
     var finalTake = takes.find(function (take) { return take.selected; });
     var featured = finalTake || (Array.isArray(current) ? takes.find(function (take) { return current.includes(take.clip); }) :
       takes.find(function (take) { return ['take','previous','upscale'].includes(take.scope); }) || takes[0]);
@@ -3595,7 +3608,7 @@ window.STORYBOARD_READY = (async function () {
     }
     if (hasSceneField && !SHOT_VIDEO_BOARD) {
       var video = grp.letter ? partPromptHtml(grp) : sceneVideoPromptHtml(sc, grp);
-      return [{target: grp.letter ? 'part-' + grp.label : 'scene-' + grp.scene, scene: grp.scene, items: grp.items,
+      return [{target: (grp.letter ? 'part-' : 'scene-') + reviewLabel(grp), scene: grp.scene, items: grp.items,
         video: video, includeLegacy: !video, history: history({sceneNo: grp.scene, ids: grp.ids})}];
     }
     return grp.items.map(function (item) {
@@ -3679,7 +3692,7 @@ window.STORYBOARD_READY = (async function () {
         (i === 0 ? "" : " hidden") + '>' + tab.body + '</div>';
     });
     return '<div class="scene-workbench"><div class="scene-tab-bar"><div class="scene-tab-list" role="tablist" aria-label="' +
-      esc(T.sceneNamed(grp.label || grp.scene)) + '">' + buttons + '</div></div>' + panels + '</div>';
+      esc(T.sceneNamed(reviewLabel(grp))) + '">' + buttons + '</div></div>' + panels + '</div>';
   }
   function shotBodyHtml(s, narr, shotNo, directionIcons, board, modelDirection, shotChips, attributeRows) {
     board = board || window;
@@ -6184,9 +6197,13 @@ window.STORYBOARD_READY = (async function () {
        "</span></summary>" +
        '<div class="view-setup-body">' + styleCard() +
        sizeKey() + "</div></details>";
-  h += clicheStrip();
-
   var sceneExitPlan = window.STRUCTURE_CONTRACT?.sceneExitPlan?.(window) || {exits:new Map(), incoming:new Map()};
+  // A channel sign-off is spliced after the story. Its array position is not a scene number.
+  var playbackNumbering = DOC.reviewNumbering === 'playback' && hasSceneField;
+  var outroEntry = playbackNumbering ? directionOrder.find(function (entry) {
+    return sharedOutroClip({items:[entry]});
+  }) : null;
+  if (outroEntry) directionOrder = directionOrder.filter(function (entry) { return entry !== outroEntry; });
   var shotGroups = [];
   var promptCards = [];
   directionOrder.forEach(function (entry) {
@@ -6223,7 +6240,7 @@ window.STORYBOARD_READY = (async function () {
   var previewCurrent = window.AUDIENCE_PREVIEW_STAMP === window.AUDIENCE_SPOTTING.previewStamp(window);
   if (window.AUDIENCE_PREVIEW_STAMP && !previewCurrent) audienceRows = [];
   var audiencePlan = window.AUDIENCE_SPOTTING.spotting(window, audienceRows);
-  function audienceCard(no, row, part) {
+  function audienceCard(no, row, part, displayLabel) {
     var words = T.audienceSound;
     if (part && row) {
       var cues = row.cues.filter(function (cue) {
@@ -6250,9 +6267,9 @@ window.STORYBOARD_READY = (async function () {
       }).join("");
       if (links) html += '<ul class="cue-links">' + links + '</ul>';
     }
-    return '<section class="scene-note scene-audience">' + html + audiencePlayer(no, row, part) + '</section>';
+    return '<section class="scene-note scene-audience">' + html + audiencePlayer(no, row, part, displayLabel) + '</section>';
   }
-  function audiencePlayer(no, row, part) {
+  function audiencePlayer(no, row, part, displayLabel) {
     var p = previewCurrent && (window.AUDIENCE_PREVIEWS || {})[no];
     if (p && part) p = Object.assign({}, p, {entries:(p.entries || []).filter(function (entry) {
       return row?.cues.some(function (cue) { return cue.shotId === entry.shotId && cue.id === entry.id; });
@@ -6267,7 +6284,7 @@ window.STORYBOARD_READY = (async function () {
     }
     var hasCues = p && Array.isArray(p.entries) && p.entries.length;
     if (!notes && !hasCues) return "";
-    var title = words.preview + " · " + T.sceneNamed(part?.label || no);
+    var title = words.preview + " · " + T.sceneNamed(displayLabel || part?.label || no);
     var html = '<section class="scene-sound-player" id="scene-sound-' + esc(String(part?.key || no)) + '" aria-label="' + esc(title) + '"><h4>' + esc(words.preview) + '</h4>';
     if (notes) html += '<dl class="cs-facts">' + notes + '</dl>';
     if (!hasCues) return html + '</section>';
@@ -6448,7 +6465,22 @@ window.STORYBOARD_READY = (async function () {
     if (choice.reason) body += '<p>' + copy(choice.reason) + '</p>';
     return '<section class="scene-note scene-score">' + sceneNoteHead("music", T.cMusic, status) + body + '</section>';
   }
-  if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.renderSummary(window.VIDEO_PRODUCTION, LANG, CONTENT.language, generationIcon);
+  // Assign ordinals only to the view. The original scene, part and shot IDs still own all media.
+  function numberReviewScenes(groups) {
+    var numbers = new Map();
+    groups.forEach(function (group, index) {
+      group.reviewNo = index + 1;
+      numbers.set(group.scene, group.reviewNo);
+    });
+    return numbers;
+  }
+  function reviewShotRange(items) {
+    if (!items.length) return '';
+    var first = items[0].i + 1;
+    var nums = items.map(function (item) { return String(item.i + 1).padStart(2, '0'); });
+    if (items.some(function (item, i) { return item.i + 1 !== first + i; })) return T.shotCap(nums.join(', '));
+    return T.shotCap(nums[0]) + (nums.length > 1 ? '–' + nums.at(-1) : '');
+  }
   var beatReader = window.StoryPerformance;
   var authoredBeats = STORY_V2 && Array.isArray(window.STORY.beats) ? window.STORY.beats : [];
   var sourceEvents = beatReader && authoredBeats.length ? beatReader.storyPerformance(window) : [];
@@ -6478,12 +6510,15 @@ window.STORYBOARD_READY = (async function () {
       '<span class="seq-main"><span class="seq-kicker">' + esc(T.seqKicker) + "</span>" +
       '<span class="seq-title">' + copy(title) + "</span>" +
       (q && q.purpose ? '<span class="seq-purpose">' + copy(q.purpose) + "</span>" : "") +
-      (q && q.question ? '<span class="seq-question">' + copy(q.question) + (q.payoff ? ' <b>→ S#' + esc(String(q.payoff)) + "</b>" : "") + "</span>" : "") +
+      (q && q.question ? '<span class="seq-question">' + copy(q.question) + (q.payoff ? ' <b>→ S#' + esc(String(reviewNumbers.get(q.payoff) ?? q.payoff)) + "</b>" : "") + "</span>" : "") +
       musicLane(groups.reduce(function (a, g) { return a.concat(g.items); }, [])) +
       "</span>" + '<span class="seq-stats">' + esc(T.seqStats(groups.length, shotsIn)) + "</span>" +
       '</summary><div class="seq-body">';
   };
   var seqClose = function () { if (!seqOpen) return ""; seqOpen = false; return "</div></details>"; };
+  var reviewNumbers = playbackNumbering ? numberReviewScenes(shotGroups) : new Map();
+  h += clicheStrip(reviewNumbers);
+  if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.renderSummary(window.VIDEO_PRODUCTION, LANG, CONTENT.language, generationIcon);
   // Shot-level editorial groups share the existing production cards and players.
   var editorialRanges = stSeqs.some(function (q) { return q.fromShot != null; })
     ? window.STRUCTURE_CONTRACT.sequenceRanges(window).ranges : [];
@@ -6513,8 +6548,8 @@ window.STORYBOARD_READY = (async function () {
     var exitIcon = hasSceneField ? sceneExitIcon(grp, parent) : '';
     var routeHtml = hasSceneField ? sceneRenderHtml(parent, grp.items) : '';
     if (parts.length) {
-      h += '<div id="scene-' + esc(String(grp.scene)) + '"><div class="scene-overview-head"><b>' +
-        esc(T.sceneNamed(grp.scene)) + '</b>' + exitIcon + '</div>';
+      h += '<div data-production-scene="' + esc(grp.scene) + '" id="scene-' + esc(grp.reviewNo ?? grp.scene) + '"><div class="scene-overview-head"><b>' +
+        esc(T.sceneNamed(grp.reviewNo ?? grp.scene)) + '</b>' + exitIcon + '</div>';
     }
     var cards = parts.length ? parts : [grp];
     var camera = hasSceneField ? sceneCameraPanel(parent, cards) : '';
@@ -6539,6 +6574,10 @@ window.STORYBOARD_READY = (async function () {
       }, { total: 0, present: 0 });
       var guideStats = openings?.total ? ' · ' + (LANG === 'ko' ? '샷 시작 이미지 ' : 'Shot openings ') + openings.present + '/' + openings.total : '';
       var scLen = dir?.h3Pacing?.seconds ?? dir?.durationSeconds;
+      var edit = shotUnits && !grp.letter && DOC.scenePlayback?.[grp.scene];
+      var mix = edit && Array.isArray(edit.sourceSha256) && safeSrc(edit.path) &&
+        players.some(function (player) { return player.clip === edit.path; }) ? edit : null;
+      if (Number.isFinite(mix?.durationSeconds) && mix.durationSeconds > 0) scLen = mix.durationSeconds;
       // A shot-video scene runs as long as its shots hold: each shot's lines or stated action.
       if (!Number.isFinite(scLen) && SHOT_VIDEO_BOARD && sc) scLen = Math.round(grp.items.reduce(function (n, it) {
         var seconds = window.SHOT_VIDEO.heldSeconds(it.s, STORY_LANGUAGE, sc);
@@ -6550,14 +6589,16 @@ window.STORYBOARD_READY = (async function () {
       var scPlace = sc && sc.place ? ((window.SB_DOC && window.SB_DOC.locations) || []).filter(function (l) { return l && l.id === sc.place; })[0] : null;
       var place = scPlace && scPlace.name || sc && sc.place || "";
       var setting = [place, sc && sc.time].filter(Boolean).join(" / ");
-      var scTitle = grp.title || sc && sc.title || (grp.slug !== setting ? grp.slug : "") || sc && sc.event || grp.slug || T.sceneNamed(grp.scene);
+      var label = reviewLabel(grp);
+      var shotRange = grp.reviewNo && reviewShotRange(grp.items);
+      var scTitle = grp.title || sc && sc.title || (grp.slug !== setting ? grp.slug : "") || sc && sc.event || grp.slug || T.sceneNamed(grp.reviewNo ?? grp.scene);
       var scTurn = sc ? [ (sc.event && sc.event !== scTitle ? sc.event : "") + (sc.charge && sc.charge.open !== undefined && sc.charge.close !== undefined ? " · " + String(sc.charge.open) + " → " + String(sc.charge.close) : ""), sc.turn || "" ]
         .filter(Boolean).join(", ") : "";
       var scSummary = sc && typeof sc.summary === "string" ? sc.summary.trim() : "";
-      h += '<details class="scene-band" open id="' + esc(grp.letter ? 'part-' + grp.label : 'scene-' + grp.scene) + '"><summary class="scene-band-head"><span class="sn"><small>' + esc(T.sceneKicker) + "</small><b>" + esc(String(grp.label || grp.scene)) + "</b></span>" +
+      h += '<details class="scene-band" open data-production-scene="' + esc(grp.scene) + '" id="' + esc((grp.letter ? 'part-' : 'scene-') + label) + '"><summary class="scene-band-head"><span class="sn"><small>' + esc(T.sceneKicker) + "</small><b>" + esc(String(label)) + "</b></span>" +
            '<span class="scene-band-main">' +
            (setting ? '<span class="scene-band-kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>' + [place, sc && sc.time].filter(Boolean).map(copy).join(" · ") + "</span>" : "") +
-           '<span class="scene-band-title">' + copy(scTitle) + "</span>" + routeHtml +
+           '<span class="scene-band-title">' + copy(scTitle) + (shotRange ? ' <small class="scene-shot-range">' + esc(shotRange) + '</small>' : '') + "</span>" + routeHtml +
            (scTurn ? '<span class="scene-turn">' + copy(scTurn) + "</span>" : "") + clicheLane(grp.scene) +
            (scSummary ? '<p class="scene-band-synopsis">' + copy(scSummary) + "</p>" : "") +
            sceneOutHtml(sc) + (lastPart ? exitIcon : '<span class="scene-exit part-join" data-part-join="' + esc(partJoin) + '" title="' + esc(entry?.reason || '') + '">' + joinIcon(partJoin) +
@@ -6575,13 +6616,17 @@ window.STORYBOARD_READY = (async function () {
         var pair = cameraPair(grp.scene, item.s.id);
         return take ? [Object.assign({}, take, { label: pair ? pairLabel(pair) : T.shotCap(item.i + 1) })] : [];
       }) : sceneCardTakes(grp, players, firstPart);
+      if (mix) {
+        takes = takes.filter(function (take) { return take.clip !== mix.path; });
+        takes.unshift({clip:mix.path, label:mix.label, scope:'scene', selected:true});
+      }
       h += sceneMediaHtml(grp, takes);
       var settings = sceneSettingsHtml(sc, grp, coverage) + sceneDesignNotes(grp.scene);
       if (grp.issue) settings += '<p class="note-warning">' + esc(grp.issue) + '</p>';
       // The shared outro belongs to no story scene, so it takes no music or audience-sound decision.
       var unspotted = !sc && grp.items.every(function (it) { return it.s.type === "outro"; });
       h += sceneNotesHtml(grp, settings, unspotted ? null :
-        musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow, grp.letter ? grp : null) +
+        musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow, grp.letter ? grp : null, label) +
         (DOC.audioNotes?.[grp.scene] ? '<div class="note">' + copy(DOC.audioNotes[grp.scene]) + '</div>' : ''),
         camera);
       if (window.VIDEO_PRODUCTION_REVIEW && !shotUnits) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG,
@@ -6600,9 +6645,9 @@ window.STORYBOARD_READY = (async function () {
         esc(T.seqKicker) + ' · ' + esc(T.shotCap(no)) + '–' + editorialStart.last + '</span><strong class="seq-title">' +
         copy(editorialStart.title) + '</strong><span class="seq-purpose">' + copy(editorialStart.purpose || '') + '</span>' +
         (editorialStart.question ? '<span class="seq-question">' + copy(editorialStart.question) +
-          (editorialStart.payoff ? ' <b>→ S#' + esc(String(editorialStart.payoff)) + '</b>' : '') + '</span>' : '') + '</div></header>';
+          (editorialStart.payoff ? ' <b>→ S#' + esc(String(reviewNumbers.get(editorialStart.payoff) ?? editorialStart.payoff)) + '</b>' : '') + '</span>' : '') + '</div></header>';
     }
-    h += '<article class="scene" id="shot-' + no + '"><div class="scene-head">';
+    h += '<article class="scene" id="shot-' + no + '"' + (s.id ? ' data-shot-id="' + esc(s.id) + '"' : '') + '><div class="scene-head">';
     h += '<span class="scene-no" title="' + esc(T.shotCap(no) + " · " + (T.type[s.type] || s.type)) + '"><small>' + (LANG === "ko" ? "샷" : "SHOT") + "</small><b>" + (no < 10 ? "0" : "") + no + "</b></span>";
     if (s.visual && s.visual.video && s.visual.video.speechStatus === 'stale')
       h += '<span class="cut-carry">' + (LANG === 'ko' ? '이전 영상 참고용 · 대사 변경 후 재제작 필요' : 'Previous take only · dialogue changed, rebuild required') + '</span>';
@@ -6874,7 +6919,7 @@ window.STORYBOARD_READY = (async function () {
       var shotPlayer = players.find(function (player) { return player.ids.includes(s.id); });
       if (ownCall) {
         var ownTakes = shotTakes(grp.scene, s.id);
-        if (ownTakes.length) h += sceneMediaHtml({ scene: grp.scene, label: grp.scene + ' · ' + T.shotCap(no), items: [item] }, ownTakes, true);
+        if (ownTakes.length) h += sceneMediaHtml({ scene: grp.scene, reviewNo: grp.reviewNo, shotNo: no, items: [item] }, ownTakes, true);
         if (!secondView && window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG, grp.scene, CONTENT.language, ownTakes.length > 0, undefined, { ids: pair?.shotIds || [s.id] });
       } else
       if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,!!shotPlayer);
@@ -6917,6 +6962,12 @@ window.STORYBOARD_READY = (async function () {
     if (hasSceneField) h += "</div></details>";
   }
   h += seqClose();
+  if (outroEntry) {
+    var signoff = outroEntry.s, outroTitle = signoff.title || (LANG === 'ko' ? '채널 공용 끝인사' : 'Channel outro');
+    h += '<section id="outro" class="review-outro" aria-labelledby="outro-title"><div id="shot-' + (outroEntry.i + 1) +
+      '" data-shot-id="' + esc(signoff.id) + '"><h3 id="outro-title">' + copy(outroTitle) + (outroSec ? ' · ' + esc(durTxt(outroSec)) : '') + '</h3>' +
+      '<video controls playsinline preload="none" src="' + esc(sharedOutroClip({items:[outroEntry]})) + '"></video></div></section>';
+  }
   // A scene can have a sound decision before its first shot has been authored.
   audiencePlan.scenes.forEach(function (row) {
     if (hasSceneField && shotGroups.some(function (group) { return group.scene === row.no; })) return;
@@ -7568,7 +7619,8 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function (promptRev
         const place = node.querySelector('.scene-band-kicker')?.textContent.trim();
         const label = sceneId ? sceneLabel + ' ' + name : shotLabel;
         const exit = sceneNode?.querySelector('.scene-exit[data-transition]');
-        const sceneLink = sceneId ? link(sceneList, sceneId, name, [label, place, exit?.textContent].filter(Boolean).join(' · ')) : null;
+        const range = sceneNode?.matches('.scene-band') && sceneNode.querySelector('.scene-shot-range')?.textContent;
+        const sceneLink = sceneId ? link(sceneList, sceneId, name, [label, range, place, exit?.textContent].filter(Boolean).join(' · ')) : null;
         if (exit) sceneLink.append(exit.querySelector('svg').cloneNode(true));
         const list = row(shotLabel);
         list.setAttribute('role','group'); list.setAttribute('aria-label', sceneId ? label + ' · ' + shotLabel : shotLabel);
@@ -7586,6 +7638,19 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function (promptRev
       const number = node.id.slice(5);
       const shotLink = isBand ? null : link(group, node.id, number.padStart(2, '0'), shotLabel + ' ' + number);
       entries.push({node, scene, partLink, shotLink});
+    }
+    const outro = document.querySelector('.review-shots .review-outro');
+    if (outro && sceneList) {
+      const title = outro.querySelector('h3').textContent;
+      const anchor = link(sceneList, outro.id, ko ? '끝인사' : 'Outro', title);
+      anchor.className = 'outro-link';
+      // Keep the second row in place so measuring the sticky bar cannot reselect the last shot.
+      const caption = row(ko ? '영상' : 'Video');
+      caption.classList.add('outro-caption');
+      caption.textContent = title;
+      const signoff = {link:anchor, list:caption};
+      scenes.set(outro.id, signoff);
+      entries.push({node:outro, scene:signoff});
     }
     let current, pending = false;
     function mark(entry) {
@@ -7606,6 +7671,7 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function (promptRev
     }
     function updateCurrent() {
       pending = false;
+      if (!nav.offsetHeight) return;
       const edge = nav.getBoundingClientRect().bottom + 32;
       let active = entries[0];
       for (const entry of entries) {
@@ -7619,6 +7685,8 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function (promptRev
       if (!pending) { pending = true; requestAnimationFrame(updateCurrent); }
     }
     function measureNav() {
+      // A return link scrolls before ResizeObserver sees the storyboard tab again.
+      if (!nav.offsetHeight) return;
       document.documentElement.style.setProperty('--shot-nav-offset', (nav.offsetHeight + 24) + 'px');
       scheduleCurrent();
     }
