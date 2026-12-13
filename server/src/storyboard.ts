@@ -2305,7 +2305,12 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { completingSho
   const result: ApplyResult = {
     file, written: false, created: !exists, approvalDropped: header.some((h) => /^\/\/\s*approved:/.test(h)),
     shots: (next.SCENES ?? []).length, scenes: st?.scenes?.length ?? 0, sequences: st?.sequences?.length ?? 0,
-    ...audienceResult, synced, findings, board: [digest, () => scenarioContinuity(file, next).findings.map(f => f.what), () => (st?.scenes ?? []).flatMap(scene => picturePlanAdvice(scene, next)), () => cameraAdviceLines(next), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
+    ...audienceResult, synced, findings, board: [digest, () => {
+      const report = scenarioContinuity(file,next);
+      return [...report.findings.map(f => f.what),...report.promiseCoverage.findings
+        .filter(f => f.code !== 'promise_shot_missing' || next.SCENES?.length)
+        .map(f => f.code + ' · ' + f.where + ' · ' + f.what)];
+    }, () => (st?.scenes ?? []).flatMap(scene => picturePlanAdvice(scene, next)), () => cameraAdviceLines(next), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
       .flatMap((read) => { try { return read(); } catch { return []; } }),
   };
   const audienceOnly = audienceEdit && Object.keys(args).every(k =>
@@ -2703,7 +2708,7 @@ export function writeStoryScenes(args: z.infer<typeof storySceneSchema>, require
 
 function scenarioContinuity(file: string, win: Board) {
   const reader = loadFromHere(join(REFERENCES_DIR, 'scenario-continuity.js')) as {
-    readScenarioContinuity(directory: string, board: Board): {source:string; status:string; links:unknown[]; findings:Array<Finding & {scenes:number[]}>};
+    readScenarioContinuity(directory: string, board: Board): {source:string; status:string; links:unknown[]; promiseCoverage:{findings:Finding[]}; findings:Array<Finding & {scenes:number[]}>};
   };
   return reader.readScenarioContinuity(dirname(file), win);
 }
@@ -4995,10 +5000,12 @@ export interface ScenarioCheckResult {
   synopses?: Array<{ direction: string; text: string; primaryHookType: string; hookFactors?: string[] }>;
   hookPractices?: Record<string, HookPractice[]>;
   reviewPackets?: Record<string, {revision:string; audienceText:string}>;
+  promiseCoverage?: Record<string,unknown>;
   handoffs?: Record<string, {revision:string; presentation:string; document:string}>;
 }
 
 const scenarioCheckResultSchema = z.object({
+  promiseCoverage: z.record(z.unknown()).optional(),
   files: z.array(z.string()),
   violations: z.number().int().nonnegative(),
   warnings: z.number().int().nonnegative(),

@@ -31,12 +31,25 @@ function orderedPerformance(raw) {
 function shotEvents(win, s) {
   const authored = Array.isArray(s?.performance) ? s.performance : [];
   if (authored.length || win?.STORY?.authoring !== 'story-first' || !object(s)) return authored;
-  const action = [s.timeline?.action, s.shot?.videoDesign?.action, s.visual?.action].find(text);
+  const routing = typeof module === 'object' && module.exports ? require('./render-routing.js') : root.RENDER_ROUTING;
+  const scene = win.STRUCTURE?.scenes?.find(row => row?.no === s.scene);
+  const action = routing.performedShotAction(s,scene);
   return (action ? [{ kind: 'action', text: action.trim() }] : []).concat(
     (Array.isArray(s.narration) ? s.narration : []).map((n, g) => ({
-      kind: n?.delivery === 'voiceover' ? 'narration' : 'dialogue', group: g + 1, character: n?.speaker,
-      // The viewer sees who speaks an on-screen line; an off-screen voice has no face yet.
-      ...(n?.delivery === 'on_screen' && text(n?.speaker) ? { audience: { speaker: n.speaker } } : {}) })));
+      // A visible face need not disclose the character's private identity.
+      kind: n?.delivery === 'voiceover' ? 'narration' : 'dialogue', group: g + 1, character: n?.speaker })));
+}
+
+// A recorded clip or graphic can supersede a handwritten performance. A
+// conflicting copy cannot establish how the action interleaves with speech.
+function actionConflict(win, card, raw) {
+  if (!card?.performance?.length) return false;
+  const routing = typeof module === 'object' && module.exports ? require('./render-routing.js') : root.RENDER_ROUTING;
+  const scene = win.STRUCTURE?.scenes?.find(row => row?.no === card.scene);
+  if (!routing.suppliedFootage(card) && (scene?.render?.mode || card.shot?.render?.mode) !== 'motion_html') return false;
+  const action = cueText(routing.performedShotAction(card,scene));
+  const scripted = orderedPerformance(raw).filter(({e}) => e?.kind === 'action').map(({e}) => e.text).join(' ');
+  return !!action && action !== cueText(scripted);
 }
 
 // Performance is ordered observable evidence. Intent/subtext is deliberately excluded.
@@ -47,10 +60,15 @@ function storyPerformance(win, { audienceOnly = false } = {}) {
   const order = direction.playbackEntries(scenes).filter(row => !row.unscheduled && row.s.type !== 'outro');
   return order.flatMap(({i}) => {
     const raw = shotEvents(win, scenes[i]);
+    const conflictingAction = actionConflict(win,scenes[i],raw);
+    const transcriptGroups = (Array.isArray(win.STORY?.transcripts) ? win.STORY.transcripts : []).find(t => t?.shot === i + 1)?.groups;
+    const expected = Math.max(scenes[i]?.narration?.length ?? 0,transcriptGroups?.length ?? 0);
+    const groups = raw.filter(e => ['dialogue','narration'].includes(e?.kind)).map(e => e.group);
+    const ambiguousSpeech = groups.length !== expected || groups.some((group,index) =>
+      group !== index+1 || (!text(scenes[i].narration?.[index]?.tts) && !text(transcriptGroups?.[index]?.text)));
     return orderedPerformance(raw).map(({e, j, together, unresolvedTiming}) => {
       const s = scenes[i], validGroup = Number.isInteger(e?.group) && e.group > 0;
       const n = validGroup && Array.isArray(s.narration) ? s.narration[e.group - 1] : undefined;
-      const transcriptGroups = (Array.isArray(win.STORY?.transcripts) ? win.STORY.transcripts : []).find(t => t?.shot === i + 1)?.groups;
       const transcript = validGroup && Array.isArray(transcriptGroups) ? transcriptGroups[e.group - 1] : undefined;
       const speech = [n?.tts, transcript?.text];
       const quote = e?.kind === 'action' ? (text(e.text) ? e.text : '')
@@ -62,12 +80,14 @@ function storyPerformance(win, { audienceOnly = false } = {}) {
         // Even a file or cast ID can identify a disguised caller. Public labels apply to this instant only.
         if (unresolvedTiming) return { shot:i + 1, event:j + 1, kind:e?.kind, quote:'', unresolvedTiming:true };
         return { shot: i + 1, event: j + 1, kind: e?.kind, quote, ...(together ? {together} : {}), ...(unresolvedVisual ? {unresolvedVisual:true} : {}),
+          ...(ambiguousSpeech ? {ambiguousSpeech:true} : {}), ...(conflictingAction ? {conflictingAction:true} : {}),
           ...(text(e?.audience?.speaker) ? { character: e.audience.speaker } : {}),
           ...(text(e?.audience?.listener) ? { to: e.audience.listener } : {}),
           ...(['on_screen', 'off_screen', 'voiceover'].includes(n?.delivery) ? { delivery: n.delivery } : {}) };
       }
       return { shot: i + 1, ...(text(s.id) ? { shotId: s.id } : {}), event: j + 1, ...(together ? {together} : {}), ...(unresolvedTiming ? {unresolvedTiming:true} : {}),
-        ...(unresolvedVisual ? {unresolvedVisual:true} : {}),
+        ...(unresolvedVisual ? {unresolvedVisual:true} : {}), ...(ambiguousSpeech ? {ambiguousSpeech:true} : {}),
+        ...(conflictingAction ? {conflictingAction:true} : {}),
         ...(text(n?.sub) && n.sub !== quote ? {displayText:n.sub} : {}),
         ...(['dialogue', 'narration'].includes(e?.kind) && text(n?.id) ? { lineId: n.id } : {}),
         ...(['dialogue', 'narration'].includes(e?.kind) && text(n?.delivery) ? { delivery: n.delivery } : {}),

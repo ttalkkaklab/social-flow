@@ -80,6 +80,9 @@ function prepare(directory, request) {
       if (result.option?.storyStages && !sameStoryStages(result.option.storyStages,plan))
         throw Error('story_stages_changed: the submitted synopsis uses a different stage plan');
       warnings.push(...result.findings.map(f => ({...f,level:'warn'})));
+      if (!request.documents.some(entry => entry.name === 'scenario.md'))
+        warnings.push(...require('../../_shared/episode-authoring/story-promises.js').episodeCoverage(directory,
+          {synopsis:doc.content,scenario:null}).findings);
     }
     if (doc.name === 'scenario.md') {
       if (!request.documents.some(entry => entry.name === 'synopsis.md') && fs.existsSync(synopsisFile)) {

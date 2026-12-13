@@ -57,7 +57,7 @@ the question each stretch keeps open, the order of telling, who knows more and h
 ends are chosen on purpose. An unattended run records those choices in `scenario.md`.
 Apply [episode anticipation](../storyboard/references/episode-anticipation.md) during synopsis
 and storyboard authoring on every run: a concrete promise, evolving expectations, an earned
-payoff and a performed response. Repair inert joins in the scenes, not just the notes.
+payoff and a performed response. Apply the [episode question handoff](../story/synopsis-handoff.md#track-the-episode-question) on every run. Check the previous confirmed ending for a serial. Return the first unsupported excerpt to its writer or director, recheck the revision and report unresolved findings. Keep independent readings separate from editorial intent.
 Follow the viewer's question through changes inside a scene as well as between scenes.
 Use the performed event ranges and audience-only forward read in storyboard; keep
 production identities for the later source check.

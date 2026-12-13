@@ -283,7 +283,7 @@ order are warnings too. The rest below is recommended:
   Keep that moment together when placing a beat boundary on the board.
   `basis` is fact, interpretation or
   invented; fact/interpretation requires `claims: [N]` pointing to Verified rows.
-- `setups: [{open, pay, detail, reinterpretation}]`, 1-based beat indices, open before pay
+- `setups: [{open, pay, detail, reinterpretation, openEvent, payEvent}]` (the two optional keys select performed events in those beats), 1-based beat indices, open before pay
   (use the actual beat positions). Empty is valid without a held reveal.
 - `adaptationBoundary` for adapted stories.
 

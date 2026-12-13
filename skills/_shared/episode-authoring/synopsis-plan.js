@@ -98,11 +98,14 @@ function assessSynopsis(option, {archived = false} = {}) {
   if (findings.length) return {findings};
   const sources = [manuscript.prose,option.direction,option.primaryHookType,option.hookFactors ?? [],model,beats];
   if (option.storyStages) sources.push(option.storyStages);
+  if (option.promises !== undefined) sources.push(option.promises);
   const revision = digest(sources);
+  const promises = require('./story-promises.js');
+  const promiseCoverage = promises.coverage({option,reading,revision});
   const packet = {revision, audienceText:manuscript.visible};
   if (!reading) {
     fail('synopsis_read_required','reading','Give only the audience text to a fresh reader. Return its five answers and the price of the choice.');
-    return {findings, packet};
+    return {findings, packet, promiseCoverage};
   }
   if (!words(reading.readerId) || reading.revision !== revision || !Array.isArray(reading.unresolved) || reading.unresolved.length)
     fail('synopsis_read_incomplete','reading','Use the current revision, actual reader identifier and resolved findings.');
@@ -118,7 +121,7 @@ function assessSynopsis(option, {archived = false} = {}) {
     fail('synopsis_stage_evidence','reading.stages.change','Locate the initial lack and the change in distinct turns, in their viewing order.');
   if (!beats.some(beat => cited(beat.quote,reading.cost)))
     fail('synopsis_cost','reading.cost','Quote the action or words in a beat that establish what the choice costs.');
-  if (findings.length) return {findings, packet};
+  if (findings.length) return {findings, packet, promiseCoverage:promises.coverage({option,reading,revision,stale:true})};
   const ko = (displayLanguage ?? (/[가-힣]/u.test(manuscript.visible) ? 'ko' : 'en')) === 'ko';
   const names = labels[ko ? 'ko' : 'en'];
   const rows = stages.map((stage,i) => {
@@ -132,8 +135,9 @@ function assessSynopsis(option, {archived = false} = {}) {
   const displayedProse = manuscript.hasRawHtml ? manuscript.paragraphs.map(paragraph =>
     paragraph.replace(/[\\`*_{}[\]()#+.!|~>-]/g,'\\$&').replace(/&/g,'&amp;').replace(/</g,'&lt;')
   ).join('\n\n') : manuscript.prose;
-  const presentation = [displayedProse, ko ? '## 서사 5단계' : '## Five story stages', ...rows,
+  const throughBeats = [displayedProse, ko ? '## 서사 5단계' : '## Five story stages', ...rows,
     (ko ? '선택의 대가' : 'Cost of the choice') + ' — “' + reading.cost + '”', ko ? '## 비트 시트' : '## Beat sheet', ...list].join('\n\n');
+  const presentation = [throughBeats, ...promises.presentation(promiseCoverage,ko)].join('\n\n');
   const {text:unused, ...metadata} = option;
   const document = manuscript.prose + '\n\n```synopsis-json\n' + JSON.stringify(metadata,null,2) + '\n```\n';
   const displayed = readStory(presentation);
@@ -146,7 +150,7 @@ function assessSynopsis(option, {archived = false} = {}) {
     if (start < 0) return {findings:[problem('synopsis_display','presentation','Use visible plain text in the five answers, cited passages and beat rows.')]};
     offset = start + clean(part).length;
   }
-  return {findings, revision:digest([revision,reading]), presentation, document};
+  return {findings, revision:digest([revision,reading]), presentation, throughBeats, document, promiseCoverage};
 }
 
 function savedSynopsis(source, {archived = true} = {}) {
@@ -240,4 +244,4 @@ function requireAdaptationRead(coverage, comparisons = []) {
   }
 }
 
-module.exports = {stages, readStoryStages, storyStageFindings, sameStoryStages, assessSynopsis, savedSynopsis, scenarioBeatKeys, requireDecisionRead, requireAdaptationRead};
+module.exports = {cited, stages, readStoryStages, storyStageFindings, sameStoryStages, assessSynopsis, savedSynopsis, scenarioBeatKeys, requireDecisionRead, requireAdaptationRead};

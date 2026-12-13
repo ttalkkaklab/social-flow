@@ -76,6 +76,10 @@ try {
       while (rows[end]?.together && sameMoment(rows[end - 1], rows[end])) end++;
       rows = rows.slice(0, end);
     }
+    if (!mapping && rows.some(row => row.conflictingAction))
+      throw new Error('Reconcile the authored action with the graphic or recording before the blind read.');
+    if (!mapping && rows.some(row => row.ambiguousSpeech))
+      throw new Error('Bind each spoken group once in the order the audience hears it before reading this prefix.');
     if (!mapping && unresolved.some(uncertain => rows.some(row => row.shot === uncertain.shot)))
       throw new Error('Cannot place every cue in the requested shot. Repair its withGroup link before reading this prefix.');
     if (!mapping && rows.some(row => row.unresolvedVisual))

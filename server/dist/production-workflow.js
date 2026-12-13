@@ -16,7 +16,26 @@ export const STAGES = ['characters', 'text_storyboard', 'blender_composition', '
 const stageSchema = z.enum(STAGES);
 const entrySchema = z.object({ images: z.array(z.string().min(1)).optional(), id: z.string().min(1), text: z.string().min(1), image: z.string().min(1).optional(), blend: z.string().min(1).optional(), video: z.string().min(1).optional() }).strict();
 const recordSchema = z.object({ stage: stageSchema, entries: z.array(entrySchema), notApplicable: z.string().optional(), hashes: z.record(z.string()).optional() }).passthrough();
+const evidenceText = z.string().trim().min(1);
+const subjectAnchor = z.object({ beat: z.number().int().positive(), quote: evidenceText }).strict();
+const previousStory = z.object({ episode: evidenceText, storyRevision: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+export const promisesSchema = z.object({
+    version: z.literal(1), continuity: z.enum(['standalone', 'serial']),
+    main: z.object({ question: evidenceText, setup: subjectAnchor, progress: z.array(subjectAnchor).optional(),
+        payoff: subjectAnchor, response: subjectAnchor.optional() }).strict(),
+    previous: previousStory.optional().describe('Confirmed previous episode slug and completed storyRevision. Omit for a premiere.'),
+    incoming: z.array(z.object({ source: previousStory.extend({ id: evidenceText }), action: z.enum(['answer', 'advance']), evidence: subjectAnchor }).strict()).optional(),
+    outgoing: z.array(z.object({ id: evidenceText, kind: z.enum(['arc', 'cliffhanger']), question: evidenceText, cue: subjectAnchor }).strict()).optional(),
+}).strict().describe('Cite the episode question and its resolution in the visible synopsis beats. Only explicit serials carry new questions.');
+export const promiseReadSchema = z.object({
+    observations: z.array(z.object({ role: z.enum(['setup', 'progress', 'payoff', 'response', 'cue', 'evidence']),
+        at: evidenceText.describe('Synopsis beat as a string, scenario event key or board shot ID.'), quote: evidenceText, text: evidenceText }).strict()),
+    comparisons: z.array(z.object({ subject: evidenceText.describe('Copy the subject ID from promiseCoverage after the blind read.'),
+        observations: z.array(z.number().int().positive()).describe('1-based indices into the original observations.'),
+        assessment: z.enum(['disputed', 'supported']), reason: evidenceText }).strict()),
+}).strict();
 export const decisionReadSchema = z.object({
+    promiseRead: promiseReadSchema.optional(),
     revision: z.string().regex(/^[a-f0-9]{64}$/), readerId: z.string().min(1), retelling: z.string().min(1),
     adaptations: z.array(z.object({ key: z.string().min(1), sourceQuote: z.string().min(1), shotQuote: z.string().min(1),
         equivalent: z.boolean(), reason: z.string().min(1) }).strict()).optional(),
@@ -86,9 +105,15 @@ export function requirePromptHandoff(episode, board) {
         throw new Error('authoring_out_of_order: complete the current story and directed storyboard before implementing prompts');
     return status;
 }
-function progress(episode, state) {
+function progress(episode, state, completedStage) {
     const done = new Set(state.completed.map(record => record.stage));
-    return { ...state, authoringStatus: authoringStatus(episode, state, boardSource(episode).board), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
+    const board = boardSource(episode).board;
+    const { episodeCoverage } = shared('../../skills/_shared/episode-authoring/story-promises.js');
+    const promiseCoverage = episodeCoverage(path.join(episode, 'storyboard'), {
+        board: completedStage !== 'story' && state.authoring?.story && board.SCENES?.length ? board : undefined,
+        saved: state.authoring,
+    });
+    return { ...state, promiseCoverage, authoringStatus: authoringStatus(episode, state, board), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
 }
 export function manageWorkflow(raw) {
     const input = workflowSchema.parse(raw);
@@ -152,7 +177,7 @@ export function manageWorkflow(raw) {
                     return content;
                 };
                 const synopsis = plans.savedSynopsis(readSource('synopsis.md'), { archived: name !== 'story' || saved.story === revision });
-                if (name === 'story' && saved.story !== revision) {
+                if (name === 'story' && (saved.story !== revision || input.decisionRead?.promiseRead)) {
                     if (synopsis.findings.length)
                         throw Error(synopsis.findings.map((f) => f.code + ': ' + f.what).join(' / '));
                     if (!status.documentHashes['story-stages.json'])
@@ -164,7 +189,8 @@ export function manageWorkflow(raw) {
                     const beats = plans.scenarioBeatKeys(synopsis, scenario);
                     plans.requireDecisionRead(input.decisionRead, revision, beats.map((b) => [b.text]), beats.filter((b) => b.priceEvidence).map((b) => b.text));
                     saved.storyRead = input.decisionRead;
-                    delete saved.storyboardRead;
+                    if (saved.story !== revision)
+                        delete saved.storyboardRead;
                 }
                 if (name === 'storyboard') {
                     requireStoryOutline(episode, board);
@@ -207,7 +233,7 @@ export function manageWorkflow(raw) {
                         throw new Error('scenario_speech_changed: ' + findings.slice(0, 4).map((f) => f.where + ' ' + f.what).join(' / ') +
                             '. Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.');
                     }
-                    if (saved.storyboard !== revision) {
+                    if (saved.storyboard !== revision || input.decisionRead?.promiseRead) {
                         if (!synopsis.presentation)
                             throw Error('synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.');
                         const beats = plans.scenarioBeatKeys(synopsis, readSource('scenario.md'));
@@ -236,7 +262,7 @@ export function manageWorkflow(raw) {
             finally {
                 fs.rmSync(temporary, { force: true });
             }
-            return progress(episode, state);
+            return progress(episode, state, input.action === 'complete' ? name : undefined);
         }
         const stage = input.stage;
         let openingReview;

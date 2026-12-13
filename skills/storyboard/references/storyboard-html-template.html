@@ -1673,6 +1673,12 @@
 .ep-stage-plan h3, .ep-stage-plan p {margin:0}
 .ep-stage-question {color:var(--muted);font-size:.9em}
 .ep-prose p {white-space:pre-line}
+.ep-promises section {border-inline-start:2px solid var(--review-line);padding-inline-start:1rem;margin:1.25rem 0}
+.ep-promises h3,.ep-promises section p {margin:.25rem 0}
+.ep-promises a,.ep-promise-tag {margin-inline-start:.5rem;padding:.2rem .45rem;border:1px solid var(--review-line);border-radius:.35rem;font-size:.85em}
+.ep-promises small,.ep-promises summary {color:var(--muted)}
+.ep-promises summary {cursor:pointer}
+.ep-promise-finding {padding:.45rem .75rem;border-inline-start:3px solid #ba8328}
 .ep-prose {line-height:1.85;word-break:keep-all}
 .ep-actions {position:fixed;z-index:42;right:max(24px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));}
 .ep-actions[hidden] {display:none}
@@ -5778,7 +5784,8 @@ window.STORYBOARD_READY = (async function () {
     return [g.size ? (T.size[g.size] || g.size) : "", g.angle ? (T.angle[g.angle] || g.angle) : "", g.space.layout || ""]
       .filter(Boolean).join(" · ") || T.frameNotWritten;
   }
-  if (!LOOPS.length)
+  var hasStoryPromises = window.EPISODE_AUTHORING?.promiseCoverage?.subjects?.length;
+  if (!LOOPS.length && !hasStoryPromises)
     flag("warn", T.where.promise, "SB_DOC.craft.loops is empty — write at least the cover's promise and the shot that pays it (open: 1, pay: " +
          (!WIDE ? "<the last drip>" : "<the result shot>") + "), then every sub-loop and deliberate plant with its payer (scenario-craft §3 · §5). An unpaid promise shows here rather than at the approval screen");
   LOOPS.forEach(function (l, k) {
@@ -7138,7 +7145,7 @@ window.STORYBOARD_READY = (async function () {
            esc(T.oneOfSix)) + "</td></tr>";
     h += "<tr><th>" + esc(T.cPromises) + "</th><td>" + (LOOPS.length
          ? T.promiseSummary(LOOPS.length - plantCount, plantCount, unpaid) + esc(T.promiseSummaryNote)
-         : esc(T.promiseSummaryEmpty)) + "</td></tr>";
+         : hasStoryPromises ? (LANG === "ko" ? "스토리 탭에서 근거 확인" : "See evidence in Story") : esc(T.promiseSummaryEmpty)) + "</td></tr>";
     h += "<tr><th>" + esc(T.cShotGrammar) + "</th><td>" + esc(feelGaps ? T.feelGapText(feelGaps) : T.feelAllText) +
          (sizeUnknown ? esc(T.sizeUnknownText(sizeUnknown)) : "") +
          esc(T.shotGrammarNote) + "</td></tr>";
