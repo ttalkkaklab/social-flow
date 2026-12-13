@@ -166246,7 +166246,12 @@ function chrome(args, until) {
       clearInterval(poll);
       clearTimeout(timer);
       if (child.exitCode === null) child.kill("SIGKILL");
-      rmSync28(profile, { recursive: true, force: true });
+      try {
+        rmSync28(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      } catch (cleanupError) {
+        reject(error2 ?? cleanupError);
+        return;
+      }
       if (error2) reject(error2);
       else resolveRun(out);
     };
