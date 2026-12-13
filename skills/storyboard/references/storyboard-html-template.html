@@ -3544,6 +3544,11 @@ window.STORYBOARD_READY = (async function () {
     var finalTake = takes.find(function (take) { return take.selected; });
     var featured = finalTake || (Array.isArray(current) ? takes.find(function (take) { return current.includes(take.clip); }) :
       takes.find(function (take) { return ['take','previous','upscale'].includes(take.scope); }) || takes[0]);
+    if (grp.reviewNo != null && !finalTake && featured?.scope === 'previous') {
+      featured = takes.find(function (take) {
+        return take.scope === 'take' && (!Array.isArray(current) || current.includes(take.clip));
+      });
+    }
     function tile(take) {
       var name = take.label || take.clip.split('/').pop().replace(/\.[^.]+$/, '');
       var caption = [scopeNames[take.scope],name].filter(Boolean).join(' · ');

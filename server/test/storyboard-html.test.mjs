@@ -634,7 +634,7 @@ test('a stale scene edit cannot become the latest shot or a final video by match
   const render = () => runInNewContext(gallery, {
     window:{VIDEO_PRODUCTION_REVIEW:review,VIDEO_PRODUCTION:report,REVIEW_SCENE_TAKES:report.sceneTakes,
       SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js')},
-    grp:{scene:2,items:SCENES.map((s,i)=>({s,i}))},DOC,SCENES,dir:null,shotUnits:true,
+    grp:{scene:2,reviewNo:1,items:SCENES.map((s,i)=>({s,i}))},DOC,SCENES,dir:null,shotUnits:true,
     LANG:'en',WIDE:true,safeSrc:v=>v||'',esc:String,T:{sceneNamed:n=>'Scene '+n,shotCap:n=>'Shot '+n},
   });
   assert.doesNotMatch(render(),/mix\.mp4|Final video/);
@@ -645,6 +645,10 @@ test('a stale scene edit cannot become the latest shot or a final video by match
   assert.match(render(),/Final video.*data-take-src="mix\.mp4"/s);
   edit.sourceSha256.reverse();
   assert.doesNotMatch(render(),/mix\.mp4|Final video/);
+  report.sceneTakes['2-first'].takes.push({clip:'earlier.mp4',scope:'previous'});
+  assert.match(render(),/No video for the current scene edit.*class="take-history".*data-take-src="earlier\.mp4"/s);
+  report.sceneTakes['2-second'].takes.push({clip:'current.mp4',scope:'take'});
+  assert.match(render(),/Latest video.*data-take-src="current\.mp4".*class="take-history".*data-take-src="earlier\.mp4"/s);
 });
 
 test('the scene camera tab groups techniques and links their actual shot ranges and guides', () => {
