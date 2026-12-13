@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { cameraAssessment, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
 import { checkDraftCamera } from './video-prompt.js';
+import { refreshAuthoringReview } from './video-review.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, readAuthoringStatus } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
@@ -34,7 +35,7 @@ const storyWrite = episodeSchema.extend({
   synopsis:document.optional(), detail:detailDocument.optional(), dryRun:z.boolean().optional(),
 }).refine(input => input.storyStages || input.synopsis || input.detail, 'Supply storyStages, synopsis or detail');
 const videoPrompt = z.object({sceneNo:z.number().int().positive(),
-  part:z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/).optional().describe('The part letter of a scene generated in parts. On a shot-video board, the id of the shot the prompt belongs to.'),
+  part:z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/).optional().describe('Copy part from prompt_read.videoPrompts. For videoPromptScope=shot this is required for every shot, including the first. For scene_or_part omit it for the opening and use a letter for each later part.'),
   prompt:sceneVideoDirectionSchema.shape.prompt.unwrap()}).strict();
 const promptWrite = episodeSchema.extend({
   expectedBoardRevision:revision, expectedSha256:revision,
@@ -129,7 +130,7 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
   });
   const videoScenes = (win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene));
   const eligible = new Set(videoScenes.map(scene => scene.no));
-  const {sceneCameraRanges, cameraParts} = boardCameraDirections(win, episodeCameraWording(episode));
+  const {videoPromptScope, sceneCameraRanges, cameraParts} = boardCameraDirections(win, episodeCameraWording(episode));
   const videoCameraPlans = cameraParts.filter(part => eligible.has(part.sceneNo)).map(plan => {
     const draft = promptHolder(win, win, plan.sceneNo, plan.part).holder?.videoDirection?.prompt;
     if (draft && !plan.issue) {
@@ -137,7 +138,7 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
     }
     return plan;
   });
-  return {sha256, boardRevision, validatedRevisions, tracked, cameraReviews,
+  return {sha256, boardRevision, validatedRevisions, tracked, cameraReviews, videoPromptScope,
     sceneCameraRanges:sceneCameraRanges.filter(scene => eligible.has(scene.sceneNo)),
     videoCameraPlans,
     imagePromptDrafts:(win.SCENES ?? []).flatMap(shot => [
@@ -145,7 +146,7 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
       ...(shot.visual?.guideFrames ?? []).flatMap((guide,i) => guide.prompt ? [{id:shot.id,guideFrame:i+1,prompt:guide.prompt}] : []),
     ]),
     // One prompt per model call: a scene and its parts, or each shot of a shot-video board.
-    videoPrompts:shotVideo().isShotVideo(win) ? videoCameraPlans.map(plan => ({sceneNo:plan.sceneNo, part:plan.part,
+    videoPrompts:videoPromptScope === 'shot' ? videoCameraPlans.map(plan => ({sceneNo:plan.sceneNo, part:plan.part,
       ...(staleShotPrompt(win,plan.sceneNo,plan.part) ? {refreshRequired:true} : {}),
       prompt:promptHolder(win, win, plan.sceneNo, plan.part).holder?.videoDirection?.prompt ?? null})) : videoScenes.flatMap(scene => [
       {sceneNo:scene.no, prompt:scene.videoDirection?.prompt ?? null},
@@ -178,11 +179,11 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
     targets.add(key);
     const {cards, holder} = promptHolder(win, win, sceneNo, part);
     const plan = cameraParts.find(row => row.sceneNo === sceneNo && (row.part ?? 'A') === (part ?? 'A'));
-    if (shotOwned && (!holder || !plan)) throw new Error('scene_shot_required: on this board a video prompt belongs to one shot. Set part to the id of a generated shot of scene ' +
+    if (shotOwned && (!part || !holder || !plan)) throw new Error('scene_shot_required: on this board a video prompt belongs to one shot. Set part to the id of a generated shot of scene ' +
       sceneNo + ' (' + cameraParts.filter(row => row.sceneNo === sceneNo).map(row => row.part).join(', ') + ').');
-    if (!holder || !shotOwned && part && !scene.parts?.length) throw new Error('Unknown scene part ' + key);
+    if (!holder || !plan || !shotOwned && part && !scene.parts?.length) throw new Error('Unknown scene part ' + key);
     if (holder === scene && !scene.videoDirection) throw new Error('Set the scene video direction with storyboard_scene before its prompt');
-    const draft = bindScenePrompt(scene,cards,plan!,prompt);
+    const draft = bindScenePrompt(scene,cards,plan,prompt);
     if (shotOwned && staleShotPrompt(win,sceneNo,part)) {
       if (draft === holder.videoDirection?.prompt)
         throw new Error('shot_prompt_stale: revise the draft to reflect the new direction for ' + part);
@@ -206,7 +207,7 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
     writeFileSync(temporary, source, {flag:'wx'});
     replaceBoardFile(dir, temporary, file, {...files, [snapshotFile]:snapshot === null ? null : hash(snapshot), [file]:sha256});
   } finally { rmSync(temporary, {force:true}); }
-  return {written:true, sha256:hash(source), boardRevision:status.boardRevision};
+  return {written:true, sha256:hash(source), boardRevision:status.boardRevision, ...refreshAuthoringReview(dirname(dir))};
 }
 
 function authoringTool<T extends z.ZodTypeAny>(name: string, title: string, description: string, schema: T, run: (input:z.output<T>) => unknown) {
@@ -222,14 +223,14 @@ export const episodeAuthoringTools = [
   authoringTool('story_read', 'Read episode story', 'Read the five storyStages, episode synopsis, detailed story and their revision hashes. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
   authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. Draft findings identify what must be fixed before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
   authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.', cameraReview, reviewCamera),
-  authoringTool('prompt_read', 'Read episode prompts', 'Read shot image drafts, scene and part video prompts, and storyboard revisions. On a shot-video board (STORY.shotVideoVersion 1 or 2) a video prompt belongs to one shot: videoPrompts lists one row for each generated shot, with part its shot id. sceneCameraRanges groups movements by part and inclusive storyboard shot numbers. videoCameraPlans gives each prompt its ordered shot IDs, holds, cues, paths and landings. cameraPromptIssue identifies stored drafts with wrong shot counts, missing directions or conflicting moves.', episodeSchema, readPrompts),
-  authoringTool('prompt_write', 'Write episode prompts', 'Save selected shot image or scene and part video prompts against the reviewed board. On a shot-video board save a video prompt for one shot with part set to its shot id; one without a shot id is refused (scene_shot_required). Bind each camera direction inside its numbered shot paragraph and report conflicting directions.', promptWrite, writePrompts),
+  authoringTool('prompt_read', 'Read episode prompts', 'Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.', episodeSchema, readPrompts),
+  authoringTool('prompt_write', 'Write episode prompts', 'Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.', promptWrite, writePrompts),
   authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up visual styles, filming techniques and their usage guides.', z.object({}).strict(),
     () => load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/glossary.js')).readGlossary()),
 ];
 
 export const storyboardAliases = [
-  {name:'storyboard_sequence', source:'story_sequence', description:'Create or revise the episode sequences and their story purposes.'},
+  {name:'storyboard_sequence', source:'story_sequence', description:'Create or revise the episode sequences and their story purposes. For a new generated board, next call storyboard_scene with shotVideoVersion: 2 and scenes: [] before adding shots. Keep the saved version on existing episodes.'},
   {name:'storyboard_scene', source:'story_scene', description:'After storyboard_sequence on a new generated board, call with shotVideoVersion: 2 and scenes: [] before adding shots. Then direct the scenes and their outgoing edits. Put cameraWork on each shot. For staged action set videoDirection.stagedAction and plan each exchange as start, change and reaction pictureBeats with action {exchange, phase}. Only on boards without shotVideoVersion, give each picture beat a camera state in directionDefaults: a full move in cameraMoves with technique, cue, target, physical path and end; a micro move (amplitude "micro", scale on a dolly) for a wordless realization or decision; a reasoned hold in cameraHolds; cameraRest locked or unset for the rest. Pass sceneCameraVersion: 2 to raise a version 1 board. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.'},
   {name:'storyboard_shot', source:'story_shot', description:'On a v2 board group ordered moments on one continuous shot, including action references and dialogue up to 14 seconds. State boundaryBefore for real cuts. completeScene checks coverage. Legacy boards keep one opening per beat. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds.'},
 ];

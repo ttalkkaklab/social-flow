@@ -111,7 +111,9 @@ test('local review preserves ambiguous jobs and strips provider secrets; export 
  const script=fs.readFileSync(path.join(board,'video-production-data.js'),'utf8');
  assert.doesNotMatch(script,/<\/script>/);assert.match(script,/\\u003c/);
  const html=review.render(report,'s0001','en');
- assert.doesNotMatch(html,/<img src=x/);assert.match(html,/&lt;img/);
+ assert.doesNotMatch(html,/img src=x/);
+ const prompts=review.renderPrompts(report,'en',{shotId:'s0001'});
+ assert.doesNotMatch(prompts,/<img src=x/);assert.match(prompts,/&lt;img/);
  c.sceneNo=2; c.shotIds=['s0001','s0002']; c.clip='take.mp4';
  assert.match(review.render(report,null,'en',2),/<video/);
  assert.doesNotMatch(review.render(report,null,'en',2),/attach_video/);
@@ -164,11 +166,14 @@ test('the board shows shot direction and compares a revision against its exact s
      payoff:{shotId:'window',quote:'Earth appears.',reveal:'held'},shots:[{shotId:'window',
        sourceAction:'전등을 하나씩 끈다.',modelAction:'',groupAction:'Close the <bar>.',usesGroupAction:true}]}};
  save(corrected);
- const view=()=>review.render(review.read(board,data),null,'en',1);
- const html=view();
- for(const evidence of ['− The window is visible.','+ Reveal Earth at the end.','opening.png','bar.png','전등을 하나씩 끈다.',
-   'Close the &lt;bar&gt;.','closing state in text','first moment the viewer can tell'])assert.ok(html.includes(evidence),evidence);
- assert.doesNotMatch(html,/− Unrelated version/);
+ const html=review.render(review.read(board,data),null,'en',1);
+ for(const evidence of ['전등을 하나씩 끈다.','Close the &lt;bar&gt;.','closing state in text','first moment the viewer can tell'])
+   assert.ok(html.includes(evidence),evidence);
+ assert.doesNotMatch(html,/The window is visible|Reveal Earth at the end|Unrelated version/);
+ const view=()=>review.renderPrompts(review.read(board,data),'en',{sceneNo:1});
+ const prompts=view();
+ for(const evidence of ['− The window is visible.','+ Reveal Earth at the end.','opening.png','bar.png'])assert.ok(prompts.includes(evidence),evidence);
+ assert.doesNotMatch(prompts,/− Unrelated version/);
  delete corrected.basedOnPlanId;
  save(corrected);
  assert.match(view(),/Could not identify the exact source plan/);

@@ -230,7 +230,7 @@ test('offline review shows the selected Veo asset slots before and after a tool 
   assert.equal(lane().slots, 0);
 });
 
-test('a scene displays its requested video prompt only while the saved plan matches', () => {
+test('prompt review uses matching plans and keeps production text out of storyboard controls', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
   const functions = template.slice(template.indexOf('  function sceneNoteHead'), template.indexOf("  /* The user's yes"));
   const first = { id: 's0001', duration: 2, timeline: { framing: 'Wide', action: 'Step left' },
@@ -268,14 +268,14 @@ test('a scene displays its requested video prompt only while the saved plan matc
   assert.match(scene(), /<pre>Hold &lt;here>\.\nThen cut\.<\/pre>/);
   delete context.sc.videoDirection.prompt;
   context.window.VIDEO_PRODUCTION.candidates = [plan];
-  const notes = render('sceneNotesHtml(grp, "Cast and settings", "<b>Sound cues</b>", sceneVideoPromptHtml(sc, grp))');
+  const notes = render('sceneNotesHtml(grp, "Cast and settings", "<b>Sound cues</b>", "Camera")');
   assert.equal(notes.match(/role="tab"/g).length, 3);
   assert.match(notes, /aria-controls="scene-notes-1-settings" aria-selected="true".*aria-controls="scene-notes-1-sound" aria-selected="false"/s);
   assert.match(notes, /role="tabpanel" id="scene-notes-1-sound"[^>]* hidden><div[^>]*><b>Sound cues<\/b>/);
-  assert.match(notes, /role="tabpanel" id="scene-notes-1-prompt"[^>]* hidden>.*Saved &lt;take>/s);
+  assert.doesNotMatch(notes, /-prompt|Saved &lt;take>/);
   assert.equal(render('sceneNotesHtml(grp, "Cast", "Sound only", "")').match(/role="tab"/g).length, 2);
-  const card = render('shotBodyHtml(first, [], true, 1)');
-  assert.match(card, /Image generation details.*Paint the plaza/s);
+  const card = render('shotBodyHtml(first, [], 1)');
+  assert.doesNotMatch(card, /Image generation details|Paint the plaza/);
   assert.match(card, /Shot direction.*Step left/s);
   for (const key of ['story', 'lines', 'direction']) {
     const control = card.match(new RegExp('<button[^>]+aria-controls="(shot-content-1-' + key + ')"[^>]*>(.*?)</button>'));
@@ -286,19 +286,18 @@ test('a scene displays its requested video prompt only while the saved plan matc
   }
   assert.doesNotMatch(card,/role="tablist"|type="radio"/);
   assert.doesNotMatch(card, /Earlier single-shot prompt|>Prompt<|>Video prompt</);
-  assert.match(render('shotBodyHtml(first, [], false, 1)'), /Earlier single-shot prompt/);
   context.window.STRUCTURE = {scenes:[{no:1,speakers:[],frames:{start:'opening.png'}}]};
   context.window.STRUCTURE_CONTRACT = require('../../skills/storyboard/references/structure-contract.js');
   context.window.SCENES = [first, second];
   Object.assign(first,{scene:1,shot:{render:{mode:'generated_video'}}});
   Object.assign(second,{scene:1,shot:{render:{mode:'generated_video'}}});
-  const sceneCard = () => render('shotBodyHtml(first, [], true, 1)');
+  const sceneCard = () => render('shotBodyHtml(first, [], 1)');
   context.safeSrc = file => file;
   assert.match(sceneCard(),/Shot opening.*opening.png/s);
-  const laterCard = render('shotBodyHtml(second, [], true, 2)');
+  const laterCard = render('shotBodyHtml(second, [], 2)');
   assert.match(laterCard,/Opening image pending/);
   assert.doesNotMatch(laterCard,/opening.png/);
-  const graphic = render("shotBodyHtml({shot:{render:{mode:'data_graph'}}}, [], true, 3)");
+  const graphic = render("shotBodyHtml({shot:{render:{mode:'data_graph'}}}, [], 3)");
   assert.doesNotMatch(graphic,/shot-frames|shot-refs/);
   first.referenceImage = 'guide.png';
   assert.match(sceneCard(),/Shot opening.*guide.png/s);
@@ -510,9 +509,9 @@ test('a player for one scene part leaves the other part’s shot videos availabl
     }},VIDEO_PRODUCTION_REVIEW:{
       scenePlayback: (report, stored, scene, ids, part) => part === 'A' ? 'part-a.mp4' : undefined, render: () => '',
     }};
-  const render = () => runInNewContext(exitIcons + partReader + '\nvar h = ""; [grp].forEach(function (grp) {' + loop +
+  const render = (promptCards = []) => runInNewContext(exitIcons + partReader + '\nvar h = ""; [grp].forEach(function (grp) {' + loop +
     shot + '}); if (hasSceneField) h += "</div></details>"; } h', {
-    sceneRenderHtml:()=>'<span data-render-mode="generated_video"></span>',sc,grp,SCENES:cards,sceneExitPlan:{exits:new Map([[2,{transition:'end'}]])},stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,SHOT_VIDEO_BOARD:false,ownCall:false,esc:String,copy:String,
+    promptCards,sceneRenderHtml:()=>'<span data-render-mode="generated_video"></span>',sc,grp,SCENES:cards,sceneExitPlan:{exits:new Map([[2,{transition:'end'}]])},stScene:()=>sc,hasSceneField:true,DOC:{},window,LANG:'en',CONTENT:{},WIDE:true,SHOT_VIDEO_BOARD:false,ownCall:false,esc:String,copy:String,
     guideShots:new Map(),camIcon:id=>'<svg data-move="'+id+'"></svg>',safeSrc:v=>v||'',T:{shotCap:n=>'Shot '+n,shotsN:n=>n+' shots',sceneNamed:n=>'Scene '+n,sceneKicker:'Scene'},
     castName:String,charsOf:()=>[],clicheLane:()=>'',sceneOutHtml:()=>'',sceneDesignNotes:()=>'',audiencePlan:{scenes:[]},
     musicCard:()=>'',audienceCard:()=>'',beatNotes:()=>'',productionCutsHtml:s=>'<video src="'+s.id+'.mp4"></video>',
@@ -521,7 +520,13 @@ test('a player for one scene part leaves the other part’s shot videos availabl
     parts:[{ids:['first'],clip:'scene-2-A.mp4'},{ids:['second'],sheet:'sheet-2B.png',still:'second-start.png',moves:[{id:'second',clip:'second-move.mp4'}]}]}];
   window.FILM_TECHNIQUES = require('../../skills/storyboard/references/film-techniques.js');
   window.SHOT_DIRECTION = require('../../skills/storyboard/references/shot-direction.js');
-  const page = render();
+  const prompts = [];
+  const page = render(prompts);
+  assert.doesNotMatch(page,/First draft|Second draft|First take only|scene-video-prompt/);
+  assert.match(prompts[0].video,/First take only.*First draft/s);
+  assert.doesNotMatch(prompts[0].video,/Second draft/);
+  assert.match(prompts[1].video,/Second draft/);
+  assert.doesNotMatch(prompts[1].video,/First draft|First take only/);
   const outro = runInNewContext(partReader + '\nsceneMediaHtml(grp, [])', {
     grp:{items:[{s:{type:'outro',visual:{video:{clip:'../../../assets/outro/default.mp4'}}}}]},
     window:{},LANG:'en',WIDE:true,safeSrc:v=>v||'',esc:String,T:{sceneNamed:n=>'Scene '+n,shotsN:n=>n+' shots'},
@@ -553,11 +558,10 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   assert.match(second, /class="scene-exit" data-transition="end"[^>]*><svg[\s\S]*Scene exit · edit · End on this shot/);
   assert.match(first, /data-attribute="I2V"[^>]*aria-controls="scene-mode-2-A"/);
   assert.match(second, /data-attribute="V2V"[^>]*aria-controls="scene-mode-2-B"/);
-  assert.match(first, /id="part-2A"><summary class="scene-band-head".*class="scene-band-body"><section class="scene-take-gallery".*Latest video.*data-take-src="part-a\.mp4".*All takes.*scene-notes-2-A-settings.*first\.png.*First take only/s);
+  assert.match(first, /id="part-2A"><summary class="scene-band-head".*class="scene-band-body"><section class="scene-take-gallery".*Latest video.*data-take-src="part-a\.mp4".*All takes.*scene-notes-2-A-settings.*first\.png/s);
   assert.doesNotMatch(first, /picked-A|a\.json|Selected video ID/);
-  assert.doesNotMatch(first,/Second draft/);
-  assert.match(second, /<summary class="scene-band-head".*scene-notes-2-B-settings.*second\.png.*Second draft/s);
-  assert.doesNotMatch(second, /first\.png|picked-A|stale-B|First draft|First take only/);
+  assert.match(second, /<summary class="scene-band-head".*scene-notes-2-B-settings.*second\.png/s);
+  assert.doesNotMatch(second, /first\.png|picked-A|stale-B/);
   sc.directionDefaults = {cameraMoves:[]};
   const [partA,partB] = render().split('id="part-2B"');
   assert.match(partA,/id="scene-notes-2-A-settings-tab"[^]*?id="scene-notes-2-A-camera-tab"[^]*?id="scene-notes-2-A-sound-tab"/);
@@ -979,18 +983,57 @@ test('review export shows the synopsis before detailed events even before the bo
   assert.deepEqual(exportChannel(channel,{onlyBoard:'key',check:true}).changed,[]);
 });
 
+test('prompt cards follow shot calls in playback order without inheriting a scene or sibling prompt', () => {
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url),'utf8');
+  const source = template.slice(template.indexOf('  function sceneNoteHead'),template.indexOf('  function sceneSettingsHtml'));
+  const items = ['s0155','s0152'].map((id,i) => ({i,s:{id,scene:14,videoDirection:{prompt:'Draft ' + id}}}));
+  const grp = {scene:14,items};
+  const sc = {no:14,videoDirection:{prompt:'Shared draft'}};
+  const candidates = [
+    {shotIds:['s0152'],prompt:'Current take',requestId:'current',stale:false},
+    {shotIds:['s0155'],prompt:'Old take',requestId:'old',stale:true},
+    {shotIds:['s0155','s0152'],prompt:'Scene plan',requestId:'scene',stale:false},
+  ].map(c => ({...c,sceneNo:14}));
+  const window = {SHOT_VIDEO:require('../../skills/storyboard/references/shot-video.js'),
+    SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'), VIDEO_PRODUCTION_REVIEW:review,
+    VIDEO_PRODUCTION:{candidates,sceneApprovals:{'14-s0152':{requestId:'current',at:'2026-12-12'}}}};
+  const render = shotVideo => runInNewContext(source + '\npromptCardsFor(sc,grp)', {
+    window,grp,sc,LANG:'en',hasSceneField:true,SHOT_VIDEO_BOARD:shotVideo,esc:String,DOC:{},
+  });
+  const [first,second] = render(true);
+  assert.equal(first.target,'shot-1');
+  assert.match(first.video,/Shot video prompt.*Draft s0155/s);
+  assert.doesNotMatch(first.video,/Old take|Shared draft|Scene plan|s0152/);
+  assert.match(first.history,/Old take/);
+  assert.doesNotMatch(first.history,/Current take|Scene plan/);
+  assert.equal(second.target,'shot-2');
+  assert.match(second.video,/Current take.*Approval record.*Draft s0152/s);
+  assert.doesNotMatch(second.video + second.history,/s0155|Old take|Scene plan/);
+  assert.equal(second.includeLegacy,false);
+  const shared = render(false);
+  assert.equal(shared.length,1);
+  assert.equal(shared[0].target,'scene-14');
+  assert.match(shared[0].video,/Scene plan.*Shared draft/s);
+  assert.doesNotMatch(shared[0].video,/Draft s015/);
+  Object.assign(grp,{letter:'B',ids:['s0152'],key:'14-B',label:'14B',scope:{videoDirection:{prompt:'Part draft'}},items:items.slice(1)});
+  const [part] = render(false);
+  assert.equal(part.target,'part-14B');
+  assert.match(part.video,/Current take.*Part draft/s);
+  assert.doesNotMatch(part.history,/Scene plan|Old take/);
+});
+
 test('prompt review keeps authored image roles separate from generated prompts and the scene video', () => {
   const html = readFileSync(new URL('../../skills/storyboard/references/episode-review-tabs.js', import.meta.url),'utf8');
   const items = runInNewContext(html + '\nshotPromptItems');
   const visual = {imagePromptDrafts:{start:'Draft open',end:'Draft close',scene_start:'Draft scene open',
     scene_end:'Draft scene close',shot_reference:'Draft reference'},bgPrompt:'Rendered open',endPrompt:'Rendered close',
-    video:{prompt:'Standalone video'}};
+    guideFrames:[{id:'start'},{id:'landing',prompt:'Last pose'}],video:{prompt:'Standalone video'}};
   const word = (_, en) => en;
   assert.deepEqual(Array.from(items(visual, false, word), pair => Array.from(pair)), [
     ['Shot opening image draft','Draft open'], ['Shot closing image draft','Draft close'],
     ['Scene opening image draft','Draft scene open'], ['Scene closing image draft','Draft scene close'],
     ['Shot reference image draft','Draft reference'], ['Generated opening image prompt','Rendered open'],
-    ['Generated closing image prompt','Rendered close'],
+    ['Generated closing image prompt','Rendered close'],['Guide image · landing','Last pose'],
   ]);
   assert.equal(items(visual, true, word).at(-1)[1], 'Standalone video');
   assert.equal(items({imagePromptDrafts:{end:'  ',scene_start:'Before rendering'}},false,word).length, 1);
@@ -1002,14 +1045,19 @@ test('a fragment opens its owning review tab and the collapsed scene before movi
   const source = html.slice(start,html.indexOf('  const action =',start));
   const band = {tagName:'DETAILS',open:false};
   const target = {parentElement:band,hasAttribute:()=>false,scrollIntoView(){ assert.ok(band.open); },focus(){ this.focused=true; }};
+  const prompt = {hasAttribute:()=>false,scrollIntoView(){},focus(){ this.focused=true; }};
   let shown;
   const location = {hash:'#shot-2'};
   const follow = runInNewContext(source + '\nfollowLocation', {keys:['story','storyboard','prompt','glossary'],
-    panels:[false,true,false,false].map(owns => ({contains:()=>owns})),lastViewed:0,show:stage=>shown=stage,location,
-    document:{getElementById:id=>id==='shot-2' && target}});
+    panels:[null,target,prompt,null].map(child => ({contains:node=>node===child})),lastViewed:0,show:stage=>shown=stage,location,
+    document:{getElementById:id=>id==='shot-2' && target,querySelector:selector=>selector==='[data-prompt-scene="14"]' && prompt}});
   follow();
   assert.equal(shown,1);
   assert.equal(target.focused,true);
+  location.hash = '#prompt-scene-14';
+  follow();
+  assert.equal(shown,2);
+  assert.equal(prompt.focused,true);
   for (const [fragment, expected] of [['storyboard',1],['board',1],['prompt',2],['prompts',2],['glossary',3],['settings',3]]) {
     location.hash = '#stage-' + fragment; follow(); assert.equal(shown,expected);
   }
