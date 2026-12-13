@@ -308,7 +308,8 @@ function videoView(shot, id) {
 // Body direction and face visibility are independent for a look over the shoulder.
 function portraitHidden(shot, id) {
   const visibility = shot.visual?.characterInputs?.find(person => person.character === id)?.visibility;
-  if (visibility === 'face_visible') return false;
+  if (visibility === 'face_visible' ||
+      require('../../storyboard/references/shot-moments.js').measuredPortrait(shot,id) === 'face') return false;
   const headed = shot.visual?.locationFrame?.headed;
   return visibility === 'hands_only' || visibility === 'body_only' || detailOnly(shot) ||
     videoView(shot,id) === 'back' || Array.isArray(headed) && !headed.includes(id);

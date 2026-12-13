@@ -104,6 +104,7 @@ function detailOnly(shot) {
   const visual = shot.visual ?? {};
   const view = visual.camera?.view;
   const plan = shot.shot ?? {};
+  if (view?.target && require('./shot-moments.js').measuredPortrait(shot,view.subjectId)) return false;
   return ['object','detail','space'].includes(view?.subjectType) || plan.cutType === 'insert' ||
     (plan.cutRole === 'insert' || plan.size === 'insert' || !!view?.target) && view?.subjectType !== 'person' ||
     Array.isArray(visual.locationFrame?.headed) && !visual.locationFrame.headed.length ||

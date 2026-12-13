@@ -1551,6 +1551,40 @@ test('shot video sends the face first with the useful additional view and keeps 
  const partialWire=genaiSceneBody(partial.args,file=>'asset://'+path.basename(file)).input;
  assert.match(partialWire.prompt,/guest only: Keep the authored crop/);
  assert.doesNotMatch(partialWire.prompt,/appearance: guest|no face in view/);
+ // A staged camera can measure the chest and face with a world-space target.
+ card.visual.camera={view:{mode:'front',subjectId:'hero',subject:'The runner',reason:'Follow the retreat',
+   crop:'His face, shoulders and both hands fill the frame.',target:{point:[1,2,1.5],span:1.2}}};
+ for (const type of [undefined,'detail']) {
+   if (type) card.visual.camera.view.subjectType=type;
+   const tracked=genaiSceneBody(run().args,file=>'asset://'+path.basename(file)).input;
+   assert.doesNotMatch(tracked.prompt,/no face in view|hero only: Keep the authored crop/);
+   assert.match(tracked.prompt,/guest only: Keep the authored crop/);
+ }
+ // A required face in a later guide must not turn an empty opening into a
+ // prohibition on faces for the entire take.
+ const panels=require('../../skills/channel/references/character-panels.js');
+ delete card.visual.locationFrame;
+ card.visual.guideFrames=[{triggers:['opening'],picture:'The runner arrives.',visibleSubjects:[]},
+   {triggers:['reaction'],picture:'His face enters the frame.',visibleRegions:[{actor:'hero',part:'face'}]}];
+ assert.equal(panels.detailOnly(card),false);
+ assert.equal(panels.portraitHidden(card,'hero'),false);
+ card.visual.locationFrame={headed:[]};
+ for(const part of ['face','eyes','mouth']) {
+   card.visual.guideFrames[1].visibleRegions[0].part=part;
+   assert.equal(panels.portraitHidden(card,'hero'),false);
+   const guided=genaiSceneBody(run().args,file=>'asset://'+path.basename(file)).input;
+   assert.doesNotMatch(guided.prompt,/no face in|nobody else enters|hero only: Keep the authored crop/);
+   assert.match(guided.prompt,/guest only: Keep the authored crop/);
+   assert.deepEqual(card.visual.locationFrame.headed,[]);
+ }
+ card.visual.characterInputs=[{character:'hero',visibility:'hands_only'}];
+ assert.equal(panels.portraitHidden(card,'hero'),true);
+ assert.match(run().args.prompt,/no face in view/);
+ delete card.visual.characterInputs;
+ delete card.visual.guideFrames;
+ card.visual.camera.view.crop='Only the runner’s hands fill the frame.';
+ assert.match(run().args.prompt,/no face in view/);
+ delete card.visual.camera;
  delete card.visual.locationFrame;
  card.visual.character=['hero'];
  card.visual.characterInputs=[{character:'hero',visibility:'hands_only'}];
@@ -2980,6 +3014,14 @@ test('a v2 continuous shot binds its ordered poses to one H3 request and checks 
  card.videoDirection={prompt:entry.args.prompt};
  assert.equal(plan().args.prompt,entry.args.prompt);
  delete card.videoDirection;
+ // The region alone identifies the actor even without a repeated subject list.
+ pics[1].visibleSubjects=['ball'];
+ pics[1].visibleRegions=[{actor:'guest',part:'face'}];
+ refresh();
+ const reveal=plan();
+ assert.match(reveal.args.prompt,/appearance: guest \(\{s0001-guide-2.image\}\)/);
+ assert.doesNotMatch(numbered(reveal),/nobody else enters|no face in/);
+ delete pics[1].visibleRegions;
  delete card.visual.character;
  delete card.visual.locationFrame;
  delete pics[0].visibleSubjects;
