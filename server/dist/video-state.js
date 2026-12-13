@@ -100,9 +100,18 @@ export function videoTransaction(episode, update, openingSpendUsd) {
     fs.writeSync(fd, `${process.pid}@${os.hostname()}`);
     try {
         const file = path.join(directory, 'state.json');
-        const state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { version: 1, openingSpendUsd: openingSpendUsd ?? historicalSpend(episode), jobs: {} };
+        const state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { version: 1, openingSpendPending: true, jobs: {} };
         if (state.version !== 1 || !state.jobs || typeof state.jobs !== 'object' || Array.isArray(state.jobs))
             throw new Error('Invalid video state; repair explicitly');
+        // Saving camera boundaries before spending is authorized must not reconcile a zero balance.
+        if (state.openingSpendPending) {
+            if (Object.keys(state.jobs).length || Object.keys(state.copyAttempts ?? {}).length || state.openingSpendUsd !== undefined)
+                throw new Error('Invalid pending opening spend');
+            if (openingSpendUsd !== 'defer') {
+                state.openingSpendUsd = openingSpendUsd ?? historicalSpend(episode);
+                delete state.openingSpendPending;
+            }
+        }
         if (!Number.isFinite(state.openingSpendUsd ?? 0) || (state.openingSpendUsd ?? 0) < 0)
             throw new Error('Invalid opening spend');
         for (const job of Object.values(state.jobs)) {

@@ -45,6 +45,9 @@ test('the reference grid keeps untimed pose descriptions and the opening ahead o
   assert.match(html,/large-0.png.*ref-slots.*0.png.*1.png.*Passing the coin.*2.png.*Child looks up.*cast.png/s);
   assert.match(html,/자세만 참고 · 전송 확인/);
   assert.doesNotMatch(html,/atFrame|\d+\s*(?:frames?|seconds?|초)|\d+:\d+/);
+  take.shotIds=['s0000',shot.shotId];
+  take.shotId='s0000';
+  assert.match(render(),/자세만 참고 · 전송 확인/);
   take.stale=true;
   frames[2].available=false;
   assert.doesNotMatch(render(),/전송 확인/);
@@ -1021,7 +1024,7 @@ test('prompt cards follow shot calls in playback order without inheriting a scen
     SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js'), VIDEO_PRODUCTION_REVIEW:review,
     VIDEO_PRODUCTION:{candidates,sceneApprovals:{'14-s0152':{requestId:'current',at:'2026-12-12'}}}};
   const render = shotVideo => runInNewContext(source + '\npromptCardsFor(sc,grp)', {
-    window,grp,sc,LANG:'en',hasSceneField:true,SHOT_VIDEO_BOARD:shotVideo,esc:String,DOC:{},
+    window,grp,sc,LANG:'en',hasSceneField:true,SHOT_VIDEO_BOARD:shotVideo,esc:String,DOC:{},SCENES:items.map(i=>i.s),durTxt:String,
   });
   const [first,second] = render(true);
   assert.equal(first.target,'shot-1');
@@ -1033,6 +1036,12 @@ test('prompt cards follow shot calls in playback order without inheriting a scen
   assert.match(second.video,/Current take.*Approval record.*Draft s0152/s);
   assert.doesNotMatch(second.video + second.history,/s0155|Old take|Scene plan/);
   assert.equal(second.includeLegacy,false);
+  window.VIDEO_PRODUCTION.cameraGroups=[{sceneNo:14,shotIds:items.map(i=>i.s.id),part:'group',cue:'A hand rises.',frames:158}];
+  const paired=render(true);
+  assert.match(paired[0].video,/Scene plan/);
+  assert.match(paired[1].video,/Shots 1–2.*1 video call.*6.58.*Second view.*A hand rises/);
+  assert.equal(paired[1].history,'');
+  delete window.VIDEO_PRODUCTION.cameraGroups;
   const shared = render(false);
   assert.equal(shared.length,1);
   assert.equal(shared[0].target,'scene-14');

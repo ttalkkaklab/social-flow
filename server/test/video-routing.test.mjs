@@ -2689,6 +2689,117 @@ test('a continuous boundary checks its neighbor again before planning, approval 
  assert.equal(calls,0);
 });
 
+test('adjacent H3 setups retain ordered pictures, voices and shot ownership in one submitted request', async t => {
+ const {previewVideoGroups,applyVideoGroups}=await import('../dist/camera-groups.js');
+ const {f,card,hall,dir,words}=await departureStory(t);
+ const opts={episode:f.episode,sceneNo:1};
+ Object.assign(f.board.PRODUCTION.videoAuthorization,{maxUsd:5,openingSpendUsd:4});
+ const location={id:'hall',revision:1,continuityGroup:'entry',stateId:'morning',blocking:{axis:['hero','guest']}};
+ delete card.edit;
+ hall.boundaryBefore={kind:'setup_cut',reason:'The door closes behind the friends.'};
+ hall.transitionCue='The two friends step through the door.';
+ hall.shot.size='ws';
+ f.board.STRUCTURE.scenes[0].pictureBeats.at(-1).setupId='exit';
+ for(const shot of [card,hall]) {
+   shot.shot.location=location;
+   for(const frame of shot.visual.guideFrames) frame.basis=guideImageBasis(shot,frame,f.board);
+ }
+ f.save();
+ const before=fs.readFileSync(path.join(dir,'scenes.js'),'utf8');
+ const preview=previewVideoGroups(opts);
+ assert.equal(preview.units.length,1,JSON.stringify(preview.findings));
+ const {part,shotIds}=preview.units[0];
+ assert.deepEqual(shotIds,[card.id,hall.id]);
+ const apply={...opts,expectedRevision:preview.revision,proposalId:preview.proposalId};
+ assert.throws(()=>applyVideoGroups({...apply,proposalId:'0'.repeat(64)}),/group_stale/);
+ assert.equal(fs.existsSync(path.join(f.episode,'.work/video-routing/state.json')),false);
+ applyVideoGroups(apply);
+ assert.equal(f.state().openingSpendUsd,4);
+ const expensive=await planManagedVideo({...opts,part,requestId:'over-budget',maxCostUsd:2});
+ assert.equal(expensive.quote.reserveUsd,2);
+ await assert.rejects(f.execute(expensive,async()=>assert.fail('spent beyond authorization')),/video_budget_exceeded/);
+ assert.deepEqual(f.state().jobs,{});
+ assert.equal(fs.readFileSync(path.join(dir,'scenes.js'),'utf8'),before);
+ assert.throws(()=>applyVideoGroups(apply),/group_stale/);
+ const make=key=>planManagedVideo({...opts,part:key,requestId:'grouped-departure',maxCostUsd:0});
+ for(const id of shotIds) await assert.rejects(make(id),/group_member/);
+ const plan=await make(part);
+ assert.deepEqual(plan.shotIds,shotIds);
+ assert.deepEqual(plan.sourceShotIds,shotIds);
+ assert.deepEqual(plan.sourceBeatKeys,['b0','b1','b2','b3']);
+ assert.deepEqual(plan.requiredPictures.map(p=>p.shotId),[card.id,card.id,card.id,hall.id]);
+ assert.equal(plan.args.shots.length,1);
+ assert.equal(plan.args.shots[0].frames,preview.frames);
+ const replay=prompt=>planVideo({...opts,part,requestId:'reviewed-pair',maxCostUsd:0,prompt},false);
+ assert.equal(replay(plan.promptTemplate).args.prompt,plan.args.prompt);
+ const guides=plan.promptTemplate.match(/^Keep one uninterrupted shot\..*$/gm);
+ assert.equal(guides.length,2);
+ const restored=replay(plan.promptTemplate.replace(guides[0],'')).args.prompt.split(/\[Shot \d+\]/);
+ assert.ok(restored[1].includes(guides[0]) && restored[2].includes(guides[1]));
+ assert.throws(()=>replay(plan.promptTemplate.replace(guides[1],guides[0])),/moment_prompt_stale/);
+ const production=require('../../skills/storyboard/references/video-production.js').read(dir);
+ assert.deepEqual(production.cameraGroups[0].shotIds,shotIds);
+ assert.deepEqual(Object.keys(production.selectedPartVideos),['1-'+part]);
+ const split={...opts,boundaries:[{before:hall.id,mode:'separate'}]};
+ const separate=previewVideoGroups(split);
+ assert.equal(separate.units.length,2);
+ approveVideo({episode:f.episode,planIds:[plan.id],request:'Approve the two views.'});
+ assert.throws(()=>applyVideoGroups({...split,expectedRevision:separate.revision,proposalId:separate.proposalId}),/group_protected|group_stale/);
+ let sent=0;
+ await f.execute(plan,async (_,args)=>{
+   const sections=args.prompt.split(/\[Shot \d+\]/);
+   assert.equal(sections.length,3);
+   for(const text of words) assert.ok(sections[1].includes('"'+text+'"'));
+   assert.match(sections[1],/\{hero.voice\}.*\{guest.voice\}/s);
+   assert.ok(sections[2].includes(hall.transitionCue));
+   assert.equal(sections[2].includes('speaks in the voice'),false);
+   assert.equal(args.shots.length,1);
+   sent++;
+   return {isError:true,terminal:true,content:[{type:'text',text:'Fixture response'}]};
+ });
+ assert.equal(sent,1);
+ // An edited, settled pair keeps its two IDs, but the old plan cannot authorize the new action.
+ videoTransaction(f.episode,state=>{state.jobs[plan.requestId].status='submitted';});
+ const join={...opts,boundaries:[{before:hall.id,mode:'join'}]};
+ assert.throws(()=>previewVideoGroups(join),/group_protected/);
+ videoTransaction(f.episode,state=>{state.jobs[plan.requestId].status='completed';});
+ hall.shot.videoDesign.action='The door swings shut and the latch catches.';
+ hall.duration=5;
+ f.save();
+ await assert.rejects(make(part),/group_stale/);
+ const revised=previewVideoGroups(join);
+ const next=applyVideoGroups({...join,expectedRevision:revised.revision,proposalId:revised.proposalId});
+ assert.equal(next.units[0].part,part);
+ const retake=await planManagedVideo({...opts,part,requestId:'revised-pair',maxCostUsd:0});
+ assert.match(retake.args.prompt,/latch catches/);
+ assert.notEqual(retake.contextRevision,plan.contextRevision);
+ assert.throws(()=>approveVideo({episode:f.episode,planIds:[plan.id],request:'Approve older pair'}),/video_plan_stale/);
+ assert.equal(f.state().jobs[plan.requestId].planId,plan.id);
+ // The observed cut belongs to the selected file, even after a longer revision.
+ const frames=plan.sceneRequest.frameCount;
+ assert.notEqual(frames,retake.sceneRequest.frameCount);
+ const output=path.join(plan.args.outputPath,plan.args.filename);
+ fs.mkdirSync(path.dirname(output),{recursive:true});
+ const clip=count=>execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color=s=32x32:r=24','-frames:v',String(count),'-c:v','libx264',output]);
+ const choose=cutFrame=>videoStatus({episode:f.episode,requestId:plan.requestId,planId:plan.id,
+   action:'select_take',mediaSha256:digest(fs.readFileSync(output)),cutFrame});
+ clip(retake.sceneRequest.frameCount);
+ await assert.rejects(choose(72),/group_spans/);
+ clip(frames);
+ for(const cut of [undefined,frames,frames+1]) await assert.rejects(choose(cut),/group_spans/);
+ const review=require('../../skills/storyboard/references/video-production.js');
+ const selectionHtml=()=>review.render(review.read(dir),undefined,'en',1).replaceAll('&quot;','"');
+ assert.match(selectionHtml(),/"cutFrame": null/);
+ const {selected}=await choose(72);
+ assert.equal(selected.pairFrames,frames);
+ assert.match(selectionHtml(),/"cutFrame": 72/);
+ const {selectedSceneTakes}=require('../../skills/produce/references/scene-takes.js');
+ assert.equal(selectedSceneTakes(dir,f.board.SCENES)[0].cutFrame,72);
+ await videoStatus({episode:f.episode,requestId:plan.requestId,planId:plan.id,action:'clear_take',mediaSha256:selected.sha256});
+ assert.deepEqual(selectedSceneTakes(dir,f.board.SCENES,{strict:false}),[]);
+ assert.throws(()=>selectedSceneTakes(dir,f.board.SCENES),/group_spans/);
+});
+
 test('a v2 exchange preserves two voices across three turns, approval, an editorial cut and the attempt limit', async t => {
  const {momentImageBasis}=await import('../dist/shot-image-basis.js');
  const {storyboardHtml}=require('../../skills/storyboard/references/storyboard-html.js');

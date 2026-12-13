@@ -36,7 +36,7 @@ function editedMusic(sources, candidates) {
 function selectedSceneTakes(board, shots, {strict=true}={}) {
   const episode=fs.realpathSync(path.dirname(path.resolve(board)));
   const file=path.join(episode,'.work/video-routing/state.json');
-  const {selectedTakes={}}=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
+  const {selectedTakes={},shotGroups}=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
   const results=[];
   const report=fs.existsSync(path.join(board,'scenes.js')) ? require('../../storyboard/references/video-production.js').read(board) : undefined;
   // One take is pinned per generation unit (scene-parts.js sceneUnits): a part of a scene generated in parts, or a shot of a shot-video board.
@@ -48,7 +48,7 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
       win=fs.existsSync(scenes)?require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(scenes,'utf8')):null;
     }
     const all=shots.filter(s=>s.scene===no);
-    try { return sceneUnits(win,win?.STRUCTURE?.scenes?.find(scene=>scene.no===no),all); } catch { return null; }
+    try { return sceneUnits(win,win?.STRUCTURE?.scenes?.find(scene=>scene.no===no),all,shotGroups?.[no]); } catch { return null; }
   };
   for (const [key,pin] of Object.entries(selectedTakes)) {
     const units=unitsOf(pin.sceneNo);
@@ -63,7 +63,19 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
     const source=fs.realpathSync(path.resolve(board,pin.clip));
     if(!source.startsWith(episode+path.sep) || fileDigest(source)!==pin.sha256)
       throw new Error('scene_take_stale: selected file changed in scene '+key);
-    results.push({...pin,source});
+    const pair=shotGroups?.[pin.sceneNo]?.groups.find(g=>g.key===pin.part);
+    const pairFrames=pin.pairFrames ?? pair?.frames;
+    if(pair && (!Number.isInteger(pin.cutFrame) || !(pin.cutFrame>0 && pin.cutFrame<pairFrames)))
+      throw new Error('group_spans: select the observed cut in '+key);
+    results.push({...pin,source,...(pair?{pairFrames}:{})});
+  }
+  // Clearing a selection can leave the same clip on both cards. Never assemble it twice.
+  if(strict) for(const [no,record] of Object.entries(shotGroups ?? {})) {
+    for(const pair of record.groups) {
+      const key=takeKey(Number(no),pair.key), pin=selectedTakes[key], row=report?.selectedPartVideos[key];
+      if(!pin || row?.status!=='selected' || row.planId!==pin.planId)
+        throw new Error('group_spans: select a verified take and its observed cut in '+key);
+    }
   }
   if(report) {
     for(const [key,row] of Object.entries(report.selectedPartVideos)) {

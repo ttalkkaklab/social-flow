@@ -138,7 +138,15 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
     }
     return plan;
   });
+  const videoGroups = load(join(REFERENCES_DIR,'shot-groups.js'));
+  const cameraGroups = videoScenes.flatMap(scene => {
+    const record = videoGroups.readGroups(dirname(dir),scene.no);
+    return (record?.groups ?? []).map((group:{key:string;shotIds:string[];frames:number}) =>
+      ({sceneNo:scene.no,part:group.key,shotIds:group.shotIds,frames:group.frames}));
+  });
+  const grouped = new Set(cameraGroups.flatMap(group => group.shotIds));
   return {sha256, boardRevision, validatedRevisions, tracked, cameraReviews, videoPromptScope,
+    ...(cameraGroups.length ? {cameraGroups} : {}),
     sceneCameraRanges:sceneCameraRanges.filter(scene => eligible.has(scene.sceneNo)),
     videoCameraPlans,
     imagePromptDrafts:(win.SCENES ?? []).flatMap(shot => [
@@ -146,7 +154,7 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
       ...(shot.visual?.guideFrames ?? []).flatMap((guide,i) => guide.prompt ? [{id:shot.id,guideFrame:i+1,prompt:guide.prompt}] : []),
     ]),
     // One prompt per model call: a scene and its parts, or each shot of a shot-video board.
-    videoPrompts:videoPromptScope === 'shot' ? videoCameraPlans.map(plan => ({sceneNo:plan.sceneNo, part:plan.part,
+    videoPrompts:videoPromptScope === 'shot' ? videoCameraPlans.filter(plan => !grouped.has(plan.part)).map(plan => ({sceneNo:plan.sceneNo, part:plan.part,
       ...(staleShotPrompt(win,plan.sceneNo,plan.part) ? {refreshRequired:true} : {}),
       prompt:promptHolder(win, win, plan.sceneNo, plan.part).holder?.videoDirection?.prompt ?? null})) : videoScenes.flatMap(scene => [
       {sceneNo:scene.no, prompt:scene.videoDirection?.prompt ?? null},
