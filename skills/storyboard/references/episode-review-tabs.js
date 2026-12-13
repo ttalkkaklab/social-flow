@@ -324,6 +324,7 @@ function mountEpisodeStages({cards, byShot}) {
     block.id = 'prompt-' + target;
     block.tabIndex = -1;
     if (scene != null) block.dataset.promptScene = scene;
+    if (card.scene != null) block.dataset.productionScene = card.scene;
     const header = document.createElement('div');
     header.className = 'scene-band-head';
     const main = document.createElement('div');

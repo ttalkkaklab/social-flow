@@ -507,7 +507,8 @@ test('bound video displays before assembly, while explicit edit cuts retain thei
 test('a player for one scene part leaves the other part’s shot videos available', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
   const exitIcons = template.slice(template.indexOf('  var JOIN_SECONDS'), template.indexOf('  function joinTitle'));
-  const partReader = template.slice(template.indexOf('  function sceneNoteHead'), template.indexOf('  function shotBodyHtml'));
+  const partReader = template.slice(template.indexOf('  function sceneNoteHead'), template.indexOf('  function shotBodyHtml')) +
+    template.slice(template.indexOf('  function reviewShotRange('),template.indexOf('  var beatReader'));
   const loop = template.slice(template.indexOf('    var parent = hasSceneField'),template.indexOf('    var narr =', template.indexOf('  function renderSceneCard')));
   const shot = template.slice(template.indexOf('      var shotPlayer ='), template.indexOf('      // The same note is not repeated'));
   const cards = ['first', 'second'].map(id => ({id,scene:2}));
@@ -606,6 +607,56 @@ test('a player for one scene part leaves the other part’s shot videos availabl
   const updated=render().split('id="part-2B"')[0];
   assert.match(updated,/class="take-latest".*Final video.*data-take-src="picked.mp4".*class="take-history".*data-take-src="new.mp4".*data-take-src="picked.mp4".*Final selection/s);
   assert.equal((updated.match(/data-take-src="picked.mp4"/g)||[]).length,2);
+  grp.reviewNo = 1;
+  const reorderedPrompts = [];
+  const reordered = render(reorderedPrompts);
+  assert.deepEqual(reorderedPrompts.map(card => [card.target,card.scene]), [['part-1A',2],['part-1B',2]]);
+  assert.match(reordered, /data-production-scene="2" id="scene-1"/);
+  assert.match(reordered, /id="part-1A".*class="scene-shot-range">Shot 01<.*aria-label="Scene 1A".*data-take-src="picked.mp4".*data-take-src="scene-2-A.mp4"/s);
+  assert.match(reordered, /id="part-1B".*class="scene-shot-range">Shot 02<.*data-take-image="sheet-2B.png"/s);
+  assert.doesNotMatch(reordered, /id="part-2[AB]"/);
+});
+
+test('a stale scene edit cannot become the latest shot or a final video by matching a fallback path', t => {
+  const dir = mkdtempSync(join(tmpdir(),'scene-edit-gallery-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const edit = {path:'mix.mp4',shots:['first','second'],sha256:createHash('sha256').update('mix').digest('hex'),
+    sourceSha256:['a'.repeat(64),'b'.repeat(64)]};
+  writeFileSync(join(dir,edit.path),'mix');
+  const DOC = {scenePlayback:{2:edit}}, SCENES = edit.shots.map(id => ({id,scene:2}));
+  const report = review.read(dir,{SCENES,SB_DOC:DOC,STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:2}]}});
+  const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url),'utf8');
+  const section = (start,end) => template.slice(template.indexOf(start),template.indexOf(end,template.indexOf(start)));
+  const gallery = section('  function sceneNoteHead','  function shotBodyHtml') +
+    'var h = "", players = scenePlayers(grp, []);' +
+    section('      var scLen = dir?.h3Pacing','      // A shot-video scene runs') +
+    section('      var takes = shotUnits ?', '      var settings = sceneSettingsHtml') + 'h';
+  const render = () => runInNewContext(gallery, {
+    window:{VIDEO_PRODUCTION_REVIEW:review,VIDEO_PRODUCTION:report,REVIEW_SCENE_TAKES:report.sceneTakes,
+      SCENE_PARTS:require('../../skills/storyboard/references/scene-parts.js')},
+    grp:{scene:2,reviewNo:1,items:SCENES.map((s,i)=>({s,i}))},DOC,SCENES,dir:null,shotUnits:true,
+    LANG:'en',WIDE:true,safeSrc:v=>v||'',esc:String,T:{sceneNamed:n=>'Scene '+n,shotCap:n=>'Shot '+n},
+  });
+  assert.doesNotMatch(render(),/mix\.mp4|Final video/);
+  report.sceneTakes['2-first'].takes.push({clip:edit.path,scope:'scene'});
+  report.candidates.push({sceneNo:2,shotIds:edit.shots,clip:edit.path,status:'completed',selected:true});
+  assert.doesNotMatch(render(),/mix\.mp4|Final video/);
+  report.sceneEdits = {2:structuredClone(edit)};
+  assert.match(render(),/Final video.*data-take-src="mix\.mp4"/s);
+  edit.sourceSha256.reverse();
+  assert.doesNotMatch(render(),/mix\.mp4|Final video/);
+  report.sceneTakes['2-first'].takes.push({clip:'earlier.mp4',scope:'previous'});
+  assert.match(render(),/No video for the current scene edit.*class="take-history".*data-take-src="earlier\.mp4"/s);
+  report.sceneTakes['2-second'].takes.push({clip:'current.mp4',scope:'take'});
+  assert.match(render(),/Latest video.*data-take-src="current\.mp4".*class="take-history".*data-take-src="earlier\.mp4"/s);
+  const first = report.sceneTakes['2-first'].takes;
+  first.unshift({clip:'earlier.level1.mp4',scope:'upscale',previous:true});
+  first.push({clip:'first-current.mp4',scope:'take'});
+  assert.match(render(),/Latest video.*data-take-src="first-current\.mp4".*class="take-history"/s);
+  first.unshift({clip:'first-current.level1.mp4',scope:'upscale'});
+  assert.match(render(),/Latest video.*data-take-src="first-current\.level1\.mp4".*class="take-history"/s);
+  first.at(-1).selected = true;
+  assert.match(render(),/Final video.*data-take-src="first-current\.mp4".*class="take-history"/s);
 });
 
 test('the scene camera tab groups techniques and links their actual shot ranges and guides', () => {
@@ -956,6 +1007,27 @@ test('exported review inserts outlined scenes in declared order before any shot 
   assert.deepEqual(JSON.parse(groups), [[1,[1,3,4]], [2,[2]]]);
 });
 
+test('playback numbering keeps production keys, the shot ranges and the shared outro separate', () => {
+  const html = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
+  const section = (start, end) => html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
+  const source = section('  function sharedOutroClip', '  // The Blender previz') +
+    section('  var playbackNumbering =', '  var compositionPlanFindings') +
+    section('  function reviewLabel(', '  function sceneCameraPanel') +
+    section('  function numberReviewScenes', '  var beatReader') +
+    section('  var reviewNumbers =', '  h += clicheStrip(') +
+    'JSON.stringify([shotGroups.map(g => [g.scene, reviewLabel(g), reviewShotRange(g.items)]),' +
+    'reviewNumbers.get(14), reviewLabel({...shotGroups[0],letter:"B",label:"14B"}),outroEntry?.s.id])';
+  const SCENES = [{scene:14,id:'s0155'}, {scene:14,id:'s0152'}, {scene:1,id:'s0001'},
+    {id:'end',type:'outro',visual:{video:{clip:'channel.mp4'}}}];
+  const render = reviewNumbering => JSON.parse(runInNewContext(source, {
+    DOC:{reviewNumbering}, hasSceneField:true, SCENES, grammarOf:(s,i)=>({scene:s.scene ?? i+1}),
+    directionOrder:require('../../skills/storyboard/references/shot-direction.js').playbackEntries(SCENES),
+    T:{shotCap:n=>'Shot '+n}, safeSrc:String,
+  }));
+  assert.deepEqual(render('playback'), [[[14,'1','Shot 01–02'],[1,'2','Shot 03']],1,'1B','end']);
+  assert.deepEqual(render(undefined), [[[14,14,'Shot 01–02'],[1,1,'Shot 03'],[4,4,'Shot 04']],null,'14B',null]);
+});
+
 test('the offline spatial checks use participant arrangement, viewpoint and cut role on photographic shots', () => {
   const html = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
   const source = html.slice(html.indexOf('  /* Frame space —'),html.indexOf('  /* Cast — an id'));
@@ -1095,4 +1167,20 @@ test('a fragment opens its owning review tab and the collapsed scene before movi
   }
   location.hash = '#missing'; follow(); assert.equal(shown,0);
   location.hash = '#%'; follow(); assert.equal(shown,0);
+});
+
+test('returning from prompts keeps a scene heading clear of the sticky navigator', () => {
+  const html = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
+  const start = html.indexOf('    function measureNav()');
+  const source = html.slice(start,html.indexOf("    document.getElementById('app').prepend(nav)",start));
+  const nav = {offsetHeight:142}, offsets = new Map();
+  const measure = runInNewContext(source + '\nmeasureNav', {nav,scheduleCurrent(){},
+    document:{documentElement:{style:{setProperty:(name, value)=>offsets.set(name, value)}}}});
+  measure();
+  nav.offsetHeight = 0;
+  measure();
+  assert.equal(offsets.get('--shot-nav-offset'),'166px');
+  nav.offsetHeight = 148;
+  measure();
+  assert.equal(offsets.get('--shot-nav-offset'),'172px');
 });
