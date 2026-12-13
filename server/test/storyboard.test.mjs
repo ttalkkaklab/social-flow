@@ -2651,6 +2651,9 @@ describe('images and the video prompt follow the icon attributes', () => {
     changed.SCENES.unshift(prior);
     writeFileSync(join(dir,'scenes.js'),serializeBoard(changed));
     const match=draw('m2',{matchShot:prior.id});
+    const publicImage=TOOLS.find(t=>t.name==='shot_image').inputSchema;
+    assert.equal(publicImage.properties.matchShot.type,'string');
+    assert.match(prior.id,new RegExp(publicImage.properties.matchShot.pattern));
     assert.equal(match.continuity[0].shotId,prior.id);
     assert.ok(match.originalInputs.includes(join(dir,'places/key.png')));
     assert.match(match.prompt,/last picture from the selected earlier shot/);

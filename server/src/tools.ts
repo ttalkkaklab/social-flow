@@ -5342,6 +5342,7 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
         requestId: { type: 'string', description: 'Exact host handoff requestId for action:complete, e.g. s0001-start-v2' },
         prompt: { type: 'string', description: 'What the frame shows, in English: position, action, gaze and light. A new generation can omit this when the shot has a saved draft for the same frame role. Supply the requested change for editExisting.' },
         usedReferenceImages: { type: 'array', items: { type: 'string' }, description: 'For completion, the ordered paths actually attached to the host image call. Required for new handoffs with reference images.' },
+        matchShot: { type: 'string', pattern: '^s\\d{4,}$', description: 'For a new Codex v2 picture, take the cast and wardrobe from the last guide of this earlier shot ID. The current guide controls the framing and visible action.' },
         faceCharacter: { type: 'string', description: 'With editExisting, use this visible character’s registered face as Image 2. Keep the wardrobe and composition of Image 1.' },
         editExisting: { type: 'boolean', description: 'Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props.' },
         reframe: { type: 'boolean', description: 'With editExisting and frame:start, recompile saved shot size, crop and viewpoint to correct the generated image; prompt gives opening action and correction.' },
