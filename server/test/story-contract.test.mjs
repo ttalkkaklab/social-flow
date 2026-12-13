@@ -129,7 +129,8 @@ test('a story-first shot with no performance reads from its action and lines', (
     shot({performance:[{kind:'action', character:'owner', text:'He lets go.'}]})] };
   assert.deepEqual(storyPerformance(w, {audienceOnly:true}).map(e => [e.shot, e.kind, e.quote, e.character]), [
     [1,'action','A hand closes on her wrist.',undefined], [1,'dialogue','어제 가져간 책이지?',undefined],
-    [2,'action','She looks up.',undefined], [2,'dialogue','아니에요.','seoyun'], [3,'action','He lets go.',undefined]]);
+    [2,'action','She looks up.',undefined], [2,'dialogue','아니에요.',undefined], [3,'action','He lets go.',undefined]]);
+  assert.equal(storyPerformance(w)[3].character,'seoyun');
   assert.match(inspectStory(w).join(), /requires performance events/);
   w.SCENES.pop();
   assert.deepEqual(inspectStory(w).map(f => /^story-first board with no performance record/.test(f)), [true]);

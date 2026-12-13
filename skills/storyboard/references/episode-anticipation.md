@@ -1,8 +1,7 @@
 # Make the next development worth waiting for
 
 Apply this authoring pass to every new or substantially revised synopsis and storyboard.
-For a small edit, inspect its affected setup, response and payoff. It is the normal writing
-process, not a new schema, numerical gate, automatic reviewer or permission to generate media.
+For a small edit, inspect its affected setup, response and payoff. Follow the [episode question handoff](../../story/synopsis-handoff.md#track-the-episode-question) with each candidate. The optional evidence record supports review. It adds no approval or score gate.
 The aim is a reason to continue within this episode. A standalone ending pays its promise;
 an explicit serial may then open another question. No compulsory cliffhanger or twist.
 

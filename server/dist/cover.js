@@ -404,7 +404,14 @@ function chrome(args, until) {
             clearTimeout(timer);
             if (child.exitCode === null)
                 child.kill('SIGKILL');
-            rmSync(profile, { recursive: true, force: true });
+            // A Chrome helper can finish a profile write just after the screenshot lands.
+            try {
+                rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+            }
+            catch (cleanupError) {
+                reject(error ?? cleanupError);
+                return;
+            }
             if (error)
                 reject(error);
             else

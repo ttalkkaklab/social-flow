@@ -18,7 +18,13 @@ function readScenarioContinuity(directory, board) {
   const findings = [], links = [];
   const warn = (what, scenes = []) => findings.push({level:'warn', code:'scenario_continuity', where:'scenario.md', what, scenes});
   let dialogue = null, beatCoverage;
-  const report = status => ({source, status, links, findings, dialogue, ...(beatCoverage ? {beatCoverage} : {})});
+  let placements;
+  const report = status => {
+    const promiseCoverage = require('../../_shared/episode-authoring/story-promises.js').episodeCoverage(directory,{
+      board, shots:(keys,events) => promiseShots(board,keys,events,placements),
+    });
+    return {source, status, links, findings, dialogue, ...(beatCoverage ? {beatCoverage} : {}), promiseCoverage};
+  };
   const newBoard = board.STORY?.scenarioContinuityVersion === 1;
   const hasBindings = board.STRUCTURE?.scenes?.some(scene => scene.pictureBeats?.some(beat => beat.scenarioEvents?.length));
   const unrecorded = () => {
@@ -48,7 +54,7 @@ function readScenarioContinuity(directory, board) {
   for (const issue of issues) warn(issue);
   if (!events.size && !dependencies.length && !findings.length && !hasBindings) return unrecorded();
 
-  const placements = picturePlacements(board, events, warn);
+  placements = picturePlacements(board, events, warn);
   if (Array.isArray(draft.synopsisBeatEvents)) {
     beatCoverage = synopsisCoverage(draft.synopsisBeatEvents, events, placements, warn);
   }
@@ -111,12 +117,14 @@ function picturePlacements(board, events, warn) {
   const excerpts = new Map(), tokens = [], occupied = new Set();
   const playback = playbackEntries(board.SCENES ?? []).filter(row => !row.unscheduled);
   const playbackIndex = new Map(playback.map((row, i) => [row.i, i]));
-  for (const {shot, event, group, kind, character, to, delivery, quote} of storyPerformance(board)) {
+  for (const {shot, event, group, kind, character, to, delivery, quote, together, unresolvedTiming, ambiguousSpeech, unresolvedVisual, conflictingAction} of storyPerformance(board)) {
     if (!quote) continue;
     if (!excerpts.has(shot)) excerpts.set(shot, []);
     const card = board.SCENES[shot - 1], raw = card.performance?.[event - 1];
     const line = kind === 'action' ? undefined : card.narration?.[group - 1];
-    const excerpt = {kind, character:line?.speaker ?? character, to, delivery, voiceoverKind:line?.voiceoverKind, text:quote};
+    const excerpt = {kind, character:line?.speaker ?? character, to, delivery, voiceoverKind:line?.voiceoverKind,
+      text:quote, together, unreliable:unresolvedTiming || ambiguousSpeech || conflictingAction || unresolvedVisual,
+      conflictingSpeaker:character && line?.speaker && character !== line.speaker};
     const position = excerpts.get(shot).length;
     excerpts.get(shot).push(excerpt);
     if (kind !== 'action') {
@@ -213,6 +221,19 @@ function matchesSpeech(event, line) {
   return event.kind === line.kind;
 }
 
+// Resolve a literal citation before mapping it to the normalized speech tokens.
+function spokenExcerpt(text, span, quote) {
+  if (typeof quote !== 'string') return [];
+  const body = text.trim().replace(/\s+/gu,' '), part = quote.trim().replace(/\s+/gu,' ');
+  const parts = words(part);
+  if (!parts.length) return [];
+  for (let at = body.indexOf(part); at >= 0; at = body.indexOf(part,at+1)) {
+    const start = words(body.slice(0,at)).length;
+    if (parts.every((word,i) => word === span[start+i]?.word)) return span.slice(start,start+parts.length);
+  }
+  return [];
+}
+
 // A keyed line starts on its bound picture. Its uninterrupted speech can
 // continue on adjacent shots of the same scene without borrowing another event.
 function spokenPositions(keys, events, owner, tokens, occupied) {
@@ -236,12 +257,74 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
     const start = candidates.find(index => index >= next) ?? candidates[0] ?? -1;
     if (start === -1) { positions.set(key, null); continue; }
     const end = start + target.length - 1;
-    const shotIds = [...new Set(tokens.slice(start, end + 1).map(token => token.card.id))];
-    positions.set(key, {start, end, lastShot:tokens[end].index, lastPlayback:tokens[end].playback, lastPosition:tokens[end].position, shotIds});
+    const span = tokens.slice(start,end+1);
+    const shotIds = [...new Set(span.map(token => token.card.id))];
+    // A line addressed to the viewer cannot stand in for an unknown listener
+    // inside the scene. Check the entire span, including a second shot.
+    const castMatches = span.every(({line}) => {
+      const recipient = line.to ?? (line.voiceoverKind === 'inner_thought' ? 'self' :
+        event.kind === 'narration' ? 'audience' : undefined);
+      return !line.unreliable && !line.conflictingSpeaker && (!event.to || event.to === recipient);
+    });
+    // The same words can occur on an earlier shot outside the cited passage.
+    const shotsFor = (passage, quote = passage) => {
+      const excerpt = spokenExcerpt(event.text,span,passage);
+      const cited = quote === passage ? excerpt : spokenExcerpt(passage,excerpt,quote);
+      return [...new Set(cited.map(token => token.card.id))];
+    };
+    positions.set(key, {start, end, castMatches, shotsFor, firstPosition:tokens[start].position, lastShot:tokens[end].index,
+      lastPlayback:tokens[end].playback, lastPosition:tokens[end].position, lastTogether:tokens[end].line.together, shotIds});
     next = Math.max(next, start + target.length);
     for (let i = start; i < start + target.length; i++) occupied.add(i);
   }
   return positions;
 }
 
-module.exports = {readScenarioContinuity};
+// The shot action can contain several passages with dialogue between them.
+// Walk the same events as the blind export to compare the action and speech clocks.
+function performanceEnd(owner, spoken, passage, previous, event) {
+  const here = previous?.index === owner.index ? previous : null;
+  const rows = owner.performance;
+  const start = spoken?.firstPosition ?? here?.position ?? 0;
+  for (let i = start; i < rows.length; i++) {
+    const row = rows[i];
+    if (!spoken && row.kind !== 'action') continue;
+    if (row.unreliable || (here && i < here.position)) return;
+    const simultaneous = here && here.event.beat === event.beat && here.event.moment === event.moment;
+    if (!simultaneous && here?.together && row.together === here.together) return;
+    if (spoken) return {index:spoken.lastShot,position:spoken.lastPosition,together:spoken.lastTogether,event};
+    const offset = row.text.indexOf(passage,here?.position === i ? here.end : 0);
+    if (offset >= 0) return {index:owner.index,position:i,end:offset+passage.length,together:row.together,event};
+  }
+}
+
+// Extra plant anchors must never expand mandatory decision-read coverage.
+function promiseShots(board, keys, events, placements = picturePlacements(board,events,() => {})) {
+  const coverage = synopsisCoverage(keys,events,placements,() => {});
+  const unique = new Map();
+  for (const shot of board.SCENES ?? []) {
+    const narrative = !['cta','branding'].includes(shot.beat) && !['broll','outro','branding'].includes(shot.type);
+    unique.set(shot.id,narrative && !unique.has(shot.id));
+  }
+  let previous;
+  return new Map(coverage.map(row => {
+    const pictures = placements.get(row.key) ?? [];
+    const {spoken,scene} = pictures[0] ?? {};
+    row.scene = scene;
+    row.sequence = board.STRUCTURE?.sequences?.find(s => s.scenes?.includes(scene));
+    if (spoken?.shotIds?.length) {
+      row.shotIds = spoken.shotIds;
+      if (row.shotIds.length > 1) row.shotsFor = spoken.shotsFor;
+    }
+    if (spoken?.castMatches === false || !(row.shotIds ?? [row.shotId]).every(id => id && unique.get(id))) row.passages = [];
+    if (row.passages.length) {
+      const end = performanceEnd(pictures[0].owners[0],spoken,row.passages[0],previous,events.get(row.key));
+      if (end) previous = end;
+      else row.passages = [];
+    }
+    if (!row.passages.length) row.expectedShots = pictures.flatMap(p => p.owners.map(o => o.id)).filter(Boolean);
+    return [row.key,row];
+  }));
+}
+
+module.exports = {readScenarioContinuity,promiseShots};

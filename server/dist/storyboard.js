@@ -2296,7 +2296,12 @@ export function applyStoryboard(args, opts = {}) {
     const result = {
         file, written: false, created: !exists, approvalDropped: header.some((h) => /^\/\/\s*approved:/.test(h)),
         shots: (next.SCENES ?? []).length, scenes: st?.scenes?.length ?? 0, sequences: st?.sequences?.length ?? 0,
-        ...audienceResult, synced, findings, board: [digest, () => scenarioContinuity(file, next).findings.map(f => f.what), () => (st?.scenes ?? []).flatMap(scene => picturePlanAdvice(scene, next)), () => cameraAdviceLines(next), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
+        ...audienceResult, synced, findings, board: [digest, () => {
+                const report = scenarioContinuity(file, next);
+                return [...report.findings.map(f => f.what), ...report.promiseCoverage.findings
+                        .filter(f => f.code !== 'promise_shot_missing' || next.SCENES?.length)
+                        .map(f => f.code + ' · ' + f.where + ' · ' + f.what)];
+            }, () => (st?.scenes ?? []).flatMap(scene => picturePlanAdvice(scene, next)), () => cameraAdviceLines(next), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
             .flatMap((read) => { try {
             return read();
         }
@@ -5169,6 +5174,7 @@ export function writeShotPrompt(args) {
     return writeOutline(args.path, sha256, win, structure, shots, undefined, undefined, undefined, undefined, undefined, args.expectedBoardRevision);
 }
 const scenarioCheckResultSchema = z.object({
+    promiseCoverage: z.record(z.unknown()).optional(),
     files: z.array(z.string()),
     violations: z.number().int().nonnegative(),
     warnings: z.number().int().nonnegative(),

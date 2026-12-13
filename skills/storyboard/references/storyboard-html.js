@@ -105,7 +105,11 @@ function storyboardHtml(directory, check = false) {
   }));
   const workflowFile = path.resolve(dir, '../.work/production-workflow.json');
   const saved = fs.existsSync(workflowFile) ? JSON.parse(fs.readFileSync(workflowFile, 'utf8')).authoring : {};
-  const authoring = require('../../_shared/episode-authoring/index.js').episodeAuthoring(dir, win || {}, saved);
+  const authoring = require('../../_shared/episode-authoring/index.js').episodeAuthoring(dir, win || {}, saved,{interactiveEvidence:true});
+  authoring.promiseCoverage = require('../../_shared/episode-authoring/story-promises.js').episodeCoverage(dir,{
+    saved,board:win?.SCENES?.length ? win : undefined,
+  });
+  authoring.storyTerms = require('../../_shared/episode-authoring/glossary.js').readGlossary().story;
   const reels = require('./location-assets.js').reviewAnimatics(win,dir);
   const partPreviews = require('./sheet-previz.js').reviewPartClips(win,dir,reels,check);
   const reviewData = 'window.EPISODE_TABS = ' + JSON.stringify(require('../../_shared/episode-authoring/tabs.json')) + ';\n' +

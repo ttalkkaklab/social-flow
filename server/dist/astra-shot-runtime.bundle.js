@@ -55631,7 +55631,39 @@ var STAGES = [
 var stageSchema2 = external_exports.enum(STAGES);
 var entrySchema = external_exports.object({ images: external_exports.array(external_exports.string().min(1)).optional(), id: external_exports.string().min(1), text: external_exports.string().min(1), image: external_exports.string().min(1).optional(), blend: external_exports.string().min(1).optional(), video: external_exports.string().min(1).optional() }).strict();
 var recordSchema = external_exports.object({ stage: stageSchema2, entries: external_exports.array(entrySchema), notApplicable: external_exports.string().optional(), hashes: external_exports.record(external_exports.string()).optional() }).passthrough();
+var evidenceText = external_exports.string().trim().min(1);
+var subjectAnchor = external_exports.object({ beat: external_exports.number().int().positive(), quote: evidenceText }).strict();
+var previousStory = external_exports.object({ episode: evidenceText, storyRevision: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
+var promisesSchema = external_exports.object({
+  version: external_exports.literal(1),
+  continuity: external_exports.enum(["standalone", "serial"]),
+  main: external_exports.object({
+    question: evidenceText,
+    setup: subjectAnchor,
+    progress: external_exports.array(subjectAnchor).optional(),
+    payoff: subjectAnchor,
+    response: subjectAnchor.optional()
+  }).strict(),
+  previous: previousStory.optional().describe("Confirmed previous episode slug and completed storyRevision. Omit for a premiere."),
+  incoming: external_exports.array(external_exports.object({ source: previousStory.extend({ id: evidenceText }), action: external_exports.enum(["answer", "advance"]), evidence: subjectAnchor }).strict()).optional(),
+  outgoing: external_exports.array(external_exports.object({ id: evidenceText, kind: external_exports.enum(["arc", "cliffhanger"]), question: evidenceText, cue: subjectAnchor }).strict()).optional()
+}).strict().describe("Cite the episode question and its resolution in the visible synopsis beats. Only explicit serials carry new questions.");
+var promiseReadSchema = external_exports.object({
+  observations: external_exports.array(external_exports.object({
+    role: external_exports.enum(["setup", "progress", "payoff", "response", "cue", "evidence"]),
+    at: evidenceText.describe("Synopsis beat as a string, scenario event key or board shot ID."),
+    quote: evidenceText,
+    text: evidenceText
+  }).strict()),
+  comparisons: external_exports.array(external_exports.object({
+    subject: evidenceText.describe("Copy the subject ID from promiseCoverage after the blind read."),
+    observations: external_exports.array(external_exports.number().int().positive()).describe("1-based indices into the original observations."),
+    assessment: external_exports.enum(["disputed", "supported"]),
+    reason: evidenceText
+  }).strict())
+}).strict();
 var decisionReadSchema = external_exports.object({
+  promiseRead: promiseReadSchema.optional(),
   revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
   readerId: external_exports.string().min(1),
   retelling: external_exports.string().min(1),
@@ -56865,6 +56897,7 @@ var shotPromptSchema = external_exports.object({
   speakerBindings: external_exports.array(speakerBindingSchema).max(2).optional().describe('MSR speakers as seen in the start image, e.g. [{speaker:"hero",screenPosition:"left",description:"the man in black armor"}]; viewer coordinates, never reference order')
 }).strict();
 var scenarioCheckResultSchema = external_exports.object({
+  promiseCoverage: external_exports.record(external_exports.unknown()).optional(),
   files: external_exports.array(external_exports.string()),
   violations: external_exports.number().int().nonnegative(),
   warnings: external_exports.number().int().nonnegative(),

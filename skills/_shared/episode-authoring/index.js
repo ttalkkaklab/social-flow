@@ -20,7 +20,7 @@ function tracksAuthoring(episode, savedAuthoring) {
   return snapshot !== null && JSON.parse(snapshot).authoringVersion === 1;
 }
 
-function episodeAuthoring(dir, board = {}, saved = {}) {
+function episodeAuthoring(dir, board = {}, saved = {}, {interactiveEvidence = false} = {}) {
   const synopsis = documentText(path.join(dir, 'synopsis.md')), scenario = documentText(path.join(dir, 'scenario.md'));
   const stageSource = documentText(path.join(dir, 'story-stages.json'));
   const stageData = readStoryStages(stageSource);
@@ -40,7 +40,7 @@ function episodeAuthoring(dir, board = {}, saved = {}) {
   return { tab, stage, ...stageData, nextTask: !storyStages && !storyComplete ? 'story_stages' : !draft || needsSynopsis ? 'synopsis' : !storyComplete ? 'detailed_story' : !boardComplete ? 'storyboard' : 'prompts',
     nextRole: tabs.find(entry => entry.id === tab).role,
     validatedRevisions: {story: storyComplete ? storyRevision : null, storyboard: boardComplete ? boardRevision : null},
-    storyRevision, boardRevision, synopsis: reviewed?.presentation || draft, scenario: detail,
+    storyRevision, boardRevision, synopsis: (interactiveEvidence ? reviewed?.throughBeats : reviewed?.presentation) || draft, scenario: detail,
     documentHashes: {'story-stages.json': stageSource === null ? null : hash(stageSource), 'synopsis.md': synopsis === null ? null : hash(synopsis), 'scenario.md': scenario === null ? null : hash(scenario)},
     ...(dialogueFindings.length ? {dialogueFindings} : {}),
     documents: [stageSource && 'story-stages.json', synopsis && 'synopsis.md', scenario && 'scenario.md'].filter(Boolean) };

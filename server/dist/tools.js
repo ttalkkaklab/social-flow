@@ -1,4 +1,4 @@
-import { decisionReadSchema } from './production-workflow.js';
+import { decisionReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
@@ -32,6 +32,7 @@ const storyStagesProperty = { type: 'object', additionalProperties: false, requi
 const synopsisReading = { type: 'object', additionalProperties: false, required: ['readerId', 'revision', 'stages', 'cost', 'unresolved'], properties: {
         readerId: passageProperty, revision: { type: 'string', pattern: '^[a-f0-9]{64}$' },
         stages: { type: 'object', additionalProperties: false, required: synopsisStages, properties: Object.fromEntries(synopsisStages.map(k => [k, stageEvidence])) },
+        promiseRead: zodToJsonSchema(promiseReadSchema, { $refStrategy: 'none' }),
         cost: passageProperty, unresolved: { type: 'array', items: passageProperty },
     } };
 const hookFactorsProperty = { type: 'array', uniqueItems: true, items: { type: 'string', enum: hookFactorIds },
@@ -4653,7 +4654,7 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
 Use techniqueCatalog for selection guidance. Match shot.techniques:[{id,reason}] to camera, size and angle.
 
 Read videoPromptScope (shot or scene_or_part). Use prompt_read and prompt_write for generation text. Use it to inspect authoring.nextTask, nextRole and validatedRevisions. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
-Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
+Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
 level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
@@ -5280,7 +5281,7 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
         name: 'scenario_check',
         title: 'Check synopsis options or a selected scenario',
         annotations: HINT.local,
-        description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
+        description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply promises, the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Compare promiseCoverage with the blind account and record reading.promiseRead. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
         inputSchema: {
             type: 'object', additionalProperties: false,
             properties: {
@@ -5298,6 +5299,7 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
                             beats: { type: 'array', minItems: 2, items: { type: 'object', additionalProperties: false, required: ['functions', 'name', 'quote', 'turn'],
                                     properties: { functions: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', enum: beatFunctions.map(row => row[0]) } }, name: passageProperty, quote: passageProperty, turn: passageProperty } } },
                             storyStages: storyStagesProperty,
+                            promises: zodToJsonSchema(promisesSchema, { $refStrategy: 'none' }),
                             reading: synopsisReading,
                         },
                     } },

@@ -27,6 +27,8 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Start the director from the checked detailed story. An explicit `/storyboard` keeps its existing scope: use the [story skill](../story/SKILL.md) for requested prose or missing story work, then continue only as far as the request asks. For board edits, read with `storyboard_read`, apply scoped changes with `storyboard_apply`, and verify with `storyboard_check`. Refresh the offline detail after each requested episode handoff.
 
+Trace [the episode question](../story/synopsis-handoff.md#track-the-episode-question) through the performed setup, answer, response and any serial ending. Read `storyboard_read.scenarioContinuity.promiseCoverage` after direction. Fix missing actions and early reveals in their shots. Check the audience reading before showing the intended payoff.
+
 Read the [synopsis and beat handoff](../story/synopsis-handoff.md). Before drafting missing prose, fill in the five story properties as directed in that handoff. Show each complete checked presentation. From the selected scenario, bind every `synopsisBeatEvents` key to its scene’s `pictureBeats[].scenarioEvents` in viewing order. On version 2, assign each picture to its shot with `storyboard_shot.moments[].beatKey`. Several ordered pictures can belong to the same run. Only legacy shots use `storyboard_shot.pictureBeat`. Write the performed action with `shot_prompt` or the exact words with `shot_dialogue`. If the director translates or adapts an action, put its exact shot wording in the picture's `scenarioEvidence[eventKey]`. Inspect `storyboard_read.scenarioContinuity.beatCoverage`. Obtain the revision-bound audience read before the director hands off the board.
 
 Start a new episode with the selected scenario, including when the same request asks
@@ -886,7 +888,7 @@ disposition and the concrete cue behind it.
 
 **Cold read (2026-12-03).** A board can pass every check while its story lives in card
 fields. Once the shot actions are written (`shot_prompt`) and before exporting or delivering,
-prepare a reading for one fresh reader. Leave out the synopsis, scene cards and story sentences.
+prepare an audience reading for one fresh reader with `check-story.js storyboard/ --text`. Keep the synopsis, identities, prompts, scene cards and planned answers out of this first account. If the export cannot express a cue, supply only its visible action or audible words. After preserving the first account, inspect the actual direction separately.
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/skills/storyboard/references/check-story.js" storyboard/ --sent
