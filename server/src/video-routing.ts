@@ -74,8 +74,8 @@ const partsPath = fileURLToPath(new URL('../../skills/storyboard/references/scen
 interface SceneParts {
   takeKey(sceneNo: number, part?: string): string;
   sceneParts(scene: unknown, cards: {id?: string}[]): {letter: string; shotIds: string[]}[];
-  sceneUnits(board: unknown, scene: unknown, cards: {id?: string}[]): {key: string; shotIds: string[]}[];
-  partView<T>(board: T, sceneNo: number, letter?: string): T;
+  sceneUnits(board: unknown, scene: unknown, cards: {id?: string}[], grouping?:unknown): {key: string; shotIds: string[]}[];
+  partView<T>(board: T, sceneNo: number, letter?: string, grouping?:unknown): T;
 }
 const sceneParts = () => load(partsPath) as SceneParts;
 /** "3" for a scene generated in one call, "3-B" for a part. */
@@ -104,14 +104,14 @@ interface Context {
   /** The board as stored. `board` is the view one call sees (a part, or one shot of a shot-video board). */
   storedBoard?: Record<string, unknown>;
 }
-export function routingContext(episode: string, shotId?: string, sceneNo?: number, selectionOnly?: boolean, part?: string, reviewBeforePrompt = false): Context {
+export function routingContext(episode: string, shotId?: string, sceneNo?: number, selectionOnly?: boolean, part?: string, reviewBeforePrompt = false, proposal?: unknown): Context {
   const reader = load(shared) as {
-    readVideoContext(episode: string, shotId?: string, sceneNo?: number, selectionOnly?: boolean, part?: string, verifyScene?:(board:Board, sceneNo:number)=>void): Context;
+    readVideoContext(episode: string, shotId?: string, sceneNo?: number, selectionOnly?: boolean, part?: string, verifyScene?:(board:Board, sceneNo:number)=>void, preview?:boolean, proposal?:unknown): Context;
     MissingSceneDirection: new (...args: never[]) => Error & {members: Record<string,unknown>[]; selection: Selection; board: Record<string,unknown>};
   };
   try {
     const context = reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part,
-      reviewBeforePrompt ? (board, no) => { requireSceneCameraReviews(episode, board, [no]); requireWholeExchanges(board, no); } : undefined);
+      reviewBeforePrompt ? (board, no) => { requireSceneCameraReviews(episode, board, [no]); requireWholeExchanges(board, no); } : undefined, !!proposal, proposal);
     // Planning, approval and execution read the same derived guides for a micro dolly. Only a one-shot take on an
     // adapter with a last-frame input sends the pair as its first and last frame; every other route reads the guides.
     if (selectionOnly) return context;
@@ -170,9 +170,10 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
   // A scene generated in parts is timed one part, one model call, at a time.
   const takes = owners.filter(owner => owner && (only === undefined || owner.no === only)).flatMap(owner => {
     try {
-      const units = sceneParts().sceneUnits(board, owner, (board.SCENES ?? []).filter(card => card?.scene === owner.no));
+      const grouping = load('../../skills/storyboard/references/shot-groups.js').readGroups(episode,owner.no);
+      const units = sceneParts().sceneUnits(board, owner, (board.SCENES ?? []).filter(card => card?.scene === owner.no),grouping);
       if (units.length) return units.map(({key}) => {
-        const view = sceneParts().partView(board, owner.no, key);
+        const view = sceneParts().partView(board, owner.no, key,grouping);
         return {view, owner:view.STRUCTURE!.scenes!.find(row => row.no === owner.no)!, part:key as string | undefined};
       });
     } catch { /* Board writes name an invalid part boundary. */ }
@@ -349,7 +350,7 @@ function stable(value: unknown): unknown {
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(stable(value))).digest('hex');
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 export const videoPlanSchema = z.object({ episode: z.string().min(1), sceneNo: z.number().int().positive(), requestId: idSchema,
-  part: idSchema.optional().describe('The part letter of a scene generated in parts, or the shot id on a board that generates each shot as its own call.'),
+  part: idSchema.optional().describe('A scene part letter, an applied H3 pair key, or an unpaired shot ID.'),
   purpose: z.enum(['draft', 'final', 'revision']).optional(),
   basedOnRequestId: idSchema.optional(), basedOnPlanId: z.string().regex(/^[a-f0-9]{64}$/).optional(), changeNote: z.string().min(1).max(1000).optional(),
   maxCostUsd: z.number().nonnegative().finite().optional(),
@@ -754,17 +755,17 @@ export function assertSpeechRenderCapacity(tool: string, model: string | undefin
     generateAudio, limit:voiceReferenceLimit(tool, model)});
 }
 
-function resolvePlanContext(input: PlanInput) {
+function resolvePlanContext(input: PlanInput, proposal?:unknown) {
   assertNoPostLipSync(input);
   if (['shots','shotIds','prompts'].some(key => Object.hasOwn(input.args,key)))
     throw new Error('scene_split_required: video_plan takes one complete authored scene with every shot in its original order.');
   requireReadyProject(input.episode, { allowVideoSnapshot: true });
-  requirePromptHandoff(input.episode);
+  if (!proposal) requirePromptHandoff(input.episode);
   // A micro dolly's second composition is cropped from its shot picture here, so every adapter below binds it like a drawn anchor.
-  const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part, true);
+  const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part, !proposal, proposal);
   if (shotComposition().composed(context.board)) {
     const board = context.storedBoard as Board;
-    checkShotRun(board,input.sceneNo,input.part);
+    for (const id of context.shotIds ?? []) checkShotRun(board,input.sceneNo,id);
     verifyMomentPictures(context,board,input.sceneNo);
   }
   const geography = load(structurePath).sceneGeography(context.board, input.sceneNo);
@@ -883,6 +884,16 @@ async function checkPlanDeployment(plan: VideoPlan) {
   await checkSceneDeployment(plan.sceneRequest, plan.tool, plan.args, seconds);
 }
 
+/** Compile the storyboard proposal locally. It cannot be saved, approved or submitted here. */
+export function inspectCameraGroup(episode:string, sceneNo:number, part:string, proposal:unknown) {
+  const input = videoPlanSchema.parse({episode,sceneNo,part,requestId:'group-preview',args:{reserveUsd:0}});
+  const resolved = resolvePlanContext(input,proposal);
+  input.args.resolution = resolved.context.selection.resolution ?? '960x544';
+  const plan = buildFittedPlan(input,resolved,false);
+  return {frames:plan.sceneRequest?.frameCount, shotIds:plan.shotIds, pictures:plan.requiredPictures,
+    prompt:plan.sceneRequest?.prompt, inputs:plan.inputs, warnings:plan.directionWarnings};
+}
+
 export function planVideo(raw: unknown, persist = true): VideoPlan {
   const input = videoPlanSchema.parse(raw);
   input.purpose ??= 'final';
@@ -938,7 +949,7 @@ function productionParents(episode:string) {
 function assertSceneMembers(context: Context, plan: Pick<VideoPlan, 'sceneNo' | 'part' | 'shotIds'>) {
   if (JSON.stringify(context.shotIds) !== JSON.stringify(plan.shotIds))
     throw new Error('scene_split_required: one request must cover every shot in its storyboard scene, in order.');
-  if (staleShotPrompt(context.storedBoard as Board,plan.sceneNo!,plan.part))
+  if ((plan.shotIds ?? [plan.part]).some(id => staleShotPrompt(context.storedBoard as Board,plan.sceneNo!,id)))
     throw new Error('shot_prompt_stale: the direction changed for ' + plan.part + '. Read the prior draft with prompt_read and revise it with prompt_write before planning or approval.');
   // Production copies inside an episode may change the take, but not the unit that was commissioned.
   for (const parent of productionParents(context.episode)) {
@@ -946,11 +957,14 @@ function assertSceneMembers(context: Context, plan: Pick<VideoPlan, 'sceneNo' | 
     const { evaluateWindowScript } = load('../../skills/_shared/scenes-vm.js');
     const original:Board = evaluateWindowScript(fs.readFileSync(boardFile,'utf8'),{filename:boardFile});
     if (shotComposition().composed(original) || shotComposition().composed(context.board)) {
-      checkShotRun(original,plan.sceneNo!,plan.part);
-      if (shotAssignment(original,plan.sceneNo!,plan.part) !== shotAssignment(context.storedBoard as Board,plan.sceneNo!,plan.part))
-        throw new Error('scene_split_required: the production copy differs from the original performance of ' + plan.part + '. Refresh its moments, pictures and spoken turns.');
+      for (const id of plan.shotIds ?? []) {
+        checkShotRun(original,plan.sceneNo!,id);
+        if (shotAssignment(original,plan.sceneNo!,id) !== shotAssignment(context.storedBoard as Board,plan.sceneNo!,id))
+          throw new Error('scene_split_required: the production copy differs from the original performance of ' + id + '. Refresh its moments, pictures and spoken turns.');
+      }
     }
-    const owner = sceneParts().partView(original, plan.sceneNo!, plan.part);
+    const grouping = load('../../skills/storyboard/references/shot-groups.js').readGroups(parent,plan.sceneNo);
+    const owner = sceneParts().partView(original, plan.sceneNo!, plan.part,grouping);
     const members = (owner.SCENES ?? []).filter((shot: {scene?:number}) => shot.scene === plan.sceneNo);
     const ids = members.map((shot: {id?:string}) => shot.id);
     if (!ids.length || JSON.stringify(ids) !== JSON.stringify(plan.shotIds))
@@ -1113,8 +1127,8 @@ function verifyMomentPictures(context:Context, board:Board, sceneNo:number) {
   const owner = board.STRUCTURE!.scenes.find(s => s.no === sceneNo)!;
   const dir = path.join(context.episode,'storyboard');
   const shots = (board.SCENES ?? []).filter(c => c.scene === sceneNo && !['broll','outro'].includes(c.type));
-  const card = shots.find(c => c.id === context.part);
-  if (!card) throw new Error('scene_shot_required: name one continuous shot');
+  const members = new Set(context.shotIds);
+  if (!members.size || !shots.some(c => members.has(c.id!))) throw new Error('scene_shot_required: name one continuous shot');
   const seen = new Map<string,string>();
   const exchangeImages = new Map<string,string>();
   const decoded = context.picturePixels = new Map<string,string>();
@@ -1124,7 +1138,7 @@ function verifyMomentPictures(context:Context, board:Board, sceneNo:number) {
       const moment = source.moments?.find(m => m.id === id);
       if (!moment && !row.cameraAnchor) continue;
       const phase = moment && owner.pictureBeats?.find(b => b.key === moment.beatKey)?.action;
-      const own = source.id === card.id;
+      const own = members.has(source.id!);
       if (!own && !phase) continue;
       const image = moment?.pictureNeed === 'opening' ? source.referenceImage : row.path;
       const file = image && path.resolve(dir,image);
@@ -1182,8 +1196,12 @@ function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
         actingCue:withoutShotClocks(sceneTurnDirection(line.acting,line.tts),script).trim()
       })),labels);
     }
-    checkContinuousPrompt(prompt,script);
-    checkOrderedStates(cards[0] as Shot,prompt);
+    const sections = cards.length === 1 ? [prompt] : prompt.split(/^\[Shot \d+\]/gm).slice(1);
+    if (sections.length !== cards.length) throw new Error('scene_camera_scope: require one paragraph per shot');
+    for (const [index,section] of sections.entries()) {
+      checkContinuousPrompt(section,script);
+      checkOrderedStates(cards[index] as Shot,section);
+    }
   }
   if (spoken.length && (plan.voiceContinuity?.strategy === 'external_tts' || plan.voiceContinuity?.strategy === 'supplied_audio' ||
       context.speechRoute?.external || plan.args.generateAudio === false))
@@ -1745,9 +1763,9 @@ function omittedCharacterPictures(context: Context, members: readonly Record<str
 }
 function shotLineage(context: Context) {
   if (!shotComposition().composed(context.board)) return {};
-  const card = (context.storedBoard as Board).SCENES?.find(s => s.id === context.part);
-  const sourceShotIds = card ? shotComposition().sourceIds(card).filter(id => id !== card.id) : [];
-  const sourceBeatKeys = card ? shotComposition().keys(card) : [];
+  const cards = (context.storedBoard as Board).SCENES?.filter(s => context.shotIds?.includes(s.id!)) ?? [];
+  const sourceShotIds = [...new Set(cards.flatMap(card => [card.id!,...shotComposition().sourceIds(card)]).filter(id => id !== context.part))];
+  const sourceBeatKeys = [...new Set(cards.flatMap(card => shotComposition().keys(card)))];
   return {...(sourceShotIds.length ? {sourceShotIds} : {}), ...(sourceBeatKeys.length ? {sourceBeatKeys} : {})};
 }
 
@@ -1841,6 +1859,9 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   const {sound} = context.sceneDirection;
   const direction = sceneVideoDirectionSchema.parse({...context.sceneDirection,
     sound:typeof sound === 'string' && !sound.trim() ? undefined : sound});
+  if (shotComposition().composed(context.board) && context.sceneMembers.length > 1 &&
+      (takePacing && takePacing.seconds !== direction.durationSeconds || !context.nativeEpisodeSpeech || options.generateAudio === false))
+    throw new Error('group_capacity: use the agreed duration and native H3 soundtrack');
   const pacing = takePacing ?? direction.h3Pacing;
   // Keep historical native-score receipts readable. New scene soundtracks carry
   // dialogue and diegetic sound; the selected ACE recording is mixed in post.
@@ -2615,7 +2636,7 @@ function approvedContext(plan: VideoPlan) {
     const context = routingContext(plan.episode, plan.shotId, plan.sceneNo, false, plan.part);
     // A neighboring cut can change while this shot's own request stays identical.
     if (shotComposition().composed(context.board))
-      checkShotRun(context.storedBoard as Board,plan.sceneNo,plan.part);
+      for (const id of context.shotIds ?? []) checkShotRun(context.storedBoard as Board,plan.sceneNo,id);
     assertSceneMembers(context, plan);
     return context;
   }
@@ -2689,6 +2710,11 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
   };
   const transact = takeTransactions(plan,context,auth);
   const cached = transact((state,owner,root) => {
+    // The gateway checks above may have yielded while the producer changed the grouping.
+    if (shotComposition().composed(context.board)) {
+      const fresh = approvedContext(plan);
+      if (fresh.revision !== plan.contextRevision) throw new Error('video_plan_stale: the request changed before reservation');
+    }
     const approval = requirePlanApproval(plan);
     const existing = state.jobs[plan.requestId];
     if (existing) {
@@ -2870,7 +2896,7 @@ export async function routeLegacyVideo(tool: string, raw: unknown, dispatch: Vid
 /** Read persisted receipts; refresh polls an existing provider job; reconcile settles an unknown request from billing evidence. */
 export async function videoStatus(raw: unknown): Promise<Record<string, unknown>> {
   const input = z.object({ episode: z.string().min(1), requestId: idSchema.optional(), action: z.enum(['read', 'refresh', 'reconcile', 'check_voice', 'compare_dialogue', 'select_take', 'clear_take']).default('read'),
-    transcript:z.string().max(16000).optional(), lineId:z.string().min(1).optional(), shotId:z.string().min(1).optional(),
+    cutFrame:z.number().int().positive().optional(), transcript:z.string().max(16000).optional(), lineId:z.string().min(1).optional(), shotId:z.string().min(1).optional(),
     planId:z.string().regex(/^[a-f0-9]{64}$/).optional(), mediaSha256:z.string().regex(/^[a-f0-9]{64}$/).optional(),
     executorStopped: z.boolean().optional(), evidence: z.string().min(1).optional(), spentUsd: z.number().finite().nonnegative().optional() }).strict().parse(raw);
   const episode = fs.realpathSync(input.episode);
@@ -2894,16 +2920,28 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
       .find(c=>c.planId===input.planId && c.requestId===requestId);
     if (!candidate?.sceneNo || !candidate.clip || candidate.historicalScene || candidate.status!=='completed' || candidate.mediaSha256!==input.mediaSha256)
       throw new Error('scene_take_mismatch: select a current scene and matching completed file.');
-    const selected = {selectionKind:'user' as const,sceneNo:candidate.sceneNo,...(candidate.part ? {part:candidate.part} : {}),shotIds:candidate.shotIds,requestId,planId:input.planId,clip:candidate.clip,sha256:input.mediaSha256, nativeSpeechShotIds:candidate.nativeSpeechShotIds ?? [],
+    const selected = {selectionKind:'user' as const,...(input.cutFrame ? {cutFrame:input.cutFrame} : {}),sceneNo:candidate.sceneNo,...(candidate.part ? {part:candidate.part} : {}),shotIds:candidate.shotIds,requestId,planId:input.planId,clip:candidate.clip,sha256:input.mediaSha256, nativeSpeechShotIds:candidate.nativeSpeechShotIds ?? [],
       ...(candidate.providerId ? {generationId:candidate.providerId} : {}),
       ...(candidate.h3BackgroundMusic === undefined ? {} : {h3BackgroundMusic:candidate.h3BackgroundMusic})};
     videoTransaction(episode,state=>{
       const file=fs.realpathSync(path.resolve(episode,'storyboard',selected.clip));
       if (!file.startsWith(episode+path.sep) || mediaHash(file)!==selected.sha256) throw new Error('scene_take_mismatch: selected file changed.');
+      const pair = state.shotGroups?.[selected.sceneNo]?.groups.find(g => g.key === selected.part);
+      if (pair) {
+        if (!input.cutFrame || input.cutFrame >= pair.frames || JSON.stringify(pair.shotIds) !== JSON.stringify(selected.shotIds))
+          throw new Error('group_spans: supply the observed first frame of the second shot inside the take');
+        const stream = JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0','-show_entries',
+          'stream=nb_frames,avg_frame_rate','-of','json',file],{encoding:'utf8',timeout:10000})).streams[0];
+        const [n,d] = String(stream?.avg_frame_rate).split('/').map(Number);
+        if (Number(stream?.nb_frames) !== pair.frames || n/d !== 24)
+          throw new Error('group_spans: the selected clip does not match the planned H3 grid');
+      } else if (input.cutFrame || selected.shotIds.some(id => state.shotGroups?.[selected.sceneNo]?.groups.some(g => g.shotIds.includes(id))))
+        throw new Error('group_spans: this selection does not match an active camera pair');
       const checks = state.jobs[requestId]?.planId === selected.planId
         ? state.jobs[requestId].dialogueChecks ?? [] : candidate.dialogueChecks ?? [];
       if (checks.some(check => check.mediaSha256 === selected.sha256 && (check.insertions || check.deletions || check.substitutions)))
         throw new Error('scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.');
+      if (pair) Object.assign(selected,{pairFrames:pair.frames});
       (state.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate.part)]=selected;
     });
     return {selected};

@@ -534,10 +534,11 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         return attributeWords('camera', camera) + ' One uninterrupted camera move: ' + pictures.join(', ') + '.';
     });
     // Describe each state under a single continuous camera cue. H3's pictures guide order without frame pins.
-    const guideNotes = continuous ? [orderedStates(cards[0], id => {
-            const frame = orderedFrames.find(row => row.momentIds?.includes(id));
-            return frame && selectedGuides.get(frame);
-        })] : [...guideCues].map(([shotId, cues]) => 'Shot ' + (timeline.shotIds.indexOf(shotId) + 1) + ' follows these visual states in order: ' + cues.join(', ') + '.');
+    const grouped = continuous && cards.length > 1;
+    const guideNotes = continuous ? cards.map((card, index) => orderedStates(card, id => {
+        const frame = orderedFrames.find(row => row.shotIndex === index && row.momentIds?.includes(id));
+        return frame && selectedGuides.get(frame);
+    })) : [...guideCues].map(([shotId, cues]) => 'Shot ' + (timeline.shotIds.indexOf(shotId) + 1) + ' follows these visual states in order: ' + cues.join(', ') + '.');
     const castVoices = [...cast.keys()].flatMap(id => voices.has(id) ? [voices.get(id)] : []);
     const guidance = castVoices.map((speaker, i) => {
         speaker.audioIndex = i + 1;
@@ -622,8 +623,10 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
                 paragraph.push(groupWords);
             // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
             if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
-                paragraph.push(sceneTransitionWords(shot));
-            paragraph.push(shotDirectionWords({ ...shot, action: actions[start] }));
+                paragraph.push(grouped ? 'Cue for this view: ' + shot.transitionCue : sceneTransitionWords(shot));
+            // A detail framing describes the current camera. An "insert shot" in an action would direct another cut.
+            const framing = continuous ? shot.framing.replace(', insert shot.', '.') : shot.framing;
+            paragraph.push(shotDirectionWords({ ...shot, framing, action: actions[start] }));
             const current = actionShots[start], next = actionShots[start + 1];
             if (current.phase === 'start' && next?.phase === 'change' && next.exchange === current.exchange)
                 paragraph.push('Show the motion up to the last instant before contact, then cut.');
@@ -648,7 +651,12 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
                         paragraph.push(referenceUsesByShot(outcomeUses, timeline.shotIds));
                 }
             }
-            rows.push(paragraph.filter(Boolean).join('\n'));
+            if (grouped) {
+                paragraph.push(guideNotes[start]);
+                rows.push(completeShotDirection(cards[start], paragraph.filter(Boolean).join('\n')));
+            }
+            else
+                rows.push(paragraph.filter(Boolean).join('\n'));
         }
         return rows.filter(Boolean).join('\n\n');
     });
@@ -719,7 +727,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         !continuous && (heldShot ? 'Play the described actions in order.' : 'Follow the described camera movement and actions in order.'),
         cards.length > 1 && (cameraNotes.some(Boolean) ? 'Change views at the numbered shot boundaries. Play the guides within each setup continuously.' : 'Choose when to change views from the action, dialogue and reactions.'),
         ...guidance, ...(castVoices.length ? ['Speak only the written dialogue once. Let each line finish naturally. Keep each voice across changes in emotion.'] : []),
-        ...sharedBeats, ...beats, ...guideNotes,
+        ...sharedBeats, ...beats, ...(grouped ? [] : guideNotes),
         handleFrames && 'After the final line and action, keep filming the closing picture in motion without further speech. Stay in this setting through the last frame.',
         owner?.exitTransition?.transition.startsWith('dip') && 'Hold the closing view at its normal exposure through the last frame.',
         ...(backgroundMusic ? [
@@ -791,7 +799,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         warnings.push(...h3ActionCutWarnings(scoped, actionShots, [...spoken]));
     const nativePrompt = withOpeningSoundCues(stored === undefined ? scoped :
         [scoped, ...added, ...guideNotes.filter(note => !stored.includes(note))].join('\n'), cards);
-    const directed = continuous ? completeShotDirection(cards[0], nativePrompt) : nativePrompt;
+    const directed = continuous && !grouped ? completeShotDirection(cards[0], nativePrompt) : nativePrompt;
     const prompt = [directed, sourceSound].filter(Boolean).join('\n');
     if (!backgroundMusic)
         assertUnscoredPrompt(prompt, [...spoken]);

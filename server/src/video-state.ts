@@ -30,10 +30,12 @@ export interface VideoJob {
   updatedAt: string;
 }
 export interface VideoState {
+  openingSpendPending?:true;
+  shotGroups?: Record<number,import("./camera-groups.js").GroupRecord>;
   copyAttempts?: Record<string, Pick<VideoJob,'requestId'|'reserveUsd'|'settledUsd'|'status'> & {
     store:string; target:string; sceneNo?:number; part?:string; sourceShotIds?:string[]; sourceBeatKeys?:string[];
   }>;
-  selectedTakes?:Record<string,{selectionKind?:'user';sceneNo:number;part?:string;shotIds:string[];requestId:string;planId:string;generationId?:string;clip:string;sha256:string;nativeSpeechShotIds?:string[];h3BackgroundMusic?:boolean}>; version: 1; openingSpendUsd?: number; jobs: Record<string, VideoJob> }
+  selectedTakes?:Record<string,{selectionKind?:'user';cutFrame?:number;pairFrames?:number;sceneNo:number;part?:string;shotIds:string[];requestId:string;planId:string;generationId?:string;clip:string;sha256:string;nativeSpeechShotIds?:string[];h3BackgroundMusic?:boolean}>; version: 1; openingSpendUsd?: number; jobs: Record<string, VideoJob> }
 /** Import old video spend exactly once. Unknown historical costs require explicit reconciliation. */
 function historicalSpend(episode: string): number {
   const events = path.join(episode, '.work/events.jsonl');
@@ -92,7 +94,7 @@ function staleLock(lock: string): boolean {
  * openingSpendUsd, when the authorization records one, replaces the historical-event import
  * on the call that creates the state (an explicit reconciliation of unknown past spend).
  */
-export function videoTransaction<T>(episode: string, update: (state: VideoState) => T, openingSpendUsd?: number): T {
+export function videoTransaction<T>(episode: string, update: (state: VideoState) => T, openingSpendUsd?: number | 'defer'): T {
   const directory = path.join(episode, '.work/video-routing');
   fs.mkdirSync(directory, { recursive: true });
   const lock = path.join(directory, 'state.lock');
@@ -107,8 +109,17 @@ export function videoTransaction<T>(episode: string, update: (state: VideoState)
   fs.writeSync(fd, `${process.pid}@${os.hostname()}`);
   try {
     const file = path.join(directory, 'state.json');
-    const state: VideoState = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { version: 1, openingSpendUsd: openingSpendUsd ?? historicalSpend(episode), jobs: {} };
+    const state: VideoState = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {version:1,openingSpendPending:true,jobs:{}};
     if (state.version !== 1 || !state.jobs || typeof state.jobs !== 'object' || Array.isArray(state.jobs)) throw new Error('Invalid video state; repair explicitly');
+    // Saving camera boundaries before spending is authorized must not reconcile a zero balance.
+    if (state.openingSpendPending) {
+      if (Object.keys(state.jobs).length || Object.keys(state.copyAttempts ?? {}).length || state.openingSpendUsd !== undefined)
+        throw new Error('Invalid pending opening spend');
+      if (openingSpendUsd !== 'defer') {
+        state.openingSpendUsd = openingSpendUsd ?? historicalSpend(episode);
+        delete state.openingSpendPending;
+      }
+    }
     if (!Number.isFinite(state.openingSpendUsd ?? 0) || (state.openingSpendUsd ?? 0) < 0) throw new Error('Invalid opening spend');
     for (const job of Object.values(state.jobs)) {
       if (!job || !Number.isFinite(job.reserveUsd) || job.reserveUsd < 0 ||

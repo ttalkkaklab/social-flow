@@ -2,6 +2,13 @@
 
 Channel-based short-form/long-form content pipeline Claude Code plugin.
 
+## Paired H3 camera setups (2026-12-13)
+
+Keep each camera run and its moments on the board. For gateway H3 on version 2, use
+`video_group_preview` to compare adjacent setups in a staged event. Apply eligible pairs
+with `video_group_apply` when grouping is requested. Use each saved part once. Separate
+other cuts. Earlier one-call-per-shot rules still apply to unpaired shots.
+
 ## Continuous shots and ordered references (owner directive, 2026-12-13)
 
 For new generated boards, apply [shot video version 2](skills/storyboard/references/scenes-schema.md#continuous-shots).

@@ -55679,7 +55679,7 @@ var videoPlanSchema = external_exports.object({
   episode: external_exports.string().min(1),
   sceneNo: external_exports.number().int().positive(),
   requestId: idSchema,
-  part: idSchema.optional().describe("The part letter of a scene generated in parts, or the shot id on a board that generates each shot as its own call."),
+  part: idSchema.optional().describe("A scene part letter, an applied H3 pair key, or an unpaired shot ID."),
   purpose: external_exports.enum(["draft", "final", "revision"]).optional(),
   basedOnRequestId: idSchema.optional(),
   basedOnPlanId: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),

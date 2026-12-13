@@ -153,7 +153,7 @@ function speechRenderSelection(board, shot, episode, fallback) {
   return {saved, selection, route, owner, cards};
 }
 
-function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = undefined, verifyScene, preview = false) {
+function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = undefined, verifyScene, preview = false, proposal) {
   const { resolveShotCharacterInputs } = require('../channel/references/character-panels.js');
   const root = fs.realpathSync(episode);
   const boardFile = path.join(root, 'storyboard/scenes.js');
@@ -161,7 +161,9 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   // One model call sees one part of a scene generated in parts (scene-parts.js).
   const parts = require('../storyboard/references/scene-parts.js');
   const shotOwner = sceneNo === undefined && (stored.SCENES || []).find(s => String(s.id ?? s.shot?.id) === shotId);
-  const board = sceneNo !== undefined ? parts.partView(stored, sceneNo, part)
+  const grouping = proposal ?? (sceneNo && require('../storyboard/references/shot-groups.js').readGroups(root,sceneNo));
+  const epoch = grouping?.epochs?.[part];
+  const board = sceneNo !== undefined ? parts.partView(stored, sceneNo, part, grouping)
     : shotOwner && parts.shotPart(stored, shotOwner) ? parts.partView(stored, shotOwner.scene, parts.shotPart(stored, shotOwner)) : stored;
   const production = board.PRODUCTION || {};
   const snapshot = readVideoSnapshot(root);
@@ -180,7 +182,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     if (issue) throw new Error('scene_video_mixed_media: ' + issue);
   }
   // A shot planned as its own call (shot-video.js) states its camera work, length and action first; the camera review reads them.
-  const unstated = scene?.shotUnit && require('../storyboard/references/shot-video.js').unstatedCall(storedMembers[0]);
+  const unstated = scene?.shotUnit && storedMembers.map(require('../storyboard/references/shot-video.js').unstatedCall).find(Boolean);
   if (unstated && !selectionOnly) throw new Error(unstated);
   if (verifyScene && sceneNo !== undefined && stored.SCENES?.some(card => card.scene === sceneNo)) verifyScene(stored, sceneNo);
   for (const card of storedMembers) {
@@ -190,6 +192,8 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   const choice = s => resolveVideoChoice(production, s, snapshot?.config.models.video);
   const { selection: savedSelection, source } = choice(storedMembers[0]);
   const h3Scene = scene && savedSelection.engine === 'astra-genai' && savedSelection.model === 'minimax-h3';
+  if (scene?.shotUnit && storedMembers.length > 1 && !h3Scene)
+    throw new Error('group_route: separate camera groups before switching away from gateway H3');
   const nativeEpisodeSpeech = h3Scene && (board.STORY?.shotBoundaryVersion === 1 || nativeSpeechSelected(root, snapshot));
   const owner = scene ?? (selectionOnly && board.STRUCTURE?.scenes?.find(s => s.no === storedMembers[0].scene));
   const speechRoute = owner && sceneSpeechRoute(owner, scene ? storedMembers : scenes.filter(card => card.scene === owner.no),
@@ -373,7 +377,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   return { episode: root, shotId, selection, source, ...h3Music, authoredTurns, ...(omittedSheets?.length ? {omittedSheets} : {}), nativeEpisodeSpeech, ...(cast?.unavailableActionFaces.length ? {unavailableActionFaces:cast.unavailableActionFaces} : {}),
     ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
     ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
-    revision: hash({ ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
+    revision: hash({ ...(epoch ? {epoch} : {}), ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
       ...h3Music, budget: production.videoBudgetUsd, approval: production.approval, maxAttempts: production.maxAttempts }),
     // `board` is the view one call sees. A picture's record is checked against the board as it is stored.
     lines: videoLines(shot), production, board, storedBoard: stored, shot };

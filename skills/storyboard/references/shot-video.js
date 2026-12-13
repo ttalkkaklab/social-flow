@@ -2,9 +2,9 @@
 //
 // A scene is what it is on a set: one place, one continuous stretch of time, one event. It keeps what
 // its shots share (axis, geography, lighting, sound, the cast roster and the shot list) and the edit out
-// of it. A shot is one uninterrupted camera run and one model call. It states its camera work, its
+// of it. A shot is one uninterrupted camera run. It states its camera work, its
 // opening state, action and closing state, its length, its start picture and its references, and it is
-// planned, approved and taken on its own. The cut between two shots belongs to the editor.
+// normally planned on its own. An applied H3 camera pair shares a request and a model-paced cut.
 //
 // This module says what such a board is. Other modules ask it at one seam each: scene-parts.js for the
 // generation units and the view one call sees, the board writers for what a scene may no longer carry,

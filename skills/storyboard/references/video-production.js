@@ -96,9 +96,11 @@ function higgsfieldDelivery(plan, job) {
 // together; a review clip or a later candidate by itself is not a selection.
 function selectedPartVideos(units, records, pins, candidates, sourceFor, editMatches, inputsMatch) {
  const result={};
- for(const {no,part,ids} of units) {
+ for(const {no,part,ids,paired} of units) {
   const key=part ? no+'-'+part : String(no), pin=pins[key];
   const row=result[key]={shotIds:ids,status:'unselected',sources:[]};
+  // A camera pair has no planned edit point. Require the editor's observation on this file.
+  if(paired && (!pin || !Number.isInteger(pin.cutFrame) || pin.cutFrame<=0 || !(pin.cutFrame<(pin.pairFrames ?? paired.frames))))continue;
   const sameShots=shots=>Array.isArray(shots)&&shots.length===ids.length&&shots.every((id,i)=>id===ids[i]);
   const edits=(records?.[String(no)+(part || '')] || []).filter(t=>pin?.selectionKind!=='user' && t.finalEdit && sameShots(t.shots) &&
     (!pin || t.finalEdit.basedOnPlanId===pin.planId));
@@ -294,8 +296,10 @@ function read(directory, board, {verifyInputs=true} = {}) {
  const {sceneUnits,takeKey}=require('./scene-parts.js');
  const takeUnits=[...grouped].flatMap(([no,ids])=>{
   let units=[];
-  try{units=sceneUnits(win,win.STRUCTURE?.scenes?.find(scene=>scene.no===no),ids.map(id=>({id})));}catch{/* Board writes name the boundary. */}
-  return units.length?units.map(unit=>({no,part:unit.key,ids:unit.shotIds})):[{no,ids}];
+  try{units=sceneUnits(win,win.STRUCTURE?.scenes?.find(scene=>scene.no===no),ids.map(id=>({id})),state.shotGroups?.[no]);}catch(error){
+   if(state.shotGroups?.[no]) warnings.push(error.message);
+  }
+  return units.length?units.map(unit=>({no,part:unit.key,ids:unit.shotIds,...(unit.basis?{paired:unit}:{})})):[{no,ids}];
  });
  const sceneNumbers=new Map(takeUnits.map(({no,ids})=>[JSON.stringify(ids),no]));
  const sceneParts_=new Map(takeUnits.filter(unit=>unit.part).map(({part,ids})=>[JSON.stringify(ids),part]));
@@ -527,11 +531,12 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const mode=plan?.generationMode || current(ids[0],no,part)?.mode;
   if(mode)sceneModes[takeKey(no,part)]=mode;
   // A shot planned as its own call shows the pictures that call would bind, or why it cannot be planned yet.
-  if(part===ids[0]) {
+  if(part===ids[0] || state.shotGroups?.[no]?.groups.some(g=>g.key===part)) {
    const unit=current(ids[0],no,part);
    if(unit?.references || unit?.issue) {
     const {engine,model,operation}=unit.selection || {};
-    shotPictures[ids[0]]={...(engine?{selection:{engine,model,operation}}:{}),...(unit.references ? {references:unit.references} : {issue:unit.issue})};
+    const references=unit.references?.filter((ref,i,all)=>all.findIndex(other=>other.path===ref.path && other.character===ref.character)===i);
+    for(const id of ids)shotPictures[id]={...(ids.length>1?{paired:true}:{}),...(engine?{selection:{engine,model,operation}}:{}),...(references ? {references} : {issue:unit.issue})};
    }
   }
  }
@@ -541,7 +546,14 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(mode)shotModes[shot.id]=mode;
  }
  const sceneTakes=sceneTakeCatalog(dir,win,takeUnits,{candidates,pinnedTakes,selectedPartVideos:selectedVideos},local);
- return {version:1,episode,storyboardPath:dir,pinnedTakes,selectedPartVideos:selectedVideos,sceneTakes,sceneModes,shotModes,...(Object.keys(shotPictures).length?{shotPictures}:{}),sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
+ const cameraGroups=takeUnits.filter(u=>u.part && u.ids.length>1).flatMap(u=>{
+  const pair=state.shotGroups?.[u.no]?.groups.find(g=>g.key===u.part);
+  if(!pair)return [];
+  const pin=pinnedTakes[takeKey(u.no,u.part)],issue=current(u.ids[0],u.no,u.part)?.issue;
+  return [{sceneNo:u.no,part:u.part,shotIds:u.ids,frames:pair.frames,cue:pair.cue,
+   ...(issue?{issue}:{}),...(pair.mixedDelivery?{mixedDelivery:true}:{}),...(pin?.cutFrame?{cutFrame:pin.cutFrame}:{})}];
+ });
+ return {version:1,episode,storyboardPath:dir,...(cameraGroups.length?{cameraGroups}:{}),pinnedTakes,selectedPartVideos:selectedVideos,sceneTakes,sceneModes,shotModes,...(Object.keys(shotPictures).length?{shotPictures}:{}),sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
   summary:{plannedShots:unique(()=>true),completedShots:unique(c=>c.status==='completed'&&!!c.clip),attachedShots:attachedIds.size,reviewedShots:candidates.some(c=>c.review==='unverified')?null:unique(c=>c.selected&&c.review==='pass'),
    pendingRequests:jobList.filter(j=>!['completed','failed'].includes(j.status)).length,unknownRequests:jobList.filter(j=>displayStatus(j)==='submission_unknown').length,
    reservedOrSpentUsd:jobList.reduce((n,j)=>n+(j.settledUsd??j.reserveUsd??0),state.openingSpendUsd||0)},candidates,blocked,warnings,repairs};
