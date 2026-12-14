@@ -953,6 +953,13 @@
   .ref-slot { position: relative; margin: 0; min-width: 0; cursor: default; }
   .ref-slot img, .ref-slot .ref-missing, .ref-slot.empty { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: var(--card); }
   .ref-slot figcaption { margin-top: 4px; font-size: 10.5px; line-height: 1.3; color: var(--muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ref-pick { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
+  .ref-slot:has(.ref-pick:hover) img { box-shadow: 0 0 0 2px var(--muted); }
+  .ref-slot:has(.ref-pick[aria-pressed="true"]) img { box-shadow: 0 0 0 3px var(--accent-ink); opacity: 1; }
+  .ref-slot:has(.ref-pick[aria-pressed="true"]) figcaption { color: var(--accent-ink); font-weight: 700; }
+  .shot-frame:has(.ref-preview) > :not(.ref-preview) { display: none; }
+  .ref-preview img { object-fit: contain; }
+  .ref-reset { margin-left: auto; flex: none; border: 0; border-radius: 6px; padding: 2px 7px; background: var(--sunk); color: var(--accent-ink); font: inherit; cursor: pointer; }
   .ref-slot.empty { display: grid; place-items: center; box-sizing: border-box; border: 1.5px dashed var(--line); background: transparent; color: var(--faint); font-size: var(--t-cap); }
   .ref-slot .ref-missing { display: grid; place-items: center; color: var(--faint); }
   .ref-slot.over img { outline: 2px solid var(--warn, #d9480f); outline-offset: -2px; opacity: .75; }
@@ -3061,9 +3068,7 @@ window.STORYBOARD_READY = (async function () {
       if (!entry) { slots += '<div class="ref-slot empty"><span>' + (k + 1) + "</span></div>"; continue; }
       var over = k >= lane.slots || !!(entry.person && lane.people && ++people > lane.people), src = safeSrc(entry.path);
       var tip = (k + 1) + ". " + entry.name + " · " + entry.role + (over ? (ko ? " · 이 모델의 한도 초과" : " · over this model's limit") : "");
-      slots += '<figure class="ref-slot' + (over ? " over" : "") + '" tabindex="0" data-tip="' + esc(tip) + '">' +
-        (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '<div class="ref-missing">?</div>') +
-        "<figcaption>" + esc(entry.name) + "</figcaption>" + (over ? '<span class="ref-over">' + (ko ? "초과" : "over") + "</span>" : "") + "</figure>";
+      slots += refSlot(src, entry.name, tip, over, false, k === 0 && lane.start === "guide");
     }
     var limit = sharedCall ? (ko ? '두 구도가 참조 한도를 공유합니다' : 'Shared picture budget for both views') : lane.slots ? (ko ? (lane.start === "guide" ? "시작 이미지 포함 최대 " : "최대 ") + lane.slots + "장" : "up to " + lane.slots + (lane.start === "guide" ? " with the start image" : "")) +
       (lane.people ? (ko ? " · 인물 사진 " + lane.people + "장" : " · " + lane.people + " of people") : "") : "";
@@ -3073,6 +3078,16 @@ window.STORYBOARD_READY = (async function () {
       (planned.issue ? '<p class="shot-refs-none note-warning">' + (ko ? "영상 계획 전 확인 · " : "Before the video plan · ") + esc(planned.issue) + "</p>" : "") + "</div>";
     // The pictures first, the start image and what rides beside it; the words of the opening under them.
     return html + caption;
+  }
+  function refSlot(src, name, tip, over, off, opening) {
+    var badge = over ? '<span class="ref-over">' + (LANG === "ko" ? "초과" : "over") + "</span>" : "";
+    var tile = off ? '<div class="ref-off-tile">' + OFF_GLYPH + '</div>' :
+      src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '<div class="ref-missing">?</div>';
+    var pick = src && !off ? '<button type="button" class="ref-pick" aria-label="' + esc(name) +
+      '" aria-pressed="' + !!opening + '"' + (opening ? ' data-opening' : '') + '></button>' : '';
+    return '<figure class="ref-slot' + (over ? " over" : "") + (off ? " off" : "") + '"' +
+      (pick ? '' : ' tabindex="0"') + ' data-tip="' + esc(tip) + '">' + tile +
+      '<figcaption>' + (off ? (LANG === "ko" ? "비활성" : "Off") : esc(name)) + '</figcaption>' + badge + pick + '</figure>';
   }
   var REF_ROLE = { character: ["캐릭터", "Character"], prop: ["소품", "Prop"], background: ["배경", "Background"],
                    style: ["화풍", "Style"], composition: ["구도", "Composition"], continuity: ["연속성", "Continuity"] };
@@ -3132,6 +3147,8 @@ window.STORYBOARD_READY = (async function () {
     });
     document.addEventListener('focusout', function(e) { if (!pinned && inside(e.target) && !inside(e.relatedTarget)) close(); });
     document.addEventListener('click', function(e) {
+      var pick = e.target.closest('.ref-pick, .ref-reset');
+      if (pick) selectShotPicture(pick);
       var button = e.target.closest('.scene-direction-icon');
       if (button) {
         if (pinned && button === active) close(); else { show(button); pinned = true; }
@@ -3707,6 +3724,23 @@ window.STORYBOARD_READY = (async function () {
     return '<div class="scene-workbench"><div class="scene-tab-bar"><div class="scene-tab-list" role="tablist" aria-label="' +
       esc(T.sceneNamed(reviewLabel(grp))) + '">' + buttons + '</div></div>' + panels + '</div>';
   }
+  function selectShotPicture(button) {
+    var media = button.closest(".shot-media");
+    var frame = media.querySelector(".shot-frame");
+    var reset = button.matches(".ref-reset, [data-opening]");
+    frame.querySelector(".ref-preview")?.remove();
+    media.querySelectorAll(".ref-pick").forEach(function (pick) {
+      pick.setAttribute("aria-pressed", reset ? pick.hasAttribute("data-opening") : pick === button);
+    });
+    if (reset) return;
+    var src = button.parentElement.querySelector("img").getAttribute("src");
+    var name = esc(button.getAttribute("aria-label"));
+    frame.insertAdjacentHTML("beforeend", '<div class="ref-preview"><figcaption>' + name +
+      '<button type="button" class="ref-reset">' + (LANG === "ko" ? "시작 이미지로" : "Back to start") +
+      '</button></figcaption><a href="' + esc(src) + '" target="_blank" rel="noopener"><img src="' +
+      esc(src) + '" alt="' + name + '"></a></div>');
+  }
+
   function shotBodyHtml(s, narr, shotNo, directionIcons, board, modelDirection, shotChips, attributeRows) {
     board = board || window;
     var RR = window.RENDER_ROUTING, ko = LANG === "ko", fp = RR ? RR.framePlan(s) : { mode: "first" }, lane = refLane(s, fp);
@@ -3763,10 +3797,7 @@ window.STORYBOARD_READY = (async function () {
         var name = ref.path === fp.start ? (ko ? "시작 이미지" : "Start image") : refName(ref), role = (REF_ROLE[ref.role] || [ref.role, ref.role])[ko ? 0 : 1];
         var tip = (k + 1) + ". " + name + " · " + role + (over ? (ko ? " · 지원 개수 초과" : " · over the limit") : "") +
           (off ? (ko ? "\n비활성 — 이 칸에는 시작 이미지를 보냅니다." : "\nOff — this slot carries the start image.") : "") + (ref.purpose ? "\n" + ref.purpose : "");
-        slots += '<figure class="ref-slot' + (over ? " over" : "") + (off ? " off" : "") + '" tabindex="0" data-tip="' + esc(tip) + '">' +
-          (off ? '<div class="ref-off-tile">' + OFF_GLYPH + "</div>"
-               : src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '<div class="ref-missing">?</div>') +
-          '<figcaption>' + (off ? (ko ? "비활성" : "Off") : esc(name)) + "</figcaption>" + (over ? '<span class="ref-over">' + (ko ? "초과" : "over") + "</span>" : "") + "</figure>";
+        slots += refSlot(src, name, tip, over, off, !lane.assetsOnly && ref.path === fp.start);
       }
       left += '<div class="shot-refs' + (msr ? " msr" : "") + '"><div class="shot-refs-head"><b>' + (ko ? "참조 이미지" : "Reference images") + "</b><span>" +
         esc(lane.name) + (lane.slots ? (ko ? " · 최대 " + lane.slots + "장" : " · up to " + lane.slots) + (lane.note ? " · " + lane.note[ko ? "ko" : "en"] : "") : "") +
@@ -7509,7 +7540,7 @@ window.STORYBOARD_READY = (async function () {
     document.addEventListener("click", function (e) {
       if (box.contains(e.target)) return;
       var el = trigger(e.target);
-      if (!el || (el === cur && pinned)) hide();
+      if (!el || e.target.closest(".ref-pick") || (el === cur && pinned)) hide();
       else { show(el); pinned = true; }
     });
     document.addEventListener("keydown", function (e) {

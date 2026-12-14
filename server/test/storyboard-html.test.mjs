@@ -43,6 +43,9 @@ test('the reference grid keeps untimed pose descriptions and the opening ahead o
   const render = () => pictures({id:'s0001',moments},'0.png','',{start:'guide',slots:5},src=>'large-'+src,'');
   const html = render();
   assert.match(html,/large-0.png.*ref-slots.*0.png.*1.png.*Passing the coin.*2.png.*Child looks up.*cast.png/s);
+  assert.match(html,/aria-label="시작 이미지" aria-pressed="true" data-opening/);
+  assert.match(html,/aria-label="Guest" aria-pressed="false"/);
+  assert.equal(html.match(/class="ref-pick"/g).length,4);
   assert.match(html,/자세만 참고 · 전송 확인/);
   assert.doesNotMatch(html,/atFrame|\d+\s*(?:frames?|seconds?|초)|\d+:\d+/);
   take.shotIds=['s0000',shot.shotId];
@@ -52,6 +55,7 @@ test('the reference grid keeps untimed pose descriptions and the opening ahead o
   frames[2].available=false;
   assert.doesNotMatch(render(),/전송 확인/);
   assert.match(render(),/필수 그림 없음/);
+  assert.equal(render().match(/class="ref-pick"/g).length,3);
 });
 
 test('the part card counts only representative shot openings under the hyphenated take key', () => {
