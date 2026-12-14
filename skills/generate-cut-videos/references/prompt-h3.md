@@ -1,7 +1,7 @@
 # MiniMax H3 and FastH3: what the sources recommend
 
 Read this when the saved video model is gateway MiniMax H3 (`astra_genai_scene`), hosted MiniMax H3 (`minimax_reference`), or the local
-FastH3 Omni build (`fasth3_omni_reference`) and a scene has two or more characters. The
+MiniMax H3 REF2VA or FastH3 Omni pack (`fasth3_omni_reference`) and a scene has two or more characters. The
 planner writes the scene prompt. This page says what the published sources show inside the
 limits, what the planner writes for this family and what was tested.
 
@@ -50,7 +50,7 @@ Whether the local build renders 362 frames as asked was not tested.
 
 ## What the planner writes
 
-- FastH3: pictures are `<Picture N>` and voices `<Audio N>`. A turn reads
+- Local MiniMax H3 REF2VA and FastH3: pictures are `<Picture N>` and voices `<Audio N>`. A turn reads
   `<Subject 1> (name, <Picture 1>, <Audio 1>) (S1) says <d>[Language] …</d>`, and
   `Hard cut to the next camera setup.` separates shots.
 - Hosted H3: references are `reference image N` and `reference audio N`. A turn reads

@@ -29,7 +29,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 | [`ltx-desktop-local`](#ltx-desktop) | `ltx_desktop_text2video` | `ltx_desktop_img2video` | `ltx_desktop_audio2video` | vendor only (Ingredients IC-LoRA) | — |
 | [`ltx-api`](#hosted-ltx-api) | vendor only | `ltx_api_img2video` | `ltx_api_audio2video` | — | retake, extend, HDR, reframe, upscale vendor only |
 | [`mlx`](#local-mlx-serve) LTX-2.5 pack | `ltx_video_generate` | `ltx_video_generate` | vendor only | — | — |
-| [`mlx`](#local-mlx-serve) FastH3 Omni | — on this pack | vendor only (FL2VA packs) | — | `fasth3_omni_reference` | — |
+| [`mlx`](#local-mlx-serve) MiniMax H3 REF2VA and FastH3 Omni | — on these packs | vendor only (FL2VA packs) | — | `fasth3_omni_reference` | — |
 | [`seedance`](#seedance-byteplus-modelark) | `seedance_text2video` | `seedance_img2video` | — | `seedance_reference` | edit, extend (`seedance_reference`, 2.5); draft vendor only |
 | [`minimax`](#minimax-hosted-video-minimax-open-platform) | vendor only | `minimax_img2video` | — | `minimax_reference` | Context-IR, 2K regeneration vendor only |
 | [`heygen`](#heygen) | vendor only | `heygen_img2video` | other HeyGen products, vendor only | `heygen_reference` | — |
@@ -901,8 +901,8 @@ Code: [`ltx-api-video.ts`](../server/src/ltx-api-video.ts),
 
 MLX-Serve is a native video server that runs on Apple silicon. The plugin sends it requests directly at
 `MLX_SERVE_URL` (default `http://127.0.0.1:11234`), plus `MLX_SERVE_API_KEY` when the server
-requires a key. Two packs are wired in: an LTX-2.5 pack through `ltx_video_generate`, and FastH3
-Omni through `fasth3_omni_reference`. Both use the saved selection `{engine:"mlx", model:"…"}` with
+requires a key. Use `ltx_video_generate` for LTX-2.5 and `fasth3_omni_reference` for MiniMax H3 REF2VA
+or FastH3 Omni. All three use the saved selection `{engine:"mlx", model:"…"}` with
 deployment `local-mlx`. The deployment is local and costs nothing per call. The plugin does not
 download weights or start the server. Setup is in [Local LTX video on Apple silicon](mlx-ltx-2.5.md)
 and [FastH3 Omni local adapter](fasth3-omni.md).
@@ -1022,7 +1022,7 @@ any model.
 | Model ID | In plugin | Notes |
 | --- | --- | --- |
 | `ddalcu/FastH3-Omni-MLX-Serve-8bit` | yes (exact ID) | 8-bit conversion of `FastVideo/FastVideo-FastH3-Omni-8-Step-V1` [4]. Pack `tasks:["ref2va"]`, 8-step PDD student. |
-| `ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit` | no | Full REF2VA base with 30 default steps and an optional `turbo` LoRA [1][5]. |
+| `ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit` | yes (exact ID) | Full REF2VA base. The plugin uses 30 steps by default and sends no Turbo LoRA. |
 | `ddalcu/MiniMax-H3-FL2VA-MLX-Serve-{8bit,4bit}` | no | Text-to-audio-video and first/last-frame keyframes, plus `chain_windows` 1–6 [1][5]. |
 | `hancheng-ai/HyperFlow-H3-Flash-{FL2VA,REF2VA}-MLX-Serve-{8bit,4bit}` | no | Few-step two-time DiT that MLX-Serve serves [1][5]. |
 
@@ -1070,7 +1070,7 @@ audio-only reference set is refused [2][6]. The plugin reports `suppliedSpeech:"
   - `prompt` (1–32,000 chars);
   - `width` and `height` (256–1536, multiples of 32, default 768×448);
   - `numFrames` (124–362, 17k+5, default 124);
-  - `steps` (exactly 8);
+  - `steps` (FastH3 Omni requires 8. MiniMax H3 REF2VA accepts 16–50 and defaults to 30);
   - `seed`;
   - `referenceImagePaths` (≤9 PNG/JPEG);
   - `referenceVideoPaths` (≤3);

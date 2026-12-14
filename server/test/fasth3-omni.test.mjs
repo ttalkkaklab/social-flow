@@ -55,6 +55,14 @@ test('FastH3 serializes images, audio and video; video tail trimming is explicit
   assert.equal(body.ref_images.length, 1); assert.equal(body.ref_videos[0].frames.length, 39);
   assert.equal(Buffer.from(body.ref_audios[0], 'base64').subarray(0,4).toString(), 'RIFF');
   assert.equal(body.first_frame_image, undefined);
+  const model = 'ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit';
+  const refs = { ...request, model, referenceImagePaths:[img], referenceAudioPaths:[wav] };
+  const base = buildFasth3Body(fasth3OmniSchema.parse(refs));
+  assert.deepEqual([base.model,base.steps,base.stream,base.ref_images,base.ref_audios], [model,30,true,body.ref_images,body.ref_audios]);
+  assert.equal(fasth3OmniSchema.parse({...refs, steps:50}).steps,50);
+  for (const patch of [{steps:8},{steps:51},{model:model.replace('REF2VA','FL2VA')},{firstFrameImagePath:img},{referenceImagePaths:[]}])
+    assert.equal(fasth3OmniSchema.safeParse({...refs,...patch}).success,false);
+  assert.equal(fasth3OmniSchema.safeParse({...request,steps:30}).success,false);
   const longVoice = join(dir, 'eight.wav');
   execFileSync('ffmpeg', ['-v','error','-f','lavfi','-i','sine=duration=8',longVoice]);
   assert.throws(() => buildFasth3Body({...input, referenceVideoPaths:[], referenceAudioPaths:[longVoice,longVoice]}), /audio clips exceed/);

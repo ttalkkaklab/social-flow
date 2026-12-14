@@ -5635,6 +5635,18 @@ test('the same authored names take picture and audio tags on the H3 reference la
  assert.match(authored.args.prompt,/^Shot 1 appearance: guest \(<Picture 2>\)\.\n<Picture 1> speaks with <Audio 1>: "You came\." Hard cut to the next camera setup\. <Picture 2> replies with <Audio 2>: "I stayed\." Match <Picture \d>\.$/);
 });
 
+test('local MiniMax H3 REF2VA keeps the selected pack, schedule and pinned voices in a scene plan', async t => {
+  const model = 'ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit';
+  const f = await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'mlx',model},[62,62],2);
+  const input = {episode:f.episode,sceneNo:1,requestId:'local-h3',args:{}};
+  const plan = planVideo(input,false);
+  assert.deepEqual([plan.tool,plan.args.model,plan.args.steps,plan.mlxDeployment.renderFrames],
+    ['fasth3_omni_reference',model,30,124]);
+  assert.equal(plan.args.referenceAudioPaths.length,2);
+  assert.match(plan.args.prompt,/You came/);
+  assert.equal(planVideo({...input,args:{steps:16}},false).args.steps,16);
+});
+
 test('Seedance scene previews bind local motion to the selected model dialect', async t => {
   for (const [model,prefix] of [['dreamina-seedance-2-0-260128',''],['dreamina-seedance-2-5-flash-261115','@']]) {
     await t.test(model, async t => {

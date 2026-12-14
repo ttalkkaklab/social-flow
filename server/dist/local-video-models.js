@@ -1,5 +1,5 @@
 import { buildLtxVideoBody, executeMlxVideo, mlxVideoGenerateSchema, DEFAULT_MLX_VIDEO_FRAMES, MIN_MLX_VIDEO_FRAMES, MAX_MLX_VIDEO_FRAMES, MLX_VIDEO_FRAME_STEP, MLX_VIDEO_FPS } from './mlx-serve-client.js';
-import { buildFasth3Body, fasth3OmniSchema, FASTH3_FRAME_LIMITS, FASTH3_OMNI_MODEL } from './fasth3-omni.js';
+import { buildFasth3Body, fasth3OmniSchema, FASTH3_FRAME_LIMITS, isLocalH3Model } from './fasth3-omni.js';
 /** Strategies describe model behavior; MLX-Serve remains a shared transport. */
 export const LOCAL_VIDEO_MODELS = {
     ltx_video_generate: {
@@ -10,7 +10,7 @@ export const LOCAL_VIDEO_MODELS = {
     },
     fasth3_omni_reference: {
         operation: 'reference', schema: fasth3OmniSchema, frames: FASTH3_FRAME_LIMITS, defaultFrames: 124,
-        acceptsModel: (id) => id === FASTH3_OMNI_MODEL,
+        acceptsModel: isLocalH3Model,
         prepare: (raw) => buildFasth3Body(fasth3OmniSchema.parse(raw)),
     },
 };

@@ -14,8 +14,10 @@ on 2026-10-31 because none takes a voice reference.
 - **ASTRA GenAI desktop** (`astra_genai_desktop_*`) — text, image, audio, keyframes, extend, retake
 - **Seedance** (`seedance_*`, `ARK_API_KEY`) — Dreamina Seedance 2.x only: free-form length/ratio,
   up to 30 reference images, a reference voice on `seedance_reference`
-- **Local MLX** — `ltx_video_generate`, and `fasth3_omni_reference` (FastH3 Omni, a local
-  MiniMax-style pack with a reference voice lane)
+- **Local MLX** — `ltx_video_generate`, and `fasth3_omni_reference` for both local H3 packs.
+  Select `{"engine":"mlx","model":"ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit","operation":"reference"}`
+  for MiniMax H3 REF2VA (16–50 steps, default 30). FastH3 Omni uses 8 steps.
+  Keep speech in the native soundtrack and set the separate speech engine to `none`.
 - **ASTRA** (`astra_*`, below) and the **host** tool (§The host video tool comes first)
 
 For normal episode generation plan one scene with `video_plan {episode,sceneNo,requestId}`. Its ordered cards provide dialogue and duration. On distilled LTX the image adapter carries both the first frame and subject references. The shot recipes below also support explicit single-shot work.
